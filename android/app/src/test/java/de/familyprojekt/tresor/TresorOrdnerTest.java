@@ -88,7 +88,7 @@ public final class TresorOrdnerTest {
         File d = neuerOrdner(); DateiAblage a = new DateiAblage(d);
         try (TresorOrdner blp = TresorOrdner.anlegen(a, Fach.BOOKLEDGER_APP, PW)) { blp.fachAnlegen("bookledgerpro"); }
         try (TresorOrdner v3 = TresorOrdner.oeffnen(a, Fach.PRIVATE_BRAIN_V3_APP, PW)) {
-            assertEquals(10, v3.faecher().size()); // seit 2026-11-14 mit „profile“
+            assertEquals(11, v3.faecher().size()); // seit 2026-11-14 mit „profile“, seit 2026-11-30 mit „eingang-private-akte“
             assertFalse(v3.fachBekannt("private-brain-v3"));
             v3.ablegen("private-brain-v3", null, "notiz.txt", "text/plain", 1L, new ByteArrayInputStream("V3".getBytes(StandardCharsets.UTF_8)), "Notiz");
             assertTrue(new File(d, "Private Brain V3").isDirectory());
@@ -196,6 +196,30 @@ public final class TresorOrdnerTest {
             assertEquals("TRESOR_UEBERGABE_PRUEFSUMME",code(() -> u.lesen(eintragId)));
             assertEquals("TRESOR_UEBERGABE_PRUEFSUMME",code(() -> u.quittieren(eintragId,"0".repeat(64))));
             assertFalse(t.marken(Fach.EINGANG_PRIVATE_BRAIN.slug).contains(eintragId));
+        }
+    }
+
+    /** Datei-Organizer Pro gibt Dateien und Sortierung über die Eingangsfächer an Familienakte und Private Akte (Klaus 2026-11-30).
+     * Er hat kein eigenes Fach und schreibt in kein fremdes; die Private Akte liest ihr eigenes Eingangsfach. */
+    @Test public void dateiOrganizerGibtAnFamilienakteUndPrivateAkte() throws Exception {
+        File d=neuerOrdner(); DateiAblage a=new DateiAblage(d);
+        try(TresorOrdner t=TresorOrdner.anlegen(a,Fach.FAMILIENAKTE_APP,PW)) { }
+        byte[] bytes="Erfundene Rechnung 30".getBytes(StandardCharsets.UTF_8);
+        assertFalse(Fach.FAMILIENAKTE.darfSchreiben(Fach.DATEI_ORGANIZER_APP));
+        assertTrue(Fach.EINGANG_FAMILIENAKTE.darfSchreiben(Fach.DATEI_ORGANIZER_APP));
+        assertEquals(Fach.EINGANG_PRIVATE_AKTE,Uebergaben.eingang(Fach.PRIVATE_AKTE_APP));
+        assertEquals("eingang-private-akte",Fach.nachSlug("eingang-private-akte").slug);
+        String[] ziele={Fach.FAMILIENAKTE_APP,Fach.PRIVATE_AKTE_APP};
+        String[] ids=new String[2];
+        try(TresorOrdner t=TresorOrdner.oeffnen(a,Fach.DATEI_ORGANIZER_APP,PW)) {
+            Uebergaben u=new Uebergaben(t);
+            for(int i=0;i<2;i++) ids[i]=u.senden(ziele[i],"do-"+ziele[i],"organizer:rechnung-30",null,"Rechnung.txt","text/plain",new ByteArrayInputStream(bytes)).id;
+            assertEquals("TRESOR_FACH_FREMD",code(() -> t.ablegen(Fach.FAMILIENAKTE.slug,null,"x.txt","text/plain",1L,new ByteArrayInputStream(new byte[]{1}),"x")));
+        }
+        for(int i=0;i<2;i++) try(TresorOrdner t=TresorOrdner.oeffnen(a,ziele[i],PW)) {
+            Uebergaben u=new Uebergaben(t); assertEquals(1,u.offen().size());
+            assertEquals(Fach.DATEI_ORGANIZER_APP,u.beschreibung(ids[i]).get("quelle"));
+            assertArrayEquals(bytes,u.lesen(ids[i]));
         }
     }
 

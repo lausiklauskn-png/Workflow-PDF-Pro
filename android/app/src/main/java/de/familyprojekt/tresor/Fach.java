@@ -20,7 +20,12 @@ public final class Fach {
     public static final String PRIVATE_BRAIN_V3_APP = "private-brain-v3";
     /** Meine Familienakte (Klaus 2026-10-31). */
     public static final String FAMILIENAKTE_APP = "familienakte";
-    public static final List<String> APPS = Collections.unmodifiableList(Arrays.asList(PRIVATE_BRAIN_APP, WORKFLOW_PDF_APP, BOOKLEDGER_APP, PRIVATE_BRAIN_V3_APP, FAMILIENAKTE_APP));
+    /** Datei-Organizer Pro (Klaus 2026-11-30): schreibt nur in Übergabefächer, hat kein eigenes Fach. */
+    public static final String DATEI_ORGANIZER_APP = "datei-organizer";
+    /** Private Akte Pro (Klaus 2026-11-30): empfängt über ihr Eingangsfach. */
+    public static final String PRIVATE_AKTE_APP = "private-akte";
+    public static final List<String> APPS = Collections.unmodifiableList(Arrays.asList(PRIVATE_BRAIN_APP, WORKFLOW_PDF_APP, BOOKLEDGER_APP, PRIVATE_BRAIN_V3_APP, FAMILIENAKTE_APP,
+        DATEI_ORGANIZER_APP, PRIVATE_AKTE_APP));
 
     public static final Fach PRIVATE_BRAIN = new Fach("private-brain", "Private Brain", PRIVATE_BRAIN_APP, null);
     public static final Fach WORKFLOW_PDF = new Fach("workflow-pdf-pro", "Workflow PDF Pro", WORKFLOW_PDF_APP, null);
@@ -33,10 +38,12 @@ public final class Fach {
     public static final Fach EINGANG_FAMILIENAKTE = new Fach("eingang-familienakte", "Eingang-Familienakte", null, FAMILIENAKTE_APP);
     /** Kompatibler Rückweg zu Private Brain Pro; entsteht erst bei der ersten Ablage. */
     public static final Fach EINGANG_PRIVATE_BRAIN = new Fach("eingang-private-brain", "Eingang-Private-Brain", null, PRIVATE_BRAIN_APP);
+    /** Eingang der Privaten Akte Pro (2026-11-30); entsteht erst bei der ersten Ablage. */
+    public static final Fach EINGANG_PRIVATE_AKTE = new Fach("eingang-private-akte", "Eingang-Private-Akte", null, PRIVATE_AKTE_APP);
     /** Profile für die Maske (Pseudonymisieren, Klaus 2026-11-14): gemeinsam für alle Pro-Apps; entsteht beim ersten Ablegen. */
     public static final Fach PROFILE = new Fach("profile", "Maske-Profile", null, null);
     public static final List<Fach> ALLE = Collections.unmodifiableList(Arrays.asList(PRIVATE_BRAIN, WORKFLOW_PDF, BOOKLEDGER, EINGANG_BOOKLEDGER, EINGANG_WORKFLOW_PDF,
-        PRIVATE_BRAIN_V3, FAMILIENAKTE, EINGANG_FAMILIENAKTE, EINGANG_PRIVATE_BRAIN, PROFILE));
+        PRIVATE_BRAIN_V3, FAMILIENAKTE, EINGANG_FAMILIENAKTE, EINGANG_PRIVATE_BRAIN, EINGANG_PRIVATE_AKTE, PROFILE));
 
     /** Kurzname im Format (Dateinamen, gebundene Daten). */
     public final String slug;

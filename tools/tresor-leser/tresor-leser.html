@@ -109,7 +109,7 @@ const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const APPS = ['private-brain', 'workflow-pdf-pro', 'bookledgerpro', 'private-brain-v3', 'familienakte'];
 const FAECHER = [['private-brain', 'Private Brain'], ['workflow-pdf-pro', 'Workflow PDF Pro'], ['bookledgerpro', 'BookLedgerPro'],
   ['eingang-bookledgerpro', 'Eingang-BookLedgerPro'], ['eingang-workflowpdf', 'Eingang-WorkflowPDF'], ['private-brain-v3', 'Private Brain V3'],
-  ['familienakte', 'Familienakte'], ['eingang-familienakte', 'Eingang-Familienakte'], ['eingang-private-brain', 'Eingang-Private-Brain']];
+  ['familienakte', 'Familienakte'], ['eingang-familienakte', 'Eingang-Familienakte'], ['eingang-private-brain', 'Eingang-Private-Brain'], ['eingang-private-akte', 'Eingang-Private-Akte']];
 const APP_NAME = { 'private-brain': 'Private Brain Pro', 'workflow-pdf-pro': 'Workflow PDF Pro', 'bookledgerpro': 'BookLedgerPro', 'private-brain-v3': 'Private Brain V3', 'familienakte': 'Familienakte Pro' };
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
 const aad = (id, art, teil) => FORMAT + '|' + id + '|' + art + '|' + teil;

@@ -22,6 +22,7 @@ public final class Uebergaben {
         if (Fach.PRIVATE_BRAIN_APP.equals(app)) return Fach.EINGANG_PRIVATE_BRAIN;
         if (Fach.WORKFLOW_PDF_APP.equals(app)) return Fach.EINGANG_WORKFLOW_PDF;
         if (Fach.BOOKLEDGER_APP.equals(app)) return Fach.EINGANG_BOOKLEDGER;
+        if (Fach.PRIVATE_AKTE_APP.equals(app)) return Fach.EINGANG_PRIVATE_AKTE;
         throw new IOException("TRESOR_UEBERGABE_ZIEL_UNBEKANNT");
     }
     private static void kennung(String id) throws IOException {
