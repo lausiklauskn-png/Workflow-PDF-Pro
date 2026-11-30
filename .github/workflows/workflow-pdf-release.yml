@@ -10,6 +10,11 @@ on:
         description: Vollständiger zuvor geprüfter main-Commit
         required: true
         type: string
+      veroeffentlichen:
+        description: "ja = GitHub-Release; nein = nur signierte APK als Lauf-Anhang (updatefähig, nichts veröffentlicht)"
+        type: choice
+        options: [ja, nein]
+        default: ja
 permissions:
   contents: read
   checks: read
@@ -147,7 +152,16 @@ jobs:
           path: work/acceptance/reinstall-diagnostics/
           if-no-files-found: warn
           retention-days: 14
+      - name: Signierte APK nur als Lauf-Anhang (nicht veröffentlicht)
+        if: inputs.veroeffentlichen == 'nein'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: signierte-apk-${{ inputs.tag }}
+          path: release-files/
+          if-no-files-found: error
+          retention-days: 30
       - name: Updatefolge prüfen und regulär bereitstellen
+        if: inputs.veroeffentlichen != 'nein'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}

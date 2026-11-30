@@ -29,12 +29,28 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ProUpdatesPlugin.class);
         registerPlugin(ProScanDirektPlugin.class);
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
+        registerPlugin(ModellAblagePlugin.class);
         super.onCreate(state);
         if(bridge==null){if(!runtimeNotice)showRuntimeNotice();return;}
         // Leitfaden § 1.8 (Klaus 2026-10-29, wie BookLedgerPro): die WebView übernimmt sonst Androids Systemschrift (textZoom) und startet
         // größer als die PWA. Die App startet bei 100 %; größer macht man sie mit „A··A“ im Kopf (nur die Schrift wächst).
         bridge.getWebView().getSettings().setTextZoom(100);
+        // Gemeinsame Ablage der Sprachmodelle (Nachtsitzung 01.12.2026): das Plugin „ModellAblage“ setzt in load() einen Abfänger für
+        // https://localhost/_modellablage/… (und COOP/COEP für die Hauptseite). Dieser Client ersetzt ihn nicht, sondern reicht das
+        // Laden an ihn weiter; die Link-Regel unten bleibt. Der Service Worker des Kerns holt dieselben Adressen über den
+        // ServiceWorkerClient – dort hängt derselbe Weg, sonst lieferte der lokale Server Capacitors die Seite statt der Modelldatei.
+        final BridgeWebViewClient ablage = bridge.getWebViewClient();
+        android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                android.net.Uri u = request.getUrl(); String p = u.getPath();
+                if (ablage != null && "localhost".equals(u.getHost()) && p != null && p.startsWith(ModellAblagePlugin.PFAD)) return ablage.shouldInterceptRequest(bridge.getWebView(), request);
+                return bridge.getLocalServer().shouldInterceptRequest(request);
+            }
+        });
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return ablage != null ? ablage.shouldInterceptRequest(view, request) : super.shouldInterceptRequest(view, request);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 android.net.Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme()) && "localhost".equals(uri.getHost()) && uri.getPort() == -1)
