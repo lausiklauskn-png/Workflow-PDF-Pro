@@ -1,0 +1,22 @@
+{
+  "_": "Sprachkern (Whisper, gemeinsame Ablage). Quelle: Küchen-Kern von Mein Rezeptbuch. Nie von Hand ändern, nur über tools/native/sprachkern-nachziehen.mjs.",
+  "quelle": "lausiklauskn-png/Mein-Rezeptbuch",
+  "pfad": "kern/oberflaeche/",
+  "commit": "43f935b646f90f2128732a4777f7a3790e5507c9",
+  "dateien": {
+    "sprache.mjs": "561e95125c8261e0c90d46e4a49f4b8d9bd84f31e90f9afcb99a433ecd0dac4b",
+    "spracherkennung.mjs": "627eac3bc620e659aad8f8574149d724b75080f5f62e69cf77f922f9abe3b3a4",
+    "modellablage.mjs": "42259d19bd0869999fa1bcd5691bafe0c0934aa5e4bc8663634afac24a085526"
+  },
+  "plugin": {
+    "quelle": "lausiklauskn-png/Mein-Mixarium",
+    "vorlage": "paket/android/ModellAblagePlugin.java.vorlage",
+    "commit": "76326c51eb15a399fcef3fbc56d195ddc83f270c",
+    "vorlageSha256": "f4c0ebc3378d11a2f65fc64d7084d7e8a5caac15eb2690e478f7c9611905c71b",
+    "ersetzt": {
+      "{appId}": "de.familyprojekt.workflowpdf.pro"
+    },
+    "datei": "android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ModellAblagePlugin.java",
+    "sha256": "ec995c18b0f386f87c52605ecefa6352793ea2397e9ff9d0d73109f8a099f3d2"
+  }
+}

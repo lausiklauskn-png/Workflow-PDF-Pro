@@ -7,8 +7,8 @@ android {
         applicationId "de.familyprojekt.workflowpdf.pro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 21
-        versionName "1.0.20"
+        versionCode 22
+        versionName "1.0.21"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -41,6 +41,8 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'com.google.mlkit:translate:17.0.3'
+    // Schreibkanal der gemeinsamen Modell-Ablage (WebMessageListener, Plugin ModellAblage)
+    implementation "androidx.webkit:webkit:${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"   // echtes org.json für UpdateRegelTest (Android-Stummel werfen in JVM-Proben)
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
