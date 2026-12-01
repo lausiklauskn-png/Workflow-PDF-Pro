@@ -1,0 +1,21 @@
+{
+ "version": "1.0.21",
+ "build": 22,
+ "source": {"android": "076ae4f1e1bc224778f4f9d5263aea3d6aee33b0", "windows": "bd642cfe70730e35001dc91f445be73dc50f13e5"},
+ "sourceNote": "Zwischen den Läufen kam #87 (Update-Fähnchen über family-projekt.de) auf main; der Windows-Release verlangt den main-Kopf. #87 ändert für Windows nur native-updates.js, das ohne DoUpdates beim GitHub-Weg bleibt.",
+ "pullRequest": [86],
+ "recordedUtc": "2026-12-01T07:45:00Z",
+ "freigabe": "Klaus 01.12.2026: „Ja, alle sechs veröffentlichen“.",
+ "inhalt": "Spracherkennung auf dem Gerät (Whisper) und gemeinsame Ablage der Modelle.",
+ "releases": [
+  {"tag": "v1.0.21", "run": 46592236197, "attempt": 2, "conclusion": "success",
+   "attempt1": "Emulator-Zeitüberschreitung (adb wait-for-broadcast-idle 45 s) in der Installationsprobe, Infrastruktur; Neustart der fehlgeschlagenen Jobs grün.",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.21.apk", "bytes": 83432796, "sha256": "dca740a6245c24424048b4d30a21facc9a2c2e21b9f1451cb76d2d655e43fd18", "versionCode": 22, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.21", "run": 46597664454, "conclusion": "success",
+   "firstDispatch": "Lauf 46597017267 abgewiesen (Commit 076ae4f nicht mehr main-Kopf).",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.21-Setup.exe", "bytes": 26536966, "sha256": "80ca71fa1aae2b8c0a67235dcbaf90c7d5081bc7125ba1a77f20b49eb8275879", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "updateFeed": "keiner: Android-Lauf auf 076ae4f ohne Feed-Schritt, Schlüssel für family-projekt.de leer (#87).",
+ "notChecked": ["Tablet, DeX und Windows-PC"],
+ "naechsteFreieFassung": "1.0.22"
+}
