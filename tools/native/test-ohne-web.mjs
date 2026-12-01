@@ -58,17 +58,20 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
     throw Error('Unknown bridge method '+method);
   }
   const vaultM=['state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','ordnerOeffnen','tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren'];
-  async function seite(app,lang='de',breite=1100){
+  async function seite(app,lang='de',breite=1100,srvArt=''){
     const page=await browser.newPage({viewport:{width:breite,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.exposeFunction('__vaultCall',call);
-    await page.addInitScript(([app,names,lang])=>{
+    await page.addInitScript(([app,names,lang,srvArt])=>{
       if(lang!=='de')localStorage.setItem('wfpdf_sprache_v1',JSON.stringify({lang}));
       if(!app)return;
       const wrap=list=>Object.fromEntries(list.map(m=>[m,async a=>{try{return await __vaultCall(m,a);}catch(e){throw{code:String(e?.message||e).match(/[A-Z][A-Z_]{3,}/)?.[0]||'UNKNOWN'};}}]));
       const files={};for(const m of ['begin','append','finish','abort','save','share','print','openLink'])files[m]=async()=>({});
       files.appInfo=async()=>({version:'1.0.6'});
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:files,WorkflowVault:wrap(names),WorkflowUpdates:wrap(['check','openDownload','install'])}};
-    },[app,vaultM,lang]);
+      // family-projekt.de (Klaus 01.12.2026): DoUpdates gestellt; 'leer' = kein Schlüssel im Manifest
+      window.__srv={fragen:0,installiert:0};
+      if(srvArt)window.Capacitor.Plugins.DoUpdates={async pruefen(){__srv.fragen++;if(srvArt==='leer')throw{code:'UPDATE_NICHT_EINGERICHTET'};return {neu:'1.0.70',installiert:'1.0.6'};},async installieren(){__srv.installiert++;return {};}};
+    },[app,vaultM,lang,srvArt]);
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(app=>window.__wfpdf&&window.PDFLib&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     return {page,errors};
@@ -194,6 +197,20 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       fx.installAntwort={erlaubnis:true};await page.click('#wppUpdateFahne');
       await page.waitForFunction(()=>/Apps installieren/.test(document.getElementById('wppUpdateMeldung')?.textContent||''));
       assert.deepEqual(errors,[]);await page.close();fx.installAntwort=null;
+    });
+    await t.test('Update-Fähnchen über family-projekt.de: mit Schlüssel DoUpdates, ohne Schlüssel GitHub',async()=>{
+      fx.updates={status:'current',version:'1.0.6',installiert:'1.0.6'};fx.fragen=0;fx.installiert=0;fx.installAntwort=null;
+      const a=await seite(true,'de',1100,'neu');
+      await a.page.waitForSelector('#wppUpdateFahne[data-update="1.0.70"]',{timeout:15000});
+      assert.equal(fx.fragen,0,'GitHub wird nicht gefragt');
+      await a.page.click('#wppUpdateFahne');await a.page.waitForFunction(()=>window.__srv.installiert===1);
+      assert.equal(fx.installiert,0,'installiert über DoUpdates, nicht über GitHub');
+      assert.deepEqual(a.errors,[]);await a.page.close();
+      fx.updates={status:'available',version:'1.0.7',installiert:'1.0.6',tag:'v1.0.7',apk:'Workflow-PDF-Pro-1.0.7.apk',groesse:1000};fx.fragen=0;
+      const b=await seite(true,'de',1100,'leer');
+      await b.page.waitForSelector('#wppUpdateFahne[data-update="1.0.7"]',{timeout:15000});
+      assert.equal(await b.page.evaluate(()=>window.__srv.fragen),1,'ohne Schlüssel einmal gefragt, dann GitHub');
+      assert.deepEqual(b.errors,[]);await b.page.close();
     });
     await t.test('Versionsnummer bei aktueller Fassung: kurze Meldung, keine Einstellungen, kein Laden',async()=>{
       fx.updates={status:'current',version:'1.0.6',installiert:'1.0.6'};fx.fragen=0;fx.installiert=0;fx.laden=0;
