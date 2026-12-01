@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ProSpeechPlugin.class);
         registerPlugin(ProTranslatePlugin.class);
         registerPlugin(ProUpdatesPlugin.class);
+        registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);   // family-projekt.de (Klaus 01.12.2026)
         registerPlugin(ProScanDirektPlugin.class);
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
         registerPlugin(ModellAblagePlugin.class);

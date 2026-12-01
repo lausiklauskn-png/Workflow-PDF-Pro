@@ -12,7 +12,21 @@
 (() => {
   'use strict';
   if(!window.Capacitor?.isNativePlatform?.())return;
-  const api=Capacitor.Plugins?.WorkflowUpdates;if(typeof api?.check!=='function')return;
+  const gh=Capacitor.Plugins?.WorkflowUpdates;if(typeof gh?.check!=='function')return;
+  // Weg über family-projekt.de (Klaus 01.12.2026, Muster Private Akte): DoUpdates aus dem Datei-Organizer fragt
+  // family-projekt.de/updates/workflow-pdf-pro/ und prüft Unterschrift, Größe, SHA-256, Paket, Zertifikat, versionCode. Solange im Manifest
+  // kein öffentlicher Schlüssel steht (UPDATE_NICHT_EINGERICHTET), bleibt der GitHub-Weg. Im Rahmen einer anderen App nie DoUpdates.
+  const srv=window.top===window?Capacitor.Plugins?.DoUpdates:null;let sw=!!srv;
+  const api={
+    async check(){
+      if(sw){try{const r=await srv.pruefen();return r?.neu?{status:'available',version:r.neu,installiert:r.installiert,apk:true}:{status:'current',version:r?.installiert,installiert:r?.installiert};}
+        catch(e){if(String(e?.code||e?.message||e)==='UPDATE_NICHT_EINGERICHTET')sw=false;else throw e;}}
+      return gh.check();
+    },
+    openDownload:(...a)=>gh.openDownload(...a),
+    async install(){if(sw)return srv.installieren();if(typeof gh.install!=='function')return gh.openDownload();return gh.install();},
+    addListener:(n,f)=>(sw?srv:gh).addListener?.(n,f)
+  };
   const words={
     check:['Auf Updates prüfen','Check for updates','Проверить обновления','البحث عن تحديثات'],
     hint:['Prüft die öffentlichen Veröffentlichungen auf GitHub. Dabei wird eine Verbindung zu GitHub aufgebaut; Dokumente gehen nicht mit.','Checks the public releases on GitHub. This connects to GitHub; documents are not sent.','Проверяет публичные выпуски на GitHub. Устанавливается соединение с GitHub; документы не передаются.','يتحقق من الإصدارات العامة على GitHub. يتصل بـ GitHub؛ لا تُرسل المستندات.'],

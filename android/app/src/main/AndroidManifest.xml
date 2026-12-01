@@ -66,6 +66,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Update-Fähnchen über family-projekt.de (Klaus 01.12.2026, DoUpdates aus dem Datei-Organizer). Ohne Schlüssel: nicht eingerichtet,
+             dann gilt weiter der GitHub-Weg (WorkflowUpdates). Den öffentlichen Schlüssel trägt Klaus ein. -->
+        <meta-data android:name="de.familyprojekt.update.basis" android:value="https://family-projekt.de/updates/workflow-pdf-pro/" />
+        <meta-data android:name="de.familyprojekt.update.schluessel" android:value="" />
+        <meta-data android:name="de.familyprojekt.update.app" android:value="workflow-pdf-pro" />
+        <meta-data android:name="de.familyprojekt.update.datei" android:value="Workflow-PDF-Pro" />
     </application>
 
     <!-- Permissions -->

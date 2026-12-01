@@ -169,3 +169,36 @@ jobs:
         run: |
           set -euo pipefail
           node tools/signing/publish-release.mjs "$RELEASE_TAG" "$GITHUB_SHA" release-files
+      - name: Update-Server (Fähnchen) – Feed bauen, unterschreiben, prüfen, hochladen, von außen prüfen
+        # Klaus 01.12.2026: nur beim Veröffentlichen; ohne öffentlichen Schlüssel im Manifest übersprungen (dann bleibt der GitHub-Weg).
+        if: inputs.veroeffentlichen != 'nein'
+        env:
+          SIGNIERSCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
+          HOCHLADESCHLUESSEL: ${{ secrets.UPDATE_UPLOAD_KEY }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUB=$(grep -o 'de.familyprojekt.update.schluessel" android:value="[^"]*"' android/app/src/main/AndroidManifest.xml | cut -d'"' -f3)
+          if [ -z "$PUB" ]; then echo "::warning::Update-Fähnchen über family-projekt.de nicht eingerichtet (kein Schlüssel im Manifest) – übersprungen"; exit 0; fi
+          test -n "$SIGNIERSCHLUESSEL" || { echo "::error::Geheimnis UPDATE_SIGNING_KEY fehlt (Umgebung android-production)"; exit 1; }
+          test -n "$HOCHLADESCHLUESSEL" || { echo "::error::Geheimnis UPDATE_UPLOAD_KEY fehlt (Umgebung android-production)"; exit 1; }
+          v="${RELEASE_TAG#v}"
+          mkdir -p hoch && cp "release-files/Workflow-PDF-Pro-$v.apk" hoch/
+          node tools/native/update-feed-android.mjs "hoch/Workflow-PDF-Pro-$v.apk" hoch/aktuell-android.json
+          umask 077; printf '%s\n' "$SIGNIERSCHLUESSEL" > "$RUNNER_TEMP/sig.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/sig.pem" -in hoch/aktuell-android.json -out "$RUNNER_TEMP/sig.bin"
+          base64 -w0 "$RUNNER_TEMP/sig.bin" > hoch/aktuell-android.json.sig; echo >> hoch/aktuell-android.json.sig
+          rm -f "$RUNNER_TEMP/sig.pem"
+          { echo '-----BEGIN PUBLIC KEY-----'; echo "$PUB"; echo '-----END PUBLIC KEY-----'; } > "$RUNNER_TEMP/pub.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/pub.pem" -in hoch/aktuell-android.json -sigfile "$RUNNER_TEMP/sig.bin"
+          mkdir -p ~/.ssh; printf '%s\n' "$HOCHLADESCHLUESSEL" > ~/.ssh/upload
+          echo '167.233.204.72 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhzSmN0kY2Vk2oem2u6dH8rq04A8UXVZyay2WWRjOmR' > ~/.ssh/known_hosts
+          rsync -rt --delete-after --delay-updates --include='aktuell-android.json' --include='aktuell-android.json.sig' --include='Workflow-PDF-Pro-*.apk' --exclude='*' \
+            -e "ssh -i ~/.ssh/upload -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" hoch/ root@167.233.204.72:workflow-pdf-pro/
+          rm -f ~/.ssh/upload
+          B=https://family-projekt.de/updates/workflow-pdf-pro
+          curl -fsS "$B/aktuell-android.json" | cmp - hoch/aktuell-android.json
+          curl -fsS "$B/aktuell-android.json.sig" | cmp - hoch/aktuell-android.json.sig
+          curl -fsS "$B/Workflow-PDF-Pro-$v.apk" | sha256sum | grep -q "$(sha256sum "hoch/Workflow-PDF-Pro-$v.apk" | cut -d' ' -f1)"
+          echo "Auch auf dem Update-Server: $B/Workflow-PDF-Pro-$v.apk"
