@@ -35,4 +35,4 @@ Methoden, dort weiter „Speichern unter“). Auto-Backup einmal am Tag ist nich
 
 ## Nachweise
 
-Siehe PR-Beschreibung (Probe, Gegenprobe, CI).
+`test-arbeitsplatz.mjs` 7/7 (mit JVM `SicherungsOrtTest` 6/6) · Gegenprobe 17 gefangen, 0 durchgerutscht · `test:native-web` 119/0 · CI: PR #90.
