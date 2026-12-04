@@ -1,0 +1,18 @@
+{
+ "version": "1.0.22",
+ "build": 23,
+ "source": {"android": "d6a2a2eab82f3da49ba79da630cb3437d8c6598d", "windows": "d6a2a2eab82f3da49ba79da630cb3437d8c6598d"},
+ "pullRequest": [90, 91],
+ "recordedUtc": "2026-12-04T07:45:00Z",
+ "freigabe": "Klaus 04.12.2026: „Wenn fertig, hast du die Genehmigung für die Freigabe.“ · „Mein Ja hast du dafür.“",
+ "inhalt": "Ein Arbeitsplatz, zwei Fragen: fester Tresor-Name Family_Projekt_de, „In den Tresor umziehen“, Sicherung nur mit Speicherwahl in „Workflow PDF Pro Backup“, Freigaben nur geprüft zurück.",
+ "releases": [
+  {"tag": "v1.0.22", "run": 47284976748, "attempt": 2, "conclusion": "success",
+   "attempt1": "Gradle: Maven Central 429 Too Many Requests (Download), einmal neu gestartet, grün.",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.22.apk", "bytes": 83469660, "sha256": "cea81d9f135c7eeee1da3078255cbe757b5381d830a24a74399dac8c7afd979d", "versionCode": 23, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.22", "run": 47284980538, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.22-Setup.exe", "bytes": 26537421, "sha256": "904baead82d5e3e004d1d302d72b93c4b6490d7786c6e9cb1c3986340b13b9e0", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "notChecked": ["Tablet, DeX und Windows-PC", "echter USB-Speicher für die Sicherung"],
+ "naechsteFreieFassung": "1.0.23"
+}
