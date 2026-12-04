@@ -352,3 +352,43 @@ gelten für alle Pro-Apps. Dafür gibt es ein **gemeinsames Fach** – ohne Besi
 - „Überall suchen“ (`native/pro-ueberall.js`) kennt das Fach nicht und durchsucht es nie.
 - Probe `profileGemeinsamJeAppNeuesteGiltNichtsGeloescht` (zwei Apps, neueste gilt, alte Datei bleibt, kein Klartext im Ordner,
   beschädigte Datei), Gegenprobe vier Fälle (`NUR_FALL=Profil`).
+
+## Ein Arbeitsplatz, zwei Fragen (Klaus 2026-12-03)
+
+Plan: Privat-Brain-Pro `docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md`. **Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen
+Datenträger. Von Gerät zu Gerät über das Backup.** Der Nutzer wählt nur den **Speicher**, nie einen Ordner.
+
+- **„Wo arbeitest du?“** – „Tresor einrichten – nur Speicher wählen …“ legt den Pro-Tresor jetzt mit dem **festen Namen
+  `Family_Projekt_de`** an (`ProVaultPlugin.HAUPTORDNER`), ohne Namensfrage. Nur wenn ein Ordner dieses Namens schon mit fremdem
+  Inhalt dort liegt, fragt die App nach einem anderen Namen. Erkannt wird ein Tresor weiter **am Inhalt** (`tresorordner.json`), also
+  auch ältere unter anderem Namen. Darin der eigene Unterordner „Workflow PDF Pro“ (unverändert). Das Paket `de.familyprojekt.tresor`
+  ist **unverändert** (sein `Hauptordner.VORSCHLAG` heißt weiter „Family-Projekt“; siehe Abschlussbrief).
+- **Ablage außerhalb des Tresors:** im Abschnitt „Tresor (alle Pro-Apps)“ ein ruhiger Hinweis („Deine Ablage liegt noch außerhalb des
+  Pro-Tresors.“, Zustand `aussen`, keine rote Leiste) mit **„In den Tresor umziehen …“** (`WorkflowVault.tresorUmziehen`): ohne neue
+  Ordnerwahl legt die App im gemerkten Tresor ihren Unterordner an (ein Passwort-Fenster, erst prüfen, dann schreiben), danach die
+  vorhandene Übernahme (`confirmMove` → `WFPVaultMigration.transfer`: schreiben, nachlesen, Prüfsumme vergleichen, **erst dann
+  umstellen**). Die alte Ablage bleibt unverändert und gemerkt, bis der Nutzer sie löscht. Ohne gemerkten Tresor: „In den Tresor
+  umziehen – nur Speicher wählen …“ (über `tresorEinrichten`); der alte Weg „In den Tresorordner einziehen …“ bleibt daneben.
+- **„Wohin sicherst du?“** – Bibliothek sichern (Kern-Dialog, Adapter `native/native-sicherung.js`): Zeile „Wohin sicherst du?“ mit
+  einem Knopf je eingestecktem Speicher (Gerät, SD-Karte, USB-SSD …; `WorkflowVault.volumes`), Erklärung hinter ⓘ. Die App legt im
+  gewählten Speicher den festen Ordner **„Workflow PDF Pro Backup“** an (`SicherungsOrt`, `WorkflowFiles.sicherungsOrtWaehlen`) und
+  legt jede Sicherung dort ab (`sicherungSpeichern`): nie überschrieben („… (2).wfps“), nach dem Schreiben nachgelesen und per SHA-256
+  verglichen. Der Pro-Tresor selbst wird als Sicherungsort abgewiesen (`SICHERUNG_IM_TRESOR`); liegt die Sicherung auf demselben
+  Datenträger wie Tresor oder Ablage, steht ein ruhiger Hinweis da. Ohne gewählten Speicher fragt „Sicherung erstellen“ zuerst danach.
+  „Speichern unter“ bleibt nur dort, wo die Brücke den Sicherungsort nicht kennt (Windows).
+- **Einlesen ohne Doppelungen:** das Zurückholen ergänzt nur; gleiche Kennung = derselbe Eintrag (Dokumente und Ordner tragen die
+  beim Anlegen vergebene Kennung, `WFP.Sicherung.zusammenfuehren` des Kerns; Probe `test-sicherung.mjs` „Zweites Mal: nichts doppelt“).
+- **Freigaben (Befund Private Brain Pro 1.0.67):** eine Android-Ordnerfreigabe gilt für den Ordner, nicht für den Teil der App. Hier
+  gibt nur noch `Freigaben.zurueckgeben` eine Freigabe zurück, und nur, wenn weder eine Ablage (auch ältere Orte), der Pro-Tresor, der
+  Sicherungsort noch die Modellablage dieselbe Adresse benutzt. Gefährlich war das hier vorher nicht (es gab keinen eigenen Rückgabeweg),
+  aber mit „nur den Speicher wählen“ halten Tresor und Sicherung leicht dieselbe SD-Wurzel. **Gefunden:** das byte-gleich gepinnte
+  `ModellAblagePlugin` (Vorlage Mein Mixarium) gibt bei neuer Wahl die alte Freigabe ohne Prüfung zurück. Nicht geändert (Pin); statt
+  dessen legt `WorkflowVault.modellwahlVorher` deren Adresse vor der Wahl beiseite, wenn ein anderer Teil sie braucht, und
+  `modellwahlNachher` stellt sie nach Abbruch wieder her (auch beim nächsten Start). Das Paket `de.familyprojekt.tresor` gibt keine
+  Freigabe zurück – nichts nachzuziehen.
+
+Proben (Behälter, kein Gerät): `tools/native/test-arbeitsplatz.mjs` 7 grün (A Quelltext, B JVM `SicherungsOrtTest` 6 – lokal mit
+`TRESOR_JARS`/`ANDROID_ALL_JAR`, in der CI über Gradle –, C App mit gestellter Brücke in 390 px) · Gegenprobe
+`tools/native/gegenprobe-arbeitsplatz.mjs`. Die Android-Klassen wurden lokal gegen Android 14 (Robolectric android-all) mit kleinen
+Capacitor-/AndroidX-Hüllen übersetzt; Gradle nur in der CI. ⚠ Nicht am Gerät, kein echter USB-Speicher, Windows ohne Sicherungsort
+und ohne Umzug (benannte Lücke).

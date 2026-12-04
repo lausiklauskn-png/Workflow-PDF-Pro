@@ -51,6 +51,11 @@ final class ProTresorordner {
         String w = prefs().getString("wurzel", null);
         return w != null ? w : android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(b));
     }
+    /** Freigabe und Hauptordner des gemerkten Tresors ({Adresse der Freigabe, Dokumentkennung, Name}); null ohne. */
+    String[] ort() {
+        String b = prefs().getString("baum", null); if (b == null) return null;
+        return new String[] {b, wurzel(), prefs().getString("name", "")};
+    }
     String pfad() {
         String b = prefs().getString("baum", null); if (b == null) return "";
         try { String id = wurzel(); return id.contains(":") ? id.substring(id.indexOf(':') + 1) : id; }

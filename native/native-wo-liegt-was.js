@@ -8,16 +8,17 @@
   const DE={
     titel:'Wo liegt was?',
     punkte:[
-      'Der gemeinsame Tresor aller Pro-Apps ist ein Hauptordner (Vorschlag „Family-Projekt“), erkennbar an der Datei „tresorordner.json“. Zum Einrichten wählst du in jeder App nur den Speicher (SD-Karte oder Gerätespeicher) – die App findet den Hauptordner selbst oder legt ihn an.',
+      'Ein Gerät, ein Arbeitsplatz: Der gemeinsame Tresor aller Pro-Apps ist der Hauptordner „Family_Projekt_de“, erkennbar an der Datei „tresorordner.json“ (so findet die App auch ältere unter anderem Namen). Du wählst in jeder App nur den Speicher (SD-Karte oder Gerätespeicher) – die App findet den Hauptordner selbst oder legt ihn an.',
       'Nie den Unterordner „Tresorordner“ wählen und nie einen App-Ordner darin.',
       'Darin legt jede App ihren eigenen Ordner an: Workflow PDF Pro · Private Brain · BookLedgerPro · Familienakte.',
       'Die Ordner „Eingang-…“ sind Briefkästen: Andere Apps legen dort etwas für diese App ab.',
       'Die Dateien heißen nur nach Nummern und sind verschlüsselt. Den echten Namen zeigt die App. Ohne App lassen sie sich nicht öffnen.',
       'Offene Dateien (PDF, .json, .txt) gehören nicht in den Tresor-Ordner. Ersatzschlüssel ausdrucken oder getrennt aufbewahren.',
-      'Ein Passwort gilt für alle Pro-Apps.'
+      'Ein Passwort gilt für alle Pro-Apps.',
+      'Jede Kopie auf einem anderen Datenträger: Gesichert wird nur auf SSD, Festplatte oder eine andere Karte – du wählst nur den Speicher, die App legt dort ihren Ordner „Workflow PDF Pro Backup“ an. Von Gerät zu Gerät über die Sicherung; Zurückholen ergänzt nur, nichts kommt doppelt.'
     ],
     dieseApp:'Diese App: Ordner „Workflow PDF Pro“ · Eingang: „Eingang-WorkflowPDF“',
-    weg:'Verbinden: Einstellungen (Zahnrad) › „Tresor & Ablage“ › Abschnitt „Tresor (alle Pro-Apps)“ › „In den Tresorordner einziehen …“ (später „Anderen Tresorordner wählen …“). Bei der Ablage („Ordner wählen / vorhandenen Tresor öffnen …“) darfst du den Hauptablageordner oder den Ordner „Workflow PDF Pro“ darin wählen – beides öffnet dieselbe Ablage.',
+    weg:'Verbinden: Einstellungen (Zahnrad) › „Tresor & Ablage“ › Abschnitt „Tresor (alle Pro-Apps)“ › „In den Tresor umziehen …“ (kopiert, prüft, stellt erst dann um; der alte Ordner bleibt) oder „In den Tresorordner einziehen …“ (später „Anderen Tresorordner wählen …“). Bei der Ablage („Ordner wählen / vorhandenen Tresor öffnen …“) darfst du den Hauptablageordner oder den Ordner „Workflow PDF Pro“ darin wählen – beides öffnet dieselbe Ablage.',
     original:'Mit echtem Namen speichern: in der Bibliothek beim Dokument 📤 (Teilen) – oder für einen ganzen Ordner „📤 Ordner ausgeben“ › „Original, unverändert“ › „Als ZIP-Datei“. Als Ziel z. B. „Downloads“ wählen, nicht den Tresor. Die Liste mit den echten Namen ist die Bibliothek selbst.',
     knopf:'Wo liegt was?',schliessen:'Schließen',
     // Meldungen zur Ordnerwahl (Codes aus ProVaultPlugin / OrdnerWahl.java)
@@ -38,16 +39,17 @@
   const EN={
     titel:'Where is what?',
     punkte:[
-      'The shared vault of all Pro apps is the folder that contains the file “tresorordner.json” (for Klaus: SD card › Privat Brain Pro Hauptablageordner). You choose this folder once in each app.',
+      'One device, one workplace: the shared vault of all Pro apps is the main folder “Family_Projekt_de” (older ones with another name are recognised by the file “tresorordner.json”). In each app you only choose the storage (SD card or device storage) – the app finds or creates the main folder.',
       'Never choose the subfolder “Tresorordner” and never an app folder inside it.',
       'Inside it, each app creates its own folder: Workflow PDF Pro · Private Brain · BookLedgerPro · Familienakte.',
       'The “Eingang-…” folders are mailboxes: other apps put something there for this app.',
       'The files are only numbered and encrypted. The app shows the real name. Without the app they cannot be opened.',
       'Open files (PDF, .json, .txt) do not belong in the vault folder. Print the recovery keys or keep them separately.',
-      'One password applies to all Pro apps.'
+      'One password applies to all Pro apps.',
+      'Every copy on a different drive: backups go only to an SSD, hard drive or another card – you only choose the storage, the app creates its folder “Workflow PDF Pro Backup” there. Device to device via the backup; restoring only adds, nothing is duplicated.'
     ],
     dieseApp:'This app: folder “Workflow PDF Pro” · inbox: “Eingang-WorkflowPDF”',
-    weg:'Connect: Settings (gear) › “Vault & storage” › section “Vault (all Pro apps)” › “Move into the shared vault folder …” (later “Choose another shared vault folder …”). For the storage (“Choose folder / open existing vault …”) you may choose the main folder or the “Workflow PDF Pro” folder inside it – both open the same storage.',
+    weg:'Connect: Settings (gear) › “Vault & storage” › section “Vault (all Pro apps)” › “Move into the vault …” (copies, checks, only then switches; the old folder stays) or “Move into the shared vault folder …” (later “Choose another shared vault folder …”). For the storage (“Choose folder / open existing vault …”) you may choose the main folder or the “Workflow PDF Pro” folder inside it – both open the same storage.',
     original:'Save with the real name: in the library, 📤 (Share) on the document – or for a whole folder “📤 Ordner ausgeben” › “Original, unverändert” › ZIP. Choose e.g. “Downloads” as the destination, not the vault. The list with the real names is the library itself.',
     knopf:'Where is what?',schliessen:'Close',
     VAULT_ORDNER_VERWALTUNG:'This is the “Tresorordner” folder – it only holds administration files. Choose the folder above it that contains “tresorordner.json”. Nothing was created.',

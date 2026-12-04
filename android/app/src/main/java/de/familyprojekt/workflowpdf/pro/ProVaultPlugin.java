@@ -25,7 +25,7 @@ public final class ProVaultPlugin extends Plugin {
     private final AtomicBoolean choosing=new AtomicBoolean();
     private VaultLocations locations;
     private ProTresorordner tresor;
-    @Override public void load(){worker.execute(()->{locations=new VaultLocations(getContext());tresor=new ProTresorordner(getContext());});}
+    @Override public void load(){worker.execute(()->{locations=new VaultLocations(getContext());tresor=new ProTresorordner(getContext());Freigaben.modellwahlNachher(getContext());});}
     private DocumentVault vault(PluginCall call)throws Exception{return locations.get(call.getString("location"));}
     private interface Work{JSONObject run()throws Exception;}
     private static String code(Exception error){
@@ -481,6 +481,36 @@ public final class ProVaultPlugin extends Plugin {
         {"Gefunden: ","Found: ","Найдено: ","تم العثور على: "},
         {"Neu: ","New: ","Новое: ","جديد: "}
     };
+    /** Fester Name des gemeinsamen Pro-Tresors (Plan „Ein Arbeitsplatz, zwei Fragen“, Klaus 2026-12-03). Am Inhalt erkannt wird er weiter
+        unter jedem Namen (Hauptordner.suchen); nur beim Anlegen gilt dieser Name. */
+    static final String HAUPTORDNER="Family_Projekt_de";
+    /**
+     * „In den Tresor umziehen“ (Klaus 2026-12-03): liegt die Ablage außerhalb des gemerkten Pro-Tresors, legt die App ohne neue
+     * Ordnerwahl darin ihren eigenen Unterordner „Workflow PDF Pro“ an (ein Passwort-Fenster wie beim Einrichten). Kopieren und Prüfen
+     * macht danach die vorhandene Übernahme (native-vault.js confirmMove → WFPVaultMigration.transfer: schreiben, nachlesen, Prüfsumme,
+     * erst dann umstellen). Die alte Ablage bleibt unverändert liegen und gemerkt, bis der Nutzer sie selbst löscht.
+     */
+    @PluginMethod public void tresorUmziehen(PluginCall call){
+        if(worker.closed()){call.reject("NATIVE_ACTIVITY_CLOSED");return;}
+        if(!choosing.compareAndSet(false,true)){call.reject("VAULT_BUSY","VAULT_BUSY");return;}
+        worker.submit(call,()->{
+            try{
+                String[] ort=tresor.ort();if(ort==null)throw new java.io.IOException("TRESOR_UMZUG_KEIN_TRESOR");
+                locations.ensureIdle();
+                Uri tree=Uri.parse(ort[0]);
+                de.familyprojekt.tresor.SafAblage s=new de.familyprojekt.tresor.SafAblage(getContext().getContentResolver(),tree,ort[1]);
+                if(!de.familyprojekt.tresor.TresorOrdner.vorhanden(s))throw new java.io.IOException("TRESOR_UMZUG_KEIN_TRESOR");
+                de.familyprojekt.tresor.Hauptordner.Ergebnis e=de.familyprojekt.tresor.Hauptordner.suchen(s,ort[2]);
+                if(!e.gefunden())throw new java.io.IOException("TRESOR_UMZUG_KEIN_TRESOR");
+                call.getData().put("zeige",ort[2].isEmpty()?pfadName(ort[1]):ort[2]);
+                einrichtenPruefen(call,tree,s,e,null);
+            }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}
+        });
+    }
+    private static String pfadName(String kennung){String n=kennung==null?"":kennung;if(n.contains(":"))n=n.substring(n.indexOf(':')+1);if(n.contains("/"))n=n.substring(n.lastIndexOf('/')+1);return n;}
+    /** Vor und nach der Wahl der Modellablage (native-sprache.mjs): schützt eine Freigabe, die Ablage, Tresor oder Sicherung brauchen. */
+    @PluginMethod public void modellwahlVorher(PluginCall call){work(call,()->new JSONObject().put("geschuetzt",Freigaben.modellwahlVorher(getContext())));}
+    @PluginMethod public void modellwahlNachher(PluginCall call){work(call,()->{Freigaben.modellwahlNachher(getContext());return new JSONObject().put("fertig",true);});}
     @PluginMethod public void tresorEinrichten(PluginCall call){
         if(worker.closed()){call.reject("NATIVE_ACTIVITY_CLOSED");return;}
         if(!choosing.compareAndSet(false,true)){call.reject("VAULT_BUSY","VAULT_BUSY");return;}
@@ -507,7 +537,12 @@ public final class ProVaultPlugin extends Plugin {
                 de.familyprojekt.tresor.SafAblage s=new de.familyprojekt.tresor.SafAblage(getContext().getContentResolver(),tree);
                 de.familyprojekt.tresor.Hauptordner.Ergebnis e=de.familyprojekt.tresor.Hauptordner.suchen(s,ordnerName(tree));
                 if(!e.gefunden()&&!e.anlegen())throw new java.io.IOException("TRESOR_ORDNER_"+e.art);
-                if(de.familyprojekt.tresor.Hauptordner.ANLEGEN_DARIN.equals(e.art))getActivity().runOnUiThread(()->einrichtenName(call,tree,s,e,null));
+                // Ein Arbeitsplatz (Klaus 2026-12-03): der Nutzer wählt nur den Speicher; der Hauptordner heißt fest „Family_Projekt_de“.
+                // Nur wenn dieser Name schon mit fremdem Inhalt belegt ist, fragt die App nach einem anderen Namen.
+                if(de.familyprojekt.tresor.Hauptordner.ANLEGEN_DARIN.equals(e.art)){
+                    if(!s.gibtEs(HAUPTORDNER)||s.istOrdner(HAUPTORDNER)&&s.liste(HAUPTORDNER).isEmpty())einrichtenPruefen(call,tree,s,e,HAUPTORDNER);
+                    else getActivity().runOnUiThread(()->einrichtenName(call,tree,s,e,"TRESOR_NAME_BELEGT"));
+                }
                 else einrichtenPruefen(call,tree,s,e,null);
             }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}
         });
@@ -520,7 +555,7 @@ public final class ProVaultPlugin extends Plugin {
         LinearLayout box=new LinearLayout(getContext());box.setOrientation(LinearLayout.VERTICAL);int pad=(int)(20*getContext().getResources().getDisplayMetrics().density);box.setPadding(pad,pad,pad,pad);
         if(lang==3)box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView help=new TextView(getContext());help.setText(E_WORDS[3][lang]);box.addView(help);
-        EditText feld=new EditText(getContext());feld.setSingleLine(true);feld.setText(de.familyprojekt.tresor.Hauptordner.VORSCHLAG);feld.selectAll();box.addView(feld);
+        EditText feld=new EditText(getContext());feld.setSingleLine(true);feld.setText(fehler!=null?"":HAUPTORDNER);feld.selectAll();box.addView(feld);
         TextView status=new TextView(getContext());if(fehler!=null)status.setText(E_WORDS[4][lang]);box.addView(status);
         AlertDialog dialog=new AlertDialog.Builder(getActivity()).setTitle(E_WORDS[2][lang]).setView(box)
             .setNegativeButton(WORDS[6][lang],(d,w)->{choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));})
@@ -541,7 +576,9 @@ public final class ProVaultPlugin extends Plugin {
         String pfad=e.gefunden()?e.pfad:"";
         boolean ablageDa=tresorDa&&s.gibtEs((pfad.isEmpty()?"":pfad+"/")+TresorEinzug.KOPF_PFAD);
         String zeige=e.gefunden()?(pfad.isEmpty()?ordnerName(tree):pfad):name!=null?name:ordnerName(tree);
-        getActivity().runOnUiThread(()->einrichtenPasswort(call,tree,s,e,name,tresorDa,ablageDa,zeige));
+        if(call.getString("zeige")!=null)zeige=call.getString("zeige");
+        final String anzeige=zeige;
+        getActivity().runOnUiThread(()->einrichtenPasswort(call,tree,s,e,name,tresorDa,ablageDa,anzeige));
     }
     private void einrichtenPasswort(PluginCall call,Uri tree,de.familyprojekt.tresor.SafAblage s,de.familyprojekt.tresor.Hauptordner.Ergebnis e,String name,boolean tresorDa,boolean ablageDa,String zeige){
         if(worker.closed()||getActivity().isFinishing()||getActivity().isDestroyed()){choosing.set(false);call.reject("NATIVE_ACTIVITY_CLOSED");return;}

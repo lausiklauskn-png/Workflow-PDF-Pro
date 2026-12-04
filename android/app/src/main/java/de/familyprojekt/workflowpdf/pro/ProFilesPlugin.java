@@ -150,6 +150,90 @@ public final class ProFilesPlugin extends Plugin {
                 }
                 if (!MessageDigest.isEqual(hash(new FileInputStream(t.file)), hash(getContext().getContentResolver().openInputStream(uri)))) throw new IOException();
     }
+    /* ---------- „Wohin sicherst du?“ (Klaus 2026-12-03): nur den Speicher wählen, fester Backup-Ordner ---------- */
+    private android.content.SharedPreferences sicherungPrefs() { return getContext().getSharedPreferences(SicherungsOrt.PREFS, android.content.Context.MODE_PRIVATE); }
+    private static String sicherungFehler(Exception error) {
+        String m = error.getMessage();
+        if (m != null && m.matches("(SICHERUNG|TRESOR)_[A-Z_]+")) return m;
+        return error instanceof SecurityException || error instanceof FileNotFoundException ? "SICHERUNG_ORT_NICHT_ERREICHBAR" : "FILE_OPERATION_FAILED";
+    }
+    private interface Arbeit { JSObject run() throws Exception; }
+    private void sicherungArbeit(PluginCall call, Arbeit fn) {
+        worker.submit(call, () -> { try { call.resolve(fn.run()); } catch (Exception error) { String c = sicherungFehler(error); call.reject(c, c); } });
+    }
+    /** Dokumentkennungen der Arbeitsplätze dieser App (Tresor, Ablagen) – nur um den Datenträger zu vergleichen. */
+    private List<String> arbeitsplaetze() {
+        List<String> aus = new ArrayList<>();
+        android.content.Context c = getContext();
+        String t = c.getSharedPreferences("workflow-tresorordner-v1", 0).getString("baum", null);
+        if (t != null) aus.add(t);
+        android.content.SharedPreferences orte = c.getSharedPreferences(Freigaben.ORTE, 0);
+        String primaer = orte.getString("primary", null);
+        if (primaer != null) { String a = c.getSharedPreferences(Freigaben.ORTE + "-" + primaer, 0).getString("tree", null); if (a != null) aus.add(a); }
+        return aus;
+    }
+    private static String baumKennung(String uri) {
+        try { return android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(uri)); } catch (Exception keine) { return ""; }
+    }
+    private JSObject sicherungZustand() {
+        android.content.SharedPreferences p = sicherungPrefs();
+        String baum = p.getString("baum", null);
+        JSObject o = new JSObject().put("gewaehlt", baum != null).put("ordnerName", SicherungsOrt.ORDNER);
+        if (baum == null) return o;
+        String kennung = baumKennung(baum), ordner = p.getString("ordner", SicherungsOrt.ORDNER), ort = p.getString("ort", "");
+        boolean gleich = false;
+        for (String a : arbeitsplaetze()) gleich |= SicherungsOrt.gleicherDatentraeger(kennung, baumKennung(a));
+        boolean frei = false;
+        for (android.content.UriPermission u : getContext().getContentResolver().getPersistedUriPermissions()) frei |= u.getUri().toString().equals(baum) && u.isWritePermission();
+        o.put("speicher", "primary".equals(SicherungsOrt.datentraeger(kennung)) ? "geraet" : "extern");
+        o.put("pfad", ort + (ordner.isEmpty() ? "" : "/" + ordner)).put("gleicherDatentraeger", gleich).put("erreichbar", frei);
+        return o;
+    }
+    @PluginMethod public void sicherungsOrt(PluginCall call) { sicherungArbeit(call, this::sicherungZustand); }
+    @PluginMethod public void sicherungsOrtWaehlen(PluginCall call) {
+        Intent intent = null; String selected = call.getString("volume", "");
+        if (android.os.Build.VERSION.SDK_INT >= 29 && !selected.isEmpty()) {
+            android.os.storage.StorageManager storage = (android.os.storage.StorageManager) getContext().getSystemService(android.content.Context.STORAGE_SERVICE);
+            if (storage != null) for (android.os.storage.StorageVolume v : storage.getStorageVolumes()) if (selected.equals(v.isPrimary() ? "primary" : String.valueOf(v.getUuid()))) intent = v.createOpenDocumentTreeIntent();
+        }
+        if (intent == null) intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try { startActivityForResult(call, intent, "sicherungsOrtGewaehlt"); }
+        catch (Exception error) { call.reject("FILE_PICKER_UNAVAILABLE", "FILE_PICKER_UNAVAILABLE"); }
+    }
+    @ActivityCallback private void sicherungsOrtGewaehlt(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) { call.resolve(new JSObject().put("abgebrochen", true)); return; }
+        Uri tree = data.getData(); int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        sicherungArbeit(call, () -> {
+            if (!"content".equals(tree.getScheme()) || (data.getFlags() & flags) != flags) throw new SecurityException();
+            getContext().getContentResolver().takePersistableUriPermission(tree, flags);
+            de.familyprojekt.tresor.SafAblage s = new de.familyprojekt.tresor.SafAblage(getContext().getContentResolver(), tree);
+            // Der Tresor selbst ist kein Sicherungsort. Die eben genommene Freigabe geht nur zurück, wenn sie niemand sonst braucht.
+            if (SicherungsOrt.istTresor(s)) { Freigaben.zurueckgeben(getContext(), tree); throw new IOException("SICHERUNG_IM_TRESOR"); }
+            String name = "";
+            try (android.database.Cursor c = getContext().getContentResolver().query(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)),
+                    new String[] {android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0); }
+            String ordner = SicherungsOrt.ordnerPfad(name);
+            s.ordner(ordner);
+            String alt = sicherungPrefs().getString("baum", null);
+            if (!sicherungPrefs().edit().putString("baum", tree.toString()).putString("ordner", ordner).putString("ort", name).commit()) throw new IOException("SICHERUNG_ORT_NICHT_ERREICHBAR");
+            // Befund Private Brain Pro 1.0.67: die alte Freigabe nur zurückgeben, wenn kein anderer Teil der App sie benutzt.
+            if (alt != null && !alt.equals(tree.toString())) Freigaben.zurueckgeben(getContext(), Uri.parse(alt));
+            return sicherungZustand();
+        });
+    }
+    @PluginMethod public void sicherungSpeichern(PluginCall call) {
+        sicherungArbeit(call, () -> {
+            Transfer t = transfer(call.getString("id"), true);
+            String baum = sicherungPrefs().getString("baum", null);
+            if (baum == null) throw new IOException("SICHERUNG_KEIN_ORT");
+            de.familyprojekt.tresor.SafAblage s = new de.familyprojekt.tresor.SafAblage(getContext().getContentResolver(), Uri.parse(baum));
+            String name = SicherungsOrt.speichern(s, sicherungPrefs().getString("ordner", SicherungsOrt.ORDNER), t.name, t.file);
+            return sicherungZustand().put("saved", true).put("name", name);
+        });
+    }
     @PluginMethod public void share(PluginCall call) {
         worker.submit(call, () -> {
             try {

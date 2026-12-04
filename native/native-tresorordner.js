@@ -17,6 +17,15 @@
       'One folder, one password and one recovery key for all Pro apps (Private Brain Pro, Workflow PDF Pro, BookLedgerPro). Choose the folder that contains “Workflow PDF Pro” – for a trial, a copy of it. Only “tresorordner.json” and the folder “Tresorordner” are added there; “Workflow PDF Pro” stays as it is.',
       'Одна папка, один пароль и один ключ восстановления для всех Pro-приложений (Private Brain Pro, Workflow PDF Pro, BookLedgerPro). Выберите папку, в которой лежит «Workflow PDF Pro» – для пробы её копию. Туда добавятся только «tresorordner.json» и папка «Tresorordner»; «Workflow PDF Pro» не изменится.',
       'مجلد واحد وكلمة مرور واحدة ومفتاح استرداد واحد لكل تطبيقات Pro (Private Brain Pro وWorkflow PDF Pro وBookLedgerPro). اختر المجلد الذي يحتوي «Workflow PDF Pro» – وللتجربة نسخة منه. يضاف هناك فقط «tresorordner.json» والمجلد «Tresorordner»؛ ويبقى «Workflow PDF Pro» كما هو.'],
+    // Ein Arbeitsplatz (Klaus 2026-12-03): die Ablage gehört als eigener Unterordner in den Pro-Tresor. Ruhiger Hinweis, keine rote Leiste.
+    aussen:['Deine Ablage liegt noch außerhalb des Pro-Tresors.','Your storage is still outside the Pro vault.','Ваше хранилище ещё вне Pro-сейфа.','تخزينك ما زال خارج خزنة Pro.'],
+    umziehen:['In den Tresor umziehen …','Move into the vault …','Перенести в сейф …','الانتقال إلى الخزنة …'],
+    umziehenNeu:['In den Tresor umziehen – nur Speicher wählen …','Move into the vault – just choose the storage …','Перенести в сейф – выбрать только хранилище …','الانتقال إلى الخزنة – اختر التخزين فقط …'],
+    umziehenInfo:['Ein Gerät, ein Arbeitsplatz: der Pro-Tresor „Family_Projekt_de“ enthält für jede App ihren eigenen Ordner, hier „Workflow PDF Pro“. „In den Tresor umziehen“ legt ihn an, kopiert alle Dokumente hinein, prüft jede Kopie und stellt erst dann um. Der alte Ordner bleibt unverändert, bis du ihn selbst löschst. Eine zweite Kopie gehört auf einen anderen Datenträger (Sicherung).',
+      'One device, one workplace: the Pro vault “Family_Projekt_de” holds each app’s own folder, here “Workflow PDF Pro”. “Move into the vault” creates it, copies all documents, checks every copy and only then switches. The old folder stays unchanged until you delete it. A second copy belongs on another drive (backup).',
+      'Одно устройство — одно рабочее место: в Pro-сейфе «Family_Projekt_de» у каждого приложения своя папка, здесь «Workflow PDF Pro». Перенос копирует всё, проверяет каждую копию и только потом переключает. Старая папка остаётся, пока вы её не удалите.',
+      'جهاز واحد، مكان عمل واحد: تحتوي خزنة Pro «Family_Projekt_de» على مجلد لكل تطبيق، هنا «Workflow PDF Pro». النقل ينسخ كل شيء ويتحقق من كل نسخة ثم يبدّل. يبقى المجلد القديم حتى تحذفه.'],
+    TRESOR_UMZUG_KEIN_TRESOR:['Der Pro-Tresor ist gerade nicht da (Karte eingelegt?). Nichts wurde verändert.','The Pro vault is not available right now (card inserted?). Nothing was changed.','Pro-сейф сейчас недоступен. Ничего не изменено.','خزنة Pro غير متاحة الآن. لم يتغير شيء.'],
     neu:['Workflow PDF Pro ist noch nicht im Tresor.','Workflow PDF Pro is not in the vault yet.','Workflow PDF Pro ещё не в сейфе.','Workflow PDF Pro ليس في الخزنة بعد.'],
     move:['In den Tresorordner einziehen …','Move into the shared vault folder …','Перенести в общую папку …','الانتقال إلى مجلد الخزنة المشترك …'],
     unlock:['Tresorordner entsperren …','Unlock shared vault folder …','Разблокировать общую папку …','فتح مجلد الخزنة المشترك …'],
@@ -173,12 +182,13 @@
     h.textContent=t('title');ort.id='nativeTresorordnerOrt';line.id='nativeTresorordnerZeile';info.id='nativeTresorordnerHinweis';info.setAttribute('role','status');box.className='pro-knoepfe';
     // Die lange Erklärung steht hinter ⓘ (zugeklappt, Leitfaden § 1.2).
     const kopf=document.createElement('div');kopf.className='pro-kasten-kopf';kopf.append(h);
-    const erkl=window.ProBedienung?ProBedienung.info('wpp-tresor-alle',t('intro')):null;if(erkl){kopf.append(erkl.knopf);erkl.inhalt.id='nativeTresorordnerInfo';}
+    const erklText=document.createElement('div');for(const k of ['umziehenInfo','intro']){const p=document.createElement('p');p.textContent=t(k);erklText.append(p);}
+    const erkl=window.ProBedienung?ProBedienung.info('wpp-tresor-alle',erklText):null;if(erkl){kopf.append(erkl.knopf);erkl.inhalt.id='nativeTresorordnerInfo';}
     section.append(kopf,...(erkl?[erkl.inhalt]:[]),ort,line,info,box);panel.insertBefore(section,before);
     const zeigen=async()=>{
       box.replaceChildren();info.textContent=note;
       let z;try{z=await api.tresorZustand({location:state.location});}catch(error){line.textContent=message(error);return;}
-      section.dataset.zustand=z.eingezogen&&z.offen&&z.pruefung==='PASST'?'verbunden':z.gewaehlt&&z.erreichbar===false?'fern':z.gewaehlt&&z.vorhanden&&z.pruefung==='PASST'&&!z.offen?'gesperrt':'neu';
+      section.dataset.zustand=z.eingezogen&&z.offen&&z.pruefung==='PASST'?'verbunden':z.gewaehlt&&z.erreichbar===false?'fern':z.gewaehlt&&z.vorhanden&&z.pruefung==='PASST'&&!z.offen?'gesperrt':z.gewaehlt&&z.vorhanden&&z.pruefung==='OHNE_TRESOR'&&typeof api.tresorUmziehen==='function'?'aussen':'neu';
       // Zustand ● und ganzer Pfad + „In Dateien öffnen“ (Leitfaden § 2, § 5) — nur mit gewähltem Ordner.
       const P=window.ProBedienung;ort.replaceChildren();
       if(P&&z.gewaehlt){
@@ -199,6 +209,11 @@
         }catch(error){info.textContent=message(error);}
         const keep=info.textContent;await zeigen();info.textContent=keep;
       };
+      const umziehen=wahl=>async()=>{
+        info.textContent='';
+        try{const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}
+        catch(error){info.textContent=message(error);}
+      };
       // Genau ein farbiger Knopf = der nächste Schritt (Leitfaden § 1.4); verbunden braucht keinen.
       if(section.dataset.zustand==='verbunden'){
         line.textContent=t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
@@ -213,9 +228,17 @@
       }else if(section.dataset.zustand==='fern'){
         line.textContent=t('away')+(z.ordner||'');
         knopf(box,'other',einziehen(true),true);
+      }else if(section.dataset.zustand==='aussen'){
+        // Kopieren, prüfen, erst dann umstellen: die vorhandene Übernahme (native-vault.js); die alte Ablage bleibt.
+        line.textContent=t('aussen');
+        knopf(box,'umziehen',umziehen(()=>api.tresorUmziehen({location:state.location,language:language()})),true);
+        knopf(box,'other',einziehen(true));
       }else{
         line.textContent=window.ProBedienung?t('neu'):t('intro');
-        knopf(box,'move',einziehen(false),true);
+        if(typeof api.tresorEinrichten==='function'){
+          knopf(box,'umziehenNeu',umziehen(()=>api.tresorEinrichten({language:language()})),true);
+          knopf(box,'move',einziehen(false));
+        }else knopf(box,'move',einziehen(false),true);
       }
     };
     await zeigen();
