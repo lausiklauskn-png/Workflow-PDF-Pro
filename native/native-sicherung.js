@@ -181,7 +181,22 @@
     unvollstaendig: ['Die Sicherungsdatei ist unvollständig (abgeschnitten). Was darin war, ist zurückgeholt.', 'The backup file is incomplete (truncated). What it contained was restored.', 'Файл копии неполный (обрезан). Его содержимое восстановлено.', 'ملف النسخ ناقص. استُعيد ما فيه.'],
     fassung: ['Diese Sicherung stammt aus einer anderen Fassung der App und lässt sich hier nicht öffnen.', 'This backup comes from another version of the app and cannot be opened here.', 'Эта копия из другой версии приложения.', 'هذه النسخة من إصدار آخر للتطبيق.'],
     fehler: ['Die Sicherung ließ sich nicht erstellen: ', 'The backup could not be created: ', 'Не удалось создать копию: ', 'تعذّر إنشاء النسخة: '],
-    fehlerZ: ['Zurückholen ging nicht: ', 'Restore failed: ', 'Восстановление не удалось: ', 'فشلت الاستعادة: ']
+    fehlerZ: ['Zurückholen ging nicht: ', 'Restore failed: ', 'Восстановление не удалось: ', 'فشلت الاستعادة: '],
+    // „Wohin sicherst du?“ (Klaus 2026-12-03, Plan „Ein Arbeitsplatz, zwei Fragen“)
+    ortTitel: ['Wohin sicherst du?', 'Where do you back up?', 'Куда сохранять копию?', 'أين تحفظ النسخة؟'],
+    ortKeiner: ['Noch kein Speicher gewählt.', 'No storage chosen yet.', 'Хранилище ещё не выбрано.', 'لم يُختر تخزين بعد.'],
+    ortIst: ['Sicherung nach: {pfad}', 'Backup to: {pfad}', 'Копия в: {pfad}', 'النسخ إلى: {pfad}'],
+    ortWaehlen: ['Speicher wählen …', 'Choose storage …', 'Выбрать хранилище …', 'اختر التخزين …'],
+    ortAendern: ['Anderen Speicher wählen …', 'Choose other storage …', 'Другое хранилище …', 'تخزين آخر …'],
+    ortGleich: ['Derselbe Datenträger wie dein Arbeitsplatz. Fällt er aus, ist die Sicherung mit weg – besser SSD, Festplatte oder eine andere Karte.', 'Same drive as your workplace. If it fails, the backup is gone too – better an SSD, hard drive or another card.', 'Тот же носитель, что и рабочее место. Лучше SSD, диск или другая карта.', 'نفس وسيط مكان العمل. الأفضل SSD أو قرص أو بطاقة أخرى.'],
+    ortFern: ['Der Speicher ist gerade nicht erreichbar (eingesteckt?).', 'The storage is not reachable right now (plugged in?).', 'Хранилище сейчас недоступно (подключено?).', 'التخزين غير متاح الآن (موصول؟).'],
+    ortInfo: ['Du wählst nur den Speicher (SSD, Festplatte, andere Karte). Workflow PDF Pro legt darin den Ordner „{ordner}“ an und legt jede Sicherung dort ab – nie überschrieben, nach dem Schreiben nachgelesen. Eine Kopie gehört auf einen anderen Datenträger als der Arbeitsplatz. Von Gerät zu Gerät: am anderen Gerät „Sicherung zurückholen“ – das ergänzt nur; was schon da ist, kommt nicht doppelt.',
+      'You only choose the storage (SSD, hard drive, another card). Workflow PDF Pro creates the folder “{ordner}” there and puts every backup in it – never overwritten, read back after writing. A copy belongs on a different drive than the workplace. Device to device: “Restore backup” on the other device – it only adds; what is already there is not duplicated.',
+      'Вы выбираете только хранилище. Приложение создаёт там папку «{ordner}» и кладёт туда каждую копию — без перезаписи, с проверкой. Копия должна быть на другом носителе. Восстановление только добавляет, без дублей.',
+      'تختار التخزين فقط. ينشئ التطبيق المجلد «{ordner}» ويضع فيه كل نسخة — دون استبدال ومع التحقق. النسخة تكون على وسيط آخر. الاستعادة تضيف فقط دون تكرار.'],
+    SICHERUNG_IM_TRESOR: ['Das ist der Pro-Tresor selbst. Eine Sicherung gehört auf einen anderen Datenträger. Nichts wurde gespeichert.', 'That is the Pro vault itself. A backup belongs on a different drive. Nothing was saved.', 'Это сам Pro-сейф. Копия должна быть на другом носителе. Ничего не сохранено.', 'هذه خزنة Pro نفسها. النسخة تكون على وسيط آخر. لم يُحفظ شيء.'],
+    SICHERUNG_ORT_NICHT_ERREICHBAR: ['Der Speicher für die Sicherung ist nicht erreichbar. Nichts wurde gespeichert.', 'The backup storage is not reachable. Nothing was saved.', 'Хранилище копии недоступно. Ничего не сохранено.', 'تخزين النسخ غير متاح. لم يُحفظ شيء.'],
+    SICHERUNG_UNBESTAETIGT: ['Die Sicherung ließ sich nach dem Schreiben nicht bestätigen. Bitte anderen Speicher wählen.', 'The backup could not be confirmed after writing. Please choose another storage.', 'Копию не удалось подтвердить. Выберите другое хранилище.', 'تعذّر تأكيد النسخة. اختر تخزيناً آخر.']
   };
   const t = (k, v = {}) => String(W[k][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(document.documentElement.lang))] || W[k][0]).replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? ''));
   let laeuft = false, durchlassen = false;
@@ -220,6 +235,11 @@
     if (p1.length < (SI ? SI.MIN_PW : 8)) { e.textContent = 'Das Passwort braucht mindestens ' + (SI ? SI.MIN_PW : 8) + ' Zeichen.'; delete e.dataset.keinUe; return; }
     if (p1 !== p2) { e.textContent = 'Die beiden Passwörter sind nicht gleich.'; delete e.dataset.keinUe; return; }
     e.textContent = '';
+    // „Wohin sicherst du?“: ohne gewählten Speicher erst wählen (nur der Speicher, der Ordner ist fest). Windows: wie bisher „Speichern unter“.
+    if (ortDa()) {
+      let ort = await files.sicherungsOrt().catch(() => null);
+      if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg).catch(err => { e.textContent = meldung(err); return null; }); if (!ort?.gewaehlt) { if (!e.textContent) e.textContent = t('nichtGespeichert'); return; } }
+    }
     const jetzt = new Date(), name = dateiname(jetzt), l = lauf(dlg, e);
     l.text(t('schluessel'));
     let id = null, offset = 0, gespeichert = false;
@@ -234,16 +254,18 @@
       });
       await files.finish({ id, size: offset });
       dlg.querySelector('#siPw1').value = dlg.querySelector('#siPw2').value = '';
-      const s = await files.save({ id }); gespeichert = s && s.saved !== false;
+      const s = ortDa() ? await files.sicherungSpeichern({ id }) : await files.save({ id }); gespeichert = s && s.saved !== false;
+      const gespeichertAls = s?.name || name;
       if (gespeichert) {
         try { localStorage.setItem('wfpdf_sicherung_zuletzt', r.erstellt); } catch (_) {}
         const z = dlg.querySelector('[data-sich-zuletzt]'); if (z) z.textContent = 'Letzte Sicherung: ' + jetzt.toLocaleDateString('de-DE') + '.';
-        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : ''));
+        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : ''));
+        void ortZeile(dlg);
         welt.__wfpdf?.dlg?.sicherungErinnerung?.();
       } else l.ende('abgebrochen', t('nichtGespeichert'));
     } catch (err) {
       const m = err && err.message;
-      if (m === 'abgebrochen') l.ende('abgebrochen', t('abgebrochen')); else l.ende('fehler', t('fehler') + (m || err));
+      if (m === 'abgebrochen') l.ende('abgebrochen', t('abgebrochen')); else if (W[err?.code || m]) l.ende('fehler', t(err?.code || m)); else l.ende('fehler', t('fehler') + (m || err));
     } finally { if (id) await files.abort({ id }).catch(() => {}); }
   }
 
@@ -290,6 +312,48 @@
       if (dazu) setTimeout(() => location.reload(), 4000);
     }
   }
+
+  /* ---------- „Wohin sicherst du?“ – eine Zeile im Kern-Dialog, Erklärung hinter ⓘ ---------- */
+  const ortDa = () => typeof files.sicherungSpeichern === 'function' && typeof files.sicherungsOrt === 'function' && typeof files.sicherungsOrtWaehlen === 'function';
+  const meldung = err => { const c = String(err?.code || err?.message || ''); return W[c] ? t(c) : t('fehler') + c; };
+  const sprache = () => document.documentElement.lang || 'de';
+  async function ortWaehlen(dlg, volume) {
+    const r = await files.sicherungsOrtWaehlen({ language: sprache(), ...(volume ? { volume } : {}) });
+    if (dlg) await ortZeile(dlg);
+    return r?.abgebrochen ? null : r;
+  }
+  async function ortZeile(dlg) {
+    if (!ortDa()) return;
+    let box = dlg.querySelector('[data-wpp-sicherungsort]');
+    if (!box) {
+      const vor = dlg.querySelector('#siPw1')?.previousElementSibling; if (!vor) return;
+      box = document.createElement('div'); box.dataset.wppSicherungsort = ''; box.dataset.keinUe = '';
+      vor.before(box);
+    }
+    const P = welt.ProBedienung;
+    const kopf = document.createElement('div'); kopf.className = 'pro-kasten-kopf';
+    const h = document.createElement('h4'); h.textContent = t('ortTitel'); h.style.margin = '8px 0 0'; kopf.append(h);
+    const info = P ? P.info('wpp-sicherungsort', t('ortInfo', { ordner: 'Workflow PDF Pro Backup' })) : null; if (info) kopf.append(info.knopf);
+    const zeile = document.createElement('p'), warn = document.createElement('p'), knoepfe = document.createElement('div');
+    zeile.dataset.sicherungsortZeile = ''; warn.dataset.sicherungsortWarnung = ''; warn.setAttribute('role', 'status'); knoepfe.className = 'pro-knoepfe';
+    box.replaceChildren(kopf, ...(info ? [info.inhalt] : []), zeile, warn, knoepfe);
+    let ort = null; try { ort = await files.sicherungsOrt(); } catch (err) { warn.textContent = meldung(err); }
+    if (info && ort) info.inhalt.textContent = t('ortInfo', { ordner: ort.ordnerName || 'Workflow PDF Pro Backup' });
+    zeile.textContent = ort?.gewaehlt ? t('ortIst', { pfad: (ort.speicher === 'geraet' ? t('geraet') : t('extern')) + '/' + (ort.pfad || '') }) : t('ortKeiner');
+    warn.textContent = ort?.gewaehlt && ort.erreichbar === false ? t('ortFern') : ort?.gleicherDatentraeger ? t('ortGleich') : '';
+    const knopf = (text, tipp) => { const b = P ? P.knopf(text, { beiTipp: tipp }) : Object.assign(document.createElement('button'), { type: 'button', className: 'knopf', textContent: text, onclick: tipp }); b.dataset.sicherungsortWahl = ''; knoepfe.append(b); return b; };
+    const los = volume => async () => { warn.textContent = ''; try { await ortWaehlen(dlg, volume); } catch (err) { await ortZeile(dlg); dlg.querySelector('[data-sicherungsort-warnung]').textContent = meldung(err); } };
+    // Nur den Speicher wählen: je eingesteckter Speicher ein Knopf (Gerät, SD-Karte, USB-SSD …), sonst die Auswahl von Android.
+    let speicher = [];
+    try { const V = welt.Capacitor.Plugins.WorkflowVault; if (typeof V?.volumes === 'function') speicher = (await V.volumes({})).items || []; } catch { /* ohne Liste */ }
+    if (speicher.length > 1) for (const v of speicher) knopf(v.label || (v.primary ? t('geraet') : t('extern')), los(v.id));
+    else knopf(t(ort?.gewaehlt ? 'ortAendern' : 'ortWaehlen'), los(null));
+  }
+  W.geraet = ['Gerät', 'Device', 'Устройство', 'الجهاز']; W.extern = ['Speicher', 'Storage', 'Хранилище', 'التخزين'];
+  new MutationObserver(() => {
+    const d = document.getElementById('siErstellen')?.closest('.dlg');
+    if (d && !d.dataset.wppOrt) { d.dataset.wppOrt = '1'; void ortZeile(d); }
+  }).observe(document.body || document.documentElement, { childList: true, subtree: true });
 
   // Der Kern-Dialog bleibt; seine beiden Knöpfe gehen hier durch (Fangen vor dem onclick des Kerns).
   document.addEventListener('click', ev => {

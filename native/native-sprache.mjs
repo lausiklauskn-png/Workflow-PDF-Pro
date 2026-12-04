@@ -275,7 +275,12 @@ async function bedeutungInAblage() {
   return e;
 }
 async function ablageWaehlen() {
-  let r; try { r = await nativ.wahl(); } catch (f) { const m = String((f && f.message) || f); if (!/abgebrochen|cancel/i.test(m)) { meldung = m; malen(); } return; }
+  // Befund Private Brain Pro 1.0.67: das Plugin gibt bei neuer Wahl die alte Freigabe zurück. Benutzen Ablage, Tresor oder Sicherung
+  // denselben Ordner, legt WorkflowVault die Adresse vorher beiseite und danach (auch bei Abbruch) wieder hin (Freigaben.java).
+  const V = W.Capacitor && W.Capacitor.Plugins && W.Capacitor.Plugins.WorkflowVault, schutz = V && typeof V.modellwahlVorher === 'function';
+  if (schutz) { try { await V.modellwahlVorher({}); } catch { /* ohne Schutz wie bisher */ } }
+  let r; try { r = await nativ.wahl(); } catch (f) { if (schutz) { try { await V.modellwahlNachher({}); } catch { /* beim nächsten Start */ } } const m = String((f && f.message) || f); if (!/abgebrochen|cancel/i.test(m)) { meldung = m; malen(); } return; }
+  if (schutz) { try { await V.modellwahlNachher({}); } catch { /* beim nächsten Start */ } }
   ab.gewaehlt = true; ab.ort = r.ort || '';
   try { await eintragen(nativ, WHISPER_ORDNER, APP); await eintragen(nativ, BEDEUTUNG_ORDNER, APP); } catch { meldung = L('In den Ordner lässt sich nicht schreiben.', 'Cannot write to the folder.'); malen(); return; }
   const c = await cache(); let um = 0;

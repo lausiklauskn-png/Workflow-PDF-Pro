@@ -86,6 +86,14 @@ für Windows (Windows-Sitzung). Keine Veröffentlichung. Einzelheiten: `docs/TRE
 Bibliothek. **Lücke Windows:** kein Einzug, weil das Paket dort keinen Rust-Zwilling hat; kommt mit der Windows-Sitzung (Gleichstandsregel).
 PWA (Workflow-PDF): ohne Tresorordner, bewusst (PWAs bleiben bei Teilen/Links). Nicht veröffentlicht.
 
+## Ein Arbeitsplatz, zwei Fragen (03./04.12.2026, nicht veröffentlicht)
+
+Android: fester Tresor-Name `Family_Projekt_de`, „In den Tresor umziehen“, Sicherung nur mit Speicherwahl in den festen Ordner
+„Workflow PDF Pro Backup“, Freigaben nur über `Freigaben.zurueckgeben`. **Lücken mit Grund:** Windows hat weder Sicherungsort noch Umzug
+(Brücke ohne `sicherungsOrt`/`tresorUmziehen`; dort weiter „Speichern unter“). Die Browser-Fassung (Workflow PDF, PWA) hat keinen Tresor
+und keine Ordner – Sicherung bleibt dort der Download des Kerns; Bedarf ist im Abschlussbrief für Workflow-PDF notiert. Einzelheiten:
+`docs/TRESORORDNER.md`, letzter Abschnitt.
+
 ## Gesammelt für die nächste gemeinsame Version
 
 Kleine Korrekturen werden gesammelt und dann zusammen in alle Fassungen gebracht (Klaus, 22.10.2026).
