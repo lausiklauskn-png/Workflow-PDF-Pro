@@ -16,6 +16,8 @@ const cases=[
     ['bytes.length!=size||!sha(bytes).equals(hash)','bytes.length!=size'],['result.groesse!=size||!result.sha256.equals(hash)','result.groesse!=size']],'accepted TRESOR_UEBERGABE_PRUEFSUMME'],
   ['manuelle Sperre öffnet automatisch','ProTresorEngine.java',[['open!=null||manualLock||remembered==null','open!=null||remembered==null']],'manual lock defeats remembered key'],
   ['Ordner am gleichen Pfad ersetzt','ProTresorEngine.java',[['expected!=null&&!expected.equals(TresorOrdner.kennung(a))','false']],'reject TRESOR_FREMDE_KENNUNG'],
+  ['Haken aus sperrt den Tresor','ProTresorEngine.java',[['else{save(folder,id,"");remembered="";}','else{save(folder,id,"");remembered="";close();manualLock=true;}']],'untick keeps vault open and forgets device key'],
+  ['Haken an merkt nicht','ProTresorEngine.java',[['String cipher=protect(opened(),id);save(folder,id,cipher);remembered=cipher;','opened();']],'tick remembers open vault without dialog'],
   ['vergessener Schlüssel bleibt gespeichert','ProTresorEngine.java',[['save(folder,id,"");remembered="";','remembered="";']],'forget persists across restart']
 ];
 function run(change){
@@ -31,6 +33,6 @@ function run(change){
     catch(error){return {ok:false,output:String(error.stdout)+'\n'+String(error.stderr)};}
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
-const baseline=run();if(!baseline.ok||!baseline.output.includes('30 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
+const baseline=run();if(!baseline.ok||!baseline.output.includes('33 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
 for(const change of cases){const result=run(change);if(result.ok||!result.output.includes('AssertionError')||!result.output.includes(change[3]))throw Error('Nicht gezielt gefangen: '+change[0]+'\n'+result.output);console.log('GEFANGEN '+change[0]);}
-console.log('6 Gegenproben gezielt erkannt.');
+console.log('8 Gegenproben gezielt erkannt.');

@@ -45,6 +45,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
     if(method==='tresorEinziehen'){fixture.log.push(['tresorEinziehen',a]);if(fixture.einzugFehler){const e=fixture.einzugFehler;fixture.einzugFehler=null;throw Error(e);}
       fixture.tresor={gewaehlt:true,kennung:'test-tresor',ordner:'Tresor-Probe',gemerkt:true,offen:true,eingezogen:true,erreichbar:true,vorhanden:true,pruefung:'PASST',eintraege:0};return {...fixture.tresor,eingezogenJetzt:true,angelegt:true,ebeneHoeher:!!fixture.ebeneHoeher};}
     if(method==='tresorVerzeichnis'){fixture.log.push(['tresorVerzeichnis',a]);const neu=JSON.stringify(a.zeilen)!==JSON.stringify(fixture.zeilen);fixture.zeilen=a.zeilen;fixture.tresor.eintraege=a.zeilen.length;return {geschrieben:neu,eintraege:a.zeilen.length};}
+    if(method==='tresorEntsperrtLassen'){fixture.log.push(['tresorEntsperrtLassen',a]);if(a.an&&!fixture.tresor.offen)throw Error('TRESOR_GESPERRT');fixture.tresor={...fixture.tresor,gemerkt:!!a.an};return {...fixture.tresor};}
     if(method==='tresorSperren'){fixture.log.push(['tresorSperren',a]);fixture.tresor={...fixture.tresor,offen:false,eingezogen:false};return {...fixture.tresor};}
     // Übergabefach „Eingang-WorkflowPDF“ (Pro-Umbau 5), Stücke zu 500 Byte (Java: 192 KB) — so wird mehrfach gelesen
     if(method==='tresorEingang'){fixture.log.push(['tresorEingang',a]);return {ordner:'Eingang-WorkflowPDF',eintraege:fixture.eingang,marken:fixture.marken};}
@@ -54,7 +55,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
     if(method==='tresorEingangMarkieren'){fixture.log.push(['tresorEingangMarkieren',a]);assert.equal(a.vaultId,fixture.tresor.kennung);assert.equal(a.sha256,createHash('sha256').update(fixture.eingangDaten.get(a.id)).digest('hex'));fixture.marken.push(a.id);return {markiert:true};}
     throw Error('Unknown bridge method '+method);
   }
-  const tresorMethoden=['tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorEingang','tresorEingangOeffnen','tresorEingangTeil','tresorEingangAbbrechen','tresorEingangMarkieren'];
+  const tresorMethoden=['tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorEntsperrtLassen','tresorEingang','tresorEingangOeffnen','tresorEingangTeil','tresorEingangAbbrechen','tresorEingangMarkieren'];
   const methoden=['state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove'];
   async function seite(mitTresor){
     const page=await browser.newPage();await page.exposeFunction('__vaultCall',call);
@@ -203,8 +204,18 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
     await t.test('„jetzt schreiben“ ohne Änderung meldet aktuell; Sperren zeigt gesperrt',async()=>{
       await knopf(page,'Inhaltsverzeichnis jetzt schreiben').click();
       await page.waitForFunction(()=>/aktuell/.test(document.querySelector('#nativeTresorordnerHinweis')?.textContent||''));
+      // Klaus 08.12.2026: Haken „Entsperrt lassen“ statt Vergessen-Knopf; aus = vergessen, der Tresor bleibt offen.
+      const haken='#nativeTresorordnerEntsperrtLassen input[type=checkbox]';
+      assert.equal(await page.isChecked(haken),true);assert.doesNotMatch(await page.textContent('#nativeTresorordner'),/vergessen/i);
+      assert.equal(await page.locator('#nativeTresorordnerEntsperrtLassen [data-pro-info]').count(),1,'Erklärung nur hinter ⓘ');
+      await page.uncheck(haken);await page.waitForFunction(()=>/merkt sich das Passwort nicht mehr/.test(document.querySelector('#nativeTresorordnerHinweis')?.textContent||''));
+      assert.equal(await page.getAttribute('#nativeTresorordner','data-zustand'),'verbunden','Haken aus sperrt nicht');
+      assert.equal(fixture.tresor.gemerkt,false);assert.ok(!fixture.log.some(([m])=>m==='tresorSperren'));
+      await page.check(haken);await page.waitForFunction(()=>/lässt den Tresor entsperrt/.test(document.querySelector('#nativeTresorordnerHinweis')?.textContent||''));
+      assert.equal(fixture.tresor.gemerkt,true);
       await knopf(page,'Tresorordner sperren').click();
       await page.waitForFunction(()=>document.querySelector('#nativeTresorordner')?.dataset.zustand==='gesperrt');
+      assert.equal(await page.isChecked(haken),true,'gesperrt: derselbe Haken an derselben Stelle');
       assert.match(await page.textContent('#nativeTresorordnerZeile'),/gesperrt: Tresor-Probe/);
       assert.equal(await knopf(page,'Tresorordner entsperren').count(),1);
       assert.ok(fixture.log.some(([m])=>m==='tresorSperren'));
@@ -239,6 +250,11 @@ test('Sperren von Hand bleibt gesperrt: zustand() und Inhaltsverzeichnis öffnen
   assert.match(java,/void sperren\(boolean vergessen\) throws IOException \{\s*schliessen\(\);\s*vonHandGesperrt = true;/,'sperren() merkt sich das');
   assert.match(java,/vergessen&&!prefs\(\)\.edit\(\)\.remove\("merken"\)\.remove\("kennung"\)\.commit\(\)\)throw new IOException\("TRESOR_NICHT_VERFUEGBAR"\)/,'fehlgeschlagenes Vergessen wird gemeldet');
   assert.match(java,/schliessen\(\);\s*vonHandGesperrt = false;\s*offen = t;/,'Passwort öffnet wieder');
+  // Haken „Entsperrt lassen“ (Klaus 08.12.2026): aus vergisst nur, sperrt nicht; an braucht den offenen Tresor.
+  const lassen=java.match(/void entsperrtLassen\(boolean an\) throws Exception \{([\s\S]*?)\n    \}/);
+  assert.ok(lassen,'entsperrtLassen vorhanden');assert.doesNotMatch(lassen[1],/schliessen|vonHandGesperrt/,'Haken aus sperrt nicht');
+  assert.match(lassen[1],/if \(offen == null\) throw new IOException\("TRESOR_GESPERRT"\); merken\(offen\);/);
+  assert.match(plugin,/@PluginMethod public void tresorEntsperrtLassen\(PluginCall call\)\{work\(call,\(\)->\{tresor\.entsperrtLassen\(/);
   assert.match(plugin,/tresorWeiter\(PluginCall call,DocumentVault v\)throws Exception\{\s*tresor\.entsperrenGewuenscht\(\);/,'„Entsperren“ von Hand darf den gemerkten Schlüssel nehmen');
   // Pro-Umbau 5: das Eingangsfach liest über offenOderGemerkt() — dieselbe Regel wie das Inhaltsverzeichnis
   assert.match(java,/private TresorOrdner offenOderGemerkt\(\) throws IOException \{\s*try \{pruefeKennung\(\);\}catch\(IOException error\)\{schliessen\(\);throw error;\}\s*if \(offen == null && \(vonHandGesperrt \|\| !gemerktEntsperren\(\)\)\) throw new IOException\("TRESOR_GESPERRT"\);/,'Eingang prüft die Ordnerkennung und öffnet nach Sperren nicht wieder');

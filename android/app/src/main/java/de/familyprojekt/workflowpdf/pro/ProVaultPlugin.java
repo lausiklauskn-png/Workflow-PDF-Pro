@@ -339,6 +339,7 @@ public final class ProVaultPlugin extends Plugin {
     @PluginMethod public void tresorUebergabe(PluginCall call){work(call,()->tresor.uebergabe(call.getData()));}
     /** Freiwillige Verbindung ohne Einzug oder Änderung der eigenen Arbeitsablage. */
     @PluginMethod public void tresorVerbinden(PluginCall call){call.getData().put("nurVerbinden",true);tresorEinziehen(call);}
+    @PluginMethod public void tresorEntsperrtLassen(PluginCall call){work(call,()->{tresor.entsperrtLassen(Boolean.TRUE.equals(call.getBoolean("an",false)));return tresor.zustand(vaultOrNull(call));});}
     @PluginMethod public void tresorSperren(PluginCall call){work(call,()->{tresor.sperren(call.getBoolean("vergessen",false));return tresor.zustand(vaultOrNull(call));});}
     @PluginMethod public void tresorVerzeichnis(PluginCall call){work(call,()->{JSONArray zeilen=call.getData().optJSONArray("zeilen");if(zeilen==null)throw new java.io.IOException("TRESOR_EINTRAG_UNGUELTIG");return tresor.verzeichnis(zeilen,vault(call));});}
     // Übergabefach „Eingang-WorkflowPDF“ (Pro-Umbau 5): ansehen, Stück für Stück lesen, als übernommen markieren

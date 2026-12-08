@@ -67,7 +67,13 @@ public final class ProVerbundProbe {
                     rejects("TRESOR_UEBERGABE_FREMD",()->engine.call("tresorUebergabe",request("other-root","lesen","entryId",sent.id)));
                     rejects("TRESOR_UEBERGABE_PRUEFSUMME",()->engine.call("tresorUebergabe",request(id,"quittieren","entryId",sent.id,"sha256","0".repeat(64))));
                     check(!sender.bestaetigt(Fach.WORKFLOW_PDF_APP,sent.id),"invalid receipt never marks");
+                    // Haken „Entsperrt lassen“ (Klaus 08.12.2026): aus vergisst nur, der Tresor bleibt offen; an merkt wieder ohne Passwort-Dialog.
+                    Map<String,Object> kept=engine.call("tresorEntsperrtLassen",m("an",false));
+                    check(Boolean.TRUE.equals(kept.get("offen"))&&Boolean.FALSE.equals(kept.get("gemerkt")),"untick keeps vault open and forgets device key");
+                    kept=engine.call("tresorEntsperrtLassen",m("an",true));
+                    check(Boolean.TRUE.equals(kept.get("offen"))&&Boolean.TRUE.equals(kept.get("gemerkt"))&&host.passwords==2,"tick remembers open vault without dialog");
                     engine.call("tresorSperren",m());check(Boolean.FALSE.equals(engine.call("tresorZustand",m()).get("offen")),"manual lock defeats remembered key");
+                    rejects("TRESOR_GESPERRT",()->engine.call("tresorEntsperrtLassen",m("an",true)));
                     rejects("TRESOR_GESPERRT",()->engine.call("tresorUebergabe",read));
                 }
                 try(ProTresorEngine restarted=new ProTresorEngine(config,host)) {

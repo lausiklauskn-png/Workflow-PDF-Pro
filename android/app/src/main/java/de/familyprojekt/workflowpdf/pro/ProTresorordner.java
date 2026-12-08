@@ -215,6 +215,13 @@ final class ProTresorordner {
         if (vergessen&&!prefs().edit().remove("merken").remove("kennung").commit())throw new IOException("TRESOR_NICHT_VERFUEGBAR");
     }
 
+    /** Haken „Entsperrt lassen“ (Klaus 08.12.2026, ersetzt „Gemerktes Entsperren vergessen“): an = den offenen Tresor auf diesem
+     *  Gerät merken; aus = das Gemerkte löschen – der Tresor bleibt jetzt offen und fragt erst beim nächsten Start. */
+    void entsperrtLassen(boolean an) throws Exception {
+        if (an) { if (offen == null) throw new IOException("TRESOR_GESPERRT"); merken(offen); }
+        else if (!prefs().edit().remove("merken").remove("kennung").commit()) throw new IOException("TRESOR_NICHT_VERFUEGBAR");
+    }
+
     void schliessen() {
         for (java.io.InputStream in : lesen.values()) try { in.close(); } catch (IOException ignoriert) { /* zu */ }
         lesen.clear();

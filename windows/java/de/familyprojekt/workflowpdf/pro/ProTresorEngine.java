@@ -111,11 +111,7 @@ public final class ProTresorEngine implements Closeable {
             } finally {Arrays.fill(password,'\0');}
             String cipher="";
             try {
-                if(Boolean.TRUE.equals(answer.get("remember"))) {
-                    byte[] key=candidate.hauptschluesselKopie();
-                    try {cipher=Json.text(host.call("protect",Map.of("data",Base64.getEncoder().encodeToString(key),"binding",binding(nextId))),"data");}
-                    finally {Arrays.fill(key,(byte)0);}
-                }
+                if(Boolean.TRUE.equals(answer.get("remember")))cipher=protect(candidate,nextId);
                 save(next,nextId,cipher);
             } catch(IOException error){candidate.close();host.call("passwordResult",Map.of("done",false));throw error;}
             close();folder=next;id=nextId;remembered=cipher;open=candidate;damaged=false;manualLock=false;
@@ -136,6 +132,13 @@ public final class ProTresorEngine implements Closeable {
                 close();manualLock=true;
                 if(Boolean.TRUE.equals(args.get("vergessen"))&&folder!=null){save(folder,id,"");remembered="";}
                 return state();
+            // Haken „Entsperrt lassen“ (Klaus 08.12.2026): an = den offenen Tresor auf diesem Gerät merken;
+            // aus = das Gemerkte löschen, der Tresor bleibt jetzt offen und fragt erst beim nächsten Start.
+            case "tresorEntsperrtLassen":
+                if(folder==null)throw new IOException("TRESOR_NICHT_GEWAEHLT");
+                if(Boolean.TRUE.equals(args.get("an"))){String cipher=protect(opened(),id);save(folder,id,cipher);remembered=cipher;}
+                else{save(folder,id,"");remembered="";}
+                return state();
             case "tresorUebergabe": return ProVerbund.call(opened(),args);
             case "tresorFach": {
                 TresorOrdner vault=opened();String slug=Json.text(args,"fach");Fach.nachSlug(slug);
@@ -144,6 +147,11 @@ public final class ProTresorEngine implements Closeable {
             }
             default: throw new IOException("TRESOR_AKTION_UNGUELTIG");
         }
+    }
+    private String protect(TresorOrdner vault,String vaultId)throws IOException {
+        byte[] key=vault.hauptschluesselKopie();
+        try {return Json.text(host.call("protect",Map.of("data",Base64.getEncoder().encodeToString(key),"binding",binding(vaultId))),"data");}
+        finally {Arrays.fill(key,(byte)0);}
     }
     @Override public void close(){if(open!=null)open.close();open=null;}
     private static String readLine(Reader in)throws IOException {
