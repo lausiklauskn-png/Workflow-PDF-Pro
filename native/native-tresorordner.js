@@ -31,6 +31,10 @@
     unlock:['Tresorordner entsperren …','Unlock shared vault folder …','Разблокировать общую папку …','فتح مجلد الخزنة المشترك …'],
     other:['Anderen Tresorordner wählen …','Choose another shared vault folder …','Выбрать другую общую папку …','اختيار مجلد خزنة مشترك آخر …'],
     write:['Inhaltsverzeichnis jetzt schreiben','Write table of contents now','Записать оглавление сейчас','كتابة الفهرس الآن'],
+    keep:['Entsperrt lassen','Keep unlocked','Оставлять разблокированным','إبقاء القفل مفتوحاً'],
+    keepInfo:['Mit Haken merkt sich dieses Gerät das Passwort, und der Tresor geht beim Start der App von selbst auf. Ohne Haken fragt die App beim nächsten Start wieder nach dem Passwort – jetzt bleibt der Tresor offen. Das Passwort selbst ändert sich nicht. „Sperren“ schließt den Tresor sofort.','When ticked, this device remembers the password and the vault opens by itself when the app starts. Untick it and the app asks for the password at the next start – the vault stays open for now. The password itself does not change. “Lock” closes the vault right away.','С галочкой это устройство запоминает пароль, и сейф открывается сам при запуске приложения. Без галочки приложение спросит пароль при следующем запуске – сейчас сейф остаётся открытым. Сам пароль не меняется. «Заблокировать» закрывает сейф сразу.','مع العلامة يتذكر هذا الجهاز كلمة المرور وتُفتح الخزنة تلقائياً عند تشغيل التطبيق. بدون العلامة يطلب التطبيق كلمة المرور عند التشغيل التالي – وتبقى الخزنة مفتوحة الآن. كلمة المرور نفسها لا تتغير. «قفل» يغلق الخزنة فوراً.'],
+    keepOn:['Dieses Gerät lässt den Tresor entsperrt.','This device keeps the vault unlocked.','Это устройство оставляет сейф разблокированным.','هذا الجهاز يبقي الخزنة مفتوحة.'],
+    keepOff:['Dieses Gerät merkt sich das Passwort nicht mehr. Beim nächsten Start fragt die App wieder danach.','This device no longer remembers the password. The app will ask for it at the next start.','Это устройство больше не помнит пароль. При следующем запуске приложение спросит его.','لم يعد هذا الجهاز يتذكر كلمة المرور. سيطلبها التطبيق عند التشغيل التالي.'],
     lock:['Tresorordner sperren','Lock shared vault folder','Заблокировать общую папку','قفل مجلد الخزنة المشترك'],
     connected:['Mit dem Tresorordner verbunden: ','Connected to the shared vault folder: ','Подключено к общей папке: ','متصل بمجلد الخزنة المشترك: '],
     entries:[' · Einträge im Inhaltsverzeichnis: ',' · entries in the table of contents: ',' · записей в оглавлении: ',' · إدخالات في الفهرس: '],
@@ -178,15 +182,15 @@
   /* Abschnitt „Tresor (alle Pro-Apps)“ im Kasten „Tresor & Ablage“ (native-vault.js, nur bei entsperrter Ablage). */
   async function abschnitt(panel,before,state){
     const section=document.createElement('section');section.id='nativeTresorordner';section.dataset.keinUe='';
-    const h=document.createElement('h3'),ort=document.createElement('div'),line=document.createElement('p'),info=document.createElement('p'),box=document.createElement('div');
+    const h=document.createElement('h3'),ort=document.createElement('div'),line=document.createElement('p'),haken=document.createElement('div'),info=document.createElement('p'),box=document.createElement('div');
     h.textContent=t('title');ort.id='nativeTresorordnerOrt';line.id='nativeTresorordnerZeile';info.id='nativeTresorordnerHinweis';info.setAttribute('role','status');box.className='pro-knoepfe';
     // Die lange Erklärung steht hinter ⓘ (zugeklappt, Leitfaden § 1.2).
     const kopf=document.createElement('div');kopf.className='pro-kasten-kopf';kopf.append(h);
     const erklText=document.createElement('div');for(const k of ['umziehenInfo','intro']){const p=document.createElement('p');p.textContent=t(k);erklText.append(p);}
     const erkl=window.ProBedienung?ProBedienung.info('wpp-tresor-alle',erklText):null;if(erkl){kopf.append(erkl.knopf);erkl.inhalt.id='nativeTresorordnerInfo';}
-    section.append(kopf,...(erkl?[erkl.inhalt]:[]),ort,line,info,box);panel.insertBefore(section,before);
+    haken.id='nativeTresorordnerEntsperrtLassen';section.append(kopf,...(erkl?[erkl.inhalt]:[]),ort,line,haken,info,box);panel.insertBefore(section,before);
     const zeigen=async()=>{
-      box.replaceChildren();info.textContent=note;
+      box.replaceChildren();haken.replaceChildren();info.textContent=note;
       let z;try{z=await api.tresorZustand({location:state.location});}catch(error){line.textContent=message(error);return;}
       section.dataset.zustand=z.eingezogen&&z.offen&&z.pruefung==='PASST'?'verbunden':z.gewaehlt&&z.erreichbar===false?'fern':z.gewaehlt&&z.vorhanden&&z.pruefung==='PASST'&&!z.offen?'gesperrt':z.gewaehlt&&z.vorhanden&&z.pruefung==='OHNE_TRESOR'&&typeof api.tresorUmziehen==='function'?'aussen':'neu';
       // Zustand ● und ganzer Pfad + „In Dateien öffnen“ (Leitfaden § 2, § 5) — nur mit gewähltem Ordner.
@@ -214,6 +218,18 @@
         try{const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}
         catch(error){info.textContent=message(error);}
       };
+      // Haken „Entsperrt lassen“ (Klaus 08.12.2026): gesperrt wie offen an derselben Stelle, Erklärung nur hinter ⓘ.
+      // Offen: aus = das Gerät vergisst das Passwort, der Tresor bleibt offen. Gesperrt: aus = vergessen; an = entsperren (der Dialog merkt).
+      if((section.dataset.zustand==='verbunden'||section.dataset.zustand==='gesperrt')&&typeof api.tresorEntsperrtLassen==='function'){
+        const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=!!z.gemerkt;
+        label.append(cb,document.createTextNode(' '+t('keep')));haken.append(label);
+        if(P){const i=P.info('wpp-tresor-keep',t('keepInfo'));haken.append(i.knopf,i.inhalt);}
+        cb.onchange=async()=>{
+          if(cb.checked&&section.dataset.zustand==='gesperrt'){await einziehen(false)();return;}
+          let text;try{await api.tresorEntsperrtLassen({location:state.location,an:cb.checked});text=t(cb.checked?'keepOn':'keepOff');}catch(error){text=message(error);}
+          await zeigen();info.textContent=text;
+        };
+      }
       // Genau ein farbiger Knopf = der nächste Schritt (Leitfaden § 1.4); verbunden braucht keinen.
       if(section.dataset.zustand==='verbunden'){
         line.textContent=t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);

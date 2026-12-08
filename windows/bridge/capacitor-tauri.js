@@ -75,7 +75,7 @@
     WorkflowVault: plugin('WorkflowVault', ['state', 'locations', 'migration', 'prepareMigration', 'completeMigration', 'cancelMigration',
       'beginBatch', 'commitBatch', 'abortBatch', 'setPrimary', 'volumes', 'choose', 'unlock', 'lock', 'begin', 'append', 'finish', 'abort',
       'info', 'read', 'list', 'remove', 'recoveryInfo', 'createRecovery',
-      'tresorZustand', 'tresorVerbinden', 'tresorSperren', 'tresorFach', 'tresorUebergabe']),
+      'tresorZustand', 'tresorVerbinden', 'tresorSperren', 'tresorEntsperrtLassen', 'tresorFach', 'tresorUebergabe']),
     WorkflowChrome: plugin('WorkflowChrome', ['begin', 'translate', 'close']),
     // Scanner über Windows-WIA (windows/scanner/scanner.rs, gemeinsamer Baustein der Pro-Hüllen).
     ProScanner: plugin('ProScanner', ['geraete', 'scannen'])

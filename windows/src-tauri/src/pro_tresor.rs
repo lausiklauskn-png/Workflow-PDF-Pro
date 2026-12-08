@@ -7,7 +7,7 @@ use zeroize::Zeroize;
 
 const MAX_LINE: u64 = 30 * 1024 * 1024;
 pub fn allowed(method: &str) -> bool {
-    matches!(method, "tresorZustand" | "tresorVerbinden" | "tresorSperren" | "tresorFach" | "tresorUebergabe")
+    matches!(method, "tresorZustand" | "tresorVerbinden" | "tresorSperren" | "tresorEntsperrtLassen" | "tresorFach" | "tresorUebergabe")
 }
 pub struct Engine { child: Child, input: ChildStdin, output: BufReader<ChildStdout> }
 impl Drop for Engine { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); } }
@@ -73,7 +73,7 @@ impl Engine {
 mod tests {
     use super::*;
     #[test] fn only_common_vault_methods() {
-        for method in ["tresorZustand", "tresorVerbinden", "tresorSperren", "tresorFach", "tresorUebergabe"] { assert!(allowed(method)); }
+        for method in ["tresorZustand", "tresorVerbinden", "tresorSperren", "tresorEntsperrtLassen", "tresorFach", "tresorUebergabe"] { assert!(allowed(method)); }
         for method in ["shell", "password", "protect", "tresorEinziehen", "writeFile", ""] { assert!(!allowed(method)); }
     }
     #[test] fn missing_runtime_never_creates_storage() {

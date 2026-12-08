@@ -13,7 +13,10 @@
     unlock:['Entsperren …','Unlock …','Разблокировать …','فتح القفل …'],
     other:['Anderen Ordner wählen …','Choose another folder …','Выбрать другую папку …','اختيار مجلد آخر …'],
     lock:['Sperren','Lock','Заблокировать','قفل'],
-    forget:['Gemerktes Entsperren vergessen','Forget saved unlocking','Забыть сохранённую разблокировку','نسيان فتح القفل المحفوظ'],
+    keep:['Entsperrt lassen','Keep unlocked','Оставлять разблокированным','إبقاء القفل مفتوحاً'],
+    keepInfo:['Mit Haken merkt sich dieses Gerät das Passwort, und der Tresor geht beim Start der App von selbst auf. Ohne Haken fragt die App beim nächsten Start wieder nach dem Passwort – jetzt bleibt der Tresor offen. Das Passwort selbst ändert sich nicht. „Sperren“ schließt den Tresor sofort.','When ticked, this device remembers the password and the vault opens by itself when the app starts. Untick it and the app asks for the password at the next start – the vault stays open for now. The password itself does not change. “Lock” closes the vault right away.','С галочкой это устройство запоминает пароль, и сейф открывается сам при запуске приложения. Без галочки приложение спросит пароль при следующем запуске – сейчас сейф остаётся открытым. Сам пароль не меняется. «Заблокировать» закрывает сейф сразу.','مع العلامة يتذكر هذا الجهاز كلمة المرور وتُفتح الخزنة تلقائياً عند تشغيل التطبيق. بدون العلامة يطلب التطبيق كلمة المرور عند التشغيل التالي – وتبقى الخزنة مفتوحة الآن. كلمة المرور نفسها لا تتغير. «قفل» يغلق الخزنة فوراً.'],
+    keepOn:['Dieses Gerät lässt den Tresor entsperrt.','This device keeps the vault unlocked.','Это устройство оставляет сейф разблокированным.','هذا الجهاز يبقي الخزنة مفتوحة.'],
+    keepOff:['Dieses Gerät merkt sich das Passwort nicht mehr. Beim nächsten Start fragt die App wieder danach.','This device no longer remembers the password. The app will ask for it at the next start.','Это устройство больше не помнит пароль. При следующем запуске приложение спросит его.','لم يعد هذا الجهاز يتذكر كلمة المرور. سيطلبها التطبيق عند التشغيل التالي.'],
     connected:['Verbunden','Connected','Подключено','متصل'],
     locked:['Gesperrt oder nicht erreichbar','Locked or unavailable','Заблокировано или недоступно','مقفل أو غير متاح'],
     none:['Keine Verbindung gewählt','No connection selected','Подключение не выбрано','لم يتم اختيار اتصال'],
@@ -71,12 +74,22 @@
     async function render(){
       const content=el('div'),z=await T.state(),path=z.pfad||z.ordner||'';
       content.append(el('p',(z.offen?t('connected'):z.gewaehlt?t('locked'):t('none'))+(path?' · '+path:'')));
+      // Klaus 08.12.2026: ein Haken „Entsperrt lassen“ statt „Gemerktes Entsperren vergessen“ – gesperrt wie offen an derselben Stelle.
+      if(z.gewaehlt&&typeof api.tresorEntsperrtLassen==='function'){
+        const row=el('div'),label=el('label'),box=el('input');row.dataset.proKeep='';box.type='checkbox';box.checked=!!z.gemerkt;
+        label.append(box,document.createTextNode(' '+t('keep')));row.append(label);content.append(row);
+        if(window.ProBedienung){const info=ProBedienung.info('pro-keep',t('keepInfo'));row.append(info.knopf);content.append(info.inhalt);}
+        // Offen: Haken merkt/vergisst, der Tresor bleibt offen. Gesperrt: Haken aus vergisst; Haken an heißt entsperren (der Passwort-Dialog merkt).
+        box.onchange=()=>void act(async()=>{
+          if(box.checked&&!z.offen)return verbinden({});
+          await api.tresorEntsperrtLassen({an:box.checked});return t(box.checked?'keepOn':'keepOff');
+        });
+      }
       const actions=el('div');content.append(actions);
       if(!z.offen)button(actions,t(z.gewaehlt?'unlock':'connect'),()=>void act(()=>verbinden({})),'connect');
       if(z.gewaehlt){
         button(actions,t('other'),()=>void act(()=>verbinden({neuWaehlen:true})),'choose');
         if(z.offen)button(actions,t('lock'),()=>void act(()=>api.tresorSperren({})),'lock');
-        if(z.gemerkt)button(actions,t('forget'),()=>void act(()=>api.tresorSperren({vergessen:true})),'forget');
       }
       button(actions,t('reload'),()=>void act(async()=>{}),'refresh');
       content.append(el('h3',t('inbox')));

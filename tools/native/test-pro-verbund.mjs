@@ -34,14 +34,15 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       try {await route.fulfill({body:await readFile(join(base,file)),contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm'})[extname(file)]||'application/octet-stream'});}
       catch {await route.fulfill({status:404,body:''});}
     });
-    const state=()=>({gewaehlt:f.connected,offen:f.open&&f.connected,kennung:f.root,pfad:'Erfundener Testordner',gemerkt:false,uebergaben:true});
+    const state=()=>({gewaehlt:f.connected,offen:f.open&&f.connected,kennung:f.root,pfad:'Erfundener Testordner',gemerkt:!!f.gemerkt,uebergaben:true});
     await page.exposeFunction('__proNative',async(method,a={},proof)=>{
       f.calls.push([method,a]);
       if(method==='state')return {configured:false,internal:true};
       if(method==='migration')return {location:null};
       if(method==='tresorZustand')return state();
       if(method==='tresorVerbinden'){if(f.verbindenFehler){const e=f.verbindenFehler;f.verbindenFehler=null;throw Error(e);}f.connected=true;f.open=true;return {...state(),ebeneHoeher:!!f.ebeneHoeher};}
-      if(method==='tresorSperren'){f.open=false;return state();}
+      if(method==='tresorSperren'){f.open=false;if(a.vergessen)f.gemerkt=false;return state();}
+      if(method==='tresorEntsperrtLassen'){if(a.an&&!f.open)throw Error('TRESOR_GESPERRT');f.gemerkt=!!a.an;return state();}
       if(method==='tresorUebergabe'){
         if(!f.open||a.vaultId!==f.root)throw Error('TRESOR_UEBERGABE_FREMD');
         if(a.aktion==='eingang')return {items:f.items.filter(x=>!f.marks.includes(x.entryId)).map(({entryId,vertrag})=>({entryId,vertrag}))};
@@ -80,7 +81,7 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       // evidence to the implementation; it only records assertions for the test.
       async function receiptRows(){const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('WorkflowProTransfers1',1);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
         try{return await new Promise((resolve,reject)=>{const tx=db.transaction('receipts'),q=tx.objectStore('receipts').getAll();let rows; q.onsuccess=()=>rows=q.result.map(x=>x.record);tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
-      const vault={};for(const m of ['state','migration','tresorZustand','tresorVerbinden','tresorSperren'])vault[m]=a=>__proNative(m,a);
+      const vault={};for(const m of ['state','migration','tresorZustand','tresorVerbinden','tresorSperren','tresorEntsperrtLassen'])vault[m]=a=>__proNative(m,a);
       vault.tresorUebergabe=async a=>{
         let proof=null;
         if(a.aktion==='quittieren'){
@@ -275,6 +276,29 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeProVerbund');return d.scrollWidth<=d.clientWidth+1;}),true,lang+' must not overflow');
       assert.equal((await page.textContent('#nativeProVerbund')).includes('[object Object]'),false);
     }
+    assert.deepEqual(errors,[]);await page.close();
+  });
+  await t.test('Klaus 08.12.: one tick „Entsperrt lassen“ at the same place, open and locked; no forget button; untick never locks',async()=>{
+    const {page,f,errors}=await setup({gemerkt:true});page.setDefaultTimeout(8000);await page.evaluate(()=>WFPProVerbund.dialog());
+    const box='#nativeProVerbund [data-pro-keep] input[type=checkbox]';
+    await page.waitForSelector(box);assert.equal(await page.isChecked(box),true);
+    assert.equal(await page.locator('#nativeProVerbund [data-pro-action="forget"]').count(),0,'no forget button any more');
+    assert.doesNotMatch(await page.textContent('#nativeProVerbund'),/vergessen/i,'no word that reads like „Passwort vergessen“');
+    const lage=async()=>page.evaluate(()=>{const k=document.querySelector('#nativeProVerbund [data-pro-keep]');return [...k.parentElement.children].indexOf(k);});
+    const offenLage=await lage();
+    await page.uncheck(box);await page.waitForFunction(()=>/merkt sich das Passwort nicht mehr/.test(document.querySelector('[data-pro-status]')?.textContent||''));
+    assert.equal(f.gemerkt,false);assert.equal(f.open,true,'untick keeps the vault open');
+    assert.ok(!f.calls.some(([m])=>m==='tresorSperren'),'untick does not lock');
+    await page.check(box);await page.waitForFunction(()=>/lässt den Tresor entsperrt/.test(document.querySelector('[data-pro-status]')?.textContent||''));assert.equal(f.gemerkt,true);
+    await page.click('#nativeProVerbund [data-pro-action="lock"]');await page.waitForFunction(()=>/Gesperrt/.test(document.querySelector('#nativeProVerbund')?.textContent||''));
+    assert.equal(await page.locator(box).count(),1,'locked: the same tick is still there');assert.equal(await page.isChecked(box),true,'locked: same tick, still remembered');assert.equal(await lage(),offenLage,'same place in both states');
+    await page.uncheck(box);await page.waitForFunction(()=>/merkt sich das Passwort nicht mehr/.test(document.querySelector('[data-pro-status]')?.textContent||''));
+    assert.equal(f.gemerkt,false);assert.equal(f.open,false);
+    const before=f.calls.filter(([m])=>m==='tresorVerbinden').length;
+    await page.check(box);await page.waitForSelector('#nativeProVerbund [data-pro-entry]');
+    assert.equal(f.calls.filter(([m])=>m==='tresorVerbinden').length,before+1,'locked tick opens the unlock dialog');
+    assert.equal(await page.locator('#nativeProVerbund [data-pro-info="pro-keep"]').count(),1,'ⓘ next to the tick');
+    assert.equal(await page.locator('#nativeProVerbund [data-pro-info-inhalt="pro-keep"]').isVisible(),false,'explanation only behind ⓘ, closed');
     assert.deepEqual(errors,[]);await page.close();
   });
 });
