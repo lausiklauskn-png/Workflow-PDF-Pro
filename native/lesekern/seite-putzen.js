@@ -43,7 +43,12 @@
     spalte: 4,           // jede 4. Spalte
     winkelMax: 4, schrittGrob: 0.1, schrittFein: 0.02,
     drehenAb: 0.15,      // kleinere Schräglage bleibt
-    psm: '3'             // Seitenaufteilung automatisch (tesseract.js-Vorgabe wäre '6')
+    psm: '3',            // Seitenaufteilung automatisch (tesseract.js-Vorgabe wäre '6')
+    // „Unsichere Wörter“: Sicherheit (0–1) unter dieser Schwelle; je Leser gemessen an O's 16 Briefen
+    // (tools/lesekern-messung/browser-messen.mjs, beste Schwelle nach F1): Tesseract (Wort-Konfidenz) 0,63 → 71 % der falschen
+    // Wörter gefunden, 37 % Fehlalarm; PaddleOCR (schwächstes Zeichen des Worts) 0,52 → 55 % der echten Verleser, 60 % Fehlalarm
+    // (nur 11 Verleser in 1616 Wörtern – kleine Stichprobe).
+    unsicher: Object.freeze({ paddle: 0.52, tesseract: 0.63 })
   });
 
   /* 1. Grau; farbe=true: hellster Kanal (farbige Muster sind in mindestens einem Kanal hell, schwarze Schrift in keinem). */
@@ -249,6 +254,19 @@
   function istLeinwand(q) {
     return !!q && typeof q.getContext === 'function' && q.width > 0 && q.height > 0;
   }
+  /* Wortebene für alle Leser: data.woerter = [{ text, sicher (0–1), bbox {x0,y0,x1,y1} auf der Seite, zeile }],
+     data.unsicher = die Wörter unter der Schwelle des Lesers, data.unsicherSchwelle, data.leser. */
+  function woerterAus(data, leser) {
+    if (!data) return data;
+    var woerter = [], z = 0;
+    (data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (p) { (p.lines || []).forEach(function (l) {
+      (l.words || []).forEach(function (w) { var t = String(w.text || '').trim(); if (t && w.bbox) woerter.push({ text: t, sicher: Math.max(0, Math.min(1, (w.confidence || 0) / 100)), bbox: { x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }, zeile: z }); });
+      z++; }); }); });
+    var schwelle = P.unsicher[leser] != null ? P.unsicher[leser] : P.unsicher.tesseract;
+    data.woerter = woerter; data.unsicherSchwelle = schwelle; data.leser = leser;
+    data.unsicher = woerter.filter(function (w) { return w.sicher < schwelle; });
+    return data;
+  }
   /* Lateinische Schrift kann PaddleOCR (latin-Modell); alles andere (z. B. rus) liest Tesseract. */
   var LATEIN = { deu: 1, eng: 1, fra: 1, ita: 1, spa: 1, por: 1, nld: 1, dan: 1, swe: 1, nor: 1, fin: 1, pol: 1, ces: 1, slk: 1, slv: 1, hrv: 1, hun: 1, ron: 1, tur: 1, cat: 1, lat: 1 };
   function lateinisch(sprachen) {
@@ -278,7 +296,7 @@
     worker.recognize = function (quelle) {
       var args = Array.prototype.slice.call(arguments);
       if (opt.an && !opt.an()) return psm(psmJetzt === null ? null : '6').then(function () { return lesen.apply(null, args); });
-      if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); });
+      if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); }).then(function (e) { if (e) woerterAus(e.data, 'tesseract'); return e; });
       var weg = opt.imHintergrund === false ? Promise.resolve().then(function () { return putzen(quelle, opt); }) : putzenImHintergrund(quelle, opt);
       return weg.then(function (r) {
         var paddle = paddleFuer(opt), meldung = { ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht, leser: paddle ? 'paddle' : 'tesseract' };
@@ -292,6 +310,7 @@
         }).then(function (erg) {
           freigeben(r.leinwand, quelle); // Seite für Seite: geputztes Bild sofort weg
           if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
+          if (erg) woerterAus(erg.data, meldung.leser);
           return erg;
         }, function (err) { freigeben(r.leinwand, quelle); throw err; });
       }, function () { return psm(P.psm).then(function () { return lesen.apply(null, args); }); }); // Putzen scheitert → ungeputzt lesen
@@ -333,5 +352,5 @@
   }
 
   return { FASSUNG: FASSUNG, PARAMETER: P, putzen: putzen, putzenImHintergrund: putzenImHintergrund, freigeben: freigeben, zurueckrechnen: zurueckrechnen, umhuellen: umhuellen,
-    tesseractAnbinden: tesseractAnbinden, fensterAnbinden: fensterAnbinden, grauAus: grauAus, hintergrund: hintergrund, winkelSchaetzen: winkelSchaetzen };
+    tesseractAnbinden: tesseractAnbinden, fensterAnbinden: fensterAnbinden, woerterAus: woerterAus, grauAus: grauAus, hintergrund: hintergrund, winkelSchaetzen: winkelSchaetzen };
 });

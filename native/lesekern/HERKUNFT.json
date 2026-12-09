@@ -4,8 +4,8 @@
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
   "fassung": 1,
-  "sha256": "1063adc05aeb15fd0790cb37de6a04b5fdc4c2974f585198ced04abc7be16165",
-  "bytes": 20363,
+  "sha256": "77c944c658fecd15408f0d4ab5dd877fd7ea4b79693f19fdd33722fad976254f",
+  "bytes": 22028,
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
     "messung": "Recherche-Sitzung O, Meine-Familienakte PR #343, docs/OCR-VERGLEICH-2026-12-09.md, tools/ocr-vergleich/ocr-kern.mjs (Verfahren L_heute_vor), Zweig claude/o-ocr-vergleich @ 9683fe1",
@@ -113,12 +113,12 @@
       "bytes": 53796
     },
     "paddle-leser.js": {
-      "sha256": "15674fc97d76ad1507db0e33240985af0e2528e9e2a0abceccad6487b61f5be3",
-      "bytes": 13937
+      "sha256": "1c1bdb19c751235586d4f0943d69491958493e30e0d531956cd683c70634656d",
+      "bytes": 15491
     },
     "seite-putzen.js": {
-      "sha256": "1063adc05aeb15fd0790cb37de6a04b5fdc4c2974f585198ced04abc7be16165",
-      "bytes": 20363
+      "sha256": "77c944c658fecd15408f0d4ab5dd877fd7ea4b79693f19fdd33722fad976254f",
+      "bytes": 22028
     }
   }
 }

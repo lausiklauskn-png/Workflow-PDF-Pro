@@ -36,6 +36,8 @@ const faelle = [
   ['„Genau“ auch ohne Isolation ab Werk', NA, "var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'genau';"],
   ['Wahl fehlt in den Einstellungen', NA, 'nach.after(kasten.element);', ''],
   ['Lizenzhinweis fehlt', NA, "PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT)", "PaddleOCR-Modelle, ONNX Runtime Web"],
+  ['Wortebene fehlt (keine Wörter, keine unsicheren)', K, 'if (erg) woerterAus(erg.data, meldung.leser);', ''],
+  ['PaddleOCR: Wortlage nicht entlang der Zeile', PL, 'var u0 = -k.L / 2 + w.von * k.L, u1 = -k.L / 2 + w.bis * k.L,', 'var u0 = -k.L / 2, u1 = k.L / 2,'],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;

@@ -88,10 +88,17 @@
       zx.setTransform(W / k.L, 0, 0, H / k.H, W / 2, H / 2); zx.rotate(-k.a); zx.translate(-k.cx, -k.cy); zx.drawImage(c, 0, 0);
       var x = normieren(zx.getImageData(0, 0, W, H).data, W * H);
       return sRec.run({ [sRec.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, H, W]) }).then(function (r) {
-        var aus = r[sRec.outputNames[0]], T = aus.dims[1], C = aus.dims[2], p = aus.data, text = '', letzte = -1, sumc = 0, nc = 0;
+        var aus = r[sRec.outputNames[0]], T = aus.dims[1], C = aus.dims[2], p = aus.data, text = '', letzte = -1, sumc = 0, nc = 0, zeichen = [];
         for (var t = 0; t < T; t++) { var best = 0, bv = -1; for (var j = 0; j < C; j++) { var v = p[t * C + j]; if (v > bv) { bv = v; best = j; } }
-          if (best !== 0 && best !== letzte) { text += ZEICHEN[best] != null ? ZEICHEN[best] : ''; sumc += bv; nc++; } letzte = best; }
-        return { text: text.trim(), sicher: nc ? sumc / nc : 0 };
+          if (best !== 0 && best !== letzte) { var ch = ZEICHEN[best] != null ? ZEICHEN[best] : ''; text += ch; sumc += bv; nc++; zeichen.push([ch, t, bv]); } letzte = best; }
+        // Wörter: Zeichen zwischen Leerzeichen; Sicherheit = schwächstes Zeichen (trennt Verleser besser als das Mittel, gemessen), Lage = Anteil der Zeilenbreite
+        var woerter = [], w = null;
+        zeichen.forEach(function (z) {
+          if (z[0] === ' ' || !z[0]) { w = null; return; }
+          if (!w) { w = { text: '', s: 0, n: 0, m: 1, a: z[1], b: z[1] }; woerter.push(w); }
+          w.text += z[0]; w.s += z[2]; w.n++; w.m = Math.min(w.m, z[2]); w.b = z[1];
+        });
+        return { text: text.trim(), sicher: nc ? sumc / nc : 0, woerter: woerter.map(function (x) { return { text: x.text, sicher: x.m, mittel: x.s / x.n, von: x.a / T, bis: (x.b + 1) / T }; }) };
       });
     };
     var seiteLesen = function (m) {
@@ -101,7 +108,7 @@
         var t1 = jetzt();
         return zeilenFinden(c).then(function (kaesten) {
           var t2 = jetzt(), z = new OffscreenCanvas(16, P.zeilenHoehe), zeilen = [], kette = Promise.resolve();
-          kaesten.forEach(function (k) { kette = kette.then(function () { return zeileLesen(c, k, z).then(function (r) { if (r.text && r.sicher >= P.sicherMin && /[\p{L}\p{N}]/u.test(r.text)) zeilen.push({ text: r.text, sicher: r.sicher, k: k }); }); }); });
+          kaesten.forEach(function (k) { kette = kette.then(function () { return zeileLesen(c, k, z).then(function (r) { if (r.text && r.sicher >= P.sicherMin && /[\p{L}\p{N}]/u.test(r.text)) zeilen.push({ text: r.text, sicher: r.sicher, woerter: r.woerter, k: k }); }); }); });
           return kette.then(function () {
             c.width = c.height = 0; z.width = z.height = 0;
             return { zeilen: zeilen, ms: { laden: t1 - t0, zeilen: t2 - t1, lesen: jetzt() - t2 }, kaesten: kaesten.length, threads: info.threads };
@@ -157,7 +164,20 @@
         var k = t.k, ca = Math.abs(Math.cos(k.a)), sa = Math.abs(Math.sin(k.a)), hw = (k.L * ca + k.H * sa) / 2, hh = (k.L * sa + k.H * ca) / 2;
         bb.x0 = Math.min(bb.x0, k.cx - hw); bb.x1 = Math.max(bb.x1, k.cx + hw); bb.y0 = Math.min(bb.y0, k.cy - hh); bb.y1 = Math.max(bb.y1, k.cy + hh); s += t.sicher;
       });
-      return { text: r.teile.map(function (t) { return t.text; }).join(' '), confidence: Math.round(s / r.teile.length * 1000) / 10, bbox: bb, words: [] };
+      // Wörter: Lage aus dem Zeitschritt der Zeichen entlang der (gedrehten) Zeile, Sicherheit aus den Erkennungswerten
+      var words = [];
+      r.teile.forEach(function (t) {
+        var k = t.k, ca = Math.cos(k.a), sa = Math.sin(k.a);
+        (t.woerter || []).forEach(function (w) {
+          var u0 = -k.L / 2 + w.von * k.L, u1 = -k.L / 2 + w.bis * k.L, b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+          [[u0, -k.H / 2], [u1, -k.H / 2], [u0, k.H / 2], [u1, k.H / 2]].forEach(function (e) {
+            var x = k.cx + e[0] * ca - e[1] * sa, y = k.cy + e[0] * sa + e[1] * ca;
+            b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
+          });
+          words.push({ text: w.text, confidence: Math.round(w.sicher * 1000) / 10, bbox: b });
+        });
+      });
+      return { text: r.teile.map(function (t) { return t.text; }).join(' '), confidence: Math.round(s / r.teile.length * 1000) / 10, bbox: bb, words: words };
     });
     var umfang = function (ls) { var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }; ls.forEach(function (l) { b.x0 = Math.min(b.x0, l.bbox.x0); b.y0 = Math.min(b.y0, l.bbox.y0); b.x1 = Math.max(b.x1, l.bbox.x1); b.y1 = Math.max(b.y1, l.bbox.y1); }); return ls.length ? b : { x0: 0, y0: 0, x1: 0, y1: 0 }; };
     var text = lines.map(function (l) { return l.text; }).join('\n');

@@ -108,6 +108,12 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     const w = await window.Tesseract.createWorker('deu', 1, opt), vorher = pix();
     const t0 = performance.now(); const e = await w.recognize(P.c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
     const li = zeilen(e), text = li.map(l => l.text).join(' '), letzte = { ...window.WFPLesekern.stand.letzte };
+    // Wortebene: jedes Wort mit Lage und Sicherheit; „Erfunden“ in Zeile 25 liegt in ihrem Zeilenkasten auf dem Original
+    const z25 = li.find(l => /Zeile 25\b/.test(l.text)), w25 = (e.data.woerter || []).find(w => w.text === 'Erfunden' && z25 && w.bbox.y0 >= z25.bbox.y0 - 3 && w.bbox.y1 <= z25.bbox.y1 + 3);
+    P.x.font = '34px sans-serif'; const t25 = P.zeilen[24], vor25 = t25.slice(0, t25.indexOf('Erfunden'));
+    const [sx25, sy25] = P.dreh({ mx: 150 + P.x.measureText(vor25).width + P.x.measureText('Erfunden').width / 2, my: P.soll[24].my });
+    const wort = { n: (e.data.woerter || []).length, schwelle: e.data.unsicherSchwelle, leser: e.data.leser, ok: (e.data.woerter || []).every(w => w.sicher >= 0 && w.sicher <= 1 && w.bbox.x1 > w.bbox.x0 && w.bbox.y1 > w.bbox.y0 && w.bbox.x0 > -20 && w.bbox.x1 < P.W + 20),
+      teil: (e.data.unsicher || []).every(u => u.sicher < e.data.unsicherSchwelle && e.data.woerter.includes(u)), w25: !!w25, w25dy: w25 ? Math.hypot((w25.bbox.x0 + w25.bbox.x1) / 2 - sx25, (w25.bbox.y0 + w25.bbox.y1) / 2 - sy25) : null };
     const ab = []; for (const l of li) { const m = /Zeile (\d+)/.exec(l.text); if (!m || !P.soll[m[1] - 1]) continue; const [sx, sy] = P.dreh(P.soll[m[1] - 1]); ab.push({ n: +m[1], d: Math.hypot((l.bbox.x0 + l.bbox.x1) / 2 - sx, (l.bbox.y0 + l.bbox.y1) / 2 - sy) }); }
     // Ersatz: PaddleOCR scheitert → Tesseract liest dieselbe Seite
     const echt = window.WFPPaddleLeser.lesen; window.WFPPaddleLeser.lesen = () => Promise.reject(new Error('Probe: Modell fehlt'));
@@ -117,11 +123,14 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     // Kyrillisch (rus) bleibt Tesseract
     const wr = await window.Tesseract.createWorker('rus', 1, opt); const c3 = document.createElement('canvas'); c3.width = 500; c3.height = 120; const x3 = c3.getContext('2d'); x3.fillStyle = '#fff'; x3.fillRect(0, 0, 500, 120); x3.fillStyle = '#000'; x3.font = '44px sans-serif'; x3.fillText('Привет мир', 20, 75);
     const e3 = await wr.recognize(c3, {}, { blocks: true, text: true }); const rus = { leser: window.WFPLesekern.stand.letzte.leser, text: e3.data.text }; await wr.terminate();
-    return { vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
+    return { wort, vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
   }, SEITE);
   console.log(`  PaddleOCR ${(r.ms / 1000).toFixed(1)} s (Fäden ${r.info?.threads}, Zeilen gefunden ${r.info?.kaesten}), Zeichenfehler ${(r.cer * 100).toFixed(1)} %; Ersatz Tesseract ${(r.cer2 * 100).toFixed(1)} %`);
   assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'genau', 'isolierte Seite mit mehreren Kernen: „Genau“ ab Werk'); assert.equal(r.wahl0, 'genau');
   assert.equal(r.letzte.leser, 'paddle', 'PaddleOCR hat gelesen'); assert.ok(!r.letzte.ersatz);
+  assert.ok(r.wort.n >= 200 && r.wort.ok && r.wort.teil, 'Wörter mit Lage und Sicherheit 0–1, unsichere = Teilmenge unter der Schwelle: ' + JSON.stringify(r.wort));
+  assert.equal(r.wort.schwelle, 0.52); assert.equal(r.wort.leser, 'paddle');
+  assert.ok(r.wort.w25 && r.wort.w25dy < 25, 'Wort „Erfunden“ (Zeile 25) sitzt auf dem Original: ' + r.wort.w25dy);
   assert.ok(r.cer < 0.03, 'PaddleOCR liest genau: ' + r.cer);
   assert.equal(r.vorher, r.nachher, 'gespeichertes Bild unverändert');
   const unten = r.ab.filter(z => z.n >= 20); assert.ok(r.ab.length >= 20 && unten.length >= 3, 'Zeilen wiedergefunden: ' + r.ab.length);
@@ -191,11 +200,12 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     document.createElement = function (n, o) { const e = ce(n, o); if (String(n).toLowerCase() === 'canvas') erzeugt.push(e); return e; };
     const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
     const wahr = zeilen.join(' ');
-    const lesen = async () => { const t0 = performance.now(); const e = await w.recognize(c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
+    const lesen = async () => { const t0 = performance.now(); const e = await w.recognize(c, {}, { blocks: true, text: true }); const ms = performance.now() - t0; window.__letztesErg = e;
       const li = []; for (const b of e.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) li.push(l);
       const text = li.map(l => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
       return { ms, li, text, cer: lev(wahr, text) / wahr.length }; };
     const an = await lesen();
+    window.__wortT = { n: (window.__letztesErg?.data?.woerter || []).length };
     document.createElement = ce;
     const frei = { erzeugt: erzeugt.length, belegt: erzeugt.filter(e => e.width * e.height > 0).length };
     const stand = JSON.parse(JSON.stringify(window.WFPLesekern.stand));
@@ -210,7 +220,8 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     const standAus = window.WFPLesekern.stand.geputzt;
     localStorage.removeItem('wfp_seite_putzen_v1');
     await w.terminate();
-    return { vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
+    const wortT = { n: window.__wortT.n, schwelle: window.__letztesErg.data.unsicherSchwelle };
+    return { wortT, vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
   });
   console.log(`  Putzen ${r.stand.letzte.ms.toFixed(0)} ms (davon Oberfläche ${r.stand.letzte.msHaupt.toFixed(0)} ms, Rest im Worker; Seite 1654×2339), Winkel ${r.stand.letzte.winkel.toFixed(2)}°; Erkennung an ${(r.an.ms / 1000).toFixed(1)} s, aus ${(r.aus.ms / 1000).toFixed(1)} s; Zeichenfehler an ${(r.an.cer * 100).toFixed(1)} % · aus ${(r.aus.cer * 100).toFixed(1)} %`);
   assert.equal(r.hatHuelle, 1, 'Tesseract beim Laden angebunden');
@@ -218,6 +229,7 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
   assert.ok(r.bild.papierRoh < 200 && r.bild.papier > 240, `dunkles Papier wird weiß (vorher ${r.bild.papierRoh.toFixed(0)}, geputzt ${r.bild.papier.toFixed(0)})`);
   assert.ok(r.bild.schrift < 60, 'Schrift bleibt dunkel: ' + r.bild.schrift);
   assert.equal(r.stand.geputzt, 1, 'genau einmal geputzt');
+  assert.ok(r.wortT.n >= 150, 'Tesseract: Wörter mit Lage und Sicherheit: ' + r.wortT.n);
   assert.equal(r.stand.letzte.imHintergrund, true, 'gerechnet im Worker (Oberfläche hängt nicht)');
   assert.ok(r.frei.erzeugt >= 1 && r.frei.belegt === 0, `alle Zwischenbilder freigegeben (${r.frei.belegt} von ${r.frei.erzeugt} noch belegt)`);
   assert.ok(r.stand.letzte.gedreht && Math.abs(Math.abs(r.stand.letzte.winkel) - 1.5) < 0.1, 'Schräglage 1,5° erkannt und geradegezogen: ' + r.stand.letzte.winkel);

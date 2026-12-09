@@ -66,7 +66,8 @@ try {
           const t = String(li.text || "").replace(/\s+/g, " ").trim(); if (t && li.confidence >= 30 && /[\p{L}\p{N}]/u.test(t)) zeilen.push(t); }
         c.width = c.height = 0;
         const l = window.WFPLesekern.stand.letzte;
-        return { ocr: zeilen.join(" "), ms, leser: l.leser, ersatz: l.ersatz || null, msPutzen: l.ms, px: [c.width, c.height] };
+        const woerter = (e.data.woerter || []).map((w) => [w.text, w.sicher]);
+        return { woerter, unsicher: (e.data.unsicher || []).length, schwelle: e.data.unsicherSchwelle, ocr: zeilen.join(" "), ms, leser: l.leser, ersatz: l.ersatz || null, msPutzen: l.ms, px: [c.width, c.height] };
       }, { datei: s.datei, v });
       erg.push({ verfahren: vk, ...s, ...r });
       process.stderr.write(".");
@@ -94,6 +95,22 @@ for (const vk of wahl) {
   const e = erg.filter((x) => x.verfahren === vk); for (const x of e) { const w = norm(x.text), o = norm(x.ocr); x.cer = levenshtein(w, o) / w.length; x.wer = wortFehler(w, o); x.f = felder(x.felder, o); }
   const f = e.flatMap((x) => x.f);
   md.push(`| ${VERFAHREN[vk].titel} | ${pct(mw(e.map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "mittel").map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "stark").map((x) => x.cer)))} | ${pct(mw(e.map((x) => x.wer)))} | ${f.filter(Boolean).length}/${f.length} | ${(med(e.map((x) => x.ms)) / 1000).toFixed(1)} s | ${e.filter((x) => x.ersatz).length} |`);
+}
+// „Unsichere Wörter“: jedes erkannte Wort ist richtig, wenn es (Satzzeichen am Rand weg) im wahren Text steht (Mehrfachmenge).
+// Für jede Schwelle: gefunden = Anteil der falschen Wörter darunter; Fehlalarm = Anteil der richtigen unter den markierten. Beste = höchstes F1.
+const rand = (w) => norm(w).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+md.push("", "Unsichere Wörter (Schwelle auf die Sicherheit 0–1):", "", "| Leser | Wörter | davon falsch | Schwelle im Kern | gefunden | Fehlalarm unter den markierten | beste Schwelle (F1) | gefunden | Fehlalarm |", "|---|---|---|---|---|---|---|---|---|");
+for (const vk of wahl) {
+  const e = erg.filter((x) => x.verfahren === vk), liste = [];
+  for (const x of e) { const z = new Map(); for (const w of norm(x.text).split(" ").map(rand)) z.set(w, (z.get(w) || 0) + 1);
+    for (const [t, s] of x.woerter) { const w = rand(t); if (!w) continue; const n = z.get(w) || 0; if (n) z.set(w, n - 1); liste.push({ s, falsch: !n, wort: w.length >= 3 && /\p{L}/u.test(w) }); } }
+  for (const [art, l] of [["alle Wörter", liste], ["Wörter mit Buchstaben, ab 3 Zeichen", liste.filter((x) => x.wort)]]) {
+    const falsch = l.filter((x) => x.falsch).length;
+    const bei = (th) => { const m = l.filter((x) => x.s < th), tp = m.filter((x) => x.falsch).length; const rec = falsch ? tp / falsch : 0, prec = m.length ? tp / m.length : 0; return { rec, alarm: m.length ? 1 - prec : 0, f1: rec + prec ? 2 * rec * prec / (rec + prec) : 0 }; };
+    let best = { th: 0, f1: -1 }; for (let th = 0.05; th <= 0.995; th += 0.01) { const b = bei(th); if (b.f1 > best.f1) best = { th: Math.round(th * 100) / 100, ...b }; }
+    const k = bei(e[0]?.schwelle ?? 0.5);
+    md.push(`| ${VERFAHREN[vk].titel} · ${art} | ${l.length} | ${falsch} | ${e[0]?.schwelle} | ${pct(k.rec)} | ${pct(k.alarm)} | ${best.th} | ${pct(best.rec)} | ${pct(best.alarm)} |`);
+  }
 }
 mkdirSync(hier("ausgabe"), { recursive: true });
 writeFileSync(hier("ausgabe/browser-ergebnis.json"), JSON.stringify(erg.map(({ text, ...r }) => r), null, 1));
