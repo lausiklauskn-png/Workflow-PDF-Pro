@@ -22,8 +22,10 @@
   var mehr = window.WFPPaddleLeser && window.WFPPaddleLeser.mehrfaden ? window.WFPPaddleLeser.mehrfaden() : !!self.crossOriginIsolated;
   // Regel der Hauptsitzung: „Genau“ ab Werk nur, wenn es höchstens ~2× so lange braucht wie „Schnell“. Gemessen (100 Seiten):
   // Windows-WebView2 isoliert, 3 Fäden: 1,5 s gegen 3,8 s = 2,5× · Android-WebView (kann keine Isolation): 1,9 s gegen 8,4 s = 4,4×.
-  // Beides über der Grenze → gemeldet, nicht umgestellt. Umstellen nach Klaus' Entscheidung: nur diese Zeile auf true.
-  var GENAU_AB_WERK = false;
+  // Beides über der Grenze → gemeldet. Klaus' Entscheidung 09.12.2026 (über die Hauptsitzung): unter Windows „Genau“ ab Werk = ja,
+  // Android bleibt „Schnell“ (dort ohnehin nur 1 Faden).
+  var WINDOWS = !!(window.Capacitor && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'windows');
+  var GENAU_AB_WERK = WINDOWS;
   var VORGABE = GENAU_AB_WERK && mehr && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';
   function wahl() { try { var w = localStorage.getItem(LESER); return w === 'schnell' || w === 'genau' ? w : VORGABE; } catch (_) { return VORGABE; } }
   var stand = { fassung: Kern.FASSUNG, geputzt: 0, ausgelassen: 0, letzte: null };
