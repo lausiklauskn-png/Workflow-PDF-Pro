@@ -16,8 +16,9 @@
   var Kern = window.WFPSeitePutzen;
   if (!Kern) return;
   var SCHLUESSEL = 'wfp_seite_putzen_v1', LESER = 'wfp_texterkennung_v1';
-  // Ab Werk „Genau“ (PaddleOCR), wenn die Seite isoliert ist (Android-App: mehrere Rechenfäden, gemessen 1,7× Tesseract-Zeit);
-  // sonst „Schnell“ (Tesseract) – mit nur einem Faden brauchte PaddleOCR 4,2× so lange (Grenze war ~2×). Siehe CLAUDE.md.
+  // Ab Werk „Genau“ (PaddleOCR) nur, wenn die Seite isoliert ist (mehrere Rechenfäden; Chromium gemessen 1,7× Tesseract-Zeit);
+  // sonst „Schnell“ (Tesseract): mit einem Faden 4,2× (Chromium) bzw. 4,5× (Android-Emulator, WebView nicht isoliert) –
+  // Grenze war ~2×. Heute ist weder die Android- noch die Windows-Hülle isoliert, dort also „Schnell“ ab Werk. Siehe CLAUDE.md.
   var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';
   function wahl() { try { var w = localStorage.getItem(LESER); return w === 'schnell' || w === 'genau' ? w : VORGABE; } catch (_) { return VORGABE; } }
   var stand = { fassung: Kern.FASSUNG, geputzt: 0, ausgelassen: 0, letzte: null };

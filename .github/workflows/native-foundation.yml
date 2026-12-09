@@ -95,6 +95,21 @@ jobs:
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
       - name: Vollständige gebündelte App, native Adapter und Gegenproben
         run: npm run test:native-web
+  lesekern:
+    # Gemeinsamer Lesekern (Seiten putzen, PaddleOCR, Wortebene) mit echtem Tesseract und PaddleOCR im Browser.
+    # Eigener Job: native-web lag schon bei ~19 von 20 Minuten; geteilt statt das Limit zu erhöhen.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: Lesekern im gebündelten App-Stand
+        run: npm run test:lesekern
   android-foundation:
     # Deliberately not named native-smoke: these foundation probes are insufficient
     # for the complete-app release gate in workflow-pdf-release.yml.

@@ -65,6 +65,7 @@ jobs:
           npm test
           npm run sync:android
           npm run test:native-web
+          npm run test:lesekern
       - name: Reguläre unsignierte APK bauen
         working-directory: android
         run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleRelease lintRelease testReleaseUnitTest
