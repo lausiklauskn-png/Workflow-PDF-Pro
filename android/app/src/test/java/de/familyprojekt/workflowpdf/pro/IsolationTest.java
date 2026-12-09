@@ -26,6 +26,7 @@ public final class IsolationTest {
         Map<String, String> neu = Isolation.mitKopf(alt);
         assertEquals("credentialless", neu.get("Cross-Origin-Embedder-Policy"));
         assertEquals("same-origin", neu.get("Cross-Origin-Opener-Policy"));
+        assertEquals("isolate-and-credentialless", neu.get("Document-Isolation-Policy"));
         assertEquals("no-cache", neu.get("Cache-Control"));
         assertFalse(alt.containsKey("Cross-Origin-Embedder-Policy"));
         assertEquals("credentialless", Isolation.mitKopf(null).get("Cross-Origin-Embedder-Policy"));

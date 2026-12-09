@@ -10,7 +10,7 @@ import java.util.Map;
  * blockiert. Deshalb bekommen eigene HTML-Seiten von https://localhost dieselben Kopfzeilen, auch im Rahmen und über den Service Worker.
  */
 final class Isolation {
-    static final String COOP = "Cross-Origin-Opener-Policy", COEP = "Cross-Origin-Embedder-Policy";
+    static final String COOP = "Cross-Origin-Opener-Policy", COEP = "Cross-Origin-Embedder-Policy", DIP = "Document-Isolation-Policy";
     private Isolation() {}
 
     /** Mehrere Rechenkerne (Klaus 09.12.2026: „Ja, Freigabe für mehrere Rechenkerne bauen lassen.“): JEDE eigene Antwort von
@@ -29,6 +29,9 @@ final class Isolation {
     static Map<String, String> mitKopf(Map<String, String> alt) {
         Map<String, String> k = alt == null ? new HashMap<>() : new HashMap<>(alt);
         k.put(COOP, "same-origin"); k.put(COEP, "credentialless");
+        // Android-WebView kennt COOP nicht und gibt darum nie crossOriginIsolated/SharedArrayBuffer (gemessen im Emulator, WebView 124:
+        // sab=false). Neuere Chromium-Fassungen isolieren ein Dokument auch über Document-Isolation-Policy; unbekannt = wirkungslos.
+        k.put(DIP, "isolate-and-credentialless");
         return k;
     }
 }
