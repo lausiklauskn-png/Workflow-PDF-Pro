@@ -42,7 +42,7 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
   `prepare-web` bricht bei Abweichung ab. `index.ts` der Akte hängt an Akte-Bausteinen und war nur Vorlage.
 - `native/trennblatt.pdf` – Trennblatt (für Familienakte und Workflow PDF Pro), `tools/native/trennblatt-erzeugen.mjs [--pruefen]`.
 - `native/native-tresorordner.js` meldet nach „Übernehmen“ die Kennungen (`wpp:eingang-uebernommen`).
-- Kern `upstream/workflow-pdf` byte-gleich; angebunden über `__wfpdf.importDateien`, `WFP.DB`, `WFP.Briefkopf`, `WFP.Scanner`.
+- Kern `upstream/workflow-pdf` 1.2.0 byte-gleich; sein eigenes „Stapel prüfen“ (`assets/stapel.js`) und `assets/lesekern-anschluss.js` lädt die App nicht (Tags in `prepare-web` entfernt, Dateien bleiben). Angebunden über `__wfpdf.importDateien`, `WFP.DB`, `WFP.Briefkopf`, `WFP.Scanner`.
 
 ## Proben
 

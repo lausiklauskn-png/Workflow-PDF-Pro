@@ -33,6 +33,8 @@ const faelle = [
   ['Original wird verändert', 'B5', M, "d.folderId = o.id; d.stapelAufgeteilt =", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); d.folderId = o.id; d.stapelAufgeteilt ="],
   ['Zurückholen entfernt nichts', 'B3,B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
   ['Android-Zurück schließt nicht', 'B5', M, "      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }", ''],
+  ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>', '<script defer src=\"assets/stapel.js?v=1\"></script>']", "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>']"],
+  ['Einstellungen brechen ab (Kern fragt abschnittHtml)', 'B0', 'native/native-lesekern.js', "abschnittHtml: function () { return ''; }, binden: function () {}, ", ''],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
 const nur = process.env.NUR_FALL;

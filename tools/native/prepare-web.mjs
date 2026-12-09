@@ -105,6 +105,13 @@ export async function prepareWeb(out = join(root, 'www')) {
   // switches controlling the same Mycel responder. Keep all source bytes; only
   // the native entry page selects which existing adapter runs.
   html = replaceOnce(html, '<script defer src="assets/netz.js?v=1"></script>', '');
+  // Kern 1.2.0 bringt „Stapel prüfen“ (assets/stapel.js) und den Lesekern-Anschluss (assets/lesekern-anschluss.js mit den
+  // byte-gleichen assets/lesekern/*) selbst mit. In der App laufen die Pro-Anschlüsse native/native-lesekern.js (Windows-Vorgabe
+  // „Genau“, Kasten „Texterkennung“) und native/native-stapel.mjs (Eingang-WorkflowPDF, Pro-Scanner, Android-Dienst):
+  // sonst würde Tesseract doppelt umhüllt und es gäbe zwei Werkzeuge. Die Dateien bleiben im Bündel (der Service Worker des
+  // Kerns legt sie vorab ab); app.js fragt WFP.Stapel und WFPLesekern nur, wenn vorhanden.
+  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=1"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=1"></script>',
+    '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=1"></script>']) html = replaceOnce(html, tag, '');
   html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="' + adapterUrl('pro-bedienung.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-ueberall.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-scanner.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native-stapel.css') + '">\n</head>');
   // Classic deferred scripts preserve source execution order. The source worker stays intact:
   // model caches and share receipt must remain functional in the native host as well.
@@ -119,7 +126,7 @@ export async function prepareWeb(out = join(root, 'www')) {
     ['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-verbund-karte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, empty wfp-version (filled by the app)'], files: [] };
+  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js), empty wfp-version (filled by the app)'], files: [] };
   for (const file of selected) {
     await mkdir(dirname(join(out, file.path)), { recursive: true });
     const bytes = file.path === 'index.html' ? Buffer.from(html) : contents.get(file.path);

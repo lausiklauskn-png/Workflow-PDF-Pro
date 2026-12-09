@@ -27,13 +27,13 @@ Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–21:58 UTC (eine Sitzung, Claud
   1 | 2–3 | 4 getrennt, Datum 12.11.2026, Absender „Stadtwerke …“, Termine 15.12.2026 und 10.01.2027; 4 Seiten in ~5 s.
 - Masse: 31 PDFs mit 120 Seiten (digitale Briefe mit Textebene), Abbruch bei Seite ~40, Fortsetzen: jede Seite genau einmal
   gelesen, 68 Briefe getrennt und abgelegt, JS-Speicher danach 26–84 MB.
-- Gegenprobe `tools/native/gegenprobe-stapel.mjs`: 23/23 gefangen (Kontrolle grün; „Eingang startet nichts“ prüft `test-tresorordner`).
+- Gegenprobe `tools/native/gegenprobe-stapel.mjs`: 25/25 (2 neu für den Kern-Nachzug; vorher 23/23) gefangen (Kontrolle grün; „Eingang startet nichts“ prüft `test-tresorordner`).
 - Bestehende Kette `npm run test:native-web`: 131/131 grün (lokal, nach dem Rebase; `test-tresorordner` prüft jetzt auch die Meldung nach „Übernehmen“).
 
 ## Grenzen
 
 Nicht am Gerät. Masse-Probe ohne echte Texterkennung (die prüft B2 mit 4 Seiten). Seiten drehen und Wortsuche im Scrollband nicht
-übernommen. Lesbare Kopie unter Android nur als ZIP. `upstream/` bewusst unverändert: Workflow PDF Basic (#146) wird erst nach Klaus’ Gerätetest zusammengeführt, der Nachzug ist ein eigener späterer Schritt (Entscheidung der Hauptsitzung über M).
+übernommen. Lesbare Kopie unter Android nur als ZIP. Kern 1.2.0 (Workflow PDF Basic main ad056ce, #146) byte-gleich in `upstream/`; er bringt eigenes „Stapel prüfen“ und einen Lesekern-Anschluss mit – in der App bleiben deren Skript-Tags weg, es laufen die Pro-Anschlüsse (sonst doppelt umhüllte Texterkennung, zwei Werkzeuge, abbrechende Einstellungen). Folge: die PaddleOCR-Modelle liegen zweimal im Paket (~+27 MB). Später zu entscheiden: ein gemeinsames Werkzeug (Kern) mit dünnem Pro-Anschluss.
 Kimhub-Eintrag nicht geschrieben (Sitzung nur auf dieses Repo begrenzt) – bitte durch M.
 
 ## Was Klaus am Gerät testet

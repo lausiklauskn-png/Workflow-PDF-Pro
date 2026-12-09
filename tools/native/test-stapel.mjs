@@ -32,6 +32,9 @@ test('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein 
   assert.ok(kern, 'Bündel lädt den Kern aus einem Ordner mit Prüfsumme');
   for (const [, d] of Object.entries(pin.dateien)) assert.equal(sha(await readFile(join(root, 'www/native', kern[1], d.ergebnis))), d.ergebnisSha256, 'Bündel = Pin: ' + d.ergebnis);
   assert.match(html, /<script type="module" src="native\/native-stapel\.mjs\?v=[0-9a-f]{64}"><\/script>/);
+  // Kern 1.2.0 bringt eigenes „Stapel prüfen“ und einen Lesekern-Anschluss mit: in der App laufen nur die Pro-Anschlüsse
+  for (const kernTag of ['assets/stapel.js', 'assets/lesekern-anschluss.js', 'assets/lesekern/seite-putzen.js', 'assets/lesekern/paddle-leser.js'])
+    assert.ok(!html.includes('<script defer src="' + kernTag), 'Kern-Anschluss nicht geladen: ' + kernTag);
   // Gegenproben: ein Byte in der übersetzten Datei bzw. in der Quelle → Prüfung rot
   for (const datei of ['native/stapel-kern/erkennung.mjs', 'native/stapel-kern/quelle/lesbar.ts']) {
     const p = join(root, datei), alt = await readFile(p);
@@ -171,6 +174,16 @@ const stapelPdf = (page, liste) => page.evaluate(async liste => Array.from(await
 
 test('B Stapel prüfen im App-Stand', async t => {
   const { seite } = await umgebung(t);
+
+  await t.test('B0 genau ein „Stapel prüfen“, ein Lesekern-Anschluss; Einstellungen öffnen ohne Fehler', fall('B0 genau'), async () => {
+    const { page, fehler } = await seite();
+    assert.equal(await page.locator('#btnStapel').count(), 1);
+    assert.equal(await page.evaluate(() => !!(window.WFP && window.WFP.Stapel)), false, 'Werkzeug des Kerns nicht geladen');
+    await page.click('#btnEinst'); await page.waitForTimeout(800);
+    assert.equal(await page.locator('[data-ocr-wahl]').count(), 2, 'eine Wahl „Genau/Schnell“ (Kasten der App)');
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
 
   await t.test('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt', fall('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt'), async () => {
     const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.rechnung)];
