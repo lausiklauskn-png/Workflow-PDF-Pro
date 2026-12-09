@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pin des gemeinsamen Lesekerns „Seite putzen“ (Quelle: dieses Repo, native/lesekern/).
+// Pin des gemeinsamen Lesekerns „Seiten putzen“ (Quelle: dieses Repo, native/lesekern/).
 //   node tools/native/lesekern-pins.mjs             prüft (Rückgabe 1 bei Abweichung)
 //   node tools/native/lesekern-pins.mjs --schreiben  schreibt Prüfsumme und Größe in native/lesekern/HERKUNFT.json
 // Die anderen Apps prüfen ihre Kopie gegen „sha256“ aus HERKUNFT.json (byte-gleich, nie in einer Kopie ändern).

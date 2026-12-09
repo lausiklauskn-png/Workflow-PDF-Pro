@@ -1,11 +1,11 @@
 {
-  "_": "Gemeinsamer Lesekern „Seite putzen“ für alle Apps mit Texterkennung (Tesseract.js). QUELLE IST DIESES REPO (Workflow PDF Pro). Nur hier ändern, dann `node tools/native/lesekern-pins.mjs --schreiben`. Die anderen Apps kopieren die Datei byte-gleich und prüfen sie gegen sha256.",
+  "_": "Gemeinsamer Lesekern „Seiten putzen“ für alle Apps mit Texterkennung (Tesseract.js). QUELLE IST DIESES REPO (Workflow PDF Pro). Nur hier ändern, dann `node tools/native/lesekern-pins.mjs --schreiben`. Die anderen Apps kopieren die Datei byte-gleich und prüfen sie gegen sha256.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
   "fassung": 1,
-  "sha256": "3647238eefa20167e9766762e25355f709594f06a83a793353146c06e4464822",
-  "bytes": 13932,
+  "sha256": "1b61d7a649be63bf8a74c5fd7c9e2707b2e83adb6c58306c94cc9811404886c6",
+  "bytes": 18560,
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
     "messung": "Recherche-Sitzung O, Meine-Familienakte PR #343, docs/OCR-VERGLEICH-2026-12-09.md, tools/ocr-vergleich/ocr-kern.mjs (Verfahren L_heute_vor), Zweig claude/o-ocr-vergleich @ 9683fe1",

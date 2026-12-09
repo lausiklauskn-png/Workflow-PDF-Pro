@@ -1,4 +1,4 @@
-// Messung „Seite putzen“ (native/lesekern/seite-putzen.js) am Messstand der Recherche-Sitzung O.
+// Messung „Seiten putzen“ (native/lesekern/seite-putzen.js) am Messstand der Recherche-Sitzung O.
 // Nur erfundene Briefe (briefe-bauen.mjs, byte-gleich aus Meine-Familienakte tools/ocr-vergleich).
 // Bewertung (Zeichenfehler, Wortfehler, Feldtreffer) wie O's messen.mjs; Modell = das der App
 // (upstream/workflow-pdf/vendor/tesseract/lang/deu.traineddata, tessdata_fast).

@@ -13,7 +13,7 @@ export const vaultFiles=['vault-codec.js','vault-records.js','vault-journal.js',
 export const bedienFiles = ['pro-bedienung.js', 'pro-bedienung.css', 'pro-hintergrund.js', 'pro-geraet.js', 'pro-ueberall.js', 'pro-ueberall.css', 'pro-chefcode.js'];
 // Scanner und Kamera unter Windows (Pro-Umbau 5): hier gepflegt, byte-gleich nach BookLedgerPro (Pin native/pro-scanner-herkunft.json).
 export const scannerFiles = ['pro-scanner.js', 'pro-scanner.css'];
-// Gemeinsamer Lesekern „Seite putzen“ (Klaus 09.12.2026): hier gepflegt, Pin native/lesekern/HERKUNFT.json, byte-gleich in die anderen Apps.
+// Gemeinsamer Lesekern „Seiten putzen“ (Klaus 09.12.2026): hier gepflegt, Pin native/lesekern/HERKUNFT.json, byte-gleich in die anderen Apps.
 export const lesekernFiles = ['lesekern/seite-putzen.js', 'native-lesekern.js'];
 export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ohne-web.js', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch

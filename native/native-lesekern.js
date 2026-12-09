@@ -1,4 +1,4 @@
-/* „Seite putzen“ vor jeder Texterkennung der App (Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“).
+/* „Seiten putzen“ vor jeder Texterkennung der App (Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“).
  *
  * Der Kern (upstream/workflow-pdf) bleibt byte-gleich. Er lädt Tesseract erst bei Bedarf
  * (scanner.js, uebersetzung.js, pruefer-anhang.js) und setzt dabei self.Tesseract. Der gemeinsame

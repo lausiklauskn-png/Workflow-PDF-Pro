@@ -1,4 +1,4 @@
-/* Seite putzen – gemeinsamer Lesekern aller Apps mit Texterkennung (Tesseract), Fassung 1.
+/* Seiten putzen – gemeinsamer Lesekern aller Apps mit Texterkennung (Tesseract), Fassung 1.
  *
  * QUELLE IST WORKFLOW PDF PRO (native/lesekern/). Nur hier ändern, dann
  * `node tools/native/lesekern-pins.mjs --schreiben`; die anderen Apps ziehen die Datei
@@ -19,7 +19,8 @@
  * Nicht übernommen, weil gemessen schlechter: Sauvola (schwarz/weiß), mehr dpi, PSM 6.
  *
  * Läuft im Browser (Canvas) und in Node (Leinwand über opt.leinwand, z. B. @napi-rs/canvas).
- * Kein DOM außer der Leinwand, kein Netz, keine Abhängigkeit.
+ * Kein DOM außer der Leinwand, kein Netz, keine Abhängigkeit. Für Massenstapel: Seite für Seite, die Rechnung
+ * im Worker (diese Datei selbst), jedes Zwischenbild sofort freigegeben.
  */
 (function (welt, fabrik) {
   var api = fabrik();
@@ -124,21 +125,95 @@
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height); return o;
   }
 
+  var jetzt = function () { return (typeof performance !== 'undefined' ? performance : Date).now(); };
+  /* Zwischenbild sofort freigeben (Massenstapel: 100+ Seiten am Stück). Nie die Quelle. */
+  function freigeben(c, quelle) {
+    if (!c || c === quelle) return;
+    try { c.width = 0; c.height = 0; } catch (_) {}
+  }
+  function schalter(opt) { return { farbe: opt.farbe !== false, hintergrund: opt.hintergrund !== false, gerade: opt.gerade !== false }; }
+  /* Die eigentliche Rechnung, nur auf Zahlen (läuft im Hauptfaden ODER im Worker): RGBA → Grau, Papier, Winkel. */
+  function rechnen(px, w, h, f) {
+    var gr = grauAus({ data: px, width: w, height: h }, f.farbe);
+    if (f.hintergrund) gr = hintergrund(gr);
+    return { g: gr.g, winkel: f.gerade ? winkelSchaetzen(gr) : 0 };
+  }
+  /* Bildpunkte der Seite holen (Zwischenbild beim Skalieren gleich wieder frei). */
+  function pixelHolen(quelle, opt, neu) {
+    var c = opt.breite ? skalieren(quelle, opt.breite / quelle.width, neu) : quelle;
+    var img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    freigeben(c, quelle);
+    return img;
+  }
+  function fertigstellen(g, w, h, winkel, f, neu) {
+    var c = alsLeinwand({ g: g, w: w, h: h }, neu), gedreht = false;
+    if (f.gerade && Math.abs(winkel) >= P.drehenAb) { var d = drehen(c, -winkel, neu); freigeben(c); c = d; gedreht = true; }
+    return { leinwand: c, winkel: winkel, gedreht: gedreht };
+  }
+
   /* Seite putzen. quelle: Leinwand (Canvas) der Seite – wird NIE verändert.
      opt: { leinwand(w,h), breite (Pixelbreite vorher, nur Familienakte-Weg), farbe/hintergrund/gerade (Vorgabe true) }
-     Gibt { leinwand, winkel (geschätzt, Grad), gedreht (bool), ms } zurück. */
+     Gibt { leinwand, winkel (geschätzt, Grad), gedreht (bool), ms } zurück. Die Leinwand gehört dem Aufrufer
+     (nach dem Lesen mit freigeben() wegwerfen). */
   function putzen(quelle, opt) {
     opt = opt || {};
-    var t0 = (typeof performance !== 'undefined' ? performance : Date).now();
-    var neu = leinwandVon(opt), c = quelle;
-    if (opt.breite) c = skalieren(c, opt.breite / c.width, neu);
-    var farbe = opt.farbe !== false, papier = opt.hintergrund !== false, gerade = opt.gerade !== false;
-    var gr = grauAus(c.getContext('2d').getImageData(0, 0, c.width, c.height), farbe);
-    if (papier) gr = hintergrund(gr);
-    c = alsLeinwand(gr, neu);
-    var winkel = 0, gedreht = false;
-    if (gerade) { winkel = winkelSchaetzen(gr); if (Math.abs(winkel) >= P.drehenAb) { c = drehen(c, -winkel, neu); gedreht = true; } }
-    return { leinwand: c, winkel: winkel, gedreht: gedreht, ms: (typeof performance !== 'undefined' ? performance : Date).now() - t0 };
+    var t0 = jetzt(), neu = leinwandVon(opt), f = schalter(opt);
+    var img = pixelHolen(quelle, opt, neu), r = rechnen(img.data, img.width, img.height, f);
+    var e = fertigstellen(r.g, img.width, img.height, r.winkel, f, neu);
+    e.ms = jetzt() - t0; e.msHaupt = e.ms; e.imHintergrund = false;
+    return e;
+  }
+
+  /* Dieselbe Rechnung im Worker, damit die Oberfläche bei 100+ Seiten nicht hängt. Der Worker ist DIESE Datei
+     (kein Blob, passt zu „worker-src 'self'“). Im Hauptfaden bleiben nur Bildpunkte holen und das Ergebnis
+     zeichnen. Geht der Worker nicht (kein Worker, Datei nicht erreichbar, Fehler), wird direkt gerechnet. */
+  var eigeneUrl = null;
+  try { if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) eigeneUrl = document.currentScript.src; } catch (_) {}
+  var arbeiter = null, arbeiterKaputt = false, offen = {}, naechste = 1;
+  function arbeiterWeg() {
+    arbeiterKaputt = true;
+    try { arbeiter && arbeiter.terminate(); } catch (_) {}
+    arbeiter = null;
+    var o = offen; offen = {};
+    Object.keys(o).forEach(function (k) { o[k].nein(new Error('Worker')); });
+  }
+  function arbeiterHolen(url) {
+    if (arbeiterKaputt || !url || typeof Worker === 'undefined') return null;
+    if (arbeiter) return arbeiter;
+    try { arbeiter = new Worker(url); } catch (_) { arbeiterKaputt = true; return null; }
+    arbeiter.onmessage = function (e) {
+      var m = e.data; if (!m || m.seitePutzen !== FASSUNG || !offen[m.id]) return;
+      var o = offen[m.id]; delete offen[m.id];
+      m.fehler ? o.nein(new Error(m.fehler)) : o.ok(m);
+    };
+    arbeiter.onerror = function (e) { try { e.preventDefault(); } catch (_) {} arbeiterWeg(); };
+    return arbeiter;
+  }
+  function putzenImHintergrund(quelle, opt) {
+    opt = opt || {};
+    var a = arbeiterHolen(opt.arbeiterUrl || eigeneUrl);
+    if (!a) return Promise.resolve().then(function () { return putzen(quelle, opt); });
+    var t0 = jetzt(), neu = leinwandVon(opt), f = schalter(opt);
+    var img = pixelHolen(quelle, opt, neu), w = img.width, h = img.height, haupt = jetzt() - t0;
+    return new Promise(function (ok, nein) {
+      var id = naechste++; offen[id] = { ok: ok, nein: nein };
+      a.postMessage({ seitePutzen: FASSUNG, id: id, px: img.data.buffer, w: w, h: h, f: f }, [img.data.buffer]);
+      img = null;
+    }).then(function (m) {
+      var t1 = jetzt(), e = fertigstellen(new Uint8ClampedArray(m.g), w, h, m.winkel, f, neu);
+      e.msHaupt = haupt + (jetzt() - t1); e.ms = jetzt() - t0; e.imHintergrund = true;
+      return e;
+    }, function () { return putzen(quelle, opt); });
+  }
+  // Im Worker: auf Aufträge hören (nur wenn diese Datei als Worker läuft).
+  if (typeof document === 'undefined' && typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
+    self.addEventListener('message', function (e) {
+      var m = e.data; if (!m || m.seitePutzen !== FASSUNG) return;
+      try {
+        var r = rechnen(new Uint8ClampedArray(m.px), m.w, m.h, m.f);
+        self.postMessage({ seitePutzen: FASSUNG, id: m.id, g: r.g.buffer, winkel: r.winkel }, [r.g.buffer]);
+      } catch (err) { self.postMessage({ seitePutzen: FASSUNG, id: m.id, fehler: String((err && err.message) || err) }); }
+    });
   }
 
   /* Ergebnis der Texterkennung auf die ungeputzte Seite zurückrechnen: die Drehung um die Mitte
@@ -190,13 +265,15 @@
       var args = Array.prototype.slice.call(arguments);
       if (opt.an && !opt.an()) return psm(psmJetzt === null ? null : '6').then(function () { return lesen.apply(null, args); });
       if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); });
-      var r;
-      try { r = putzen(quelle, opt); } catch (e) { return psm(P.psm).then(function () { return lesen.apply(null, args); }); } // Putzen scheitert → ungeputzt lesen
-      if (opt.melde) { try { opt.melde({ ms: r.ms, winkel: r.winkel, gedreht: r.gedreht }); } catch (_) {} }
-      return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }).then(function (erg) {
-        if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
-        return erg;
-      });
+      var weg = opt.imHintergrund === false ? Promise.resolve().then(function () { return putzen(quelle, opt); }) : putzenImHintergrund(quelle, opt);
+      return weg.then(function (r) {
+        if (opt.melde) { try { opt.melde({ ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht }); } catch (_) {} }
+        return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }).then(function (erg) {
+          freigeben(r.leinwand, quelle); // Seite für Seite: geputztes Bild sofort weg
+          if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
+          return erg;
+        }, function (err) { freigeben(r.leinwand, quelle); throw err; });
+      }, function () { return psm(P.psm).then(function () { return lesen.apply(null, args); }); }); // Putzen scheitert → ungeputzt lesen
     };
     worker.__seitePutzen = FASSUNG;
     return worker;
@@ -233,6 +310,6 @@
     } catch (_) { return false; }
   }
 
-  return { FASSUNG: FASSUNG, PARAMETER: P, putzen: putzen, zurueckrechnen: zurueckrechnen, umhuellen: umhuellen,
+  return { FASSUNG: FASSUNG, PARAMETER: P, putzen: putzen, putzenImHintergrund: putzenImHintergrund, freigeben: freigeben, zurueckrechnen: zurueckrechnen, umhuellen: umhuellen,
     tesseractAnbinden: tesseractAnbinden, fensterAnbinden: fensterAnbinden, grauAus: grauAus, hintergrund: hintergrund, winkelSchaetzen: winkelSchaetzen };
 });

@@ -1,4 +1,4 @@
-# Messstand „Seite putzen“
+# Messstand „Seiten putzen“
 
 Nur zum Messen, nicht Teil der App und nicht in `npm test`. Alle Briefe, Namen, Nummern und Beträge sind erfunden.
 

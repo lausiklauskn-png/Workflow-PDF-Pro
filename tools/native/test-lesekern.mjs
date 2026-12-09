@@ -1,4 +1,4 @@
-// „Seite putzen“ vor der Texterkennung (Klaus 09.12.2026). Gemeinsamer Lesekern native/lesekern/seite-putzen.js
+// „Seiten putzen“ vor der Texterkennung (Klaus 09.12.2026). Gemeinsamer Lesekern native/lesekern/seite-putzen.js
 // + Anschluss native/native-lesekern.js. Teil A ohne Browser (Pin, Bündel, Hülle mit gestellter Arbeitskraft),
 // Teil B im echten Bündel mit ECHTEM Tesseract (tesseract.js 7.0.0 und deu.traineddata des Kerns) an einer
 // erfundenen, schrägen Seite mit gelbem Papier, Schatten und grünem Sicherheitsmuster.
@@ -94,11 +94,15 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     const pix = () => { const d = x.getImageData(0, 0, W, H).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
     const vorher = pix();
     // Bild des Lesekerns selbst: dunkle Papierecke (unten rechts, ohne Schrift) muss Papierweiß werden, Schrift dunkel bleiben
-    const gp = window.WFPSeitePutzen.putzen(c).leinwand.getContext('2d');
+    const gpL = window.WFPSeitePutzen.putzen(c).leinwand, gp = gpL.getContext('2d');
     const mittel = (x0, y0, b, h) => { const d = gp.getImageData(x0, y0, b, h).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
     const roh = (() => { const d = x.getImageData(W - 120, H - 120, 80, 80).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]); return s / (d.length / 4); })();
     const bild = { papierRoh: roh, papier: mittel(W - 120, H - 120, 80, 80), schrift: Math.min(...Array.from(gp.getImageData(150, 230, 400, 40).data.filter((_, i) => i % 4 === 0))) };
+    window.WFPSeitePutzen.freigeben(gpL);
     const w = await neu();
+    // jede Leinwand, die während des Lesens entsteht, muss danach freigegeben sein (Massenstapel)
+    const erzeugt = [], ce = document.createElement.bind(document);
+    document.createElement = function (n, o) { const e = ce(n, o); if (String(n).toLowerCase() === 'canvas') erzeugt.push(e); return e; };
     const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
     const wahr = zeilen.join(' ');
     const lesen = async () => { const t0 = performance.now(); const e = await w.recognize(c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
@@ -106,6 +110,8 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
       const text = li.map(l => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
       return { ms, li, text, cer: lev(wahr, text) / wahr.length }; };
     const an = await lesen();
+    document.createElement = ce;
+    const frei = { erzeugt: erzeugt.length, belegt: erzeugt.filter(e => e.width * e.height > 0).length };
     const stand = JSON.parse(JSON.stringify(window.WFPLesekern.stand));
     // Kästen: Mitte der erkannten Zeile „Zeile n“ gegen die Sollmitte im ORIGINAL
     const ab = [];
@@ -118,14 +124,16 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     const standAus = window.WFPLesekern.stand.geputzt;
     localStorage.removeItem('wfp_seite_putzen_v1');
     await w.terminate();
-    return { vorher, nachher: pix(), bild, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
+    return { vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
   });
-  console.log(`  Putzen ${r.stand.letzte.ms.toFixed(0)} ms (Seite 1654×2339), Winkel ${r.stand.letzte.winkel.toFixed(2)}°; Erkennung an ${(r.an.ms / 1000).toFixed(1)} s, aus ${(r.aus.ms / 1000).toFixed(1)} s; Zeichenfehler an ${(r.an.cer * 100).toFixed(1)} % · aus ${(r.aus.cer * 100).toFixed(1)} %`);
+  console.log(`  Putzen ${r.stand.letzte.ms.toFixed(0)} ms (davon Oberfläche ${r.stand.letzte.msHaupt.toFixed(0)} ms, Rest im Worker; Seite 1654×2339), Winkel ${r.stand.letzte.winkel.toFixed(2)}°; Erkennung an ${(r.an.ms / 1000).toFixed(1)} s, aus ${(r.aus.ms / 1000).toFixed(1)} s; Zeichenfehler an ${(r.an.cer * 100).toFixed(1)} % · aus ${(r.aus.cer * 100).toFixed(1)} %`);
   assert.equal(r.hatHuelle, 1, 'Tesseract beim Laden angebunden');
   assert.equal(r.vorher, r.nachher, 'die gelesene Leinwand (= gespeichertes Bild) bleibt Pixel für Pixel unverändert');
   assert.ok(r.bild.papierRoh < 200 && r.bild.papier > 240, `dunkles Papier wird weiß (vorher ${r.bild.papierRoh.toFixed(0)}, geputzt ${r.bild.papier.toFixed(0)})`);
   assert.ok(r.bild.schrift < 60, 'Schrift bleibt dunkel: ' + r.bild.schrift);
   assert.equal(r.stand.geputzt, 1, 'genau einmal geputzt');
+  assert.equal(r.stand.letzte.imHintergrund, true, 'gerechnet im Worker (Oberfläche hängt nicht)');
+  assert.ok(r.frei.erzeugt >= 1 && r.frei.belegt === 0, `alle Zwischenbilder freigegeben (${r.frei.belegt} von ${r.frei.erzeugt} noch belegt)`);
   assert.ok(r.stand.letzte.gedreht && Math.abs(Math.abs(r.stand.letzte.winkel) - 1.5) < 0.1, 'Schräglage 1,5° erkannt und geradegezogen: ' + r.stand.letzte.winkel);
   assert.equal(r.standAus, 1, 'aus: nicht geputzt');
   assert.ok(r.an.cer < r.aus.cer, `geputzt weniger Fehler (${r.an.cer.toFixed(3)} < ${r.aus.cer.toFixed(3)})`);

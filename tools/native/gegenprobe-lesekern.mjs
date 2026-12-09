@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gegenprobe „Seite putzen“: je Fall wird der Lesekern oder sein Anschluss in einer Wegwerf-Kopie sabotiert;
+// Gegenprobe „Seiten putzen“: je Fall wird der Lesekern oder sein Anschluss in einer Wegwerf-Kopie sabotiert;
 // tools/native/test-lesekern.mjs muss dann rot werden. Sabotagen am Lesekern werden in der Kopie neu gepinnt
 // (sonst wäre die Probe nur am Pin rot, nicht am Verhalten) – außer im Fall „Pin“. Braucht WFP_CHROMIUM wie die Probe.
 // NUR_FALL=<Teil des Titels>.
@@ -13,15 +13,18 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const K = 'native/lesekern/seite-putzen.js';
 const faelle = [
   ['Kontrolle (ohne Fehler)', K, "'use strict';", "'use strict';"],
-  ['Putzen wirkt nicht (Seite geht ungeputzt durch)', K, 'try { r = putzen(quelle, opt); }', 'try { r = { leinwand: quelle, winkel: 0, gedreht: false, ms: 0 }; }'],
-  ['Schräglage wird nicht geradegezogen', K, 'if (gerade) { winkel = winkelSchaetzen(gr);', 'if (false) { winkel = winkelSchaetzen(gr);'],
-  ['Farbmuster bleibt (Grau statt hellster Kanal)', K, "getImageData(0, 0, c.width, c.height), farbe);", "getImageData(0, 0, c.width, c.height), false);"],
-  ['Papier wird nicht ausgeglichen', K, 'if (papier) gr = hintergrund(gr);', ''],
+  ['Putzen wirkt nicht (Seite geht ungeputzt durch)', K, 'return lesen.apply(null, [r.leinwand].concat(args.slice(1)));', 'return lesen.apply(null, args);'],
+  ['Schräglage wird nicht geradegezogen', K, 'winkel: f.gerade ? winkelSchaetzen(gr) : 0', 'winkel: 0'],
+  ['Farbmuster bleibt (Grau statt hellster Kanal)', K, 'var gr = grauAus({ data: px, width: w, height: h }, f.farbe);', 'var gr = grauAus({ data: px, width: w, height: h }, false);'],
+  ['Papier wird nicht ausgeglichen', K, 'if (f.hintergrund) gr = hintergrund(gr);', ''],
   ['Kästen nicht auf das Original zurückgerechnet', K, 'if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);', ''],
   ['Seitenaufteilung bleibt PSM 6', K, "psm: '3'             // Seitenaufteilung", "psm: '6'             // Seitenaufteilung"],
   ['Aus-Schalter wirkungslos', K, 'if (opt.an && !opt.an()) return', 'if (false) return'],
   ['Eigene PSM des Aufrufers überschrieben', K, "if (p && Object.prototype.hasOwnProperty.call(p, 'tessedit_pageseg_mode')) eigenePsm = true;", ''],
-  ['Gespeichertes Bild wird verändert', K, "var neu = leinwandVon(opt), c = quelle;", "var neu = leinwandVon(opt), c = quelle; quelle.getContext('2d').fillRect(0, 0, 3, 3);"],
+  ['Gespeichertes Bild wird verändert', K, 'var c = opt.breite ? skalieren(', "quelle.getContext('2d').fillRect(0, 0, 3, 3); var c = opt.breite ? skalieren("],
+  ['Geputztes Bild bleibt im Speicher', K, 'freigeben(r.leinwand, quelle); // Seite für Seite', '// Seite für Seite'],
+  ['Zwischenbild vor dem Drehen bleibt im Speicher', K, 'var d = drehen(c, -winkel, neu); freigeben(c);', 'var d = drehen(c, -winkel, neu);'],
+  ['Rechnung nicht im Worker (Oberfläche hängt)', K, 'var a = arbeiterHolen(opt.arbeiterUrl || eigeneUrl);', 'var a = null;'],
   ['Prüfkern wird mitgeputzt', 'native/native-lesekern.js', 'var j = vomPruefkern();', 'var j = false;'],
   ['Anschluss fehlt in der Seite', 'tools/native/prepare-web.mjs', "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,", "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',"],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
