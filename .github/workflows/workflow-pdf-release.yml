@@ -65,6 +65,7 @@ jobs:
           npm test
           npm run sync:android
           npm run test:native-web
+          npm run test:native-gegenproben
           npm run test:lesekern
       - name: Reguläre unsignierte APK bauen
         working-directory: android

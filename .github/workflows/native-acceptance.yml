@@ -53,6 +53,8 @@ jobs:
         run: npm test
       - name: Vollständig gebündelte App und native Produktoberflächen
         run: npm run test:native-web
+      - name: Netz-Probe und Gegenproben der nativen Adapter
+        run: npm run test:native-gegenproben
       - name: Gemeinsamer Lesekern (Seiten putzen, PaddleOCR)
         run: npm run test:lesekern
       - name: Externen Chrome-Helfer mit ursprünglicher DOM-Engine gegenprüfen
