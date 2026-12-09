@@ -27,11 +27,11 @@ const faelle = [
   ['Abbrechen hält nicht an', 'C', M, 'vorher, abbrechen: () => LAUF.stopp,', 'vorher, abbrechen: () => false,'],
   ['Fortschritt ohne Dateizahl', 'C', M, "Datei ${a.nr || 1} von ${a.dateien || 1}`, `Page", "Datei 1 von 1`, `Page"],
   ['kein Hintergrunddienst', 'C', M, "await ProHintergrund.beginnen({ art: 'stapel'", "await null && ProHintergrund.beginnen({ art: 'stapel'"],
-  ['Eingang startet nichts', 'B5', T, "document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen',{detail:{ids}}));", ''],
+  ['Eingang startet nichts', 'tresorordner', T, "document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen',{detail:{ids}}));", ''],
   ['Scanner startet nichts', 'B5', M, '  knopf(); scannerAnbinden();', '  knopf();'],
   ['Einzelbrief wird gemeldet', 'B5', M, "if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length)", 'if (false)'],
   ['Original wird verändert', 'B5', M, "d.folderId = o.id; d.stapelAufgeteilt =", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); d.folderId = o.id; d.stapelAufgeteilt ="],
-  ['Zurückholen entfernt nichts', 'B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
+  ['Zurückholen entfernt nichts', 'B3,B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
   ['Android-Zurück schließt nicht', 'B5', M, "      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }", ''],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
@@ -51,7 +51,7 @@ for (const [titel, nurFall, datei, alt, neu] of faelle) {
     let rot = false, grund = '';
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      execFileSync('node', ['--test', join(tmp, 'tools/native/test-stapel.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 900000, stdio: 'pipe', env: { ...process.env, STAPEL_NUR: nurFall } });
+      execFileSync('node', ['--test', join(tmp, nurFall === 'tresorordner' ? 'tools/native/test-tresorordner.mjs' : 'tools/native/test-stapel.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 900000, stdio: 'pipe', env: { ...process.env, STAPEL_NUR: nurFall } });
     } catch (e) { rot = true; grund = String(e.stdout || e.stderr || e.message).match(/not ok \d+ - [^\n]*/g)?.slice(-2).join(' | ') || 'Bau rot'; }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}${rot ? ' – ' + grund : ''}`); if (rot) durch++; continue; }
     console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? ' – ' + grund : ''}`);

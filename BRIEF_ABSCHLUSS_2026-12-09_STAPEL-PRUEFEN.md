@@ -1,7 +1,7 @@
 # Abschlussbrief: „Stapel prüfen“ in Workflow PDF Pro (09.12.2026)
 
 Auftrag: Leitsitzung M (im Auftrag der Hauptsitzung Familienakte, Klaus: „los“) – Teil B (Stapel prüfen), Teil C (Masse),
-Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–ZEIT_ENDE UTC (eine Sitzung, Claude Code).
+Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–21:58 UTC (eine Sitzung, Claude Code).
 **Fassung 1.0.27 / Build 28 gesetzt, nicht veröffentlicht.** Beschreibung: `docs/STAPEL-PRUEFEN.md`.
 
 ## Was gebaut ist
@@ -27,13 +27,13 @@ Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–ZEIT_ENDE UTC (eine Sitzung, C
   1 | 2–3 | 4 getrennt, Datum 12.11.2026, Absender „Stadtwerke …“, Termine 15.12.2026 und 10.01.2027; 4 Seiten in ~5 s.
 - Masse: 31 PDFs mit 120 Seiten (digitale Briefe mit Textebene), Abbruch bei Seite ~40, Fortsetzen: jede Seite genau einmal
   gelesen, 68 Briefe getrennt und abgelegt, JS-Speicher danach 26–84 MB.
-- Gegenprobe `tools/native/gegenprobe-stapel.mjs`: GEGENPROBE_ERGEBNIS.
-- Bestehende Kette `npm run test:native-web`: NATIVEWEB_ERGEBNIS.
+- Gegenprobe `tools/native/gegenprobe-stapel.mjs`: 23/23 gefangen (Kontrolle grün; „Eingang startet nichts“ prüft `test-tresorordner`).
+- Bestehende Kette `npm run test:native-web`: 131/131 grün (lokal, nach dem Rebase; `test-tresorordner` prüft jetzt auch die Meldung nach „Übernehmen“).
 
 ## Grenzen
 
 Nicht am Gerät. Masse-Probe ohne echte Texterkennung (die prüft B2 mit 4 Seiten). Seiten drehen und Wortsuche im Scrollband nicht
-übernommen. Lesbare Kopie unter Android nur als ZIP. `upstream/` unverändert – neuer Stand von Workflow PDF Basic folgt über M.
+übernommen. Lesbare Kopie unter Android nur als ZIP. `upstream/` bewusst unverändert: Workflow PDF Basic (#146) wird erst nach Klaus’ Gerätetest zusammengeführt, der Nachzug ist ein eigener späterer Schritt (Entscheidung der Hauptsitzung über M).
 Kimhub-Eintrag nicht geschrieben (Sitzung nur auf dieses Repo begrenzt) – bitte durch M.
 
 ## Was Klaus am Gerät testet

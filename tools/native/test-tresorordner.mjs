@@ -187,6 +187,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
       assert.equal(await page.locator('#nativeTresorEingang [data-eingang-eintrag]').count(),1,'schon übernommene Einträge stehen nicht da');
       assert.match(await page.textContent('#nativeTresorEingang [data-eingang-eintrag]'),/Beleg 4711\.pdf/);
       assert.equal(await page.locator('#nativeTresorEingang [data-eingang-uebernehmen]').count(),1);
+      await page.evaluate(()=>{window.__eingangIds=null;document.addEventListener('wpp:eingang-uebernommen',e=>{window.__eingangIds=e.detail.ids;},{once:true});});
       await page.click('#nativeTresorEingang [data-eingang-uebernehmen]');
       await page.waitForFunction(()=>__wfpdf.S.docs.some(d=>d.name==='Beleg 4711'),null,{timeout:30000});
       await page.waitForFunction(()=>/Übernommen: 1/.test(document.querySelector('#nativeTresorEingang [data-eingang-zeile]')?.textContent||''));
@@ -196,6 +197,10 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
       assert.deepEqual(fixture.marken,['e-alt','e-4711']);
       const doc=await page.evaluate(()=>{const d=__wfpdf.S.docs.find(x=>x.name==='Beleg 4711');return {seiten:d.pages.length,quelle:d.quelle,pruefung:!!d.pruefung};});
       assert.deepEqual(doc,{seiten:3,quelle:'pdf',pruefung:false},'wie eine eingelesene Datei: ungeprüft, Prüfen auf Knopfdruck');
+      // „Stapel prüfen“ (native-stapel.mjs): nach „Übernehmen“ kommen die Kennungen, das mehrseitige PDF wird von selbst gelesen
+      const ids=await page.evaluate(()=>window.__eingangIds);const docId=await page.evaluate(()=>__wfpdf.S.docs.find(x=>x.name==='Beleg 4711').id);
+      assert.deepEqual(ids,[docId],'Kennungen nach dem Übernehmen gemeldet');
+      await page.waitForFunction(id=>window.WPPStapel&&(window.__stapelAuftraege=WPPStapel.auftraege().then(l=>{window.__stapelDa=l.some(a=>a.docId===id);}),window.__stapelDa),docId,{timeout:30000});
       await page.evaluate(()=>WFPTresorordner.eingangHinweis());
       await page.waitForFunction(()=>!document.getElementById('nativeEingangHinweis'));
       // Das übernommene Dokument gehört jetzt zur Bibliothek: Inhaltsverzeichnis nachziehen (die nächste Probe erwartet „aktuell“)
