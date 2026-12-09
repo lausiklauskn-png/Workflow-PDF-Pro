@@ -1,0 +1,18 @@
+{
+ "version": "1.0.23",
+ "build": 24,
+ "source": {"android": "956eaa4b8277775f117c7ac81324ffe60a2ad4d3", "windows": "956eaa4b8277775f117c7ac81324ffe60a2ad4d3"},
+ "pullRequest": [93, 94],
+ "recordedUtc": "2026-12-09T09:45:00Z",
+ "freigabe": "Klaus 09.12.2026 direkt in dieser Sitzung: „Veröffentliche 1.0.23 für Android und Windows“",
+ "inhalt": "Haken „Entsperrt lassen“ statt „Gemerktes Entsperren vergessen“ (Haken aus = Gerät vergisst das Passwort, der Tresor bleibt offen); Windows-Passwortdialog „Passwort vergessen?“ als Knopf.",
+ "vorpruefung": "Vollständige native Android-Freigabeprüfung 48257128780: Versuch 1 rot (NativeTranslateTest, Download der Übersetzungsmodelle Zeitüberschreitung), einmal neu gestartet, grün.",
+ "releases": [
+  {"tag": "v1.0.23", "run": 48262891158, "attempt": 1, "conclusion": "success", "updateServer": "Schritt „Update-Server (Fähnchen)“ erfolgreich",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.23.apk", "bytes": 83473756, "sha256": "a2b1f54bf4f9f8e8dd6bfb4efd4d48e20303d37acc3bc71bbf2629038a38a693", "versionCode": 24, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.23", "run": 48267874070, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.23-Setup.exe", "bytes": 26539973, "sha256": "2fb32278466a5405f16bc717d4fb46a4a914afc2194458a25da1c515e3a64296", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "notChecked": ["Tablet, DeX und Windows-PC"],
+ "naechsteFreieFassung": "1.0.24"
+}
