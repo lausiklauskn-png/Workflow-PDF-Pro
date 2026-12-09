@@ -15,7 +15,9 @@ for file in chooser.xml chooser.png; do
 done
 if (( native_test_status != 0 )); then
   native_runtime_log="${RUNNER_TEMP:-/tmp}/workflow-native-runtime-errors.txt"
-  adb logcat -d -s AndroidRuntime:E Capacitor/Console:E > "$native_runtime_log" 2>&1 || true
+  # Begrenzt: Ist der Emulator abgestürzt, wartet „adb logcat“ sonst unbegrenzt
+  # auf das Gerät, und der Job hängt bis zur Zeitgrenze (API 31, 01.12. und 09.12.2026).
+  timeout 20 adb logcat -d -s AndroidRuntime:E Capacitor/Console:E > "$native_runtime_log" 2>&1 || true
   python3 - "$native_runtime_log" <<'PY'
 import sys
 from pathlib import Path
