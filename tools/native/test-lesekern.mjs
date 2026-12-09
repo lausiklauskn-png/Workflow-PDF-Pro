@@ -63,7 +63,8 @@ function server(t, isoliert) {
   const s = createServer(async (req, res) => { try {
     const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
     const file = path === base ? join(path, 'index.html') : path;
-    if (isoliert) { res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); }
+    // wie die Android-App (Isolation.java): COOP/COEP nur auf HTML-Seiten, COEP „credentialless“
+    if (isoliert && file.endsWith('.html')) { res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless'); }
     res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
   } catch { res.statusCode = 404; res.end(); } });
   t.after(() => s.close());

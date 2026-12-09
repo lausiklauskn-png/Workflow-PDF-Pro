@@ -21,25 +21,29 @@
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function (welt) {
   'use strict';
   var FASSUNG = 1;
-  var DATEIEN = { zeilen: 'modelle/paddle-det-v4-mobil.onnx', lesen: 'modelle/paddle-latin-v5-mobil-rec.onnx', zeichen: 'modelle/paddle-latin-dict.txt', ort: 'onnxruntime/ort.wasm.min.js', ortOrdner: 'onnxruntime/' };
+  var DATEIEN = { zeilen: 'modelle/paddle-det-v4-mobil.onnx', lesen: 'modelle/paddle-latin-v5-mobil-rec.onnx', zeichen: 'modelle/paddle-latin-dict.txt', ort: 'onnxruntime/ort.wasm.min.js', ortOrdner: 'onnxruntime/', ortMjs: 'ort-wasm-simd-threaded.mjs', ortWasm: 'ort-wasm-simd-threaded.wasm' };
   var P = Object.freeze({ langeSeite: 1920, schwelle: 0.3, flaecheMin: 12, kastenMin: 0.5, achseMax: 0.35, unclip: 1.6, zeilenHoehe: 48, breiteMax: 3200, sicherMin: 0.5, reiheUeberlapp: 0.4 });
   var jetzt = function () { return (typeof performance !== 'undefined' ? performance : Date).now(); };
 
   /* ================= im Worker ================= */
   var imWorker = typeof document === 'undefined' && typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope;
   if (imWorker) {
-    var basis = String(self.location.href).replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+    var basis = String(self.__lesekernUrl || self.location.href).replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     var bereit = null, ZEICHEN = null, sDet = null, sRec = null;
     var laden = function () {
       if (bereit) return bereit;
       bereit = (function () {
         importScripts(basis + DATEIEN.ort);
         var ort = self.ort;
-        ort.env.wasm.wasmPaths = basis + DATEIEN.ortOrdner;
         ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
         var holen = function (u, art) { return fetch(basis + u).then(function (r) { if (!r.ok) throw new Error(u + ': ' + r.status); return r[art](); }); };
         var opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-        return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]).then(function (x) {
+        // Mehrere Rechenfäden: onnxruntime startet sie als Worker aus seiner .mjs. Ohne eigene COEP-Kopfzeile (Android-App) würde die
+        // isolierte Seite sie blockieren – darum die .mjs als Blob (erbt die Isolation). Ein Faden: normaler Weg (Windows-CSP ohne blob:).
+        var pfade = ort.env.wasm.numThreads > 1
+          ? holen(DATEIEN.ortOrdner + DATEIEN.ortMjs, 'text').then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; })
+          : Promise.resolve(basis + DATEIEN.ortOrdner);
+        return pfade.then(function (w) { ort.env.wasm.wasmPaths = w; return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]); }).then(function (x) {
           var z = x[2].split('\n').map(function (s) { return s.replace(/\r$/, ''); });
           ZEICHEN = [''].concat(z.filter(function (s, i, a) { return i < a.length - 1 || s; }), [' ']);
           return Promise.all([ort.InferenceSession.create(new Uint8Array(x[0]), opt), ort.InferenceSession.create(new Uint8Array(x[1]), opt)]);
@@ -125,6 +129,15 @@
   }
 
   /* ================= im Hauptfaden ================= */
+  /* Worker über eine Blob-Adresse starten, die diese Datei nachlädt: ein Blob-Worker übernimmt die Isolation (COOP/COEP) der Seite.
+     Ein Worker direkt aus der Datei wird von einer isolierten Seite blockiert, wenn die Datei selbst keine COEP-Kopfzeile trägt
+     (Android-App: Isolation.java setzt sie nur für HTML; gefunden im Emulator der CI, im Browser nachgestellt). */
+  function workerStarten(url) {
+    try {
+      var code = 'self.__lesekernUrl=' + JSON.stringify(url) + ';importScripts(self.__lesekernUrl);';
+      return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    } catch (_) { return new Worker(url); }
+  }
   var eigeneUrl = null;
   try { if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) eigeneUrl = document.currentScript.src; } catch (_) {}
   var arbeiter = null, offen = {}, naechste = 1, letzte = null;
@@ -137,7 +150,7 @@
   function auftrag(nachricht, frist, transfer) {
     if (!arbeiter) {
       if (!eigeneUrl || typeof Worker === 'undefined') return Promise.reject(new Error('PaddleOCR: kein Worker'));
-      arbeiter = new Worker(eigeneUrl);
+      arbeiter = workerStarten(eigeneUrl);
       arbeiter.onmessage = function (e) { var m = e.data; if (!m || m.paddleLeser !== FASSUNG || !offen[m.id]) return; var o = offen[m.id]; delete offen[m.id]; clearTimeout(o.uhr); m.fehler ? o.nein(new Error(m.fehler)) : o.ok(m.ok); };
       arbeiter.onerror = function (e) { try { e.preventDefault(); } catch (_) {} beenden('PaddleOCR: Worker-Fehler'); };
     }

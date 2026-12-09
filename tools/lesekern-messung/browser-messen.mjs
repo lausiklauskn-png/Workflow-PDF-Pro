@@ -27,7 +27,7 @@ const server = createServer(async (req, res) => { try {
   const [b, rel] = pfad.startsWith("/__briefe/") ? [briefe, pfad.slice(9)] : [www, pfad];
   const p = resolve(b, "." + rel); if (p !== b && !p.startsWith(b + "/")) throw Error();
   const f = p === www ? join(p, "index.html") : p;
-  if (ISOLIERT) { res.setHeader("Cross-Origin-Opener-Policy", "same-origin"); res.setHeader("Cross-Origin-Embedder-Policy", "require-corp"); res.setHeader("Cross-Origin-Resource-Policy", "same-origin"); }
+  if (ISOLIERT && f.endsWith(".html")) { res.setHeader("Cross-Origin-Opener-Policy", "same-origin"); res.setHeader("Cross-Origin-Embedder-Policy", "credentialless"); } // wie Isolation.java der Android-App
   res.setHeader("Content-Type", ({ ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".jpg": "image/jpeg" })[extname(f)] || "application/octet-stream");
   res.end(await readFile(f));
 } catch { res.statusCode = 404; res.end(); } });

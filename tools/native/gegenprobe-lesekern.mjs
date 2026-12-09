@@ -38,6 +38,8 @@ const faelle = [
   ['Lizenzhinweis fehlt', NA, "PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT)", "PaddleOCR-Modelle, ONNX Runtime Web"],
   ['Wortebene fehlt (keine Wörter, keine unsicheren)', K, 'if (erg) woerterAus(erg.data, meldung.leser);', ''],
   ['PaddleOCR: Wortlage nicht entlang der Zeile', PL, 'var u0 = -k.L / 2 + w.von * k.L, u1 = -k.L / 2 + w.bis * k.L,', 'var u0 = -k.L / 2, u1 = k.L / 2,'],
+  ['PaddleOCR-Worker direkt aus der Datei (Android blockiert ihn)', PL, "      arbeiter = workerStarten(eigeneUrl);", "      arbeiter = new Worker(eigeneUrl);"],
+  ['onnxruntime-Fäden aus der .mjs-Datei (Android blockiert sie)', PL, "var pfade = ort.env.wasm.numThreads > 1", "var pfade = false"],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;

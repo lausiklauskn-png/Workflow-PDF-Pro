@@ -174,6 +174,15 @@
   /* Dieselbe Rechnung im Worker, damit die Oberfläche bei 100+ Seiten nicht hängt. Der Worker ist DIESE Datei
      (kein Blob, passt zu „worker-src 'self'“). Im Hauptfaden bleiben nur Bildpunkte holen und das Ergebnis
      zeichnen. Geht der Worker nicht (kein Worker, Datei nicht erreichbar, Fehler), wird direkt gerechnet. */
+  /* Worker über eine Blob-Adresse starten, die diese Datei nachlädt: ein Blob-Worker übernimmt die Isolation (COOP/COEP) der Seite.
+     Ein Worker direkt aus der Datei wird von einer isolierten Seite blockiert, wenn die Datei selbst keine COEP-Kopfzeile trägt
+     (Android-App: Isolation.java setzt sie nur für HTML; gefunden im Emulator der CI, im Browser nachgestellt). */
+  function workerStarten(url) {
+    try {
+      var code = 'self.__lesekernUrl=' + JSON.stringify(url) + ';importScripts(self.__lesekernUrl);';
+      return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    } catch (_) { return new Worker(url); }
+  }
   var eigeneUrl = null;
   try { if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) eigeneUrl = document.currentScript.src; } catch (_) {}
   var arbeiter = null, arbeiterKaputt = false, offen = {}, naechste = 1;
@@ -187,7 +196,7 @@
   function arbeiterHolen(url) {
     if (arbeiterKaputt || !url || typeof Worker === 'undefined') return null;
     if (arbeiter) return arbeiter;
-    try { arbeiter = new Worker(url); } catch (_) { arbeiterKaputt = true; return null; }
+    try { arbeiter = workerStarten(url); } catch (_) { arbeiterKaputt = true; return null; }
     arbeiter.onmessage = function (e) {
       var m = e.data; if (!m || m.seitePutzen !== FASSUNG || !offen[m.id]) return;
       var o = offen[m.id]; delete offen[m.id];
