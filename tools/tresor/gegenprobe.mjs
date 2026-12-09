@@ -58,6 +58,9 @@ const faelle = [
   ['Profil: Prüfsumme nicht kontrolliert', 'Profile.java', 'if (b.length != e.groesse || !sha(b).equals(e.sha256))', 'if (b.length != e.groesse)', 'profileGemeinsam',
     ['try (InputStream in = tresor.oeffnen(fach(), e)) { b = begrenzt(in); }', 'try (InputStream in = tresor.oeffnen(fach(), e)) { b = begrenzt(in); } catch (IOException x) { b = new byte[(int) e.groesse]; }']],
   ['Profil: keine Größengrenze', 'Profile.java', 'if (daten == null || daten.length == 0 || daten.length > MAX_BYTES)', 'if (daten == null)', 'profileGemeinsam'],
+  // App öffnen mit Ziel (fp_oeffnen, aus BookLedgerPro übernommen 2026-12-09): kaputter oder zu großer Auftrag startet nichts.
+  ['App-Auftrag: ohne „art“ angenommen', 'AppAufruf.java', 'if (!(art instanceof String) || ((String) art).isEmpty() || ((String) art).length() > 40)', 'if (art != null && !(art instanceof String))', 'kaputtOderZuGrossWirdAbgewiesen'],
+  ['App-Auftrag: keine Größengrenze', 'AppAufruf.java', 'if (auftrag.length() > MAX_ZEICHEN || auftrag.getBytes(StandardCharsets.UTF_8).length > 4 * MAX_ZEICHEN) throw new IOException("APP_AUFTRAG_UNGUELTIG");', '', 'kaputtOderZuGrossWirdAbgewiesen'],
 ];
 
 let gefangen = 0, durch = 0;
@@ -79,7 +82,7 @@ for (const [titel, datei, alt, neu, erwartet, zweiter] of faelle) {
     const cls = join(tmp, 'cls'); mkdirSync(cls);
     execFileSync('java', ['com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-nowarn', '-d', cls, '-cp', cp.join(delimiter), ...readdirSync(src).map(n => join(src, n))], { stdio: 'pipe' });
     let ausgabe = '';
-    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest'], { stdio: 'pipe' }); }
+    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest'], { stdio: 'pipe' }); }
     catch (e) { ausgabe = String(e.stdout); }
     if (ausgabe && new RegExp(`\\) ${erwartet}`).test(ausgabe)) { console.log(`gefangen     ${titel}`); gefangen++; }
     else { console.log(`DURCHGERUTSCHT ${titel}${ausgabe ? ' (rot, aber nicht in ' + erwartet + ')' : ''}`); durch++; }

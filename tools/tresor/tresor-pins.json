@@ -6,6 +6,7 @@
   "vaultCryptoRumpf": "a12fb6d58dead0a463dc2dd034dc0c6e10b9f98d7c84a1cab6fcca475a6c64cf",
   "dateien": {
     "android/app/src/main/java/de/familyprojekt/tresor/Ablage.java": "dd9795665dfe8d2146ff189edd672ba7ec8932ceeebc4867d389aa43910a24cf",
+    "android/app/src/main/java/de/familyprojekt/tresor/AppAufruf.java": "8e54eb43e4b78c04b3defa2eafd5da51049abbfe77f0138e1f457b66ea2b8176",
     "android/app/src/main/java/de/familyprojekt/tresor/DateiAblage.java": "12914d32621406d08f91c95417a5bedafbf261af71d95e61742f839441225593",
     "android/app/src/main/java/de/familyprojekt/tresor/Eintrag.java": "62cef80a1bfcf792e33f3de0a43e929b9010dc7314fc698e0e58f5dbf31be9a3",
     "android/app/src/main/java/de/familyprojekt/tresor/Ersatzschluessel.java": "552a39ca0e82a3690beb6ab53bc09528881a4a696964b7675fc9ddfda5bfbcff",
@@ -19,6 +20,7 @@
     "android/app/src/main/java/de/familyprojekt/tresor/Umzug.java": "9150aea15a9313bd3e9462478f1146452d45de1d54ca296c0735cf9c8f425497",
     "android/app/src/main/java/de/familyprojekt/tresor/UnterAblage.java": "f8d6142aee6e668d607a2852b333a8a7db6e1abaa62843d1e36725b8f221f5ab",
     "android/app/src/main/java/de/familyprojekt/tresor/VaultCrypto.java": "ba8d5328acbedfe1780babcac45351c29664adf7430ba01ba646b21ba64962d2",
+    "android/app/src/test/java/de/familyprojekt/tresor/AppAufrufTest.java": "08987dfa3896bb60420911e7dba2aec3534730f6e6070822b04f4b2848eabeea",
     "android/app/src/test/java/de/familyprojekt/tresor/HauptordnerTest.java": "cab590eb8a067f1ed36162f42c4fb42371e9480d93858a863db0ce9ec057e2d2",
     "android/app/src/test/java/de/familyprojekt/tresor/TresorOrdnerTest.java": "337563f4ac009a7c06ecc7f123eeab704937834d9991a75e1f306c46ee893969"
   }
