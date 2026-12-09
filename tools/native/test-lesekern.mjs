@@ -105,7 +105,7 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     const pix = () => { const d = P.x.getImageData(0, 0, P.W, P.H).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
     const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
     const zeilen = e => { const li = []; for (const b of e.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) li.push(l); return li; };
-    const vorgabe = window.WFPLesekern.vorgabe, wahl0 = window.WFPLesekern.wahl();
+    const vorgabe = window.WFPLesekern.vorgabe, wahl0 = window.WFPLesekern.wahl(); window.WFPLesekern.waehlen('genau');
     const w = await window.Tesseract.createWorker('deu', 1, opt), vorher = pix();
     const t0 = performance.now(); const e = await w.recognize(P.c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
     const li = zeilen(e), text = li.map(l => l.text).join(' '), letzte = { ...window.WFPLesekern.stand.letzte };
@@ -127,7 +127,7 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     return { wort, vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
   }, SEITE);
   console.log(`  PaddleOCR ${(r.ms / 1000).toFixed(1)} s (Fäden ${r.info?.threads}, Zeilen gefunden ${r.info?.kaesten}), Zeichenfehler ${(r.cer * 100).toFixed(1)} %; Ersatz Tesseract ${(r.cer2 * 100).toFixed(1)} %`);
-  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'genau', 'isolierte Seite mit mehreren Kernen: „Genau“ ab Werk'); assert.equal(r.wahl0, 'genau');
+  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk (Genau gemessen über 2×, gemeldet)'); assert.equal(r.wahl0, 'schnell');
   assert.equal(r.letzte.leser, 'paddle', 'PaddleOCR hat gelesen'); assert.ok(!r.letzte.ersatz);
   assert.ok(r.wort.n >= 200 && r.wort.ok && r.wort.teil, 'Wörter mit Lage und Sicherheit 0–1, unsichere = Teilmenge unter der Schwelle: ' + JSON.stringify(r.wort));
   assert.equal(r.wort.schwelle, 0.52); assert.equal(r.wort.leser, 'paddle');
@@ -142,10 +142,10 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
   await p2.click('#btnEinst'); await p2.waitForSelector('#wppTexterkennung');
   const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!e.querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
-  assert.deepEqual(k.wahl, ['genau*', 'schnell']); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
-  await p2.click('#wppTexterkennung input[value="schnell"]');
-  assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'schnell,schnell');
+  await p2.click('#wppTexterkennung input[value="genau"]');
+  assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'genau,genau');
   assert.deepEqual([...fehler, ...f2], []);
 });
 
@@ -257,5 +257,51 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
   assert.equal(p.geputzt, 0, 'Prüfkern liest ungeputzt');
   assert.equal(p.ausgelassen, 1, 'als ausgelassen gezählt');
   assert.match(p.text, /Probe/);
+  assert.deepEqual(fehler, []);
+});
+
+test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – mehrere Fäden, Rahmen und fremde Bilder laden', { timeout: 300000 }, async t => {
+  const conf = JSON.parse(await readFile(join(root, 'windows/src-tauri/tauri.conf.json'), 'utf8')).app.security;
+  assert.equal(conf.headers?.['Cross-Origin-Opener-Policy'], 'same-origin', 'tauri.conf.json: COOP');
+  assert.equal(conf.headers?.['Cross-Origin-Embedder-Policy'], 'credentialless', 'tauri.conf.json: COEP credentialless (fremde Inhalte ohne CORP laden weiter)');
+  const csp = Object.entries(conf.csp).map(([k, v]) => k + ' ' + v).join('; ');
+  // fremder Ursprung ohne CORP-Kopfzeile (wie github.io-Poster/Video): ein kleines PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const fremd = createServer((req, res) => { res.setHeader('Content-Type', 'image/png'); res.end(png); });
+  await new Promise(r => fremd.listen(0, '127.0.0.1', r)); t.after(() => fremd.close());
+  const base = join(root, 'www');
+  const s = createServer(async (req, res) => { try {
+    const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
+    const file = path === base ? join(path, 'index.html') : path;
+    for (const [k, v] of Object.entries(conf.headers)) res.setHeader(k, v);   // wie Tauri: auf JEDER Antwort
+    // CSP der Hülle; img-src zusätzlich der Test-Ursprung (steht für https://…github.io – die CSP erlaubt https:, der Testserver ist http)
+    if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', csp.replace(/ipc: http:\/\/ipc\.localhost https:\/\/ipc\.localhost/, '').replace('img-src ', 'img-src http://127.0.0.1:' + fremd.address().port + ' '));
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
+  } catch { res.statusCode = 404; res.end(); } });
+  await new Promise(r => s.listen(0, 'localhost', r)); t.after(() => s.close());
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const { page, fehler } = await appSeite(t, browser, 'http://localhost:' + s.address().port + '/');
+  // Inline-Skripte des Kerns bereitet der Windows-Bau (windows/tools/build-web.mjs) für seine CSP eigens auf – hier geht es nur um
+  // Blockaden durch die Isolation: Worker, blob:, Cross-Origin.
+  const cspFehler = []; page.on('console', m => { if (/ERR_BLOCKED|blob:|worker-src|Cross-Origin|COEP/i.test(m.text())) cspFehler.push(m.text().slice(0, 200)); });
+  const r = await page.evaluate(async ({ fremdUrl }) => {
+    const bild = await new Promise(ok => { const i = new Image(); i.onload = () => ok('geladen'); i.onerror = () => ok('blockiert'); i.src = fremdUrl; });
+    const rahmen = async src => { const f = document.createElement('iframe'); f.src = src; document.body.append(f); const r = await new Promise(ok => { f.onload = () => { try { ok(!!f.contentDocument?.body?.innerHTML.length); } catch { ok(false); } }; setTimeout(() => ok(false), 8000); }); f.remove(); return r; };
+    const verbund = await rahmen('native/pro-verbund.html'), sicherheit = await rahmen('sicherheit.html');
+    await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href;
+    const w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
+    window.WFPLesekern.waehlen('genau');
+    const c = document.createElement('canvas'); c.width = 1654; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#f4ecbc'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#1d1d1d'; x.font = '34px sans-serif'; for (let i = 0; i < 10; i++) x.fillText('Zeile ' + (i + 1) + ' Erfundene Unterlage Betrag ' + (100 + i) + ' Euro', 150, 120 + i * 90);
+    const e = await w.recognize(c, {}, { blocks: true, text: true }); await w.terminate();
+    return { isoliert: self.crossOriginIsolated, mehrfaden: WFPPaddleLeser.mehrfaden(), vorgabe: WFPLesekern.vorgabe, leser: WFPLesekern.stand.letzte.leser, ersatz: WFPLesekern.stand.letzte.ersatz || null, threads: WFPPaddleLeser.letzte()?.threads, text: e.data.text.slice(0, 60), bild, verbund, sicherheit };
+  }, { fremdUrl: 'http://127.0.0.1:' + fremd.address().port + '/bild.png' });
+  console.log('  Windows-Lage:', JSON.stringify(r));
+  assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk, auch mit mehreren Fäden (Windows gemessen 2,5×)');
+  assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
+  assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
+  assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');
+  assert.deepEqual(cspFehler, [], 'keine Blockade durch Isolation (Worker, blob:, Cross-Origin)');
   assert.deepEqual(fehler, []);
 });

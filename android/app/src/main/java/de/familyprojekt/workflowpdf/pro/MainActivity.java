@@ -75,12 +75,12 @@ public class MainActivity extends BridgeActivity {
             }
         });
     }
-    /** Eigene HTML-Seiten (auch im Rahmen, z. B. native/pro-verbund.html) tragen dieselben COOP/COEP-Kopfzeilen wie die Hauptseite,
-     *  sonst blockiert die WebView den Rahmen (ERR_BLOCKED_BY_RESPONSE, Klaus' Gerätetest 1.0.23). Siehe {@link Isolation}. */
+    /** Jede eigene Antwort (Seiten, auch im Rahmen wie native/pro-verbund.html, Skripte, Worker, Modelle) trägt COOP/COEP wie die
+     *  Hauptseite, sonst blockiert die WebView Rahmen und Worker (ERR_BLOCKED_BY_RESPONSE). Siehe {@link Isolation}. */
     private static android.webkit.WebResourceResponse isoliert(WebResourceRequest request, android.webkit.WebResourceResponse w) {
         if (w == null) return null;
         android.net.Uri u = request.getUrl();
-        if (Isolation.eigeneSeite(u.getHost(), u.getPath(), w.getMimeType())) w.setResponseHeaders(Isolation.mitKopf(w.getResponseHeaders()));
+        if (Isolation.eigeneAntwort(u.getHost())) w.setResponseHeaders(Isolation.mitKopf(w.getResponseHeaders()));
         return w;
     }
     @Override protected void load(){

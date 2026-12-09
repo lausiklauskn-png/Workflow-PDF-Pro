@@ -32,14 +32,17 @@ const faelle = [
   ['Kyrillisch geht an PaddleOCR', K, 'return lateinisch(opt.sprachen) ? api : null;', 'return api;'],
   ['PaddleOCR: Zeilen ohne Vergrößerung (unclip)', PL, 'unclip: 1.6,', 'unclip: 0.1,'],
   ['PaddleOCR: Lesereihenfolge falsch (keine Reihen)', PL, "reihen.sort(function (a, b) { return a.cy - b.cy; });", "reihen.reverse();"],
-  ['„Genau“ nie ab Werk', NA, "var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'schnell';"],
-  ['„Genau“ auch ohne Isolation ab Werk', NA, "var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'genau';"],
+  ['„Genau“ ab Werk, obwohl über der 2×-Grenze gemessen', NA, 'var GENAU_AB_WERK = false;', 'var GENAU_AB_WERK = true;'],
+  ['„Genau“ auch ohne mehrere Fäden ab Werk (wenn freigegeben)', NA, "var VORGABE = GENAU_AB_WERK && mehr && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'genau';"],
   ['Wahl fehlt in den Einstellungen', NA, 'nach.after(kasten.element);', ''],
   ['Lizenzhinweis fehlt', NA, "PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT)", "PaddleOCR-Modelle, ONNX Runtime Web"],
   ['Wortebene fehlt (keine Wörter, keine unsicheren)', K, 'if (erg) woerterAus(erg.data, meldung.leser);', ''],
   ['PaddleOCR: Wortlage nicht entlang der Zeile', PL, 'var u0 = -k.L / 2 + w.von * k.L, u1 = -k.L / 2 + w.bis * k.L,', 'var u0 = -k.L / 2, u1 = k.L / 2,'],
   ['PaddleOCR-Worker direkt aus der Datei (Android blockiert ihn)', PL, "      arbeiter = workerStarten(eigeneUrl);", "      arbeiter = new Worker(eigeneUrl);"],
   ['onnxruntime-Fäden aus der .mjs-Datei (Android blockiert sie)', PL, "var pfade = ort.env.wasm.numThreads > 1", "var pfade = false"],
+  ['Windows: keine COOP/COEP-Kopfzeilen in der Hülle', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Opener-Policy": "same-origin",', '"X-Probe": "aus",'],
+  ['Windows: COEP require-corp statt credentialless (fremde Inhalte blockiert)', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Embedder-Policy": "credentialless"', '"Cross-Origin-Embedder-Policy": "require-corp"'],
+  ['onnxruntime-.mjs immer als Blob (Windows-CSP blockt ihn)', PL, "if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;", ''],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;
@@ -48,7 +51,7 @@ for (const [titel, datei, alt, neu] of faelle) {
   if (nur && !titel.includes(nur)) continue;
   const tmp = mkdtempSync(join(tmpdir(), 'lesekern-gp-'));
   try {
-    for (const teil of ['native', 'tools/native', 'upstream', 'docs', 'package.json']) cpSync(join(repo, teil), join(tmp, teil), { recursive: true });
+    for (const teil of ['native', 'tools/native', 'upstream', 'docs', 'package.json', 'windows/src-tauri/tauri.conf.json']) cpSync(join(repo, teil), join(tmp, teil), { recursive: true });
     symlinkSync(join(repo, 'node_modules'), join(tmp, 'node_modules'));
     const text = readFileSync(join(tmp, datei), 'utf8');
     if (!text.includes(alt)) { console.log(`TOTER ANKER    ${titel}`); durch++; continue; }

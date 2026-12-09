@@ -24,7 +24,7 @@
     "tessdata_best",
     "PSM 6"
   ],
-  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt. PaddleOCR („Genau“): den GANZEN Ordner lesekern/ byte-gleich übernehmen (paddle-leser.js, modelle/, onnxruntime/ – alle in „dateien“ gepinnt), paddle-leser.js als <script> laden und fensterAnbinden(window, { leser: () => 'paddle'|'tesseract', paddle: () => window.WFPPaddleLeser, … }) – Vorlage native/native-lesekern.js (Vorgabe „Genau“ nur bei crossOriginIsolated, Kasten „Texterkennung“). Braucht worker-src 'self' und 'wasm-unsafe-eval'; mehrere Rechenfäden nur mit COOP/COEP.",
+  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt. PaddleOCR („Genau“): den GANZEN Ordner lesekern/ byte-gleich übernehmen (paddle-leser.js, modelle/, onnxruntime/ – alle in „dateien“ gepinnt), paddle-leser.js als <script> laden und fensterAnbinden(window, { leser: () => 'paddle'|'tesseract', paddle: () => window.WFPPaddleLeser, … }) – Vorlage native/native-lesekern.js (Vorgabe „Genau“ nur bei crossOriginIsolated, Kasten „Texterkennung“). Braucht worker-src 'self' und 'wasm-unsafe-eval'; mehrere Rechenfäden nur mit COOP/COEP. Mehrere Fäden: Hülle muss die Seite isolieren – COOP same-origin + COEP credentialless auf ALLEN eigenen Antworten (Tauri: app.security.headers; Android: Isolation.java in Workflow PDF Pro). Android-WebView kann das nicht (kein SharedArrayBuffer, gemessen) → dort 1 Faden. Gemessen: Genau 2,5× (Windows) bzw. 4,4× (Android) die Zeit von Schnell → „Schnell“ ab Werk (GENAU_AB_WERK = false).",
   "nachziehen": [
     {
       "app": "Workflow PDF Pro",
@@ -113,8 +113,8 @@
       "bytes": 53796
     },
     "paddle-leser.js": {
-      "sha256": "ebb024e72aa10d6620781a7d938d3b2b22b7394271be639a8bce257051720ebf",
-      "bytes": 16867
+      "sha256": "970f536f124155677a7a3294285fb0af3d05d4aa1f9350e2765fc751c1b41b8a",
+      "bytes": 17860
     },
     "seite-putzen.js": {
       "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",

@@ -19,7 +19,12 @@
   // Ab Werk „Genau“ (PaddleOCR) nur, wenn die Seite isoliert ist (mehrere Rechenfäden; Chromium gemessen 1,7× Tesseract-Zeit);
   // sonst „Schnell“ (Tesseract): mit einem Faden 4,2× (Chromium) bzw. 4,5× (Android-Emulator, WebView nicht isoliert) –
   // Grenze war ~2×. Heute ist weder die Android- noch die Windows-Hülle isoliert, dort also „Schnell“ ab Werk. Siehe CLAUDE.md.
-  var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';
+  var mehr = window.WFPPaddleLeser && window.WFPPaddleLeser.mehrfaden ? window.WFPPaddleLeser.mehrfaden() : !!self.crossOriginIsolated;
+  // Regel der Hauptsitzung: „Genau“ ab Werk nur, wenn es höchstens ~2× so lange braucht wie „Schnell“. Gemessen (100 Seiten):
+  // Windows-WebView2 isoliert, 3 Fäden: 1,5 s gegen 3,8 s = 2,5× · Android-WebView (kann keine Isolation): 1,9 s gegen 8,4 s = 4,4×.
+  // Beides über der Grenze → gemeldet, nicht umgestellt. Umstellen nach Klaus' Entscheidung: nur diese Zeile auf true.
+  var GENAU_AB_WERK = false;
+  var VORGABE = GENAU_AB_WERK && mehr && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';
   function wahl() { try { var w = localStorage.getItem(LESER); return w === 'schnell' || w === 'genau' ? w : VORGABE; } catch (_) { return VORGABE; } }
   var stand = { fassung: Kern.FASSUNG, geputzt: 0, ausgelassen: 0, letzte: null };
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
