@@ -127,6 +127,21 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Lesekern im gebündelten App-Stand
         run: npm run test:lesekern
+  stapel:
+    # „Stapel prüfen“ (native/native-stapel.mjs, Kern aus der Familienakte): Herkunft, Trennblatt, 3-Brief-Stapel mit echter
+    # Texterkennung, Prüfen/Bestätigen/Ablegen, lesbare Kopie, Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: Stapel prüfen im gebündelten App-Stand
+        run: npm run test:stapel
   android-foundation:
     # Deliberately not named native-smoke: these foundation probes are insufficient
     # for the complete-app release gate in workflow-pdf-release.yml.

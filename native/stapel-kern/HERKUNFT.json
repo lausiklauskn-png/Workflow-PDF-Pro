@@ -1,0 +1,20 @@
+{
+  "quelle": "lausiklauskn-png/Meine-Familienakte",
+  "pfad": "lib/stapel-kern/",
+  "zweig": "claude/l-stapel-trennen",
+  "commit": "cc240f368588748286a7519eb42465b9b7266550",
+  "werkzeug": "node:module stripTypeScriptTypes (mode \"strip\", nur Typen) – Node 22.23.5",
+  "regel": "Nie von Hand ändern. Quelle der Regeln ist die Familienakte (Bausitzung L); neu übernehmen nur mit diesem Werkzeug.",
+  "dateien": {
+    "erkennung.ts": {
+      "quelleSha256": "98e7a3966c3b71e178f2267cd3f97c12d6b3b196482a0051a569a4d7448825e5",
+      "ergebnis": "erkennung.mjs",
+      "ergebnisSha256": "6aa6586e140794c230dd293f381e8ef7f4059d9c8eefed610d1bd4b470e14b0e"
+    },
+    "lesbar.ts": {
+      "quelleSha256": "096230aae88a7954404b2ce6887f4a5354a635f010d32805779971278ea7a85c",
+      "ergebnis": "lesbar.mjs",
+      "ergebnisSha256": "f870920ad09c473c36d580bfe486fe1bd1b30aa17a689467086016ee9b091823"
+    }
+  }
+}

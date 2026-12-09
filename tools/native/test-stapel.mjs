@@ -1,0 +1,397 @@
+// „Stapel prüfen“ (native/native-stapel.mjs, Kern aus der Familienakte unter native/stapel-kern/).
+// Teil A ohne Browser: Herkunft (Pin Quelle + Übersetzung, Byte ändern → rot), Trennblatt (QR „FA-TRENNBLATT-1“).
+// Teil B im gebündelten App-Stand (Android-Hülle gestellt): erfundene Briefe als Bild-PDF „gescannt“ (ohne Textschicht).
+//   B1 Trennblatt erkannt, fremder QR-Code nicht · B2 3-Brief-Stapel mit ECHTER Texterkennung → Vorschlag ·
+//   B3 abgewählter Schnitt → weniger Teile, NICHTS ohne Bestätigung, Korrektur landet im Text, lesbare Kopie (Name, durchsuchbar,
+//   aus = keine Datei), Zurückholen · C Masse: 31 PDFs mit 120 Seiten, Abbrechen und Fortsetzen, Hintergrund-Dienst.
+// In B3/C ist die Texterkennung gestellt (feste Zeilen je Seite), damit die Mechanik genau prüfbar ist; die echte Erkennung prüft B2.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve, join, extname } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { chromium } from 'playwright-core';
+import { root } from './prepare-web.mjs';
+import { pruefen as kernPruefen } from './stapel-kern-nachziehen.mjs';
+import { pruefen as blattPruefen } from './trennblatt-erzeugen.mjs';
+
+const sha = b => createHash('sha256').update(b).digest('hex');
+
+test('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein Byte geändert → rot', async () => {
+  const pin = await kernPruefen();
+  assert.equal(pin.quelle, 'lausiklauskn-png/Meine-Familienakte');
+  assert.match(pin.commit || '', /^[0-9a-f]{40}$/, 'Quell-Commit voll festgehalten');
+  assert.deepEqual(Object.keys(pin.dateien), ['erkennung.ts', 'lesbar.ts']);
+  const html = await readFile(join(root, 'www/index.html'), 'utf8');
+  const stapel = await readFile(join(root, 'www/native/native-stapel.mjs'), 'utf8');
+  const kern = stapel.match(/from '\.\/(stapel-kern-[0-9a-f]{12})\/erkennung\.mjs'/);
+  assert.ok(kern, 'Bündel lädt den Kern aus einem Ordner mit Prüfsumme');
+  for (const [, d] of Object.entries(pin.dateien)) assert.equal(sha(await readFile(join(root, 'www/native', kern[1], d.ergebnis))), d.ergebnisSha256, 'Bündel = Pin: ' + d.ergebnis);
+  assert.match(html, /<script type="module" src="native\/native-stapel\.mjs\?v=[0-9a-f]{64}"><\/script>/);
+  // Gegenproben: ein Byte in der übersetzten Datei bzw. in der Quelle → Prüfung rot
+  for (const datei of ['native/stapel-kern/erkennung.mjs', 'native/stapel-kern/quelle/lesbar.ts']) {
+    const p = join(root, datei), alt = await readFile(p);
+    try {
+      const neu = Buffer.from(alt); neu[neu.length - 2] = neu[neu.length - 2] === 0x20 ? 0x21 : 0x20; await writeFile(p, neu);
+      await assert.rejects(kernPruefen(), /Stapel-Kern/, 'Byte geändert in ' + datei + ' muss rot werden');
+    } finally { await writeFile(p, alt); }
+  }
+  await kernPruefen();
+});
+
+test('A2 Trennblatt: QR „FA-TRENNBLATT-1“ = Muster des Kerns, Datei = erzeugtes Blatt', async () => {
+  assert.match(await blattPruefen(), /^[0-9a-f]{64}$/);
+  const k = await import(join(root, 'native/stapel-kern/erkennung.mjs'));
+  assert.equal(k.TRENNBLATT_INHALT, 'FA-TRENNBLATT-1');
+});
+
+// ---------- Browser ----------
+const Z = (t, y, x = 120, gr = 30, fett = false) => ({ t, y, x, gr, fett });
+const BRIEF = {
+  strom: [Z('Stadtwerke Musterstadt GmbH · Postfach 100 · 12345 Musterstadt', 90, 120, 22), Z('Max Mustermann', 270), Z('Hauptstraße 1', 312), Z('12345 Musterstadt', 354),
+    Z('Musterstadt, 12.11.2026', 470, 760), Z('Betreff: Jahresabrechnung Strom 2026', 570, 120, 32, true), Z('Sehr geehrter Herr Mustermann,', 670),
+    Z('anbei erhalten Sie Ihre Jahresabrechnung für das Jahr 2026.', 730), Z('Bitte zahlen Sie den Betrag bis zum 15.12.2026.', 780),
+    Z('Mit freundlichen Grüßen', 900), Z('Ihre Stadtwerke Musterstadt', 950)],
+  steuer1: [Z('Finanzamt Beispielhausen · Amtsweg 5 · 54321 Beispielhausen', 90, 120, 22), Z('Max Mustermann', 270), Z('Hauptstraße 1', 312), Z('12345 Musterstadt', 354),
+    Z('Beispielhausen, 03.11.2026', 470, 760), Z('Betreff: Bescheid über Einkommensteuer 2025', 570, 120, 32, true), Z('Sehr geehrte Damen und Herren,', 670),
+    Z('für das Jahr 2025 wird die Einkommensteuer festgesetzt.', 730), Z('Die Berechnung finden Sie auf der nächsten Seite.', 780), Z('Seite 1 von 2', 1640, 1000, 24)],
+  steuer2: [Z('Berechnung der Einkommensteuer 2025', 200, 120, 32, true), Z('Zu versteuerndes Einkommen: 41.250 Euro', 280), Z('Festgesetzte Steuer: 6.912 Euro', 330),
+    Z('Gegen diesen Bescheid ist ein Einspruch bis zum 10.01.2027 möglich.', 430), Z('Mit freundlichen Grüßen', 560), Z('Finanzamt Beispielhausen', 610), Z('Seite 2 von 2', 1640, 1000, 24)],
+  kasse: [Z('Gesundheitskasse Nordland · Wellenweg 2 · 23456 Nordstadt', 90, 120, 22), Z('Max Mustermann', 270), Z('Hauptstraße 1', 312), Z('12345 Musterstadt', 354),
+    Z('Nordstadt, 20.10.2026', 470, 760), Z('Betreff: Mitgliedsbescheinigung', 570, 120, 32, true), Z('Sehr geehrter Herr Mustermann,', 670),
+    Z('hiermit bestätigen wir Ihre Mitgliedschaft seit dem 01.01.2020.', 730), Z('Mit freundlichen Grüßen', 860), Z('Ihre Gesundheitskasse Nordland', 910)],
+  rechnung: [Z('Fahrradladen Speiche · Ringstraße 9 · 12345 Musterstadt', 90, 120, 22), Z('Rechnung Nr. 4711', 300, 120, 32, true), Z('Fahrradschloss 1 Stück 39,90 Euro', 400),
+    Z('Bitte überweisen Sie mit dem QR-Code unten.', 460)],
+};
+// gestellte Erkennung: dieselben Zeilen in % der Seite (A4 bei 150 dpi: 1240 × 1754)
+const zeilenVon = (b, unsicher = {}) => b.map(z => ({ text: z.t, y: Math.round((z.y - z.gr) / 1754 * 10000) / 100, x: Math.round(z.x / 1240 * 10000) / 100, w: Math.round(z.t.length * z.gr * 0.5 / 1240 * 10000) / 100, h: Math.round(z.gr * 1.2 / 1754 * 10000) / 100, ...(unsicher[z.t] ? { unsicher: unsicher[z.t] } : {}) }));
+
+const HELFER = () => {
+  const W = 1240, H = 1754;
+  window.__probe = {
+    leinwand() { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); return [c, x]; },
+    async jpg(c) { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); return new Uint8Array(await b.arrayBuffer()); },
+    async brief(zeilen, qrText) {
+      const [c, x] = this.leinwand(); x.fillStyle = '#111';
+      for (const z of zeilen) { x.font = (z.fett ? 'bold ' : '') + z.gr + 'px Arial, Helvetica, sans-serif'; x.fillText(z.t, z.x, z.y); }
+      if (qrText) { const q = qrcode(0, 'M'); q.addData(qrText); q.make(); const n = q.getModuleCount(), f = 10; for (let r = 0; r < n; r++) for (let s = 0; s < n; s++) if (q.isDark(r, s)) x.fillRect(200 + s * f, 600 + r * f, f, f); }
+      return this.jpg(c);
+    },
+    async trennblatt() {
+      const b = new Uint8Array(await (await fetch('native/trennblatt.pdf')).arrayBuffer());
+      const pdf = await pdfjsLib.getDocument({ data: b }).promise, s = await pdf.getPage(1), v = s.getViewport({ scale: W / s.getViewport({ scale: 1 }).width });
+      const [c, x] = this.leinwand(); await s.render({ canvasContext: x, viewport: v }).promise; await pdf.destroy(); return this.jpg(c);
+    },
+    async pdf(bilder) {
+      const d = await PDFLib.PDFDocument.create();
+      for (const b of bilder) { const img = await d.embedJpg(b); const p = d.addPage([595.28, 841.89]); p.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 }); }
+      return d.save();
+    },
+    // digitale Briefe (Textebene) für die Masse: n Seiten, je Brief „Seite x von n“
+    async digital(briefe) {
+      const d = await PDFLib.PDFDocument.create(), f = await d.embedFont(PDFLib.StandardFonts.Helvetica);
+      for (const br of briefe) for (let s = 1; s <= br.seiten; s++) {
+        const p = d.addPage([595.28, 841.89]), t = (txt, y, gr = 11) => p.drawText(txt, { x: 60, y: 841.89 - y, size: gr, font: f });
+        if (s === 1) { t(br.absender + ' · Postfach 1 · 12345 Musterstadt', 50, 8); t('Max Mustermann', 130); t('Hauptstraße 1', 145); t('12345 Musterstadt', 160); t('Musterstadt, ' + br.datum, 220); t('Betreff: ' + br.betreff, 260, 12); t('Sehr geehrter Herr Mustermann,', 300); }
+        t('Dies ist der Text auf Seite ' + s + ' des Schreibens ' + br.betreff + '. Er hat genug Zeichen für die Textebene.', 340);
+        if (s === br.seiten) { t('Mit freundlichen Grüßen', 600); t(br.absender, 615); }
+        t('Seite ' + s + ' von ' + br.seiten, 800, 9);
+      }
+      return d.save();
+    },
+  };
+};
+
+async function umgebung(t) {
+  const base = join(root, 'www');
+  const server = createServer(async (req, res) => {
+    try {
+      const path = resolve(base, '.' + new URL(req.url, 'http://localhost').pathname); if (path !== base && !path.startsWith(base + '/')) throw Error();
+      const file = path === base ? join(path, 'index.html') : path;
+      res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.pdf': 'application/pdf' })[extname(file)] || 'application/octet-stream');
+      res.end(await readFile(file));
+    } catch { res.statusCode = 404; res.end(); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {});
+  t.after(() => { browser.close(); server.close(); });
+  const fx = { records: new Map(), batch: null, tickets: new Map() }; const key = (s, i) => JSON.stringify([s, i]);
+  async function call(method, a = {}) {
+    const view = () => fx.batch || fx.records;
+    if (method === 'state') return { configured: false, internal: true };
+    if (method === 'migration') return { location: null };
+    if (method === 'beginBatch') { fx.batch = new Map(fx.records); return { started: true }; }
+    if (method === 'abortBatch') { fx.batch = null; return { aborted: true }; }
+    if (method === 'commitBatch') { fx.records = fx.batch; fx.batch = null; return { saved: true }; }
+    if (method === 'begin') { const ticket = randomUUID(); fx.tickets.set(ticket, { store: a.store, id: a.id, data: Buffer.alloc(0) }); return { ticket }; }
+    if (method === 'append') { const it = fx.tickets.get(a.ticket); it.data = Buffer.concat([it.data, Buffer.from(a.data, 'base64')]); return { ok: true }; }
+    if (method === 'finish') { const it = fx.tickets.get(a.ticket); it.hash = sha(it.data); view().set(key(it.store, it.id), it); fx.tickets.delete(a.ticket); return { saved: true, size: it.data.length, hash: it.hash }; }
+    if (method === 'info') { const it = view().get(key(a.store, a.id)); return it ? { exists: true, size: it.data.length, hash: it.hash } : { exists: false }; }
+    if (method === 'read') { const it = view().get(key(a.store, a.id)); return { data: it.data.subarray(a.offset, a.offset + 262144).toString('base64') }; }
+    if (method === 'list') return { ids: [...view().keys()].map(k => JSON.parse(k)).filter(k => k[0] === a.store).map(k => k[1]) };
+    if (method === 'remove') { view().delete(key(a.store, a.id)); return { saved: true }; }
+    if (method === 'recoveryInfo') return { exists: false };
+    if (method === 'tresorZustand') return { gewaehlt: false, offen: false };
+    if (method === 'tresorFach') return { fach: a.fach, eintraege: [] };
+    return {};
+  }
+  const names = ['tresorFach', 'state', 'migration', 'choose', 'unlock', 'lock', 'prepareMigration', 'completeMigration', 'cancelMigration', 'beginBatch', 'abortBatch', 'commitBatch', 'begin', 'append', 'finish', 'abort', 'info', 'read', 'list', 'remove', 'recoveryInfo', 'createRecovery', 'ordnerOeffnen', 'tresorZustand', 'tresorEinziehen', 'tresorVerzeichnis', 'tresorSperren', 'tresorVerbinden'];
+  async function seite({ ocr = null, ordnerWahl = false, groesse = { width: 1200, height: 900 } } = {}) {
+    const page = await browser.newPage({ viewport: groesse }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    page.on('dialog', d => d.accept());
+    await page.exposeFunction('__vaultCall', call);
+    await page.addInitScript(([names, ocr, ordnerWahl]) => {
+      const wrap = list => Object.fromEntries(list.map(m => [m, async a => { try { return await __vaultCall(m, a); } catch (e) { throw { code: 'UNKNOWN' }; } }]));
+      const files = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) files[m] = async () => ({}); files.appInfo = async () => ({ version: '1.0.27' });
+      // Android-Hintergrunddienst gestellt: jede Meldung wird mitgeschrieben
+      window.__hg = []; const hg = { aufraeumen: async () => ({}), addListener: () => ({ remove() {} }), beginnen: async a => { __hg.push(['beginnen', a.titel]); return { geschuetzt: true }; }, stand: async a => { __hg.push(['stand', a.text]); return {}; }, ende: async () => { __hg.push(['ende']); return {}; } };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: files, WorkflowVault: wrap(names), WorkflowUpdates: wrap(['check', 'openDownload']), ProHintergrund: hg } };
+      if (ocr) { window.__ocrFolge = ocr.slice(); window.__wppStapelOcr = async () => (window.__ocrFolge.shift() || []).map(z => ({ ...z })); }
+      window.__wppStapelProbe = true;
+      if (ordnerWahl) { window.__ordner = { name: 'Lesbar', dateien: new Map([['2026-11-12_Stadtwerke-Musterstadt_Jahresabrechnung-Strom-2026.pdf', new Uint8Array([1])]]) };
+        window.showDirectoryPicker = async () => ({ name: 'Lesbar', async *keys() { yield* __ordner.dateien.keys(); }, async getFileHandle(n) { return { async createWritable() { const teile = []; return { async write(b) { teile.push(b); }, async close() { __ordner.dateien.set(n, teile[0]); } }; } }; } }); }
+      else window.showDirectoryPicker = undefined;
+    }, [names, ocr, ordnerWahl]);
+    await page.goto('http://127.0.0.1:' + server.address().port + '/');
+    await page.waitForFunction(() => window.__wfpdf && window.WPPStapel && window.WFPNativeVault && !WFPNativeVault.gate.blocked && document.getElementById('btnStapel'));
+    await page.evaluate(HELFER);
+    return { page, fehler };
+  }
+  return { seite };
+}
+// waitForFunction wartet nicht auf Promises: in Node abfragen
+async function warte(page, fn, arg, ms = 600000) { const ende = Date.now() + ms; for (;;) { if (await page.evaluate(fn, arg)) return; if (Date.now() > ende) throw new Error('Zeit abgelaufen: ' + fn); await new Promise(r => setTimeout(r, 200)); } }
+const bereit = (page, n = 1) => warte(page, async n => { const l = await window.WPPStapel.auftraege(); return !window.WPPStapel.laeuft() && l.filter(a => a.stand === 'bereit').length >= n; }, n);
+async function einreihen(page, pdfs) { return page.evaluate(async l => WPPStapel.einreihen(l.map(([name, b]) => ({ name, bytes: new Uint8Array(b) }))), pdfs); }
+const stapelPdf = (page, liste) => page.evaluate(async liste => Array.from(await __probe.pdf(await Promise.all(liste.map(x => x === 'TRENN' ? __probe.trennblatt() : __probe.brief(x.z, x.qr))))), liste);
+
+test('B Stapel prüfen im App-Stand', async t => {
+  const { seite } = await umgebung(t);
+
+  await t.test('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt', async () => {
+    const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.rechnung)];
+    const { page, fehler } = await seite({ ocr: [...ocr, ...ocr] });
+    const mit = await stapelPdf(page, [{ z: BRIEF.strom }, 'TRENN', { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.rechnung, qr: 'BCD\n002\n1\nSCT\n\nFahrradladen Speiche\nDE02120300000000202051\nEUR39.90\n\n\nRechnung 4711' }]);
+    const a = await page.evaluate(async b => { const s = await WPPStapel.lesen(new Uint8Array(b)); return { s: s.map(x => ({ t: x.trennblatt, qr: x.qr, leer: x.leer })), v: WPPStapel.auswerten(s) }; }, mit);
+    assert.equal(a.s[1].t, true, 'Trennblatt erkannt (QR ' + a.s[1].qr + ')');
+    assert.ok(a.s[1].qr >= 0.85);
+    assert.equal(a.s[4].t, false, 'fremder QR-Code ist kein Trennblatt (' + a.s[4].qr + ')');
+    assert.equal(a.v.mitTrennblatt, true);
+    assert.equal(a.v.weg[1], 'Trennblatt', 'Trennblatt wird vorab weggelassen');
+    assert.equal(a.v.schnitte[2]?.art, 'sicher', 'sicherer Schnitt nach dem Trennblatt');
+    const ohne = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.rechnung, qr: 'https://example.org/rechnung/4711' }]);
+    const b = await page.evaluate(async b => WPPStapel.auswerten(await WPPStapel.lesen(new Uint8Array(b))), ohne);
+    assert.equal(b.mitTrennblatt, false, 'Gegenprobe: ohne Trennblatt kein sicherer Schnitt');
+    assert.ok(Object.values(b.schnitte).every(s => s.art === 'vorschlag'));
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
+  await t.test('B2 3-Brief-Stapel ohne Trennblatt, ECHTE Texterkennung → Vorschlag mit Datum, Absender, Termin; „3 Briefe bereit zum Prüfen“', async () => {
+    const { page, fehler } = await seite();
+    const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
+    const t0 = Date.now();
+    await einreihen(page, [['Stapel November.pdf', pdf]]);
+    await page.waitForSelector('#wppStapelLeiste [data-stapel-stand]');
+    await bereit(page);
+    const ms = Date.now() - t0;
+    const a = (await page.evaluate(() => WPPStapel.auftraege()))[0];
+    assert.equal(a.stand, 'bereit');
+    assert.deepEqual(a.briefe.map(b => b.seiten), [[0], [1, 2], [3]], 'drei Briefe: 1 | 2+3 | 4 (Gründe: ' + JSON.stringify(a.analyse.schnitte) + ')');
+    assert.ok(Object.values(a.wahl.schnitte).every(s => s === 'vorschlag'), 'ohne Trennblatt nur Vorschläge');
+    assert.equal(a.ocr, true, 'Seiten wurden über die Texterkennung gelesen');
+    assert.equal(a.briefe[0].datum, '2026-11-12', 'Briefdatum Brief 1');
+    assert.match(a.briefe[0].absender, /Stadtwerke/, 'Absender Brief 1');
+    assert.ok(a.briefe[0].termine.some(x => x.datum === '2026-12-15'), 'Termin „bis zum 15.12.2026“ erkannt');
+    assert.ok(a.briefe[1].termine.some(x => x.datum === '2027-01-10'), 'Einspruchsfrist erkannt');
+    assert.equal(await page.locator('#wppStapelLeiste [data-stapel-bereit]').getAttribute('data-stapel-bereit'), '3');
+    assert.match(await page.locator('#wppStapelLeiste').innerText(), /3 Briefe bereit zum Prüfen/);
+    const hg = await page.evaluate(() => window.__hg);
+    assert.ok(hg.some(x => x[0] === 'beginnen' && /Stapel/.test(x[1])) && hg.some(x => x[0] === 'ende'), 'Android-Hintergrunddienst begonnen und beendet');
+    assert.deepEqual(fehler, []);
+    console.log(`  echte Texterkennung: 4 Seiten in ${(ms / 1000).toFixed(1)} s (Leser ${await page.evaluate(() => window.WFPLesekern?.stand?.letzte?.leser || '?')})`);
+    await page.close();
+  });
+
+  await t.test('B3 Prüfen: abgewählter Schnitt → weniger Teile; nichts ohne Bestätigung; Korrektur im Text; lesbare Kopie; Zurückholen', async () => {
+    const unsicher = { 'Sehr geehrter Herr Mustermamn,': [{ s: 19, l: 10 }] };
+    const strom = BRIEF.strom.map(z => z.t === 'Sehr geehrter Herr Mustermann,' ? { ...z, t: 'Sehr geehrter Herr Mustermamn,' } : z);
+    const ocr = [zeilenVon(strom, unsicher), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)];
+    const { page, fehler } = await seite({ ocr });
+    const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
+    const vorher = await page.evaluate(() => window.__wfpdf.S.docs.length);
+    await einreihen(page, [['Stapel.pdf', pdf]]);
+    await bereit(page);
+    await page.click('[data-stapel-pruefen-oeffnen]');
+    await page.waitForSelector('#wppStapel [data-band]');
+    assert.equal(await page.getAttribute('[data-stapel-briefe]', 'data-stapel-briefe'), '3');
+    assert.equal(await page.locator('.wpp-spalt.vorschlag').count(), 2, 'zwei gestrichelte Vorschläge');
+    const bild = n => process.env.WFP_BILD_DIR ? page.screenshot({ path: join(process.env.WFP_BILD_DIR, n + '.png') }) : null;
+    await page.waitForTimeout(process.env.WFP_BILD_DIR ? 1500 : 0); await bild('1-trennen');
+    assert.equal(await page.getAttribute('[data-woerter-zahl]', 'data-woerter-zahl'), '1');
+    // Gegenprobe Wort: × ändert nichts
+    await page.click('[data-wort-naechstes]'); await bild('2-wort'); await page.click('[data-wort-weg]');
+    assert.equal(await page.getAttribute('[data-woerter-zahl]', 'data-woerter-zahl'), '1', '× lässt das Wort unsicher');
+    // Korrektur
+    await page.click('.wpp-wort'); await page.fill('[data-wort-eingabe]', 'Mustermann'); await page.click('[data-wort-aendern]');
+    await page.waitForSelector('[data-woerter-zahl]', { state: 'detached' });
+    assert.equal(await page.locator('.wpp-wort').count(), 0, 'kein unsicheres Wort mehr');
+    // Schnitt vor Seite 4 abwählen → 2 Briefe
+    await page.click('[data-spalt="3"]');
+    assert.equal(await page.getAttribute('[data-stapel-briefe]', 'data-stapel-briefe'), '2', 'abgewählter Schnitt → weniger Teile');
+    await page.click('[data-spalt="3"]');
+    assert.equal(await page.getAttribute('[data-stapel-briefe]', 'data-stapel-briefe'), '3', 'Tipp in den Spalt setzt den Schnitt wieder');
+    assert.equal(await page.locator('.wpp-spalt.sicher[data-spalt="3"]').count(), 1, 'von Hand gesetzt = durchgezogen');
+    await page.click('[data-spalt="3"]');
+    // Seite weglassen und Rückgängig
+    await page.click('[data-weg="2"]'); assert.equal(await page.getAttribute('[data-stapel-weg]', 'data-stapel-weg'), '1');
+    await page.click('[data-weg="2"]'); assert.equal(await page.locator('[data-stapel-weg]').count(), 0, 'Rückgängig');
+    await page.click('[data-trennung-stimmt]');
+    await page.waitForSelector('article[data-brief]');
+    assert.equal(await page.locator('article[data-brief]').count(), 2);
+    // NICHTS ohne Bestätigung: Knopf gesperrt, Schnittstelle weigert sich, Bibliothek unverändert
+    assert.equal(await page.locator('[data-ablegen]').isDisabled(), true);
+    const weigert = await page.evaluate(async () => { const a = (await WPPStapel.auftraege()).find(x => x.stand === 'bereit'); try { await WPPStapel.ablegen(a, await WPPStapel.seiten(a.id), new Uint8Array(1)); return 'abgelegt'; } catch (e) { return e.message; } });
+    assert.match(weigert, /bestätigt/);
+    assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), vorher, 'nichts abgelegt ohne Bestätigung');
+    await page.click('[data-stimmt="0"]');
+    assert.equal(await page.locator('[data-ablegen]').isDisabled(), true, 'ein Brief bestätigt reicht nicht');
+    await page.click('[data-alle-bestaetigen]');
+    // lesbare Kopie: Schalter an (ohne Ordnerwahl → eine ZIP-Datei)
+    await page.check('[data-stapel-kopie]'); await bild('3-einordnen');
+    const namen = await page.locator('[data-feld="dateiname"]').evaluateAll(l => l.map(e => e.value));
+    assert.deepEqual(namen, ['2026-11-12_Stadtwerke-Musterstadt_Jahresabrechnung-Strom-2026.pdf', '2026-11-03_Finanzamt-Beispielhausen_Bescheid-über-Einkommensteuer-2025.pdf']);
+    await page.click('[data-ablegen]');
+    await page.waitForSelector('[data-ablage-fertig]');
+    assert.equal(await page.getAttribute('[data-ablage-fertig]', 'data-ablage-fertig'), '2'); await bild('4-abgelegt');
+    const erg = await page.evaluate(async () => {
+      const a = (await WPPStapel.auftraege()).find(x => x.stand === 'abgelegt'), D = WFP.DB;
+      const docs = await Promise.all(a.teileIds.map(id => D.get('docs', id))), texte = await Promise.all(a.teileIds.map(id => D.get('texte', id)));
+      const z = window.__wppStapelZip, ergZip = [];
+      // ZIP (gespeichert, ohne Packen) auslesen: lokale Kopfzeilen 0x04034b50
+      const b = z.bytes, dv = new DataView(b.buffer, b.byteOffset, b.byteLength); let o = 0;
+      while (o + 30 < b.length && dv.getUint32(o, true) === 0x04034b50) { const gr = dv.getUint32(o + 18, true), nl = dv.getUint16(o + 26, true), el = dv.getUint16(o + 28, true); const name = new TextDecoder().decode(b.subarray(o + 30, o + 30 + nl)); const daten = b.subarray(o + 30 + nl + el, o + 30 + nl + el + gr);
+        const pdf = await pdfjsLib.getDocument({ data: daten.slice() }).promise, meta = await pdf.getMetadata(), tc = await (await pdf.getPage(1)).getTextContent(); ergZip.push({ name, titel: meta.info.Title, autor: meta.info.Author, hersteller: meta.info.Producer, text: tc.items.map(i => i.str).join(' ') }); await pdf.destroy(); o += 30 + nl + el + gr; }
+      return { docs: docs.map(d => ({ name: d.name, ordner: d.folderId, bk: d.briefkopf, termine: d.termine, stapel: d.stapel })), texte: texte.map(t => t && t.seiten.flat().map(i => i[0]).join(' ')), zip: z.name, ergZip, n: window.__wfpdf.S.docs.length };
+    });
+    assert.equal(erg.n, vorher + 2, 'zwei Briefe in der Bibliothek');
+    assert.match(erg.texte[0], /Herr Mustermann,/, 'Korrektur steht im gespeicherten Text');
+    assert.doesNotMatch(erg.texte[0], /Mustermamn/);
+    assert.equal(erg.docs[0].bk.datum.wert, '2026-11-12'); assert.match(erg.docs[0].bk.absender.wert, /Stadtwerke/);
+    assert.ok(erg.docs[0].termine.some(x => x.datum === '2026-12-15' && x.stand === 'bestaetigt'), 'Termin am Dokument');
+    assert.deepEqual(erg.docs[1].stapel.seiten, [2, 3, 4], 'Brief 2 = Seiten 2–4 (nach abgewähltem Schnitt)');
+    assert.deepEqual(erg.ergZip.map(x => x.name), namen, 'lesbare Kopie: Namen JJJJ-MM-TT_Absender_Titel.pdf');
+    assert.match(erg.ergZip[0].text, /Jahresabrechnung Strom 2026/, 'lesbare Kopie durchsuchbar');
+    assert.match(erg.ergZip[0].text, /Herr Mustermann/, 'Korrektur auch in der Textschicht der Kopie');
+    assert.equal(erg.ergZip[0].titel, 'Jahresabrechnung Strom 2026'); assert.match(erg.ergZip[0].autor, /Stadtwerke/); assert.equal(erg.ergZip[0].hersteller, 'Workflow PDF Pro');
+    // Zurückholen: Briefe wieder weg
+    await page.click('[data-stapel-zurueck]');
+    await page.waitForFunction(n => window.__wfpdf.S.docs.length === n, vorher);
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
+  await t.test('B4 lesbare Kopie in einen gewählten Ordner (gleicher Name → _2); Gegenprobe Schalter aus = keine Datei', async () => {
+    const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.kasse)];
+    const { page, fehler } = await seite({ ocr: [...ocr, ...ocr], ordnerWahl: true });
+    const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.kasse }]);
+    await einreihen(page, [['A.pdf', pdf]]); await bereit(page);
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.click('[data-trennung-stimmt]');
+    await page.check('[data-stapel-kopie]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]');
+    await page.waitForSelector('[data-ablage-fertig]');
+    const namen = await page.evaluate(() => [...window.__ordner.dateien.keys()]);
+    assert.deepEqual(namen, ['2026-11-12_Stadtwerke-Musterstadt_Jahresabrechnung-Strom-2026.pdf', '2026-11-12_Stadtwerke-Musterstadt_Jahresabrechnung-Strom-2026_2.pdf', '2026-10-20_Gesundheitskasse-Nordland_Mitgliedsbescheinigung.pdf']);
+    // Gegenprobe: zweiter Stapel mit Schalter aus → keine neue Datei, keine ZIP
+    await page.click('[data-stapel-weiter]');
+    await einreihen(page, [['B.pdf', pdf]]); await bereit(page);
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.click('[data-trennung-stimmt]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]');
+    await page.waitForSelector('[data-ablage-fertig]');
+    assert.equal(await page.evaluate(() => window.__ordner.dateien.size), 3, 'aus = keine Datei');
+    assert.equal(await page.evaluate(() => window.__wppStapelZip === undefined), true);
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
+  await t.test('B5 automatisch nach „Übernehmen“ (Eingang) und nach dem Scanner; Einzelbrief still; Original bleibt; Handy 390 px', async () => {
+    const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)];
+    const { page, fehler } = await seite({ ocr: [...ocr, zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), ...ocr], groesse: { width: 390, height: 844 } });
+    const stapel = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
+    const einzel = await stapelPdf(page, [{ z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }]);
+    // wie native-tresorordner.js nach „Übernehmen“: Dokumente liegen in der Bibliothek, Kennungen kommen als Ereignis
+    const ids = await page.evaluate(async l => { const ids = []; for (const [n, b] of l) { const d = await window.__wfpdf.importDateien([new File([new Uint8Array(b)], n, { type: 'application/pdf' })], null, { still: true }); ids.push(d[0].id); }
+      document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen', { detail: { ids } })); return ids; }, [['Eingang Stapel.pdf', stapel], ['Eingang Einzel.pdf', einzel]]);
+    await bereit(page);
+    const l = await page.evaluate(() => WPPStapel.auftraege());
+    assert.equal(l.length, 2, 'beide mehrseitigen Eingänge wurden gelesen');
+    assert.equal(l.find(a => a.docId === ids[0]).stand, 'bereit');
+    assert.equal(l.find(a => a.docId === ids[1]).stand, 'einzeln', 'ein einzelner Brief bleibt still liegen');
+    const shaVorher = await page.evaluate(async id => { const b = await WFP.DB.getFile(id); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).join(','); }, ids[0]);
+    await page.click('[data-stapel-pruefen-oeffnen]');
+    await page.waitForSelector('[data-band]');
+    const quer = await page.evaluate(() => ({ seite: document.documentElement.scrollWidth - innerWidth, panel: document.getElementById('wppStapel').scrollWidth - document.getElementById('wppStapel').clientWidth }));
+    assert.deepEqual(quer, { seite: 0, panel: 0 }, 'Handy 390 px: kein seitliches Schieben');
+    const spalt = await page.locator('[data-spalt="1"]').boundingBox(); assert.ok(spalt.height >= 44, 'Spalt als Tippfläche ≥ 44 px');
+    await page.click('[data-trennung-stimmt]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]'); await page.waitForSelector('[data-ablage-fertig]');
+    const nach = await page.evaluate(async id => { const d = await WFP.DB.get('docs', id), b = await WFP.DB.getFile(id), o = (await WFP.DB.all('folders')).find(x => x.id === d.folderId);
+      return { ordner: o && o.name, aufgeteilt: d.stapelAufgeteilt && d.stapelAufgeteilt.teile, sha: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).join(',') }; }, ids[0]);
+    assert.equal(nach.sha, shaVorher, 'Original unverändert');
+    assert.equal(nach.ordner, 'Stapel – Originale'); assert.equal(nach.aufgeteilt, 3);
+    await page.click('[data-stapel-zurueck]');
+    await warte(page, async id => { const d = await WFP.DB.get('docs', id); return d && !d.folderId && !d.stapelAufgeteilt; }, ids[0], 20000);
+    // Pro-Scanner: was der Scanner ablegt, wird nach dem Schließen gelesen
+    const scan = await page.evaluate(async b => { const sc = WFP.Scanner; sc.oeffnen({ ablegen: async (bytes, info) => (await window.__wfpdf.importDateien([new File([bytes], info.name + '.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id, toast() {}, dialog() {}, frage: async () => true, fortschritt: () => ({ setze() {}, zu() {} }), laden() {} });
+      const id = await sc.zustand().opt.ablegen(new Uint8Array(b), { name: 'Scan Stapel' }); sc.schliessen(); return id; }, stapel);
+    await warte(page, async id => (await WPPStapel.auftraege()).some(a => a.docId === id && a.stand === 'bereit'), scan, 120000);
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
+  await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', async () => {
+    const { page, fehler } = await seite();
+    // 31 PDFs: 30 × 4 Seiten wären 120; hier gemischt 1–7 Seiten, in Summe 120, mit 1–3 Briefen je PDF
+    const plan = []; let summe = 0;
+    for (let i = 0; i < 31; i++) { const briefe = []; const ziel = i === 30 ? 120 - summe : [3, 4, 5, 2, 6, 3][i % 6]; let rest = ziel; let k = 0;
+      while (rest > 0) { const s = Math.min(rest, [1, 2, 3][(i + k) % 3]); briefe.push({ seiten: s, absender: ['Stadtwerke Musterstadt', 'Finanzamt Beispielhausen', 'Gesundheitskasse Nordland'][(i + k) % 3], datum: String(1 + (i + k) % 27).padStart(2, '0') + '.11.2026', betreff: 'Schreiben ' + (i + 1) + '-' + (k + 1) }); rest -= s; k++; }
+      plan.push(briefe); summe += ziel; }
+    assert.equal(summe, 120); assert.equal(plan.length, 31);
+    const pdfs = await page.evaluate(async plan => Promise.all(plan.map(async (b, i) => ['Ordner/Stapel ' + String(i + 1).padStart(2, '0') + '.pdf', Array.from(await __probe.digital(b))])), plan);
+    await page.evaluate(() => { window.__staende = []; document.addEventListener('wpp:stapel-stand', e => window.__staende.push(e.detail)); });
+    await einreihen(page, pdfs);
+    await page.waitForFunction(() => (WPPStapel.stand() || {}).seite >= 40);
+    await page.evaluate(() => WPPStapel.abbrechen());
+    await page.waitForFunction(() => !WPPStapel.laeuft());
+    const halt = await page.locator('#wppStapelLeiste [data-stapel-angehalten]').innerText();
+    assert.match(halt, /^Angehalten bei Seite \d+ von 120, Datei \d+ von 31/);
+    const leisteText = await page.evaluate(() => window.__staende.map(s => `Seite ${s.seite} von ${s.n}, Datei ${s.datei} von ${s.dateien}`));
+    assert.ok(leisteText.every(x => /^Seite \d+ von 120, Datei \d+ von 31$/.test(x)), 'Fortschritt „Seite x von 120, Datei y von 31“');
+    const vorAbbruch = (await page.evaluate(() => window.__staende.length));
+    assert.ok(vorAbbruch >= 40 && vorAbbruch < 120, 'angehalten mitten im Stapel (' + vorAbbruch + ')');
+    await page.click('[data-stapel-fortsetzen]');
+    await bereit(page, 31);
+    const st = await page.evaluate(() => window.__staende.map(s => s.seite));
+    assert.equal(st.length, 120, 'jede Seite genau einmal gelesen (kein doppeltes Lesen nach dem Fortsetzen)');
+    assert.deepEqual([...st].sort((a, b) => a - b), Array.from({ length: 120 }, (_, i) => i + 1));
+    const auftraege = await page.evaluate(() => WPPStapel.auftraege());
+    assert.equal(auftraege.filter(a => a.stand === 'bereit').length, 31);
+    const briefe = auftraege.reduce((n, a) => n + a.briefe.length, 0), soll = plan.reduce((n, b) => n + b.length, 0);
+    assert.equal(briefe, soll, `alle Briefe getrennt (${briefe} von ${soll})`);
+    assert.match(await page.locator('#wppStapelLeiste').innerText(), new RegExp(soll + ' Briefe bereit zum Prüfen'));
+    const speicher = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+    const hg = await page.evaluate(() => window.__hg);
+    assert.ok(hg.filter(x => x[0] === 'beginnen').length >= 2 && hg.some(x => x[0] === 'stand' && /Seite \d+ von 120, Datei \d+ von 31/.test(x[1])), 'Hintergrunddienst mit Stand (Bildschirm aus läuft weiter)');
+    // Ablegen aller 31 (Bestätigung durch die Probe) → Bibliothek
+    const vorher = await page.evaluate(() => window.__wfpdf.S.docs.length);
+    let n = 0;
+    while (await page.evaluate(async () => (await WPPStapel.auftraege()).some(a => a.stand === 'bereit'))) {
+      await page.evaluate(async () => { const a = (await WPPStapel.auftraege()).find(x => x.stand === 'bereit'); await WPPStapel.pruefen(a.id); });
+      await page.click('[data-trennung-stimmt]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]'); await page.waitForSelector('[data-ablage-fertig]'); n++;
+    }
+    assert.equal(n, 31);
+    assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), vorher + soll, 'alle Briefe abgelegt');
+    console.log(`  Masse: 31 PDFs / 120 Seiten, ${soll} Briefe, JS-Speicher danach ${speicher} MB`);
+    assert.ok(speicher === null || speicher < 400, 'Speicher begrenzt');
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+});
