@@ -63,11 +63,11 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       window.SbkimRendezvous.askNode = async () => { window.__netz++; return { ok: true, results: [{ label: 'Mietvertrag Lager', anchorId: 'n1' }] }; };
     });
     await page.fill('#bibSuche', 'Lindenweg Mietvertrag');
-    await page.click('#wppUeberall [data-pro-knopf="ueberall-suchen"]');
+    await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /Treffer|Nichts/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
     await t.test('Bibliothek: Treffer über den Seitentext (UND über alle Wörter)', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
     await page.fill('#bibSuche', 'Mietvertrag');
-    await page.click('#wppUeberall [data-pro-knopf="ueberall-suchen"]');
+    await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]').length >= 2);
     await t.test('Liste mit Herkunft: Bibliothek, Private Brain, BookLedgerPro; eigenes Fach nicht gelesen, Netz nicht gefragt', async () => {
       assert.equal((await gruppen(page)).join(), 'app:1,tresor:private-brain:1,tresor:bookledgerpro:1');
@@ -79,7 +79,7 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       assert.ok(/öffnen in Private Brain Pro/.test(r.pb) && r.knopf === 'BUTTON' && r.fremd === 'SPAN', JSON.stringify(r));
     });
     await page.evaluate(() => { window.__tresor.offen = false; });
-    await page.click('#wppUeberall [data-pro-knopf="ueberall-suchen"]');
+    await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /gesperrt/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
     await t.test('Tresorordner gesperrt: Bibliothek bleibt, ruhiger Hinweis', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
     await page.evaluate(() => { window.__tresor.offen = true; });
@@ -90,7 +90,7 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       r.discover = async () => ({ ok: true, cards: [{ nodeName: 'Büro-PC' }] });
       r.askNode = async () => { window.__netz++; return { ok: true, results: [{ label: 'Mietvertrag Lager', anchorId: 'n1' }] }; }; });
     await page.check('#wppUeberall [data-pro-ue-quelle="netz"]');
-    await page.click('#wppUeberall [data-pro-knopf="ueberall-suchen"]');
+    await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-gruppe="netz"]'));
     await t.test('Mit Haken „Netz“: Modul 23 gefragt, Zeile nennt den Knoten', async () =>
       assert.ok(await page.evaluate(() => window.__netz === 1 && /von Büro-PC/.test(document.querySelector('[data-pro-ue-gruppe="netz"] .pro-ue-stelle').textContent))));

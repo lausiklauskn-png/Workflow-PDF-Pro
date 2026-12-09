@@ -46,3 +46,18 @@ body .scan{padding-top:env(safe-area-inset-top,0px)}
 /* Klaus 28.11.2026: kleine Erklärtexte gehören hinter ⓘ. „Überall suchen“ hat sein ⓘ schon (mehr1/mehr2); die Zeile darunter fällt weg.
    Hier, weil pro-ueberall.* aus Private Brain Pro byte-gleich kommt und dort nicht in dieser Sitzung liegt. */
 .pro-ue-kurz{display:none}
+/* Kompakter Listenkopf (Klaus 09.12.2026, Startseite am Tablet: „der Kopf der Dokumentenliste ist zu hoch“). Kern und pro-ueberall.*
+   bleiben byte-gleich; nur hier und in native-ueberall.js. */
+#wppUeberall.wpp-ue-schlank{margin:-4px 0 6px;padding:0;border:0;background:none;box-shadow:none}
+.wpp-ue-schlank > .pro-kasten-kopf,.wpp-ue-schlank .pro-ue-feld{display:none}
+.wpp-ue-schlank .pro-kasten-rumpf > * + *{margin-top:4px}
+.wpp-ue-schlank .pro-ue-quellen{align-items:center;min-width:0}
+.wpp-ue-schlank .pro-ue-quellen > .pro-info{margin-inline-start:auto}
+.wpp-ue-schlank .pro-ue-quelle{min-width:0;overflow-wrap:anywhere}
+#bildZeilen > #bedeutungLeiste{margin:0;min-height:28px;flex:0 1 auto;min-width:0}
+#bildZeilen:has(> #bedeutungLeiste) > #bildLeiste{flex:0 1 auto}
+/* Pillen „Alle“ / „+ Ordner“ niedriger: sichtbar ~30 px, die Tippfläche bleibt der ganze Knopf (≥ 44 px) – oben und unten ein
+   durchsichtiger Rand, der Ring ist ein innerer Schatten statt des Rahmens. */
+body .ordner-leiste{padding:0}
+body .ordner-chip{border:7px solid transparent;border-left-width:0;border-right-width:0;background-clip:padding-box;box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4;min-height:44px}
+body .ordner-chip.on{border-color:transparent;box-shadow:inset 0 0 0 2px var(--rot)}
