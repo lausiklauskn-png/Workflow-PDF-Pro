@@ -63,6 +63,8 @@ async function uebernehmen(quelle, commit, zweig) {
     await writeFile(join(ORDNER, ziel(name)), e);
     pin.dateien[name] = { quelleSha256: sha(q), ergebnis: ziel(name), ergebnisSha256: sha(e) };
   }
+  // index.ts hängt an Bausteinen der Akte: nur als Vorlage für native/native-stapel.mjs, Prüfsumme zur Nachverfolgung
+  try { pin.vorlagen = { 'index.ts': { quelleSha256: sha(await readFile(join(quelle, 'lib/stapel-kern/index.ts'))), nachgebaut: 'native/native-stapel.mjs' } }; } catch (_) {}
   await writeFile(PIN, JSON.stringify(pin, null, 2) + '\n');
   return pin;
 }

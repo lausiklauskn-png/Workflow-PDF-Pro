@@ -18,7 +18,8 @@ Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–ZEIT_ENDE UTC (eine Sitzung, C
   Kalender – benannt). Original unverändert; „Zurückholen“. Lesbare Kopie (ab Werk aus, „nicht verschlüsselt“).
 - Kern der Regeln aus der Familienakte, nur Typen entfernt (`node:module stripTypeScriptTypes`), Pin mit Quell- und Ergebnis-SHA:
   `erkennung.ts` 98e7a396… → `erkennung.mjs` 6aa6586e…, `lesbar.ts` 096230aa… → `lesbar.mjs` f870920a…
-  (Zweig `claude/l-stapel-trennen` @ cc240f368588748286a7519eb42465b9b7266550 – **vorläufig**, endgültiger Pin nach L's Merge).
+  (Familienakte main @ 880a9dd8b6f328d18f922ad489e216815db91221 = #345, endgültiger Pin; zuvor vom Zweig vorbereitet, Bytes gleich).
+  `index.ts` (3a03db78…) hängt an Akte-Bausteinen und ist nur Vorlage für `native/native-stapel.mjs`.
 
 ## Nachweise (Browser, gebündelter App-Stand mit gestellter Android-Hülle – nicht Gerät, nicht Emulator)
 
@@ -46,7 +47,7 @@ Kimhub-Eintrag nicht geschrieben (Sitzung nur auf dieses Repo begrenzt) – bitt
 ## Startauftrag (nächste Sitzung)
 
 ```
-Lies CLAUDE.md (Absatz „Stapel prüfen“) und docs/STAPEL-PRUEFEN.md. Nach L's Merge in der Familienakte den Kern neu ziehen:
-node tools/native/stapel-kern-nachziehen.mjs --quelle ../Meine-Familienakte --commit <main-sha> --zweig main, dann npm run test:stapel
+Lies CLAUDE.md (Absatz „Stapel prüfen“) und docs/STAPEL-PRUEFEN.md. Ändert L den Kern (nur mit Ansage über M), neu ziehen:
+node tools/native/stapel-kern-nachziehen.mjs --quelle ../Meine-Familienakte --commit <sha> --zweig main, dann npm run test:stapel
 und WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs. Klaus' Gerätebefunde aufnehmen.
 ```
