@@ -1,4 +1,4 @@
-/* Workflow PDF Pro · Spracherkennung: Google (wie bisher) oder Whisper auf dem Gerät, gemeinsame Ablage der Modelle, Testfeld
+/* Workflow PDF Pro · Spracherkennung: Google (wie bisher), Android (System, wo möglich auf dem Gerät) oder Whisper auf dem Gerät, gemeinsame Ablage der Modelle, Testfeld
    (Nachtsitzung 01.12.2026, Bauregel Sage docs/BAUREGEL_WHISPER_ABLAGE.md und docs/components/21_spracheingabe.md § „Dritter Weg“).
    Rechnungen, Laden, Aufnahme und Ablage stehen im Sprachkern (native/sprachkern/, byte-gleich aus Mein Rezeptbuch, nie von Hand ändern).
    Diese Datei ist Pro-eigen: Kasten in den Einstellungen des Kerns, Testfeld, und die Wahl der Erkennung für die Mikrofone der App.
@@ -26,7 +26,7 @@ const kurzSprache = () => (SPRACHEN.find(([k]) => k === spr()) || SPRACHEN[0])[1
 function E() {
   let e = null; try { e = JSON.parse(localStorage.getItem(MERK) || 'null'); } catch { /* privat */ }
   if (!e || typeof e !== 'object') e = {};
-  if (e.weg !== 'geraet') e.weg = 'google';
+  if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';
   if (!STUFEN[e.stufe]) e.stufe = 'mittel';
   if (!e.jeSprache || typeof e.jeSprache !== 'object') e.jeSprache = {};
   return e;
@@ -35,6 +35,9 @@ const sichern = (e) => { try { localStorage.setItem(MERK, JSON.stringify(e)); } 
 
 /* ---------- Stand ---------- */
 const nativ = nativAndroid();                         /* nur in der Android-APK: Ordnerwahl und gemeinsame Ablage */
+/* Wahl „Android“ (Klaus 09.12.2026, wie in den anderen Pro-Apps): die Spracherkennung des Systems, wo möglich auf dem Gerät.
+   Nur in der Android-App (Plugin WorkflowSpeech); sonst ausgegraut. native-speech.js fragt beim Start, welche Art gemeint ist. */
+const androidDa = nativ && !!W.Capacitor?.Plugins?.WorkflowSpeech;
 const ab = { gewaehlt: false, ort: '', von: {}, bedeutung: '' };
 const da = { klein: false, mittel: false, gross: false }, platz = {};
 let laedt = null, meldung = '', kaputt = false;
@@ -83,6 +86,7 @@ const balkenJetzt = () => [...document.querySelectorAll('[data-wfs]')].find((b) 
 const Original = W.SpeechRecognition || W.webkitSpeechRecognition || null;   /* Android: native-speech.js (Androids Erkennung), sonst Browser */
 const RUFE = ['onresult', 'onerror', 'onend', 'onstart', 'onspeechstart', 'onspeechend', 'onsoundstart', 'onsoundend', 'onaudiostart', 'onaudioend', 'onnomatch'];
 let letzterTipp = 0, zwingeGoogle = false;
+W.WFPSprachArt = () => (!zwingeGoogle && androidDa && E().weg === 'android' ? 'android' : 'google');
 for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { letzterTipp = Date.now(); }, true);
 const mikro = (wo) => mikroErlaubnis({ wo, schluessel: WEITER, vorher: freigeben });
 function whisperKlasse() {
@@ -137,7 +141,8 @@ function stufeZeile(x) {
 function obenHtml() {
   const e = E(), sp = kurzSprache(), k = sp.split('-')[0], weg = wegFuer(sp, e, da[e.stufe]);
   const wahl = `<div class="wpp-sr-wahl" role="radiogroup" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}">
-    <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg !== 'geraet'}" data-sr="weg" data-weg="google">Google</button>
+    <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'google' || (e.weg === 'android' && !androidDa)}" data-sr="weg" data-weg="google">Google</button>
+    <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'android' && androidDa}" data-sr="weg" data-weg="android" ${androidDa ? '' : 'disabled'}>Android</button>
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'geraet'}" data-sr="weg" data-weg="geraet" ${irgendeine() ? '' : 'disabled'}>${L('Auf dem Gerät', 'On the device')}</button></div>
     ${irgendeine() ? '' : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`;
   const spZeile = e.weg === 'geraet' ? `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${esc(fuelle(L('Für {0}', 'For {0}'), sprachName(k)))}<small>${esc(weg === 'geraet' ? L('auf dem Gerät', 'on the device') : 'Google' + (GOOGLE_VORZUG.has(k) && !e.jeSprache[k] ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : ''))}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="sprache">${L('Umschalten', 'Switch')}</button></span></div>` : '';
@@ -182,8 +187,8 @@ function malen() {
 }
 function bauen() {
   if (!W.ProBedienung) return null;
-  const erkl = L('Welche Erkennung schreibt, was du ins Mikrofon sprichst. Google: Androids Spracherkennung, der Ton geht dafür meist an Google und braucht Netz. Auf dem Gerät: Ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen. In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, das dauert je nach Gerät Sekunden bis eine Minute. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet. Die Ablage (nur Android) ist ein Ordner, den alle Pro-Apps gemeinsam benutzen, damit jedes Modell nur einmal auf dem Gerät liegt.',
-    'Which recognition writes what you say into the microphone. Google: Android’s speech recognition; the audio usually goes to Google and needs a network. On the device: a Whisper model computes on this device, without a network. It is loaded once. It only goes into memory while you speak and is released when the app is in the background. Whisper computes after you speak; depending on the device this takes seconds up to a minute. Silence is not sent to the model, because Whisper would otherwise invent sentences. The storage place (Android only) is a folder that all Pro apps share, so every model is on the device only once.');
+  const erkl = L('Welche Erkennung schreibt, was du ins Mikrofon sprichst. Google: Androids Spracherkennung, der Ton geht dafür meist an Google und braucht Netz. Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. Auf dem Gerät: Ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen. In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, das dauert je nach Gerät Sekunden bis eine Minute. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet. Die Ablage (nur Android) ist ein Ordner, den alle Pro-Apps gemeinsam benutzen, damit jedes Modell nur einmal auf dem Gerät liegt.',
+    'Which recognition writes what you say into the microphone. Google: Android’s speech recognition; the audio usually goes to Google and needs a network. Android: the system’s speech recognition, on the device without a network where possible (otherwise as the device offers it); only in the Android app. On the device: a Whisper model computes on this device, without a network. It is loaded once. It only goes into memory while you speak and is released when the app is in the background. Whisper computes after you speak; depending on the device this takes seconds up to a minute. Silence is not sent to the model, because Whisper would otherwise invent sentences. The storage place (Android only) is a folder that all Pro apps share, so every model is on the device only once.');
   const k = W.ProBedienung.kasten('spracherkennung', L('Spracherkennung', 'Speech recognition'), { erklaerung: erkl });
   k.element.id = 'wppSprache'; k.element.dataset.keinUe = '';
   oben = document.createElement('div'); oben.className = 'wpp-sr-oben';
@@ -335,7 +340,7 @@ async function stufeWeg(x) {
 }
 function tun(a, b) {
   const e = E();
-  if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
+  if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
   else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; if (w === 'google') e.weg = 'google'; else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
     meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufenName(w, spr())); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);

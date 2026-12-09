@@ -29,7 +29,12 @@ const faelle = [
   ['Sicherung wieder über „Speichern unter“', 'native/native-sicherung.js', 'const s = ortDa() ? await files.sicherungSpeichern({ id }) : await files.save({ id });', 'const s = await files.save({ id });'],
   ['Sicherung rechnet vor der Speicherwahl', 'native/native-sicherung.js', "      if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg)", "      if (false) { ort = await ortWaehlen(dlg)"],
   ['gleicher Datenträger nicht gewarnt', 'native/native-sicherung.js', ": ort?.gleicherDatentraeger ? t('ortGleich') : '';", ": '';"],
-  ['Sicherung: Ordner frei statt Speicherknöpfe', 'native/native-sicherung.js', 'if (speicher.length > 1) for (const v of speicher)', 'if (false) for (const v of speicher)'],
+  ['Sicherung: Ordner frei statt Speicherknöpfe', 'native/native-sicherung.js', '    for (const v of speicher) {\n      const gewaehlt', '    for (const v of []) {\n      const gewaehlt'],
+  // Klaus' Gerätetest 1.0.23 (09.12.2026): angeschlossene USB-SSD fehlte als Knopf
+  ['USB-SSD außerhalb der Liste fehlt wieder', 'native/native-sicherung.js', "if (dt && !weg && !speicher.some(v => gleich(v.id, dt))) speicher.push(", "if (false) speicher.push("],
+  ['abgezogener Speicher bleibt als Knopf', 'native/native-sicherung.js', 'if (weg && dt) speicher = speicher.filter(v => !gleich(v.id, dt));', ''],
+  ['Sicherung nach: nur Kennung statt Name', 'native/native-sicherung.js', "zeile.textContent = t('ortIst', { pfad: n + (rest ? ' › ' + rest : '') });", "zeile.textContent = t('ortIst', { pfad: t('extern') + '/' + (ort.pfad || '') });"],
+  ['gewählter Speicher nicht markiert', 'native/native-sicherung.js', "b = knopf((gewaehlt ? '✓ ' : '') + name(v), los(v.id));", "b = knopf(name(v), los(v.id));"],
   ['Backup-Ordner überschreibt', P + 'SicherungsOrt.java', '            if (!a.gibtEs(pfad(ordner, kandidat))) return kandidat;', '            return kandidat;'],
   ['Tresor als Sicherungsort angenommen', P + 'SicherungsOrt.java', 'return gewaehlt.gibtEs(TRESOR_KOPF);', 'return false;'],
 ];

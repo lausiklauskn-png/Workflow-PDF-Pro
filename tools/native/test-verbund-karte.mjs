@@ -20,11 +20,15 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
     const html=await readFile(join(root,'www/index.html'),'utf8');
     assert.ok(html.includes('native/native-verbund-karte.js?v='+digest(await readFile(join(root,'native/native-verbund-karte.js')))));
   });
-  const base=join(root,'www');
+  const base=join(root,'www'),kopf={rahmen:true};
   const server=createServer(async(req,res)=>{try{
     const path=resolve(base,'.'+new URL(req.url,'http://localhost').pathname);if(path!==base&&!path.startsWith(base+'/'))throw Error();
     const file=path===base?join(path,'index.html'):path;
-    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));
+    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm'})[extname(file)]||'application/octet-stream');
+    // Wie die App seit 1.0.21: die Hauptseite trägt COOP/COEP (Whisper auf mehreren Kernen). Isolation.java gibt dieselben Kopfzeilen
+    // jeder eigenen HTML-Seite, auch im Rahmen (Klaus' Gerätetest 1.0.23: sonst ERR_BLOCKED_BY_RESPONSE). kopf.rahmen=false = alter Stand.
+    if(extname(file)==='.html'&&(file===join(base,'index.html')||kopf.rahmen)){res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','credentialless');}
+    res.end(await readFile(file));
   }catch{res.statusCode=404;res.end();}});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const browser=await chromium.launch(process.env.WFP_CHROMIUM?{executablePath:process.env.WFP_CHROMIUM}:{});
@@ -96,6 +100,21 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
     await page.waitForFunction(()=>!document.getElementById('nativeVerbundKarte'));
     assert.ok(await page.locator('#stSicherung').isVisible(),'Zurück schloss mehr als die Karte');
     assert.deepEqual(errors,[]);await page.close();
+  });
+  await t.test('Klaus 1.0.23: Hauptseite mit COEP – Karte im Rahmen lädt nur mit denselben Kopfzeilen (sonst ERR_BLOCKED_BY_RESPONSE)',async()=>{
+    for(const rahmen of [false,true]){
+      kopf.rahmen=rahmen;
+      const {page}=await seite(true);
+      assert.equal(await page.evaluate(()=>window.crossOriginIsolated),true,'Hauptseite nicht isoliert – die Probe stellt den Fehler nicht nach');
+      const blockiert=[];page.on('requestfailed',r=>{if(r.url().includes('pro-verbund.html'))blockiert.push(r.failure()?.errorText);});
+      await page.locator('#stNativeVerbundKarte').click();
+      const graph=page.frameLocator('[data-verbund-rahmen]').locator('#graph');
+      const geladen=await graph.waitFor({state:'attached',timeout:rahmen?10000:3000}).then(()=>true,()=>false);
+      if(rahmen)assert.ok(geladen,'Karte im Rahmen lädt nicht: '+blockiert.join(', '));
+      else assert.ok(!geladen&&blockiert.some(e=>/BLOCKED_BY_RESPONSE/.test(e||'')),'alter Stand müsste blockieren: '+blockiert.join(', '));
+      await page.close();
+    }
+    kopf.rahmen=true;
   });
   await t.test('App (en): Eintrag auf Englisch',async()=>{
     const {page}=await seite(true,'en');

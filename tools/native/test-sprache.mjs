@@ -68,13 +68,13 @@ function server() {
 const FAKE_TRANSFORMERS = `export const env={backends:{onnx:{wasm:{}}}};
 export async function pipeline(){const f=async()=>({text:'Hallo Welt aus Whisper'});f.dispose=async()=>{};return f;}`;
 
-async function seite(browser, url, { android = false, weg = 'google', breite = 1000 } = {}) {
+async function seite(browser, url, { android = false, weg = 'google', breite = 1000, speech = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, permissions: ['microphone'] });
   await ctx.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE_TRANSFORMERS }));
   const page = await ctx.newPage();
   await page.goto(url);
   const stufen = JSON.parse(JSON.stringify((await import('../../native/sprachkern/spracherkennung.mjs')).STUFEN));
-  await page.evaluate(({ android, weg, stufen }) => {
+  await page.evaluate(({ android, weg, stufen, speech }) => {
     localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg, stufe: 'klein', jeSprache: {} }));
     const f = window.fix = { google: [], plugin: [] };
     /* „Google“ = die bisherige Erkennung der App (Android: native-speech.js), hier gestellt */
@@ -92,9 +92,17 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
         schreibeText: async () => {}, loeschen: async () => ({}), umbenennen: async () => ({ ok: true }),
         checkPermissions: async () => ({ mikrofon: 'granted' }), requestPermissions: async () => ({ mikrofon: 'granted' }) } } };
     }
-  }, { android, weg, stufen });
+    /* Androids Erkennung über das App-Plugin (native-speech.js): Start mit der gewählten Art, gleich ein fertiger Satz */
+    if (android && speech) {
+      const l = []; f.starts = [];
+      window.Capacitor.Plugins.WorkflowSpeech = {
+        addListener: async (n, cb) => { l.push(cb); return { remove() {} }; },
+        start: async (o) => { f.starts.push(o); setTimeout(() => { for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
+        stop: async () => ({}) };
+    }
+  }, { android, weg, stufen, speech });
   for (const p of ['native/pro-bedienung.css']) await page.addStyleTag({ url: '/' + p });
-  for (const p of ['native/pro-bedienung.js', 'assets/sprechen.js']) await page.addScriptTag({ url: '/' + p });
+  for (const p of ['native/pro-bedienung.js', 'assets/sprechen.js', ...(speech ? ['native/native-speech.js'] : [])]) await page.addScriptTag({ url: '/' + p });
   const v = await page.evaluate(() => fetch('/index.html').then((r) => r.text()));
   const src = v.match(/native\/native-sprache\.mjs\?v=[0-9a-f]+/)[0];
   await page.addScriptTag({ type: 'module', url: '/' + src });
@@ -119,6 +127,7 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     assert.equal(await page.locator('#wppSprache [data-sr="ablage"]').count(), 0);
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="google"]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="geraet"]').isDisabled(), true);
+    assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').isDisabled(), true, '„Android“ nur in der Android-App');
     assert.match(await page.locator('#wppSprache .wpp-sr-zeile[data-st="mittel"]').innerText(), /empfohlen/);
     assert.equal(await page.locator('#wppSprache .pro-info-inhalt').first().isHidden(), true, 'Erklärung hinter ⓘ, anfangs zu');
     /* Mikrofon der App mit Google: die bisherige Erkennung */
@@ -157,6 +166,23 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.evaluate(() => { window.Capacitor.Plugins.ModellAblage.stand = async () => ({ gewaehlt: false, ort: '' }); return window.WPPSprache.stand(); });
     await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache [data-sr="test"]');
     assert.match(await page.locator('#wppSprache .wpp-sr-oben').innerText(), /Lege einen Ordner „KI-Modelle“ an und wähle ihn\. Alle Apps wählen denselben\./);
+    await ctx.close();
+
+    /* 3b. Klaus 09.12.2026: dritte Wahl „Android“ (wie in den anderen Pro-Apps) – Reihenfolge Google · Android · Auf dem Gerät;
+       das Mikrofon startet Androids Erkennung mit der gewählten Art, ohne Whisper */
+    ({ ctx, page } = await seite(browser, url, { android: true, speech: true }));
+    assert.deepEqual(await page.locator('#wppSprache [data-sr="weg"]').allInnerTexts(), ['Google', 'Android', 'Auf dem Gerät']);
+    assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').isDisabled(), false);
+    assert.match(await page.locator('#wppSprache .pro-info-inhalt').first().textContent(), /Android: die Spracherkennung des Systems/);
+    await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.equal(await page.evaluate(() => window.fix.starts.at(-1).art), 'google');
+    await page.click('#wppSprache [data-sr="weg"][data-weg="android"]');
+    assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').getAttribute('aria-checked'), 'true');
+    assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="google"]').getAttribute('aria-checked'), 'false');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_spracherkennung_v1'))).weg, 'android', 'Wahl bleibt');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.equal(await page.evaluate(() => window.fix.starts.at(-1).art), 'android');
+    assert.equal(await page.evaluate(() => window.fix.fertig), 'Satz über android');
     await ctx.close();
 
     /* 4. Handy 360 px: nichts läuft quer, Text gut lesbar */

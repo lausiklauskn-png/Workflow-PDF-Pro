@@ -31,6 +31,16 @@ final class SicherungsOrt {
         return i > 0 ? dokumentKennung.substring(0, i) : "";
     }
     /** Liegt die Sicherung auf demselben Datenträger wie der Arbeitsplatz? Unbekannt zählt nicht als gleich. */
+    /** Datenträger-Kennungen (z. B. „0E59-8A6D“) aus einer Liste von Namen unter /storage, die in {@code bekannt} (JSON-Liste mit „id“) fehlen. */
+    static java.util.List<String> weitereDatentraeger(String[] namen, org.json.JSONArray bekannt) {
+        java.util.Set<String> da = new java.util.HashSet<>();
+        for (int i = 0; bekannt != null && i < bekannt.length(); i++) { org.json.JSONObject o = bekannt.optJSONObject(i); if (o != null) da.add(o.optString("id").toUpperCase(java.util.Locale.ROOT)); }
+        java.util.List<String> aus = new java.util.ArrayList<>();
+        if (namen != null) for (String n : namen) if (n != null && n.matches("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}") && da.add(n.toUpperCase(java.util.Locale.ROOT))) aus.add(n);
+        java.util.Collections.sort(aus);
+        return aus;
+    }
+
     static boolean gleicherDatentraeger(String sicherung, String arbeitsplatz) {
         String a = datentraeger(sicherung), b = datentraeger(arbeitsplatz);
         return !a.isEmpty() && a.equals(b);
