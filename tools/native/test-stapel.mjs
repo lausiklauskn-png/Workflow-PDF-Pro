@@ -17,8 +17,11 @@ import { pruefen as kernPruefen } from './stapel-kern-nachziehen.mjs';
 import { pruefen as blattPruefen } from './trennblatt-erzeugen.mjs';
 
 const sha = b => createHash('sha256').update(b).digest('hex');
+// Nur für die Gegenprobe (tools/native/gegenprobe-stapel.mjs): STAPEL_NUR=B3,C führt nur diese Fälle aus. In der CI nie gesetzt.
+const NUR = (process.env.STAPEL_NUR || '').split(',').filter(Boolean);
+const fall = name => NUR.length && !NUR.some(n => name.startsWith(n + ' ')) ? { skip: 'nur Gegenprobe ' + NUR.join(',') } : {};
 
-test('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein Byte geändert → rot', async () => {
+test('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein Byte geändert → rot', fall('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein Byte geändert → rot'), async () => {
   const pin = await kernPruefen();
   assert.equal(pin.quelle, 'lausiklauskn-png/Meine-Familienakte');
   assert.match(pin.commit || '', /^[0-9a-f]{40}$/, 'Quell-Commit voll festgehalten');
@@ -40,7 +43,7 @@ test('A1 Herkunft des Stapel-Kerns: Pin, Übersetzung, Bündel; Gegenprobe: ein 
   await kernPruefen();
 });
 
-test('A2 Trennblatt: QR „FA-TRENNBLATT-1“ = Muster des Kerns, Datei = erzeugtes Blatt', async () => {
+test('A2 Trennblatt: QR „FA-TRENNBLATT-1“ = Muster des Kerns, Datei = erzeugtes Blatt', fall('A2 Trennblatt: QR „FA-TRENNBLATT-1“ = Muster des Kerns, Datei = erzeugtes Blatt'), async () => {
   assert.match(await blattPruefen(), /^[0-9a-f]{64}$/);
   const k = await import(join(root, 'native/stapel-kern/erkennung.mjs'));
   assert.equal(k.TRENNBLATT_INHALT, 'FA-TRENNBLATT-1');
@@ -169,7 +172,7 @@ const stapelPdf = (page, liste) => page.evaluate(async liste => Array.from(await
 test('B Stapel prüfen im App-Stand', async t => {
   const { seite } = await umgebung(t);
 
-  await t.test('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt', async () => {
+  await t.test('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt', fall('B1 Trennblatt erkannt, fremder QR-Code (Rechnung) nicht; Gegenprobe ohne Blatt: kein sicherer Schnitt'), async () => {
     const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.rechnung)];
     const { page, fehler } = await seite({ ocr: [...ocr, ...ocr] });
     const mit = await stapelPdf(page, [{ z: BRIEF.strom }, 'TRENN', { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.rechnung, qr: 'BCD\n002\n1\nSCT\n\nFahrradladen Speiche\nDE02120300000000202051\nEUR39.90\n\n\nRechnung 4711' }]);
@@ -188,7 +191,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
-  await t.test('B2 3-Brief-Stapel ohne Trennblatt, ECHTE Texterkennung → Vorschlag mit Datum, Absender, Termin; „3 Briefe bereit zum Prüfen“', async () => {
+  await t.test('B2 3-Brief-Stapel ohne Trennblatt, ECHTE Texterkennung → Vorschlag mit Datum, Absender, Termin; „3 Briefe bereit zum Prüfen“', fall('B2 3-Brief-Stapel ohne Trennblatt, ECHTE Texterkennung → Vorschlag mit Datum, Absender, Termin; „3 Briefe bereit zum Prüfen“'), async () => {
     const { page, fehler } = await seite();
     const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
     const t0 = Date.now();
@@ -214,7 +217,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
-  await t.test('B3 Prüfen: abgewählter Schnitt → weniger Teile; nichts ohne Bestätigung; Korrektur im Text; lesbare Kopie; Zurückholen', async () => {
+  await t.test('B3 Prüfen: abgewählter Schnitt → weniger Teile; nichts ohne Bestätigung; Korrektur im Text; lesbare Kopie; Zurückholen', fall('B3 Prüfen: abgewählter Schnitt → weniger Teile; nichts ohne Bestätigung; Korrektur im Text; lesbare Kopie; Zurückholen'), async () => {
     const unsicher = { 'Sehr geehrter Herr Mustermamn,': [{ s: 19, l: 10 }] };
     const strom = BRIEF.strom.map(z => z.t === 'Sehr geehrter Herr Mustermann,' ? { ...z, t: 'Sehr geehrter Herr Mustermamn,' } : z);
     const ocr = [zeilenVon(strom, unsicher), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)];
@@ -292,7 +295,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
-  await t.test('B4 lesbare Kopie in einen gewählten Ordner (gleicher Name → _2); Gegenprobe Schalter aus = keine Datei', async () => {
+  await t.test('B4 lesbare Kopie in einen gewählten Ordner (gleicher Name → _2); Gegenprobe Schalter aus = keine Datei', fall('B4 lesbare Kopie in einen gewählten Ordner (gleicher Name → _2); Gegenprobe Schalter aus = keine Datei'), async () => {
     const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.kasse)];
     const { page, fehler } = await seite({ ocr: [...ocr, ...ocr], ordnerWahl: true });
     const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.kasse }]);
@@ -313,7 +316,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
-  await t.test('B5 automatisch nach „Übernehmen“ (Eingang) und nach dem Scanner; Einzelbrief still; Original bleibt; Handy 390 px', async () => {
+  await t.test('B5 automatisch nach „Übernehmen“ (Eingang) und nach dem Scanner; Einzelbrief still; Original bleibt; Handy 390 px', fall('B5 automatisch nach „Übernehmen“ (Eingang) und nach dem Scanner; Einzelbrief still; Original bleibt; Handy 390 px'), async () => {
     const ocr = [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)];
     const { page, fehler } = await seite({ ocr: [...ocr, zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), ...ocr], groesse: { width: 390, height: 844 } });
     const stapel = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
@@ -343,11 +346,15 @@ test('B Stapel prüfen im App-Stand', async t => {
     const scan = await page.evaluate(async b => { const sc = WFP.Scanner; sc.oeffnen({ ablegen: async (bytes, info) => (await window.__wfpdf.importDateien([new File([bytes], info.name + '.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id, toast() {}, dialog() {}, frage: async () => true, fortschritt: () => ({ setze() {}, zu() {} }), laden() {} });
       const id = await sc.zustand().opt.ablegen(new Uint8Array(b), { name: 'Scan Stapel' }); sc.schliessen(); return id; }, stapel);
     await warte(page, async id => (await WPPStapel.auftraege()).some(a => a.docId === id && a.stand === 'bereit'), scan, 120000);
+    // Android-Zurück schließt das Werkzeug (statt die App zu verlassen)
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.waitForSelector('[data-band]');
+    assert.equal(await page.evaluate(() => window.WFPNativeNavigation.back()), true);
+    assert.equal(await page.locator('#wppStapel').count(), 0, 'Android-Zurück schließt „Stapel prüfen“');
     assert.deepEqual(fehler, []);
     await page.close();
   });
 
-  await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', async () => {
+  await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', fall('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit'), async () => {
     const { page, fehler } = await seite();
     // 31 PDFs: 30 × 4 Seiten wären 120; hier gemischt 1–7 Seiten, in Summe 120, mit 1–3 Briefen je PDF
     const plan = []; let summe = 0;

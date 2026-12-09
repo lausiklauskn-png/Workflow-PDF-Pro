@@ -647,9 +647,21 @@ function scannerAnbinden() {
 }
 async function start() {
   const bereit = () => W() && W().S && W().importDateien && window.WFP && WFP.DB;
-  for (let i = 0; i < 300 && !bereit(); i++) await new Promise(r => setTimeout(r, 50));
+  for (let i = 0; i < 6000 && !bereit(); i++) await new Promise(r => setTimeout(r, 100)); // auch nach langem Entsperren des Tresors
   if (!bereit()) return;
   knopf(); scannerAnbinden();
+  // Android-Zurück: erst das Wortfeld, dann das Werkzeug schließen (darüber liegende Dialoge und die PDF-Ansicht zuerst)
+  const nav = window.WFPNativeNavigation;
+  if (nav && typeof nav.back === 'function' && !nav.__stapel) {
+    const alt = nav.back.bind(nav);
+    nav.back = () => {
+      if (document.querySelector('dialog[open], .native-pdf-view, #modals .dlg-grund')) return alt();
+      const w = document.querySelector('.wpp-stapel-wort'); if (w) { w.remove(); return true; }
+      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }
+      return alt();
+    };
+    nav.__stapel = FASSUNG;
+  }
   // Nach einem Neustart: was beim Lesen war, ist angehalten (Fortsetzen macht an derselben Seite weiter)
   for (const a of await S1.alle().catch(() => [])) if (a.stand === 'liest' || a.stand === 'wartet') { a.stand = 'angehalten'; await S1.put(a); }
   void leiste();
