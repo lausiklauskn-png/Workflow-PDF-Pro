@@ -30,6 +30,12 @@ Wortebene-Ansicht. Zeit: 09.12.2026, etwa 20:55–21:58 UTC (eine Sitzung, Claud
 - Gegenprobe `tools/native/gegenprobe-stapel.mjs`: 25/25 (2 neu für den Kern-Nachzug; vorher 23/23) gefangen (Kontrolle grün; „Eingang startet nichts“ prüft `test-tresorordner`).
 - Bestehende Kette `npm run test:native-web`: 131/131 grün (lokal, nach dem Rebase; `test-tresorordner` prüft jetzt auch die Meldung nach „Übernehmen“).
 
+## Vorher veröffentlicht (Hauptsitzung, nicht von dieser Sitzung)
+
+WPP 1.0.26 draußen: android-release Lauf 48421691184 und windows-release Lauf 48426617746 (beide success);
+APK sha256 8a6305a1e8df18f342f583430e6dade7ca8736f0c7425e42f780b80cfe63885d, Setup sha256 b356e01be4819b69d10500250b8b09f1dbcb99cd8b45c861122b56ec36099243.
+Dieser Stand (1.0.27) wurde danach auf main gebracht und ist **nicht** veröffentlicht.
+
 ## Grenzen
 
 Nicht am Gerät. Masse-Probe ohne echte Texterkennung (die prüft B2 mit 4 Seiten). Seiten drehen und Wortsuche im Scrollband nicht
