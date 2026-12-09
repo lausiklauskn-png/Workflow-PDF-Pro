@@ -50,7 +50,7 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
 B2 3-Brief-Stapel mit echter Texterkennung, B3 Prüfen (abgewählter Schnitt, nichts ohne Bestätigung, Korrektur im Text, lesbare Kopie
 als ZIP, Zurückholen), B4 lesbare Kopie in Ordner (`_2`, aus = keine Datei), B5 automatisch nach Eingang und Scanner, Einzelbrief still,
 Original unverändert, Handy 390 px, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
-Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs`.
+Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 25/25 gefangen.
 
 ## Grenzen (benannt)
 
