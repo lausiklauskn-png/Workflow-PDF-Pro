@@ -24,6 +24,12 @@
   var DATEIEN = { zeilen: 'modelle/paddle-det-v4-mobil.onnx', lesen: 'modelle/paddle-latin-v5-mobil-rec.onnx', zeichen: 'modelle/paddle-latin-dict.txt', ort: 'onnxruntime/ort.wasm.min.js', ortOrdner: 'onnxruntime/', ortMjs: 'ort-wasm-simd-threaded.mjs', ortWasm: 'ort-wasm-simd-threaded.wasm' };
   var P = Object.freeze({ langeSeite: 1920, schwelle: 0.3, flaecheMin: 12, kastenMin: 0.5, achseMax: 0.35, unclip: 1.6, zeilenHoehe: 48, breiteMax: 3200, sicherMin: 0.5, reiheUeberlapp: 0.4 });
   var jetzt = function () { return (typeof performance !== 'undefined' ? performance : Date).now(); };
+  /* Mehrere Rechenfäden möglich? Dieselbe Prüfung wie onnxruntime selbst: SharedArrayBuffer vorhanden und verschickbar
+     (nicht nur crossOriginIsolated – manche WebViews erlauben es auch so). */
+  function mehrfaden() {
+    if (typeof SharedArrayBuffer === 'undefined' || typeof MessageChannel === 'undefined') return false;
+    try { new MessageChannel().port1.postMessage(new SharedArrayBuffer(1)); return true; } catch (_) { return false; }
+  }
 
   /* ================= im Worker ================= */
   var imWorker = typeof document === 'undefined' && typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope;
@@ -35,12 +41,12 @@
       bereit = (function () {
         importScripts(basis + DATEIEN.ort);
         var ort = self.ort;
-        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
+        ort.env.wasm.numThreads = mehrfaden() ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
         var holen = function (u, art) { return fetch(basis + u).then(function (r) { if (!r.ok) throw new Error(u + ': ' + r.status); return r[art](); }); };
         var opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
         // Mehrere Rechenfäden: onnxruntime startet sie als Worker aus seiner .mjs. Ohne eigene COEP-Kopfzeile (Android-App) würde die
         // isolierte Seite sie blockieren – darum die .mjs als Blob (erbt die Isolation). Ein Faden: normaler Weg (Windows-CSP ohne blob:).
-        var pfade = ort.env.wasm.numThreads > 1
+        var pfade = ort.env.wasm.numThreads > 1 && self.crossOriginIsolated
           ? holen(DATEIEN.ortOrdner + DATEIEN.ortMjs, 'text').then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; })
           : Promise.resolve(basis + DATEIEN.ortOrdner);
         return pfade.then(function (w) { ort.env.wasm.wasmPaths = w; return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]); }).then(function (x) {
@@ -207,5 +213,5 @@
   }
   function vorbereiten(opt) { return auftrag({ art: 'laden' }, (opt && opt.frist) || 120000); }
   return { FASSUNG: FASSUNG, DATEIEN: DATEIEN, PARAMETER: P, lesen: lesen, vorbereiten: vorbereiten, beenden: beenden, alsTesseract: alsTesseract,
-    url: function () { return eigeneUrl; }, letzte: function () { return letzte; } };
+    url: function () { return eigeneUrl; }, mehrfaden: mehrfaden, letzte: function () { return letzte; } };
 });
