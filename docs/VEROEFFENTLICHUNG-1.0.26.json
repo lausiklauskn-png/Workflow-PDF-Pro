@@ -1,0 +1,19 @@
+{
+ "version": "1.0.26",
+ "build": 27,
+ "source": {"android": "dd7f71966b2536eeaa61ef2daa7579708a109336", "windows": "dd7f71966b2536eeaa61ef2daa7579708a109336"},
+ "pullRequest": [102, 103, 104, 105],
+ "recordedUtc": "2026-12-09T23:15:00Z",
+ "freigabe": "Klaus über die Hauptsitzung (09.12.2026); ausgelöst von der Hauptsitzung",
+ "inhalt": "Seiten putzen vor der Texterkennung (gemeinsamer Lesekern, Seitenaufteilung PSM 3); Texterkennung „Genau“ (PaddleOCR) / „Schnell“ (Tesseract) mit Wortebene (Sicherheit je Wort, unsichere Wörter); Isolation der App-Seite für mehrere Rechenkerne; unter Windows „Genau“ ab Werk, Android „Schnell“ ab Werk.",
+ "vorpruefung": "main dd7f719: Freigabeprüfung android-product (31, pixel_c) im ersten Versuch nach Emulator-Absturz bis zur 35-min-Grenze gehangen (behoben auf main mit #107, nach dieser Veröffentlichung), Neustart durch die Hauptsitzung.",
+ "releases": [
+  {"tag": "v1.0.26", "run": 48421691184, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.26.apk", "bytes": 98986439, "sha256": "8a6305a1e8df18f342f583430e6dade7ca8736f0c7425e42f780b80cfe63885d", "versionCode": 27, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.26", "run": 48426617746, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.26-Setup.exe", "bytes": 41179753, "sha256": "b356e01be4819b69d10500250b8b09f1dbcb99cd8b45c861122b56ec36099243", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "gegengeprueft": "Bausitzung P über die GitHub-API: Quelle beider Tags dd7f719, Größen und SHA-256 der Release-Dateien gleich; versionCode 27 und Zertifikat aus Workflow-PDF-Pro-1.0.26.apk.json. Download und Prüfsummenvergleich der Dateien selbst durch die Hauptsitzung.",
+ "notChecked": ["Tablet, DeX und Windows-PC", "Texterkennung an echten Scans", "„Genau“ unter Windows mit 3 Rechenfäden auf echter Hardware"],
+ "naechsteFreieFassung": "1.0.27"
+}
