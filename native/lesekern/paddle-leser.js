@@ -46,8 +46,14 @@
         var opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
         // Mehrere Rechenfäden: onnxruntime startet sie als Worker aus seiner .mjs. Ohne eigene COEP-Kopfzeile (Android-App) würde die
         // isolierte Seite sie blockieren – darum die .mjs als Blob (erbt die Isolation). Ein Faden: normaler Weg (Windows-CSP ohne blob:).
+        // Nur wenn die .mjs selbst keine COEP-Kopfzeile trägt (Android: Isolation.java setzt sie nur für HTML). Trägt sie eine
+        // (Windows: Tauri setzt sie für alle Antworten), bleibt der direkte Weg – dort erlaubt die CSP keine Blob-Skripte.
         var pfade = ort.env.wasm.numThreads > 1 && self.crossOriginIsolated
-          ? holen(DATEIEN.ortOrdner + DATEIEN.ortMjs, 'text').then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; })
+          ? fetch(basis + DATEIEN.ortOrdner + DATEIEN.ortMjs).then(function (r) {
+              if (!r.ok) throw new Error(DATEIEN.ortMjs + ': ' + r.status);
+              if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;
+              return r.text().then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; });
+            })
           : Promise.resolve(basis + DATEIEN.ortOrdner);
         return pfade.then(function (w) { ort.env.wasm.wasmPaths = w; return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]); }).then(function (x) {
           var z = x[2].split('\n').map(function (s) { return s.replace(/\r$/, ''); });

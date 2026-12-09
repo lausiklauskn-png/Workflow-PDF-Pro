@@ -188,6 +188,7 @@ jobs:
           "Öffnen mit nach Deinstallation entfernt: $($null -eq $reg.'WorkflowPDFPro.Dokument')" | Tee-Object -Append pruef-out/ablauf.txt
           Wait-Run 'pruef-out/pruefbau-setup.exe' '/S'
           Phase neuinstallation
+          Phase lesekern
           Phase proNeuinstallation
           Phase proBedienung
           Phase proBedienungNeustart

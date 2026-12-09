@@ -12,6 +12,10 @@
     "withGlobalTauri": false,
     "windows": [],
     "security": {
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "credentialless"
+      },
       "csp": {
         "default-src": "'self'",
         "script-src": "'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2 https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/ https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/",

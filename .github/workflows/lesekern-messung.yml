@@ -13,6 +13,10 @@ on:
       - 'native/native-lesekern.js'
       - 'android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeLesekernTest.java'
       - '.github/workflows/lesekern-messung.yml'
+      - 'windows/src-tauri/tauri.conf.json'
+      - 'windows/pruefung/abnahme.mjs'
+      - 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'
+      - 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/Isolation.java'
 permissions:
   contents: read
 concurrency:
@@ -67,5 +71,74 @@ jobs:
           path: |
             work/lesekern/
             android/app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
+  windows:
+    # Dieselbe Messung im echten WebView2 der installierten App (Prüfbau mit lokalem Prüfzugang, wie windows-app.yml).
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Zeilenenden unverändert lassen (bytegleicher Kern)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Werkzeuge
+        working-directory: windows
+        run: npm ci
+      - name: Rust-Abhängigkeiten zwischenspeichern
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: windows/src-tauri -> target
+          cache-on-failure: true
+      - name: Lokalen Webinhalt erzeugen
+        working-directory: windows
+        run: node tools/build-web.mjs
+      - name: Prüfbau bauen
+        working-directory: windows
+        env:
+          WFP_WINDOWS_PROBE: '1'
+        run: |
+          npx tauri build --features messprobe
+          New-Item -ItemType Directory -Force ../pruef-out | Out-Null
+          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe).FullName ../pruef-out/pruefbau-setup.exe
+      - name: Messen im WebView2-Fenster
+        timeout-minutes: 80
+        env:
+          WFP_PRUEF_ARBEIT: ${{ runner.temp }}\wfp-arbeit
+          WFP_LESEKERN_SEITEN: ${{ github.event.inputs.seiten || '100' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:WFP_PRUEF_ARBEIT | Out-Null
+          $p = Start-Process -FilePath 'pruef-out/pruefbau-setup.exe' -ArgumentList '/S' -PassThru
+          if (!$p.WaitForExit(180000)) { throw 'Installation hängt' }
+          $exe = Join-Path (Join-Path $env:LOCALAPPDATA 'Workflow PDF Pro') 'workflow-pdf-pro.exe'
+          Start-Process -FilePath $exe | Out-Null; Start-Sleep 8
+          node windows/pruefung/abnahme.mjs lesekern pruef-out/lesekern.json
+          $s = $LASTEXITCODE
+          Get-Process workflow-pdf-pro -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($s -ne 0) { throw 'Lesekern-Messung rot' }
+      - name: Ergebnis zeigen
+        if: always()
+        run: |
+          if (Test-Path pruef-out/lesekern.json) {
+            $t = (Get-Content pruef-out/lesekern.json -Raw) -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'
+            if ($t.Length -gt 3800) { $t = $t.Substring(0,3800) }
+            Write-Output "::notice title=Lesekern Windows::$t"
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lesekern-messung-windows-${{ github.run_attempt }}
+          path: pruef-out/lesekern.json
           if-no-files-found: warn
           retention-days: 14
