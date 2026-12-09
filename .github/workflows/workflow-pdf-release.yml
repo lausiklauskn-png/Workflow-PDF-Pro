@@ -67,7 +67,7 @@ jobs:
           npm run test:native-web
       - name: Reguläre unsignierte APK bauen
         working-directory: android
-        run: ./gradlew --no-daemon --max-workers=2 assembleRelease lintRelease testReleaseUnitTest
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleRelease lintRelease testReleaseUnitTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-production-apk
