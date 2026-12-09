@@ -1,0 +1,19 @@
+{
+ "version": "1.0.25",
+ "build": 26,
+ "source": {"android": "c31033e823e3984877c449c0d8cf767534448b9d", "windows": "c31033e823e3984877c449c0d8cf767534448b9d"},
+ "pullRequest": [97, 98, 99],
+ "recordedUtc": "2026-12-09T14:30:00Z",
+ "freigabe": "Klaus über die Hauptsitzung (09.12.2026): Hochladen freigegeben; ausgelöst von der Hauptsitzung",
+ "inhalt": "USB-SSD als Sicherungsknopf (gewählter Speicher markiert, lesbarer Name); Pro-App-Verbund-Karte lädt wieder (COEP auch für eigene Seiten im Rahmen); Spracherkennung „Android“ als dritte Wahl; kompakter Listenkopf (schlanke Such-Zeile, Bedeutung in der Bildzeile, niedrige Pillen).",
+ "uebersprungen": "1.0.24/Build 25 wurde nicht einzeln veröffentlicht (Freigabeprüfung an Maven Central 429 gescheitert); ihr Inhalt steckt in 1.0.25.",
+ "vorpruefung": "main c31033e: Freigabeprüfung source-and-product erst mit 40-min-Grenze (#99) durchgelaufen (28 min); android-product (31) brauchte wegen Maven Central 429 mehrere Versuche.",
+ "releases": [
+  {"tag": "v1.0.25", "run": 48315596658, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.25.apk", "bytes": 83473756, "sha256": "11ebe12877d7ed99a9914816ed127ef42e9c3f26c18e71e4e3c0c1979c70a649", "versionCode": 26, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.25", "run": 48322529496, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.25-Setup.exe", "bytes": 26543332, "sha256": "f655e386b53fcaebf73bee3780a6e23acbdbfb1a426b06b6c597179819bd7a1a", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "notChecked": ["Tablet, DeX und Windows-PC", "USB-SSD-Erkennung am Gerät", "Android-Spracherkennung auf dem Gerät"],
+ "naechsteFreieFassung": "1.0.26"
+}
