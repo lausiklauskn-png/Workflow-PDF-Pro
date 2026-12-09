@@ -367,6 +367,32 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
+  await t.test('B6 Kern 1.2.1 (Scan-Suche): gescanntes Dokument wird beim Öffnen EINMAL geputzt erkannt; abgelegte Briefe nicht noch einmal', fall('B6 Kern'), async () => {
+    const { page, fehler } = await seite({ ocr: [zeilenVon(BRIEF.strom), zeilenVon(BRIEF.kasse)] });
+    // 1) abgelegter Brief aus „Stapel prüfen“: Text liegt schon vor → Öffnen löst keine zweite Erkennung aus
+    const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.kasse }]);
+    await einreihen(page, [['S.pdf', pdf]]); await bereit(page);
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.click('[data-trennung-stimmt]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]');
+    await page.waitForSelector('[data-ablage-fertig]');
+    const id = await page.evaluate(async () => (await WPPStapel.auftraege()).find(a => a.stand === 'abgelegt').teileIds[0]);
+    await page.click('[data-stapel-weiter]');
+    const vorher = await page.evaluate(() => (window.WFPLesekern.stand.geputzt));
+    await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForTimeout(2500);
+    assert.equal(await page.evaluate(() => window.__wfpdfScanText ? window.__wfpdfScanText.gelesen : 0), 0, 'Brief aus dem Stapel: keine zweite Texterkennung');
+    assert.equal(await page.evaluate(() => window.WFPLesekern.stand.geputzt), vorher);
+    // 2) frisch eingelesener Scan ohne Textebene: der Kern erkennt ihn beim Öffnen, der Lesekern putzt genau einmal
+    const scan = await stapelPdf(page, [{ z: BRIEF.steuer1 }]);
+    const sid = await page.evaluate(async b => (await window.__wfpdf.importDateien([new File([new Uint8Array(b)], 'Scan.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id, scan);
+    const g0 = await page.evaluate(() => window.WFPLesekern.stand.geputzt);
+    await page.evaluate(id => window.__wfpdf.oeffneDok(id), sid);
+    await warte(page, id => window.__wfpdfScanText && window.__wfpdfScanText.id === id && window.__wfpdfScanText.gelesen === 1, sid, 120000);
+    assert.equal(await page.evaluate(() => window.WFPLesekern.stand.geputzt) - g0, 1, 'eine Seite, einmal geputzt (Tesseract nicht doppelt umhüllt)');
+    const text = await page.evaluate(async id => (await WFP.DB.get('texte', id)).seiten.flat().map(i => i[0]).join(' '), sid);
+    assert.match(text, /Einkommensteuer/, 'erkannter Text gemerkt');
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
   await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', fall('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit'), async () => {
     const { page, fehler } = await seite();
     // 31 PDFs: 30 × 4 Seiten wären 120; hier gemischt 1–7 Seiten, in Summe 120, mit 1–3 Briefen je PDF
