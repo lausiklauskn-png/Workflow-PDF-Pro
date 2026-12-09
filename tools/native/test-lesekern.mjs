@@ -105,7 +105,7 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     const pix = () => { const d = P.x.getImageData(0, 0, P.W, P.H).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
     const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
     const zeilen = e => { const li = []; for (const b of e.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) li.push(l); return li; };
-    const vorgabe = window.WFPLesekern.vorgabe, wahl0 = window.WFPLesekern.wahl();
+    const vorgabe = window.WFPLesekern.vorgabe, wahl0 = window.WFPLesekern.wahl(); window.WFPLesekern.waehlen('genau');
     const w = await window.Tesseract.createWorker('deu', 1, opt), vorher = pix();
     const t0 = performance.now(); const e = await w.recognize(P.c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
     const li = zeilen(e), text = li.map(l => l.text).join(' '), letzte = { ...window.WFPLesekern.stand.letzte };
@@ -127,7 +127,7 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     return { wort, vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
   }, SEITE);
   console.log(`  PaddleOCR ${(r.ms / 1000).toFixed(1)} s (Fäden ${r.info?.threads}, Zeilen gefunden ${r.info?.kaesten}), Zeichenfehler ${(r.cer * 100).toFixed(1)} %; Ersatz Tesseract ${(r.cer2 * 100).toFixed(1)} %`);
-  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'genau', 'isolierte Seite mit mehreren Kernen: „Genau“ ab Werk'); assert.equal(r.wahl0, 'genau');
+  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk (Genau gemessen über 2×, gemeldet)'); assert.equal(r.wahl0, 'schnell');
   assert.equal(r.letzte.leser, 'paddle', 'PaddleOCR hat gelesen'); assert.ok(!r.letzte.ersatz);
   assert.ok(r.wort.n >= 200 && r.wort.ok && r.wort.teil, 'Wörter mit Lage und Sicherheit 0–1, unsichere = Teilmenge unter der Schwelle: ' + JSON.stringify(r.wort));
   assert.equal(r.wort.schwelle, 0.52); assert.equal(r.wort.leser, 'paddle');
@@ -142,10 +142,10 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
   await p2.click('#btnEinst'); await p2.waitForSelector('#wppTexterkennung');
   const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!e.querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
-  assert.deepEqual(k.wahl, ['genau*', 'schnell']); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
-  await p2.click('#wppTexterkennung input[value="schnell"]');
-  assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'schnell,schnell');
+  await p2.click('#wppTexterkennung input[value="genau"]');
+  assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'genau,genau');
   assert.deepEqual([...fehler, ...f2], []);
 });
 
@@ -298,7 +298,7 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
     return { isoliert: self.crossOriginIsolated, mehrfaden: WFPPaddleLeser.mehrfaden(), vorgabe: WFPLesekern.vorgabe, leser: WFPLesekern.stand.letzte.leser, ersatz: WFPLesekern.stand.letzte.ersatz || null, threads: WFPPaddleLeser.letzte()?.threads, text: e.data.text.slice(0, 60), bild, verbund, sicherheit };
   }, { fremdUrl: 'http://127.0.0.1:' + fremd.address().port + '/bild.png' });
   console.log('  Windows-Lage:', JSON.stringify(r));
-  assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'genau', 'mehrere Fäden → „Genau“ ab Werk');
+  assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk, auch mit mehreren Fäden (Windows gemessen 2,5×)');
   assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
   assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
   assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');
