@@ -61,8 +61,21 @@
       kannOeffnen: z => z.herkunft === 'app', oeffnen
     });
     k.element.id = 'wppUeberall'; k.element.dataset.keinUe = '';
-    const nach = document.getElementById('bedeutungLeiste') || form;
-    nach.after(k.element);
+    /* Kompakter Listenkopf (Klaus 09.12.2026, Startseite am Tablet): statt des Kastens mit großem „Suchen“ eine schlanke Zeile direkt
+       unter dem Suchfeld – die Haken, ⓘ rechts daneben. Gesucht wird mit dem Suchfeld (Lupe/Enter) über die angehakten Orte.
+       Überschrift und Suchen-Knopf blendet native.css aus (.wpp-ue-schlank); der Baustein selbst bleibt byte-gleich. */
+    k.element.classList.add('wpp-ue-schlank');
+    const ihaken = k.element.querySelector('[data-pro-ue-quellen]'), ikopf = k.element.querySelector('.pro-kasten-kopf .pro-info');
+    if (ihaken && ikopf) ihaken.append(ikopf);
+    form.after(k.element);
+    form.addEventListener('submit', () => {
+      const weitere = [...k.element.querySelectorAll('[data-pro-ue-quelle]:checked')].some(cb => cb.dataset.proUeQuelle !== 'app');
+      if (weitere && (document.getElementById('bibSuche')?.value || '').trim()) void k.suchen();
+      else { k.zeigen(null); const st = k.element.querySelector('[data-pro-ue-status]'); if (st) st.textContent = ''; }
+    });
+    // „Suche nach Bedeutung einschalten“ + ⓘ in die Zeile der Bildbeschreibung (keine eigene Zeile).
+    const bed = document.getElementById('bedeutungLeiste'), bild = document.getElementById('bildZeilen');
+    if (bed && bild && bed.parentElement !== bild) bild.append(bed);
     window.WPPUeberall = { element: k.element, suchen: k.suchen };
     return true;
   }
