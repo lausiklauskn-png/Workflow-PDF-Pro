@@ -48,6 +48,12 @@ public final class ProVaultPlugin extends Plugin {
         JSONArray out=new JSONArray();StorageManager storage=(StorageManager)getContext().getSystemService(Context.STORAGE_SERVICE);
         if(storage!=null)for(StorageVolume volume:storage.getStorageVolumes())if(android.os.Environment.MEDIA_MOUNTED.equals(volume.getState()))
             out.put(new JSONObject().put("id",volume.isPrimary()?"primary":String.valueOf(volume.getUuid())).put("primary",volume.isPrimary()).put("removable",volume.isRemovable()).put("label",volume.getDescription(getContext())));
+        // Klaus' Gerätetest 1.0.23 (09.12.2026): eine angeschlossene USB-SSD fehlt in getStorageVolumes() (Android zeigt USB-Datenträger
+        // dort oft nicht). Eingehängte Datenträger stehen aber unter /storage/<Kennung> – die fehlenden kommen als USB-Speicher dazu.
+        for(String id:SicherungsOrt.weitereDatentraeger(new java.io.File("/storage").list(),out)){
+            String label=null;try{StorageVolume v=storage==null?null:storage.getStorageVolume(new java.io.File("/storage",id));if(v!=null)label=v.getDescription(getContext());}catch(RuntimeException keine){/* ohne Namen */}
+            out.put(new JSONObject().put("id",id).put("primary",false).put("removable",true).put("usb",true).put("label",label));
+        }
         return new JSONObject().put("items",out);
     });}
     @PluginMethod public void choose(PluginCall call){

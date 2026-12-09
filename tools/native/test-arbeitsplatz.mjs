@@ -88,7 +88,7 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     if(m==='save')throw Error('„Speichern unter“ darf nicht kommen');
     if(m==='sicherungsOrt')return {...fx.ort};
     if(m==='sicherungsOrtWaehlen'){fx.ortWahl.push(a.volume||null);if(fx.ortFehler){const e=fx.ortFehler;fx.ortFehler=null;const x=Error(e);x.code=e;throw x;}
-      fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:a.volume==='primary'?'geraet':'extern',pfad:'Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:a.volume==='primary'};return {...fx.ort};}
+      fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:a.volume==='primary'?'geraet':'extern',datentraeger:a.volume||'primary',pfad:(a.volume&&a.volume!=='primary'?a.volume+'/':'')+'Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:a.volume==='primary'};return {...fx.ort};}
     if(m==='sicherungSpeichern'){const x=fx.tickets.get(a.id);const liste=fx.ordner;let n=x.name;for(let i=2;liste.has(n);i++)n=x.name.replace('.wfps',' ('+i+').wfps');liste.set(n,x.daten);return {...fx.ort,saved:true,name:n};}
     return {};
   }
@@ -139,7 +139,7 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     // Erklärung hinter ⓘ, zugeklappt; je Speicher ein Knopf, kein Ordner-Feld
     assert.equal(await page.locator('[data-wpp-sicherungsort] [data-pro-info-inhalt]').isHidden(),true);
     assert.match(await page.locator('[data-wpp-sicherungsort] [data-pro-info-inhalt]').textContent(),/„Workflow PDF Pro Backup“.*anderen Datenträger/);
-    assert.deepEqual(await page.locator('[data-sicherungsort-wahl]').allTextContents(),['Interner Speicher','USB-SSD']);
+    assert.deepEqual(await page.locator('[data-sicherungsort-wahl]').allTextContents(),['Interner Speicher','USB-SSD','Anderen Speicher wählen …']);
     await page.fill('#siPw1','geheim-123');await page.fill('#siPw2','geheim-123');
     await page.click('#siErstellen');
     await page.waitForSelector('[data-wfp-sicherung-lauf] [data-pro-fortschritt="fertig"]',{timeout:60000});
@@ -161,14 +161,39 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     await page.locator('[data-sicherungsort-wahl]').filter({hasText:'Interner Speicher'}).click();
     await page.waitForFunction(()=>/Derselbe Datenträger/.test(document.querySelector('[data-sicherungsort-warnung]')?.textContent||''));
     assert.equal(fx.ortWahl.at(-1),'primary');
-    assert.match(await page.textContent('[data-sicherungsort-zeile]'),/Sicherung nach: Gerät\/Workflow PDF Pro Backup/);
+    assert.match(await page.textContent('[data-sicherungsort-zeile]'),/Sicherung nach: Interner Speicher › Workflow PDF Pro Backup/);
+    assert.equal(await page.locator('[data-sicherungsort-gewaehlt]').textContent(),'✓ Interner Speicher');
     await page.locator('[data-sicherungsort-wahl]').filter({hasText:'USB-SSD'}).click();
-    await page.waitForFunction(()=>/Speicher\/Workflow PDF Pro Backup/.test(document.querySelector('[data-sicherungsort-zeile]')?.textContent||''));
+    await page.waitForFunction(()=>/Sicherung nach: USB-SSD \(5E6F-7A8B\) › Workflow PDF Pro Backup/.test(document.querySelector('[data-sicherungsort-zeile]')?.textContent||''));
+    assert.equal(await page.locator('[data-sicherungsort-gewaehlt]').textContent(),'✓ USB-SSD');
     assert.equal(await page.textContent('[data-sicherungsort-warnung]'),'');
     fx.ortFehler='SICHERUNG_IM_TRESOR';
     await page.locator('[data-sicherungsort-wahl]').filter({hasText:'USB-SSD'}).click();
     await page.waitForFunction(()=>/Pro-Tresor selbst/.test(document.querySelector('[data-sicherungsort-warnung]')?.textContent||''));
     await page.evaluate(()=>document.querySelector('.dlg')?.remove());
+  });
+  await t.test('Klaus 09.12.: angeschlossene USB-SSD fehlt in Androids Liste – trotzdem als Knopf, gewählt markiert, lesbarer Name; abgezogen: Knopf weg, ruhiger Hinweis',async()=>{
+    fx.volumes=[{id:'primary',primary:true,label:'Interner Speicher'},{id:'1A2B-3C4D',primary:false,label:'SD-Karte'}];
+    fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:'extern',datentraeger:'0E59-8A6D',datentraegerName:null,pfad:'0E59-8A6D/Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:false};
+    await page.setViewportSize({width:360,height:740});
+    await page.evaluate(()=>__wfpdf.dlg.sicherungDialog());
+    await page.waitForSelector('[data-wpp-sicherungsort] [data-sicherungsort-gewaehlt]');
+    assert.deepEqual(await page.locator('[data-sicherungsort-wahl]').allTextContents(),['Interner Speicher','SD-Karte','✓ USB-Speicher','Anderen Speicher wählen …']);
+    assert.equal(await page.textContent('[data-sicherungsort-zeile]'),'Sicherung nach: USB-Speicher (0E59-8A6D) › Workflow PDF Pro Backup');
+    assert.equal(await page.locator('[data-sicherungsort-gewaehlt]').getAttribute('aria-pressed'),'true');
+    const rand=await page.evaluate(()=>[...document.querySelectorAll('[data-wpp-sicherungsort], [data-wpp-sicherungsort] *')].filter(e=>e.offsetParent!==null).some(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='hidden';}));
+    assert.equal(rand,false,'nichts über den Rand bei 360 px');
+    // Tipp auf die SSD: Androids Auswahl öffnet auf genau diesem Datenträger
+    const vorher=fx.ortWahl.length;await page.locator('[data-sicherungsort-gewaehlt]').click();
+    for(let i=0;i<50&&fx.ortWahl.length===vorher;i++)await new Promise(r=>setTimeout(r,100));
+    assert.equal(fx.ortWahl.at(-1),'0E59-8A6D');
+    // Abgezogen (auch wenn Android ihn noch kurz listet)
+    fx.volumes=[...fx.volumes,{id:'0E59-8A6D',primary:false,usb:true,label:null}];
+    fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:'extern',datentraeger:'0E59-8A6D',datentraegerName:null,pfad:'0E59-8A6D/Workflow PDF Pro Backup',erreichbar:false,gleicherDatentraeger:false};
+    await page.evaluate(()=>document.querySelector('.dlg')?.remove());await page.evaluate(()=>__wfpdf.dlg.sicherungDialog());
+    await page.waitForFunction(()=>/nicht erreichbar/.test(document.querySelector('[data-sicherungsort-warnung]')?.textContent||''));
+    assert.deepEqual(await page.locator('[data-sicherungsort-wahl]').allTextContents(),['Interner Speicher','SD-Karte','Anderen Speicher wählen …']);
+    await page.evaluate(()=>document.querySelector('.dlg')?.remove());await page.setViewportSize({width:390,height:900});
   });
   await t.test('Ablage außerhalb des Tresors: ruhiger Hinweis, „In den Tresor umziehen“ kopiert und prüft über die Übernahme',async()=>{
     await page.evaluate(()=>WFPNativeVault.manage());

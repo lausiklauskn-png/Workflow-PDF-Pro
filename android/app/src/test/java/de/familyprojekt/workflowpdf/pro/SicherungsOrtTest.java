@@ -58,4 +58,14 @@ public final class SicherungsOrtTest {
     @Test public void festerNameDesProTresorsIstGueltig() throws Exception {
         assertEquals("Family_Projekt_de", Hauptordner.name("Family_Projekt_de"));
     }
+
+    /** Klaus' Gerätetest 1.0.23: die USB-SSD fehlt in Androids Liste, steht aber unter /storage – sie kommt dazu, sonst nichts. */
+    @Test public void usbSpeicherAusStorageErgaenzt() throws Exception {
+        org.json.JSONArray bekannt = new org.json.JSONArray()
+            .put(new org.json.JSONObject().put("id", "primary")).put(new org.json.JSONObject().put("id", "1a2b-3c4d"));
+        String[] storage = {"emulated", "self", "1A2B-3C4D", "0E59-8A6D", "kein-speicher", "0E59-8A6D", "ABCD-12345"};
+        assertEquals(Arrays.asList("0E59-8A6D"), SicherungsOrt.weitereDatentraeger(storage, bekannt));
+        assertTrue(SicherungsOrt.weitereDatentraeger(null, bekannt).isEmpty());
+        assertEquals(Arrays.asList("0E59-8A6D", "1A2B-3C4D"), SicherungsOrt.weitereDatentraeger(storage, new org.json.JSONArray()));
+    }
 }

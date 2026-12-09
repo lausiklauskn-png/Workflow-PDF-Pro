@@ -339,17 +339,36 @@
     box.replaceChildren(kopf, ...(info ? [info.inhalt] : []), zeile, warn, knoepfe);
     let ort = null; try { ort = await files.sicherungsOrt(); } catch (err) { warn.textContent = meldung(err); }
     if (info && ort) info.inhalt.textContent = t('ortInfo', { ordner: ort.ordnerName || 'Workflow PDF Pro Backup' });
-    zeile.textContent = ort?.gewaehlt ? t('ortIst', { pfad: (ort.speicher === 'geraet' ? t('geraet') : t('extern')) + '/' + (ort.pfad || '') }) : t('ortKeiner');
+    zeile.style.overflowWrap = 'anywhere';
     warn.textContent = ort?.gewaehlt && ort.erreichbar === false ? t('ortFern') : ort?.gleicherDatentraeger ? t('ortGleich') : '';
     const knopf = (text, tipp) => { const b = P ? P.knopf(text, { beiTipp: tipp }) : Object.assign(document.createElement('button'), { type: 'button', className: 'knopf', textContent: text, onclick: tipp }); b.dataset.sicherungsortWahl = ''; knoepfe.append(b); return b; };
     const los = volume => async () => { warn.textContent = ''; try { await ortWaehlen(dlg, volume); } catch (err) { await ortZeile(dlg); dlg.querySelector('[data-sicherungsort-warnung]').textContent = meldung(err); } };
-    // Nur den Speicher wählen: je eingesteckter Speicher ein Knopf (Gerät, SD-Karte, USB-SSD …), sonst die Auswahl von Android.
+    // Nur den Speicher wählen: je eingehängter Speicher ein Knopf (Gerät, SD-Karte, USB-SSD …), dazu immer die Auswahl von Android.
+    // Klaus' Gerätetest 1.0.23 (09.12.2026): die angeschlossene USB-SSD fehlte als Knopf, obwohl die Sicherung schon auf ihr lag.
     let speicher = [];
     try { const V = welt.Capacitor.Plugins.WorkflowVault; if (typeof V?.volumes === 'function') speicher = (await V.volumes({})).items || []; } catch { /* ohne Liste */ }
-    if (speicher.length > 1) for (const v of speicher) knopf(v.label || (v.primary ? t('geraet') : t('extern')), los(v.id));
-    else knopf(t(ort?.gewaehlt ? 'ortAendern' : 'ortWaehlen'), los(null));
+    const gleich = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
+    const dt = ort?.gewaehlt ? String(ort.datentraeger || '') : '', weg = !!ort?.gewaehlt && ort.erreichbar === false;
+    // Der gewählte Datenträger fehlt in Androids Liste (USB ohne Eintrag): solange er erreichbar ist, trotzdem als Knopf.
+    if (dt && !weg && !speicher.some(v => gleich(v.id, dt))) speicher.push({ id: dt, primary: dt === 'primary', usb: dt !== 'primary', label: ort.datentraegerName });
+    // Abgezogen: kein Knopf für ihn, nur der ruhige Hinweis oben.
+    if (weg && dt) speicher = speicher.filter(v => !gleich(v.id, dt));
+    const name = v => v.label || (v.primary ? t('geraet') : v.usb ? t('usb') : t('extern'));
+    if (ort?.gewaehlt) {
+      const v = dt ? speicher.find(x => gleich(x.id, dt)) : null;
+      let n = (v && v.label) || ort.datentraegerName || (dt === 'primary' || (!dt && ort.speicher === 'geraet') ? t('geraet') : dt ? t('usb') : t('extern'));
+      if (dt && dt !== 'primary' && !n.toUpperCase().includes(dt.toUpperCase())) n += ' (' + dt + ')';
+      const rest = String(ort.pfad || '').split('/').filter(x => x && !gleich(x, dt)).join(' › ');
+      zeile.textContent = t('ortIst', { pfad: n + (rest ? ' › ' + rest : '') });
+    } else zeile.textContent = t('ortKeiner');
+    for (const v of speicher) {
+      const gewaehlt = !!dt && gleich(v.id, dt), b = knopf((gewaehlt ? '✓ ' : '') + name(v), los(v.id));
+      b.setAttribute('aria-pressed', String(gewaehlt)); if (gewaehlt) b.dataset.sicherungsortGewaehlt = '';
+    }
+    knopf(t(speicher.length || ort?.gewaehlt ? 'ortAendern' : 'ortWaehlen'), los(null)).dataset.sicherungsortAndere = '';
   }
   W.geraet = ['Gerät', 'Device', 'Устройство', 'الجهاز']; W.extern = ['Speicher', 'Storage', 'Хранилище', 'التخزين'];
+  W.usb = ['USB-Speicher', 'USB storage', 'USB-накопитель', 'وحدة تخزين USB'];
   new MutationObserver(() => {
     const d = document.getElementById('siErstellen')?.closest('.dlg');
     if (d && !d.dataset.wppOrt) { d.dataset.wppOrt = '1'; void ortZeile(d); }

@@ -175,6 +175,17 @@ public final class ProFilesPlugin extends Plugin {
     private static String baumKennung(String uri) {
         try { return android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(uri)); } catch (Exception keine) { return ""; }
     }
+    /** Lesbarer Name eines Datenträgers („Interner Speicher“, „USB-Speicher von …“), sonst null. */
+    private String datentraegerName(String dt) {
+        if (dt == null || dt.isEmpty()) return null;
+        try {
+            android.os.storage.StorageManager storage = (android.os.storage.StorageManager) getContext().getSystemService(android.content.Context.STORAGE_SERVICE);
+            if (storage == null) return null;
+            for (android.os.storage.StorageVolume v : storage.getStorageVolumes()) if ("primary".equals(dt) ? v.isPrimary() : dt.equalsIgnoreCase(String.valueOf(v.getUuid()))) return v.getDescription(getContext());
+            android.os.storage.StorageVolume v = "primary".equals(dt) ? null : storage.getStorageVolume(new java.io.File("/storage", dt));
+            return v == null ? null : v.getDescription(getContext());
+        } catch (RuntimeException keine) { return null; }
+    }
     private JSObject sicherungZustand() {
         android.content.SharedPreferences p = sicherungPrefs();
         String baum = p.getString("baum", null);
@@ -185,8 +196,13 @@ public final class ProFilesPlugin extends Plugin {
         for (String a : arbeitsplaetze()) gleich |= SicherungsOrt.gleicherDatentraeger(kennung, baumKennung(a));
         boolean frei = false;
         for (android.content.UriPermission u : getContext().getContentResolver().getPersistedUriPermissions()) frei |= u.getUri().toString().equals(baum) && u.isWritePermission();
-        o.put("speicher", "primary".equals(SicherungsOrt.datentraeger(kennung)) ? "geraet" : "extern");
-        o.put("pfad", ort + (ordner.isEmpty() ? "" : "/" + ordner)).put("gleicherDatentraeger", gleich).put("erreichbar", frei);
+        String dt = SicherungsOrt.datentraeger(kennung);
+        o.put("speicher", "primary".equals(dt) ? "geraet" : "extern").put("datentraeger", dt).put("datentraegerName", datentraegerName(dt));
+        // Abgezogen? Die Freigabe bleibt gemerkt, aber der Ordner ist nicht lesbar – dann nicht erreichbar (Knopf weg, ruhiger Hinweis).
+        boolean da = false;
+        if (frei) try (android.database.Cursor c = getContext().getContentResolver().query(android.provider.DocumentsContract.buildDocumentUriUsingTree(Uri.parse(baum), kennung),
+                new String[] {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID}, null, null, null)) { da = c != null && c.moveToFirst(); } catch (Exception weg) { da = false; }
+        o.put("pfad", ort + (ordner.isEmpty() ? "" : "/" + ordner)).put("gleicherDatentraeger", gleich).put("erreichbar", frei && da);
         return o;
     }
     @PluginMethod public void sicherungsOrt(PluginCall call) { sicherungArbeit(call, this::sicherungZustand); }
@@ -196,7 +212,12 @@ public final class ProFilesPlugin extends Plugin {
             android.os.storage.StorageManager storage = (android.os.storage.StorageManager) getContext().getSystemService(android.content.Context.STORAGE_SERVICE);
             if (storage != null) for (android.os.storage.StorageVolume v : storage.getStorageVolumes()) if (selected.equals(v.isPrimary() ? "primary" : String.valueOf(v.getUuid()))) intent = v.createOpenDocumentTreeIntent();
         }
-        if (intent == null) intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        if (intent == null) {
+            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            // USB-Speicher ohne StorageVolume (Klaus 09.12.2026): die Auswahl von Android gleich auf diesem Datenträger öffnen.
+            if (selected.matches("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", selected + ":"));
+        }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         try { startActivityForResult(call, intent, "sicherungsOrtGewaehlt"); }
         catch (Exception error) { call.reject("FILE_PICKER_UNAVAILABLE", "FILE_PICKER_UNAVAILABLE"); }
