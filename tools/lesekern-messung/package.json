@@ -1,0 +1,16 @@
+{
+  "name": "ocr-vergleich",
+  "private": true,
+  "type": "module",
+  "description": "Messstand Texterkennung (nur erfundene Testbriefe). Nicht Teil der App.",
+  "scripts": {
+    "modelle": "node modelle-holen.mjs",
+    "briefe": "node briefe-bauen.mjs",
+    "messen": "node messen.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "pdf-lib": "^1.17.1",
+    "tesseract.js": "^7.0.0"
+  }
+}
