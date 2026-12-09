@@ -4,7 +4,7 @@
 // Misst je Seite: Putzen gesamt, davon Oberfläche (Hauptfaden), Erkennung; dazu die längste Blockade der Oberfläche
 // während des Lesens, belegte Zwischenbilder und den Speicher der Seite (JS-Heap, Renderer-Prozess) vor/nach.
 // Erfundene Seiten (A4, 200 dpi, Papier, Muster, Schräglage). Nicht Teil von test:native-web.
-//   WFP_CHROMIUM=… node tools/native/lesekern-stapel.mjs [Seiten=100]
+//   WFP_CHROMIUM=… node tools/native/lesekern-stapel.mjs [Seiten=100] [genau|schnell]   (Seite mit COOP/COEP wie die Android-App; ISOLIERT=0 ohne)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -12,11 +12,12 @@ import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 
-const SEITEN = Number(process.argv[2] || 100);
+const SEITEN = Number(process.argv[2] || 100), LESER = process.argv[3] || 'schnell', ISOLIERT = process.env.ISOLIERT !== '0';
 const base = join(root, 'www');
 const server = createServer(async (req, res) => { try {
   const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
   const file = path === base ? join(path, 'index.html') : path;
+  if (ISOLIERT && file.endsWith('.html')) { res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless'); } // wie Isolation.java der Android-App
   res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
 } catch { res.statusCode = 404; res.end(); } });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -39,7 +40,8 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.waitForFunction(() => window.__wfpdf && window.WFPLesekern);
-  await page.evaluate(async () => {
+  await page.evaluate(async (LESER) => {
+    window.WFPLesekern.waehlen(LESER);
     await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
     const abs = u => new URL(u, location.href).href;
     window.__w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
@@ -53,7 +55,8 @@ try {
       x.fillStyle = '#1d1d1d'; x.font = '30px sans-serif';
       for (let z = 0; z < 28; z++) x.fillText(`Seite ${i + 1} Zeile ${z + 1} Erfundene Unterlage Betrag ${(i * 97 + z * 13) % 9000} Euro`, 140, 220 + z * 70);
       x.restore(); return c; };
-  });
+    if (LESER === 'genau') await window.WFPPaddleLeser.vorbereiten();
+  }, LESER);
   const mb0 = rendererMb(), heap0 = await page.evaluate(() => { window.gc && window.gc(); return performance.memory.usedJSHeapSize / 1048576; });
   const t0 = Date.now(), je = [];
   for (let i = 0; i < SEITEN; i++) {
@@ -63,7 +66,7 @@ try {
       const b = performance.now(), l = window.WFPLesekern.stand.letzte;
       const block = Math.max(0, ...window.__lang.filter(([s, d]) => s + d > a && s < b).map(([, d]) => d));
       c.width = 0; c.height = 0; // wie die App: Seite nach dem Lesen weg
-      return { gesamt: b - a, putzen: l.ms, oberflaeche: l.msHaupt, worker: l.imHintergrund, winkel: l.winkel, block, zeilen: (r.data.blocks || []).length };
+      return { gesamt: b - a, leser: l.leser, putzen: l.ms, oberflaeche: l.msHaupt, worker: l.imHintergrund, winkel: l.winkel, block, zeilen: (r.data.blocks || []).length };
     }, i));
     if ((i + 1) % 25 === 0) console.error(`${i + 1}/${SEITEN} · Renderer ${rendererMb().toFixed(0)} MB`);
   }
@@ -71,7 +74,7 @@ try {
     return { heap: performance.memory.usedJSHeapSize / 1048576, belegt: lebend.filter(c => c.width * c.height > 0).length, geputzt: window.WFPLesekern.stand.geputzt }; });
   const mb1 = rendererMb(), dauer = (Date.now() - t0) / 1000;
   const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; }, max = a => Math.max(...a), f = x => (x / 1000).toFixed(2) + ' s';
-  console.log(`Massenstapel ${SEITEN} Seiten (A4, 200 dpi, 1654×2339 px), eine Tesseract-Arbeitskraft, Seite für Seite:`);
+  console.log(`Massenstapel ${SEITEN} Seiten (A4, 200 dpi, 1654×2339 px), Leser ${LESER} (gelesen von: ${[...new Set(je.map(x => x.leser))].join('/')}, ${je.filter(x => x.leser === 'paddle').length}× PaddleOCR), Seite ${ISOLIERT ? 'isoliert' : 'nicht isoliert'}, Seite für Seite:`);
   console.log(`  gesamt ${dauer.toFixed(0)} s = ${(dauer / SEITEN).toFixed(2)} s je Seite (Putzen + Erkennung)`);
   console.log(`  Putzen je Seite: Median ${f(med(je.map(x => x.putzen)))}, höchstens ${f(max(je.map(x => x.putzen)))}; davon Oberfläche Median ${f(med(je.map(x => x.oberflaeche)))}, höchstens ${f(max(je.map(x => x.oberflaeche)))}; im Worker: ${je.filter(x => x.worker).length}/${SEITEN}`);
   console.log(`  Erkennung je Seite (mit Putzen): Median ${f(med(je.map(x => x.gesamt)))}`);

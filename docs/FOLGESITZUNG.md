@@ -32,6 +32,8 @@ source tools/native/env.sh
 npm run sync:android
 android/gradlew -p android --no-daemon --max-workers=2 assembleRelease lintRelease testReleaseUnitTest
 WFP_CHROMIUM=/usr/bin/chromium npm run test:native-web
+WFP_CHROMIUM=/usr/bin/chromium npm run test:native-gegenproben   # Netz-Probe + Gegenproben (eigener CI-Job)
+WFP_CHROMIUM=/usr/bin/chromium npm run test:lesekern            # Seiten putzen, PaddleOCR, Wortebene (eigener CI-Job)
 ```
 
 - Abhängigkeiten nicht mit `npm ci` während eines Gradle-/Lint-Laufs neu erzeugen.

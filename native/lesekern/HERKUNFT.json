@@ -4,8 +4,8 @@
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
   "fassung": 1,
-  "sha256": "1b61d7a649be63bf8a74c5fd7c9e2707b2e83adb6c58306c94cc9811404886c6",
-  "bytes": 18560,
+  "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
+  "bytes": 22699,
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
     "messung": "Recherche-Sitzung O, Meine-Familienakte PR #343, docs/OCR-VERGLEICH-2026-12-09.md, tools/ocr-vergleich/ocr-kern.mjs (Verfahren L_heute_vor), Zweig claude/o-ocr-vergleich @ 9683fe1",
@@ -24,14 +24,14 @@
     "tessdata_best",
     "PSM 6"
   ],
-  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt.",
+  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt. PaddleOCR („Genau“): den GANZEN Ordner lesekern/ byte-gleich übernehmen (paddle-leser.js, modelle/, onnxruntime/ – alle in „dateien“ gepinnt), paddle-leser.js als <script> laden und fensterAnbinden(window, { leser: () => 'paddle'|'tesseract', paddle: () => window.WFPPaddleLeser, … }) – Vorlage native/native-lesekern.js (Vorgabe „Genau“ nur bei crossOriginIsolated, Kasten „Texterkennung“). Braucht worker-src 'self' und 'wasm-unsafe-eval'; mehrere Rechenfäden nur mit COOP/COEP.",
   "nachziehen": [
     {
       "app": "Workflow PDF Pro",
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "ablage": "native/lesekern/seite-putzen.js",
       "anschluss": "native/native-lesekern.js (vor app.js), erfasst upstream/workflow-pdf/assets/scanner.js und uebersetzung.js; pruefer-anhang.js ausgelassen",
-      "stand": "eingebaut (1.0.26)"
+      "stand": "eingebaut (1.0.26): Seiten putzen + PaddleOCR"
     },
     {
       "app": "Workflow PDF (Basic, PWA)",
@@ -68,5 +68,57 @@
       "anschluss": "src/pseudo/bild.ts und src/vendor.ts (dort gehen Bild-Bytes hinein: nur PSM 3, geputzt wird erst mit Leinwand); scripts/ocr-stapel.mjs in Node über putzen(…, { leinwand }); vendor/pruefkern/pruefer-anhang.js auslassen",
       "stand": "offen"
     }
-  ]
+  ],
+  "paddle": {
+    "auftrag": "Klaus 09.12.2026: „Ja, PaddleOCR bauen lassen.“ (über die Hauptsitzung)",
+    "messung": "Recherche-Sitzung O, Meine-Familienakte claude/o-ocr-vergleich @ 4db1748, tools/ocr-vergleich/paddle.mjs (onnxruntime-node): PaddleOCR mobil + Putzen 1,4 % Zeichenfehler, 74/74 Felder",
+    "quellen": {
+      "modelle/paddle-det-v4-mobil.onnx": "rapidocr_onnxruntime 1.4.4 (PyPI, Rad SHA-256 971d7d5f223a7a808662229df1ef69893809d8457d834e6373d3854bc1782cbf), rapidocr_onnxruntime/models/ch_PP-OCRv4_det_infer.onnx – Apache-2.0",
+      "modelle/paddle-latin-v5-mobil-rec.onnx": "huggingface.co/monkt/paddleocr-onnx @ 7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65, languages/latin/rec.onnx – Apache-2.0",
+      "modelle/paddle-latin-dict.txt": "huggingface.co/monkt/paddleocr-onnx @ 7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65, languages/latin/dict.txt – Apache-2.0",
+      "onnxruntime/": "npm onnxruntime-web@1.31.1, dist/ort.wasm.min.js, dist/ort-wasm-simd-threaded.mjs, dist/ort-wasm-simd-threaded.wasm – MIT"
+    }
+  },
+  "dateien": {
+    "modelle/LICENSE-Apache-2.0.txt": {
+      "sha256": "1f12e18983bd79d3edd3cce4ee96d1aef0f5ccef600031e3d44f4a6c5fb42b53",
+      "bytes": 11825
+    },
+    "modelle/paddle-det-v4-mobil.onnx": {
+      "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+      "bytes": 4745517
+    },
+    "modelle/paddle-latin-dict.txt": {
+      "sha256": "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff",
+      "bytes": 1634
+    },
+    "modelle/paddle-latin-v5-mobil-rec.onnx": {
+      "sha256": "614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409",
+      "bytes": 7862832
+    },
+    "onnxruntime/LICENSE.txt": {
+      "sha256": "b32fc800c03a00598f95025a3595c17e52e18375383f138bf07d24666c672ea6",
+      "bytes": 1233
+    },
+    "onnxruntime/ort-wasm-simd-threaded.mjs": {
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+      "bytes": 24738
+    },
+    "onnxruntime/ort-wasm-simd-threaded.wasm": {
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+      "bytes": 14848852
+    },
+    "onnxruntime/ort.wasm.min.js": {
+      "sha256": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
+      "bytes": 53796
+    },
+    "paddle-leser.js": {
+      "sha256": "ebb024e72aa10d6620781a7d938d3b2b22b7394271be639a8bce257051720ebf",
+      "bytes": 16867
+    },
+    "seite-putzen.js": {
+      "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
+      "bytes": 22699
+    }
+  }
 }

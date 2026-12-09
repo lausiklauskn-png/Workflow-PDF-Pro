@@ -21,10 +21,14 @@ test('A1 Pin, Bündel und Reihenfolge', async () => {
   const quelle = await readFile(join(root, 'native/lesekern/seite-putzen.js'));
   assert.equal(sha(quelle), h.sha256, 'Lesekern = Pin (node tools/native/lesekern-pins.mjs)');
   assert.equal(sha(await readFile(join(root, 'www/native/lesekern/seite-putzen.js'))), h.sha256, 'Bündel trägt den Lesekern byte-gleich');
+  for (const [rel, d] of Object.entries(h.dateien || {})) assert.equal(sha(await readFile(join(root, 'www/native/lesekern', rel))), d.sha256, 'Bündel = Pin: ' + rel);
+  for (const rel of ['paddle-leser.js', 'modelle/paddle-det-v4-mobil.onnx', 'modelle/paddle-latin-v5-mobil-rec.onnx', 'modelle/paddle-latin-dict.txt', 'onnxruntime/ort.wasm.min.js', 'onnxruntime/ort-wasm-simd-threaded.mjs', 'onnxruntime/ort-wasm-simd-threaded.wasm', 'modelle/LICENSE-Apache-2.0.txt', 'onnxruntime/LICENSE.txt'])
+    assert.ok(h.dateien?.[rel], 'gepinnt: ' + rel);
+  assert.ok(Object.keys(h.paddle?.quellen || {}).length >= 4, 'Herkunft der Modelle und von onnxruntime-web');
   assert.ok(h.nachziehen.length >= 6 && h.nachziehen.every(a => a.repo && a.ablage && a.anschluss), 'Liste der nachziehenden Apps mit Pfaden');
   const html = await readFile(join(root, 'www/index.html'), 'utf8');
-  const kern = html.indexOf('native/lesekern/seite-putzen.js'), an = html.indexOf('native/native-lesekern.js'), app = html.search(/assets\/app\.js\?v=/);
-  assert.ok(kern > 0 && an > kern && app > an, 'Lesekern, dann Anschluss, dann app.js');
+  const kern = html.indexOf('native/lesekern/seite-putzen.js'), pl = html.indexOf('native/lesekern/paddle-leser.js'), an = html.indexOf('native/native-lesekern.js'), app = html.search(/assets\/app\.js\?v=/);
+  assert.ok(kern > 0 && pl > kern && an > pl && app > an, 'Lesekern, Paddle-Leser, dann Anschluss, dann app.js');
   // Der Prüfkern holt seine Arbeitskraft in pruefer-anhang.js selbst (darauf beruht das Auslassen)
   assert.match(await readFile(join(root, 'upstream/workflow-pdf/assets/pruefer-anhang.js'), 'utf8'), /return T\.createWorker\(OCR_SPRACHEN/);
 });
@@ -54,6 +58,97 @@ test('A2 Hülle: PSM 3 ab Werk, eigene PSM bleibt, aus = wie vorher, Rückrechnu
   assert.equal(K.PARAMETER.psm, '3'); assert.equal(K.PARAMETER.drehenAb, 0.15); assert.equal(K.PARAMETER.kachel, 16);
 });
 
+function server(t, isoliert) {
+  const base = join(root, 'www');
+  const s = createServer(async (req, res) => { try {
+    const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
+    const file = path === base ? join(path, 'index.html') : path;
+    // wie die Android-App (Isolation.java): COOP/COEP nur auf HTML-Seiten, COEP „credentialless“
+    if (isoliert && file.endsWith('.html')) { res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless'); }
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
+  } catch { res.statusCode = 404; res.end(); } });
+  t.after(() => s.close());
+  return new Promise(r => s.listen(0, '127.0.0.1', () => r('http://127.0.0.1:' + s.address().port + '/')));
+}
+async function appSeite(t, browser, url, breite) {
+  const page = await browser.newPage(breite ? { viewport: { width: breite, height: 800 } } : {}); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+  await page.addInitScript(() => {
+    const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.26' });
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__wfpdf && window.WFPLesekern && window.WFPPaddleLeser);
+  return { page, fehler };
+}
+// Erfundene schräge Seite (gelbes Papier, Schatten, grünes Muster) – wird in der Seite gebaut
+const SEITE = `(() => { const W = 1654, H = 2339, GRAD = 1.5, zeilen = [];
+  const woerter = ['Musterstadt', 'Bescheid', 'Grundsteuer', 'Kassenzeichen', 'Fälligkeit', 'Betrag', 'Widerspruch', 'Quartal', 'Zahlung', 'Konto', 'Bearbeiter', 'Rückfragen'];
+  for (let i = 0; i < 26; i++) zeilen.push('Zeile ' + (i + 1) + ' ' + woerter[i % 12] + ' Erfunden ' + (1000 + i * 37) + ' Euro am ' + String(i % 28 + 1).padStart(2, '0') + '.10.2026');
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f4ecbc'); g.addColorStop(1, '#bdb07a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(W / 2, H / 2); x.rotate(GRAD * Math.PI / 180); x.translate(-W / 2, -H / 2);
+  x.strokeStyle = 'rgba(40,170,60,0.45)'; x.lineWidth = 3; for (let k = -H; k < W + H; k += 22) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k - H, H); x.stroke(); x.beginPath(); x.moveTo(k - H, 0); x.lineTo(k, H); x.stroke(); }
+  x.fillStyle = '#1d1d1d'; x.font = '34px sans-serif';
+  const soll = zeilen.map((t, i) => ({ t, mx: 150 + x.measureText(t).width / 2, my: 260 + i * 72 - 12 }));
+  zeilen.forEach((t, i) => x.fillText(t, 150, 260 + i * 72)); x.restore();
+  const a = GRAD * Math.PI / 180, dreh = p => [W / 2 + (p.mx - W / 2) * Math.cos(a) - (p.my - H / 2) * Math.sin(a), H / 2 + (p.mx - W / 2) * Math.sin(a) + (p.my - H / 2) * Math.cos(a)];
+  return { c, x, W, H, zeilen, soll, dreh }; })()`;
+
+test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem Original, Ersatz, Kyrillisch, Einstellungen', { timeout: 300000 }, async t => {
+  const url = await server(t, true);
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const { page, fehler } = await appSeite(t, browser, url);
+  const r = await page.evaluate(async (SEITE) => {
+    await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href, opt = { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' };
+    const P = eval(SEITE), wahr = P.zeilen.join(' ');
+    const pix = () => { const d = P.x.getImageData(0, 0, P.W, P.H).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
+    const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
+    const zeilen = e => { const li = []; for (const b of e.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) li.push(l); return li; };
+    const vorgabe = window.WFPLesekern.vorgabe, wahl0 = window.WFPLesekern.wahl();
+    const w = await window.Tesseract.createWorker('deu', 1, opt), vorher = pix();
+    const t0 = performance.now(); const e = await w.recognize(P.c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
+    const li = zeilen(e), text = li.map(l => l.text).join(' '), letzte = { ...window.WFPLesekern.stand.letzte };
+    // Wortebene: jedes Wort mit Lage und Sicherheit; „Erfunden“ in Zeile 25 liegt in ihrem Zeilenkasten auf dem Original
+    const z25 = li.find(l => /Zeile 25\b/.test(l.text)), w25 = (e.data.woerter || []).find(w => w.text === 'Erfunden' && z25 && w.bbox.y0 >= z25.bbox.y0 - 3 && w.bbox.y1 <= z25.bbox.y1 + 3);
+    P.x.font = '34px sans-serif'; const t25 = P.zeilen[24], vor25 = t25.slice(0, t25.indexOf('Erfunden'));
+    const [sx25, sy25] = P.dreh({ mx: 150 + P.x.measureText(vor25).width + P.x.measureText('Erfunden').width / 2, my: P.soll[24].my });
+    const wort = { n: (e.data.woerter || []).length, schwelle: e.data.unsicherSchwelle, leser: e.data.leser, ok: (e.data.woerter || []).every(w => w.sicher >= 0 && w.sicher <= 1 && w.bbox.x1 > w.bbox.x0 && w.bbox.y1 > w.bbox.y0 && w.bbox.x0 > -20 && w.bbox.x1 < P.W + 20),
+      teil: (e.data.unsicher || []).every(u => u.sicher < e.data.unsicherSchwelle && e.data.woerter.includes(u)), w25: !!w25, w25dy: w25 ? Math.hypot((w25.bbox.x0 + w25.bbox.x1) / 2 - sx25, (w25.bbox.y0 + w25.bbox.y1) / 2 - sy25) : null };
+    const ab = []; for (const l of li) { const m = /Zeile (\d+)/.exec(l.text); if (!m || !P.soll[m[1] - 1]) continue; const [sx, sy] = P.dreh(P.soll[m[1] - 1]); ab.push({ n: +m[1], d: Math.hypot((l.bbox.x0 + l.bbox.x1) / 2 - sx, (l.bbox.y0 + l.bbox.y1) / 2 - sy) }); }
+    // Ersatz: PaddleOCR scheitert → Tesseract liest dieselbe Seite
+    const echt = window.WFPPaddleLeser.lesen; window.WFPPaddleLeser.lesen = () => Promise.reject(new Error('Probe: Modell fehlt'));
+    const e2 = await w.recognize(P.c, {}, { blocks: true, text: true }); const ersatz = { ...window.WFPLesekern.stand.letzte }; window.WFPPaddleLeser.lesen = echt;
+    const cer2 = lev(wahr, zeilen(e2).map(l => l.text).join(' ')) / wahr.length;
+    await w.terminate();
+    // Kyrillisch (rus) bleibt Tesseract
+    const wr = await window.Tesseract.createWorker('rus', 1, opt); const c3 = document.createElement('canvas'); c3.width = 500; c3.height = 120; const x3 = c3.getContext('2d'); x3.fillStyle = '#fff'; x3.fillRect(0, 0, 500, 120); x3.fillStyle = '#000'; x3.font = '44px sans-serif'; x3.fillText('Привет мир', 20, 75);
+    const e3 = await wr.recognize(c3, {}, { blocks: true, text: true }); const rus = { leser: window.WFPLesekern.stand.letzte.leser, text: e3.data.text }; await wr.terminate();
+    return { wort, vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
+  }, SEITE);
+  console.log(`  PaddleOCR ${(r.ms / 1000).toFixed(1)} s (Fäden ${r.info?.threads}, Zeilen gefunden ${r.info?.kaesten}), Zeichenfehler ${(r.cer * 100).toFixed(1)} %; Ersatz Tesseract ${(r.cer2 * 100).toFixed(1)} %`);
+  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'genau', 'isolierte Seite mit mehreren Kernen: „Genau“ ab Werk'); assert.equal(r.wahl0, 'genau');
+  assert.equal(r.letzte.leser, 'paddle', 'PaddleOCR hat gelesen'); assert.ok(!r.letzte.ersatz);
+  assert.ok(r.wort.n >= 200 && r.wort.ok && r.wort.teil, 'Wörter mit Lage und Sicherheit 0–1, unsichere = Teilmenge unter der Schwelle: ' + JSON.stringify(r.wort));
+  assert.equal(r.wort.schwelle, 0.52); assert.equal(r.wort.leser, 'paddle');
+  assert.ok(r.wort.w25 && r.wort.w25dy < 25, 'Wort „Erfunden“ (Zeile 25) sitzt auf dem Original: ' + r.wort.w25dy);
+  assert.ok(r.cer < 0.03, 'PaddleOCR liest genau: ' + r.cer);
+  assert.equal(r.vorher, r.nachher, 'gespeichertes Bild unverändert');
+  const unten = r.ab.filter(z => z.n >= 20); assert.ok(r.ab.length >= 20 && unten.length >= 3, 'Zeilen wiedergefunden: ' + r.ab.length);
+  for (const z of unten) assert.ok(z.d < 12, `Zeile ${z.n}: Kasten auf dem Original (${z.d.toFixed(1)} px)`);
+  assert.equal(r.ersatz.leser, 'tesseract'); assert.match(r.ersatz.ersatz, /Probe: Modell fehlt/); assert.ok(r.cer2 < 0.15, 'Ersatz liest');
+  assert.equal(r.rus.leser, 'tesseract', 'Kyrillisch liest Tesseract'); assert.match(r.rus.text, /Привет/);
+  // Einstellungen (Handy-Breite): Kasten „Texterkennung“ mit zwei Wahlen, Wahl wird gemerkt
+  const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
+  await p2.click('#btnEinst'); await p2.waitForSelector('#wppTexterkennung');
+  const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!e.querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
+  assert.deepEqual(k.wahl, ['genau*', 'schnell']); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
+  await p2.click('#wppTexterkennung input[value="schnell"]');
+  assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'schnell,schnell');
+  assert.deepEqual([...fehler, ...f2], []);
+});
+
 test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf dem Original, Prüfkern ausgelassen', { timeout: 300000 }, async t => {
   const base = join(root, 'www');
   const server = createServer(async (req, res) => { try {
@@ -71,6 +166,7 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.waitForFunction(() => window.__wfpdf && window.WFPLesekern);
   assert.equal(await page.evaluate(() => window.Tesseract), undefined, 'Tesseract wird erst bei Bedarf geladen');
+  assert.equal(await page.evaluate(() => window.WFPLesekern.vorgabe), 'schnell', 'ohne Isolation (ein Rechenfaden): „Schnell“ ab Werk');
 
   const r = await page.evaluate(async () => {
     // wie der Kern (scanner.js ocrWorker): Skript laden, Arbeitskraft holen
@@ -105,11 +201,12 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     document.createElement = function (n, o) { const e = ce(n, o); if (String(n).toLowerCase() === 'canvas') erzeugt.push(e); return e; };
     const lev = (s, t) => { let p = Array.from({ length: t.length + 1 }, (_, j) => j); for (let i = 1; i <= s.length; i++) { const q = [i]; for (let j = 1; j <= t.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)); p = q; } return p[t.length]; };
     const wahr = zeilen.join(' ');
-    const lesen = async () => { const t0 = performance.now(); const e = await w.recognize(c, {}, { blocks: true, text: true }); const ms = performance.now() - t0;
+    const lesen = async () => { const t0 = performance.now(); const e = await w.recognize(c, {}, { blocks: true, text: true }); const ms = performance.now() - t0; window.__letztesErg = e;
       const li = []; for (const b of e.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) li.push(l);
       const text = li.map(l => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
       return { ms, li, text, cer: lev(wahr, text) / wahr.length }; };
     const an = await lesen();
+    window.__wortT = { n: (window.__letztesErg?.data?.woerter || []).length };
     document.createElement = ce;
     const frei = { erzeugt: erzeugt.length, belegt: erzeugt.filter(e => e.width * e.height > 0).length };
     const stand = JSON.parse(JSON.stringify(window.WFPLesekern.stand));
@@ -124,7 +221,8 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     const standAus = window.WFPLesekern.stand.geputzt;
     localStorage.removeItem('wfp_seite_putzen_v1');
     await w.terminate();
-    return { vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
+    const wortT = { n: window.__wortT.n, schwelle: window.__letztesErg.data.unsicherSchwelle };
+    return { wortT, vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
   });
   console.log(`  Putzen ${r.stand.letzte.ms.toFixed(0)} ms (davon Oberfläche ${r.stand.letzte.msHaupt.toFixed(0)} ms, Rest im Worker; Seite 1654×2339), Winkel ${r.stand.letzte.winkel.toFixed(2)}°; Erkennung an ${(r.an.ms / 1000).toFixed(1)} s, aus ${(r.aus.ms / 1000).toFixed(1)} s; Zeichenfehler an ${(r.an.cer * 100).toFixed(1)} % · aus ${(r.aus.cer * 100).toFixed(1)} %`);
   assert.equal(r.hatHuelle, 1, 'Tesseract beim Laden angebunden');
@@ -132,6 +230,7 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
   assert.ok(r.bild.papierRoh < 200 && r.bild.papier > 240, `dunkles Papier wird weiß (vorher ${r.bild.papierRoh.toFixed(0)}, geputzt ${r.bild.papier.toFixed(0)})`);
   assert.ok(r.bild.schrift < 60, 'Schrift bleibt dunkel: ' + r.bild.schrift);
   assert.equal(r.stand.geputzt, 1, 'genau einmal geputzt');
+  assert.ok(r.wortT.n >= 150, 'Tesseract: Wörter mit Lage und Sicherheit: ' + r.wortT.n);
   assert.equal(r.stand.letzte.imHintergrund, true, 'gerechnet im Worker (Oberfläche hängt nicht)');
   assert.ok(r.frei.erzeugt >= 1 && r.frei.belegt === 0, `alle Zwischenbilder freigegeben (${r.frei.belegt} von ${r.frei.erzeugt} noch belegt)`);
   assert.ok(r.stand.letzte.gedreht && Math.abs(Math.abs(r.stand.letzte.winkel) - 1.5) < 0.1, 'Schräglage 1,5° erkannt und geradegezogen: ' + r.stand.letzte.winkel);

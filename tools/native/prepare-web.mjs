@@ -14,8 +14,11 @@ export const bedienFiles = ['pro-bedienung.js', 'pro-bedienung.css', 'pro-hinter
 // Scanner und Kamera unter Windows (Pro-Umbau 5): hier gepflegt, byte-gleich nach BookLedgerPro (Pin native/pro-scanner-herkunft.json).
 export const scannerFiles = ['pro-scanner.js', 'pro-scanner.css'];
 // Gemeinsamer Lesekern „Seiten putzen“ (Klaus 09.12.2026): hier gepflegt, Pin native/lesekern/HERKUNFT.json, byte-gleich in die anderen Apps.
-export const lesekernFiles = ['lesekern/seite-putzen.js', 'native-lesekern.js'];
-export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ohne-web.js', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
+// PaddleOCR („Genau“, Klaus 09.12.2026): Leser, Modelle und onnxruntime-web liegen im Lesekern, alle gepinnt.
+export const lesekernFiles = ['lesekern/seite-putzen.js', 'lesekern/paddle-leser.js', 'native-lesekern.js'];
+export const lesekernDaten = ['lesekern/modelle/paddle-det-v4-mobil.onnx', 'lesekern/modelle/paddle-latin-v5-mobil-rec.onnx', 'lesekern/modelle/paddle-latin-dict.txt', 'lesekern/modelle/LICENSE-Apache-2.0.txt',
+  'lesekern/onnxruntime/ort.wasm.min.js', 'lesekern/onnxruntime/ort-wasm-simd-threaded.mjs', 'lesekern/onnxruntime/ort-wasm-simd-threaded.wasm', 'lesekern/onnxruntime/LICENSE.txt'];
+export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, ...lesekernDaten, 'native-ohne-web.js', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch
 // (Pin native/sprachkern/HERKUNFT.json). Der Kern liegt im Bündel unter einem Ordner mit Prüfsumme im Namen, damit der Service Worker
 // des Kerns (Vorrat zuerst) nach einem Update nie eine alte Fassung liefert; die drei Module importieren sich gegenseitig relativ.
@@ -64,6 +67,10 @@ export async function prepareWeb(out = join(root, 'www')) {
   if (digest(adapters.get('pro-verbund.html')) !== verbundPin.sha256) throw new Error('pro-verbund.html weicht vom Pin native/pro-verbund.herkunft.json ab');
   const lesePin = JSON.parse(await readFile(join(root, 'native/lesekern/HERKUNFT.json'), 'utf8'));
   if (digest(adapters.get('lesekern/seite-putzen.js')) !== lesePin.sha256) throw new Error('Lesekern weicht vom Pin native/lesekern/HERKUNFT.json ab (node tools/native/lesekern-pins.mjs)');
+  for (const name of [...lesekernFiles, ...lesekernDaten].filter(n => n.startsWith('lesekern/'))) {
+    const pin = lesePin.dateien?.[name.slice('lesekern/'.length)];
+    if (!pin || digest(adapters.get(name)) !== pin.sha256) throw new Error('Lesekern-Datei weicht vom Pin ab: ' + name + ' (node tools/native/lesekern-pins.mjs)');
+  }
   const kernPin = JSON.parse(await readFile(join(root, 'native/sprachkern/HERKUNFT.json'), 'utf8'));
   const kern = new Map();
   for (const name of sprachkernFiles) {

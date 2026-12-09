@@ -9,7 +9,9 @@
  *   2. Papier/Hintergrund ausgleichen – Papierhelligkeit je 16-px-Kachel (Maximum,
  *      Maximum der Nachbarn, geglättet), herausgeteilt, Kontrast gestreckt.
  *   3. Schräglage geradeziehen – Projektionsprofil −4…+4°, gedreht ab 0,15°.
- *   4. Seitenaufteilung „automatisch“ (Tesseract PSM 3) beim Lesen. tesseract.js nimmt ohne
+ *   4. Seitenaufteilung „automatisch“ (Tesseract PSM 3) beim Lesen.
+ *   5. Leser wählbar: „Genau“ (PaddleOCR, paddle-leser.js, opt.paddle + opt.leser() === 'paddle', nur lateinische Schrift)
+ *      oder „Schnell“ (Tesseract). Scheitert PaddleOCR, liest Tesseract dieselbe geputzte Seite. tesseract.js nimmt ohne
  *      Angabe PSM 6 (ein Block); so lasen alle Apps bisher. O's Messstand lief mit PSM 3.
  * Rechnung und Zahlen unverändert aus dem Messstand der Recherche-Sitzung O
  * (Meine-Familienakte, tools/ocr-vergleich/ocr-kern.mjs, Verfahren „L_heute_vor“).
@@ -41,7 +43,12 @@
     spalte: 4,           // jede 4. Spalte
     winkelMax: 4, schrittGrob: 0.1, schrittFein: 0.02,
     drehenAb: 0.15,      // kleinere Schräglage bleibt
-    psm: '3'             // Seitenaufteilung automatisch (tesseract.js-Vorgabe wäre '6')
+    psm: '3',            // Seitenaufteilung automatisch (tesseract.js-Vorgabe wäre '6')
+    // „Unsichere Wörter“: Sicherheit (0–1) unter dieser Schwelle; je Leser gemessen an O's 16 Briefen
+    // (tools/lesekern-messung/browser-messen.mjs, beste Schwelle nach F1): Tesseract (Wort-Konfidenz) 0,63 → 71 % der falschen
+    // Wörter gefunden, 37 % Fehlalarm; PaddleOCR (schwächstes Zeichen des Worts) 0,52 → 55 % der echten Verleser, 60 % Fehlalarm
+    // (nur 11 Verleser in 1616 Wörtern – kleine Stichprobe).
+    unsicher: Object.freeze({ paddle: 0.52, tesseract: 0.63 })
   });
 
   /* 1. Grau; farbe=true: hellster Kanal (farbige Muster sind in mindestens einem Kanal hell, schwarze Schrift in keinem). */
@@ -167,6 +174,15 @@
   /* Dieselbe Rechnung im Worker, damit die Oberfläche bei 100+ Seiten nicht hängt. Der Worker ist DIESE Datei
      (kein Blob, passt zu „worker-src 'self'“). Im Hauptfaden bleiben nur Bildpunkte holen und das Ergebnis
      zeichnen. Geht der Worker nicht (kein Worker, Datei nicht erreichbar, Fehler), wird direkt gerechnet. */
+  /* Worker über eine Blob-Adresse starten, die diese Datei nachlädt: ein Blob-Worker übernimmt die Isolation (COOP/COEP) der Seite.
+     Ein Worker direkt aus der Datei wird von einer isolierten Seite blockiert, wenn die Datei selbst keine COEP-Kopfzeile trägt
+     (Android-App: Isolation.java setzt sie nur für HTML; gefunden im Emulator der CI, im Browser nachgestellt). */
+  function workerStarten(url) {
+    try {
+      var code = 'self.__lesekernUrl=' + JSON.stringify(url) + ';importScripts(self.__lesekernUrl);';
+      return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    } catch (_) { return new Worker(url); }
+  }
   var eigeneUrl = null;
   try { if (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) eigeneUrl = document.currentScript.src; } catch (_) {}
   var arbeiter = null, arbeiterKaputt = false, offen = {}, naechste = 1;
@@ -180,7 +196,7 @@
   function arbeiterHolen(url) {
     if (arbeiterKaputt || !url || typeof Worker === 'undefined') return null;
     if (arbeiter) return arbeiter;
-    try { arbeiter = new Worker(url); } catch (_) { arbeiterKaputt = true; return null; }
+    try { arbeiter = workerStarten(url); } catch (_) { arbeiterKaputt = true; return null; }
     arbeiter.onmessage = function (e) {
       var m = e.data; if (!m || m.seitePutzen !== FASSUNG || !offen[m.id]) return;
       var o = offen[m.id]; delete offen[m.id];
@@ -247,6 +263,31 @@
   function istLeinwand(q) {
     return !!q && typeof q.getContext === 'function' && q.width > 0 && q.height > 0;
   }
+  /* Wortebene für alle Leser: data.woerter = [{ text, sicher (0–1), bbox {x0,y0,x1,y1} auf der Seite, zeile }],
+     data.unsicher = die Wörter unter der Schwelle des Lesers, data.unsicherSchwelle, data.leser. */
+  function woerterAus(data, leser) {
+    if (!data) return data;
+    var woerter = [], z = 0;
+    (data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (p) { (p.lines || []).forEach(function (l) {
+      (l.words || []).forEach(function (w) { var t = String(w.text || '').trim(); if (t && w.bbox) woerter.push({ text: t, sicher: Math.max(0, Math.min(1, (w.confidence || 0) / 100)), bbox: { x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }, zeile: z }); });
+      z++; }); }); });
+    var schwelle = P.unsicher[leser] != null ? P.unsicher[leser] : P.unsicher.tesseract;
+    data.woerter = woerter; data.unsicherSchwelle = schwelle; data.leser = leser;
+    data.unsicher = woerter.filter(function (w) { return w.sicher < schwelle; });
+    return data;
+  }
+  /* Lateinische Schrift kann PaddleOCR (latin-Modell); alles andere (z. B. rus) liest Tesseract. */
+  var LATEIN = { deu: 1, eng: 1, fra: 1, ita: 1, spa: 1, por: 1, nld: 1, dan: 1, swe: 1, nor: 1, fin: 1, pol: 1, ces: 1, slk: 1, slv: 1, hrv: 1, hun: 1, ron: 1, tur: 1, cat: 1, lat: 1 };
+  function lateinisch(sprachen) {
+    var l = Array.isArray(sprachen) ? sprachen : String(sprachen || 'eng').split('+');
+    return l.length > 0 && l.every(function (x) { return LATEIN[String(x).trim()]; });
+  }
+  function paddleFuer(opt) {
+    var api = opt.paddle && (typeof opt.paddle === 'function' ? opt.paddle() : opt.paddle);
+    if (!api || typeof api.lesen !== 'function') return null;
+    if (!(opt.leser && opt.leser() === 'paddle')) return null;
+    return lateinisch(opt.sprachen) ? api : null;
+  }
   function umhuellen(worker, opt) {
     opt = opt || {};
     if (!worker || worker.__seitePutzen) return worker;
@@ -264,13 +305,21 @@
     worker.recognize = function (quelle) {
       var args = Array.prototype.slice.call(arguments);
       if (opt.an && !opt.an()) return psm(psmJetzt === null ? null : '6').then(function () { return lesen.apply(null, args); });
-      if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); });
+      if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); }).then(function (e) { if (e) woerterAus(e.data, 'tesseract'); return e; });
       var weg = opt.imHintergrund === false ? Promise.resolve().then(function () { return putzen(quelle, opt); }) : putzenImHintergrund(quelle, opt);
       return weg.then(function (r) {
-        if (opt.melde) { try { opt.melde({ ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht }); } catch (_) {} }
-        return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }).then(function (erg) {
+        var paddle = paddleFuer(opt), meldung = { ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht, leser: paddle ? 'paddle' : 'tesseract' };
+        var tess = function () { return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }); };
+        // „Genau“: PaddleOCR liest die geputzte Seite; geht es nicht (Modell fehlt, zu langsam, Fehler), liest Tesseract wie bisher.
+        var gelesen = paddle ? paddle.lesen(r.leinwand, { frist: opt.paddleFrist }).then(function (e) { meldung.msLesen = paddle.letzte && paddle.letzte() ? paddle.letzte().ms : null; return e; }, function (err) {
+          meldung.leser = 'tesseract'; meldung.ersatz = String((err && err.message) || err); return tess(); }) : tess();
+        return gelesen.then(function (erg) {
+          if (opt.melde) { try { opt.melde(meldung); } catch (_) {} }
+          return erg;
+        }).then(function (erg) {
           freigeben(r.leinwand, quelle); // Seite für Seite: geputztes Bild sofort weg
           if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
+          if (erg) woerterAus(erg.data, meldung.leser);
           return erg;
         }, function (err) { freigeben(r.leinwand, quelle); throw err; });
       }, function () { return psm(P.psm).then(function () { return lesen.apply(null, args); }); }); // Putzen scheitert → ungeputzt lesen
@@ -288,7 +337,8 @@
     var neu = function () {
       var ohne = false;
       try { ohne = !!(opt.auslassen && opt.auslassen()); } catch (_) {}
-      return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) { return ohne ? w : umhuellen(w, opt); });
+      var eigen = {}; for (var k in opt) eigen[k] = opt[k]; eigen.sprachen = arguments[0];
+      return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) { return ohne ? w : umhuellen(w, eigen); });
     };
     try { T.createWorker = neu; } catch (_) { return T; }
     try { Object.defineProperty(T, '__seitePutzen', { value: FASSUNG }); } catch (_) {}
@@ -311,5 +361,5 @@
   }
 
   return { FASSUNG: FASSUNG, PARAMETER: P, putzen: putzen, putzenImHintergrund: putzenImHintergrund, freigeben: freigeben, zurueckrechnen: zurueckrechnen, umhuellen: umhuellen,
-    tesseractAnbinden: tesseractAnbinden, fensterAnbinden: fensterAnbinden, grauAus: grauAus, hintergrund: hintergrund, winkelSchaetzen: winkelSchaetzen };
+    tesseractAnbinden: tesseractAnbinden, fensterAnbinden: fensterAnbinden, woerterAus: woerterAus, grauAus: grauAus, hintergrund: hintergrund, winkelSchaetzen: winkelSchaetzen };
 });
