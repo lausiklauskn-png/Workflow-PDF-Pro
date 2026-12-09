@@ -13,7 +13,12 @@ final class Isolation {
     static final String COOP = "Cross-Origin-Opener-Policy", COEP = "Cross-Origin-Embedder-Policy";
     private Isolation() {}
 
-    /** Eigene HTML-Seite von localhost (Hauptseite oder Rahmen)? Nur dann gehören die Kopfzeilen dazu. */
+    /** Mehrere Rechenkerne (Klaus 09.12.2026: „Ja, Freigabe für mehrere Rechenkerne bauen lassen.“): JEDE eigene Antwort von
+     *  localhost trägt COOP/COEP – auch Skripte, Worker, .mjs, .wasm und Modelle. Sonst blockiert die isolierte Seite Worker aus
+     *  Dateien ohne COEP (gefunden im Emulator der CI) und onnxruntime-web kann keine Fäden starten. Fremde Hosts nie. */
+    static boolean eigeneAntwort(String host) { return "localhost".equals(host); }
+
+    /** Eigene HTML-Seite von localhost (Hauptseite oder Rahmen)? (Für die Probe; die Hülle nimmt {@link #eigeneAntwort}.) */
     static boolean eigeneSeite(String host, String pfad, String mime) {
         if (!"localhost".equals(host)) return false;
         if (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("text/html")) return true;

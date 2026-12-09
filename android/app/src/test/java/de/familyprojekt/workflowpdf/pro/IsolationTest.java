@@ -15,6 +15,12 @@ public final class IsolationTest {
         assertFalse(Isolation.eigeneSeite("example.org", "/seite.html", "text/html"));
         assertFalse(Isolation.eigeneSeite(null, "/x.html", "text/html"));
     }
+    @Test public void jedeEigeneAntwortAuchWorkerUndModelle() {
+        assertTrue(Isolation.eigeneAntwort("localhost"));
+        assertFalse(Isolation.eigeneAntwort("example.org"));
+        assertFalse(Isolation.eigeneAntwort("localhost.example.org"));
+        assertFalse(Isolation.eigeneAntwort(null));
+    }
     @Test public void kopfzeilenErgaenztNichtsVerloren() {
         Map<String, String> alt = new HashMap<>(); alt.put("Cache-Control", "no-cache");
         Map<String, String> neu = Isolation.mitKopf(alt);
