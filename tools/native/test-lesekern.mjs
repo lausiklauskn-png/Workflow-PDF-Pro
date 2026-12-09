@@ -70,12 +70,12 @@ function server(t, isoliert) {
   t.after(() => s.close());
   return new Promise(r => s.listen(0, '127.0.0.1', () => r('http://127.0.0.1:' + s.address().port + '/')));
 }
-async function appSeite(t, browser, url, breite) {
+async function appSeite(t, browser, url, breite, plattform) {
   const page = await browser.newPage(breite ? { viewport: { width: breite, height: 800 } } : {}); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
-  await page.addInitScript(() => {
+  await page.addInitScript((plattform) => {
     const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.26' });
-    window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
-  });
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f }, ...(plattform ? { getPlatform: () => plattform } : {}) };
+  }, plattform);
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.WFPLesekern && window.WFPPaddleLeser);
   return { page, fehler };
@@ -127,7 +127,7 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
     return { wort, vorgabe, wahl0, ms, cer: lev(wahr, text) / wahr.length, letzte, ab, vorher, nachher: pix(), ersatz, cer2, rus, isoliert: self.crossOriginIsolated, info: window.WFPPaddleLeser.letzte() };
   }, SEITE);
   console.log(`  PaddleOCR ${(r.ms / 1000).toFixed(1)} s (Fäden ${r.info?.threads}, Zeilen gefunden ${r.info?.kaesten}), Zeichenfehler ${(r.cer * 100).toFixed(1)} %; Ersatz Tesseract ${(r.cer2 * 100).toFixed(1)} %`);
-  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk (Genau gemessen über 2×, gemeldet)'); assert.equal(r.wahl0, 'schnell');
+  assert.equal(r.isoliert, true); assert.equal(r.vorgabe, 'schnell', 'nicht Windows (Android, Browser): „Schnell“ ab Werk'); assert.equal(r.wahl0, 'schnell');
   assert.equal(r.letzte.leser, 'paddle', 'PaddleOCR hat gelesen'); assert.ok(!r.letzte.ersatz);
   assert.ok(r.wort.n >= 200 && r.wort.ok && r.wort.teil, 'Wörter mit Lage und Sicherheit 0–1, unsichere = Teilmenge unter der Schwelle: ' + JSON.stringify(r.wort));
   assert.equal(r.wort.schwelle, 0.52); assert.equal(r.wort.leser, 'paddle');
@@ -280,7 +280,7 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   } catch { res.statusCode = 404; res.end(); } });
   await new Promise(r => s.listen(0, 'localhost', r)); t.after(() => s.close());
   const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
-  const { page, fehler } = await appSeite(t, browser, 'http://localhost:' + s.address().port + '/');
+  const { page, fehler } = await appSeite(t, browser, 'http://localhost:' + s.address().port + '/', 0, 'windows');
   // Inline-Skripte des Kerns bereitet der Windows-Bau (windows/tools/build-web.mjs) für seine CSP eigens auf – hier geht es nur um
   // Blockaden durch die Isolation: Worker, blob:, Cross-Origin.
   const cspFehler = []; page.on('console', m => { if (/ERR_BLOCKED|blob:|worker-src|Cross-Origin|COEP/i.test(m.text())) cspFehler.push(m.text().slice(0, 200)); });
@@ -298,7 +298,7 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
     return { isoliert: self.crossOriginIsolated, mehrfaden: WFPPaddleLeser.mehrfaden(), vorgabe: WFPLesekern.vorgabe, leser: WFPLesekern.stand.letzte.leser, ersatz: WFPLesekern.stand.letzte.ersatz || null, threads: WFPPaddleLeser.letzte()?.threads, text: e.data.text.slice(0, 60), bild, verbund, sicherheit };
   }, { fremdUrl: 'http://127.0.0.1:' + fremd.address().port + '/bild.png' });
   console.log('  Windows-Lage:', JSON.stringify(r));
-  assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'schnell', '„Schnell“ ab Werk, auch mit mehreren Fäden (Windows gemessen 2,5×)');
+  assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'genau', 'Windows: „Genau“ ab Werk (Klaus 09.12.2026)');
   assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
   assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
   assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');

@@ -54,6 +54,7 @@ public final class NativeLesekernTest {
             JSONObject genau=r.getJSONObject("leser").getJSONObject("genau"),schnell=r.getJSONObject("leser").getJSONObject("schnell");
             assertEquals("PaddleOCR las jede Seite (kein Ersatz): "+raw,n,genau.getInt("paddle"));
             assertEquals("Schnell bleibt Tesseract: "+raw,0,schnell.getInt("paddle"));
+            assertEquals("Android: „Schnell“ ab Werk (Klaus 09.12.2026): "+raw,"schnell",r.getString("vorgabe"));
             assertTrue("Genau liest gut: "+raw,genau.getDouble("cerMittel")<0.05);
             assertTrue("Schnell liest: "+raw,schnell.getDouble("cerMittel")<0.25);
         }

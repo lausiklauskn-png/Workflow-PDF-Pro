@@ -528,6 +528,7 @@ if (phase === 'lesekern') {
     expect(r.leser.genau.paddle === n && r.leser.schnell.paddle === 0, 'Leser falsch: ' + JSON.stringify(r.leser));
     expect(r.leser.genau.cerMittel < 0.05 && r.leser.schnell.cerMittel < 0.25, 'Lesefehler zu hoch: ' + JSON.stringify(r.leser));
     expect(r.isoliert === true, 'WebView2-Seite nicht isoliert (COOP/COEP aus tauri.conf.json fehlen?)');
+    expect(r.vorgabe === 'genau', 'Windows: „Genau“ ab Werk erwartet (Klaus 09.12.2026), war ' + r.vorgabe);
     return r;
   }, 180000 + n * 150000);
 }
