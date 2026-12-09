@@ -15,14 +15,50 @@
   'use strict';
   var Kern = window.WFPSeitePutzen;
   if (!Kern) return;
-  var SCHLUESSEL = 'wfp_seite_putzen_v1';
+  var SCHLUESSEL = 'wfp_seite_putzen_v1', LESER = 'wfp_texterkennung_v1';
+  // Ab Werk „Genau“ (PaddleOCR), wenn die Seite isoliert ist (Android-App: mehrere Rechenfäden, gemessen 1,7× Tesseract-Zeit);
+  // sonst „Schnell“ (Tesseract) – mit nur einem Faden brauchte PaddleOCR 4,2× so lange (Grenze war ~2×). Siehe CLAUDE.md.
+  var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';
+  function wahl() { try { var w = localStorage.getItem(LESER); return w === 'schnell' || w === 'genau' ? w : VORGABE; } catch (_) { return VORGABE; } }
   var stand = { fassung: Kern.FASSUNG, geputzt: 0, ausgelassen: 0, letzte: null };
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
   function vomPruefkern() { try { return /pruefer-anhang\.js/.test(String(new Error().stack || '')); } catch (_) { return false; } }
-  window.WFPLesekern = { stand: stand, an: an };
+  window.WFPLesekern = { stand: stand, an: an, wahl: wahl, vorgabe: VORGABE, waehlen: function (w) { try { localStorage.setItem(LESER, w === 'schnell' ? 'schnell' : 'genau'); } catch (_) {} } };
   Kern.fensterAnbinden(window, {
     an: an,
+    leser: function () { return wahl() === 'genau' ? 'paddle' : 'tesseract'; },
+    paddle: function () { return window.WFPPaddleLeser || null; },
     auslassen: function () { var j = vomPruefkern(); if (j) stand.ausgelassen++; return j; },
-    melde: function (m) { stand.geputzt++; stand.letzte = m; }
+    melde: function (m) { stand.geputzt++; stand.letzte = m; if (m.leser === 'paddle') stand.paddle = (stand.paddle || 0) + 1; if (m.ersatz) { stand.ersatz = (stand.ersatz || 0) + 1; stand.ersatzGrund = m.ersatz; } }
   });
+
+  /* Einstellungen: Kasten „Texterkennung“ (nach „Spracherkennung“, sonst nach Sicherung). Erklärung nur hinter ⓘ. */
+  var spr = function () { return String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase(); };
+  var L = function (de, en) { return spr() === 'de' ? de : en; };
+  var kasten = null;
+  function malen() {
+    if (!kasten) return;
+    var w = wahl();
+    kasten.rumpf.innerHTML = '<div class="wpp-ocr-wahl" role="radiogroup" aria-label="' + L('Texterkennung', 'Text recognition') + '">'
+      + [['genau', L('Genau (PaddleOCR)', 'Accurate (PaddleOCR)')], ['schnell', L('Schnell (Tesseract)', 'Fast (Tesseract)')]].map(function (o) {
+        return '<label><input type="radio" name="wppOcr" value="' + o[0] + '"' + (w === o[0] ? ' checked' : '') + ' data-ocr-wahl> ' + o[1] + (o[0] === VORGABE ? ' <em>· ' + L('ab Werk', 'default') + '</em>' : '') + '</label>';
+      }).join('') + '</div><p class="wpp-ocr-lizenz">' + L('Auf dem Gerät, ohne Netz. Lizenzen: PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – Texte liegen in der App unter native/lesekern/ und vendor/tesseract/.', 'On the device, no network. Licences: PaddleOCR models (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – texts are in the app under native/lesekern/ and vendor/tesseract/.') + '</p>';
+  }
+  function einsetzen() {
+    var nach = document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
+    if (!nach || document.getElementById('wppTexterkennung') || !window.ProBedienung) return;
+    if (!kasten) {
+      kasten = window.ProBedienung.kasten('texterkennung', L('Texterkennung', 'Text recognition'), { erklaerung: L(
+        'Wie die App Text in Scans und Fotos liest, auf diesem Gerät, ohne Netz. Vorher werden die Seiten geputzt (Farbmuster weg, Papier ausgeglichen, gerade gezogen); dein gespeichertes Bild bleibt unverändert. Genau (PaddleOCR): deutlich weniger Lesefehler, braucht etwas länger und mehr Speicher. Schnell (Tesseract): der bisherige Leser. Kyrillische Schrift liest immer Tesseract. Klappt PaddleOCR einmal nicht, liest Tesseract dieselbe Seite.',
+        'How the app reads text in scans and photos, on this device, without a network. Pages are cleaned first (colour patterns removed, paper evened out, straightened); your saved image stays unchanged. Accurate (PaddleOCR): far fewer reading errors, takes a little longer and more memory. Fast (Tesseract): the previous reader. Cyrillic is always read by Tesseract. If PaddleOCR fails, Tesseract reads the same page.') });
+      kasten.element.id = 'wppTexterkennung'; kasten.element.dataset.keinUe = '';
+      kasten.element.addEventListener('change', function (ev) { if (ev.target.matches('[data-ocr-wahl]')) { window.WFPLesekern.waehlen(ev.target.value); malen(); } });
+    }
+    nach.after(kasten.element);
+    malen();
+  }
+  var stil = document.createElement('style');
+  stil.textContent = '#wppTexterkennung .wpp-ocr-wahl{display:flex;flex-wrap:wrap;gap:6px 16px}#wppTexterkennung .wpp-ocr-wahl label{display:inline-flex;align-items:center;gap:6px;min-height:44px;overflow-wrap:anywhere}#wppTexterkennung em{color:var(--pro-leise);font-style:normal;font-size:.86em}#wppTexterkennung .wpp-ocr-lizenz{margin:6px 0 0;color:var(--pro-leise);font-size:.82em;overflow-wrap:anywhere}';
+  document.head.append(stil);
+  new MutationObserver(einsetzen).observe(document.documentElement, { childList: true, subtree: true });
 })();

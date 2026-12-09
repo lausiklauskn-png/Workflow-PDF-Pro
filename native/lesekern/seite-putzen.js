@@ -9,7 +9,9 @@
  *   2. Papier/Hintergrund ausgleichen – Papierhelligkeit je 16-px-Kachel (Maximum,
  *      Maximum der Nachbarn, geglättet), herausgeteilt, Kontrast gestreckt.
  *   3. Schräglage geradeziehen – Projektionsprofil −4…+4°, gedreht ab 0,15°.
- *   4. Seitenaufteilung „automatisch“ (Tesseract PSM 3) beim Lesen. tesseract.js nimmt ohne
+ *   4. Seitenaufteilung „automatisch“ (Tesseract PSM 3) beim Lesen.
+ *   5. Leser wählbar: „Genau“ (PaddleOCR, paddle-leser.js, opt.paddle + opt.leser() === 'paddle', nur lateinische Schrift)
+ *      oder „Schnell“ (Tesseract). Scheitert PaddleOCR, liest Tesseract dieselbe geputzte Seite. tesseract.js nimmt ohne
  *      Angabe PSM 6 (ein Block); so lasen alle Apps bisher. O's Messstand lief mit PSM 3.
  * Rechnung und Zahlen unverändert aus dem Messstand der Recherche-Sitzung O
  * (Meine-Familienakte, tools/ocr-vergleich/ocr-kern.mjs, Verfahren „L_heute_vor“).
@@ -247,6 +249,18 @@
   function istLeinwand(q) {
     return !!q && typeof q.getContext === 'function' && q.width > 0 && q.height > 0;
   }
+  /* Lateinische Schrift kann PaddleOCR (latin-Modell); alles andere (z. B. rus) liest Tesseract. */
+  var LATEIN = { deu: 1, eng: 1, fra: 1, ita: 1, spa: 1, por: 1, nld: 1, dan: 1, swe: 1, nor: 1, fin: 1, pol: 1, ces: 1, slk: 1, slv: 1, hrv: 1, hun: 1, ron: 1, tur: 1, cat: 1, lat: 1 };
+  function lateinisch(sprachen) {
+    var l = Array.isArray(sprachen) ? sprachen : String(sprachen || 'eng').split('+');
+    return l.length > 0 && l.every(function (x) { return LATEIN[String(x).trim()]; });
+  }
+  function paddleFuer(opt) {
+    var api = opt.paddle && (typeof opt.paddle === 'function' ? opt.paddle() : opt.paddle);
+    if (!api || typeof api.lesen !== 'function') return null;
+    if (!(opt.leser && opt.leser() === 'paddle')) return null;
+    return lateinisch(opt.sprachen) ? api : null;
+  }
   function umhuellen(worker, opt) {
     opt = opt || {};
     if (!worker || worker.__seitePutzen) return worker;
@@ -267,8 +281,15 @@
       if (!istLeinwand(quelle)) return psm(P.psm).then(function () { return lesen.apply(null, args); });
       var weg = opt.imHintergrund === false ? Promise.resolve().then(function () { return putzen(quelle, opt); }) : putzenImHintergrund(quelle, opt);
       return weg.then(function (r) {
-        if (opt.melde) { try { opt.melde({ ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht }); } catch (_) {} }
-        return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }).then(function (erg) {
+        var paddle = paddleFuer(opt), meldung = { ms: r.ms, msHaupt: r.msHaupt, imHintergrund: r.imHintergrund, winkel: r.winkel, gedreht: r.gedreht, leser: paddle ? 'paddle' : 'tesseract' };
+        var tess = function () { return psm(P.psm).then(function () { return lesen.apply(null, [r.leinwand].concat(args.slice(1))); }); };
+        // „Genau“: PaddleOCR liest die geputzte Seite; geht es nicht (Modell fehlt, zu langsam, Fehler), liest Tesseract wie bisher.
+        var gelesen = paddle ? paddle.lesen(r.leinwand, { frist: opt.paddleFrist }).then(function (e) { meldung.msLesen = paddle.letzte && paddle.letzte() ? paddle.letzte().ms : null; return e; }, function (err) {
+          meldung.leser = 'tesseract'; meldung.ersatz = String((err && err.message) || err); return tess(); }) : tess();
+        return gelesen.then(function (erg) {
+          if (opt.melde) { try { opt.melde(meldung); } catch (_) {} }
+          return erg;
+        }).then(function (erg) {
           freigeben(r.leinwand, quelle); // Seite für Seite: geputztes Bild sofort weg
           if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
           return erg;
@@ -288,7 +309,8 @@
     var neu = function () {
       var ohne = false;
       try { ohne = !!(opt.auslassen && opt.auslassen()); } catch (_) {}
-      return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) { return ohne ? w : umhuellen(w, opt); });
+      var eigen = {}; for (var k in opt) eigen[k] = opt[k]; eigen.sprachen = arguments[0];
+      return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) { return ohne ? w : umhuellen(w, eigen); });
     };
     try { T.createWorker = neu; } catch (_) { return T; }
     try { Object.defineProperty(T, '__seitePutzen', { value: FASSUNG }); } catch (_) {}

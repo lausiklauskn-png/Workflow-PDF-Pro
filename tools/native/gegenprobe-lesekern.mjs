@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const K = 'native/lesekern/seite-putzen.js';
+const K = 'native/lesekern/seite-putzen.js', PL = 'native/lesekern/paddle-leser.js', NA = 'native/native-lesekern.js';
 const faelle = [
   ['Kontrolle (ohne Fehler)', K, "'use strict';", "'use strict';"],
   ['Putzen wirkt nicht (Seite geht ungeputzt durch)', K, 'return lesen.apply(null, [r.leinwand].concat(args.slice(1)));', 'return lesen.apply(null, args);'],
@@ -27,6 +27,15 @@ const faelle = [
   ['Rechnung nicht im Worker (Oberfläche hängt)', K, 'var a = arbeiterHolen(opt.arbeiterUrl || eigeneUrl);', 'var a = null;'],
   ['Prüfkern wird mitgeputzt', 'native/native-lesekern.js', 'var j = vomPruefkern();', 'var j = false;'],
   ['Anschluss fehlt in der Seite', 'tools/native/prepare-web.mjs', "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,", "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',"],
+  ['PaddleOCR wird nie benutzt', K, "if (!api || typeof api.lesen !== 'function') return null;", 'return null;'],
+  ['Kein Ersatz, wenn PaddleOCR scheitert', K, "meldung.leser = 'tesseract'; meldung.ersatz = String((err && err.message) || err); return tess();", 'throw err;'],
+  ['Kyrillisch geht an PaddleOCR', K, 'return lateinisch(opt.sprachen) ? api : null;', 'return api;'],
+  ['PaddleOCR: Zeilen ohne Vergrößerung (unclip)', PL, 'unclip: 1.6,', 'unclip: 0.1,'],
+  ['PaddleOCR: Lesereihenfolge falsch (keine Reihen)', PL, "reihen.sort(function (a, b) { return a.cy - b.cy; });", "reihen.reverse();"],
+  ['„Genau“ nie ab Werk', NA, "var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'schnell';"],
+  ['„Genau“ auch ohne Isolation ab Werk', NA, "var VORGABE = self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) >= 2 ? 'genau' : 'schnell';", "var VORGABE = 'genau';"],
+  ['Wahl fehlt in den Einstellungen', NA, 'nach.after(kasten.element);', ''],
+  ['Lizenzhinweis fehlt', NA, "PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT)", "PaddleOCR-Modelle, ONNX Runtime Web"],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;
@@ -44,7 +53,7 @@ for (const [titel, datei, alt, neu] of faelle) {
     writeFileSync(join(tmp, datei), geaendert);
     let rot = false, grund = '';
     try {
-      if (datei === K && !titel.startsWith('Pin')) execFileSync('node', [join(tmp, 'tools/native/lesekern-pins.mjs'), '--schreiben'], { stdio: 'pipe', cwd: tmp });
+      if (datei.startsWith('native/lesekern/') && !titel.startsWith('Pin')) execFileSync('node', [join(tmp, 'tools/native/lesekern-pins.mjs'), '--schreiben'], { stdio: 'pipe', cwd: tmp });
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
       execFileSync('node', ['--test', join(tmp, 'tools/native/test-lesekern.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
     } catch (e) { rot = true; grund = (String(e.stdout || '') + String(e.stderr || '')).split('\n').find(z => /error:|Error:/.test(z))?.trim().slice(0, 140) || ''; }

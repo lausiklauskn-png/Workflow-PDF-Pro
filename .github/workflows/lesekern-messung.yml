@@ -1,0 +1,71 @@
+name: Lesekern-Messung im Android-Emulator
+# „Seiten putzen“ + „Schnell“ (Tesseract) / „Genau“ (PaddleOCR) in der echten App-WebView, 100 erfundene Seiten je Leser
+# (Klaus 09.12.2026 über die Hauptsitzung: „Erst MESSEN, dann Standard“). Nur Messung, kein Bau zum Veröffentlichen.
+on:
+  workflow_dispatch:
+    inputs:
+      seiten:
+        description: Seiten je Leser
+        default: '100'
+  pull_request:
+    paths:
+      - 'native/lesekern/**'
+      - 'native/native-lesekern.js'
+      - 'android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeLesekernTest.java'
+      - '.github/workflows/lesekern-messung.yml'
+permissions:
+  contents: read
+concurrency:
+  group: lesekern-messung-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync:android
+      - name: Testbau vorbereiten
+        working-directory: android
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleDebug assembleDebugAndroidTest
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Messen (API 35)
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.familyprojekt.workflowpdf.pro.NativeLesekernTest -Pandroid.testInstrumentationRunnerArguments.lesekernSeiten=${{ github.event.inputs.seiten || '100' }}; s=$?; mkdir -p ../work/lesekern; adb exec-out run-as de.familyprojekt.workflowpdf.pro.debug cat files/lesekern-messung.json > ../work/lesekern/emulator-api35.json; adb shell getprop ro.product.cpu.abi > ../work/lesekern/abi.txt; adb shell cat /proc/meminfo | head -3 >> ../work/lesekern/abi.txt; exit $s
+      - name: Ergebnis zeigen
+        if: always()
+        run: |
+          test -s work/lesekern/emulator-api35.json && echo "::notice title=Lesekern Emulator API 35::$(tr -d '\n' < work/lesekern/emulator-api35.json | head -c 3500)"
+          cat work/lesekern/emulator-api35.json || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lesekern-messung-${{ github.run_attempt }}
+          path: |
+            work/lesekern/
+            android/app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
