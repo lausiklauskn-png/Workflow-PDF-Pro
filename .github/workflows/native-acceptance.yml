@@ -37,7 +37,8 @@ jobs:
           retention-days: 7
   source-and-product:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Lief 23,5–24,5 min bei 25 min Grenze; mit neuen Proben (1.0.25) darüber und wurde abgebrochen (09.12.2026, Lauf 48292864334).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
