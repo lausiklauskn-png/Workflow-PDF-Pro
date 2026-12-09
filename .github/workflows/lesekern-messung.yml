@@ -54,7 +54,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
-            cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.familyprojekt.workflowpdf.pro.NativeLesekernTest -Pandroid.testInstrumentationRunnerArguments.lesekernSeiten=${{ github.event.inputs.seiten || '100' }}; s=$?; mkdir -p ../work/lesekern; adb exec-out run-as de.familyprojekt.workflowpdf.pro.debug cat files/lesekern-messung.json > ../work/lesekern/emulator-api35.json; adb shell getprop ro.product.cpu.abi > ../work/lesekern/abi.txt; adb shell cat /proc/meminfo | head -3 >> ../work/lesekern/abi.txt; exit $s
+            cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.familyprojekt.workflowpdf.pro.NativeLesekernTest -Pandroid.testInstrumentationRunnerArguments.lesekernSeiten=${{ github.event.inputs.seiten || '100' }}; s=$?; mkdir -p ../work/lesekern; adb logcat -d -s WFPLesekern:I > ../work/lesekern/logcat.txt; sed -n 's/^.*WFPLesekern: //p' ../work/lesekern/logcat.txt | tail -1 > ../work/lesekern/emulator-api35.json; adb shell getprop ro.product.cpu.abi > ../work/lesekern/abi.txt; adb shell cat /proc/meminfo | head -3 >> ../work/lesekern/abi.txt; exit $s
       - name: Ergebnis zeigen
         if: always()
         run: |
