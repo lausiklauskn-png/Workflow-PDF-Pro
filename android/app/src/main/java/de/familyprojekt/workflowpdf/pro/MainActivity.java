@@ -45,12 +45,12 @@ public class MainActivity extends BridgeActivity {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
                 android.net.Uri u = request.getUrl(); String p = u.getPath();
                 if (ablage != null && "localhost".equals(u.getHost()) && p != null && p.startsWith(ModellAblagePlugin.PFAD)) return ablage.shouldInterceptRequest(bridge.getWebView(), request);
-                return bridge.getLocalServer().shouldInterceptRequest(request);
+                return isoliert(request, bridge.getLocalServer().shouldInterceptRequest(request));
             }
         });
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return ablage != null ? ablage.shouldInterceptRequest(view, request) : super.shouldInterceptRequest(view, request);
+                return isoliert(request, ablage != null ? ablage.shouldInterceptRequest(view, request) : super.shouldInterceptRequest(view, request));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 android.net.Uri uri = request.getUrl();
@@ -74,6 +74,14 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+    /** Eigene HTML-Seiten (auch im Rahmen, z. B. native/pro-verbund.html) tragen dieselben COOP/COEP-Kopfzeilen wie die Hauptseite,
+     *  sonst blockiert die WebView den Rahmen (ERR_BLOCKED_BY_RESPONSE, Klaus' Gerätetest 1.0.23). Siehe {@link Isolation}. */
+    private static android.webkit.WebResourceResponse isoliert(WebResourceRequest request, android.webkit.WebResourceResponse w) {
+        if (w == null) return null;
+        android.net.Uri u = request.getUrl();
+        if (Isolation.eigeneSeite(u.getHost(), u.getPath(), w.getMimeType())) w.setResponseHeaders(Isolation.mitKopf(w.getResponseHeaders()));
+        return w;
     }
     @Override protected void load(){
         android.content.pm.PackageInfo provider=android.webkit.WebView.getCurrentWebViewPackage();

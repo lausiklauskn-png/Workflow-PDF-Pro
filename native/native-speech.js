@@ -8,7 +8,7 @@
     start(){
       if(this.id)throw new DOMException('Already started','InvalidStateError');
       const id=this.id=crypto.randomUUID();sessions.set(id,this);
-      Promise.resolve(api.start({id,language:this.lang})).catch(error=>{
+      Promise.resolve(api.start({id,language:this.lang,art:window.WFPSprachArt?.()||'google'})).catch(error=>{
         if(this.id!==id)return;
         this.onerror?.({error:error?.message||'audio-capture'});this.end();
       });

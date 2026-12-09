@@ -48,7 +48,9 @@ public final class ProSpeechPlugin extends Plugin {
         if(active!=null){call.reject("audio-capture");return;}
         if(!SpeechRecognizer.isRecognitionAvailable(getContext())){call.reject("service-not-allowed");return;}
         try{
-            active=id;recognizer=SpeechRecognizer.createSpeechRecognizer(getContext());
+            // Wahl „Android“ (Klaus 09.12.2026, wie in den anderen Pro-Apps): die Spracherkennung des Systems, wo möglich auf dem Gerät.
+            boolean android="android".equals(call.getString("art","google"));
+            active=id;recognizer=android?androidErkennung():SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(new RecognitionListener(){
                 private boolean current(){return Objects.equals(active,id);}
                 private void simple(String kind){if(current())event(id,kind,null,null,false);}
@@ -69,8 +71,14 @@ public final class ProSpeechPlugin extends Plugin {
             });
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,call.getString("language","de-DE")).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+            if(android)intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
             recognizer.startListening(intent);call.resolve(new JSObject().put("started",true));
         }catch(Exception failed){finish(id);call.reject("audio-capture");}
+    }
+    /** Ab Android 12 die Erkennung auf dem Gerät, wenn das System sie hat; sonst der Standarddienst mit „offline bevorzugen“. */
+    private SpeechRecognizer androidErkennung(){
+        if(android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()))return SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+        return SpeechRecognizer.createSpeechRecognizer(getContext());
     }
     static String error(int code){
         switch(code){
