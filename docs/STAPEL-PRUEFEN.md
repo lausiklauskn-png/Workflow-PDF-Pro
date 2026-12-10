@@ -1,0 +1,62 @@
+# Stapel prüfen (Workflow PDF Pro 1.0.27)
+
+Ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt, eingeordnet und erst nach Bestätigung abgelegt.
+Vorbild und Quelle der Regeln: Familienakte, Werkzeug „Stapel prüfen“ (Bausitzung L, `lib/stapel-kern/`).
+Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
+
+## Ablauf (Reihenfolge verbindlich, Klaus)
+
+1. **PDF herein** – Knopf „Stapel prüfen“ in der Bibliothek (PDF wählen, Ordner wählen, mehrseitiges Dokument der Bibliothek),
+   **von selbst** nach „Übernehmen“ aus dem Eingang-WorkflowPDF und nach dem Pro-Scanner (nur mehrseitige PDFs).
+   Keine Aufsicht über Ordner.
+2. **Seiten putzen → Texterkennung** – über den Lesekern (`native/lesekern/`, hier nur benutzt): „Genau“ (PaddleOCR) oder
+   „Schnell“ (Tesseract) nach der Wahl in den Einstellungen. Seiten mit Textebene werden nicht erkannt, nur gelesen.
+3. **Stapel trennen** – Trennblatt (QR „FA-TRENNBLATT-1“) = sicherer Schnitt; ohne Blatt Vorschlag aus dem Briefanfang
+   (Kern der Familienakte). Weglass-Vorschläge: Trennblatt, leer, fast leer, doppelt eingezogen; Beilage/Werbung nur Hinweis.
+4. **Vorschläge je Brief** – Titel (Betreff), Ordner der Bibliothek (Absender/Thema passt zu einem Ordner, sonst Thema als neuer
+   Ordner), Briefdatum und Absender (Briefkopf-Leser des Kerns, `WFP.Briefkopf`), Termine (Datum in einer Zeile mit „bis zum“,
+   „spätestens“, „Frist“, „Einspruch“ …).
+5. Schritte 2–4 laufen **im Hintergrund**, Seite für Seite, mit Leiste über den Karten („Seite 37 von 120, Datei 4 von 31“,
+   „Abbrechen“). Android: Hintergrunddienst mit Mitteilung (`ProHintergrund`), läuft bei Bildschirm aus weiter.
+   Am Ende: „n Briefe bereit zum Prüfen“ mit Knopf „Prüfen“. Ein automatisch gelesener Einzelbrief wird still verworfen.
+6. **Prüfen** (der Mensch) – 1 Trennen: Scrollband mit Trennlinien (durchgezogen = sicher oder von Hand, gestrichelt = Vorschlag,
+   Grund hinter dem Titel), Tipp in den Spalt setzt/entfernt den Schnitt, „nächste unsichere“, Mülleimer je Seite mit „Rückgängig“;
+   unsichere Wörter gelb, Tipp → „Ändern“ / „Stimmt“ / „×“, Zähler mit „nächstes“ und „Alle als richtig“.
+   2 Einordnen: je Brief Titel, Ordner, Datum, Absender, Termine; „Stimmt“, „Alle bestätigen“, „nur unsichere“.
+   3 Ablegen: erst wenn **alle** Briefe bestätigt sind (Knopf vorher gesperrt, die Schnittstelle weigert sich ebenso).
+7. **Ablegen** – je Brief ein PDF aus den Originalseiten (Original unverändert) in den gewählten Ordner der Bibliothek, mit
+   Briefkopf (von Hand bestätigt), Terminen am Dokument (`d.termine`, Workflow PDF Pro hat keinen Kalender) und dem gelesenen Text
+   (auch Korrekturen) als Seitentext für die Suche. War der Stapel ein Dokument der Bibliothek, bleibt es unverändert und wandert in
+   den Ordner „Stapel – Originale“. **„Zurückholen“** entfernt die Briefe wieder und holt das Original an seinen Platz.
+8. **Lesbare Kopie** (ab Werk aus, „nicht verschlüsselt“ hinter ⓘ): je Brief `JJJJ-MM-TT_Absender_Titel.pdf` mit Titel, Verfasser,
+   Betreff, Stichwörtern und unsichtbarer Textschicht (durchsuchbar). Mit Ordnerwahl (Windows, Chromium) in den gewählten Ordner,
+   gleicher Name → `_2`; ohne Ordnerwahl (Android-WebView kennt sie nicht) als **eine ZIP-Datei** über den normalen Speichern-Dialog.
+
+## Dateien
+
+- `native/native-stapel.mjs` (+ `native/native-stapel.css`) – Werkzeug, Zwischenspeicher IndexedDB `WPPStapel1`
+  (Aufträge, Bytes, jede gelesene Seite → Fortsetzen nach Abbruch oder Neustart).
+- `native/stapel-kern/` – `erkennung.mjs`, `lesbar.mjs`: aus der Familienakte übersetzt (nur Typen entfernt, Werkzeug
+  `node:module stripTypeScriptTypes`), Quellen byte-gleich unter `quelle/`, Pin `HERKUNFT.json` (Quell-SHA, Ergebnis-SHA, Commit).
+  Nie von Hand ändern: `node tools/native/stapel-kern-nachziehen.mjs --quelle ../Meine-Familienakte --commit <sha> --zweig <name>`.
+  `prepare-web` bricht bei Abweichung ab. `index.ts` der Akte hängt an Akte-Bausteinen und war nur Vorlage.
+- `native/trennblatt.pdf` – Trennblatt (für Familienakte und Workflow PDF Pro), `tools/native/trennblatt-erzeugen.mjs [--pruefen]`.
+- `native/native-tresorordner.js` meldet nach „Übernehmen“ die Kennungen (`wpp:eingang-uebernommen`).
+- Kern `upstream/workflow-pdf` 1.2.1 (65c815d) byte-gleich; sein eigenes „Stapel prüfen“ (`assets/stapel.js`) und `assets/lesekern-anschluss.js` lädt die App nicht (Tags in `prepare-web` entfernt, Dateien bleiben). Angebunden über `__wfpdf.importDateien`, `WFP.DB`, `WFP.Briefkopf`, `WFP.Scanner`.
+
+## Proben
+
+`npm run test:stapel` (CI-Job `stapel`): A1 Herkunft (Byte ändern → rot), A2 Trennblatt, B1 Trennblatt erkannt / fremder QR nicht,
+B2 3-Brief-Stapel mit echter Texterkennung, B3 Prüfen (abgewählter Schnitt, nichts ohne Bestätigung, Korrektur im Text, lesbare Kopie
+als ZIP, Zurückholen), B4 lesbare Kopie in Ordner (`_2`, aus = keine Datei), B5 automatisch nach Eingang und Scanner, Einzelbrief still,
+Original unverändert, Handy 390 px, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
+Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 26/26 gefangen.
+
+## Grenzen (benannt)
+
+- Nicht am Gerät gemessen (Tab S6, Windows-PC). Masse in der Probe mit digitalen PDFs (Textebene); die echte Texterkennung prüft B2.
+- Proben-Briefe sind sauber gesetzt; echte Post trifft ohne Trennblatt seltener – darum nur Vorschlag.
+- Seiten drehen und Wortsuche im Scrollband (PDF-Leser der Akte) sind nicht übernommen.
+- Lesbare Kopie auf Android nur als ZIP (keine Ordnerwahl in der WebView ohne neue Java-Methode).
+- Termine stehen am Dokument und in der Übersicht; kein Kalender in Workflow PDF Pro.
+- Texte Deutsch/Englisch; Russisch/Arabisch zeigen Englisch.

@@ -1,0 +1,56 @@
+/* „Stapel prüfen“ (native/native-stapel.mjs). Farben aus dem Kern (var(--…) mit Rückfall), Tippflächen ≥ 44 px. */
+.wpp-stapel-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 8px 12px; border-radius: 10px;
+  background: var(--karte, #fff7e6); border: 1px solid var(--rand, #e5c07b); font-size: 15px; }
+.wpp-stapel-leiste progress { flex: 1 1 120px; min-width: 100px; height: 10px; }
+.wpp-stapel-leiste .knopf { min-height: 44px; }
+.wpp-stapel-fehler { color: #b00020; }
+.wpp-stapel { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; background: var(--hg, #fff); color: var(--text, #111);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.wpp-stapel-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-bottom: 1px solid var(--rand, #ddd); }
+.wpp-stapel-kopf h2 { margin: 0; font-size: 18px; flex: 1 1 auto; overflow-wrap: anywhere; }
+.wpp-stapel-schritte { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.wpp-stapel-schritte li { padding: 4px 8px; border-radius: 999px; background: var(--grau, #eee); }
+.wpp-stapel-schritte li[aria-current] { background: #c62828; color: #fff; }
+.wpp-stapel-rumpf { overflow: auto; padding: 12px; flex: 1 1 auto; }
+.wpp-stapel-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.wpp-stapel .knopf { min-height: 44px; }
+.wpp-stapel-i { min-width: 44px; min-height: 44px; }
+.wpp-stapel-liste { list-style: none; padding: 0; margin: 6px 0 12px; }
+.wpp-stapel-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--rand, #eee); }
+.wpp-stapel-liste li span { overflow-wrap: anywhere; }
+.wpp-stapel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; font-size: 15px; border-bottom: 1px solid var(--rand, #eee); }
+.wpp-band { flex: 1 1 auto; overflow: auto; padding: 8px 12px 24px; }
+.wpp-seite { margin: 0 auto; max-width: min(900px, 100%); width: 52%; min-width: 280px; }
+@media (max-width: 700px) { .wpp-seite { width: 100%; min-width: 0; } }
+.wpp-seite-bild { position: relative; width: 100%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.wpp-seite-bild img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.wpp-seite.weg .wpp-seite-bild { opacity: .35; filter: grayscale(1); }
+.wpp-seite figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; padding: 4px 0; }
+.wpp-weg-grund { color: #8a5a00; }
+.wpp-spalt { display: flex; align-items: center; gap: 8px; width: min(900px, 100%); margin: 0 auto; min-height: 44px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; color: inherit; font: inherit; }
+.wpp-spalt-linie { flex: 1 1 auto; border-top: 2px dotted rgba(0,0,0,.18); }
+.wpp-spalt.sicher .wpp-spalt-linie { border-top: 4px solid #c62828; }
+.wpp-spalt.vorschlag .wpp-spalt-linie { border-top: 4px dashed #e0a000; }
+.wpp-spalt-text { font-size: 13px; white-space: nowrap; }
+.wpp-spalt:focus-visible { outline: 3px solid #1565c0; }
+.wpp-wort { position: absolute; padding: 0; border: 0; background: rgba(255, 214, 0, .45); outline: 1px solid rgba(200, 150, 0, .9); cursor: pointer; min-width: 8px; min-height: 8px; }
+.wpp-stapel-wort { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(480px, calc(100% - 32px)); z-index: 2001;
+  background: var(--hg, #fff); border: 1px solid var(--rand, #bbb); border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,.3); padding: 12px; }
+.wpp-stapel-wort input { width: 100%; min-height: 44px; font-size: 17px; box-sizing: border-box; margin: 6px 0; }
+.wpp-briefe { flex: 1 1 auto; overflow: auto; padding: 8px 12px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-content: start; }
+.wpp-brief { display: flex; gap: 10px; padding: 10px; border: 2px solid var(--rand, #ddd); border-radius: 10px; }
+.wpp-brief.ok { border-color: #2e7d32; }
+.wpp-brief > img { width: 90px; height: auto; align-self: flex-start; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.wpp-brief-felder { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wpp-brief-felder label { display: flex; flex-direction: column; font-size: 13px; gap: 2px; }
+.wpp-brief-felder input[type=text], .wpp-brief-felder input[type=date], .wpp-brief-felder select { min-height: 40px; font-size: 16px; width: 100%; box-sizing: border-box; }
+.wpp-brief-nr { margin: 0; font-weight: 600; }
+.wpp-termine { border: 1px solid var(--rand, #ddd); border-radius: 8px; padding: 4px 8px; }
+.wpp-termin { flex-direction: row !important; align-items: baseline; gap: 6px !important; font-size: 14px !important; }
+.wpp-stapel-fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rand, #ddd); }
+.wpp-stapel-fuss [data-ablegen] { margin-left: auto; }
+.wpp-stapel-fuss [data-ablegen][disabled] { opacity: .55; }
+@media (max-width: 480px) { .wpp-brief { flex-direction: column; } .wpp-brief > img { width: 70px; } .wpp-stapel-fuss [data-ablegen] { margin-left: 0; width: 100%; } }
+/* Knopf in der Bibliothek: Listenkopf bleibt kompakt (Klaus 09.12.2026) – breit eine fünfte Spalte, sonst eine schmale Zeile */
+@media (min-width: 1200px) { .import-leiste:has(> #btnStapel) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1199px) { #btnStapel { grid-column: 1 / -1; padding: 4px 14px; min-height: 44px; } #btnStapel .gk-ico { font-size: 1.2rem; } #btnStapel .gk-t br, #btnStapel small { display: none; } }

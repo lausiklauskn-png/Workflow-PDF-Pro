@@ -83,7 +83,9 @@
   async function uebernehmen(neue,stand){
     const store=window.WFPProTransferStore,C=window.WFPProContract,z=await api.tresorZustand({location:location()});
     if(!z.offen||!C.entry(z.kennung))throw Error('TRESOR_GESPERRT');
-    return store.run(async ctx=>{
+    // „Stapel prüfen“ (native-stapel.mjs) liest danach mehrseitige PDFs von selbst im Hintergrund – nur nach diesem Tipp, keine Aufsicht über Ordner
+    const ids=[];
+    const n=await store.run(async ctx=>{
       for(let i=0;i<neue.length;i++){
         const e=neue[i];
         if(!C.entry(e.id)||!C.APPS.includes(e.schreiber)||!Number.isSafeInteger(e.groesse)||e.groesse<=0||e.groesse>C.MAX||!/^[a-f0-9]{64}$/.test(e.sha256||''))throw Error('PRO_CONTRACT_INVALID');
@@ -95,12 +97,14 @@
           for(;;){const r=await api.tresorEingangTeil({ticket:o.ticket}),part=b64(r.data||'');size+=part.length;
             if(size>e.groesse||!r.fertig&&!part.length)throw Error('PRO_BYTES_CHANGED');teile.push(part);if(r.fertig)break;}
           const file=new File(teile,e.name,{type:e.art});
-          await WFPDurableImport.take(file,{kind:'pro',vaultId:z.kennung,source:e.schreiber,transfer:'legacy-'+e.id},{sha256:e.sha256,size:e.groesse},ctx);
+          const r=await WFPDurableImport.take(file,{kind:'pro',vaultId:z.kennung,source:e.schreiber,transfer:'legacy-'+e.id},{sha256:e.sha256,size:e.groesse},ctx);if(r?.id)ids.push(r.id);
           const ack=await api.tresorEingangMarkieren({id:e.id,vaultId:z.kennung,sha256:e.sha256});if(ack?.markiert!==true)throw Error('PRO_RECEIPT_UNCONFIRMED');
         }finally{if(api.tresorEingangAbbrechen)await api.tresorEingangAbbrechen({ticket:o.ticket}).catch(()=>{});}
       }
       return neue.length;
     });
+    document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen',{detail:{ids}}));
+    return n;
   }
   const groesse=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round((n||0)/1024))+' KB';
   const datum=ms=>ms?new Date(ms).toLocaleDateString(document.documentElement.lang||'de'):'';

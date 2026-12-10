@@ -1,6 +1,6 @@
 {
   "name": "workflow-pdf-pro",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "private": true,
   "type": "module",
   "description": "Workflow PDF Pro — lokal gebündelter unveränderter Workflow-PDF-Kern mit nativen Geräteadaptern",
@@ -12,6 +12,7 @@
     "build:android": "npm run sync:android && cd android && ./gradlew --no-daemon --max-workers=2 assembleRelease",
     "test:native-web": "npm run build:web && node tools/native/update-nachziehen.mjs && node tools/native/sprachkern-nachziehen.mjs --pruefen && node --test --test-concurrency=1 tools/native/test-web-bundle.mjs tools/native/test-file-adapter.mjs tools/native/test-folder-import.mjs tools/native/test-incoming.mjs tools/native/test-pro-verbund.mjs tools/native/test-vault-product.mjs tools/native/test-tresorordner.mjs tools/native/test-ohne-web.mjs tools/native/test-sicherung.mjs tools/native/test-hintergrund.mjs tools/native/test-hintergrund-dienst.mjs tools/native/test-scan-direkt.mjs tools/native/test-bedienung-pin.mjs tools/native/test-pro-bedienung.mjs tools/native/test-ueberall.mjs tools/native/test-native-chrome.mjs tools/native/test-native-speech.mjs tools/native/test-native-translate.mjs tools/native/test-verbund-karte.mjs tools/native/test-sprache.mjs tools/native/test-arbeitsplatz.mjs tools/native/test-listenkopf.mjs",
     "test:native-gegenproben": "npm run build:web && node tools/native/test-netz.mjs && node tools/native/gegenprobe-incoming.mjs && node tools/native/gegenprobe-pro-verbund.mjs && node tools/native/test-run-connected.mjs && ! node tools/native/test-run-connected.mjs --gegenprobe",
+    "test:stapel": "npm run build:web && node tools/native/stapel-kern-nachziehen.mjs && node tools/native/trennblatt-erzeugen.mjs --pruefen && node --test tools/native/test-stapel.mjs",
     "test:lesekern": "npm run build:web && node tools/native/lesekern-pins.mjs && node --test tools/native/test-lesekern.mjs",
     "update:pdf": "node tools/onboarding/update.mjs"
   },

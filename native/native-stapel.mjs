@@ -1,0 +1,671 @@
+/* „Stapel prüfen“ in Workflow PDF Pro (Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026; Vorbild: Familienakte,
+ * Bausitzung L, Werkzeug „Stapel prüfen“). Ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt.
+ *
+ * Reihenfolge (Klaus, verbindlich): PDF herein → Seiten putzen → Texterkennung (PaddleOCR „Genau“, sonst Tesseract „Schnell“;
+ * beides über den Lesekern native/lesekern/, hier nur benutzt) → Stapel trennen → Vorschläge (Ordner, Titel, Datum, Absender,
+ * Termine). Bis hierhin AUTOMATISCH im Hintergrund, Seite für Seite, Fortschritt sichtbar, die App bleibt bedienbar; am Ende
+ * „n Briefe bereit zum Prüfen“. ERST DANN bestätigt der Mensch → ablegen (Ordner der Bibliothek). Nichts wird ohne Bestätigung
+ * abgelegt. Start per Tipp, nach „Übernehmen“ aus dem Eingang-WorkflowPDF und nach dem Pro-Scanner – keine Aufsicht über Ordner.
+ *
+ * Kern (Regeln des Trennens, Trennblatt-QR „FA-TRENNBLATT-1“, Weglassen, unsichere Wörter, lesbare Kopie) kommt byte-genau
+ * übersetzt aus der Familienakte: native/stapel-kern/*.mjs, Pin native/stapel-kern/HERKUNFT.json – hier nie ändern.
+ * Der Kern von Workflow PDF (upstream/) bleibt byte-gleich; angeschlossen wird nur über window.__wfpdf und WFP.*.
+ */
+import { trennblattImBild, leerSeite, dunkelAnteil, seitenAbdruck, istTrennblattText, schnitteVorschlagen, wegVorschlagen, teileAusSchnitten, wortKorrigieren, unsichereZahl } from './stapel-kern/erkennung.mjs';
+import { lesbarName, nameSaeubern, eindeutigerName, lesbareKopie } from './stapel-kern/lesbar.mjs';
+
+const FASSUNG = 1;
+const QR_BREITE = 1000, OCR_BREITE = 1800, BILD_BREITE = 150;
+const ORIGINALE = 'Stapel – Originale';
+const W = () => window.__wfpdf;
+const DB = () => window.WFP && window.WFP.DB;
+const spr = () => String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
+const L = (de, en) => spr() === 'de' ? de : en;
+const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r2 = z => Math.round(z * 100) / 100;
+const tagText = iso => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '';
+const neueId = () => 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+/* ---------- Zwischenspeicher (IndexedDB „WPPStapel1“): Aufträge, Bytes, jede gelesene Seite (Fortsetzen) ---------- */
+let _db = null;
+function speicher() {
+  if (_db) return _db;
+  _db = new Promise((ok, nein) => {
+    const r = indexedDB.open('WPPStapel1', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('auftraege', { keyPath: 'id' }); d.createObjectStore('dateien', { keyPath: 'id' }); d.createObjectStore('seiten', { keyPath: 'k' }); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error);
+  });
+  return _db;
+}
+async function tx(store, art, tun) {
+  const d = await speicher();
+  return new Promise((ok, nein) => { const t = d.transaction(store, art); const st = t.objectStore(store); let erg; const r = tun(st); if (r) r.onsuccess = () => { erg = r.result; }; t.oncomplete = () => ok(erg); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error || new Error('abgebrochen')); });
+}
+const S1 = {
+  alle: () => tx('auftraege', 'readonly', st => st.getAll()).then(l => (l || []).sort((a, b) => a.angelegt.localeCompare(b.angelegt))),
+  get: id => tx('auftraege', 'readonly', st => st.get(id)),
+  put: a => tx('auftraege', 'readwrite', st => st.put(a)),
+  datei: id => tx('dateien', 'readonly', st => st.get(id)).then(r => r ? r.bytes : null),
+  dateiPut: (id, bytes) => tx('dateien', 'readwrite', st => st.put({ id, bytes })),
+  seiten: id => tx('seiten', 'readonly', st => st.getAll(IDBKeyRange.bound(id + ':', id + ':￿'))).then(l => { const a = []; for (const r of l || []) a[r.i] = r.seite; return a; }),
+  seitePut: (id, i, seite) => tx('seiten', 'readwrite', st => st.put({ k: id + ':' + String(i).padStart(5, '0'), id, i, seite })),
+  vergessen: id => tx('seiten', 'readwrite', st => st.delete(IDBKeyRange.bound(id + ':', id + ':￿'))).then(() => tx('dateien', 'readwrite', st => st.delete(id))),
+};
+
+/* ---------- Texterkennung: dieselbe Arbeitskraft wie der Kern (vendor/tesseract), vom Lesekern geputzt und ggf. PaddleOCR ---------- */
+let _tess = null;
+const abs = p => new URL(p, location.href).href;
+async function arbeitskraft() {
+  if (_tess) return _tess;
+  _tess = (async () => {
+    if (!window.Tesseract) await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = () => nein(new Error('Texterkennung lädt nicht')); document.head.appendChild(s); });
+    return window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
+  })();
+  _tess.catch(() => { _tess = null; });
+  return _tess;
+}
+async function arbeitskraftFrei() { const t = _tess; _tess = null; if (t) { try { (await t).terminate(); } catch (_) {} } }
+/** Zeilen der Erkennung mit Lage in % und unsicheren Wörtern (Wortebene des Lesekerns: sicher < Schwelle des Lesers). */
+export function zeilenAus(data, B, H) {
+  const schwelle = typeof data.unsicherSchwelle === 'number' ? data.unsicherSchwelle : 0.63, aus = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
+    const woerter = (l.words || []).filter(w => String(w.text || '').trim());
+    if (!woerter.length || !l.bbox) continue;
+    let text = ''; const unsicher = [];
+    woerter.forEach((w, i) => { if (i) text += ' '; const s = text.length, t = String(w.text).trim(); text += t; if ((w.confidence || 0) / 100 < schwelle && /[\p{L}\p{N}]/u.test(t)) unsicher.push({ s, l: t.length }); });
+    const z = { text, y: r2(l.bbox.y0 / H * 100), x: r2(l.bbox.x0 / B * 100), w: r2((l.bbox.x1 - l.bbox.x0) / B * 100), h: r2((l.bbox.y1 - l.bbox.y0) / H * 100) };
+    if (unsicher.length) z.unsicher = unsicher;
+    aus.push(z);
+  }
+  return aus.sort((a, b) => a.y - b.y);
+}
+async function ocr(c) {
+  if (typeof window.__wppStapelOcr === 'function') return window.__wppStapelOcr(c); // nur Proben: gestellte Erkennung (Masse-Mechanik)
+  const w = await arbeitskraft();
+  const r = await w.recognize(c, {}, { blocks: true, text: false });
+  return zeilenAus(r.data, c.width, c.height);
+}
+
+/* ---------- Lesen: EINMAL Seite für Seite (Vorlage: stapelAnalysieren der Familienakte, lib/stapel-kern/index.ts) ---------- */
+export class Abgebrochen extends Error { constructor(seite) { super('Lesen angehalten'); this.name = 'Abgebrochen'; this.seite = seite; } }
+async function zeichnen(seite, breite) {
+  const v1 = seite.getViewport({ scale: 1 }), vp = seite.getViewport({ scale: breite / v1.width });
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await seite.render({ canvasContext: x, viewport: vp }).promise;
+  return c;
+}
+function grau(c) {
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+  return g;
+}
+function bildchen(c) {
+  const k = document.createElement('canvas'); k.width = BILD_BREITE; k.height = Math.round(c.height * BILD_BREITE / c.width);
+  k.getContext('2d').drawImage(c, 0, 0, k.width, k.height); const url = k.toDataURL('image/jpeg', 0.7); k.width = k.height = 0; return url;
+}
+async function textZeilen(seite) {
+  const t = await seite.getTextContent(), v = seite.getViewport({ scale: 1 }), hoch = v.height, breit = v.width, reihen = new Map();
+  for (const it of t.items) {
+    const s = String(it.str || '').trim(); if (!s || !it.transform) continue;
+    const gr = Math.abs(it.transform[3]) || 10, y = Math.round((1 - (it.transform[5] + gr * 0.8) / hoch) * 200) / 2;
+    const x0 = it.transform[4], x1 = x0 + (it.width ?? s.length * gr * 0.5), r = reihen.get(y);
+    if (r) { r.teile.push(s); r.x0 = Math.min(r.x0, x0); r.x1 = Math.max(r.x1, x1); r.gr = Math.max(r.gr, gr); } else reihen.set(y, { teile: [s], x0, x1, gr });
+  }
+  return [...reihen.entries()].sort((a, b) => a[0] - b[0]).map(([y, r]) => ({ text: r.teile.join(' '), y, x: r2(r.x0 / breit * 100), w: r2((r.x1 - r.x0) / breit * 100), h: r2(r.gr * 1.15 / hoch * 100) }));
+}
+/** w: { abbrechen(), vorher[], seiteFertig(i, seite), fortschritt(i, n, briefe) } */
+export async function lesen(bytes, w = {}) {
+  const pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  try {
+    const n = pdf.numPages, seiten = [];
+    for (let i = 1; i <= n; i++) {
+      if (w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);
+      const alt = w.vorher && w.vorher[i - 1];
+      if (alt) { seiten.push(alt); continue; }
+      const bisher = seiten.length ? schnitteVorschlagen(seiten) : null;
+      if (w.fortschritt) w.fortschritt(i, n, bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg).length : 0);
+      const s = await pdf.getPage(i), c = await zeichnen(s, QR_BREITE), g = grau(c), qr = trennblattImBild(g, c.width, c.height);
+      const seite = { bild: bildchen(c), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: null, qr: qr.treffer, dunkel: dunkelAnteil(g, c.width, c.height), abdruck: seitenAbdruck(g, c.width, c.height), b: c.width, hh: c.height };
+      c.width = c.height = 0;
+      const text = await textZeilen(s).catch(() => []);
+      if (text.map(z => z.text).join(' ').length > 40) seite.zeilen = text;
+      else if (!seite.leer && !seite.trennblatt) {
+        if (w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);
+        const gross = await zeichnen(s, OCR_BREITE);
+        try { seite.zeilen = await ocr(gross); seite.ocr = true; } catch (_) { seite.zeilen = text.length ? text : null; }
+        gross.width = gross.height = 0;
+        if (seite.zeilen && istTrennblattText(seite.zeilen.map(z => z.text).join(' '))) seite.trennblatt = true;
+      } else if (text.length) seite.zeilen = text;
+      try { s.cleanup(); } catch (_) {}
+      seiten.push(seite);
+      if (w.seiteFertig) await w.seiteFertig(i - 1, seite);
+    }
+    return seiten;
+  } finally { try { await pdf.destroy(); } catch (_) {} }
+}
+/** Vorschlag aus den gelesenen Seiten (Kern der Familienakte). */
+export function auswerten(seiten) {
+  const v = schnitteVorschlagen(seiten), wv = wegVorschlagen(seiten, v);
+  return { schnitte: Object.fromEntries([...v.schnitte.entries()].map(([i, art]) => [i, { art, grund: v.gruende.get(i) || [] }])), weg: Object.fromEntries(wv.weg), beilage: wv.beilage, mitTrennblatt: v.mitTrennblatt };
+}
+export const teileVon = (n, wahl) => teileAusSchnitten(n, Object.keys(wahl.schnitte).map(Number), Object.keys(wahl.weg).map(Number));
+
+/* ---------- Vorschläge je Brief: Briefkopf des Kerns (WFP.Briefkopf), Ordner der Bibliothek, Termine ---------- */
+const TERMIN_WORT = /\b(bis\s+(zum|spätestens)|spätestens|frist|fällig|termin|zahlbar|zahlung|einreichen|widerspruch|vorlegen|erscheinen|vorstellen|sprechstunde|gültig bis|läuft .* ab|ablauf)/i;
+export function termineFinden(text, briefDatum) {
+  const BK = window.WFP && WFP.Briefkopf; if (!BK) return [];
+  const aus = [], gesehen = new Set();
+  for (const zeile of String(text || '').split(/\n/)) {
+    if (!TERMIN_WORT.test(zeile)) continue;
+    for (const d of BK.datenIn(zeile)) {
+      if (d.wert === briefDatum || gesehen.has(d.wert)) continue; gesehen.add(d.wert);
+      aus.push({ datum: d.wert, titel: zeile.trim().replace(/\s+/g, ' ').slice(0, 90), zitat: zeile.trim().slice(0, 160), an: true });
+    }
+  }
+  return aus.slice(0, 8);
+}
+function ordnerVorschlag(k) {
+  const S = W() && W().S; const ordner = (S && S.ordner || []).filter(o => o.bereich !== 'uebersetzung' && o.name !== ORIGINALE);
+  const falte = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const thema = k.thema && k.thema.wert, abs = k.absender && k.absender.wert;
+  for (const wert of [abs, thema]) { if (!wert) continue; const o = ordner.find(x => falte(x.name) === falte(wert) || falte(wert).includes(falte(x.name)) && falte(x.name).length >= 4); if (o) return o.name; }
+  return thema || '';
+}
+export function briefVorschlag(seiten, idx, k) {
+  const text = idx.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => z.text).join('\n')).filter(Boolean).join('\n\n');
+  const BK = window.WFP && WFP.Briefkopf; let kopf = {};
+  if (BK && text.trim()) { try { const z = idx.length > 2 ? [idx[0], idx[idx.length - 1]] : idx; kopf = BK.lesen(z.flatMap(i => (seiten[i] && seiten[i].zeilen || []).map(x => x.text))); } catch (_) { kopf = {}; } }
+  const datum = kopf.datum ? kopf.datum.wert : '', absender = kopf.absender ? kopf.absender.wert : '';
+  const titel = (kopf.betreff && kopf.betreff.wert) || (absender ? L('Brief von ', 'Letter from ') + absender : L('Brief ', 'Letter ') + k);
+  return { seiten: idx, titel: titel.slice(0, 120), ordner: ordnerVorschlag(kopf), datum, absender, termine: termineFinden(text, datum), kopf, bestaetigt: false };
+}
+
+/* ---------- Hintergrund: ein Lauf zur Zeit, Datei für Datei, Seite für Seite ---------- */
+const LAUF = { aktiv: null, stopp: false, stand: null, hg: null };
+const ereignis = (name, detail) => document.dispatchEvent(new CustomEvent('wpp:stapel-' + name, { detail }));
+/** dateien: [{ name, bytes, docId? }]; automatisch = aus Eingang/Scanner (ein einzelner Brief ohne Weglassen wird dann still verworfen). */
+export async function einreihen(dateien, { automatisch = false } = {}) {
+  const neu = [], charge = neueId(), jetzt = new Date().toISOString();
+  for (const f of dateien) {
+    const id = neueId(), bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
+    let n0 = 0; try { const pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise; n0 = pdf.numPages; await pdf.destroy(); } catch (_) { n0 = 0; }
+    await S1.dateiPut(id, bytes);
+    const a = { id, name: String(f.name || 'Stapel.pdf'), docId: f.docId || null, stand: 'wartet', automatisch, angelegt: jetzt + '·' + String(neu.length).padStart(5, '0'), charge, nr: neu.length + 1, n0 };
+    await S1.put(a); neu.push(a);
+  }
+  for (const a of neu) { a.dateien = neu.length; a.seitenGesamt = neu.reduce((s, x) => s + x.n0, 0); a.seitenVorher = neu.filter(x => x.nr < a.nr).reduce((s, x) => s + x.n0, 0); await S1.put(a); }
+  leiste(); void lauf();
+  return neu.map(a => a.id);
+}
+export function abbrechen() { if (LAUF.aktiv) { LAUF.stopp = true; leiste(); } }
+export async function fortsetzen() {
+  for (const a of await S1.alle()) if (a.stand === 'angehalten') { a.stand = 'wartet'; await S1.put(a); }
+  return lauf();
+}
+export function lauf() {
+  if (LAUF.aktiv) return LAUF.aktiv;
+  LAUF.stopp = false;
+  LAUF.aktiv = (async () => {
+    let hg = null;
+    try { hg = window.ProHintergrund && typeof ProHintergrund.beginnen === 'function' ? await ProHintergrund.beginnen({ art: 'stapel', titel: L('Stapel prüfen läuft', 'Checking stacks') }) : null; } catch (_) { hg = null; }
+    LAUF.hg = hg;
+    if (hg && hg.signal) hg.signal.addEventListener('abort', () => { LAUF.stopp = true; leiste(); }, { once: true });
+    try {
+      for (;;) {
+        const alle = await S1.alle(), offen = alle.filter(a => a.stand === 'wartet' || a.stand === 'liest');
+        if (!offen.length || LAUF.stopp) break;
+        const a = offen[0];
+        a.stand = 'liest'; await S1.put(a);
+        const bytes = await S1.datei(a.id), vorher = await S1.seiten(a.id);
+        try {
+          const seiten = await lesen(bytes, {
+            vorher, abbrechen: () => LAUF.stopp,
+            seiteFertig: (i, s) => S1.seitePut(a.id, i, s),
+            fortschritt: (i, n, briefe) => {
+              // „Seite 37 von 120, Datei 4 von 31“: Seiten über alle Dateien eines Auftrags gezählt, auch nach dem Fortsetzen
+              const gesamt = Math.max(a.seitenGesamt || 0, (a.seitenVorher || 0) + n), seite = (a.seitenVorher || 0) + i;
+              LAUF.stand = { seite, n: gesamt, datei: a.nr || 1, dateien: a.dateien || 1, name: a.name, briefe, seiteDatei: i, nDatei: n };
+              const t = L(`Seite ${seite} von ${gesamt}, Datei ${a.nr || 1} von ${a.dateien || 1}`, `Page ${seite} of ${gesamt}, file ${a.nr || 1} of ${a.dateien || 1}`);
+              if (hg) hg.stand(t, seite, gesamt); if (Date.now() - _leisteZeit > 150 || i === 1) void leiste(); ereignis('stand', LAUF.stand);
+            },
+          });
+          a.n = seiten.length; a.analyse = auswerten(seiten);
+          a.wahl = { schnitte: Object.fromEntries(Object.entries(a.analyse.schnitte).map(([i, s]) => [i, s.art])), weg: { ...a.analyse.weg } };
+          const teile = teileVon(a.n, a.wahl);
+          a.briefe = teile.map((idx, k) => briefVorschlag(seiten, idx, k + 1));
+          a.ocr = seiten.some(s => s.ocr);
+          if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length) { a.stand = 'einzeln'; await S1.vergessen(a.id); }
+          else a.stand = 'bereit';
+          await S1.put(a);
+        } catch (e) {
+          if (e instanceof Abgebrochen) { a.stand = 'angehalten'; a.beiSeite = e.seite; await S1.put(a); for (const b of (await S1.alle()).filter(x => x.stand === 'wartet')) { b.stand = 'angehalten'; await S1.put(b); } break; }
+          a.stand = 'fehler'; a.fehler = String(e && e.message || e); await S1.put(a);
+        }
+      }
+    } finally {
+      if (hg) { try { hg.ende(); } catch (_) {} }
+      LAUF.hg = null; LAUF.stand = null; LAUF.aktiv = null;
+      await arbeitskraftFrei();
+      await leiste();
+      const bereit = (await S1.alle()).filter(a => a.stand === 'bereit');
+      ereignis('fertig', { briefe: bereit.reduce((n, a) => n + a.briefe.length, 0), auftraege: bereit.length });
+    }
+  })();
+  return LAUF.aktiv;
+}
+
+/* ---------- Leiste über den Karten: Fortschritt, Abbrechen/Fortsetzen, „n Briefe bereit zum Prüfen“ ---------- */
+let _leisteZeit = 0;
+export async function leiste() {
+  const vorne = document.querySelector('#sc-bib .import-leiste'); if (!vorne) return;
+  let el = document.getElementById('wppStapelLeiste');
+  const alle = await S1.alle().catch(() => []);
+  const bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten'), fehler = alle.filter(a => a.stand === 'fehler');
+  if (!LAUF.aktiv && !bereit.length && !halt.length && !fehler.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'wppStapelLeiste'; el.className = 'wpp-stapel-leiste'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.keinUe = ''; vorne.after(el); }
+  const st = LAUF.stand, teile = [];
+  if (LAUF.aktiv) {
+    const t = st ? L(`Stapel prüfen: Seite ${st.seite} von ${st.n}, Datei ${st.datei} von ${st.dateien}`, `Checking stacks: page ${st.seite} of ${st.n}, file ${st.datei} of ${st.dateien}`) : L('Stapel prüfen: wird vorbereitet …', 'Checking stacks: preparing …');
+    teile.push(`<span data-stapel-stand>${h(LAUF.stopp ? L('Hält an …', 'Stopping …') : t)}</span>`);
+    if (st) teile.push(`<progress max="${st.n}" value="${st.seite}"></progress>`);
+    if (!LAUF.stopp) teile.push(`<button type="button" class="knopf klein" data-stapel-abbrechen>${L('Abbrechen', 'Cancel')}</button>`);
+  } else if (halt.length) {
+    const a = halt[0];
+    const bei = a.beiSeite ? (a.seitenVorher || 0) + a.beiSeite : 0;
+    teile.push(`<span data-stapel-angehalten>${h(bei ? L(`Angehalten bei Seite ${bei} von ${a.seitenGesamt || a.n0}, Datei ${a.nr || 1} von ${a.dateien || 1}`, `Stopped at page ${bei} of ${a.seitenGesamt || a.n0}, file ${a.nr || 1} of ${a.dateien || 1}`) : L('Angehalten', 'Stopped'))}${halt.length > 1 ? h(L(` · ${halt.length} Dateien offen`, ` · ${halt.length} files open`)) : ''}</span>`);
+    teile.push(`<button type="button" class="knopf klein rot" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button>`);
+  }
+  if (bereit.length) {
+    const n = bereit.reduce((s, a) => s + a.briefe.length, 0);
+    teile.push(`<span data-stapel-bereit="${n}">${h(L(`${n} ${n === 1 ? 'Brief' : 'Briefe'} bereit zum Prüfen`, `${n} ${n === 1 ? 'letter' : 'letters'} ready to check`))}</span>`);
+    teile.push(`<button type="button" class="knopf klein rot" data-stapel-pruefen-oeffnen>${L('Prüfen', 'Check')}</button>`);
+  }
+  if (fehler.length) teile.push(`<span class="wpp-stapel-fehler" data-stapel-fehler>${h(L(`${fehler.length} Datei(en) nicht lesbar`, `${fehler.length} file(s) unreadable`))}</span>`);
+  el.innerHTML = teile.join(' ');
+  const q = s => el.querySelector(s);
+  if (q('[data-stapel-abbrechen]')) q('[data-stapel-abbrechen]').onclick = abbrechen;
+  if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => void fortsetzen();
+  if (q('[data-stapel-pruefen-oeffnen]')) q('[data-stapel-pruefen-oeffnen]').onclick = () => void pruefen(bereit[0].id);
+  if (q('[data-stapel-fehler]')) q('[data-stapel-fehler]').title = fehler.map(a => a.name + ': ' + a.fehler).join('\n');
+  _leisteZeit = Date.now();
+}
+
+/* ---------- Trennblatt zum Ausdrucken (QR „FA-TRENNBLATT-1“, gilt für Familienakte und Workflow PDF Pro) ---------- */
+async function trennblattDrucken() {
+  const r = await fetch(new URL('./trennblatt.pdf', import.meta.url)); const b = await r.blob();
+  window.open(URL.createObjectURL(new Blob([b], { type: 'application/pdf' })), '_blank');
+}
+
+/* ---------- Oberfläche ---------- */
+function panel(titel) {
+  document.getElementById('wppStapel')?.remove();
+  const p = document.createElement('section'); p.id = 'wppStapel'; p.className = 'wpp-stapel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', titel); p.dataset.keinUe = '';
+  document.body.append(p);
+  const zu = () => { p._zu?.(); p.remove(); void leiste(); };
+  p.zu = zu;
+  const zurueck = e => { if (e.key === 'Escape' && document.body.contains(p) && !p.querySelector('.wpp-stapel-wort')) zu(); };
+  document.addEventListener('keydown', zurueck); const alt = p.remove.bind(p); p.remove = () => { document.removeEventListener('keydown', zurueck); alt(); };
+  return p;
+}
+const HILFE = () => L('Ein Stapel ist ein gescanntes PDF mit mehreren Briefen. Die App liest es im Hintergrund Seite für Seite (Seiten putzen, Texterkennung), schlägt die Trennung und je Brief Ordner, Titel, Datum, Absender und Termine vor. Abgelegt wird erst, wenn du jeden Brief bestätigt hast. Mit dem Trennblatt (QR-Code) zwischen den Briefen ist die Trennung sicher, ohne ist sie ein Vorschlag. Das Original bleibt unverändert.',
+  'A stack is a scanned PDF with several letters. The app reads it in the background page by page, proposes where to split and, per letter, folder, title, date, sender and dates. Nothing is filed before you confirm each letter. With the separator sheet (QR code) the split is certain, without it is a proposal. The original stays unchanged.');
+function info(text) { return `<button type="button" class="pro-info wpp-stapel-i" aria-label="${L('Erklärung', 'Explanation')}" title="${h(text)}" data-stapel-info>ⓘ</button>`; }
+function infoBinden(p) { p.querySelectorAll('[data-stapel-info]').forEach(b => b.onclick = () => { const s = b.nextElementSibling; if (s && s.classList.contains('wpp-stapel-erkl')) { s.remove(); return; } const e = document.createElement('p'); e.className = 'wpp-stapel-erkl hinweis'; e.textContent = b.title; b.after(e); }); }
+
+/** Start: Dateien wählen (PDF, Ordner, Bibliothek), Trennblatt, Stand der Aufträge, Zuletzt aufgeteilt mit „Zurückholen“. */
+export async function oeffnen() {
+  const p = panel(L('Stapel prüfen', 'Check stacks'));
+  const malen = async () => {
+    const alle = await S1.alle(), bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten' || a.stand === 'wartet'), fertig = alle.filter(a => a.stand === 'abgelegt').slice(-10).reverse();
+    const S = W().S, mehr = (S.docs || []).filter(d => (d.pages || []).length >= 2 && !d.stapelAufgeteilt && !d.stapel).slice(0, 30);
+    p.innerHTML = `<header class="wpp-stapel-kopf"><button type="button" class="knopf" data-stapel-zu>${L('Schließen', 'Close')}</button><h2>${L('Stapel prüfen', 'Check stacks')}</h2>${info(HILFE())}</header>
+      <div class="wpp-stapel-rumpf">
+        <div class="pro-knoepfe wpp-stapel-wahl">
+          <label class="knopf rot"><input type="file" accept="application/pdf,.pdf" multiple hidden data-stapel-dateien>${L('PDF wählen …', 'Choose PDF …')}</label>
+          <label class="knopf"><input type="file" webkitdirectory multiple hidden data-stapel-ordner>${L('Ordner wählen …', 'Choose folder …')}</label>
+          <button type="button" class="knopf" data-stapel-trennblatt>${L('Trennblatt drucken', 'Print separator sheet')}</button>
+        </div>
+        ${LAUF.aktiv ? `<p class="hinweis" data-stapel-im-hintergrund>${L('Läuft im Hintergrund – du kannst weiterarbeiten.', 'Running in the background – you can keep working.')}</p>` : ''}
+        ${bereit.length ? `<h3>${L('Bereit zum Prüfen', 'Ready to check')}</h3><ul class="wpp-stapel-liste">${bereit.map(a => `<li><span>${h(a.name)} · ${h(L(`${a.briefe.length} ${a.briefe.length === 1 ? 'Brief' : 'Briefe'}, ${a.n} Seiten`, `${a.briefe.length} letters, ${a.n} pages`))}</span><button type="button" class="knopf klein rot" data-stapel-pruefen="${a.id}">${L('Prüfen', 'Check')}</button></li>`).join('')}</ul>` : ''}
+        ${halt.length && !LAUF.aktiv ? `<p class="hinweis">${h(L(`${halt.length} Datei(en) angehalten.`, `${halt.length} file(s) stopped.`))} <button type="button" class="knopf klein" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button></p>` : ''}
+        ${mehr.length ? `<h3>${L('Mehrseitige Dokumente in der Bibliothek', 'Multi-page documents in the library')}</h3><ul class="wpp-stapel-liste">${mehr.map(d => `<li><span>${h(d.name)} · ${d.pages.length} ${L('Seiten', 'pages')}</span><button type="button" class="knopf klein" data-stapel-dok="${h(d.id)}">${L('Trennen', 'Split')}</button></li>`).join('')}</ul>` : ''}
+        ${fertig.length ? `<h3>${L('Zuletzt aufgeteilt', 'Recently split')}</h3><ul class="wpp-stapel-liste">${fertig.map(a => `<li><span>${h(a.name)} · ${h(L(`in ${a.teileIds.length} Briefe aufgeteilt`, `split into ${a.teileIds.length} letters`))}</span><button type="button" class="knopf klein" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button></li>`).join('')}</ul>` : ''}
+      </div>`;
+    infoBinden(p);
+    const q = s => p.querySelector(s);
+    q('[data-stapel-zu]').onclick = p.zu;
+    const nehmen = async liste => {
+      const pdfs = [...liste].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf').sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, 'de', { numeric: true }));
+      if (!pdfs.length) return;
+      await einreihen(await Promise.all(pdfs.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+      p.zu(); // weiter im Hintergrund; die Leiste zeigt den Stand
+    };
+    q('[data-stapel-dateien]').onchange = e => void nehmen(e.target.files);
+    q('[data-stapel-ordner]').onchange = e => void nehmen(e.target.files);
+    q('[data-stapel-trennblatt]').onclick = () => void trennblattDrucken();
+    p.querySelectorAll('[data-stapel-pruefen]').forEach(b => b.onclick = () => void pruefen(b.dataset.stapelPruefen));
+    p.querySelectorAll('[data-stapel-dok]').forEach(b => b.onclick = async () => { await dokEinreihen([b.dataset.stapelDok], false); p.zu(); });
+    p.querySelectorAll('[data-stapel-zurueck]').forEach(b => b.onclick = async () => { if (await zurueckholen(b.dataset.stapelZurueck)) malen(); });
+    if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => { void fortsetzen(); p.zu(); };
+  };
+  await malen();
+  return p;
+}
+async function dokEinreihen(ids, automatisch) {
+  const dateien = [];
+  for (const id of ids) {
+    const d = (W().S.docs || []).find(x => x.id === id) || await DB().get('docs', id); const bytes = d && await DB().getFile(id);
+    if (d && bytes) dateien.push({ name: d.name + '.pdf', bytes: new Uint8Array(bytes), docId: id });
+  }
+  return dateien.length ? einreihen(dateien, { automatisch }) : [];
+}
+
+/* Prüfen: Schritt 1 Trennen (Scrollband), 2 Einordnen (je Brief), 3 Ablegen. */
+export async function pruefen(id) {
+  const a = await S1.get(id); if (!a || a.stand !== 'bereit') return oeffnen();
+  const seiten = await S1.seiten(a.id), bytes = await S1.datei(a.id);
+  const p = panel(L('Stapel prüfen', 'Check stacks'));
+  const Z = { schritt: 1, pdf: null, bilder: new Map(), beob: null, kopie: false, uhrzeit: false, ordner: null, nurUnsicher: false, namen: [] };
+  p._zu = () => { Z.beob?.disconnect(); for (const u of Z.bilder.values()) URL.revokeObjectURL(u); Z.pdf?.destroy?.(); };
+  try { Z.pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise; } catch (_) { Z.pdf = null; }
+  const merken = () => S1.put(a);
+  const neuTeilen = () => {
+    const teile = teileVon(a.n, a.wahl), alt = a.briefe || [];
+    a.briefe = teile.map((idx, k) => { const g = alt.find(b => b.seiten.join() === idx.join()); return g || briefVorschlag(seiten, idx, k + 1); });
+  };
+  const kopf = () => `<header class="wpp-stapel-kopf"><button type="button" class="knopf" data-stapel-zu>${L('Schließen', 'Close')}</button><h2>${h(a.name)}</h2>${info(HILFE())}
+    <ol class="wpp-stapel-schritte">${[L('Trennen', 'Split'), L('Einordnen', 'Sort'), L('Ablegen', 'File')].map((t, i) => `<li${Z.schritt === i + 1 ? ' aria-current="step"' : ''}>${i + 1} ${t}</li>`).join('')}</ol></header>`;
+
+  // ---- Schritt 1: Scrollband mit Trennlinien
+  function unsicherListe() { const l = []; seiten.forEach((s, i) => (s && s.zeilen || []).forEach((z, zi) => (z.unsicher || []).forEach(u => l.push({ i, zi, s: u.s, l: u.l })))); return l; }
+  function trennen() {
+    const teile = teileVon(a.n, a.wahl), vorschlaege = Object.entries(a.wahl.schnitte).filter(([, art]) => art === 'vorschlag').length, weg = Object.keys(a.wahl.weg).length, uw = unsichereZahl(seiten);
+    const band = seiten.map((s, i) => {
+      const art = a.wahl.schnitte[i], grund = a.analyse.schnitte[i] ? a.analyse.schnitte[i].grund.join(', ') : '';
+      const spalt = i === 0 ? '' : `<button type="button" class="wpp-spalt${art ? ' ' + (art === 'vorschlag' ? 'vorschlag' : 'sicher') : ''}" data-spalt="${i}" aria-pressed="${art ? 'true' : 'false'}" title="${h(art ? (art === 'vorschlag' ? L('Vorgeschlagener Schnitt', 'Proposed split') + (grund ? ': ' + grund : '') : L('Schnitt', 'Split') + (grund ? ': ' + grund : '')) : L('Hier trennen', 'Split here'))}"><span class="wpp-spalt-linie"></span><span class="wpp-spalt-text">${art ? (art === 'vorschlag' ? L('Schnitt (Vorschlag)', 'Split (proposal)') : L('Schnitt', 'Split')) : ''}</span></button>`;
+      const wg = a.wahl.weg[i];
+      const woerter = (s && s.zeilen || []).flatMap((z, zi) => (z.unsicher || []).map(u => { const t = z.text.length || 1; return `<button type="button" class="wpp-wort" data-wort="${i}:${zi}:${u.s}:${u.l}" style="left:${r2((z.x ?? 6) + (z.w ?? 88) * u.s / t)}%;top:${r2(z.y)}%;width:${r2(Math.max(1.5, (z.w ?? 88) * u.l / t))}%;height:${r2(Math.max(1.2, z.h ?? 2))}%" title="${h(z.text.slice(u.s, u.s + u.l))}"></button>`; })).join('');
+      return `${spalt}<figure class="wpp-seite${wg ? ' weg' : ''}" data-seite="${i}" id="wppSeite${i}"><div class="wpp-seite-bild" style="aspect-ratio:${s && s.b ? s.b + '/' + s.hh : '1/1.414'}"><img alt="${L('Seite', 'Page')} ${i + 1}" src="${s ? s.bild : ''}" data-seite-bild="${i}">${wg ? '' : woerter}</div>
+        <figcaption><span>${L('Seite', 'Page')} ${i + 1}${s && s.trennblatt ? ' · ' + L('Trennblatt', 'separator sheet') : ''}${a.analyse.beilage.includes(i) ? ' · ' + L('sieht nach Beilage/Werbung aus', 'looks like an insert/advert') : ''}</span>
+        ${wg ? `<span class="wpp-weg-grund" data-weg-grund="${i}">${h(L('weggelassen', 'left out'))}: ${h(wg)}</span><button type="button" class="knopf klein" data-weg="${i}">${L('Rückgängig', 'Undo')}</button>` : `<button type="button" class="knopf klein" data-weg="${i}" aria-label="${L('Seite weglassen', 'Leave page out')}" title="${L('Seite weglassen (das Original bleibt)', 'Leave page out (the original stays)')}">🗑</button>`}</figcaption></figure>`;
+    }).join('');
+    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile" data-stapel-kopfzeile><span data-stapel-briefe="${teile.length}">${h(L(`${teile.length} ${teile.length === 1 ? 'Brief' : 'Briefe'}`, `${teile.length} letters`))}</span>
+      · <span data-stapel-unsicher="${vorschlaege}">${h(L(`${vorschlaege} unsicher`, `${vorschlaege} uncertain`))}</span>
+      ${vorschlaege ? `<button type="button" class="knopf klein" data-naechste-unsichere>${L('nächste unsichere', 'next uncertain')}</button>` : ''}
+      ${weg ? `· <span data-stapel-weg="${weg}">${h(L(`${weg} ${weg === 1 ? 'Seite' : 'Seiten'} weggelassen`, `${weg} pages left out`))}</span>` : ''}
+      ${uw ? `· <span data-woerter-zahl="${uw}">${h(L(`${uw} unsichere Wörter`, `${uw} uncertain words`))}</span> <button type="button" class="knopf klein" data-wort-naechstes>${L('nächstes', 'next')}</button> <button type="button" class="knopf klein" data-woerter-alle>${L('Alle als richtig', 'All correct')}</button>` : ''}</div>
+      <div class="wpp-band" data-band>${band}</div>
+      <footer class="wpp-stapel-fuss"><button type="button" class="knopf rot" data-trennung-stimmt>${L('Trennung stimmt – weiter zum Einordnen', 'Split is right – continue to sorting')}</button></footer>`;
+    infoBinden(p);
+    p.querySelectorAll('[data-spalt]').forEach(b => b.onclick = () => { const i = b.dataset.spalt; if (a.wahl.schnitte[i]) delete a.wahl.schnitte[i]; else a.wahl.schnitte[i] = 'hand'; neuTeilen(); void merken(); halteLage(trennen); });
+    p.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { const i = b.dataset.weg; if (a.wahl.weg[i]) delete a.wahl.weg[i]; else a.wahl.weg[i] = L('von Hand', 'by hand'); neuTeilen(); void merken(); halteLage(trennen); });
+    const nu = p.querySelector('[data-naechste-unsichere]');
+    if (nu) nu.onclick = () => { const band = p.querySelector('[data-band]'), oben = band.scrollTop + 10; const l = [...p.querySelectorAll('.wpp-spalt.vorschlag')]; const z = l.find(e => e.offsetTop > oben) || l[0]; if (z) { band.scrollTop = z.offsetTop - 60; z.focus(); } };
+    p.querySelectorAll('[data-wort]').forEach(b => b.onclick = () => wortFeld(b));
+    const wn = p.querySelector('[data-wort-naechstes]');
+    if (wn) wn.onclick = () => { const band = p.querySelector('[data-band]'); const l = [...p.querySelectorAll('[data-wort]')]; const z = l.find(e => e.closest('figure').offsetTop + e.offsetTop > band.scrollTop + 20) || l[0]; if (z) { band.scrollTop = z.closest('figure').offsetTop + z.offsetTop - 80; wortFeld(z); } };
+    const wa = p.querySelector('[data-woerter-alle]');
+    if (wa) wa.onclick = async () => { for (let i = 0; i < seiten.length; i++) { const s = seiten[i]; if (!s || !s.zeilen || !s.zeilen.some(z => z.unsicher)) continue; s.zeilen = s.zeilen.map(z => z.unsicher ? { ...z, unsicher: undefined } : z); await S1.seitePut(a.id, i, s); } halteLage(trennen); };
+    p.querySelector('[data-trennung-stimmt]').onclick = () => { neuTeilen(); void merken(); Z.schritt = 2; einordnen(); };
+    beobachten();
+  }
+  function halteLage(neu) { const band = p.querySelector('[data-band]'), oben = band ? band.scrollTop : 0; neu(); const b2 = p.querySelector('[data-band]'); if (b2) b2.scrollTop = oben; }
+  function wortFeld(b) {
+    p.querySelector('.wpp-stapel-wort')?.remove();
+    const [i, zi, s, l] = b.dataset.wort.split(':').map(Number), z = seiten[i].zeilen[zi], alt = z.text.slice(s, s + l);
+    const f = document.createElement('div'); f.className = 'wpp-stapel-wort'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', L('Unsicheres Wort', 'Uncertain word'));
+    f.innerHTML = `<p class="hinweis">${h(z.text)}</p><input type="text" value="${h(alt)}" data-wort-eingabe aria-label="${L('Wort', 'Word')}"><div class="pro-knoepfe"><button type="button" class="knopf rot" data-wort-aendern>${L('Ändern', 'Change')}</button><button type="button" class="knopf" data-wort-stimmt>${L('Stimmt', 'Correct')}</button><button type="button" class="knopf" data-wort-weg aria-label="${L('Schließen', 'Close')}">×</button></div>`;
+    p.append(f);
+    // Korrektur geht in den gelesenen Text (Zwischenspeicher → beim Ablegen in den Seitentext des Dokuments und die lesbare Kopie)
+    const setzen = async neu => {
+      seiten[i].zeilen[zi] = wortKorrigieren(z, s, l, neu); await S1.seitePut(a.id, i, seiten[i]);
+      if (a.briefe) a.briefe = a.briefe.map((br, k) => { if (br.bestaetigt || !br.seiten.includes(i)) return br; const nv = briefVorschlag(seiten, br.seiten, k + 1); return { ...br, datum: br.datum || nv.datum, absender: br.absender || nv.absender, termine: nv.termine.length ? nv.termine : br.termine, kopf: nv.kopf }; });
+      await merken(); f.remove(); halteLage(trennen);
+    };
+    f.querySelector('[data-wort-aendern]').onclick = () => void setzen(f.querySelector('[data-wort-eingabe]').value);
+    f.querySelector('[data-wort-stimmt]').onclick = () => void setzen(null);
+    f.querySelector('[data-wort-weg]').onclick = () => f.remove();
+    f.querySelector('[data-wort-eingabe]').onkeydown = e => { if (e.key === 'Enter') void setzen(e.target.value); if (e.key === 'Escape') f.remove(); };
+    f.querySelector('[data-wort-eingabe]').focus();
+  }
+  // Seiten in voller Breite nur nahe der Sicht zeichnen; weit weg wieder das Bildchen (Speicher begrenzt)
+  function beobachten() {
+    Z.beob?.disconnect(); if (!Z.pdf || typeof IntersectionObserver !== 'function') return;
+    Z.beob = new IntersectionObserver(eintraege => {
+      for (const e of eintraege) {
+        const i = +e.target.dataset.seite, img = e.target.querySelector('[data-seite-bild]');
+        if (e.isIntersecting) {
+          if (Z.bilder.has(i)) { img.src = Z.bilder.get(i); continue; }
+          void (async () => { try { const s = await Z.pdf.getPage(i + 1), c = await zeichnen(s, Math.min(1400, Math.round(e.target.clientWidth * (devicePixelRatio || 1)) || 900)); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82)); c.width = c.height = 0; if (!b) return; const u = URL.createObjectURL(b); Z.bilder.set(i, u); if (img.isConnected) img.src = u; } catch (_) {} })();
+        } else if (Z.bilder.has(i)) { URL.revokeObjectURL(Z.bilder.get(i)); Z.bilder.delete(i); if (img) img.src = seiten[i] ? seiten[i].bild : ''; }
+      }
+    }, { root: p.querySelector('[data-band]'), rootMargin: '1200px 0px' });
+    p.querySelectorAll('figure[data-seite]').forEach(f => Z.beob.observe(f));
+  }
+
+  // ---- Schritt 2: Einordnen je Brief (nichts wird ohne „Stimmt“ abgelegt)
+  // unsicher: Schnitt davor/danach nur vorgeschlagen (ohne Trennblatt), Datum/Absender/Ordner fehlt, Termine zu prüfen
+  const schnittVor = k => { if (k <= 0 || k >= a.briefe.length) return null; const von = a.briefe[k - 1].seiten.slice(-1)[0], bis = a.briefe[k].seiten[0]; for (let i = von + 1; i <= bis; i++) if (a.wahl.schnitte[i]) return a.wahl.schnitte[i]; return null; };
+  const unsicherBrief = (b, k) => schnittVor(k) === 'vorschlag' || schnittVor(k + 1) === 'vorschlag' || !b.datum || !b.absender || !b.ordner || b.termine.length > 0;
+  function einordnen() {
+    Z.beob?.disconnect();
+    const ordner = (W().S.ordner || []).filter(o => o.bereich !== 'uebersetzung' && o.name !== ORIGINALE).map(o => o.name);
+    const n = a.briefe.length, ok = a.briefe.filter(b => b.bestaetigt).length;
+    const karten = a.briefe.map((b, k) => {
+      if (Z.nurUnsicher && !unsicherBrief(b, k)) return '';
+      const opts = [...new Set([...ordner, b.ordner].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de'));
+      const neu = b.ordner && !ordner.includes(b.ordner);
+      return `<article class="wpp-brief${b.bestaetigt ? ' ok' : ''}" data-brief="${k}">
+        <img alt="" src="${seiten[b.seiten[0]] ? seiten[b.seiten[0]].bild : ''}">
+        <div class="wpp-brief-felder">
+          <p class="wpp-brief-nr">${h(L(`Brief ${k + 1} von ${n}`, `Letter ${k + 1} of ${n}`))} · ${h(L('Seiten', 'pages'))} ${b.seiten.map(i => i + 1).join(', ')}</p>
+          <label>${L('Titel', 'Title')} <input type="text" data-feld="titel" value="${h(b.titel)}"></label>
+          <label>${L('Ordner', 'Folder')} <select data-feld="ordner"><option value="">${L('ohne Ordner', 'no folder')}</option>${opts.map(o => `<option value="${h(o)}"${o === b.ordner ? ' selected' : ''}>${h(o)}${neu && o === b.ordner ? ' (' + L('neu', 'new') + ')' : ''}</option>`).join('')}</select></label>
+          <label>${L('Datum', 'Date')} <input type="date" data-feld="datum" value="${h(b.datum)}"></label>
+          <label>${L('Absender', 'Sender')} <input type="text" data-feld="absender" value="${h(b.absender)}"></label>
+          ${b.termine.length ? `<fieldset class="wpp-termine"><legend>${L('Termine', 'Dates')}</legend>${b.termine.map((t, j) => `<label class="wpp-termin"><input type="checkbox" data-termin="${j}"${t.an ? ' checked' : ''}> <b>${h(tagText(t.datum))}</b> <span>${h(t.titel)}</span></label>`).join('')}</fieldset>` : ''}
+          ${Z.kopie ? `<label>${L('Dateiname (lesbare Kopie)', 'File name (readable copy)')} <input type="text" data-feld="dateiname" value="${h(Z.namen[k] || '')}"></label>` : ''}
+          <button type="button" class="knopf${b.bestaetigt ? '' : ' rot'}" data-stimmt="${k}" aria-pressed="${b.bestaetigt}">${b.bestaetigt ? '✓ ' + L('Bestätigt', 'Confirmed') : L('Stimmt', 'Correct')}</button>
+        </div></article>`;
+    }).join('');
+    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile"><span data-bestaetigt="${ok}">${h(L(`${ok} von ${n} bestätigt`, `${ok} of ${n} confirmed`))}</span>
+      <button type="button" class="knopf klein" data-alle-bestaetigen>${L('Alle bestätigen', 'Confirm all')}</button>
+      <label><input type="checkbox" data-nur-unsichere${Z.nurUnsicher ? ' checked' : ''}> ${L('nur unsichere', 'uncertain only')}</label>
+      <button type="button" class="knopf klein" data-zurueck-trennen>${L('Zurück zum Trennen', 'Back to splitting')}</button></div>
+      <div class="wpp-briefe">${karten}</div>
+      <footer class="wpp-stapel-fuss">
+        <label class="wpp-kopie"><input type="checkbox" data-stapel-kopie${Z.kopie ? ' checked' : ''}> ${L('Zusätzlich als lesbare Kopie speichern', 'Also save as readable copy')}</label>${info(L('Je Brief eine normale PDF-Datei in einem Ordner deiner Wahl, damit du sie auch ohne die App findest: Name JJJJ-MM-TT_Absender_Titel.pdf, mit Titel, Absender und durchsuchbarem Text. Achtung: diese Kopie ist nicht verschlüsselt.', 'One normal PDF per letter in a folder of your choice: name YYYY-MM-DD_Sender_Title.pdf, with title, sender and searchable text. Note: this copy is not encrypted.'))}
+        ${Z.kopie ? `<label><input type="checkbox" data-stapel-uhrzeit${Z.uhrzeit ? ' checked' : ''}> ${L('Uhrzeit anhängen', 'Append time')}</label>` : ''}
+        <button type="button" class="knopf rot" data-ablegen${ok === n ? '' : ' disabled'}>${ok === n ? h(L(`${n} ${n === 1 ? 'Brief' : 'Briefe'} ablegen`, `File ${n} letters`)) : h(L(`Erst alle Briefe bestätigen (${ok} von ${n})`, `Confirm all letters first (${ok} of ${n})`))}</button></footer>`;
+    infoBinden(p);
+    const lesen = (art, k) => { const b = a.briefe[k]; const el = art.querySelector.bind(art); b.titel = el('[data-feld="titel"]').value.trim(); b.ordner = el('[data-feld="ordner"]').value; b.datum = el('[data-feld="datum"]').value; b.absender = el('[data-feld="absender"]').value.trim(); art.querySelectorAll('[data-termin]').forEach(c => { b.termine[+c.dataset.termin].an = c.checked; }); const dn = el('[data-feld="dateiname"]'); if (dn) Z.namen[k] = dn.value; };
+    p.querySelectorAll('article[data-brief]').forEach(art => { const k = +art.dataset.brief; art.querySelectorAll('input,select').forEach(e => e.onchange = () => { lesen(art, k); if (a.briefe[k].bestaetigt && e.dataset.feld !== 'dateiname') { a.briefe[k].bestaetigt = false; } void merken(); if (Z.kopie && e.dataset.feld && e.dataset.feld !== 'dateiname') Z.namen[k] = ''; }); });
+    p.querySelectorAll('[data-stimmt]').forEach(b => b.onclick = () => { const k = +b.dataset.stimmt; lesen(b.closest('article'), k); a.briefe[k].bestaetigt = !a.briefe[k].bestaetigt; void merken(); namenVorschlagen(); halteLageBriefe(); });
+    p.querySelector('[data-alle-bestaetigen]').onclick = () => { p.querySelectorAll('article[data-brief]').forEach(art => lesen(art, +art.dataset.brief)); a.briefe.forEach(b => { b.bestaetigt = true; }); void merken(); namenVorschlagen(); halteLageBriefe(); };
+    p.querySelector('[data-nur-unsichere]').onchange = e => { Z.nurUnsicher = e.target.checked; einordnen(); };
+    p.querySelector('[data-zurueck-trennen]').onclick = () => { Z.schritt = 1; trennen(); };
+    p.querySelector('[data-stapel-kopie]').onchange = async e => {
+      Z.kopie = e.target.checked;
+      if (Z.kopie && !Z.ordner && typeof window.showDirectoryPicker === 'function') { try { Z.ordner = await window.showDirectoryPicker({ id: 'wpp-lesbare-kopie', mode: 'readwrite' }); } catch (_) { Z.ordner = null; } }
+      namenVorschlagen(true); einordnen();
+    };
+    const uz = p.querySelector('[data-stapel-uhrzeit]'); if (uz) uz.onchange = e => { Z.uhrzeit = e.target.checked; namenVorschlagen(true); einordnen(); };
+    p.querySelector('[data-ablegen]').onclick = () => void ablegenKnopf();
+    p.querySelector('[data-stapel-zu]').onclick = p.zu;
+  }
+  function halteLageBriefe() { const r = p.querySelector('.wpp-briefe'), o = r ? r.scrollTop : 0; einordnen(); const r2_ = p.querySelector('.wpp-briefe'); if (r2_) r2_.scrollTop = o; }
+  function namenVorschlagen(alle) {
+    if (!Z.kopie) return;
+    const belegt = [];
+    a.briefe.forEach((b, k) => { if (alle || !Z.namen[k]) Z.namen[k] = eindeutigerName(lesbarName({ datum: b.datum, absender: b.absender, titel: b.titel, scan: a.angelegt.slice(0, 24), uhrzeit: Z.uhrzeit }), belegt); belegt.push(Z.namen[k]); });
+  }
+
+  // ---- Schritt 3: Ablegen (erst nach Bestätigung aller Briefe)
+  async function ablegenKnopf() {
+    if (!a.briefe.every(b => b.bestaetigt)) return;
+    Z.schritt = 3;
+    p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><p data-ablage-stand role="status">${L('Wird abgelegt …', 'Filing …')}</p></div>`;
+    try {
+      const erg = await ablegen(a, seiten, bytes, { kopie: Z.kopie, ordner: Z.ordner, namen: Z.namen }, t => { const e = p.querySelector('[data-ablage-stand]'); if (e) e.textContent = t; });
+      const termine = a.briefe.reduce((n, b) => n + b.termine.filter(t => t.an).length, 0);
+      p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><p data-ablage-fertig="${erg.ids.length}" role="status">${h(L(`${erg.ids.length} ${erg.ids.length === 1 ? 'Brief' : 'Briefe'} abgelegt`, `${erg.ids.length} letters filed`))}${termine ? h(L(`, ${termine} ${termine === 1 ? 'Termin' : 'Termine'} erkannt`, `, ${termine} dates found`)) : ''}.</p>
+        ${erg.kopien ? `<p class="hinweis" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
+        <ul class="wpp-stapel-liste">${a.briefe.map((b, k) => `<li><span>${h(b.titel)}${b.ordner ? ' · ' + h(b.ordner) : ''}${b.termine.filter(t => t.an).map(t => ' · ' + L('Termin', 'Date') + ' ' + tagText(t.datum)).join('')}</span><button type="button" class="knopf klein" data-oeffnen="${h(erg.ids[k])}">${L('Öffnen', 'Open')}</button></li>`).join('')}</ul>
+        <p class="hinweis">${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>
+        <div class="pro-knoepfe"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></div></div>`;
+      p.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { p.zu(); W().oeffneDok(b.dataset.oeffnen); });
+      p.querySelector('[data-stapel-zurueck]').onclick = async () => { if (await zurueckholen(a.id)) p.zu(); };
+      p.querySelector('[data-stapel-weiter]').onclick = async () => { const n = (await S1.alle()).find(x => x.stand === 'bereit'); if (n) void pruefen(n.id); else p.zu(); };
+      p.querySelector('[data-stapel-zu]').onclick = p.zu;
+    } catch (e) {
+      p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><p class="wpp-stapel-fehler" role="alert">${h(L('Ablegen fehlgeschlagen: ', 'Filing failed: ') + (e && e.message || e))}</p><button type="button" class="knopf" data-zurueck>${L('Zurück', 'Back')}</button></div>`;
+      p.querySelector('[data-zurueck]').onclick = () => { Z.schritt = 2; einordnen(); };
+      p.querySelector('[data-stapel-zu]').onclick = p.zu;
+    }
+  }
+  if (!a.briefe || !a.briefe.length) neuTeilen();
+  trennen();
+  return p;
+}
+
+/* ---------- Ablegen: je Brief ein PDF aus den Originalseiten (Original unverändert), in die Bibliothek mit dem gelesenen Text ---------- */
+async function zerlegen(bytes, teile) {
+  const P = window.PDFLib.PDFDocument, quelle = await P.load(bytes, { ignoreEncryption: true }), aus = [];
+  for (const idx of teile) {
+    const ziel = await P.create(); ziel.setProducer('Workflow PDF Pro'); ziel.setCreator('Workflow PDF Pro · Stapel getrennt');
+    for (const s of await ziel.copyPages(quelle, idx)) ziel.addPage(s);
+    aus.push(await ziel.save());
+  }
+  return aus;
+}
+// pdf-lib für die lesbare Kopie: der Kern der Akte trägt „Familienakte“ als Hersteller ein – hier „Workflow PDF Pro“
+const libKopie = () => ({ StandardFonts: window.PDFLib.StandardFonts, PDFDocument: { load: async (b, o) => { const d = await window.PDFLib.PDFDocument.load(b, o); const sp = d.setProducer.bind(d), sc = d.setCreator.bind(d); d.setProducer = t => sp(String(t).replace('Familienakte', 'Workflow PDF Pro')); d.setCreator = t => sc(String(t).replace('Familienakte', 'Workflow PDF Pro')); return d; } } });
+async function neuLaden() {
+  const S = W().S, D = DB();
+  S.ordner = (await D.all('folders')).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  S.docs = (await D.all('docs')).sort((x, y) => (y.updatedAt || '').localeCompare(x.updatedAt || ''));
+  W().suche.zeichneBibliothek();
+}
+export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
+  const briefe = a.briefe; if (!briefe.every(b => b.bestaetigt)) throw new Error(L('Nicht alle Briefe bestätigt', 'Not all letters confirmed'));
+  const pdfs = await zerlegen(bytes, briefe.map(b => b.seiten)), ids = [];
+  for (let k = 0; k < briefe.length; k++) {
+    const b = briefe[k]; melde(L(`Brief ${k + 1} von ${briefe.length} wird abgelegt …`, `Filing letter ${k + 1} of ${briefe.length} …`));
+    const name = (b.titel || L('Brief ', 'Letter ') + (k + 1)).replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const file = new File([pdfs[k]], name + '.pdf', { type: 'application/pdf' });
+    const kopf = Object.assign({}, b.kopf || {}, { v: 1, hand: true, aus: 'stapel', am: new Date().toISOString(),
+      datum: b.datum ? { wert: b.datum, fund: L('Stapel prüfen', 'stack check') } : null, absender: b.absender ? { wert: b.absender, fund: L('Stapel prüfen', 'stack check') } : null });
+    const termine = b.termine.filter(t => t.an).map(t => ({ datum: t.datum, titel: t.titel, zitat: t.zitat, stand: 'bestaetigt' }));
+    const neu = await W().importDateien([file], b.ordner || null, { still: true, async vorSpeichern(d) {
+      d.name = name; d.briefkopf = kopf; if (!b.ordner) d.folderId = null;
+      d.stapel = { auftrag: a.id, quelle: a.name, brief: k + 1, von: briefe.length, seiten: b.seiten.map(i => i + 1), fassung: FASSUNG };
+      if (termine.length) d.termine = termine;
+    } });
+    const d = neu && neu[neu.length - 1]; if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
+    ids.push(d.id);
+    // Gelesener Text (auch korrigierte Wörter) als Seitentext des Dokuments: die Suche findet ihn ohne zweite Texterkennung
+    if (b.seiten.some(i => seiten[i] && seiten[i].ocr)) {
+      const st = b.seiten.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => [z.text, z.x ?? 6, z.y, z.w ?? 88, z.h ?? 2]));
+      await DB().put('texte', { id: d.id, v: 1, seiten: st });
+      try { W().suche.TEXTE.set(d.id, window.WFP.Suche.vorbereiten(st)); } catch (_) {}
+    }
+  }
+  let kopien = 0, kopieText = '';
+  if (opt.kopie) {
+    const dateien = [];
+    for (let k = 0; k < briefe.length; k++) {
+      const b = briefe[k], z = b.seiten.map(i => seiten[i] && seiten[i].ocr ? seiten[i].zeilen : null);
+      const name = nameSaeubern(opt.namen && opt.namen[k] || lesbarName({ datum: b.datum, absender: b.absender, titel: b.titel, scan: a.angelegt.slice(0, 24) }));
+      const stich = b.termine.filter(t => t.an).map(t => L('Termin ', 'Date ') + t.datum);
+      dateien.push({ name, bytes: await lesbareKopie(pdfs[k], { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()) });
+    }
+    if (opt.ordner) {
+      const belegt = []; try { for await (const n of opt.ordner.keys()) belegt.push(n); } catch (_) {}
+      for (const f of dateien) { const n = eindeutigerName(f.name, belegt); belegt.push(n); const fh = await opt.ordner.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); kopien++; }
+      kopieText = L(`${kopien} lesbare Kopien im Ordner „${opt.ordner.name}“ (nicht verschlüsselt).`, `${kopien} readable copies in folder “${opt.ordner.name}” (not encrypted).`);
+    } else {
+      // Ohne Ordnerwahl (Android-WebView kennt sie nicht): EINE ZIP-Datei über den normalen Speichern-Dialog
+      const zip = window.WFP.Zip.zip(dateien.map(f => ({ name: f.name, bytes: f.bytes })));
+      const an = document.createElement('a'); an.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' })); an.download = (a.name.replace(/\.pdf$/i, '') || 'Stapel') + ' – lesbare Kopien.zip'; document.body.append(an); an.click(); an.remove();
+      if (window.__wppStapelProbe) window.__wppStapelZip = { name: an.download, dateien: dateien.map(f => ({ name: f.name, groesse: f.bytes.length })), bytes: zip }; // nur Proben
+      kopien = dateien.length; kopieText = L(`${kopien} lesbare Kopien als ZIP zum Speichern (nicht verschlüsselt).`, `${kopien} readable copies as ZIP to save (not encrypted).`);
+    }
+  }
+  // Original: als Dokument der Bibliothek bleibt es unverändert, wandert aber in den Ordner „Stapel – Originale“ (Zurückholen holt es zurück)
+  if (a.docId) {
+    const d = await DB().get('docs', a.docId);
+    if (d) { const S = W().S; let o = S.ordner.find(x => x.name === ORIGINALE); if (!o) { o = { id: 'stapel-originale', name: ORIGINALE, createdAt: new Date().toISOString() }; await DB().put('folders', o); }
+      a.alterOrdner = d.folderId || null; d.folderId = o.id; d.stapelAufgeteilt = { auftrag: a.id, teile: ids.length, am: new Date().toISOString() }; await DB().put('docs', d); }
+  }
+  a.stand = 'abgelegt'; a.teileIds = ids; a.abgelegtAm = new Date().toISOString();
+  await S1.put(a); await S1.vergessen(a.id);
+  await neuLaden();
+  ereignis('abgelegt', { auftrag: a.id, ids, kopien });
+  return { ids, kopien, kopieText };
+}
+
+/** Zurückholen: die abgelegten Briefe wieder entfernen; das Original (Datei bzw. Dokument) war nie verändert. */
+export async function zurueckholen(id, { fragen = true } = {}) {
+  const a = await S1.get(id); if (!a || a.stand !== 'abgelegt') return false;
+  if (fragen && !window.confirm(L(`Aufteilung zurücknehmen? Die ${a.teileIds.length} abgelegten Briefe werden wieder entfernt. Das Original bleibt.`, `Undo the split? The ${a.teileIds.length} filed letters are removed again. The original stays.`))) return false;
+  for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }
+  if (a.docId) { const d = await DB().get('docs', a.docId); if (d) { d.folderId = a.alterOrdner || null; delete d.stapelAufgeteilt; await DB().put('docs', d); } }
+  a.stand = 'zurueckgeholt'; a.zurueckAm = new Date().toISOString(); await S1.put(a);
+  await neuLaden(); void leiste();
+  ereignis('zurueck', { auftrag: id });
+  return true;
+}
+
+/* ---------- Anschluss: Knopf in der Bibliothek, Eingang-WorkflowPDF, Pro-Scanner ---------- */
+function knopf() {
+  const vorne = document.querySelector('#sc-bib .import-leiste'); if (!vorne || document.getElementById('btnStapel')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'gross-knopf'; b.id = 'btnStapel'; b.dataset.stapelStart = ''; b.dataset.keinUe = '';
+  b.innerHTML = `<span class="gk-ico">🗂</span><span class="gk-t">${L('Stapel prüfen', 'Check stacks')}<br><small>${L('Briefe trennen · einordnen · ablegen', 'split letters · sort · file')}</small></span>`;
+  b.onclick = () => void oeffnen();
+  const scan = document.getElementById('btnScan'); (scan || vorne.lastElementChild).after(b);
+}
+// Nach „Übernehmen“ aus dem Eingang-WorkflowPDF (native-tresorordner.js meldet die Kennungen): mehrseitige PDFs automatisch lesen
+document.addEventListener('wpp:eingang-uebernommen', e => {
+  const ids = (e.detail && e.detail.ids || []).filter(Boolean);
+  void (async () => { const mehr = []; for (const id of ids) { const d = await DB().get('docs', id); if (d && (d.pages || []).length >= 2) mehr.push(id); } if (mehr.length) await dokEinreihen(mehr, true); })();
+});
+// Nach dem Pro-Scanner: was der Scanner in der Bibliothek abgelegt hat, wird nach dem Schließen gelesen (mehrseitig)
+function scannerAnbinden() {
+  const sc = window.WFP && WFP.Scanner; if (!sc || sc.__stapel) return;
+  const oeffnenAlt = sc.oeffnen, schliessenAlt = sc.schliessen; let abgelegt = new Set();
+  sc.oeffnen = function (opt) {
+    if (opt && typeof opt.ablegen === 'function') { const ab = opt.ablegen; opt = Object.assign({}, opt, { ablegen: async (...x) => { const id = await ab(...x); if (id) abgelegt.add(id); return id; } }); }
+    return oeffnenAlt.call(this, opt);
+  };
+  sc.schliessen = function (...x) {
+    const r = schliessenAlt.apply(this, x), ids = [...abgelegt]; abgelegt = new Set();
+    if (ids.length) setTimeout(() => void (async () => { const mehr = []; for (const id of ids) { const d = await DB().get('docs', id); if (d && (d.pages || []).length >= 2) mehr.push(id); } if (mehr.length) await dokEinreihen(mehr, true); })(), 300);
+    return r;
+  };
+  sc.__stapel = FASSUNG;
+}
+async function start() {
+  const bereit = () => W() && W().S && W().importDateien && window.WFP && WFP.DB;
+  for (let i = 0; i < 6000 && !bereit(); i++) await new Promise(r => setTimeout(r, 100)); // auch nach langem Entsperren des Tresors
+  if (!bereit()) return;
+  knopf(); scannerAnbinden();
+  // Android-Zurück: erst das Wortfeld, dann das Werkzeug schließen (darüber liegende Dialoge und die PDF-Ansicht zuerst)
+  const nav = window.WFPNativeNavigation;
+  if (nav && typeof nav.back === 'function' && !nav.__stapel) {
+    const alt = nav.back.bind(nav);
+    nav.back = () => {
+      if (document.querySelector('dialog[open], .native-pdf-view, #modals .dlg-grund')) return alt();
+      const w = document.querySelector('.wpp-stapel-wort'); if (w) { w.remove(); return true; }
+      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }
+      return alt();
+    };
+    nav.__stapel = FASSUNG;
+  }
+  // Nach einem Neustart: was beim Lesen war, ist angehalten (Fortsetzen macht an derselben Seite weiter)
+  for (const a of await S1.alle().catch(() => [])) if (a.stand === 'liest' || a.stand === 'wartet') { a.stand = 'angehalten'; await S1.put(a); }
+  void leiste();
+}
+window.WPPStapel = Object.freeze({ FASSUNG, oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
+  auftraege: () => S1.alle(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv });
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void start()); else void start();

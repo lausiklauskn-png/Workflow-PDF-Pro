@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+// Gegenprobe „Stapel prüfen“: je Fall wird in einer Wegwerf-Kopie ein Fehler eingebaut; tools/native/test-stapel.mjs muss dann
+// rot werden. Je Fall läuft nur die betroffene Probe (STAPEL_NUR), die Kontrolle alle. Braucht WFP_CHROMIUM. NUR_FALL=<Teil des Titels>.
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
+const faelle = [
+  ['Kontrolle (ohne Fehler)', 'A1,A2,B1,B2,B3,B4,B5,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
+  ['fremder QR-Code zählt als Trennblatt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: qr.treffer > 0.3,'],
+  ['Trennblatt wird nie erkannt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: false,'],
+  ['kein Vorschlag ohne Trennblatt', 'B3', M, "schnitte: Object.fromEntries([...v.schnitte.entries()]", "schnitte: Object.fromEntries([...v.schnitte.entries()].filter(([, art]) => art === 'sicher')"],
+  ['Tipp in den Spalt wirkt nicht', 'B3', M, "if (a.wahl.schnitte[i]) delete a.wahl.schnitte[i]; else a.wahl.schnitte[i] = 'hand';", 'void i;'],
+  ['Ablegen ohne Bestätigung möglich', 'B3', M, "if (!briefe.every(b => b.bestaetigt)) throw new Error(L('Nicht alle Briefe bestätigt', 'Not all letters confirmed'));", ''],
+  ['Ablegen-Knopf nicht gesperrt', 'B3', M, "data-ablegen${ok === n ? '' : ' disabled'}", 'data-ablegen'],
+  ['Korrektur nicht im Text', 'B3', M, 'seiten[i].zeilen[zi] = wortKorrigieren(z, s, l, neu);', 'seiten[i].zeilen[zi] = wortKorrigieren(z, s, l, null);'],
+  ['× ändert das Wort', 'B3', M, "f.querySelector('[data-wort-weg]').onclick = () => f.remove();", "f.querySelector('[data-wort-weg]').onclick = () => void setzen(null);"],
+  ['lesbare Kopie falsch benannt', 'B3', M, 'const name = nameSaeubern(opt.namen && opt.namen[k] ||', "const name = nameSaeubern('Kopie ' + k ||"],
+  ['lesbare Kopie ohne Textschicht', 'B3', M, 'scan: a.angelegt.slice(0, 24) }, z, libKopie())', 'scan: a.angelegt.slice(0, 24) }, [], libKopie())'],
+  ['lesbare Kopie auch wenn aus', 'B4', M, '  if (opt.kopie) {', '  if (true) {'],
+  ['gleicher Name überschreibt', 'B4', M, 'const n = eindeutigerName(f.name, belegt);', 'const n = f.name;'],
+  ['Fortsetzen liest alles neu', 'C', M, 'const bytes = await S1.datei(a.id), vorher = await S1.seiten(a.id);', 'const bytes = await S1.datei(a.id), vorher = [];'],
+  ['Abbrechen hält nicht an', 'C', M, 'vorher, abbrechen: () => LAUF.stopp,', 'vorher, abbrechen: () => false,'],
+  ['Fortschritt ohne Dateizahl', 'C', M, "Datei ${a.nr || 1} von ${a.dateien || 1}`, `Page", "Datei 1 von 1`, `Page"],
+  ['kein Hintergrunddienst', 'C', M, "await ProHintergrund.beginnen({ art: 'stapel'", "await null && ProHintergrund.beginnen({ art: 'stapel'"],
+  ['Eingang startet nichts', 'tresorordner', T, "document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen',{detail:{ids}}));", ''],
+  ['Scanner startet nichts', 'B5', M, '  knopf(); scannerAnbinden();', '  knopf();'],
+  ['Einzelbrief wird gemeldet', 'B5', M, "if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length)", 'if (false)'],
+  ['Original wird verändert', 'B5', M, "d.folderId = o.id; d.stapelAufgeteilt =", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); d.folderId = o.id; d.stapelAufgeteilt ="],
+  ['Zurückholen entfernt nichts', 'B3,B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
+  ['Android-Zurück schließt nicht', 'B5', M, "      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }", ''],
+  ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>', '<script defer src=\"assets/stapel.js?v=1\"></script>']", "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>']"],
+  ['Einstellungen brechen ab (Kern fragt abschnittHtml)', 'B0', 'native/native-lesekern.js', "abschnittHtml: function () { return ''; }, binden: function () {}, ", ''],
+  ['Stapel-Brief ohne gemerkten Text (Kern erkennt erneut)', 'B6', M, "      await DB().put('texte', { id: d.id, v: 1, seiten: st });", ''],
+  ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
+];
+const nur = process.env.NUR_FALL;
+let gefangen = 0, durch = 0;
+for (const [titel, nurFall, datei, alt, neu] of faelle) {
+  if (nur && !titel.includes(nur)) continue;
+  const tmp = mkdtempSync(join(tmpdir(), 'stapel-gp-'));
+  try {
+    for (const teil of ['android/app/src', 'android/app/build.gradle', 'windows/src-tauri/tauri.conf.json', 'native', 'tools', 'upstream', 'docs', 'windows/bridge', 'package.json']) cpSync(join(repo, teil), join(tmp, teil), { recursive: true });
+    symlinkSync(join(repo, 'node_modules'), join(tmp, 'node_modules'));
+    const text = readFileSync(join(tmp, datei), 'utf8');
+    if (!text.includes(alt)) { console.log(`TOTER ANKER    ${titel}`); durch++; continue; }
+    const geaendert = text.replace(alt, neu);
+    if (!titel.startsWith('Kontrolle') && geaendert === text) { console.log(`OHNE WIRKUNG   ${titel}`); durch++; continue; }
+    writeFileSync(join(tmp, datei), geaendert);
+    let rot = false, grund = '';
+    try {
+      execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
+      execFileSync('node', ['--test', join(tmp, nurFall === 'tresorordner' ? 'tools/native/test-tresorordner.mjs' : 'tools/native/test-stapel.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 900000, stdio: 'pipe', env: { ...process.env, STAPEL_NUR: nurFall } });
+    } catch (e) { rot = true; grund = String(e.stdout || e.stderr || e.message).match(/not ok \d+ - [^\n]*/g)?.slice(-2).join(' | ') || 'Bau rot'; }
+    if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}${rot ? ' – ' + grund : ''}`); if (rot) durch++; continue; }
+    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? ' – ' + grund : ''}`);
+    rot ? gefangen++ : durch++;
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht`);
+process.exit(durch ? 1 : 0);
