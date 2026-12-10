@@ -393,6 +393,27 @@ test('B Stapel prüfen im App-Stand', async t => {
     await page.close();
   });
 
+  await t.test('B7 Kern 1.2.2 (Prüfung beim Öffnen): genau EINE Prüfung, Prüfkern liest ungeputzt, still ohne Hintergrund-Mitteilung; zweites Öffnen prüft nicht neu', fall('B7 Kern'), async () => {
+    const { page, fehler } = await seite();
+    await page.evaluate(() => { const ur = WFP.Eingang.pruefen; window.__pruefAufrufe = 0; WFP.Eingang.pruefen = (...a) => { window.__pruefAufrufe++; return ur(...a); }; });
+    const scan = await stapelPdf(page, [{ z: BRIEF.steuer1 }]);
+    const sid = await page.evaluate(async b => (await window.__wfpdf.importDateien([new File([new Uint8Array(b)], 'Scan.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id, scan);
+    assert.equal(await page.evaluate(() => window.__pruefAufrufe), 0, 'beim Einlesen keine Prüfung');
+    const s0 = await page.evaluate(() => ({ ...window.WFPLesekern.stand }));
+    await page.evaluate(id => window.__wfpdf.oeffneDok(id), sid);
+    await warte(page, async id => { const d = await WFP.DB.get('docs', id); return !!(d && d.pruefung && d.pruefung.stand); }, sid, 300000);
+    const s1 = await page.evaluate(() => ({ ...window.WFPLesekern.stand }));
+    assert.equal(await page.evaluate(() => window.__pruefAufrufe), 1, 'genau eine Prüfung beim Öffnen (kein Pro-Anschluss prüft zusätzlich)');
+    assert.equal(s1.geputzt - s0.geputzt, 1, 'geputzt nur die Texterkennung der Suche (eine Seite)');
+    assert.ok(s1.ausgelassen - s0.ausgelassen >= 1, 'der Prüfkern liest UNGEPUTZT (Lesekern lässt ihn aus): ' + (s1.ausgelassen - s0.ausgelassen));
+    assert.equal((await page.evaluate(() => window.__hg)).filter(x => x[0] === 'beginnen').length, 0, 'Prüfung beim Öffnen meldet keine Android-Hintergrundaufgabe');
+    await page.evaluate(() => window.__wfpdf.zurBibliothek ? window.__wfpdf.zurBibliothek() : history.back());
+    await page.evaluate(id => window.__wfpdf.oeffneDok(id), sid); await page.waitForTimeout(3000);
+    assert.equal(await page.evaluate(() => window.__pruefAufrufe), 1, 'zweites Öffnen: keine neue Prüfung');
+    assert.deepEqual(fehler, []);
+    await page.close();
+  });
+
   await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', fall('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit'), async () => {
     const { page, fehler } = await seite();
     // 31 PDFs: 30 × 4 Seiten wären 120; hier gemischt 1–7 Seiten, in Summe 120, mit 1–3 Briefen je PDF
