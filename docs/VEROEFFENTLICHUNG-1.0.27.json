@@ -1,0 +1,19 @@
+{
+ "version": "1.0.27",
+ "build": 28,
+ "source": {"android": "83eb1f562c4cb29a6f98e0c86e748ad7dff84d5c", "windows": "83eb1f562c4cb29a6f98e0c86e748ad7dff84d5c"},
+ "pullRequest": [106, 109],
+ "recordedUtc": "2026-12-10T02:10:00Z",
+ "freigabe": "Klaus über die Hauptsitzung (10.12.2026); ausgelöst von der Hauptsitzung",
+ "inhalt": "Stapel prüfen (Briefe trennen, einordnen, erst nach Bestätigung ablegen; automatisch nach Eingang und Pro-Scanner); Kern Workflow PDF Basic 1.2.1 (Scan-Suche: gescannte Dokumente werden beim Öffnen erkannt); Lesekern Fassung 2 (fast leere Seite wird nicht mehr schwarz geputzt).",
+ "vorpruefung": "main 83eb1f5: Freigabeprüfung 48440690776 im ersten Versuch abgebrochen (gleiche Warteschlange wie der Neustart auf 455017e), Versuch 2 grün; Baugrundlage 48440690809 im ersten Versuch web-core rot durch den wackelnden Kern-Test „Vorschlags-Band zeigt die Zahl der offenen Vorschläge“ (behoben in Kern 1.2.2), Versuch 2 grün; Windows-App 48440690697 grün.",
+ "releases": [
+  {"tag": "v1.0.27", "run": 48448841116, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.27.apk", "bytes": 114577827, "sha256": "666fe2ca8d05299d8b35cb021159ca82344f2b10d9a415ccf040ae8841a5c047", "versionCode": 28, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.27", "run": 48453278570, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.27-Setup.exe", "bytes": 41298547, "sha256": "699832bd362073ae477f3bbc1ce612519f6e72d0c391138f269f735ac53807e2", "anonymousDownload": true, "matchesSha256File": true}]}
+ ],
+ "gegengeprueft": "Bausitzung M5 über die GitHub-API: beide Tags zeigen auf 83eb1f5, Größen und SHA-256 der Release-Dateien gleich den .sha256-Dateien; versionCode 28 und Zertifikat aus Workflow-PDF-Pro-1.0.27.apk.json. Download und Prüfsummenvergleich der Dateien selbst durch die Hauptsitzung.",
+ "notChecked": ["Tablet, DeX und Windows-PC", "Stapel prüfen an echten Scanner-Stapeln", "Texterkennung an echten Scans"],
+ "naechsteFreieFassung": "1.0.28"
+}

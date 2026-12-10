@@ -110,7 +110,7 @@ export async function prepareWeb(out = join(root, 'www')) {
   // „Genau“, Kasten „Texterkennung“) und native/native-stapel.mjs (Eingang-WorkflowPDF, Pro-Scanner, Android-Dienst):
   // sonst würde Tesseract doppelt umhüllt und es gäbe zwei Werkzeuge. Die Dateien bleiben im Bündel (der Service Worker des
   // Kerns legt sie vorab ab); app.js fragt WFP.Stapel und WFPLesekern nur, wenn vorhanden.
-  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=1"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=1"></script>',
+  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=2"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=1"></script>',
     '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=1"></script>']) html = replaceOnce(html, tag, '');
   html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="' + adapterUrl('pro-bedienung.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-ueberall.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-scanner.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native-stapel.css') + '">\n</head>');
   // Classic deferred scripts preserve source execution order. The source worker stays intact:

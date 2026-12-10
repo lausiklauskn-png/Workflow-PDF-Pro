@@ -425,7 +425,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1215,
+    "line": 1227,
     "tag": "button",
     "attributes": "class=\"knopf klein${pz ? ' rot' : ''} pruef-alle-knopf\" type=\"button\" data-pruef-alle-los data-pruefen${laeuft || !pz ? ' disabled' : ''}",
     "text": "▶ ${wahl ? 'Prüfen (' + pz + ')' : 'Prüfen'}",
@@ -433,7 +433,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1216,
+    "line": 1228,
     "tag": "button",
     "attributes": "class=\"knopf klein${ez && !pz ? ' rot' : ''}\" type=\"button\" data-einordnen${laeuft || !ez ? ' disabled' : ''}",
     "text": "🧠 ${wahl ? 'Einordnen (' + ez + ')' : 'Einordnen'}",
@@ -441,7 +441,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1225,
+    "line": 1237,
     "tag": "button",
     "attributes": "class=\"knopf klein\" type=\"button\" data-pruef-alle-stopp",
     "text": "■ Abbrechen",
@@ -449,7 +449,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1231,
+    "line": 1243,
     "tag": "button",
     "attributes": "class=\"knopf klein\" type=\"button\" data-pruef-alle-zu title=\"Ausblenden\" aria-label=\"Ausblenden\"",
     "text": "✕",
@@ -457,7 +457,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1236,
+    "line": 1248,
     "tag": "button",
     "attributes": "class=\"knopf klein\" type=\"button\" data-einordnen-stopp",
     "text": "■ Abbrechen",
@@ -465,7 +465,15 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1294,
+    "line": 1308,
+    "tag": "button",
+    "attributes": "class=\"knopf klein\" type=\"button\" data-pruef-abbrechen",
+    "text": "■ Abbrechen",
+    "native_evidence": "offen"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1309,
     "tag": "button",
     "attributes": "class=\"dok-pruefung offen\" data-pruef-nachholen data-pruefung=\"offen\"",
     "text": "○ Noch nicht geprüft · jetzt prüfen",
@@ -473,7 +481,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1295,
+    "line": 1310,
     "tag": "button",
     "attributes": "class=\"dok-pruefung warn\" data-pruef data-pruefung=\"warnung\"",
     "text": "⚠ Verdächtiger Inhalt — ansehen",
@@ -481,7 +489,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1296,
+    "line": 1311,
     "tag": "button",
     "attributes": "class=\"dok-pruefung\" data-pruef data-pruefung=\"ungeprueft\"",
     "text": "? Nicht ganz geprüft",
@@ -489,7 +497,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1298,
+    "line": 1313,
     "tag": "button",
     "attributes": "class=\"dok-pruefung info\" data-pruef data-pruefung=\"herkunft\"",
     "text": "ℹ Herkunft · Prüfbericht",
@@ -497,7 +505,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1301,
+    "line": 1316,
     "tag": "button",
     "attributes": "class=\"dok-pruefung ok\" data-pruef data-pruefung=\"sauber\"",
     "text": "✓ Geprüft · Prüfbericht",
@@ -505,7 +513,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1360,
+    "line": 1375,
     "tag": "summary",
     "attributes": "",
     "text": "Details anzeigen",
@@ -513,7 +521,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1363,
+    "line": 1378,
     "tag": "summary",
     "attributes": "",
     "text": "Was geprüft wurde",
@@ -521,7 +529,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1365,
+    "line": 1380,
     "tag": "button",
     "attributes": "class=\"knopf\" data-bericht-laden",
     "text": "⬇ Prüfbericht als Textdatei",
@@ -529,7 +537,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1365,
+    "line": 1380,
     "tag": "button",
     "attributes": "class=\"knopf\" data-markiert-laden",
     "text": "⬇ Markierte Kopie speichern",
@@ -537,7 +545,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1365,
+    "line": 1380,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -545,7 +553,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1407,
+    "line": 1422,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -553,7 +561,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1420,
+    "line": 1435,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Schließen",
@@ -561,7 +569,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1420,
+    "line": 1435,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-dl",
     "text": "⬇ Arbeitsstand als Datei sichern",
@@ -569,7 +577,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1425,
+    "line": 1440,
     "tag": "button",
     "attributes": "class=\"knopf\" data-teilen",
     "text": "📤 Teilen …",
@@ -577,7 +585,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1460,
+    "line": 1475,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -585,7 +593,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1888,
+    "line": 1925,
     "tag": "button",
     "attributes": "class=\"wahl\" data-dok=\"${d.id}\"",
     "text": "${nm(d.name)} ${d.id === (S.doc && S.doc.id) ? h(T('dieses Dokument')) : d.pages.length + ' ' + h(T('Seiten'))}",
@@ -593,7 +601,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1890,
+    "line": 1927,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "${h(T('Schließen'))}",
@@ -601,7 +609,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1954,
+    "line": 1991,
     "tag": "input",
     "attributes": "id=\"vlName\" maxlength=\"40\"",
     "text": "",
@@ -609,7 +617,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1955,
+    "line": 1992,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -617,7 +625,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1955,
+    "line": 1992,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-ok",
     "text": "★ Merken",
@@ -625,7 +633,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2017,
+    "line": 2054,
     "tag": "button",
     "attributes": "class=\"knopf\" data-alle",
     "text": "✓ Alle übernehmen",
@@ -633,7 +641,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2017,
+    "line": 2054,
     "tag": "button",
     "attributes": "class=\"knopf gefahr\" data-weg",
     "text": "✕ Alle verwerfen",
@@ -641,7 +649,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2028,
+    "line": 2065,
     "tag": "input",
     "attributes": "id=\"eigWert\" value=\"${h(f.value || '')}\"",
     "text": "",
@@ -649,7 +657,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2033,
+    "line": 2070,
     "tag": "button",
     "attributes": "class=\"knopf${S.platzieren === k ? ' an' : ''}\" data-t=\"${k}\"",
     "text": "${t.ico} ${t.name}",
@@ -657,7 +665,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2034,
+    "line": 2071,
     "tag": "button",
     "attributes": "class=\"knopf${S.platzieren === 'v:' + v.id ? ' an' : ''}\" data-v=\"${h(v.id)}\" title=\"Eigene Feldart\"",
     "text": "★ ${nm(v.name)}",
@@ -665,7 +673,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2034,
+    "line": 2071,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-v-weg=\"${h(v.id)}\" title=\"Eigene Feldart löschen\" aria-label=\"Eigene Feldart löschen\"",
     "text": "✕",
@@ -673,7 +681,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2035,
+    "line": 2072,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"fussSeite\"",
     "text": "＋ Seite",
@@ -681,7 +689,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2035,
+    "line": 2072,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"fussText\"",
     "text": "📄 Erkannter Text",
@@ -689,7 +697,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2036,
+    "line": 2073,
     "tag": "button",
     "attributes": "class=\"knopf klein\" id=\"platzAbbr\"",
     "text": "Abbrechen",
@@ -697,7 +705,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2039,
+    "line": 2076,
     "tag": "button",
     "attributes": "class=\"knopf klein blau\" id=\"eigOk\"",
     "text": "✓ Passt",
@@ -705,7 +713,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2040,
+    "line": 2077,
     "tag": "input",
     "attributes": "id=\"eigLabel\" value=\"${h(f.label || '')}\"",
     "text": "",
@@ -713,7 +721,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2041,
+    "line": 2078,
     "tag": "select",
     "attributes": "id=\"eigTyp\"",
     "text": "${Object.entries(TYPEN).map(([k, t]) => ` ${t.name} `).join('')}",
@@ -721,7 +729,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2042,
+    "line": 2079,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"eigUnterschr\"",
     "text": "✒️ ${f.value ? 'Neu unterschreiben' : 'Unterschreiben'}",
@@ -729,7 +737,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2042,
+    "line": 2079,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"eigUsWeg\"",
     "text": "Unterschrift entfernen",
@@ -737,7 +745,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2043,
+    "line": 2080,
     "tag": "input",
     "attributes": "type=\"checkbox\" id=\"eigWertC\"${f.value ? ' checked' : ''}",
     "text": "",
@@ -745,7 +753,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2044,
+    "line": 2081,
     "tag": "input",
     "attributes": "type=\"date\" id=\"eigWert\" value=\"${h(f.value || '')}\"",
     "text": "",
@@ -753,7 +761,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2045,
+    "line": 2082,
     "tag": "textarea",
     "attributes": "id=\"eigWert\" rows=\"2\"",
     "text": "${h(f.value || '')}",
@@ -761,7 +769,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2046,
+    "line": 2083,
     "tag": "input",
     "attributes": "id=\"eigWert\" value=\"${h(f.value || '')}\"",
     "text": "",
@@ -769,7 +777,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2047,
+    "line": 2084,
     "tag": "input",
     "attributes": "type=\"number\" id=\"eigGr\" min=\"${GR_MIN}\" max=\"${GR_MAX}\" step=\"0.5\" inputmode=\"decimal\" placeholder=\"auto\" value=\"${feldGr(f) || ''}\"",
     "text": "",
@@ -777,7 +785,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2048,
+    "line": 2085,
     "tag": "input",
     "attributes": "type=\"checkbox\" id=\"eigMz\"${f.mehrzeilig ? ' checked' : ''}",
     "text": "",
@@ -785,7 +793,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2049,
+    "line": 2086,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"eigVorlage\" title=\"Dieses Feld als eigene Feldart in „Feld setzen\" merken\"",
     "text": "★ Als Feldart merken",
@@ -793,7 +801,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2049,
+    "line": 2086,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"eigKopie\" title=\"Feld kopieren\"",
     "text": "⧉ Kopie",
@@ -801,7 +809,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2049,
+    "line": 2086,
     "tag": "button",
     "attributes": "class=\"knopf gefahr\" id=\"eigDel\"",
     "text": "🗑 Löschen",
@@ -809,7 +817,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2089,
+    "line": 2126,
     "tag": "button",
     "attributes": "class=\"knopf\" data-neu",
     "text": "Löschen",
@@ -817,7 +825,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2089,
+    "line": 2126,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -825,7 +833,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2089,
+    "line": 2126,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-ok",
     "text": "✓ Übernehmen",
@@ -833,7 +841,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2134,
+    "line": 2171,
     "tag": "textarea",
     "attributes": "readonly",
     "text": "${h(t)}",
@@ -841,7 +849,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2135,
+    "line": 2172,
     "tag": "button",
     "attributes": "class=\"knopf\" data-k",
     "text": "Kopieren",
@@ -849,7 +857,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2135,
+    "line": 2172,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "Schließen",
@@ -857,7 +865,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2144,
+    "line": 2181,
     "tag": "button",
     "attributes": "class=\"wahl\" data-d",
     "text": "📄 PDF oder Bild wählen eine oder mehrere Dateien",
@@ -865,7 +873,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2145,
+    "line": 2182,
     "tag": "button",
     "attributes": "class=\"wahl\" data-k",
     "text": "📷 Seite fotografieren",
@@ -873,7 +881,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2146,
+    "line": 2183,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -881,7 +889,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2234,
+    "line": 2271,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-alle",
     "text": "Alle",
@@ -889,7 +897,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2234,
+    "line": 2271,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-dok=\"${h(id)}\"",
     "text": "",
@@ -897,7 +905,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2236,
+    "line": 2273,
     "tag": "button",
     "attributes": "class=\"wahl\" data-off",
     "text": "🔍 Ohne Internet erkennen Findet Linien, Eingabe-Rahmen, graue Eingabeflächen und Kästchen im Seitenbild. Bei digitalen PDFs kommt die Beschriftung aus dem Text daneben.",
@@ -905,7 +913,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2237,
+    "line": 2274,
     "tag": "button",
     "attributes": "class=\"wahl\" data-ki",
     "text": "🤖 Mit KI erkennen — ${h(a.label)} ${kiBereit() ? `Jede Seite wird als Bild an ${h(a.label)} geschickt, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}",
@@ -913,7 +921,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2240,
+    "line": 2277,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -921,7 +929,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2277,
+    "line": 2318,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -929,7 +937,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2479,
+    "line": 2520,
     "tag": "select",
     "attributes": "data-m",
     "text": "festes PDF (Einträge fest auf der Seite) ausfüllbares PDF leere ausfüllbare Vorlage Original, unverändert",
@@ -937,7 +945,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2480,
+    "line": 2521,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"zip\"",
     "text": "🗜 Als ZIP-Datei (ein Ordner) Eine Datei mit allen PDFs darin, benannt wie der Ordner. Zum Verschicken, Ablegen, Sichern.",
@@ -945,7 +953,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2481,
+    "line": 2522,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"teilen\"",
     "text": "📤 Alle Dateien teilen Alle PDFs auf einmal an eine App geben (Mail, Messenger, Drive …). Manche Apps nehmen nur eine Datei — dann die ZIP-Datei nehmen.",
@@ -953,7 +961,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2482,
+    "line": 2523,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"eins\"",
     "text": "📚 Zu einem PDF zusammenfügen Alle Seiten hintereinander in EINEM PDF, in der Reihenfolge oben — z. B. die übersetzten Teile eines Handbuchs wieder als ein Buch. Ausfüllbare Felder werden dabei fest.",
@@ -961,7 +969,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2483,
+    "line": 2524,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -969,7 +977,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2517,
+    "line": 2558,
     "tag": "button",
     "attributes": "class=\"knopf primaer\" data-teilen",
     "text": "📤 Jetzt teilen …",
@@ -977,7 +985,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2517,
+    "line": 2558,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Schließen",
@@ -985,7 +993,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2529,
+    "line": 2570,
     "tag": "button",
     "attributes": "class=\"wahl\" data-m=\"fest\"",
     "text": "📄 Festes PDF Die eingetragenen Inhalte werden Teil der Seite. Zum Verschicken, Ablegen, Drucken.",
@@ -993,7 +1001,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2530,
+    "line": 2571,
     "tag": "button",
     "attributes": "class=\"wahl\" data-m=\"ausfuellbar\"",
     "text": "📝 Ausfüllbares PDF Echte PDF-Formularfelder, vorbelegt mit deinen Einträgen. Der Empfänger kann sie ändern und speichern. Ausfüllen geht in Adobe Acrobat Reader oder Chrome am Computer; die PDF-Anzeige von „Dateien\" oder Google Drive am Handy zeigt oft nur die Kästchen — dafür gibt es die HTML-Fassung.",
@@ -1001,7 +1009,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2531,
+    "line": 2572,
     "tag": "button",
     "attributes": "class=\"wahl\" data-m=\"vorlage\"",
     "text": "📝 Leere ausfüllbare Vorlage Echte Formularfelder, alle leer. Der Empfänger füllt selbst aus.",
@@ -1009,7 +1017,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2532,
+    "line": 2573,
     "tag": "button",
     "attributes": "class=\"wahl\" data-m=\"html\"",
     "text": "🌐 Zum Ausfüllen im Browser (HTML) Eine Datei, die sich in jedem Browser öffnet und dort ausfüllen lässt — auch wo die PDF-Anzeige keine Formularfelder kann. Danach im Browser „Als PDF speichern\".",
@@ -1017,7 +1025,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2533,
+    "line": 2574,
     "tag": "button",
     "attributes": "class=\"wahl\" data-m=\"druck\"",
     "text": "🖨 Ansehen / Drucken Öffnet das feste PDF in der PDF-Anzeige des Geräts.",
@@ -1025,7 +1033,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2534,
+    "line": 2575,
     "tag": "button",
     "attributes": "class=\"wahl\" data-rueckweg",
     "text": "↩ Einträge ins Original (${h((S.doc.uebersetzung.von || '').toUpperCase())}) Die Einträge zurückübersetzen und in eine Kopie des Originals „${h(S.doc.uebersetzung.von.toUpperCase())}\" an dieselben Stellen setzen.",
@@ -1033,7 +1041,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2537,
+    "line": 2578,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Schließen",
@@ -1041,7 +1049,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2549,
+    "line": 2590,
     "tag": "button",
     "attributes": "class=\"knopf\" data-teilen",
     "text": "📤 Teilen …",
@@ -1049,7 +1057,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2564,
+    "line": 2605,
     "tag": "button",
     "attributes": "class=\"knopf\" data-teilen",
     "text": "📤 Teilen …",
@@ -1057,7 +1065,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2582,
+    "line": 2623,
     "tag": "select",
     "attributes": "data-${name}",
     "text": "${Object.entries(UE.SPRACHEN).map(([k, v]) => ` ${h(v)} `).join('')}",
@@ -1065,7 +1073,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2614,
+    "line": 2655,
     "tag": "button",
     "attributes": "class=\"wahl\" data-uo",
     "text": "🗂️ Ordner vom Gerät übersetzen Alle PDFs eines Ordners, beliebig viele Seiten. Jede Seite wird einzeln übersetzt und sofort gespeichert.",
@@ -1073,7 +1081,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2615,
+    "line": 2656,
     "tag": "button",
     "attributes": "class=\"wahl\" data-ud",
     "text": "📄 Einzelne PDFs oder Bilder übersetzen Eine oder mehrere PDF-Dateien oder Fotos (JPG, PNG) wählen. Bei Fotos wird das Blatt gesucht und auf A4 gerade gezogen.",
@@ -1081,7 +1089,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2616,
+    "line": 2657,
     "tag": "button",
     "attributes": "class=\"wahl\" data-ubsp",
     "text": "📘 Beispiele zum Ausprobieren Das Benutzerhandbuch dieser App (14 Seiten mit Bildern, Tabellen, Kästen, Querformat und einer gescannten Seite) und ein erfundenes Amtsformular. Übersetzen testen, ohne eigene Dokumente zu nehmen. Sie landen im Ordner „Beispiele\".",
@@ -1089,7 +1097,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2617,
+    "line": 2658,
     "tag": "button",
     "attributes": "class=\"wahl\" data-uk",
     "text": "📷 Brief fotografieren Papierbrief (z. B. vom Amt) Seite für Seite aufnehmen. Das Blatt wird auf A4 gerade gezogen — ausgedruckt wieder so groß wie das Papier. Die Texterkennung liest ihn auf dem Gerät.",
@@ -1097,7 +1105,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2618,
+    "line": 2659,
     "tag": "button",
     "attributes": "class=\"wahl\" data-o=\"${o.id}\"",
     "text": "${o.bereich === 'uebersetzung' ? '🌐 ' : '🗂️ '}${nm(o.name)} ${S.docs.filter(d => d.folderId === o.id && !d.uebersetzung).length} Dokumente",
@@ -1105,7 +1113,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2619,
+    "line": 2660,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -1113,7 +1121,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2712,
+    "line": 2753,
     "tag": "input",
     "attributes": "readonly data-adr style=\"width:100%;font-size:12px;padding:6px;border:1px solid #bbb;border-radius:6px\"",
     "text": "",
@@ -1121,7 +1129,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2713,
+    "line": 2754,
     "tag": "button",
     "attributes": "class=\"knopf\" data-kopie",
     "text": "📋 Nochmal kopieren",
@@ -1129,7 +1137,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2713,
+    "line": 2754,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-hinok",
     "text": "OK",
@@ -1137,7 +1145,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2818,
+    "line": 2859,
     "tag": "input",
     "attributes": "type=\"number\" min=\"1\" max=\"${p.seiten}\" value=\"${p.jeTeil}\" data-jeteil style=\"width:5em\"",
     "text": "",
@@ -1145,7 +1153,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2819,
+    "line": 2860,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-teilen=\"${h(d.id)}\"",
     "text": "✂️ In ${p.teile.length} Teile aufteilen",
@@ -1153,7 +1161,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2883,
+    "line": 2924,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-alle",
     "text": "Alle",
@@ -1161,7 +1169,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2884,
+    "line": 2925,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-dok=\"${h(d.id)}\"${(opt.gewaehlt ? opt.gewaehlt.includes(d.id) : !mehrere || (alleGewaehlt && !d.uebersetzung)) ? ' checked' : ''}",
     "text": "",
@@ -1169,7 +1177,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2884,
+    "line": 2925,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-feld=\"${h(d.id)}\" title=\"Rahmen zum Ausfüllen (Text, Datum, Kästchen, Unterschrift) im Original setzen — sie kommen dann übersetzt mit\"",
     "text": "✏️ erst Felder setzen",
@@ -1177,7 +1185,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2887,
+    "line": 2928,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-rueck${EINST.ueRueck !== false ? ' checked' : ''}",
     "text": "",
@@ -1185,7 +1193,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2888,
+    "line": 2929,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-bilder${EINST.ueBilder ? ' checked' : ''}",
     "text": "",
@@ -1193,7 +1201,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2891,
+    "line": 2932,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"browser\"",
     "text": "📱 Übersetzer im Browser prüfe …",
@@ -1201,7 +1209,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2892,
+    "line": 2933,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"chrome\"",
     "text": "🌐 Mit Chrome übersetzen (Google) Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen\" — danach läuft es Seite für Seite von selbst. Der Text geht dabei an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen\" oft. Dann „' + chromeKnopf() + '\" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}",
@@ -1209,7 +1217,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2894,
+    "line": 2935,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"ki\"",
     "text": "🤖 Mit KI — ${h(a.label)} ${kiBereit() ? `Der Text jeder Seite (nicht das Bild) geht an ${h(a.label)}. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}",
@@ -1217,7 +1225,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2895,
+    "line": 2936,
     "tag": "summary",
     "attributes": "",
     "text": "🔎 Messen: was kann dieses Gerät?",
@@ -1225,7 +1233,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2895,
+    "line": 2936,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-messen",
     "text": "Jetzt messen",
@@ -1233,7 +1241,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 2896,
+    "line": 2937,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -1241,7 +1249,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3003,
+    "line": 3044,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"browser\"",
     "text": "📱 Übersetzer im Browser prüfe …",
@@ -1249,7 +1257,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3005,
+    "line": 3046,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"chrome\"",
     "text": "🌐 Mit Chrome übersetzen (Google) Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen\" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen\" nicht. Dann „' + chromeKnopf() + '\" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}",
@@ -1257,7 +1265,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3007,
+    "line": 3048,
     "tag": "button",
     "attributes": "class=\"wahl\" data-weg=\"ki\"",
     "text": "🤖 Mit KI — ${h(a.label)} ${kiBereit() ? `Nur die Einträge (nicht die Seiten) gehen an ${h(a.label)}. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}",
@@ -1265,7 +1273,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3008,
+    "line": 3049,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -1273,7 +1281,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3181,
+    "line": 3222,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-oeffne=\"${h(z.neuId)}\"",
     "text": "${z.teil ? '👁 Teilübersetzung öffnen' : '✏️ Öffnen: Felder setzen / ausfüllen'}",
@@ -1281,7 +1289,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3184,
+    "line": 3225,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -1289,7 +1297,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3195,
+    "line": 3236,
     "tag": "button",
     "attributes": "class=\"wahl${x.code === SP.lang ? ' on' : ''}\" data-sp=\"${x.code}\" lang=\"${x.code}\"${x.rtl ? ' dir=\"rtl\"' : ''}",
     "text": "${h(x.name)}",
@@ -1297,7 +1305,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3196,
+    "line": 3237,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-tipps${SP.tipps ? ' checked' : ''}",
     "text": "",
@@ -1305,7 +1313,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3197,
+    "line": 3238,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "Fertig",
@@ -1313,7 +1321,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3264,
+    "line": 3305,
     "tag": "button",
     "attributes": "class=\"knopf klein rot\" data-sich-jetzt",
     "text": "Jetzt sichern",
@@ -1321,7 +1329,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3264,
+    "line": 3305,
     "tag": "button",
     "attributes": "class=\"knopf klein\" data-sich-spaeter",
     "text": "Später",
@@ -1329,7 +1337,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3276,
+    "line": 3317,
     "tag": "input",
     "attributes": "type=\"password\" id=\"siPw1\" autocomplete=\"new-password\"",
     "text": "",
@@ -1337,7 +1345,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3277,
+    "line": 3318,
     "tag": "input",
     "attributes": "type=\"password\" id=\"siPw2\" autocomplete=\"new-password\"",
     "text": "",
@@ -1345,7 +1353,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3279,
+    "line": 3320,
     "tag": "button",
     "attributes": "class=\"knopf rot\" id=\"siErstellen\"",
     "text": "⬇ Sicherung erstellen",
@@ -1353,7 +1361,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3283,
+    "line": 3324,
     "tag": "input",
     "attributes": "type=\"file\" id=\"siDatei\" accept=\".json,application/json\"",
     "text": "",
@@ -1361,7 +1369,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3284,
+    "line": 3325,
     "tag": "input",
     "attributes": "type=\"password\" id=\"siPwZ\" autocomplete=\"off\"",
     "text": "",
@@ -1369,7 +1377,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3285,
+    "line": 3326,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"siZurueck\"",
     "text": "⬆ Zurückholen",
@@ -1377,7 +1385,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3289,
+    "line": 3330,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"siDauerKnopf\"",
     "text": "📌 Dauerhaft speichern lassen",
@@ -1385,7 +1393,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3290,
+    "line": 3331,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Schließen",
@@ -1393,7 +1401,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3337,
+    "line": 3378,
     "tag": "select",
     "attributes": "id=\"stAnb\"",
     "text": "${opt}",
@@ -1401,7 +1409,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3338,
+    "line": 3379,
     "tag": "a",
     "attributes": "id=\"stKonsole\" target=\"_blank\" rel=\"noopener\" style=\"font-weight:400\"",
     "text": "— Schlüssel beim Anbieter holen ↗",
@@ -1409,7 +1417,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3338,
+    "line": 3379,
     "tag": "input",
     "attributes": "type=\"password\" id=\"stKey\" autocomplete=\"off\" placeholder=\"nur in diesem Browser gespeichert\"",
     "text": "",
@@ -1417,7 +1425,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3339,
+    "line": 3380,
     "tag": "input",
     "attributes": "type=\"text\" id=\"stMod\" placeholder=\"\" data-kein-ue",
     "text": "",
@@ -1425,7 +1433,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3340,
+    "line": 3381,
     "tag": "input",
     "attributes": "type=\"text\" id=\"stUebMod\" placeholder=\"\" data-kein-ue",
     "text": "",
@@ -1433,7 +1441,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3341,
+    "line": 3382,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"stTest\"",
     "text": "🔌 Verbindung testen",
@@ -1441,7 +1449,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3344,
+    "line": 3385,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"stSprache\"",
     "text": "🗣 Sprache und Hinweise …",
@@ -1449,7 +1457,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3346,
+    "line": 3387,
     "tag": "input",
     "attributes": "type=\"checkbox\" id=\"stLin\"${EINST.linien !== false ? ' checked' : ''}",
     "text": "",
@@ -1457,7 +1465,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3350,
+    "line": 3391,
     "tag": "button",
     "attributes": "class=\"knopf\" id=\"stSicherung\"",
     "text": "🔐 Bibliothek sichern und zurückholen …",
@@ -1465,7 +1473,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3352,
+    "line": 3393,
     "tag": "a",
     "attributes": "href=\"impressum.html\" target=\"_blank\" rel=\"noopener\"",
     "text": "Impressum &amp; Datenschutz",
@@ -1473,7 +1481,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3353,
+    "line": 3394,
     "tag": "button",
     "attributes": "class=\"knopf rot\" id=\"stInstall\"",
     "text": "📲 Als App installieren",
@@ -1481,7 +1489,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3354,
+    "line": 3395,
     "tag": "button",
     "attributes": "class=\"knopf\" data-x",
     "text": "Abbrechen",
@@ -1489,7 +1497,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3354,
+    "line": 3395,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-ok",
     "text": "Speichern",
@@ -1497,7 +1505,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3355,
+    "line": 3396,
     "tag": "button",
     "attributes": "type=\"button\" class=\"update-fahne\" data-update-fahne hidden",
     "text": "",
@@ -1505,7 +1513,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3393,
+    "line": 3434,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "OK",
@@ -1513,7 +1521,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3427,
+    "line": 3468,
     "tag": "button",
     "attributes": "class=\"knopf\" data-teil=\"haupt\" aria-pressed=\"true\"",
     "text": "▶ Erklärvideo",
@@ -1521,7 +1529,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3427,
+    "line": 3468,
     "tag": "button",
     "attributes": "class=\"knopf\" data-teil=\"neu\" aria-pressed=\"false\"",
     "text": "▶ Neu: Versteckte Befehle",
@@ -1529,7 +1537,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3428,
+    "line": 3469,
     "tag": "button",
     "attributes": "class=\"knopf\" data-ab=\"${s}\"",
     "text": "${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} ${n}",
@@ -1537,7 +1545,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3431,
+    "line": 3472,
     "tag": "a",
     "attributes": "href=\"${WEBSEITE}\" target=\"_blank\" rel=\"noopener\"",
     "text": "Alle Kapitel und das Video hochkant auf der Webseite",
@@ -1545,7 +1553,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3432,
+    "line": 3473,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "Schließen",
@@ -1553,7 +1561,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3507,
+    "line": 3548,
     "tag": "button",
     "attributes": "class=\"knopf\" data-hb",
     "text": "📘 Handbuch öffnen",
@@ -1561,7 +1569,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3507,
+    "line": 3548,
     "tag": "button",
     "attributes": "class=\"knopf\" data-bsp",
     "text": "📄 Beispiel-Formular",
@@ -1569,7 +1577,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3507,
+    "line": 3548,
     "tag": "button",
     "attributes": "class=\"knopf rot\" data-x",
     "text": "Verstanden",
@@ -1577,7 +1585,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3511,
+    "line": 3552,
     "tag": "button",
     "attributes": "class=\"knopf\" data-test-bild",
     "text": "🧪 Bild mit blasser Anweisung",
@@ -1585,7 +1593,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3511,
+    "line": 3552,
     "tag": "button",
     "attributes": "class=\"knopf\" data-test-pdf",
     "text": "🧪 PDF mit unsichtbarem Text",
@@ -1593,7 +1601,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3512,
+    "line": 3553,
     "tag": "a",
     "attributes": "data-test-laden href=\"beispiele/Testbild-versteckte-Anweisung.png\" download",
     "text": "⬇ Testbild",
@@ -1601,7 +1609,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3514,
+    "line": 3555,
     "tag": "button",
     "attributes": "class=\"knopf\" data-video",
     "text": "🎬 Erklärvideo",
@@ -1609,7 +1617,7 @@
   },
   {
     "source": "assets/app.js",
-    "line": 3515,
+    "line": 3556,
     "tag": "a",
     "attributes": "data-webseite href=\"${WEBSEITE}\" target=\"_blank\" rel=\"noopener\"",
     "text": "Alle Kapitel und das Video hochkant auf der Webseite",
@@ -1905,7 +1913,7 @@
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 910,
+    "line": 939,
     "tag": "a",
     "attributes": "href",
     "text": "",
@@ -2385,7 +2393,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 546,
+    "line": 552,
     "tag": "a",
     "attributes": "",
     "text": "Impressum & Datenschutz",
@@ -2393,7 +2401,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 546,
+    "line": 552,
     "tag": "a",
     "attributes": "",
     "text": "Legal notice & privacy",
@@ -2401,7 +2409,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 1708,
+    "line": 1720,
     "tag": "a",
     "attributes": "",
     "text": "Impressum & Datenschutz",
@@ -2409,7 +2417,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 1708,
+    "line": 1720,
     "tag": "a",
     "attributes": "",
     "text": "Выходные данные и конфиденциальность",
@@ -2417,7 +2425,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 2870,
+    "line": 2888,
     "tag": "a",
     "attributes": "",
     "text": "Impressum & Datenschutz",
@@ -2425,7 +2433,7 @@
   },
   {
     "source": "assets/sprache-texte.js",
-    "line": 2870,
+    "line": 2888,
     "tag": "a",
     "attributes": "",
     "text": "بيانات الناشر وحماية البيانات",

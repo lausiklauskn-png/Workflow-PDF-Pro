@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
 const faelle = [
-  ['Kontrolle (ohne Fehler)', 'A1,A2,B1,B2,B3,B4,B5,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
+  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
   ['fremder QR-Code zählt als Trennblatt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: qr.treffer > 0.3,'],
   ['Trennblatt wird nie erkannt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: false,'],
   ['kein Vorschlag ohne Trennblatt', 'B3', M, "schnitte: Object.fromEntries([...v.schnitte.entries()]", "schnitte: Object.fromEntries([...v.schnitte.entries()].filter(([, art]) => art === 'sicher')"],
@@ -36,6 +36,8 @@ const faelle = [
   ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>', '<script defer src=\"assets/stapel.js?v=1\"></script>']", "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>']"],
   ['Einstellungen brechen ab (Kern fragt abschnittHtml)', 'B0', 'native/native-lesekern.js', "abschnittHtml: function () { return ''; }, binden: function () {}, ", ''],
   ['Stapel-Brief ohne gemerkten Text (Kern erkennt erneut)', 'B6', M, "      await DB().put('texte', { id: d.id, v: 1, seiten: st });", ''],
+  ['Prüfkern liest geputzt (Lesekern lässt ihn nicht aus)', 'B7', 'native/native-lesekern.js', 'auslassen: function () { var j = vomPruefkern();', 'auslassen: function () { var j = false;'],
+  ['Pro-Anschluss prüft beim Öffnen zusätzlich', 'B7', M, '  knopf(); scannerAnbinden();', "  knopf(); scannerAnbinden(); { const o = W().oeffneDok; W().oeffneDok = async (id, ...r) => { const x = await o(id, ...r); const d = await WFP.DB.get('docs', id), b = await WFP.DB.getFile(id); if (d && b) WFP.Eingang.pruefen(d.name + '.pdf', b); return x; }; }"],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
 const nur = process.env.NUR_FALL;
