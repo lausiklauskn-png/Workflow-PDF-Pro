@@ -44,6 +44,7 @@ const faelle = [
   ['Windows: keine COOP/COEP-Kopfzeilen in der Hülle', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Opener-Policy": "same-origin",', '"X-Probe": "aus",'],
   ['Windows: COEP require-corp statt credentialless (fremde Inhalte blockiert)', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Embedder-Policy": "credentialless"', '"Cross-Origin-Embedder-Policy": "require-corp"'],
   ['onnxruntime-.mjs immer als Blob (Windows-CSP blockt ihn)', PL, "if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;", ''],
+  ['Fast leere Seite: Papier wird schwarz (Schwarz-Grenze ohne Deckel)', K, 'while (lo < P.schwarzBis && (n2 += hist[lo]) < grenze) lo++;', 'while (lo < 255 && (n2 += hist[lo]) < grenze) lo++;'],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;

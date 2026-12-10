@@ -220,12 +220,25 @@ test('B echtes Tesseract im Bündel: geputzt, Original unverändert, Kästen auf
     const aus = await lesen();
     const standAus = window.WFPLesekern.stand.geputzt;
     localStorage.removeItem('wfp_seite_putzen_v1');
+    // Fast leere Seite (Befund L, 09.12.2026): A4 auf 1800 px, nur drei Wörter oben links, Rest weiß.
+    // Schrift < 0,3 % der Fläche → vor Fassung 2 wurde das Papier schwarz und es kam „“ heraus.
+    const lp = document.createElement('canvas'); lp.width = 1800; lp.height = 2546; const lx = lp.getContext('2d');
+    lx.fillStyle = '#fff'; lx.fillRect(0, 0, 1800, 2546); lx.fillStyle = '#000'; lx.font = '33px sans-serif';
+    ['Milch', 'Brot', 'Tomaten'].forEach((t, i) => lx.fillText(t, 150, 220 + i * 50));
+    const leerAus = window.WFPSeitePutzen.putzen(lp), lg = leerAus.leinwand.getContext('2d').getImageData(900, 1200, 200, 200).data;
+    let lsum = 0; for (let i = 0; i < lg.length; i += 4) lsum += lg[i]; window.WFPSeitePutzen.freigeben(leerAus.leinwand);
+    const geputztVor = window.WFPLesekern.stand.geputzt;
+    const le = await w.recognize(lp, {}, { blocks: true, text: true });
+    const leer = { papier: lsum / (lg.length / 4), text: String(le.data.text || '').replace(/\s+/g, ' ').trim(), geputzt: window.WFPLesekern.stand.geputzt - geputztVor };
     await w.terminate();
     const wortT = { n: window.__wortT.n, schwelle: window.__letztesErg.data.unsicherSchwelle };
-    return { wortT, vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
+    return { leer, wortT, vorher, nachher: pix(), bild, frei, stand, standAus, an: { ms: an.ms, cer: an.cer, text: an.text.slice(0, 200) }, aus: { ms: aus.ms, cer: aus.cer }, ab, hatHuelle: window.Tesseract.__seitePutzen };
   });
   console.log(`  Putzen ${r.stand.letzte.ms.toFixed(0)} ms (davon Oberfläche ${r.stand.letzte.msHaupt.toFixed(0)} ms, Rest im Worker; Seite 1654×2339), Winkel ${r.stand.letzte.winkel.toFixed(2)}°; Erkennung an ${(r.an.ms / 1000).toFixed(1)} s, aus ${(r.aus.ms / 1000).toFixed(1)} s; Zeichenfehler an ${(r.an.cer * 100).toFixed(1)} % · aus ${(r.aus.cer * 100).toFixed(1)} %`);
-  assert.equal(r.hatHuelle, 1, 'Tesseract beim Laden angebunden');
+  assert.equal(r.hatHuelle, (await kernLaden()).FASSUNG, 'Tesseract beim Laden angebunden (Fassung des Lesekerns)');
+  assert.ok(r.leer.papier > 250, `fast leere Seite: Papier bleibt weiß (geputzt ${r.leer.papier.toFixed(0)})`);
+  assert.equal(r.leer.geputzt, 1, 'fast leere Seite wurde geputzt gelesen');
+  assert.match(r.leer.text, /Milch.*Brot.*Tomaten/, 'fast leere Seite: alle drei Wörter gelesen, nicht leer');
   assert.equal(r.vorher, r.nachher, 'die gelesene Leinwand (= gespeichertes Bild) bleibt Pixel für Pixel unverändert');
   assert.ok(r.bild.papierRoh < 200 && r.bild.papier > 240, `dunkles Papier wird weiß (vorher ${r.bild.papierRoh.toFixed(0)}, geputzt ${r.bild.papier.toFixed(0)})`);
   assert.ok(r.bild.schrift < 60, 'Schrift bleibt dunkel: ' + r.bild.schrift);

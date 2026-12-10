@@ -3,9 +3,12 @@
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
-  "fassung": 1,
-  "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
-  "bytes": 22699,
+  "fassung": 2,
+  "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
+  "bytes": 22994,
+  "aenderungen": {
+    "2": "09.12.2026, Befund L (Familienakte): fast leere Seite (Schrift < 0,3 % der Fläche) wurde geputzt schwarz und las sich leer. Schwarz-Grenze jetzt höchstens 215 (PARAMETER.schwarzBis = weissAb − spreizMin). O's 16 Briefe bleiben Pixel für Pixel gleich."
+  },
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
     "messung": "Recherche-Sitzung O, Meine-Familienakte PR #343, docs/OCR-VERGLEICH-2026-12-09.md, tools/ocr-vergleich/ocr-kern.mjs (Verfahren L_heute_vor), Zweig claude/o-ocr-vergleich @ 9683fe1",
@@ -117,8 +120,8 @@
       "bytes": 17860
     },
     "seite-putzen.js": {
-      "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
-      "bytes": 22699
+      "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
+      "bytes": 22994
     }
   }
 }
