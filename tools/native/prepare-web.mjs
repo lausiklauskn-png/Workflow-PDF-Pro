@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { pruefen as stapelKernPruefen } from './stapel-kern-nachziehen.mjs';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const runtimeRoots = ['assets/', 'vendor/', 'icons/', 'sbkim/', 'beispiele/'];
@@ -18,10 +19,11 @@ export const scannerFiles = ['pro-scanner.js', 'pro-scanner.css'];
 export const lesekernFiles = ['lesekern/seite-putzen.js', 'lesekern/paddle-leser.js', 'native-lesekern.js'];
 export const lesekernDaten = ['lesekern/modelle/paddle-det-v4-mobil.onnx', 'lesekern/modelle/paddle-latin-v5-mobil-rec.onnx', 'lesekern/modelle/paddle-latin-dict.txt', 'lesekern/modelle/LICENSE-Apache-2.0.txt',
   'lesekern/onnxruntime/ort.wasm.min.js', 'lesekern/onnxruntime/ort-wasm-simd-threaded.mjs', 'lesekern/onnxruntime/ort-wasm-simd-threaded.wasm', 'lesekern/onnxruntime/LICENSE.txt'];
-export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, ...lesekernDaten, 'native-ohne-web.js', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
+export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, ...lesekernDaten, 'native-ohne-web.js', 'native-stapel.css', 'trennblatt.pdf', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch
 // (Pin native/sprachkern/HERKUNFT.json). Der Kern liegt im Bündel unter einem Ordner mit Prüfsumme im Namen, damit der Service Worker
 // des Kerns (Vorrat zuerst) nach einem Update nie eine alte Fassung liefert; die drei Module importieren sich gegenseitig relativ.
+export const stapelKernFiles = ['erkennung.mjs', 'lesbar.mjs'];
 export const sprachkernFiles = ['sprache.mjs', 'spracherkennung.mjs', 'modellablage.mjs'];
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -83,6 +85,16 @@ export async function prepareWeb(out = join(root, 'www')) {
   if (sprache.split("from './sprachkern/").length !== 4) throw new Error('native-sprache.mjs: Importe des Sprachkerns geändert');
   adapters.set('native-sprache.mjs', Buffer.from(sprache.replaceAll("from './sprachkern/", "from './" + kernOrdner + "/")));
   for (const [name, bytes] of kern) adapters.set(kernOrdner + '/' + name, bytes);
+  // „Stapel prüfen“: Kern aus der Familienakte (nur Typen entfernt, Pin native/stapel-kern/HERKUNFT.json). Wie beim Sprachkern
+  // in einem Ordner mit Prüfsumme im Namen, damit der Service Worker nach Updates keine alten Module liefert.
+  await stapelKernPruefen();
+  const stapelKern = new Map();
+  for (const name of stapelKernFiles) stapelKern.set(name, await readFile(join(root, 'native/stapel-kern', name)));
+  const stapelOrdner = 'stapel-kern-' + digest(Buffer.concat(stapelKernFiles.map(n => stapelKern.get(n)))).slice(0, 12);
+  const stapel = await readFile(join(root, 'native/native-stapel.mjs'), 'utf8');
+  if (stapel.split("from './stapel-kern/").length !== 3) throw new Error('native-stapel.mjs: Importe des Stapel-Kerns geändert');
+  adapters.set('native-stapel.mjs', Buffer.from(stapel.replaceAll("from './stapel-kern/", "from './" + stapelOrdner + "/")));
+  for (const [name, bytes] of stapelKern) adapters.set(stapelOrdner + '/' + name, bytes);
   const adapterUrl = name => 'native/' + name + '?v=' + digest(adapters.get(name));
   let html = contents.get('index.html').toString('utf8');
   html = replaceOnce(html, '<title>Workfloh PDF —', '<title>Workflow PDF Pro —');
@@ -93,7 +105,14 @@ export async function prepareWeb(out = join(root, 'www')) {
   // switches controlling the same Mycel responder. Keep all source bytes; only
   // the native entry page selects which existing adapter runs.
   html = replaceOnce(html, '<script defer src="assets/netz.js?v=1"></script>', '');
-  html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="' + adapterUrl('pro-bedienung.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-ueberall.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-scanner.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native.css') + '">\n</head>');
+  // Kern 1.2.0 bringt „Stapel prüfen“ (assets/stapel.js) und den Lesekern-Anschluss (assets/lesekern-anschluss.js mit den
+  // byte-gleichen assets/lesekern/*) selbst mit. In der App laufen die Pro-Anschlüsse native/native-lesekern.js (Windows-Vorgabe
+  // „Genau“, Kasten „Texterkennung“) und native/native-stapel.mjs (Eingang-WorkflowPDF, Pro-Scanner, Android-Dienst):
+  // sonst würde Tesseract doppelt umhüllt und es gäbe zwei Werkzeuge. Die Dateien bleiben im Bündel (der Service Worker des
+  // Kerns legt sie vorab ab); app.js fragt WFP.Stapel und WFPLesekern nur, wenn vorhanden.
+  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=1"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=1"></script>',
+    '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=1"></script>']) html = replaceOnce(html, tag, '');
+  html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="' + adapterUrl('pro-bedienung.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-ueberall.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('pro-scanner.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native.css') + '">\n<link rel="stylesheet" href="' + adapterUrl('native-stapel.css') + '">\n</head>');
   // Classic deferred scripts preserve source execution order. The source worker stays intact:
   // model caches and share receipt must remain functional in the native host as well.
   // Versionsnummer (Klaus 2026-10-22): die Webversion trägt ihre eigene Nummer im Meta. In der App steht
@@ -104,10 +123,10 @@ export async function prepareWeb(out = join(root, 'www')) {
   const appTag = html.match(/<script defer src="assets\/app\.js\?v=\d+"><\/script>/g);
   if (appTag?.length !== 1) throw new Error('Native injection anchor changed: app.js');
   html = replaceOnce(html, appTag[0],
-    ['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-verbund-karte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n'+appTag[0]);
+    ['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-verbund-karte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, empty wfp-version (filled by the app)'], files: [] };
+  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js), empty wfp-version (filled by the app)'], files: [] };
   for (const file of selected) {
     await mkdir(dirname(join(out, file.path)), { recursive: true });
     const bytes = file.path === 'index.html' ? Buffer.from(html) : contents.get(file.path);

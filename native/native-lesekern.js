@@ -31,7 +31,9 @@
   var stand = { fassung: Kern.FASSUNG, geputzt: 0, ausgelassen: 0, letzte: null };
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
   function vomPruefkern() { try { return /pruefer-anhang\.js/.test(String(new Error().stack || '')); } catch (_) { return false; } }
-  window.WFPLesekern = { stand: stand, an: an, wahl: wahl, vorgabe: VORGABE, waehlen: function (w) { try { localStorage.setItem(LESER, w === 'schnell' ? 'schnell' : 'genau'); } catch (_) {} } };
+  // Kern 1.2.0 fragt WFPLesekern.abschnittHtml()/binden() für seinen eigenen Abschnitt in den Einstellungen. In der App steht der
+  // Kasten „Texterkennung“ (unten) an seiner Stelle – dort also nichts zusätzlich (sonst zwei Wahlen für dieselbe Einstellung).
+  window.WFPLesekern = { stand: stand, an: an, wahl: wahl, vorgabe: VORGABE, abschnittHtml: function () { return ''; }, binden: function () {}, waehlen: function (w) { try { localStorage.setItem(LESER, w === 'schnell' ? 'schnell' : 'genau'); } catch (_) {} } };
   Kern.fensterAnbinden(window, {
     an: an,
     leser: function () { return wahl() === 'genau' ? 'paddle' : 'tesseract'; },
