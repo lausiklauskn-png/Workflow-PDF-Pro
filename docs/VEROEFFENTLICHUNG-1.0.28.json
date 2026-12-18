@@ -1,0 +1,19 @@
+{
+ "version": "1.0.28",
+ "build": 29,
+ "source": {"android": "18382ec7138b7afd2d4c28603632d0ba93e51f60", "windows": "18382ec7138b7afd2d4c28603632d0ba93e51f60", "pwa": "18382ec7138b7afd2d4c28603632d0ba93e51f60"},
+ "pullRequest": [110],
+ "recordedUtc": "2026-12-18T15:05:00Z",
+ "freigabe": "Veröffentlicht am 10.12.2026 durch die damalige Hauptsitzung; Nachweis nachgetragen am 18.12.2026 (Hauptsitzung HS6, Klaus' Freigabe vom 18.12.2026). Nicht erneut ausgelöst: main steht weiter auf 18382ec.",
+ "inhalt": "Kern Workflow PDF Basic 1.2.3 (Prüfung auf versteckte Anweisungen beim Öffnen, Band-Fix, Lesekern Fassung 2, Prüfkern ohne Konsolen-Diagnosen).",
+ "releases": [
+  {"tag": "v1.0.28", "run": 48470280105, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.28.apk", "bytes": 114581923, "sha256": "029765c059341279f23d7ae93696c71479e4c43bc627ca7ac79888435113afd5", "versionCode": 29, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.28", "run": 48475168177, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.28-Setup.exe", "bytes": 41289649, "sha256": "68d07689842e7a0aa68d1d1b838a6bb4ec4caeabb0021dbc541f09ffa207ea84", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "pwa (GitHub Pages)", "run": 48462950989, "attempt": 1, "conclusion": "success", "note": "pages build and deployment aus 18382ec; die Seite selbst ist aus dieser Sitzung nicht abrufbar (Netzregel), nur der Lauf geprüft."}
+ ],
+ "gegengeprueft": "HS6 am 18.12.2026: beide Tags zeigen auf 18382ec (= main), Dateien ohne Anmeldung geladen, SHA-256 gleich den .sha256-Dateien, versionCode 29 und Zertifikat aus Workflow-PDF-Pro-1.0.28.apk.json.",
+ "notChecked": ["Tablet, DeX und Windows-PC", "PWA-Seite im Browser"],
+ "naechsteFreieFassung": "1.0.29"
+}
