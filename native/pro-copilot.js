@@ -721,12 +721,13 @@
       const r = await G.bestaetigen(b.dataset.nr); if (r.ok) { k.auto = true; k.hell = Date.now() + 4000; if (r.neuId) k.neuId = r.neuId; setTimeout(() => vorschauZeichnen(), 4100); } else Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` });
       vorschauZeichnen(); return zeichnen(); }
     if (c === 'einzeln') { const m = Z.n[+b.dataset.i]; if (m) m.einzeln = !m.einzeln; return zeichnen(); }
-    if (c === 'alle' || c === 'alle-weg' || c === 'alle-zurueck') { b.disabled = true; const m = Z.n[+b.dataset.i]; if (!m) return;
+    if (c === 'alle' || c === 'alle-weg' || c === 'alle-zurueck') { b.disabled = true; const m = Z.n[+b.dataset.i]; if (!m) return; let kettePruefung = false;
       // Rückgängig nimmt die ganze Kette des Auftrags zurück – rückwärts, wie sie ausgeführt wurde.
       for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten)) { const k = G.karte(nr); if (!k) continue;
         if (c === 'alle' && k.stand === 'offen') { const r = await G.bestaetigen(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); break; } if (r.neuId) k.neuId = r.neuId; }
         else if (c === 'alle-weg' && k.stand === 'offen') G.verwerfen(nr);
-        else if (c === 'alle-zurueck' && k.stand === 'erledigt' && k.rueck) { const r = await G.zurueck(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); break; } } }
+        // ganze Kette rückwärts: geprüft wird beim ersten (zuletzt ausgeführten) Schritt gegen den Stand danach, die übrigen folgen ohne neue Prüfung
+        else if (c === 'alle-zurueck' && k.stand === 'erledigt' && k.rueck) { const r = await G.zurueck(nr, kettePruefung); kettePruefung = true; if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); break; } } }
       vorschauZeichnen(); return zeichnen(); }
     if (c === 'neu-oeffnen') { groesse('klein'); try { await window.__wfpdf.oeffneDok(b.dataset.id); } catch { /* Dokument weg */ } return; }
     if (c === 'kopie-oeffnen' || c === 'kopie-nur') { const ok = await kopieren(Z.kopie.text); Z.kopie.meld = ok ? T('kopiert') : T('k_fehler'); Z.kopie.gut = ok; zeichnen(); if (ok && c === 'kopie-oeffnen') window.open(b.dataset.url, '_blank', 'noopener'); return; }

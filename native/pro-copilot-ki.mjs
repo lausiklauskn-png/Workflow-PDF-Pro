@@ -392,7 +392,8 @@ function gespraech() {
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const anDok = (v) => DOK_ARTEN.has(v.art) && !(v.art === 'textfeld' && v.kennung);
-  const docFuer = (v) => (v.docId && W() && W().S && (W().S.docs || []).find((d) => d.id === v.docId)) || null;
+  // Das offene Dokument zuerst: nach dem Öffnen ist S.doc beim Kern ein anderes Objekt als der Eintrag in S.docs (der kennt neue Felder noch nicht).
+  const docFuer = (v) => (v.docId && W() && W().S && ((W().S.doc && W().S.doc.id === v.docId && W().S.doc) || (W().S.docs || []).find((d) => d.id === v.docId))) || null;
   const ANG = () => window.WPPAngaben || null;
   const angabeWert = (schl) => (person && ANG() ? ANG().wert(person, schl) : '');
   const angabeDatum = (schl) => Boolean(ANG() && ANG().ANGABEN.some((a) => a[1] === schl && a[6]));
@@ -545,6 +546,14 @@ function gespraech() {
   }
   function vorschauAus(nr) { const e = karten.get(nr); if (!e || !e.scanVorher) return; const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null; }
   /** Die EINE Stelle, an der der Copilot etwas ändert – nur nach dem Tipp auf den Knopf der Karte. */
+  /** Stand eines Dokuments für „Rückgängig“: Felder (ganz) und Seiten (Größe, Drehung, Zahl). Der Seitentext zählt nicht – den schreibt
+   *  die Texterkennung nebenher. Gilt der Stand von „danach“ nicht mehr, wurde auf altem Stand gerechnet: nichts zurücknehmen. */
+  const standAus = (d) => JSON.stringify({ f: ((d && d.fields) || []).map((x) => [x.id, x.type, x.value == null ? '' : String(x.value), x.page || 0]), p: ((d && d.pages) || []).map((x) => [Math.round(x.w || 0), Math.round(x.h || 0), x.rot || 0]) });
+  // Verglichen wird der GESPEICHERTE Stand (Datenbank): offenes Dokument und Listeneintrag sind beim Kern verschiedene Objekte.
+  const standVon = async (id) => { let d = null; try { d = await DB().get('docs', id); } catch { d = null; } return standAus(d); };
+  // Rückgängig ändert das Objekt, das der Kern gerade benutzt: das offene Dokument, sonst den Eintrag der Liste.
+  const dokObjekt = (id) => (W() && W().S && ((W().S.doc && W().S.doc.id === id && W().S.doc) || (W().S.docs || []).find((y) => y.id === id))) || null;
+  const NICHT_ZURUECK = 'Das Dokument wurde inzwischen geändert. Es wurde nichts zurückgenommen.';
   async function bestaetigen(nr) {
     const e = karten.get(nr); if (!e || e.karte.stand !== 'offen') return { ok: false, grund: 'Diese Karte ist schon erledigt.' };
     const v = e.v, pr = await vorschlagPruefen(v); if (!pr.ok) return { ok: false, grund: pr.grund };
@@ -552,8 +561,8 @@ function gespraech() {
       if (v.art === 'textfeld') {
         const d = dokZu(v.kennung);
         const f = { id: uid(), page: v.seite - 1, type: 'text', label: 'Copilot', ...v.rahmen, value: v.text, herkunft: 'copilot', geprueft: true, mehrzeilig: true };
-        d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
-        e.zurueck = async () => { const x = dokVon(kennung(d.id)) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
       } else if (v.art === 'pdf') {
         const quelle = offenesDok(), ordner = quelle && ((W().S.ordner || []).find((o) => o.id === quelle.folderId) || {}).name;
         const bytes = await textPdf(v.titel, v.text), name = v.titel.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Entwurf';
@@ -564,8 +573,8 @@ function gespraech() {
       } else if (v.art === 'felder') {
         const d = offenesDok(), alt = v.werte.map((w) => { const f = d.fields[+w.feld.slice(1) - 1]; return { id: f.id, value: f.value, type: f.type }; });
         for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; if (w.typ) f.type = w.typ; f.geprueft = true; }
-        await dokSpeichern(d);
-        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+        await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
       } else if (v.art === 'markieren') {
         // Über den Markier-Baustein der Dokumentansicht (#117): echte /Highlight- bzw. /Underline-Anmerkung, gespeichert wie von Hand.
         const m = window.WPPDokument.marker, id = await m.markieren(v.seite - 1, v.rahmen, v.unter ? 'Underline' : 'Highlight', v.farbe);
@@ -580,6 +589,7 @@ function gespraech() {
         else { const weg = new Set(v.seiten); plan = [...Array(n).keys()].filter((i) => !weg.has(i + 1)).map((i) => ({ quelle: i, dreh: 0 })); }
         await window.WPPDokument.seitenAnwenden(plan, d.id);   // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument
         const nachher = await DB().getFile(d.id);                // Stand danach: Rückgängig nur, solange er gilt
+        e.nach = { id: d.id, stand: await standVon(d.id) };
         e.zurueck = async () => { await dokStandZurueck(stand, nachher); };
       } else if (v.art === 'zusammen') {
         // In den Zusammenführen-Container (#117); das neue PDF entsteht dort mit „Als neues PDF“, die Originale bleiben.
@@ -589,12 +599,12 @@ function gespraech() {
         const d = offenesDok(), alt = (d.fields || []).map((f) => ({ id: f.id, value: f.value, type: f.type })), neuIds = [];
         for (const z of v.zuordnung) { const f = d.fields[+z.feld.slice(1) - 1]; f.value = angabeWert(z.angabe); const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t; f.geprueft = true; }
         for (const z of v.neu) { const r = z.rahmen || await platzNeben(d, z.seite, z.beiText); const f = { id: uid(), page: z.seite - 1, type: z.typ || (angabeDatum(z.angabe) ? 'datum' : 'text'), label: z.beiText.replace(/[:\s]+$/, ''), ...r, value: angabeWert(z.angabe), herkunft: 'copilot', geprueft: true, mehrzeilig: false }; d.fields = [...(d.fields || []), f]; neuIds.push(f.id); }
-        await dokSpeichern(d);
-        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; x.fields = (x.fields || []).filter((y) => !neuIds.includes(y.id)); for (const a of alt) { const f = x.fields.find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+        await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => !neuIds.includes(y.id)); for (const a of alt) { const f = x.fields.find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
       } else if (v.art === 'feld_neu') {
         const d = offenesDok(), f = { id: uid(), page: v.seite - 1, type: v.typ, label: v.name || v.beiText.replace(/[:\s]+$/, ''), ...v.rahmen, value: v.wert, herkunft: 'copilot', geprueft: true, mehrzeilig: false };
-        d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
-        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
       } else if (v.art === 'bild') {
         // Die Vorschau zeigt die Einstellungen schon; „Übernehmen“ behält sie. Rückgängig = Stand von vorher.
         const z = scanner(); if (!e.scanVorher) { e.scanVorher = scanStand(z.s); scanSetzen(z, v.einst); }
@@ -660,8 +670,10 @@ function gespraech() {
     bestaetigen,
     verwerfen(nr) { const e = karten.get(nr); if (e && e.karte.stand === 'offen') { vorschauAus(nr); e.karte.stand = 'verworfen'; } },
     vorschauAn, vorschauAus,
-    async zurueck(nr) { const e = karten.get(nr); if (!e || e.karte.stand !== 'erledigt' || !e.zurueck) return { ok: false, grund: 'Das lässt sich nicht zurücknehmen.' };
+    /** kette: Teil eines „Rückgängig“ für den ganzen Auftrag, dessen Stand schon am Anfang (beim zuletzt ausgeführten Schritt) geprüft ist. */
+    async zurueck(nr, kette = false) { const e = karten.get(nr); if (!e || e.karte.stand !== 'erledigt' || !e.zurueck) return { ok: false, grund: 'Das lässt sich nicht zurücknehmen.' };
       if (e.v.docId && anDok(e.v)) { const o = offenesDok(); if (!o || o.id !== e.v.docId) return { ok: false, grund: `Dafür bitte „${(docFuer(e.v) || {}).name || 'das Dokument'}“ wieder öffnen – das Rückgängig gehört zu diesem Dokument. Es wurde nichts geändert.` }; }
+      if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return { ok: false, grund: NICHT_ZURUECK };
       try { await e.zurueck(); } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
       e.karte.stand = 'zurueck'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
     werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI()).some((f) => gleich(f, wert)) })),
