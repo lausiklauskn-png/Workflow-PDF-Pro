@@ -152,3 +152,19 @@
 .cp-karte-meta { color: var(--ink2, #555b66); font-size: .75rem; }
 .cp-karte .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; }
 .cp-karte .cp-kn { flex-wrap: nowrap; }
+
+/* Vorschläge: eine Zeile je Vorschlag, eine Leiste; Vorschau in der Ansicht */
+.cp-vorschlaege { display: flex; flex-direction: column; gap: .25rem; border-inline-start: 3px solid var(--ki, #e8870b); padding-inline-start: .5rem; }
+.cp-vline { display: flex; align-items: center; gap: .375rem; min-height: var(--cp-k); font-size: .875rem; }
+.cp-vline .cp-vtext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-vline[data-stand="verworfen"] .cp-vtext, .cp-vline[data-stand="zurueck"] .cp-vtext { text-decoration: line-through; color: var(--ink2, #555b66); }
+.cp-vleiste { display: flex; gap: .375rem; flex-wrap: nowrap; align-items: center; }
+.cp-vleiste .cp-k, .cp-vline .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; }
+.cp-vorher-nachher { display: flex; gap: .375rem; }
+.cp-vorher-nachher figure { margin: 0; flex: 1 1 0; }
+.cp-vorher-nachher img { width: 100%; max-height: 7rem; object-fit: contain; border: 1px solid var(--linie, #dfe2e8); border-radius: .375rem; background: #fff; }
+.cp-vorher-nachher figcaption { font-size: .6875rem; color: var(--ink2, #555b66); text-align: center; }
+.cp-vorschau-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.cp-vorschau { position: absolute; box-sizing: border-box; border: 2px dashed var(--ki, #e8870b); background: rgba(232,135,11,.12); color: #7c3a00; font-size: .75rem; line-height: 1.2; padding: 0 .125rem; overflow: hidden; border-radius: .1875rem; }
+.cp-vorschau.neu { border-color: var(--blau, #1d4ed8); background: rgba(29,78,216,.1); color: #1e3a8a; }
+.wpp-spalt.cp-vorschau-spalt { outline: 3px dashed var(--ki, #e8870b); outline-offset: 2px; }

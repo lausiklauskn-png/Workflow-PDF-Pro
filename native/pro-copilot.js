@@ -54,6 +54,8 @@
     keine_stimme: ['Auf diesem Gerät gibt es keine Stimme zum Vorlesen (Sprachausgabe des Systems fehlt oder ist aus).', 'This device has no voice for reading aloud (system speech output missing or off).', 'На этом устройстве нет голоса для чтения (системный синтез речи отсутствует или выключен).', 'لا يوجد صوت للقراءة على هذا الجهاز (إخراج الكلام في النظام مفقود أو متوقف).'],
     probe_satz: ['So klingt der Copilot beim Vorlesen.', 'This is how the Copilot sounds when reading aloud.', 'Так звучит копилот при чтении вслух.', 'هكذا يبدو المساعد عند القراءة.'],
     kein_mik: ['Spracheingabe gibt es hier nicht. Unter Einstellungen › Spracherkennung lässt sich „Auf dem Gerät“ wählen.', 'Speech input is not available here. Choose “On the device” under Settings › Speech recognition.', 'Голосовой ввод здесь недоступен. Выберите «На устройстве» в Настройки › Распознавание речи.', 'الإدخال الصوتي غير متاح هنا. اختر «على الجهاز» في الإعدادات › التعرف على الكلام.'],
+    einzeln: ['einzeln', 'one by one', 'по одному', 'كلٌ على حدة'], vorher: ['Vorher', 'Before', 'До', 'قبل'], nachher: ['Nachher', 'After', 'После', 'بعد'],
+    zurueckgenommen: ['Zurückgenommen', 'Undone', 'Отменено', 'تم التراجع'],
     uebernehmen: ['Übernehmen', 'Apply', 'Применить', 'تطبيق'], verwerfen: ['Verwerfen', 'Discard', 'Отклонить', 'تجاهل'], verworfen: ['Verworfen', 'Discarded', 'Отклонено', 'تم التجاهل'],
     erledigt: ['Übernommen', 'Applied', 'Применено', 'تم التطبيق'], rueckgaengig: ['Rückgängig', 'Undo', 'Отменить', 'تراجع'], oeffnen: ['Öffnen', 'Open', 'Открыть', 'فتح'],
     alle: ['Alle {0} übernehmen', 'Apply all {0}', 'Применить все {0}', 'تطبيق الكل {0}'], ging_nicht: ['Das ging nicht', 'That did not work', 'Не получилось', 'لم ينجح ذلك'],
@@ -137,7 +139,7 @@
   function ort() { const o = ortRoh(); if (window.WFPDemo && window.WFPDemo.aktiv) o.zeile = `${T('demo')} · ${o.zeile}`; return o; }
   function ortRoh() {
     const w = window.__wfpdf, S = w && w.S, sicht = el => el && !el.hidden && el.getClientRects().length > 0;
-    if (sicht(document.querySelector('.pro-scanner, #proScanner, .scan-ansicht.on'))) return { art: 'scanner', zeile: T('ort_scan') };
+    if (sicht(document.querySelector('.scan .scan-kopf, .pro-scanner, #proScanner'))) return { art: 'scanner', zeile: T('ort_scan') };
     if (sicht($('wppStapel'))) return { art: 'stapel', zeile: T('ort_stapel') };
     const dlg = document.querySelector('.dlg-grund .dlg'); if (dlg && /⚙️|Einstellungen|Settings|Настройки|الإعدادات/.test((dlg.querySelector('h2') || {}).textContent || '')) return { art: 'einst', zeile: T('ort_einst') };
     if ($('sc-ed') && $('sc-ed').classList.contains('on') && S && S.doc) {
@@ -150,17 +152,17 @@
   /* Kurze Wege über der Eingabe, je nachdem, wo die Person ist. Mit „…“ füllen sie nur das Feld. Stufe 2 bringt die WPP-Aufträge. */
   const WEGE = {
     de: { bib: ['Gib mir einen Überblick über meine Bibliothek', 'Suche …', 'Schlag für die gewählten Dokumente Name, Datum, Absender und Ordner vor'],
-      dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?', 'Entwirf eine Antwort als neues PDF', 'Entwirf einen Widerspruch als neues PDF', 'Fülle die Formularfelder aus', 'Schlag Name, Datum, Absender und Ordner vor', 'Übersetze diese Seite ins …'],
-      stapel: ['Prüfe die Trennstellen in diesem Stapel'], einst: ['Was kann ich hier einstellen?'], scanner: [] },
+      dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?', 'Entwirf eine Antwort als neues PDF', 'Entwirf einen Widerspruch als neues PDF', 'Fülle die Formularfelder aus', 'Mach Datumsfelder zu Datum-Feldern', 'Schlag Name, Datum, Absender und Ordner vor', 'Übersetze diese Seite ins …'],
+      stapel: ['Prüfe die Trennstellen in diesem Stapel'], einst: ['Was kann ich hier einstellen?'], scanner: ['Verbessere das Bild für die Texterkennung'] },
     en: { bib: ['Give me an overview of my library', 'Search …', 'Suggest name, date, sender and folder for the selected documents'],
-      dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?', 'Draft a reply as a new PDF', 'Draft an objection as a new PDF', 'Fill in the form fields', 'Suggest name, date, sender and folder', 'Translate this page into …'],
-      stapel: ['Check the split points in this stack'], einst: ['What can I set here?'], scanner: [] },
+      dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?', 'Draft a reply as a new PDF', 'Draft an objection as a new PDF', 'Fill in the form fields', 'Make date fields into date fields', 'Suggest name, date, sender and folder', 'Translate this page into …'],
+      stapel: ['Check the split points in this stack'], einst: ['What can I set here?'], scanner: ['Improve the image for text recognition'] },
     ru: { bib: ['Дай обзор моей библиотеки', 'Найди …', 'Предложи имя, дату, отправителя и папку для выбранных документов'],
-      dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?', 'Составь ответ как новый PDF', 'Составь возражение как новый PDF', 'Заполни поля формы', 'Предложи имя, дату, отправителя и папку', 'Переведи эту страницу на …'],
-      stapel: ['Проверь места разделения в этой стопке'], einst: ['Что здесь можно настроить?'], scanner: [] },
+      dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?', 'Составь ответ как новый PDF', 'Составь возражение как новый PDF', 'Заполни поля формы', 'Сделай поля с датой полями даты', 'Предложи имя, дату, отправителя и папку', 'Переведи эту страницу на …'],
+      stapel: ['Проверь места разделения в этой стопке'], einst: ['Что здесь можно настроить?'], scanner: ['Улучши изображение для распознавания текста'] },
     ar: { bib: ['أعطني نظرة عامة على مكتبتي', 'ابحث عن …', 'اقترح الاسم والتاريخ والمرسل والمجلد للمستندات المحددة'],
-      dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟', 'اكتب ردًا كملف PDF جديد', 'اكتب اعتراضًا كملف PDF جديد', 'املأ حقول النموذج', 'اقترح الاسم والتاريخ والمرسل والمجلد', 'ترجم هذه الصفحة إلى …'],
-      stapel: ['افحص مواضع الفصل في هذه الرزمة'], einst: ['ما الذي يمكنني ضبطه هنا؟'], scanner: [] },
+      dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟', 'اكتب ردًا كملف PDF جديد', 'اكتب اعتراضًا كملف PDF جديد', 'املأ حقول النموذج', 'حوّل حقول التاريخ إلى حقول تاريخ', 'اقترح الاسم والتاريخ والمرسل والمجلد', 'ترجم هذه الصفحة إلى …'],
+      stapel: ['افحص مواضع الفصل في هذه الرزمة'], einst: ['ما الذي يمكنني ضبطه هنا؟'], scanner: ['حسّن الصورة للتعرف على النص'] },
   };
   const verbWeg = () => ({ de: 'Verbesserung: …', en: 'Improvement: …', ru: 'Улучшение: …', ar: 'تحسين: …' })[spr()];
 
@@ -175,19 +177,47 @@
   const rechnetText = () => Z.rechnet ? T('rechnet', T(VERB[Z.rechnet.schritt] || 'v_frage'), Math.max(0, Math.round((Date.now() - Z.rechnet.seit) / 1000))) : '';
   const letzteAntwort = () => { for (let i = Z.n.length - 1; i >= 0; i--) { const m = Z.n[i]; if (m.art === 'antwort' && (m.text || m.meldung)) return m.text || m.meldung; } return ''; };
 
-  /* Kompakte Karte (Klaus 21.12.2026): Titelzeile, darunter der Inhalt, „Dokument/Seite/Ordner“ nur als kleine Unterzeile, Knöpfe 28 px in einer Zeile. */
-  const META = ['Dokument', 'Seite', 'Ordner', 'Sprache'], HAUPT = ['Text', 'Worum', 'Grund'];
-  function karteHtml(nr) {
-    const k = G && G.karte(nr); if (!k) return '';
-    let kn;
-    if (k.stand === 'erledigt') kn = `<span class="cp-erl">${esc(T('erledigt'))}</span>${k.rueck ? `<button class="cp-k hell" data-c="zurueck" data-nr="${esc(nr)}">${esc(T('rueckgaengig'))}</button>` : ''}${k.neuId ? `<button class="cp-k hell" data-c="neu-oeffnen" data-id="${esc(k.neuId)}">${esc(T('oeffnen'))}</button>` : ''}`;
-    else if (k.stand === 'verworfen') kn = `<span class="cp-spur">${esc(T('verworfen'))}</span>`;
-    else kn = `<button class="cp-k" data-c="ja" data-nr="${esc(nr)}">${esc(k.knopf === 'Übernehmen' ? T('uebernehmen') : k.knopf)}</button><button class="cp-k hell" data-c="nein" data-nr="${esc(nr)}">${esc(T('verwerfen'))}</button>`;
-    const meta = k.zeilen.filter(z => META.includes(z[0])), haupt = k.zeilen.filter(z => HAUPT.includes(z[0])), rest = k.zeilen.filter(z => !META.includes(z[0]) && !HAUPT.includes(z[0]));
-    return `<div class="cp-karte" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><h4>${esc(k.kopf)}</h4>
-      ${haupt.map(z => `<p class="cp-karte-text">${esc(z[1])}</p>`).join('')}${rest.length ? `<dl>${rest.map(z => `<dt>${esc(z[0])}</dt><dd>${esc(z[1])}</dd>`).join('')}</dl>` : ''}
-      ${meta.length ? `<small class="cp-karte-meta">${meta.map(z => esc(z[0] === 'Seite' ? `${T('u_seite')} ${z[1]}` : z[1])).join(' · ')}</small>` : ''}<div class="cp-kn">${kn}</div></div>`;
+  /* Vorschläge (Klaus 21.12.2026, Foto Handy): KEINE Tabellenkarten. Je Vorschlag EINE kurze Zeile, die Wirkung steht sofort als
+     Vorschau in der Ansicht (gestrichelt im Dokument, im Scanner Vorher/Nachher, im Stapel der Spalt). Darunter EINE Leiste
+     „Übernehmen · Verwerfen“ und „einzeln ›“ zum Aufklappen. Erst „Übernehmen“ schreibt; Verwerfen nimmt die Vorschau weg. */
+  function vorschlaegeHtml(m) {
+    const ks = m.karten.map(nr => [nr, G.karte(nr)]).filter(x => x[1]), offen = ks.filter(([, k]) => k.stand === 'offen'), rueck = ks.filter(([, k]) => k.stand === 'erledigt' && k.rueck);
+    const stand = k => ({ erledigt: T('erledigt'), verworfen: T('verworfen'), zurueck: T('zurueckgenommen') })[k.stand] || '';
+    let h = `<div class="cp-vorschlaege" data-vorschlaege>`;
+    for (const [nr, k] of ks) {
+      h += `<div class="cp-vline" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><span class="cp-vtext">${esc(k.zeile)}</span>${k.stand !== 'offen' ? `<span class="cp-spur">${esc(stand(k))}</span>` : ''}
+        ${m.einzeln && k.stand === 'offen' ? `<button class="cp-kb cp-chip" data-c="ja" data-nr="${esc(nr)}" aria-label="${esc(T('uebernehmen'))}" title="${esc(T('uebernehmen'))}">✓</button><button class="cp-kb cp-chip" data-c="nein" data-nr="${esc(nr)}" aria-label="${esc(T('verwerfen'))}" title="${esc(T('verwerfen'))}">✕</button>` : ''}
+        ${m.einzeln && k.stand === 'erledigt' && k.rueck ? `<button class="cp-k hell" data-c="zurueck" data-nr="${esc(nr)}">${esc(T('rueckgaengig'))}</button>` : ''}
+        ${k.neuId ? `<button class="cp-k hell" data-c="neu-oeffnen" data-id="${esc(k.neuId)}">${esc(T('oeffnen'))}</button>` : ''}</div>`;
+      if (k.bildVorher && k.bildNachher && k.stand === 'offen') h += `<div class="cp-vorher-nachher" data-vorher-nachher><figure><img src="${k.bildVorher}" alt="${esc(T('vorher'))}"><figcaption>${esc(T('vorher'))}</figcaption></figure><figure><img src="${k.bildNachher}" alt="${esc(T('nachher'))}"><figcaption>${esc(T('nachher'))}</figcaption></figure></div>`;
+    }
+    const i = Z.n.indexOf(m);
+    if (offen.length) h += `<div class="cp-vleiste" data-vleiste><button class="cp-k" data-c="alle" data-i="${i}">${esc(T('uebernehmen'))}</button><button class="cp-k hell" data-c="alle-weg" data-i="${i}">${esc(T('verwerfen'))}</button>${ks.length > 1 || rueck.length ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
+    else if (rueck.length) h += `<div class="cp-vleiste" data-vleiste><span class="cp-erl">${esc(T('erledigt'))}</span><button class="cp-k hell" data-c="alle-zurueck" data-i="${i}">${esc(T('rueckgaengig'))}</button>${ks.length > 1 ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
+    return h + '</div>';
   }
+  /* Vorschau im Dokument: für jeden offenen Vorschlag gestrichelte Rechtecke auf der Seite, mit dem künftigen Inhalt. Gespeichert wird nichts. */
+  const TYP_ICO = { text: '📝', datum: '📅', email: '✉️', tel: '📞', url: '🔗', kdnr: '🔢', artnr: '🏷️' };
+  function vorschauZeichnen() {
+    document.querySelectorAll('.cp-vorschau-ebene').forEach(e => e.remove());
+    document.querySelectorAll('.wpp-spalt.cp-vorschau-spalt').forEach(e => e.classList.remove('cp-vorschau-spalt'));
+    if (!G) return;
+    const S = window.__wfpdf && window.__wfpdf.S, seiten = [...document.querySelectorAll('#seiten .seite')];
+    for (const m of Z.n) for (const nr of (m.karten || [])) {
+      const k = G.karte(nr); if (!k || k.stand !== 'offen' || !k.vorschau) continue;
+      if (k.vorschau.stapel != null) { const b = document.querySelector(`#wppStapel [data-spalt="${k.vorschau.stapel}"]`); if (b) b.classList.add('cp-vorschau-spalt'); continue; }
+      if (!k.vorschau.rechtecke || !S || !S.doc || S.doc.id !== k.vorschau.docId) continue;
+      for (const r of k.vorschau.rechtecke) {
+        const el = seiten[r.seite]; if (!el) continue;
+        let ebene = el.querySelector(':scope > .cp-vorschau-ebene'); if (!ebene) { ebene = document.createElement('div'); ebene.className = 'cp-vorschau-ebene'; ebene.setAttribute('aria-hidden', 'true'); el.appendChild(ebene); }
+        const d = document.createElement('div'); d.className = 'cp-vorschau' + (r.neu ? ' neu' : ''); d.dataset.vorschau = nr; d.dataset.typ = r.typ || '';
+        d.style.cssText = `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
+        d.textContent = `${TYP_ICO[r.typ] || ''} ${r.text || ''}`.trim(); if (r.typAlt) d.title = `${r.typAlt} → ${r.typ}`;
+        ebene.appendChild(d);
+      }
+    }
+  }
+  async function vorschauAn(m) { for (const nr of (m.karten || [])) { const k = G.karte(nr); if (k && k.stand === 'offen' && k.vorschau && k.vorschau.scanner) await G.vorschauAn(nr); } vorschauZeichnen(); }
   function gespraechHtml() {
     if (!Z.n.length && !Z.rechnet) return `<p class="cp-leer">${esc(T('leer'))}</p>`;
     let h = '';
@@ -201,9 +231,7 @@
         if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.moeglich() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button></div>`;
         if (m.meldung) h += `<div class="cp-antw fehler" data-meldung>${esc(m.meldung)}</div>`;
         if (m.hinweise && m.hinweise.length) h += m.hinweise.map(x => `<div class="cp-spur rot">${esc(x)}</div>`).join('');
-        if (m.karten && m.karten.length) { h += m.karten.map(karteHtml).join('');
-          const offene = m.karten.filter(nr => { const k = G.karte(nr); return k && k.stand === 'offen'; });
-          if (offene.length > 1) h += `<button class="cp-k cp-alle" data-c="alle" data-nrs="${esc(offene.join(','))}">${esc(T('alle', offene.length))}</button>`; }
+        if (m.karten && m.karten.length) h += vorschlaegeHtml(m);
         if (m.fehler) h += `<div class="cp-antw fehler" data-meldung>${esc(m.fehler)}</div>`;
       }
     }
@@ -553,7 +581,7 @@
     try {
       const umfang = await umfangStuecke(o);
       const offen = o.art === 'dokument' && !Z.ohneOffen ? { docId: o.docId, art: 'dokument', titel: o.titel, mehr: `${o.seiten} Seiten · offen ist Seite ${o.seite}` } : undefined;
-      r = await G.fragen(text, { bilder, offen, umfang, ort: o.zeile, signal: Z.halt.signal,
+      r = await G.fragen(text, { bilder, offen, umfang, ort: o.zeile, ansicht: o.art, signal: Z.halt.signal,
         weiter: (grund, eur) => fragePerson(T('grenze_frage', grund === 'tag' ? T('g_tag_w') : T('g_auftrag_w'), K.euro(eur)), T('weiter')),
         aufSchritt: x => { if (Z.rechnet) Z.rechnet.schritt = x.werkzeug; } });
     } catch (err) { r = { ende: 'fehler', antwort: '', meldung: String(err && err.message || err), hinweise: [], gelesen: [], gesperrt: [], karten: [] }; }
@@ -561,6 +589,7 @@
     Z.n.push({ art: 'antwort', text: r.antwort, meldung: r.ende === 'fertig' ? (r.meldung || '') : (r.meldung || T('nicht_fertig')), hinweise: r.hinweise, gelesen: r.gelesen, gesperrt: r.gesperrt, karten: r.karten || [], eurText: r.eurText });
     if (Z.groesse === 'klein' && (r.karten || []).length) Z.groesse = 'normal';
     zeichnen();
+    if ((r.karten || []).length) { await vorschauAn(Z.n[Z.n.length - 1]); zeichnen(); }
     if (window.WPPCopilotSprache && r.antwort) window.WPPCopilotSprache.antwort(r.antwort);
   }
 
@@ -607,10 +636,16 @@
     if (c === 'seitenbild') { Z.umfangAuf = false; b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
     if (c === 'vorlesen') { const i = +b.dataset.i; if (SP.liestGerade(i)) SP.stopp(); else { const m = Z.n[i]; if (m && m.text) SP.lesen(m.text, i); } return zeichnen(); }
     if (c === 'laut-probe') { SP.lesen(T('probe_satz'), -1); return; }
-    if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } return zeichnen(); }
-    if (c === 'alle') { b.disabled = true; for (const nr of b.dataset.nrs.split(',')) { const k = G.karte(nr); if (!k || k.stand !== 'offen') continue; const r = await G.bestaetigen(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); break; } } return zeichnen(); }
-    if (c === 'nein') { G.verwerfen(b.dataset.nr); return zeichnen(); }
-    if (c === 'zurueck') { b.disabled = true; const r = await G.zurueck(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); return zeichnen(); }
+    if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } vorschauZeichnen(); return zeichnen(); }
+    if (c === 'nein') { G.verwerfen(b.dataset.nr); vorschauZeichnen(); return zeichnen(); }
+    if (c === 'zurueck') { b.disabled = true; const r = await G.zurueck(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); vorschauZeichnen(); return zeichnen(); }
+    if (c === 'einzeln') { const m = Z.n[+b.dataset.i]; if (m) m.einzeln = !m.einzeln; return zeichnen(); }
+    if (c === 'alle' || c === 'alle-weg' || c === 'alle-zurueck') { b.disabled = true; const m = Z.n[+b.dataset.i]; if (!m) return;
+      for (const nr of m.karten) { const k = G.karte(nr); if (!k) continue;
+        if (c === 'alle' && k.stand === 'offen') { const r = await G.bestaetigen(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); break; } if (r.neuId) k.neuId = r.neuId; }
+        else if (c === 'alle-weg' && k.stand === 'offen') G.verwerfen(nr);
+        else if (c === 'alle-zurueck' && k.stand === 'erledigt' && k.rueck) { const r = await G.zurueck(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); break; } } }
+      vorschauZeichnen(); return zeichnen(); }
     if (c === 'neu-oeffnen') { groesse('klein'); try { await window.__wfpdf.oeffneDok(b.dataset.id); } catch { /* Dokument weg */ } return; }
     if (c === 'kopie-oeffnen' || c === 'kopie-nur') { const ok = await kopieren(Z.kopie.text); Z.kopie.meld = ok ? T('kopiert') : T('k_fehler'); Z.kopie.gut = ok; zeichnen(); if (ok && c === 'kopie-oeffnen') window.open(b.dataset.url, '_blank', 'noopener'); return; }
     if (c === 'kopie-datei') { await alsDatei(Z.kopie.text); return; }
@@ -651,11 +686,12 @@
 
   /* Wechselt die Ansicht (Dokument auf/zu, Stapel prüfen, Einstellungen), ändert sich nur die Zeile im Kopf und die kurzen Wege. */
   let letzterOrt = '';
-  const ortNeu = () => { if (!Z.auf || !$('cp')) return; const z = ort().zeile; if (z === letzterOrt) return; letzterOrt = z; Z.ohneOffen = false;
+  const ortNeu = () => { if (G && !document.querySelector('.cp-vorschau-ebene') && Z.n.some(m => (m.karten || []).some(nr => { const k = G.karte(nr); return k && k.stand === 'offen' && k.vorschau && (k.vorschau.rechtecke || k.vorschau.stapel != null); }))) vorschauZeichnen();
+    if (!Z.auf || !$('cp')) return; const z = ort().zeile; if (z === letzterOrt) return; letzterOrt = z; Z.ohneOffen = false;
     if (Z.rechnet || Z.tafel || Z.weg !== 'direkt' || Z.groesse === 'klein') { const o = $('cp-ort'); if (o) o.textContent = z; } else { const f = document.activeElement; zeichnen(); if (f && f.id === 'cp-feld') f.focus(); } };
   let ortGeplant = false;
-  const ortBald = () => { if (ortGeplant || !Z.auf) return; ortGeplant = true; requestAnimationFrame(() => { ortGeplant = false; ortNeu(); }); };
-  const beobachter = new MutationObserver(muts => { if (!Z.auf || muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; ortBald(); });
+  const ortBald = () => { if (ortGeplant) return; ortGeplant = true; requestAnimationFrame(() => { ortGeplant = false; ortNeu(); }); };
+  const beobachter = new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern, .cp-vorschau-ebene'))) return; if (!Z.auf && !G) return; ortBald(); });
   const start = () => { beobachter.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); knopfZeichnen(); };
   addEventListener('scroll', ortBald, { passive: true, capture: true });
   new MutationObserver(() => { if ($('cp-stern')) knopfZeichnen(); if (Z.auf) zeichnen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

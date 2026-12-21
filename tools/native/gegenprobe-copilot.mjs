@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQR', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -30,7 +30,7 @@ const FAELLE = [
   { name: 'Bedienflächen unter 24 px', teil: 'I', datei: CSS, alt: '--cp-min: 1.5rem;', neu: '--cp-min: 1rem;' },
   { name: 'Arabisch nicht rechts-nach-links', teil: 'I', datei: UI, alt: "spr() === 'ar' ? 'rtl' : 'ltr'", neu: "'ltr'" },
   // Stufe 2: Claude ändert nie selbst
-  { name: 'Vorschlag wird ohne Tipp ausgeführt', teil: 'J', datei: KI, alt: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); return v.nr;', neu: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); void bestaetigen(v.nr); return v.nr;' },
+  { name: 'Vorschlag wird ohne Tipp ausgeführt', teil: 'J', datei: KI, alt: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }', neu: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); await bestaetigen(v.nr); }' },
   { name: 'Platzhalter landen im Dokument (kein Rückweg)', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "art: 'textfeld', text: klar(e.text)", neu: "art: 'textfeld', text: e.text" },
   { name: 'Unterschrift wird ausgefüllt', teil: 'K', datei: KI, alt: "const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);", neu: 'const SPERR_FELD = new Set([]);' },
   { name: 'neues PDF landet ohne Ordner', teil: 'L', datei: KI, alt: "ordner || null, { still: true", neu: "null, { still: true" },
@@ -49,8 +49,15 @@ const FAELLE = [
   { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
   { name: 'Schnellaufträge brechen um', teil: 'I', datei: CSS, alt: '.cp-wege { flex-wrap: nowrap; }', neu: '.cp-wege { flex-wrap: wrap; }' },
   { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
+  // Vorschau statt Tabellenkarten, Werkzeuge je Ansicht, Scanner (HS-WPP 21.12.2026)
+  { name: 'Vorschau erscheint nicht im Dokument', teil: 'J', datei: UI, alt: "const el = seiten[r.seite]; if (!el) continue;", neu: 'continue;' },
+  { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "const k = G.karte(nr); if (!k || k.stand !== 'offen' || !k.vorschau) continue;", neu: "const k = G.karte(nr); if (!k || !k.vorschau) continue;" },
+  { name: 'Feldart wird nicht übernommen', teil: 'K', datei: KI, alt: 'f.value = w.wert; if (w.typ) f.type = w.typ;', neu: 'f.value = w.wert;' },
+  { name: 'Werkzeuge nicht je Ansicht (alle überall)', teil: 'KMR', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name));', neu: 'return aktiveWerkzeuge(wahl);' },
+  { name: 'Scanner: Verwerfen stellt das Bild nicht zurück', teil: 'R', datei: KI, alt: 'const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null;', neu: 'e.scanVorher = null;' },
+  { name: 'Scanner: keine Vorschau (Nachher = Vorher)', teil: 'R', datei: KI, alt: 'scanSetzen(z, e.v.einst); await naechsterRahmen(); e.karte.bildNachher', neu: 'await naechsterRahmen(); e.karte.bildNachher' },
+  { name: 'Scanner: Bild wird nicht auf dem Gerät gemessen', teil: 'R', datei: KI, alt: "const m = bildMessen(); if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };", neu: "const m = null; if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };" },
 ];
-
 async function kopie(fall) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-copilot-gp-'));
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));

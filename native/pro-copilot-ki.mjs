@@ -18,7 +18,7 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 import { auftragFahren, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet } from './pro-copilot-werkzeuge.mjs';
+import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT } from './pro-copilot-werkzeuge.mjs';
 
 const W = () => window.__wfpdf;
 const DB = () => window.WFP && window.WFP.DB;
@@ -298,6 +298,46 @@ async function offenerStapel() {
 }
 const spaltKlick = (p, i) => { const b = p.querySelector(`[data-spalt="${i}"]`); if (!b) throw new Error('Diese Stelle ist gerade nicht zu sehen.'); b.click(); };
 
+// ── Scanner/Kamera: Bild messen und Einstellungen setzen – über den Zustand und das Zeichnen des Kern-Scanners (WFP.Scanner),
+// genau wie seine eigenen Knöpfe (scanner.js: data-filter, Regler, data-dreh, data-auto). Das Bild bleibt auf dem Gerät.
+const scanner = () => { const sc = window.WFP && window.WFP.Scanner; const st = sc && sc.zustand && sc.zustand(); const s = st && st.seiten && st.seiten[st.akt]; return s ? { sc, st, s } : null; };
+const scanLeinwand = () => [...document.querySelectorAll('.scan [data-tafel="original"] img[data-ergebnis], .scan [data-tafel] img[data-ergebnis], .scan [data-foto], .scan-buehne canvas')].find((c) => (c.naturalWidth || c.width) > 10 && c.offsetParent);
+const breite = (c) => c.naturalWidth || c.width, hoehe = (c) => c.naturalHeight || c.height;
+const EINST_SCAN = ['filter', 'hell', 'kontrast', 'schaerfe', 'drehung', 'manuell', 'ecken'];
+function scanStand(s) { const o = {}; for (const k of EINST_SCAN) o[k] = k === 'ecken' ? (s.ecken ? s.ecken.map((p) => p.slice()) : s.ecken) : s[k]; return o; }
+function scanSetzen(z, einst) {
+  const { sc, s } = z;
+  if (einst.filter) s.filter = einst.filter;
+  for (const k of ['hell', 'kontrast', 'schaerfe']) if (Number.isInteger(einst[k])) s[k] = einst[k];
+  if (einst.drehen) { s.drehung = ((s.drehung || 0) + einst.drehen + 4) % 4; s.ocr = null; s.aenderungen = {}; s.stil = {}; }
+  if (einst.raender && s.erkennung && s.erkennung.ecken) { s.manuell = false; s.ecken = s.erkennung.ecken.map((p) => p.slice()); s.ocr = null; s.aenderungen = {}; s.stil = {}; }
+  sc.zeichne();
+}
+function scanZurueck(z, vorher) { for (const k of EINST_SCAN) z.s[k] = vorher[k]; z.s.ocr = null; z.sc.zeichne(); }
+const bildchen = (c) => { if (!c) return ''; const k = document.createElement('canvas'), f = Math.min(1, 220 / Math.max(c.naturalWidth || c.width, c.naturalHeight || c.height)); k.width = Math.max(1, Math.round((c.naturalWidth || c.width) * f)); k.height = Math.max(1, Math.round((c.naturalHeight || c.height) * f)); k.getContext('2d').drawImage(c, 0, 0, k.width, k.height); const u = k.toDataURL('image/jpeg', 0.7); k.width = k.height = 0; return u; };
+const naechsterRahmen = async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  for (let i = 0; i < 40; i++) { const c = scanLeinwand(); if (!c || c.tagName !== 'IMG' || (c.complete && c.naturalWidth)) return; await new Promise((r) => setTimeout(r, 50)); } };
+/** Messung: mittlere Helligkeit, Streuung (Kontrast), Schräglage (Lesekern „Seiten putzen“), jetzige Einstellungen. */
+function bildMessen() {
+  const z = scanner(), c = scanLeinwand(); if (!z || !c) return null;
+  const k = document.createElement('canvas'), f = Math.min(1, 400 / Math.max(breite(c), hoehe(c))); k.width = Math.max(1, Math.round(breite(c) * f)); k.height = Math.max(1, Math.round(hoehe(c) * f));
+  const x = k.getContext('2d'); x.drawImage(c, 0, 0, k.width, k.height); const d = x.getImageData(0, 0, k.width, k.height).data;
+  let n = 0, sum = 0, sq = 0; for (let i = 0; i < d.length; i += 4) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += l; sq += l * l; n++; }
+  const mittel = sum / n, streu = Math.sqrt(Math.max(0, sq / n - mittel * mittel));
+  let winkel = null; try { if (window.WFPSeitePutzen) { const r = window.WFPSeitePutzen.putzen(k, { farbe: false, hintergrund: false, gerade: true }); winkel = r.winkel; if (r.leinwand) { r.leinwand.width = r.leinwand.height = 0; } } } catch { winkel = null; }
+  k.width = k.height = 0;
+  return { mittel: Math.round(mittel), streu: Math.round(streu), winkel: winkel == null ? null : Math.round(winkel * 10) / 10, einst: { filter: z.s.filter, hell: z.s.hell || 0, kontrast: z.s.kontrast || 0, schaerfe: z.s.schaerfe, drehung: z.s.drehung || 0, raender: z.s.manuell ? 'von Hand' : 'automatisch' } };
+}
+/** Beschriftung auf einer Seite finden (gespeicherte Textstücke des Kerns, Lage in % der Seite) → Platz für ein neues Feld rechts daneben. */
+async function platzNeben(d, seite, text) {
+  let r = null; try { r = await DB().get('texte', d.id); } catch { r = null; }
+  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = String(text).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
+  const it = items.find((i) => String(i[0]).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
+  if (!it) return null;
+  const x = Math.min(92, (+it[1] || 0) + (+it[3] || 0) + 1), h = Math.max(2.2, +it[4] || 2.2);
+  return { x, y: Math.max(0, (+it[2] || 0) - 0.3), w: Math.max(8, Math.min(32, 98 - x)), h };
+}
+
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
@@ -343,6 +383,10 @@ function gespraech() {
       const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : JSON.stringify(String(x.value ?? ''))}`);
       return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.' }], gesperrt: [] };
     },
+    async bild_pruefen() {
+      const m = bildMessen(); if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };
+      return { stuecke: [{ kennung: 'SCAN', art: 'bild', titel: 'Scanner-Bild (gemessen auf dem Gerät)', text: `Helligkeit Ø ${m.mittel} von 255, Streuung (Kontrast) ${m.streu}, Schräglage ${m.winkel == null ? 'nicht gemessen' : m.winkel + '°'}.\nJetzt: Filter ${m.einst.filter}, Helligkeit ${m.einst.hell}, Kontrast ${m.einst.kontrast}, Schärfe ${m.einst.schaerfe ?? 'ab Werk'}, Drehung ${m.einst.drehung * 90}°, Ränder ${m.einst.raender}.` }], gesperrt: [] };
+    },
     async stapel_lesen() {
       const st = await offenerStapel(); if (!st) return { stuecke: [], gesperrt: [], leer: 'In „Stapel prüfen“ ist gerade kein Stapel offen.' };
       const seiten = await window.WPPStapel.seiten(st.a.id) || [];
@@ -363,31 +407,52 @@ function gespraech() {
     else if (v.art === 'einordnen') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; if (!v.titel && !v.datum && !v.absender && !v.ordner) return { ok: false, grund: 'Es ist nichts angegeben.' };
       if (v.ordner && !ordnerFinden(v.ordner)) return { ok: false, grund: 'Diesen Ordner gibt es nicht. Vorhandene Ordner:', daten: ordnerListe() || 'keine' }; }
     else if (v.art === 'termin' || v.art === 'uebersetzung') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; }
+    else if (v.art === 'feld_neu') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
+      if (!(await platzNeben(d, v.seite, v.beiText))) return { ok: false, grund: 'Diese Beschriftung steht nicht im Text der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'bild') { if (!scanner()) return { ok: false, grund: 'Gerade ist kein Scanner-Bild offen.' }; if (!Object.keys(v.einst).length) return { ok: false, grund: 'Es ist nichts angegeben.' }; }
     else if (v.art === 'trennstelle') { const st = await offenerStapel(); if (!st || !st.trennen) return { ok: false, grund: '„Stapel prüfen“ ist nicht beim Trennen offen.' }; if (!(v.seite - 1 in st.spalten)) return { ok: false, grund: 'Diese Seite gibt es im Stapel nicht (ab Seite 2).' }; }
     else return { ok: false, grund: 'Unbekannter Vorschlag.' };
     return { ok: true };
   }
-  function karteVon(v) {
-    const d = v.kennung ? dokVon(v.kennung) : offenesDok(), name = d ? d.name : '';
-    const k = { nr: v.nr, art: v.art, stand: 'offen', rueck: false, zeilen: [], kopf: '', knopf: 'Übernehmen' };
-    if (v.art === 'textfeld') { k.kopf = 'Text als Textfeld ins Dokument'; k.zeilen = [['Dokument', name], ['Seite', String(v.seite || sichtbareSeite())], ['Text', v.text]]; }
-    else if (v.art === 'pdf') { k.kopf = 'Neues PDF'; k.zeilen = [['Name', v.titel], ['Ordner', (offenesDok() && ordnerName(offenesDok().folderId)) || 'ohne Ordner'], ['Text', v.text]]; k.knopf = 'Als PDF anlegen'; }
-    else if (v.art === 'felder') { const dd = offenesDok(); k.kopf = 'Formularfelder ausfüllen'; k.zeilen = v.werte.map((w) => { const f = dd.fields[+w.feld.slice(1) - 1]; return [`${w.feld} ${f.label || ''}`.trim(), `${f.value ? `${f.value} → ` : ''}${w.wert}`]; }); }
-    else if (v.art === 'einordnen') { k.kopf = 'Einordnen'; k.zeilen = [['Dokument', name], ...(v.titel ? [['Neuer Name', v.titel]] : []), ...(v.datum ? [['Briefdatum', v.datum]] : []), ...(v.absender ? [['Absender', v.absender]] : []), ...(v.ordner ? [['Ordner', v.ordner]] : [])]; }
-    else if (v.art === 'termin') { k.kopf = 'Frist am Dokument vermerken'; k.zeilen = [['Dokument', name], ['Datum', v.datum], ['Worum', v.titel]]; }
-    else if (v.art === 'uebersetzung') { k.kopf = 'Ganzes Dokument übersetzen'; k.zeilen = [['Dokument', name], ...(v.sprache ? [['Sprache', v.sprache]] : [])]; k.knopf = 'Übersetzen-Dialog öffnen'; }
-    else if (v.art === 'trennstelle') { k.kopf = v.wie === 'trennen' ? `Vor Seite ${v.seite} trennen` : `Seite ${v.seite} zum vorigen Brief`; k.zeilen = v.grund ? [['Grund', v.grund]] : []; }
+  /* Je Vorschlag EINE kurze Zeile (Klaus 21.12.2026: keine Tabellenkarten) und eine Vorschau-Beschreibung für die Ansicht:
+     doc = Rechtecke auf den Seiten (gestrichelt, „so würde es aussehen“), scanner = Einstellungen, stapel = Spalt. */
+  const TYP_NAME = { text: 'Text', datum: 'Datum', email: 'E-Mail', tel: 'Telefon', url: 'Internetadresse', kdnr: 'Kundennummer', artnr: 'Artikelnummer' };
+  async function karteVon(v) {
+    const d = v.kennung ? dokVon(v.kennung) : offenesDok();
+    const k = { nr: v.nr, art: v.art, stand: 'offen', rueck: false, zeile: '', vorschau: null };
+    if (v.art === 'textfeld') { const seite = v.seite || (d && offenesDok() && offenesDok().id === d.id ? sichtbareSeite() : 1); v.seite = seite;
+      const zl = Math.min(30, v.text.split('\n').reduce((n, z) => n + Math.max(1, Math.ceil(z.length / 80)), 0)); v.rahmen = { x: 8, y: 6, w: 84, h: Math.min(60, 1.9 * zl + 1) };
+      k.zeile = `Textfeld auf S. ${seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`; k.vorschau = { docId: d.id, rechtecke: [{ seite: seite - 1, ...v.rahmen, text: v.text, typ: 'text' }] }; }
+    else if (v.art === 'felder') { const dd = offenesDok(), typen = [...new Set(v.werte.map((w) => w.typ).filter(Boolean))];
+      k.zeile = typen.length === 1 && v.werte.every((w) => w.typ) ? `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} → ${TYP_NAME[typen[0]] || typen[0]}` : `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} ausfüllen`;
+      k.vorschau = { docId: dd.id, rechtecke: v.werte.map((w) => { const f = dd.fields[+w.feld.slice(1) - 1]; return { seite: f.page || 0, x: f.x, y: f.y, w: f.w, h: f.h, text: w.wert, typ: w.typ || f.type, typAlt: w.typ && w.typ !== f.type ? f.type : '' }; }) }; }
+    else if (v.art === 'feld_neu') { const dd = offenesDok(); v.rahmen = await platzNeben(dd, v.seite, v.beiText);
+      k.zeile = `Neues Feld (${TYP_NAME[v.typ] || v.typ}) neben „${v.beiText}“, S. ${v.seite}`; k.vorschau = { docId: dd.id, rechtecke: [{ seite: v.seite - 1, ...v.rahmen, text: v.wert, typ: v.typ, neu: true }] }; }
+    else if (v.art === 'pdf') k.zeile = `Neues PDF „${v.titel}“ im Ordner ${(offenesDok() && ordnerName(offenesDok().folderId)) || 'ohne Ordner'}`;
+    else if (v.art === 'einordnen') k.zeile = [v.titel && `Name → ${v.titel}`, v.datum && `Datum → ${v.datum}`, v.absender && `Absender → ${v.absender}`, v.ordner && `Ordner → ${v.ordner}`].filter(Boolean).join(' · ') + (d ? ` (${d.name})` : '');
+    else if (v.art === 'termin') k.zeile = `Frist ${v.datum.split('-').reverse().join('.')}: ${v.titel}`;
+    else if (v.art === 'uebersetzung') k.zeile = `„${d ? d.name : ''}“ übersetzen${v.sprache ? ` (${v.sprache})` : ''} – öffnet den Dialog der App`;
+    else if (v.art === 'trennstelle') { k.zeile = v.wie === 'trennen' ? `Vor Seite ${v.seite} trennen` : `Seite ${v.seite} zum vorigen Brief`; k.vorschau = { stapel: v.seite - 1, wie: v.wie }; }
+    else if (v.art === 'bild') { const e2 = v.einst; k.zeile = ['Bild:', e2.filter && { original: 'Original', farbe: 'Farbe', grau: 'Grau', dokument: 'Dokument', sw: 'Schwarz-weiß' }[e2.filter], Number.isInteger(e2.hell) && `Helligkeit ${e2.hell > 0 ? '+' : ''}${e2.hell}`, Number.isInteger(e2.kontrast) && `Kontrast ${e2.kontrast > 0 ? '+' : ''}${e2.kontrast}`, Number.isInteger(e2.schaerfe) && `Schärfe ${e2.schaerfe}`, e2.drehen && (e2.drehen > 0 ? 'rechts drehen' : 'links drehen'), e2.raender && 'Ränder automatisch'].filter(Boolean).join(' '); k.vorschau = { scanner: true }; }
     return k;
   }
+  /* Vorschau im Scanner: die Einstellungen sofort zeigen (wie die eigenen Knöpfe), Vorher/Nachher als kleine Bilder; „Verwerfen“ setzt zurück.
+     Für Dokumente zeichnet die Oberfläche die Rechtecke selbst (nichts wird gespeichert). */
+  async function vorschauAn(nr) {
+    const e = karten.get(nr); if (!e || !e.karte.vorschau || !e.karte.vorschau.scanner || e.scanVorher) return;
+    const z = scanner(); if (!z) return;
+    await naechsterRahmen(); e.karte.bildVorher = bildchen(scanLeinwand()); e.scanVorher = scanStand(z.s);
+    scanSetzen(z, e.v.einst); await naechsterRahmen(); e.karte.bildNachher = bildchen(scanLeinwand());
+  }
+  function vorschauAus(nr) { const e = karten.get(nr); if (!e || !e.scanVorher) return; const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null; }
   /** Die EINE Stelle, an der der Copilot etwas ändert – nur nach dem Tipp auf den Knopf der Karte. */
   async function bestaetigen(nr) {
     const e = karten.get(nr); if (!e || e.karte.stand !== 'offen') return { ok: false, grund: 'Diese Karte ist schon erledigt.' };
     const v = e.v, pr = await vorschlagPruefen(v); if (!pr.ok) return { ok: false, grund: pr.grund };
     try {
       if (v.art === 'textfeld') {
-        const d = dokZu(v.kennung), seite = (v.seite || (offenesDok() && offenesDok().id === d.id ? sichtbareSeite() : 1)) - 1;
-        const zeilen = Math.min(30, v.text.split('\n').reduce((n, z) => n + Math.max(1, Math.ceil(z.length / 80)), 0));
-        const f = { id: uid(), page: seite, type: 'text', label: 'Copilot', x: 8, y: 6, w: 84, h: Math.min(60, 1.9 * zeilen + 1), value: v.text, herkunft: 'copilot', geprueft: true, mehrzeilig: true };
+        const d = dokZu(v.kennung);
+        const f = { id: uid(), page: v.seite - 1, type: 'text', label: 'Copilot', ...v.rahmen, value: v.text, herkunft: 'copilot', geprueft: true, mehrzeilig: true };
         d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
         e.zurueck = async () => { const x = dokVon(kennung(d.id)) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
       } else if (v.art === 'pdf') {
@@ -398,10 +463,19 @@ function gespraech() {
         e.neuId = nd.id;
         e.zurueck = async () => { for (const st of ['docs', 'files', 'texte']) { try { await DB().del(st, nd.id); } catch { /* war nicht da */ } } const w = W(); w.S.docs = w.S.docs.filter((x) => x.id !== nd.id); try { w.suche.zeichneBibliothek(); } catch { /* später */ } };
       } else if (v.art === 'felder') {
-        const d = offenesDok(), alt = v.werte.map((w) => { const f = d.fields[+w.feld.slice(1) - 1]; return { id: f.id, value: f.value }; });
-        for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; f.geprueft = true; }
+        const d = offenesDok(), alt = v.werte.map((w) => { const f = d.fields[+w.feld.slice(1) - 1]; return { id: f.id, value: f.value, type: f.type }; });
+        for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; if (w.typ) f.type = w.typ; f.geprueft = true; }
         await dokSpeichern(d);
-        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) f.value = a.value; } await dokSpeichern(x); };
+        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+      } else if (v.art === 'feld_neu') {
+        const d = offenesDok(), f = { id: uid(), page: v.seite - 1, type: v.typ, label: v.name || v.beiText.replace(/[:\s]+$/, ''), ...v.rahmen, value: v.wert, herkunft: 'copilot', geprueft: true, mehrzeilig: false };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
+        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+      } else if (v.art === 'bild') {
+        // Die Vorschau zeigt die Einstellungen schon; „Übernehmen“ behält sie. Rückgängig = Stand von vorher.
+        const z = scanner(); if (!e.scanVorher) { e.scanVorher = scanStand(z.s); scanSetzen(z, v.einst); }
+        const vorher = e.scanVorher; e.scanVorher = null;
+        e.zurueck = async () => { const z2 = scanner(); if (!z2) throw new Error('Der Scanner ist zu.'); scanZurueck(z2, vorher); };
       } else if (v.art === 'einordnen') {
         const d = dokVon(v.kennung), alt = { name: d.name, briefkopf: klon(d.briefkopf), folderId: d.folderId };
         const mit = (a, w) => Object.assign({}, a || {}, { wert: w, fund: 'Copilot' });
@@ -441,24 +515,25 @@ function gespraech() {
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text }));
-      const aus = ausgeschaltet(e.werkzeuge);
+      const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
-        vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: aktiveWerkzeuge(e.werkzeuge) } });
+        vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
       verlauf = r.verlauf; map = r.map; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
-      const neueKarten = r.vorschlaege.map((v) => { const karte = karteVon(v); karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); return v.nr; });
+      const neueKarten = []; for (const v of r.vorschlaege) { const karte = await karteVon(v); karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }
       return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
     },
     karte: (nr) => (karten.get(nr) || {}).karte || null,
     bestaetigen,
-    verwerfen(nr) { const e = karten.get(nr); if (e && e.karte.stand === 'offen') e.karte.stand = 'verworfen'; },
+    verwerfen(nr) { const e = karten.get(nr); if (e && e.karte.stand === 'offen') { vorschauAus(nr); e.karte.stand = 'verworfen'; } },
+    vorschauAn, vorschauAus,
     async zurueck(nr) { const e = karten.get(nr); if (!e || e.karte.stand !== 'erledigt' || !e.zurueck) return { ok: false, grund: 'Das lässt sich nicht zurücknehmen.' };
       try { await e.zurueck(); } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
-      e.karte.stand = 'offen'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
+      e.karte.stand = 'zurueck'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
     werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI()).some((f) => gleich(f, wert)) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
     hinter: (token) => map[token] || '',

@@ -5,6 +5,8 @@
 // Reine Daten und Prüfungen: kein Netz, kein DOM.
 
 export const DOK_KENNUNG = /^D\d{1,4}$/;
+/** Feldarten des Kerns (app.js TYPEN), ohne Unterschrift, QR-Code und Kästchen – die füllt der Copilot nie aus. */
+export const FELD_TYPEN = ['text', 'datum', 'email', 'tel', 'url', 'kdnr', 'artnr'];
 const s = (beschreibung, props, pflicht) => ({ type: 'object', properties: props, required: pflicht, additionalProperties: false });
 const str = (d, max) => ({ type: 'string', description: d, ...(max ? { maxLength: max } : {}) });
 const zahl = (d) => ({ type: 'integer', description: d, minimum: 1, maximum: 9999 });
@@ -28,7 +30,13 @@ export const WERKZEUGE = [
   { name: 'pdf_entwerfen', description: 'Schlägt ein NEUES PDF-Dokument vor (Antwort, Widerspruch, Brief), das neben das offene Dokument in denselben Ordner kommt. Nur der Text; die Person prüft und übernimmt.',
     input_schema: s('', { titel: str('Name des neuen Dokuments', 120), text: str('Der ganze Brieftext mit Absätzen', 12000) }, ['titel', 'text']) },
   { name: 'felder_vorschlagen', description: 'Schlägt Werte für Formularfelder des offenen Dokuments vor (Kennungen F1, F2 … aus felder_lesen). Unterschrift, QR-Code und Kästchen füllt die App nicht aus.',
-    input_schema: s('', { werte: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), wert: str('Vorgeschlagener Inhalt', 600) }, required: ['feld', 'wert'], additionalProperties: false } } }, ['werte']) },
+    input_schema: s('', { werte: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), wert: str('Vorgeschlagener Inhalt', 600), typ: { type: 'string', enum: FELD_TYPEN, description: 'Neue Art des Feldes, wenn sie falsch ist (z. B. ein Text-Feld, das ein Datum meint → datum)' } }, required: ['feld', 'wert'], additionalProperties: false } } }, ['werte']) },
+  { name: 'feld_anlegen_vorschlagen', description: 'Schlägt ein NEUES Formularfeld rechts neben einer Beschriftung auf der Seite vor (z. B. neben „Geburtsdatum:“), mit Art und Inhalt.',
+    input_schema: s('', { seite: zahl('Seite, 1 = erste'), bei_text: str('Beschriftung, neben die das Feld kommt (genau so, wie sie auf der Seite steht)', 80), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' }, wert: str('Inhalt', 600), name: str('Name des Feldes', 60) }, ['seite', 'bei_text', 'typ']) },
+  { name: 'bild_pruefen', description: 'Nur in der Scanner-/Kamera-Ansicht: misst das aktuelle Bild auf dem Gerät (Helligkeit, Kontrast, Schräglage, jetzige Einstellungen). Das Bild selbst geht nicht hinaus.',
+    input_schema: s('', {}, []) },
+  { name: 'bild_verbessern_vorschlagen', description: 'Nur in der Scanner-/Kamera-Ansicht: schlägt Einstellungen vor, damit die Texterkennung das Blatt gut liest (Filter, Helligkeit, Kontrast, Schärfe, drehen, Ränder automatisch). Die App zeigt Vorher/Nachher; übernommen wird erst nach dem Tipp. Schräglage und Papier gleicht die Texterkennung („Seiten putzen“) ohnehin aus.',
+    input_schema: s('', { filter: { type: 'string', enum: ['original', 'farbe', 'grau', 'dokument', 'sw'], description: 'Filter' }, hell: { type: 'integer', minimum: -100, maximum: 100, description: 'Helligkeit' }, kontrast: { type: 'integer', minimum: -100, maximum: 100, description: 'Kontrast' }, schaerfe: { type: 'integer', minimum: 0, maximum: 100, description: 'Schärfe' }, drehen: { type: 'integer', minimum: -1, maximum: 1, description: '-1 links, 1 rechts' }, raender: { type: 'boolean', description: 'Ränder neu automatisch finden' }, grund: str('Kurzer Grund', 160) }, []) },
   { name: 'einordnen_vorschlagen', description: 'Schlägt für ein Dokument einen besseren Namen, das Briefdatum (JJJJ-MM-TT), den Absender und/oder einen vorhandenen Ordner vor. Nur was du angibst, ändert sich.',
     input_schema: s('', { kennung: str('Kennung des Dokuments, z. B. D1', 8), titel: str('Neuer Name', 120), datum: str('Briefdatum JJJJ-MM-TT', 10), absender: str('Absender', 120), ordner: str('Name eines vorhandenen Ordners', 100) }, ['kennung']) },
   { name: 'termin_vorschlagen', description: 'Schlägt eine Frist oder einen Termin aus dem Dokument vor; er wird am Dokument vermerkt (kein Kalender).',
@@ -39,8 +47,8 @@ export const WERKZEUGE = [
     input_schema: s('', { seite: zahl('Seite, mit der ein neuer Brief beginnt bzw. die zum vorigen gehört (ab 2)'), art: { type: 'string', enum: ['trennen', 'zusammen'], description: 'trennen oder zusammen' }, grund: str('Kurzer Grund', 160) }, ['seite', 'art']) },
 ];
 
-export const LESEND = new Set(['seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen']);
-export const VORSCHLAG = new Set(['textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen']);
+export const LESEND = new Set(['seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen', 'bild_pruefen']);
+export const VORSCHLAG = new Set(['textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Löschen gibt es in Workflow PDF nicht als Werkzeug. Die Menge bleibt für die gemeinsame Schnittstelle leer. */
 export const NUR_AUF_ANWEISUNG = new Set([]);
 export const verlangtLoeschen = () => false;
@@ -60,6 +68,9 @@ export const WERKZEUG_LISTE = [
   { name: 'termin_vorschlagen', gruppe: 'vorschlagen', titel: 'Frist am Dokument vermerken', abWerk: true },
   { name: 'uebersetzung_vorschlagen', gruppe: 'vorschlagen', titel: 'Ganzes Dokument übersetzen (Dialog der App)', abWerk: true },
   { name: 'trennstelle_vorschlagen', gruppe: 'vorschlagen', titel: 'Trennstellen im Stapel', abWerk: true },
+  { name: 'feld_anlegen_vorschlagen', gruppe: 'vorschlagen', titel: 'Neues Formularfeld neben einer Beschriftung', abWerk: true },
+  { name: 'bild_pruefen', gruppe: 'lesen', titel: 'Scanner-Bild messen (bleibt auf dem Gerät)', abWerk: true },
+  { name: 'bild_verbessern_vorschlagen', gruppe: 'vorschlagen', titel: 'Scanner-Bild für die Texterkennung verbessern', abWerk: true },
 ];
 export const istAn = (name, wahl) => {
   const e = WERKZEUG_LISTE.find((w) => w.name === name); if (!e) return false;
@@ -89,6 +100,7 @@ export function eingabePruefen(name, roh) {
       wert[k] = l;
     }
     else if (p.type === 'integer') { if (!Number.isInteger(v) || v < p.minimum || v > p.maximum) return { ok: false }; wert[k] = v; }
+    else if (p.type === 'boolean') { if (typeof v !== 'boolean') return { ok: false }; wert[k] = v; }
     else return { ok: false };
   }
   if ('kennung' in wert && wert.kennung && !DOK_KENNUNG.test(wert.kennung)) return { ok: false };
@@ -103,7 +115,7 @@ eingabePruefen.objekt = (sch, e) => {
   for (const k of Object.keys(e)) if (!(k in sch.properties)) return null;
   for (const k of sch.required) if (!(k in e)) return null;
   const w = {};
-  for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k]; if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength)) return null; w[k] = v.trim(); }
+  for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k]; if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength) || (p.enum && !p.enum.includes(v))) return null; w[k] = v.trim(); }
   return w;
 };
 
@@ -113,9 +125,21 @@ const kurzText = (t, n = 60) => String(t || '').replace(/\s+/g, ' ').slice(0, n)
 export const VORSCHLAG_BAU = {
   textfeld_vorschlagen: (e, klar, nr) => ({ nr, art: 'textfeld', text: klar(e.text), kennung: e.kennung || '', seite: e.seite || 0, kurz: `Textfeld: ${kurzText(e.text)}` }),
   pdf_entwerfen: (e, klar, nr) => ({ nr, art: 'pdf', titel: klar(e.titel), text: klar(e.text), kurz: `Neues PDF: ${kurzText(e.titel)}` }),
-  felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
+  felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert), ...(w.typ ? { typ: w.typ } : {}) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
+  feld_anlegen_vorschlagen: (e, klar, nr) => ({ nr, art: 'feld_neu', seite: e.seite, beiText: klar(e.bei_text), typ: e.typ, wert: e.wert ? klar(e.wert) : '', name: e.name ? klar(e.name) : '', kurz: `Neues Feld (${e.typ}) S. ${e.seite}` }),
+  bild_verbessern_vorschlagen: (e, klar, nr) => ({ nr, art: 'bild', einst: Object.fromEntries(['filter', 'hell', 'kontrast', 'schaerfe', 'drehen', 'raender'].filter((k) => k in e).map((k) => [k, e[k]])), grund: e.grund ? klar(e.grund) : '', kurz: 'Bild verbessern' }),
   einordnen_vorschlagen: (e, klar, nr) => ({ nr, art: 'einordnen', kennung: e.kennung, titel: e.titel ? klar(e.titel) : '', datum: e.datum || '', absender: e.absender ? klar(e.absender) : '', ordner: e.ordner ? klar(e.ordner) : '', kurz: `Einordnen ${e.kennung}` }),
   termin_vorschlagen: (e, klar, nr) => ({ nr, art: 'termin', kennung: e.kennung, titel: klar(e.titel), datum: e.datum, kurz: `Frist ${e.datum}: ${kurzText(e.titel)}` }),
   uebersetzung_vorschlagen: (e, klar, nr) => ({ nr, art: 'uebersetzung', kennung: e.kennung, sprache: e.sprache || '', kurz: `Übersetzen ${e.kennung}` }),
   trennstelle_vorschlagen: (e, klar, nr) => ({ nr, art: 'trennstelle', seite: e.seite, wie: e.art, grund: e.grund ? klar(e.grund) : '', kurz: `${e.art === 'trennen' ? 'Trennen vor' : 'Zusammen mit'} Seite ${e.seite}` }),
 };
+
+/** Werkzeuge je Ansicht (Klaus 21.12.2026: „nur was dort Sinn hat“). Die Werkzeugliste der Person (Haken) gilt zusätzlich. */
+export const JE_ANSICHT = {
+  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
+  bib: ['dokument_lesen', 'suchen', 'uebersicht', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'pdf_entwerfen'],
+  stapel: ['stapel_lesen', 'trennstelle_vorschlagen'],
+  scanner: ['bild_pruefen', 'bild_verbessern_vorschlagen'],
+  einst: ['suchen', 'uebersicht', 'dokument_lesen'],
+};
+export const werkzeugeFuer = (ansicht, wahl) => { const l = JE_ANSICHT[ansicht] || JE_ANSICHT.bib; return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name)); };

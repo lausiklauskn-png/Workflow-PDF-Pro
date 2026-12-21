@@ -46,8 +46,7 @@ Der Bereich über dem Gespräch war am Handy ~5 Zeilen hoch. Jetzt EINE Zeile (2
 in `aria-label` und `title`: **Weg** (✦ Direkt bzw. ⧉ Kopieren – Tipp schaltet um) · **Maske** (Schild grün = verdeckt, rot mit „offen?“) ·
 **Umfang-Chip** „Dokument ▾“ (Menü: Seite, Auswahl, Dokument, Mehrere mit Dokumentliste, + Seite als Bild) · **Auge** „Was hat Claude
 gesehen?“ · rechts **+** (nur wenn ein Gespräch läuft) und **⚙**. Die Modellwahl steht nur noch in ⚙ (mit Schlüssel, Grenzen, Lautsprecher,
-Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Karten kompakt: Titelzeile, Inhalt,
-„Dokument · Seite n“ als kleine Unterzeile, Knöpfe 28 px in einer Zeile. Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
+Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Vorschläge als eine Zeile je Vorschlag (siehe unten). Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
 keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge eine Zeile; Gegenprobe +4.
 
 ## Technik und Herkunft
@@ -86,17 +85,36 @@ keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge
 **Nicht gemessen:** echtes Gerät (Tablet, Handy), echte Antwort von Anthropic (nur gestellter Server), Windows-WebView2 und
 Android-WebView (nur Chromium im Browser), Texterkennung im Copilot an echten Scans.
 
-## Stufe 2: WPP-Aufträge (Karten), Mikrofon, Vorlesen
+## Stufe 2: WPP-Aufträge (Vorschläge mit Vorschau), Mikrofon, Vorlesen
 
-Claude legt nur **Karten** vor („Übernehmen“ / „Verwerfen“, danach „Rückgängig“, bei mehreren „Alle n übernehmen“). Die App prüft jeden
-Vorschlag, bevor er als Karte erscheint (`vorschlagPruefen`, ändert nichts), und ändert erst in `bestaetigen()` – gerufen nur vom Tipp.
-Die Karte zeigt die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
+**Vorschau statt Tabellenkarten (HS-WPP 21.12.2026):** Ein Vorschlag erscheint **sofort als Vorschau dort, wo er wirkt** – im Dokument
+orange gestrichelt über dem Feld (neues Feld blau, mit Feldart-Zeichen und Wert), in „Stapel prüfen“ am Spalt, im Scanner als echte
+Einstellung mit **Vorher/Nachher**-Bildchen. Im Copilot steht je Vorschlag nur EINE kurze Zeile („2 Felder → Datum“, „Textfeld auf S. 1:
+„…““, „Bild: Dokument Kontrast +20“) und darunter EINE Leiste **Übernehmen · Verwerfen · einzeln ›** (aufgeklappt je Zeile ✓/×).
+Die Vorschau speichert nichts (Ebene `.cp-vorschau-ebene` über der Seite, `aria-hidden`); erst „Übernehmen“ ruft `bestaetigen()`,
+danach „Rückgängig“. Verwerfen entfernt die Vorschau (Scanner: alte Einstellungen zurück). Die App prüft jeden Vorschlag, bevor er
+erscheint (`vorschlagPruefen`, ändert nichts). Die Zeilen zeigen die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
+
+**Werkzeuge je Ansicht:** Claude bekommt nur die Werkzeuge der Ansicht, in der der Copilot gerade steht (`JE_ANSICHT` in
+`pro-copilot-werkzeuge.mjs`): Dokument (Lesen, Felder, Textfeld, Feld anlegen, PDF, Einordnen, Frist, Übersetzen), Bibliothek (Suchen,
+Überblick, Einordnen), Stapel prüfen (`stapel_lesen`, `trennstelle_vorschlagen`), Scanner/Kamera (`bild_pruefen`,
+`bild_verbessern_vorschlagen`), Einstellungen (nur Fragen).
+
+**Scanner/Kamera „Bild verbessern“:** `bild_pruefen` misst das Bild **auf dem Gerät** (mittlere Helligkeit, Streuung, Schräglage über
+den Lesekern „Seiten putzen“ `WFPSeitePutzen`, jetzige Einstellungen) und gibt nur Zahlen hinaus – kein Bild. Claude schlägt
+Filter/Helligkeit/Kontrast/Schärfe/Drehen/Ränder vor; die App setzt sie über den Zustand und das Zeichnen des Kern-Scanners
+(`WFP.Scanner`, dieselben Felder wie seine Knöpfe), lokal. Verwerfen und Rückgängig stellen den alten Stand her.
+
+**Nicht gebaut (nichts nachbauen):** Seiten drehen/ordnen eines gespeicherten Dokuments gibt es im Kern nicht (nur Zuschneiden als
+zweites Dokument); „Zusammenführen“ der Bibliothek (Ausgabe „Zu einem PDF zusammenfügen“) ist noch nicht angeschlossen.
 
 | Werkzeug | Karte | Beim „Übernehmen“ (Weg der App) | Rückgängig |
 |---|---|---|---|
 | `textfeld_vorschlagen` | Text als Textfeld ins Dokument (Zusammenfassung, Erklärung, Notiz) | Feld `type: 'text'` des Kerns auf der sichtbaren Seite, Dokument gespeichert und an derselben Stelle neu geöffnet | Feld wieder weg |
 | `pdf_entwerfen` | Antwort/Widerspruch als neues PDF | PDF mit Noto Sans des Kerns (Latein/Kyrillisch; Arabisch: benannte Lücke, Zeichen werden „?“), `importDateien` in den Ordner des offenen Dokuments; Original unverändert | neues PDF wieder entfernt |
-| `felder_lesen` + `felder_vorschlagen` | ein Wert je Feld (F1, F2 …) | nur bestätigte Werte in `d.fields[].value`; Unterschrift, QR-Code und Kästchen weist die App ab | alte Werte zurück |
+| `felder_lesen` + `felder_vorschlagen` | Wert und auf Wunsch Feldart je Feld (F1, F2 …; „alle Datumsfelder“ → Feldart `datum`) | nur bestätigte Werte/Arten in `d.fields[]`; Unterschrift, QR-Code und Kästchen weist die App ab | alte Werte und Arten zurück |
+| `feld_anlegen_vorschlagen` | neues Feld neben einer Beschriftung („Geburtsort:“) | Lage aus den gespeicherten Textstücken des Kerns (rechts daneben), Feld des Kerns | Feld weg |
+| `bild_pruefen` + `bild_verbessern_vorschlagen` | Scanner-Einstellungen mit Vorher/Nachher | bleiben gesetzt (Vorschau = schon die echte Einstellung) | alter Stand |
 | `einordnen_vorschlagen` | Name, Briefdatum, Absender, vorhandener Ordner | wie „Briefkopf bearbeiten“ des Kerns (`d.briefkopf`, `d.name`, `d.folderId`); unbekannter Ordner wird abgewiesen (Claude bekommt die Liste, verdeckt) | alter Stand |
 | `termin_vorschlagen` | Frist am Dokument | `d.termine` wie „Stapel prüfen“ (kein Kalender in WPP) | Frist weg |
 | `uebersetzung_vorschlagen` | ganzes Dokument übersetzen | öffnet den Übersetzen-Dialog des Kerns (dort bestätigt die Person noch einmal); kurze Übersetzungen kommen als Antworttext | – |
@@ -104,7 +122,7 @@ Die Karte zeigt die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
 | Markieren | – | **noch nicht**: kommt über `pro-markieren.js` aus B2, sobald #117 auf main ist | – |
 
 Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
-Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen.
+Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen; im Scanner „Bild für die Texterkennung verbessern“; im Formular „Datumsfelder zu Datum-Feldern“.
 
 **Spracherkennung nicht doppelt (Klaus über HS-WPP 21.12.2026):** in den Copilot-Einstellungen steht nur EINE Zeile
 „Mikrofon: Google ›“ (bzw. Android / Auf dem Gerät – die aktuelle Wahl aus `wpp_spracherkennung_v1`); ein Tipp öffnet die Einstellungen
