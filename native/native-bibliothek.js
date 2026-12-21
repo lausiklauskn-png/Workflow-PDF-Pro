@@ -27,6 +27,7 @@
   const $ = id => document.getElementById(id);
   const idx = () => Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase()));
   const T = {
+    demoAus: ['Demo verlassen: zurück zu den eigenen Dokumenten', 'Leave demo: back to your own documents', 'Выйти из демо: к своим документам', 'مغادرة العرض: العودة إلى مستنداتك'],
     feldTitel: ['Lange drücken und nach oben ziehen', 'Press and hold, then drag up', 'Нажмите, удерживайте и перетащите вверх', 'اضغط مطولًا ثم اسحب للأعلى'],
     schliessen: ['Schließen', 'Close', 'Закрыть', 'إغلاق'],
     mehrAuf: ['Weitere Funktionen', 'More functions', 'Другие функции', 'وظائف أخرى'],
@@ -78,6 +79,7 @@
     sprache: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', schrift: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16h4',
     hilfe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', video: 'M4 6h12v12H4zM16 10l5-3v10l-5-3',
     neu: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', install: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+    demo: 'M9 3h6M10 3v6l-5.5 9.2A1.9 1.9 0 0 0 6.1 21h11.8a1.9 1.9 0 0 0 1.6-2.8L14 9V3M7.2 15h9.6',
     einst: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',
     hoch: 'M6 15l6-6 6 6', sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4', ab: 'M12 5v14M6 13l6 6 6-6', auf: 'M12 19V5M6 11l6-6 6 6'
   };
@@ -136,6 +138,7 @@
     video: [['Video', 'Video', 'Видео', 'فيديو'], ['Erklärvideo abspielen', 'Play the explainer video', 'Показать видео', 'تشغيل فيديو الشرح']],
     neu: [['Neu laden', 'Reload', 'Обновить', 'تحديث'], ['Neueste Fassung laden – deine Dokumente bleiben', 'Load the newest version – your documents stay', 'Загрузить новую версию – документы останутся', 'تحميل أحدث إصدار – تبقى مستنداتك']],
     install: [['Installieren', 'Install', 'Установить', 'تثبيت'], ['Als App auf dieses Gerät legen', 'Install as an app on this device', 'Установить как приложение', 'تثبيت كتطبيق على هذا الجهاز']],
+    demo: [['Demo', 'Demo', 'Демо', 'عرض'], ['Demo öffnen: erfundene Dokumente ausprobieren', 'Open demo: try made-up documents', 'Открыть демо: выдуманные документы', 'فتح العرض: مستندات مختلَقة']],
     einst: [['Einstellungen', 'Settings', 'Настройки', 'الإعدادات'], ['Einstellungen öffnen', 'Open settings', 'Открыть настройки', 'فتح الإعدادات']]
   };
   /* Kurze Beschreibung je Funktion (Klaus 21.12.2026: „wo möglich eine kurze Beschreibung“), höchstens 30 Zeichen.
@@ -166,13 +169,14 @@
     video: ['Erklärvideo ansehen', 'Watch the explainer video', 'Посмотреть видео', 'مشاهدة فيديو الشرح'],
     neu: ['Neueste Fassung laden', 'Load the newest version', 'Загрузить новую версию', 'تحميل أحدث إصدار'],
     install: ['Als App installieren', 'Install as an app', 'Установить как приложение', 'التثبيت كتطبيق'],
+    demo: ['Erfundene Dokumente, getrennt', 'Made-up documents, separate', 'Выдуманные документы, отдельно', 'مستندات مختلَقة، منفصلة'],
     einst: ['Alle Einstellungen', 'All settings', 'Все настройки', 'كل الإعدادات']
   };
   const beschr = a => (BESCHR[a] || [''])[idx()] || BESCHR[a]?.[0] || '';
   const MIT_BESCHR = 'wpp_feld_beschreibung_v1';
   const mitBeschr = () => { try { return localStorage.getItem(MIT_BESCHR) === '1'; } catch { return false; } };
   const WERK = ['pdf', 'scan', 'foto', 'stapel', 'ocr'];
-  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'zusammen', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'einst'];
+  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'zusammen', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];
   const ALLE = [...WERK, ...MEHR];
   const wort = a => a === 'sprache' ? t('spracheW') : NAME[a][0][idx()];
   T.spracheW = ['Sprache {l}', 'Language {l}', 'Язык {l}', 'اللغة {l}'].map(s => s); // {l} = Kürzel der App-Sprache
@@ -195,7 +199,7 @@
     ueb: { tun: () => { if (!klick(document.querySelector('#ordnerAktionen [data-ueb]'))) toast(t('keineDoks')); } },
     felder: { tun: () => { if (!klick(document.querySelector('#ordnerAktionen [data-erk]'))) toast(t('keineDoks')); } },
     netz: { tun: () => { try { if (window.SbkimRendezvousUI?.show) { window.SbkimRendezvousUI.show(); return; } } catch { /* fail-soft */ } klick(document.querySelector('[data-sbkim-mycel-platz] button, [data-sbkim-mycel-platz] [role=button]')); },
-      da: () => !!(window.SbkimRendezvousUI?.show || document.querySelector('[data-sbkim-mycel-platz] button')), punkt: () => lampe('lamp-traffic') === 'on' ? 'gruen' : '' },
+      da: () => !window.WFPDemo?.aktiv && !!(window.SbkimRendezvousUI?.show || document.querySelector('[data-sbkim-mycel-platz] button')), punkt: () => lampe('lamp-traffic') === 'on' ? 'gruen' : '' },
     pruefen: { tun: () => { if (!zeig.pruefen && !offenZahl() && !sichtbar($('pruefAlle'))) { toast(t('nichtsOffen')); return; } zeigSetzen('pruefen', !zeig.pruefen); }, bereich: 'pruefen',
       punkt: () => offenZahl() ? 'orange' : '', zahl: () => offenZahl() },
     siegel: { tun: () => klick(document.querySelector('#siegel-platz button, #siegel-platz [role=button], #siegel-platz img, #siegel-platz > *')), da: () => !!$('siegel-platz')?.firstElementChild, punkt: () => lampe('lamp-alive') === 'on' ? 'gruen' : '' },
@@ -205,8 +209,8 @@
     drucken: { tun: () => drucken() },
     // Zusammenführen (Dokumentansicht, native-dokument.js): gewählte Karten → Container; sonst Auswahl aus der Bibliothek
     zusammen: { tun: () => window.WPPDokument?.zusammenWaehlen?.(), da: () => typeof window.WPPDokument?.zusammenWaehlen === 'function' },
-    tresor: { tun: async () => { if (!klick($('btnEinst'))) return; const k = await warten('#stNativeVault'); if (k) k.click(); }, da: () => nativ() && !!window.Capacitor?.Plugins?.WorkflowVault },
-    sichern: { tun: () => { D().sicherungDialog?.(); }, da: () => typeof D().sicherungDialog === 'function' },
+    tresor: { tun: async () => { if (!klick($('btnEinst'))) return; const k = await warten('#stNativeVault'); if (k) k.click(); }, da: () => nativ() && !!window.Capacitor?.Plugins?.WorkflowVault && !window.WFPDemo?.aktiv },
+    sichern: { tun: () => { D().sicherungDialog?.(); }, da: () => typeof D().sicherungDialog === 'function' && !window.WFPDemo?.aktiv },
     sprache: { tun: () => klick($('btnSprache')), da: () => !!$('btnSprache') },
     schrift: { tun: () => { zeigSetzen('schrift', !zeig.schrift); if (zeig.schrift) setTimeout(() => { const k = document.querySelector('#wppFeldSchrift [data-pro-schrift-knopf]'); if (k && k.getAttribute('aria-expanded') !== 'true') k.click(); }, 0); },
       bereich: 'schrift', bleibt: true, da: () => !!document.querySelector('.pro-schrift') },
@@ -214,6 +218,8 @@
     video: { tun: () => klick($('btnVideo')), da: () => !!$('btnVideo') },
     neu: { tun: () => klick($('btnNeu')), da: () => !!$('btnNeu') && !$('btnNeu').hidden && !nativ() },
     install: { tun: () => klick($('btnInstall')), da: () => { const b = $('btnInstall'); return !!b && !b.hidden && b.style.display !== 'none' && !nativ(); } },
+    // Demo-Modus (native-demo.js): ein Tipp schaltet sofort um (Neuladen); Zurücksetzen steht in den Einstellungen.
+    demo: { tun: () => { const d = window.WFPDemo; if (d) void (d.aktiv ? d.verlassen() : d.oeffnen()); }, da: () => !!window.WFPDemo },
     einst: { tun: () => klick($('btnEinst')), da: () => !!$('btnEinst') }
   };
   const da = a => { const k = KNOPF[a]; try { return !k.da || k.da(); } catch { return false; } };
@@ -240,6 +246,7 @@
     b.setAttribute('aria-label', name(a)); b.title = name(a) + ' – ' + beschr(a); b.setAttribute('aria-description', beschr(a));
     if (k.aus) b.setAttribute('aria-disabled', 'true');
     if (k.bereich) b.setAttribute('aria-pressed', String(!!zeig[k.bereich]));
+    if (a === 'demo' && window.WFPDemo?.aktiv) { b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', t('demoAus')); b.title = t('demoAus'); }
     if (ort === 'feld' && reihe().includes(a)) b.dataset.inLeiste = '1';
     if (a === 'ocr') { const o = $('wppOcrKnopf'); b.setAttribute('aria-pressed', o?.getAttribute('aria-pressed') || 'true'); if (o) { b.setAttribute('aria-label', o.getAttribute('aria-label') || name(a)); b.title = o.title || name(a); } }
     b.append(zeichen(P[a]));

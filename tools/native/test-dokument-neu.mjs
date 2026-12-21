@@ -1039,3 +1039,37 @@ test('P Weitergeben: Fest · Ausfüllbar (echte Felder + leeres Unterschriftsfel
   assert.equal(await page.evaluate(async id => !!(await window.WFP.DB.get('files', id + '~vorOcr')), scanId), false, 'gelöscht: auch die Fassung vor der Textschicht weg');
   assert.deepEqual(fehler, []);
 });
+
+test('Q Demo-Modus: Container und Fassung vor der Textschicht getrennt, Lage der Werkzeugleiste gemeinsam', { skip: !teil('Q'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 2, 'Erfundener-Eigener-Bescheid');
+  const id = await page.evaluate(async () => {
+    const id = window.__wfpdf.S.doc.id;
+    await window.WPPDokument.zusammenMit([id]);
+    await window.WFP.DB.put('files', { id: id + '~vorOcr', bytes: new Uint8Array([37, 80, 68, 70]) });
+    localStorage.setItem('wpp_werkzeugleiste_v1', JSON.stringify({ breit: { seite: 'l', oben: null, stufe: 'schmal' } }));
+    return id;
+  });
+  const stand = () => page.evaluate(async id => ({ demo: !!(window.WFPDemo && window.WFPDemo.aktiv), container: window.WPPDokument.zusammen.liste.length,
+    merk: localStorage.getItem('wpp_zusammen_v1'), vor: !!(await window.WFP.DB.get('files', id + '~vorOcr')), leiste: localStorage.getItem('wpp_werkzeugleiste_v1') }), id);
+  const vorher = await stand();
+  assert.ok(!vorher.demo && vorher.container === 2 && vorher.vor, 'eigener Bestand: Container mit 2 Seiten, Fassung vor der Textschicht da');
+  const neu = async an => {
+    await page.evaluate(an => { if (an) localStorage.setItem('wpp_demo_v1', '1'); else localStorage.removeItem('wpp_demo_v1'); }, an);
+    await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPDokument && window.WFP && window.WFP.DB, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+  };
+  await neu(true);
+  const demo = await stand();
+  assert.ok(demo.demo, 'Demo an');
+  assert.equal(demo.container, 0, 'Demo: der Container des eigenen Bestands ist nicht zu sehen');
+  assert.equal(demo.merk, null, 'Demo: eigener Container-Schlüssel getrennt');
+  assert.equal(demo.vor, false, 'Demo: Fassung vor der Textschicht des eigenen Bestands nicht erreichbar');
+  assert.equal(demo.leiste, vorher.leiste, 'Lage der Werkzeugleiste ist eine Einstellung und bleibt gemeinsam');
+  await page.evaluate(() => { localStorage.setItem('wpp_zusammen_v1', JSON.stringify({ liste: [], offen: false })); });
+  await neu(false);
+  const zurueck = await stand();
+  assert.ok(!zurueck.demo && zurueck.container === 2 && zurueck.vor, 'zurück im eigenen Bestand: Container und Fassung unverändert');
+  assert.deepEqual(fehler, []);
+});
