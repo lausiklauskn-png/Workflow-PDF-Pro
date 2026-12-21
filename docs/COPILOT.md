@@ -104,10 +104,13 @@ den Einstellungen: Stimme (Stimmen der App-Sprache, ab Werk „passend zur Sprac
 „Probe hören“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt `wpp_ki_vorlesen_v1`. Sprachausgabe des Systems
 (`speechSynthesis`); gibt es keine Stimme, steht das ehrlich da und der Knopf ist aus. Auf Android-WebView und WebView2 ungemessen.
 
-Probe-Teile J–O (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
-Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 10 Sabotagen erweitert (Vorschlag ohne Tipp ausgeführt, Platzhalter im
+Probe-Teile J–P (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
+Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 11 Sabotagen erweitert (dazu: Kachel nicht angeschlossen) (Vorschlag ohne Tipp ausgeführt, Platzhalter im
 Dokument, Unterschrift ausgefüllt, PDF ohne Ordner, PDF nicht zurücknehmbar, Trennstelle nicht gesetzt, Mikrofon nicht angeschlossen,
 Vorlesen automatisch, Tempo ohne Wirkung, keine Stimme ohne Hinweis).
 
-**Noch offen:** Markieren (nach #117), Einstiege „KI ✦“ (B2) und „Mit KI ✦“ (B1) an `WPPCopilot.auf({ umfang, docIds, text, feld })`
-anschließen, sobald gemergt.
+**Einstieg aus der Bibliothek (B1, #118 auf main):** die Kachel „Mit KI ✦“ im Feld ist nicht mehr ausgegraut; ein Tipp öffnet den
+Copilot, die in der Bibliothek gewählten Dokumente sind der Umfang „Mehrere“ (`native/native-bibliothek.js`, Probe-Teil P; die Probe
+`test-bibliothek-neu.mjs` erwartet die Kachel jetzt an statt aus).
+
+**Noch offen:** Markieren und der Einstieg „KI ✦“ in der Werkzeugleiste des Dokuments (B2, #117) – beides, sobald #117 auf main ist.

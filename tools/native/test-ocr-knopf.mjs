@@ -92,20 +92,21 @@ async function foto(page, name) {
   await page.screenshot({ path: join(ziel, name + '.png') });
 }
 
-test('B Knopf: rund, nur „OCR“, 28/13/600, Lampe grün = an / rot = aus, ab Werk an, gemerkt', { timeout: 120000 }, async t => {
+test('B Knopf als Kachel der Kopfleiste (neue Bibliothek 21.12.2026): Zeichen + „OCR“, Lampe grün = an / rot = aus, ab Werk an, gemerkt', { timeout: 120000 }, async t => {
   const url = await server(t), b = await browser(t);
   const { page, fehler } = await appSeite(b, url);
   const m = await page.evaluate(() => {
     const k = document.getElementById('wppOcrKnopf'), l = k && k.querySelector('.wpp-ocr-lampe'); if (!k) return null;
     const r = k.getBoundingClientRect(), lr = l.getBoundingClientRect(), cs = getComputedStyle(k), wort = k.querySelector('.wpp-ocr-wort');
-    const rechts = document.querySelector('header.kopf .kopf-rechts');
-    const nachbar = getComputedStyle(document.getElementById('btnSprache'));
+    // Neue Bibliothek: der Knopf ist eine Kachel der Kopfleiste, Rahmen wie die Nachbarkachel „Scannen“.
+    const nachbar = getComputedStyle(document.querySelector('#wppLeiste [data-wpp-k="scan"]'));
     return { rahmen: cs.borderTopColor, nachbarRahmen: nachbar.borderTopColor, lampeB: lr.width, schein: getComputedStyle(l).boxShadow, h: r.height, radius: parseFloat(cs.borderTopLeftRadius), schrift: getComputedStyle(wort).fontSize, gewicht: getComputedStyle(wort).fontWeight, text: k.textContent.trim(),
       lampeIn: lr.left >= r.left && lr.right <= r.right && lr.top >= r.top && lr.bottom <= r.bottom, lampe: getComputedStyle(l).getPropertyValue('--farbe').trim(), gedrueckt: k.getAttribute('aria-pressed'),
-      vorn: rechts.firstElementChild && rechts.firstElementChild.id === 'wppOcr', label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0] };
+      vorn: !!document.querySelector('#wppLeiste [data-wpp-k="ocr"] #wppOcr'), zeichen: !!k.querySelector('svg.wpp-ocr-zeichen'), label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0] };
   });
-  assert.ok(m, 'Knopf da'); assert.equal(m.h, 28, 'Höhe 28 px'); assert.ok(m.radius >= 14, 'rund (Pille)'); assert.equal(m.schrift, '13px'); assert.equal(m.gewicht, '600');
-  assert.equal(m.text, 'OCR', 'nur das Wort „OCR“'); assert.ok(m.lampeIn, 'Lampe ganz im Knopf'); assert.ok(m.vorn, 'breit: vorn in der Knopfgruppe der Kopfleiste');
+  // Vorher: runde Pille 28 px, 13 px. Klaus' Entwurf 21.12.2026: Kachel wie ihre Nachbarn (Tippfläche 44 px, Zeichen + Wort 11 px, 600).
+  assert.ok(m, 'Knopf da'); assert.equal(m.h, 44, 'Kachel 44 px'); assert.equal(m.radius, 10, 'Ecken wie die Nachbarkacheln'); assert.equal(m.schrift, '11px'); assert.equal(m.gewicht, '600');
+  assert.equal(m.text, 'OCR', 'nur das Wort „OCR“'); assert.ok(m.lampeIn, 'Lampe ganz im Knopf'); assert.ok(m.vorn && m.zeichen, 'als Kachel mit Zeichen in der Kopfleiste');
   assert.equal(m.rahmen, m.nachbarRahmen, 'an: Rahmen neutral wie die Nachbarknöpfe (' + m.rahmen + ')');
   assert.ok(m.lampeB >= 10 && m.lampeB <= 12, 'Lampe 10–12 px (' + m.lampeB + ')');
   assert.match(m.schein, /0px 0px 8px 3px/, 'Lampe mit deutlichem Neon-Schein (8 px)');
@@ -207,29 +208,25 @@ test('E Hybrid: gute Seite „Schnell“, schlecht gelesene Seite einmal „Gena
   assert.deepEqual(fehler, []);
 });
 
-test('F Lage: 1280 px in der Kopfleiste, 360 px in der zweiten Zeile rechts neben der Lasche, nichts verdeckt', { timeout: 300000 }, async t => {
+test('F Lage: als Kachel in der Kopfleiste (neue Bibliothek 21.12.2026), 1280 px mit Wort, 360 px eine der drei Kacheln, nichts verdeckt', { timeout: 300000 }, async t => {
   const url = await server(t), b = await browser(t);
   for (const [w, h] of [[1280, 800], [360, 740]]) {
     const { page, fehler } = await appSeite(b, url, w, h);
     await page.waitForTimeout(800);
     const lage = () => page.evaluate(() => {
       const k = document.getElementById('wppOcrKnopf').getBoundingClientRect(), kopf = document.querySelector('header.kopf').getBoundingClientRect();
-      const lampen = document.getElementById('lampen').getBoundingClientRect();
-      const erstes = document.querySelector('#sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on .import-leiste');
+      const erstes = document.querySelector('#sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on #wppOrdnerZeile');
       const e = erstes ? erstes.getBoundingClientRect() : null;
-      return { k: { l: k.left, r: k.right, t: k.top, b: k.bottom }, kopfUnten: kopf.bottom, lampen: { l: lampen.left, t: lampen.top }, erstesOben: e ? e.top : null, breite: innerWidth, quer: document.documentElement.scrollWidth > innerWidth,
-        imNetz: !!document.querySelector('#netzleiste > #wppOcr'), imKopf: !!document.querySelector('header.kopf .kopf-rechts > #wppOcr') };
+      const sichtbar = [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].filter(x => !x.hidden).map(x => x.dataset.wppK);
+      return { k: { l: k.left, r: k.right, t: k.top, b: k.bottom }, kopfOben: kopf.top, kopfUnten: kopf.bottom, erstesOben: e ? e.top : null, breite: innerWidth, quer: document.documentElement.scrollWidth > innerWidth,
+        inKachel: !!document.querySelector('#wppLeiste [data-wpp-k="ocr"] #wppOcr'), sichtbar, wort: document.querySelector('#wppOcrKnopf .wpp-ocr-wort').getBoundingClientRect().width };
     });
     let m = await lage();
-    if (w === 1280) {
-      assert.ok(m.imKopf && m.k.b <= m.kopfUnten, '1280: in der Kopfleiste');
-    } else {
-      assert.ok(m.imNetz, '360: in der zweiten Zeile (Leiste des Knotens)');
-      assert.ok(m.k.t >= m.kopfUnten, '360: unter der Kopfzeile');
-      assert.ok(m.k.r <= m.lampen.l && m.lampen.l - m.k.r < 16, '360: rechts, direkt links neben der Lasche');
-      assert.ok(m.k.r <= m.breite && m.k.l >= 0, '360: ganz zu sehen');
-      assert.ok(m.erstesOben >= m.k.b, '360: verdeckt nicht den ersten Knopf der Bibliothek');
-    }
+    assert.ok(m.inKachel && m.k.t >= m.kopfOben && m.k.b <= m.kopfUnten, w + ': als Kachel in der Kopfleiste');
+    assert.ok(m.k.r <= m.breite && m.k.l >= 0, w + ': ganz zu sehen');
+    assert.ok(m.erstesOben >= m.k.b, w + ': verdeckt nicht die erste Zeile der Bibliothek');
+    if (w === 1280) assert.ok(m.wort > 0, '1280: Wort „OCR“ unter dem Zeichen');
+    else assert.ok(m.sichtbar.length === 3 && m.sichtbar.includes('ocr') && m.wort === 0, '360: eine der drei Kacheln, ohne Wort: ' + JSON.stringify(m.sichtbar));
     assert.ok(!m.quer, w + ': kein seitliches Rollen');
     await foto(page, 'ocr-bibliothek-' + w + 'x' + h);
     await scanEinlesen(page, 'Erfundener-Scan-Lage', ['gut']);

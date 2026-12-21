@@ -121,7 +121,8 @@ teil('B', 'Überall erreichbar: ✦ in Bibliothek, Dokument, Stapel prüfen, Ein
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
   const obenauf = () => page.evaluate(() => { const k = document.getElementById('cp-stern'); if (!k || k.hidden) return 'versteckt'; const r = k.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el && (el === k || k.contains(el)) ? 'oben' : 'verdeckt von ' + (el && (el.id || el.className)); });
   assert.equal(await obenauf(), 'oben', 'Bibliothek');
-  await page.click('#btnEinst'); await page.waitForSelector('.dlg-grund .dlg');
+  // seit der neuen Bibliothek (B1) liegen die Kern-Knöpfe hinter den Kacheln; die Kacheln rufen genau diese Knöpfe
+  await page.evaluate(() => document.getElementById('btnEinst').click()); await page.waitForSelector('.dlg-grund .dlg');
   assert.equal(await obenauf(), 'oben', 'Einstellungen');
   await oeffnen(page); assert.match(await page.textContent('#cp-ort'), /Einstellungen/, 'Ort: Einstellungen');
   await page.click('[data-c="zu"]'); await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.dlg-grund').forEach(d => d.remove()));
@@ -130,7 +131,7 @@ teil('B', 'Überall erreichbar: ✦ in Bibliothek, Dokument, Stapel prüfen, Ein
   await oeffnen(page); assert.match(await page.textContent('#cp-ort'), /Dokument „Jahresabrechnung-2026“ · Seite 1 von 1/, 'Ort: Dokument mit Seite');
   await page.click('[data-c="zu"]');
   await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on'));
-  await page.click('#btnStapel'); await page.waitForSelector('#wppStapel', { state: 'visible', timeout: 15000 });
+  await page.evaluate(() => document.getElementById('btnStapel').click()); await page.waitForSelector('#wppStapel', { state: 'visible', timeout: 15000 });
   assert.equal(await obenauf(), 'oben', 'Stapel prüfen');
   await oeffnen(page); assert.match(await page.textContent('#cp-ort'), /Stapel prüfen/, 'Ort: Stapel prüfen');
   assert.deepEqual(fehler, []);
@@ -513,4 +514,19 @@ teil('O', 'Vorlesen: Lautsprecher-Einstellungen wirken, ab Werk nicht automatisc
     if (FOTOS) { await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]'); await page.screenshot({ path: join(FOTOS, 'copilot-lautsprecher-1280x800.png') }); }
     assert.deepEqual(fehler, []);
   }
+});
+
+teil('P', 'Einstieg aus der Bibliothek: Kachel „Mit KI ✦“ öffnet den Copilot, gewählte Dokumente sind der Umfang „Mehrere“', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await briefOeffnen(page); await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on'));
+  const id = await page.evaluate(() => window.__wfpdf.S.docs[0].id);
+  await page.evaluate((id) => { const w = window.__wfpdf; w.dlg.WAHL.add(id); }, id);
+  if (!(await page.evaluate(() => window.WPPBibliothek.offen()))) await page.click('#wppMehr');
+  await page.waitForSelector('#wppFeld:not([hidden]) [data-wpp-k="ki"]');
+  assert.equal(await page.getAttribute('#wppFeld [data-wpp-k="ki"]', 'aria-disabled'), null, 'Kachel ist an');
+  await page.click('#wppFeld [data-wpp-k="ki"]');
+  await page.waitForFunction(() => window.WPPCopilot.zustand.auf && window.WPPCopilot.zustand.geladen, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.umfang), 'mehrere');
+  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.zustand.mehr), [id], 'gewähltes Dokument ist der Umfang');
+  assert.deepEqual(fehler, []);
 });

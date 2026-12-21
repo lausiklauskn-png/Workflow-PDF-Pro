@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNO', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOP', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -39,6 +39,7 @@ const FAELLE = [
   { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
   { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: UI, alt: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
   { name: 'Tempo wird nicht angewendet', teil: 'O', datei: UI, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
+  { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
 ];
 
@@ -47,9 +48,9 @@ async function kopie(fall) {
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   const ordner = (await readdir(join(WWW, 'native'))).find(e => /^copilot-[0-9a-f]{12}$/.test(e));
-  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   await cp(join(WWW, 'native', ordner), join(ziel, 'native', ordner), { recursive: true });
-  for (const rel of ['index.html', UI, CSS]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
+  for (const rel of ['index.html', UI, CSS, BIB]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
   if (fall.datei) {
     const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
     const vorher = await readFile(join(ziel, rel), 'utf8'), s = vorher.replace(fall.alt, fall.neu);

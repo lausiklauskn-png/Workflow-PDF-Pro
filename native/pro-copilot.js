@@ -632,7 +632,7 @@
   addEventListener('scroll', ortBald, { passive: true, capture: true });
   new MutationObserver(() => { if ($('cp-stern')) knopfZeichnen(); if (Z.auf) zeichnen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
-  window.WPPCopilot = { auf, zu, ort, get zustand() { return { auf: Z.auf, groesse: Z.groesse, weg: Z.weg, tafel: Z.tafel, umfang: Z.umfang, rechnet: Boolean(Z.rechnet), geladen: Boolean(K) }; },
+  window.WPPCopilot = { auf, zu, ort, get zustand() { return { auf: Z.auf, groesse: Z.groesse, weg: Z.weg, tafel: Z.tafel, umfang: Z.umfang, mehr: [...Z.mehr], rechnet: Boolean(Z.rechnet), geladen: Boolean(K) }; },
     /** Für die Erweiterungen (Sprache, Vorschläge): Neuzeichnen und Zugriff auf Feld und Fenster. */ neu: () => zeichnen(), get ki() { return K; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
