@@ -144,6 +144,18 @@ test('Datenbank-Schutz', async t => {
         await neu('rueck', { pages: [{ w: 1 }, { w: 2 }], fields: F(), wppOcr: { seiten: [0] } }); const R = await get('rueck'), alt = JSON.parse(JSON.stringify(R)), fremd = await get('rueck');
         R.pages = [{ w: 2 }, { w: 1 }]; R.fields = R.fields.map(f => ({ ...f, page: 2 - f.page })); R.wppOcr = { seiten: [1] }; await D.put('docs', R); fremd.folderId = 'o4'; await D.put('docs', fremd);
         R.pages = alt.pages; R.fields = alt.fields; R.wppOcr = alt.wppOcr; await D.put('docs', R); const rr = await get('rueck'); aus.rueck = [JSON.stringify([rr.pages, rr.fields, rr.wppOcr]) === JSON.stringify([alt.pages, alt.fields, alt.wppOcr]), rr.folderId];
+        // Eintrag der Bibliotheksliste (e) bekommt den Inhalt eines anderen Objekts (s) nur ZUGEWIESEN, wie dokSpeichern und seitenAblegen; „Rückgängig“
+        // arbeitet dann an e und muss in der Datenbank ankommen: Felder ganz ersetzt, Wert im Feld, neuer Schlüssel wieder entfernt, Name
+        const f0 = () => [{ id: 'f1', page: 0, value: '' }], paar = async (id, x) => { await neu(id, { fields: f0(), ...x }); return [(await D.all('docs')).find(d => d.id === id), await get(id)]; };
+        { const [e, s] = await paar('zu1'); s.fields = [...s.fields, { id: 'cp', page: 0, value: 'Copilot' }]; await D.put('docs', s); Object.assign(e, s); e.fields = e.fields.filter(f => f.id !== 'cp'); await D.put('docs', e); aus.zu1 = (await get('zu1')).fields.map(f => f.id).join(); }
+        { const [e, s] = await paar('zu2'); s.fields[0].value = 'Mara'; await D.put('docs', s); Object.assign(e, s); e.fields[0].value = ''; await D.put('docs', e); aus.zu2 = (await get('zu2')).fields[0].value; }
+        { const [e, s] = await paar('zu3'); s.termine = [{ id: 't' }]; await D.put('docs', s); Object.assign(e, s); delete e.termine; await D.put('docs', e); aus.zu3 = 'termine' in (await get('zu3')); }
+        { const [e, s] = await paar('zu4'); s.name = 'B'; await D.put('docs', s); e.name = 'X'; e.name = 'A'; await D.put('docs', e); aus.zu4 = (await get('zu4')).name; }          // e kannte „B“ nie, setzt aber ausdrücklich „A“
+        { const [e, s] = await paar('zu5'); s.name = 'B'; const p = D.put('docs', s); e.name = 'X'; e.name = 'A'; await p; await D.put('docs', e); aus.zu5 = (await get('zu5')).name; }   // während s noch schreibt
+        // e bekommt den Inhalt, BEVOR s ihn schreibt; danach nimmt e nur einen Teil zurück (f1 leer, das neue Feld bleibt)
+        { const [e, s] = await paar('zu7'); s.fields = [{ id: 'f1', page: 0, value: 'Mara' }, { id: 'f2', page: 0, value: 'neu' }]; Object.assign(e, s); await D.put('docs', s); e.fields = e.fields.map(f => (f.id === 'f1' ? { ...f, value: '' } : f)); await D.put('docs', e); aus.zu7 = (await get('zu7')).fields.map(f => f.id + '=' + f.value).join(' '); }
+        // Übernommenes ist kein Wille: danach ändert s den Namen noch einmal, e ändert nur den Ordner – der neuere Name bleibt; wertgleiches Zuweisen ebenso
+        { const [e, s] = await paar('zu6'); s.name = 'B'; await D.put('docs', s); Object.assign(e, s); s.name = 'C'; await D.put('docs', s); e.name = e.name; e.folderId = 'o5'; await D.put('docs', e); const z = await get('zu6'); aus.zu6 = [z.name, z.folderId]; }
         // Kopien und neue Objekte schreiben ganz; ein gelöschtes Dokument legt nur ein NEUES Objekt wieder an (Sicherung zurückholen)
         const k = JSON.parse(JSON.stringify(await get('selb'))); k.id = 'kopie'; await D.put('docs', k); aus.kopie = await get('kopie');
         const g = await get('kopie'); await D.del('docs', 'kopie'); g.name = 'zurück?'; await D.put('docs', g); aus.weg = (await get('kopie')) || null; aus.wegSchluessel = (await D.keys('docs')).includes('kopie');
@@ -160,6 +172,8 @@ test('Datenbank-Schutz', async t => {
       assert.deepEqual([e.lang.name, e.lang.folderId, e.lang.fields.length], ['C', 'o1', 1], ort + ': S.doc nimmt fremde Änderungen auch beim dritten Speichern nicht zurück');
       assert.deepEqual([e.selb.name, 'alt' in e.selb], ['von b', false], ort + ': gleicher Schlüssel – der spätere; entfernter Schlüssel ist weg');
       assert.deepEqual([e.liste.name, e.liste.folderId], ['M', 'o2'], ort + ': auch aus der Liste gelesene Objekte');
+      assert.deepEqual([e.zu1, e.zu2, e.zu3, e.zu4, e.zu5, e.zu7], ['f1', '', false, 'A', 'A', 'f1= f2=neu'], ort + ': Rückgängig am Listeneintrag kommt in der Datenbank an');
+      assert.deepEqual(e.zu6, ['C', 'o5'], ort + ': übernommener Stand ist keine eigene Änderung');
       assert.deepEqual([e.felder_ordnet, e.felder_traegtEin], Array(2).fill('f1@1/50=Mara f2@0/50= neu@0/5=dazu'), ort + ': Felder – Lage vom Ordnen, Wert vom Eintragen, Entferntes bleibt weg, Neues bleibt');
       assert.deepEqual(e.rueck, [true, 'o4'], ort + ': Rückgängig setzt Seiten, Felder und Textschicht-Vermerk zurück, der fremde Ordner bleibt');
       assert.equal(e.kopie.name, 'von b', ort + ': Kopie ganz geschrieben');

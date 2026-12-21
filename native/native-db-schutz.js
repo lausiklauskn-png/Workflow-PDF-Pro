@@ -13,7 +13,12 @@
    Ein inzwischen gelöschtes Dokument legt put nicht wieder an. Objekte ohne gelesenen Stand (neu angelegt, kopiert, aus einer
    Sicherung) schreiben wie bisher ganz.
    ⚠ Nach dem Schreiben gilt als gemerkter Stand der EIGENE Inhalt des Schreibers, nicht das Ergebnis der Zusammenführung: S.doc lebt
-   über viele Speicherungen und kennt fremde Änderungen nicht; sonst hielte das nächste Speichern sie für seine und nähme sie zurück. */
+   über viele Speicherungen und kennt fremde Änderungen nicht; sonst hielte das nächste Speichern sie für seine und nähme sie zurück.
+   ⚠ GRUNDSATZ (HS-WPP): eine gewollte Änderung, auch ein Rückgängig, unterbleibt nie still. Befund auf #133: Einträge in S.docs bekommen
+   neuen Inhalt auch OHNE get/put (Object.assign nach dem Speichern eines anderen Objekts); „Rückgängig“ setzte dort den Wert ein, der als
+   gelesen gemerkt war, galt als „nicht geändert“ und blieb nur im Speicher. Darum beobachtet die Hülle die Zuweisungen an der obersten
+   Ebene (Proxy): wird genau der bekannte Datenbank-Stand übernommen, zieht der gemerkte Stand mit; jede andere Zuweisung, die etwas
+   ändert, gilt als gewollt und wird geschrieben, auch wenn sie dem gemerkten Stand gleicht. */
 (() => {
   'use strict';
   const DB_NAME = 'WorkflohPDF1', FACH = 'docs', WEG = null;
@@ -53,19 +58,20 @@
     for (const [id, f] of n) if (!b.has(id) && !j.has(id)) aus.push(f);     // von diesem Schreiber angelegt
     return seiten ? aus.filter(f => !(f.page >= seiten)) : aus;
   }
-  function schluesselMischen(jetzt, basis, neu) {
+  function schluesselMischen(jetzt, basis, neu, gewollt) {
     const aus = { ...jetzt };
     for (const k of new Set([...Object.keys(basis), ...Object.keys(neu)])) {
-      if (gleich(basis[k], neu[k])) continue;                       // nicht von ihm geändert: es bleibt, was in der Datenbank steht
+      if (!(gewollt && gewollt.includes(k)) && gleich(basis[k], neu[k])) continue;                       // nicht von ihm geändert: es bleibt, was in der Datenbank steht
       if (Object.hasOwn(neu, k)) aus[k] = neu[k]; else delete aus[k];
     }
     return aus;
   }
-  /** jetzt = Datenbank, basis = was der Schreiber gelesen hatte (ohne: ganz schreiben), neu = was er schreiben will. null = nicht schreiben (gelöscht). */
-  function mischen(jetzt, basis, neu) {
+  /** jetzt = Datenbank, basis = was der Schreiber gelesen hatte (ohne: ganz schreiben), neu = was er schreiben will, gewollt = Schlüssel, die er
+      ausdrücklich gesetzt hat (sie gelten auch, wenn sie dem Gelesenen gleichen). null = nicht schreiben (gelöscht). */
+  function mischen(jetzt, basis, neu, gewollt) {
     if (!basis || basis.id !== neu.id) return neu;
     if (!jetzt) return WEG;
-    const aus = schluesselMischen(jetzt, basis, neu);
+    const aus = schluesselMischen(jetzt, basis, neu, gewollt);
     if (!gleich(basis.fields, neu.fields) && !gleich(basis.fields, jetzt.fields)) aus.fields = felderMischen(jetzt.fields, basis.fields, neu.fields, Array.isArray(aus.pages) ? aus.pages.length : 0) || neu.fields;
     return aus;
   }
@@ -83,37 +89,65 @@
     }
     return offen;
   }
-  const putDocsBrowser = kern => async (neu, basis) => {
+  // Antwort: der geschriebene Datensatz, null = gelöscht, nichts geschrieben
+  const putDocsBrowser = kern => async (neu, basis, gewollt) => {
     const db = await verbindung(kern);
     return new Promise((ja, nein) => {
       const tx = db.transaction(FACH, 'readwrite'), st = tx.objectStore(FACH);
-      let grund = null;
-      tx.oncomplete = () => ja(neu.id);
+      let grund = null, m = null;
+      tx.oncomplete = () => ja(m);
       tx.onerror = () => nein(tx.error); tx.onabort = () => nein(grund || tx.error || new Error('Speichern abgebrochen'));
       const r = st.get(neu.id);
-      r.onsuccess = () => { try { const m = mischen(r.result, basis, neu); if (m !== WEG) st.put(m); } catch (e) { grund = e; tx.abort(); } };
+      r.onsuccess = () => { try { m = mischen(r.result, basis, neu, gewollt); if (m !== WEG) st.put(m); } catch (e) { grund = e; tx.abort(); } };
     });
   };
 
-  /** Äußere Hülle um eine Datenbank mit putDocs(neu, basis): was app.js und alle Module als WFP.DB benutzen. */
+  /** Äußere Hülle um eine Datenbank mit putDocs(neu, basis, gewollt): was app.js und alle Module als WFP.DB benutzen. */
   function umhuellen(db) {
-    const stand = new WeakMap(), jeObjekt = new WeakMap(), laufend = new Set();
-    const merken = o => { if (o && typeof o === 'object') stand.set(o, kopie(o)); return o; };
+    // stand: je Objekt sein gemerkter Inhalt · gewollt: je Objekt ausdrücklich gesetzte Schlüssel · bekannt: je Kennung der letzte Datenbank-
+    // Stand, den diese Seite gelesen oder geschrieben hat (egal durch welches Objekt)
+    const stand = new WeakMap(), gewollt = new WeakMap(), bekannt = new Map(), jeObjekt = new WeakMap(), laufend = new Set(), schreibt = new Map();
+    const geaendert = (ziel, k, da, wert) => {   // wert (oder „entfernt“) wird gleich an ziel[k] stehen
+      const o = ziel.selbst, basis = stand.get(o); if (!basis) return;
+      const b = bekannt.get(basis.id), gibtEs = !!b && Object.hasOwn(b, k);
+      // Trägt das Objekt schon den bekannten Stand (zugewiesen, BEVOR ein anderes Objekt ihn schrieb), kennt es ihn: gemerkten Stand nachziehen
+      if (b && gibtEs && Object.hasOwn(ziel.obj, k) && !gleich(basis[k], b[k]) && gleich(ziel.obj[k], b[k])) basis[k] = kopie(b[k]);
+      // Läuft gerade ein Schreiben dieses Dokuments, ist der bekannte Stand unsicher: dann gilt die Zuweisung als gewollt
+      if (b && !schreibt.get(basis.id) && gibtEs === da && (!da || gleich(b[k], wert))) { if (da) basis[k] = kopie(wert); else delete basis[k]; gewollt.get(o).delete(k); return; }
+      if (Object.hasOwn(ziel.obj, k) !== da || (da && !gleich(ziel.obj[k], wert))) gewollt.get(o).add(k);
+    };
+    function merken(obj) {
+      if (!obj || typeof obj !== 'object') return obj;
+      const ziel = { obj, selbst: null }, inhalt = kopie(obj);
+      const o = ziel.selbst = new Proxy(obj, {
+        set(t, k, wert) { if (typeof k === 'string') geaendert(ziel, k, true, wert); t[k] = wert; return true; },
+        deleteProperty(t, k) { if (typeof k === 'string') geaendert(ziel, k, false); return delete t[k]; }
+      });
+      stand.set(o, inhalt); gewollt.set(o, new Set()); bekannt.set(obj.id, inhalt === null ? null : { ...inhalt });
+      return o;
+    }
     // Reihenfolge wie in IndexedDB: was nach einem put gelesen oder gelöscht wird, sieht es – auch wenn niemand darauf gewartet hat
     const nachSchreiben = () => (laufend.size ? Promise.allSettled([...laufend]) : null);
     const aus = { ...db };
     aus.get = async (fach, id) => { if (fach !== FACH) return db.get(fach, id); await nachSchreiben(); return merken(await db.get(fach, id)); };
-    aus.all = async fach => { if (fach !== FACH) return db.all(fach); await nachSchreiben(); const l = await db.all(fach); l.forEach(merken); return l; };
+    aus.all = async fach => { if (fach !== FACH) return db.all(fach); await nachSchreiben(); return (await db.all(fach)).map(merken); };
     aus.keys = async fach => { if (fach === FACH) await nachSchreiben(); return db.keys(fach); };
-    aus.del = async (fach, id) => { if (fach === FACH) await nachSchreiben(); return db.del(fach, id); };
+    aus.del = async (fach, id) => { if (fach === FACH) { await nachSchreiben(); bekannt.delete(id); } return db.del(fach, id); };
     aus.put = (fach, obj) => {
       if (fach !== FACH || !obj || typeof obj !== 'object') return db.put(fach, obj);
       let neu; try { neu = kopie(obj); } catch (e) { return Promise.reject(e); }   // der Stand beim Aufruf, nicht der beim Schreiben
-      const schreiben = async () => { const basis = stand.get(obj), r = basis ? await db.putDocs(neu, basis) : await db.put(FACH, neu); stand.set(obj, neu); return r; };
+      const wille = gewollt.get(obj), mit = wille ? [...wille] : []; if (wille) wille.clear();
+      const schreiben = async () => {
+        const basis = stand.get(obj);
+        try {
+          const m = basis ? await db.putDocs(neu, basis, mit) : (await db.put(FACH, neu), neu);
+          stand.set(obj, neu); if (m) bekannt.set(neu.id, { ...m }); return neu.id;
+        } catch (e) { if (wille) mit.forEach(k => wille.add(k)); throw e; }   // nicht geschrieben: beim nächsten Mal weiter gewollt
+      };
       // Dasselbe Objekt zweimal kurz nacheinander: das zweite wartet, bis der gemerkte Stand des ersten feststeht (auch nach einem Fehler)
       const davor = jeObjekt.get(obj), p = davor ? davor.then(schreiben, schreiben) : schreiben();
-      jeObjekt.set(obj, p); laufend.add(p);
-      const fertig = () => { laufend.delete(p); if (jeObjekt.get(obj) === p) jeObjekt.delete(obj); };
+      jeObjekt.set(obj, p); laufend.add(p); schreibt.set(neu.id, (schreibt.get(neu.id) || 0) + 1);
+      const fertig = () => { laufend.delete(p); const n = schreibt.get(neu.id) - 1; if (n) schreibt.set(neu.id, n); else schreibt.delete(neu.id); if (jeObjekt.get(obj) === p) jeObjekt.delete(obj); };
       p.then(fertig, fertig);
       return p;
     };

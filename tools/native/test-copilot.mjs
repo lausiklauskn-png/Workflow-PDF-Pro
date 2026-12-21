@@ -356,7 +356,12 @@ const vorschlagRunde = (werkzeuge, schluss = 'Ich habe Vorschläge vorbereitet.'
   return textAntwort(schluss);
 };
 const platzhalterIn = (body, re = /⟦(?:NAME|PERSON)-\d+⟧/) => (JSON.stringify(body.messages).match(re) || [''])[0];
-const dokVonName = (page, name) => page.evaluate((n) => { const d = window.__wfpdf.S.docs.find(x => x.name === n); return d ? JSON.parse(JSON.stringify(d)) : null; }, name);
+// Speicher UND Datenbank: gespeichert ist nur, was in der Datenbank steht (Befund 21.12.2026: ein „Rückgängig“ stand nur im Speicher)
+const dokVonName = async (page, name) => {
+  const { d, db } = await page.evaluate(async (n) => { const d = window.__wfpdf.S.docs.find(x => x.name === n), k = (x) => (x ? JSON.parse(JSON.stringify(x)) : null); return { d: k(d), db: d ? k(await window.WFP.DB.get('docs', d.id)) : null }; }, name);
+  if (d) for (const k of ['name', 'folderId', 'fields', 'pages', 'termine', 'briefkopf']) assert.deepEqual(db && db[k], d[k], `„${name}“: ${k} in der Datenbank wie im Speicher`);
+  return d;
+};
 
 const vorschauZahl = (page) => page.evaluate(() => document.querySelectorAll('#seiten .cp-vorschau').length);
 async function einzeln(page) { if (!(await page.$('[data-c="einzeln"][aria-expanded="true"]'))) await page.click('[data-c="einzeln"]'); }

@@ -68,11 +68,11 @@
       },
       /* Dokument-Datensatz mit Dreiwege-Vergleich schreiben (native-db-schutz.js): der jetzige Stand ist der gesammelte, der gerade
          geschriebene oder der im Index. Ändert oder löscht jemand während des Lesens, wird neu gelesen. */
-      putDocs(neu, basis) {
+      putDocs(neu, basis, gewollt) {
         const mischen = g.WFPDbSchutz.mischen, id = neu.id;
-        if (!sammeln) { vorher(); return journal.mutate(async () => { const m = mischen(await local.get('docs', id), basis, neu); return m ? [put('docs', m)] : []; }).then(() => id); }
+        if (!sammeln) { vorher(); let m = null; return journal.mutate(async () => { m = mischen(await local.get('docs', id), basis, neu, gewollt); return m ? [put('docs', m)] : []; }).then(() => m); }
         const nahe = () => offen.get(id) || unterwegs.get(id);
-        const eintragen = jetzt => { const m = mischen(jetzt, basis, neu); if (m) { offen.set(id, structuredClone(m)); zaehlen(id); spaeterSchreiben(); } return id; };
+        const eintragen = jetzt => { const m = mischen(jetzt, basis, neu, gewollt); if (m) { offen.set(id, structuredClone(m)); zaehlen(id); spaeterSchreiben(); } return m; };
         if (!wartend && nahe()) return Promise.resolve(eintragen(nahe()));
         const lauf = (wartend || Promise.resolve()).then(async () => {
           for (;;) {
