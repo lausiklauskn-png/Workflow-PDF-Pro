@@ -229,6 +229,37 @@ jobs:
         run: npm run test:demo
       - name: Gegenprobe Demo-Modus
         run: npm run test:demo-gegenprobe
+  db-schutz:
+    # Datenbank-Schutz „docs“ (native/native-db-schutz.js): gelesen – inzwischen geändert – ganz zurückgeschrieben: umbenennen, einordnen,
+    # Feldwert, löschen bleiben, in Browser-Datenbank, Tresor und Demo (erzwungene Reihenfolge); Tempo bei 500 Dokumenten.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Datenbank-Schutz im gebündelten App-Stand
+        run: npm run test:db-schutz
+  db-schutz-gegenprobe:
+    # Ohne die Hülle bzw. ohne einen Riegel muss die Probe rot werden, aus dem genannten Grund; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Datenbank-Schutz
+        run: npm run test:db-schutz-gegenprobe
   einstellungen:
     # Einstellungen im neuen Design (WPP-B5, native/native-einstellungen.js): eine Liste von Abschnitten (Zeile ≤ 52 px, Zustand
     # rot „…?“/grün ✓), nur einer offen und gemerkt, Erklärtexte hinter ⓘ, Knöpfe 28/32 px, Chips 22 px, Handy-Vollbild-Blatt, AR rtl.
