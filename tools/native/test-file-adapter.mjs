@@ -82,6 +82,12 @@ test('native file adapter simulation: chunks, cancellation, faults, sharing and 
         const f = await navigator.share({ files: [new File(['x'], 'x.txt')] }).catch(e => e); m.teilen = zeile(); m.vermerk = f.wppGemeldet === true;
         window.open('https://beispiel.invalid/'); await pause(); m.link = zeile();
         window.open(URL.createObjectURL(blob)); await pause(); document.querySelectorAll('.native-pdf-view nav button')[1].click(); await pause(); m.drucken = zeile();
+        // Drucken abgebrochen: still – ob die Hülle nur „Druckfenster geöffnet, nicht gedruckt“ meldet (Android/Windows heute) oder einen Abbruch
+        m.druckAbbruch = '';
+        for (const antwort of [async () => ({ opened: true, printed: false }), async () => { throw new DOMException('Abbruch', 'AbortError'); }]) {
+          api.print = antwort; document.getElementById('nativeFileStatus').textContent = '';
+          document.querySelectorAll('.native-pdf-view nav button')[1].click(); await pause(); m.druckAbbruch += zeile();
+        }
         document.querySelectorAll('.native-pdf-view nav button')[0].click();
         window.open(URL.createObjectURL(new Blob(['kein PDF'], { type: 'application/pdf' })));
         for (let i = 0; i < 50 && document.querySelector('.native-pdf-view'); i++) await pause(); m.anzeigen = zeile();
@@ -96,7 +102,7 @@ test('native file adapter simulation: chunks, cancellation, faults, sharing and 
       ru: ['Не удалось сохранить.', 'Не удалось поделиться.', 'Не удалось открыть ссылку.', 'Не удалось напечатать.', 'Не удалось показать документ.'],
       ar: ['تعذّر الحفظ.', 'تعذّرت المشاركة.', 'تعذّر فتح الرابط.', 'تعذّرت الطباعة.', 'تعذّر عرض المستند.'] };
     for (const [lang, [speichern, teilen, link, drucken, anzeigen]] of Object.entries(soll))
-      assert.deepEqual(meldungen[lang], { speichern, teilen, vermerk: true, link, drucken, anzeigen, abbruch: '' }, 'Meldung je Aktion: ' + lang);
+      assert.deepEqual(meldungen[lang], { speichern, teilen, vermerk: true, link, drucken, druckAbbruch: '', anzeigen, abbruch: '' }, 'Meldung je Aktion: ' + lang);
     await page.evaluate(async () => {
       const pdf = await PDFLib.PDFDocument.create(); pdf.addPage(); pdf.addPage();
       const url = URL.createObjectURL(new Blob([await pdf.save()], { type: 'application/pdf' }));

@@ -26,7 +26,7 @@
     line.textContent = text; line.hidden = false;
     clearTimeout(notify.timer); notify.timer = setTimeout(() => { line.hidden = true; }, 8000);
   }
-  const fail = key => () => notify(t(key));
+  const fail = key => error => { if (error?.name !== 'AbortError') notify(t(key)); };   // Abbrechen durch den Nutzer ist kein Fehler
   const encode = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(text); };
   async function transfer(blob, name) {
     const { id } = await api.begin({ name: name || blob.name || 'Dokument.pdf', mime: blob.type || 'application/octet-stream' });
