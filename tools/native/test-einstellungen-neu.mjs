@@ -404,16 +404,58 @@ test('Einstellungen neu', async t => {
     assert.deepEqual(fehler, []); await page.close();
   });
 
-  await t.test('H Einstellungen gleich nach dem Start: der Chefcode-Kasten zeichnet sich nach, sobald Modul 23 da ist', async () => {
-    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+  for (const [breite, hoehe] of [[360, 740], [1280, 800]]) await t.test(`J Meine Angaben ${breite}×${hoehe}: „Speichern“ unten, ×, ‹, Esc und Abschnittswechsel sichern, „Abbrechen“ fragt, Entfernen mit „Rückgängig“`, async () => {
+    const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+    const F = '#wppAngaben form ', namen = () => page.evaluate(async () => (await window.WPPAngaben.lesen()).personen.map(p => p.vorname));
+    const auf = async () => { await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'angaben'); await page.waitForSelector('#wppAngaben [data-ang="neu"], ' + F); };
+    const neu = async v => { await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector(F); await page.fill(F + '[name="vorname"]', v); };
+    const weg = () => page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst'), null, { timeout: 5000 });
+    const erwarte = async (soll, wie) => { await page.waitForFunction(async n => (await window.WPPAngaben.lesen()).personen.length === n, soll.length, { timeout: 3000 }).catch(() => {}); assert.deepEqual(await namen(), soll, wie); };
+    // Der Fuß-Knopf „Speichern“ nimmt die Person mit
+    await auf(); await neu('Mara'); await page.fill(F + '[name="frei_wert_0"]', 'erfunden 1'); await page.click('.wpp-es-fuss [data-ok]'); await weg(); await erwarte(['Mara'], 'Fuß „Speichern“');
+    assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[0].frei[0]?.wert), 'erfunden 1', 'Inhalt ohne Bezeichnung bleibt');
+    // × sichert; Esc und Tipp daneben ebenso
+    await auf(); await neu('Lio'); await page.click('.wpp-es-kopf .wpp-es-zu'); await weg(); await erwarte(['Mara', 'Lio'], '×');
+    await auf(); await neu('Ida'); await page.keyboard.press('Escape'); await weg(); await erwarte(['Mara', 'Lio', 'Ida'], 'Esc');
+    await page.waitForFunction(() => /Meine Angaben gespeichert/.test(document.getElementById('toast').textContent));
+    // anderer Abschnitt, andere Person
+    await auf(); await neu('Ole'); await page.click('#wppEs-sprache'); await erwarte(['Mara', 'Lio', 'Ida', 'Ole'], 'Abschnittswechsel');
+    await abschnitt(page, 'angaben'); await page.click('#wppAngaben [data-ang-person]:nth-child(2) [data-ang="auf"]'); await page.waitForSelector(F); await page.fill(F + '[name="ort"]', 'Musterstadt');
+    await page.click('#wppAngaben [data-ang-person]:nth-child(3) [data-ang="auf"]'); await page.waitForFunction(() => document.querySelector('#wppAngaben form [name="vorname"]')?.value === 'Ida');
+    assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[1].ort), 'Musterstadt', 'andere Person angetippt');
+    // „Abbrechen“ unten fragt: Verwerfen verwirft, Speichern speichert; ohne Änderung keine Frage
+    await page.fill(F + '[name="ort"]', 'Nirgends'); await page.click('.wpp-es-fuss [data-x]'); await page.waitForSelector('.wpp-es-frage'); regeln(await messen(page), 'J Frage'); await foto(page, `einstellungen-angaben-frage-${breite}x${hoehe}`);
+    await page.click('[data-wpp-frage="nein"]'); await weg(); assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[2].ort), '', 'Verwerfen');
+    await auf(); await page.evaluate(() => document.querySelector('#wppAngaben [data-ang="abbrechen"]')?.click()); await neu('Uta'); await page.click('.wpp-es-fuss [data-x]'); await page.click('[data-wpp-frage="ja"]'); await weg(); await erwarte(['Mara', 'Lio', 'Ida', 'Ole', 'Uta'], 'Frage: Speichern');
+    await auf(); await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector(F); await page.click('.wpp-es-fuss [data-x]'); await weg(); await erwarte(['Mara', 'Lio', 'Ida', 'Ole', 'Uta'], 'leere neue Person: keine Frage, nichts gespeichert');
+    // Speichern geht nicht: Einstellungen bleiben offen, der Grund steht da, die Eingaben auch; über Esc geschlossen stehen sie beim nächsten Öffnen noch da
+    await auf(); await page.evaluate(() => document.querySelector('#wppAngaben [data-ang="abbrechen"]')?.click()); await neu('Tom');
+    await page.evaluate(() => { window.__setzen = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/wpp_angaben_v1/.test(k)) throw new Error('voll'); return window.__setzen.call(this, k, v); }; });
+    for (const sel of ['.wpp-es-fuss [data-ok]', '.wpp-es-kopf .wpp-es-zu', '#wppAngaben [data-ang="speichern"]']) {
+      await page.click(sel); await page.waitForTimeout(600);
+      assert.equal(await page.inputValue(F + '[name="vorname"]').catch(() => ''), 'Tom', sel + ': Eingaben bleiben'); assert.match(await page.textContent('#wppAngaben [data-ang-hinweis]'), /Ließ sich nicht verschlüsselt speichern/, sel);
+    }
+    await page.keyboard.press('Escape'); await weg(); await page.waitForTimeout(300); await auf(); assert.equal(await page.inputValue(F + '[name="vorname"]').catch(() => ''), 'Tom', 'nach Esc noch da');
+    await page.evaluate(() => { Storage.prototype.setItem = window.__setzen; }); await page.click('.wpp-es-fuss [data-ok]'); await weg(); await erwarte(['Mara', 'Lio', 'Ida', 'Ole', 'Uta', 'Tom'], 'danach gespeichert');
+    // Entfernen: Hinweis mit „Rückgängig“, an derselben Stelle zurück
+    await auf(); await page.click('#wppAngaben [data-ang-person]:nth-child(2) [data-ang="auf"]'); await page.waitForSelector(F); await page.click('#wppAngaben [data-ang="entfernen"]'); await erwarte(['Mara', 'Ida', 'Ole', 'Uta', 'Tom'], 'entfernt');
+    assert.match(await page.textContent('#toast.an'), /Person entfernt.*Rückgängig/, 'Hinweis mit Rückgängig'); await page.waitForTimeout(400); if (breite < 600) assert.ok(await page.evaluate(() => document.querySelector('#toast.an').getBoundingClientRect().bottom <= document.querySelector('.wpp-es-fuss').getBoundingClientRect().top + 0.5), 'Hinweis verdeckt den Fuß nicht'); await foto(page, `einstellungen-angaben-rueckgaengig-${breite}x${hoehe}`);
+    await page.click('#toast.an button'); await erwarte(['Mara', 'Lio', 'Ida', 'Ole', 'Uta', 'Tom'], 'Rückgängig'); assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[1].ort), 'Musterstadt');
+    await einstZu(page); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  for (const [breite, hoehe] of [[360, 740], [1280, 800]]) await t.test(`H ${breite}×${hoehe} Einstellungen gleich nach dem Start: der Chefcode-Kasten zeichnet sich nach, sobald Modul 23 da ist`, async () => {
+    const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
     await page.waitForFunction(() => !!window.SbkimRendezvous);
     await page.evaluate(() => { window.__rdv = window.SbkimRendezvous; window.SbkimRendezvous = undefined; });   // Stand kurz nach dem Start
     await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'netz');
     assert.equal(await page.getAttribute('#wppChefcode [data-pro-cc-lage]', 'data-pro-cc-lage'), 'fehlt', 'noch nicht geladen');
+    assert.deepEqual(await zustand(page, 'netz'), { text: '…', art: 'neutral' }, 'solange es lädt: neutral, nicht „eigenes Netz“');
     assert.equal(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), false);
     await page.evaluate(() => { window.SbkimRendezvous = window.__rdv; });
     await page.waitForSelector('#wppChefcode [data-pro-knopf="chefcode-chef"]', { timeout: 5000 }).catch(() => {});
     assert.ok(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), 'Knopf erscheint ohne neues Öffnen');
+    assert.equal((await warte(page, 'netz', 'öffentlich')).text, 'öffentlich');
     await page.click('#wppChefcode [data-pro-knopf="chefcode-chef"]'); await page.fill('#wppChefcode [data-pro-cc-pin]', '1234'); await page.waitForTimeout(900);
     assert.equal(await page.inputValue('#wppChefcode [data-pro-cc-pin]'), '1234', 'danach zeichnet nichts mehr über die Eingabe');
     await einstZu(page); assert.deepEqual(fehler, []); await page.close();

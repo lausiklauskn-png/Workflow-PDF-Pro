@@ -51,6 +51,9 @@
     keine: ['keine', 'none', 'нет', 'لا شيء'],
     nurBib: ['nur Bibliothek', 'library only', 'только библиотека', 'المكتبة فقط'],
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
+    angabenFrage: ['Eingaben in „Meine Angaben“ speichern?', 'Save your entries in “My details”?', 'Сохранить записи в «Мои данные»?', 'حفظ ما أدخلته في «بياناتي»؟'],
+    angabenGut: ['Meine Angaben gespeichert (verschlüsselt).', 'My details saved (encrypted).', 'Мои данные сохранены (зашифровано).', 'تم حفظ بياناتي (مشفّرة).'],
+    speichernWort: ['Speichern', 'Save', 'Сохранить', 'حفظ'], verwerfen: ['Verwerfen', 'Discard', 'Не сохранять', 'تجاهل'],
     oeffentlich: ['öffentlich', 'public', 'открытая', 'عامة'], eigenesNetz: ['eigenes Netz', 'own network', 'своя сеть', 'شبكة خاصة'],
     antwortet: ['antwortet', 'answers', 'отвечает', 'يجيب'],
     demoAus: ['in der Demo aus', 'off in the demo', 'выкл. в демо', 'متوقف في العرض'],
@@ -179,12 +182,37 @@
     }
     g.dlg.toggleAttribute('data-wpp-es-offen', !!g.offen);
     if (!still) offenMerken(g.offen);
+    // Ungespeichertes in „Meine Angaben“ geht beim Wechsel des Abschnitts nicht verloren; klappt es nicht, geht der Abschnitt mit dem Grund wieder auf
+    if (!still && g.offen !== 'angaben' && window.WPPAngaben?.ungesichert?.()) window.WPPAngaben.sichern().then(gut => { if (!gut && gebaut === g) oeffnen('angaben'); });
     if (g.offen && !still) requestAnimationFrame(() => g.sek[g.offen]?.s.scrollIntoView({ block: 'nearest' }));
   }
 
+  /* Offenes Personen-Formular beim Schließen: erst speichern, dann weiter. Geht das nicht, bleiben die Einstellungen offen und zeigen den Grund. */
+  let durch = false, sichertGerade = false;
+  function angabenZuerst(weiter) {
+    const A = window.WPPAngaben; if (!A?.ungesichert?.()) return false;
+    if (sichertGerade) return true; sichertGerade = true;
+    A.sichern().then(gut => { if (gut) window.__wfpdf?.dlg?.toast?.(t('angabenGut')); else if (gebaut) oeffnen('angaben'); return gut; }).then(gut => { sichertGerade = false; if (gut) weiter(); });
+    return true;
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('.dlg.wpp-einst .wpp-es-fuss :is([data-ok], [data-x])'), A = window.WPPAngaben;
+    if (!b || durch || !A?.ungesichert?.()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const weiter = () => { durch = true; try { b.click(); } finally { durch = false; } };
+    if (b.matches('[data-ok]')) { angabenZuerst(weiter); return; }   // „Speichern“ speichert auch die Person
+    // „Abbrechen“: kurz fragen, an Ort und Stelle im Fuß (wie „Demo zurücksetzen“)
+    const zeile = b.closest('.zeile'), f = el('div', 'wpp-es-frage'); if (!zeile || gebaut.fuss.querySelector('.wpp-es-frage')) return;
+    const ja = el('button', 'knopf rot', t('speichernWort')), nein = el('button', 'knopf', t('verwerfen')), weg = () => { f.remove(); zeile.hidden = false; };
+    f.setAttribute('role', 'alertdialog'); f.setAttribute('aria-label', t('angabenFrage')); f.append(el('span', '', t('angabenFrage')), nein, ja);
+    ja.type = nein.type = 'button'; ja.dataset.wppFrage = 'ja'; nein.dataset.wppFrage = 'nein';
+    ja.addEventListener('click', () => { weg(); if (!angabenZuerst(weiter)) weiter(); }); nein.addEventListener('click', () => { weg(); A.verwerfen(); weiter(); });
+    zeile.hidden = true; gebaut.fuss.append(f); ja.focus();
+  }, true);
   function schliessenEinst() {
     const x = gebaut?.dlg.querySelector('[data-x]');
-    if (x) x.click(); else gebaut?.dlg.closest('.dlg-grund')?.remove();
+    if (angabenZuerst(() => schliessenEinst())) return;
+    if (x) { durch = true; try { x.click(); } finally { durch = false; } } else gebaut?.dlg.closest('.dlg-grund')?.remove();
   }
 
   /* Ein Element in seinen Abschnitt (Rumpf) legen; der erste Pro-Kasten gibt sein ⓘ an die Zeile ab. */
@@ -362,7 +390,8 @@
     // Chefcode & Netz
     const lage = g.dlg.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage;
     const antw = g.dlg.querySelector('#wppNetz [data-netz-an]')?.checked;
-    setzen('netz', (lage && lage !== 'oeffentlich' ? t('eigenesNetz') : t('oeffentlich')) + (antw ? ' · ' + t('antwortet') : ''), 'neutral');
+    // „fehlt“ = das Netz-Modul lädt noch: neutral, nicht „eigenes Netz“
+    setzen('netz', (lage === 'fehlt' ? '…' : lage && lage !== 'oeffentlich' ? t('eigenesNetz') : t('oeffentlich')) + (antw ? ' · ' + t('antwortet') : ''), 'neutral');
     // KI
     const key = $('stKey')?.value?.trim(), anb = $('stAnb');
     setzen('ki', key && anb ? (anb.selectedOptions[0]?.textContent || '').split('(')[0].trim() : t('aus'), 'neutral');
