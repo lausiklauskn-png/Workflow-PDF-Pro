@@ -28,7 +28,10 @@ const FAELLE = [
   ['Felder drehen nicht mit der Seite', 'E', { felderNichtDrehen: true }],
   ['Weiterleiten tut nichts', 'F', { weiterleitenTot: true }],
   ['Drucken tut nichts', 'F', { druckenTot: true }],
-  ['Leiste überdeckt am Handy den Text', 'G', { ueberdeckt: true }]
+  ['Leiste überdeckt am Handy den Text', 'G', { ueberdeckt: true }],
+  ['„Feld setzen“-Zeile steht immer da', 'F', { feldZeileImmer: true }],
+  ['Zustand als eigene Zeile am Handy', 'G', { zustandZeile: true }],
+  ['Datei ersetzen löscht den Seitentext zwischendurch (alter Weg)', 'H', { __dateiAltLoeschen: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

@@ -30,6 +30,18 @@
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
   function setzen(wert) { try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
 
+  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen, ohne dass das Fach „texte“ zwischendurch fehlt.
+     DB.putFile (Kern, auch der Tresor) löscht „texte“ und die Vektoren, damit kein veralteter Text bleibt; wer den neuen Text schon hat,
+     schreibt ihn hier gleich darüber: erst die Datei, dann den Text (überschreiben, nie löschen), dann die Vektoren weg (die Bedeutungssuche
+     ordnet neu ein). Ohne Text (rec = null) bleibt es beim Weg des Kerns. Gegenprobe-Schalter window.__dateiAltLoeschen = alter Weg. */
+  async function dateiMitText(DB, id, bytes, rec) {
+    if (!rec || window.__dateiAltLoeschen) { await DB.putFile(id, bytes); if (rec) await DB.put('texte', rec); return; }
+    await DB.put('files', { id: id, bytes: bytes });
+    await DB.put('texte', rec);
+    if (typeof DB.vektorenWeg === 'function') await DB.vektorenWeg(id);
+  }
+  window.WPPDateiMitText = dateiMitText;
+
   /* ---------- Hybrid ---------- */
   function direktGenau(schlechtFolge, seitGenau) {
     if (window.__wppOcrHybridAlt) return false; // nur Gegenprobe: Hybrid ohne Anpassung
@@ -183,9 +195,9 @@
     }
     if (!geschrieben.length) return { seiten: [], woerter: 0 };
     var neu = await dok.save();
-    // DB.putFile wirft den Seitentext (Fach „texte“) und die Vektoren weg – den Seitentext gleich wieder einsetzen.
-    await DB.putFile(id, neu);
-    await DB.put('texte', rec);
+    // Datei und Seitentext ohne Lücke ersetzen (dateiMitText): DB.putFile löschte das Fach „texte“ erst und es wurde danach neu geschrieben –
+    // wer dazwischen las (Suche, Briefkopf, eine Probe), bekam keinen Seitentext (Befund test-stapel, 21.12.2026).
+    await dateiMitText(DB, id, neu, rec);
     var vermerk = { seiten: [...schon].concat(geschrieben).sort(function (a, b) { return a - b; }), am: new Date().toISOString(), woerter: woerter };
     var S = window.__wfpdf && window.__wfpdf.S;
     if (S && S.doc && S.doc.id === id) {

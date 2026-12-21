@@ -47,7 +47,8 @@
     kopf.innerHTML =
       '<button type="button" class="wpp-rund" data-dok-zurueck aria-label="Zurück zur Bibliothek">' + svg(P.zurueck, null, 16) + '</button>' +
       '<div class="wpp-dok-titel"><span class="wpp-dok-name"></span><span class="wpp-dok-unter" data-dok-unter></span></div>' +
-      '<span class="wpp-dok-chips"></span><span class="wpp-dok-luecke"></span>' +
+      '<button type="button" class="wpp-dok-zustand wpp-nur-schmal" data-dok-zustand aria-expanded="false" aria-label="Zustand: Prüfbericht und Briefkopf zeigen"><i class="wpp-zp" aria-hidden="true"></i><span aria-hidden="true">˅</span></button>' +
+      '<span class="wpp-dok-chips" data-dok-chips></span><span class="wpp-dok-luecke"></span>' +
       '<div class="wpp-dok-zoom" role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen">Breite</button></div>' +
       '<label class="wpp-dok-seite" data-dok-seitenfeld><span class="wpp-dok-wort">Seite</span> <input inputmode="numeric" data-dok-seite aria-label="Zu Seite springen" value="1"> <span class="wpp-dok-wort">von</span> <span data-dok-n>1</span></label>' +
       '<span class="wpp-dok-such-platz"></span>' +
@@ -57,7 +58,11 @@
     ed.insertBefore(kopf, ed.firstChild);
     // Knoten des Kerns hineinholen (gleiche Kennungen, gleiche Handler): Name, Prüfbericht, Briefkopf, Suche.
     var name = $('edName'); if (name) kopf.querySelector('.wpp-dok-name').appendChild(name);
+    // Handy: der Zustand (Prüfbericht, Briefkopf) ist keine eigene Zeile – ein Punkt im Kopf, ein Tipp klappt die Leiste darüber auf.
+    if (alt('zustandZeile')) kopf.classList.add('wpp-alt-zeile');
+    kopf.querySelector('[data-dok-zustand]').onclick = function () { var auf = !kopf.classList.contains('wpp-zustand-auf'); kopf.classList.toggle('wpp-zustand-auf', auf); this.setAttribute('aria-expanded', String(auf)); };
     var chips = kopf.querySelector('.wpp-dok-chips'); ['edPruefung', 'edBrief'].forEach(function (id) { if ($(id)) chips.appendChild($(id)); });
+    new MutationObserver(zustandZeigen).observe(chips, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-pruefung'] });
     var form = $('edSuchForm');
     if (form) {
       kopf.querySelector('.wpp-dok-such-platz').appendChild(form);
@@ -113,6 +118,20 @@
       kopf.querySelector('[data-dok-unter]').dataset.keinUe = '';
     }
     zoomZeigen();
+  }
+  function zustandZeigen() {
+    if (!kopf) return; var b = kopf.querySelector('[data-dok-zustand]'), m = kopf.querySelector('#edPruefung [data-pruefung]');
+    var st = m ? m.dataset.pruefung : '', sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });
+    b.dataset.zustand = st || 'leer'; b.hidden = !sichtbar;
+    var wort = { laeuft: 'wird geprüft', warnung: 'Verdächtiger Inhalt', sauber: 'geprüft', herkunft: 'geprüft, mit Herkunft', offen: 'noch nicht geprüft', ungeprueft: 'nicht ganz geprüft' }[st] || '';
+    b.setAttribute('aria-label', 'Zustand' + (wort ? ' (' + wort + ')' : '') + ': Prüfbericht und Briefkopf ' + (kopf.classList.contains('wpp-zustand-auf') ? 'zuklappen' : 'zeigen'));
+  }
+  /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
+     setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
+  var felderAn = false;
+  function felderZeigen() {
+    var ed = $('sc-ed'), s = S(); if (!ed) return;
+    ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!(felderAn || (s && (s.sel || s.platzieren))));
   }
   function trefferZeigen() {
     var s = S(), z = $('edSuchZahl'), b = $('wppDokTreffer'); if (!b || !z || !s) return;
@@ -287,7 +306,8 @@
     setz('markieren', m === 'markieren'); setz('radieren', m === 'radieren');
     var o = leiste.querySelector('[data-werkzeug="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
-    var s = S(); setz('ausfuellen', s && s.modus === 'ausfuellen');
+    var s = S(); setz('ausfuellen', felderAn && s && s.modus === 'ausfuellen');
+    felderZeigen();
   }
   function leisteLage() {
     var ed = $('sc-ed'); if (!leiste || !ed) return;
@@ -355,12 +375,13 @@
   async function werkzeug(id, b) {
     var s = S(); if (!s || !s.doc) return;
     if (id !== 'markieren' && id !== 'radieren' && id !== 'mehr' && marker && marker.aktiv) markModus(null);
+    if (id === 'markieren' || id === 'radieren') felderAn = false;
     switch (id) {
       case 'ocr': if (!klick('wppOcrKnopf') && window.WPPOcr) window.WPPOcr.setzen(!window.WPPOcr.an()); break;
       case 'markieren': markModus(marker && marker.aktiv === 'markieren' ? null : 'markieren'); break;
       case 'radieren': markModus(marker && marker.aktiv === 'radieren' ? null : 'radieren'); break;
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
-      case 'ausfuellen': klick('mAusfuellen'); break;
+      case 'ausfuellen': if (felderAn && s.modus === 'ausfuellen') felderAn = false; else { klick('mAusfuellen'); felderAn = true; } break;
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
       case 'teilen': klick('edTeilen'); break;
@@ -370,7 +391,7 @@
       case 'pdf': klick('edExport'); break;
       case 'mehr': mehrMenue(b); return;
       case 'speichern': klick('edSpeichern'); break;
-      case 'felder': klick('mBearbeiten'); break;
+      case 'felder': if (felderAn && s.modus === 'bearbeiten') felderAn = false; else { klick('mBearbeiten'); felderAn = true; } break;
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
@@ -417,7 +438,7 @@
   async function bytesAblegen(bytes) {
     var s = S(), d = s.doc, DB = window.WFP.DB, rec = null;
     try { rec = await DB.get('texte', d.id); } catch (_) {}
-    await DB.putFile(d.id, bytes); if (rec) await DB.put('texte', rec);
+    await window.WPPDateiMitText(DB, d.id, bytes, rec);
     s.bytes = bytes;
     var neu = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, altPdf = s.pdf; s.pdf = neu; try { altPdf && altPdf.destroy(); } catch (_) {}
     d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
@@ -489,7 +510,7 @@
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; d.thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
-    await DB.putFile(d.id, bytes); if (rec) await DB.put('texte', rec);
+    await window.WPPDateiMitText(DB, d.id, bytes, rec);
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
     d.pages = pages; d.fields = fields; d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
     var e = (s.docs || []).find(function (x) { return x.id === d.id; }); if (e && e !== d) Object.assign(e, { pages: d.pages, fields: d.fields, thumb: d.thumb, updatedAt: d.updatedAt });
@@ -549,19 +570,20 @@
   var letzteId = null;
   function nachZeichnen() {
     var s = S(); if (!s || !s.doc) return;
-    if (s.doc.id !== letzteId) { letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; if (marker) { markModus(null); } }
-    titelZeigen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
+    if (s.doc.id !== letzteId) { letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+    titelZeigen(); zustandZeigen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu();
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); menueZu(); leisteLage(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { if (leisteKlasse !== klasse()) leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     // OCR-Knopf der Kopfleiste und Moduswechsel des Kerns: nach jedem Tipp den Zustand der Werkzeuge nachziehen
     document.addEventListener('click', function () { setTimeout(werkzeugeZeigen, 0); }, true);
+    document.addEventListener('pointerup', function () { setTimeout(felderZeigen, 0); }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 

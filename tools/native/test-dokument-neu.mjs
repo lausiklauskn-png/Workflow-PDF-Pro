@@ -335,7 +335,19 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   const { page, fehler } = await appSeite(b, url);
   await bescheid(page, 1);
   const zu = () => page.evaluate(() => { const m = document.getElementById('modals'); m.querySelectorAll('[data-x]').forEach(x => x.click()); m.innerHTML = ''; });
+  const fuss = () => page.evaluate(() => getComputedStyle(document.getElementById('edFuss')).display !== 'none' && document.getElementById('edFuss').getBoundingClientRect().height > 0);
+  assert.equal(await fuss(), false, '„Feld setzen“-Zeile ab Werk verborgen');
+  await page.click('#wppLeiste [data-werkzeug="ausfuellen"]');
+  assert.equal(await fuss(), true, 'Ausfüllen: Zeile des Kerns da');
+  await page.click('#wppLeiste [data-werkzeug="ausfuellen"]');
+  assert.equal(await fuss(), false, 'Ausfüllen noch einmal: wieder weg');
+  await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]');
+  assert.equal(await fuss(), true, 'Felder setzen: Zeile „Feld setzen“ da');
+  assert.match(await page.textContent('#edFuss'), /Feld setzen/);
+  await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]');
+  assert.equal(await fuss(), false, 'Felder setzen noch einmal: wieder weg');
   await page.click('#wppLeiste [data-werkzeug="unterschrift"]');
+  assert.equal(await fuss(), true, 'beim Setzen eines Felds steht die Zeile da (Abbrechen)');
   assert.deepEqual(await page.evaluate(() => [window.__wfpdf.S.modus, window.__wfpdf.S.platzieren]), ['bearbeiten', 'unterschrift'], 'Unterschrift: Feld setzen des Kerns');
   await page.click('#wppLeiste [data-werkzeug="ausfuellen"]');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
@@ -397,6 +409,18 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       const handy = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
       assert.deepEqual(handy, ['Marker', 'Text', 'Seiten', 'Teilen', 'Drucken', 'Mehr'], 'Handy: Werkzeuge wie im Entwurf');
       assert.match(await page.textContent('[data-dok-unter]'), /Seite\s*von 2 · 100 %/, 'Handy: „Seite 1 von 2 · 100 %“');
+      const unter = await page.evaluate(() => ({ kopf: document.getElementById('wppDokKopf').getBoundingClientRect().bottom, fl: document.getElementById('edFlaeche').getBoundingClientRect().top, fuss: getComputedStyle(document.getElementById('edFuss')).display }));
+      assert.ok(Math.abs(unter.fl - unter.kopf) <= 2, 'Handy: das Dokument beginnt direkt unter dem Dokumentkopf (Kopf ' + unter.kopf + ', Fläche ' + unter.fl + ')');
+      assert.equal(unter.fuss, 'none', 'Handy: keine „Feld setzen“-Zeile unten');
+      const kh = await page.evaluate(() => document.getElementById('wppDokKopf').getBoundingClientRect().height);
+      assert.ok(kh <= 60, 'Handy: Dokumentkopf höchstens zwei Textzeilen hoch, keine Zustandszeile (' + kh + ' px)');
+      assert.equal(await page.isVisible('[data-dok-chips]'), false, 'Handy: Zustand zuerst zugeklappt');
+      await page.waitForSelector('[data-dok-zustand]:not([hidden])');
+      await page.click('[data-dok-zustand]');
+      assert.ok(await page.isVisible('[data-dok-chips]') && await page.isVisible('#edBrief, #edPruefung'), 'Tipp auf den Zustandspunkt zeigt Prüfbericht/Briefkopf');
+      assert.equal(await page.evaluate(() => document.getElementById('edFlaeche').getBoundingClientRect().top), unter.fl, 'aufgeklappt liegt die Leiste über dem Dokument, nichts rückt');
+      await foto(page, 'dokument-zustand-360x740');
+      await page.click('[data-dok-zustand]'); assert.equal(await page.isVisible('[data-dok-chips]'), false, 'zweiter Tipp klappt zu');
       await page.click('[data-dok-such-auf]'); assert.ok(await page.isVisible('#edSuche'), 'Handy: Lupe öffnet die Suche');
       await foto(page, 'dokument-suche-360x740');
       await page.click('#wppLeiste [data-werkzeug="mehr"]');
@@ -408,4 +432,52 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
     assert.deepEqual(fehler, []);
     await page.close();
   }
+});
+
+test('H Kein Augenblick ohne Seitentext: Datei ersetzen (Textschicht, Markieren, Seiten) löscht das Fach „texte“ nicht zwischendurch', { skip: !teil('H'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ocr_v1: 'an' } });
+  // Wer liest, nachdem das Fach „texte“ für ein Dokument gelöscht wurde und bevor der neue Text steht? Genau dort liest diese Probe.
+  await page.evaluate(() => {
+    window.__fenster = []; window.__fensterAn = false;
+    const del = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (key) {
+      const r = del.apply(this, arguments);
+      if (window.__fensterAn && this.name === 'texte' && typeof key === 'string') {
+        const tx = this.transaction, db = tx.db;
+        tx.addEventListener('complete', () => { const g = db.transaction('texte').objectStore('texte').get(key); g.onsuccess = () => window.__fenster.push({ key, da: !!g.result }); });
+      }
+      return r;
+    };
+  });
+  // 1) Textschicht der Texterkennung (native-ocr.js) an einem erfundenen Scan
+  await page.evaluate(async () => {
+    const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(), c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; x.font = '30px serif';
+    for (let i = 0; i < 12; i++) x.fillText('Erfundene Zeile ' + (i + 1) + ' Grundsteuer Musterstadt Bescheid', 100, 140 + i * 90);
+    const jpg = await new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', 0.9)), im = await pdf.embedJpg(jpg), p = pdf.addPage([595, 842]); p.drawImage(im, { x: 0, y: 0, width: 595, height: 842 });
+    const [d] = await window.__wfpdf.importDateien([new File([await pdf.save()], 'Erfundener-Scan-Fenster.pdf', { type: 'application/pdf' })], null, { still: true });
+    window.__fensterAn = true; await window.__wfpdf.oeffneDok(d.id);
+  });
+  await page.waitForFunction(() => window.WPPOcr.stand.schichten.length >= 1, null, { timeout: 180000 });
+  await page.waitForTimeout(500);
+  const nachOcr = await page.evaluate(() => window.__fenster.slice());
+  // 2) Markieren (Datei mit Anmerkung ersetzen) und 3) Seiten (umsortieren)
+  await page.evaluate(() => { window.__fensterAn = false; });
+  await bescheid(page, 2, 'Erfundener-Bescheid-Fenster');
+  await page.evaluate(() => { window.__fensterAn = true; });
+  await page.click('#wppLeiste [data-werkzeug="markieren"]');
+  const z = await zeile(page, 0, 'Zeile 2');
+  await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 2, z.y, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert >= 1, null, { timeout: 15000 });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.WPPDokument.seitenAnwenden([{ quelle: 1, dreh: 0 }, { quelle: 0, dreh: 0 }]));
+  await page.waitForTimeout(500);
+  const alle = await page.evaluate(() => window.__fenster.slice());
+  const luecken = alle.filter(f => !f.da);
+  assert.ok(alle.length >= 0 && nachOcr.every(f => f.da), 'Textschicht: kein Augenblick ohne Seitentext (' + JSON.stringify(nachOcr) + ')');
+  assert.deepEqual(luecken, [], 'Markieren/Seiten: kein Augenblick ohne Seitentext');
+  const text = await page.evaluate(async () => (await WFP.DB.get('texte', window.__wfpdf.S.doc.id)).seiten.map(s => s.map(i => i[0]).join(' ')));
+  assert.match(text[0], /Seite 2/, 'Seitentext steht nach dem Umsortieren bei seiner Seite'); assert.match(text[1], /Seite 1/);
+  assert.deepEqual(fehler, []);
 });
