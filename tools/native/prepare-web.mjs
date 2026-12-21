@@ -19,7 +19,7 @@ export const scannerFiles = ['pro-scanner.js', 'pro-scanner.css'];
 export const lesekernFiles = ['lesekern/seite-putzen.js', 'lesekern/paddle-leser.js', 'native-lesekern.js'];
 export const lesekernDaten = ['lesekern/modelle/paddle-det-v4-mobil.onnx', 'lesekern/modelle/paddle-latin-v5-mobil-rec.onnx', 'lesekern/modelle/paddle-latin-dict.txt', 'lesekern/modelle/LICENSE-Apache-2.0.txt',
   'lesekern/onnxruntime/ort.wasm.min.js', 'lesekern/onnxruntime/ort-wasm-simd-threaded.mjs', 'lesekern/onnxruntime/ort-wasm-simd-threaded.wasm', 'lesekern/onnxruntime/LICENSE.txt'];
-export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ocr.js', ...lesekernDaten, 'native-ohne-web.js', 'native-stapel.css', 'trennblatt.pdf', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt'];
+export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ocr.js', ...lesekernDaten, 'native-ohne-web.js', 'native-stapel.css', 'trennblatt.pdf', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt', 'native-demo.js'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch
 // (Pin native/sprachkern/HERKUNFT.json). Der Kern liegt im Bündel unter einem Ordner mit Prüfsumme im Namen, damit der Service Worker
 // des Kerns (Vorrat zuerst) nach einem Update nie eine alte Fassung liefert; die drei Module importieren sich gegenseitig relativ.
@@ -63,6 +63,15 @@ export async function prepareWeb(out = join(root, 'www')) {
     const path = join(root, 'native', name);
     if ((await lstat(path)).isSymbolicLink()) throw new Error('Unsafe native adapter: ' + name);
     adapters.set(name, await readFile(path));
+  }
+  // Demo-Modus: erfundene Dokumente (tools/native/demo-erzeugen.mjs), Liste und Prüfsummen in native/demo/demo.json.
+  const demoListe = JSON.parse(await readFile(join(root, 'native/demo/demo.json'), 'utf8'));
+  adapters.set('demo/demo.json', await readFile(join(root, 'native/demo/demo.json')));
+  for (const d of demoListe.dokumente) {
+    if (!/^[a-z0-9-]+\.pdf$/.test(d.datei)) throw new Error('Demo-Datei mit unsicherem Namen: ' + d.datei);
+    const bytes = await readFile(join(root, 'native/demo', d.datei));
+    if (digest(bytes) !== d.sha256) throw new Error('Demo-Datei weicht von native/demo/demo.json ab: ' + d.datei + ' (node tools/native/demo-erzeugen.mjs)');
+    adapters.set('demo/' + d.datei, bytes);
   }
   // Pro-App-Verbund (Vorschau): byte-gleiche Kopie aus BookLedgerPro, nie von Hand ändern.
   const verbundPin = JSON.parse(await readFile(join(root, 'native/pro-verbund.herkunft.json'), 'utf8'));
@@ -117,6 +126,9 @@ export async function prepareWeb(out = join(root, 'www')) {
   // model caches and share receipt must remain functional in the native host as well.
   // Versionsnummer (Klaus 2026-10-22): die Webversion trägt ihre eigene Nummer im Meta. In der App steht
   // dort zuerst nichts; native-bootstrap.js setzt die App-Nummer (Android-Paket bzw. Tauri) ein.
+  // Demo-Modus: native-demo.js steht als ERSTES Skript im Kopf (nicht defer), vor jedem Skript des Kerns – nur so lenkt es
+  // die Datenbank des Kerns um, bevor irgendwer sie öffnet.
+  html = replaceOnce(html, '<meta charset="utf-8">\n', '<meta charset="utf-8">\n<script src="' + adapterUrl('native-demo.js') + '"></script>\n');
   const versionMeta = html.match(/<meta name="wfp-version" content="[^"]*"/g) || [];
   if (versionMeta.length !== 1) throw new Error('Native injection anchor changed: wfp-version');
   html = html.replace(versionMeta[0], '<meta name="wfp-version" content=""');
@@ -126,7 +138,7 @@ export async function prepareWeb(out = join(root, 'www')) {
     ['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-ocr.js','native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-verbund-karte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js), empty wfp-version (filled by the app)'], files: [] };
+  const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js), empty wfp-version (filled by the app), demo-mode switch (native-demo.js) as first head script'], files: [] };
   for (const file of selected) {
     await mkdir(dirname(join(out, file.path)), { recursive: true });
     const bytes = file.path === 'index.html' ? Buffer.from(html) : contents.get(file.path);

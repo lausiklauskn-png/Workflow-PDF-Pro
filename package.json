@@ -15,6 +15,8 @@
     "test:stapel": "npm run build:web && node tools/native/stapel-kern-nachziehen.mjs && node tools/native/trennblatt-erzeugen.mjs --pruefen && node --test tools/native/test-stapel.mjs",
     "test:ocr-knopf": "npm run build:web && node --test --test-concurrency=1 tools/native/test-ocr-knopf.mjs",
     "test:ocr-knopf-gegenprobe": "npm run build:web && node tools/native/gegenprobe-ocr-knopf.mjs",
+    "test:demo": "npm run build:web && node tools/native/demo-erzeugen.mjs --pruefen && node --test --test-concurrency=1 tools/native/test-demo.mjs",
+    "test:demo-gegenprobe": "npm run build:web && node tools/native/gegenprobe-demo.mjs",
     "test:lesekern": "npm run build:web && node tools/native/lesekern-pins.mjs && node --test tools/native/test-lesekern.mjs",
     "update:pdf": "node tools/onboarding/update.mjs"
   },
