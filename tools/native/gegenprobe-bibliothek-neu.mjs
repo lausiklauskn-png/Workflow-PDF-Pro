@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'Handy: Wörter unter den Kacheln', teil: 'D', datei: CSS, alt: '.wpp-leiste .wpp-k-wort, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-wort { display: none; }', neu: '' },
   { name: 'Handy: Kacheln wieder 44 groß (über die Maße)', teil: 'D', datei: CSS, alt: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.5rem; height: 2.5rem; }', neu: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.75rem; height: 2.75rem; }' },
   { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: CSS, alt: '.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 1.75rem; height: 1.75rem;', neu: '.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 2.75rem; height: 2.75rem;' },
-  { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: "b.style.setProperty('--wpp-sort-top',", neu: "void ('--wpp-sort-top'," },
+  { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: 'function sortLage() {', neu: 'function sortLage() { return;' },
   { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'if (soll === ist) return;', neu: 'return;' },
   { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
   { name: 'Angebot auch bei eingeschalteter Bedeutung', teil: 'F', datei: JS, alt: '&& !bedAn() &&', neu: '&&' },

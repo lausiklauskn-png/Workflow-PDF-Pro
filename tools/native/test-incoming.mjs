@@ -80,6 +80,9 @@ test('native reception with real browser/core and a protocol fixture', async t =
         await page.evaluate(() => fixture.queue.push({ id:'batch-1', files:[{ id:'first',name:'Мüller.pdf',mime:'application/pdf' },{ id:'second',name:'Teil 2.pdf',mime:'application/pdf' }] }));
         if (vorher) await page.evaluate(vorher);
         await page.evaluate(() => fixture.events.forEach(cb=>cb()));
+        // Automatisch: das Lesen beginnt ohne Tipp (sonst schlägt jeder Fall hier schnell fehl, nicht erst nach 30 s).
+        await page.waitForFunction(() => fixture.reads.length > 0 || fixture.acks.length > 0, null, { timeout: 5000 }).catch(() => {});
+        assert.ok(await page.evaluate(() => fixture.reads.length > 0 || fixture.acks.length > 0), 'Eingang wird ohne Tipp gelesen');
       }
       return page;
     }
