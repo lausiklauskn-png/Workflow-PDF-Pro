@@ -10,8 +10,7 @@
       this.fault = false; this.generation = 0;
       this.leases = 0; this.leaseWaiters = []; this.pausing = false;
       this.waiters = []; this.drainers = []; this.blocked = true;
-      // putDocs(neu, basis): Schreiben mit Dreiwege-Vergleich (native-db-schutz.js); ein Ziel ohne diese Methode schreibt ganz wie bisher.
-      this.db = Object.freeze(Object.fromEntries([...METHODS, 'putDocs'].map(method => [method, (...args) => {
+      this.db = Object.freeze(Object.fromEntries(METHODS.map(method => [method, (...args) => {
         // Preserve arguments at invocation, even if unlock takes several minutes.
         const copy = structuredClone(args);
         return this.run(method, copy);
@@ -21,10 +20,10 @@
       if (this.fault) throw new Error('VAULT_RECOVERY_REQUIRED');
       const generation = this.generation;
       while (this.blocked) await new Promise(resolve => this.waiters.push(resolve));
-      if (generation !== this.generation && ['put','putDocs','del','putFile','vektorenWeg'].includes(method))
+      if (generation !== this.generation && ['put','del','putFile','vektorenWeg'].includes(method))
         throw new Error('VAULT_RECOVERY_REQUIRED');
       const target = this.target; this.active++;
-      try { return await (method === 'putDocs' && typeof target.putDocs !== 'function' ? target.put('docs', args[0]) : target[method](...args)); }
+      try { return await target[method](...args); }
       catch (error) {
         this.blocked = true; this.fault = true; this.generation++;
         // A UI callback must not hide the underlying storage failure.

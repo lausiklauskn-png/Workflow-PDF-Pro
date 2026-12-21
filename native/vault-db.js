@@ -9,19 +9,12 @@
   function create({ journal, local, records, sammeln = null }) {
     const put = (store, record) => ({ kind: 'put', store, id: record.id, record });
     let offen = new Map(), uhr = null;
-    // Für putDocs (native-db-schutz.js): was gerade in den Tresor geht, und je Kennung ein Zähler für jede Änderung am gesammelten Stand
-    const unterwegs = new Map(), zaehler = new Map(); let wartend = null;
-    const zaehlen = id => zaehler.set(id, (zaehler.get(id) || 0) + 1);
-    const spaeterSchreiben = () => { clearTimeout(uhr); uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000); };
     const melden = (sammeln && sammeln.fehler) || (() => {});
     function schreibeJetzt() {
-      if (wartend) return wartend.then(schreibeJetzt);   // ein putDocs liest noch den jetzigen Stand: erst eintragen, dann schreiben
       clearTimeout(uhr); uhr = null;
       if (!offen.size) return Promise.resolve();
-      const gehen = [...offen.values()], changes = gehen.map(r => put('docs', r)); offen = new Map();
-      for (const x of gehen) unterwegs.set(x.id, x);
-      const r = journal.mutate(() => changes), da = () => { for (const x of gehen) if (unterwegs.get(x.id) === x) unterwegs.delete(x.id); };
-      r.then(da, da);
+      const changes = [...offen.values()].map(r => put('docs', r)); offen = new Map();
+      const r = journal.mutate(() => changes);
       r.catch(error => { try { melden(error); } catch { /* Fehler bleibt im Journal */ } });
       return r;
     }
@@ -60,31 +53,14 @@
       put(store, record) {
         const copy = structuredClone(record);
         if (sammeln && store === 'docs' && copy && typeof copy.id === 'string' && copy.id) {
-          offen.set(copy.id, copy); zaehlen(copy.id); spaeterSchreiben();
+          offen.set(copy.id, copy); clearTimeout(uhr);
+          uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000);
           return Promise.resolve(copy.id);
         }
         vorher();
         return journal.mutate(() => [put(store, copy)]).then(() => copy.id);
       },
-      /* Dokument-Datensatz mit Dreiwege-Vergleich schreiben (native-db-schutz.js): der jetzige Stand ist der gesammelte, der gerade
-         geschriebene oder der im Index. Ändert oder löscht jemand während des Lesens, wird neu gelesen. */
-      putDocs(neu, basis) {
-        const mischen = g.WFPDbSchutz.mischen, id = neu.id;
-        if (!sammeln) { vorher(); return journal.mutate(async () => { const m = mischen(await local.get('docs', id), basis, neu); return m ? [put('docs', m)] : []; }).then(() => id); }
-        const nahe = () => offen.get(id) || unterwegs.get(id);
-        const eintragen = jetzt => { const m = mischen(jetzt, basis, neu); if (m) { offen.set(id, structuredClone(m)); zaehlen(id); spaeterSchreiben(); } return id; };
-        if (!wartend && nahe()) return Promise.resolve(eintragen(nahe()));
-        const lauf = (wartend || Promise.resolve()).then(async () => {
-          for (;;) {
-            if (nahe()) return eintragen(nahe());
-            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));
-            if (zaehler.get(id) === n) return eintragen(jetzt);
-          }
-        });
-        const ruhig = lauf.catch(() => {}).then(() => { if (wartend === ruhig) wartend = null; }); wartend = ruhig;
-        return lauf;
-      },
-      del: (store, id) => { if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
+      del: (store, id) => { if (store === 'docs') { offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
       vektorenWeg: id => { vorher(); return journal.mutate(() => vectors(id)); },
