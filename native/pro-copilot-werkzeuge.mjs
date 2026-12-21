@@ -38,6 +38,14 @@ export const WERKZEUGE = [
   { name: 'angaben_ausfuellen', description: 'Füllt Formularfelder mit den gespeicherten Angaben der Person: du ordnest nur zu, welche Angabe (Name aus angaben_lesen, z. B. VORNAME) in welches Feld gehört (F1, F2 … aus felder_lesen) und welche Art das Feld haben soll (Geburtsdatum → datum). Fehlt ein Feld, gib es unter „neu“ mit der Beschriftung an, neben der es hin soll. Die Werte setzt die App auf dem Gerät ein.',
     input_schema: s('', { zuordnung: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), angabe: str('Name der Angabe, z. B. VORNAME', 24), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' } }, required: ['feld', 'angabe'], additionalProperties: false } },
       neu: { type: 'array', maxItems: 20, items: { type: 'object', properties: { seite: zahl('Seite, 1 = erste'), bei_text: str('Beschriftung, neben die das Feld kommt (genau wie auf der Seite)', 80), angabe: str('Name der Angabe, z. B. GEBURTSORT', 24), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' } }, required: ['seite', 'bei_text', 'angabe'], additionalProperties: false } } }, []) },
+  { name: 'markieren_vorschlagen', description: 'Markiert eine Textstelle auf einer Seite des offenen Dokuments farbig (echte PDF-Markierung, andere Programme zeigen sie). Gib die Stelle genau so an, wie seite_lesen sie zeigt.',
+    input_schema: s('', { seite: zahl('Seite, 1 = erste'), text: str('Die Textstelle, genau wie auf der Seite', 300), farbe: { type: 'string', enum: ['Gelb', 'Grün', 'Blau', 'Rosa', 'Orange'], description: 'Farbe (ab Werk Gelb)' }, unterstreichen: { type: 'boolean', description: 'unterstreichen statt hervorheben' } }, ['seite', 'text']) },
+  { name: 'seiten_ordnen_vorschlagen', description: 'Ordnet die Seiten des offenen Dokuments neu und/oder dreht Seiten. reihenfolge = ALLE Seitennummern in der neuen Reihenfolge (zum Löschen gibt es seiten_loeschen_vorschlagen). drehen = Seiten mit Grad im Uhrzeigersinn.',
+    input_schema: s('', { reihenfolge: { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1, maximum: 9999 } }, drehen: { type: 'array', maxItems: 500, items: { type: 'object', properties: { seite: zahl('Seite, 1 = erste'), grad: { type: 'integer', enum: [90, 180, 270], description: 'Grad im Uhrzeigersinn' } }, required: ['seite', 'grad'], additionalProperties: false } } }, []) },
+  { name: 'seiten_loeschen_vorschlagen', description: 'Schlägt vor, einzelne Seiten aus dem offenen Dokument zu entfernen (z. B. leere Rückseiten). Mindestens eine Seite bleibt. Ganze Dokumente löscht der Copilot nie.',
+    input_schema: s('', { seiten: { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1, maximum: 9999 } }, grund: str('Kurzer Grund', 160) }, ['seiten']) },
+  { name: 'zusammenfuehren_vorschlagen', description: 'Schlägt vor, mehrere Dokumente zu einem neuen PDF zusammenzuführen (Kennungen D1, D2 … in der gewünschten Reihenfolge). Die App legt sie in ihren Zusammenführen-Container; die Originale bleiben unverändert.',
+    input_schema: s('', { kennungen: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 8 } } }, ['kennungen']) },
   { name: 'bild_pruefen', description: 'Nur in der Scanner-/Kamera-Ansicht: misst das aktuelle Bild auf dem Gerät (Helligkeit, Kontrast, Schräglage, jetzige Einstellungen). Das Bild selbst geht nicht hinaus.',
     input_schema: s('', {}, []) },
   { name: 'bild_verbessern_vorschlagen', description: 'Nur in der Scanner-/Kamera-Ansicht: schlägt Einstellungen vor, damit die Texterkennung das Blatt gut liest (Filter, Helligkeit, Kontrast, Schärfe, drehen, Ränder automatisch). Die App zeigt Vorher/Nachher; übernommen wird erst nach dem Tipp. Schräglage und Papier gleicht die Texterkennung („Seiten putzen“) ohnehin aus.',
@@ -53,7 +61,7 @@ export const WERKZEUGE = [
 ];
 
 export const LESEND = new Set(['angaben_lesen', 'seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen', 'bild_pruefen']);
-export const VORSCHLAG = new Set(['angaben_ausfuellen', 'textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
+export const VORSCHLAG = new Set(['markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Löschen gibt es in Workflow PDF nicht als Werkzeug. Die Menge bleibt für die gemeinsame Schnittstelle leer. */
 export const NUR_AUF_ANWEISUNG = new Set([]);
 export const verlangtLoeschen = () => false;
@@ -63,9 +71,9 @@ export const GRUPPEN_TITEL = { lesen: 'Lesen', vorschlagen: 'Ändern – angehak
  *  das Ergebnis steht sofort in der Ansicht, im Copilot nur „Erledigt: … · Rückgängig“. Nicht angehakt: Vorschau und „Übernehmen · Verwerfen“.
  *  Ab Werk selbst: Felder, Textfeld, Markieren, Umbenennen/Ordner, Bild verbessern. Neues PDF, Frist, Übersetzen, Trennstellen fragen ab Werk.
  *  Löschen gibt es weiter nicht. */
-export const SELBST_AB_WERK = new Set(['angaben_ausfuellen', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'einordnen_vorschlagen', 'bild_verbessern_vorschlagen']);
+export const SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'einordnen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Art des Vorschlags → Werkzeug (für die Frage „selbst ausführen?“). */
-export const ART_WERKZEUG = { angaben: 'angaben_ausfuellen', textfeld: 'textfeld_vorschlagen', pdf: 'pdf_entwerfen', felder: 'felder_vorschlagen', feld_neu: 'feld_anlegen_vorschlagen', bild: 'bild_verbessern_vorschlagen', einordnen: 'einordnen_vorschlagen', termin: 'termin_vorschlagen', uebersetzung: 'uebersetzung_vorschlagen', trennstelle: 'trennstelle_vorschlagen' };
+export const ART_WERKZEUG = { markieren: 'markieren_vorschlagen', seiten: 'seiten_ordnen_vorschlagen', seiten_weg: 'seiten_loeschen_vorschlagen', zusammen: 'zusammenfuehren_vorschlagen', angaben: 'angaben_ausfuellen', textfeld: 'textfeld_vorschlagen', pdf: 'pdf_entwerfen', felder: 'felder_vorschlagen', feld_neu: 'feld_anlegen_vorschlagen', bild: 'bild_verbessern_vorschlagen', einordnen: 'einordnen_vorschlagen', termin: 'termin_vorschlagen', uebersetzung: 'uebersetzung_vorschlagen', trennstelle: 'trennstelle_vorschlagen' };
 /** wahl = gespeicherte Haken (dauerhaft), sitzung = für diese Sitzung erlaubt. */
 export const selbstAn = (name, wahl, sitzung) => (sitzung && sitzung.has && sitzung.has(name)) || (wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name));
 export const WERKZEUG_LISTE = [
@@ -85,6 +93,10 @@ export const WERKZEUG_LISTE = [
   { name: 'feld_anlegen_vorschlagen', gruppe: 'vorschlagen', titel: 'Neues Formularfeld neben einer Beschriftung', abWerk: true },
   { name: 'angaben_lesen', gruppe: 'lesen', titel: 'Welche meiner Angaben da sind (nur Namen, nie Werte)', abWerk: true },
   { name: 'angaben_ausfuellen', gruppe: 'vorschlagen', titel: 'Mit meinen Angaben ausfüllen (Werte setzt die App ein)', abWerk: true },
+  { name: 'markieren_vorschlagen', gruppe: 'vorschlagen', titel: 'Textstellen markieren', abWerk: true },
+  { name: 'seiten_ordnen_vorschlagen', gruppe: 'vorschlagen', titel: 'Seiten drehen und ordnen', abWerk: true },
+  { name: 'seiten_loeschen_vorschlagen', gruppe: 'vorschlagen', titel: 'Seiten löschen (nie das ganze Dokument)', abWerk: true },
+  { name: 'zusammenfuehren_vorschlagen', gruppe: 'vorschlagen', titel: 'Dokumente zusammenführen (Originale bleiben)', abWerk: true },
   { name: 'bild_pruefen', gruppe: 'lesen', titel: 'Scanner-Bild messen (bleibt auf dem Gerät)', abWerk: true },
   { name: 'bild_verbessern_vorschlagen', gruppe: 'vorschlagen', titel: 'Scanner-Bild für die Texterkennung verbessern', abWerk: true },
 ];
@@ -113,7 +125,10 @@ export function eingabePruefen(name, roh) {
     else if (p.type === 'array') {
       if (!Array.isArray(v) || v.length > p.maxItems) return { ok: false };
       const l = [];
-      for (const x of v) { const r = eingabePruefen.objekt(p.items, x); if (!r) return { ok: false }; l.push(r); }
+      for (const x of v) {
+        if (p.items.type === 'integer') { if (!Number.isInteger(x) || x < p.items.minimum || x > p.items.maximum) return { ok: false }; l.push(x); continue; }
+        if (p.items.type === 'string') { if (typeof x !== 'string' || (p.items.maxLength && x.length > p.items.maxLength)) return { ok: false }; l.push(x.trim()); continue; }
+        const r = eingabePruefen.objekt(p.items, x); if (!r) return { ok: false }; l.push(r); }
       wert[k] = l;
     }
     else if (p.type === 'integer') { if (!Number.isInteger(v) || v < p.minimum || v > p.maximum) return { ok: false }; wert[k] = v; }
@@ -121,6 +136,7 @@ export function eingabePruefen(name, roh) {
     else return { ok: false };
   }
   if ('kennung' in wert && wert.kennung && !DOK_KENNUNG.test(wert.kennung)) return { ok: false };
+  if ('kennungen' in wert && wert.kennungen.some((k) => !DOK_KENNUNG.test(k))) return { ok: false };
   if (name === 'dokument_lesen' && !wert.kennung) return { ok: false };
   for (const k of ['datum']) if (k in wert && wert[k] && !ISO_TAG.test(wert[k])) return { ok: false };
   return { ok: true, wert };
@@ -133,7 +149,7 @@ eingabePruefen.objekt = (sch, e) => {
   for (const k of sch.required) if (!(k in e)) return null;
   const w = {};
   for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k];
-    if (p.type === 'integer') { if (!Number.isInteger(v) || v < p.minimum || v > p.maximum) return null; w[k] = v; continue; }
+    if (p.type === 'integer') { if (!Number.isInteger(v) || (p.enum ? !p.enum.includes(v) : v < p.minimum || v > p.maximum)) return null; w[k] = v; continue; }
     if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength) || (p.enum && !p.enum.includes(v))) return null; w[k] = v.trim(); }
   return w;
 };
@@ -145,6 +161,10 @@ export const VORSCHLAG_BAU = {
   textfeld_vorschlagen: (e, klar, nr) => ({ nr, art: 'textfeld', text: klar(e.text), kennung: e.kennung || '', seite: e.seite || 0, kurz: `Textfeld: ${kurzText(e.text)}` }),
   pdf_entwerfen: (e, klar, nr) => ({ nr, art: 'pdf', titel: klar(e.titel), text: klar(e.text), kurz: `Neues PDF: ${kurzText(e.titel)}` }),
   felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert), ...(w.typ ? { typ: w.typ } : {}) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
+  markieren_vorschlagen: (e, klar, nr) => ({ nr, art: 'markieren', seite: e.seite, text: klar(e.text), farbe: e.farbe || 'Gelb', unter: e.unterstreichen === true, kurz: `Markieren S. ${e.seite}` }),
+  seiten_ordnen_vorschlagen: (e, klar, nr) => ({ nr, art: 'seiten', reihenfolge: e.reihenfolge || null, drehen: (e.drehen || []).map((d) => ({ seite: d.seite, grad: d.grad })), kurz: 'Seiten ordnen/drehen' }),
+  seiten_loeschen_vorschlagen: (e, klar, nr) => ({ nr, art: 'seiten_weg', seiten: [...new Set(e.seiten)].sort((a, b) => a - b), grund: e.grund ? klar(e.grund) : '', kurz: `Seiten löschen: ${e.seiten.join(', ')}` }),
+  zusammenfuehren_vorschlagen: (e, klar, nr) => ({ nr, art: 'zusammen', kennungen: e.kennungen, kurz: `Zusammenführen ${e.kennungen.join(', ')}` }),
   angaben_ausfuellen: (e, klar, nr) => ({ nr, art: 'angaben', zuordnung: (e.zuordnung || []).map((z) => ({ feld: z.feld, angabe: z.angabe, ...(z.typ ? { typ: z.typ } : {}) })), neu: (e.neu || []).map((z) => ({ seite: z.seite, beiText: klar(z.bei_text), angabe: z.angabe, ...(z.typ ? { typ: z.typ } : {}) })), kurz: `Angaben: ${(e.zuordnung || []).length} Felder, ${(e.neu || []).length} neu` }),
   feld_anlegen_vorschlagen: (e, klar, nr) => ({ nr, art: 'feld_neu', seite: e.seite, beiText: klar(e.bei_text), typ: e.typ, wert: e.wert ? klar(e.wert) : '', name: e.name ? klar(e.name) : '', kurz: `Neues Feld (${e.typ}) S. ${e.seite}` }),
   bild_verbessern_vorschlagen: (e, klar, nr) => ({ nr, art: 'bild', einst: Object.fromEntries(['filter', 'hell', 'kontrast', 'schaerfe', 'drehen', 'raender'].filter((k) => k in e).map((k) => [k, e[k]])), grund: e.grund ? klar(e.grund) : '', kurz: 'Bild verbessern' }),
@@ -156,8 +176,8 @@ export const VORSCHLAG_BAU = {
 
 /** Werkzeuge je Ansicht (Klaus 21.12.2026: „nur was dort Sinn hat“). Die Werkzeugliste der Person (Haken) gilt zusätzlich. */
 export const JE_ANSICHT = {
-  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'angaben_lesen', 'angaben_ausfuellen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
-  bib: ['dokument_lesen', 'suchen', 'uebersicht', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'pdf_entwerfen'],
+  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'angaben_lesen', 'angaben_ausfuellen', 'markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
+  bib: ['dokument_lesen', 'suchen', 'uebersicht', 'zusammenfuehren_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'pdf_entwerfen'],
   stapel: ['stapel_lesen', 'trennstelle_vorschlagen'],
   scanner: ['bild_pruefen', 'bild_verbessern_vorschlagen'],
   einst: ['suchen', 'uebersicht', 'dokument_lesen'],

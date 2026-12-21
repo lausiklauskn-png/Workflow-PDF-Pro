@@ -138,8 +138,8 @@ den Lesekern „Seiten putzen“ `WFPSeitePutzen`, jetzige Einstellungen) und gi
 Filter/Helligkeit/Kontrast/Schärfe/Drehen/Ränder vor; die App setzt sie über den Zustand und das Zeichnen des Kern-Scanners
 (`WFP.Scanner`, dieselben Felder wie seine Knöpfe), lokal. Verwerfen und Rückgängig stellen den alten Stand her.
 
-**Nicht gebaut (nichts nachbauen):** Seiten drehen/ordnen eines gespeicherten Dokuments gibt es im Kern nicht (nur Zuschneiden als
-zweites Dokument); „Zusammenführen“ der Bibliothek (Ausgabe „Zu einem PDF zusammenfügen“) ist noch nicht angeschlossen.
+**Seiten und Zusammenführen** laufen über die Dokumentansicht aus #117 (`WPPDokument`), nichts nachgebaut. „Dokument ersetzen“ gibt es
+nicht als Werkzeug (benannt).
 
 | Werkzeug | Karte | Beim „Übernehmen“ (Weg der App) | Rückgängig |
 |---|---|---|---|
@@ -152,7 +152,10 @@ zweites Dokument); „Zusammenführen“ der Bibliothek (Ausgabe „Zu einem PDF
 | `termin_vorschlagen` | Frist am Dokument | `d.termine` wie „Stapel prüfen“ (kein Kalender in WPP) | Frist weg |
 | `uebersetzung_vorschlagen` | ganzes Dokument übersetzen | öffnet den Übersetzen-Dialog des Kerns (dort bestätigt die Person noch einmal); kurze Übersetzungen kommen als Antworttext | – |
 | `stapel_lesen` + `trennstelle_vorschlagen` | „Vor Seite n trennen“ / „zum vorigen Brief“ | in „Stapel prüfen“ derselbe Tipp in den Spalt wie von Hand (durchgezogen = sicher); „Ablegen erst, wenn alle bestätigt“ bleibt | Spalt zurück (nicht bei einem vorher nur vorgeschlagenen Schnitt) |
-| Markieren | – | **noch nicht**: kommt über `pro-markieren.js` aus B2, sobald #117 auf main ist | – |
+| `markieren_vorschlagen` | Textstelle farbig markieren oder unterstreichen (ab Werk **selbst**) | über den Markier-Baustein der Dokumentansicht (`WPPDokument.marker.markieren`, echte /Highlight- bzw. /Underline-Anmerkung); die Stelle wird in den Wörtern der Seite gesucht | Markierung weg (`radieren`) |
+| `seiten_ordnen_vorschlagen` | Reihenfolge (alle Seiten) und/oder drehen (ab Werk **fragend**) | `WPPDokument.seitenAnwenden` (#117): Originalseiten, Felder und Seitentext ziehen mit; Vorschau: je Seite EIN Rahmen „→ Stelle 2 · ↻ 90°“ | ganzer Stand von vorher (Datei, Seitentext, Seiten, Felder) |
+| `seiten_loeschen_vorschlagen` | einzelne Seiten entfernen (ab Werk **fragend**), nie alle; ganze Dokumente löscht der Copilot nie | wie oben; Vorschau rot „✕ wird entfernt“ | ganzer Stand von vorher |
+| `zusammenfuehren_vorschlagen` | Dokumente D1, D2 … zusammenführen (fragend; Dokument- und Bibliotheksansicht) | `WPPDokument.zusammenMit`: in den Zusammenführen-Container; das neue PDF entsteht dort mit „Als neues PDF“, die Originale bleiben | – |
 
 Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
 Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen; im Scanner „Bild für die Texterkennung verbessern“; im Formular „Datumsfelder zu Datum-Feldern“.

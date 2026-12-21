@@ -340,6 +340,40 @@ async function platzNeben(d, seite, text) {
   return { x, y: Math.max(0, (+it[2] || 0) - 0.3), w: Math.max(8, Math.min(32, 98 - x)), h };
 }
 
+/** Wörter einer Seite mit Rahmen in % (gespeicherte Textstücke des Kerns, sonst Textschicht der offenen PDF) – wie stueckeVon der
+ *  Dokumentansicht (#117), die Wörter teilt der Markier-Baustein (WFPMarkieren.woerter). */
+async function seitenWoerter(d, seite) {
+  let r = null; try { r = await DB().get('texte', d.id); } catch { r = null; }
+  let st = r && r.seiten && r.seiten[seite - 1] && r.seiten[seite - 1].length ? r.seiten[seite - 1] : null;
+  const S = W() && W().S;
+  if (!st && S && S.pdf && S.doc && S.doc.id === d.id) {
+    try { const pg = await S.pdf.getPage(seite), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), r2 = (v) => Math.round(v * 100) / 100;
+      st = tc.items.filter((t) => t.str && t.str.trim()).map((t) => { const tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
+        return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)]; }); } catch { st = null; }
+  }
+  return st && window.WFPMarkieren ? window.WFPMarkieren.woerter(st) : [];
+}
+/** Textstelle → Rahmen der Wörter (Folge von Wörtern, Groß/Klein und Satzzeichen am Rand egal). */
+async function stelleFinden(d, seite, text) {
+  const norm = (w) => String(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const ziel = String(text).split(/\s+/).map(norm).filter(Boolean); if (!ziel.length) return null;
+  const ws = await seitenWoerter(d, seite);
+  for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text }));
+  return null;
+}
+/** Stand eines Dokuments vor einer Seiten-Änderung: Datei, Seitentext, Seiten und Felder – für „Rückgängig“. */
+async function dokStand(d) {
+  const S = W().S; let rec = null; try { rec = await DB().get('texte', d.id); } catch { rec = null; }
+  return { id: d.id, bytes: S.bytes ? S.bytes.slice(0) : await DB().getFile(d.id), rec: rec ? JSON.parse(JSON.stringify(rec)) : null, pages: JSON.parse(JSON.stringify(d.pages || [])), fields: JSON.parse(JSON.stringify(d.fields || [])), thumb: d.thumb };
+}
+async function dokStandZurueck(st) {
+  const w = W(), d = w.S.docs.find((x) => x.id === st.id); if (!d) throw new Error('Das Dokument gibt es nicht mehr.');
+  await window.WPPDateiMitText(DB(), st.id, st.bytes, st.rec);
+  if (w.suche && w.suche.TEXTE) w.suche.TEXTE.delete(st.id);
+  Object.assign(d, { pages: st.pages, fields: st.fields, thumb: st.thumb, updatedAt: new Date().toISOString() }); await DB().put('docs', d);
+  if (w.S.doc && w.S.doc.id === st.id) { const push = history.pushState; if (location.hash === '#dok') history.pushState = (a, b, c) => history.replaceState(a, b, c); try { await w.oeffneDok(st.id); } finally { history.pushState = push; } }
+}
+
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
@@ -422,6 +456,17 @@ function gespraech() {
     else if (v.art === 'termin' || v.art === 'uebersetzung') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; }
     else if (v.art === 'feld_neu') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
       if (!(await platzNeben(d, v.seite, v.beiText))) return { ok: false, grund: 'Diese Beschriftung steht nicht im Text der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'markieren') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.marker) return { ok: false, grund: 'Markieren ist in dieser Ansicht nicht bereit.' };
+      const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
+      if (!(await stelleFinden(d, v.seite, v.text))) return { ok: false, grund: 'Diese Textstelle steht so nicht auf der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'seiten' || v.art === 'seiten_weg') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.seitenAnwenden) return { ok: false, grund: 'Seiten lassen sich in dieser Ansicht nicht ändern.' };
+      const n = (d.pages && d.pages.length) || 1;
+      if (v.art === 'seiten') { if (!v.reihenfolge && !v.drehen.length) return { ok: false, grund: 'Es ist nichts angegeben.' };
+        if (v.reihenfolge && (v.reihenfolge.length !== n || new Set(v.reihenfolge).size !== n || v.reihenfolge.some((q) => q < 1 || q > n))) return { ok: false, grund: `Die Reihenfolge muss jede der ${n} Seiten genau einmal nennen (zum Löschen: seiten_loeschen_vorschlagen).` };
+        if (v.drehen.some((x) => x.seite > n)) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; }
+      else { if (!v.seiten.length || v.seiten.some((q) => q > n)) return { ok: false, grund: `Das Dokument hat ${n} Seiten.` }; if (v.seiten.length >= n) return { ok: false, grund: 'Mindestens eine Seite muss bleiben. Ganze Dokumente löscht der Copilot nicht.' }; } }
+    else if (v.art === 'zusammen') { if (!window.WPPDokument || !window.WPPDokument.zusammenMit) return { ok: false, grund: 'Zusammenführen ist hier nicht bereit.' };
+      if (v.kennungen.length < 2) return { ok: false, grund: 'Zum Zusammenführen braucht es mindestens zwei Dokumente.' }; for (const k of v.kennungen) if (!dokVon(k)) return { ok: false, grund: `Das Dokument ${k} kennt die App nicht.` }; }
     else if (v.art === 'angaben') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!person) return { ok: false, grund: 'Es sind noch keine Angaben gespeichert.' };
       if (!v.zuordnung.length && !v.neu.length) return { ok: false, grund: 'Es ist nichts angegeben.' };
       const da = new Set(ANG().platzhalter(person).map((a) => a.schluessel));
@@ -446,6 +491,19 @@ function gespraech() {
     else if (v.art === 'felder') { const dd = offenesDok(), typen = [...new Set(v.werte.map((w) => w.typ).filter(Boolean))];
       k.zeile = typen.length === 1 && v.werte.every((w) => w.typ) ? `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} → ${TYP_NAME[typen[0]] || typen[0]}` : `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} ausfüllen`;
       k.vorschau = { docId: dd.id, rechtecke: v.werte.map((w) => { const f = dd.fields[+w.feld.slice(1) - 1]; return { seite: f.page || 0, x: f.x, y: f.y, w: f.w, h: f.h, text: w.wert, typ: w.typ || f.type, typAlt: w.typ && w.typ !== f.type ? f.type : '' }; }) }; }
+    else if (v.art === 'markieren') { const dd = offenesDok(); v.rahmen = await stelleFinden(dd, v.seite, v.text) || [];
+      k.zeile = `Markieren (${v.unter ? 'unterstrichen' : v.farbe}) auf S. ${v.seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`;
+      k.vorschau = { docId: dd.id, rechtecke: v.rahmen.map((x) => ({ seite: v.seite - 1, x: x.x, y: x.y, w: x.w, h: x.h, text: '', typ: 'mark' })) }; }
+    else if (v.art === 'seiten') { const dd = offenesDok(), n = dd.pages.length, je = new Map(), dazu = (q, t) => je.set(q, [...(je.get(q) || []), t]);
+      if (v.reihenfolge) v.reihenfolge.forEach((q, i) => { if (q !== i + 1) dazu(q, `→ Stelle ${i + 1}`); });
+      v.drehen.forEach((x) => dazu(x.seite, `↻ ${x.grad}°`));
+      const re = [...je].map(([q, t]) => ({ seite: q - 1, x: 0, y: 0, w: 100, h: 100, text: t.join(' · '), typ: 'seite' }));   // je Seite EIN Rahmen
+      k.zeile = [v.reihenfolge && v.reihenfolge.some((q, i) => q !== i + 1) ? `Reihenfolge ${v.reihenfolge.join(', ')}` : '', v.drehen.length ? `drehen: ${v.drehen.map((x) => `S. ${x.seite} ${x.grad}°`).join(', ')}` : ''].filter(Boolean).join(' · ') + ` (${n} Seiten)`;
+      k.vorschau = { docId: dd.id, rechtecke: re }; }
+    else if (v.art === 'seiten_weg') { const dd = offenesDok();
+      k.zeile = `${v.seiten.length === 1 ? 'Seite' : 'Seiten'} ${v.seiten.join(', ')} entfernen${v.grund ? ` (${v.grund})` : ''}`;
+      k.vorschau = { docId: dd.id, rechtecke: v.seiten.map((q) => ({ seite: q - 1, x: 0, y: 0, w: 100, h: 100, text: '✕ wird entfernt', typ: 'weg' })) }; }
+    else if (v.art === 'zusammen') k.zeile = `Zusammenführen: ${v.kennungen.map((x) => (dokVon(x) || {}).name || x).join(' + ')} (Originale bleiben)`;
     else if (v.art === 'angaben') { const dd = offenesDok(), nameP = ANG().personName(person);
       for (const z of v.neu) z.rahmen = await platzNeben(dd, z.seite, z.beiText);
       const typVon = (z, alt) => z.typ || (angabeDatum(z.angabe) ? 'datum' : alt);
@@ -493,6 +551,22 @@ function gespraech() {
         for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; if (w.typ) f.type = w.typ; f.geprueft = true; }
         await dokSpeichern(d);
         e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+      } else if (v.art === 'markieren') {
+        // Über den Markier-Baustein der Dokumentansicht (#117): echte /Highlight- bzw. /Underline-Anmerkung, gespeichert wie von Hand.
+        const m = window.WPPDokument.marker, id = await m.markieren(v.seite - 1, v.rahmen, v.unter ? 'Underline' : 'Highlight', v.farbe);
+        if (!id) throw new Error('Die Markierung ließ sich nicht setzen.');
+        e.zurueck = async () => { await window.WPPDokument.marker.radieren(id); };
+      } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
+        // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
+        const d = offenesDok(), n = d.pages.length, stand = await dokStand(d);
+        let plan;
+        if (v.art === 'seiten') { const dreh = new Map(v.drehen.map((x) => [x.seite, x.grad])); plan = (v.reihenfolge || [...Array(n).keys()].map((i) => i + 1)).map((q) => ({ quelle: q - 1, dreh: dreh.get(q) || 0 })); }
+        else { const weg = new Set(v.seiten); plan = [...Array(n).keys()].filter((i) => !weg.has(i + 1)).map((i) => ({ quelle: i, dreh: 0 })); }
+        await window.WPPDokument.seitenAnwenden(plan);
+        e.zurueck = async () => { await dokStandZurueck(stand); };
+      } else if (v.art === 'zusammen') {
+        // In den Zusammenführen-Container (#117); das neue PDF entsteht dort mit „Als neues PDF“, die Originale bleiben.
+        await window.WPPDokument.zusammenMit(v.kennungen.map((x) => zurueckKenn.get(x)));
       } else if (v.art === 'angaben') {
         // Erst hier, auf dem Gerät, kommen die echten Werte ins Dokument. Datumsangaben werden Datumsfelder.
         const d = offenesDok(), alt = (d.fields || []).map((f) => ({ id: f.id, value: f.value, type: f.type })), neuIds = [];
