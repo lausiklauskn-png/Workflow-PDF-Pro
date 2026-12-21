@@ -11,6 +11,10 @@ const cases=[
  ['request success mistaken for transaction commit','pro-transfer-store.js',receiptLine,receiptLine.replace(';};',';resolve(result);};'),1,'receipt request success followed by transaction abort is never acknowledged'],
  ['stored PDF never verified','native-durable-import.js','await store.hash(await db.getFile(doc.id))!==receipt.pdfHash','false',2,'fresh persisted PDF mismatch keeps the source and retries without a duplicate'],
  ['restart reimports completed input','native-durable-import.js',"if(receipt?.stand==='gespeichert')return {id:receipt.docId,repeated:true};","if(receipt?.stand==='gespeichert')await db.del('docs',receipt.docId);",1,'cold page restart after ack failure retains receipt and subsequent user edits'],
+ // Neue Bibliothek (21.12.2026): kein Kasten mehr, automatisch einlesen; „Rückgängig“ entfernt die eben eingelesenen Dokumente.
+ ['alter Stand: wartet auf „Einlesen“ statt automatisch','native-incoming.js','      if (await einlesen(batch)) requested = true;','      return;',1,'imports automatically once the library is ready; complete chunks preserve bytes and manual check status'],
+ ['„Rückgängig“ entfernt nichts','native-incoming.js',"for (const id of ids) { await DB.del('docs', id);","for (const id of []) { await DB.del('docs', id);",1,'undo removes the just imported documents; the intake copy stays in the history'],
+ ['Fehler ohne „Erneut versuchen“','native-incoming.js',"      zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), true, 'alert');","      zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), false, 'alert');",1,'later read failure submits nothing, keeps batch and can retry'],
  ['backup drops accepted receipts','native-sicherung.js','if(restored.proQuittungen)await store.restoreIn(restored.proQuittungen,ctx);',';',1,'native backup restores receipts only after complete authentication and does not duplicate an open intake']
 ];
 const temp=await mkdtemp(join(tmpdir(),'wfp-incoming-counter-'));let missed=0;
