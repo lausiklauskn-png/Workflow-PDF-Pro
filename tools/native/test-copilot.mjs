@@ -664,8 +664,9 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
   const rechteck = (page) => page.evaluate(() => { const r = document.querySelector('#cp-stern').getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; });
   /** Sichtbare Knöpfe in offenen Dialogen/Blättern, die ✦ überdeckt. */
   const ueberdeckt = (page) => page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect();
-    return [...document.querySelectorAll('button, a[href], input, select')].filter(e => !e.closest('#cp, #cp-stern') && e.closest('dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog'))
-      .filter(e => { const r = e.getBoundingClientRect(), st = getComputedStyle(e); return r.width && r.height && st.visibility !== 'hidden' && st.display !== 'none' && r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right; })
+    const sicht = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; } return true; };
+    return [...document.querySelectorAll('button, a[href], input, select')].filter(e => !e.closest('#cp, #cp-stern') && e.closest('dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #nativeIncoming, #wppStapelLeiste, #toast'))
+      .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && sicht(e) && r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right; })
       .map(e => (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30)); });
   const ruhig = (page) => page.waitForTimeout(350);
   for (const [w, h] of [[360, 740], [1280, 800]]) {
@@ -684,6 +685,26 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
     await page.keyboard.press('Escape'); await ruhig(page); await page.keyboard.press('Escape'); await ruhig(page);
     await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); document.querySelectorAll('#modals .dlg').forEach(d => d.closest('.dlg-grund')?.remove()); }); await ruhig(page);
     assert.deepEqual(await rechteck(page), ab, `${w} px: ✦ danach wieder an seinem Platz`);
+    // Leisten am unteren Rand: Eingang-Zeile (Aufbau wie native-incoming.js), Stapel-Leiste (native-stapel.mjs), Toast des Kerns
+    await page.evaluate(() => { const p = document.createElement('div'); p.id = 'nativeIncoming'; p.className = 'wpp-eingang-zeile'; p.setAttribute('role', 'alert');
+      p.innerHTML = '<p>Eine geteilte Datei ist nicht vollständig angekommen.</p><button type="button" class="knopf klein" data-retry>Erneut</button><button type="button" class="wpp-eingang-zu" data-zu aria-label="Schließen">×</button>'; document.body.append(p); });
+    await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt die Eingang-Zeile nicht`);
+    await page.locator('#nativeIncoming [data-zu]').click({ trial: true, timeout: 2000 });
+    await page.evaluate(() => document.getElementById('nativeIncoming').remove()); await ruhig(page);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: nach der Eingang-Zeile zurück`);
+    await page.evaluate(() => { const l = document.createElement('div'); l.id = 'wppStapelLeiste'; l.className = 'wpp-stapel-leiste'; l.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff';
+      l.innerHTML = '<button type="button" class="knopf">Abbrechen</button><span>Seite 37 von 120, Datei 4 von 31</span>'; document.body.append(l); });
+    await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt die Stapel-Leiste nicht`);
+    assert.ok(await page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect(), l = document.getElementById('wppStapelLeiste').getBoundingClientRect(); return k.bottom <= l.top - 7; }), `${w} px: ✦ ganz über der Stapel-Leiste (auch über ihrem Text)`);
+    await page.evaluate(() => document.getElementById('wppStapelLeiste').remove()); await ruhig(page);
+    // Toast: steht immer im Dokument; nur sichtbar ausweichen
+    assert.deepEqual(await rechteck(page), ab, `${w} px: unsichtbarer Toast verschiebt ✦ nicht`);
+    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt den Toast nicht`);
+    await page.evaluate(() => document.getElementById('toast').classList.remove('an')); await page.waitForTimeout(700);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: nach dem Toast zurück`);
     assert.deepEqual(fehler, []);
     await page.close();
   }
