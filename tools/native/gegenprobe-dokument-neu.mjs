@@ -89,5 +89,16 @@ if (!nur || 'Bündel ohne Dokumentansicht'.includes(nur)) {
   await rm(tmp, { recursive: true, force: true });
   if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Bündel ohne Dokumentansicht'); } else { gefangen++; console.log('gefangen: Bündel ohne Dokumentansicht → ' + r.rot.join(' | ')); }
 }
+// Demo trennt den Container nicht (Schlüssel aus der Liste der Demo genommen)
+if (!nur || 'Demo trennt den Container nicht'.includes(nur)) {
+  const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');
+  await cp(join(root, 'www'), www, { recursive: true });
+  const datei = join(www, 'native', 'native-demo.js'), alt = await readFile(datei, 'utf8'), neu = alt.replace("'wpp_zusammen_v1'", "'wpp_kein_schluessel'");
+  if (neu === alt) throw new Error('Gegenprobe: Anker wpp_zusammen_v1 in native-demo.js fehlt');
+  await writeFile(datei, neu);
+  const r = lauf({ NUR_TEIL: 'Q', WWW: www });
+  await rm(tmp, { recursive: true, force: true });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Demo trennt den Container nicht'); } else { gefangen++; console.log('gefangen: Demo trennt den Container nicht → ' + r.rot.join(' | ')); }
+}
 console.log(gefangen + ' gefangen · ' + durch + ' durchgerutscht');
 process.exit(durch ? 1 : 0);
