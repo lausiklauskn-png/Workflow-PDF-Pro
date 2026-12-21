@@ -56,6 +56,8 @@
     aendern: ['Ändern', 'Change', 'Изменить', 'تغيير'],
     woArbeiten: ['Wo arbeitest du?', 'Where do you work?', 'Где вы работаете?', 'أين تعمل؟'],
     aendernName: ['Tresor & Ablage ändern', 'Change vault & storage', 'Изменить сейф и хранилище', 'تغيير الخزنة والتخزين'],
+    dateiWaehlen: ['Datei wählen …', 'Choose file …', 'Выбрать файл …', 'اختيار ملف …'],
+    keineDatei: ['keine Datei gewählt', 'no file chosen', 'файл не выбран', 'لم يُختر ملف'],
     kiInfo: ['Erklärung zur KI-Felderkennung', 'About AI field detection', 'Об ИИ-распознавании полей', 'عن كشف الحقول'],
   };
   const t = (k, w = {}) => String(T[k]?.[idx()] ?? T[k]?.[0] ?? k).replace(/\{(\w+)\}/g, (_, n) => w[n] ?? '');
@@ -371,11 +373,14 @@
     zurueck.type = zu.type = 'button'; zurueck.append(strich('M15 6l-6 6 6 6')); zu.append(strich('M6 6l12 12M18 6L6 18'));
     zurueck.title = t('zurueck'); zurueck.setAttribute('aria-label', t('zurueck')); zu.title = t('zu'); zu.setAttribute('aria-label', t('zu'));
     const schliessen = () => {
+      // Hat das Fenster einen eigenen Schließen-Knopf (Tresor & Ablage: data-vault="close"), tut × genau dasselbe; der Knopf selbst ist verborgen
+      const eigen = d.querySelector('[data-vault="close"]'); if (eigen) { eigen.click(); return; }
       if (kern) { grund?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   // wie ein Tipp neben den Dialog (zu() des Kerns)
       const ev = new Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if (!ev.defaultPrevented && d.open) d.close();   // wie Esc
     };
     zurueck.addEventListener('click', schliessen); zu.addEventListener('click', schliessen);
     const altKopf = h2?.parentElement?.matches('.pro-kasten-kopf') ? h2.parentElement : null;
+    dateiKnopf(d);
     kopf.append(zurueck, platz, zu); d.prepend(kopf); if (h2) platz.append(h2); if (h2Info) kopf.insertBefore(h2Info, zu);
     if (altKopf && !altKopf.children.length) altKopf.hidden = true;
     // Lange Erklärsätze direkt im Dialog hinter ⓘ (Zustände, Meldungen mit Kennung oder role=status bleiben)
@@ -384,6 +389,17 @@
     if (P?.info && saetze.length) {
       const box = document.createElement('div'); saetze.forEach(x => box.append(x));
       const i = P.info('wpp-ub-' + name, box); i.inhalt.dataset.wppUbInfo = ''; kopf.insertBefore(i.knopf, zu); kopf.after(i.inhalt);
+    }
+  }
+  /* Dateiwahl wie die App, nicht wie der Browser („Choose File / No file chosen“): 28-px-Knopf „Datei wählen …“ + Name daneben.
+     Das Feld des Kerns bleibt (verborgen) und wird angetippt; Kennung, accept und Auswertung bleiben unverändert. */
+  function dateiKnopf(d) {
+    for (const i of d.querySelectorAll('input[type=file]:not([data-wpp-datei])')) {
+      i.dataset.wppDatei = ''; i.classList.add('wpp-ub-datei-feld'); i.tabIndex = -1;
+      const z = el('span', 'wpp-ub-datei'), b = el('button', 'knopf wpp-ub-datei-knopf', t('dateiWaehlen')), n = el('span', 'wpp-ub-datei-name', t('keineDatei'));
+      b.type = 'button'; b.addEventListener('click', () => i.click());
+      const name = () => { const f = i.files?.[0]; n.textContent = f ? f.name : t('keineDatei'); n.title = f ? f.name : ''; };
+      i.addEventListener('change', name); z.append(b, n); i.after(z);
     }
   }
   function unterblaetter() {

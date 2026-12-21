@@ -304,6 +304,15 @@ test('Einstellungen neu', async t => {
       await unterblatt(page, '#modals .dlg', breite, 'Bibliothek sichern');
       if (breite === 360) await foto(page, 'einstellungen-unterblatt-sichern-360x740');
       assert.equal(await page.evaluate(() => !!document.querySelector('#modals .dlg [data-wpp-ub-info]')), true, 'Einleitung hinter ⓘ');
+      // Dateiwahl wie die App: Knopf „Datei wählen …“ + Name, kein Browser-Feld („Choose File“)
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('#modals .dlg input[type=file]')].some(i => i.getBoundingClientRect().width > 2)), false, 'kein sichtbares Dateifeld');
+      assert.equal((await page.textContent('#modals .dlg .wpp-ub-datei-knopf')).trim(), 'Datei wählen …');
+      const hk = await page.evaluate(() => document.querySelector('#modals .dlg .wpp-ub-datei-knopf').getBoundingClientRect().height); assert.ok(hk >= 26.5 && hk <= 29.5, 'Knopf 28 px: ' + hk);
+      assert.equal((await page.textContent('#modals .dlg .wpp-ub-datei-name')).trim(), 'keine Datei gewählt');
+      await page.setInputFiles('#siDatei', { name: 'Erfundene-Sicherung.wfps', mimeType: 'application/octet-stream', buffer: Buffer.from('erfunden') });
+      assert.equal((await page.textContent('#modals .dlg .wpp-ub-datei-name')).trim(), 'Erfundene-Sicherung.wfps');
+      const [wahl] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#modals .dlg .wpp-ub-datei-knopf')]);
+      assert.ok(wahl, 'der Knopf öffnet die Dateiwahl');
       await page.click('#modals .dlg .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('#modals .dlg'));
       // Sprache der App
       await einstAuf(page); await abschnitt(page, 'sprache'); await page.click('#stSprache');
@@ -320,7 +329,8 @@ test('Einstellungen neu', async t => {
       await page.click('dialog.native-vault-dialog[open] [data-wo-liegt-was]');
       await unterblatt(page, '#nativeWoLiegtWas', breite, 'Wo liegt was?');
       await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await page.waitForFunction(() => !document.getElementById('nativeWoLiegtWas'));
-      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog[open]'));
+      assert.equal(await page.evaluate(() => { const b = document.querySelector('dialog.native-vault-dialog[open] [data-vault="close"]'); return !!b && b.getBoundingClientRect().width === 0; }), true, '„Schließen“ verborgen, × reicht');
+      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 5000 });   // × tut, was „Schließen“ tat (zu und weg)
       assert.deepEqual(fehler, []); await page.close();
     }
   });

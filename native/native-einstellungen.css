@@ -173,3 +173,9 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
   dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .wpp-ub-zurueck { display: inline-flex; }
 }
+/* Dateiwahl: Knopf „Datei wählen …“ + Name, das Feld des Browsers verborgen; „Schließen“ in Tresor & Ablage entfällt (× oben) */
+.wpp-ub .wpp-ub-datei-feld { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wpp-ub-datei { display: flex; align-items: center; gap: .5rem; min-width: 0; margin: .125rem 0; }
+.wpp-ub-datei-name { flex: 1 1 auto; min-width: 0; font-size: .8125rem; color: var(--es-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }
+
