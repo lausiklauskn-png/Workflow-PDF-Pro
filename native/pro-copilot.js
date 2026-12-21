@@ -42,6 +42,9 @@
     ja: ['Ja', 'Yes', 'Да', 'نعم'], nein: ['Nein', 'No', 'Нет', 'لا'],
     kein_eu: ['kein EU-Anbieter', 'not an EU provider', 'не из ЕС', 'ليس من الاتحاد الأوروبي'],
     seitenbild: ['+ Seite als Bild', '+ Page as image', '+ Страница как изображение', '+ الصفحة كصورة'],
+    weg_name: ['Weg: {0} – tippen zum Umschalten', 'Route: {0} – tap to switch', 'Способ: {0} – нажмите, чтобы переключить', 'الطريقة: {0} – اضغط للتبديل'],
+    maske_an: ['Maske an: Namen und Nummern werden verdeckt – tippen für offen', 'Mask on: names and numbers are hidden – tap for open', 'Маска вкл.: имена и номера скрыты – нажмите, чтобы открыть', 'القناع مفعّل: الأسماء والأرقام مخفية – اضغط للكشف'],
+    maske_aus: ['Maske aus: Klartext geht hinaus – tippen zum Verdecken', 'Mask off: plain text goes out – tap to hide', 'Маска выкл.: уходит открытый текст – нажмите, чтобы скрыть', 'القناع متوقف: يُرسل النص كما هو – اضغط للإخفاء'],
     mik_zeile: ['Mikrofon: {0}', 'Microphone: {0}', 'Микрофон: {0}', 'الميكروفون: {0}'], sr_google: ['Google', 'Google', 'Google', 'Google'], sr_android: ['Android', 'Android', 'Android', 'Android'],
     sr_geraet: ['Auf dem Gerät', 'On the device', 'На устройстве', 'على الجهاز'],
     mik: ['Sprechen', 'Speak', 'Говорить', 'تحدث'], vorlesen: ['Vorlesen', 'Read aloud', 'Прочитать вслух', 'قراءة بصوت عالٍ'], vorlesen_stopp: ['Vorlesen anhalten', 'Stop reading', 'Остановить чтение', 'إيقاف القراءة'],
@@ -122,6 +125,8 @@
     auge: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>', halt: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
     neu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    schild: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4 3 7.5 7 9 4-1.5 7-5 7-9V6z"/></svg>',
+    kopie: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
     mik: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     laut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
     stopp: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>', klammer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/></svg>',
@@ -170,13 +175,18 @@
   const rechnetText = () => Z.rechnet ? T('rechnet', T(VERB[Z.rechnet.schritt] || 'v_frage'), Math.max(0, Math.round((Date.now() - Z.rechnet.seit) / 1000))) : '';
   const letzteAntwort = () => { for (let i = Z.n.length - 1; i >= 0; i--) { const m = Z.n[i]; if (m.art === 'antwort' && (m.text || m.meldung)) return m.text || m.meldung; } return ''; };
 
+  /* Kompakte Karte (Klaus 21.12.2026): Titelzeile, darunter der Inhalt, „Dokument/Seite/Ordner“ nur als kleine Unterzeile, Knöpfe 28 px in einer Zeile. */
+  const META = ['Dokument', 'Seite', 'Ordner', 'Sprache'], HAUPT = ['Text', 'Worum', 'Grund'];
   function karteHtml(nr) {
     const k = G && G.karte(nr); if (!k) return '';
     let kn;
     if (k.stand === 'erledigt') kn = `<span class="cp-erl">${esc(T('erledigt'))}</span>${k.rueck ? `<button class="cp-k hell" data-c="zurueck" data-nr="${esc(nr)}">${esc(T('rueckgaengig'))}</button>` : ''}${k.neuId ? `<button class="cp-k hell" data-c="neu-oeffnen" data-id="${esc(k.neuId)}">${esc(T('oeffnen'))}</button>` : ''}`;
     else if (k.stand === 'verworfen') kn = `<span class="cp-spur">${esc(T('verworfen'))}</span>`;
     else kn = `<button class="cp-k" data-c="ja" data-nr="${esc(nr)}">${esc(k.knopf === 'Übernehmen' ? T('uebernehmen') : k.knopf)}</button><button class="cp-k hell" data-c="nein" data-nr="${esc(nr)}">${esc(T('verwerfen'))}</button>`;
-    return `<div class="cp-karte" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><h4>${esc(k.kopf)}</h4><dl>${k.zeilen.map(z => `<dt>${esc(z[0])}</dt><dd>${esc(z[1])}</dd>`).join('')}</dl><div class="cp-kn">${kn}</div></div>`;
+    const meta = k.zeilen.filter(z => META.includes(z[0])), haupt = k.zeilen.filter(z => HAUPT.includes(z[0])), rest = k.zeilen.filter(z => !META.includes(z[0]) && !HAUPT.includes(z[0]));
+    return `<div class="cp-karte" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><h4>${esc(k.kopf)}</h4>
+      ${haupt.map(z => `<p class="cp-karte-text">${esc(z[1])}</p>`).join('')}${rest.length ? `<dl>${rest.map(z => `<dt>${esc(z[0])}</dt><dd>${esc(z[1])}</dd>`).join('')}</dl>` : ''}
+      ${meta.length ? `<small class="cp-karte-meta">${meta.map(z => esc(z[0] === 'Seite' ? `${T('u_seite')} ${z[1]}` : z[1])).join(' · ')}</small>` : ''}<div class="cp-kn">${kn}</div></div>`;
   }
   function gespraechHtml() {
     if (!Z.n.length && !Z.rechnet) return `<p class="cp-leer">${esc(T('leer'))}</p>`;
@@ -216,6 +226,7 @@
     const a = anbieter(), e = K.einst.lesen(), st = Z.schluessel || { da: false }, wz = K.werkzeuge.liste();
     return `<div class="cp-tafel" data-tafel="einst"><h5>${esc(T('e_titel'))}</h5>
       <div class="cp-ez"><span>${esc(T('anbieter'))}<small>${esc(a.firma)}${a.eu ? '' : ' · ' + esc(T('kein_eu'))}</small></span><select class="cp-modell" data-cwahl="anbieter" aria-label="${esc(T('anbieter'))}">${K.anbieter.map(x => `<option value="${esc(x.id)}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="cp-ez"><label for="cp-modell">${esc(T('modell'))}</label><select id="cp-modell" class="cp-modell" data-cwahl="modell" aria-label="${esc(T('modell'))}">${a.modelle.map(m => `<option value="${esc(m.id)}" ${m.id === e.modell ? 'selected' : ''}>${esc(m.name)} · ${esc(m.hinweis)}</option>`).join('')}</select></div>
       <div class="cp-ez"><span>${esc(T('schl'))}<small data-schluessel-stand>${st.da ? `${esc(st.ende)} · ${esc(st.dauerhaft ? T('bleibt') : T('sitzung'))}` : esc(st.fehler || T('keiner'))}</small><a href="${esc(a.schluesselSeite)}" target="_blank" rel="noopener">${esc(T('s_holen'))}</a></span><span class="cp-kn"><button class="cp-k hell" data-c="schluessel-neu">${esc(st.da ? T('aendern') : T('eintragen'))}</button>${st.da ? `<button class="cp-k hell" data-c="schluessel-weg">${esc(T('entfernen'))}</button>` : ''}</span></div>
       ${st.kernDa ? `<div class="cp-ez" data-kern-weg><span>${esc(T('k_weg'))}<small>${esc(T('k_weg_info'))}</small></span><button class="cp-k hell" data-c="kern-weg">${esc(T('entfernen'))}</button></div>` : ''}
       <div class="cp-ez"><span>${esc(T('g_auftrag'))}</span><span><input type="number" min="0.05" max="100" step="0.05" value="${e.grenzen.jeAuftragEur}" data-cgrenze="jeAuftragEur" aria-label="${esc(T('g_auftrag'))} (€)"> €</span></div>
@@ -283,10 +294,10 @@
   }
   function umfangHtml(o) {
     const dok = o.art === 'dokument', w = window.__wfpdf, docs = (w && w.S && w.S.docs) || [];
-    const knopf = (u, an) => `<button data-c="u-${u}" data-u="${u}" aria-pressed="${Z.umfang === u}" ${an ? '' : 'disabled'} title="${esc(an ? T('u_' + u) : u === 'auswahl' ? T('keine_auswahl') : T('kein_dok'))}">${esc(T('u_' + u))}</button>`;
-    let h = `<div class="cp-umfang" role="group" aria-label="${esc(T('umfang'))}"><span>${esc(T('umfang'))}:</span>${knopf('seite', dok)}${knopf('auswahl', Boolean(Z.auswahl))}${knopf('dokument', dok)}${knopf('mehrere', docs.length > 0)}${dok && Z.weg === 'direkt' ? `<button data-c="seitenbild" title="${esc(T('bildhinweis'))}">${esc(T('seitenbild'))}</button>` : ''}</div>`;
+    const knopf = (u, an) => `<button role="menuitemradio" data-c="u-${u}" data-u="${u}" aria-checked="${Z.umfang === u}" aria-pressed="${Z.umfang === u}" ${an ? '' : 'disabled'} title="${esc(an ? T('u_' + u) : u === 'auswahl' ? T('keine_auswahl') : T('kein_dok'))}">${esc(T('u_' + u))}</button>`;
+    let h = `<div class="cp-umfang" role="menu" aria-label="${esc(T('umfang'))}" data-umfang-menue>${knopf('seite', dok)}${knopf('auswahl', Boolean(Z.auswahl))}${knopf('dokument', dok)}${knopf('mehrere', docs.length > 0)}${dok && Z.weg === 'direkt' ? `<button role="menuitem" data-c="seitenbild" title="${esc(T('bildhinweis'))}">${esc(T('seitenbild'))}</button>` : ''}`;
     if (Z.umfang === 'mehrere') h += `<div class="cp-dokwahl" aria-label="${esc(T('mehr_wahl'))}" data-dokwahl>${docs.slice(0, 300).map(d => `<label><input type="checkbox" data-cmehr="${esc(d.id)}" ${Z.mehr.has(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('')}</div>`;
-    return h;
+    return h + '</div>';
   }
   /* Umfang, der wirklich gilt: was gewählt ist, wenn es geht – sonst ohne Umfang. */
   function umfangJetzt(o) {
@@ -306,12 +317,17 @@
     if (!k) h = `<p class="cp-leer">${esc(T('laedt'))}</p>`;
     else if (kl) h = `<button class="cp-stand" data-c="g-normal" id="cp-stand">${Z.rechnet ? '<span class="cp-dreh"><i></i><i></i><i></i></span>' : ''}<span id="cp-stand-text">${esc(Z.rechnet ? rechnetText() : (letzteAntwort() || T('bereit')))}</span>›</button>`;
     else {
-      h = `<div class="cp-reihe"><div class="cp-zwei" role="group"><button data-c="w-kopie" aria-pressed="${Z.weg === 'kopie'}">${esc(T('kopie'))}</button><button data-c="w-direkt" aria-pressed="${Z.weg === 'direkt'}">${esc(T('direkt'))}</button></div>
-        <button class="cp-kb" data-c="t-einst" aria-label="${esc(T('einst'))}" title="${esc(T('einst'))}" aria-pressed="${Z.tafel === 'einst'}">${I.rad}</button>${Z.weg === 'direkt' && Z.n.length ? `<button class="cp-kb" data-c="neu" aria-label="${esc(T('neu'))}" title="${esc(T('neu'))}">${I.neu}</button>` : ''}</div>
-        <div class="cp-reihe"><div class="cp-zwei maske" id="cp-modus" role="group"><button data-c="m-maske" data-m="maske" aria-pressed="${modus === 'maske'}">${esc(T('maske'))}</button><button data-c="m-offen" data-m="offen" aria-pressed="${modus === 'offen'}">${esc(T('offen'))}</button></div>
-        ${Z.weg === 'direkt' ? `<button class="cp-kb" data-c="t-gesehen" aria-label="${esc(T('gesehen'))}" title="${esc(T('gesehen'))}" aria-pressed="${Z.tafel === 'gesehen'}">${I.auge}</button>
-        <select class="cp-modell" data-cwahl="modell" aria-label="${esc(T('modell'))}">${a.modelle.map(m => `<option value="${esc(m.id)}" ${m.id === e.modell ? 'selected' : ''}>${esc(m.name)} · ${esc(m.hinweis)}</option>`).join('')}</select>` : ''}</div>`;
-      if (!Z.tafel) h += umfangHtml(off);
+      // EINE Zeile unter dem Kopf (Klaus 21.12.2026, Foto Handy): nur Symbole/Chips, Name in aria-label und title.
+      const wegName = Z.weg === 'direkt' ? T('direkt') : T('kopie'), maskeAn = modus === 'maske', u = umfangJetzt(off) || Z.umfang;
+      h = `<div class="cp-leiste" data-leiste role="toolbar" aria-label="${esc(T('titel'))}">
+        <button class="cp-kb cp-chip" data-c="weg-um" data-weg="${Z.weg}" aria-label="${esc(T('weg_name', wegName))}" title="${esc(T('weg_name', wegName))}">${Z.weg === 'direkt' ? '<span aria-hidden="true">✦</span>' : I.kopie}</button>
+        <button class="cp-kb cp-chip cp-maske" data-c="maske-um" data-modus="${modus}" aria-pressed="${maskeAn}" aria-label="${esc(maskeAn ? T('maske_an') : T('maske_aus'))}" title="${esc(maskeAn ? T('maske_an') : T('maske_aus'))}">${I.schild}${maskeAn ? '' : `<span>${esc(T('offen'))}?</span>`}</button>
+        <button class="cp-chip cp-umfang-chip" data-c="umfang-menue" aria-haspopup="menu" aria-expanded="${Boolean(Z.umfangAuf)}" aria-label="${esc(T('umfang'))}: ${esc(T('u_' + u))}" title="${esc(T('umfang'))}">${esc(T('u_' + u))}${Z.umfang === 'mehrere' && Z.mehr.size ? ` ${Z.mehr.size}` : ''} ▾</button>
+        ${Z.weg === 'direkt' ? `<button class="cp-kb cp-chip" data-c="t-gesehen" aria-label="${esc(T('gesehen'))}" title="${esc(T('gesehen'))}" aria-pressed="${Z.tafel === 'gesehen'}">${I.auge}</button>` : ''}
+        <span class="cp-leiste-luft"></span>
+        ${Z.weg === 'direkt' && Z.n.length ? `<button class="cp-kb cp-chip" data-c="neu" aria-label="${esc(T('neu'))}" title="${esc(T('neu'))}">${I.neu}</button>` : ''}
+        <button class="cp-kb cp-chip" data-c="t-einst" aria-label="${esc(T('einst'))}" title="${esc(T('einst'))}" aria-pressed="${Z.tafel === 'einst'}">${I.rad}</button></div>`;
+      if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);
       if (Z.tafel === 'schluessel') h += schluesselTafel();
       else if (Z.tafel === 'einst') h += einstTafel();
       else if (Z.tafel === 'profil') h += profilTafel();
@@ -564,9 +580,12 @@
     if (c === 'bild') { const i = $('cp-bilddatei'); if (i) { i.value = ''; i.click(); } return; }
     if (c === 'bild-weg') { Z.bilder.splice(+b.dataset.i, 1); return zeichnen(); }
     if (c === 'weg') { const f = $('cp-feld'), t = b.dataset.text; if (/…/.test(t)) { f.value = t.replace(/\s*…\s*$/, ' ').replace(/…/g, ''); f.focus(); } else { f.value = t; senden(); } return; }
-    if (c.startsWith('u-')) { Z.umfang = b.dataset.u; merken(); return zeichnen(); }
+    if (c.startsWith('u-')) { Z.umfang = b.dataset.u; if (Z.umfang !== 'mehrere') Z.umfangAuf = false; merken(); return zeichnen(); }
+    if (c === 'umfang-menue') { Z.umfangAuf = !Z.umfangAuf; return zeichnen(); }
     if (c === 'anleitung') { Z.anleitung = !Z.anleitung; return zeichnen(); }
     if (!K) return;
+    if (c === 'weg-um') { Z.weg = Z.weg === 'direkt' ? 'kopie' : 'direkt'; Z.tafel = Z.weg === 'direkt' && !bereit() ? 'schluessel' : null; merken(); return zeichnen(); }
+    if (c === 'maske-um') { K.modus.schreiben(K.modus.lesen() === 'maske' ? 'offen' : 'maske'); return zeichnen(); }
     if (c === 'w-kopie' || c === 'w-direkt') { Z.weg = c.slice(2); Z.tafel = Z.weg === 'direkt' && !bereit() ? 'schluessel' : null; merken(); return zeichnen(); }
     if (c === 'm-maske' || c === 'm-offen') { K.modus.schreiben(c.slice(2)); return zeichnen(); }
     if (c === 'neu') { G = K.gespraech(); Z.n = []; return zeichnen(); }
@@ -585,7 +604,7 @@
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }
     if (c === 'rf-ja' || c === 'rf-nein') { const m = Z.n.filter(x => x.art === 'rueckfrage' && x.offen).pop(); if (m) { m.offen = false; m.antwort = c === 'rf-ja'; m.ok(m.antwort); } return zeichnen(); }
     if (c === 'hinter') { const w = G ? G.hinter(b.dataset.token) : ''; if (w) { const an = b.dataset.auf === '1'; b.dataset.auf = an ? '' : '1'; b.textContent = an ? b.dataset.token : `${b.dataset.token} = ${w}`; } return; }
-    if (c === 'seitenbild') { b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
+    if (c === 'seitenbild') { Z.umfangAuf = false; b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
     if (c === 'vorlesen') { const i = +b.dataset.i; if (SP.liestGerade(i)) SP.stopp(); else { const m = Z.n[i]; if (m && m.text) SP.lesen(m.text, i); } return zeichnen(); }
     if (c === 'laut-probe') { SP.lesen(T('probe_satz'), -1); return; }
     if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } return zeichnen(); }

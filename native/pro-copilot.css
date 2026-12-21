@@ -135,3 +135,20 @@
 .cp-eing { position: relative; }
 .cp-zeile-knopf { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--linie, #dfe2e8); font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .cp-zeile-knopf > span:last-child { color: var(--ink2, #555b66); font-size: 1.125rem; }
+
+/* EINE Steuerzeile (Klaus 21.12.2026): 28 px, nur Symbole/Chips; Umfang als Menü darunter */
+.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap; position: relative; }
+.cp-leiste-luft { flex: 1 1 auto; }
+.cp-chip { min-width: var(--cp-k); height: var(--cp-k); border: 1px solid var(--linie, #dfe2e8); border-radius: 999px; background: var(--flaeche, #fff); padding: 0 .5rem; display: inline-flex; align-items: center; gap: .25rem; cursor: pointer; font-size: .8125rem; white-space: nowrap; color: var(--ink, #16181d); }
+.cp-kb.cp-chip { width: auto; padding: 0 .375rem; }
+.cp-chip > span[aria-hidden] { color: var(--rot, #E0231B); font-size: 1rem; line-height: 1; }
+.cp-maske[aria-pressed="true"] { color: var(--ok, #15803d); border-color: var(--ok, #15803d); }
+.cp-maske[aria-pressed="false"] { color: #c62828; border-color: #c62828; }
+.cp-umfang-chip { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.cp-umfang[role="menu"] { display: flex; flex-wrap: wrap; gap: .25rem; padding: .375rem; border: 1px solid var(--linie, #dfe2e8); border-radius: .625rem; background: var(--flaeche, #fff); box-shadow: 0 4px 14px rgba(20,24,33,.12); }
+.cp-wege { flex-wrap: nowrap; }
+.cp-karte { gap: .25rem; padding: .375rem .5rem; }
+.cp-karte-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; font-size: .875rem; }
+.cp-karte-meta { color: var(--ink2, #555b66); font-size: .75rem; }
+.cp-karte .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; }
+.cp-karte .cp-kn { flex-wrap: nowrap; }

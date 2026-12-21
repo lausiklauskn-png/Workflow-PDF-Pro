@@ -44,6 +44,10 @@ const FAELLE = [
   { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
   { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "const k = document.getElementById('wppSprache'); if (!k) return;", neu: "const k = null; if (!k) return;" },
   { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "w === 'android' ? 'sr_android'", neu: "w === 'android' ? 'sr_google'" },
+  { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
+  { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },
+  { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
+  { name: 'Schnellaufträge brechen um', teil: 'I', datei: CSS, alt: '.cp-wege { flex-wrap: nowrap; }', neu: '.cp-wege { flex-wrap: wrap; }' },
   { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
 ];
 

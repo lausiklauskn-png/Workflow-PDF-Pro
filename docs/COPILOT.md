@@ -40,6 +40,16 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 Springen in andere Apps, Löschen (WPP hat diese Bereiche nicht; ein Lösch-Werkzeug gibt es bewusst nicht) · gemerkte
 Gespräche der FA (PA hat sie auch nicht; nichts Privates auf Platte) · „Ein Co-Pilot“-Schalter der PA (kein Private-Brain-Rahmen).
 
+## Eine Steuerzeile (Klaus 21.12.2026, Foto Handy)
+
+Der Bereich über dem Gespräch war am Handy ~5 Zeilen hoch. Jetzt EINE Zeile (28 px) unter dem Fensterkopf, nur Symbole/Chips mit Namen
+in `aria-label` und `title`: **Weg** (✦ Direkt bzw. ⧉ Kopieren – Tipp schaltet um) · **Maske** (Schild grün = verdeckt, rot mit „offen?“) ·
+**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Auswahl, Dokument, Mehrere mit Dokumentliste, + Seite als Bild) · **Auge** „Was hat Claude
+gesehen?“ · rechts **+** (nur wenn ein Gespräch läuft) und **⚙**. Die Modellwahl steht nur noch in ⚙ (mit Schlüssel, Grenzen, Lautsprecher,
+Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Karten kompakt: Titelzeile, Inhalt,
+„Dokument · Seite n“ als kleine Unterzeile, Knöpfe 28 px in einer Zeile. Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
+keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge eine Zeile; Gegenprobe +4.
+
 ## Technik und Herkunft
 
 - **Kern unverändert** (`upstream/workflow-pdf` byte-gleich). Gelesen wird über `window.__wfpdf` (`S`, `EINST`, `einstSpeichern`,
