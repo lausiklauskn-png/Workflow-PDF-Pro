@@ -945,3 +945,96 @@ test('O Zusammenführen aus der Bibliothek: Kachel im Feld (Auswahl aus der Bibl
   assert.equal(await page.evaluate(() => window.WPPDokument.zusammen.liste.length), 3, '„Öffnen“: Container mit den 3 Seiten');
   assert.deepEqual(fehler, []);
 });
+
+test('P Weitergeben: Fest · Ausfüllbar (echte Felder + leeres Unterschriftsfeld, mit pdf-lib und pdf.js ausgefüllt) · ohne Textschicht; Herkunft', { skip: !teil('P'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ocr_v1: 'an' } });
+  // Herkunft beim Teilen mitschreiben (so liest sie die App-Brücke: native-pro-transfers.js → __wfpdf.ausgabeHerkunft)
+  await page.evaluate(() => { const o = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__hk = window.__wfpdf.ausgabeHerkunft(d.files[0]); window.__hkName = d.files[0].name; return o(d); } }); });
+  await bescheid(page, 1, 'Erfundenes-Formular');
+  await wz(page, 'text');
+  const s1 = await rect(page, '#seiten > .seite[data-i="0"] .lage');
+  await page.mouse.click(s1.l + s1.w * 0.2, s1.t + 60);
+  await page.waitForFunction(() => window.__wfpdf.S.doc.fields.length === 1);
+  await page.evaluate(() => { const S = window.__wfpdf.S, f0 = S.doc.fields[0]; Object.assign(f0, { label: 'Name', value: 'Erika Musterfrau', x: 10, y: 80, w: 35, h: 3 });
+    S.doc.fields.push(Object.assign({}, f0, { id: 'probe-unterschrift', type: 'unterschrift', label: 'Unterschrift', value: '', x: 55, y: 88, w: 35, h: 6 })); });
+  const zeile = async () => { if (!(await page.isVisible('#wppUnter[data-gruppe="ausgabe"]'))) await page.click('#wppWzLeiste [data-gruppe="ausgabe"]'); await page.waitForSelector('#wppUnter [data-ausgabe-wahl]'); await page.waitForTimeout(300); };
+  await zeile();
+  let z = await page.evaluate(() => { const u = document.getElementById('wppUnter'), l = u.querySelector('.wpp-aw-text'); return { fest: u.querySelector('[data-ausgabe-form="fest"]').getAttribute('aria-pressed'), af: u.querySelector('[data-ausgabe-form="ausfuellbar"]').disabled, text: u.querySelector('[data-ausgabe-text]').checked, textAus: u.querySelector('[data-ausgabe-text]').disabled, grund: l.dataset.grund, title: l.title }; });
+  assert.equal(z.fest, 'true', 'ab Werk „Fest“'); assert.equal(z.af, false, 'Dokument mit Feldern: „Ausfüllbar“ wählbar');
+  assert.ok(z.text && z.textAus && z.grund === 'keine' && /keine eigene Textschicht/.test(z.title), 'PDF mit eigenem Text: „Text durchsuchbar“ fest an, Grund im title');
+  await foto(page, 'ausgabe-1280x800');
+  // Ausfüllbar teilen
+  await page.click('#wppUnter [data-ausgabe-form="ausfuellbar"]');
+  const vor = await page.evaluate(() => window.__geteilt);
+  await page.click('#wppUnter [data-werkzeug="teilen"]');
+  await page.waitForFunction(v => window.__geteilt > v, vor, { timeout: 20000 });
+  const pruef = await page.evaluate(async () => {
+    const a = window.WPPDokument.letzteAusgabe(), L = PDFLib;
+    const pdf = await L.PDFDocument.load(a.bytes), felder = pdf.getForm().getFields().map(f => [f instanceof L.PDFTextField ? 'text' : f instanceof L.PDFSignature ? 'sig' : '?', f.getName()]);
+    const name = pdf.getForm().getTextField('Name'), vorher = name.getText();
+    // 1) mit pdf-lib ausfüllen, speichern, neu laden
+    name.setText('Max Mustermann'); const neu = await L.PDFDocument.load(await pdf.save()), libWert = neu.getForm().getTextField('Name').getText();
+    // 2) mit pdf.js ausfüllen (wie eine Anzeige): annotationStorage + saveDocument, mit pdf-lib zurücklesen
+    // Schlüssel ist die Kennung des Widgets (so speichert jede pdf.js-Anzeige); Feld und Widget sind zusammengelegt (eine Kennung)
+    const doc = await pdfjsLib.getDocument({ data: a.bytes.slice() }).promise, objs = await doc.getFieldObjects(), id = (await (await doc.getPage(1)).getAnnotations()).find(x => x.fieldName === 'Name').id;
+    doc.annotationStorage.setValue(id, { value: 'Lotte Beispiel' });
+    const gespeichert = await doc.saveDocument(), jsWert = (await L.PDFDocument.load(gespeichert)).getForm().getTextField('Name').getText();
+    const sig = pdf.getForm().getFields().find(f => f.getName() === 'Unterschrift'), w = sig && sig.acroField.getWidgets()[0], r = w && w.getRectangle();
+    return { felder, vorher, libWert, jsWert, sigTyp: sig instanceof L.PDFSignature ? 'PDFSignature' : String(sig), sigRect: r && [r.width, r.height].map(Math.round), sigAp: !!(w && w.getNormalAppearance()), sigJs: objs.Unterschrift && objs.Unterschrift[0].type,
+      hk: window.__hk, hkName: window.__hkName, docId: window.__wfpdf.S.doc.id, form: a.form };
+  });
+  assert.equal(pruef.form, 'ausfuellbar');
+  assert.ok(pruef.felder.some(f => f[1] === 'Name'), 'echtes Textfeld „Name“: ' + JSON.stringify(pruef.felder));
+  assert.equal(pruef.vorher, 'Erika Musterfrau', 'Eintrag steht im Feld');
+  assert.equal(pruef.libWert, 'Max Mustermann', 'mit pdf-lib ausgefüllt, gespeichert, neu geladen: Wert da');
+  assert.equal(pruef.jsWert, 'Lotte Beispiel', 'mit pdf.js ausgefüllt (annotationStorage + saveDocument): Wert da');
+  assert.equal(pruef.sigTyp, 'PDFSignature', 'leeres Unterschriftsfeld ist ein echtes /Sig-Feld');
+  assert.ok(pruef.sigAp && pruef.sigRect[0] > 100 && pruef.sigRect[1] > 20, 'Unterschriftsfeld sichtbar an der Stelle (' + pruef.sigRect + ')');
+  assert.equal(pruef.sigJs, 'signature', 'pdf.js erkennt es als Unterschriftsfeld');
+  assert.deepEqual(pruef.hk, [pruef.docId], 'Weitergeben trägt die Herkunft (Dokument) für die Pro-Apps');
+  // Weiterleiten = derselbe Weg mit derselben Wahl
+  const vor2 = await page.evaluate(() => window.__geteilt);
+  await zeile(); await page.click('#wppUnter [data-ausgabe-form="ausfuellbar"]'); await page.click('#wppUnter [data-werkzeug="weiterleiten"]');
+  await page.waitForFunction(v => window.__geteilt > v, vor2, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.WPPDokument.letzteAusgabe().wie + ':' + window.WPPDokument.letzteAusgabe().form), 'weiterleiten:ausfuellbar');
+  // Fest = Weg des Kerns (ohne eigene Datei der Hülle)
+  await zeile(); await page.click('#wppUnter [data-ausgabe-form="fest"]');
+  const vor3 = await page.evaluate(() => [window.__geteilt, window.WPPDokument.letzteAusgabe().wie]);
+  await page.click('#wppUnter [data-werkzeug="teilen"]'); await page.waitForFunction(v => window.__geteilt > v, vor3[0], { timeout: 20000 });
+  assert.ok(await page.evaluate(() => window.__wfpdfTeilen && window.__wfpdfTeilen.dateien[0].m === 'fest'), 'Fest: Teilen des Kerns, Einträge fest');
+  // ohne Textschicht: erfundener Scan → Texterkennung schreibt die Textschicht, die Fassung davor bleibt
+  const scanId = await page.evaluate(async () => {
+    const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(), c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; x.font = '34px serif';
+    for (let i = 0; i < 10; i++) x.fillText('Erfundene Zeile ' + (i + 1) + ' Grundsteuer Musterstadt', 100, 160 + i * 100);
+    const jpg = await new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', 0.9)), im = await pdf.embedJpg(jpg), p = pdf.addPage([595, 842]); p.drawImage(im, { x: 0, y: 0, width: 595, height: 842 });
+    const [d] = await window.__wfpdf.importDateien([new File([await pdf.save()], 'Erfundener-Scan-Ausgabe.pdf', { type: 'application/pdf' })], null, { still: true });
+    await window.__wfpdf.oeffneDok(d.id); return d.id;
+  });
+  await page.waitForFunction(id => window.WPPOcr.stand.schichten.some(s => s.id === id), scanId, { timeout: 180000 });
+  await page.evaluate(id => window.__wfpdf.oeffneDok(id), scanId); await page.waitForFunction(id => window.__wfpdf.S.doc.id === id && window.__wfpdf.S.doc.wppOcr, scanId); await page.waitForTimeout(500);
+  await zeile();
+  z = await page.evaluate(() => { const u = document.getElementById('wppUnter'); return { text: u.querySelector('[data-ausgabe-text]').checked, aus: u.querySelector('[data-ausgabe-text]').disabled, af: u.querySelector('[data-ausgabe-form="ausfuellbar"]').disabled }; });
+  assert.ok(z.text && !z.aus, 'Scan mit Textschicht: „Text durchsuchbar“ an und abwählbar'); assert.ok(z.af, 'ohne Felder: „Ausfüllbar“ ausgegraut');
+  await page.uncheck('#wppUnter [data-ausgabe-text]');
+  const vor4 = await page.evaluate(() => window.__geteilt);
+  await page.click('#wppUnter [data-werkzeug="teilen"]'); await page.waitForFunction(v => window.__geteilt > v, vor4, { timeout: 20000 });
+  const ohne = await page.evaluate(async id => {
+    const a = window.WPPDokument.letzteAusgabe(), mit = window.__wfpdf.S.bytes;
+    const text = async by => { const d = await pdfjsLib.getDocument({ data: by.slice() }).promise, p = await d.getPage(1); return (await p.getTextContent()).items.map(i => i.str).join(' ').trim(); };
+    const vor = await window.WFP.DB.get('files', id + '~vorOcr');
+    return { ohneText: await text(a.bytes), mitText: await text(mit), gleichVor: !!vor && vor.bytes.length === a.bytes.length, text: a.text };
+  }, scanId);
+  assert.equal(ohne.text, false); assert.equal(ohne.ohneText, '', 'ohne Textschicht: kein Text im geteilten PDF'); assert.ok(ohne.mitText.length > 20, 'die Bibliothek behält die durchsuchbare Fassung');
+  assert.ok(ohne.gleichVor, 'geteilt wird genau die Fassung vor der Textschicht');
+  // nach einer Änderung (Markieren) ehrlich ausgegraut
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.bytes = new Uint8Array([...S.bytes, 10]); });
+  await page.click('#wppWzLeiste [data-gruppe="ausgabe"]'); await page.waitForTimeout(100); await zeile();
+  z = await page.evaluate(() => { const l = document.querySelector('#wppUnter .wpp-aw-text'); return { aus: l.querySelector('input').disabled, grund: l.dataset.grund }; });
+  assert.ok(z.aus && z.grund === 'geaendert', 'nach einer Änderung: ohne Textschicht ausgegraut, Grund „geändert“');
+  // Löschen nimmt die Fassung vor der Textschicht mit
+  await page.evaluate(async id => { await window.WFP.DB.del('files', id); await new Promise(r => setTimeout(r, 300)); }, scanId);
+  assert.equal(await page.evaluate(async id => !!(await window.WFP.DB.get('files', id + '~vorOcr')), scanId), false, 'gelöscht: auch die Fassung vor der Textschicht weg');
+  assert.deepEqual(fehler, []);
+});

@@ -29,6 +29,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function svg(d, farbe, gr) { return '<svg width="' + (gr || 20) + '" height="' + (gr || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (farbe || 'currentColor') + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d + '"></path></svg>'; }
   var P = {
+    weiterleiten: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6v1',
     zurueck: 'M15 6l-6 6 6 6', lupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', runter: 'M6 9l6 6 6-6', hoch: 'M6 15l6-6 6 6',
     ocr: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5', markieren: 'M4 20h6M14 4l6 6-9 9H5v-6z', radieren: 'M7 20h13M4 14l8-8 7 7-6 6H9z',
     text: 'M5 6V4h14v2M12 4v16M9 20h6', ausfuellen: 'M4 5h16v14H4zM8 10h8M8 14h5', unterschrift: 'M3 17c3 0 4-8 6-8s0 8 3 8 3-4 5-4 2 2 4 2M3 21h18',
@@ -518,9 +519,9 @@
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
       case 'zusammen': zusammenUmschalten(); break;
-      case 'teilen': klick('edTeilen'); break;
+      case 'teilen': weitergeben('teilen'); break;
       // Weiterleiten: derselbe Weg wie Teilen (feste PDF) – in der App bietet das Teilen zuerst die Pro-Apps an (native-files.js → WFPProVerbund.offer).
-      case 'weiterleiten': if (alt('weiterleitenTot')) break; klick('edTeilen'); break;
+      case 'weiterleiten': if (alt('weiterleitenTot')) break; weitergeben('weiterleiten'); break;
       case 'drucken': if (alt('druckenTot')) break; klick('edExport'); setTimeout(function () { var d = document.querySelector('#modals [data-m="druck"]'); if (d) d.click(); }, 30); break;
       case 'pdf': klick('edExport'); break;
       case 'mehr': mehrMenue(b); return;
@@ -563,7 +564,9 @@
       h += '<i class="wpp-unter-strich"></i>' + unterKnopf('unterstreichen', false, ' data-unterstreichen');
     }
     h += g.unter.map(function (u) { return unterKnopf(u, ['radieren', 'kopieren', 'notiz', 'filter'].indexOf(u) >= 0 ? false : null); }).join('');
+    if (id === 'ausgabe') h += ausgabeZeileHtml();
     unter.innerHTML = h; document.body.appendChild(unter);
+    if (id === 'ausgabe') ausgabeZeileBinden(unter);
     unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
       var w = b.dataset.werkzeug; if (w === 'unterstreichen') return;
       werkzeug(w, b);
@@ -588,7 +591,7 @@
     var gb = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (!gb) return;
     var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
     // höchstens ~26 rem breit (bricht in zwei Reihen um) – sie soll möglichst wenig vom Dokument verdecken
-    unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+    unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (leiste.classList.contains('unten') ? innerWidth - 4 : p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
     if (leiste.classList.contains('unten')) { unter.style.left = clamp(r.left + r.width / 2 - uw / 2, 4, innerWidth - uw - 4) + 'px'; unter.style.top = (L.top - uh - 6) + 'px'; return; }
     unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
     unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
@@ -999,6 +1002,108 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
+  /* ---------- Weitergeben: Fest · Ausfüllbar · Text durchsuchbar (HS-WPP für Klaus, Variante A) ----------
+     „Fest“ mit Textschicht = Weg des Kerns (edTeilen). Sonst baut die Hülle die Datei mit dem Exporter des Kerns (WFP.Export.exportieren),
+     ergänzt ein echtes leeres Unterschriftsfeld (/Sig – der Exporter lässt leere Unterschriften weg) und teilt über navigator.share –
+     in der App bietet das zuerst die Pro-Apps an; die Herkunft (welches Dokument) geht über __wfpdf.ausgabeHerkunft mit. */
+  var ausgabe = { form: 'fest', text: true, docId: null }, herkunft = new WeakMap(), letzteAusgabe = null;
+  var GRUND = {
+    keine: 'Der Text gehört zum PDF selbst – es gibt keine eigene Textschicht zum Weglassen.',
+    alt: 'Älteres Dokument: die Fassung ohne Textschicht wurde nicht aufgehoben.',
+    geaendert: 'Seit der Texterkennung geändert (z. B. markiert oder Seiten gedreht) – ohne Textschicht nicht mehr möglich.',
+    fehlt: 'Die Fassung ohne Textschicht fehlt (z. B. nach dem Zurückholen einer Sicherung).',
+    felder: 'Dieses Dokument hat keine Felder zum Ausfüllen.'
+  };
+  function ausgabeZeileHtml() {
+    var s = S(), d = s && s.doc; if (d && ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
+    return '<div class="wpp-ausgabe-wahl" role="group" aria-label="So weitergeben" data-ausgabe-wahl>' +
+      '<span class="wpp-aw-segment" role="radiogroup" aria-label="Form"><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="fest">Fest</button><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="ausfuellbar">Ausfüllbar</button></span>' +
+      '<label class="wpp-aw-text"><input type="checkbox" data-ausgabe-text> Text durchsuchbar</label>' +
+      '<button type="button" class="wpp-aw-info" data-ausgabe-info aria-label="Erklärung" title="Fest: Einträge stehen fest auf der Seite. Ausfüllbar: echte Formularfelder (auch ein leeres Unterschriftsfeld), die andere weiter ausfüllen können. Text durchsuchbar: die unsichtbare Textschicht der Texterkennung geht mit.">ⓘ</button></div>';
+  }
+  function ausgabeZeileMalen(z) {
+    if (!z) return; z.querySelectorAll('[data-ausgabe-form]').forEach(function (b) { var an = b.dataset.ausgabeForm === ausgabe.form; b.setAttribute('aria-pressed', String(an)); b.setAttribute('aria-checked', String(an)); });
+    var c = z.querySelector('[data-ausgabe-text]'); if (c) c.checked = ausgabe.text;
+  }
+  async function ausgabeZeileBinden(u) {
+    var z = u.querySelector('[data-ausgabe-wahl]'); if (!z) return;
+    z.querySelectorAll('[data-ausgabe-form]').forEach(function (b) { b.onclick = function () { if (b.disabled) return; ausgabe.form = b.dataset.ausgabeForm; ausgabeZeileMalen(z); }; });
+    var c = z.querySelector('[data-ausgabe-text]'); c.onchange = function () { ausgabe.text = c.checked; ausgabeZeileMalen(z); };
+    z.querySelector('[data-ausgabe-info]').onclick = function () { meldung(this.title); };
+    ausgabeZeileMalen(z);
+    var s = S(), d = s && s.doc; if (!d) return;
+    var af = z.querySelector('[data-ausgabe-form="ausfuellbar"]');
+    if (!(d.fields || []).length && !alt('ausfuellbarImmer')) { af.disabled = true; af.title = GRUND.felder; if (ausgabe.form === 'ausfuellbar') ausgabe.form = 'fest'; }
+    var o = window.WPPOcr && window.WPPOcr.ohneTextschicht ? await window.WPPOcr.ohneTextschicht(d, s.bytes) : { grund: 'keine' };
+    if (!o.bytes && !alt('textImmerFrei')) { c.disabled = true; ausgabe.text = true; var l = c.closest('label'); l.title = GRUND[o.grund] || ''; l.dataset.grund = o.grund; l.classList.add('aus'); }
+    ausgabeZeileMalen(z);
+  }
+  function herkunftAnschliessen() {
+    var k = K(); if (!k || !k.ausgabeHerkunft || k.ausgabeHerkunft.__wpp || alt('ohneHerkunft')) return;
+    var orig = k.ausgabeHerkunft;
+    k.ausgabeHerkunft = function (file) { var a = orig(file); return a && a.length ? a : (herkunft.get(file) || []).slice(); };
+    k.ausgabeHerkunft.__wpp = true;
+  }
+  /* Echtes leeres Unterschriftsfeld (/FT /Sig) an der Stelle jedes unausgefüllten Unterschrift-Felds, mit sichtbarem Rahmen. */
+  /* Feld und Widget zusammenlegen, wenn ein Feld genau ein Widget hat (PDF 1.7, 12.7.3.1 „merged“). pdf-lib legt beide getrennt an;
+     pdf.js 3.x schreibt beim Speichern den Wert dann ins Widget, andere Programme lesen ihn am Feld – zusammengelegt lesen alle dasselbe. */
+  function feldWidgetZusammen(pdf) {
+    if (alt('getrennt')) return;
+    var L = window.PDFLib, N = L.PDFName.of, ctx = pdf.context, form = pdf.getForm(), felder = form.acroForm.getAllFields();
+    var tausch = new Map();
+    felder.forEach(function (paar) {
+      var f = paar[0], ref = paar[1], kids = f.dict.lookup(N('Kids')); if (!kids || kids.size() !== 1) return;
+      var wRef = kids.get(0), w = ctx.lookup(wRef); if (!w || !w.get || String(w.get(N('Subtype'))) !== '/Widget') return;
+      w.entries().forEach(function (e) { var k = String(e[0]); if (k !== '/Parent' && k !== '/V' && k !== '/T' && k !== '/FT' && k !== '/Ff' && k !== '/DA') f.dict.set(e[0], e[1]); });
+      f.dict.delete(N('Kids')); tausch.set(String(wRef), ref);
+    });
+    if (!tausch.size) return;
+    pdf.getPages().forEach(function (pg) {
+      var annots = pg.node.Annots(); if (!annots) return;
+      for (var i = 0; i < annots.size(); i++) { var r = annots.get(i), neu = tausch.get(String(r)); if (neu) annots.set(i, neu); }
+    });
+    tausch.forEach(function (_, wRef) { var m = /^(\d+) (\d+) R$/.exec(wRef); if (m) ctx.delete(L.PDFRef.of(+m[1], +m[2])); });
+  }
+  async function sigFelder(bytes, d) {
+    var L = window.PDFLib, pdf = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), ctx = pdf.context, seiten = pdf.getPages();
+    feldWidgetZusammen(pdf);
+    var leer = alt('ohneSig') ? [] : (d.fields || []).filter(function (f) { return f.type === 'unterschrift' && !f.value; });
+    var namen = new Set(form.getFields().map(function (x) { return x.getName(); }));
+    leer.forEach(function (f) {
+      var info = d.pages[f.page], page = seiten[f.page]; if (!info || !page) return;
+      var inv = window.WFP.Export.invert(info.t), W = info.w, H = info.h;
+      var u = f.x / 100 * W, v = f.y / 100 * H, bw = f.w / 100 * W, bh = f.h / 100 * H;
+      var ecken = [inv(u, v), inv(u + bw, v), inv(u, v + bh), inv(u + bw, v + bh)];
+      var xs = ecken.map(function (e) { return e[0]; }), ys = ecken.map(function (e) { return e[1]; });
+      var x1 = Math.min.apply(null, xs), y1 = Math.min.apply(null, ys), x2 = Math.max.apply(null, xs), y2 = Math.max.apply(null, ys), w = x2 - x1, h = y2 - y1;
+      var basis = String(f.label || 'Unterschrift').replace(/[.\[\]]/g, ' ').trim() || 'Unterschrift', name = basis, n = 2; while (namen.has(name)) name = basis + '_' + (n++); namen.add(name);
+      var ap = ctx.register(ctx.stream('q 0.97 0.98 1 rg 0 0 ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f 0.45 0.58 0.9 RG 0.6 w 0.3 0.3 ' + (w - 0.6).toFixed(2) + ' ' + (h - 0.6).toFixed(2) + ' re S Q',
+        { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, w, h] }));
+      var widget = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: L.PDFString.of(name), TU: L.PDFString.of(f.label || 'Unterschrift'), Rect: [x1, y1, x2, y2], F: 4, P: page.ref, AP: { N: ap } }));
+      page.node.addAnnot(widget); form.acroForm.addField(widget);
+    });
+    return pdf.save({ updateFieldAppearances: false });
+  }
+  async function weitergeben(wie) {
+    var s = S(), d = s && s.doc; if (!d || !s.bytes) return;
+    herkunftAnschliessen();
+    if (ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
+    if (ausgabe.form === 'fest' && ausgabe.text && !alt('immerHuelle')) { klick('edTeilen'); return; }
+    try {
+      var bytes = s.bytes;
+      if (!ausgabe.text) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
+      var werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; }), r;
+      if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', {})).bytes, d);
+      else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', {})).bytes : bytes;
+      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
+      var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
+      letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
+      var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (_) {}
+      if (teilbar) { await navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); return; }
+      var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    } catch (e) { if (e && e.name === 'AbortError') return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
+  }
+
   /* ---------- Zusammenführen aus der Bibliothek (Klaus über HS-WPP): Kachel im Feld und Karten in den Container ziehen ----------
      Die Karten zieht der Kern selbst (langer Druck / Mauszug, sammelt weitere Karten ein, Ziel sind die Ordner-Pillen). Solange er
      zieht (body.zieht), steht unten eine Ablage „Zusammenführen“; wer dort loslässt, legt alle gezogenen Karten in den Container. */
@@ -1040,6 +1145,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

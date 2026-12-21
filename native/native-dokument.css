@@ -256,3 +256,15 @@
 .wpp-zf-ablage small { font-weight: 400; color: #555b66; }
 .wpp-zf-ablage[data-ueber] { background: #fde2e2; border-style: solid; }
 .wpp-zf-ablage[hidden] { display: none; }
+/* Ausgabe: So weitergeben – Fest · Ausfüllbar · Text durchsuchbar (Zeile unter den Knöpfen, 28 px) */
+.wpp-ausgabe-wahl { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid #eef0f4; font-size: .75rem; color: #16181d; }
+.wpp-aw-segment { display: inline-flex; border: 1px solid #dfe2e8; border-radius: .5rem; overflow: hidden; }
+.wpp-aw { height: 1.75rem; padding: 0 .625rem; border: 0; background: #fff; font: inherit; font-weight: 600; color: #16181d; cursor: pointer; }
+.wpp-aw + .wpp-aw { border-left: 1px solid #dfe2e8; }
+.wpp-aw[aria-pressed="true"] { background: #16181d; color: #fff; }
+.wpp-aw:disabled { color: #9aa0aa; cursor: not-allowed; background: #f4f5f8; }
+.wpp-aw-text { display: inline-flex; align-items: center; gap: 4px; min-height: 1.75rem; cursor: pointer; }
+.wpp-aw-text input { width: 1rem; height: 1rem; margin: 0; accent-color: #16181d; }
+.wpp-aw-text.aus { color: #9aa0aa; cursor: not-allowed; }
+.wpp-aw-info { width: 1.75rem; height: 1.75rem; border: 0; border-radius: 50%; background: none; color: #555b66; font-size: .875rem; cursor: pointer; }
+.wpp-aw-info:hover, .wpp-aw-info:focus-visible { background: #f4f5f8; }

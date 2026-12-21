@@ -54,7 +54,14 @@ const FAELLE = [
   ['Handy unten: Leiste liegt im Container', 'N', { untenUnterContainer: true }],
   ['unten anheften fehlt (Tablet)', 'N', { ohneUnten: true }],
   ['Kachel „Zusammenführen“ tut nichts', 'O', { kachelTot: true }],
-  ['keine Ablage beim Ziehen von Karten', 'O', { ablageWeg: true }]
+  ['keine Ablage beim Ziehen von Karten', 'O', { ablageWeg: true }],
+  ['Ausfüllbar ohne Unterschriftsfeld', 'P', { ohneSig: true }],
+  ['Feld und Widget getrennt (pdf.js-Wert am falschen Ort)', 'P', { getrennt: true }],
+  ['Weitergeben ohne Herkunft', 'P', { ohneHerkunft: true }],
+  ['„Ausfüllbar“ gibt doch fest weiter', 'P', { ausfuellbarFest: true }],
+  ['„Text durchsuchbar“ abwählbar ohne eigene Textschicht', 'P', { textImmerFrei: true }],
+  ['Fassung vor der Textschicht nicht aufgehoben', 'P', { __vorOcrNicht: true }],
+  ['Änderung nach der Texterkennung nicht erkannt', 'P', { __vorOcrImmer: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
