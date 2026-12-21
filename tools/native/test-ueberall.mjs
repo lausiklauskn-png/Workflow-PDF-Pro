@@ -89,21 +89,30 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     await page.evaluate(() => { const r = window.SbkimRendezvous || (window.SbkimRendezvous = {});
       r.discover = async () => ({ ok: true, cards: [{ nodeName: 'Büro-PC' }] });
       r.askNode = async () => { window.__netz++; return { ok: true, results: [{ label: 'Mietvertrag Lager', anchorId: 'n1' }] }; }; });
-    await page.check('#wppUeberall [data-pro-ue-quelle="netz"]');
+    // Neue Bibliothek (Klaus' Entwurf 21.12.2026): die Quelle „Netz“ steht in den Einstellungen („Suchen auch in“), nicht in der Suchzeile.
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#wppSuchQuellen');
+    await page.check('#wppSuchQuellen [data-wpp-quelle="netz"]');
+    assert.equal(await page.evaluate(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="netz"]').checked), true);
+    await page.click('#modals [data-x]').catch(() => {}); await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-gruppe="netz"]'));
     await t.test('Mit Haken „Netz“: Modul 23 gefragt, Zeile nennt den Knoten', async () =>
       assert.ok(await page.evaluate(() => window.__netz === 1 && /von Büro-PC/.test(document.querySelector('[data-pro-ue-gruppe="netz"] .pro-ue-stelle').textContent))));
-    await t.test('A··A steht vor dem Zahnrad und vergrößert nur die Schrift', async () => {
-      const r = await page.evaluate(() => { const a = document.querySelector('header.kopf .pro-schrift'), e = document.getElementById('btnEinst');
-        const hoehe = e.getBoundingClientRect().height; ProBedienung.schriftSetzen(130); const groesser = document.documentElement.style.fontSize === '130%'; const hoehe2 = e.getBoundingClientRect().height; ProBedienung.schriftSetzen(100);
-        return { vor: !!a && a.nextElementSibling === e, groesser, gleich: Math.abs(hoehe - hoehe2) < 1 }; });
-      assert.ok(r.vor && r.groesser && r.gleich, JSON.stringify(r));
+    // Neue Bibliothek (Klaus' Entwurf 21.12.2026): A··A ist eine Kachel im Feld „Lange drücken und nach oben ziehen“, der gemeinsame
+    // Schriftknopf öffnet sich dort; die Version steht ausgeschrieben unter dem Namen.
+    await t.test('A··A im Feld öffnet den gemeinsamen Schriftknopf und vergrößert die Schrift', async () => {
+      await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="schrift"]');
+      await page.waitForFunction(() => { const f = document.querySelector('#wppFeld .pro-schrift .pro-schrift-feld'); return f && !f.hidden; });
+      const r = await page.evaluate(() => { ProBedienung.schriftSetzen(130); const groesser = document.documentElement.style.fontSize === '130%'; ProBedienung.schriftSetzen(100);
+        return { imFeld: !!document.querySelector('#wppFeld .pro-schrift'), imKopf: !!document.querySelector('header.kopf .pro-schrift'), groesser }; });
+      assert.ok(r.imFeld && !r.imKopf && r.groesser, JSON.stringify(r));
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     });
-    await t.test('Version klein neben dem Namen, sobald die App ihre Nummer kennt', async () => {
-      const v = await page.evaluate(() => { document.querySelector('meta[name="wfp-version"]').content = '1.0.10'; document.dispatchEvent(new Event('wfp-version'));
-        const b = document.getElementById('wppKopfVersion'); return b && b.textContent + '|' + (b.previousElementSibling?.className || ''); });
-      assert.equal(v, 'v1.0.10|marke-name');
+    await t.test('Version unter dem Namen, sobald die App ihre Nummer kennt', async () => {
+      await page.evaluate(() => { document.querySelector('meta[name="wfp-version"]').content = '1.0.10'; document.dispatchEvent(new Event('wfp-version')); });
+      await page.waitForFunction(() => document.getElementById('wppKopfVersion')?.parentElement.id === 'wppMarkeZeile', null, { timeout: 3000 }).catch(() => {});
+      const v = await page.evaluate(() => { const b = document.getElementById('wppKopfVersion'); return b && b.textContent + '|' + b.parentElement.id; });
+      assert.equal(v, 'Version 1.0.10|wppMarkeZeile');
     });
     await t.test('Android: Schriftzoom 100 %, Brücke tresorFach liest nur (fachLesen, Sperr-Regel wie beim Eingang)', async () => {
       const main = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'), 'utf8');
@@ -114,7 +123,7 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       assert.ok(/public void tresorFach\(PluginCall call\)\{work\(call,\(\)->tresor\.fachLesen\(call\.getString\("fach"\)\)\);\}/.test(pl));
     });
     // Pro-Umbau 13: Chefcode (gemeinsamer Baustein pro-chefcode.js) in den Einstellungen, gegen das echte Modul 23 des Kerns.
-    await page.click('#btnEinst');
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]');
     await page.waitForFunction(() => document.getElementById('wppChefcode') && typeof window.SbkimRendezvous?.saveNetwork === 'function', null, { timeout: 15000 });
     await t.test('Chefcode steht in den Einstellungen unter Sicherung/Tresor, ab Werk öffentliches Netz, ohne Code-Feld (Fassung 2)', async () => {
       const r = await page.evaluate(() => { const k = document.getElementById('wppChefcode'), s = document.getElementById('stSicherung');

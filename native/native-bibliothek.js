@@ -1,0 +1,597 @@
+/* Neue Bibliotheksansicht (Klaus' freigegebener Entwurf 21.12.2026, Stufen 1–4; Bausitzung WPP-B1).
+ *
+ * Grundregel (Klaus): nichts neu erfinden, was es in unseren Apps schon gibt – übernehmen.
+ *  1 Kopfleiste: links „Workflow Pro“ und „Version X“ darunter; rechts Kacheln (Zeichen + Wort, Handy ≤ 600 px höchstens drei,
+ *    ohne Wort), daneben ˄ → Feld „Lange drücken und nach oben ziehen“ mit allen weiteren Funktionen. Kacheln lange drücken und
+ *    hinein-/herausziehen, Reihenfolge je Gerät gemerkt (wpp_leiste_v1), „Leiste zurücksetzen“ nur nach eigener Änderung.
+ *    Übernommen aus Private-Akte app.js (leisteReihe/leisteSetzen/leisteAnheften/leisteLoesen, fMehr, Ordnen durch Ziehen;
+ *    Vorbild Familienakte app/kopfleiste.tsx + app/ordnen.ts). Der Knopf „OCR“ (native-ocr.js) steht als Kachel in der Leiste,
+ *    sein Verhalten bleibt unverändert.
+ *  2 Arbeitsfläche: Ordner-Pillen mit Anzahl + „+ Ordner“, rechts „Sortieren ▾“ (die Wahl des Kerns, SORTIERUNG, mit Thema und
+ *    Zeitraum; Richtungspfeil wie Private-Akte pa_sort_ab), dann die Suche, dann die Dokumente. Import-Kästen, Bildbeschreibung,
+ *    Sortier-Kasten, „Übersetzen/Felder erkennen – Dokumente wählen“ und die ruhende Prüfen-Leiste stehen im Feld.
+ *  3 Bedeutungssuche ohne Schalter (Private-Akte bedZeile/bedSuchen, Mein Rezeptbuch „Auch nach Bedeutung suchen“, derselbe
+ *    sbkim-Kern): erst die Wortsuche; ist die Bedeutung aus, nach der Suche einmal „Auch nach Bedeutung suchen?“
+ *    Einschalten/Später (kommt bei der nächsten Suche wieder, bis eingeschaltet). Danach unsichtbar; der Kern sucht bei jeder Suche
+ *    mit und zeigt unter den Wort-Treffern, was die Wörter nicht fanden.
+ *  4 Quellen von „Überall suchen“: die eigene Bibliothek immer, Tresorordner/Netz in den Einstellungen („Suchen auch in“);
+ *    in der Suchzeile nur ein kleiner Hinweis-Chip, wenn mehr als eine Quelle aktiv ist.
+ * Der Kern (upstream/) bleibt byte-gleich: alles hier ist Hülle – Knöpfe des Kerns werden angetippt, nicht nachgebaut.
+ * Gemeinsame Bausteine (pro-ueberall.*, pro-bedienung.*) bleiben unverändert. */
+(() => {
+  'use strict';
+  if (window.WPPBibliothek) return;
+  const MERK = 'wpp_leiste_v1', SORT_AB = 'wpp_sort_ab_v1';
+  const W = () => window.__wfpdf || null;
+  const D = () => window.__wfpdf?.dlg || {};   // Dialoge des Kerns (exportDialog, sicherungDialog, toast …)
+  const $ = id => document.getElementById(id);
+  const idx = () => Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase()));
+  const T = {
+    feldTitel: ['Lange drücken und nach oben ziehen', 'Press and hold, then drag up', 'Нажмите, удерживайте и перетащите вверх', 'اضغط مطولًا ثم اسحب للأعلى'],
+    schliessen: ['Schließen', 'Close', 'Закрыть', 'إغلاق'],
+    mehrAuf: ['Weitere Funktionen', 'More functions', 'Другие функции', 'وظائف أخرى'],
+    mehrZu: ['Weitere Funktionen zuklappen', 'Close more functions', 'Свернуть другие функции', 'إغلاق الوظائف الأخرى'],
+    reset: ['Leiste zurücksetzen', 'Reset bar', 'Сбросить панель', 'إعادة ضبط الشريط'],
+    inLeiste: ['„{t}“ liegt jetzt oben in der Leiste.', '“{t}” is now in the bar.', '«{t}» теперь на панели.', '«{t}» الآن في الشريط.'],
+    imFeld: ['„{t}“ ist wieder im Feld.', '“{t}” is back in the panel.', '«{t}» снова в списке.', '«{t}» عاد إلى اللوحة.'],
+    ueber: ['In der Leiste, passt gerade nicht hinein', 'In the bar, does not fit right now', 'На панели, сейчас не помещается', 'في الشريط، لا يتسع الآن'],
+    zurBib: ['Zur Bibliothek', 'To the library', 'В библиотеку', 'إلى المكتبة'],
+    sortieren: ['Sortieren', 'Sort', 'Сортировка', 'ترتيب'],
+    richtung: ['Reihenfolge umdrehen', 'Reverse order', 'Обратный порядок', 'عكس الترتيب'],
+    bedFrage: ['Auch nach Bedeutung suchen?', 'Also search by meaning?', 'Искать и по смыслу?', 'البحث بالمعنى أيضًا؟'],
+    bedBeispiel: ['Findet „Kündigung“, wenn du „Vertrag beenden“ eingibst.', 'Finds “termination” when you type “end contract”.', 'Найдёт «расторжение», если ввести «закончить договор».', 'يجد «إنهاء» عندما تكتب «إنهاء العقد».'],
+    bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an und sucht bei jeder Suche mit.',
+      'A language model is loaded onto this device once (about 135 MB, from the family-projekt.de server, otherwise from Hugging Face). Your documents never leave the device. After that, search by meaning stays on and joins every search.',
+      'Для этого один раз загружается языковая модель (около 135 МБ, с сервера family-projekt.de, иначе с Hugging Face). Документы не покидают устройство. Потом поиск по смыслу остаётся включённым и работает при каждом поиске.',
+      'يُحمَّل نموذج لغوي مرة واحدة على هذا الجهاز (نحو 135 ميغابايت، من خادم family-projekt.de وإلا من Hugging Face). مستنداتك لا تغادر الجهاز. بعد ذلك يبقى البحث بالمعنى مفعّلًا ويشارك في كل بحث.'],
+    einschalten: ['Einschalten', 'Turn on', 'Включить', 'تشغيل'],
+    spaeter: ['Später', 'Later', 'Позже', 'لاحقًا'],
+    auch: ['auch {q}', 'also {q}', 'также {q}', 'أيضًا {q}'],
+    tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
+    quellenTitel: ['Suchen auch in', 'Also search in', 'Искать также в', 'البحث أيضًا في'],
+    quellenInfo: ['Die eigene Bibliothek wird immer durchsucht. Tresorordner: die Fächer der anderen Pro-Apps (nur bei offenem Tresor). Netz: andere Arbeitsplätze im Mycel – nur, wenn du es hier einschaltest.',
+      'Your own library is always searched. Shared vault: the compartments of the other Pro apps (only while the vault is open). Network: other workplaces in the Mycel – only if you turn it on here.',
+      'Собственная библиотека ищется всегда. Общий сейф: отделения других Pro-приложений (только при открытом сейфе). Сеть: другие рабочие места в Мицелии – только если включить здесь.',
+      'تُبحث مكتبتك دائمًا. الخزنة المشتركة: أقسام تطبيقات Pro الأخرى (فقط عندما تكون الخزنة مفتوحة). الشبكة: أماكن عمل أخرى في ميسيل – فقط إذا شغّلتها هنا.'],
+    quellenTresor: ['Tresorordner (alle Pro-Apps)', 'Shared vault (all Pro apps)', 'Общий сейф (все Pro-приложения)', 'الخزنة المشتركة (كل تطبيقات Pro)'],
+    quellenNetz: ['Netz (andere Arbeitsplätze)', 'Network (other workplaces)', 'Сеть (другие рабочие места)', 'الشبكة (أماكن عمل أخرى)'],
+    druckenWahl: ['Tippe auf das Dokument, das du drucken willst.', 'Tap the document you want to print.', 'Нажмите на документ, который хотите напечатать.', 'اضغط على المستند الذي تريد طباعته.'],
+    kiBald: ['„Mit KI“ kommt in einer eigenen Stufe.', '“With AI” comes in a later step.', '«С ИИ» появится на следующем этапе.', '«مع الذكاء الاصطناعي» يأتي في مرحلة لاحقة.'],
+    nichtsOffen: ['Alle Dokumente sind geprüft.', 'All documents are checked.', 'Все документы проверены.', 'تم فحص كل المستندات.'],
+    keineDoks: ['Noch keine Dokumente.', 'No documents yet.', 'Документов пока нет.', 'لا توجد مستندات بعد.']
+  };
+  const t = (k, o = {}) => String((T[k] || [k])[idx()] ?? T[k][0]).replace(/\{(\w+)\}/g, (_, n) => o[n] ?? '');
+  /* Zeichen (Strichgrafiken aus Klaus' Entwurf, 24er Raster). */
+  const P = {
+    pdf: 'M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6', scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M4 12h16',
+    foto: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', stapel: 'M5 9l7-4 7 4-7 4zM5 13l7 4 7-4M5 17l7 4 7-4',
+    ocr: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5', ordner: 'M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5',
+    ueb: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-3 7-6 8M13 21l4-9 4 9M14.5 18h5', ueimport: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-3 7-6 8M17 11v8M14 16l3 3 3-3',
+    netz: 'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5', pruefen: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+    siegel: 'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7', aktiv: 'M3 12h4l2-6 4 12 2-6h6', ki: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+    bilder: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', felder: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z', drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z',
+    tresor: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3', sichern: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z',
+    sprache: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', schrift: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16h4',
+    hilfe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', video: 'M4 6h12v12H4zM16 10l5-3v10l-5-3',
+    neu: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', install: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+    einst: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',
+    hoch: 'M6 15l6-6 6 6', sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4', ab: 'M12 5v14M6 13l6 6 6-6', auf: 'M12 19V5M6 11l6-6 6 6'
+  };
+  const SVG = 'http://www.w3.org/2000/svg';
+  function zeichen(d, breite = 1.7) {
+    const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', String(breite)); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.append(p); return s;
+  }
+  /* Nur ändern, was sich ändert: jede Änderung weckt die Beobachter (auch die des OCR-Knopfs) – sonst liefen sie im Kreis. */
+  const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };
+  const neuWenn = (e, schluessel, bauen) => { if (e && e.dataset.wppStand !== schluessel) { e.dataset.wppStand = schluessel; bauen(); } };
+  const el = (tag, klasse, text) => { const n = document.createElement(tag); if (klasse) n.className = klasse; if (text != null) n.textContent = text; return n; };
+  const klick = e => { if (e) { e.click(); return true; } return false; };
+  const toast = text => { try { (D().toast || W()?.toast)?.(text); } catch { /* still */ } };
+  const sichtbar = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none';
+  const nativ = () => !!window.Capacitor?.isNativePlatform?.();
+  const imEditor = () => !!$('sc-ed')?.classList.contains('on');
+  /* Warten, bis ein Element auftaucht (Fenster des Kerns, Scanner), höchstens frist ms. */
+  function warten(sel, frist = 3000) {
+    return new Promise(r => { const ende = Date.now() + frist; const blick = () => { const e = document.querySelector(sel); if (e || Date.now() > ende) r(e || null); else setTimeout(blick, 60); }; blick(); });
+  }
+
+  /* ---------- Bereiche, die eine Kachel in der Bibliothek sichtbar macht (statt sie nachzubauen) ---------- */
+  const zeig = { bilder: false, pruefen: false, aktiv: false, schrift: false };
+  function zeigSetzen(was, an) {
+    zeig[was] = !!an;
+    document.documentElement.classList.toggle('wpp-zeig-' + was, !!an);
+    zeichneFeld(); bereicheAbgleichen();
+  }
+
+  /* ---------- Alle Kacheln: Wort unter dem Zeichen, Name sagt, was passiert ---------- */
+  const NAME = {
+    pdf: [['PDF/Bild', 'PDF/Image', 'PDF/фото', 'PDF/صورة'], ['PDF oder Bild einlesen', 'Import PDF or image', 'Загрузить PDF или изображение', 'استيراد PDF أو صورة']],
+    scan: [['Scannen', 'Scan', 'Скан', 'مسح'], ['Scannen: Foto zu PDF', 'Scan: photo to PDF', 'Сканировать: фото в PDF', 'مسح: صورة إلى PDF']],
+    foto: [['Foto', 'Photo', 'Фото', 'صورة'], ['Mit der Kamera fotografieren', 'Take a photo with the camera', 'Сфотографировать камерой', 'التقاط صورة بالكاميرا']],
+    stapel: [['Stapel', 'Stack', 'Стопка', 'رزمة'], ['Stapel prüfen', 'Check stacks', 'Проверить стопку', 'فحص الرزمة']],
+    ocr: [['OCR', 'OCR', 'OCR', 'OCR'], ['Texterkennung ein- oder ausschalten', 'Turn text recognition on or off', 'Включить или выключить распознавание', 'تشغيل أو إيقاف التعرف على النص']],
+    ordner: [['Ordner', 'Folder', 'Папка', 'مجلد'], ['Ganzen Ordner einlesen', 'Import a whole folder', 'Загрузить всю папку', 'استيراد مجلد كامل']],
+    ueimport: [['Neu übersetzen', 'Translate new', 'Перевести новое', 'ترجمة جديد'], ['Importieren zum Übersetzen', 'Import to translate', 'Загрузить для перевода', 'استيراد للترجمة']],
+    ueb: [['Übersetzen', 'Translate', 'Перевести', 'ترجمة'], ['Dokumente zum Übersetzen wählen', 'Choose documents to translate', 'Выбрать документы для перевода', 'اختيار مستندات للترجمة']],
+    netz: [['Mycel', 'Mycel', 'Мицелий', 'ميسيل'], ['Mycel öffnen: andere Arbeitsplätze', 'Open Mycel: other workplaces', 'Открыть Мицелий: другие рабочие места', 'فتح ميسيل: أماكن عمل أخرى']],
+    pruefen: [['Prüfen', 'Check', 'Проверка', 'فحص'], ['Prüfen und Einordnen zeigen', 'Show checking and sorting', 'Показать проверку и упорядочивание', 'إظهار الفحص والترتيب']],
+    siegel: [['Siegel', 'Seal', 'Печать', 'ختم'], ['Siegel öffnen', 'Open seal', 'Открыть печать', 'فتح الختم']],
+    aktiv: [['Aktivität', 'Activity', 'Активность', 'النشاط'], ['Aktivität des Knotens zeigen', 'Show node activity', 'Показать активность узла', 'إظهار نشاط العقدة']],
+    ki: [['Mit KI ✦', 'With AI ✦', 'С ИИ ✦', 'مع الذكاء ✦'], ['Mit KI arbeiten – kommt in einer eigenen Stufe', 'Work with AI – comes in a later step', 'Работа с ИИ – на следующем этапе', 'العمل مع الذكاء الاصطناعي – في مرحلة لاحقة']],
+    bilder: [['Bilder', 'Images', 'Фото', 'صور'], ['Bildbeschreibung und Fotos beschreiben lassen zeigen', 'Show image description and describe photos', 'Показать описание изображений', 'إظهار وصف الصور']],
+    felder: [['Felder', 'Fields', 'Поля', 'حقول'], ['Felder erkennen: Dokumente wählen', 'Detect fields: choose documents', 'Распознать поля: выбрать документы', 'التعرف على الحقول: اختيار المستندات']],
+    drucken: [['Drucken', 'Print', 'Печать', 'طباعة'], ['Dokument drucken', 'Print a document', 'Напечатать документ', 'طباعة مستند']],
+    tresor: [['Tresor', 'Vault', 'Сейф', 'الخزنة'], ['Tresor und Ablage öffnen', 'Open vault and storage', 'Открыть сейф и хранилище', 'فتح الخزنة والتخزين']],
+    sichern: [['Sichern', 'Back up', 'Резерв', 'نسخ'], ['Bibliothek sichern und zurückholen', 'Back up and restore the library', 'Резервная копия библиотеки', 'نسخ المكتبة واستعادتها']],
+    sprache: [['Sprache', 'Language', 'Язык', 'اللغة'], ['Sprache der App wählen', 'Choose the app language', 'Выбрать язык приложения', 'اختيار لغة التطبيق']],
+    schrift: [['A··A', 'A··A', 'A··A', 'A··A'], ['Schriftgröße ändern', 'Change text size', 'Изменить размер шрифта', 'تغيير حجم الخط']],
+    hilfe: [['Hilfe', 'Help', 'Помощь', 'مساعدة'], ['Hilfe öffnen', 'Open help', 'Открыть помощь', 'فتح المساعدة']],
+    video: [['Video', 'Video', 'Видео', 'فيديو'], ['Erklärvideo abspielen', 'Play the explainer video', 'Показать видео', 'تشغيل فيديو الشرح']],
+    neu: [['Neu laden', 'Reload', 'Обновить', 'تحديث'], ['Neueste Fassung laden – deine Dokumente bleiben', 'Load the newest version – your documents stay', 'Загрузить новую версию – документы останутся', 'تحميل أحدث إصدار – تبقى مستنداتك']],
+    install: [['Installieren', 'Install', 'Установить', 'تثبيت'], ['Als App auf dieses Gerät legen', 'Install as an app on this device', 'Установить как приложение', 'تثبيت كتطبيق على هذا الجهاز']],
+    einst: [['Einstellungen', 'Settings', 'Настройки', 'الإعدادات'], ['Einstellungen öffnen', 'Open settings', 'Открыть настройки', 'فتح الإعدادات']]
+  };
+  const WERK = ['pdf', 'scan', 'foto', 'stapel', 'ocr'];
+  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'einst'];
+  const ALLE = [...WERK, ...MEHR];
+  const wort = a => a === 'sprache' ? t('spracheW') : NAME[a][0][idx()];
+  T.spracheW = ['Sprache {l}', 'Language {l}', 'Язык {l}', 'اللغة {l}'].map(s => s); // {l} = Kürzel der App-Sprache
+  const name = a => NAME[a][1][idx()];
+  const spracheKurz = () => ($('btnSprache')?.textContent || '').trim().slice(0, 3);
+  /* Zählerpunkte: offene Prüfungen/Einordnungen, Lampen des Knotens. */
+  function offenZahl() {
+    const w = W(); if (!w) return 0;
+    try { const p = (w.S.docs || []).filter(d => !d.pruefung).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) ? w.bedeutung.offeneEinordnen().length : 0; return p + e; } catch { return 0; }
+  }
+  const lampe = id => { const l = $(id); return !l ? '' : l.classList.contains('bad') ? 'bad' : l.classList.contains('warn') ? 'warn' : l.classList.contains('on') ? 'on' : ''; };
+  const KNOPF = {
+    pdf: { tun: () => klick($('inDatei')), farbe: 'rot' },
+    scan: { tun: () => klick($('btnScan')) },
+    foto: { tun: async () => { if (!klick($('btnScan'))) return; const k = await warten('[data-in-kamera]', 4000); if (k) k.click(); } },
+    stapel: { tun: () => klick($('btnStapel')), da: () => !!$('btnStapel') },
+    ocr: { tun: () => klick($('wppOcrKnopf')), da: () => !!$('wppOcrKnopf') },
+    ordner: { tun: () => klick($('inOrdner')) },
+    ueimport: { tun: () => klick($('btnUebersetzen')) },
+    ueb: { tun: () => { if (!klick(document.querySelector('#ordnerAktionen [data-ueb]'))) toast(t('keineDoks')); } },
+    felder: { tun: () => { if (!klick(document.querySelector('#ordnerAktionen [data-erk]'))) toast(t('keineDoks')); } },
+    netz: { tun: () => { try { if (window.SbkimRendezvousUI?.show) { window.SbkimRendezvousUI.show(); return; } } catch { /* fail-soft */ } klick(document.querySelector('[data-sbkim-mycel-platz] button, [data-sbkim-mycel-platz] [role=button]')); },
+      da: () => !!(window.SbkimRendezvousUI?.show || document.querySelector('[data-sbkim-mycel-platz] button')), punkt: () => lampe('lamp-traffic') === 'on' ? 'gruen' : '' },
+    pruefen: { tun: () => { if (!zeig.pruefen && !offenZahl() && !sichtbar($('pruefAlle'))) { toast(t('nichtsOffen')); return; } zeigSetzen('pruefen', !zeig.pruefen); }, bereich: 'pruefen',
+      punkt: () => offenZahl() ? 'orange' : '', zahl: () => offenZahl() },
+    siegel: { tun: () => klick(document.querySelector('#siegel-platz button, #siegel-platz [role=button], #siegel-platz img, #siegel-platz > *')), da: () => !!$('siegel-platz')?.firstElementChild },
+    aktiv: { tun: () => zeigSetzen('aktiv', !zeig.aktiv), bereich: 'aktiv', bleibt: true, lampen: true },
+    ki: { tun: () => toast(t('kiBald')), aus: true },
+    bilder: { tun: () => zeigSetzen('bilder', !zeig.bilder), bereich: 'bilder', da: () => !!$('bildZeilen') },
+    drucken: { tun: () => drucken() },
+    tresor: { tun: async () => { if (!klick($('btnEinst'))) return; const k = await warten('#stNativeVault'); if (k) k.click(); }, da: () => nativ() && !!window.Capacitor?.Plugins?.WorkflowVault },
+    sichern: { tun: () => { D().sicherungDialog?.(); }, da: () => typeof D().sicherungDialog === 'function' },
+    sprache: { tun: () => klick($('btnSprache')), da: () => !!$('btnSprache') },
+    schrift: { tun: () => { zeigSetzen('schrift', !zeig.schrift); if (zeig.schrift) setTimeout(() => { const k = document.querySelector('#wppFeldSchrift [data-pro-schrift-knopf]'); if (k && k.getAttribute('aria-expanded') !== 'true') k.click(); }, 0); },
+      bereich: 'schrift', bleibt: true, da: () => !!document.querySelector('.pro-schrift') },
+    hilfe: { tun: () => klick($('btnHilfe')), da: () => !!$('btnHilfe') },
+    video: { tun: () => klick($('btnVideo')), da: () => !!$('btnVideo') },
+    neu: { tun: () => klick($('btnNeu')), da: () => !!$('btnNeu') && !$('btnNeu').hidden && !nativ() },
+    install: { tun: () => klick($('btnInstall')), da: () => { const b = $('btnInstall'); return !!b && !b.hidden && b.style.display !== 'none' && !nativ(); } },
+    einst: { tun: () => klick($('btnEinst')), da: () => !!$('btnEinst') }
+  };
+  const da = a => { const k = KNOPF[a]; try { return !k.da || k.da(); } catch { return false; } };
+
+  /* ---------- Leiste (Private-Akte leisteReihe/leisteSetzen/leisteAnheften/leisteLoesen, Schlüssel je Gerät) ---------- */
+  const lesen = () => { try { const v = JSON.parse(localStorage.getItem(MERK) || 'null'); return v && Array.isArray(v.reihe) ? v : null; } catch { return null; } };
+  function reihe() { const v = lesen(); return v ? [...new Set(v.reihe.filter(a => ALLE.includes(a)))] : WERK.slice(); }
+  const eigen = () => !!lesen();
+  function leisteSetzen(r) { r = [...new Set(r.filter(a => ALLE.includes(a)))]; try { localStorage.setItem(MERK, JSON.stringify({ reihe: r })); } catch { /* gilt dann nur jetzt */ } neuZeichnen(); }
+  function leisteAnheften(a, vor, nachher) {
+    if (!ALLE.includes(a)) return; const r = reihe().filter(x => x !== a); let i = vor ? r.indexOf(vor) : -1; if (i >= 0 && nachher) i++;
+    const neu = !reihe().includes(a); if (i >= 0) r.splice(i, 0, a); else r.push(a); leisteSetzen(r); if (neu) toast(t('inLeiste', { t: name(a) }));
+  }
+  function leisteLoesen(a) { if (!reihe().includes(a)) return; leisteSetzen(reihe().filter(x => x !== a)); toast(t('imFeld', { t: name(a) })); }
+  function leisteZurueck() { try { localStorage.removeItem(MERK); } catch { /* still */ } neuZeichnen(); }
+  const schmal = () => window.matchMedia('(max-width: 600px)').matches;
+  const ueber = new Set();   // in der Leiste, aber gerade nicht zu sehen – steht vorn im Feld
+
+  /* ---------- Kopf ---------- */
+  let marke = null, leiste = null, mehr = null, feld = null;
+  function kachel(a, ort) {
+    const k = KNOPF[a], b = el('button', 'wpp-k' + (k.farbe ? ' wpp-k-' + k.farbe : '') + (k.aus ? ' wpp-k-aus' : ''));
+    b.type = 'button'; b.dataset.wppK = a; b.dataset.zieh = a; b.dataset.keinUe = '';
+    b.setAttribute('aria-label', name(a)); b.title = name(a);
+    if (k.aus) b.setAttribute('aria-disabled', 'true');
+    if (k.bereich) b.setAttribute('aria-pressed', String(!!zeig[k.bereich]));
+    if (ort === 'feld' && reihe().includes(a)) b.dataset.inLeiste = '1';
+    if (a === 'ocr') { const o = $('wppOcrKnopf'); b.setAttribute('aria-pressed', o?.getAttribute('aria-pressed') || 'true'); if (o) { b.setAttribute('aria-label', o.getAttribute('aria-label') || name(a)); b.title = o.title || name(a); } }
+    b.append(zeichen(P[a]));
+    if (k.lampen) { const l = el('span', 'wpp-k-lampen'); l.setAttribute('aria-hidden', 'true'); for (const id of ['lamp-alive', 'lamp-traffic', 'lamp-fremd']) { const i = el('i'); i.dataset.lampe = lampe(id); l.append(i); } b.append(l); }
+    b.append(el('span', 'wpp-k-wort', a === 'sprache' ? t('spracheW', { l: spracheKurz() }).trim() : wort(a)));
+    if (a === 'ocr') { const l = el('span', 'wpp-k-lampe'); l.setAttribute('aria-hidden', 'true'); b.append(l); }
+    if (k.punkt) { const p = k.punkt(); if (p) { const s = el('span', 'wpp-k-punkt', k.zahl ? String(Math.min(99, k.zahl())) : ''); s.dataset.farbe = p; s.setAttribute('aria-hidden', 'true'); b.append(s); } }
+    b.addEventListener('click', ev => { if (k.aus) { ev.preventDefault(); toast(t('kiBald')); return; } tun(a); });
+    return b;
+  }
+  function tun(a) {
+    const k = KNOPF[a]; if (!k || k.aus) return;
+    if (!k.bleibt && a !== 'ocr') feldZu();
+    try { const r = k.tun(); if (r && r.catch) r.catch(() => {}); } catch { /* fail-soft */ }
+  }
+  /* Der OCR-Knopf selbst steht als Kachel in der Leiste (native-ocr.js setzt ihn in #wppOcrPlatz, Verhalten unverändert). */
+  function ocrKachel() {
+    const h = el('span', 'wpp-k wpp-k-ocr'); h.dataset.wppK = 'ocr'; h.dataset.zieh = 'ocr';
+    h.addEventListener('click', ev => { if (ev.target === h || ev.target.id === 'wppOcrPlatz') klick($('wppOcrKnopf')); });   // der Rand der Tippfläche
+    const p = el('span'); p.id = 'wppOcrPlatz'; h.append(p);
+    ocrAnpassen(p);
+    return h;
+  }
+  function ocrAnpassen(p = $('wppOcrPlatz')) {
+    const slot = $('wppOcr'); if (p && slot && slot.parentElement !== p) p.append(slot);
+    const knopf = $('wppOcrKnopf'); if (knopf && !knopf.querySelector('.wpp-ocr-zeichen')) { const z = zeichen(P.ocr); z.classList.add('wpp-ocr-zeichen'); knopf.prepend(z); }
+  }
+  function kopfBauen() {
+    const kopf = document.querySelector('header.kopf'); if (!kopf) return false;
+    if (!marke) {
+      marke = el('div', 'wpp-marke'); marke.id = 'wppMarke'; marke.dataset.keinUe = '';
+      const n = el('button', 'wpp-marke-name'); n.type = 'button'; n.id = 'wppMarkeName';
+      n.innerHTML = 'Work<span class="wpp-rot">flow</span> <small>Pro</small>';
+      n.addEventListener('click', () => { feldZu(); klick($('flohKnopf')); });
+      const z = el('div', 'wpp-marke-zeile'); z.id = 'wppMarkeZeile';
+      marke.append(n, z); kopf.prepend(marke);
+      leiste = el('div', 'wpp-leiste'); leiste.id = 'wppLeiste'; leiste.dataset.ziehGruppe = 'leiste'; leiste.dataset.keinUe = '';
+      leiste.setAttribute('role', 'toolbar');
+      mehr = el('button', 'wpp-mehr'); mehr.type = 'button'; mehr.id = 'wppMehr'; mehr.dataset.keinUe = ''; mehr.setAttribute('aria-haspopup', 'dialog'); mehr.setAttribute('aria-expanded', 'false');
+      mehr.append(zeichen(P.hoch, 2.2));
+      mehr.addEventListener('click', ev => { ev.stopPropagation(); feld && !feld.hidden ? feldZu() : feldAuf(); });
+      kopf.append(leiste, mehr);
+      document.documentElement.classList.add('wpp-neu');
+    }
+    // Version (native-kopf.js) und Update-Fähnchen (native-updates.js) wandern unter den Namen.
+    const v = $('wppKopfVersion'), z = $('wppMarkeZeile');
+    if (v && v.parentElement !== z) { z.append(v); const f = $('wppUpdateFahne'); if (f) v.after(f); }
+    const f = $('wppUpdateFahne'); if (f && v && v.nextElementSibling !== f) v.after(f);
+    return true;
+  }
+  /* Was die Kacheln zeigen (Punkte, Lampen, Zustand von OCR, Sprache): ändert es sich, wird neu gezeichnet. */
+  const stand = () => JSON.stringify([offenZahl(), lampe('lamp-alive'), lampe('lamp-traffic'), lampe('lamp-fremd'), $('wppOcrKnopf')?.getAttribute('aria-pressed'), $('wppOcrKnopf')?.getAttribute('aria-label'), zeig, spracheKurz(), schmal()]);
+  function leisteZeichnen() {
+    if (!leiste) return;
+    leiste.dataset.stand = stand();
+    const r = reihe().filter(da);
+    leiste.replaceChildren(...r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste')));
+    mehr.setAttribute('aria-label', feld && !feld.hidden ? t('mehrZu') : t('mehrAuf')); mehr.title = mehr.getAttribute('aria-label');
+    passen();
+  }
+  /* Passt die Leiste nicht, stehen die hinteren Kacheln wieder im Feld (nichts geht verloren). Handy: höchstens drei; „OCR“
+     bleibt dabei zu sehen (seine Lampe zeigt den Zustand – Klaus' Entwurf „Handy 360“). */
+  function passen() {
+    if (!leiste) return;
+    ueber.clear();
+    const kids = [...leiste.children]; kids.forEach(k => { k.hidden = false; });
+    const nimm = liste => { for (const k of kids) { const weg = !liste.includes(k); k.hidden = weg; if (weg) ueber.add(k.dataset.wppK); } };
+    const ids = kids.map(k => k.dataset.wppK);
+    if (schmal() && ids.length > 3) {
+      let s = ids.slice(0, 3); if (ids.includes('ocr') && !s.includes('ocr')) s = [...ids.filter(a => a !== 'ocr').slice(0, 2), 'ocr'].sort((x, y) => ids.indexOf(x) - ids.indexOf(y));
+      nimm(kids.filter(k => s.includes(k.dataset.wppK)));
+    }
+    const kopf = document.querySelector('header.kopf');
+    const zuBreit = () => kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
+    for (const k of [...kids].reverse()) {
+      if (!zuBreit()) break;
+      if (k.hidden || (k.dataset.wppK === 'ocr' && kids.filter(x => !x.hidden).length > 1)) continue;
+      k.hidden = true; ueber.add(k.dataset.wppK);
+    }
+    mehr.classList.toggle('wpp-hat-ueber', ueber.size > 0);
+    if (feld && !feld.hidden) zeichneFeld();
+  }
+
+  /* ---------- Feld „Lange drücken und nach oben ziehen“ (Private-Akte fMehr) ---------- */
+  let feldBereiche = null;
+  function feldBauen() {
+    if (feld) return;
+    feld = el('div', 'wpp-feld'); feld.id = 'wppFeld'; feld.hidden = true; feld.dataset.keinUe = ''; feld.setAttribute('role', 'dialog');
+    document.body.append(feld);
+    document.addEventListener('pointerdown', ev => { if (!feld.hidden && !feld.contains(ev.target) && !mehr.contains(ev.target) && !leiste.contains(ev.target) && !zug) feldZuSpaeter = true; }, true);
+    document.addEventListener('click', ev => { if (feldZuSpaeter) { feldZuSpaeter = false; if (!feld.contains(ev.target) && !leiste.contains(ev.target) && !mehr.contains(ev.target)) feldZu(); } }, true);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !feld.hidden) { feldZu(); mehr.focus(); } });
+    const nav = window.WFPNativeNavigation;
+    if (nav && typeof nav.back === 'function' && !nav.__wppFeld) { const alt = nav.back.bind(nav); nav.back = () => { if (feld && !feld.hidden) { feldZu(); return true; } return alt(); }; nav.__wppFeld = true; }
+  }
+  let feldZuSpaeter = false;
+  function zeichneFeld() {
+    if (!feld || feld.hidden) return;
+    retten();
+    feld.setAttribute('aria-label', t('mehrAuf'));
+    const kopf = el('div', 'wpp-feld-kopf'), titel = el('span', 'wpp-feld-titel', t('feldTitel'));
+    const zu = el('button', 'wpp-feld-zu', '×'); zu.type = 'button'; zu.setAttribute('aria-label', t('schliessen')); zu.title = t('schliessen'); zu.addEventListener('click', () => { feldZu(); mehr.focus(); });
+    kopf.append(titel, zu);
+    const r = reihe(), uberListe = r.filter(a => ueber.has(a) && da(a)), rest = ALLE.filter(a => !r.includes(a) && da(a));
+    const teile = [kopf];
+    if (uberListe.length) { const g = el('div', 'wpp-feld-raster wpp-feld-ueber'); g.dataset.ziehGruppe = 'feld'; g.title = t('ueber'); g.append(...uberListe.map(a => kachel(a, 'feld'))); teile.push(g); }
+    const g = el('div', 'wpp-feld-raster'); g.dataset.ziehGruppe = 'feld'; g.append(...rest.map(a => kachel(a, 'feld'))); teile.push(g);
+    feldBereiche = el('div', 'wpp-feld-bereiche'); teile.push(feldBereiche);
+    if (eigen()) { const z = el('button', 'wpp-feld-reset', t('reset')); z.type = 'button'; z.id = 'wppLeisteZurueck'; z.addEventListener('click', () => { leisteZurueck(); }); teile.push(z); }
+    feld.replaceChildren(...teile);
+    // Wörter nie mitten im Wort umbrechen (Private-Akte lmPassen): passt eines nicht, eine Stufe kleiner.
+    for (const w of feld.querySelectorAll('.wpp-feld-raster .wpp-k-wort')) if (w.scrollWidth > w.clientWidth + 0.5) w.classList.add('wpp-eng');
+    bereicheAbgleichen();
+    lage();
+  }
+  function lage() {
+    if (!feld || feld.hidden) return;
+    const k = document.querySelector('header.kopf'); const unten = k ? k.getBoundingClientRect().bottom : 60;
+    feld.style.top = Math.round(unten + 8) + 'px'; feld.style.maxHeight = Math.max(160, innerHeight - unten - 16) + 'px';
+  }
+  function feldAuf() { feldBauen(); feld.hidden = false; mehr.setAttribute('aria-expanded', 'true'); mehr.setAttribute('aria-label', t('mehrZu')); mehr.title = t('mehrZu'); zeichneFeld(); }
+  function feldZu() {
+    if (!feld || feld.hidden) return;
+    feld.hidden = true; mehr.setAttribute('aria-expanded', 'false'); mehr.setAttribute('aria-label', t('mehrAuf')); mehr.title = t('mehrAuf');
+    if (zeig.aktiv || zeig.schrift) { zeig.aktiv = zeig.schrift = false; document.documentElement.classList.remove('wpp-zeig-aktiv', 'wpp-zeig-schrift'); }
+    bereicheAbgleichen();
+  }
+  /* Aktivität: die Lampen des Knotens (Leiste #netzleiste des Kerns, mit Siegel und Mycel) im Feld; A··A: der gemeinsame
+     Schriftknopf (ProBedienung.schriftKnopf) im Feld. Beide sonst in einem verborgenen Halter, nie doppelt. */
+  let halter = null;
+  /* Vor dem Neuzeichnen des Feldes: Lampen und Schriftknopf in den Halter (sonst gingen sie mit dem alten Feld verloren). */
+  function retten() {
+    if (!halter) { halter = el('div'); halter.id = 'wppHalter'; halter.hidden = true; document.body.append(halter); }
+    for (const e of [$('netzleiste'), document.querySelector('.pro-schrift')]) if (e && feld && feld.contains(e)) halter.append(e);
+  }
+  function bereicheAbgleichen() {
+    if (!halter) { halter = el('div'); halter.id = 'wppHalter'; halter.hidden = true; document.body.append(halter); }
+    const netz = $('netzleiste'), schrift = document.querySelector('.pro-schrift');
+    const ziel = (an, id) => { if (!an || !feldBereiche || feld.hidden) return halter; let z = $(id); if (!z) { z = el('div', 'wpp-feld-bereich'); z.id = id; feldBereiche.append(z); } return z; };
+    if (netz) { const z = ziel(zeig.aktiv, 'wppFeldAktiv'); if (netz.parentElement !== z) z.append(netz); }
+    if (schrift) { const z = ziel(zeig.schrift, 'wppFeldSchrift'); if (schrift.parentElement !== z) z.append(schrift); }
+    for (const id of ['wppFeldAktiv', 'wppFeldSchrift']) { const z = $(id); if (z && !z.children.length) z.remove(); }
+  }
+
+  /* ---------- Drucken: erst das Dokument wählen, dann die Ausgabe des Kerns („Ansehen / Drucken“) ---------- */
+  let druckWahl = false;
+  function drucken() {
+    const w = W(); if (!w) return;
+    if (imEditor() && w.S?.doc) { D().exportDialog?.(); return; }
+    druckWahl = true; toast(t('druckenWahl'));
+  }
+  document.addEventListener('click', ev => {
+    if (!druckWahl) return; const auf = ev.target.closest?.('#dokGitter .dok [data-auf], #dokGitter .dok');
+    if (!auf) { if (!ev.target.closest?.('#wppFeld, #wppLeiste, #toast')) druckWahl = false; return; }
+    druckWahl = false;
+    void (async () => { for (let i = 0; i < 100 && !(imEditor() && W()?.S?.doc); i++) await new Promise(r => setTimeout(r, 80)); if (imEditor() && W()?.S?.doc) D().exportDialog?.(); })();
+  }, true);
+
+  /* ---------- Ordnen durch Ziehen (Private-Akte, P16a/P19b/P20b; Familienakte app/ordnen.ts) ---------- */
+  let warte = null, zug = null, schluck = false, x0 = 0, y0 = 0, warteT = null, kopie = null;
+  const teil = z => { const g = z && z.closest && z.closest('[data-zieh-gruppe]'); if (!g || !['leiste', 'feld'].includes(g.dataset.ziehGruppe)) return null; const e = z.closest('[data-zieh]'); return e && g.contains(e) ? { art: g.dataset.ziehGruppe, key: e.dataset.zieh } : null; };
+  const elVon = (art, key) => document.querySelector(`[data-zieh-gruppe="${art}"] [data-zieh="${CSS.escape(key)}"]`);
+  const markieren = () => {
+    document.querySelectorAll('.wpp-gezogen,.wpp-ziel-vor,.wpp-ziel-nach').forEach(e => e.classList.remove('wpp-gezogen', 'wpp-ziel-vor', 'wpp-ziel-nach')); if (!zug) return;
+    const e = elVon(zug.art, zug.key); if (e) e.classList.add('wpp-gezogen');
+    if (zug.ziel) { const z = elVon(zug.ziel.art, zug.ziel.key); if (z) z.classList.add(zug.ziel.nachher ? 'wpp-ziel-nach' : 'wpp-ziel-vor'); }
+  };
+  const kopieZeigen = (x, y) => {
+    if (!zug) return;
+    if (!kopie) { const e = elVon(zug.art, zug.key); if (!e) return; const r = e.getBoundingClientRect(); kopie = e.cloneNode(true); kopie.removeAttribute('id'); kopie.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); kopie.classList.add('wpp-zieh-kopie');
+      Object.assign(kopie.style, { position: 'fixed', left: '0', top: '0', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '20000', pointerEvents: 'none' }); document.body.append(kopie); }
+    kopie.style.transform = `translate(${x - kopie.offsetWidth / 2}px, ${y - kopie.offsetHeight / 2}px) scale(1.1)`;
+  };
+  const ende = () => { clearTimeout(warte); warte = null; warteT = null; zug = null; markieren(); document.documentElement.classList.remove('wpp-ordnet'); if (kopie) { kopie.remove(); kopie = null; } };
+  const starten = (t0, x, y) => { zug = { ...t0, ziel: null, x, y, weit: false }; markieren(); kopieZeigen(x, y); document.documentElement.classList.add('wpp-ordnet'); try { navigator.vibrate?.(20); } catch { /* ohne */ } };
+  const bewegen = (x, y) => {
+    if (!zug) return; zug.x = x; zug.y = y; kopieZeigen(x, y); zug.weit = zug.weit || Math.hypot(x - x0, y - y0) > 12;
+    const z = teil(document.elementFromPoint(x, y));
+    if (!z || z.key === zug.key || (z.art === 'feld' && !reihe().includes(z.key))) { zug.ziel = null; markieren(); return; }
+    const r = elVon(z.art, z.key).getBoundingClientRect(); zug.ziel = { art: z.art, key: z.key, nachher: x > r.left + r.width / 2 }; markieren();
+  };
+  document.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return; const z = teil(ev.target); if (!z) return; x0 = ev.clientX; y0 = ev.clientY; warteT = z;
+    clearTimeout(warte); warte = setTimeout(() => { warte = null; starten(z, x0, y0); }, 450);
+  }, true);
+  document.addEventListener('pointermove', ev => {
+    if (warte && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
+      clearTimeout(warte); warte = null;
+      // In der Leiste: antippen und schieben ordnet gleich (Private-Akte, Klaus 03.12.2026); im Feld bleibt es beim langen Drücken.
+      if (warteT && warteT.art === 'leiste') { starten(warteT, x0, y0); bewegen(ev.clientX, ev.clientY); ev.preventDefault(); }
+      return;
+    }
+    if (zug) { ev.preventDefault(); bewegen(ev.clientX, ev.clientY); }
+  }, { passive: false, capture: true });
+  document.addEventListener('touchmove', ev => { if (!zug) return; ev.preventDefault(); const p = ev.touches[0]; if (p) bewegen(p.clientX, p.clientY); }, { passive: false });
+  const loslassen = () => {
+    if (!zug) return ende();
+    const { art, key, ziel, y, weit } = zug; schluck = true; setTimeout(() => { schluck = false; }, 400); ende();
+    const lr = leiste.getBoundingClientRect();
+    if (art === 'leiste') {
+      if (ziel && ziel.art === 'leiste') return leisteAnheften(key, ziel.key, ziel.nachher);
+      if (ziel && ziel.art === 'feld') return leisteAnheften(key, ziel.key, ziel.nachher);
+      if (weit && y > lr.bottom + 24) return leisteLoesen(key);
+      return;
+    }
+    // Kachel aus dem Feld: auf eine Kachel der Leiste = dort hinein; über die Kopfleiste = hinten an; zurück ins Feld = heraus.
+    if (ziel && ziel.art === 'leiste') return leisteAnheften(key, ziel.key, ziel.nachher);
+    const kopf = document.querySelector('header.kopf').getBoundingClientRect();
+    if (y <= kopf.bottom + 8) return leisteAnheften(key);
+    if (weit && reihe().includes(key) && feld && !feld.hidden) { const fr = feld.getBoundingClientRect(); if (y >= fr.top && y <= fr.bottom) return leisteLoesen(key); }
+  };
+  document.addEventListener('pointerup', () => { if (warte) { clearTimeout(warte); warte = null; } loslassen(); }, true);
+  document.addEventListener('pointercancel', () => { if (warte) ende(); }, true);
+  document.addEventListener('contextmenu', ev => { if (zug || warte) ev.preventDefault(); });
+  // Nur den Klick schlucken, der zum Ziehen gehört.
+  document.addEventListener('click', ev => { if (!schluck) return; if (ev.target.closest?.('[data-zieh-gruppe="leiste"], [data-zieh-gruppe="feld"], header.kopf, #wppFeld')) { schluck = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+
+  /* ---------- Arbeitsfläche: Ordner-Zeile mit „Sortieren ▾“ ---------- */
+  let sortChip = null, sortPfeil = null;
+  const sortBox = () => document.querySelector('#ordnerAktionen .sortier-box');
+  const sucheAn = () => !!String($('bibSuche')?.value || '').trim();
+  const sortAb = () => { try { return localStorage.getItem(SORT_AB) === '1'; } catch { return false; } };
+  function arbeitsflaecheBauen() {
+    const ol = $('ordnerLeiste'); if (!ol) return false;
+    let z = $('wppOrdnerZeile');
+    if (!z) {
+      z = el('div', 'wpp-ordner-zeile'); z.id = 'wppOrdnerZeile'; ol.before(z); z.append(ol);
+      const s = el('div', 'wpp-sort'); s.dataset.keinUe = '';
+      sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'true'); sortChip.setAttribute('aria-expanded', 'false');
+      sortChip.addEventListener('click', ev => { ev.stopPropagation(); const b = sortBox(); if (!b) return; b.open = !b.open; sortLage(); sortBeschriften(); });
+      sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
+      sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
+      s.append(sortChip, sortPfeil); z.append(s);
+      document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
+      addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
+    }
+    sortBeschriften();
+    return true;
+  }
+  function sortBeschriften() {
+    if (!sortChip) return;
+    const b = sortBox(), sel = b?.querySelector('[data-sort]');
+    const art = sel ? (sel.selectedOptions[0]?.textContent || '').trim() : '';
+    const text = (schmal() ? '' : t('sortieren') + ': ') + art;
+    neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), el('span', 'wpp-sort-t', text), el('span', 'wpp-sort-pfeilchen', '▾')));
+    attr(sortChip, 'aria-label', t('sortieren') + ': ' + art); attr(sortChip, 'aria-expanded', !!b?.open);
+    neuWenn(sortPfeil, String(sortAb()), () => sortPfeil.replaceChildren(zeichen(sortAb() ? P.auf : P.ab, 2)));
+    attr(sortPfeil, 'aria-label', t('richtung')); attr(sortPfeil, 'title', t('richtung'));
+    attr(sortPfeil, 'aria-pressed', sortAb()); if (sortPfeil.hidden !== sucheAn()) sortPfeil.hidden = sucheAn();
+    if (sortChip.parentElement.hidden !== !b) sortChip.parentElement.hidden = !b;
+  }
+  function sortLage() {
+    const b = sortBox(); if (!b || !b.open || !sortChip) return;
+    const r = sortChip.getBoundingClientRect(), w = Math.min(360, innerWidth - 16);
+    b.style.setProperty('--wpp-sort-top', Math.round(r.bottom + 6) + 'px');
+    b.style.setProperty('--wpp-sort-left', Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + 'px');
+    b.style.setProperty('--wpp-sort-breite', w + 'px');
+  }
+  /* Richtungspfeil (Private-Akte pa_sort_ab): ohne Suche dreht die Reihenfolge der Karten um, die der Kern gezeichnet hat. */
+  /* Der Kern zeichnet die Karten bei jeder Änderung neu (in seiner Reihenfolge); gedrehte Karten tragen eine Marke. */
+  function umdrehen() {
+    const g = $('dokGitter'); if (!g) return;
+    const karten = [...g.children].filter(e => e.classList.contains('dok'));
+    if (karten.length < 2) return;
+    const soll = sortAb() && !sucheAn(), ist = karten[0].dataset.wppGedreht === '1';
+    if (soll === ist) return;
+    const anker = karten[karten.length - 1].nextSibling;
+    for (const k of karten.reverse()) { g.insertBefore(k, anker); if (soll) k.dataset.wppGedreht = '1'; else delete k.dataset.wppGedreht; }
+  }
+
+  /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
+  let chip = null, angebot = null, spaeter = false, gesucht = false, uhr = null;
+  const quelleAn = q => !!document.querySelector(`#wppUeberall [data-pro-ue-quelle="${q}"]`)?.checked;
+  function sucheBauen() {
+    const form = $('bibForm'), feldS = $('bibSuche'); if (!form || !feldS) return false;
+    if (!form.dataset.wppNeu) {
+      form.dataset.wppNeu = '1';
+      chip = el('button', 'wpp-quellen-chip'); chip.type = 'button'; chip.id = 'wppQuellenChip'; chip.dataset.keinUe = ''; chip.hidden = true;
+      chip.addEventListener('click', () => klick($('btnEinst')));
+      const mic = $('bibMic'); (mic || form.lastElementChild).before(chip);
+      form.addEventListener('pointerdown', ev => { if (ev.target === form) { ev.preventDefault(); feldS.focus(); } });
+      angebot = el('div', 'wpp-bed-angebot'); angebot.id = 'wppBedAngebot'; angebot.hidden = true; angebot.dataset.keinUe = ''; angebot.setAttribute('role', 'group');
+      ($('wppUeberall') || form).after(angebot);
+      feldS.addEventListener('input', () => { clearTimeout(uhr); if (!feldS.value.trim()) { spaeter = false; gesucht = false; angebotZeigen(); return; } uhr = setTimeout(() => { gesucht = true; angebotZeigen(); }, 1200); });
+      form.addEventListener('submit', () => { if (feldS.value.trim()) { gesucht = true; angebotZeigen(); void tresorPruefen(); } sortBeschriften(); });
+      feldS.addEventListener('search', () => { if (!feldS.value.trim()) { spaeter = false; gesucht = false; angebotZeigen(); } });
+    }
+    // „Überall suchen“: die eigene Bibliothek immer (ohne Haken), Tresor/Netz kommen aus den Einstellungen.
+    const app = document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]');
+    if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }
+    // „Suche nach Bedeutung“ des Kerns gleich unter die Suche (nicht mehr in der Zeile der Bildbeschreibung)
+    const bed = $('bedeutungLeiste'); if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);
+    chipZeigen();
+    return true;
+  }
+  /* Tresor zählt als Quelle, wenn er verbunden ist (gewählt); sonst sucht „Überall suchen“ dort ohnehin nichts. Gefragt wird erst
+     bei einer Suche (die fragt den Tresor ohnehin) und nach einer Änderung in den Einstellungen – nie von selbst beim Start. */
+  let tresorDa = false;
+  async function tresorPruefen() {
+    const a = window.Capacitor?.Plugins?.WorkflowVault; if (!a || typeof a.tresorZustand !== 'function') { tresorDa = false; return; }
+    try { const z = await a.tresorZustand({ location: window.WFPNativeVault?.aktiv?.()?.location || null }); tresorDa = !!(z && z.gewaehlt); } catch { tresorDa = false; }
+    chipZeigen();
+  }
+  function chipZeigen() {
+    if (!chip) return;
+    const q = [quelleAn('tresor') && tresorDa ? t('tresorKurz') : '', quelleAn('netz') ? t('netzKurz') : ''].filter(Boolean);
+    const text = q.length ? t('auch', { q: q.join(' · ') }) : '';
+    if (chip.hidden !== !q.length) chip.hidden = !q.length; if (chip.textContent !== text) chip.textContent = text;
+    attr(chip, 'aria-label', t('quellenTitel') + ': ' + q.join(', ')); attr(chip, 'title', t('quellenTitel') + ': ' + q.join(', '));
+    // Das Suchfeld lässt rechts Platz für Mikrofon, Lupe und den Chip (die Knöpfe des Kerns liegen über dem Feld).
+    const f = $('bibSuche'), rand = chip.hidden ? '' : (96 + chip.offsetWidth + 6) + 'px'; if (f && f.style.paddingRight !== rand) f.style.paddingRight = rand;
+  }
+  function bedAn() { const w = W(); if (!w) return true; try { return !!w.EINST.bedeutung || w.bedeutung.BED.zustand !== 'aus'; } catch { return true; } }
+  function angebotZeigen() {
+    if (!angebot) return;
+    const zeigen = gesucht && !spaeter && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
+    if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
+    if (!angebot.hidden && angebot.dataset.lang === String(idx())) return;
+    angebot.dataset.lang = String(idx());
+    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', null, t('bedFrage') + ' '), document.createTextNode(t('bedBeispiel')));
+    const info = window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
+    if (info) satz.append(' ', info.knopf);
+    const zeile = el('div', 'wpp-bed-knoepfe');
+    const ja = el('button', 'wpp-bed-ja', t('einschalten')); ja.type = 'button'; ja.dataset.wppBedJa = '';
+    ja.addEventListener('click', () => { const w = W(); if (!w) return; spaeter = true; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
+    const nein = el('button', 'wpp-bed-nein', t('spaeter')); nein.type = 'button'; nein.dataset.wppBedSpaeter = '';
+    nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });
+    zeile.append(ja, nein);
+    angebot.replaceChildren(satz, ...(info ? [info.inhalt] : []), zeile);
+    angebot.hidden = false;
+  }
+
+  /* ---------- Einstellungen: „Suchen auch in“ (Tresorordner, Netz) ---------- */
+  function einstellungen() {
+    const backup = $('stSicherung'); if (!backup || $('wppSuchQuellen') || !window.ProBedienung?.kasten) return;
+    const ue = $('wppUeberall'); if (!ue) return;
+    const k = window.ProBedienung.kasten('wpp-suchquellen', t('quellenTitel'), { erklaerung: t('quellenInfo') });
+    k.element.id = 'wppSuchQuellen'; k.element.dataset.keinUe = '';
+    for (const [q, text] of [['tresor', t('quellenTresor')], ['netz', t('quellenNetz')]]) {
+      const quelle = ue.querySelector(`[data-pro-ue-quelle="${q}"]`); if (!quelle) continue;
+      const l = el('label', 'wpp-quelle'), cb = el('input'); cb.type = 'checkbox'; cb.checked = quelle.checked; cb.dataset.wppQuelle = q;
+      cb.addEventListener('change', () => { quelle.checked = cb.checked; quelle.dispatchEvent(new Event('change')); void tresorPruefen(); });
+      l.append(cb, el('span', null, text)); k.rumpf.append(l);
+    }
+    if (!k.rumpf.children.length) return;
+    (backup.closest('.zeile') || backup.parentElement).after(k.element);
+  }
+
+  /* ---------- Bereiche der Bibliothek abgleichen (nach jedem Zeichnen des Kerns) ---------- */
+  function lageDerBibliothek() {
+    const h = document.documentElement;
+    let bild = zeig.bilder; try { if (window.WFP?.Bild?.filterAn?.()) bild = true; } catch { /* ohne */ }
+    const bl = $('bildLeiste'); if (bl && /laeuft|laedt|beschreibt/.test(bl.dataset.bildZustand || '')) bild = true;
+    h.classList.toggle('wpp-zeig-bilder', bild);
+    const pa = $('pruefAlle');
+    if (pa && zeig.pruefen && pa.hidden && !offenZahl()) { zeig.pruefen = false; h.classList.remove('wpp-zeig-pruefen'); }
+    h.classList.toggle('wpp-zeig-pruefen', zeig.pruefen);
+    const bed = $('bedeutungLeiste'); if (bed) h.classList.toggle('wpp-bed-sichtbar', ['laedt', 'ordnet', 'fehler'].includes(bed.dataset.bedZustand));
+  }
+  let geplant = false;
+  function neuZeichnen() { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
+  function abgleichen() {
+    geplant = false;
+    if (!kopfBauen()) return;
+    if (!leiste.children.length || leiste.dataset.lang !== String(idx())) { leiste.dataset.lang = String(idx()); leisteZeichnen(); }
+    else {
+      // Kacheln, die erst später erscheinen (Stapel, OCR, Siegel …), nachziehen
+      const soll = reihe().filter(da).join(','), ist = [...leiste.children].map(k => k.dataset.wppK).join(',');
+      if (soll !== ist) leisteZeichnen();
+      else if (stand() !== leiste.dataset.stand) { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
+      ocrAnpassen();
+    }
+    arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); sortBeschriften(); sortLage();
+    if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
+    bereicheAbgleichen();
+  }
+  const planen = () => { if (geplant || zug) return; geplant = true; requestAnimationFrame(abgleichen); };
+  function los() {
+    abgleichen();
+    const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
+      || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
+      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
+    new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });
+    new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { passen(); lage(); sortBeschriften(); }, 120); });
+    document.addEventListener('change', ev => { if (ev.target.matches?.('#wppUeberall [data-pro-ue-quelle]')) chipZeigen(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
+
+  window.WPPBibliothek = Object.freeze({
+    reihe, leisteSetzen, leisteZurueck, eigen, ueber: () => [...ueber], feldAuf, feldZu, offen: () => !!feld && !feld.hidden,
+    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
+  });
+})();

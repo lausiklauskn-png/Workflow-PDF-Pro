@@ -10,7 +10,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root,digest,nativeFiles} from './prepare-web.mjs';
 
-test('Kompakter Listenkopf (Klaus 09.12.2026): schlanke Such-Zeile, Bedeutung in der Bildzeile, niedrige Pillen',async t=>{
+test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treffer unter der Suche, Quellen in den Einstellungen, niedrige Pillen',async t=>{
   const base=join(root,'www'),kopf={rahmen:true};
   const server=createServer(async(req,res)=>{try{
     const path=resolve(base,'.'+new URL(req.url,'http://localhost').pathname);if(path!==base&&!path.startsWith(base+'/'))throw Error();
@@ -60,49 +60,50 @@ test('Kompakter Listenkopf (Klaus 09.12.2026): schlanke Such-Zeile, Bedeutung in
     },[app,names,lang]);
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
-    await page.waitForSelector('#wppUeberall');await page.waitForTimeout(300);
+    await page.waitForSelector('#wppUeberall',{state:'attached'});await page.waitForSelector('#wppLeiste .wpp-k');await page.waitForTimeout(300);
     return {page,errors};
   }
   const lage=page=>page.evaluate(()=>{const r=id=>{const e=document.getElementById(id);const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,h:b.height};};
-    return {form:r('bibForm'),ue:r('wppUeberall'),bild:r('bildFilterZeile'),bed:r('bedeutungLeiste'),gitter:r('dokGitter'),
+    return {form:r('bibForm'),ue:r('wppUeberall'),gitter:r('dokGitter'),
       folgt:document.getElementById('bibForm').nextElementSibling?.id, bedIn:document.getElementById('bedeutungLeiste').parentElement.id,
       // sichtbar = Füllfläche (clientHeight, ohne den durchsichtigen Rand); Tippfläche = der ganze Knopf, an den Rändern geprüft
       pillen:[...document.querySelectorAll('#ordnerLeiste .ordner-chip')].map(b=>{const x=b.getBoundingClientRect();const mx=x.left+x.width/2;
         return {h:b.clientHeight,tipp:x.height,oben:document.elementFromPoint(mx,x.top+1)?.closest('.ordner-chip')===b,unten:document.elementFromPoint(mx,x.bottom-1)?.closest('.ordner-chip')===b};}),
       quer:document.documentElement.scrollWidth-innerWidth,
       ueber:[...document.querySelectorAll('#bibForm ~ *:not(#dokGitter) *, #ordnerLeiste *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.className||e.tagName)};});
-  await t.test('Tablet 2000×1125: eine Zeile mit drei Haken und ⓘ unter dem Suchfeld, kein „Suchen“, Dokumente rücken hoch',async()=>{
+  // Neue Bibliothek (Klaus' Entwurf 21.12.2026, native-bibliothek.js): die Haken-Reihe steht in den Einstellungen („Suchen auch in“),
+  // die eigene Bibliothek wird immer durchsucht; unter der Suche steht nur, was „Überall suchen“ findet. Die Zeile „Suche nach Bedeutung“
+  // steht wieder unter der Suche (sie zeigt sich nur beim Laden/Einordnen/Fehler). Pillen: schlank, Tippfläche 44 – unverändert.
+  await t.test('Tablet 2000×1125: keine Haken-Reihe, Treffer direkt unter dem Suchfeld, kein „Suchen“, Dokumente rücken hoch',async()=>{
     const {page,errors}=await seite(true,'de',{width:2000,height:1125});
-    const l=await lage(page);
+    let l=await lage(page);
     assert.equal(l.folgt,'wppUeberall','die Zeile steht direkt unter dem Suchfeld');
-    assert.deepEqual(await page.locator('#wppUeberall [data-pro-ue-quellen] label').allInnerTexts(),['Workflow PDF Pro','Tresorordner (alle Pro-Apps)','Netz (andere Arbeitsplätze)']);
-    const ii=page.locator('#wppUeberall [data-pro-ue-quellen] > .pro-info');assert.equal(await ii.count(),1,'ⓘ in derselben Zeile');
-    const ib=await ii.boundingBox(),hb=await page.locator('#wppUeberall [data-pro-ue-quellen] label').first().boundingBox();
-    assert.ok(Math.abs((ib.y+ib.height/2)-(hb.y+hb.height/2))<6&&ib.x>hb.x,'ⓘ rechts in derselben Zeile');
-    assert.equal(await page.locator('#wppUeberall [data-pro-knopf="ueberall-suchen"]').isVisible(),false,'kein großer „Suchen“-Knopf');
-    assert.equal(await page.locator('#wppUeberall h3').isVisible(),false,'keine Überschrift');
-    assert.ok(l.ue.h<=36,'Such-Zeile zu hoch: '+l.ue.h);
-    assert.equal(l.bedIn,'bildZeilen','„Suche nach Bedeutung“ in der Zeile der Bildbeschreibung');
-    assert.ok(Math.abs(l.bed.top-l.bild.top)<4,'Bedeutung nicht in derselben Zeile: '+l.bed.top+' / '+l.bild.top);
+    assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(),false,'keine Haken-Reihe in der Daueransicht');
+    assert.equal(await page.locator('#wppUeberall').isVisible(),false,'ohne Treffer nimmt „Überall suchen“ keinen Platz');
+    assert.equal(l.bedIn,'sc-bib','„Suche nach Bedeutung“ unter der Suche, nicht in der Bildzeile');
     for(const p of l.pillen){assert.ok(p.h<=34,'Pille zu dick: '+p.h);assert.ok(p.tipp>=44&&p.oben&&p.unten,'Tippfläche unter 44 px: '+JSON.stringify(p));}
     assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.ordner-chip.on')).borderTopColor),'rgba(0, 0, 0, 0)','gewählte Pille ohne dicken Farbrand');
-    assert.ok(l.gitter.top<=320,'Dokumente stehen zu tief: '+l.gitter.top+' (vorher 457)');
+    assert.ok(l.gitter.top<=280,'Dokumente stehen zu tief: '+l.gitter.top+' (vorher 457, dann 303)');
     assert.equal(l.quer,0);assert.deepEqual(l.ueber,[]);
-    if(process.env.WFP_BILD)await page.screenshot({path:process.env.WFP_BILD,clip:{x:380,y:60,width:1240,height:300}});
-    // Suchen mit Enter über die angehakten Orte: der Tresor-Haken bringt die Zeile aus BookLedgerPro
-    await page.locator('#wppUeberall [data-pro-ue-quelle="tresor"]').check();
+    // Suchen mit Enter über die Quellen der Einstellungen: der Tresor (ab Werk an) bringt die Zeile aus BookLedgerPro
     await page.fill('#bibSuche','Rechnung');await page.press('#bibSuche','Enter');
     await page.waitForFunction(()=>/Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent||''));
-    // nur „Workflow PDF Pro“: keine zusätzliche Liste (der Kern filtert die Karten)
-    await page.locator('#wppUeberall [data-pro-ue-quelle="tresor"]').uncheck();await page.press('#bibSuche','Enter');
+    l=await lage(page);
+    assert.ok(Math.abs(l.ue.top-l.form.bottom)<16,'Treffer direkt unter dem Suchfeld: '+l.ue.top+' / '+l.form.bottom);
+    assert.equal(await page.locator('#wppUeberall [data-pro-knopf="ueberall-suchen"]').isVisible(),false,'kein großer „Suchen“-Knopf');
+    assert.equal(await page.locator('#wppUeberall h3').isVisible(),false,'keine Überschrift');
+    if(process.env.WFP_BILD)await page.screenshot({path:process.env.WFP_BILD,clip:{x:380,y:60,width:1240,height:300}});
+    // nur die eigene Bibliothek: keine zusätzliche Liste (der Kern filtert die Karten)
+    await page.evaluate(()=>{const q=document.querySelector('#wppUeberall [data-pro-ue-quelle="tresor"]');q.checked=false;q.dispatchEvent(new Event('change'));});
+    await page.press('#bibSuche','Enter');
     await page.waitForFunction(()=>!document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent);
     assert.deepEqual(errors,[]);await page.close();
   });
-  await t.test('Handy 390 px: bricht um, nichts über den Rand, keine leeren Zeilen',async()=>{
+  await t.test('Handy 390 px: nichts über den Rand, keine leeren Zeilen',async()=>{
     const {page,errors}=await seite(true,'de',{width:390,height:844});
     const l=await lage(page);
     assert.equal(l.quer,0,'Seite breiter als das Fenster');assert.deepEqual(l.ueber,[]);
-    const leer=await page.evaluate(()=>[...document.querySelectorAll('#wppUeberall *, #bildZeilen > *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>4&&!e.textContent.trim()&&!e.querySelector('svg,input,img')&&e.tagName!=='INPUT'&&!/pro-info|ordner-chip/.test(e.className)).map(e=>e.className||e.tagName));
+    const leer=await page.evaluate(()=>[...document.querySelectorAll('#wppUeberall *, #bildZeilen > *, #wppOrdnerZeile > *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>4&&!e.textContent.trim()&&!e.querySelector('svg,input,img')&&e.tagName!=='INPUT'&&!/pro-info|ordner-chip|wfsch/.test(e.className)).map(e=>e.className||e.tagName));
     assert.deepEqual(leer,[],'leere Zeilen: '+JSON.stringify(leer));
     for(const p of l.pillen)assert.ok(p.tipp>=44&&p.oben&&p.unten,'Tippfläche unter 44 px');
     assert.deepEqual(errors,[]);await page.close();

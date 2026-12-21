@@ -179,7 +179,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     const { page, fehler } = await seite();
     assert.equal(await page.locator('#btnStapel').count(), 1);
     assert.equal(await page.evaluate(() => !!(window.WFP && window.WFP.Stapel)), false, 'Werkzeug des Kerns nicht geladen');
-    await page.click('#btnEinst'); await page.waitForTimeout(800);
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForTimeout(800);
     assert.equal(await page.locator('[data-ocr-wahl]').count(), 2, 'eine Wahl „Genau/Schnell“ (Kasten der App)');
     assert.deepEqual(fehler, []);
     await page.close();
