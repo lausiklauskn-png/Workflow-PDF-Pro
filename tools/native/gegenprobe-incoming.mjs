@@ -16,6 +16,7 @@ const cases=[
  ['Kern-Hinweis „… Dokumente eingelesen“ bleibt sichtbar','native-incoming.js',"      document.documentElement.classList.add(LIEST);\n",'',1,'imports automatically once the library is ready; complete chunks preserve bytes and manual check status'],
  ['Kern-Hinweis nur versteckt, nicht abgefangen','native-incoming.js',"abgefangen.push(text); toastEl.classList.remove('an'); toastEl.replaceChildren();",'',1,'imports automatically once the library is ready; complete chunks preserve bytes and manual check status'],
  ['„Rückgängig“ entfernt nichts','native-incoming.js',"for (const id of ids) { await DB.del('docs', id);","for (const id of []) { await DB.del('docs', id);",1,'undo removes the just imported documents; the intake copy stays in the history'],
+ ['Hinweis überdeckt die Fehlerzeile','native-bibliothek.js','Math.min(...[r, z].map(','Math.min(...[r].map(',1,'error line stays visible beside the toast of the batch before (360 and 1280)'],
  ['Fehler ohne „Erneut versuchen“','native-incoming.js',"      zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), true, 'alert');","      zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), false, 'alert');",1,'later read failure submits nothing, keeps batch and can retry'],
  ['backup drops accepted receipts','native-sicherung.js','if(restored.proQuittungen)await store.restoreIn(restored.proQuittungen,ctx);',';',1,'native backup restores receipts only after complete authentication and does not duplicate an open intake']
 ];

@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTU', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTUVW', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'alte Kopfknöpfe bleiben sichtbar', teil: 'B', datei: CSS, alt: 'html.wpp-neu header.kopf > .kopf-rechts { display: none !important; }', neu: '' },
   { name: 'OCR-Knopf nicht in der Kachel (nur eine Ersatzkachel)', teil: 'B', datei: JS, alt: "r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste'))", neu: "r.map(a => kachel(a, 'leiste'))" },
@@ -85,6 +85,15 @@ const FAELLE = [
   { name: 'Punkt klebt am „⋯“', teil: 'U', datei: CSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%);', neu: '.wpp-dok-offen { position: absolute; top: 0; right: 0;' },
   { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
   { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: CSS, alt: 'padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */', neu: 'padding: .25rem 6rem .25rem .625rem; }' },
+  // Zweite Abnahme (21.12.2026)
+  { name: 'Handy: Auswahl-Kreis auf dem Punkt', teil: 'U', datei: CSS, alt: '  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }', neu: '' },
+  { name: 'Name im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; padding-top: .25rem; line-height: 1.25rem; }', neu: '}' },
+  { name: 'Version im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; min-width: 1.5rem; padding-bottom: .375rem; line-height: 1.125rem; }', neu: '}' },
+  { name: 'Handy: Kopf wird höher', teil: 'V', datei: CSS, alt: '.wpp-marke { margin-block: -.125rem; }', neu: '' },
+  { name: 'zuletzt benutzte Ordner 22 px', teil: 'V', datei: CSS, alt: '.wpp-ow-zuletzt { flex: none; height: 1.5rem;', neu: '.wpp-ow-zuletzt { flex: none; height: 1.375rem;' },
+  { name: 'Anzahl schaut hinter dem „⋯“ hervor', teil: 'K', datei: CSS, alt: '.ordner-chip[data-neu]::after { content: "";', neu: '.ordner-chip[data-neu]::after {' },
+  { name: '„Ordner ausgeben“ fehlt im „⋯“', teil: 'W', datei: JS, alt: "['[data-ausgabe]', 'ordnerAusgeben', '📤'], ", neu: '' },
+  { name: '„Ordner ausgeben“ ohne Wirkung', teil: 'W', datei: JS, alt: 'blattSetzen(false); ziel?.click();', neu: "blattSetzen(false); if (sel !== '[data-ausgabe]') ziel?.click();" },
   { name: 'DEMO-Marke 22 px', teil: 'U', datei: CSS, alt: 'html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }', neu: '' },
   // Erster Stand dieser Arbeit (gemessen: 2400 Änderungen in 2 s Ruhe): Werte immer neu gesetzt UND der Beobachter reagiert auf unveränderte Werte.
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
