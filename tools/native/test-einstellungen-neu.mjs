@@ -377,7 +377,9 @@ test('Einstellungen neu', async t => {
       await inListe(page, 'ablage', 'Tresor & Ablage ' + breite);
       // zwei Blätter übereinander: × schließt alles, auch die Einstellungen
       await page.click('#stNativeVault'); await page.waitForSelector('dialog.native-vault-dialog.wpp-ub[open]'); await page.click('dialog.native-vault-dialog[open] [data-wo-liegt-was]'); await page.waitForSelector('#nativeWoLiegtWas.wpp-ub');
-      await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await ganzZu(page, 'Wo liegt was? ' + breite); assert.equal(await page.locator('dialog.native-vault-dialog').count(), 0, 'Tresor-Fenster ganz weg');
+      await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await ganzZu(page, 'Wo liegt was? ' + breite);
+      // zu ist es sofort; aus der Seite nimmt es erst das (spätere) close-Ereignis – kurz warten, dann gilt die Zusicherung
+      await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 5000 }).catch(() => {}); assert.equal(await page.locator('dialog.native-vault-dialog').count(), 0, 'Tresor-Fenster ganz weg');
       assert.deepEqual(fehler, []); await page.close();
     }
   });
