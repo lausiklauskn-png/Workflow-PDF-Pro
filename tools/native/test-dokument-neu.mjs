@@ -190,7 +190,7 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   let m = await lage();
   assert.equal(m.d, 'r', 'ab Werk rechts'); assert.ok(!schneiden(m.l, m.s) && m.fl.r <= m.l.l, 'rechts: Seite und Fläche enden vor der Leiste');
   const werkzeuge = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
-  assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Radieren', 'Text', 'Ausfüllen', 'Unterschrift', 'Seiten', 'Teilen', 'Weiterleiten', 'Drucken', 'PDF ausgeben', 'Mehr'], 'Werkzeuge mit Wort wie im Entwurf');
+  assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Radieren', 'Text', 'Ausfüllen', 'Unterschrift', 'Seiten', 'Zusammen', 'Teilen', 'Weiterleiten', 'Drucken', 'PDF ausgeben', 'Mehr'], 'Werkzeuge mit Wort wie im Entwurf (dazu „Zusammenführen“ unter „Seiten“)');
   const g = await rect(page, '[data-leiste-griff]');
   // Ziehen: unter 6 px bleibt es ein Tipp
   await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2 - 4, g.t + g.h / 2); await page.mouse.up();
@@ -425,7 +425,7 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       await foto(page, 'dokument-suche-360x740');
       await page.click('#wppLeiste [data-werkzeug="mehr"]');
       const mehr = await page.$$eval('#wppLeisteMehr [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
-      assert.deepEqual(mehr, ['OCR', 'Radieren', 'Ausfüllen', 'Unterschrift', 'Weiterleiten', 'PDF ausgeben', 'Speichern', 'Felder setzen', 'Felder erkennen', 'Zuschneiden', 'Übersetzen', 'Seite anhängen'], 'Handy: der Rest steht unter „Mehr“');
+      assert.deepEqual(mehr, ['OCR', 'Radieren', 'Ausfüllen', 'Unterschrift', 'Zusammenführen', 'Weiterleiten', 'PDF ausgeben', 'Speichern', 'Felder setzen', 'Felder erkennen', 'Zuschneiden', 'Übersetzen', 'Seite anhängen'], 'Handy: der Rest steht unter „Mehr“');
       const mr = await rect(page, '#wppLeisteMehr'); assert.ok(mr.l >= 0 && mr.r <= w && mr.t >= 0 && mr.b <= h, 'Menü ganz im Bild');
       await foto(page, 'leiste-mehr-360x740');
     }
@@ -564,6 +564,90 @@ test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), 
       assert.equal(await page.getAttribute('#wppLeiste', 'dir'), 'rtl', 'Arabisch: rechts nach links');
       assert.equal(await page.evaluate(() => document.querySelector('#wppLeiste [data-werkzeug="seiten"] [data-wz-beschr]').textContent), 'تدوير وحذف وترتيب');
       await page.evaluate(() => { document.documentElement.lang = 'de'; });
+    }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+});
+
+test('K Zusammenführen: Seiten aus 2 erfundenen PDFs → neues Dokument in richtiger Folge, Originale gleich; umsortieren, entfernen; Lage 360/1280', { skip: !teil('K'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[1280, 800], [360, 740]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    // Zwei erfundene PDFs: B (2 Seiten) zuerst, dann A (3 Seiten, bleibt offen)
+    for (const [name, n, kz] of [['Erfundenes-B', 2, 'B'], ['Erfundenes-A', 3, 'A']]) await page.evaluate(async ({ name, n, kz }) => {
+      const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), f = await pdf.embedFont(StandardFonts.Helvetica);
+      for (let s = 0; s < n; s++) { const p = pdf.addPage([595, 842]); p.drawText('Kennung ' + kz + (s + 1) + ' erfundene Seite', { x: 60, y: 760, size: 20, font: f }); }
+      await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {});
+    }, { name, n, kz });
+    await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && window.__wfpdf.S.doc && window.__wfpdf.S.doc.name === 'Erfundenes-A' && document.querySelectorAll('#seiten > .seite').length === 3, null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const ids = await page.evaluate(() => { const S = window.__wfpdf.S; return { a: S.doc.id, b: S.docs.find(d => d.name === 'Erfundenes-B').id }; });
+    const hash = id => page.evaluate(async id => { const b = await WFP.DB.getFile(id); const d = await crypto.subtle.digest('SHA-256', b); return Array.from(new Uint8Array(d)).map(x => x.toString(16).padStart(2, '0')).join(''); }, id);
+    const vorher = { a: await hash(ids.a), b: await hash(ids.b) };
+    // B, Seite 2 trägt (wie ein gelesener Scan) erkannten Text, der nicht in der Textschicht steht – er muss mitgehen
+    await page.evaluate(async id => { const t = await WFP.DB.get('texte', id); t.seiten[1] = t.seiten[1].concat([['Erkannt Zebrastreifen', 10, 50, 30, 2]]); t.ocr = { erkannt: [1] }; await WFP.DB.put('texte', t); }, ids.b);
+    // Werkzeug „Zusammenführen“ (Tablet in der Leiste unter „Seiten“, Handy unter „Mehr“)
+    if (w === 360) { await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="zusammen"]'); }
+    else {
+      const folge = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.dataset.werkzeug));
+      assert.equal(folge.indexOf('zusammen'), folge.indexOf('seiten') + 1, 'Werkzeug „Zusammenführen“ steht unter „Seiten“');
+      await page.click('#wppLeiste [data-werkzeug="zusammen"]');
+    }
+    await page.waitForSelector('#wppZusammen:not([hidden]) [data-zf-leer]');
+    // ＋ an Seite 3 von A, dann B ganz über „PDF aus der Bibliothek“, dann A-Seite 1 per Ziehen (Seitenbild bzw. Griff ⠿ an der Seite)
+    await page.evaluate(() => window.WPPDokument.zuSeite(2)); await page.waitForTimeout(200);
+    await page.click('#seiten > .seite[data-i="2"] [data-zf-seite-dazu]');
+    await page.click('[data-zf-pdf-waehlen]'); await page.fill('[data-zf-wahl-suche]', 'Erfundenes-B'); await page.click('[data-zf-wahl-dok="' + ids.b + '"]'); await page.click('[data-zf-wahl-zu]');
+    await page.evaluate(() => window.WPPDokument.zuSeite(0)); await page.waitForTimeout(200);
+    const g = await rect(page, '#seiten > .seite[data-i="0"] [data-zf-seite-griff]'), c = await rect(page, '#wppZusammen .zf-liste li:first-child');
+    await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + 30, g.t + 30, { steps: 4 }); await page.mouse.move(c.l + c.w / 2, c.t + 4, { steps: 10 }); await page.mouse.up();
+    await page.waitForTimeout(300);
+    const liste = () => page.$$eval('#wppZusammen [data-zf-eintrag]', ls => ls.map(l => l.dataset.zfEintrag));
+    let l = await liste();
+    assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#0', ids.b + '#1'], w + ': A1 (gezogen, vorn), A3 (＋), B ganz');
+    // umsortieren: B2 nach oben (↑), dann A3 entfernen
+    await page.click('#wppZusammen [data-zf-hoch="4"]');
+    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#1', ids.b + '#0'], '↑ verschiebt');
+    await page.click('#wppZusammen [data-zf-weg="2"]');
+    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.b + '#1', ids.b + '#0'], 'entfernt');
+    // Lage: Container verdeckt keine Seite, Leiste verdeckt den Container nicht
+    const lage = await page.evaluate(() => { const r = e => { const x = e.getBoundingClientRect(); return { l: x.left, r: x.right, t: x.top, b: x.bottom }; };
+      return { zf: r(document.getElementById('wppZusammen')), leiste: r(document.getElementById('wppLeiste')), seiten: Array.from(document.querySelectorAll('#seiten > .seite')).map(r), fl: r(document.getElementById('edFlaeche')), quer: document.documentElement.scrollWidth > innerWidth }; });
+    const sichtbar = s => ({ l: Math.max(s.l, lage.fl.l), r: Math.min(s.r, lage.fl.r), t: Math.max(s.t, lage.fl.t), b: Math.min(s.b, lage.fl.b) });
+    assert.ok(lage.seiten.map(sichtbar).every(s => s.r <= s.l || s.b <= s.t || !schneiden(s, lage.zf)), w + ': kein sichtbarer Teil einer Seite unter dem Container');
+    assert.ok(!schneiden(lage.fl, lage.zf), w + ': Fläche und Container nebeneinander/übereinander');
+    assert.ok(!schneiden(lage.zf, lage.leiste), w + ': Leiste verdeckt den Container nicht'); assert.ok(!lage.quer, w + ': kein seitliches Rollen');
+    await foto(page, 'zusammen-' + w + 'x' + h);
+    // Zusammenführen → neues Dokument
+    await page.click('#wppZusammen [data-zf-los]');
+    await page.waitForFunction(() => window.__wppZusammenStand, null, { timeout: 30000 });
+    const neu = await page.evaluate(async () => {
+      const id = window.__wppZusammenStand.id, b = await WFP.DB.getFile(id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, out = [];
+      for (let n = 1; n <= pdf.numPages; n++) out.push(((await (await pdf.getPage(n)).getTextContent()).items.map(i => i.str).join(' ').match(/Kennung (\w\d)/) || [])[1]);
+      const t = await WFP.DB.get('texte', id); pdf.destroy();
+      return { zebra: t.seiten.map(s => s.some(i => /Zebrastreifen/.test(i[0]))), erkannt: (t.ocr && t.ocr.erkannt) || [], folge: out.join(','), text: t.seiten.map(s => (s.map(i => i[0]).join(' ').match(/Kennung (\w\d)/) || [])[1]).join(','), inBib: window.__wfpdf.S.docs.some(d => d.id === id), name: window.__wfpdf.S.docs.find(d => d.id === id).name };
+    });
+    assert.equal(neu.folge, 'A1,B2,B1', 'neues PDF in der Reihenfolge des Containers');
+    assert.deepEqual(neu.zebra, [false, true, false], 'erkannter Text von B2 geht mit (Seite 2 des neuen Dokuments)'); assert.deepEqual(neu.erkannt, [1], 'als erkannt vermerkt – wird nicht neu gelesen'); assert.equal(neu.text, 'A1,B2,B1', 'Seitentext je Seite mitgenommen');
+    assert.ok(neu.inBib, 'neues Dokument in der Bibliothek'); assert.match(neu.name, /^Zusammengeführt – /);
+    assert.deepEqual({ a: await hash(ids.a), b: await hash(ids.b) }, vorher, 'Originale byte-gleich');
+    assert.ok(await page.isVisible('[data-zf-ergebnis] [data-zf-teilen]'), 'Ergebnis mit „Teilen“');
+    const v = await page.evaluate(() => window.__geteilt); await page.click('[data-zf-ergebnis] [data-zf-teilen]');
+    await page.waitForFunction(v => window.__geteilt > v, v, { timeout: 15000 });
+    await page.evaluate(() => { const m = document.getElementById('modals'); m.innerHTML = ''; });
+    await foto(page, 'zusammen-fertig-' + w + 'x' + h);
+    if (w === 1280) {
+      // Weg aus „Stapel prüfen“ (Knopf „In den Container“ ruft WPPDokument.zusammenMit mit den abgelegten Briefen)
+      await page.evaluate(ids => window.WPPDokument.zusammenMit([ids.b]), ids); await page.waitForTimeout(500);
+      assert.deepEqual(await liste(), [ids.b + '#0', ids.b + '#1'], 'zusammenMit legt die Briefe ganz hinein');
+      assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.name), 'Erfundenes-B', '… und öffnet den ersten');
+      assert.match(await readFile(join(root, 'native/native-stapel.mjs'), 'utf8'), /data-stapel-zusammen[\s\S]*WPPDokument\.zusammenMit\(f\.teileIds\)[\s\S]*WPPDokument\.zusammenMit\(erg\.ids\)/, 'Stapel prüfen: Knopf „In den Container“ an beiden Stellen');
+    }
+    if (w === 360) {
+      await page.click('[data-zf-klapp]'); await page.waitForTimeout(300);
+      const zu = await page.evaluate(() => document.getElementById('wppZusammen').getBoundingClientRect().height);
+      assert.ok(zu <= 50, 'Handy: Container einklappbar (' + zu + ' px)');
     }
     assert.deepEqual(fehler, []);
     await page.close();

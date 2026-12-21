@@ -36,7 +36,7 @@
     drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', pdf: 'M12 3v12M7 10l5 5 5-5M5 21h14', mehr: 'M5 12h.01M12 12h.01M19 12h.01',
     speichern: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', felder: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16 14v6M13 17h6', erkennen: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7h10v10H7z',
     schnitt: 'M6 3v15h15M3 6h15v15', uebersetzen: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-9 4 9M14.5 18h5', anhaengen: 'M12 5v14M5 12h14',
-    drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+    drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', zusammen: 'M4 4h7v9H4zM13 11h7v9h-7zM11 8h4a2 2 0 0 1 2 2v1M13 16H9a2 2 0 0 1-2-2v-1', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
   };
 
   /* ---------- Kopf ---------- */
@@ -131,7 +131,9 @@
   var felderAn = false;
   function felderZeigen() {
     var ed = $('sc-ed'), s = S(); if (!ed) return;
+    var vorher = ed.classList.contains('wpp-felder-an');
     ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!(felderAn || (s && (s.sel || s.platzieren))));
+    if (vorher !== ed.classList.contains('wpp-felder-an')) zfLage();
   }
   function trefferZeigen() {
     var s = S(), z = $('edSuchZahl'), b = $('wppDokTreffer'); if (!b || !z || !s) return;
@@ -251,6 +253,7 @@
         if (!window.WFPZiehen || alt('ohneZiehen') || (e.pointerType === 'touch' && !e.target.closest('[data-mini-griff]'))) return;
         var von = +b.dataset.dokMini;
         WFPZiehen.anfangen(e, 'Seite ' + (von + 1), function (ziel, unter, x, y) {
+          if (ziel && ziel.dataset.zfZiel === 'container') { zfAblegen({ art: 'seite', qKey: S().doc.id, seite: von }, WFPZiehen.zielVor(unter, y)); return; }
           if (!ziel || ziel.dataset.zfZiel !== 'minis') return;
           var vor = WFPZiehen.zielVor(unter, y, x, false), n = S().doc.pages.length, folge = [];
           for (var k = 0; k < n; k++) folge.push(k);
@@ -268,7 +271,7 @@
     var miniAn = ed.clientWidth >= 900 && !alt('ohneMinis');
     ed.classList.toggle('wpp-minis-an', miniAn);
     if (minis) { minis.style.top = fl.offsetTop + 'px'; minis.style.height = fl.offsetHeight + 'px'; }
-    leisteLage();
+    leisteLage(); zfLage();
   }
 
   /* ---------- Schwebende Werkzeugleiste ---------- */
@@ -280,6 +283,7 @@
     { id: 'ausfuellen', wort: 'Ausfüllen', d: P.ausfuellen, c: '#1d4ed8', titel: 'Felder ausfüllen' },
     { id: 'unterschrift', wort: 'Unterschrift', d: P.unterschrift, c: '#6d28d9', titel: 'Unterschriftsfeld setzen' },
     { id: 'seiten', wort: 'Seiten', d: P.seiten, c: '#555b66', titel: 'Seiten drehen, löschen, umsortieren' },
+    { id: 'zusammen', wort: 'Zusammenführen', d: P.zusammen, c: '#7c3aed', titel: 'Seiten zu neuem PDF' },
     { id: 'teilen', wort: 'Teilen', d: P.teilen, c: '#0f766e', titel: 'Teilen mit …' },
     { id: 'weiterleiten', wort: 'Weiterleiten', d: P.weiter, c: '#0f766e', titel: 'An eine andere App weitergeben' },
     { id: 'drucken', wort: 'Drucken', d: P.drucken, c: '#555b66', titel: 'Ansehen und drucken' },
@@ -338,8 +342,8 @@
   function posMerken() { if (alt('nichtMerken')) return; try { localStorage.setItem(LEISTE_KEY, JSON.stringify(pos)); } catch (_) {} }
   var leiste = null, leisteKlasse = null;
   function knopf(w, kurzname, mitText) {
-    var wo = wort(w.id, kurzname && !mitText), be = beschr(w.id);
-    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(be ? wort(w.id) + ' – ' + be : wort(w.id)) + '"' + (be ? ' aria-description="' + esc(be) + '"' : '') + ((kurzname && !mitText) || wo !== wort(w.id, true) ? ' aria-label="' + esc(wort(w.id)) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
+    var wo = wort(w.id, (kurzname || wort(w.id).length > 13) && !mitText), be = beschr(w.id);
+    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(be ? wort(w.id) + ' – ' + be : wort(w.id)) + '"' + (be ? ' aria-description="' + esc(be) + '"' : '') + (wo !== wort(w.id) ? ' aria-label="' + esc(wort(w.id)) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
       svg(w.d, w.c, kurzname && !mitText ? 18 : 20) + '<span class="wpp-wz-text"><span class="wpp-wz-wort">' + esc(wo) + '</span>' + (mitText && be ? '<small class="wpp-wz-beschr" data-wz-beschr>' + esc(be) + '</small>' : '') + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
   }
   function leisteBauen() {
@@ -368,7 +372,7 @@
     if (!leiste) return;
     var m = marker && marker.aktiv;
     var setz = function (id, an) { var b = leiste.querySelector('[data-werkzeug="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
-    setz('markieren', m === 'markieren'); setz('radieren', m === 'radieren');
+    setz('markieren', m === 'markieren'); setz('radieren', m === 'radieren'); setz('zusammen', zf.offen);
     var o = leiste.querySelector('[data-werkzeug="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
     var s = S(); setz('ausfuellen', felderAn && s && s.modus === 'ausfuellen');
@@ -453,6 +457,7 @@
       case 'ausfuellen': if (felderAn && s.modus === 'ausfuellen') felderAn = false; else { klick('mAusfuellen'); felderAn = true; } break;
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
+      case 'zusammen': zusammenUmschalten(); break;
       case 'teilen': klick('edTeilen'); break;
       // Weiterleiten: derselbe Weg wie Teilen (feste PDF) – in der App bietet das Teilen zuerst die Pro-Apps an (native-files.js → WFPProVerbund.offer).
       case 'weiterleiten': if (alt('weiterleitenTot')) break; klick('edTeilen'); break;
@@ -651,20 +656,163 @@
     var erster = m.querySelector('button'); if (erster) erster.focus();
   }
 
+  /* ---------- Zusammenführen-Container (Baustein native/pro-zusammen.js, Vorbild Familienakte stapel-werkzeug/zusammen-container) ----------
+     Rechts neben dem Leser (zwischen Seite und Werkzeugleiste), am Handy ein einklappbares Unterteil. Seiten des offenen Dokuments
+     (Seitenbild ziehen, ⠿ an der Seite ziehen oder ＋) und ganze PDFs aus der Bibliothek hinein; „Zusammenführen“ legt ein NEUES
+     Dokument an (Originalseiten mit pdf-lib, Seitentext und erkannter Text der Seiten gehen mit), die Originale bleiben unverändert.
+     Die Liste wird gemerkt (wpp_zusammen_v1) und überlebt das Wechseln des Dokuments. */
+  var ZF_KEY = 'wpp_zusammen_v1';
+  var zf = (function () { try { var z = JSON.parse(localStorage.getItem(ZF_KEY) || 'null'); if (z && Array.isArray(z.liste)) return { offen: !!z.offen, zu: !!z.zu, liste: z.liste, arbeit: false, ergebnis: null, ergebnisId: null }; } catch (_) {} return { offen: false, zu: false, liste: [], arbeit: false, ergebnis: null, ergebnisId: null }; })();
+  var zfEl = null, zfBilder = new Map(), zfPdfs = new Map();
+  function zfMerken() { try { localStorage.setItem(ZF_KEY, JSON.stringify({ offen: zf.offen, zu: zf.zu, liste: zf.liste })); } catch (_) {} }
+  function zfName(id) { var s = S(), d = s && ((s.doc && s.doc.id === id && s.doc) || (s.docs || []).find(function (x) { return x.id === id; })); return d ? d.name : 'Dokument'; }
+  function zfSeiten(id) { var s = S(), d = s && ((s.doc && s.doc.id === id && s.doc) || (s.docs || []).find(function (x) { return x.id === id; })); return d && d.pages ? d.pages.length : 0; }
+  function zusammenUmschalten(auf) {
+    zf.offen = typeof auf === 'boolean' ? auf : !zf.offen; if (zf.offen) zf.zu = false; zfMerken(); zfZeichnen();
+  }
+  function zfAblegen(zug, vorId) {
+    if (alt('zfAblegenTot')) return;
+    var W = window.WFPZusammen;
+    if (zug.art === 'eintrag') zf.liste = W.zfVerschieben(zf.liste, zug.id, vorId);
+    else if (zug.art === 'seite') zf.liste = W.zfDazu(zf.liste, [{ qKey: zug.qKey, seite: zug.seite, name: zfName(zug.qKey) }], vorId);
+    else { var n = zfSeiten(zug.qKey), neu = []; for (var i = 0; i < n; i++) neu.push({ qKey: zug.qKey, seite: i, name: zfName(zug.qKey) }); zf.liste = W.zfDazu(zf.liste, neu, vorId); }
+    zf.ergebnis = null; zfMerken(); zfZeichnen();
+  }
+  function zfPdf(qKey) {
+    var s = S(); if (s.doc && s.doc.id === qKey && s.pdf) return Promise.resolve(s.pdf);
+    if (!zfPdfs.has(qKey)) zfPdfs.set(qKey, window.WFP.DB.getFile(qKey).then(function (b) { return window.pdfjsLib.getDocument({ data: b.slice(0) }).promise; }));
+    return zfPdfs.get(qKey);
+  }
+  function zfBild(e) {
+    var k = e.qKey + '#' + e.seite; if (zfBilder.has(k)) return zfBilder.get(k) || undefined;
+    zfBilder.set(k, '');
+    zfPdf(e.qKey).then(function (pdf) { return pdf.getPage(e.seite + 1); }).then(function (p) {
+      var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 60 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      return p.render({ canvasContext: x, viewport: vp }).promise.then(function () { zfBilder.set(k, c.toDataURL('image/jpeg', 0.7)); zfZeichnen(); });
+    }).catch(function () {});
+    return undefined;
+  }
+  function zfAnsehen(e) {
+    var s = S(); if (s.doc && s.doc.id === e.qKey) { zuSeite(e.seite); return; }
+    var m = document.createElement('div'); m.className = 'wpp-modal'; m.id = 'wppZfAnsicht'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Seite ansehen');
+    m.innerHTML = '<div class="wpp-modal-k"><h2>' + esc(e.name) + ' · Seite ' + (e.seite + 1) + '</h2><canvas class="wpp-zf-gross"></canvas><div class="wpp-modal-fuss"><button type="button" class="wpp-pille32" data-zf-ansicht-zu>Schließen</button></div></div>';
+    document.body.appendChild(m); m.querySelector('[data-zf-ansicht-zu]').onclick = function () { m.remove(); }; m.querySelector('[data-zf-ansicht-zu]').focus();
+    zfPdf(e.qKey).then(function (pdf) { return pdf.getPage(e.seite + 1); }).then(function (p) { var c = m.querySelector('canvas'), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(2, 900 / v1.width) }); c.width = vp.width; c.height = vp.height; return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; }).catch(function () {});
+  }
+  function zfBibliothek() {
+    var s = S(); if ($('wppZfWahl')) return;
+    var docs = (s.docs || []).filter(function (d) { return d.pages && d.pages.length; });
+    var m = document.createElement('div'); m.className = 'wpp-modal'; m.id = 'wppZfWahl'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'PDF aus der Bibliothek');
+    m.innerHTML = '<div class="wpp-modal-k"><h2>PDF aus der Bibliothek</h2><input type="search" class="wpp-zf-suche" data-zf-wahl-suche placeholder="Name suchen" aria-label="Name suchen"><ul class="wpp-zf-wahl" data-zf-wahl></ul><div class="wpp-modal-fuss"><button type="button" class="wpp-pille32" data-zf-wahl-zu>Schließen</button></div></div>';
+    document.body.appendChild(m);
+    var malen = function () {
+      var q = m.querySelector('[data-zf-wahl-suche]').value.trim().toLowerCase();
+      m.querySelector('[data-zf-wahl]').innerHTML = docs.filter(function (d) { return !q || d.name.toLowerCase().indexOf(q) >= 0; }).map(function (d) {
+        return '<li><span class="zf-name">' + esc(d.name) + '</span><small>' + d.pages.length + ' S.</small><button type="button" class="zf-klein" data-zf-wahl-dok="' + esc(d.id) + '">＋ ganz</button></li>'; }).join('') || '<li>Nichts gefunden.</li>';
+      m.querySelectorAll('[data-zf-wahl-dok]').forEach(function (b) { b.onclick = function () { zfAblegen({ art: 'pdf', qKey: b.dataset.zfWahlDok }, null); b.textContent = '✓ drin'; b.disabled = true; }; });
+    };
+    m.querySelector('[data-zf-wahl-suche]').oninput = malen; m.querySelector('[data-zf-wahl-zu]').onclick = function () { m.remove(); };
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); });
+    malen(); m.querySelector('[data-zf-wahl-suche]').focus();
+  }
+  async function zfZusammenfuehren() {
+    if (!zf.liste.length || zf.arbeit) return;
+    zf.arbeit = true; zfZeichnen();
+    try {
+      var s = S(), DB = window.WFP.DB, quellen = {}, texte = {}, keys = Array.from(new Set(zf.liste.map(function (e) { return e.qKey; })));
+      for (var i = 0; i < keys.length; i++) {
+        var q = keys[i]; quellen[q] = s.doc && s.doc.id === q && s.bytes ? s.bytes : await DB.getFile(q);
+        try { texte[q] = await DB.get('texte', q); } catch (_) { texte[q] = null; }
+      }
+      var liste = zf.liste.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
+      var name = 'Zusammengeführt – ' + liste[0].name + (keys.length > 1 ? ' + ' + (keys.length - 1) : '');
+      var ordner = s.doc && (s.ordner || []).find(function (o) { return o.id === s.doc.folderId; });
+      var neu = await K().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner ? ordner.name : null, { still: true });
+      var d = neu && neu[0]; if (!d) throw new Error('Das neue Dokument wurde nicht angelegt.');
+      // Seitentext und erkannten Text der Quellseiten mitnehmen (Scans ohne Textschicht werden so nicht neu gelesen)
+      if (!alt('zfOhneText')) {
+        var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
+        var seiten = liste.map(function (e, k) { var t = texte[e.qKey]; return t && Array.isArray(t.seiten) && t.seiten[e.seite] && t.seiten[e.seite].length ? t.seiten[e.seite] : (rec && rec.seiten && rec.seiten[k]) || []; });
+        var erkannt = []; liste.forEach(function (e, k) { var t = texte[e.qKey]; if (t && t.ocr && (t.ocr.erkannt || []).indexOf(e.seite) >= 0) erkannt.push(k); });
+        await DB.put('texte', Object.assign({}, rec || { id: d.id, v: 1 }, { id: d.id, seiten: seiten }, erkannt.length ? { ocr: Object.assign({}, rec && rec.ocr, { erkannt: erkannt }) } : {}));
+        if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
+      }
+      zf.liste = []; zf.ergebnis = name; zf.ergebnisId = d.id; zfMerken();
+      window.__wppZusammenStand = { id: d.id, seiten: liste.length };
+      meldung('„' + name + '“ liegt in der Bibliothek.');
+    } catch (e) { console.error(e); meldung('⚠️ ' + (e.message || e)); }
+    finally { zf.arbeit = false; zfZeichnen(); }
+  }
+  function zfZeichnen() {
+    var ed = $('sc-ed'); if (!ed || !window.WFPZusammen) return;
+    var s = S(), auf = zf.offen && ed.classList.contains('on') && s && s.doc;
+    if (!auf) { if (zfEl) zfEl.hidden = true; ed.style.setProperty('--wpp-zf-r', '0px'); ed.style.setProperty('--wpp-zf-u', '0px'); seitenGriffe(); werkzeugeZeigen(); var fl = $('edFlaeche'); if (fl && ed.classList.contains('on')) { var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); } } return; }
+    if (!zfEl) { zfEl = document.createElement('aside'); zfEl.id = 'wppZusammen'; ed.appendChild(zfEl); }
+    zfEl.hidden = false; zfEl.dataset.klasse = klasse();
+    window.WFPZusammen.zeichnen(zfEl, {
+      eintraege: zf.liste, bild: zfBild, quellen: [{ qKey: s.doc.id, name: s.doc.name, seiten: s.doc.pages.length }],
+      onAblegen: zfAblegen, onVerschieben: function (id, vor) { zfAblegen({ art: 'eintrag', id: id }, vor); },
+      onEntfernen: function (id) { if (alt('zfEntfernenTot')) return; zf.liste = window.WFPZusammen.zfEntfernen(zf.liste, id); zfMerken(); zfZeichnen(); },
+      onAnsehen: zfAnsehen, onZusammenfuehren: zfZusammenfuehren, onSchliessen: function () { zusammenUmschalten(false); },
+      onTeilen: function () { if (zf.ergebnisId) K().dlg.teilenDocs([zf.ergebnisId]); }, onOeffnen: function () { if (zf.ergebnisId) K().oeffneDok(zf.ergebnisId); },
+      onPdfWaehlen: zfBibliothek, arbeit: zf.arbeit, ergebnis: zf.ergebnis,
+      zu: zf.zu && klasse() === 'schmal', onKlappen: klasse() === 'schmal' ? function () { zf.zu = !zf.zu; zfMerken(); zfZeichnen(); } : null
+    });
+    seitenGriffe(); werkzeugeZeigen(); zfLage();
+  }
+  /* Platz: breit rechts zwischen Seite und Leiste, schmal unten über dem Fuß. Die Seite rückt (nichts liegt über dem Text). */
+  function zfLage() {
+    var ed = $('sc-ed'), fl = $('edFlaeche'); if (!zfEl || zfEl.hidden || !fl) return;
+    var fuss = $('edFuss'), fh = fuss && getComputedStyle(fuss).display !== 'none' ? fuss.offsetHeight : 0;
+    if (klasse() === 'schmal') {
+      var h = zf.zu ? Math.round(2.75 * 16) : Math.round(Math.min(ed.clientHeight * 0.45, 330));
+      zfEl.style.cssText = 'left:0;right:var(--wpp-pl-r,0px);bottom:' + fh + 'px;height:' + h + 'px;top:auto;width:auto';
+      ed.style.setProperty('--wpp-zf-r', '0px'); ed.style.setProperty('--wpp-zf-u', alt('zfUeberdeckt') ? '0px' : h + 'px');
+    } else {
+      var b = Math.round(Math.min(300, ed.clientWidth * 0.3)), r = parseFloat(getComputedStyle(ed).getPropertyValue('--wpp-pl-r')) || 0;
+      zfEl.style.cssText = 'top:' + fl.offsetTop + 'px;height:' + fl.offsetHeight + 'px;right:' + r + 'px;width:' + b + 'px;left:auto;bottom:auto';
+      ed.style.setProperty('--wpp-zf-u', '0px'); ed.style.setProperty('--wpp-zf-r', alt('zfUeberdeckt') ? '0px' : (b + 8) + 'px');
+    }
+    var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
+  }
+  /* An jeder Seite (solange der Container offen ist): ⠿ ziehen oder ＋ tippen legt die Seite in den Container. */
+  function seitenGriffe() {
+    var an = zf.offen && $('sc-ed').classList.contains('on');
+    document.querySelectorAll('#seiten > .seite').forEach(function (el) {
+      var g = el.querySelector(':scope > .wpp-zf-seite');
+      if (!an) { if (g) g.remove(); return; }
+      if (g) return;
+      var i = +el.dataset.i; g = document.createElement('span'); g.className = 'wpp-zf-seite';
+      g.innerHTML = '<span class="zf-griff" data-zf-seite-griff="' + i + '" title="In den Container ziehen (Finger: lange drücken)">⠿</span><button type="button" class="zf-klein" data-zf-seite-dazu="' + i + '" aria-label="Seite ' + (i + 1) + ' in den Container">＋</button>';
+      g.querySelector('[data-zf-seite-dazu]').onclick = function () { zfAblegen({ art: 'seite', qKey: S().doc.id, seite: i }, null); };
+      g.querySelector('[data-zf-seite-griff]').addEventListener('pointerdown', function (e) { if (!window.WFPZiehen) return; e.stopPropagation(); WFPZiehen.anfangen(e, 'Seite ' + (i + 1), function (ziel, unter, x, y) { if (ziel && ziel.dataset.zfZiel === 'container') zfAblegen({ art: 'seite', qKey: S().doc.id, seite: i }, WFPZiehen.zielVor(unter, y)); }); });
+      el.appendChild(g);
+    });
+  }
+  /* Aus „Stapel prüfen“: die abgelegten Briefe ganz in den Container, den ersten öffnen. */
+  async function zusammenMit(ids) {
+    ids = (ids || []).filter(Boolean); if (!ids.length) return;
+    ids.forEach(function (id) { zfAblegen({ art: 'pdf', qKey: id }, null); });
+    zf.offen = true; zf.zu = false; zfMerken();
+    var s = S(); if (!(s.doc && ids.indexOf(s.doc.id) >= 0)) await K().oeffneDok(ids[0]);
+    zfZeichnen();
+  }
+
   /* ---------- Anschluss: Editor geöffnet / Seiten neu gezeichnet ---------- */
   var spaeter = function (f) { requestAnimationFrame(function () { requestAnimationFrame(f); }); };
   var letzteId = null;
   function nachZeichnen() {
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
-    titelZeigen(); zustandZeigen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
+    titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu();
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     new MutationObserver(function () { leisteBauen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
@@ -674,6 +822,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  window.WPPDokument = { zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { zusammenMit: zusammenMit, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

@@ -64,8 +64,8 @@
 .wpp-mini-griff { position: absolute; top: 0; right: 0; width: 1.25rem; height: 1.5rem; display: grid; place-items: center; font-size: .75rem; color: #9aa0aa; background: rgba(255,255,255,.85); border-radius: 0 3px 0 6px; touch-action: none; cursor: grab; }
 .wpp-dok-minis small { font-size: .6875rem; color: #555b66; padding-bottom: 2px; }
 /* Platz für Seitenbilder und angeheftete Leiste: die Seite rückt zur Seite, nichts liegt über dem Text */
-#sc-ed.on > .ed-flaeche { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: var(--wpp-pl-r, 0px); margin-bottom: var(--wpp-pl-u, 0px); }
-#sc-ed.on > .ed-fuss, #sc-ed.on > .vorschlag-band, #sc-ed.on > .ed-bild { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: var(--wpp-pl-r, 0px); }
+#sc-ed.on > .ed-flaeche { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: calc(var(--wpp-pl-r, 0px) + var(--wpp-zf-r, 0px)); margin-bottom: calc(var(--wpp-pl-u, 0px) + var(--wpp-zf-u, 0px)); }
+#sc-ed.on > .ed-fuss, #sc-ed.on > .vorschlag-band, #sc-ed.on > .ed-bild { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: calc(var(--wpp-pl-r, 0px) + var(--wpp-zf-r, 0px)); }
 #sc-ed.on > .ed-fuss { margin-bottom: var(--wpp-pl-u, 0px); }
 
 /* ---------- Schwebende Werkzeugleiste ---------- */
