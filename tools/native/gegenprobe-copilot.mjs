@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRS', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRST', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -74,6 +74,10 @@ const FAELLE = [
   { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
   { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
+  // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
+  { name: '✦ weicht nicht aus (liegt auf „Speichern“)', teil: 'T', datei: UI, alt: 'for (let i = 0; i < 4; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);', neu: 'for (let i = 0; i < 0; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);' },
+  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: "document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile]')", neu: "document.querySelectorAll('.nichts-da')" },
+  { name: 'Ausweichen überschreibt die gemerkte Lage', teil: 'T', datei: UI, alt: 'if (y <= 4 - r.top) break;\n    }', neu: 'if (y <= 4 - r.top) break;\n    }\n    if (fussOben({ top: -1e9, bottom: 1e9, left: -1e9, right: 1e9 }) != null) { knopfLage = { x, y }; schreib(KNOPF, knopfLage); }' },
 ];
 
 async function kopie(fall) {

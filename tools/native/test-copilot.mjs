@@ -659,6 +659,47 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   assert.deepEqual(fehler, []);
 });
 
+teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den Einstellungen (und im Unterblatt „Sicherung“) keinen sichtbaren Knopf, danach zurück; die von Hand gewählte Lage bleibt gemerkt', async (t) => {
+  const url = await server(t), b = await browser(t);
+  const rechteck = (page) => page.evaluate(() => { const r = document.querySelector('#cp-stern').getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; });
+  /** Sichtbare Knöpfe in offenen Dialogen/Blättern, die ✦ überdeckt. */
+  const ueberdeckt = (page) => page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect();
+    return [...document.querySelectorAll('button, a[href], input, select')].filter(e => !e.closest('#cp, #cp-stern') && e.closest('dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog'))
+      .filter(e => { const r = e.getBoundingClientRect(), st = getComputedStyle(e); return r.width && r.height && st.visibility !== 'hidden' && st.display !== 'none' && r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right; })
+      .map(e => (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30)); });
+  const ruhig = (page) => page.waitForTimeout(350);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await page.setViewportSize({ width: w, height: h }); await ruhig(page);
+    const ab = await rechteck(page);
+    await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.wpp-es-fuss button'); await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt in den Einstellungen nichts`);
+    const fuss = await page.evaluate(() => { const r = document.querySelector('.wpp-es-fuss').getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right }; });
+    const inn = await rechteck(page);
+    if (ab.b > fuss.t && ab.r > fuss.l && ab.l < fuss.r) assert.ok(inn.b <= fuss.t - 8 + 1, `${w} px: ✦ liegt über der Fußzeile (${inn.b} ≤ ${fuss.t - 8})`);
+    if (FOTOS && w === 360) await page.screenshot({ path: join(FOTOS, 'copilot-knopf-einstellungen-360x740.png') });
+    // Unterblatt „Sicherung“ (Dialog des Kerns mit Fußzeile)
+    await page.evaluate(() => { try { window.__wfpdf.dlg.sicherungDialog(); } catch { /* ohne */ } }); await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt im Unterblatt nichts`);
+    await page.keyboard.press('Escape'); await ruhig(page); await page.keyboard.press('Escape'); await ruhig(page);
+    await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); document.querySelectorAll('#modals .dlg').forEach(d => d.closest('.dlg-grund')?.remove()); }); await ruhig(page);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: ✦ danach wieder an seinem Platz`);
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+  // Von Hand gewählte Lage: bleibt gemerkt, ✦ weicht nur vorübergehend aus
+  const { page } = await appSeite(b, url, 360, 740); await ruhig(page);
+  const k = await rechteck(page);
+  await page.mouse.move(k.l + 10, k.t + 10); await page.mouse.down(); await page.mouse.move(k.l - 60, k.t + 2, { steps: 6 }); await page.mouse.up(); await ruhig(page);
+  const gemerkt = await page.evaluate(() => localStorage.getItem('wpp_ki_knopf_v1')); assert.ok(gemerkt, 'Lage gemerkt');
+  const hand = await rechteck(page);
+  await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.wpp-es-fuss button'); await ruhig(page);
+  assert.deepEqual(await ueberdeckt(page), [], 'auch von Hand verschoben: nichts überdeckt');
+  assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ki_knopf_v1')), gemerkt, 'gemerkte Lage unverändert');
+  await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); }); await ruhig(page);
+  assert.deepEqual(await rechteck(page), hand, 'danach wieder an der von Hand gewählten Stelle');
+});
+
 teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erkennung)', async (t) => {
   const url = await server(t), b = await browser(t);
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));

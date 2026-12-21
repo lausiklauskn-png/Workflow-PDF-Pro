@@ -499,9 +499,39 @@
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
-    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right), y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
+    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+    // Über Fußzeilen ausweichen (HS-WPP/B5 21.12.2026, Foto Handy: ✦ lag auf „Speichern“): überdeckt ✦ einen sichtbaren Knopf in einem
+    // offenen Dialog oder Blatt, rückt er über dessen Zeile (8 px Luft). Nur vorübergehend – die gemerkte Lage (knopfLage) bleibt.
+    for (let i = 0; i < 4; i++) {
+      const k = b.getBoundingClientRect(), oben = fussOben(k); if (oben == null) break;
+      y = Math.max(4 - r.top, y - (k.bottom - oben + 8)); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+      if (y <= 4 - r.top) break;
+    }
+    b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 ? 'ja' : '';
   }
+  /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */
+  const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan';
+  function fussOben(k) {
+    if (!document.querySelector(FUSS_IN)) return null;
+    let oben = null;
+    for (const e of document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
+      if (e.closest('#cp, #cp-stern') || !e.closest(FUSS_IN)) continue;
+      const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
+      const st = getComputedStyle(e); if (st.visibility === 'hidden' || st.display === 'none' || +st.opacity === 0) continue;
+      const zeile = e.parentElement && e.parentElement.getBoundingClientRect(), t = zeile && zeile.height <= 120 && zeile.top <= r.top ? zeile.top : r.top;
+      oben = oben == null ? t : Math.min(oben, t);
+    }
+    // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns
+    for (const e of document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile]')) {
+      const r = e.getBoundingClientRect(); if (!r.width || !r.height || !e.offsetParent || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
+      oben = oben == null ? r.top : Math.min(oben, r.top);
+    }
+    return oben;
+  }
+  let fussPlan = 0;
+  new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class'] });
   function knopfZeichnen() {
     let b = $('cp-stern');
     if (!b) {
