@@ -42,7 +42,8 @@ const FAELLE = [
   { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },
   { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
-  { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "const k = document.getElementById('wppSprache'); if (!k) return;", neu: "const k = null; if (!k) return;" },
+  // Einstellungen im neuen Design: die Zeile führt über WPPEinstellungen.oeffnen('spracherk') hin (der alte Weg über #wppSprache scrollt nur noch)
+  { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ }", neu: "" },
   { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "w === 'android' ? 'sr_android'", neu: "w === 'android' ? 'sr_google'" },
   { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
   { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },

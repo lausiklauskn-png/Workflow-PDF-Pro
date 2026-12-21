@@ -470,7 +470,9 @@ teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverän
   const txt = await page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); const pdf = await pdfjsLib.getDocument({ data: b.slice() }).promise; const p = await pdf.getPage(1); return (await p.getTextContent()).items.map(i => i.str).join(' '); }, neu.id);
   assert.match(txt, /Testfeld/); assert.match(txt, /widerspreche/); assert.ok(!/⟦/.test(txt), 'echte Angaben im PDF');
   const d = await dokVonName(page, '2026-12-01 Stadtwerke Jahresabrechnung');
-  assert.ok(d, 'umbenannt'); assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
+  // Einmal rot in einem Gesamtlauf (B5, 21.12.2026), danach 116 Einzelläufe grün: die Meldung nennt darum den Stand in Speicher, Ansicht und Datenbank
+  if (!d) assert.fail('umbenannt: ' + JSON.stringify(await page.evaluate(async (id) => ({ speicher: window.__wfpdf.S.docs.map(x => x.name), offen: window.__wfpdf.S.doc && window.__wfpdf.S.doc.name, db: ((await window.WFP.DB.get('docs', id)) || {}).name }), id)));
+  assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
   assert.deepEqual(d.termine.map(x => [x.datum, x.titel]), [['2027-01-15', 'Nachzahlung überweisen']]);
   assert.equal(await page.evaluate(async (id) => Array.from(await window.WFP.DB.getFile(id)).length, id), original, 'Original-PDF unverändert');
   await einzeln(page);
@@ -559,10 +561,11 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
   // 1) Einstellungen › Meine Angaben
   await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
-  await page.waitForFunction(() => window.WPPEinstellungen && window.WPPEinstellungen.oeffnen('angaben') && document.getElementById('wppAngaben'));
-  await page.waitForSelector('#wppAngaben [data-ang="neu"]');
+  // Einstellungen im neuen Design (native-einstellungen.js): eigener Abschnitt „Meine Angaben“ direkt nach „Tresor & Ablage“, erst aufklappen
+  await page.waitForFunction(() => document.querySelector('#wppEsRumpf-angaben #wppAngaben') && window.WPPEinstellungen?.oeffnen('angaben') && !document.getElementById('wppEsRumpf-angaben').hidden);
+  await page.waitForSelector('#wppAngaben [data-ang="neu"]', { state: 'visible' });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs).slice(0, 2)), ['ablage', 'angaben'], 'Abschnitt direkt nach „Tresor & Ablage“');
   assert.match(await page.evaluate(() => JSON.stringify(window.WPPEinstellungen.zustand('angaben'))), /keine/, 'Zeile „Meine Angaben“ in der Liste: keine');
-  assert.ok(await page.evaluate(() => { const a = document.getElementById('wppAngaben'), b = document.getElementById('wppTexterkennung'); return !b || Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'Kasten nach „Texterkennung“');
   const eintragen = async (werte) => {
     await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
     for (const [k, v] of Object.entries(werte)) { if (k === 'rolle') await page.selectOption(`#wppAngaben form [name="rolle"]`, v); else await page.fill(`#wppAngaben form [name="${k}"]`, v); }
@@ -872,8 +875,10 @@ teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erken
   await page.click('[data-mikro-zeile]');
   await page.waitForSelector('.dlg-grund #wppSprache', { timeout: 10000 });
   await page.waitForTimeout(400);
-  const lage = await page.evaluate(() => { const k = document.getElementById('wppSprache').getBoundingClientRect(), d = document.querySelector('.dlg-grund .dlg').getBoundingClientRect(); return { k: Math.round(k.top), d: Math.round(d.top), h: innerHeight }; });
-  assert.ok(lage.k >= lage.d - 2 && lage.k <= lage.d + 160, 'Abschnitt „Spracherkennung“ oben im Bild: ' + JSON.stringify(lage));
+  // Einstellungen im neuen Design: der Abschnitt „Spracherkennung“ ist aufgeklappt, Zeile und Kasten stehen ohne Rollen im Bild
+  assert.equal(await page.evaluate(() => window.WPPEinstellungen?.offen()), 'spracherk', 'Abschnitt „Spracherkennung“ aufgeklappt');
+  const lage = await page.evaluate(() => { const z = document.getElementById('wppEs-spracherk').getBoundingClientRect(), k = document.getElementById('wppSprache').getBoundingClientRect(), l = document.querySelector('.dlg.wpp-einst .wpp-es-liste').getBoundingClientRect(); return { z: Math.round(z.top), k: Math.round(k.top), oben: Math.round(l.top), unten: Math.round(l.bottom) }; });
+  assert.ok(lage.z >= lage.oben - 1 && lage.k > lage.z && lage.k + 60 <= lage.unten, 'Abschnitt „Spracherkennung“ im Bild: ' + JSON.stringify(lage));
   assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.groesse), 'klein', 'Copilot macht Platz');
   assert.deepEqual(fehler, []);
 });
