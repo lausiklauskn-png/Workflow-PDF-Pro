@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUV', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -77,9 +77,9 @@ const FAELLE = [
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
   { name: '✦ weicht nicht aus (liegt auf „Speichern“)', teil: 'T', datei: UI, alt: 'for (let i = 0; i < 4; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);', neu: 'for (let i = 0; i < 0; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);' },
-  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: "document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN)", neu: "document.querySelectorAll('.nichts-da')" },
-  { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, ", neu: "const RAND_LEISTEN = '" },
-  { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN)", neu: "[data-fusszeile]')" },
+  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: 'for (const e of document.querySelectorAll(FUSS_FLAECHEN)) {', neu: "for (const e of document.querySelectorAll('.nichts-da')) {" },
+  { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, ", neu: "const RAND_LEISTEN = '", auch: [["if (!e.closest('#cp, #cp-stern')) dazu(e, true);", "if (!e.closest('#cp, #cp-stern, #nativeIncoming')) dazu(e, true);"]] },
+  { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN;", neu: "[data-fusszeile]';" },
   { name: '✦: Toast zählt auch unsichtbar', teil: 'T', datei: UI, alt: "if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }\n    return true;", neu: "if (st.display === 'none') return false; }\n    return true;" },
   { name: 'Ausweichen überschreibt die gemerkte Lage', teil: 'T', datei: UI, alt: 'if (y <= 4 - r.top) break;\n    }', neu: 'if (y <= 4 - r.top) break;\n    }\n    if (fussOben({ top: -1e9, bottom: 1e9, left: -1e9, right: 1e9 }) != null) { knopfLage = { x, y }; schreib(KNOPF, knopfLage); }' },
   // Dokumentansicht (#117): Markieren, Seiten, Zusammenführen
@@ -96,6 +96,19 @@ const FAELLE = [
   { name: 'Wechsel: Kennung erst beim Tipp statt beim Start', teil: 'V', datei: KI, alt: 'if (v.docId === undefined) v.docId = startDoc;', neu: 'v.docId = offenesDok() ? offenesDok().id : null;' },
   { name: 'Wechsel: Rückgängig im falschen Dokument', teil: 'V', datei: KI, alt: 'if (e.v.docId && anDok(e.v)) {', neu: 'if (false) {' },
   { name: 'Rückgängig vergleicht Felder und Seiten nicht', teil: 'U', datei: KI, alt: "if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return", neu: "if (false) return" },
+  // Abnahme 2 (HS-WPP 21.12.2026)
+  { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
+  { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
+  { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
+  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), map = vor.map;', neu: 'const vor = { text, map: map0, lesbar: [] }, map = vor.map;' },
+  { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
+  { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
+  { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
+  { name: 'Abnahme 2: Begrüßung folgt der Einstellung nicht', teil: 'W', datei: UI, alt: 'an = l.filter(x => x.an).map(kurz), aus = l.filter(x => !x.an).map(kurz)', neu: 'an = l.map(kurz), aus = []' },
+  { name: 'Abnahme 2: Platzhalter bei 360 abgeschnitten', teil: 'W', datei: UI, alt: "feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz');", neu: "feld.placeholder = T('feld');" },
+  { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
+  { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
+  { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
 ];
 
 async function kopie(fall) {
@@ -108,8 +121,10 @@ async function kopie(fall) {
   for (const rel of ['index.html', UI, CSS, BIB, ANG, SICH]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
   if (fall.datei) {
     const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
-    const vorher = await readFile(join(ziel, rel), 'utf8'), s = vorher.replace(fall.alt, fall.neu);
+    const vorher = await readFile(join(ziel, rel), 'utf8'); let s = vorher.replace(fall.alt, fall.neu);
     if (s === vorher) throw new Error('toter Anker: ' + fall.name);
+    // auch: weitere Stellen derselben Datei, wenn zwei Riegel einander decken (ein Fall nimmt beide weg)
+    for (const [a, n] of fall.auch || []) { const t = s.replace(a, n); if (t === s) throw new Error('toter Anker: ' + fall.name + ' (auch)'); s = t; }
     await writeFile(join(ziel, rel), s);
   }
   return ziel;

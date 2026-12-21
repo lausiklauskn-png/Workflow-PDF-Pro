@@ -194,3 +194,13 @@ Entscheidung der Leitung: **Schlüssel gemeinsam** (gehört zum Gerät; ebenso E
 endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Probe-Teil Q, Gegenprobe +2.
 
 **Noch offen:** Markieren und der Einstieg „KI ✦“ in der Werkzeugleiste des Dokuments (B2, #117) – beides, sobald #117 auf main ist.
+
+## Abnahme 2 (HS-WPP, 21.12.2026)
+
+- **✦ nie über Bedienelementen:** nach dem Ausweichen vor Fußzeilen prüft `knopfEinpassen`, ob ✦ noch auf einem sichtbaren, obenauf liegenden Bedienelement (Knopf, Link, Feld, Rolle button/tab/…) oder einer Leiste liegt; dann sucht `freiePlatz` die nächste freie Stelle (senkrecht bevorzugt), sonst dockt ✦ verkleinert (24 px, `data-klein`) an den Rand. Neu gerechnet auch beim Rollen und bei Größenänderung des sichtbaren Bereichs (Tastatur). Gemerkte Lage bleibt.
+- **Straßen im Fließtext:** `strassenVerdecken` (vor der gepinnten Maske) verdeckt „Am/An der/In der/Im/Auf dem/Zum/Zur … + Name + Hausnummer“ als `⟦ADRESSE-n⟧`; Wörter wie Anlage, Jahr, Monate, Wochentage zählen nicht als Straßenname. Diese Gegenfälle werden zusätzlich vor dem Kern geschützt (sonst nähme er „In der Anlage 3,“ vor einem Komma als Adresse).
+- **Begrüßung** nennt nach der echten Werkzeugliste, was die App selbst erledigt (mit Rückgängig) und was erst mit Vorschau und „Übernehmen“ geht.
+- **360 px:** die Leiste „Übernehmen · Verwerfen · einzeln ›“ bricht um statt abzuschneiden; passt der Platzhalter nicht, steht ein kurzer da.
+- **Konsole:** `RenderingCancelledException` nach schnellen Änderungen wird still abgefangen (nur diese).
+- Probe Teil W, Gegenprobe 12 Fälle „Abnahme 2: …“ (der Kern schreibt abgebrochenes Zeichnen selbst mit `console.error` – nur genau diese Meldung wird still).
+

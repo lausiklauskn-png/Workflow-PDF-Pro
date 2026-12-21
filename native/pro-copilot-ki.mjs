@@ -149,19 +149,40 @@ function profilBauen(mitFrei = true) {
     nieVerdecken: [...new Set([...ordner.map((o) => String(o.name || '').trim()).filter((t) => t.length >= 3), ...frei])],
   };
 }
+/* Straßen ohne übliche Endung im Fließtext (Abnahme 2, HS-WPP 21.12.2026): „Am Alten Markt 7“, „In der Au 14b“. Die gepinnte Maske
+ * kennt solche Anschriften nur am Zeilenende oder vor Komma/PLZ; hier werden sie vorher als ⟦ADRESSE-n⟧ verdeckt (Zähler aus der Zuordnung,
+ * der Pseudonymisierer übernimmt sie). Gegenfälle bleiben lesbar: „Am 7. Mai“, „In der Anlage 3“, „Zum 1.“, „Im Jahr 2026“. */
+const STRASSE_VOR = '(?:Am|An der|An den|An dem|Im|In der|In den|Auf dem|Auf der|Auf den|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem|Bei der|Beim|Unterm|Überm)';
+const STRASSE_FREI_RE = new RegExp(`(?<![\\p{L}\\p{N}])${STRASSE_VOR}\\s+((?:\\p{Lu}[\\p{Ll}ß-]*\\s+){0,2}\\p{Lu}[\\p{Ll}ß-]+)\\s+(\\d{1,4}\\s?[a-z]?)(?![\\p{L}\\p{N}]|[.,]\\d)`, 'gu');
+const KEINE_STRASSE = new Set(['anlage', 'anlagen', 'tabelle', 'abbildung', 'abb', 'zeile', 'spalte', 'seite', 'fassung', 'klasse', 'gruppe', 'stufe', 'woche', 'kalenderwoche', 'regel', 'summe', 'höhe', 'jahr', 'jahre', 'monat', 'monate', 'tag', 'tage', 'quartal', 'ziffer', 'nummer', 'nr', 'punkt', 'abschnitt', 'absatz', 'paragraf', 'paragraph', 'kapitel', 'phase', 'runde', 'version', 'folge', 'etage', 'stock', 'reihe', 'rang', 'platz', 'band', 'heft', 'ausgabe', 'artikel', 'position', 'pos', 'teil', 'schritt', 'fall', 'alter', 'umfang', 'wert', 'betrag', 'jänner', 'januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag', 'minute', 'minuten', 'stunde', 'stunden', 'prozent', 'euro', 'raum', 'zimmer', 'gleis', 'halle', 'tor', 'bereich']);
+export function strassenVerdecken(text, map) {
+  const m = { ...(map || {}) }, lesbar = []; let max = 0;
+  for (const k of Object.keys(m)) { const t = /^⟦ADRESSE-(\d+)⟧$/.exec(k); if (t) max = Math.max(max, +t[1]); }
+  const out = String(text).replace(STRASSE_FREI_RE, (ganz, name) => {
+    const woerter = name.split(/\s+/).map((w) => w.toLocaleLowerCase('de'));
+    if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }
+    const da = Object.keys(m).find((k) => /^⟦ADRESSE-\d+⟧$/.test(k) && m[k] === ganz); if (da) return da;
+    const tok = `⟦ADRESSE-${++max}⟧`; m[tok] = ganz; return tok;
+  });
+  // lesbar: „In der Anlage 3“ u. Ä. – verdecken() schützt sie auch vor dem gepinnten Kern
+  return { text: out, map: m, lesbar };
+}
 function torBauen(p, profil) {
   const firmen = [...new Set(profil.stellen)], fs = firmenSchuetzen(firmen);
   const basis = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
   return {
-    verdecken(text, map) {
-      const geschuetzt = fs.schuetzen(text);
+    verdecken(text, map0) {
+      const vor = strassenVerdecken(text, map0), map = vor.map;
+      // „In der Anlage 3“ u. Ä. schützen wie Firmen – sonst nähme der gepinnte Kern sie vor einem Komma als Adresse
+      const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;
+      const geschuetzt = fsH.schuetzen(vor.text);
       const adressNamen = empfaengerNamen(geschuetzt, firmen);
       const hier = adressNamen.length ? { ...basis, personen: [...basis.personen, ...adressNamen] } : basis;
       const personWoerter = new Set(hier.personen.flatMap((n) => n.toLocaleLowerCase('de').split(/\s+/)).filter((x) => x.length >= 3));
       let r = maskieren(p, geschuetzt, hier, map);
       const lesbar = r.unsicher.filter((u) => !u.toLocaleLowerCase('de').split(/\s+/).some((x) => personWoerter.has(x)));
       if (lesbar.length) r = maskieren(p, geschuetzt, { ...hier, nieVerdecken: [...(hier.nieVerdecken || []), ...lesbar] }, map);
-      return { text: fs.zurueck(ohneMarke(r.text)), map: r.map, leck: r.leck };
+      return { text: fsH.zurueck(ohneMarke(r.text)), map: r.map, leck: r.leck };
     },
     zurueck(text, map) { const r = zurueckfuehren(p, text, map); return { text: ohneMarke(r.text), offen: r.offen }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
