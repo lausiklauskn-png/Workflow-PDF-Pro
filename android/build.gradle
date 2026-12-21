@@ -4,6 +4,8 @@ buildscript {
 
     repositories {
         google()
+        // Maven Central drosselt die CI-Rechner (HTTP 429): zuerst Googles Spiegel von Maven Central (wie Familienakte #400)
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
     }
     dependencies {
@@ -19,6 +21,8 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        // Maven Central drosselt die CI-Rechner (HTTP 429): zuerst Googles Spiegel von Maven Central (wie Familienakte #400)
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
     }
 }

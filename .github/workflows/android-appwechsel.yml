@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle   # Maven Central drosselt (HTTP 429): Abhängigkeiten aus dem Cache
       - name: Nur auf ausdrücklichen Gegenproben-Auftrag den bisherigen Teilen-Code einsetzen
         if: inputs.counterprobe == true
         run: |
