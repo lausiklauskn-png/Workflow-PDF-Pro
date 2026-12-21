@@ -108,7 +108,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.profile }}
-          ram-size: 4096M
+          # 21.12.2026: API 31 (pixel_c, 2560×1800) lief mit 4 GB unter Speicherdruck – lowmemorykiller beendete
+          # Google-Dienste im Vordergrund, der WebView-Renderer wurde zweimal gekillt („crash detected (code -1)“),
+          # danach verschwand der Emulator (Absturzspuren aus run-connected.sh, Lauf 50802366118). Der Runner hat 16 GB.
+          ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
           script: bash tools/native/run-product-suite.sh
