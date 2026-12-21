@@ -26,6 +26,7 @@ test('A Bündel: Reihenfolge, Stile, Anker im Kern', { skip: !teil('A') }, async
   assert.match(kern, /\$\('zMinus'\)\.onclick = \(\) => zoom\(1 \/ 1\.2\)/);
   assert.match(kern, /const b = seitenBreite\(\); if \(b === _rzBreite\) return; _rzBreite = b; zeichneSeiten\(\);/, 'Kern zeichnet bei neuer Breite neu');
   assert.match(kern, /dlg: \{[^}]*platzierenStart[^}]*\}/, 'platzierenStart über __wfpdf.dlg');
+  assert.match(kern, /\$\('inAnhang'\)\.onchange = /, 'Seite anhängen: Dateiwahl des Kerns'); assert.match(kern, /ziel === 'anhang' \? 'Seiten anhängen' : 'PDF erstellen'/, 'Scanner zum Anhängen erkennbar an fertigText');
   assert.match(kern, /data-m="druck"/, 'Ansehen/Drucken im Ausgabe-Dialog');
 });
 
@@ -67,6 +68,8 @@ async function bescheid(page, n = 3, name = 'Erfundener-Bescheid') {
   await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && window.__wfpdf.S.doc && document.querySelectorAll('#seiten > .seite').length, null, { timeout: 30000 });
   await page.waitForTimeout(500);
 }
+/* Warten auf eine async-Bedingung: page.waitForFunction nimmt das Promise selbst schon als „wahr“ und wartet nicht (Befund HS-WPP). */
+async function bis(page, fn, arg, ms = 20000) { const ende = Date.now() + ms; for (;;) { const v = await page.evaluate(fn, arg); if (v) return v; if (Date.now() > ende) throw new Error('Zeit abgelaufen: ' + String(fn).slice(0, 120)); await page.waitForTimeout(100); } }
 const rect = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }, sel);
 const zoom = page => page.evaluate(() => window.__wfpdf.S.zoom);
 const seiteBreite = page => page.evaluate(() => document.querySelector('#seiten > .seite').getBoundingClientRect().width);
@@ -325,8 +328,7 @@ test('D Markieren in 5 Farben + Unterstreichen → echte Anmerkungen; Radieren m
   a = await anmerkungen(page);
   assert.equal(a.length, 5, 'Radieren: eine Anmerkung weniger'); assert.ok(!a.some(x => x.nm === id), 'die angetippte ist weg');
   await page.waitForSelector('#toast [data-rueckgaengig]'); await page.click('#toast [data-rueckgaengig]');
-  await page.waitForFunction(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length && true, null);
-  await page.waitForTimeout(800);
+  await bis(page, async () => { const d = await PDFLib.PDFDocument.load(await WFP.DB.getFile(window.__wfpdf.S.doc.id)); return d.getPages().reduce((n, p) => n + (p.node.Annots() ? p.node.Annots().size() : 0), 0) === 6; });
   a = await anmerkungen(page);
   assert.equal(a.length, 6, 'Rückgängig: wieder da'); assert.ok(a.some(x => x.nm === id), 'dieselbe Kennung');
   assert.deepEqual(await seitenPixel(page), pix0, 'nach Radieren und Rückgängig: Seiteninhalt pixelgleich');
@@ -1320,7 +1322,7 @@ test('W Seitenraster „Fertig“: „Seiten übernommen · Rückgängig“ setz
   const { page, fehler } = await appSeite(b, url);
   await bescheid(page, 4, 'Erfundenes-Vier'); const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
   await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [0, 1, 3].map(p => ({ id: 'f' + p, type: 'text', label: 'Feld ' + p, page: p, x: 10 + p, y: 20, w: 30, h: 4, value: 'Eintrag ' + p })); await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
-  await page.waitForFunction(async id => { const r = await WFP.DB.get('texte', id); return r && r.seiten && r.seiten.length === 4; }, id, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(400);
+  await bis(page, async id => { const r = await WFP.DB.get('texte', id); return !!r && !!r.seiten && r.seiten.length === 4; }, id, 30000); await page.waitForTimeout(400);
   const vor = await gespeichert(page, id), byteVor = await page.evaluate(async id => (await WFP.DB.getFile(id)).length, id);
   const aendern = async () => { await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte]');
     await page.click('#wppSeiten [data-seite-karte="0"] [data-seite-drehen]'); await page.click('#wppSeiten [data-seite-karte="1"] [data-seite-weg]'); await page.focus('#wppSeiten [data-seite-karte="3"]'); await page.keyboard.press('Alt+ArrowLeft');
@@ -1363,7 +1365,7 @@ test('X Unterleiste „Markieren“: Überschrift und erste Zeilen bleiben frei 
     if (w === 360 && seite === 'r') {
       await foto(page, 'markieren-360x740');
       await page.mouse.move(z[0].x0 + 2, z[0].y); await page.mouse.down(); await page.mouse.move(z[0].x1 - 2, z[0].y, { steps: 8 }); await page.mouse.up();
-      await page.waitForFunction(async () => { const b = await WFP.DB.getFile(window.__wfpdf.S.doc.id), d = await PDFLib.PDFDocument.load(b), a = d.getPage(0).node.Annots(); return !!a && a.size() > 0; }, null, { timeout: 20000 });
+      await bis(page, async () => { const b = await WFP.DB.getFile(window.__wfpdf.S.doc.id), d = await PDFLib.PDFDocument.load(b), a = d.getPage(0).node.Annots(); return !!a && a.size() > 0; });
       assert.equal((await anmerkungen(page))[0].art, '/Highlight', 'die Überschrift ist markiert');
       // Filter geht darüber auf, nicht über der Unterleiste
       await page.click('#wppUnter [data-werkzeug="filter"]'); const f = await rect(page, '#wppFilter'), u2 = await rect(page, '#wppUnter'); assert.ok(!schneiden(f, u2) && f.t >= 0 && f.b <= h, 'Filter über der Unterleiste, im Bild'); await page.click('[data-filter-zu]');
@@ -1509,4 +1511,40 @@ test('ZB Ziehen am Rand rollt mit: Seite 30 nach vorn holen (Raster und Zusammen
     const l = await rect(page, '#wppDokMinis [data-dok-mini="29"]'); await page.mouse.move(l.l + 20, l.b - 8); await page.mouse.up();
     await page.waitForSelector('#toast.an [data-rueckgaengig]', { timeout: 20000 }); const g = (await gespeichert(page, await page.evaluate(() => window.__wfpdf.S.doc.id))).seiten.split(',');
     assert.equal(g[0], '2'); assert.equal(g[29], '1', 'Seite 1 steht am Ende'); assert.deepEqual(fehler, []); }
+});
+
+test('ZC „Seite anhängen“ (Datei, Bild, Scan): Wechsel währenddessen lässt B unberührt, A bekommt die Seiten; mit Rückgängig', { skip: !teil('ZC'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const anhangPdf = page => page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib, d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica); for (const n of [71, 72]) d.addPage([595, 842]).drawText('Erfundene Anlage Seite ' + n, { x: 60, y: 760, size: 18, font: f }); return Array.from(await d.save()); });
+  const halten = page => page.evaluate(() => { let einmal = true; const g = pdfjsLib.getDocument, o = pdfjsLib;
+    const neu = (...a) => { const x = g.apply(o, a); if (!einmal) return x; einmal = false; window.__haengt = true; const w = new Promise(r => { window.__weiter = r; }); return { promise: w.then(() => x.promise) }; };
+    try { pdfjsLib.getDocument = neu; } catch (_) {} if (pdfjsLib.getDocument !== neu) window.pdfjsLib = new Proxy(o, { get: (q, k) => k === 'getDocument' ? neu : q[k] }); });
+  for (const weg of ['datei', 'scan']) {
+    const { page, fehler } = await appSeite(b, url);
+    await bescheid(page, 5, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id), vorB = await pruefsumme(page, B);
+    await bescheid(page, 3, 'Erfundenes-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id), bytes = await anhangPdf(page);
+    if (weg === 'scan') await page.evaluate(() => { WFP.Scanner.oeffnen = o => { window.__opt = o; }; WFP.Scanner.__wppAnhang = false; });
+    await page.evaluate(() => window.WPPDokument.werkzeug('anhaengen')); await page.waitForSelector('#modals [data-k]'); await halten(page);
+    if (weg === 'datei') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+    else { await page.click('#modals [data-k]'); await page.waitForFunction(() => window.__opt); await page.evaluate(b => { window.__f = window.__opt.fertig(new Uint8Array(b), { name: 'Scan' }); }, bytes); }
+    await page.waitForFunction(() => window.__haengt, null, { timeout: 20000 });
+    await page.evaluate(B => { window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(B => window.__wfpdf.S.doc.id === B && window.__wfpdf.S.pdf.numPages === 5, B); await page.waitForTimeout(300);
+    await page.evaluate(() => window.__weiter()); await page.waitForTimeout(2000);
+    assert.deepEqual(await pruefsumme(page, B), vorB, weg + ': B bleibt byte-gleich, gespeichert und im Speicher'); assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5');
+    const a = await gespeichert(page, A); assert.equal(a.seiten, '1,2,3,71,72', weg + ': A hat die Seiten'); assert.equal(a.pages, 5);
+    assert.match(await page.textContent('#toast'), /2 Seiten angehängt an „Erfundenes-A“/); assert.deepEqual(fehler, []); await page.close();
+  }
+  // Ohne Wechsel: Seitentext, Felder und Rückgängig; danach ein Bild
+  const { page, fehler } = await appSeite(b, url); await bescheid(page, 3, 'Erfundenes-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id);
+  await bis(page, async id => { const r = await WFP.DB.get('texte', id); return !!r && r.seiten.length === 3; }, A); const vor = await gespeichert(page, A), bytes = await anhangPdf(page);
+  await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await page.waitForFunction(() => /2 Seiten angehängt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  const n = await gespeichert(page, A); assert.equal(n.seiten, '1,2,3,71,72'); assert.equal(n.text, '1,2,3,71,72', 'Seitentext der neuen Seiten ist gleich dabei');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /Anhängen zurückgenommen/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await gespeichert(page, A), vor, 'Rückgängig: genau der Stand davor');
+  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 850; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 850); x.fillStyle = '#111'; x.font = '30px sans-serif'; x.fillText('Erfundenes Foto', 80, 120); return c.toDataURL('image/png').split(',')[1]; });
+  await page.setInputFiles('#inAnhang', [{ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }, { name: 'kaputt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('kein PDF') }]);
+  await page.waitForFunction(() => /1 Seite angehängt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.equal((await gespeichert(page, A)).pages, 4, 'Bild als eine Seite, die unlesbare Datei stört nicht'); assert.equal(await page.evaluate(() => window.__wfpdf.S.pdf.numPages), 4);
+  assert.deepEqual(fehler, []);
 });

@@ -551,7 +551,7 @@
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
-      case 'anhaengen': K().dlg.seiteDialog(); break;
+      case 'anhaengen': scannerAnhang(); K().dlg.seiteDialog(); break;
     }
     werkzeugeZeigen();
   }
@@ -663,13 +663,16 @@
     return window.WFP.DB.get('texte', d.id).then(function (rec) {
       if (rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length) return rec.seiten[i];
       // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
-      return pdf.getPage(i + 1).then(function (p) {
-        var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
-          var r2 = function (v) { return Math.round(v * 100) / 100; };
-          return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
-            var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
-            return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
-          });
+      return seitenStuecke(pdf, i);
+    });
+  }
+  function seitenStuecke(pdf, i) {
+    return pdf.getPage(i + 1).then(function (p) {
+      var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
+        var r2 = function (v) { return Math.round(v * 100) / 100; };
+        return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
+          var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
+          return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
         });
       });
     });
@@ -824,13 +827,16 @@
     try { await K().oeffneDok(d.id); } finally { history.pushState = push; }
     miniSchluessel = '';
   }
-  async function seitenRechnen(plan, s, d) {
+  async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
     var DB = window.WFP.DB, L = window.PDFLib, thumb = d.thumb;
-    var doc = await L.PDFDocument.load(s.bytes, { ignoreEncryption: true, updateMetadata: false });
+    var doc = await L.PDFDocument.load(basis || s.bytes, { ignoreEncryption: true, updateMetadata: false });
     var eigen = function (p) { return !p.qKey || p.qKey === d.id; };
     // Seiten anderer PDFs („+ PDF“ im Seitenraster): Originalseiten aus deren Datei, Seitentext aus deren Fach „texte“
     var fremd = new Map();
     for (var f0 = 0; f0 < plan.length; f0++) { var q0 = plan[f0]; if (eigen(q0) || fremd.has(q0.qKey)) continue;
+      if (teile && teile[q0.qKey]) { // die Textebene geht als Seitentext mit
+        var tp = await window.pdfjsLib.getDocument({ data: teile[q0.qKey].slice(0) }).promise, ts = []; for (var t0 = 0; t0 < tp.numPages; t0++) ts.push(await seitenStuecke(tp, t0)); try { tp.destroy(); } catch (_) {}
+        fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(teile[q0.qKey], { ignoreEncryption: true, updateMetadata: false }), rec: { seiten: ts }, d: {} }); continue; }
       var fb = await DB.getFile(q0.qKey), frec = null; try { frec = await DB.get('texte', q0.qKey); } catch (_) {}
       fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(fb, { ignoreEncryption: true, updateMetadata: false }), rec: frec, d: (s.docs || []).find(function (x) { return x.id === q0.qKey; }) || await DB.get('docs', q0.qKey) }); }
     var kopien = [];
@@ -846,7 +852,7 @@
       var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign({}, f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
     });
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
-    if (!rec && fremd.size) rec = { id: d.id, v: 1, seiten: [] };
+    if (!rec && fremd.size && !teile) rec = { id: d.id, v: 1, seiten: [] };
     if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
     if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
     // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
@@ -857,6 +863,57 @@
     await window.WPPDateiMitText(DB, d.id, bytes, rec);
     await seitenAblegen(s, d, pages, fields, thumb);
   }
+  /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
+     Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,
+     verlor das andere Dokument (nachgestellt 21.12.2026, Probe ZC). Darum fängt die Hülle beide Wege vorher ab; die Kennung steht fest,
+     sobald die Datei gewählt bzw. der Scanner geöffnet ist. Ist das Dokument inzwischen zu, bekommt es die Seiten trotzdem. */
+  async function anhaengen(id, teile) {
+    if (!id || !teile.length) return; var s = S(), DB = window.WFP.DB, plan = [], quellen = {}, n = 0, alt0 = 0, vor = null;
+    meldung(teile.length === 1 ? 'Seite wird angehängt …' : 'Seiten werden angehängt …');
+    for (var i = 0; i < teile.length; i++) { quellen['neu:' + i] = teile[i]; var z = (await window.PDFLib.PDFDocument.load(teile[i], { ignoreEncryption: true })).getPageCount(); for (var k = 0; k < z; k++, n++) plan.push({ qKey: 'neu:' + i, quelle: k, dreh: 0 }); }
+    await window.WPPDateiFolge(id, async function () {
+      var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
+      if (!d || !basis) throw new Error('Das Dokument gibt es nicht mehr.');
+      if (offen) vor = await standSichern();
+      alt0 = d.pages.length; await seitenRechnen(d.pages.map(function (_, j) { return { quelle: j, dreh: 0 }; }).concat(plan), s, d, basis, quellen);
+    });
+    var wort0 = n === 1 ? '1 Seite angehängt' : n + ' Seiten angehängt';
+    if (s.doc && s.doc.id === id && vor) { letzterStand = { vor: vor, danach: standJetzt(), text: 'Anhängen zurückgenommen.' }; zuSeite(alt0); meldung(wort0 + '.', seitenRueck); }
+    else { var dn = await DB.get('docs', id); meldung(wort0 + ' an „' + (dn ? dn.name : '') + '“.'); }
+  }
+  function anhaengenSicher(id, holen) { return Promise.resolve().then(holen).then(function (t) { return anhaengen(id, t); }).catch(function (e) { console.error(e); meldung('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e)); }); }
+  /* Foto wie bildNormalisieren im Kern: lange Kante ≤ 2400 px, Blatt suchen und auf A4 gerade ziehen */
+  async function bildZuPdf(file) {
+    var url = null, bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {
+      url = URL.createObjectURL(file); bmp = await new Promise(function (gut, weg) { var i = new Image(); i.onload = function () { gut(i); }; i.onerror = function () { weg(new Error('Bild lässt sich nicht lesen')); }; i.src = url; }).finally(function () { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }); }
+    var w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight, f = Math.min(1, 2400 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f);
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    var BL = window.WFP.Blatt, seite = null; if (BL) { var fund = BL.finden(c); c = fund.sicher ? BL.entzerren(c, fund.ecken, fund.quer) : BL.aufA4(c); seite = c.width > c.height ? [BL.A4.h, BL.A4.w] : [BL.A4.w, BL.A4.h]; }
+    var blob = await new Promise(function (gut) { c.toBlob(gut, 'image/jpeg', 0.88); });
+    return window.WFP.Export.bilderZuPdf([{ bytes: new Uint8Array(await blob.arrayBuffer()), seite: seite }]);
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target, s = S(); if (!el || el.id !== 'inAnhang' || alt('anhaengenKern')) return;
+    e.stopImmediatePropagation(); var id = s && s.doc && s.doc.id, dateien = Array.from(el.files || []); el.value = ''; if (!id || !dateien.length) return;
+    anhaengenSicher(id, async function () {
+      var teile = [], schlecht = [];
+      for (var i = 0; i < dateien.length; i++) { var f = dateien[i];
+        try { if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { var b = new Uint8Array(await f.arrayBuffer()); await window.PDFLib.PDFDocument.load(b, { ignoreEncryption: true }); teile.push(b); } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name)) teile.push(await bildZuPdf(f)); else schlecht.push(f.name); }
+        catch (x) { console.error(x); schlecht.push(f.name); } }
+      if (schlecht.length) meldung('⚠️ Nicht lesbar: ' + schlecht.join(', '));
+      return teile;
+    });
+  }, true);
+  /* Foto/Scan zum Anhängen: der Kern öffnet den Scanner mit „Seiten anhängen“; sein `fertig` geht über denselben Weg */
+  function scannerAnhang() {
+    var sc = window.WFP && window.WFP.Scanner; if (!sc || sc.__wppAnhang || typeof sc.oeffnen !== 'function') return;
+    var oeffnen = sc.oeffnen; sc.oeffnen = function (opt) {
+      var s = S(), id = s && s.doc && s.doc.id;
+      if (opt && opt.fertigText === 'Seiten anhängen' && id && !alt('anhaengenKern')) opt = Object.assign({}, opt, { fertig: function (bytes) { return anhaengenSicher(id, function () { return [new Uint8Array(bytes)]; }); } });
+      return oeffnen.call(this, opt);
+    }; sc.__wppAnhang = true;
+  }
+  window.addEventListener('load', scannerAnhang);
   /* Neue Reihenfolge sofort übernehmen, mit „Rückgängig“ (genau der Stand davor). folge[k] = bisherige Seite an Stelle k. */
   async function umordnen(folge, id) {
     if (folge.every(function (q, k) { return q === k; })) return;

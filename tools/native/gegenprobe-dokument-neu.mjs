@@ -74,6 +74,7 @@ const FAELLE = [
   ['Abnahme: schmaler Kopf erst ab 600 px (Skript)', 'U', { kopfNur600: true }],
   ['Abnahme: kein Rückgängig nach „Fertig“', 'W', { ohneRueckFertig: true }],
   ['Abnahme: Ablegen setzt die Bytes ins gerade offene Dokument', 'ZA', { ablegenOhnePruefung: true }],
+  ['Abnahme: „Seite anhängen“ auf dem Weg des Kerns', 'ZC', { anhaengenKern: true }],
   ['Abnahme: zwei Schreiber zugleich', 'ZA', { __dateiOhneFolge: true }],
   ['Abnahme: Vermerk der Textschicht bleibt auf alten Seitennummern', 'ZA', { ocrVermerkBleibt: true }],
   ['Abnahme: beim Ziehen rollt am Rand nichts', 'ZB', { __ziehenOhneRollen: true }],
