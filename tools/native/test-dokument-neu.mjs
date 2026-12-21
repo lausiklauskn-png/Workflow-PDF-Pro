@@ -1551,3 +1551,65 @@ test('ZC „Seite anhängen“ (Datei, Bild, Scan): Wechsel währenddessen läss
   assert.equal((await gespeichert(page, A)).pages, 4, 'Bild als eine Seite, die unlesbare Datei stört nicht'); assert.equal(await page.evaluate(() => window.__wfpdf.S.pdf.numPages), 4);
   assert.deepEqual(fehler, []);
 });
+
+/* Echter Finger über CDP */
+async function finger(page) { const cdp = await page.context().newCDPSession(page); return async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await page.waitForTimeout(40); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(250); }; }
+
+test('ZE Formular im Modus „Ausfüllen“: Marken mit dem Finger radieren und umfärben; das Feld unter einer Marke bleibt ausfüllbar', { skip: !teil('ZE'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), tipp = await finger(page);
+    await bescheid(page, 1, 'Erfundenes-Formular');
+    // zwei Marken: Zeile 2 frei, Zeile 5 mit einem Feld genau darüber
+    await wz(page, 'markieren'); for (const n of [2, 5]) { const z = await zeile(page, 0, 'Zeile ' + n), vor = (await anmerkungen(page)).length; await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 2, z.y, { steps: 6 }); await page.mouse.up(); await bis(page, async v => { const d = await PDFLib.PDFDocument.load(await WFP.DB.getFile(window.__wfpdf.S.doc.id)), a = d.getPage(0).node.Annots(); return !!a && a.size() > v; }, vor); }
+    await wz(page, 'markieren');
+    await page.evaluate(async () => { const S = window.__wfpdf.S, m = [...document.querySelectorAll('.pm-marke')].map(e => ({ e, t: e.getBoundingClientRect().top })).sort((a, b) => a.t - b.t).pop().e, r = m.getBoundingClientRect(), s = document.querySelector('#seiten > .seite').getBoundingClientRect();
+      S.doc.fields = [{ id: 'f1', type: 'text', label: 'Erfundenes Feld', geprueft: true, page: 0, x: (r.left - s.left) / s.width * 100, y: (r.top - s.top) / s.height * 100, w: r.width / s.width * 100, h: r.height / s.height * 100 }]; await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+    await page.waitForFunction(() => document.querySelector('#seiten.ausfuellen .feld input, #seiten.ausfuellen .feld textarea') && document.querySelectorAll('.pm-marke').length === 2); await page.waitForTimeout(500);
+    const marke = oben => page.evaluate(oben => { const r = [...document.querySelectorAll('.pm-marke')].map(e => e.getBoundingClientRect()).sort((a, b) => a.top - b.top)[oben ? 0 : 1]; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, oben);
+    // Feld unter der Marke: ein Tipp füllt aus
+    let p = await marke(false); await tipp(p.x, p.y);
+    assert.ok(await page.evaluate(() => !!document.activeElement.closest('.feld')), w + ': Tipp auf das Feld setzt die Schreibmarke ins Feld'); assert.equal(await page.isVisible('#pmBlatt'), false, w + ': kein Markier-Blatt über dem Feld');
+    await page.keyboard.type('erfunden'); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.fields[0].value), 'erfunden'); await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(200);
+    // freie Marke: antippen und umfärben
+    p = await marke(true); await tipp(p.x, p.y); await page.waitForSelector('#pmBlatt', { timeout: 5000 }); const g = await rect(page, '#pmBlatt [data-pm-farbe="Grün"]'); await tipp(g.l + g.w / 2, g.t + g.h / 2);
+    await bis(page, async () => { const s = window.__wfpdf.S, m = await WFPMarkieren.lesen(await WFP.DB.getFile(s.doc.id), s.doc.pages); return m.some(x => x.farbe === 'Grün'); });
+    // Radieren: beide Marken, auch die auf dem Feld
+    await page.waitForTimeout(400); await wz(page, 'radieren');
+    for (const [oben, rest] of [[true, 1], [true, 0]]) { p = await marke(oben); await tipp(p.x, p.y); await bis(page, async n => { const s = window.__wfpdf.S; return (await WFPMarkieren.lesen(await WFP.DB.getFile(s.doc.id), s.doc.pages)).length === n; }, rest); await page.waitForFunction(n => document.querySelectorAll('.pm-marke').length === n, rest); }
+    assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', w + ': weiter im Modus „Ausfüllen“'); assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+test('ZF Druckvorschau: „Drucken/Speichern hat nicht geklappt.“ und „Datei gespeichert …“ sind darüber zu sehen', { skip: !teil('ZF'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), tipp = await finger(page);
+    await page.evaluate(() => { const F = Capacitor.Plugins.WorkflowFiles; F.begin = async () => ({ id: 'x' }); F.print = async () => { throw new Error('gestellt'); }; F.save = async () => { if (window.__speichertNicht) throw new Error('gestellt'); return { saved: true }; }; });
+    await bescheid(page, 1); await page.evaluate(() => { const u = URL.createObjectURL(new Blob([window.__wfpdf.S.bytes], { type: 'application/pdf' })); window.open(u); }); await page.waitForSelector('.native-pdf-view canvas');
+    const knopf = async (n, text) => { await page.evaluate(() => document.getElementById('toast').classList.remove('an')); await page.waitForTimeout(350); const r = await rect(page, '.native-pdf-view nav button:nth-child(' + n + ')'); await tipp(r.l + r.w / 2, r.t + r.h / 2);
+      await page.waitForFunction(x => document.getElementById('toast').classList.contains('an') && document.getElementById('toast').textContent.includes(x), text, { timeout: 5000 }); await page.waitForTimeout(400);
+      assert.ok(await page.evaluate(() => { const t = document.getElementById('toast'), r = t.getBoundingClientRect(), z = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 50 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && t.contains(z); }), w + ': „' + text + '“ liegt oben auf'); };
+    await knopf(2, 'Drucken hat nicht geklappt.'); if (w === 360) await foto(page, 'druckvorschau-hinweis-360x740');
+    await knopf(3, 'Datei gespeichert und geprüft.'); await page.evaluate(() => { window.__speichertNicht = true; }); await knopf(3, 'Speichern hat nicht geklappt.');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+const KOPF_HOEHE = { 360: 56, 1280: 52 }; // gemessen vor der größeren Tippfläche des Namens
+test('ZG Dokumentname im Kopf: Tippfläche ≥ 24 px, Kopf nicht höher; Dokumentwechsel ohne Bibliothek schließt die Unterleiste', { skip: !teil('ZG'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h, kopf] of [[360, 740, KOPF_HOEHE[360]], [1280, 800, KOPF_HOEHE[1280]]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), tipp = await finger(page);
+    await bescheid(page, 1, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id); await bescheid(page, 2, 'Erfundenes-A');
+    const m = await page.evaluate(() => { const e = document.getElementById('edName'), r = e.getBoundingClientRect(), x = r.left + 20, trifft = y => document.elementFromPoint(x, y) === e; let o = 0, n = Math.floor(r.top) - 6; for (; n < r.bottom + 6; n++) if (trifft(n + 0.5)) o++; return { hoch: o, kopf: Math.round(document.getElementById('wppDokKopf').getBoundingClientRect().height) }; });
+    assert.ok(m.hoch >= 24, w + ': Tippfläche ' + m.hoch + ' px'); assert.ok(m.kopf <= kopf, w + ': Kopf ' + m.kopf + ' px, vorher ' + kopf);
+    const r = await rect(page, '#edName'); await tipp(r.l + 20, r.t + 1.5); assert.equal(await page.evaluate(() => document.activeElement.id), 'edName', w + ': Tipp am oberen Rand trifft den Namen'); await page.evaluate(() => document.activeElement.blur());
+    const g = await rect(page, '#wppWzLeiste [data-gruppe="markieren"]'); await tipp(g.l + g.w / 2, g.t + g.h / 2); await page.waitForSelector('#wppUnter'); const flVor = (await rect(page, '#edFlaeche')).h;
+    await dokOeffnen(page, B);
+    assert.equal(await page.evaluate(() => !!document.getElementById('wppUnter')), false, w + ': Unterleiste zu'); assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="markieren"]', 'aria-expanded'), 'false'); assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="markieren"]', 'aria-pressed'), 'false');
+    assert.ok((await rect(page, '#edFlaeche')).h > flVor + 20, w + ': das Dokument bekommt den Platz zurück');
+    await tipp(g.l + g.w / 2, g.t + g.h / 2); await page.waitForSelector('#wppUnter'); assert.equal(await page.evaluate(() => document.documentElement.dataset.pmModus), 'markieren', w + ': ein Tipp schaltet Markieren wieder ein');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});

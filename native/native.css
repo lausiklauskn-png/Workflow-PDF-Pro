@@ -2,6 +2,8 @@
 html[data-wfp-native] #btnInstall { display: none; }
 html[data-wfp-native] { overscroll-behavior: none; }
 .native-pdf-view { position: fixed; inset: 0; z-index: 10000; background: var(--grund, #f4f5f8); display: flex; flex-direction: column; }
+/* Hinweise („Drucken hat nicht geklappt.“, „Datei gespeichert …“) liegen über dieser Ansicht, nicht unsichtbar dahinter */
+body:has(.native-pdf-view) .toast { z-index: 10001; }
 .native-pdf-view nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
 .native-pdf-view > div { overflow: auto; flex: 1; min-height: 0; }
 .native-pdf-view canvas { display: block; width: calc(100% - 24px); max-width: 1280px; min-height: 300px; height: auto; margin: 12px auto; background: white; }
