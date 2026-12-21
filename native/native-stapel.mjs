@@ -599,7 +599,7 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
   if (a.docId) {
     const d = await DB().get('docs', a.docId);
     if (d) { const S = W().S; let o = S.ordner.find(x => x.name === ORIGINALE); if (!o) { o = { id: 'stapel-originale', name: ORIGINALE, createdAt: new Date().toISOString() }; await DB().put('folders', o); }
-      a.alterOrdner = d.folderId || null; d.folderId = o.id; d.stapelAufgeteilt = { auftrag: a.id, teile: ids.length, am: new Date().toISOString() }; await DB().put('docs', d); }
+      a.alterOrdner = d.folderId || null; const am = new Date().toISOString(); await window.WPPDocAendern(a.docId, x => { x.folderId = o.id; x.stapelAufgeteilt = { auftrag: a.id, teile: ids.length, am }; }); }
   }
   a.stand = 'abgelegt'; a.teileIds = ids; a.abgelegtAm = new Date().toISOString();
   await S1.put(a); await S1.vergessen(a.id);
@@ -613,7 +613,7 @@ export async function zurueckholen(id, { fragen = true } = {}) {
   const a = await S1.get(id); if (!a || a.stand !== 'abgelegt') return false;
   if (fragen && !window.confirm(L(`Aufteilung zurücknehmen? Die ${a.teileIds.length} abgelegten Briefe werden wieder entfernt. Das Original bleibt.`, `Undo the split? The ${a.teileIds.length} filed letters are removed again. The original stays.`))) return false;
   for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }
-  if (a.docId) { const d = await DB().get('docs', a.docId); if (d) { d.folderId = a.alterOrdner || null; delete d.stapelAufgeteilt; await DB().put('docs', d); } }
+  if (a.docId) await window.WPPDocAendern(a.docId, x => { x.folderId = a.alterOrdner || null; delete x.stapelAufgeteilt; });
   a.stand = 'zurueckgeholt'; a.zurueckAm = new Date().toISOString(); await S1.put(a);
   await neuLaden(); void leiste();
   ereignis('zurueck', { auftrag: id });

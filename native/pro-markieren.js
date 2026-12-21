@@ -422,7 +422,7 @@
       schreiben: async function (k, bytes) {
         var DB = window.WFP.DB, rec = await DB.get('texte', k).catch(function () { return null; });
         if (window.WPPDateiMitText) await window.WPPDateiMitText(DB, k, bytes, rec); else { await DB.putFile(k, bytes); if (rec) await DB.put('texte', rec); }
-        var d = await DB.get('docs', k); if (d && kennung() !== k) { d.updatedAt = new Date().toISOString(); await DB.put('docs', d); }
+        var wann = new Date().toISOString(); if (kennung() !== k) await window.WPPDocAendern(k, function (x) { x.updatedAt = wann; });
       },
       // je Dokument schreibt nur einer zur Zeit (native-ocr.js); darin nie o.speichern aufrufen
       folge: function (k, tun) { return window.WPPDateiFolge ? window.WPPDateiFolge(k, tun) : tun(); }

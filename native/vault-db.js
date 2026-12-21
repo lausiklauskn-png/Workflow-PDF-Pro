@@ -9,11 +9,16 @@
   function create({ journal, local, records, sammeln = null }) {
     const put = (store, record) => ({ kind: 'put', store, id: record.id, record });
     let offen = new Map(), uhr = null;
+    // Für aendern: je Kennung ein Zähler für jede Änderung am gesammelten Stand; wartend = ein aendern liest gerade
+    const zaehler = new Map(); let wartend = null;
+    const zaehlen = id => zaehler.set(id, (zaehler.get(id) || 0) + 1);
+    const spaeterSchreiben = () => { clearTimeout(uhr); uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000); };
     const melden = (sammeln && sammeln.fehler) || (() => {});
     function schreibeJetzt() {
+      if (wartend) return wartend.then(schreibeJetzt);   // ein aendern liest noch den jetzigen Stand: erst eintragen, dann schreiben
       clearTimeout(uhr); uhr = null;
       if (!offen.size) return Promise.resolve();
-      const changes = [...offen.values()].map(r => put('docs', r)); offen = new Map();
+      const gehen = [...offen.values()], changes = gehen.map(r => put('docs', r)); offen = new Map();
       const r = journal.mutate(() => changes);
       r.catch(error => { try { melden(error); } catch { /* Fehler bleibt im Journal */ } });
       return r;
@@ -53,14 +58,38 @@
       put(store, record) {
         const copy = structuredClone(record);
         if (sammeln && store === 'docs' && copy && typeof copy.id === 'string' && copy.id) {
-          offen.set(copy.id, copy); clearTimeout(uhr);
-          uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000);
+          offen.set(copy.id, copy); zaehlen(copy.id); spaeterSchreiben();
           return Promise.resolve(copy.id);
         }
         vorher();
         return journal.mutate(() => [put(store, copy)]).then(() => copy.id);
       },
-      del: (store, id) => { if (store === 'docs') { offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
+      /* Lesen, Ändern und Schreiben in einem Zug (Signatur wie DB.aendern im Kern 1.2.5): fn ändert eine Kopie des jetzigen Datensatzes, gibt sie
+         false zurück oder fehlt der Datensatz, wird nichts geschrieben (null). fn darf hier nicht werfen, das Tor fängt es ab (vault-gate.js).
+         'docs': der jetzige Stand ist der gesammelte, sonst der im Index (das Journal liest erst nach laufendem Schreiben); kommt während des
+         Lesens etwas dazwischen, wird neu gelesen, fn läuft genau einmal. Andere Fächer: im Journal, das alles nacheinander schreibt. */
+      aendern(store, id, fn) {
+        if (!sammeln || store !== 'docs') {
+          vorher(); let aus = null;
+          return journal.mutate(async () => {
+            const raw = await local.get(store, id); if (!raw) return [];
+            const d = structuredClone(store === 'files' ? await materialize(raw) : raw); if (fn(d) === false) return [];
+            aus = d; return [put(store, structuredClone(d))];
+          }).then(() => aus);
+        }
+        const eintragen = jetzt => { if (!jetzt) return null; const d = structuredClone(jetzt); if (fn(d) === false) return null; offen.set(id, structuredClone(d)); zaehlen(id); spaeterSchreiben(); return d; };
+        if (!wartend && offen.has(id)) return Promise.resolve(eintragen(offen.get(id)));
+        const lauf = (wartend || Promise.resolve()).then(async () => {
+          for (;;) {
+            if (offen.has(id)) return eintragen(offen.get(id));
+            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));
+            if (zaehler.get(id) === n) return eintragen(jetzt);
+          }
+        });
+        const ruhig = lauf.catch(() => {}).then(() => { if (wartend === ruhig) wartend = null; }); wartend = ruhig;
+        return lauf;
+      },
+      del: (store, id) => { if (store === 'docs') { zaehlen(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
       vektorenWeg: id => { vorher(); return journal.mutate(() => vectors(id)); },

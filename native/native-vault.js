@@ -55,7 +55,7 @@
   }
   window.__wppVaultStatus=status;   // Probe
   const gate=new WFPVaultGate(error=>{status('error');void manage(true,error);});
-  WFP.DB=gate.db;
+  WFP.DB={...gate.db};   // veränderbar wie im Browser: das Tor ist eingefroren, native-ocr.js hängt sich an del
   const localReady=WFPVaultDB.localIndex(original);
   async function usable(location){
     const state=await api.state(location?{location}:{});
