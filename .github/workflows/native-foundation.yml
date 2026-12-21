@@ -162,6 +162,22 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Knopf OCR
         run: npm run test:ocr-knopf-gegenprobe
+  incoming-gegenprobe:
+    # Gegenprobe Eingang von außen (native-incoming.js): seit dem automatischen Einlesen (21.12.2026) acht Sabotagen, je mit dem
+    # ganzen Elternfall – zusammen mit Netz und Pro-Verbund riss native-gegenproben die 20-Minuten-Grenze. Geteilt, nichts entfällt.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Eingang
+        run: npm run test:incoming-gegenprobe
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
