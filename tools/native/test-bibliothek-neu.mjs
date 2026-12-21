@@ -358,7 +358,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       const r = await page.evaluate(() => [...document.querySelectorAll('#wppFeld .wpp-feld-raster [data-wpp-k]')].map(k => { const b = k.querySelector('.wpp-k-beschr'); const x = k.getBoundingClientRect();
         return { id: k.dataset.wppK, h: x.height, text: b?.textContent || '', zuSehen: !!b && b.getBoundingClientRect().width > 0, ganz: !!b && b.scrollWidth <= b.clientWidth + 1 }; }));
       for (const z of r) { assert.ok(z.zuSehen && z.text.length > 0 && z.text.length <= 30, 'Beschreibung: ' + JSON.stringify(z)); assert.ok(z.h >= 36 && z.h <= 48, 'Zeile ≈ 36 px: ' + JSON.stringify(z)); }
-      if (w === 1280) for (const z of r) assert.ok(z.ganz, 'Beschreibung abgeschnitten: ' + z.text);
+      for (const z of r) assert.ok(z.ganz, w + ': Beschreibung abgeschnitten: ' + z.text);
       await foto(page, 'feld-beschreibung-' + w + 'x' + h);
       await page.reload(); await page.waitForSelector('#wppLeiste .wpp-k'); await feldAuf(page);
       assert.equal(await page.isChecked('#wppFeldBeschreibung'), true, 'gemerkt je Gerät');

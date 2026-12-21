@@ -170,13 +170,14 @@ html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle:not(:has([data-pruef-alle-lauf], 
 .wpp-feld-schalter { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; font-size: .8125rem; color: var(--ink2, #555b66); cursor: pointer; white-space: nowrap; }
 .wpp-feld-schalter input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--rot, #E0231B); }
 .wpp-k-beschr { display: none; }
-.wpp-feld.wpp-mit-beschreibung { width: min(36rem, calc(100vw - 2rem)); }
-.wpp-feld.wpp-mit-beschreibung .wpp-feld-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Breit genug, dass keine Beschreibung abgeschnitten wird (CI-Schrift ist breiter als die lokale): zwei Spalten erst ab 760 px */
+.wpp-feld.wpp-mit-beschreibung { width: min(46rem, calc(100vw - 2rem)); }
+.wpp-feld.wpp-mit-beschreibung .wpp-feld-raster { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster .wpp-k { min-height: 2.25rem; height: auto; flex-direction: row; justify-content: flex-start; gap: .5rem; padding: .125rem .5rem; text-align: left; }
 .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster .wpp-k-wort { flex: none; color: var(--ink, #16181d); font-weight: 600; text-align: left; }
 .wpp-feld.wpp-mit-beschreibung .wpp-k-beschr { display: block; flex: 1 1 auto; min-width: 0; font-size: .6875rem; color: var(--ink2, #555b66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster .wpp-k-rot .wpp-k-wort, .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster .wpp-k-rot .wpp-k-beschr { color: #fff; }
-@media (max-width: 600px) { .wpp-feld.wpp-mit-beschreibung .wpp-feld-raster { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ordner-Zeile: kein Schieber-Balken; am Handy brechen die Pillen um (nichts abgeschnitten) */
 html.wpp-neu .wpp-ordner-zeile > .wfsch { display: none !important; }
