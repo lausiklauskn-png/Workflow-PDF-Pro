@@ -18,7 +18,7 @@ const FAELLE = [
   { name: '„Leiste zurücksetzen“ immer da', teil: 'C', datei: JS, alt: 'const eigen = () => !!lesen();', neu: 'const eigen = () => true;' },
   { name: 'Ziehen aus dem Feld legt nichts in die Leiste', teil: 'C', datei: JS, alt: "    if (ziel && ziel.art === 'leiste') return leisteAnheften(key, ziel.key, ziel.nachher);\n    const kopf", neu: '    const kopf' },
   { name: 'Ziehen aus der Leiste nimmt nichts heraus', teil: 'C', datei: JS, alt: 'if (weit && y > lr.bottom + 24) return leisteLoesen(key);', neu: '' },
-  { name: 'Einstellungen nicht im Feld', teil: 'C', datei: JS, alt: "'hilfe', 'video', 'neu', 'install', 'einst'];", neu: "'hilfe', 'video', 'neu', 'install'];" },
+  { name: 'Einstellungen nicht im Feld', teil: 'C', datei: JS, alt: "'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];", neu: "'hilfe', 'video', 'neu', 'install', 'demo'];" },
   { name: 'Aktivität verliert die Lampen beim Neuzeichnen', teil: 'C', datei: JS, alt: '    if (!feld || feld.hidden) return;\n    retten();', neu: '    if (!feld || feld.hidden) return;' },
   { name: 'Handy: alle fünf Kacheln', teil: 'D', datei: JS, alt: 'if (schmal() && ids.length > 3) {', neu: 'if (false) {' },
   { name: 'Handy: Wörter unter den Kacheln', teil: 'D', datei: CSS, alt: '.wpp-leiste .wpp-k-wort, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-wort { display: none; }', neu: '' },
