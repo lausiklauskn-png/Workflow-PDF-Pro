@@ -43,6 +43,9 @@
     fehler: ['Ließ sich nicht verschlüsselt speichern. Nichts wurde abgelegt.', 'Could not be saved encrypted. Nothing was stored.', 'Не удалось сохранить зашифрованно. Ничего не сохранено.', 'تعذّر الحفظ المشفّر. لم يُحفظ شيء.'],
     iban_falsch: ['IBAN: Prüfziffer passt nicht – bitte prüfen.', 'IBAN: check digits do not match – please check.', 'IBAN: контрольная сумма не сходится.', 'IBAN: أرقام التحقق غير متطابقة.'],
     steuer_falsch: ['Steuer-ID: Prüfziffer passt nicht – bitte prüfen.', 'Tax ID: check digit does not match – please check.', 'Налоговый номер: контрольная цифра не сходится.', 'الرقم الضريبي: رقم التحقق غير متطابق.'],
+    entfernt: ['Person entfernt', 'Person removed', 'Человек удалён', 'تمت إزالة الشخص'], rueck: ['Rückgängig', 'Undo', 'Отменить', 'تراجع'],
+    gesichert: ['Meine Angaben gespeichert (verschlüsselt).', 'My details saved (encrypted).', 'Мои данные сохранены (зашифровано).', 'تم حفظ بياناتي (مشفّرة).'],
+    offen: ['Meine Angaben ließen sich nicht verschlüsselt speichern. Deine Eingaben stehen noch in den Einstellungen unter „Meine Angaben“.', 'My details could not be saved encrypted. Your entries are still in Settings under “My details”.', 'Не удалось сохранить данные зашифрованно. Ваши записи остались в настройках в разделе «Мои данные».', 'تعذّر الحفظ المشفّر. ما أدخلته ما زال في الإعدادات ضمن «بياناتي».'],
     demo: ['Demo: erfundene Angaben.', 'Demo: made-up details.', 'Демо: вымышленные данные.', 'عرض: بيانات مختلقة.']
   };
   var spr = function () { var l = String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase(); return ['de', 'en', 'ru', 'ar'].indexOf(l) < 0 ? 1 : ['de', 'en', 'ru', 'ar'].indexOf(l); };
@@ -147,10 +150,33 @@
   /** Anzahl der Personen aus dem letzten Lesen (für die Zeile in den Einstellungen); null = noch nicht gelesen. */
   var zahl = function () { return cache && cacheSchl === schl() ? cache.personen.length : null; };
   window.WPPAngaben = Object.freeze({ zahl: zahl, ANGABEN: ANGABEN, ROLLEN: ROLLEN, lesen: lesen, schreiben: schreiben, ergaenzen: ergaenzen, fuerSicherung: fuerSicherung,
-    personFuer: personFuer, personName: personName, wert: wert, platzhalter: platzhalter, ibanGueltig: ibanGueltig, steuerIdGueltig: steuerIdGueltig });
+    personFuer: personFuer, personName: personName, wert: wert, platzhalter: platzhalter, ungesichert: ungesichert, sichern: sichern, verwerfen: verwerfen, ibanGueltig: ibanGueltig, steuerIdGueltig: steuerIdGueltig });
 
   /* ---------- Kasten in den Einstellungen ---------- */
-  var kasten = null, offen = null, meld = '';
+  var kasten = null, offen = null, meld = '', basis = '', laeuft = null, gescheitert = false;
+  var toast = function (text, rueck) { var k = window.__wfpdf; if (k && k.dlg && k.dlg.toast) k.dlg.toast(text, rueck ? { text: T('rueck'), tun: rueck } : undefined); };
+  var formular = function () { return kasten ? kasten.element.querySelector('form[data-ang-form]') : null; };
+  var inhalt = function (f) { return JSON.stringify(ausForm(f)); };
+  /** Steht im offenen Formular etwas, das noch nicht gespeichert ist? Eine neue Person ohne jede Angabe zählt nicht. */
+  function ungesichert() {
+    var f = formular(); if (!f || inhalt(f) === basis) return false; if (offen !== 'neu') return true;
+    var p = ausForm(f); return p.frei.length > 0 || ANGABEN.some(function (a) { return p[a[0]]; });
+  }
+  function hinweis(text) { var f = formular(), e = f && f.querySelector('[data-ang-hinweis]'); if (e) e.textContent = text; }
+  /** Das offene Formular speichern und zuklappen. false = ging nicht: Formular und Eingaben bleiben stehen, der Grund steht darin. */
+  function sichern() {
+    if (laeuft) return laeuft;
+    var f = formular(); if (!f) return Promise.resolve(true);
+    laeuft = (async function () {
+      try {
+        var p = ausForm(f), d = await lesen(), i = d.personen.findIndex(function (x) { return x.id === p.id; });
+        if (i >= 0) d.personen[i] = p; else d.personen.push(p);
+        await schreiben(d); gescheitert = false; offen = null; meld = T('gespeichert'); await malen(); return true;
+      } catch (e) { gescheitert = true; hinweis(T('fehler')); return false; } finally { laeuft = null; }
+    })();
+    return laeuft;
+  }
+  function verwerfen() { offen = null; gescheitert = false; meld = ''; var f = formular(); if (f) f.remove(); }
   function personForm(p) {
     var r = Object.keys(ROLLEN).map(function (k) { return '<option value="' + k + '"' + (p.rolle === k ? ' selected' : '') + '>' + esc(ROLLEN[k][spr()]) + '</option>'; }).join('');
     var h = '<form class="wpp-ang-form" data-ang-form="' + esc(p.id) + '"><label class="wpp-ang-z"><span>' + esc(T('rolle')) + '</span><select name="rolle">' + r + '</select></label>';
@@ -161,7 +187,7 @@
     p.frei.concat([{ name: '', wert: '' }]).forEach(function (f, i) {
       h += '<div class="wpp-ang-z wpp-ang-frei"><input name="frei_name_' + i + '" value="' + esc(f.name) + '" placeholder="' + esc(T('frei_name')) + '" aria-label="' + esc(T('frei') + ' · ' + T('frei_name')) + '"><input name="frei_wert_' + i + '" value="' + esc(f.wert) + '" placeholder="' + esc(T('frei_wert')) + '" aria-label="' + esc(T('frei') + ' · ' + T('frei_wert')) + '"></div>';
     });
-    h += '<p class="wpp-ang-hinweis" data-ang-hinweis aria-live="polite"></p><div class="wpp-ang-kn"><button type="submit" class="knopf primaer" data-ang="speichern">' + esc(T('speichern')) + '</button><button type="button" class="knopf" data-ang="abbrechen">' + esc(T('abbrechen')) + '</button><button type="button" class="knopf" data-ang="entfernen">' + esc(T('entfernen')) + '</button></div></form>';
+    h += '<p class="wpp-ang-hinweis" data-ang-hinweis aria-live="polite"></p><div class="wpp-ang-kn"><button type="submit" class="knopf primaer" data-ang="speichern">' + esc(T('speichern')) + '</button><button type="button" class="knopf" data-ang="abbrechen">' + esc(T('abbrechen')) + '</button>' + (offen === 'neu' ? '' : '<button type="button" class="knopf" data-ang="entfernen">' + esc(T('entfernen')) + '</button>') + '</div></form>';
     return h;
   }
   async function malen() {
@@ -174,12 +200,13 @@
     if (offen === 'neu') h += personForm(sauber({ personen: [{ id: neueId(), rolle: d.personen.some(function (p) { return p.rolle === 'ich'; }) ? 'partner' : 'ich' }] }).personen[0]);
     else h += '<button type="button" class="knopf" data-ang="neu">+ ' + esc(T('neu')) + '</button>';
     if (meld) h += '<p class="wpp-ang-leise" data-ang-meld>' + esc(meld) + '</p>';
-    kasten.rumpf.innerHTML = h;
+    kasten.rumpf.innerHTML = h; basis = formular() ? inhalt(formular()) : '';
   }
   function ausForm(f) {
     var p = { id: f.dataset.angForm, rolle: f.elements.rolle.value, frei: [] };
     ANGABEN.forEach(function (a) { p[a[0]] = f.elements[a[0]].value.trim(); });
-    for (var i = 0; f.elements['frei_name_' + i]; i++) { var n = f.elements['frei_name_' + i].value.trim(), w = f.elements['frei_wert_' + i].value.trim(); if (n) p.frei.push({ name: n, wert: w }); }
+    for (var i = 0; f.elements['frei_name_' + i]; i++) { var n = f.elements['frei_name_' + i].value.trim(), w = f.elements['frei_wert_' + i].value.trim(); if (n || w) p.frei.push({ name: n || T('frei'), wert: w });   // Inhalt ohne Bezeichnung nicht still fallen lassen
+    }
     return p;
   }
   function pruefen(f) {
@@ -188,6 +215,8 @@
     var e = f.querySelector('[data-ang-hinweis]'); if (e) e.textContent = z.join(' ');
   }
   function einsetzen() {
+    // Einstellungen zu (×, Esc, Tipp daneben, Androids Zurück, „Bibliothek sichern“ …) mit Ungespeichertem: sichern statt still verwerfen
+    if (kasten && !kasten.element.isConnected && !laeuft && !gescheitert && ungesichert()) sichern().then(function (gut) { toast(T(gut ? 'gesichert' : 'offen')); });
     var nach = document.getElementById('wppTexterkennung') || document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
     if (!nach || document.getElementById('wppAngaben') || !window.ProBedienung) return;
     if (!kasten) {
@@ -196,21 +225,28 @@
       kasten.element.addEventListener('click', async function (ev) {
         var b = ev.target.closest('[data-ang]'); if (!b || b.dataset.ang === 'speichern') return;
         var a = b.dataset.ang; meld = '';
+        // Andere Person oder „hinzufügen“, während noch Ungespeichertes offen ist: erst sichern; geht das nicht, bleibt das Formular stehen
+        if ((a === 'auf' || a === 'neu') && ungesichert()) { var war = offen; if (!(await sichern())) return; if (a === 'auf' && war === b.dataset.id) return; offen = null; meld = ''; }
         if (a === 'auf') { offen = offen === b.dataset.id ? null : b.dataset.id; return malen(); }
         if (a === 'neu') { offen = 'neu'; return malen(); }
         if (a === 'abbrechen') { offen = null; return malen(); }
-        if (a === 'entfernen') { var f = b.closest('form'), d = await lesen(); d.personen = d.personen.filter(function (p) { return p.id !== f.dataset.angForm; }); try { await schreiben(d); } catch (e) { meld = T('fehler'); } offen = null; return malen(); }
+        if (a === 'entfernen') {
+          var weg = ausForm(b.closest('form')), platz;   // samt eben geänderter Felder: „Rückgängig“ bringt alles zurück
+          try { var d = await lesen(); platz = d.personen.findIndex(function (p) { return p.id === weg.id; }); d.personen = d.personen.filter(function (p) { return p.id !== weg.id; }); await schreiben(d); }
+          catch (e) { hinweis(T('fehler')); return; }
+          offen = null; await malen();
+          toast(T('entfernt'), async function () {
+            try { var j = await lesen(); if (!j.personen.some(function (p) { return p.id === weg.id; })) { j.personen.splice(Math.max(0, platz), 0, weg); await schreiben(j); } } catch (e) { toast(T('fehler')); }
+          });
+          return;
+        }
       });
       kasten.element.addEventListener('input', function (ev) { var f = ev.target.closest('form'); if (f) pruefen(f); });
-      kasten.element.addEventListener('submit', async function (ev) {
-        ev.preventDefault(); var f = ev.target, p = ausForm(f), d;
-        try { d = await lesen(); var i = d.personen.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) d.personen[i] = p; else d.personen.push(p); await schreiben(d); meld = T('gespeichert'); offen = null; }
-        catch (e) { meld = T('fehler'); }
-        malen();
-      });
+      kasten.element.addEventListener('submit', function (ev) { ev.preventDefault(); sichern(); });
     }
     nach.after(kasten.element);
-    malen();
+    // Eingaben, die sich beim Schließen nicht speichern ließen, bleiben stehen; ein laufendes Sichern zeichnet selbst neu
+    if (gescheitert && formular()) hinweis(T('fehler')); else if (!laeuft) malen();
   }
   window.addEventListener('wpp:angaben', function () { if (kasten && kasten.element.isConnected && !offen) malen(); });
   var stil = document.createElement('style');

@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGH', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJ', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
@@ -55,11 +55,23 @@ const FAELLE = [
   { name: '„Sichern“ ohne Einstellungen: ‹ öffnet sie trotzdem', teil: 'G', datei: JS, alt: "const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;", neu: "const vonSicherung = name === 'sicherung';" },
   { name: '‹ am breiten Schirm fehlt', teil: 'G', datei: CSS, alt: '.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }', neu: '' },
   { name: 'Chefcode: Kasten bleibt auf „nicht geladen“ stehen', teil: 'H', datei: CHEF, alt: '    nachziehen(k, 0);\n', neu: '' },
+  { name: 'Angaben: „Speichern“ unten verwirft die Person', teil: 'J', datei: JS, alt: "if (!b || durch || !A?.ungesichert?.()) return;", neu: "return;" },
+  { name: 'Angaben: beim Schließen (Esc) still verworfen', teil: 'J', datei: ANG, alt: "if (kasten && !kasten.element.isConnected && !laeuft", neu: "if (false && !laeuft" },
+  { name: 'Angaben: × schließt, obwohl nicht gespeichert werden konnte', teil: 'J', datei: JS, alt: "    if (angabenZuerst(() => schliessenEinst())) return;\n", neu: '' },
+  { name: 'Angaben: Abschnittswechsel sichert nicht', teil: 'J', datei: JS, alt: "if (!still && g.offen !== 'angaben' && window", neu: "if (false && window" },
+  { name: 'Angaben: andere Person antippen verwirft', teil: 'J', datei: ANG, alt: "if ((a === 'auf' || a === 'neu') && ungesichert())", neu: 'if (false)' },
+  { name: 'Angaben: nach Fehlschlag Eingaben weg', teil: 'J', datei: ANG, alt: "gescheitert = true; hinweis(T('fehler')); return false;", neu: "gescheitert = true; await malen(); return false;" },
+  { name: 'Angaben: nach Fehlschlag und Esc beim Öffnen übermalt', teil: 'J', datei: ANG, alt: "if (gescheitert && formular()) hinweis(T('fehler')); else if (!laeuft) malen();", neu: 'malen();' },
+  { name: 'Angaben: Entfernen ohne Rückgängig', teil: 'J', datei: ANG, alt: "toast(T('entfernt'), async function () {", neu: "void (async function () {" },
+  { name: 'Angaben: Rückgängig hängt hinten an', teil: 'J', datei: ANG, alt: 'j.personen.splice(Math.max(0, platz), 0, weg)', neu: 'j.personen.push(weg)' },
+  { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
+  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
+  { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

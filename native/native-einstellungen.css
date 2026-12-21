@@ -127,6 +127,14 @@
 
 /* Fuß: Version · Abbrechen · Speichern (fest unten) */
 .wpp-es-fuss { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding: .5rem .75rem; border-top: 1px solid var(--es-linie); background: var(--flaeche, #fff); }
+.dlg.wpp-einst .wpp-es-fuss > .zeile[hidden] { display: none; }
+.dlg.wpp-einst .wpp-es-frage { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .8125rem; }
+.dlg.wpp-einst .wpp-es-frage > span { flex: 1 1 11rem; }
+@media (max-width: 600px) {
+  .dlg.wpp-einst .wpp-es-frage > span { flex: 1 1 100%; }
+  .dlg.wpp-einst .wpp-es-frage > .knopf { flex: 1 1 0; }
+  html.wpp-neu.wpp-einst-offen .toast { bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)); }   /* Hinweis über dem Fuß: „Speichern“ bleibt antippbar */
+}
 .dlg.wpp-einst .wpp-es-fuss > .einst-version { order: -1; flex: 1 1 auto; margin: 0; font-size: .75rem; color: var(--es-leise); }
 .dlg.wpp-einst .wpp-es-fuss > .zeile { margin: 0 0 0 auto; gap: .375rem; flex-wrap: nowrap; }
 .dlg.wpp-einst .wpp-es-fuss > .update-fahne { order: -1; }
