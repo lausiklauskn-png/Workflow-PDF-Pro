@@ -21,6 +21,7 @@
     zurueck: ['Zurück', 'Back', 'Назад', 'رجوع'],
     zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'],
     ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'الخزنة والتخزين'],
+    angaben: ['Meine Angaben', 'My details', 'Мои данные', 'بياناتي'],
     sicherung: ['Sicherung', 'Backup', 'Резервная копия', 'النسخ الاحتياطي'],
     quellen: ['Suchen auch in', 'Also search in', 'Искать также в', 'البحث أيضًا في'],
     spracherk: ['Spracherkennung', 'Speech recognition', 'Распознавание речи', 'التعرف على الكلام'],
@@ -44,6 +45,8 @@
     sicherungLeer: ['nichts zu sichern', 'nothing to back up', 'нечего сохранять', 'لا شيء للحفظ'],
     zuletzt: ['Letzte Sicherung: {d}', 'Last backup: {d}', 'Последняя копия: {d}', 'آخر نسخة: {d}'],
     nochNie: ['Noch keine Sicherung.', 'No backup yet.', 'Копии ещё нет.', 'لا توجد نسخة بعد.'],
+    personen: ['{n} Personen ✓', '{n} people ✓', '{n} чел. ✓', '{n} أشخاص ✓'], person1: ['1 Person ✓', '1 person ✓', '1 чел. ✓', 'شخص واحد ✓'],
+    keine: ['keine', 'none', 'нет', 'لا شيء'],
     nurBib: ['nur Bibliothek', 'library only', 'только библиотека', 'المكتبة فقط'],
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
     oeffentlich: ['öffentlich', 'public', 'открытая', 'عامة'], eigenesNetz: ['eigenes Netz', 'own network', 'своя сеть', 'شبكة خاصة'],
@@ -72,6 +75,7 @@
   // Reihenfolge nach Häufigkeit (HS-WPP 21.12.2026)
   const ABSCHNITTE = [
     { k: 'ablage', d: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3' },
+    { k: 'angaben', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },   // Meine Angaben (native-angaben.js, B4) direkt nach Tresor & Ablage (HS-WPP)
     { k: 'sicherung', d: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z' },
     { k: 'texterk', d: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5' },
     { k: 'spracherk', d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
@@ -95,6 +99,7 @@
     if (e.matches('#wppTexterkennung')) return 'texterk';
     if (e.matches('#wppChefcode, #wppNetz, [data-netz-antworten]')) return 'netz';
     if (e.matches('#stUpdatesKasten, #windowsUpdates, #stWindowsUpdates')) return 'updates';
+    if (e.matches('#wppAngaben')) return 'angaben';   // Meine Angaben (native-angaben.js)
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
@@ -143,7 +148,7 @@
       sek[a.k] = { s, zeile, tipp, titel, zustand, info, rumpf };
     }
     dlg.prepend(kopf, liste); dlg.append(fuss, alt);
-    tresorZeit = 0; tresorStand = null;   // jeder neue Dialog fragt frisch
+    tresorZeit = 0; tresorStand = null; angabenZahl = null; angabenGefragt = false;   // jeder neue Dialog fragt frisch
     gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', wartet: '', zonen: false, lang: '' };
     beschriften();
     const g = wunsch || offenGemerkt(); wunsch = ''; if (sek[g]) { gebaut.wartet = g; oeffnen(g, { still: true }); }
@@ -300,6 +305,15 @@
         : z.gewaehlt && z.vorhanden && z.pruefung === 'PASST' && !z.offen ? 'gesperrt' : 'neu' };
     } catch { tresorStand = { art: 'neu' }; }
   }
+  /* Meine Angaben: Zahl der Personen (entschlüsselt nur auf dem Gerät, native-angaben.js). Gefragt beim Öffnen und nach jeder Änderung
+     („wpp:angaben“), nicht bei jedem Zeichnen. Grün nur, wenn wirklich Personen eingetragen sind; sonst grau „keine“ (keine Pflicht). */
+  let angabenZahl = null, angabenGefragt = false;
+  function angabenFragen() {
+    const A = window.WPPAngaben, g = gebaut; if (!A?.lesen || !g) return;
+    angabenGefragt = true;
+    A.lesen().then(d => { angabenZahl = d?.personen?.length || 0; }, () => { angabenZahl = -1; }).then(() => { if (gebaut === g) zustaende(false); });
+  }
+  window.addEventListener('wpp:angaben', () => { if (gebaut) angabenFragen(); });
   function zustaende(fragen = true) {   // fragen=false: nach der Antwort des Tresors nur zeichnen, nicht wieder fragen (sonst ein Kreis)
     const g = gebaut; if (!g || !g.dlg.isConnected) return;
     // Tresor & Ablage (Pflicht: „Wo arbeitest du?“)
@@ -318,6 +332,11 @@
     const demo = document.documentElement.classList.contains('wpp-demo');
     if (demo) setzen('ablage', t('demoAus'), 'neutral');
     tresorKnopf();
+    if (fragen && !angabenGefragt) angabenFragen();
+    if (angabenZahl > 1) setzen('angaben', t('personen', { n: angabenZahl }), 'gut');
+    else if (angabenZahl === 1) setzen('angaben', t('person1'), 'gut');
+    else if (angabenZahl === 0) setzen('angaben', t('keine'), 'neutral');
+    else setzen('angaben', angabenZahl === -1 ? '' : '…', 'neutral');
     // Sicherung (wie die Erinnerung des Kerns: offen ab 14 Tagen ohne Sicherung, solange eigene Dokumente da sind)
     let zuletzt = null; try { const v = localStorage.getItem('wfpdf_sicherung_zuletzt'); if (v) { const d = new Date(v); if (!isNaN(d)) zuletzt = d; } } catch { /* ohne Speicher */ }
     const docs = (window.__wfpdf?.S?.docs || []).filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');

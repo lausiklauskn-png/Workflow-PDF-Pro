@@ -558,8 +558,10 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
   // 1) Einstellungen › Meine Angaben
   await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
-  await page.waitForSelector('#wppAngaben [data-ang="neu"]');
-  assert.ok(await page.evaluate(() => { const a = document.getElementById('wppAngaben'), b = document.getElementById('wppTexterkennung'); return !b || Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'Kasten nach „Texterkennung“');
+  // Einstellungen im neuen Design (native-einstellungen.js): eigener Abschnitt „Meine Angaben“ direkt nach „Tresor & Ablage“, erst aufklappen
+  await page.waitForFunction(() => document.querySelector('#wppEsRumpf-angaben #wppAngaben') && window.WPPEinstellungen?.oeffnen('angaben') && !document.getElementById('wppEsRumpf-angaben').hidden);
+  await page.waitForSelector('#wppAngaben [data-ang="neu"]', { state: 'visible' });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs).slice(0, 2)), ['ablage', 'angaben'], 'Abschnitt direkt nach „Tresor & Ablage“');
   const eintragen = async (werte) => {
     await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
     for (const [k, v] of Object.entries(werte)) { if (k === 'rolle') await page.selectOption(`#wppAngaben form [name="rolle"]`, v); else await page.fill(`#wppAngaben form [name="${k}"]`, v); }

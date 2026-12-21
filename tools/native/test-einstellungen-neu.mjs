@@ -13,7 +13,7 @@ import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
-const ALLE = ['ablage', 'sicherung', 'texterk', 'spracherk', 'quellen', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
+const ALLE = ['ablage', 'angaben', 'sicherung', 'texterk', 'spracherk', 'quellen', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
 
 async function einstAuf(page, { ueberFeld = false } = {}) {
   if (ueberFeld) { if (!(await page.evaluate(() => window.WPPBibliothek?.offen?.()))) await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); }
@@ -85,6 +85,7 @@ function zustandRegel(z, k) {
 async function farbe(page, k) { return page.evaluate(k => getComputedStyle(document.querySelector(`[data-wpp-es="${k}"] .wpp-es-zustand`)).color, k); }
 
 /* Je Abschnitt: aufklappen und die Funktion darin wirklich bedienen. */
+let FOTO_ANGABEN = '';   // Foto des Abschnitts „Meine Angaben“ mit zwei erfundenen Personen (je Teil gesetzt)
 async function bedienen(page, u, k) {
   await abschnitt(page, k);
   if (k === 'ablage') {
@@ -96,6 +97,25 @@ async function bedienen(page, u, k) {
     await page.click('#stNativeVault'); await page.waitForSelector('.native-vault-dialog', { timeout: 5000 });
     await page.evaluate(() => { const v = document.querySelector('.native-vault-dialog'); v.close?.(); v.remove(); });
     assert.equal(await page.evaluate(() => [...document.getElementById('wppEsRumpf-ablage').children].filter(e => e.getClientRects().length).length), 1, 'Ablage: eine Zeile');
+  } else if (k === 'angaben') {
+    // Meine Angaben (native-angaben.js): grau „keine“, nach dem Eintragen grün „1 Person ✓“/„2 Personen ✓“, nach dem Entfernen wieder „keine“
+    assert.deepEqual(await warte(page, 'angaben', 'keine'), { text: 'keine', art: 'neutral' }, 'Angaben: ohne Personen grau „keine“ (keine Pflicht)');
+    const eintragen = async (rolle, vorname) => {
+      await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
+      await page.selectOption('#wppAngaben form [name="rolle"]', rolle); await page.fill('#wppAngaben form [name="vorname"]', vorname); await page.fill('#wppAngaben form [name="name"]', 'Testfeld');
+      regeln(await messen(page), 'Angaben: Formular offen');
+      if (FOTO_ANGABEN && rolle === 'kind') await foto(page, FOTO_ANGABEN.replace('angaben', 'angaben-formular'));
+      await page.click('#wppAngaben [data-ang="speichern"]'); await page.waitForSelector('#wppAngaben [data-ang-meld]');
+    };
+    await eintragen('ich', 'Mara');
+    assert.deepEqual(await warte(page, 'angaben', '1 Person ✓'), { text: '1 Person ✓', art: 'gut' }, 'Angaben: eine Person');
+    assert.equal(await farbe(page, 'angaben'), 'rgb(21, 128, 61)', 'eingetragen ist grün');
+    await eintragen('kind', 'Lio');
+    assert.deepEqual(await warte(page, 'angaben', '2 Personen ✓'), { text: '2 Personen ✓', art: 'gut' }, 'Angaben: zwei Personen');
+    assert.equal(await page.locator('#wppAngaben [data-ang-person]').count(), 2);
+    if (FOTO_ANGABEN) await foto(page, FOTO_ANGABEN);
+    for (let i = 0; i < 2; i++) { await page.click('#wppAngaben [data-ang="auf"]'); await page.waitForSelector('#wppAngaben form'); await page.click('#wppAngaben [data-ang="entfernen"]'); await page.waitForFunction(n => document.querySelectorAll('#wppAngaben [data-ang-person]').length === n, 1 - i); }
+    assert.deepEqual(await warte(page, 'angaben', 'keine'), { text: 'keine', art: 'neutral' }, 'Angaben: nach dem Entfernen wieder „keine“');
   } else if (k === 'sicherung') {
     assert.ok(await sichtbar(page, '#stSicherung'), 'Sicherung: Knopf');
     assert.ok(await sichtbar(page, '[data-wpp-es-zuletzt]'), 'Sicherung: letzte Sicherung genannt');
@@ -182,6 +202,7 @@ test('Einstellungen neu', async t => {
     assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'texterk', 'ⓘ öffnet seinen Abschnitt');
     assert.match(await page.innerText('#wppTexterkennung .pro-info-inhalt'), /PaddleOCR/);
     await page.click('[data-wpp-es="texterk"] .wpp-es-info .pro-info'); await page.click('#wppEs-texterk');
+    FOTO_ANGABEN = 'einstellungen-angaben-1280x800';
     for (const k of ALLE) {
       await bedienen(page, u, k);
       m = await messen(page); regeln(m, '1280 ' + k);
@@ -215,6 +236,7 @@ test('Einstellungen neu', async t => {
     const fussUnten = await page.evaluate(() => document.querySelector('.wpp-es-fuss').getBoundingClientRect().bottom);
     assert.ok(fussUnten >= 739 && fussUnten <= 741, 'Fuß fest unten: ' + fussUnten);
     await foto(page, 'einstellungen-liste-360x740');
+    FOTO_ANGABEN = 'einstellungen-angaben-360x740';
     for (const k of ALLE) { await bedienen(page, u, k); m = await messen(page); regeln(m, '360 ' + k); assert.deepEqual(m.offenErklaert, [], 'keine offenen Erklärtexte in ' + k); }
     await abschnitt(page, 'spracherk'); await foto(page, 'einstellungen-spracherkennung-360x740');
     await abschnitt(page, 'ablage'); await foto(page, 'einstellungen-tresor-360x740');

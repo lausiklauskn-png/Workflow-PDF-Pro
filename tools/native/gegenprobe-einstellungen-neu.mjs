@@ -42,6 +42,11 @@ const FAELLE = [
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
   { name: 'Unterblatt: „Schließen“ in Tresor & Ablage sichtbar', teil: 'G', datei: CSS, alt: 'dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }', neu: '' },
   { name: 'Unterblatt: × schließt Tresor & Ablage nur halb (bleibt im DOM)', teil: 'G', datei: JS, alt: "const eigen = d.querySelector('[data-vault=\"close\"], [data-vault=\"cancel\"], [data-pro-action=\"close\"], [data-pro-action=\"cancel\"]'); if (eigen) { eigen.click(); return; }", neu: '' },
+  // Meine Angaben (native-angaben.js) als eigener Abschnitt direkt nach „Tresor & Ablage“
+  { name: 'Angaben: kein eigener Abschnitt (bleiben bei der Texterkennung)', teil: 'B', datei: JS, alt: "    if (e.matches('#wppAngaben')) return 'angaben';", neu: '' },
+  { name: 'Angaben: „keine“ grün', teil: 'B', datei: JS, alt: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'neutral');", neu: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'gut');" },
+  { name: 'Angaben: Zahl folgt dem Eintragen nicht', teil: 'B', datei: JS, alt: "  window.addEventListener('wpp:angaben', () => { if (gebaut) angabenFragen(); });", neu: '' },
+  { name: 'Angaben: Felder 40 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 1.75rem; min-height: 0;', neu: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 2.5rem; min-height: 0;' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 

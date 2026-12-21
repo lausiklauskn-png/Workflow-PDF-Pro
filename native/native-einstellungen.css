@@ -84,6 +84,19 @@
 .dlg.wpp-einst .native-verbund-eintrag { display: inline-flex; align-items: center; gap: .25rem; }
 .dlg.wpp-einst .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; }
 
+/* Meine Angaben (native-angaben.js, B4): Personen als schlanke Zeilen (Name · Rolle · ›), Felder und Knöpfe 28 px wie überall */
+.dlg.wpp-einst #wppAngaben .wpp-ang-liste { margin: 0 0 .375rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-zeile { width: 100%; height: 1.75rem; min-height: 0; padding: 0 .25rem; border: 0; border-bottom: 1px solid var(--es-linie); border-radius: 0;
+  background: none; font-size: .875rem; font-weight: 400; justify-content: flex-start; gap: .5rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-zeile span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-form { gap: .25rem; margin: .375rem 0 .5rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-z { margin: 0; font-size: .8125rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie);
+  border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-kn { gap: .375rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-leise { margin: 0 0 .375rem; font-size: .75rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-hinweis:empty { display: none; }
+
 /* Auswahl als Chips 22 px (Spracherkennung: Knöpfe mit role=radio; Texterkennung: Radio-Felder, Tippfläche 44 px) */
 .dlg.wpp-einst .wpp-sr-wahl { display: flex; flex-wrap: wrap; gap: .375rem; }
 .dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem; padding: 0 .625rem; border-radius: 999px; font-size: .75rem; }
