@@ -95,6 +95,7 @@
   border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
 .dlg.wpp-einst #wppAngaben .wpp-ang-kn { gap: .375rem; }
 .dlg.wpp-einst #wppAngaben .wpp-ang-leise { margin: 0 0 .375rem; font-size: .75rem; }
+.dlg.wpp-einst #wppAngaben [data-ang-meld] { margin-top: .375rem; }   /* nicht am Knopf „+ Person hinzufügen“ kleben (HS-WPP) */
 .dlg.wpp-einst #wppAngaben .wpp-ang-hinweis:empty { display: none; }
 
 /* Auswahl als Chips 22 px (Spracherkennung: Knöpfe mit role=radio; Texterkennung: Radio-Felder, Tippfläche 44 px) */

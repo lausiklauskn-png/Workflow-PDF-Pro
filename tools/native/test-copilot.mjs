@@ -677,8 +677,10 @@ teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erken
   await page.click('[data-mikro-zeile]');
   await page.waitForSelector('.dlg-grund #wppSprache', { timeout: 10000 });
   await page.waitForTimeout(400);
-  const lage = await page.evaluate(() => { const k = document.getElementById('wppSprache').getBoundingClientRect(), d = document.querySelector('.dlg-grund .dlg').getBoundingClientRect(); return { k: Math.round(k.top), d: Math.round(d.top), h: innerHeight }; });
-  assert.ok(lage.k >= lage.d - 2 && lage.k <= lage.d + 160, 'Abschnitt „Spracherkennung“ oben im Bild: ' + JSON.stringify(lage));
+  // Einstellungen im neuen Design: der Abschnitt „Spracherkennung“ ist aufgeklappt, Zeile und Kasten stehen ohne Rollen im Bild
+  assert.equal(await page.evaluate(() => window.WPPEinstellungen?.offen()), 'spracherk', 'Abschnitt „Spracherkennung“ aufgeklappt');
+  const lage = await page.evaluate(() => { const z = document.getElementById('wppEs-spracherk').getBoundingClientRect(), k = document.getElementById('wppSprache').getBoundingClientRect(), l = document.querySelector('.dlg.wpp-einst .wpp-es-liste').getBoundingClientRect(); return { z: Math.round(z.top), k: Math.round(k.top), oben: Math.round(l.top), unten: Math.round(l.bottom) }; });
+  assert.ok(lage.z >= lage.oben - 1 && lage.k > lage.z && lage.k + 60 <= lage.unten, 'Abschnitt „Spracherkennung“ im Bild: ' + JSON.stringify(lage));
   assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.groesse), 'klein', 'Copilot macht Platz');
   assert.deepEqual(fehler, []);
 });

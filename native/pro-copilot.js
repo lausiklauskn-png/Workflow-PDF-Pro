@@ -642,7 +642,8 @@
     if (c === 'kern-weg') { const r = K.schluessel.kernEntfernen(); Z.schluessel = await K.schluessel.stand(); if (!r.ok) toast(r.grund); return zeichnen(); }
     if (c === 'profil-weg') { K.profil.setzen(b.dataset.wert, false); return zeichnen(); }
     if (c === 'sprache') { groesse('klein'); try { window.__wfpdf.dlg.einstellungen(); } catch { /* ohne Einstellungen */ }
-      setTimeout(() => { const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
+      setTimeout(() => { if (window.WPPEinstellungen?.oeffnen('spracherk')) { document.getElementById('wppEs-spracherk')?.scrollIntoView({ block: 'start' }); return; }   // Einstellungen im neuen Design: den Abschnitt aufklappen
+        const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
     if (c === 'vb-weg') { K.verbesserungen.loeschen(b.dataset.id); Z.vb = null; return zeichnen(); }
     if (c === 'vb-buendeln') { Z.vb = await K.verbesserungen.buendeln(); return zeichnen(); }
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }

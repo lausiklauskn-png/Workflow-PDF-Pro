@@ -12,6 +12,9 @@ import { root } from './prepare-web.mjs';
 import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
+// Browser auf Deutsch (wie Klaus' Geräte): Datumsfelder zeigen dann tt.mm.jjjj statt mm/dd/yyyy. Chromium nimmt die Sprache der
+// Bedienelemente aus LANGUAGE/LANG seines Prozesses (die Option locale stellt nur navigator.language und Intl um).
+process.env.LANGUAGE = 'de'; process.env.LANG = 'de_DE.UTF-8';
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
 const ALLE = ['ablage', 'angaben', 'sicherung', 'texterk', 'spracherk', 'quellen', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
 
@@ -104,6 +107,7 @@ async function bedienen(page, u, k) {
       await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
       await page.selectOption('#wppAngaben form [name="rolle"]', rolle); await page.fill('#wppAngaben form [name="vorname"]', vorname); await page.fill('#wppAngaben form [name="name"]', 'Testfeld');
       regeln(await messen(page), 'Angaben: Formular offen');
+      assert.equal(await page.evaluate(() => [navigator.language, new Intl.DateTimeFormat().format(new Date(2026, 11, 21))].join(' ')), 'de-DE 21.12.2026', 'Browser auf Deutsch: Datumsfeld tt.mm.jjjj');
       if (FOTO_ANGABEN && rolle === 'kind') await foto(page, FOTO_ANGABEN.replace('angaben', 'angaben-formular'));
       await page.click('#wppAngaben [data-ang="speichern"]'); await page.waitForSelector('#wppAngaben [data-ang-meld]');
     };
@@ -185,7 +189,7 @@ test('Einstellungen neu', async t => {
   t = { test: (name, fn) => sub(name, { skip: !!teil && !teil.includes(name[0]) }, fn) };
 
   await t.test('B 1280×800: eine Liste, Zeilen ≤ 52 px, alles zu, Erklärtexte hinter ⓘ, jeder Abschnitt öffnet allein und seine Funktion tut etwas', async () => {
-    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800, locale: 'de-DE' });   // deutsche Browsersprache: Datumsfeld tt.mm.jjjj
     await einstAuf(page, { ueberFeld: true });
     const keys = await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs));
     assert.deepEqual(keys, ALLE, 'alle Abschnitte in der Liste');
@@ -226,7 +230,7 @@ test('Einstellungen neu', async t => {
   });
 
   await t.test('C Handy 360×740: Vollbild-Blatt, Kopfzeile Zurück · Einstellungen · ×, Zurück schließt erst den Abschnitt, kein Querrollen', async () => {
-    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' } });
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
     await einstAuf(page, { ueberFeld: true });
     let m = await messen(page); regeln(m, '360 zu');
     assert.ok(m.dlg.x <= 0.5 && m.dlg.y <= 0.5 && m.dlg.b >= 359.5 && m.dlg.h >= 739.5, 'Vollbild-Blatt: ' + JSON.stringify(m.dlg));

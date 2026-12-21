@@ -44,8 +44,8 @@ export async function umgebung(t,{www=WWW}={}){
     return {};
   }
   const names=['tresorFach','state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','ordnerOeffnen','tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorVerbinden'];
-  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false}={}){
-    const page=await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1});const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale}={}){
+    const page=await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
     await page.exposeFunction('__vaultCall',call);
     await page.addInitScript(([app,names,lang,vorher])=>{
       try{if(lang!=='de')localStorage.setItem('wfpdf_sprache_v1',JSON.stringify({lang}));if(vorher)for(const [k,v] of Object.entries(vorher))localStorage.setItem(k,v);}catch(_){}
