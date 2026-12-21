@@ -268,3 +268,5 @@
 .wpp-aw-text.aus { color: #9aa0aa; cursor: not-allowed; }
 .wpp-aw-info { width: 1.75rem; height: 1.75rem; border: 0; border-radius: 50%; background: none; color: #555b66; font-size: .875rem; cursor: pointer; }
 .wpp-aw-info:hover, .wpp-aw-info:focus-visible { background: #f4f5f8; }
+/* Die Seitenbeschriftung des Kerns („Seite 1 / 2“) steht 20 px über der Seite – über der ersten ist dafür Platz, statt unter dem Kopf. */
+#sc-ed.on #seiten { padding-top: 1.25rem; }
