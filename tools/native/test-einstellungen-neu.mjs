@@ -13,7 +13,7 @@ import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
-const ALLE = ['ablage', 'sicherung', 'quellen', 'spracherk', 'texterk', 'netz', 'ki', 'sprache', 'erkennung', 'updates', 'weiteres'];
+const ALLE = ['ablage', 'sicherung', 'quellen', 'spracherk', 'texterk', 'netz', 'ki', 'sprache', 'erkennung', 'updates', 'demo', 'weiteres'];
 
 async function einstAuf(page, { ueberFeld = false } = {}) {
   if (ueberFeld) { if (!(await page.evaluate(() => window.WPPBibliothek?.offen?.()))) await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); }
@@ -128,6 +128,9 @@ async function bedienen(page, u, k) {
     const vor = u.fx.gefragt.check || 0; await page.click('#stUpdates');
     await page.waitForFunction(() => /1\.0\.29/.test(document.getElementById('stUpdatesStand')?.textContent || ''));
     assert.ok((u.fx.gefragt.check || 0) > vor, 'Updates: Prüfen fragt die Brücke');
+  } else if (k === 'demo') {
+    assert.ok(await sichtbar(page, '#wppDemo [data-pro-knopf="demo-oeffnen"]'), 'Demo: „Demo öffnen“');
+    assert.equal((await zustand(page, 'demo')).text, 'aus');
   } else if (k === 'weiteres') {
     assert.ok(await sichtbar(page, '[data-wpp-es="weiteres"] a[href*="impressum"]'), 'Weiteres: Impressum & Datenschutz');
   }

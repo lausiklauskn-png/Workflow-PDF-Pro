@@ -30,6 +30,7 @@
     sprache: ['Sprache & Hinweise', 'Language & hints', 'Язык и подсказки', 'اللغة والتلميحات'],
     erkennung: ['Erkennung', 'Detection', 'Распознавание', 'الكشف'],
     updates: ['Updates', 'Updates', 'Обновления', 'التحديثات'],
+    demo: ['Demo', 'Demo', 'Демо', 'العرض التجريبي'],
     weiteres: ['Weiteres', 'More', 'Прочее', 'المزيد'],
     // Zustände
     ablageOffen: ['Ablage?', 'Storage?', 'Хранилище?', 'التخزين؟'],
@@ -47,7 +48,8 @@
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
     oeffentlich: ['öffentlich', 'public', 'открытая', 'عامة'], eigenesNetz: ['eigenes Netz', 'own network', 'своя сеть', 'شبكة خاصة'],
     antwortet: ['antwortet', 'answers', 'отвечает', 'يجيب'],
-    aus: ['aus', 'off', 'выкл.', 'متوقف'],
+    demoAus: ['in der Demo aus', 'off in the demo', 'выкл. в демо', 'متوقف في العرض'],
+    aus: ['aus', 'off', 'выкл.', 'متوقف'], an: ['an', 'on', 'вкл.', 'مفعّل'],
     linienAn: ['Linien an', 'Lines on', 'Линии вкл.', 'الخطوط مفعّلة'], linienAus: ['Linien aus', 'Lines off', 'Линии выкл.', 'الخطوط متوقفة'],
     updateOffen: ['Update {v}?', 'Update {v}?', 'Обновление {v}?', 'تحديث {v}؟'],
     aktuell: ['Aktuell ✓', 'Up to date ✓', 'Актуально ✓', 'محدّث ✓'],
@@ -75,6 +77,7 @@
     { k: 'sprache', d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
     { k: 'erkennung', d: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z' },
     { k: 'updates', d: 'M12 3v12M7 10l5 5 5-5M5 21h14' },
+    { k: 'demo', d: 'M4 5h16v14H4zM10 9l5 3-5 3z' },
     { k: 'weiteres', d: 'M5 12h.01M12 12h.01M19 12h.01' },
   ];
   const KERN_ZONEN = ['ki', 'sprache', 'erkennung', 'ablage'];   // Reihenfolge der h3 im Dialog des Kerns (app.js einstellungen())
@@ -88,6 +91,7 @@
     if (e.matches('#wppTexterkennung')) return 'texterk';
     if (e.matches('#wppChefcode, #wppNetz, [data-netz-antworten]')) return 'netz';
     if (e.matches('#stUpdatesKasten, #windowsUpdates, #stWindowsUpdates')) return 'updates';
+    if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
     if (e.matches('#stNativeVault, #stSpeicher, #stNativeProVerbund, .native-verbund-eintrag, [data-pro-info-inhalt="verbund-karte"], [data-pro-link]')) return 'ablage';
@@ -101,7 +105,7 @@
   const istStruktur = e => e.matches('.wpp-es-kopf, .wpp-es-liste, .wpp-es-fuss, .wpp-es-alt');
   const istFuss = e => e.matches('[data-einst-version], [data-update-fahne]') || (e.matches('.zeile') && !!e.querySelector('[data-ok]'));
 
-  let gebaut = null;   // { dlg, sek: {k: {s, zeile, tipp, titel, zustand, info, rumpf}}, ... }
+  let gebaut = null, wunsch = '';   // wunsch: Abschnitt, den der nächste Aufbau öffnen soll (DEMO-Chip im Kopf)   // { dlg, sek: {k: {s, zeile, tipp, titel, zustand, info, rumpf}}, ... }
   const offenGemerkt = () => { try { return localStorage.getItem(MERK) || ''; } catch { return ''; } };
   const offenMerken = k => { try { if (k) localStorage.setItem(MERK, k); else localStorage.removeItem(MERK); } catch { /* nur Komfort */ } };
 
@@ -134,9 +138,9 @@
       sek[a.k] = { s, zeile, tipp, titel, zustand, info, rumpf };
     }
     dlg.prepend(kopf, liste); dlg.append(fuss, alt);
-    gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', zonen: false, lang: '' };
+    gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', wartet: '', zonen: false, lang: '' };
     beschriften();
-    const g = offenGemerkt(); if (sek[g]) oeffnen(g, { still: true });
+    const g = wunsch || offenGemerkt(); wunsch = ''; if (sek[g]) { gebaut.wartet = g; oeffnen(g, { still: true }); }
     dlg.addEventListener('change', zustaendeBald); dlg.addEventListener('click', () => setTimeout(zustaendeBald, 50)); dlg.addEventListener('input', zustaendeBald);
   }
 
@@ -152,6 +156,7 @@
 
   function oeffnen(k, { still = false } = {}) {
     const g = gebaut; if (!g) return;
+    if (!still) g.wartet = '';
     g.offen = k && g.sek[k] && !g.sek[k].s.hidden ? k : '';
     for (const a of ABSCHNITTE) {
       const x = g.sek[a.k], auf = a.k === g.offen;
@@ -214,7 +219,9 @@
     for (const a of ABSCHNITTE) for (const k of g.sek[a.k].rumpf.querySelectorAll(':scope > .pro-kasten:not([data-wpp-es-erster])')) einlegen(a.k, k);
     // Leere Abschnitte (z. B. Updates ohne Brücke) verschwinden
     for (const a of ABSCHNITTE) { const x = g.sek[a.k], leer = !x.rumpf.children.length; if (x.s.hidden !== leer) x.s.hidden = leer; }
-    if (g.offen && g.sek[g.offen].s.hidden) oeffnen(null, { still: true });
+    // Ein gewünschter Abschnitt (gemerkt oder DEMO-Chip), dessen Inhalt noch nicht da ist, geht auf, sobald er kommt
+    if (g.offen && g.sek[g.offen].s.hidden) { g.wartet = g.offen; oeffnen(null, { still: true }); }
+    if (g.wartet && !g.offen && !g.sek[g.wartet].s.hidden) { const w = g.wartet; g.wartet = ''; oeffnen(w, { still: true }); }
     tresorKnopf(); beschriften(); zustaendeBald();
   }
 
@@ -286,10 +293,14 @@
     else if (ts === 'fern') setzen('ablage', t('tresorFern'), 'offen');
     else setzen('ablage', t('tresorOffen'), 'offen');
     tresorKnopf();
+    // In der Demo steigen Ablage, Tresor und Sicherung absichtlich aus (native-demo.js): kein roter Pflicht-Schritt
+    const demo = document.documentElement.classList.contains('wpp-demo');
+    if (demo) setzen('ablage', t('demoAus'), 'neutral');
     // Sicherung (wie die Erinnerung des Kerns: offen ab 14 Tagen ohne Sicherung, solange eigene Dokumente da sind)
     let zuletzt = null; try { const v = localStorage.getItem('wfpdf_sicherung_zuletzt'); if (v) { const d = new Date(v); if (!isNaN(d)) zuletzt = d; } } catch { /* ohne Speicher */ }
     const docs = (window.__wfpdf?.S?.docs || []).filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');
-    if (zuletzt && Date.now() - zuletzt.getTime() < TAGE_SICHERUNG * 864e5) setzen('sicherung', t('sicherungGut'), 'gut');
+    if (demo) setzen('sicherung', t('demoAus'), 'neutral');
+    else if (zuletzt && Date.now() - zuletzt.getTime() < TAGE_SICHERUNG * 864e5) setzen('sicherung', t('sicherungGut'), 'gut');
     else if (!docs.length && !zuletzt) setzen('sicherung', t('sicherungLeer'), 'neutral');
     else setzen('sicherung', t('sicherungOffen'), 'offen');
     let z = g.sek.sicherung.rumpf.querySelector('[data-wpp-es-zuletzt]');
@@ -320,6 +331,7 @@
     if (neu) setzen('updates', t('updateOffen', { v: still?.version || version }).replace('  ', ' '), 'offen');
     else if ($('stUpdatesKasten') && (still?.status === 'current' || /aktuell|up to date|актуальн|أحدث|الأحدث/i.test(stand))) setzen('updates', t('aktuell'), 'gut');
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
+    setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
     setzen('weiteres', '', 'neutral');
   }
 
@@ -336,6 +348,8 @@
   }
   new MutationObserver(pruefen).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') setTimeout(pruefen, 0); });
+  // Der DEMO-Chip im Kopf öffnet die Einstellungen beim Kasten „Demo“ (native-demo.js scrollt dorthin): den Abschnitt aufklappen
+  document.addEventListener('click', ev => { if (ev.target.closest?.('#wppDemoMarke')) { wunsch = 'demo'; if (gebaut) { gebaut.wartet = 'demo'; oeffnen('demo', { still: true }); } } }, true);
   window.WPPEinstellungen = Object.freeze({
     offen: () => gebaut?.offen || '',
     oeffnen: k => { pruefen(); if (gebaut) oeffnen(k); return !!gebaut; },

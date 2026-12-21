@@ -1,0 +1,92 @@
+{
+  "fassung": 1,
+  "hinweis": "Erfundene Demo-Dokumente (tools/native/demo-erzeugen.mjs). Keine echten Personen, Firmen oder Adressen.",
+  "ordner": [
+    "Wohnen",
+    "Finanzen",
+    "Gesundheit",
+    "Posteingang"
+  ],
+  "dokumente": [
+    {
+      "datei": "nebenkosten-2025.pdf",
+      "name": "Nebenkostenabrechnung 2025",
+      "ordner": "Wohnen",
+      "art": "brief",
+      "bytes": 3476,
+      "sha256": "0bb5684b92bccaa7335b4a14bf1f96ae446249d696a859655e5002e2e47452f0"
+    },
+    {
+      "datei": "hausrat-beitrag-2027.pdf",
+      "name": "Hausratversicherung – Beitrag 2027",
+      "ordner": "Wohnen",
+      "art": "brief",
+      "bytes": 3167,
+      "sha256": "efdb0df5f6a1d81b385466bb3485a14dccdbd88c96ec1e1786f16f78447d2af7"
+    },
+    {
+      "datei": "mietvertrag-6-seiten.pdf",
+      "name": "Mietvertrag Amselweg 7 (6 Seiten)",
+      "ordner": "Wohnen",
+      "art": "mehrseitig",
+      "bytes": 7095,
+      "sha256": "95488f72184f3cae5db955bedcb9cfae2c87b88c735df1e9d1d182e18fd2739c"
+    },
+    {
+      "datei": "steuerbescheid-2025.pdf",
+      "name": "Steuerbescheid 2025",
+      "ordner": "Finanzen",
+      "art": "brief",
+      "bytes": 3210,
+      "sha256": "2254e341417ac8fd7aba11346ad0fa4d27b9c02117116c9fc06301618b27469d"
+    },
+    {
+      "datei": "kontoauszug-markiert.pdf",
+      "name": "Kontoauszug September 2026 (mit Markierungen)",
+      "ordner": "Finanzen",
+      "art": "markiert",
+      "bytes": 5046,
+      "sha256": "b3578ae71e8b05faf7e538a6fcf8d8c3ec56ef950d95b7bb77fe1c9d2f5427f5"
+    },
+    {
+      "datei": "praxis-termin.pdf",
+      "name": "Praxis Dr. Sonnberg – Terminbestätigung",
+      "ordner": "Gesundheit",
+      "art": "brief",
+      "bytes": 2728,
+      "sha256": "5b3cace7840ec3a59d28b156ff2326ceadf0062ff3e9187a4e5d01e75ac631a2"
+    },
+    {
+      "datei": "krankenkasse-gescannt.pdf",
+      "name": "Krankenkasse – gescannter Brief",
+      "ordner": "Gesundheit",
+      "art": "scan",
+      "bytes": 173387,
+      "sha256": "f52585959abff5f153b02ffb3d992119899a1ee7a13ebb223835960a60b9e070"
+    },
+    {
+      "datei": "stapel-3-briefe.pdf",
+      "name": "Stapel – drei Briefe ungetrennt",
+      "ordner": "Posteingang",
+      "art": "stapel",
+      "bytes": 7599,
+      "sha256": "7119f6a7e983b34bef323240d3d0110f77ead79340212c55985de5c48853e2f6"
+    },
+    {
+      "datei": "formular-bewohnerparken-leer.pdf",
+      "name": "Antrag Bewohnerparken (leer)",
+      "ordner": "Posteingang",
+      "art": "formular-leer",
+      "bytes": 14789,
+      "sha256": "a3f563aa258e513c2045a9b647d818d4c9023a8755e3d51f05faa28100560b43"
+    },
+    {
+      "datei": "formular-musikschule-ausgefuellt.pdf",
+      "name": "Anmeldung Musikschule (ausgefüllt)",
+      "ordner": "Posteingang",
+      "art": "formular-ausgefuellt",
+      "bytes": 15590,
+      "sha256": "7a25d0698cb064f44b1c69f8e55af6e20069617302ad31a3de778e493088e5a1"
+    }
+  ]
+}

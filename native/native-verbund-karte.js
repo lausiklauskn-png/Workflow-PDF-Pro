@@ -4,6 +4,7 @@
    (kein neues Fenster). Android-Zurück schließt den Rahmen über WFPNativeNavigation (oberster offener <dialog>). */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (!window.Capacitor?.isNativePlatform?.()) return;
   const words = {
     titel: ['Pro-App-Verbund (Vorschau)', 'Pro app network (preview)', 'Связка Pro-приложений (предпросмотр)', 'شبكة تطبيقات Pro (معاينة)'],
