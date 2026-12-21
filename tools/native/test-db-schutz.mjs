@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
+import { umgebung, WWW } from './bibliothek-umgebung.mjs';
 
 const TRESOR = { configured: true, internal: false, location: 'probe', id: 'vault-probe', folder: 'Erfundene Ablage', unlocked: true, reachable: true };
 const ORTE = [['Browser', { app: false }], ['Tresor', { app: true, tresor: true }], ['Demo', { app: false, vorher: { wpp_demo_v1: '1', 'WPP-Demo-v1:wpp_demo_bestand_v1': '1' } }]];
@@ -40,7 +40,7 @@ async function bisDb(page, id, f, arg) {   // pollt selbst: waitForFunction mit 
 }
 async function zu(page) { await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on') && !window.__wfpdf.S.doc); await page.waitForTimeout(150); }
 
-test('A Bündel: Schutz vor den Tresor-Dateien und vor app.js; Kern unberührt', async () => {
+test('A Bündel: Schutz vor den Tresor-Dateien und vor app.js; Kern unberührt', { skip: !!process.env.TEIL && !process.env.TEIL.includes('A') }, async () => {
   const html = await readFile(join(WWW, 'index.html'), 'utf8');
   const s = html.indexOf('native/native-db-schutz.js'), v = html.indexOf('native/native-vault.js'), d = html.search(/assets\/db\.js/), app = html.search(/assets\/app\.js\?v=/);
   assert.ok(d > 0 && s > d && v > s && app > v, `Reihenfolge db.js ${d}, native-db-schutz.js ${s}, native-vault.js ${v}, app.js ${app}`);
@@ -53,18 +53,20 @@ test('Datenbank-Schutz', async t => {
     if (o.tresor) { u.fx.records.clear(); u.fx.ueber = { state: () => TRESOR }; } else u.fx.ueber = null;
     const r = await u.seite({ app: o.app, vorher: o.vorher || null, ohneWarten: true }); await bereit(r.page); return r;
   };
-  const dokument = async (page, name) => { await dokumenteEinlesen(page, [name]); return page.evaluate(n => window.__wfpdf.S.docs.find(d => d.name === n).id, name); };
+  // still einlesen: sonst öffnet und prüft der Kern das Dokument sofort, bevor der Halter steht
+  const dokument = (page, name) => page.evaluate(async n => { const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), f = await pdf.embedFont(StandardFonts.Helvetica);
+    pdf.addPage([595, 842]).drawText(n + ' - erfundenes Musterschreiben aus Musterstadt', { x: 50, y: 780, size: 14, font: f });
+    return (await window.__wfpdf.importDateien([new File([await pdf.save()], n + '.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id; }, name);
 
   for (const [ort, opt] of ORTE) await t.test(`B ${ort}: Prüfung des Kerns hat gelesen, der Nutzer ändert, die Prüfung schreibt – umbenennen, einordnen, Feldwert, löschen`, async () => {
     const { page, fehler } = await seite(opt);
     assert.equal(await page.evaluate(() => Boolean(window.WFPDemo?.aktiv)), ort === 'Demo');
     assert.equal(await page.evaluate(() => window.WFPNativeVault?.aktiv?.()?.location || ''), ort === 'Tresor' ? 'probe' : '');
     await page.evaluate(async () => { const o = { id: 'ordnerProbe', name: 'Erfundener Ordner', createdAt: new Date().toISOString() }; await window.WFP.DB.put('folders', o); window.__wfpdf.S.ordner.push(o); });
-    const ids = {};
+    const ids = {}, da = { umbenennen: d => d?.name === 'Neu benannt', einordnen: d => d?.folderId === 'ordnerProbe', feldwert: d => d?.fields[0]?.value === 'Mara', loeschen: d => d === null }, sofort = [];
     for (const a of AKTIONEN) {
       const id = ids[a] = await dokument(page, 'Muster ' + a);
       if (a === 'feldwert') await page.evaluate(async id => { const d = await window.WFP.DB.get('docs', id); d.fields = [{ id: 'f1', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; await window.WFP.DB.put('docs', d); }, id);
-      await page.evaluate(id => { const d = window.__wfpdf.S.docs.find(x => x.id === id); delete d.pruefung; }, id);
       await halter(page, true);
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id);
       await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id && document.querySelector('#seiten .seite'), id);
@@ -78,14 +80,15 @@ test('Datenbank-Schutz', async t => {
       if (a === 'loeschen') { await zu(page); await page.evaluate(id => { void window.__wfpdf.dlg.loeschen(id); }, id); await page.click('#modals [data-j]'); await bisDb(page, id, d => d === null); }
       await page.evaluate(() => window.__weiter());
       await page.waitForFunction(id => !window.__wfpdf.eingang.PRUEF.laufend.has(id), id); await page.waitForTimeout(150);
+      // Gleich nach dem Schreiben der Prüfung: ein offenes Dokument speichert der Kern beim Schließen noch einmal ganz und verdeckt den Verlust
+      // (beendet Android die App vorher oder lädt jemand neu – wie der Copilot in Teil L –, ist er endgültig)
+      if (!da[a](await inDb(page, id))) sofort.push(a);
       if (await page.evaluate(() => !!window.__wfpdf.S.doc)) await zu(page);
     }
     await neuLaden(page);
     const d = {}; for (const a of AKTIONEN) d[a] = await inDb(page, ids[a]);
-    assert.equal(d.umbenennen?.name, 'Neu benannt', ort + ': Umbenennung bleibt');
-    assert.equal(d.einordnen?.folderId, 'ordnerProbe', ort + ': Ordner bleibt');
-    assert.equal(d.feldwert?.fields[0]?.value, 'Mara', ort + ': ausgefülltes Feld bleibt');
-    assert.equal(d.loeschen, null, ort + ': Gelöschtes kommt nicht wieder');
+    const verloren = AKTIONEN.filter(a => sofort.includes(a) || !da[a](d[a]));
+    assert.equal(verloren.length, 0, `${ort}: verloren gegangen: ${verloren.join(', ')}`);
     for (const a of ['umbenennen', 'einordnen', 'feldwert']) assert.ok(d[a].pruefung?.stand, `${ort}: der Prüfbericht (${a}) kam trotzdem an`);
     assert.deepEqual(await page.evaluate(() => window.__wfpdf.S.docs.map(d => d.name).sort()), ['Muster einordnen', 'Muster feldwert', 'Neu benannt'], ort + ': Bibliothek nach dem Neuladen');
     if (ort === 'Tresor') assert.equal([...u.fx.records.keys()].some(k => k === JSON.stringify(['docs', ids.loeschen])), false, 'auch im Tresor-Ordner gelöscht');
@@ -135,6 +138,10 @@ test('Datenbank-Schutz', async t => {
         await D.put('docs', { id: 'kopie', name: 'aus Sicherung' }); aus.wieder = (await get('kopie')).name;
         // Ohne await: Stand beim Aufruf, Reihenfolge bleibt, und wer danach liest, sieht es
         await neu('eil'); const q = await get('eil'); q.name = '1'; D.put('docs', q); q.name = '2'; D.put('docs', q); q.name = 'nie gespeichert'; aus.eil = (await get('eil')).name;
+        // Zwei Schreiber gleichzeitig, jeder mit seiner Änderung: beide bleiben (Lesen und Schreiben in einem Zug)
+        await neu('zwei'); const z1 = await get('zwei'), z2 = await get('zwei'); z1.name = 'Z'; z2.folderId = 'o3'; await Promise.all([D.put('docs', z1), D.put('docs', z2)]); const z = await get('zwei'); aus.zwei = [z.name, z.folderId];
+        // Tresor: alles geschrieben, dann ändern und SOFORT sichern (App geht in den Hintergrund): die Änderung ist mit im Ordner
+        const V = window.WFPNativeVault; if (V?.aktiv?.()) { await V.withStorage(s => s.flush()); const h = await get('zwei'); h.name = 'Hintergrund'; D.put('docs', h); await V.withStorage(s => s.flush()); aus.hintergrund = (await window.WFPDbSchutz.innen.get('docs', 'zwei')).name; }
         const r = await get('eil'); r.name = '3'; D.put('docs', r); D.del('docs', 'eil'); aus.eilWeg = (await get('eil')) || null;
         return aus;
       });
@@ -143,6 +150,8 @@ test('Datenbank-Schutz', async t => {
       assert.deepEqual([e.liste.name, e.liste.folderId], ['M', 'o2'], ort + ': auch aus der Liste gelesene Objekte');
       assert.equal(e.kopie.name, 'von b', ort + ': Kopie ganz geschrieben');
       assert.deepEqual([e.weg, e.wegSchluessel, e.wieder], [null, false, 'aus Sicherung'], ort + ': gelöscht bleibt gelöscht, neues Objekt darf');
+      assert.deepEqual(e.zwei, ['Z', 'o3'], ort + ': zwei gleichzeitige Schreiber');
+      if (ort === 'Tresor') assert.equal(e.hintergrund, 'Hintergrund', 'Sichern mitten im Schreiben nimmt die Änderung mit');
       assert.deepEqual([e.eil, e.eilWeg], ['2', null], ort + ': Reihenfolge ohne Warten');
       await neuLaden(page); assert.deepEqual(await page.evaluate(() => window.WFP.DB.get('docs', 'lang').then(d => [d.name, d.folderId, d.fields.length])), ['C', 'o1', 1], ort + ': nach dem Neuladen');
       await page.close();
