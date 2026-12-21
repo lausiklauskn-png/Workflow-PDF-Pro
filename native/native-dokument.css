@@ -75,7 +75,7 @@
 .wpp-leiste.zieht { cursor: grabbing; box-shadow: 0 12px 32px rgba(20,24,33,.28); opacity: .95; }
 .wpp-leiste-werkzeuge { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; }
 .wpp-werkzeug { position: relative; width: 5.125rem; height: 3rem; border: 0; border-radius: .625rem; background: var(--wz-bg, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: inherit; color: #16181d; padding: 0; flex: none; }
-.wpp-werkzeug > span { font-size: .6875rem; line-height: 1.1; white-space: nowrap; }
+
 .wpp-werkzeug:hover { background: #f4f5f8; }
 .wpp-werkzeug[aria-pressed="true"] { background: #fff3a6; box-shadow: inset 0 0 0 2px #d4a000; }
 .wpp-werkzeug[data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; box-shadow: inset 0 0 0 2px #c62828; }
@@ -86,6 +86,22 @@
 .wpp-leiste.zu .wpp-leiste-werkzeuge { display: none; }
 .wpp-leiste.zu { width: 2.5rem; padding-bottom: .25rem; }
 .wpp-leiste.zu .wpp-leiste-griff svg { width: 20px; }
+.wpp-leiste-fuss { display: flex; gap: 4px; justify-content: center; flex: none; margin-top: 2px; }
+.wpp-leiste-fuss .wpp-leiste-klapp { margin-top: 0; }
+.wpp-leiste-fuss [hidden] { display: none; }
+.wpp-wz-text { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.wpp-wz-wort { font-size: .6875rem; line-height: 1.1; white-space: nowrap; }
+/* Stufe „breit“: Symbol + Wort + eine kurze Beschreibung (Klaus über HS-WPP) */
+.wpp-leiste.breit { width: 15rem; align-items: stretch; padding: 0 .375rem .375rem; }
+.wpp-leiste.breit .wpp-leiste-werkzeuge { align-items: stretch; }
+.wpp-leiste.breit .wpp-werkzeug { width: 100%; height: auto; min-height: 2.75rem; flex-direction: row; justify-content: flex-start; gap: .625rem; padding: .25rem .5rem; text-align: start; }
+.wpp-leiste.breit .wpp-wz-text { align-items: flex-start; }
+.wpp-leiste.breit .wpp-wz-wort { font-size: .8125rem; font-weight: 600; }
+.wpp-wz-beschr { font-size: .6875rem; color: #555b66; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 11.5rem; }
+.wpp-leiste.breit .wpp-wz-lampe { right: auto; left: 1.75rem; top: .25rem; }
+/* Handy: „breit“ als Blatt über dem Dokument (schließt beim Tipp auf ein Werkzeug) */
+.wpp-leiste.blatt { width: min(17rem, calc(100vw - 16px)); z-index: 32; box-shadow: 0 12px 36px rgba(20,24,33,.3); }
+.wpp-leiste.unten .wpp-wz-beschr { display: none; }
 /* unten angeheftet (nur breit): waagerecht */
 .wpp-leiste.unten { flex-direction: row; width: auto; max-width: calc(100vw - 16px); padding: .25rem .375rem; overflow-x: auto; overflow-y: hidden; }
 .wpp-leiste.unten .wpp-leiste-werkzeuge { flex-direction: row; width: auto; }
@@ -94,11 +110,11 @@
 .wpp-leiste.unten .wpp-leiste-klapp { margin: 0 0 0 2px; height: 2rem; width: 1.375rem; }
 .wpp-leiste.unten.zu { width: auto; }
 /* Handy (schmal): 60 px, Wörter klein */
-.wpp-leiste[data-klasse="schmal"] { width: 3.75rem; border-radius: .875rem; padding: 0 3px 4px; }
+.wpp-leiste[data-klasse="schmal"]:not(.breit) { width: 3.75rem; border-radius: .875rem; padding: 0 3px 4px; }
 .wpp-leiste[data-klasse="schmal"] .wpp-leiste-griff { height: 1.25rem; }
 .wpp-leiste[data-klasse="schmal"] .wpp-leiste-griff svg { width: 20px; }
-.wpp-leiste[data-klasse="schmal"] .wpp-werkzeug { width: 3.25rem; height: 2.75rem; }
-.wpp-leiste[data-klasse="schmal"] .wpp-werkzeug > span { font-size: .5625rem; }
+.wpp-leiste[data-klasse="schmal"]:not(.breit) .wpp-werkzeug { width: 3.25rem; height: 2.75rem; }
+.wpp-leiste[data-klasse="schmal"]:not(.breit) .wpp-wz-wort { font-size: .5625rem; }
 .wpp-leiste[data-klasse="schmal"] .wpp-leiste-klapp { width: 1.75rem; height: 1.25rem; }
 .wpp-leiste[data-klasse="schmal"].zu { width: 2.25rem; }
 /* Menü „Mehr“ */

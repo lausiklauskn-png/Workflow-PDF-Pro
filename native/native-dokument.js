@@ -294,25 +294,74 @@
     { id: 'anhaengen', wort: 'Seite anhängen', d: P.anhaengen, c: '#555b66' }
   ];
   var HANDY = ['markieren', 'text', 'seiten', 'teilen', 'drucken'];
-  var WERK_AB = { breit: { seite: 'r', oben: null, zu: false }, schmal: { seite: 'r', oben: null, zu: false } };
-  var pos = (function () { try { var p = JSON.parse(localStorage.getItem(LEISTE_KEY) || 'null'); if (p && p.breit && p.schmal) return p; } catch (_) {} return JSON.parse(JSON.stringify(WERK_AB)); })();
+  /* Wort und kurze Beschreibung (≤ 30 Zeichen) je Werkzeug in DE/EN/RU/AR (Klaus über HS-WPP: Stufe „breit“ mit Beschreibung).
+     Die Leiste trägt data-kein-ue: sprache.js des Kerns übersetzt sie nicht halb, die Hülle wählt selbst nach <html lang>. */
+  var WORT = {
+    ocr: [['OCR', 'Text erkennen, durchsuchbar'], ['OCR', 'Recognise text, searchable'], ['OCR', 'Распознать текст, поиск'], ['OCR', 'التعرّف على النص للبحث']],
+    markieren: [['Markieren', 'Text farbig hervorheben', 'Marker'], ['Highlight', 'Highlight text in colour', 'Marker'], ['Выделить', 'Выделить текст цветом', 'Маркер'], ['تمييز', 'تمييز النص بالألوان', 'قلم']],
+    radieren: [['Radieren', 'Markierung antippen = weg'], ['Erase', 'Tap a highlight to remove'], ['Стереть', 'Нажать выделение – удалить'], ['مسح', 'انقر على التمييز لحذفه']],
+    text: [['Text', 'Textfeld einfügen'], ['Text', 'Insert a text field'], ['Текст', 'Вставить текстовое поле'], ['نص', 'إدراج حقل نص']],
+    ausfuellen: [['Ausfüllen', 'Felder ausfüllen'], ['Fill in', 'Fill in the form fields'], ['Заполнить', 'Заполнить поля формы'], ['تعبئة', 'تعبئة حقول النموذج']],
+    unterschrift: [['Unterschrift', 'Unterschriftsfeld setzen'], ['Signature', 'Place a signature field'], ['Подпись', 'Поле для подписи'], ['توقيع', 'وضع حقل توقيع']],
+    seiten: [['Seiten', 'drehen, löschen, ordnen'], ['Pages', 'Rotate, delete, reorder'], ['Страницы', 'Поворот, удаление, порядок'], ['الصفحات', 'تدوير وحذف وترتيب']],
+    zusammen: [['Zusammenführen', 'Seiten zu neuem PDF', 'Zusammen'], ['Merge', 'Pages into a new PDF', 'Merge'], ['Объединить', 'Страницы в новый PDF', 'Объед.'], ['دمج', 'صفحات في PDF جديد', 'دمج']],
+    teilen: [['Teilen', 'an andere Apps senden'], ['Share', 'Send to other apps'], ['Поделиться', 'Отправить в приложения'], ['مشاركة', 'إرسال إلى تطبيقات أخرى']],
+    weiterleiten: [['Weiterleiten', 'an Pro-Apps weitergeben'], ['Forward', 'Pass on to Pro apps'], ['Переслать', 'Передать в Pro-приложения'], ['إعادة توجيه', 'تمرير إلى تطبيقات Pro']],
+    drucken: [['Drucken', 'ansehen und drucken'], ['Print', 'View and print'], ['Печать', 'Просмотр и печать'], ['طباعة', 'عرض وطباعة']],
+    pdf: [['PDF ausgeben', 'als PDF speichern'], ['Export PDF', 'Save as PDF'], ['Экспорт PDF', 'Сохранить как PDF'], ['تصدير PDF', 'حفظ بصيغة PDF']],
+    mehr: [['Mehr', 'weitere Werkzeuge'], ['More', 'More tools'], ['Ещё', 'Другие инструменты'], ['المزيد', 'أدوات أخرى']],
+    speichern: [['Speichern', ''], ['Save', ''], ['Сохранить', ''], ['حفظ', '']],
+    felder: [['Felder setzen', ''], ['Place fields', ''], ['Расставить поля', ''], ['وضع الحقول', '']],
+    erkennen: [['Felder erkennen', ''], ['Detect fields', ''], ['Найти поля', ''], ['اكتشاف الحقول', '']],
+    zuschneiden: [['Zuschneiden', ''], ['Crop', ''], ['Обрезать', ''], ['قص', '']],
+    uebersetzen: [['Übersetzen', ''], ['Translate', ''], ['Перевести', ''], ['ترجمة', '']],
+    anhaengen: [['Seite anhängen', ''], ['Add page', ''], ['Добавить страницу', ''], ['إضافة صفحة', '']]
+  };
+  var SATZ = {
+    zuklappen: ['Werkzeugleiste einklappen', 'Collapse toolbar', 'Свернуть панель', 'طي شريط الأدوات'],
+    aufklappen: ['Werkzeugleiste aufklappen', 'Expand toolbar', 'Развернуть панель', 'توسيع شريط الأدوات'],
+    breiter: ['Werkzeuge mit Beschreibung zeigen', 'Show tools with descriptions', 'Показать описания', 'إظهار الأدوات مع الوصف'],
+    schmaler: ['Beschreibungen ausblenden', 'Hide descriptions', 'Скрыть описания', 'إخفاء الأوصاف'],
+    griff: ['Werkzeugleiste verschieben (ziehen; Doppeltipp: zurück an den Platz ab Werk)', 'Move toolbar (drag; double-tap: back to default)', 'Переместить панель (тянуть; двойное касание: на место)', 'نقل شريط الأدوات (اسحب؛ نقرتان: إلى المكان الافتراضي)'],
+    werkzeuge: ['Werkzeuge', 'Tools', 'Инструменты', 'الأدوات']
+  };
+  var spr = function () { var l = String(document.documentElement.lang || 'de').slice(0, 2); return { de: 0, en: 1, ru: 2, ar: 3 }[l] != null ? { de: 0, en: 1, ru: 2, ar: 3 }[l] : 1; };
+  function wort(id, kurz) { var w = (WORT[id] || [])[spr()] || (WORT[id] || [])[0] || [id, '']; return kurz && w[2] ? w[2] : w[0]; }
+  function beschr(id) { var w = (WORT[id] || [])[spr()] || []; return w[1] || ''; }
+  function satz(k) { return SATZ[k][spr()]; }
+  var WERK_AB = { breit: { seite: 'r', oben: null, stufe: 'schmal' }, schmal: { seite: 'r', oben: null, stufe: 'schmal' } };
+  /* Stufe: 'zu' (nur Griff) · 'schmal' (Symbol + Wort) · 'breit' (Symbol + Wort + eine kurze Beschreibung). Ältere Stände (zu: true) lesen sich weiter. */
+  var pos = (function () { try { var p = JSON.parse(localStorage.getItem(LEISTE_KEY) || 'null'); if (p && p.breit && p.schmal) { ['breit', 'schmal'].forEach(function (k) { if (!p[k].stufe) p[k].stufe = p[k].zu ? 'zu' : 'schmal'; delete p[k].zu; }); return p; } } catch (_) {} return JSON.parse(JSON.stringify(WERK_AB)); })();
+  function stufe() { var st = posJetzt().stufe; return st === 'zu' || st === 'breit' ? st : 'schmal'; }
+  function stufeSetzen(st) { posJetzt().stufe = st; posMerken(); leisteZeichnen(); }
   function posJetzt() { return pos[klasse()]; }
   function posMerken() { if (alt('nichtMerken')) return; try { localStorage.setItem(LEISTE_KEY, JSON.stringify(pos)); } catch (_) {} }
   var leiste = null, leisteKlasse = null;
-  function knopf(w, kurzname) {
-    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(w.titel || w.wort) + '"' + (kurzname ? ' aria-label="' + esc(w.wort) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
-      svg(w.d, w.c, kurzname ? 18 : 20) + '<span>' + esc(kurzname ? (w.kurz || w.wort) : w.wort) + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
+  function knopf(w, kurzname, mitText) {
+    var wo = wort(w.id, kurzname && !mitText), be = beschr(w.id);
+    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(be ? wort(w.id) + ' – ' + be : wort(w.id)) + '"' + (be ? ' aria-description="' + esc(be) + '"' : '') + ((kurzname && !mitText) || wo !== wort(w.id, true) ? ' aria-label="' + esc(wort(w.id)) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
+      svg(w.d, w.c, kurzname && !mitText ? 18 : 20) + '<span class="wpp-wz-text"><span class="wpp-wz-wort">' + esc(wo) + '</span>' + (mitText && be ? '<small class="wpp-wz-beschr" data-wz-beschr>' + esc(be) + '</small>' : '') + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
   }
   function leisteBauen() {
-    var k = klasse(); if (leiste && leisteKlasse === k) return; leisteKlasse = k;
-    if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppLeiste'; leiste.className = 'wpp-leiste'; document.body.appendChild(leiste); leisteZiehen(); }
-    var liste = k === 'schmal' ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) >= 0; }) : WERKZEUGE;
-    leiste.dataset.klasse = k;
-    leiste.innerHTML = '<button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="Werkzeugleiste verschieben (ziehen; Doppeltipp: zurück an den Platz ab Werk)"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
-      '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="Werkzeuge">' + liste.map(function (w) { return knopf(w, k === 'schmal'); }).join('') + knopf({ id: 'mehr', wort: 'Mehr', d: P.mehr, c: '#16181d', titel: 'Weitere Werkzeuge' }, k === 'schmal') + '</div>' +
-      '<button type="button" class="wpp-leiste-klapp" data-leiste-klapp aria-label="Werkzeugleiste einklappen">›</button>';
-    leiste.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () { werkzeug(b.dataset.werkzeug, b); }); });
-    leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { posJetzt().zu = !posJetzt().zu; posMerken(); leisteLage(); });
+    var k = klasse(), key = k + ':' + spr(); if (leiste && leisteKlasse === key) return; leisteKlasse = key;
+    if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppLeiste'; leiste.className = 'wpp-leiste'; leiste.dataset.keinUe = ''; document.body.appendChild(leiste); leisteZiehen(); }
+    leisteZeichnen();
+  }
+  function leisteZeichnen() {
+    var k = klasse(), st = stufe(), breit = st === 'breit' && !alt('ohneBreit');
+    var liste = k === 'schmal' && !breit ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) >= 0; }) : WERKZEUGE;
+    leiste.dataset.klasse = k; leiste.dataset.stufe = st; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
+    leiste.innerHTML = '<button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="' + esc(satz('griff')) + '"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
+      '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="' + esc(satz('werkzeuge')) + '">' + liste.map(function (w) { return knopf(w, k === 'schmal', breit); }).join('') + knopf({ id: 'mehr', d: P.mehr, c: '#16181d' }, k === 'schmal', breit) + '</div>' +
+      '<div class="wpp-leiste-fuss"><button type="button" class="wpp-leiste-klapp" data-leiste-klapp></button><button type="button" class="wpp-leiste-klapp" data-leiste-breiter></button></div>';
+    leiste.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
+      var id = b.dataset.werkzeug;
+      // Handy: „breit“ ist ein Blatt über dem Dokument – es schließt beim Tipp auf ein Werkzeug
+      if (klasse() === 'schmal' && stufe() === 'breit' && id !== 'mehr') { posJetzt().stufe = 'schmal'; posMerken(); leisteZeichnen(); }
+      werkzeug(id, leiste.querySelector('[data-werkzeug="' + id + '"]') || b);
+    }); });
+    leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { stufeSetzen(stufe() === 'zu' ? 'schmal' : 'zu'); });
+    leiste.querySelector('[data-leiste-breiter]').addEventListener('click', function () { stufeSetzen(stufe() === 'breit' ? 'schmal' : 'breit'); });
     werkzeugeZeigen(); leisteLage();
   }
   function werkzeugeZeigen() {
@@ -332,9 +381,12 @@
     if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
     var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && klasse() === 'breit';
     leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); leiste.classList.toggle('unten', u);
-    leiste.classList.toggle('zu', !!p.zu); leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (p.zu ? '-zu' : '');
-    var klapp = leiste.querySelector('[data-leiste-klapp]');
-    if (klapp) { klapp.textContent = p.zu ? (p.seite === 'l' ? '›' : '‹') : (p.seite === 'l' ? '‹' : '›'); klapp.setAttribute('aria-label', p.zu ? 'Werkzeugleiste aufklappen' : 'Werkzeugleiste einklappen'); klapp.setAttribute('aria-expanded', String(!p.zu)); }
+    var st = stufe(), zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
+    leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt);
+    leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (zu ? '-zu' : st === 'breit' ? '-breit' : '');
+    var klapp = leiste.querySelector('[data-leiste-klapp]'), breiter = leiste.querySelector('[data-leiste-breiter]'), links = p.seite === 'l';
+    if (klapp) { klapp.textContent = zu ? (links ? '›' : '‹') : (links ? '‹' : '›'); klapp.setAttribute('aria-label', satz(zu ? 'aufklappen' : 'zuklappen')); klapp.setAttribute('aria-expanded', String(!zu)); }
+    if (breiter) { breiter.hidden = zu || u; breiter.textContent = st === 'breit' ? (links ? '«' : '»') : (links ? '»' : '«'); breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
     var mini = ed.classList.contains('wpp-minis-an') ? minis.offsetWidth : 0;
     leiste.style.left = leiste.style.right = leiste.style.top = leiste.style.bottom = ''; leiste.style.transform = '';
     var rand = schmal() ? 4 : 8;
@@ -348,12 +400,13 @@
       leiste.style.maxHeight = Math.max(120, innerHeight - oben - 8) + 'px';
     }
     // Angeheftet rückt die Seite zur Seite: die Leiste verdeckt keinen Text (Klaus' Regel für alle Leisten).
-    var b = leiste.offsetWidth + rand * 2, h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
+    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + rand * 2, h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-u', !frei && u ? h + 'px' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
   }
+  function schmalBreite() { return Math.round(3.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)); }
   /* Ziehen am Griff: Schwelle 6 px (fliegend.tsx), angeheftet wird beim Loslassen – links/rechts nach der Hälfte, unten im untersten
      Siebtel (nur breit). Wie leistePos der Private Akte: Höhe in Prozent. Doppeltipp auf den Griff = Platz ab Werk. */
   function leisteZiehen() {
@@ -421,7 +474,8 @@
     if (menue) { menueZu(); return; }
     var liste = (klasse() === 'schmal' ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) < 0; }) : []).concat(MEHR);
     menue = document.createElement('div'); menue.id = 'wppLeisteMehr'; menue.className = 'wpp-leiste-mehr'; menue.setAttribute('role', 'menu');
-    menue.innerHTML = liste.map(function (w) { return '<button type="button" role="menuitem" data-werkzeug="' + w.id + '">' + svg(w.d, w.c, 18) + '<span>' + esc(w.wort) + '</span></button>'; }).join('');
+    menue.dataset.keinUe = ''; menue.dir = spr() === 3 ? 'rtl' : 'ltr';
+    menue.innerHTML = liste.map(function (w) { var be = beschr(w.id); return '<button type="button" role="menuitem" data-werkzeug="' + w.id + '"' + (be ? ' title="' + esc(be) + '" aria-description="' + esc(be) + '"' : '') + '>' + svg(w.d, w.c, 18) + '<span>' + esc(wort(w.id)) + '</span></button>'; }).join('');
     document.body.appendChild(menue); b.setAttribute('aria-expanded', 'true');
     var r = b.getBoundingClientRect(), mw = menue.offsetWidth, mh = menue.offsetHeight;
     var links = posJetzt().seite === 'l' ? r.right + 6 : r.left - mw - 6; if (leiste.classList.contains('unten')) links = r.left;
@@ -611,8 +665,9 @@
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
-    window.addEventListener('resize', function () { if (leisteKlasse !== klasse()) leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
+    window.addEventListener('resize', function () { leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
+    new MutationObserver(function () { leisteBauen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     // OCR-Knopf der Kopfleiste und Moduswechsel des Kerns: nach jedem Tipp den Zustand der Werkzeuge nachziehen
     document.addEventListener('click', function () { setTimeout(werkzeugeZeigen, 0); }, true);
     document.addEventListener('pointerup', function () { setTimeout(felderZeigen, 0); }, true);

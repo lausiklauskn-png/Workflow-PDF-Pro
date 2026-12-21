@@ -518,3 +518,54 @@ test('I Seiten von Hand ziehen: Seitenbild 3 auf Platz 1 (sofort, mit Rückgäng
   assert.equal((await folge()).pdf, m2 === 'vor' ? '3,1,2' : '1,3,2', 'Gitter übernommen');
   assert.deepEqual(fehler, []);
 });
+
+test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), je Gerät gemerkt; Handy: Blatt; Sprachen', { skip: !teil('J'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[1280, 800], [360, 740]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await bescheid(page, 2);
+    const stand = () => page.evaluate(() => { const L = document.getElementById('wppLeiste'), r = L.getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
+      return { d: L.dataset.leiste, stufe: L.dataset.stufe, w: r.width, l: r.left, flR: f.right, beschr: Array.from(L.querySelectorAll('[data-wz-beschr]')).map(x => x.textContent), titel: (L.querySelector('[data-werkzeug="markieren"]') || {}).title,
+        aria: (L.querySelector('[data-werkzeug="seiten"]') || {}).getAttribute && L.querySelector('[data-werkzeug="seiten"]').getAttribute('aria-description') }; });
+    let m = await stand();
+    assert.equal(m.stufe, 'schmal', w + ': ab Werk schmal'); assert.equal(m.beschr.length, 0, 'schmal: ohne Beschreibung');
+    assert.equal(m.titel, 'Markieren – Text farbig hervorheben', 'Beschreibung als Hinweis (title)');
+    assert.equal(m.aria, 'drehen, löschen, ordnen', 'Beschreibung als aria-description');
+    await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400);
+    m = await stand();
+    assert.equal(m.stufe, 'breit'); assert.ok(m.w >= 200, w + ': breit (' + m.w + ' px)');
+    assert.ok(m.beschr.includes('Text farbig hervorheben') && m.beschr.includes('drehen, löschen, ordnen') && m.beschr.includes('Text erkennen, durchsuchbar'), 'kurze Beschreibung je Werkzeug');
+    assert.ok(m.beschr.every(x => x.length <= 30), 'Beschreibungen ≤ 30 Zeichen');
+    if (w === 1280) assert.ok(m.flR <= m.l, '1280 breit: die Seite rückt, die Leiste verdeckt nichts');
+    else assert.ok(m.flR > m.l + 100, '360 breit: Blatt über dem Dokument (die Seite rückt nicht)');
+    await foto(page, 'leiste-breit-' + w + 'x' + h);
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')))[w === 360 ? 'schmal' : 'breit'].stufe, 'breit', 'Stufe je Gerätebreite gemerkt');
+    if (w === 360) {
+      await page.click('#wppLeiste [data-werkzeug="text"]'); await page.waitForTimeout(300);
+      assert.equal((await stand()).stufe, 'schmal', 'Handy: Tipp auf ein Werkzeug schließt das Blatt');
+      assert.equal(await page.evaluate(() => window.__wfpdf.S.platzieren), 'text', '… und das Werkzeug wirkt');
+    } else {
+      await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
+      await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
+      assert.equal((await stand()).stufe, 'breit', 'nach dem Neuladen weiter breit');
+      await page.click('[data-leiste-breiter]'); await page.waitForTimeout(200);
+      assert.equal((await stand()).stufe, 'schmal', '« zurück auf schmal');
+      await page.click('[data-leiste-klapp]'); await page.waitForTimeout(200);
+      assert.equal((await stand()).stufe, 'zu', '› einklappen');
+      assert.equal(await page.isVisible('[data-leiste-breiter]'), false, 'eingeklappt nur Griff und Aufklappen');
+      await foto(page, 'leiste-zu-1280x800');
+      await page.click('[data-leiste-klapp]'); await page.waitForTimeout(200);
+      // Englisch: Wörter und Beschreibungen aus der eigenen Tafel
+      await page.evaluate(() => { document.documentElement.lang = 'en'; }); await page.waitForTimeout(200);
+      await page.click('[data-leiste-breiter]'); await page.waitForTimeout(300);
+      const en = await page.evaluate(() => ({ w: document.querySelector('#wppLeiste [data-werkzeug="markieren"] .wpp-wz-wort').textContent, b: document.querySelector('#wppLeiste [data-werkzeug="markieren"] [data-wz-beschr]').textContent }));
+      assert.deepEqual(en, { w: 'Highlight', b: 'Highlight text in colour' }, 'Englisch');
+      await page.evaluate(() => { document.documentElement.lang = 'ar'; }); await page.waitForTimeout(300);
+      assert.equal(await page.getAttribute('#wppLeiste', 'dir'), 'rtl', 'Arabisch: rechts nach links');
+      assert.equal(await page.evaluate(() => document.querySelector('#wppLeiste [data-werkzeug="seiten"] [data-wz-beschr]').textContent), 'تدوير وحذف وترتيب');
+      await page.evaluate(() => { document.documentElement.lang = 'de'; });
+    }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+});

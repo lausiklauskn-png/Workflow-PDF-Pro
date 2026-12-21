@@ -33,7 +33,8 @@ const FAELLE = [
   ['Zustand als eigene Zeile am Handy', 'G', { zustandZeile: true }],
   ['Datei ersetzen löscht den Seitentext zwischendurch (alter Weg)', 'H', { __dateiAltLoeschen: true }],
   ['Seiten lassen sich nicht ziehen', 'I', { ohneZiehen: true }],
-  ['Rückgängig nach dem Ziehen tut nichts', 'I', { rueckOrdnenTot: true }]
+  ['Rückgängig nach dem Ziehen tut nichts', 'I', { rueckOrdnenTot: true }],
+  ['Stufe „breit“ ohne Beschreibungen', 'J', { ohneBreit: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
