@@ -293,7 +293,7 @@
         if (!window.WFPZiehen || alt('ohneZiehen') || (e.pointerType === 'touch' && !e.target.closest('[data-mini-griff]'))) return;
         var von = +b.dataset.dokMini, dokId = S().doc.id;
         WFPZiehen.anfangen(e, 'Seite ' + (von + 1), function (ziel, unter, x, y) {
-          if (ziel && ziel.dataset.zfZiel === 'container') { zfAblegen({ art: 'seite', qKey: S().doc.id, seite: von }, WFPZiehen.zielVor(unter, y)); return; }
+          if (ziel && ziel.dataset.zfZiel === 'container') { zfAblegen({ art: 'seite', qKey: dokId, seite: von }, WFPZiehen.zielVor(unter, y)); return; }
           if (!ziel || ziel.dataset.zfZiel !== 'minis') return;
           var vor = WFPZiehen.zielVor(unter, y, x, false), n = S().doc.pages.length, folge = [];
           for (var k = 0; k < n; k++) folge.push(k);
@@ -400,7 +400,7 @@
   var leiste = null, leisteKlasse = null;
   function knopf(w, kurzname, mitText) {
     var wo = wort(w.id, (kurzname || wort(w.id).length > 13) && !mitText), be = beschr(w.id);
-    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(be ? wort(w.id) + ' – ' + be : wort(w.id)) + '"' + (be ? ' aria-description="' + esc(be) + '"' : '') + (wo !== wort(w.id) ? ' aria-label="' + esc(wort(w.id)) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
+    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(be ? wort(w.id) + ' – ' + be : wort(w.id)) + '"' + (be ? ' aria-description="' + esc(be) + '"' : '') + (wo !== wort(w.id) ? ' aria-label="' + esc(wort(w.id)) + '"' : '') + ' style="--wz-bg:' + (alt('immerGelb') && w.bg || 'transparent') + '">' +
       svg(w.d, w.c, kurzname && !mitText ? 18 : 20) + '<span class="wpp-wz-text"><span class="wpp-wz-wort">' + esc(wo) + '</span>' + (mitText && be ? '<small class="wpp-wz-beschr" data-wz-beschr>' + esc(be) + '</small>' : '') + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
   }
   function leisteBauen() {
@@ -445,16 +445,15 @@
     leiste.hidden = !offen; document.body.classList.toggle('wpp-dok-on', offen);
     if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
     var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && (klasse() === 'breit' || !alt('ohneUntenSchmal'));
-    leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); leiste.classList.toggle('unten', u);
-    var st = stufe(); if (u && st === 'breit') st = 'schmal'; var zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
-    leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt);
+    leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); var st = stufe(); if (u && st === 'breit' && alt('untenOhneBreit')) st = 'schmal'; var zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
+    leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt); leiste.classList.toggle('unten', u && !blatt); // Handy unten + breit: das Blatt steht hochkant über dem unteren Rand
     leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (zu ? '-zu' : st === 'breit' ? '-breit' : '');
     var klapp = leiste.querySelector('[data-leiste-klapp]'), breiter = leiste.querySelector('[data-leiste-breiter]'), links = p.seite === 'l';
     // Offenes Dreieck: zu → zeigt in den Bildschirm (aufklappen), offen → zum Rand (einklappen); links gespiegelt. Unten: nach unten/oben.
     var nachLinks = u ? null : (zu ? !links : links), d3 = u ? (zu ? 'M6 15l6-6 6 6z' : 'M6 9l6 6 6-6z') : nachLinks ? 'M15 5l-8 7 8 7z' : 'M9 5l8 7-8 7z';
     if (klapp) { klapp.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d3 + '"/></svg>'; klapp.dataset.richtung = u ? (zu ? 'hoch' : 'runter') : nachLinks ? 'links' : 'rechts';
       klapp.setAttribute('aria-label', satz(zu ? 'aufklappen' : 'zuklappen')); klapp.title = satz(zu ? 'aufklappen' : 'zuklappen'); klapp.setAttribute('aria-expanded', String(!zu)); }
-    if (breiter) { breiter.hidden = zu || u; breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.title = satz(st === 'breit' ? 'schmaler' : 'breiter'); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
+    if (breiter) { breiter.hidden = zu || (u && alt('untenOhneBreit')); breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.title = satz(st === 'breit' ? 'schmaler' : 'breiter'); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
     var mini = ed.classList.contains('wpp-minis-an') ? minis.offsetWidth : 0;
     leiste.style.left = leiste.style.right = leiste.style.top = leiste.style.bottom = ''; leiste.style.transform = '';
     var rand = zu ? 0 : schmal() ? 4 : 8;
@@ -480,9 +479,10 @@
       leiste.style.maxHeight = Math.max(76, Math.round(unten - oben)) + 'px';
     }
     // Angeheftet rückt die Seite zur Seite: die Leiste verdeckt keinen Text (Klaus' Regel für alle Leisten).
-    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2), h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
+    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2), h = (blatt ? Math.round(schmalBreite() * 0.8) : leiste.offsetHeight) + rand * 2, frei = alt('ueberdeckt');
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
+    ed.style.setProperty('--wpp-raster-l', !u && p.seite === 'l' ? (b + mini) + 'px' : '0px'); // links steht die Leiste hinter den Seitenbildern
     ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + env(safe-area-inset-bottom, 0px))' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
     if (unter) { if (zu) unterZu(); else unterLage(); }
@@ -551,13 +551,13 @@
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
-      case 'anhaengen': K().dlg.seiteDialog(); break;
+      case 'anhaengen': scannerAnhang(); K().dlg.seiteDialog(); break;
     }
     werkzeugeZeigen();
   }
   /* ---------- Gruppen und Unterleiste ---------- */
   var unter = null, offeneGruppe = null;
-  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
+  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
   function gruppe(id) {
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
@@ -613,10 +613,32 @@
     var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
     // höchstens ~26 rem breit (bricht in zwei Reihen um) – sie soll möglichst wenig vom Dokument verdecken
     unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (leiste.classList.contains('unten') ? innerWidth - 4 : p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
-    if (leiste.classList.contains('unten')) { unter.style.left = clamp(r.left + r.width / 2 - uw / 2, 4, innerWidth - uw - 4) + 'px'; unter.style.top = (L.top - uh - 6) + 'px'; return; }
+    var unten = leiste.classList.contains('unten'), fl = $('edFlaeche'), fr = fl.getBoundingClientRect();
+    // neben dem Container bleibt am geteilten Bildschirm wenig Breite: dann nur Symbole (Name in title/aria-label)
+    unter.dataset.klasse = klasse() === 'schmal' || (offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && fr.width < 420) ? 'schmal' : 'breit';
+    if (!unten && unterUnten()) {
+      /* Neben der Leiste läge sie auf den ersten Zeilen, die man dann nicht markieren kann.
+         Darum an den unteren Rand (über Container, „Feld setzen“ und Tastatur), und das Dokument endet darüber. */
+      var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight, fuss = $('edFuss');
+      if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) boden = Math.min(boden, fuss.getBoundingClientRect().top);
+      if (zfEl && !zfEl.hidden && klasse() === 'schmal') boden = Math.min(boden, zfEl.getBoundingClientRect().top);
+      unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+      unter.style.left = Math.round(fr.left + (fr.width - uw) / 2) + 'px'; unter.style.top = Math.round(boden - uh - 4) + 'px';
+      unterPlatz(uh + 8); return;
+    }
+    if (unten) {
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, neu = !alt('unterVerdeckt'), x0 = neu ? fr.left : 0, x1 = neu ? fr.right : innerWidth;
+      unter.style.maxWidth = Math.round(Math.min(neu ? 48 * rem : 26 * rem, x1 - x0 - 8)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+      unter.style.left = clamp(r.left + r.width / 2 - uw / 2, x0 + 4, Math.max(x0 + 4, x1 - uw - 4)) + 'px'; unter.style.top = (L.top - uh - 6) + 'px';
+      unterPlatz(neu ? uh + 6 : 0); return;
+    }
+    unterPlatz(0); uw = unter.offsetWidth; uh = unter.offsetHeight;
     unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
     unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
   }
+  // „Markieren“ bleibt beim Arbeiten offen → immer unten (gemessen: auch bei 1024 und 1280 lag sie auf den ersten Zeilen); die anderen schließen beim Tipp
+  function unterUnten() { return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
+  function unterPlatz(h) { var ed = $('sc-ed'); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px'); }
   var menue = null;
   function menueZu() { if (menue) { menue.remove(); menue = null; var m = document.querySelector('#wppUnter [data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
   function mehrMenue(b) {
@@ -637,36 +659,49 @@
   /* ---------- Markieren / Radieren ---------- */
   var marker = null, farbKasten = null;
   function stueckeVon(i) {
-    var s = S(), d = s.doc;
+    var s = S(), d = s.doc, pdf = s.pdf;
     return window.WFP.DB.get('texte', d.id).then(function (rec) {
       if (rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length) return rec.seiten[i];
       // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
-      return s.pdf.getPage(i + 1).then(function (p) {
-        var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
-          var r2 = function (v) { return Math.round(v * 100) / 100; };
-          return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
-            var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
-            return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
-          });
+      return seitenStuecke(pdf, i);
+    });
+  }
+  function seitenStuecke(pdf, i) {
+    return pdf.getPage(i + 1).then(function (p) {
+      var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
+        var r2 = function (v) { return Math.round(v * 100) / 100; };
+        return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
+          var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
+          return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
         });
       });
     });
   }
   /* Neue Bytes dauerhaft ablegen: Datei ersetzen (der Speicher wirft dabei den Seitentext weg – gleich wieder einsetzen, wie
      native-ocr.js), S.bytes und die offene PDF nachziehen, Seiten an derselben Stelle neu zeichnen. */
+  function gleicheBytes(a, b) {
+    if (a === b) return true; if (!a || !b) return false; a = new Uint8Array(a.buffer || a, a.byteOffset || 0, a.byteLength); b = new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength);
+    if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true;
+  }
+  /* Kritisch (Abnahme HS-WPP/B3, 21.12.2026): das Ablegen dauert, und in der Zeit kann das Dokument wechseln. Darum steht `d` am Anfang fest;
+     geschrieben wird nur unter d.id, und S.bytes/S.pdf ändern sich nur, solange genau dieses Dokument offen ist (nach JEDEM await geprüft).
+     quelle = die Bytes, aus denen `bytes` entstanden: passen sie nicht zum offenen oder zum gespeicherten Stand, wird nichts abgelegt. */
   async function bytesAblegen(bytes, was, quelle) {
-    var s = S(), d = s.doc, DB = window.WFP.DB, rec = null;
-    // quelle = die Bytes, aus denen `bytes` entstanden: wurde inzwischen gewechselt oder geändert, landet nichts im falschen Dokument
-    if (!d || (quelle && quelle !== s.bytes)) throw new Error(GEWECHSELT);
-    try { rec = await DB.get('texte', d.id); } catch (_) {}
-    if (s.doc !== d) throw new Error(GEWECHSELT);
-    var vorher = s.bytes; s.bytes = bytes;
-    try { await window.WPPDateiMitText(DB, d.id, bytes, rec); } catch (e) { if (s.doc === d) s.bytes = vorher; throw e; }
-    d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
-    var neu = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
-    if (s.doc !== d) { try { neu.destroy(); } catch (_) {} return; }
-    var altPdf = s.pdf; s.pdf = neu; try { altPdf && altPdf.destroy(); } catch (_) {}
-    miniSchluessel = ''; await neuZeichnen(); minisBauen();
+    var s = S(), d = s.doc, DB = window.WFP.DB, basis = quelle || s.bytes, offen = function () { return !!s.doc && (s.doc.id === d.id || alt('ablegenOhnePruefung')); };
+    if (!d || basis !== s.bytes) throw new Error(GEWECHSELT);
+    return window.WPPDateiFolge(d.id, async function () {
+      if (!gleicheBytes(await DB.getFile(d.id), basis)) throw new Error(GEWECHSELT);
+      var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
+      await window.WPPDateiMitText(DB, d.id, bytes, rec);
+      if (offen()) s.bytes = bytes;
+      var ziel = offen() ? s.doc : (await DB.get('docs', d.id)) || d;
+      ziel.updatedAt = new Date().toISOString(); await DB.put('docs', ziel);
+      if (!offen()) return;
+      var neu = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+      if (!offen()) { try { neu.destroy(); } catch (_) {} return; }
+      var altPdf = s.pdf; s.pdf = neu; try { altPdf && altPdf.destroy(); } catch (_) {}
+      miniSchluessel = ''; await neuZeichnen(); minisBauen();
+    });
   }
   /* Stand des offenen Dokuments: Kennung, Datei (jede Änderung am PDF setzt neue Bytes) und Felder. `updatedAt` taugt nicht: Prüfung und
      Einordnen im Hintergrund schreiben es, ohne dass sich etwas geändert hat. */
@@ -689,7 +724,7 @@
     marker = window.WFPMarkieren.binden({
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
-      bytes: function () { return S().bytes; },
+      bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
       stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung,
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
@@ -728,7 +763,7 @@
       });
       f.querySelector('[data-filter-alle]').onclick = function () { marker.alleLoeschen().then(malen); };
       var u = $('wppUnter'), L = leiste.getBoundingClientRect(), r = u ? u.getBoundingClientRect() : L;
-      f.style.top = clamp(r.bottom + 6, 4, innerHeight - f.offsetHeight - 4) + 'px';
+      f.style.top = (u && r.top > innerHeight / 2 ? Math.max(4, r.top - f.offsetHeight - 6) : clamp(r.bottom + 6, 4, innerHeight - f.offsetHeight - 4)) + 'px';
       f.style.left = clamp(posJetzt().seite === 'l' ? L.right + 6 : L.left - f.offsetWidth - 6, 4, innerWidth - f.offsetWidth - 4) + 'px';
     };
     malen(); f.malen = malen; unterMalen();
@@ -749,20 +784,21 @@
     var s = S();
     if (!alt('ohneKennung') && (!id || !s || !s.doc || s.doc.id !== id)) throw new Error(GEWECHSELT);
     if (seitenArbeit) throw new Error('Die Seiten werden gerade übernommen.');
-    seitenArbeit = true; try { return await tun(s, s.doc); } finally { seitenArbeit = false; }
+    var d = s.doc; seitenArbeit = true;
+    try { return await window.WPPDateiFolge(d.id, function () { if (s.doc !== d && !alt('ohneKennung')) throw new Error(GEWECHSELT); return tun(s, d); }); } finally { seitenArbeit = false; }
   }
   function seitenAnwenden(plan, id) { return seitenSperre(id, function (s, d) { return seitenRechnen(plan, s, d); }); }
   /* Vollständiger Stand vor einer Seitenänderung: Datei, Seiten, Felder, Vorschaubild, Seitentext – bis zum Dokumentwechsel im Speicher. */
   var letzterStand = null;
   async function standSichern() {
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
-    var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb };
+    var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr) };
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
   function standZurueck(st) {
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
-      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null;
+      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr);
       await seitenAblegen(s, d, k(st.pages), k(st.fields), st.thumb);
     });
   }
@@ -791,13 +827,16 @@
     try { await K().oeffneDok(d.id); } finally { history.pushState = push; }
     miniSchluessel = '';
   }
-  async function seitenRechnen(plan, s, d) {
+  async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
     var DB = window.WFP.DB, L = window.PDFLib, thumb = d.thumb;
-    var doc = await L.PDFDocument.load(s.bytes, { ignoreEncryption: true, updateMetadata: false });
+    var doc = await L.PDFDocument.load(basis || s.bytes, { ignoreEncryption: true, updateMetadata: false });
     var eigen = function (p) { return !p.qKey || p.qKey === d.id; };
     // Seiten anderer PDFs („+ PDF“ im Seitenraster): Originalseiten aus deren Datei, Seitentext aus deren Fach „texte“
     var fremd = new Map();
     for (var f0 = 0; f0 < plan.length; f0++) { var q0 = plan[f0]; if (eigen(q0) || fremd.has(q0.qKey)) continue;
+      if (teile && teile[q0.qKey]) { // die Textebene geht als Seitentext mit
+        var tp = await window.pdfjsLib.getDocument({ data: teile[q0.qKey].slice(0) }).promise, ts = []; for (var t0 = 0; t0 < tp.numPages; t0++) ts.push(await seitenStuecke(tp, t0)); try { tp.destroy(); } catch (_) {}
+        fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(teile[q0.qKey], { ignoreEncryption: true, updateMetadata: false }), rec: { seiten: ts }, d: {} }); continue; }
       var fb = await DB.getFile(q0.qKey), frec = null; try { frec = await DB.get('texte', q0.qKey); } catch (_) {}
       fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(fb, { ignoreEncryption: true, updateMetadata: false }), rec: frec, d: (s.docs || []).find(function (x) { return x.id === q0.qKey; }) || await DB.get('docs', q0.qKey) }); }
     var kopien = [];
@@ -813,15 +852,68 @@
       var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign({}, f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
     });
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
-    if (!rec && fremd.size) rec = { id: d.id, v: 1, seiten: [] };
+    if (!rec && fremd.size && !teile) rec = { id: d.id, v: 1, seiten: [] };
     if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
     if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
+    // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
+    if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
     await window.WPPDateiMitText(DB, d.id, bytes, rec);
     await seitenAblegen(s, d, pages, fields, thumb);
   }
+  /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
+     Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,
+     verlor das andere Dokument (nachgestellt 21.12.2026, Probe ZC). Darum fängt die Hülle beide Wege vorher ab; die Kennung steht fest,
+     sobald die Datei gewählt bzw. der Scanner geöffnet ist. Ist das Dokument inzwischen zu, bekommt es die Seiten trotzdem. */
+  async function anhaengen(id, teile) {
+    if (!id || !teile.length) return; var s = S(), DB = window.WFP.DB, plan = [], quellen = {}, n = 0, alt0 = 0, vor = null;
+    meldung(teile.length === 1 ? 'Seite wird angehängt …' : 'Seiten werden angehängt …');
+    for (var i = 0; i < teile.length; i++) { quellen['neu:' + i] = teile[i]; var z = (await window.PDFLib.PDFDocument.load(teile[i], { ignoreEncryption: true })).getPageCount(); for (var k = 0; k < z; k++, n++) plan.push({ qKey: 'neu:' + i, quelle: k, dreh: 0 }); }
+    await window.WPPDateiFolge(id, async function () {
+      var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
+      if (!d || !basis) throw new Error('Das Dokument gibt es nicht mehr.');
+      if (offen) vor = await standSichern();
+      alt0 = d.pages.length; await seitenRechnen(d.pages.map(function (_, j) { return { quelle: j, dreh: 0 }; }).concat(plan), s, d, basis, quellen);
+    });
+    var wort0 = n === 1 ? '1 Seite angehängt' : n + ' Seiten angehängt';
+    if (s.doc && s.doc.id === id && vor) { letzterStand = { vor: vor, danach: standJetzt(), text: 'Anhängen zurückgenommen.' }; zuSeite(alt0); meldung(wort0 + '.', seitenRueck); }
+    else { var dn = await DB.get('docs', id); meldung(wort0 + ' an „' + (dn ? dn.name : '') + '“.'); }
+  }
+  function anhaengenSicher(id, holen) { return Promise.resolve().then(holen).then(function (t) { return anhaengen(id, t); }).catch(function (e) { console.error(e); meldung('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e)); }); }
+  /* Foto wie bildNormalisieren im Kern: lange Kante ≤ 2400 px, Blatt suchen und auf A4 gerade ziehen */
+  async function bildZuPdf(file) {
+    var url = null, bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {
+      url = URL.createObjectURL(file); bmp = await new Promise(function (gut, weg) { var i = new Image(); i.onload = function () { gut(i); }; i.onerror = function () { weg(new Error('Bild lässt sich nicht lesen')); }; i.src = url; }).finally(function () { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }); }
+    var w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight, f = Math.min(1, 2400 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f);
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    var BL = window.WFP.Blatt, seite = null; if (BL) { var fund = BL.finden(c); c = fund.sicher ? BL.entzerren(c, fund.ecken, fund.quer) : BL.aufA4(c); seite = c.width > c.height ? [BL.A4.h, BL.A4.w] : [BL.A4.w, BL.A4.h]; }
+    var blob = await new Promise(function (gut) { c.toBlob(gut, 'image/jpeg', 0.88); });
+    return window.WFP.Export.bilderZuPdf([{ bytes: new Uint8Array(await blob.arrayBuffer()), seite: seite }]);
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target, s = S(); if (!el || el.id !== 'inAnhang' || alt('anhaengenKern')) return;
+    e.stopImmediatePropagation(); var id = s && s.doc && s.doc.id, dateien = Array.from(el.files || []); el.value = ''; if (!id || !dateien.length) return;
+    anhaengenSicher(id, async function () {
+      var teile = [], schlecht = [];
+      for (var i = 0; i < dateien.length; i++) { var f = dateien[i];
+        try { if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { var b = new Uint8Array(await f.arrayBuffer()); await window.PDFLib.PDFDocument.load(b, { ignoreEncryption: true }); teile.push(b); } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name)) teile.push(await bildZuPdf(f)); else schlecht.push(f.name); }
+        catch (x) { console.error(x); schlecht.push(f.name); } }
+      if (schlecht.length) meldung('⚠️ Nicht lesbar: ' + schlecht.join(', '));
+      return teile;
+    });
+  }, true);
+  /* Foto/Scan zum Anhängen: der Kern öffnet den Scanner mit „Seiten anhängen“; sein `fertig` geht über denselben Weg */
+  function scannerAnhang() {
+    var sc = window.WFP && window.WFP.Scanner; if (!sc || sc.__wppAnhang || typeof sc.oeffnen !== 'function') return;
+    var oeffnen = sc.oeffnen; sc.oeffnen = function (opt) {
+      var s = S(), id = s && s.doc && s.doc.id;
+      if (opt && opt.fertigText === 'Seiten anhängen' && id && !alt('anhaengenKern')) opt = Object.assign({}, opt, { fertig: function (bytes) { return anhaengenSicher(id, function () { return [new Uint8Array(bytes)]; }); } });
+      return oeffnen.call(this, opt);
+    }; sc.__wppAnhang = true;
+  }
+  window.addEventListener('load', scannerAnhang);
   /* Neue Reihenfolge sofort übernehmen, mit „Rückgängig“ (genau der Stand davor). folge[k] = bisherige Seite an Stelle k. */
   async function umordnen(folge, id) {
     if (folge.every(function (q, k) { return q === k; })) return;
@@ -845,7 +937,7 @@
     };
     var schluessel = function (p) { return p.qKey + '#' + p.quelle; };
     var malen = function (fokus) {
-      var sicht = plan.filter(function (p) { return !p.weg; });
+      var sicht = plan.filter(function (p) { return !p.weg; }), g0 = m.querySelector('[data-seiten-gitter]'), roll0 = g0 ? g0.scrollTop : 0;
       m.innerHTML = '<div class="wpp-raster-kopf"><b>Seiten · ' + sicht.length + '</b>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-pdf title="Seiten eines anderen PDFs anhängen">+ PDF</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-neu title="Diese Seiten als neues PDF in der Bibliothek ablegen – das Original bleibt">Als neues PDF</button>' +
@@ -887,6 +979,7 @@
       });
       var weg = plan.filter(function (p) { return p.weg && p.qKey === d.id; }).length, felder = d.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.qKey === d.id && p.quelle === f.page; }); }).length;
       m.querySelector('[data-seiten-stand]').textContent = weg ? weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.' : '';
+      if (roll0) m.querySelector('[data-seiten-gitter]').scrollTop = roll0; // nach Ziehen, Drehen, Löschen an derselben Stelle bleiben
       m.querySelector('[data-seiten-ab]').onclick = zu;
       var rk = m.querySelector('[data-seiten-rueck]'); if (rk) rk.onclick = function () { zu(); seitenRueck(); };
       var z = m.querySelector('[data-werkzeug="zusammen"]'); if (z) z.onclick = function () { zu(); werkzeug('zusammen'); };
@@ -1033,7 +1126,7 @@
       spaeter(leisteLage);
     } else {
       var b = Math.round(Math.min(300, ed.clientWidth * 0.3)), r = parseFloat(getComputedStyle(ed).getPropertyValue('--wpp-pl-r')) || 0;
-      zfEl.style.cssText = 'top:' + fl.offsetTop + 'px;height:' + fl.offsetHeight + 'px;right:' + r + 'px;width:' + b + 'px;left:auto;bottom:auto';
+      zfEl.style.cssText = 'top:' + fl.offsetTop + 'px;height:' + (fl.offsetHeight + (parseFloat(getComputedStyle(ed).getPropertyValue('--wpp-unter-u')) || 0)) + 'px;right:' + r + 'px;width:' + b + 'px;left:auto;bottom:auto';
       ed.style.setProperty('--wpp-zf-u', '0px'); ed.style.setProperty('--wpp-zf-r', alt('zfUeberdeckt') ? '0px' : (b + 8) + 'px');
     }
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }

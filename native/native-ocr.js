@@ -41,6 +41,15 @@
     if (typeof DB.vektorenWeg === 'function') await DB.vektorenWeg(id);
   }
   window.WPPDateiMitText = dateiMitText;
+  /* Je Dokument schreibt immer nur einer die Datei (Textschicht, Markieren, Seiten): Lesen, Rechnen und Ablegen laufen nacheinander.
+     Sonst legte der langsamere eine Datei ab, die auf dem alten Stand beruht, und die Arbeit des anderen wäre weg. */
+  var folgen = new Map();
+  window.WPPDateiFolge = function (id, tun) {
+    if (window.__dateiOhneFolge) return Promise.resolve().then(tun);
+    var p = (folgen.get(id) || Promise.resolve()).then(tun), q = p.catch(function () {});
+    folgen.set(id, q); q.then(function () { if (folgen.get(id) === q) folgen.delete(id); });
+    return p;
+  };
 
   /* ---------- Fassung vor der Textschicht (HS-WPP für Klaus: „Text durchsuchbar: nein“ beim Weitergeben = Variante A) ----------
      Vor der ersten Textschicht bleibt die Datei als „‹id›~vorOcr“ liegen; der Vermerk trägt die Prüfsumme danach. Weitergeben ohne
@@ -190,7 +199,8 @@
     return { x: p[0], y: p[1], breite: Math.hypot(q[0] - p[0], q[1] - p[1]), hoehe: Math.hypot(o[0] - p[0], o[1] - p[1]) * 1.25, winkel: Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI };
   }
   function seitenTextZeichen(items) { return (items || []).reduce(function (n, a) { return n + String(a[0] || '').trim().length; }, 0); }
-  async function textschicht(id) {
+  function textschicht(id) { return id ? window.WPPDateiFolge(id, function () { return textschichtSchreiben(id); }) : Promise.resolve(null); }
+  async function textschichtSchreiben(id) {
     var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
     if (!DB || !Lib || !id) return null;
     var rec = await DB.get('texte', id).catch(function () { return null; });
