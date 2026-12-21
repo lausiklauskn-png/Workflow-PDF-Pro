@@ -63,6 +63,13 @@
     beschreibung: ['Mit Beschreibung', 'With description', 'С описанием', 'مع الوصف'],
     dokMehr: ['Mehr zu „{t}“: bearbeiten, Ordner, Kopie, Teilen, Löschen, Prüfung', 'More for “{t}”: edit, folder, copy, share, delete, check', 'Ещё для «{t}»: правка, папка, копия, отправить, удалить, проверка', 'المزيد لـ «{t}»: تحرير، مجلد، نسخة، مشاركة، حذف، فحص'],
     dokWeniger: ['Weniger zu „{t}“', 'Less for “{t}”', 'Меньше для «{t}»', 'أقل لـ «{t}»'],
+    ordnerWahl: ['Ordner: {o} · {n} – Ordner wählen', 'Folder: {o} · {n} – choose folder', 'Папка: {o} · {n} – выбрать папку', 'المجلد: {o} · {n} – اختيار مجلد'],
+    ordnerSuchen: ['Ordner suchen', 'Search folders', 'Искать папку', 'بحث في المجلدات'],
+    ordnerMehr: ['Ordner „{o}“: umbenennen, löschen', 'Folder “{o}”: rename, delete', 'Папка «{o}»: переименовать, удалить', 'المجلد «{o}»: إعادة تسمية، حذف'],
+    ordnerUmbenennen: ['Umbenennen', 'Rename', 'Переименовать', 'إعادة التسمية'],
+    ordnerAusgeben: ['Ordner ausgeben', 'Export folder', 'Выгрузить папку', 'تصدير المجلد'],
+    ordnerLoeschen: ['Löschen', 'Delete', 'Удалить', 'حذف'],
+    ordnerZu: ['Ordnerliste schließen', 'Close folder list', 'Закрыть список папок', 'إغلاق قائمة المجلدات'],
     nichtGeprueft: ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد']
   };
   const t = (k, o = {}) => String((T[k] || [k])[idx()] ?? T[k][0]).replace(/\{(\w+)\}/g, (_, n) => o[n] ?? '');
@@ -477,20 +484,117 @@
   const sortBox = () => document.querySelector('#ordnerAktionen .sortier-box');
   const sucheAn = () => !!String($('bibSuche')?.value || '').trim();
   const sortAb = () => { try { return localStorage.getItem(SORT_AB) === '1'; } catch { return false; } };
+  /* ---------- Ordnerzeile (Klaus 21.12.2026: viele Ordner, auch 50+, füllen nie mehrere Zeilen) ----------
+     EINE Zeile: Auswahl-Chip „📁 Alle · 10 ▾“ (gewählter Ordner + Anzahl), am Tablet bis zu 5 zuletzt benutzte Ordner als kleine Chips
+     (nur solange sie in die Zeile passen), rechts ⇅ und Richtung. Ein Tipp auf den Auswahl-Chip klappt das Ordner-Blatt auf: die Ordner-
+     Knöpfe des Kerns (#ordnerLeiste, unverändert) als Liste mit Anzahl, Zeilen 36 px, Ableger („Name · EN“) eingerückt, ab 8 Ordnern ein
+     Suchfeld oben, „+ Ordner“ unten. Ein Tipp wählt (der Kern) und schließt. Ziehen von Dokumenten in Ordner (Kernweg: Ziel ist der
+     Ordner-Knopf unter dem Finger) klappt das Blatt beim Ziehen als Ablageziel auf. */
+  const ZULETZT = 'wpp_ordner_zuletzt_v1';
+  let wahlChip = null, blatt = null, blattSuche = null, zuletztOrt = null, blattAuf = false, blattMehr = null, blattMenue = null;
+  const kernAkt = s => document.querySelector('#ordnerAktionen ' + s);
+  const zuletzt = () => { try { const v = JSON.parse(localStorage.getItem(ZULETZT) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } };
+  function zuletztMerken(o) { if (!o || o === 'alle') return; try { localStorage.setItem(ZULETZT, JSON.stringify([o, ...zuletzt().filter(x => x !== o)].slice(0, 5))); } catch { /* nur Komfort */ } }
+  const chips = () => [...($('ordnerLeiste')?.querySelectorAll('.ordner-chip[data-o]') || [])];
+  const chipText = c => { const k = c.cloneNode(true); k.querySelectorAll('.anz, .treffer-zahl').forEach(e => e.remove()); return k.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim(); };
+  function blattSetzen(auf) {
+    blattAuf = !!auf; if (!blatt) return;
+    blatt.hidden = !blattAuf; attr(wahlChip, 'aria-expanded', blattAuf); if (!blattAuf) menueSetzen(false);
+    if (blattAuf) { blattLage(); if (blattSuche && !document.body.classList.contains('zieht')) { blattSuche.value = ''; filtern(); } }
+  }
+  function blattLage() {
+    if (!blatt || blatt.hidden || !wahlChip) return;
+    const r = wahlChip.getBoundingClientRect(), b = Math.min(schmal() ? innerWidth - 16 : 352, innerWidth - 16);
+    blatt.style.setProperty('--wpp-blatt-top', Math.round(r.bottom + 6) + 'px');
+    blatt.style.setProperty('--wpp-blatt-left', Math.round(Math.max(8, Math.min(r.left, innerWidth - b - 8))) + 'px');
+    blatt.style.setProperty('--wpp-blatt-breite', b + 'px');
+  }
+  // „⋯“ unten rechts im Blatt (neben „+ Ordner“): Umbenennen, Ausgeben, Löschen – es tippt die Knöpfe des Kerns (#ordnerAktionen,
+  // in der Bibliothek ausgeblendet); Rückfrage beim Löschen wie bisher (der Kern fragt).
+  function menueSetzen(auf) {
+    if (!blattMenue) return;
+    const an = !!auf && !!kernAkt('[data-ren]');
+    if (blattMenue.hidden !== !an) blattMenue.hidden = !an; attr(blattMehr, 'aria-expanded', an);
+    if (!an) return;
+    blattMenue.replaceChildren(...[['[data-ren]', 'ordnerUmbenennen', '✎'], ['[data-ausgabe]', 'ordnerAusgeben', '📤'], ['[data-del]', 'ordnerLoeschen', '🗑']].filter(([sel]) => kernAkt(sel)).map(([sel, k, z]) => {
+      const b = el('button', 'wpp-om-k' + (sel === '[data-del]' ? ' gefahr' : ''), z + ' ' + t(k)); b.type = 'button'; b.dataset.wppOm = k; b.setAttribute('role', 'menuitem');
+      b.addEventListener('click', ev => { ev.stopPropagation(); const ziel = kernAkt(sel); blattSetzen(false); ziel?.click(); }); return b; }));
+  }
+  function filtern() {
+    const q = String(blattSuche?.value || '').trim().toLowerCase();
+    for (const c of chips()) { const zeigen = !q || c.dataset.o === 'alle' || chipText(c).toLowerCase().includes(q); if (c.hidden !== !zeigen) c.hidden = !zeigen; }
+  }
+  function ordnerZeichnen() {
+    if (!wahlChip) return;
+    const alle = chips(), an = alle.find(c => c.classList.contains('on')) || alle[0];
+    const name = an ? chipText(an) : '', anz = an?.querySelector('.anz')?.textContent?.trim() || '0';
+    const text = name + ' · ' + anz;
+    neuWenn(wahlChip, text, () => wahlChip.replaceChildren(el('span', 'wpp-ow-zeichen', '📁'), el('span', 'wpp-ow-t', text), el('span', 'wpp-ow-pfeil', '▾')));
+    attr(wahlChip, 'aria-label', t('ordnerWahl', { o: name, n: anz })); attr(wahlChip, 'title', t('ordnerWahl', { o: name, n: anz }));
+    // Ableger („Name · EN“) unter ihrem Ordner eingerückt
+    const namen = alle.map(chipText);
+    for (const c of alle) { const n = chipText(c), ab = namen.some(m => m !== n && n.startsWith(m + ' · ')); if (c.classList.contains('wpp-ab') !== ab) c.classList.toggle('wpp-ab', ab); }
+    if (blattMehr) { const zeig = !!kernAkt('[data-ren]'); if (blattMehr.hidden !== !zeig) blattMehr.hidden = !zeig; if (zeig) { attr(blattMehr, 'aria-label', t('ordnerMehr', { o: name })); attr(blattMehr, 'title', t('ordnerMehr', { o: name })); } else menueSetzen(false); }
+    if (blattSuche) { const viele = alle.filter(c => c.dataset.o !== 'alle' && c.dataset.o !== 'ohne').length > 8; if (blattSuche.hidden !== !viele) blattSuche.hidden = !viele; }
+    // Tablet: bis zu 5 zuletzt benutzte Ordner als kleine Chips, nur solange sie in die Zeile passen
+    if (an && an.dataset.o) zuletztMerken(an.dataset.o);
+    const ids = schmal() ? [] : zuletzt().filter(o => o !== an?.dataset.o && alle.some(c => c.dataset.o === o)).slice(0, 5);
+    const schluessel = ids.join('|') + '#' + ids.map(o => chipText(alle.find(c => c.dataset.o === o))).join('|');
+    neuWenn(zuletztOrt, schluessel, () => zuletztOrt.replaceChildren(...ids.map(o => { const c = alle.find(x => x.dataset.o === o), b = el('button', 'wpp-ow-zuletzt', chipText(c));
+      b.type = 'button'; b.dataset.o = o; b.addEventListener('click', () => { chips().find(x => x.dataset.o === o)?.click(); }); return b; })));
+    for (const b of zuletztOrt.children) if (b.hidden) b.hidden = false;
+    for (const b of [...zuletztOrt.children].reverse()) { if (zuletztOrt.scrollWidth <= zuletztOrt.clientWidth + 1) break; b.hidden = true; }
+  }
   function arbeitsflaecheBauen() {
     const ol = $('ordnerLeiste'); if (!ol) return false;
     let z = $('wppOrdnerZeile');
     if (!z) {
-      z = el('div', 'wpp-ordner-zeile'); z.id = 'wppOrdnerZeile'; ol.before(z); z.append(ol);
+      z = el('div', 'wpp-ordner-zeile'); z.id = 'wppOrdnerZeile'; ol.before(z);
+      wahlChip = el('button', 'wpp-ordner-wahl'); wahlChip.type = 'button'; wahlChip.id = 'wppOrdnerWahl'; wahlChip.dataset.keinUe = '';
+      wahlChip.setAttribute('aria-haspopup', 'listbox'); wahlChip.setAttribute('aria-expanded', 'false'); wahlChip.setAttribute('aria-controls', 'wppOrdnerBlatt');
+      wahlChip.addEventListener('click', ev => { ev.stopPropagation(); blattSetzen(!blattAuf); });
+      zuletztOrt = el('div', 'wpp-ow-zuletzt-ort'); zuletztOrt.dataset.keinUe = '';
+      blatt = el('div', 'wpp-ordner-blatt'); blatt.id = 'wppOrdnerBlatt'; blatt.hidden = true; blatt.setAttribute('role', 'dialog');
+      blattSuche = el('input', 'wpp-ordner-suche'); blattSuche.type = 'search'; blattSuche.hidden = true; blattSuche.dataset.keinUe = '';
+      blattSuche.addEventListener('input', filtern);
+      blattMehr = el('button', 'wpp-ordner-mehr', '⋯'); blattMehr.type = 'button'; blattMehr.id = 'wppOrdnerMehr'; blattMehr.hidden = true; blattMehr.dataset.keinUe = '';
+      blattMehr.setAttribute('aria-haspopup', 'menu'); blattMehr.setAttribute('aria-expanded', 'false');
+      blattMehr.addEventListener('click', ev => { ev.stopPropagation(); menueSetzen(blattMenue.hidden); });
+      blattMenue = el('div', 'wpp-ordner-menue'); blattMenue.hidden = true; blattMenue.setAttribute('role', 'menu'); blattMenue.dataset.keinUe = '';
+      blatt.append(blattSuche, ol, blattMehr, blattMenue); document.body.append(blatt);
+      // Tipp auf einen Ordner (oder „+ Ordner“): der Kern wählt bzw. fragt – das Blatt schließt
+      ol.addEventListener('click', ev => { if (ev.target.closest?.('.ordner-chip')) setTimeout(() => blattSetzen(false), 0); });
+      // composedPath: der Kern zeichnet die Ordner-Knöpfe beim Tipp neu, das Ziel hängt dann schon nicht mehr im Blatt
+      document.addEventListener('click', ev => { const weg = ev.composedPath(); if (blattAuf && !weg.includes(blatt) && !weg.includes(wahlChip)) blattSetzen(false); });
+      document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && blattAuf) { blattSetzen(false); wahlChip.focus(); } });
+      addEventListener('resize', () => { ordnerZeichnen(); blattLage(); }); addEventListener('scroll', blattLage, { passive: true });
+      // Ziehen eines Dokuments (Kern: body.zieht): das Blatt ist das Ablageziel
+      new MutationObserver(() => { const zieht = document.body.classList.contains('zieht'); if (zieht && !blattAuf) blattSetzen(true); else if (!zieht && blattAuf && blatt.dataset.vomZiehen) blattSetzen(false); blatt.dataset.vomZiehen = zieht ? '1' : ''; })
+        .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      // Viele Ordner: hält der Finger beim Ziehen am oberen oder unteren Rand des Blatts, rollt es (wie der Kern die Seite am Bildrand)
+      let blattRollen = null;
+      const rollenAus = () => { clearInterval(blattRollen); blattRollen = null; };
+      document.addEventListener('pointermove', ev => {
+        rollenAus(); if (!blattAuf || !document.body.classList.contains('zieht')) return;
+        // Ränder der rollenden Liste; „+ Ordner“ steht fest darunter und bleibt ein ruhiges Ziel (neuer Ordner)
+        const r = ol.getBoundingClientRect(), unten = ol.querySelector('[data-neu]')?.getBoundingClientRect().top ?? r.bottom, rand = 32;
+        if (ev.clientX < r.left || ev.clientX > r.right) return;
+        const v = ev.clientY >= r.top - 8 && ev.clientY < r.top + rand ? -12 : ev.clientY >= unten - rand && ev.clientY < unten ? 12 : 0;
+        if (v) blattRollen = setInterval(() => { if (!document.body.classList.contains('zieht')) return rollenAus(); ol.scrollTop += v; }, 30);
+      }, { passive: true });
+      document.addEventListener('pointerup', rollenAus); document.addEventListener('pointercancel', rollenAus);
       const s = el('div', 'wpp-sort'); s.dataset.keinUe = '';
       sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'true'); sortChip.setAttribute('aria-expanded', 'false');
       sortChip.addEventListener('click', ev => { ev.stopPropagation(); const b = sortBox(); if (!b) return; b.open = !b.open; sortLage(); sortBeschriften(); });
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
       sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
-      s.append(sortChip, sortPfeil); z.append(s);
+      s.append(sortChip, sortPfeil); z.append(wahlChip, zuletztOrt, s);
       document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
     }
+    if (blattSuche) { attr(blattSuche, 'placeholder', t('ordnerSuchen')); attr(blattSuche, 'aria-label', t('ordnerSuchen')); }
+    if (blatt) attr(blatt, 'aria-label', t('ordnerSuchen'));
+    ordnerZeichnen(); blattLage();
     sortBeschriften();
     return true;
   }
@@ -656,6 +760,7 @@
     abgleichen();
     const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
+      || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
       || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });

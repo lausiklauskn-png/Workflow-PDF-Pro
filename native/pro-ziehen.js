@@ -66,5 +66,9 @@
     window.addEventListener('pointercancel', abbruch);
     if (finger) timer = setTimeout(starten, 450);
   }
+  /* Finger: die Einträge dürfen rollen (touch-action: pan-y); erst wenn das lange Drücken gegriffen hat, gehört die Bewegung dem Ziehen.
+     Der Zuhörer steht dauerhaft da – einer, der erst beim Drücken dazukommt, kommt für den laufenden Finger zu spät. */
+  document.addEventListener('touchmove', function (e) { if (gerade && e.cancelable && !window.__ziehenOhneHalt) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { if (gerade) e.preventDefault(); });
   window.WFPZiehen = Object.freeze({ anfangen: anfangen, ziehtGerade: ziehtGerade, zielVor: zielVor });
 })();

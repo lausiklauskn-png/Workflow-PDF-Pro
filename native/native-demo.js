@@ -130,7 +130,9 @@
   const stand = { eingespielt: 0, fehler: null, laeuft: false };
   function ruhigEnde() {
     if (!document.documentElement.classList.contains('wpp-demo-fuellt')) return;
+    // Der Kern blendet mit .25s über – ohne „transition:none“ und den erzwungenen Zwischenstand blitzte sie noch auf (Fund B1).
     document.getElementById('toast')?.classList.remove('an');   // die letzte Meldung des Kerns nicht nachträglich zeigen
+    const zu = document.getElementById('toast'); if (zu) void getComputedStyle(zu).opacity;
     document.documentElement.classList.remove('wpp-demo-fuellt');
   }
   async function einspielen() {
@@ -214,7 +216,7 @@
     } catch (_) {}
   }
   const stil = document.createElement('style');
-  stil.textContent = 'html.wpp-demo-fuellt #toast{visibility:hidden!important}html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}'
+  stil.textContent = 'html.wpp-demo-fuellt #toast{visibility:hidden!important;transition:none!important}html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}'
     + '#wppDemoMarke{display:inline-flex;align-items:center;flex:0 0 auto;box-sizing:border-box;height:22px;min-width:24px;padding:0 .55rem;margin-inline-start:.4rem;border:0;border-radius:11px;background:#c62828;color:#fff;font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle;cursor:pointer}'
     + '#wppDemoMarke:focus-visible{outline:2px solid #c62828;outline-offset:2px}'
     + 'html.wpp-demo #sicherungErinnerung,html.wpp-demo #stSicherung,html.wpp-demo #stIncomingHistory,html.wpp-demo .mycel-platz{display:none!important}'
