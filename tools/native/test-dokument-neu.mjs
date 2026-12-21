@@ -550,7 +550,7 @@ test('H Kein Augenblick ohne Seitentext: Datei ersetzen (Textschicht, Markieren,
   await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 2, z.y, { steps: 5 }); await page.mouse.up();
   await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert >= 1, null, { timeout: 15000 });
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.WPPDokument.seitenAnwenden([{ quelle: 1, dreh: 0 }, { quelle: 0, dreh: 0 }]));
+  await page.evaluate(() => window.WPPDokument.seitenAnwenden([{ quelle: 1, dreh: 0 }, { quelle: 0, dreh: 0 }], window.__wfpdf.S.doc.id));
   await page.waitForTimeout(500);
   const alle = await page.evaluate(() => window.__fenster.slice());
   const luecken = alle.filter(f => !f.da);
@@ -1185,5 +1185,159 @@ test('R Weitergeben mit kyrillischen und arabischen Einträgen: passende Schrift
     await writeFile(join(root, 'docs/vorschau/1.0.30/weitergeben-arabisch-fest.png'), Buffer.from(bilder[bilder.length - 1].split(',')[1], 'base64'));
     await writeFile(join(root, 'docs/vorschau/1.0.30/weitergeben-kyrillisch-ausfuellbar.png'), Buffer.from(bilder[0].split(',')[1], 'base64'));
   }
+  assert.deepEqual(fehler, []);
+});
+
+/* ---------- Abnahme 21.12.2026 (HS-WPP): Rückgängig am falschen Dokument, Rollen mit dem Finger, Kopfbreiten, lange Namen, „Fertig“ ---------- */
+/* Gespeicherter Stand eines Dokuments: Überschrift je Seite („Seite k“), Drehung, Felder */
+const gespeichert = (page, id) => page.evaluate(async id => {
+  const b = await WFP.DB.getFile(id), d = await WFP.DB.get('docs', id), rec = await WFP.DB.get('texte', id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, seiten = [];
+  for (let n = 1; n <= pdf.numPages; n++) { const p = await pdf.getPage(n), t = (await p.getTextContent()).items.map(i => i.str).join(' '); seiten.push((/Seite (\d+)/.exec(t) || [])[1] + (p.rotate ? '/' + p.rotate : '')); }
+  pdf.destroy(); return { seiten: seiten.join(','), pages: d.pages.length, felder: d.fields.map(f => f.id + '@' + f.page + ':' + Math.round(f.x) + ',' + Math.round(f.y)).join(' '), text: rec && rec.seiten ? rec.seiten.map(s => (/Seite (\d+)/.exec(s.map(i => i[0]).join(' ')) || [])[1]).join(',') : null };
+}, id);
+async function dokOeffnen(page, id) { await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(id => window.__wfpdf.S.doc && window.__wfpdf.S.doc.id === id && document.getElementById('sc-ed').classList.contains('on'), id); await page.waitForTimeout(500); }
+async function miniZiehen(page, von, vor) {
+  const a = await rect(page, '#wppDokMinis [data-dok-mini="' + von + '"]'), z = await rect(page, '#wppDokMinis [data-dok-mini="' + vor + '"]');
+  await page.mouse.move(a.l + 20, a.t + 40); await page.mouse.down(); await page.mouse.move(a.l + 24, a.t + 30, { steps: 3 }); await page.mouse.move(z.l + 20, z.t + 6, { steps: 8 }); await page.mouse.up();
+}
+
+test('S Rückgängig gilt nur für sein Dokument und seinen Stand; Raster und Hinweis verschwinden beim Wechsel; Kennung ist Pflicht', { skip: !teil('S'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 6, 'Erfundenes-Lang-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id);
+  await bescheid(page, 3, 'Erfundenes-Kurz-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id);
+  await miniZiehen(page, 2, 0); await page.waitForSelector('#toast.an [data-rueckgaengig]', { timeout: 20000 });
+  assert.equal((await gespeichert(page, A)).seiten, '3,1,2', 'A umgeordnet');
+  // Den Tipp festhalten: so trifft ihn auch ein Finger, der im selben Augenblick landet, in dem das Dokument wechselt
+  await page.evaluate(() => { window.__rueck = document.querySelector('#toast [data-rueckgaengig]').onclick; });
+  await page.click('[data-dok-zurueck]'); await page.waitForTimeout(300);
+  assert.equal(await page.isVisible('#toast [data-rueckgaengig]'), false, 'beim Zurück ist „Rückgängig“ weg');
+  await dokOeffnen(page, B);
+  await page.evaluate(() => window.__rueck()); await page.waitForTimeout(1500);
+  assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5,6', 'B behält alle sechs Seiten in ihrer Folge');
+  assert.equal((await gespeichert(page, A)).seiten, '3,1,2', 'A bleibt, wie es war');
+  assert.match(await page.textContent('#toast'), /inzwischen gewechselt oder geändert/, 'Hinweis sagt, warum nichts passiert');
+  // gleiches Dokument, aber inzwischen geändert (Feld ausgefüllt): Rückgängig verwirft nichts
+  await dokOeffnen(page, A);
+  await miniZiehen(page, 2, 0); await page.waitForSelector('#toast.an [data-rueckgaengig]', { timeout: 20000 });
+  await page.evaluate(() => window.__wfpdf.S.doc.fields.push({ id: 'spaeter', type: 'text', label: 'Später', page: 0, x: 10, y: 10, w: 20, h: 3, value: 'neu eingetragen' }));
+  const vorA = (await gespeichert(page, A)).seiten;
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForTimeout(1200);
+  assert.equal((await gespeichert(page, A)).seiten, vorA, 'inzwischen geändert: nichts zurückgesetzt');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.fields.some(f => f.id === 'spaeter')), true, 'der neue Eintrag bleibt');
+  // offenes Seitenraster von A darf B nicht anfassen
+  await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte]');
+  await page.evaluate(() => { document.querySelector('#wppSeiten [data-seite-weg]').click(); window.__fertig = document.querySelector('#wppSeiten [data-seiten-ok]').onclick; });
+  await dokOeffnen(page, B);
+  assert.equal(await page.evaluate(() => !!document.getElementById('wppSeiten')), false, 'Seitenraster des alten Dokuments ist zu');
+  await page.evaluate(() => window.__fertig.call(document.createElement('button'))); await page.waitForTimeout(1200);
+  assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5,6', 'ein verspätetes „Fertig“ lässt B in Ruhe');
+  // seitenAnwenden verlangt die passende Kennung
+  const k = await page.evaluate(async ([A]) => { const f = async (...a) => { try { await window.WPPDokument.seitenAnwenden(...a); return 'angewendet'; } catch (e) { return e.message; } }; return [await f([{ quelle: 0, dreh: 0 }]), await f([{ quelle: 0, dreh: 0 }], A)]; }, [A]);
+  assert.ok(k.every(x => /gewechselt/.test(x)), 'ohne oder mit fremder Kennung abgewiesen: ' + k);
+  assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5,6');
+  // Markieren: Bytes aus einem anderen Dokument landen nicht hier
+  const m = await page.evaluate(async A => { const S = window.__wfpdf.S, fremd = await WFP.DB.getFile(A); try { await window.WPPDokument.bytesAblegen(fremd, 'markieren', fremd); return 'abgelegt'; } catch (e) { return e.message; } }, A);
+  assert.match(m, /gewechselt/); assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5,6');
+  assert.deepEqual(fehler, []);
+});
+
+test('T Finger (echte Touch-Ereignisse): Seitenraster und Zusammenführen-Liste rollen beim Wischen, langes Drücken ordnet um', { skip: !teil('T'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url, 360, 740, { touch: true });
+  const cdp = await page.context().newCDPSession(page);
+  const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const wischen = async (x, y0, y1) => { await tp('touchStart', x, y0); for (let i = 1; i <= 12; i++) { await tp('touchMove', x, y0 + (y1 - y0) * i / 12); await page.waitForTimeout(16); } await tp('touchEnd'); await page.waitForTimeout(500); };
+  const ziehen = async (x0, y0, x1, y1) => { await tp('touchStart', x0, y0); await page.waitForTimeout(650); for (let i = 1; i <= 12; i++) { await tp('touchMove', x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await page.waitForTimeout(16); } await tp('touchEnd'); await page.waitForTimeout(400); };
+  await bescheid(page, 12, 'Erfundenes-Zwoelf');
+  await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte]');
+  const karte = async i => page.evaluate(i => { const r = document.querySelectorAll('#wppSeiten [data-seite-karte]')[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: r.top, b: r.bottom, l: r.left, r: r.right }; }, i);
+  const roll = () => page.evaluate(() => Math.round(document.querySelector('#wppSeiten [data-seiten-gitter]').scrollTop));
+  const folge = () => page.$$eval('#wppSeiten [data-seite-karte]', ks => ks.map(k => k.dataset.seiteKarte).join(','));
+  let k0 = await karte(2);
+  await wischen(k0.x, k0.y, k0.y - 260);
+  assert.ok(await roll() > 100, 'Raster: Wischen auf einer Karte rollt (' + await roll() + ')');
+  assert.equal(await folge(), '0,1,2,3,4,5,6,7,8,9,10,11', 'Wischen ordnet nichts um');
+  for (let i = 0; i < 8; i++) await wischen(100, 600, 200);
+  const letzte = await karte(11); assert.ok(letzte.b <= 740, 'die letzte von 12 Seiten ist erreichbar (' + Math.round(letzte.b) + ')');
+  await page.evaluate(() => { document.querySelector('#wppSeiten [data-seiten-gitter]').scrollTop = 0; });
+  k0 = await karte(0); const k2 = await karte(2);
+  await ziehen(k0.x, k0.y - 30, k2.x, k2.b - 40 > 700 ? 690 : k2.y);
+  assert.notEqual(await folge(), '0,1,2,3,4,5,6,7,8,9,10,11', 'langes Drücken und Ziehen ordnet weiter um');
+  assert.equal(await roll(), 0, 'beim Ziehen rollt nichts');
+  await page.evaluate(() => document.querySelector('#wppSeiten [data-seiten-ab]').click());
+  // Liste „Zusammenführen“
+  await page.evaluate(() => window.WPPDokument.zusammenMit([window.__wfpdf.S.doc.id])); await page.waitForSelector('#wppZusammen .zf-liste li'); await page.waitForTimeout(400);
+  const li = await rect(page, '#wppZusammen .zf-liste'), rl = () => page.evaluate(() => Math.round(document.querySelector('#wppZusammen .zf-liste').scrollTop));
+  await wischen(li.l + li.w / 2, li.b - 10, li.t + 5);
+  assert.ok(await rl() > 20, 'Liste: Wischen rollt (' + await rl() + ')');
+  await page.evaluate(() => { document.querySelector('#wppZusammen .zf-liste').scrollTop = 0; });
+  const zf = () => page.evaluate(() => window.WPPDokument.zusammen.liste.map(e => e.seite).join(',')), vor = await zf();
+  const z1 = await rect(page, '#wppZusammen .zf-liste li:nth-child(1)'), z3 = await rect(page, '#wppZusammen .zf-liste li:nth-child(3)');
+  await ziehen(z1.l + z1.w / 2, z1.t + z1.h / 2, z3.l + z3.w / 2, z3.b - 6);
+  assert.notEqual(await zf(), vor, 'Liste: langes Drücken ordnet um');
+  assert.deepEqual(fehler, []);
+});
+
+test('U Kopf bei 601–1024 px (geteilter Bildschirm): nichts ragt hinaus, nichts überdeckt sich, Titel ≥ 160 px, alles erreichbar', { skip: !teil('U'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const w of [601, 640, 700, 768, 800, 900, 1024]) {
+    const { page, fehler } = await appSeite(b, url, w, 800);
+    await bescheid(page, 3, 'Erfundener-Bescheid-mit-einem-recht-langen-Namen-2026');
+    await page.evaluate(async () => { const S = window.__wfpdf.S, o = { id: 'probe-ordner', name: 'Erfundene Steuerunterlagen', createdAt: new Date().toISOString() };
+      await WFP.DB.put('folders', o); S.ordner.push(o); S.doc.folderId = o.id; await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+    await page.waitForTimeout(600);
+    const m = await page.evaluate(() => {
+      const k = document.getElementById('wppDokKopf'), sicht = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+      const teile = [...k.children].filter(e => sicht(e) && !e.matches('.wpp-dok-luecke, .wpp-dok-chips')).concat([...k.querySelectorAll('.wpp-dok-pfad > *, .wpp-dok-symbole > *')].filter(sicht));
+      const L = teile.map(e => { const r = e.getBoundingClientRect(); return { n: e.className || e.tagName, e, l: r.left, r: r.right, t: r.top, b: r.bottom }; }), deckt = [];
+      L.forEach((a, i) => L.slice(i + 1).forEach(q => { if (a.e.contains(q.e) || q.e.contains(a.e)) return; if (a.l < q.r - 1 && q.l < a.r - 1 && a.t < q.b - 1 && q.t < a.b - 1) deckt.push(a.n + ' × ' + q.n); }));
+      const trifft = s => { const e = k.querySelector(s), r = e.getBoundingClientRect(), z = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!z && e.contains(z); };
+      return { rechts: Math.max(...L.map(x => x.r)), quer: k.scrollWidth - k.clientWidth, deckt, titel: Math.round(k.querySelector('.wpp-dok-titel').getBoundingClientRect().width), h: Math.round(k.getBoundingClientRect().height),
+        treffer: ['[data-dok-zurueck]', '[data-dok-zustand]', '[data-dok-speichern]', '[data-dok-teilen]', '[data-dok-pdf]'].filter(s => !trifft(s)), lupe: sicht(k.querySelector('[data-dok-such-auf]')) };
+    });
+    assert.ok(m.rechts <= w && m.quer <= 0, w + ': Kopf ragt nicht hinaus (' + m.rechts + ')'); assert.deepEqual(m.deckt, [], w + ': nichts überdeckt sich');
+    assert.deepEqual(m.treffer, [], w + ': jeder Knopf ist antippbar'); assert.ok(m.titel >= 160, w + ': Titel ≥ 160 px (' + m.titel + ')'); assert.ok(m.h <= 60, w + ': eine Zeile (' + m.h + ')');
+    if (w <= 900) { assert.ok(m.lupe, w + ': Suche als Lupe'); await page.click('[data-dok-such-auf]'); const f = await rect(page, '#edSuche'); assert.ok(f.w > 100 && f.r <= w, w + ': Lupe klappt die Suche auf'); await page.click('[data-dok-such-auf]'); }
+    if (w === 700 || w === 1024) await foto(page, 'dokument-kopf-breite-' + w);
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+test('V „PDF aus der Bibliothek“ (360): Knopf „＋ ganz“ bleibt bei langen Namen im Bild', { skip: !teil('V'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url, 360, 740);
+  await bescheid(page, 1, 'Erfundener-Bescheid-mit-einem-wirklich-sehr-langen-Namen-ueber-die-Grundsteuer-der-Musterstadt-2026-Anlage-7');
+  await page.evaluate(() => window.WPPDokument.zusammenUmschalten(true)); await page.click('#wppZusammen [data-zf-pdf-waehlen]'); await page.waitForSelector('#wppZfWahl [data-zf-wahl-dok]');
+  const k = await rect(page, '#wppZfWahl [data-zf-wahl-dok]'), li = await rect(page, '#wppZfWahl [data-zf-wahl]');
+  assert.ok(k.l >= li.l && k.r <= li.r + 0.5 && k.r <= 360 && k.w > 40, 'Knopf ganz im Fenster (' + k.l + '–' + k.r + ')');
+  await page.click('#wppZfWahl [data-zf-wahl-dok]'); assert.match(await page.textContent('#wppZfWahl [data-zf-wahl-dok]'), /drin/);
+  assert.deepEqual(fehler, []);
+});
+
+test('W Seitenraster „Fertig“: „Seiten übernommen · Rückgängig“ setzt Seiten, Drehung, Felder und Text genau zurück – auch später über das Raster', { skip: !teil('W'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 4, 'Erfundenes-Vier'); const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [0, 1, 3].map(p => ({ id: 'f' + p, type: 'text', label: 'Feld ' + p, page: p, x: 10 + p, y: 20, w: 30, h: 4, value: 'Eintrag ' + p })); await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+  await page.waitForFunction(async id => { const r = await WFP.DB.get('texte', id); return r && r.seiten && r.seiten.length === 4; }, id, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(400);
+  const vor = await gespeichert(page, id), byteVor = await page.evaluate(async id => (await WFP.DB.getFile(id)).length, id);
+  const aendern = async () => { await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte]');
+    await page.click('#wppSeiten [data-seite-karte="0"] [data-seite-drehen]'); await page.click('#wppSeiten [data-seite-karte="1"] [data-seite-weg]'); await page.focus('#wppSeiten [data-seite-karte="3"]'); await page.keyboard.press('Alt+ArrowLeft');
+    await page.click('#wppSeiten [data-seiten-ok]'); await page.waitForFunction(() => !document.getElementById('wppSeiten') && /Seiten übernommen/.test(document.getElementById('toast').textContent), null, { timeout: 20000 }); };
+  await aendern();
+  const neu = await gespeichert(page, id); assert.equal(neu.seiten, '1/90,4,3', 'gedreht, gelöscht, umsortiert'); assert.notEqual(neu.felder, vor.felder);
+  assert.ok(await page.isVisible('#toast [data-rueckgaengig]'), '„Seiten übernommen · Rückgängig“'); await foto(page, 'seiten-uebernommen-1280x800');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /Seiten zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await gespeichert(page, id), vor, 'Seiten, Drehung, Felder und Seitentext wie vorher');
+  assert.equal(await page.evaluate(async id => (await WFP.DB.getFile(id)).length, id), byteVor, 'dieselbe Datei wie vorher');
+  // Hinweis verpasst: im Raster steht „Rückgängig“, bis das Dokument wechselt
+  await aendern(); await page.waitForFunction(() => !document.getElementById('toast').classList.contains('an'), null, { timeout: 12000 });
+  await wz(page, 'seiten'); await page.click('#wppSeiten [data-seiten-rueck]'); await page.waitForFunction(() => /Seiten zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await gespeichert(page, id), vor, 'auch später: genau der Stand davor');
+  // „Abbrechen“ nimmt den Hinweis „Seite gelöscht“ mit
+  await wz(page, 'seiten'); await page.click('#wppSeiten [data-seite-karte="0"] [data-seite-weg]'); assert.ok(await page.isVisible('#toast [data-rueckgaengig]')); await page.click('#wppSeiten [data-seiten-ab]'); await page.waitForTimeout(300);
+  assert.equal(await page.isVisible('#toast [data-rueckgaengig]'), false, 'nach „Abbrechen“ kein „Rückgängig“ mehr');
+  assert.deepEqual(await gespeichert(page, id), vor);
   assert.deepEqual(fehler, []);
 });
