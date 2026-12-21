@@ -870,7 +870,7 @@
     document.body.appendChild(m); m.querySelector('[data-zf-ansicht-zu]').onclick = function () { m.remove(); }; m.querySelector('[data-zf-ansicht-zu]').focus();
     zfPdf(e.qKey).then(function (pdf) { return pdf.getPage(e.seite + 1); }).then(function (p) { var c = m.querySelector('canvas'), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(2, 900 / v1.width) }); c.width = vp.width; c.height = vp.height; return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; }).catch(function () {});
   }
-  function zfBibliothek(waehlen) {
+  function zfBibliothek(waehlen, fertig) {
     waehlen = waehlen || function (id) { zfAblegen({ art: 'pdf', qKey: id }, null); };
     var s = S(); if ($('wppZfWahl')) return;
     var docs = (s.docs || []).filter(function (d) { return d.pages && d.pages.length; });
@@ -883,8 +883,9 @@
         return '<li><span class="zf-name">' + esc(d.name) + '</span><small>' + d.pages.length + ' S.</small><button type="button" class="zf-klein" data-zf-wahl-dok="' + esc(d.id) + '">＋ ganz</button></li>'; }).join('') || '<li>Nichts gefunden.</li>';
       m.querySelectorAll('[data-zf-wahl-dok]').forEach(function (b) { b.onclick = function () { waehlen(b.dataset.zfWahlDok); b.textContent = '✓ drin'; b.disabled = true; }; });
     };
-    m.querySelector('[data-zf-wahl-suche]').oninput = malen; m.querySelector('[data-zf-wahl-zu]').onclick = function () { m.remove(); };
-    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); });
+    m.querySelector('[data-zf-wahl-suche]').oninput = malen; var zu = function () { m.remove(); if (fertig) fertig(); };
+    m.querySelector('[data-zf-wahl-zu]').onclick = zu;
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
     malen(); m.querySelector('[data-zf-wahl-suche]').focus();
   }
   async function zfZusammenfuehren(vonRaster) {
@@ -998,6 +999,47 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  window.WPPDokument = { zusammenMit: zusammenMit, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  /* ---------- Zusammenführen aus der Bibliothek (Klaus über HS-WPP): Kachel im Feld und Karten in den Container ziehen ----------
+     Die Karten zieht der Kern selbst (langer Druck / Mauszug, sammelt weitere Karten ein, Ziel sind die Ordner-Pillen). Solange er
+     zieht (body.zieht), steht unten eine Ablage „Zusammenführen“; wer dort loslässt, legt alle gezogenen Karten in den Container. */
+  function wahlIds() { var k = K(), w = k && k.dlg && k.dlg.WAHL; return w ? Array.from(w) : []; }
+  function wahlBeenden() { var k = K(); try { if (k && k.dlg && k.dlg.wahlEnde) k.dlg.wahlEnde(); } catch (_) {} }
+  function zfInhalt() { return Array.from(new Set(zf.liste.map(function (e) { return e.qKey; }))); }
+  function zusammenWaehlen() {
+    if (alt('kachelTot')) return;
+    var ids = wahlIds();
+    if (ids.length) { wahlBeenden(); zusammenMit(ids); return; }
+    var ed = $('sc-ed'); if (ed && ed.classList.contains('on') && S().doc) { zusammenUmschalten(true); return; }
+    if (zf.liste.length) { zusammenMit(zfInhalt()); return; }
+    var gewaehlt = [];
+    zfBibliothek(function (id) { gewaehlt.push(id); }, function () { if (gewaehlt.length) zusammenMit(gewaehlt); });
+  }
+  var ablage = null;
+  function ablageZeigen(an) {
+    var bib = $('sc-bib'); an = an && !!(bib && bib.classList.contains('on')) && !alt('ablageWeg');
+    if (!an) { if (ablage) ablage.hidden = true; return; }
+    if (!ablage) {
+      ablage = document.createElement('div'); ablage.id = 'wppZfAblage'; ablage.className = 'wpp-zf-ablage'; ablage.dataset.keinUe = ''; ablage.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(ablage);
+    }
+    var n = zfInhalt().length;
+    ablage.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7h4a2 2 0 012 2v4"/></svg><span>Hier loslassen: Zusammenführen</span>' + (n ? '<small>' + n + ' im Container</small>' : '');
+    ablage.hidden = false; ablage.removeAttribute('data-ueber');
+  }
+  function ueberAblage(x, y) { if (!ablage || ablage.hidden) return false; var r = ablage.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+  new MutationObserver(function () { ablageZeigen(document.body.classList.contains('zieht')); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('pointermove', function (e) { if (ablage && !ablage.hidden) ablage.toggleAttribute('data-ueber', ueberAblage(e.clientX, e.clientY)); }, true);
+  window.addEventListener('pointerup', function (e) {
+    if (!ueberAblage(e.clientX, e.clientY)) return;
+    var ids = wahlIds(); if (!ids.length) return;
+    ids.forEach(function (id) { if (zfInhalt().indexOf(id) < 0) zfAblegen({ art: 'pdf', qKey: id }, null); });
+    zf.offen = true; zfMerken();
+    setTimeout(function () {
+      wahlBeenden();
+      var k = K(); if (k && k.dlg && k.dlg.toast) k.dlg.toast(ids.length + (ids.length === 1 ? ' Dokument' : ' Dokumente') + ' im Container (' + zfInhalt().length + ')', { text: 'Öffnen', tun: function () { zusammenMit(zfInhalt()); } });
+    }, 0);
+  }, true);
+
+  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

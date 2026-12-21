@@ -73,7 +73,7 @@
     ueb: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-3 7-6 8M13 21l4-9 4 9M14.5 18h5', ueimport: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-3 7-6 8M17 11v8M14 16l3 3 3-3',
     netz: 'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5', pruefen: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
     siegel: 'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7', aktiv: 'M3 12h4l2-6 4 12 2-6h6', ki: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
-    bilder: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', felder: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z', drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z',
+    bilder: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', felder: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z', drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', zusammen: 'M4 4h7v7H4zM13 13h7v7h-7zM11 7h4a2 2 0 0 1 2 2v4',
     tresor: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3', sichern: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z',
     sprache: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', schrift: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16h4',
     hilfe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', video: 'M4 6h12v12H4zM16 10l5-3v10l-5-3',
@@ -127,6 +127,7 @@
     bilder: [['Bilder', 'Images', 'Фото', 'صور'], ['Bildbeschreibung und Fotos beschreiben lassen zeigen', 'Show image description and describe photos', 'Показать описание изображений', 'إظهار وصف الصور']],
     felder: [['Felder', 'Fields', 'Поля', 'حقول'], ['Felder erkennen: Dokumente wählen', 'Detect fields: choose documents', 'Распознать поля: выбрать документы', 'التعرف على الحقول: اختيار المستندات']],
     drucken: [['Drucken', 'Print', 'Печать', 'طباعة'], ['Dokument drucken', 'Print a document', 'Напечатать документ', 'طباعة مستند']],
+    zusammen: [['Zusammenführen', 'Merge', 'Объединить', 'دمج'], ['Dokumente zu einem PDF zusammenführen', 'Merge documents into one PDF', 'Объединить документы в один PDF', 'دمج المستندات في PDF واحد']],
     tresor: [['Tresor', 'Vault', 'Сейф', 'الخزنة'], ['Tresor und Ablage öffnen', 'Open vault and storage', 'Открыть сейф и хранилище', 'فتح الخزنة والتخزين']],
     sichern: [['Sichern', 'Back up', 'Резерв', 'نسخ'], ['Bibliothek sichern und zurückholen', 'Back up and restore the library', 'Резервная копия библиотеки', 'نسخ المكتبة واستعادتها']],
     sprache: [['Sprache', 'Language', 'Язык', 'اللغة'], ['Sprache der App wählen', 'Choose the app language', 'Выбрать язык приложения', 'اختيار لغة التطبيق']],
@@ -156,6 +157,7 @@
     bilder: ['Bilder – Fotos beschreiben', 'Images – describe photos', 'Описать фотографии', 'وصف الصور'],
     felder: ['Formularfelder erkennen', 'Detect form fields', 'Распознать поля формы', 'التعرف على حقول النموذج'],
     drucken: ['Dokument wählen, drucken', 'Choose a document, print', 'Выбрать документ, печать', 'اختيار مستند وطباعته'],
+    zusammen: ['Mehrere PDFs zu einem', 'Several PDFs into one', 'Несколько PDF в один', 'عدة ملفات PDF في واحد'],
     tresor: ['Tresor und Ablage', 'Vault and storage', 'Сейф и хранилище', 'الخزنة والتخزين'],
     sichern: ['Sichern und zurückholen', 'Back up and restore', 'Сохранить и восстановить', 'نسخ واستعادة'],
     sprache: ['Sprache der App', 'App language', 'Язык приложения', 'لغة التطبيق'],
@@ -170,7 +172,7 @@
   const MIT_BESCHR = 'wpp_feld_beschreibung_v1';
   const mitBeschr = () => { try { return localStorage.getItem(MIT_BESCHR) === '1'; } catch { return false; } };
   const WERK = ['pdf', 'scan', 'foto', 'stapel', 'ocr'];
-  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'einst'];
+  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'zusammen', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'einst'];
   const ALLE = [...WERK, ...MEHR];
   const wort = a => a === 'sprache' ? t('spracheW') : NAME[a][0][idx()];
   T.spracheW = ['Sprache {l}', 'Language {l}', 'Язык {l}', 'اللغة {l}'].map(s => s); // {l} = Kürzel der App-Sprache
@@ -201,6 +203,8 @@
     ki: { tun: () => toast(t('kiBald')), aus: true },
     bilder: { tun: () => zeigSetzen('bilder', !zeig.bilder), bereich: 'bilder', da: () => !!$('bildZeilen') },
     drucken: { tun: () => drucken() },
+    // Zusammenführen (Dokumentansicht, native-dokument.js): gewählte Karten → Container; sonst Auswahl aus der Bibliothek
+    zusammen: { tun: () => window.WPPDokument?.zusammenWaehlen?.(), da: () => typeof window.WPPDokument?.zusammenWaehlen === 'function' },
     tresor: { tun: async () => { if (!klick($('btnEinst'))) return; const k = await warten('#stNativeVault'); if (k) k.click(); }, da: () => nativ() && !!window.Capacitor?.Plugins?.WorkflowVault },
     sichern: { tun: () => { D().sicherungDialog?.(); }, da: () => typeof D().sicherungDialog === 'function' },
     sprache: { tun: () => klick($('btnSprache')), da: () => !!$('btnSprache') },

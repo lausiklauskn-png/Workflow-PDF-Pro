@@ -52,7 +52,9 @@ const FAELLE = [
   ['Handy: unten anheften nicht möglich', 'N', { ohneUntenSchmal: true }],
   ['unten: nicht über der Systemleiste (safe-area)', 'N', { ohneSafeArea: true }],
   ['Handy unten: Leiste liegt im Container', 'N', { untenUnterContainer: true }],
-  ['unten anheften fehlt (Tablet)', 'N', { ohneUnten: true }]
+  ['unten anheften fehlt (Tablet)', 'N', { ohneUnten: true }],
+  ['Kachel „Zusammenführen“ tut nichts', 'O', { kachelTot: true }],
+  ['keine Ablage beim Ziehen von Karten', 'O', { ablageWeg: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

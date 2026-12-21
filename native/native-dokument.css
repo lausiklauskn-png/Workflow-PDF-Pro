@@ -251,3 +251,8 @@
 .wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-werkzeuge [data-gruppe] { width: 2.875rem; }
 .wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-griff { width: 1rem; }
 .wpp-wzleiste.unten[data-klasse="schmal"] .wpp-wz-wort { font-size: .625rem; }
+/* Ablage „Zusammenführen“ beim Ziehen von Karten in der Bibliothek */
+.wpp-zf-ablage { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: .5rem; min-height: 3.5rem; padding: .5rem 1.25rem; border: 2px dashed #c62828; border-radius: 1rem; background: rgba(255, 255, 255, .96); color: #16181d; font-size: .875rem; font-weight: 600; box-shadow: 0 8px 24px rgba(20, 24, 33, .18); max-width: calc(100vw - 32px); pointer-events: none; }
+.wpp-zf-ablage small { font-weight: 400; color: #555b66; }
+.wpp-zf-ablage[data-ueber] { background: #fde2e2; border-style: solid; }
+.wpp-zf-ablage[hidden] { display: none; }

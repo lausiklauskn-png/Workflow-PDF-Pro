@@ -897,3 +897,51 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     await page.close();
   }
 });
+
+test('O Zusammenführen aus der Bibliothek: Kachel im Feld (Auswahl aus der Bibliothek), gewählte Karten, Karten in die Ablage ziehen', { skip: !teil('O'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 2, 'Erfundener-Bescheid-A'); await bescheid(page, 3, 'Erfundener-Bescheid-B'); await bescheid(page, 1, 'Erfundener-Bescheid-C');
+  const ids = await page.evaluate(() => Object.fromEntries(window.__wfpdf.S.docs.map(d => [d.name.replace(/\.pdf$/, ''), d.id])));
+  const zurBibliothek = async () => { await page.click('[data-dok-zurueck]'); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on') && document.querySelectorAll('#dokGitter .dok[data-id]').length >= 3); await page.waitForTimeout(300); };
+  const leeren = () => page.evaluate(() => { window.WPPDokument.zusammen.liste = []; localStorage.removeItem('wpp_zusammen_v1'); });
+  const imContainer = () => page.evaluate(() => [...new Set(window.WPPDokument.zusammen.liste.map(e => e.qKey))]);
+  await zurBibliothek(); await leeren();
+  // 1) Kachel im Feld → Auswahl aus der Bibliothek → zwei PDFs → Fertig → Dokument mit offenem Container
+  await page.click('#wppMehr'); await page.waitForSelector('#wppFeld:not([hidden]) [data-wpp-k="zusammen"]');
+  await foto(page, 'zusammen-kachel-1280x800');
+  await page.click('#wppFeld [data-wpp-k="zusammen"]');
+  await page.waitForSelector('#wppZfWahl');
+  await page.click('#wppZfWahl [data-zf-wahl-dok="' + ids['Erfundener-Bescheid-A'] + '"]'); await page.click('#wppZfWahl [data-zf-wahl-dok="' + ids['Erfundener-Bescheid-C'] + '"]');
+  await page.click('#wppZfWahl [data-zf-wahl-zu]');
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && !document.getElementById('wppZusammen').hidden, null, { timeout: 15000 });
+  assert.deepEqual(await imContainer(), [ids['Erfundener-Bescheid-A'], ids['Erfundener-Bescheid-C']], 'Kachel: gewählte PDFs in der gewählten Folge im Container');
+  assert.equal(await page.evaluate(() => window.WPPDokument.zusammen.liste.length), 3, 'alle Seiten (2 + 1)');
+  // 2) Karten mit Haken wählen → Kachel → sofort in den Container
+  await zurBibliothek(); await leeren();
+  for (const n of ['Erfundener-Bescheid-B', 'Erfundener-Bescheid-A']) await page.click('#dokGitter .dok[data-id="' + ids[n] + '"] [data-haken]');
+  if (!(await page.evaluate(() => WPPBibliothek.offen()))) await page.click('#wppMehr');
+  await page.click('#wppFeld [data-wpp-k="zusammen"]');
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && !document.getElementById('wppZusammen').hidden, null, { timeout: 15000 });
+  assert.deepEqual((await imContainer()).sort(), [ids['Erfundener-Bescheid-A'], ids['Erfundener-Bescheid-B']].sort(), 'gewählte Karten → Container');
+  assert.equal(await page.evaluate(() => window.__wfpdf.dlg.WAHL.size), 0, 'Auswahl danach beendet');
+  // 3) Karte ziehen (Maus): Ablage „Zusammenführen“ erscheint, dort loslassen → im Container, Meldung mit „Öffnen“
+  await zurBibliothek(); await leeren();
+  const k = await rect(page, '#dokGitter .dok[data-id="' + ids['Erfundener-Bescheid-B'] + '"] .dok-bild');
+  assert.equal(await page.isVisible('#wppZfAblage'), false, 'Ablage ohne Ziehen unsichtbar');
+  await page.mouse.move(k.l + k.w / 2, k.t + k.h / 2); await page.mouse.down(); await page.mouse.move(k.l + k.w / 2 + 40, k.t + k.h / 2 + 30, { steps: 6 });
+  await page.waitForSelector('#wppZfAblage:not([hidden])', { timeout: 3000 });
+  const a = await rect(page, '#wppZfAblage');
+  await page.mouse.move(a.l + a.w / 2, a.t + a.h / 2, { steps: 8 }); await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => document.getElementById('wppZfAblage').hasAttribute('data-ueber')), true, 'über der Ablage hervorgehoben');
+  await foto(page, 'zusammen-ablage-1280x800');
+  await page.mouse.up(); await page.waitForTimeout(400);
+  assert.deepEqual(await imContainer(), [ids['Erfundener-Bescheid-B']], 'gezogene Karte liegt im Container');
+  assert.equal(await page.isVisible('#wppZfAblage'), false, 'Ablage nach dem Loslassen weg');
+  assert.equal(await page.evaluate(() => window.__wfpdf.dlg.WAHL.size), 0, 'Auswahl danach beendet');
+  assert.match(await page.textContent('#toast'), /im Container \(1\)/, 'Meldung nennt den Container');
+  assert.ok(await page.evaluate(() => document.getElementById('sc-bib').classList.contains('on')), 'man bleibt in der Bibliothek (weitere Karten möglich)');
+  await page.click('#toast button'); await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && !document.getElementById('wppZusammen').hidden, null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.WPPDokument.zusammen.liste.length), 3, '„Öffnen“: Container mit den 3 Seiten');
+  assert.deepEqual(fehler, []);
+});
