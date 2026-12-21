@@ -81,8 +81,9 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(),false,'keine Haken-Reihe in der Daueransicht');
     assert.equal(await page.locator('#wppUeberall').isVisible(),false,'ohne Treffer nimmt „Überall suchen“ keinen Platz');
     assert.equal(l.bedIn,'sc-bib','„Suche nach Bedeutung“ unter der Suche, nicht in der Bildzeile');
-    for(const p of l.pillen){assert.ok(p.h<=34,'Pille zu dick: '+p.h);assert.ok(p.tipp>=44&&p.oben&&p.unten,'Tippfläche unter 44 px: '+JSON.stringify(p));}
-    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.ordner-chip.on')).borderTopColor),'rgba(0, 0, 0, 0)','gewählte Pille ohne dicken Farbrand');
+    // Familienakte-Maße (Klaus 21.12.2026, WCAG 2.2 statt 44 px): Pille 28 hoch, ganz antippbar, keine unsichtbare Fangzone
+    for(const p of l.pillen){assert.ok(p.h>=26&&p.h<=30,'Pille nicht 28 px: '+p.h);assert.ok(Math.abs(p.tipp-p.h)<=1&&p.oben&&p.unten,'Fangzone oder nicht antippbar: '+JSON.stringify(p));}
+    assert.match(await page.evaluate(()=>getComputedStyle(document.querySelector('.ordner-chip.on')).boxShadow),/0px 0px 0px 1\.5px inset$/,'gewählte Pille mit feinem Rand');
     assert.ok(l.gitter.top<=280,'Dokumente stehen zu tief: '+l.gitter.top+' (vorher 457, dann 303)');
     assert.equal(l.quer,0);assert.deepEqual(l.ueber,[]);
     // Suchen mit Enter über die Quellen der Einstellungen: der Tresor (ab Werk an) bringt die Zeile aus BookLedgerPro
@@ -91,6 +92,7 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     l=await lage(page);
     assert.ok(l.ue.top>=l.gitter.top,'Tresor-Treffer unter den Karten: '+l.ue.top+' / '+l.gitter.top);
     assert.equal(await page.locator('#wppUeberall [data-pro-ue-gruppe="app"]').count(),0,'die eigene Bibliothek nicht doppelt');
+    assert.equal(await page.evaluate(()=>document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]').checked),false,'„Überall suchen“ fragt die eigene Bibliothek nicht (sie sind die Karten)');
     assert.equal(await page.locator('#wppUeberall [data-pro-knopf="ueberall-suchen"]').isVisible(),false,'kein großer „Suchen“-Knopf');
     assert.equal(await page.locator('#wppUeberall h3').isVisible(),false,'keine Überschrift');
     if(process.env.WFP_BILD)await page.screenshot({path:process.env.WFP_BILD,clip:{x:380,y:60,width:1240,height:300}});
@@ -106,7 +108,7 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     assert.equal(l.quer,0,'Seite breiter als das Fenster');assert.deepEqual(l.ueber,[]);
     const leer=await page.evaluate(()=>[...document.querySelectorAll('#wppUeberall *, #bildZeilen > *, #wppOrdnerZeile > *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>4&&!e.textContent.trim()&&!e.querySelector('svg,input,img')&&e.tagName!=='INPUT'&&!/pro-info|ordner-chip|wfsch/.test(e.className)).map(e=>e.className||e.tagName));
     assert.deepEqual(leer,[],'leere Zeilen: '+JSON.stringify(leer));
-    for(const p of l.pillen)assert.ok(p.tipp>=44&&p.oben&&p.unten,'Tippfläche unter 44 px');
+    for(const p of l.pillen)assert.ok(p.h>=26&&p.h<=30&&p.oben&&p.unten,'Pille 28 px, ganz antippbar: '+JSON.stringify(p));
     assert.deepEqual(errors,[]);await page.close();
   });
 });

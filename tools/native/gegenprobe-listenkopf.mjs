@@ -8,17 +8,17 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const J = 'native/native-ueberall.js', C = 'native/native.css', B = 'native/native-bibliothek.js';
+const J = 'native/native-ueberall.js', B = 'native/native-bibliothek.js', K = 'native/native-bibliothek.css';
 const faelle = [
+  // Familienakte-Maße (21.12.2026): Pillen 28 ohne Fangzone, gewählte mit feinem Rand – die Regel steht in native-bibliothek.css
+  ['Pillen wieder 44 hoch mit Fangzone', K, 'html.wpp-neu body .ordner-chip { min-height: 0; height: 1.75rem; border: 0;', 'html.wpp-neu body .ordner-chip { min-height: 2.75rem; height: 2.75rem; border: 8px solid transparent; background-clip: padding-box;'],
+  ['gewählte Pille mit dickem Farbrand', K, 'html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); }', 'html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 3px var(--rot, #E0231B); }'],
   ['Kontrolle (ohne Fehler)', J, "'use strict';", "'use strict';"],
   ['Kasten wieder groß', J, "    k.element.classList.add('wpp-ue-schlank');\n", ''],
   ['Tresor-Treffer nicht unter den Karten', B, "if (ue && g && g.nextElementSibling !== ue) g.after(ue);", ''],
   ['eigene Bibliothek doppelt (Liste + Karten)', B, "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", ''],
   ['Enter sucht nicht über die Haken', J, '      if (weitere && (document.getElementById(\'bibSuche\')?.value || \'\').trim()) void k.suchen();', '      if (false) void k.suchen();'],
   ['Bedeutung bleibt in der Bildzeile', B, "if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);", ''],
-  ['Pillen wieder dick', C, 'padding:2px 14px;line-height:1.4;min-height:44px', 'padding:7px 14px;line-height:1.4;min-height:44px'],
-  ['Tippfläche unter 44 px', C, 'border:7px solid transparent;border-left-width:0;border-right-width:0;background-clip:padding-box;box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4;min-height:44px', 'box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4'],
-  ['gewählte Pille mit Farbrand', C, 'body .ordner-chip.on{border-color:transparent;', 'body .ordner-chip.on{'],
 ];
 const nur = process.env.NUR_FALL;
 let gefangen = 0, durch = 0;

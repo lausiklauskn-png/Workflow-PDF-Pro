@@ -91,9 +91,18 @@ final class ChromeSession implements AutoCloseable {
     }
     private void json(OutputStream out,int code,JSONObject body)throws IOException{reply(out,code,"application/json; charset=utf-8",body.toString().getBytes(StandardCharsets.UTF_8));}
     private void error(OutputStream out,int code,String reason)throws Exception{json(out,code,new JSONObject().put("error",reason));}
+    /** Rest der Anfrage lesen, bevor geschlossen wird: Schliessen mit ungelesenen Bytes schickt ein RST,
+     *  und die Gegenseite sieht "Connection reset" statt der Antwort (abgewiesene Anfrage mit Inhalt). Begrenzt. */
+    private static void ausklingen(Socket socket,InputStream in){
+        try{
+            socket.shutdownOutput();socket.setSoTimeout(500);
+            byte[] rest=new byte[8192];long ende=System.nanoTime()+1_000_000_000L;int n,summe=0;
+            while(System.nanoTime()<ende&&summe<=MAX_BODY&&(n=in.read(rest))!=-1)summe+=n;
+        }catch(IOException ignored){/* Gegenseite schon weg oder still: normal schliessen. */}
+    }
     private void serve(Socket socket){
         boolean cancel=false;
-        try(Socket connection=socket;InputStream in=new BufferedInputStream(socket.getInputStream());OutputStream out=socket.getOutputStream()){
+        try(Socket connection=socket;InputStream in=new BufferedInputStream(socket.getInputStream());OutputStream out=socket.getOutputStream()){try{
             int[] budget={8192};String first=line(in,budget);if(first==null)return;String[] start=first.split(" ");if(start.length!=3){error(out,400,"invalid-request");return;}
             Map<String,String> headers=new HashMap<>();String header;
             while((header=line(in,budget))!=null&&!header.isEmpty()){
@@ -117,6 +126,7 @@ final class ChromeSession implements AutoCloseable {
             JSONObject data=new JSONObject(new String(body,StandardCharsets.UTF_8));
             if("/cancel".equals(path)){json(out,200,new JSONObject().put("cancelled",true));cancel=true;}
             else{int status=result(data);json(out,status,new JSONObject().put("accepted",status==200));}
+            }finally{ausklingen(socket,in);}
         }catch(Exception ignored){/* Malformed/closed peers never receive document text or exception details. */}
         finally{sockets.remove(socket);if(cancel)stop("CHROME_CANCELLED");}
     }
