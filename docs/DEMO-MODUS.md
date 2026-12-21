@@ -62,7 +62,7 @@ Dabei bleiben die Meldungen des Kerns („n Dokumente eingelesen“, je Ordner) 
 
 - `npm run test:demo` (CI-Job `demo`): A Bündel und Dateien · B ganzer Ablauf mit Prüfsummen der eigenen Dateien vor und nach der Demo · C Lage 360×740 und 1280×800 (`FOTOS=1` → `docs/vorschau/1.0.30/`) · D ruhig befüllen: genau 1 Hinweis, 0 „eingelesen“, nach dem Neuladen 0.
 - B prüft außerdem: in der Demo kein Aufruf an Ablage/Tresor (außerhalb sieht die Probe Aufrufe), Scan-Anfrage wartet und wird nach dem Verlassen ausgeführt, Umschalten bei laufender Hintergrundaufgabe gesperrt, Kachel „Demo“ im Feld (rein und raus), keine Tresor/Sichern/Mycel-Kacheln in der Demo.
-- `npm run test:demo-gegenprobe` (im selben CI-Job): 22 Sabotagen + 2 Kontrollen, z. B. gemeinsamer DB-Name, Schalter erst nach dem Kern, Zurücksetzen löscht nicht, Eingang/Netz/Ablage/Scan-Direktstart angeschlossen, Umschalten trotz laufender Aufgabe, keine Feld-Kachel. `NUR_FALL="…"`.
+- `npm run test:demo-gegenprobe` (im selben CI-Job): 23 Sabotagen + 2 Kontrollen, z. B. gemeinsamer DB-Name, Schalter erst nach dem Kern, Zurücksetzen löscht nicht, Eingang/Netz/Ablage/Scan-Direktstart angeschlossen, Umschalten trotz laufender Aufgabe, keine Feld-Kachel. `NUR_FALL="…"`.
 
 ## Grenzen (benannt)
 
