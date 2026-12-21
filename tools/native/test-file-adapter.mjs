@@ -70,6 +70,33 @@ test('native file adapter simulation: chunks, cancellation, faults, sharing and 
         aborted: __bridge.calls.some(c => c.name === 'abort') };
     });
     assert.equal(shared.canShare, true); assert.equal(shared.share.ids.length, 2); assert.equal(shared.share.text, 'Auftrag'); assert.equal(shared.aborted, false);
+    // Klare Meldung je Aktion, in allen vier Sprachen; Abbrechen beim Teilen bleibt still
+    const meldungen = await page.evaluate(async () => {
+      const api = Capacitor.Plugins.WorkflowFiles, alt = { ...api }, aus = {}, zeile = () => document.getElementById('nativeFileStatus').textContent;
+      const kaputt = async () => { throw new Error('KAPUTT'); }, pause = () => new Promise(r => setTimeout(r, 60)), vorher = document.documentElement.lang;
+      const pdf = await PDFLib.PDFDocument.create(); pdf.addPage(); const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      for (const lang of ['de', 'en', 'ru', 'ar']) {
+        document.documentElement.lang = lang; const m = aus[lang] = {};
+        api.save = api.print = api.share = api.openLink = kaputt;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'x.pdf'; a.click(); await pause(); m.speichern = zeile();
+        const f = await navigator.share({ files: [new File(['x'], 'x.txt')] }).catch(e => e); m.teilen = zeile(); m.vermerk = f.wppGemeldet === true;
+        window.open('https://beispiel.invalid/'); await pause(); m.link = zeile();
+        window.open(URL.createObjectURL(blob)); await pause(); document.querySelectorAll('.native-pdf-view nav button')[1].click(); await pause(); m.drucken = zeile();
+        document.querySelectorAll('.native-pdf-view nav button')[0].click();
+        window.open(URL.createObjectURL(new Blob(['kein PDF'], { type: 'application/pdf' })));
+        for (let i = 0; i < 50 && document.querySelector('.native-pdf-view'); i++) await pause(); m.anzeigen = zeile();
+        api.share = async () => { throw new DOMException('Abbruch', 'AbortError'); }; document.getElementById('nativeFileStatus').textContent = '';
+        await navigator.share({ files: [new File(['x'], 'x.txt')] }).catch(() => {}); m.abbruch = zeile();
+      }
+      document.documentElement.lang = vorher; Object.assign(api, alt); return aus;
+    });
+    const soll = {
+      de: ['Speichern hat nicht geklappt.', 'Teilen hat nicht geklappt.', 'Link öffnen hat nicht geklappt.', 'Drucken hat nicht geklappt.', 'Anzeigen hat nicht geklappt.'],
+      en: ['Saving did not work.', 'Sharing did not work.', 'Opening the link did not work.', 'Printing did not work.', 'Showing the document did not work.'],
+      ru: ['Не удалось сохранить.', 'Не удалось поделиться.', 'Не удалось открыть ссылку.', 'Не удалось напечатать.', 'Не удалось показать документ.'],
+      ar: ['تعذّر الحفظ.', 'تعذّرت المشاركة.', 'تعذّر فتح الرابط.', 'تعذّرت الطباعة.', 'تعذّر عرض المستند.'] };
+    for (const [lang, [speichern, teilen, link, drucken, anzeigen]] of Object.entries(soll))
+      assert.deepEqual(meldungen[lang], { speichern, teilen, vermerk: true, link, drucken, anzeigen, abbruch: '' }, 'Meldung je Aktion: ' + lang);
     await page.evaluate(async () => {
       const pdf = await PDFLib.PDFDocument.create(); pdf.addPage(); pdf.addPage();
       const url = URL.createObjectURL(new Blob([await pdf.save()], { type: 'application/pdf' }));

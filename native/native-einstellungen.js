@@ -130,8 +130,8 @@
     alt.hidden = true;
     const zurueck = el('button', 'wpp-es-rund wpp-es-zurueck'); zurueck.type = 'button'; zurueck.append(strich('M15 6l-6 6 6 6'));
     const zu = el('button', 'wpp-es-rund wpp-es-zu'); zu.type = 'button'; zu.append(strich('M6 6l12 12M18 6L6 18'));
-    zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });
-    zu.addEventListener('click', schliessen);
+    zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });
+    zu.addEventListener('click', schliessenEinst);
     kopf.append(zurueck); const titelPlatz = el('div', 'wpp-es-titelplatz'); kopf.append(titelPlatz, zu);
     const sek = {};
     for (const a of ABSCHNITTE) {
@@ -182,7 +182,7 @@
     if (g.offen && !still) requestAnimationFrame(() => g.sek[g.offen]?.s.scrollIntoView({ block: 'nearest' }));
   }
 
-  function schliessen() {
+  function schliessenEinst() {
     const x = gebaut?.dlg.querySelector('[data-x]');
     if (x) x.click(); else gebaut?.dlg.closest('.dlg-grund')?.remove();
   }
@@ -390,6 +390,16 @@
      Kopfzeile ‹ · Titel · × (am Handy Vollbild-Blatt), Knöpfe 28/32 px, Chips, keine Kästen im Kasten, lange Erklärsätze hinter ⓘ.
      Nur Stil und Verschieben; Kennungen, Knöpfe und Abläufe bleiben. × wirkt wie Esc bzw. wie ein Tipp neben den Dialog. */
   const ERKLAERT = 70;   // Sätze ab dieser Länge sind Erklärung (ⓘ); kürzere sind Zustand oder Hinweis und bleiben sichtbar
+  const offenesBlatt = d => d.isConnected && (d.tagName !== 'DIALOG' || d.open);
+  let sicherungGetippt = 0;
+  document.addEventListener('click', ev => { if (ev.target.closest?.('.dlg.wpp-einst #stSicherung')) sicherungGetippt = Date.now(); }, true);
+  /* × in einem Unterblatt: die Fenster darunter von oben nach unten schließen, dann die Einstellungen. Weigert sich eines, ist Schluss. */
+  function allesZu() {
+    const blaetter = [...document.querySelectorAll('.wpp-ub[data-wpp-ub-liste]')].filter(offenesBlatt).sort((a, b) => (b.tagName === 'DIALOG') - (a.tagName === 'DIALOG')
+      || (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1));
+    if (blaetter.length) { blaetter[0].querySelector(':scope > .wpp-ub-kopf .wpp-ub-zu')?.click(); return; }   // dessen × ruft für den Rest wieder hierher
+    if (gebaut?.dlg.isConnected) schliessenEinst();
+  }
   function unterblatt(d, name) {
     if (d.dataset.wppUb) return; d.dataset.wppUb = name; d.classList.add('wpp-ub');
     const kern = d.matches('.dlg'), grund = kern ? d.closest('.dlg-grund') : null; grund?.classList.add('wpp-ub-grund');
@@ -405,7 +415,20 @@
       if (kern) { grund?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   // wie ein Tipp neben den Dialog (zu() des Kerns)
       const ev = new Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if (!ev.defaultPrevented && d.open) d.close();   // wie Esc
     };
-    zurueck.addEventListener('click', schliessen); zu.addEventListener('click', schliessen);
+    // Überall gleich (Abnahme HS-WPP): ‹ geht zurück (in die Liste bzw. ins Fenster darunter), × schließt die Einstellungen ganz.
+    // Nur wenn das Blatt aus den Einstellungen kam; sonst (z. B. Kachel „Sichern“) schließen beide nur das Blatt.
+    const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;   // der Kern schließt die Einstellungen selbst, bevor er „Bibliothek sichern“ öffnet
+    if (vonSicherung) sicherungGetippt = 0;
+    if (vonSicherung || gebaut?.dlg.isConnected) d.dataset.wppUbListe = '';
+    zurueck.addEventListener('click', () => {
+      schliessen();
+      if (vonSicherung && !d.isConnected) window.__wfpdf?.dlg?.einstellungen?.();
+    });
+    zu.addEventListener('click', () => {
+      const liste = 'wppUbListe' in d.dataset;
+      schliessen();
+      if (liste && !offenesBlatt(d)) allesZu();   // bleibt das Blatt offen (laufende Übernahme, gesperrte Ablage), bleibt auch der Rest
+    });
     const altKopf = h2?.parentElement?.matches('.pro-kasten-kopf') ? h2.parentElement : null;
     dateiKnopf(d);
     kopf.append(zurueck, platz, zu); d.prepend(kopf); if (h2) platz.append(h2); if (h2Info) kopf.insertBefore(h2Info, zu);

@@ -78,6 +78,8 @@ test('product vault: real core and IndexedDB, native transport protocol fixture'
       await page.waitForSelector('dialog.native-vault-dialog[open] [data-vault="confirm"]');
       await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu');
       await page.waitForFunction(()=>!document.querySelector('.native-vault-dialog'));assert.equal(fixture.primary,null,'× übernimmt nichts');
+      // × schließt überall auch die Einstellungen (‹ geht in die Liste): für die Übernahme wieder öffnen
+      await page.waitForFunction(()=>!document.querySelector('.dlg.wpp-einst'));await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
       await page.click('#stNativeVault');await page.locator('dialog.native-vault-dialog[open] button').filter({hasText:'Ordner wählen'}).click();
       // wie die Android-Probe (NativeVaultProductTest): „Übernahme starten“ über seine Kennung
       assert.match(await page.textContent('dialog.native-vault-dialog[open] [data-vault="confirm"]'),/Übernahme starten/);

@@ -1,6 +1,6 @@
 // Einstellungen im neuen Design (Bausitzung WPP-B5, 21.12.2026): native/native-einstellungen.js + .css.
 // EINE Liste von Abschnitten (Zeile ≤ 52 px: Symbol · Titel · Zustand), ein Tipp klappt auf, nur einer offen, gemerkt; innen keine Kästen
-// im Kasten, Erklärtexte hinter ⓘ, Knöpfe 28 px, Hauptknopf 32 px, Chips 22 px; Zustände rot „…?“ / grün ✓ (nie grün für Offenes);
+// im Kasten, Erklärtexte hinter ⓘ, Knöpfe 28 px, Hauptknopf 32 px, Chips 24 px; Zustände rot „…?“ / grün ✓ (nie grün für Offenes);
 // Handy 360 px: Vollbild-Blatt mit ‹ Zurück · Einstellungen · ×, kein Querrollen; jede Funktion bleibt erreichbar und tut etwas.
 // Nur erfundene Testdaten. WWW=<Ordner> prüft ein anderes Bündel (Gegenprobe tools/native/gegenprobe-einstellungen-neu.mjs).
 // TEIL=BC fährt nur diese Teile. FOTOS=1 legt Fotos in docs/vorschau/1.0.30/ ab.
@@ -55,7 +55,7 @@ function messen(page) {
     const normal = [...d.querySelectorAll('.knopf:not(.rot):not([data-wpp-es-haupt]), .pro-knopf:not([data-pro-haupt]):not([role=radio]), .wpp-es-rumpf button:not([data-pro-haupt]):not([data-wpp-es-haupt]):not([role=radio]):not(.pro-info)')]
       .filter(vis).filter(e => sichtH(e) < 26.5 || sichtH(e) > 29.5).map(e => name(e) + ' ' + sichtH(e));
     const haupt = [...d.querySelectorAll('.knopf.rot, [data-pro-haupt], [data-wpp-es-haupt]')].filter(vis).filter(e => sichtH(e) < 30.5 || sichtH(e) > 33.5).map(e => name(e) + ' ' + sichtH(e));
-    const chips = [...d.querySelectorAll('.wpp-sr-wahl [role=radio], .wpp-ocr-wahl label')].filter(vis).filter(e => sichtH(e) < 20.5 || sichtH(e) > 23.5).map(e => name(e) + ' ' + sichtH(e));
+    const chips = [...d.querySelectorAll('.wpp-sr-wahl [role=radio], .wpp-ocr-wahl label')].filter(vis).filter(e => sichtH(e) < 24 || sichtH(e) > 25.5).map(e => name(e) + ' ' + sichtH(e));
     const tippZuKlein = [...d.querySelectorAll('.wpp-ocr-wahl label')].filter(vis).filter(e => e.getBoundingClientRect().height < 43.5).map(name);
     const offenErklaert = [...d.querySelectorAll('.pro-info-inhalt, .pro-ue-kurz, p.hinweis')].filter(vis)
       .filter(e => !e.matches('#stSpeicher, #stUpdatesStand, .einst-version') && !(e.children.length === 1 && e.firstElementChild.tagName === 'A') && !e.closest('.pro-info-inhalt:not([hidden])') ).map(name);
@@ -72,7 +72,7 @@ function regeln(m, wo) {
   assert.deepEqual(m.zuHoch, [], `${wo}: kein Knopf/Feld höher als 32 px`);
   assert.deepEqual(m.normal, [], `${wo}: Knöpfe 28 px`);
   assert.deepEqual(m.haupt, [], `${wo}: Hauptknopf 32 px`);
-  assert.deepEqual(m.chips, [], `${wo}: Auswahl als Chips 22 px`);
+  assert.deepEqual(m.chips, [], `${wo}: Auswahl als Chips 24 px`);
   assert.deepEqual(m.tippZuKlein, [], `${wo}: Tippfläche der Chips ≥ 44 px`);
   assert.deepEqual(m.ueber, [], `${wo}: nichts ragt aus dem Dialog`);
   assert.equal(m.quer, false, `${wo}: kein Querrollen`);
@@ -296,6 +296,9 @@ test('Einstellungen neu', async t => {
   });
 
   /* Unterblätter: was aus den Einstellungen aufgeht, hat dieselben Regeln (Kopfzeile ‹ · Titel · ×, Knöpfe, ⓘ, Handy Vollbild) */
+  const einstDa = page => page.evaluate(() => !!document.querySelector('.dlg.wpp-einst'));
+  const ganzZu = async (page, wo) => { await page.waitForFunction(() => !document.querySelector('#modals .dlg, dialog[open]'), null, { timeout: 5000 }).catch(() => {}); assert.equal(await page.evaluate(() => document.querySelectorAll('#modals .dlg, dialog[open]').length), 0, wo + ': × schließt die Einstellungen ganz'); };
+  const inListe = async (page, k, wo) => { await page.waitForFunction(k => !document.querySelector('.wpp-ub, #wppSprache .wpp-sr-blatt:not([hidden]), #wppSprache .wpp-sr-test:not([hidden])') && window.WPPEinstellungen.offen() === k, k, { timeout: 5000 }).catch(() => {}); assert.ok(await einstDa(page) && await sichtbar(page, '#wppEs-' + k), wo + ': ‹ geht zurück in die Liste'); };
   async function unterblatt(page, sel, breite, name) {
     await page.waitForSelector(sel + '.wpp-ub', { timeout: 10000 }); await page.waitForTimeout(250);
     const m = await page.evaluate(({ sel, breite }) => {
@@ -318,11 +321,12 @@ test('Einstellungen neu', async t => {
     assert.deepEqual(m.saetze, [], wo + ': lange Erklärsätze hinter ⓘ');
     assert.equal(m.kaesten, 0, wo + ': keine Kästen im Kasten');
     assert.equal(m.quer, false, wo + ': kein Querrollen');
-    if (breite <= 600) { assert.ok(m.zurueck, wo + ': ‹ Zurück am Handy'); assert.ok(m.rect.x <= 0.5 && m.rect.b >= breite - 0.5 && m.rect.h >= 739, wo + ': Vollbild-Blatt ' + JSON.stringify(m.rect)); }
+    assert.ok(m.zurueck, wo + ': ‹ Zurück (auch breit, weil × alles schließt)');
+    if (breite <= 600) { assert.ok(m.rect.x <= 0.5 && m.rect.b >= breite - 0.5 && m.rect.h >= 739, wo + ': Vollbild-Blatt ' + JSON.stringify(m.rect)); }
     else assert.ok(m.rect.b < breite - 100, wo + ': breit kein Vollbild');
     return m;
   }
-  await t.test('G Unterblätter (Bibliothek sichern, Sprache der App, Tresor & Ablage, Wo liegt was?): Kopfzeile, Maße, ⓘ, Handy Vollbild, × schließt', async () => {
+  await t.test('G Unterblätter (Bibliothek sichern, Sprache der App, Tresor & Ablage, Wo liegt was?): Kopfzeile, Maße, ⓘ, Handy Vollbild; überall ‹ zurück in die Liste, × schließt die Einstellungen', async () => {
     for (const [breite, hoehe] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_einst_offen_v1: '' } });
       // Bibliothek sichern
@@ -339,24 +343,41 @@ test('Einstellungen neu', async t => {
       assert.equal((await page.textContent('#modals .dlg .wpp-ub-datei-name')).trim(), 'Erfundene-Sicherung.wfps');
       const [wahl] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#modals .dlg .wpp-ub-datei-knopf')]);
       assert.ok(wahl, 'der Knopf öffnet die Dateiwahl');
-      await page.click('#modals .dlg .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('#modals .dlg'));
+      await page.click('#modals .dlg .wpp-ub-zurueck'); await inListe(page, 'sicherung', 'Bibliothek sichern ' + breite);
+      await page.click('#stSicherung'); await page.waitForSelector('#modals .dlg.wpp-ub .wpp-ub-zu'); await page.click('#modals .dlg.wpp-ub .wpp-ub-zu'); await ganzZu(page, 'Bibliothek sichern ' + breite);
+      // Nicht aus den Einstellungen geöffnet (Kachel „Sichern“): ‹/× schließen nur das Blatt, es gehen keine Einstellungen auf
+      await page.waitForTimeout(2100); await page.evaluate(() => window.__wfpdf.dlg.sicherungDialog()); await page.waitForSelector('#modals .dlg.wpp-ub');
+      assert.equal(await page.evaluate(() => 'wppUbListe' in document.querySelector('#modals .dlg.wpp-ub').dataset), false);
+      await page.evaluate(() => document.querySelector('#modals .dlg.wpp-ub .wpp-ub-zurueck').click()); await ganzZu(page, 'Kachel „Sichern“ ' + breite);
       // Sprache der App
       await einstAuf(page); await abschnitt(page, 'sprache'); await page.click('#stSprache');
       await page.waitForFunction(() => document.querySelector('#modals .dlg .sprach-liste'));
       await unterblatt(page, '#modals .dlg-grund:last-child .dlg', breite, 'Sprache der App');
       const chip = await page.evaluate(() => document.querySelector('#modals .dlg .sprach-liste .wahl').getBoundingClientRect().height);
-      assert.ok(chip >= 20.5 && chip <= 23.5, 'Sprachen als Chips 22 px: ' + chip);
-      await page.click('#modals .dlg-grund:last-child .wpp-ub-zu');
-      await page.waitForFunction(() => !document.querySelector('#modals .dlg .sprach-liste'));
+      assert.ok(chip >= 24 && chip <= 25.5, 'Sprachen als Chips 24 px: ' + chip);
+      await page.click('#modals .dlg-grund:last-child .wpp-ub-zurueck'); await inListe(page, 'sprache', 'Sprache der App ' + breite);
+      await page.click('#stSprache'); await page.waitForSelector('#modals .dlg.wpp-ub'); await page.click('#modals .dlg.wpp-ub .wpp-ub-zu'); await ganzZu(page, 'Sprache der App ' + breite);
+      // Spracherkennung: „Modelle auf dem Gerät“ und „Erkennung testen“
+      for (const [was, blatt] of [['modelle', '.wpp-sr-modelle'], ['test', '.wpp-sr-test']]) {
+        await einstAuf(page); await abschnitt(page, 'spracherk');
+        const auf = async () => { await page.click('#wppSprache .wpp-sr-testknopf[data-sr="' + was + '"]'); await page.waitForSelector('#wppSprache ' + blatt + ':not([hidden])'); };
+        await auf(); await page.click('#wppSprache ' + blatt + ' .wpp-sr-rund:first-child'); await inListe(page, 'spracherk', was + ' ' + breite);
+        await auf(); await page.click('#wppSprache ' + blatt + ' .wpp-sr-rund:last-child'); await ganzZu(page, was + ' ' + breite);
+      }
+      await einstAuf(page);
       // Tresor & Ablage, daraus „Wo liegt was?“
       await abschnitt(page, 'ablage'); await page.click('#stNativeVault');
       await unterblatt(page, 'dialog.native-vault-dialog[open]', breite, 'Tresor & Ablage');
       if (breite === 360) await foto(page, 'einstellungen-unterblatt-tresor-360x740');
       await page.click('dialog.native-vault-dialog[open] [data-wo-liegt-was]');
       await unterblatt(page, '#nativeWoLiegtWas', breite, 'Wo liegt was?');
-      await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await page.waitForFunction(() => !document.getElementById('nativeWoLiegtWas'));
+      await page.click('#nativeWoLiegtWas .wpp-ub-zurueck'); await page.waitForFunction(() => !document.getElementById('nativeWoLiegtWas'));
       assert.equal(await page.evaluate(() => { const b = document.querySelector('dialog.native-vault-dialog[open] [data-vault="close"]'); return !!b && b.getBoundingClientRect().width === 0; }), true, '„Schließen“ verborgen, × reicht');
-      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 5000 });   // × tut, was „Schließen“ tat (zu und weg)
+      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zurueck'); await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 5000 });   // ‹ tut, was „Schließen“ tat (zu und weg)
+      await inListe(page, 'ablage', 'Tresor & Ablage ' + breite);
+      // zwei Blätter übereinander: × schließt alles, auch die Einstellungen
+      await page.click('#stNativeVault'); await page.waitForSelector('dialog.native-vault-dialog.wpp-ub[open]'); await page.click('dialog.native-vault-dialog[open] [data-wo-liegt-was]'); await page.waitForSelector('#nativeWoLiegtWas.wpp-ub');
+      await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await ganzZu(page, 'Wo liegt was? ' + breite); assert.equal(await page.locator('dialog.native-vault-dialog').count(), 0, 'Tresor-Fenster ganz weg');
       assert.deepEqual(fehler, []); await page.close();
     }
   });
