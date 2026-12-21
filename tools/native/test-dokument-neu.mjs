@@ -1370,6 +1370,9 @@ test('X Unterleiste „Markieren“: Überschrift und erste Zeilen bleiben frei 
       // Filter geht darüber auf, nicht über der Unterleiste
       await page.click('#wppUnter [data-werkzeug="filter"]'); const f = await rect(page, '#wppFilter'), u2 = await rect(page, '#wppUnter'); assert.ok(!schneiden(f, u2) && f.t >= 0 && f.b <= h, 'Filter über der Unterleiste, im Bild'); await page.click('[data-filter-zu]');
     }
+    // Hinweise stehen über der Unterleiste, nicht auf ihren Knöpfen
+    await page.evaluate(() => window.__wfpdf.dlg.toast('Markierung entfernt.', { text: 'Rückgängig', tun: () => {} })); await page.waitForTimeout(400);
+    const tt = await rect(page, '#toast'); assert.ok(tt.w > 50 && !schneiden(tt, u) && tt.t > 0, wo + ': Hinweis verdeckt die Unterleiste nicht');
     // ganz unten: die letzte Seite endet über der Unterleiste
     await page.evaluate(() => { const f = document.getElementById('edFlaeche'); f.scrollTop = f.scrollHeight; }); await page.waitForTimeout(200);
     const ende = await page.evaluate(() => [...document.querySelectorAll('#seiten > .seite')].pop().getBoundingClientRect().bottom);

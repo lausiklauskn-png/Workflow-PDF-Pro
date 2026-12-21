@@ -638,7 +638,9 @@
   }
   // „Markieren“ bleibt beim Arbeiten offen → immer unten (gemessen: auch bei 1024 und 1280 lag sie auf den ersten Zeilen); die anderen schließen beim Tipp
   function unterUnten() { return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
-  function unterPlatz(h) { var ed = $('sc-ed'); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px'); }
+  function unterPlatz(h) { var ed = $('sc-ed'); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px');
+    // Hinweise („Markierung entfernt · Rückgängig“) stehen über der Unterleiste, nicht auf ihren Knöpfen
+    var t = $('toast'); if (t) t.style.bottom = h && unter && !alt('hinweisAufLeiste') ? Math.round(innerHeight - unter.getBoundingClientRect().top + 8) + 'px' : ''; }
   var menue = null;
   function menueZu() { if (menue) { menue.remove(); menue = null; var m = document.querySelector('#wppUnter [data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
   function mehrMenue(b) {
