@@ -158,6 +158,7 @@
   const API = { MAGIE, MAGIE3, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
   welt.WFPSicherung2 = API;
   if (typeof document === 'undefined' || !welt.Capacitor?.isNativePlatform?.()) return;
+  if (welt.WFPDemo?.aktiv) return; // Demo-Modus: keine Sicherung (native/native-demo.js)
   const files = welt.Capacitor.Plugins?.WorkflowFiles; if (typeof files?.begin !== 'function') return;
 
   // ---------- Oberfläche: der Kern-Dialog bleibt, seine beiden Knöpfe gehen hier durch ----------

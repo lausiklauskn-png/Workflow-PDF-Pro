@@ -5,6 +5,7 @@
    Größe, Seitentext-Auszug ≤ 1000 Zeichen) und wird nur bei einer Änderung neu geschrieben (Java vergleicht). */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if(!window.Capacitor?.isNativePlatform?.())return;
   const api=Capacitor.Plugins.WorkflowVault;
   if(!api||typeof api.tresorZustand!=='function'||typeof api.tresorEinziehen!=='function')return;

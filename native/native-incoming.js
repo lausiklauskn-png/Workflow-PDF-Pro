@@ -2,6 +2,7 @@
    working states and manual checks. Durable readback precedes acknowledgement. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (!window.Capacitor?.isNativePlatform?.()) return;
   const api = Capacitor.Plugins.WorkflowIncoming;
   if (!api) return;

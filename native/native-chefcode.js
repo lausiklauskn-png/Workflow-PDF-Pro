@@ -4,6 +4,7 @@
    Beobachter, der den Kasten einsetzt, sobald der Dialog da ist. Das Netz selbst ist Modul 23 des Kerns (window.SbkimRendezvous). */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (window.WPPChefcode) return;
   function einsetzen() {
     if (!window.ProChefcode || !window.ProBedienung) return;

@@ -2,6 +2,7 @@
    stay in Android. Internal operation is available without an SD card. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if(!window.Capacitor?.isNativePlatform?.())return;
   const api=Capacitor.Plugins.WorkflowVault;if(!api)return;
   const original=WFP.DB, records=new WFPVaultRecords(api);
