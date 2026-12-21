@@ -76,3 +76,12 @@ Geblieben ist nur der **Tipp-Schutz** (Start-Knöpfe reagieren nur auf einen Tip
   (getrennt am Symbol) und wurde nicht mehr ersetzt (`test-ohne-web` war rot: „installiert“ sichtbar). Jetzt zwei Teile; fällt der zweite weg,
   geht das Symbol davor mit.
 - ⚠ Nicht am Gerät gemessen.
+
+## Fassung 4: Fassung vor der Textschicht (Dokumentansicht 1.0.30, 21.12.2026)
+- Hat ein Dokument eine Textschicht der Texterkennung mit aufgehobener Fassung davor (`‹id›~vorOcr`, `native-ocr.js`, für „Text
+  durchsuchbar: nein“ beim Weitergeben), schreibt die Sicherung je Dokument ein zusätzliches Datei-Stück `art: "vorOcr"` und trägt
+  **Fassung 4** (`WFPDF-SICHERUNG-4`). Ohne solche Dokumente bleibt es bei Fassung 2 bzw. 3 – ältere Apps lesen diese weiter.
+- Ältere Apps lehnen Fassung 4 sauber ab („andere Fassung“), statt das neue Stück als PDF einzulesen. Fassung 2 und 3 liest die App weiter.
+- Zurückholen legt die Fassung nur zu einem neu dazugekommenen Dokument ab (gleiche Kennung = derselbe Eintrag, nichts überschrieben).
+- Probe `tools/native/test-sicherung-vorocr.mjs` (Format ohne Browser; App: erfundener Scan → Textschicht → sichern → frische App →
+  zurückholen → Fassung Byte für Byte gleich, „ohne Textschicht“ geht), Gegenprobe in `gegenprobe-dokument-neu.mjs`. Nicht am Gerät.

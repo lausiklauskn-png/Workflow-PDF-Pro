@@ -330,7 +330,7 @@ export async function oeffnen() {
         ${bereit.length ? `<h3>${L('Bereit zum Prüfen', 'Ready to check')}</h3><ul class="wpp-stapel-liste">${bereit.map(a => `<li><span>${h(a.name)} · ${h(L(`${a.briefe.length} ${a.briefe.length === 1 ? 'Brief' : 'Briefe'}, ${a.n} Seiten`, `${a.briefe.length} letters, ${a.n} pages`))}</span><button type="button" class="knopf klein rot" data-stapel-pruefen="${a.id}">${L('Prüfen', 'Check')}</button></li>`).join('')}</ul>` : ''}
         ${halt.length && !LAUF.aktiv ? `<p class="hinweis">${h(L(`${halt.length} Datei(en) angehalten.`, `${halt.length} file(s) stopped.`))} <button type="button" class="knopf klein" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button></p>` : ''}
         ${mehr.length ? `<h3>${L('Mehrseitige Dokumente in der Bibliothek', 'Multi-page documents in the library')}</h3><ul class="wpp-stapel-liste">${mehr.map(d => `<li><span>${h(d.name)} · ${d.pages.length} ${L('Seiten', 'pages')}</span><button type="button" class="knopf klein" data-stapel-dok="${h(d.id)}">${L('Trennen', 'Split')}</button></li>`).join('')}</ul>` : ''}
-        ${fertig.length ? `<h3>${L('Zuletzt aufgeteilt', 'Recently split')}</h3><ul class="wpp-stapel-liste">${fertig.map(a => `<li><span>${h(a.name)} · ${h(L(`in ${a.teileIds.length} Briefe aufgeteilt`, `split into ${a.teileIds.length} letters`))}</span><button type="button" class="knopf klein" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button></li>`).join('')}</ul>` : ''}
+        ${fertig.length ? `<h3>${L('Zuletzt aufgeteilt', 'Recently split')}</h3><ul class="wpp-stapel-liste">${fertig.map(a => `<li><span>${h(a.name)} · ${h(L(`in ${a.teileIds.length} Briefe aufgeteilt`, `split into ${a.teileIds.length} letters`))}</span><button type="button" class="knopf klein" data-stapel-zusammen="${a.id}">${L('In den Container', 'To merge box')}</button><button type="button" class="knopf klein" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button></li>`).join('')}</ul>` : ''}
       </div>`;
     infoBinden(p);
     const q = s => p.querySelector(s);
@@ -347,6 +347,8 @@ export async function oeffnen() {
     p.querySelectorAll('[data-stapel-pruefen]').forEach(b => b.onclick = () => void pruefen(b.dataset.stapelPruefen));
     p.querySelectorAll('[data-stapel-dok]').forEach(b => b.onclick = async () => { await dokEinreihen([b.dataset.stapelDok], false); p.zu(); });
     p.querySelectorAll('[data-stapel-zurueck]').forEach(b => b.onclick = async () => { if (await zurueckholen(b.dataset.stapelZurueck)) malen(); });
+    // Zusammenführen-Container der Dokumentansicht (native-dokument.js): die Briefe ganz hineinlegen, den ersten öffnen
+    p.querySelectorAll('[data-stapel-zusammen]').forEach(b => b.onclick = () => { const f = fertig.find(x => x.id === b.dataset.stapelZusammen); if (!f || !window.WPPDokument) return; p.zu(); void window.WPPDokument.zusammenMit(f.teileIds); });
     if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => { void fortsetzen(); p.zu(); };
   };
   await malen();
@@ -513,9 +515,10 @@ export async function pruefen(id) {
         ${erg.kopien ? `<p class="hinweis" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
         <ul class="wpp-stapel-liste">${a.briefe.map((b, k) => `<li><span>${h(b.titel)}${b.ordner ? ' · ' + h(b.ordner) : ''}${b.termine.filter(t => t.an).map(t => ' · ' + L('Termin', 'Date') + ' ' + tagText(t.datum)).join('')}</span><button type="button" class="knopf klein" data-oeffnen="${h(erg.ids[k])}">${L('Öffnen', 'Open')}</button></li>`).join('')}</ul>
         <p class="hinweis">${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>
-        <div class="pro-knoepfe"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></div></div>`;
+        <div class="pro-knoepfe"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf" data-stapel-zusammen>${L('In den Container', 'To merge box')}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></div></div>`;
       p.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { p.zu(); W().oeffneDok(b.dataset.oeffnen); });
       p.querySelector('[data-stapel-zurueck]').onclick = async () => { if (await zurueckholen(a.id)) p.zu(); };
+      p.querySelector('[data-stapel-zusammen]').onclick = () => { if (!window.WPPDokument) return; p.zu(); void window.WPPDokument.zusammenMit(erg.ids); };
       p.querySelector('[data-stapel-weiter]').onclick = async () => { const n = (await S1.alle()).find(x => x.stand === 'bereit'); if (n) void pruefen(n.id); else p.zu(); };
       p.querySelector('[data-stapel-zu]').onclick = p.zu;
     } catch (e) {

@@ -17,6 +17,9 @@
   'use strict';
   const MAGIE = 'WFPDF-SICHERUNG-2\n', ART = 'workfloh-pdf-sicherung', FASSUNG = 2, RUNDEN = 600000, STUECK = 196608, ORIGINAL = '~original';
   const MAGIE3 = 'WFPDF-SICHERUNG-3\n';
+  // Fassung 4 (Dokumentansicht 1.0.30): zusätzlich die Fassung vor der Textschicht („‹id›~vorOcr“, native-ocr.js) je Dokument.
+  // Nur wenn es eine gibt – ältere Apps kennen das Stück nicht und würden es sonst als PDF einlesen; so lehnen sie sauber ab.
+  const MAGIE4 = 'WFPDF-SICHERUNG-4\n', VOR_OCR = '~vorOcr';
   const A = { KOPF: 1, DOK: 2, DATEI: 3, BYTES: 4, SCHLUSS: 5, AUSGANG: 6 };
   const enc = new TextEncoder(), dec = new TextDecoder();
   const subtle = () => welt.crypto.subtle;
@@ -51,9 +54,11 @@
     if(new Set(payloads.map(p=>p.payloadId)).size!==payloads.length)throw Error('beschaedigt');
     // Older readers do not know outgoing receipts or the return reference.
     // A distinct format makes that limitation explicit before partial import.
-    const fassung=payloads.length||quittungen.some(r=>r.kind==='ausgang'||r.vertrag)?3:FASSUNG;
+    const ordner = await db.all('folders'), docs = await db.all('docs');
+    const mitVorOcr = !welt.__sicherungOhneVorOcr && docs.some(d => d && d.wppOcr && d.wppOcr.vorOcr);
+    const fassung=mitVorOcr?4:payloads.length||quittungen.some(r=>r.kind==='ausgang'||r.vertrag)?3:FASSUNG;
     const kopf = JSON.stringify({ art: ART, fassung, erstellt: jetzt.toISOString(), kdf: 'PBKDF2-SHA256', runden: RUNDEN, salz: b64(salz) });
-    const kopfBytes = enc.encode((fassung===3?MAGIE3:MAGIE) + kopf + '\n'), kopfHash = new Uint8Array(await subtle().digest('SHA-256', kopfBytes));
+    const kopfBytes = enc.encode((fassung===4?MAGIE4:fassung===3?MAGIE3:MAGIE) + kopf + '\n'), kopfHash = new Uint8Array(await subtle().digest('SHA-256', kopfBytes));
     const key = await schluessel(pw, salz);
     let n = 0;
     async function stueck(art, inhalt) {
@@ -70,7 +75,6 @@
       for (let i = 0; i < bytes.length; i += STUECK) await stueck(A.BYTES, bytes.subarray(i, i + STUECK));
     }
     await schreib(kopfBytes);
-    const ordner = await db.all('folders'), docs = await db.all('docs');
     // „Meine Angaben“ (native-angaben.js) im verschlüsselten Kopfstück – Passwort der Sicherung, nicht das Gerätegeheimnis (sonst auf
     // einem neuen Gerät nicht lesbar). Ältere Leser übergehen das Feld.
     await json(A.KOPF, { ordner, docs: docs.length, ...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ...(quittungen.length ? { proQuittungen: { version: 1, rows: quittungen } } : {}) });
@@ -82,6 +86,7 @@
       await json(A.DOK, d); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
       const o = db.get ? await db.get('files', d.id + ORIGINAL) : null, ob = o && await alsBytes(o.bytes);
       if (ob) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
+      if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null, vb = v && await alsBytes(v.bytes); if (vb) await datei(d.id, 'vorOcr', '', vb); }
       await new Promise(r => setTimeout(r, 0));   // Atempause: die Oberfläche bleibt bedienbar
     }
     for(const meta of payloads) {
@@ -92,15 +97,15 @@
       for(let i=0;i<bytes.length;i+=STUECK)await stueck(A.BYTES,bytes.subarray(i,i+STUECK));
     }
     fort(docs.length, docs.length, '');
-    await json(A.SCHLUSS, { docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, stuecke: n + 1, ...(fassung===3?{ausgaenge:payloads.length}:{}) });
+    await json(A.SCHLUSS, { docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, stuecke: n + 1, ...(fassung>=3?{ausgaenge:payloads.length}:{}) });
     return { erstellt: jetzt.toISOString(), docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale };
   }
 
   /* Lesen: `lies(von, bis)` gibt Bytes der Datei (await). Je fertigem Dokument `beiDok({doc, bytes, original})`. */
   async function istFassung2(lies) { const a = await lies(0, MAGIE.length); return dec.decode(a) === MAGIE; }
-  async function istGestreamt(lies) { const text=dec.decode(await lies(0,MAGIE.length));return text===MAGIE||text===MAGIE3; }
+  async function istGestreamt(lies) { const text=dec.decode(await lies(0,MAGIE.length));return text===MAGIE||text===MAGIE3||text===MAGIE4; }
   async function oeffnen(pw, lies, groesse, beiDok, { beiKopf = () => {}, beiAusgang = null, fort = () => {}, signal = null } = {}) {
-    const magie=dec.decode(await lies(0,MAGIE.length)),fassung=magie===MAGIE?2:magie===MAGIE3?3:0;
+    const magie=dec.decode(await lies(0,MAGIE.length)),fassung=magie===MAGIE?2:magie===MAGIE3?3:magie===MAGIE4?4:0;
     if(!fassung)throw new Error('keine-sicherung');
     let pos = MAGIE.length, kopfText = '';
     { // Kopfzeile bis \n (höchstens 4 KB)
@@ -110,7 +115,7 @@
     }
     let kopf; try { kopf = JSON.parse(kopfText); } catch (_) { throw new Error('keine-sicherung'); }
     if (kopf.art !== ART) throw new Error('keine-sicherung');
-    if (kopf.fassung !== fassung || kopf.runden !== RUNDEN || fassung===3&&typeof beiAusgang!=='function') throw new Error('fassung');
+    if (kopf.fassung !== fassung || kopf.runden !== RUNDEN || fassung>=3&&typeof beiAusgang!=='function') throw new Error('fassung');
     const kopfHash = new Uint8Array(await subtle().digest('SHA-256', enc.encode(magie + kopfText + '\n')));
     const key = await schluessel(pw, vonB64(kopf.salz));
     let n = 0, ordner = null, dok = null, datei = null, offen = null, schluss = null, gesamt = 0, fertig = 0, proQuittungen = null, angaben = null;
@@ -137,27 +142,28 @@
       if (art !== A.BYTES && datei && datei.pos !== datei.bytes.length) throw new Error('beschaedigt');   // Datei unvollständig
       if (art === A.DOK) { await abschliessen(); offen = { doc: j(), bytes: null, original: null }; datei = null; }
       else if(art===A.AUSGANG) {
-        if(fassung!==3)throw Error('beschaedigt');await abschliessen();
+        if(fassung<3)throw Error('beschaedigt');await abschliessen();
         const meta=ausgangMeta(j());if(ausgaenge.has(meta.payloadId))throw Error('beschaedigt');ausgaenge.add(meta.payloadId);
         const bytes=new Uint8Array(meta.groesse);offen={ausgang:meta,bytes};datei={bytes,pos:0};
       }
       else if (art === A.DATEI) {
         const d = j(); if (!offen?.doc || d.id !== offen.doc.id) throw new Error('beschaedigt');
         datei = { art: d.art, name: d.name, bytes: new Uint8Array(d.groesse), pos: 0 };
-        if (d.art === 'original') offen.original = { name: welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(d.name) : d.name, bytes: datei.bytes }; else offen.bytes = datei.bytes;
+        if (d.art === 'vorOcr') { if (fassung < 4) throw new Error('beschaedigt'); offen.vorOcr = datei.bytes; }
+        else if (d.art === 'original') offen.original = { name: welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(d.name) : d.name, bytes: datei.bytes }; else offen.bytes = datei.bytes;
       } else if (art === A.BYTES) {
         if (!datei || datei.pos + inhalt.length > datei.bytes.length) throw new Error('beschaedigt');
         datei.bytes.set(inhalt, datei.pos); datei.pos += inhalt.length;
       } else if (art === A.SCHLUSS) {
         await abschliessen(); schluss = j();
-        if (schluss.stuecke !== n || fassung===3&&schluss.ausgaenge!==ausgaenge.size) throw new Error('beschaedigt');
+        if (schluss.stuecke !== n || fassung>=3&&schluss.ausgaenge!==ausgaenge.size) throw new Error('beschaedigt');
       } else throw new Error('beschaedigt');
     }
     if (!schluss) throw new Error('unvollstaendig');
     return { erstellt: kopf.erstellt, ordner, schluss, proQuittungen, angaben };
   }
 
-  const API = { MAGIE, MAGIE3, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
+  const API = { MAGIE, MAGIE3, MAGIE4, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
   welt.WFPSicherung2 = API;
   if (typeof document === 'undefined' || !welt.Capacitor?.isNativePlatform?.()) return;
   if (welt.WFPDemo?.aktiv) return; // Demo-Modus: keine Sicherung (native/native-demo.js)
@@ -285,9 +291,11 @@
       await store.run(async ctx=>{
         const added=[];
         try {
-          const restored=await oeffnen(pw, lies, f.size, async ({ doc, bytes, original }) => {
+          const restored=await oeffnen(pw, lies, f.size, async ({ doc, bytes, original, vorOcr }) => {
             if (!bytes) return;
             const r = await SI.zusammenfuehren(ctx.db, { ordner: erst ? ordner : [], docs: [doc], dateien: new Map([[doc.id, bytes]]), originale: new Map(original ? [[doc.id, original]] : []) });
+            // Fassung vor der Textschicht nur zu einem neu dazugekommenen Dokument (gleiche Kennung = derselbe Eintrag, nichts überschreiben)
+            if (vorOcr && r.dazu) await ctx.db.put('files', { id: doc.id + VOR_OCR, bytes: vorOcr });
             erst = false; dazu += r.dazu; schonDa += r.schonDa; ordnerDazu += r.ordnerDazu;
           }, { signal: l.signal, beiKopf: k => { ordner = k.ordner; }, fort: (i, n) => l.text(t('holt', { i, n }), i, n),
             beiAusgang:async value=>{if(await store.writePayload(ctx,value,value.bytes))added.push(value.payloadId);}
