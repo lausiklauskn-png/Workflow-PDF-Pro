@@ -469,7 +469,9 @@ teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverän
   const txt = await page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); const pdf = await pdfjsLib.getDocument({ data: b.slice() }).promise; const p = await pdf.getPage(1); return (await p.getTextContent()).items.map(i => i.str).join(' '); }, neu.id);
   assert.match(txt, /Testfeld/); assert.match(txt, /widerspreche/); assert.ok(!/⟦/.test(txt), 'echte Angaben im PDF');
   const d = await dokVonName(page, '2026-12-01 Stadtwerke Jahresabrechnung');
-  assert.ok(d, 'umbenannt'); assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
+  // Einmal rot in einem Gesamtlauf (B5, 21.12.2026), danach 116 Einzelläufe grün: die Meldung nennt darum den Stand in Speicher, Ansicht und Datenbank
+  if (!d) assert.fail('umbenannt: ' + JSON.stringify(await page.evaluate(async (id) => ({ speicher: window.__wfpdf.S.docs.map(x => x.name), offen: window.__wfpdf.S.doc && window.__wfpdf.S.doc.name, db: ((await window.WFP.DB.get('docs', id)) || {}).name }), id)));
+  assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
   assert.deepEqual(d.termine.map(x => [x.datum, x.titel]), [['2027-01-15', 'Nachzahlung überweisen']]);
   assert.equal(await page.evaluate(async (id) => Array.from(await window.WFP.DB.getFile(id)).length, id), original, 'Original-PDF unverändert');
   await einzeln(page);

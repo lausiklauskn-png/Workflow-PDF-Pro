@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'Satz „Speicher“ offen statt hinter ⓘ', teil: 'B', datei: JS, alt: "    if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {", neu: "    if (false) {" },
   { name: '„aktuell“ grün', teil: 'B', datei: JS, alt: "setzen('updates', t('aktuell'), 'neutral');", neu: "setzen('updates', t('aktuell') + ' ✓', 'gut');" },
   { name: 'Handy: kein Vollbild-Blatt', teil: 'C', datei: CSS, alt: /  \.wpp-einst-grund \{ padding: 0; align-items: stretch; \}\n  \.dlg\.wpp-einst \{[^}]*\}\n/, neu: '' },
-  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });", neu: "zurueck.addEventListener('click', () => schliessen());" },
+  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });", neu: "zurueck.addEventListener('click', () => schliessenEinst());" },
   { name: 'Handy: Querrollen (Inhalt breiter als das Blatt)', teil: 'C', datei: CSS, alt: '.wpp-es-rumpf > * { max-width: 100%; margin: 0; }', neu: '.wpp-es-rumpf > * { min-width: 26rem; margin: 0; }' },
   { name: 'Ablage? grün statt rot', teil: 'D', datei: JS, alt: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');", neu: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'gut');" },
   { name: 'Sicherung nie offen', teil: 'D', datei: JS, alt: "else setzen('sicherung', t('sicherungOffen'), 'offen');", neu: "else setzen('sicherung', t('sicherungOffen'), 'neutral');" },
