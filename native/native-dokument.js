@@ -9,7 +9,7 @@
  *     Zuschneiden, Speichern, Teilen, PDF ausgeben); Prüfbericht und Briefkopf stehen im Kopf, die OCR-Zeile darunter.
  *   • SCHWEBENDE WERKZEUGLEISTE wie die Seitenleiste der Private Akte (app.js leistePos/leisteLage, Vorbild Familienakte
  *     app/fliegend.tsx, Zieh-Schwelle 6 px): Griff ⠿ oben, ziehen heftet links/rechts an (Tablet auch unten), „›“ klappt ein,
- *     Stelle je Gerätebreite gemerkt (wpp_leiste_v1), Doppeltipp auf den Griff = zurück an den Platz ab Werk. Angeheftet rückt
+ *     Stelle je Gerätebreite gemerkt (wpp_werkzeugleiste_v1), Doppeltipp auf den Griff = zurück an den Platz ab Werk. Angeheftet rückt
  *     die Seite zur Seite – die Leiste verdeckt keinen Text. Werkzeuge rufen die vorhandenen Wege des Kerns auf.
  *   • Markieren und Radieren: Baustein native/pro-markieren.js (WFPMarkieren). Seiten drehen/löschen/umsortieren: gibt es weder im
  *     Kern noch in stapel.js für ein offenes Dokument → hier gebaut (Originalseiten, pdf-lib), Felder und Seitentext ziehen mit.
@@ -22,7 +22,7 @@
   var alt = function (k) { return !!(window.__dokAlt && window.__dokAlt[k]); };
   var K = function () { return window.__wfpdf; };
   var S = function () { return K() && K().S; };
-  var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_leiste_v1';
+  var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_werkzeugleiste_v1';
   var schmal = function () { return window.innerWidth <= 600; };
   var klasse = function () { return schmal() ? 'schmal' : 'breit'; };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
@@ -385,7 +385,7 @@
   }
   function leisteBauen() {
     var k = klasse(), key = k + ':' + spr(); if (leiste && leisteKlasse === key) return; leisteKlasse = key;
-    if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppLeiste'; leiste.className = 'wpp-leiste'; leiste.dataset.keinUe = ''; document.body.appendChild(leiste); leisteZiehen(); }
+    if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppWzLeiste'; leiste.className = 'wpp-wzleiste'; leiste.dataset.keinUe = ''; document.body.appendChild(leiste); leisteZiehen(); }
     leisteZeichnen();
   }
   function leisteZeichnen() {

@@ -80,9 +80,9 @@ async function foto(page, name) {
 /* 6 Gruppen (OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
 const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
 async function wz(page, id) {
-  if (['ocr', 'seiten', 'markieren', 'ki'].includes(id)) { await page.click('#wppLeiste [data-gruppe="' + id + '"]'); return; }
+  if (['ocr', 'seiten', 'markieren', 'ki'].includes(id)) { await page.click('#wppWzLeiste [data-gruppe="' + id + '"]'); return; }
   const g = GRUPPE[id];
-  if (!(await page.evaluate(g => { const u = document.getElementById('wppUnter'); return !!u && u.dataset.gruppe === g; }, g))) await page.click('#wppLeiste [data-gruppe="' + g + '"]');
+  if (!(await page.evaluate(g => { const u = document.getElementById('wppUnter'); return !!u && u.dataset.gruppe === g; }, g))) await page.click('#wppWzLeiste [data-gruppe="' + g + '"]');
   await page.click('#wppUnter [data-werkzeug="' + id + '"]');
 }
 /* Lage einer Textzeile in Bildschirmpunkten (aus der Textebene, wie der Seitentext des Kerns) */
@@ -195,24 +195,24 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   const url = await server(t), b = await browser(t);
   const { page, fehler } = await appSeite(b, url);
   await bescheid(page);
-  const lage = async () => ({ l: await rect(page, '#wppLeiste'), s: await rect(page, '#seiten > .seite[data-i="0"]'), fl: await rect(page, '#edFlaeche'), d: await page.getAttribute('#wppLeiste', 'data-leiste') });
+  const lage = async () => ({ l: await rect(page, '#wppWzLeiste'), s: await rect(page, '#seiten > .seite[data-i="0"]'), fl: await rect(page, '#edFlaeche'), d: await page.getAttribute('#wppWzLeiste', 'data-leiste') });
   let m = await lage();
   assert.equal(m.d, 'r', 'ab Werk rechts'); assert.ok(!schneiden(m.l, m.s) && m.fl.r <= m.l.l, 'rechts: Seite und Fläche enden vor der Leiste');
-  const werkzeuge = await page.$$eval('#wppLeiste [data-gruppe]', bs => bs.map(b => b.textContent.trim()));
+  const werkzeuge = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.textContent.trim()));
   assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], '6 Gruppen wie in der Vorschau');
   const g = await rect(page, '[data-leiste-griff]');
   // Ziehen: unter 6 px bleibt es ein Tipp
   await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2 - 4, g.t + g.h / 2); await page.mouse.up();
-  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'unter 6 px kein Ziehen');
+  assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'r', 'unter 6 px kein Ziehen');
   await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(400, 300, { steps: 6 }); await page.mouse.move(120, 320, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
   m = await lage();
   assert.equal(m.d, 'l', 'nach links gezogen: links angeheftet');
   assert.ok(!schneiden(m.l, m.s) && m.fl.l >= m.l.r, 'links: die Fläche beginnt rechts der Leiste (Leiste ' + m.l.r + ', Fläche ' + m.fl.l + ')');
-  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1'))).breit.seite, 'l', 'gemerkt');
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1'))).breit.seite, 'l', 'gemerkt');
   await foto(page, 'leiste-links-1280x800');
   await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf); await page.evaluate(id => window.__wfpdf.oeffneDok(id), await page.evaluate(() => window.__wfpdf.S.docs[0] && window.__wfpdf.S.docs[0].id));
   await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
-  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'l', 'nach dem Neuladen weiter links');
+  assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'l', 'nach dem Neuladen weiter links');
   // nach unten
   const g2 = await rect(page, '[data-leiste-griff]');
   await page.mouse.move(g2.l + g2.w / 2, g2.t + g2.h / 2); await page.mouse.down(); await page.mouse.move(640, 600, { steps: 6 }); await page.mouse.move(640, 780, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
@@ -222,7 +222,7 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   await foto(page, 'leiste-unten-1280x800');
   // einklappen
   await page.mouse.move(m.l.l + 30, m.l.t + 10); await page.mouse.down(); await page.mouse.move(1100, 400, { steps: 6 }); await page.mouse.move(1200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(400);
-  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'nach rechts gezogen');
+  assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'r', 'nach rechts gezogen');
   const vorher = await rect(page, '#edFlaeche');
   await page.click('[data-leiste-klapp]'); await page.waitForTimeout(500);
   m = await lage();
@@ -233,10 +233,10 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.up(); // (nichts)
   const g3 = await rect(page, '[data-leiste-griff]');
   await page.mouse.move(g3.l + g3.w / 2, g3.t + g3.h / 2); await page.mouse.down(); await page.mouse.move(200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
-  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'l');
+  assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'l');
   const g4 = await rect(page, '[data-leiste-griff]');
   await page.mouse.dblclick(g4.l + g4.w / 2, g4.t + g4.h / 2); await page.waitForTimeout(300);
-  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'Doppeltipp auf den Griff: zurück nach rechts');
+  assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'r', 'Doppeltipp auf den Griff: zurück nach rechts');
   assert.deepEqual(fehler, []);
 });
 
@@ -246,7 +246,7 @@ test('D Markieren in 5 Farben + Unterstreichen → echte Anmerkungen; Radieren m
   await bescheid(page, 2);
   const pix0 = await seitenPixel(page);
   await wz(page, 'markieren');
-  assert.equal(await page.getAttribute('#wppLeiste [data-gruppe="markieren"]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="markieren"]', 'aria-pressed'), 'true');
   const farben = await page.$$eval('#wppUnter [data-farbe]', bs => bs.map(b => b.getAttribute('aria-label')));
   assert.deepEqual(farben, ['Gelb', 'Grün', 'Blau', 'Rosa', 'Orange'], 'fünf Farben');
   for (let i = 0; i < 5; i++) {
@@ -360,7 +360,7 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   assert.deepEqual(await page.evaluate(() => [window.__wfpdf.S.modus, window.__wfpdf.S.platzieren]), ['bearbeiten', 'unterschrift'], 'Unterschrift: Feld setzen des Kerns');
   await wz(page, 'ausfuellen');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
-  assert.equal(await page.getAttribute('#wppLeiste [data-gruppe="ausfuellen"]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="ausfuellen"]', 'aria-pressed'), 'true');
   await wz(page, 'pdf');
   assert.ok(await page.isVisible('#modals [data-m="fest"]'), 'PDF ausgeben: Dialog des Kerns'); await zu();
   await wz(page, 'drucken');
@@ -376,7 +376,7 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   }
   await wz(page, 'ocr');
   assert.equal(await page.evaluate(() => window.WPPOcr.an()), true, 'OCR: schaltet den Knopf der Kopfleiste');
-  assert.equal(await page.getAttribute('#wppLeiste [data-gruppe="ocr"]', 'data-an'), 'ja', 'OCR-Werkzeug zeigt die Lampe grün');
+  assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="ocr"]', 'data-an'), 'ja', 'OCR-Werkzeug zeigt die Lampe grün');
   await wz(page, 'ocr');
   // Mehr: Speichern, Felder setzen, Felder erkennen, Zuschneiden, Übersetzen, Seite anhängen
   await wz(page, 'mehr');
@@ -399,9 +399,9 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
     for (const seite of ['r', 'l']) {
       if (seite === 'l') { const g = await rect(page, '[data-leiste-griff]'); await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(w / 2, 300, { steps: 5 }); await page.mouse.move(20, 300, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(600); }
       const m = await page.evaluate(() => {
-        const L = document.getElementById('wppLeiste').getBoundingClientRect(), seiten = Array.from(document.querySelectorAll('#seiten > .seite')).map(e => e.getBoundingClientRect());
+        const L = document.getElementById('wppWzLeiste').getBoundingClientRect(), seiten = Array.from(document.querySelectorAll('#seiten > .seite')).map(e => e.getBoundingClientRect());
         const kopf = document.getElementById('wppDokKopf').getBoundingClientRect();
-        return { leiste: { l: L.left, r: L.right, t: L.top, b: L.bottom }, seiten: seiten.map(r => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })), quer: document.documentElement.scrollWidth > innerWidth, kopfB: kopf.bottom, d: document.getElementById('wppLeiste').dataset.leiste,
+        return { leiste: { l: L.left, r: L.right, t: L.top, b: L.bottom }, seiten: seiten.map(r => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })), quer: document.documentElement.scrollWidth > innerWidth, kopfB: kopf.bottom, d: document.getElementById('wppWzLeiste').dataset.leiste,
           kopfQuer: document.getElementById('wppDokKopf').scrollWidth > document.getElementById('wppDokKopf').clientWidth + 1 };
       });
       assert.equal(m.d, seite, w + ': angeheftet ' + seite);
@@ -412,12 +412,12 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       await foto(page, 'dokument-' + (seite === 'l' ? 'links-' : '') + w + 'x' + h);
     }
     // Maße nach Familienakte „Feste Höhen und Maße“ (Klaus über HS-WPP): Mindestziel 24 × 24 (WCAG 2.2), Einträge der Leiste ~40 px, nichts darüber
-    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppLeiste [data-gruppe]', '[data-leiste-klapp]'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppWzLeiste [data-gruppe]', '[data-leiste-klapp]'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
     assert.ok(tipp.every(x => x >= 24), w + ': Tippflächen ≥ 24 px (' + tipp.join(', ') + ')');
-    const eintrag = await page.evaluate(() => Math.round(document.querySelector('#wppLeiste [data-gruppe]').getBoundingClientRect().height));
+    const eintrag = await page.evaluate(() => Math.round(document.querySelector('#wppWzLeiste [data-gruppe]').getBoundingClientRect().height));
     assert.ok(eintrag >= 36 && eintrag <= 40, w + ': Werkzeug-Eintrag ~40 px (' + eintrag + ')');
     if (w === 360) {
-      const handy = await page.$$eval('#wppLeiste [data-gruppe]', bs => bs.map(b => b.querySelector('.wpp-wz-wort').textContent.trim()));
+      const handy = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.querySelector('.wpp-wz-wort').textContent.trim()));
       assert.deepEqual(handy, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 6 Gruppen');
       assert.match(await page.textContent('[data-dok-unter]'), /^\s*2 Seiten · 100 %\s*$/, 'Handy: unter dem Namen nur „2 Seiten · 100 %“');
       // Seite nur als kurze Pille beim Blättern (~1,2 s); Tipp darauf → Seite eingeben und springen
@@ -551,7 +551,7 @@ test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), 
   for (const [w, h] of [[1280, 800], [360, 740]]) {
     const { page, fehler } = await appSeite(b, url, w, h);
     await bescheid(page, 2);
-    const stand = () => page.evaluate(() => { const L = document.getElementById('wppLeiste'), r = L.getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
+    const stand = () => page.evaluate(() => { const L = document.getElementById('wppWzLeiste'), r = L.getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
       return { d: L.dataset.leiste, stufe: L.dataset.stufe, w: r.width, l: r.left, flR: f.right, beschr: Array.from(L.querySelectorAll('[data-wz-beschr]')).map(x => x.textContent), titel: (L.querySelector('[data-gruppe="markieren"]') || {}).title,
         aria: L.querySelector('[data-gruppe="seiten"]').getAttribute('aria-description') }; });
     let m = await stand();
@@ -566,7 +566,7 @@ test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), 
     if (w === 1280) assert.ok(m.flR <= m.l, '1280 breit: die Seite rückt, die Leiste verdeckt nichts');
     else assert.ok(m.flR > m.l + 100, '360 breit: Blatt über dem Dokument (die Seite rückt nicht)');
     await foto(page, 'leiste-breit-' + w + 'x' + h);
-    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')))[w === 360 ? 'schmal' : 'breit'].stufe, 'breit', 'Stufe je Gerätebreite gemerkt');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w === 360 ? 'schmal' : 'breit'].stufe, 'breit', 'Stufe je Gerätebreite gemerkt');
     if (w === 360) {
       await wz(page, 'text'); await page.waitForTimeout(300);
       assert.equal((await stand()).stufe, 'schmal', 'Handy: Tipp auf ein Werkzeug schließt das Blatt');
@@ -585,11 +585,11 @@ test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), 
       // Englisch: Wörter und Beschreibungen aus der eigenen Tafel
       await page.evaluate(() => { document.documentElement.lang = 'en'; }); await page.waitForTimeout(200);
       await page.click('[data-leiste-breiter]'); await page.waitForTimeout(300);
-      const en = await page.evaluate(() => ({ w: document.querySelector('#wppLeiste [data-gruppe="markieren"] .wpp-wz-wort').textContent, b: document.querySelector('#wppLeiste [data-gruppe="markieren"] [data-wz-beschr]').textContent }));
+      const en = await page.evaluate(() => ({ w: document.querySelector('#wppWzLeiste [data-gruppe="markieren"] .wpp-wz-wort').textContent, b: document.querySelector('#wppWzLeiste [data-gruppe="markieren"] [data-wz-beschr]').textContent }));
       assert.deepEqual(en, { w: 'Highlight', b: 'Highlight text in colour' }, 'Englisch');
       await page.evaluate(() => { document.documentElement.lang = 'ar'; }); await page.waitForTimeout(300);
-      assert.equal(await page.getAttribute('#wppLeiste', 'dir'), 'rtl', 'Arabisch: rechts nach links');
-      assert.equal(await page.evaluate(() => document.querySelector('#wppLeiste [data-gruppe="seiten"] [data-wz-beschr]').textContent), 'تدوير وحذف وترتيب');
+      assert.equal(await page.getAttribute('#wppWzLeiste', 'dir'), 'rtl', 'Arabisch: rechts nach links');
+      assert.equal(await page.evaluate(() => document.querySelector('#wppWzLeiste [data-gruppe="seiten"] [data-wz-beschr]').textContent), 'تدوير وحذف وترتيب');
       await page.evaluate(() => { document.documentElement.lang = 'de'; });
     }
     assert.deepEqual(fehler, []);
@@ -649,7 +649,7 @@ test('K Zusammenführen: Seiten aus 2 erfundenen PDFs → neues Dokument in rich
     l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.b + '#1', ids.b + '#0'], 'entfernt');
     // Lage: Container verdeckt keine Seite, Leiste verdeckt den Container nicht
     const lage = await page.evaluate(() => { const r = e => { const x = e.getBoundingClientRect(); return { l: x.left, r: x.right, t: x.top, b: x.bottom }; };
-      return { zf: r(document.getElementById('wppZusammen')), leiste: r(document.getElementById('wppLeiste')), seiten: Array.from(document.querySelectorAll('#seiten > .seite')).map(r), fl: r(document.getElementById('edFlaeche')), quer: document.documentElement.scrollWidth > innerWidth }; });
+      return { zf: r(document.getElementById('wppZusammen')), leiste: r(document.getElementById('wppWzLeiste')), seiten: Array.from(document.querySelectorAll('#seiten > .seite')).map(r), fl: r(document.getElementById('edFlaeche')), quer: document.documentElement.scrollWidth > innerWidth }; });
     const sichtbar = s => ({ l: Math.max(s.l, lage.fl.l), r: Math.min(s.r, lage.fl.r), t: Math.max(s.t, lage.fl.t), b: Math.min(s.b, lage.fl.b) });
     assert.ok(lage.seiten.map(sichtbar).every(s => s.r <= s.l || s.b <= s.t || !schneiden(s, lage.zf)), w + ': kein sichtbarer Teil einer Seite unter dem Container');
     assert.ok(!schneiden(lage.fl, lage.zf), w + ': Fläche und Container nebeneinander/übereinander');
@@ -696,8 +696,8 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
   for (const [w, h] of [[1280, 800], [360, 740]]) {
     const { page, fehler } = await appSeite(b, url, w, h);
     await bescheid(page, 2);
-    const m = () => page.evaluate(() => { const L = document.getElementById('wppLeiste').getBoundingClientRect(), k = document.getElementById('wppDokKopf').getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
-      return { t: L.top, b: L.bottom, l: L.left, r: L.right, w: L.width, h: L.height, kopf: k.bottom, flR: f.right, d: document.getElementById('wppLeiste').dataset.leiste }; });
+    const m = () => page.evaluate(() => { const L = document.getElementById('wppWzLeiste').getBoundingClientRect(), k = document.getElementById('wppDokKopf').getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
+      return { t: L.top, b: L.bottom, l: L.left, r: L.right, w: L.width, h: L.height, kopf: k.bottom, flR: f.right, d: document.getElementById('wppWzLeiste').dataset.leiste }; });
     let a = await m();
     assert.ok(a.t - a.kopf >= 6 && a.t - a.kopf <= 12, w + ': ab Werk oben bündig, ~8 px unter dem Dokumentkopf (' + (a.t - a.kopf) + ')');
     // Höhe ziehen (gleiche Seite) und gemerkt
@@ -705,7 +705,7 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2, g.t + 60, { steps: 5 }); await page.mouse.move(g.l + g.w / 2, g.t + 120, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(300);
     const nach = await m();
     assert.equal(nach.d, 'r', 'bleibt rechts'); assert.ok(nach.t > a.t + 60, w + ': Höhe folgt dem Ziehen (' + a.t + ' → ' + nach.t + ')');
-    assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')))[w <= 600 ? 'schmal' : 'breit'].oben >= 8, 'Höhe in % gemerkt');
+    assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w <= 600 ? 'schmal' : 'breit'].oben >= 8, 'Höhe in % gemerkt');
     await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
     await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(600);
     assert.ok(Math.abs((await m()).t - nach.t) <= 8, w + ': nach dem Neuladen auf derselben Höhe');
@@ -729,7 +729,7 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     }
     // Einklappen → nur ein schmaler Tab am Rand, Dokument frei; Aufklappen → alte Stufe
     if (w === 1280) { await page.click('[data-leiste-breiter]'); await page.waitForTimeout(200); }
-    const vorStufe = await page.getAttribute('#wppLeiste', 'data-stufe');
+    const vorStufe = await page.getAttribute('#wppWzLeiste', 'data-stufe');
     const k = await page.evaluate(() => { const b = document.querySelector('[data-leiste-klapp]'); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, r: b.dataset.richtung, svg: b.querySelector('path').getAttribute('d'), fill: b.querySelector('svg').getAttribute('fill') }; });
     assert.ok(k.w >= 24 && k.h >= 24 && k.w <= 32, 'Einklapp-Dreieck 24–28 px (' + k.w + ')'); assert.equal(k.r, 'rechts', 'offen: Dreieck zeigt zum Rand'); assert.equal(k.fill, 'none', 'nur Umriss');
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
@@ -739,7 +739,7 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     assert.equal(await page.getAttribute('[data-leiste-klapp]', 'data-richtung'), 'links', 'eingeklappt: Dreieck ◁ zeigt in den Bildschirm');
     await foto(page, 'leiste-tab-' + w + 'x' + h);
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(300);
-    assert.equal(await page.getAttribute('#wppLeiste', 'data-stufe'), vorStufe, 'Aufklappen: wieder die alte Stufe (' + vorStufe + ')');
+    assert.equal(await page.getAttribute('#wppWzLeiste', 'data-stufe'), vorStufe, 'Aufklappen: wieder die alte Stufe (' + vorStufe + ')');
     assert.deepEqual(fehler, []);
     await page.close();
   }
