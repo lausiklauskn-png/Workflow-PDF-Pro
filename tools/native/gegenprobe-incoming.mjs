@@ -20,7 +20,7 @@ const cases=[
 const temp=await mkdtemp(join(tmpdir(),'wfp-incoming-counter-'));let missed=0;
 const escaped=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // Der Elternfall läuft immer ganz mit; bei Sabotagen, die jeden Fall warten lassen (kein automatisches Einlesen), reicht 90 s nicht.
-function run(bundle,name,frist=90000){return spawnSync(process.execPath,['--test','--test-reporter=spec','--test-name-pattern=^native reception with real browser/core and a protocol fixture$|'+escaped(name)+'$',resolve(root,'tools/native/test-incoming.mjs')],{env:{...process.env,WFP_TEST_BUNDLE:bundle},encoding:'utf8',timeout:frist});}
+function run(bundle,name,frist=240000){return spawnSync(process.execPath,['--test','--test-reporter=spec','--test-name-pattern=^native reception with real browser/core and a protocol fixture$|'+escaped(name)+'$',resolve(root,'tools/native/test-incoming.mjs')],{env:{...process.env,WFP_TEST_BUNDLE:bundle},encoding:'utf8',timeout:frist});}
 try{
  for(const [name,file,anchor,replacement,count,test,frist] of cases){
    const original=await readFile(join(root,'www/native',file),'utf8');
