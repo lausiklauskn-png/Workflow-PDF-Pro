@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFG', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGH', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
@@ -54,11 +54,12 @@ const FAELLE = [
   { name: '× im Unterblatt lässt die Einstellungen offen', teil: 'G', datei: JS, alt: "      if (liste && !offenesBlatt(d)) allesZu();", neu: '      void liste;' },
   { name: '„Sichern“ ohne Einstellungen: ‹ öffnet sie trotzdem', teil: 'G', datei: JS, alt: "const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;", neu: "const vonSicherung = name === 'sicherung';" },
   { name: '‹ am breiten Schirm fehlt', teil: 'G', datei: CSS, alt: '.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }', neu: '' },
+  { name: 'Chefcode: Kasten bleibt auf „nicht geladen“ stehen', teil: 'H', datei: CHEF, alt: '    nachziehen(k, 0);\n', neu: '' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
