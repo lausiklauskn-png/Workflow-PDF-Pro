@@ -330,7 +330,8 @@
     const q = [...g.dlg.querySelectorAll('#wppSuchQuellen [data-wpp-quelle]')].filter(c => c.checked).map(c => t(c.dataset.wppQuelle === 'netz' ? 'netzKurz' : 'tresorKurz'));
     setzen('quellen', q.length ? '+ ' + q.join(' · ') : t('nurBib'), 'neutral');
     // Spracherkennung, Texterkennung
-    const sr = g.dlg.querySelector('#wppSprache [data-sr="weg"][aria-checked="true"]'); setzen('spracherk', sr ? sr.textContent.trim() : '', 'neutral');
+    const sr = g.dlg.querySelector('#wppSprache [data-sr="weg"][aria-checked="true"]'), sp = window.WPPSprache?.E?.().sprech;
+    setzen('spracherk', (sr ? sr.textContent.trim() : '') + (sp && sp !== 'auto' && sp !== 'dok' ? ' · ' + sp.toUpperCase() : ''), 'neutral');   // „Sprache beim Sprechen“, wenn fest
     const ocr = g.dlg.querySelector('#wppTexterkennung [data-ocr-wahl]:checked');
     setzen('texterk', ocr ? (ocr.closest('label')?.textContent || ocr.value).split('(')[0].trim() : '', 'neutral');
     // Chefcode & Netz

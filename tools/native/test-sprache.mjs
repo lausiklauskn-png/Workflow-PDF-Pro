@@ -34,6 +34,9 @@ test('Android-Paket: Plugin, Erlaubnisse, androidx.webkit, Abfänger weitergerei
   assert.match(a, /ablage\.shouldInterceptRequest\(view, request\)/);
   assert.match(a, /setServiceWorkerClient[\s\S]*ModellAblagePlugin\.PFAD[\s\S]*getLocalServer\(\)\.shouldInterceptRequest/);
   assert.match(a, /shouldOverrideUrlLoading/);   /* die Link-Regel bleibt */
+  /* „Sprache beim Sprechen“: Android 12+ meldet fehlendes Sprachpaket (12/13) als eigenen Fehler, die Sprache geht als EXTRA_LANGUAGE */
+  const sp = await lies('android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java');
+  assert.match(sp, /case 12:case 13:return "language-unavailable";/); assert.match(sp, /EXTRA_LANGUAGE,call\.getString\("language"/);
 });
 
 test('Bündel: Kern unter Ordner mit Prüfsumme, Importe umgeschrieben, Modul vor app.js', async () => {
@@ -97,7 +100,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
       const l = []; f.starts = [];
       window.Capacitor.Plugins.WorkflowSpeech = {
         addListener: async (n, cb) => { l.push(cb); return { remove() {} }; },
-        start: async (o) => { f.starts.push(o); setTimeout(() => { for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
+        start: async (o) => { f.starts.push(o); setTimeout(() => { if (f.paketFehlt && o.art === 'android' && f.paketFehlt === o.language) { for (const cb of l) { cb({ id: o.id, kind: 'error', error: 'language-unavailable' }); cb({ id: o.id, kind: 'end' }); } return; } for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
         stop: async () => ({}) };
     }
   }, { android, weg, stufen, speech });
@@ -141,6 +144,25 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     const kg = await page.locator('#wppSprache .wpp-sr-karte[data-weg="google"]').innerText();
     assert.match(kg, /Für 4 Personen 250 Gramm Mehl/); assert.match(kg, /\d+ %/);
     assert.equal(await page.locator('#wppSprache [data-sr="los"][data-weg="geraet"]').isDisabled(), true, 'Whisper erst mit Stufe');
+    /* Testfeld als Unterblatt (Einstellungen neu): liegt über allem, Zurück schließt es */
+    const blatt = await page.evaluate(() => { const r = document.querySelector('#wppSprache .wpp-sr-test').getBoundingClientRect(); return { pos: getComputedStyle(document.querySelector('#wppSprache .wpp-sr-test')).position, h: r.height }; });
+    assert.equal(blatt.pos, 'fixed', 'Testfeld ist ein Unterblatt'); assert.ok(blatt.h > 200);
+    await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]'); assert.equal(await page.locator('#wppSprache .wpp-sr-test').isHidden(), true);
+    assert.match(await page.locator('#wppSprache .wpp-sr-testzeile').innerText(), /Erkennung testen/);
+    /* „Sprache beim Sprechen“: Automatisch = Sprache der App; fest gewählt geht die Sprache an die Erkennung (hier Google = lang) */
+    assert.deepEqual(await page.locator('#wppSprache [data-sr="sprech"]').allInnerTexts(), ['Automatisch (Deutsch)', 'Deutsch', 'English', 'Русский', 'العربية']);
+    assert.equal(await page.locator('#wppSprache [data-sr="sprech"][data-sp="auto"]').getAttribute('aria-checked'), 'true');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_spracherkennung_v1'))).sprech, 'ru', 'Wahl bleibt');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.equal(await page.evaluate(() => window.fix.google.at(-1)), 'ru-RU', 'Google bekommt die gewählte Sprache');
+    assert.deepEqual(await page.evaluate(() => window.WPPSprache.letzte()), { weg: 'google', lang: 'ru-RU' });
+    await page.click('#wppSprache [data-sr="test"]');
+    assert.equal(await page.locator('#wppSprache [data-sr-feld="sprache"]').inputValue(), 'ru-RU', 'Testfeld zeigt die gewählte Sprache');
+    await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.equal(await page.evaluate(() => window.fix.google.at(-1)), 'de-DE', 'Automatisch: Sprache der App');
     await ctx.close();
 
     /* 2. Android mit Ablage: Klein liegt in der Ablage, Wahl „Auf dem Gerät“ → das Mikrofon der App nimmt Whisper */
@@ -155,6 +177,12 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.fix.fertig), 'Hallo Welt aus Whisper');
     assert.equal(await page.evaluate(() => window.fix.google.length), 0, 'Google wurde nicht gefragt');
+    /* Whisper bekommt die gewählte Sprache */
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="ar"]');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForTimeout(600); await page.click('.wfs-fertig');
+    await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 });
+    assert.deepEqual(await page.evaluate(() => window.WPPSprache.letzte()), { weg: 'geraet', lang: 'ar-SA' }, 'Whisper rechnet mit Arabisch');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]');
     /* Google zurück → das Mikrofon nimmt wieder die bisherige Erkennung */
     await page.click('#wppSprache [data-sr="weg"][data-weg="google"]');
     await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
@@ -164,7 +192,7 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     /* 3. Android ohne gewählte Ablage: der Satz „KI-Modelle“ steht vor der Wahl */
     ({ ctx, page } = await seite(browser, url, { android: true }));
     await page.evaluate(() => { window.Capacitor.Plugins.ModellAblage.stand = async () => ({ gewaehlt: false, ort: '' }); return window.WPPSprache.stand(); });
-    await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache [data-sr="test"]');
+    await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]');   /* Testfeld ist ein Unterblatt: dort schließen */
     assert.match(await page.locator('#wppSprache .wpp-sr-oben').innerText(), /Lege einen Ordner „KI-Modelle“ an und wähle ihn\. Alle Apps wählen denselben\./);
     await ctx.close();
 
@@ -183,6 +211,23 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
     assert.equal(await page.evaluate(() => window.fix.starts.at(-1).art), 'android');
     assert.equal(await page.evaluate(() => window.fix.fertig), 'Satz über android');
+    /* Sprache an Android (EXTRA_LANGUAGE) */
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="en"]');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.deepEqual(await page.evaluate(() => { const s = window.fix.starts.at(-1); return [s.language, s.art]; }), ['en-US', 'android']);
+    /* Sprachpaket fehlt (Android 12+: Fehler 12/13): ehrlicher Hinweis, gleich mit Google weiter, danach für diese Sprache Google */
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]');
+    await page.evaluate(() => { window.fix.fertig = ''; window.fix.paketFehlt = 'ru-RU'; window.fix.starts = []; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.deepEqual(await page.evaluate(() => window.fix.starts.map((s) => [s.language, s.art])), [['ru-RU', 'android'], ['ru-RU', 'google']], 'Rückfall Google');
+    assert.equal(await page.evaluate(() => window.fix.fertig), 'Satz über google');
+    await page.waitForSelector('#wppSprache [data-sr-paket]');
+    assert.match(await page.locator('#wppSprache [data-sr-paket]').innerText(), /Sprachpaket fehlt für Russisch/);
+    assert.match(await page.locator('#wppSprache .wpp-sr-meldung').innerText(), /fehlt Androids Sprachpaket/);
+    await page.evaluate(() => { window.fix.fertig = ''; window.fix.starts = []; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.deepEqual(await page.evaluate(() => window.fix.starts.map((s) => s.art)), ['google'], 'gemerkt: Russisch gleich über Google');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="en"]');
+    await page.evaluate(() => { window.fix.fertig = ''; window.fix.starts = []; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
+    assert.deepEqual(await page.evaluate(() => window.fix.starts.map((s) => s.art)), ['android'], 'andere Sprachen weiter über Android');
     await ctx.close();
 
     /* 4. Handy 360 px: nichts läuft quer, Text gut lesbar */

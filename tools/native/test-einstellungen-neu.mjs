@@ -101,8 +101,11 @@ async function bedienen(page, u, k) {
   } else if (k === 'spracherk') {
     assert.equal(await page.getAttribute('#wppSprache [data-sr="weg"][data-weg="google"]', 'aria-checked'), 'true');
     assert.equal((await zustand(page, 'spracherk')).text, 'Google');
-    await page.click('#wppSprache [data-sr="test"]'); await page.waitForSelector('#wppSprache .wpp-sr-test:not([hidden])');
-    await page.click('#wppSprache [data-sr="test"]');
+    await page.click('#wppSprache .wpp-sr-testzeile [data-sr="test"]'); await page.waitForSelector('#wppSprache .wpp-sr-test:not([hidden])');
+    await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]'); await page.waitForSelector('#wppSprache .wpp-sr-test', { state: 'hidden' });
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]'); await page.waitForTimeout(200);
+    assert.equal((await zustand(page, 'spracherk')).text, 'Google · RU', 'Zustand nennt die feste Sprache');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]'); await page.waitForTimeout(200);
   } else if (k === 'texterk') {
     await page.click('#wppTexterkennung input[value="genau"]', { force: true }).catch(() => page.click('#wppTexterkennung label:has(input[value="genau"])'));
     await page.waitForTimeout(250);
