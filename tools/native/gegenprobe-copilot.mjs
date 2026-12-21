@@ -1,0 +1,65 @@
+// Gegenprobe zu tools/native/test-copilot.mjs: jede Sabotage (ein Riegel weg) muss die Probe ROT machen.
+// Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur der Copilot echt kopiert), fährt den zuständigen Teil der Probe.
+// NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm, cp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www');
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css';
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEG', gruen: true },
+  { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
+  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
+  { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
+  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
+  { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
+  { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
+  { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
+  { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
+  { name: 'Kopier-Weg geht ins Netz', teil: 'G', datei: UI, alt: "if (Z.weg === 'kopie') {\n      Z.tafel = null;", neu: "if (false) {\n      Z.tafel = null;" },
+  { name: 'Kern-Schlüssel wird nicht entfernt', teil: 'H', datei: KI, alt: "w.EINST.schluessel.anthropic = ''; w.einstSpeichern();", neu: 'w.einstSpeichern();' },
+  { name: 'Größen-Knopf mit Wort statt Symbol', teil: 'C', datei: UI, alt: '${I.min}</button>', neu: 'Minimieren</button>' },
+  { name: 'Lage und Größe nicht gemerkt', teil: 'C', datei: UI, alt: 'const merken = () => schreib(MERK,', neu: 'const merken = () => (' },
+  { name: 'Eingabezeile darf aus dem Bild', teil: 'C', datei: UI, alt: 'innerHeight - 4 - untenFrei() - r.bottom);\n    o.style.transform', neu: '1e9);\n    o.style.transform' },
+  { name: 'Ziehen des ✦ öffnet das Fenster', teil: 'C', datei: UI, alt: "if (Date.now() - (+b.dataset.gezogen || 0) < 400) return; auf();", neu: 'auf();' },
+  { name: '✦ liegt unter Dialogen', teil: 'B', datei: CSS, alt: '--cp-z: 2147482500;', neu: '--cp-z: 5;' },
+  { name: 'Bedienflächen unter 24 px', teil: 'I', datei: CSS, alt: '--cp-min: 1.5rem;', neu: '--cp-min: 1rem;' },
+  { name: 'Arabisch nicht rechts-nach-links', teil: 'I', datei: UI, alt: "spr() === 'ar' ? 'rtl' : 'ltr'", neu: "'ltr'" },
+];
+
+async function kopie(fall) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-copilot-gp-'));
+  for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
+  await mkdir(join(ziel, 'native'));
+  const ordner = (await readdir(join(WWW, 'native'))).find(e => /^copilot-[0-9a-f]{12}$/.test(e));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  await cp(join(WWW, 'native', ordner), join(ziel, 'native', ordner), { recursive: true });
+  for (const rel of ['index.html', UI, CSS]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
+  if (fall.datei) {
+    const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
+    const vorher = await readFile(join(ziel, rel), 'utf8'), s = vorher.replace(fall.alt, fall.neu);
+    if (s === vorher) throw new Error('toter Anker: ' + fall.name);
+    await writeFile(join(ziel, rel), s);
+  }
+  return ziel;
+}
+
+const nur = process.env.NUR_FALL || '';
+let gefangen = 0, durch = 0, tot = 0;
+for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+  let ziel;
+  try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, encoding: 'utf8', timeout: 900000 });
+  const rot = r.status !== 0;
+  const grund = ((r.stdout || '').match(/error: '?([^\n]*)/) || [])[1] || '';
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
+  else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
+  else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
+  await rm(ziel, { recursive: true, force: true });
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);
+process.exit(durch || tot ? 1 : 0);

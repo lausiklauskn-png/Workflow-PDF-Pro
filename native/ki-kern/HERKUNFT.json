@@ -1,0 +1,130 @@
+{
+  "regel": "Nie von Hand ändern. Neu übernehmen nur mit tools/native/ki-kern-nachziehen.mjs; prepare-web bricht bei Abweichung ab.",
+  "werkzeug": "node:module stripTypeScriptTypes (mode \"strip\", nur Typen) – Node 22.23.5; danach relative Importe \".ts\" → \".mjs\"",
+  "quellen": {
+    "fa": {
+      "repo": "lausiklauskn-png/Meine-Familienakte",
+      "commit": "76548fdbb95b00ee61773a876c1e7796e45c9176"
+    },
+    "pa": {
+      "repo": "lausiklauskn-png/Private-Akte",
+      "commit": "ca64f0d5fc5b894447f3b10e58074d52e99eef61"
+    }
+  },
+  "dateien": {
+    "claudekern/kosten.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/claudekern/kosten.ts",
+      "quelleSha256": "f793f1aa89e791b20d9564fc16f839ae06ad063e44435c0f486ea3fa683f8e25",
+      "ergebnisSha256": "7d57ff06584a3fdf8a95e7adb6e5890678114d42b24af5066f6a01bc45727009"
+    },
+    "claudekern/schluessel.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/claudekern/schluessel.ts",
+      "quelleSha256": "93125b8a96de9b4d6f52bd639ace5fe28c937902ea293f59247a0afd97da371f",
+      "ergebnisSha256": "3633f99b7d59410b8311091219e10d8a7ed89b63eac941d59193e251234f9a24"
+    },
+    "claudekern/anbieter.mjs": {
+      "quelle": "pa",
+      "pfad": "src/kikern/anbieter.ts",
+      "quelleSha256": "58b2905eb3142870d736a6dda286a35a4797cee115c828f0e7a95fb97260b1e7",
+      "ergebnisSha256": "b83be0b7fe957e49c38adb4c6d506ca6f09b676edf69d2134d93be4eb42d9b58"
+    },
+    "maske.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/maske.ts",
+      "quelleSha256": "69a2e8d9d61c6b18c6c07b93409768782b0267f76b04a759cd6d3860056898ff",
+      "ergebnisSha256": "6636cb646f506ca9a7d28480b7976d6741be9ce11e92cc934a5172a2f56cf908"
+    },
+    "ki-auftrag.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/ki-auftrag.ts",
+      "quelleSha256": "c08f031d36d571f4a31eb8cbe1ba68b91111c8c8d1b9818299cbf9e4ddaa21ae",
+      "ergebnisSha256": "2f8bdd3c9dc96bcb66cf5b586ca50123118eaafdceec77cece555b8ef3b49f39"
+    },
+    "namensmuster.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/namensmuster.ts",
+      "quelleSha256": "44cb72d14bf96dc525af48c75d2d3d7fa35c16bc7a6a8925a2c5661e61175502",
+      "ergebnisSha256": "02dde77db2dbd774da44aa2d85183da252d7eba4ab6e5c29a395b9696a85fbcc"
+    },
+    "claude-tor.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/claude-tor.ts",
+      "quelleSha256": "27e0c5651296deb7c50cd99bef432b484d18da717109b1c33268aeba19745306",
+      "ergebnisSha256": "bea56609176b18d8370c2d1b83831c5980c2a43e20b3f16d56819741e0f3dedc"
+    },
+    "pseudokern/rueckweg.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/pseudokern/rueckweg.ts",
+      "quelleSha256": "43712eb5032e43e88217c1351beb406154c46616db68f3283c7238e753d5a415",
+      "ergebnisSha256": "ef7591d7f2d3ad56813afd552529f16d86cb2296e38770cdfa9dc0861de44a06"
+    },
+    "pseudokern/zeichen.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/pseudokern/zeichen.ts",
+      "quelleSha256": "21044ebe1ae136be66f1c9a42af8967d0f6e9d149920d23ea91fe15a873e5dd2",
+      "ergebnisSha256": "3399b7502c8e6e0300793a94455989231d631052e2224c63fb0c744f0d6ef754"
+    },
+    "sortierkern/ki-sortieren.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/ki-sortieren.ts",
+      "quelleSha256": "af3a50a1b55de906874c9bfbc2ae04a8f54790986e784f7fef55767e91ba0999",
+      "ergebnisSha256": "357b99ca8c3b4cfda7cfc39251135b2505441fe60b6f362a53133abe0256f360"
+    },
+    "sortierkern/betraege.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/betraege.ts",
+      "quelleSha256": "141ba75556b5ac7dcbb1c2810cf5e4b4a16438f4c9be74b8b814fb098e699063",
+      "ergebnisSha256": "9583898bdcac8eda1dd0142b5939d81c44362d02a045c81a858ce2a02271ec12"
+    },
+    "sortierkern/vorzeichen.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/vorzeichen.ts",
+      "quelleSha256": "9f6657cc3ccaca9c2b04da4fcc8a527f3620e8345fd3091334e3c7464b7e6bf1",
+      "ergebnisSha256": "1ec3d87fdc8d63e90e3b15a467430ba0ab5a1bcd39d072f543376a10e49c7dcc"
+    },
+    "sortierkern/kategorien.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/kategorien.ts",
+      "quelleSha256": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
+      "ergebnisSha256": "80656eb60e9fa163522ca572b55fd58fe763dff5b7f4cbf7006443376e83e0cf"
+    },
+    "sortierkern/lehrmodell.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/lehrmodell.ts",
+      "quelleSha256": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
+      "ergebnisSha256": "409e562cca9f0f7ec3c05077b44b804ef6b7043fa09d10b5dc6145aa2fd777ba"
+    },
+    "sortierkern/erkennen.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/erkennen.ts",
+      "quelleSha256": "e5fb7a550f93384623626122afb7fa554c10f5e8cdac10980bbecc148efda6a8",
+      "ergebnisSha256": "419d36681cfd23b17efa999ad2d9011d80926097d65b9a086b9fcf6fa36cfda8"
+    },
+    "sortierkern/typen.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/sortierkern/typen.ts",
+      "quelleSha256": "1a52eebf631d030e0ff4465e76101a835c94e3bea39bb03980368d9453e481d8",
+      "ergebnisSha256": "e2e02005016622483d57ded632406aff3f639d78d63575e6f20a5ff335206696"
+    },
+    "25_pseudonym.js": {
+      "quelle": "fa",
+      "pfad": "public/native/25_pseudonym.js",
+      "quelleSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
+      "ergebnisSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7"
+    }
+  },
+  "vorlagen": {
+    "lib/claudekern/lauf.ts": {
+      "quelle": "fa",
+      "quelleSha256": "4ecd4be30305503509a11a46e048ecd15a404dec91a5fd46ef1fd0d5e5ed671c",
+      "nachgebaut": "native/pro-copilot-lauf.mjs"
+    },
+    "lib/claudekern/werkzeuge.ts": {
+      "quelle": "fa",
+      "quelleSha256": "3fc2435a05b12bf7975252a599864e391497ec1b866b43b240749c36db970a2d",
+      "nachgebaut": "native/pro-copilot-werkzeuge.mjs"
+    }
+  }
+}
