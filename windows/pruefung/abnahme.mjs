@@ -342,8 +342,18 @@ if (phase === 'erst') {
       const info = await page.evaluate(async () => ({ state: await Capacitor.Plugins.WorkflowVault.state({}).catch(e => e.message), dialoge: [...document.querySelectorAll('dialog[open]')].map(d => d.textContent.slice(0, 160)) })).catch(e => e.message);
       throw new Error(error.message + ' | Zustand: ' + JSON.stringify(info));
     }
+    // Die Übernahme endet mit location.reload() (native-vault.js, confirmMove: erst attach und pause, dann neu laden). Der Zustand kann
+    // schon „eingerichtet und offen“ melden, bevor die Seite neu lädt – darum eine Marke am window: erst wenn sie weg ist, läuft die
+    // neue Seite (statt fest 3 s zu warten). Frist wie bisher 90 s.
+    await page.evaluate(() => { window.__abnahmeVorUmzug = true; });
     await clickText('Übernahme starten');
-    await sleep(3000);
+    const neuBis = Date.now() + 90000;
+    for (;;) {
+      const alt = await findPage(isMain, 10000).then(p => p.evaluate(() => window.__abnahmeVorUmzug === true)).catch(() => true);
+      if (!alt) break;
+      if (Date.now() > neuBis) throw new Error('Seite nach der Übernahme nicht neu geladen');
+      await sleep(500);
+    }
     await ready();
     await waitDocs(before, 90000);
     // Die Dokumentzahl ändert sich beim Umzug nicht – waitDocs kehrt sofort zurück. Darum auf das Ende der Übernahme selbst warten
