@@ -32,6 +32,8 @@
     erkennung: ['Erkennung', 'Detection', 'Распознавание', 'الكشف'],
     updates: ['Updates', 'Updates', 'Обновления', 'التحديثات'],
     demo: ['Demo', 'Demo', 'Демо', 'العرض التجريبي'],
+    copilot: ['Copilot ✦', 'Copilot ✦', 'Copilot ✦', 'Copilot ✦'],
+    direkt: ['Direkt mit Claude', 'Directly with Claude', 'Напрямую с Claude', 'مباشرة مع Claude'], kopieren: ['Kopieren', 'Copy', 'Копировать', 'نسخ'],
     weiteres: ['Weiteres', 'More', 'Прочее', 'المزيد'],
     // Zustände
     ablageOffen: ['Ablage?', 'Storage?', 'Хранилище?', 'التخزين؟'],
@@ -80,6 +82,7 @@
     { k: 'texterk', d: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5' },
     { k: 'spracherk', d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
     { k: 'quellen', d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3' },
+    { k: 'copilot', d: 'M4 5h16v11H9l-5 4zM12 7.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z' },
     { k: 'ki', d: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' },
     { k: 'sprache', d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
     { k: 'netz', d: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5' },
@@ -100,6 +103,7 @@
     if (e.matches('#wppChefcode, #wppNetz, [data-netz-antworten]')) return 'netz';
     if (e.matches('#stUpdatesKasten, #windowsUpdates, #stWindowsUpdates')) return 'updates';
     if (e.matches('#wppAngaben')) return 'angaben';   // Meine Angaben (native-angaben.js)
+    if (e.matches('#wppCopilotEinst')) return 'copilot';   // Copilot ✦ (pro-copilot.js)
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
@@ -374,6 +378,9 @@
     else if ($('stUpdatesKasten') && (still?.status === 'current' || /aktuell|up to date|актуальн|أحدث|الأحدث/i.test(stand))) setzen('updates', t('aktuell'), 'neutral');   // grau: nur „Update X?“ ist eine Farbe wert (HS-WPP)
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
     setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
+    // Copilot ✦ (nur Zustand, keine Werte; Meine Angaben oben bei „Tresor & Ablage“)
+    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = !!localStorage.getItem('wpp_ki_schluessel_v1'); } catch { /* ohne */ }
+    setzen('copilot', cz ? (cz.weg === 'kopie' ? t('kopieren') : t('direkt') + (sch ? ' ✓' : '')) : '', cz && cz.weg !== 'kopie' && sch ? 'gut' : 'neutral');   // ✓ ist grün (Regel der Liste)   // Web-Fassung hält den Schlüssel nur für die Sitzung: kein „?“
     setzen('weiteres', '', 'neutral');
   }
 

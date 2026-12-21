@@ -453,6 +453,24 @@
   // „Meine Angaben“: nur Kennung und Name für den Chip (Werte bleiben in native-angaben.js).
   async function personenLaden() { const A = window.WPPAngaben; if (!A) return; try { const d = await A.lesen(); const vorher = JSON.stringify(Z.personen); Z.personen = d.personen.map(p => ({ id: p.id, name: A.personName(p), vorname: p.vorname, ich: p.rolle === 'ich' })); if (Z.auf && vorher !== JSON.stringify(Z.personen)) zeichnen(); } catch { Z.personen = []; } }
   window.addEventListener('wpp:angaben', () => personenLaden());
+  /* Abschnitt „Copilot ✦“ in den Einstellungen der App (Liste aus native-einstellungen.js): ein Knopf, der die Einstellungen des
+     Copilots öffnet (Schlüssel, Modell, Grenzen, Werkzeuge, Lautsprecher). Die Einstellungen selbst bleiben im Copilot (⚙). */
+  const EK = { titel: ['Copilot ✦', 'Copilot ✦', 'Copilot ✦', 'Copilot ✦'], knopf: ['Einstellungen des Copilots öffnen', 'Open Copilot settings', 'Открыть настройки Copilot', 'فتح إعدادات Copilot'],
+    info: ['Schlüssel, Modell, Kostengrenzen, Werkzeuge (selbst ausführen oder fragen) und Lautsprecher stellst du im Copilot unter ⚙ ein.', 'Key, model, cost limits, tools (do it or ask) and speaker are set in Copilot under ⚙.', 'Ключ, модель, лимиты, инструменты и динамик настраиваются в Copilot под ⚙.', 'المفتاح والنموذج وحدود التكلفة والأدوات والسماعة تُضبط في Copilot تحت ⚙.'] };
+  let kastenCp = null;
+  function cpKastenEinsetzen() {
+    const nach = document.getElementById('wppTexterkennung') || document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
+    if (!nach || document.getElementById('wppCopilotEinst') || !window.ProBedienung) return;
+    if (!kastenCp) {
+      const i = ['de', 'en', 'ru', 'ar'].indexOf(spr()), w = k => EK[k][i < 0 ? 1 : i];
+      kastenCp = window.ProBedienung.kasten('copilot', w('titel'), { erklaerung: w('info') });
+      kastenCp.element.id = 'wppCopilotEinst'; kastenCp.element.dataset.keinUe = '';
+      kastenCp.rumpf.innerHTML = `<button type="button" class="knopf" data-cp-einst-auf>${esc(w('knopf'))} ›</button>`;
+      kastenCp.element.addEventListener('click', ev => { if (!ev.target.closest('[data-cp-einst-auf]')) return; auf({ tafel: 'einst' }); });   // der Copilot liegt über allem, die Einstellungen der App bleiben offen
+    }
+    nach.after(kastenCp.element);
+  }
+  new MutationObserver(cpKastenEinsetzen).observe(document.documentElement, { childList: true, subtree: true });
   async function auf(opt = {}) {
     merkeAuswahl();
     if (opt.umfang && ['seite', 'auswahl', 'dokument', 'mehrere'].includes(opt.umfang)) Z.umfang = opt.umfang;
@@ -462,6 +480,7 @@
     personenLaden();
     bauen(); Z.auf = true; $('cp').hidden = false; knopfZeichnen(); zeichnen();
     if (typeof opt.text === 'string') { const f = $('cp-feld'); f.value = opt.text; }
+    if (opt.tafel === 'einst') { try { await laden(); } catch { return; } Z.schluessel = await K.schluessel.stand(); Z.tafel = 'einst'; if (Z.groesse === 'klein') Z.groesse = 'normal'; zeichnen(); }
     try { await laden(); } catch (err) { $('cp-mitte').innerHTML = `<p class="cp-leer">${esc(T('ki_fehlt'))}</p>`; return; }
     if (!G) G = K.gespraech();
     Z.schluessel = await K.schluessel.stand();
@@ -642,8 +661,8 @@
     if (c === 'kern-weg') { const r = K.schluessel.kernEntfernen(); Z.schluessel = await K.schluessel.stand(); if (!r.ok) toast(r.grund); return zeichnen(); }
     if (c === 'profil-weg') { K.profil.setzen(b.dataset.wert, false); return zeichnen(); }
     if (c === 'sprache') { groesse('klein'); try { window.__wfpdf.dlg.einstellungen(); } catch { /* ohne Einstellungen */ }
-      setTimeout(() => { if (window.WPPEinstellungen?.oeffnen('spracherk')) { document.getElementById('wppEs-spracherk')?.scrollIntoView({ block: 'start' }); return; }   // Einstellungen im neuen Design: den Abschnitt aufklappen
-        const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
+      // Neue Einstellungen (Abschnittsliste, #121): erst den Abschnitt „Spracherkennung“ öffnen.
+      setTimeout(() => { try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ } const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
     if (c === 'vb-weg') { K.verbesserungen.loeschen(b.dataset.id); Z.vb = null; return zeichnen(); }
     if (c === 'vb-buendeln') { Z.vb = await K.verbesserungen.buendeln(); return zeichnen(); }
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }

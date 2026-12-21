@@ -16,7 +16,7 @@ const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 // Bedienelemente aus LANGUAGE/LANG seines Prozesses (die Option locale stellt nur navigator.language und Intl um).
 process.env.LANGUAGE = 'de'; process.env.LANG = 'de_DE.UTF-8';
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
-const ALLE = ['ablage', 'angaben', 'sicherung', 'texterk', 'spracherk', 'quellen', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
+const ALLE = ['ablage', 'angaben', 'sicherung', 'texterk', 'spracherk', 'quellen', 'copilot', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
 
 async function einstAuf(page, { ueberFeld = false } = {}) {
   if (ueberFeld) { if (!(await page.evaluate(() => window.WPPBibliothek?.offen?.()))) await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); }

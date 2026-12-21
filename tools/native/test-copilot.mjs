@@ -562,6 +562,7 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   await page.waitForFunction(() => document.querySelector('#wppEsRumpf-angaben #wppAngaben') && window.WPPEinstellungen?.oeffnen('angaben') && !document.getElementById('wppEsRumpf-angaben').hidden);
   await page.waitForSelector('#wppAngaben [data-ang="neu"]', { state: 'visible' });
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs).slice(0, 2)), ['ablage', 'angaben'], 'Abschnitt direkt nach „Tresor & Ablage“');
+  assert.match(await page.evaluate(() => JSON.stringify(window.WPPEinstellungen.zustand('angaben'))), /keine/, 'Zeile „Meine Angaben“ in der Liste: keine');
   const eintragen = async (werte) => {
     await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
     for (const [k, v] of Object.entries(werte)) { if (k === 'rolle') await page.selectOption(`#wppAngaben form [name="rolle"]`, v); else await page.fill(`#wppAngaben form [name="${k}"]`, v); }
@@ -578,7 +579,8 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   for (const w of ['Mara', 'Testfeld', '1980', 'DE02', 'Musterweg', 'M-4711']) assert.ok(!roh.includes(w), `kein Klartext „${w}“`);
   assert.ok(!(await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage))))).includes('Testfeld'), 'nirgends im Speicher im Klartext');
   if (FOTOS) { await page.click('#wppAngaben [data-ang="auf"]'); await page.evaluate(() => document.getElementById('wppAngaben').scrollIntoView()); await page.screenshot({ path: join(FOTOS, 'angaben-1280x800.png') });
-    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await page.evaluate(() => document.getElementById('wppAngaben').scrollIntoView()); await page.screenshot({ path: join(FOTOS, 'angaben-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); await page.click('#wppAngaben [data-ang="abbrechen"]'); }
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await page.evaluate(() => document.getElementById('wppAngaben').scrollIntoView()); await page.screenshot({ path: join(FOTOS, 'angaben-360x740.png') });
+    await page.click('#wppAngaben [data-ang="abbrechen"]'); await page.evaluate(() => window.WPPEinstellungen.oeffnen(null)); await page.waitForTimeout(250); await page.screenshot({ path: join(FOTOS, 'einstellungen-copilot-angaben-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); }
   await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
 
   // 2) Formular öffnen, Copilot füllt mit Platzhalter-Zuordnung
@@ -636,6 +638,13 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   assert.equal(sich.imKlartext, false, 'Sicherung enthält die Angaben nur verschlüsselt');
   assert.deepEqual(sich.namen, ['Mara', 'Lio']); assert.equal(sich.leer, 0); assert.equal(sich.dazu, 2, 'Zurückholen bringt die Angaben zurück'); assert.equal(sich.zweimal, 0, 'Zurückholen ergänzt nur');
   assert.match(await readFile(join(WWW, 'native/native-sicherung.js'), 'utf8'), /angaben=welt\.WPPAngaben\?await welt\.WPPAngaben\.fuerSicherung\(\):null;[\s\S]*?ausgaenge, angaben, fort:/, 'die Sicherung der App gibt die Angaben mit');
+
+  // Abschnitt „Copilot ✦“ der Einstellungen: der Knopf öffnet die Einstellungen des Copilots (⚙)
+  await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
+  await page.waitForFunction(() => window.WPPEinstellungen && window.WPPEinstellungen.oeffnen('copilot') && document.querySelector('#wppCopilotEinst [data-cp-einst-auf]'));
+  assert.match(await page.evaluate(() => JSON.stringify(window.WPPEinstellungen.zustand('angaben'))), /2 Personen/, 'Zeile „Meine Angaben“: 2 Personen');
+  await page.click('#wppCopilotEinst [data-cp-einst-auf]'); await page.waitForSelector('#cp [data-tafel="einst"]');
+  assert.ok(await page.isVisible('#cp [data-werkzeuge]'), 'Werkzeugliste im Copilot erreichbar');
 
   // 5) Demo: eigener erfundener Satz, die echten Angaben bleiben unberührt
   const echt = await page.evaluate(() => localStorage.getItem('wpp_angaben_v1'));
