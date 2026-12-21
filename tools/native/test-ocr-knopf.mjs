@@ -101,14 +101,15 @@ test('B Knopf: rund, nur „OCR“, 28/13/600, Lampe grün = an / rot = aus, ab 
     const rechts = document.querySelector('header.kopf .kopf-rechts');
     return { h: r.height, radius: parseFloat(cs.borderTopLeftRadius), schrift: getComputedStyle(wort).fontSize, gewicht: getComputedStyle(wort).fontWeight, text: k.textContent.trim(),
       lampeIn: lr.left >= r.left && lr.right <= r.right && lr.top >= r.top && lr.bottom <= r.bottom, lampe: getComputedStyle(l).getPropertyValue('--farbe').trim(), gedrueckt: k.getAttribute('aria-pressed'),
-      vorn: rechts.firstElementChild && rechts.firstElementChild.id === 'wppOcr', label: k.getAttribute('aria-label') };
+      vorn: rechts.firstElementChild && rechts.firstElementChild.id === 'wppOcr', label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0] };
   });
   assert.ok(m, 'Knopf da'); assert.equal(m.h, 28, 'Höhe 28 px'); assert.ok(m.radius >= 14, 'rund (Pille)'); assert.equal(m.schrift, '13px'); assert.equal(m.gewicht, '600');
   assert.equal(m.text, 'OCR', 'nur das Wort „OCR“'); assert.ok(m.lampeIn, 'Lampe ganz im Knopf'); assert.ok(m.vorn, 'breit: vorn in der Knopfgruppe der Kopfleiste');
-  assert.equal(m.gedrueckt, 'true', 'ab Werk an'); assert.equal(m.lampe, '#3f9b5a', 'Lampe grün'); assert.equal(m.label, 'Texterkennung ausschalten', 'Name sagt, was der Druck tut');
+  assert.equal(m.gedrueckt, 'true', 'ab Werk an'); assert.equal(m.lampe, '#3f9b5a', 'Lampe grün'); assert.equal(m.label, 'Texterkennung ausschalten', 'Name sagt, was der Druck tut'); assert.equal(m.titel, 'Texterkennung ausschalten', 'Hinweis beginnt mit der Handlung');
   await page.click('#wppOcrKnopf');
-  const aus = await page.evaluate(() => ({ g: document.getElementById('wppOcrKnopf').getAttribute('aria-pressed'), l: getComputedStyle(document.querySelector('#wppOcrKnopf .wpp-ocr-lampe')).getPropertyValue('--farbe').trim(), s: localStorage.getItem('wpp_ocr_v1') }));
-  assert.deepEqual(aus, { g: 'false', l: '#c62828', s: 'aus' }, 'Tipp: aus, Lampe rot, gemerkt');
+  const aus = await page.evaluate(() => { const k = document.getElementById('wppOcrKnopf'); return { g: k.getAttribute('aria-pressed'), l: getComputedStyle(k.querySelector('.wpp-ocr-lampe')).getPropertyValue('--farbe').trim(), s: localStorage.getItem('wpp_ocr_v1'), label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0], text: k.textContent.trim() }; });
+  // Regel „Auf dem Knopf steht, was passiert“: Name und Hinweis nennen die Handlung je Zustand, den Zustand trägt nur die Lampe.
+  assert.deepEqual(aus, { g: 'false', l: '#c62828', s: 'aus', label: 'Texterkennung einschalten', titel: 'Texterkennung einschalten', text: 'OCR' }, 'Tipp: aus, Lampe rot, gemerkt, Name nennt jetzt „einschalten“, Emblem weiter nur „OCR“');
   await page.reload(); await page.waitForFunction(() => document.getElementById('wppOcrKnopf'));
   assert.equal(await page.getAttribute('#wppOcrKnopf', 'aria-pressed'), 'false', 'nach dem Neuladen weiter aus');
   assert.deepEqual(fehler, []);

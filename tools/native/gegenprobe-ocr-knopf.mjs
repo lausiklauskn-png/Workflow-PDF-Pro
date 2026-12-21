@@ -23,6 +23,7 @@ const FAELLE = [
   { name: 'Lesekern-Anschluss überhört den erzwungenen Leser', teil: 'E', datei: 'native/native-lesekern.js', alt: "if (e === 'paddle' || e === 'tesseract') return e;", neu: '' },
   { name: 'Handy: Knopf bleibt in der vollen Kopfzeile', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = schmal && netz ? netz : rechts;', neu: 'var ziel = rechts;' },
   { name: 'Handy: keine echte zweite Zeile (Knopf verdeckt den ersten Knopf)', teil: 'F', datei: 'native/native-ocr.js', alt: "'@media (max-width:600px){body.wpp-ocr-z2 #app{padding-top:34px}}',", neu: '' },
+  { name: 'Name nennt den Zustand statt der Handlung', teil: 'B', datei: 'native/native-ocr.js', alt: "tut = ja ? L('Texterkennung ausschalten', 'Turn text recognition off') : L('Texterkennung einschalten', 'Turn text recognition on');", neu: "tut = ja ? L('Texterkennung an', 'on') : L('Texterkennung aus', 'off');" },
   { name: 'Lampe immer grün', teil: 'B', datei: 'native/native-ocr.js', alt: "var LAMPE = { an: '#3f9b5a', aus: '#c62828' };", neu: "var LAMPE = { an: '#3f9b5a', aus: '#3f9b5a' };" },
 ];
 
