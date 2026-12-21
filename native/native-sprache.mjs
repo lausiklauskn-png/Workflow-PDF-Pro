@@ -147,7 +147,7 @@ if (Original || E().weg === 'geraet') W.SpeechRecognition = WahlErkennung;
 freigebenImHintergrund(document);
 
 /* ---------- Kasten in den Einstellungen ---------- */
-const T = { offen: false, sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
+const T = { offen: false, modelle: false, sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
 let kasten = null, oben = null, test = null, hoerOrt = null, karten = null;
 const tSprache = () => T.sprache || sprechSprache(kurzSprache());
 const tSatz = () => (T.eigen != null ? T.eigen : probesatz(tSprache(), T.nr, 'kueche'));
@@ -189,7 +189,13 @@ function obenHtml() {
       + `<div class="wpp-sr-zeile" data-sr-teil="bedeutung"><span class="wpp-sr-name">${L('Bedeutungsmodell (Suche nach Bedeutung)', 'Meaning model (search by meaning)')}<small>${ab.bedeutung === 'ja' ? esc(fuelle(L('liegt in „{0}“', 'is in “{0}”'), BEDEUTUNG_ORDNER)) : esc(fuelle(L('nicht in der Ablage · {0} MB', 'not in the storage place · {0} MB'), mb(paketGroesse(paket('bedeutung')))))}</small></span>${ab.bedeutung === 'ja' ? '' : `<span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="bedeutung" ${laedt ? 'disabled' : ''}>${L('In die Ablage holen', 'Put into storage place')}</button></span>`}</div>` : '');
   /* Testfeld klein (HS-WPP nach Klaus' Fotos): eine Zeile „Erkennung testen ›“, das Testfeld selbst geht als Unterblatt auf */
   const testKnopf = `<div class="wpp-sr-zeile wpp-sr-testzeile"><button type="button" class="wpp-sr-testknopf" data-sr="test" aria-expanded="${T.offen}" aria-haspopup="dialog">${L('Erkennung testen', 'Test recognition')} <span aria-hidden="true">›</span></button></div>`;
-  return wahl + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
+  /* Modelle klein (HS-WPP): eine Zeile „Modelle auf dem Gerät ›“ mit kurzem Stand; Stufen, Ablage, Gerät stehen im Unterblatt */
+  const geladen = STUFEN_FOLGE.filter((x) => da[x]).map((x) => stufenName(x, spr()));
+  const stand = laedt ? fuelle(L('{0} wird geladen', '{0} is loading'), stufenName(laedt.stufe, spr())) : geladen.length ? fuelle(L('{0} geladen', '{0} loaded'), geladen.join(', ')) : L('keins geladen', 'none loaded');
+  const modellZeile = `<div class="wpp-sr-zeile wpp-sr-modellzeile"><button type="button" class="wpp-sr-testknopf" data-sr="modelle" aria-expanded="${T.modelle}" aria-haspopup="dialog">${L('Modelle auf dem Gerät', 'Models on the device')} <span aria-hidden="true">›</span></button><small class="wpp-sr-hin">${esc(stand)}</small></div>`;
+  const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${T.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
+    + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + '</div>';
+  return wahl + modellZeile + modelle + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
 }
 function testKopfHtml() {
   const sp = tSprache(), geladen = STUFEN_FOLGE.filter((x) => da[x]);
@@ -390,6 +396,7 @@ function tun(a, b) {
   else if (a === 'bedeutung') { if (nativ && !laedt) bedeutungInAblage().then(async (r) => { await stand(); meldung = r === 'nichts' ? '' : L('Das Bedeutungsmodell liegt jetzt in der Ablage.', 'The meaning model is now in the storage place.'); malen(); },
     (f) => { meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt.', 'Loading failed.'); malen(); }); }
   else if (a === 'test') { T.offen = !T.offen; malen(); }
+  else if (a === 'modelle') { T.modelle = !T.modelle; malen(); }
   else if (a === 'satz') { const w = b.dataset.w; if (w === 'bsp') { T.eigen = null; T.nr = 0; } else if (w === 'anders') { T.eigen = null; T.nr++; } else if (T.eigen == null) T.eigen = '';
     T.karten = []; malen(); if (w === 'eigen') test.querySelector('[data-sr-feld="eigen"]')?.focus(); }
   else if (a === 'los') testLos(b.dataset.weg);
@@ -411,9 +418,10 @@ const STIL = `
 #wppSprache .wpp-sr-meldung{margin:6px 0;font-size:.9em;overflow-wrap:anywhere}
 #wppSprache .wpp-sr-test{border-top:1px solid var(--pro-linie);padding-top:8px;min-width:0}
 #wppSprache .wpp-sr-sprechkopf{margin:8px 0 4px;font-size:.88em;font-weight:600}
+#wppSprache .wpp-sr-modellzeile{border-top:0}#wppSprache .wpp-sr-modellzeile small{flex:1 1 auto;text-align:end}
 #wppSprache .wpp-sr-testknopf{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--pro-akzent);font:inherit;font-weight:600;padding:0;cursor:pointer}
-#wppSprache .wpp-sr-test:not([hidden]){position:fixed;z-index:75;inset:0;margin:0;background:var(--pro-flaeche,#fff);overflow:auto;padding:0 12px 16px;border:0;box-sizing:border-box}
-@media (min-width:601px){#wppSprache .wpp-sr-test:not([hidden]){inset:5vh auto auto 50%;transform:translateX(-50%);width:min(40rem,calc(100vw - 2rem));max-height:90vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}}
+#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;z-index:75;inset:0;margin:0;background:var(--pro-flaeche,#fff);overflow:auto;padding:0 12px 16px;border:0;box-sizing:border-box}
+@media (min-width:601px){#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){inset:5vh auto auto 50%;transform:translateX(-50%);width:min(40rem,calc(100vw - 2rem));max-height:90vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}}
 #wppSprache .wpp-sr-blattkopf{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:8px 0;background:var(--pro-flaeche,#fff);border-bottom:1px solid var(--pro-linie);margin:0 0 8px}
 #wppSprache .wpp-sr-blattkopf b{flex:1;min-width:0;font-size:1rem}
 #wppSprache .wpp-sr-rund{flex:none;width:28px;height:28px;padding:0;border:1px solid var(--pro-linie);border-radius:50%;background:var(--pro-flaeche,#fff);color:var(--pro-tinte);font-size:16px;line-height:1;cursor:pointer}

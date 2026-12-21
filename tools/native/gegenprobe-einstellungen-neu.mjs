@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEF', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFG', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
@@ -33,6 +33,12 @@ const FAELLE = [
   { name: '„Tresor & Ablage“ nicht Hauptknopf, solange offen', teil: 'D', datei: JS, alt: "if (b.hasAttribute('data-wpp-es-haupt') !== offen) b.toggleAttribute('data-wpp-es-haupt', offen);", neu: '' },
   { name: 'Arabisch: Titel bleiben deutsch', teil: 'E', datei: JS, alt: "ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'الخزنة والتخزين'],", neu: "ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'Tresor & Ablage'],"},
   { name: 'Arabisch: Zeile links nach rechts', teil: 'E', datei: CSS, alt: '.wpp-es-tipp:hover {', neu: '.wpp-es-tipp { direction: ltr; }\n.wpp-es-tipp:hover {' },
+  { name: 'Unterblatt ohne ×', teil: 'G', datei: JS, alt: '    kopf.append(zurueck, platz, zu); d.prepend(kopf);', neu: '    kopf.append(zurueck, platz); d.prepend(kopf);' },
+  { name: 'Unterblatt: Erklärsätze offen', teil: 'G', datei: JS, alt: 'const ERKLAERT = 70;', neu: 'const ERKLAERT = 9999;' },
+  { name: 'Unterblatt: Knöpfe 40 px', teil: 'G', datei: CSS, alt: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: 1.75rem;', neu: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: 2.5rem;' },
+  { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
+  // („Kasten im Kasten“ in Unterblättern: keines der Fenster hat heute einen Pro-Kasten – die Probe wacht trotzdem darüber, eine Sabotage träfe nichts.)
+  { name: 'Unterblatt: Sprachen nicht als Chips', teil: 'G', datei: CSS, alt: '.wpp-ub .sprach-liste .wahl { width: auto;', neu: '.wpp-ub .sprach-liste .wahl { width: auto; min-height: 2.5rem !important;' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 

@@ -28,6 +28,12 @@ async function abschnitt(page, k) {
   await page.click('#wppEs-' + k); await page.waitForFunction(k => !document.getElementById('wppEsRumpf-' + k).hidden, k); await page.waitForTimeout(150);
 }
 const zustand = (page, k) => page.evaluate(k => window.WPPEinstellungen.zustand(k), k);
+/* Der Zustand folgt einer Änderung nach ~0,2 s (gebündelt); auf langsamen Rechnern später: warten, bis er da ist (höchstens 5 s), dann prüfen. */
+async function warte(page, k, soll) {
+  const quelle = soll instanceof RegExp ? soll.source : '^' + soll.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$';
+  await page.waitForFunction(([k, q]) => new RegExp(q).test(window.WPPEinstellungen.zustand(k)?.text || ''), [k, quelle], { timeout: 5000 }).catch(() => {});
+  return zustand(page, k);
+}
 const sichtbar = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
 
 /* Maße und Regeln im geöffneten Dialog (sichtbare Höhe = ohne durchsichtigen Rand der Tippfläche). */
@@ -95,31 +101,30 @@ async function bedienen(page, u, k) {
     assert.ok(await sichtbar(page, '[data-wpp-es-zuletzt]'), 'Sicherung: letzte Sicherung genannt');
   } else if (k === 'quellen') {
     const vor = (await zustand(page, 'quellen')).text;
-    await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]'); await page.waitForTimeout(300);
-    const nach = (await zustand(page, 'quellen')).text; assert.notEqual(nach, vor, 'Quellen: Haken ändert den Zustand'); assert.match(nach, /Netz/);
-    await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]'); await page.waitForTimeout(300);
+    await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]');
+    const nach = (await warte(page, 'quellen', /Netz/)).text; assert.notEqual(nach, vor, 'Quellen: Haken ändert den Zustand'); assert.match(nach, /Netz/);
+    await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]'); assert.equal((await warte(page, 'quellen', vor)).text, vor);
   } else if (k === 'spracherk') {
     assert.equal(await page.getAttribute('#wppSprache [data-sr="weg"][data-weg="google"]', 'aria-checked'), 'true');
     assert.equal((await zustand(page, 'spracherk')).text, 'Google');
     await page.click('#wppSprache .wpp-sr-testzeile [data-sr="test"]'); await page.waitForSelector('#wppSprache .wpp-sr-test:not([hidden])');
     await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]'); await page.waitForSelector('#wppSprache .wpp-sr-test', { state: 'hidden' });
-    await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]'); await page.waitForTimeout(200);
-    assert.equal((await zustand(page, 'spracherk')).text, 'Google · RU', 'Zustand nennt die feste Sprache');
-    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]'); await page.waitForTimeout(200);
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]');
+    assert.equal((await warte(page, 'spracherk', 'Google · RU')).text, 'Google · RU', 'Zustand nennt die feste Sprache');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]'); assert.equal((await warte(page, 'spracherk', 'Google')).text, 'Google');
   } else if (k === 'texterk') {
     await page.click('#wppTexterkennung input[value="genau"]', { force: true }).catch(() => page.click('#wppTexterkennung label:has(input[value="genau"])'));
-    await page.waitForTimeout(250);
+    assert.match((await warte(page, 'texterk', /Genau/)).text, /Genau/);
     assert.equal(await page.evaluate(() => localStorage.getItem('wfp_texterkennung_v1')), 'genau', 'Texterkennung: Wahl gemerkt');
-    assert.match((await zustand(page, 'texterk')).text, /Genau/);
-    await page.click('#wppTexterkennung label:has(input[value="schnell"])'); await page.waitForTimeout(250);
+    await page.click('#wppTexterkennung label:has(input[value="schnell"])'); await warte(page, 'texterk', /Schnell/);
     assert.equal(await page.evaluate(() => window.WFPLesekern.wahl()), 'schnell');
   } else if (k === 'netz') {
     assert.ok(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), 'Chefcode: „Ich bin der Chef“');
     assert.ok(await sichtbar(page, '#wppNetz [data-netz-an]'), 'Im Netz antworten: Schalter');
   } else if (k === 'ki') {
-    await page.fill('#stKey', 'erfundener-probe-schluessel'); await page.waitForTimeout(300);
-    assert.match((await zustand(page, 'ki')).text, /Mistral/);
-    await page.fill('#stKey', ''); await page.waitForTimeout(300);
+    await page.fill('#stKey', 'erfundener-probe-schluessel');
+    assert.match((await warte(page, 'ki', /Mistral/)).text, /Mistral/);
+    await page.fill('#stKey', ''); await warte(page, 'ki', 'aus');
     assert.ok(await sichtbar(page, '#stTest') && await sichtbar(page, '#stAnb') && await sichtbar(page, '#stUebMod'), 'KI: Felder und „Verbindung testen“');
     assert.equal(await sichtbar(page, '[data-wpp-es-ki-info]'), false, 'KI: Hinweise anfangs hinter ⓘ');
     await page.click('[data-wpp-es="ki"] .wpp-es-info .pro-info');
@@ -128,13 +133,13 @@ async function bedienen(page, u, k) {
   } else if (k === 'sprache') {
     assert.ok(await sichtbar(page, '#stSprache'), 'Sprache: Knopf');
   } else if (k === 'erkennung') {
-    await page.click('#stLin'); await page.waitForTimeout(250); assert.match((await zustand(page, 'erkennung')).text, /aus/);
-    await page.click('#stLin'); await page.waitForTimeout(250); assert.match((await zustand(page, 'erkennung')).text, /an/);
+    await page.click('#stLin'); assert.match((await warte(page, 'erkennung', /aus/)).text, /aus/);
+    await page.click('#stLin'); assert.match((await warte(page, 'erkennung', / an$/)).text, / an$/);
   } else if (k === 'updates') {
     const vor = u.fx.gefragt.check || 0; await page.click('#stUpdates');
     await page.waitForFunction(() => /1\.0\.29/.test(document.getElementById('stUpdatesStand')?.textContent || ''));
     assert.ok((u.fx.gefragt.check || 0) > vor, 'Updates: Prüfen fragt die Brücke');
-    await page.waitForTimeout(300); assert.deepEqual(await zustand(page, 'updates'), { text: 'aktuell', art: 'neutral' }, 'aktuell ist grau, nicht grün');
+    await warte(page, 'updates', 'aktuell'); assert.deepEqual(await zustand(page, 'updates'), { text: 'aktuell', art: 'neutral' }, 'aktuell ist grau, nicht grün');
   } else if (k === 'demo') {
     assert.ok(await sichtbar(page, '#wppDemo [data-pro-knopf="demo-oeffnen"]'), 'Demo: „Demo öffnen“');
     assert.equal((await zustand(page, 'demo')).text, 'aus');
@@ -262,6 +267,62 @@ test('Einstellungen neu', async t => {
     await foto(page, 'einstellungen-ki-ar-360x740');
     await einstZu(page);
     assert.deepEqual(fehler, []); await page.close();
+  });
+
+  /* Unterblätter: was aus den Einstellungen aufgeht, hat dieselben Regeln (Kopfzeile ‹ · Titel · ×, Knöpfe, ⓘ, Handy Vollbild) */
+  async function unterblatt(page, sel, breite, name) {
+    await page.waitForSelector(sel + '.wpp-ub', { timeout: 10000 }); await page.waitForTimeout(250);
+    const m = await page.evaluate(({ sel, breite }) => {
+      const d = document.querySelector(sel), dr = d.getBoundingClientRect();
+      const vis = e => { const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false; for (let x = e; x && x !== d.parentElement; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return false; } return true; };
+      const name = e => (e.id ? '#' + e.id : e.tagName) + ' „' + (e.textContent || '').trim().slice(0, 30) + '“';
+      const kopf = d.querySelector(':scope > .wpp-ub-kopf');
+      return {
+        kopf: !!kopf && vis(kopf), titel: kopf?.querySelector('h2')?.textContent.trim() || '', zu: !!kopf?.querySelector('.wpp-ub-zu') && vis(kopf.querySelector('.wpp-ub-zu')),
+        zurueck: !!kopf?.querySelector('.wpp-ub-zurueck') && vis(kopf.querySelector('.wpp-ub-zurueck')),
+        hoch: [...d.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]):not([type=file])')].filter(vis).filter(e => e.getBoundingClientRect().height > 32.6).map(e => name(e) + ' ' + e.getBoundingClientRect().height),
+        saetze: [...d.querySelectorAll('p')].filter(vis).filter(p => p.textContent.trim().length >= 70 && !/^\s*⚠/.test(p.textContent) && !p.id && !p.getAttribute('role') && !p.closest('.pro-info-inhalt, [role=status]') && !Object.keys(p.dataset).some(k => k !== 'keinUe')).map(name),
+        kaesten: [...d.querySelectorAll('.pro-kasten')].filter(vis).filter(k => parseFloat(getComputedStyle(k).borderLeftWidth) > 0).length,
+        quer: d.scrollWidth > d.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 0.5,
+        rect: { x: dr.x, y: dr.y, b: dr.width, h: dr.height } };
+    }, { sel, breite });
+    const wo = name + ' ' + breite;
+    assert.ok(m.kopf && m.titel && m.zu, wo + ': Kopfzeile mit Titel und ×: ' + JSON.stringify(m));
+    assert.deepEqual(m.hoch, [], wo + ': kein Knopf/Feld höher als 32 px');
+    assert.deepEqual(m.saetze, [], wo + ': lange Erklärsätze hinter ⓘ');
+    assert.equal(m.kaesten, 0, wo + ': keine Kästen im Kasten');
+    assert.equal(m.quer, false, wo + ': kein Querrollen');
+    if (breite <= 600) { assert.ok(m.zurueck, wo + ': ‹ Zurück am Handy'); assert.ok(m.rect.x <= 0.5 && m.rect.b >= breite - 0.5 && m.rect.h >= 739, wo + ': Vollbild-Blatt ' + JSON.stringify(m.rect)); }
+    else assert.ok(m.rect.b < breite - 100, wo + ': breit kein Vollbild');
+    return m;
+  }
+  await t.test('G Unterblätter (Bibliothek sichern, Sprache der App, Tresor & Ablage, Wo liegt was?): Kopfzeile, Maße, ⓘ, Handy Vollbild, × schließt', async () => {
+    for (const [breite, hoehe] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_einst_offen_v1: '' } });
+      // Bibliothek sichern
+      await einstAuf(page); await abschnitt(page, 'sicherung'); await page.click('#stSicherung');
+      await unterblatt(page, '#modals .dlg', breite, 'Bibliothek sichern');
+      if (breite === 360) await foto(page, 'einstellungen-unterblatt-sichern-360x740');
+      assert.equal(await page.evaluate(() => !!document.querySelector('#modals .dlg [data-wpp-ub-info]')), true, 'Einleitung hinter ⓘ');
+      await page.click('#modals .dlg .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('#modals .dlg'));
+      // Sprache der App
+      await einstAuf(page); await abschnitt(page, 'sprache'); await page.click('#stSprache');
+      await page.waitForFunction(() => document.querySelector('#modals .dlg .sprach-liste'));
+      await unterblatt(page, '#modals .dlg-grund:last-child .dlg', breite, 'Sprache der App');
+      const chip = await page.evaluate(() => document.querySelector('#modals .dlg .sprach-liste .wahl').getBoundingClientRect().height);
+      assert.ok(chip >= 20.5 && chip <= 23.5, 'Sprachen als Chips 22 px: ' + chip);
+      await page.click('#modals .dlg-grund:last-child .wpp-ub-zu');
+      await page.waitForFunction(() => !document.querySelector('#modals .dlg .sprach-liste'));
+      // Tresor & Ablage, daraus „Wo liegt was?“
+      await abschnitt(page, 'ablage'); await page.click('#stNativeVault');
+      await unterblatt(page, 'dialog.native-vault-dialog[open]', breite, 'Tresor & Ablage');
+      if (breite === 360) await foto(page, 'einstellungen-unterblatt-tresor-360x740');
+      await page.click('dialog.native-vault-dialog[open] [data-wo-liegt-was]');
+      await unterblatt(page, '#nativeWoLiegtWas', breite, 'Wo liegt was?');
+      await page.click('#nativeWoLiegtWas .wpp-ub-zu'); await page.waitForFunction(() => !document.getElementById('nativeWoLiegtWas'));
+      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu'); await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog[open]'));
+      assert.deepEqual(fehler, []); await page.close();
+    }
   });
 
   await t.test('F Unbekannter neuer Kasten (z. B. einer anderen Sitzung) landet in „Weiteres“ und bleibt bedienbar', async () => {

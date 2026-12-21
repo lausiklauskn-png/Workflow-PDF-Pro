@@ -127,3 +127,49 @@
   .wpp-es-kopf { padding-inline: .5rem; }
   .wpp-es-rumpf { padding-inline: .75rem; }
 }
+
+/* ---------- Unterblätter (aus den Einstellungen: Tresor & Ablage, Pro-Apps, Wo liegt was?, Bibliothek sichern, Sprache der App …) ----------
+   Dieselben Regeln wie die Einstellungen: Kopfzeile ‹ · Titel · ×, Knöpfe 28 px, Hauptknopf 32 px, Felder 28 px, Chips 22 px,
+   keine Kästen im Kasten, lange Erklärsätze hinter ⓘ; am Handy Vollbild-Blatt. */
+.wpp-ub { --es-rot: #b3261e; --es-gruen: #15803d; --es-linie: var(--linie, #dfe2e8); --es-leise: var(--ink2, #555b66); }
+dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem; }
+.dlg.wpp-ub { padding: 0 .875rem .875rem; }
+.wpp-ub-kopf { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .375rem; margin: 0 -.875rem .5rem; padding: .375rem .5rem .375rem .875rem;
+  border-bottom: 1px solid var(--es-linie); background: var(--flaeche, #fff); }
+.wpp-ub-titel { flex: 1 1 auto; min-width: 0; }
+.wpp-ub-kopf h2, dialog.native-vault-dialog.wpp-ub .wpp-ub-kopf h2 { margin: 0; font-size: 1.0625rem; line-height: 1.75rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpp-ub-kopf h2 svg { width: 1.125rem; height: 1.125rem; vertical-align: -.1875rem; }
+.wpp-ub-zurueck { display: none; }
+[dir="rtl"] .wpp-ub-zurueck svg { transform: scaleX(-1); }
+.wpp-ub .wpp-ub-kopf .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; margin: 0; }
+.wpp-ub .wpp-ub-kopf button { margin: 0; }
+.wpp-ub p, .wpp-ub .hinweis { font-size: .8125rem; line-height: 1.35; }
+.wpp-ub h3, .wpp-ub h4, .wpp-ub .pro-kasten-kopf > h3 { margin: .5rem 0 .25rem; font-size: .875rem; font-weight: 600; }
+/* keine Kästen im Kasten: Teile nur durch eine Linie getrennt */
+.wpp-ub .pro-kasten { border: 0; border-radius: 0; padding: .5rem 0 0; margin: .25rem 0 0; background: none; border-top: 1px solid var(--es-linie); }
+/* Felder 28 px */
+.wpp-ub input[type=text], .wpp-ub input[type=password], .wpp-ub input[type=search], .wpp-ub input[type=number], .wpp-ub select {
+  height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
+.wpp-ub label { margin: .375rem 0 .125rem; font-size: .8125rem; }
+.wpp-ub input[type=file] { font-size: .8125rem; max-width: 100%; }
+/* Knöpfe 28 px, Hauptknopf 32 px, so breit wie ihr Inhalt */
+.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {
+  height: 1.75rem; min-height: 0; padding: 0 .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
+  line-height: 1; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
+.wpp-ub :is(.knopf, .pro-knopf) svg { width: 1rem; height: 1rem; flex: none; }
+.wpp-ub .knopf.rot, .wpp-ub .pro-knopf[data-pro-haupt] { height: 2rem; }
+.wpp-ub .pro-knoepfe, .wpp-ub .zeile { display: flex; flex-wrap: wrap; gap: .375rem; margin: .375rem 0 0; }
+/* Sprache der App: Sprachen als Chips 22 px */
+.wpp-ub .sprach-liste { display: flex !important; flex-wrap: wrap; gap: .375rem; margin: .375rem 0; }
+.wpp-ub .sprach-liste .wahl { width: auto; display: inline-flex; align-items: center; height: 1.375rem; min-height: 0; padding: 0 .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 999px; background: #fff; font-size: .75rem; box-sizing: border-box; }
+.wpp-ub .sprach-liste .wahl b { font-weight: 600; font-size: .75rem; }
+.wpp-ub .sprach-liste .wahl.on { border-color: var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); box-shadow: none; outline: 0; }
+/* Der Kern-Dialog „Bibliothek sichern“: „Schließen“ unten entfällt (× oben); „Sprache der App“: „Fertig“ ebenso */
+.dlg.wpp-ub[data-wpp-ub="sicherung"] > .zeile:last-child:has(> [data-x]:only-child), .dlg.wpp-ub[data-wpp-ub="sprache"] > .zeile:has(> [data-x]:only-child) { display: none; }
+@media (max-width: 600px) {
+  .wpp-ub-grund { padding: 0; align-items: stretch; }
+  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
+    padding-top: env(safe-area-inset-top, 0px); }
+  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .wpp-ub-zurueck { display: inline-flex; }
+}

@@ -116,7 +116,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
     WFSprechen.anhaengen({ knopf: document.getElementById('bibMic'), nach: document.getElementById('bibForm'), feld: document.getElementById('bibSuche'), sprache: () => 'de-DE',
       text: (t, fertig) => { document.getElementById('bibSuche').value = t; if (fertig) window.fix.fertig = t; }, meldung: (m) => { window.fix.meldung = m; } });
   });
-  await page.waitForSelector('#wppSprache .wpp-sr-zeile[data-st="klein"]');
+  await page.waitForSelector('#wppSprache .wpp-sr-zeile[data-st="klein"]', { state: 'attached' });   /* Stufen liegen im Unterblatt „Modelle auf dem Gerät“ */
   return { ctx, page };
 }
 
@@ -131,7 +131,14 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="google"]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="geraet"]').isDisabled(), true);
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').isDisabled(), true, '„Android“ nur in der Android-App');
-    assert.match(await page.locator('#wppSprache .wpp-sr-zeile[data-st="mittel"]').innerText(), /empfohlen/);
+    assert.match(await page.locator('#wppSprache .wpp-sr-zeile[data-st="mittel"]').textContent(), /empfohlen/);
+    /* Modelle klein: eine Zeile mit Stand, die Stufen im Unterblatt */
+    assert.match(await page.locator('#wppSprache .wpp-sr-modellzeile').innerText(), /Modelle auf dem Gerät.*keins geladen/s);
+    assert.equal(await page.locator('#wppSprache .wpp-sr-modelle').isHidden(), true, 'Stufen anfangs im zugeklappten Unterblatt');
+    await page.click('#wppSprache .wpp-sr-modellzeile [data-sr="modelle"]');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#wppSprache .wpp-sr-modelle')).position), 'fixed');
+    assert.ok(await page.locator('#wppSprache .wpp-sr-zeile[data-st="mittel"] [data-sr="laden"]').isVisible(), 'im Unterblatt: Herunterladen');
+    await page.click('#wppSprache .wpp-sr-modelle .wpp-sr-blattkopf [data-sr="modelle"]'); assert.equal(await page.locator('#wppSprache .wpp-sr-modelle').isHidden(), true);
     assert.equal(await page.locator('#wppSprache .pro-info-inhalt').first().isHidden(), true, 'Erklärung hinter ⓘ, anfangs zu');
     /* Mikrofon der App mit Google: die bisherige Erkennung */
     await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
@@ -192,8 +199,8 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     /* 3. Android ohne gewählte Ablage: der Satz „KI-Modelle“ steht vor der Wahl */
     ({ ctx, page } = await seite(browser, url, { android: true }));
     await page.evaluate(() => { window.Capacitor.Plugins.ModellAblage.stand = async () => ({ gewaehlt: false, ort: '' }); return window.WPPSprache.stand(); });
-    await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]');   /* Testfeld ist ein Unterblatt: dort schließen */
-    assert.match(await page.locator('#wppSprache .wpp-sr-oben').innerText(), /Lege einen Ordner „KI-Modelle“ an und wähle ihn\. Alle Apps wählen denselben\./);
+    await page.click('#wppSprache .wpp-sr-modellzeile [data-sr="modelle"]');   /* Ablage und Stufen stehen im Unterblatt „Modelle auf dem Gerät“ */
+    assert.match(await page.locator('#wppSprache .wpp-sr-modelle').innerText(), /Lege einen Ordner „KI-Modelle“ an und wähle ihn\. Alle Apps wählen denselben\./);
     await ctx.close();
 
     /* 3b. Klaus 09.12.2026: dritte Wahl „Android“ (wie in den anderen Pro-Apps) – Reihenfolge Google · Android · Auf dem Gerät;

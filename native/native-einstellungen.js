@@ -271,7 +271,7 @@
     const span = z.querySelector('.wpp-es-ablage-text'), text = offen ? '' : x.zustand.textContent + (kurz ? ' · ' + kurz : '');
     if (span.textContent !== text) span.textContent = text;
     if (span.title !== voll) span.title = voll;
-    span.dataset.wppZustand = x.zustand.dataset.wppZustand || '';
+    const za = x.zustand.dataset.wppZustand || ''; if (span.dataset.wppZustand !== za) span.dataset.wppZustand = za;
     const wort = t(offen ? 'woArbeiten' : 'aendern'), name = offen ? wort : t('aendernName');
     if (b.textContent !== wort) b.textContent = wort;
     if (b.getAttribute('aria-label') !== name) b.setAttribute('aria-label', name);
@@ -283,7 +283,7 @@
     const x = gebaut?.sek[k]; if (!x) return;
     if (x.zustand.textContent !== text) x.zustand.textContent = text;
     if (x.zustand.dataset.wppZustand !== art) x.zustand.dataset.wppZustand = art;
-    x.s.dataset.wppZustand = art;
+    if (x.s.dataset.wppZustand !== art) x.s.dataset.wppZustand = art;
   }
   let bald = 0;
   function zustaendeBald() { clearTimeout(bald); bald = setTimeout(zustaende, 120); }
@@ -298,12 +298,12 @@
         : z.gewaehlt && z.vorhanden && z.pruefung === 'PASST' && !z.offen ? 'gesperrt' : 'neu' };
     } catch { tresorStand = { art: 'neu' }; }
   }
-  function zustaende() {
+  function zustaende(fragen = true) {   // fragen=false: nach der Antwort des Tresors nur zeichnen, nicht wieder fragen (sonst ein Kreis)
     const g = gebaut; if (!g || !g.dlg.isConnected) return;
     // Tresor & Ablage (Pflicht: „Wo arbeitest du?“)
     // Höchstens alle 0,5 s fragen; eine Änderung dazwischen wird kurz danach nachgefragt (z. B. nach dem Einzug im Tresor-Dialog)
-    if (Date.now() - tresorZeit > 500) { tresorZeit = Date.now(); tresorFragen().then(() => { if (gebaut === g) zustaende(); }); }
-    else if (!tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
+    if (fragen && Date.now() - tresorZeit > 500) { tresorZeit = Date.now(); tresorFragen().then(() => { if (gebaut === g) zustaende(false); }); }
+    else if (fragen && !tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
     const ts = tresorStand?.art;
     if (!ts) setzen('ablage', '…', 'neutral');
     else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');
@@ -356,6 +356,42 @@
     setzen('weiteres', '', 'neutral');
   }
 
+  /* ---------- Unterblätter: was aus den Einstellungen aufgeht (HS-WPP 21.12.2026) ----------
+     Pro-Dialoge (<dialog class="native-vault-dialog">: Tresor & Ablage, Pro-Apps, Wo liegt was?, Google-Übersetzung, Eingangsverlauf …)
+     und die Dialoge des Kerns „Bibliothek sichern“ (mit „Wohin sicherst du?“) und „Sprache der App“ bekommen dieselben Regeln:
+     Kopfzeile ‹ · Titel · × (am Handy Vollbild-Blatt), Knöpfe 28/32 px, Chips, keine Kästen im Kasten, lange Erklärsätze hinter ⓘ.
+     Nur Stil und Verschieben; Kennungen, Knöpfe und Abläufe bleiben. × wirkt wie Esc bzw. wie ein Tipp neben den Dialog. */
+  const ERKLAERT = 70;   // Sätze ab dieser Länge sind Erklärung (ⓘ); kürzere sind Zustand oder Hinweis und bleiben sichtbar
+  function unterblatt(d, name) {
+    if (d.dataset.wppUb) return; d.dataset.wppUb = name; d.classList.add('wpp-ub');
+    const kern = d.matches('.dlg'), grund = kern ? d.closest('.dlg-grund') : null; grund?.classList.add('wpp-ub-grund');
+    const h2 = d.querySelector('h2');   // Pro-Dialoge: oft in .pro-kasten-kopf mit ⓘ daneben – das ⓘ kommt mit in die Kopfzeile
+    const h2Info = h2?.parentElement?.matches('.pro-kasten-kopf') ? h2.parentElement.querySelector(':scope > .pro-info') : null;
+    const kopf = el('div', 'wpp-ub-kopf'), zurueck = el('button', 'wpp-es-rund wpp-ub-zurueck'), zu = el('button', 'wpp-es-rund wpp-ub-zu'), platz = el('div', 'wpp-ub-titel');
+    zurueck.type = zu.type = 'button'; zurueck.append(strich('M15 6l-6 6 6 6')); zu.append(strich('M6 6l12 12M18 6L6 18'));
+    zurueck.title = t('zurueck'); zurueck.setAttribute('aria-label', t('zurueck')); zu.title = t('zu'); zu.setAttribute('aria-label', t('zu'));
+    const schliessen = () => {
+      if (kern) { grund?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   // wie ein Tipp neben den Dialog (zu() des Kerns)
+      const ev = new Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if (!ev.defaultPrevented && d.open) d.close();   // wie Esc
+    };
+    zurueck.addEventListener('click', schliessen); zu.addEventListener('click', schliessen);
+    const altKopf = h2?.parentElement?.matches('.pro-kasten-kopf') ? h2.parentElement : null;
+    kopf.append(zurueck, platz, zu); d.prepend(kopf); if (h2) platz.append(h2); if (h2Info) kopf.insertBefore(h2Info, zu);
+    if (altKopf && !altKopf.children.length) altKopf.hidden = true;
+    // Lange Erklärsätze direkt im Dialog hinter ⓘ (Zustände, Meldungen mit Kennung oder role=status bleiben)
+    const P = window.ProBedienung, saetze = [...d.children].filter(e => e.tagName === 'P' && !e.id && !e.getAttribute('role') && !Object.keys(e.dataset).some(k => k !== 'keinUe')
+      && !/^\s*⚠/.test(e.textContent) && e.textContent.trim().length >= ERKLAERT);
+    if (P?.info && saetze.length) {
+      const box = document.createElement('div'); saetze.forEach(x => box.append(x));
+      const i = P.info('wpp-ub-' + name, box); i.inhalt.dataset.wppUbInfo = ''; kopf.insertBefore(i.knopf, zu); kopf.after(i.inhalt);
+    }
+  }
+  function unterblaetter() {
+    for (const d of document.querySelectorAll('dialog.native-vault-dialog[open]:not([data-wpp-ub])')) unterblatt(d, d.id || 'pro');
+    const sich = $('siErstellen')?.closest('#modals .dlg'); if (sich && !sich.dataset.wppUb) unterblatt(sich, 'sicherung');
+    const spr = document.querySelector('#modals .dlg .sprach-liste')?.closest('.dlg'); if (spr && !spr.dataset.wppUb) unterblatt(spr, 'sprache');
+  }
+
   /* ---------- Wachen: der Einstellungs-Dialog des Kerns ist der .dlg mit #stAnb ---------- */
   let laeuft = false;
   function pruefen() {
@@ -365,6 +401,7 @@
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
       if (gebaut) sortieren();
+      unterblaetter();
     } finally { laeuft = false; }
   }
   new MutationObserver(pruefen).observe(document.documentElement, { childList: true, subtree: true });
