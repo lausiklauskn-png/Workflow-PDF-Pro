@@ -41,6 +41,17 @@
     fertig: ['Fertig', 'Done', 'Готово', 'تم'], abbrechen: ['Abbrechen', 'Cancel', 'Отмена', 'إلغاء'], speichern: ['Speichern', 'Save', 'Сохранить', 'حفظ'],
     ja: ['Ja', 'Yes', 'Да', 'نعم'], nein: ['Nein', 'No', 'Нет', 'لا'],
     kein_eu: ['kein EU-Anbieter', 'not an EU provider', 'не из ЕС', 'ليس من الاتحاد الأوروبي'],
+    seitenbild: ['+ Seite als Bild', '+ Page as image', '+ Страница как изображение', '+ الصفحة كصورة'],
+    mik: ['Sprechen', 'Speak', 'Говорить', 'تحدث'], vorlesen: ['Vorlesen', 'Read aloud', 'Прочитать вслух', 'قراءة بصوت عالٍ'], vorlesen_stopp: ['Vorlesen anhalten', 'Stop reading', 'Остановить чтение', 'إيقاف القراءة'],
+    laut: ['Lautsprecher · Vorlesen', 'Speaker · read aloud', 'Динамик · чтение вслух', 'السماعة · القراءة'], stimme: ['Stimme', 'Voice', 'Голос', 'الصوت'], stimme_auto: ['passend zur Sprache', 'matching the language', 'по языку', 'حسب اللغة'],
+    tempo: ['Tempo', 'Speed', 'Скорость', 'السرعة'], hoehe: ['Tonhöhe', 'Pitch', 'Высота', 'طبقة الصوت'], lautst: ['Lautstärke', 'Volume', 'Громкость', 'مستوى الصوت'],
+    auto_vorlesen: ['Antworten automatisch vorlesen', 'Read answers aloud automatically', 'Читать ответы автоматически', 'قراءة الإجابات تلقائيًا'], probe: ['Probe hören', 'Test', 'Проверить', 'تجربة'],
+    keine_stimme: ['Auf diesem Gerät gibt es keine Stimme zum Vorlesen (Sprachausgabe des Systems fehlt oder ist aus).', 'This device has no voice for reading aloud (system speech output missing or off).', 'На этом устройстве нет голоса для чтения (системный синтез речи отсутствует или выключен).', 'لا يوجد صوت للقراءة على هذا الجهاز (إخراج الكلام في النظام مفقود أو متوقف).'],
+    probe_satz: ['So klingt der Copilot beim Vorlesen.', 'This is how the Copilot sounds when reading aloud.', 'Так звучит копилот при чтении вслух.', 'هكذا يبدو المساعد عند القراءة.'],
+    kein_mik: ['Spracheingabe gibt es hier nicht. Unter Einstellungen › Spracherkennung lässt sich „Auf dem Gerät“ wählen.', 'Speech input is not available here. Choose “On the device” under Settings › Speech recognition.', 'Голосовой ввод здесь недоступен. Выберите «На устройстве» в Настройки › Распознавание речи.', 'الإدخال الصوتي غير متاح هنا. اختر «على الجهاز» في الإعدادات › التعرف على الكلام.'],
+    uebernehmen: ['Übernehmen', 'Apply', 'Применить', 'تطبيق'], verwerfen: ['Verwerfen', 'Discard', 'Отклонить', 'تجاهل'], verworfen: ['Verworfen', 'Discarded', 'Отклонено', 'تم التجاهل'],
+    erledigt: ['Übernommen', 'Applied', 'Применено', 'تم التطبيق'], rueckgaengig: ['Rückgängig', 'Undo', 'Отменить', 'تراجع'], oeffnen: ['Öffnen', 'Open', 'Открыть', 'فتح'],
+    alle: ['Alle {0} übernehmen', 'Apply all {0}', 'Применить все {0}', 'تطبيق الكل {0}'], ging_nicht: ['Das ging nicht', 'That did not work', 'Не получилось', 'لم ينجح ذلك'],
     weiter: ['Weitermachen', 'Continue', 'Продолжить', 'متابعة'],
     s_titel: ['Schlüssel für Claude eintragen', 'Enter key for Claude', 'Ввести ключ для Claude', 'أدخل مفتاح Claude'],
     s_feld: ['Schlüssel einfügen', 'Paste key', 'Вставьте ключ', 'الصق المفتاح'], s_zeigen: ['Schlüssel anzeigen', 'Show key', 'Показать ключ', 'إظهار المفتاح'],
@@ -107,7 +118,10 @@
     rad: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
     auge: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>', halt: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
-    neu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', klammer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/></svg>',
+    neu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    mik: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    laut: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+    stopp: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>', klammer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/></svg>',
   };
   const toast = t => { try { if (window.__wfpdf && window.__wfpdf.dlg && window.__wfpdf.dlg.toast) return window.__wfpdf.dlg.toast(t); } catch { /* ohne Kern-Meldung */ } };
 
@@ -126,10 +140,18 @@
   }
   /* Kurze Wege über der Eingabe, je nachdem, wo die Person ist. Mit „…“ füllen sie nur das Feld. Stufe 2 bringt die WPP-Aufträge. */
   const WEGE = {
-    de: { bib: ['Gib mir einen Überblick über meine Bibliothek', 'Suche …'], dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?'], stapel: ['Was liegt im Stapel?'], einst: [], scanner: [] },
-    en: { bib: ['Give me an overview of my library', 'Search …'], dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?'], stapel: ['What is in the stack?'], einst: [], scanner: [] },
-    ru: { bib: ['Дай обзор моей библиотеки', 'Найди …'], dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?'], stapel: ['Что в стопке?'], einst: [], scanner: [] },
-    ar: { bib: ['أعطني نظرة عامة على مكتبتي', 'ابحث عن …'], dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟'], stapel: ['ما الموجود في الرزمة؟'], einst: [], scanner: [] },
+    de: { bib: ['Gib mir einen Überblick über meine Bibliothek', 'Suche …', 'Schlag für die gewählten Dokumente Name, Datum, Absender und Ordner vor'],
+      dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?', 'Entwirf eine Antwort als neues PDF', 'Entwirf einen Widerspruch als neues PDF', 'Fülle die Formularfelder aus', 'Schlag Name, Datum, Absender und Ordner vor', 'Übersetze diese Seite ins …'],
+      stapel: ['Prüfe die Trennstellen in diesem Stapel'], einst: ['Was kann ich hier einstellen?'], scanner: [] },
+    en: { bib: ['Give me an overview of my library', 'Search …', 'Suggest name, date, sender and folder for the selected documents'],
+      dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?', 'Draft a reply as a new PDF', 'Draft an objection as a new PDF', 'Fill in the form fields', 'Suggest name, date, sender and folder', 'Translate this page into …'],
+      stapel: ['Check the split points in this stack'], einst: ['What can I set here?'], scanner: [] },
+    ru: { bib: ['Дай обзор моей библиотеки', 'Найди …', 'Предложи имя, дату, отправителя и папку для выбранных документов'],
+      dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?', 'Составь ответ как новый PDF', 'Составь возражение как новый PDF', 'Заполни поля формы', 'Предложи имя, дату, отправителя и папку', 'Переведи эту страницу на …'],
+      stapel: ['Проверь места разделения в этой стопке'], einst: ['Что здесь можно настроить?'], scanner: [] },
+    ar: { bib: ['أعطني نظرة عامة على مكتبتي', 'ابحث عن …', 'اقترح الاسم والتاريخ والمرسل والمجلد للمستندات المحددة'],
+      dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟', 'اكتب ردًا كملف PDF جديد', 'اكتب اعتراضًا كملف PDF جديد', 'املأ حقول النموذج', 'اقترح الاسم والتاريخ والمرسل والمجلد', 'ترجم هذه الصفحة إلى …'],
+      stapel: ['افحص مواضع الفصل في هذه الرزمة'], einst: ['ما الذي يمكنني ضبطه هنا؟'], scanner: [] },
   };
   const verbWeg = () => ({ de: 'Verbesserung: …', en: 'Improvement: …', ru: 'Улучшение: …', ar: 'تحسين: …' })[spr()];
 
@@ -144,6 +166,14 @@
   const rechnetText = () => Z.rechnet ? T('rechnet', T(VERB[Z.rechnet.schritt] || 'v_frage'), Math.max(0, Math.round((Date.now() - Z.rechnet.seit) / 1000))) : '';
   const letzteAntwort = () => { for (let i = Z.n.length - 1; i >= 0; i--) { const m = Z.n[i]; if (m.art === 'antwort' && (m.text || m.meldung)) return m.text || m.meldung; } return ''; };
 
+  function karteHtml(nr) {
+    const k = G && G.karte(nr); if (!k) return '';
+    let kn;
+    if (k.stand === 'erledigt') kn = `<span class="cp-erl">${esc(T('erledigt'))}</span>${k.rueck ? `<button class="cp-k hell" data-c="zurueck" data-nr="${esc(nr)}">${esc(T('rueckgaengig'))}</button>` : ''}${k.neuId ? `<button class="cp-k hell" data-c="neu-oeffnen" data-id="${esc(k.neuId)}">${esc(T('oeffnen'))}</button>` : ''}`;
+    else if (k.stand === 'verworfen') kn = `<span class="cp-spur">${esc(T('verworfen'))}</span>`;
+    else kn = `<button class="cp-k" data-c="ja" data-nr="${esc(nr)}">${esc(k.knopf === 'Übernehmen' ? T('uebernehmen') : k.knopf)}</button><button class="cp-k hell" data-c="nein" data-nr="${esc(nr)}">${esc(T('verwerfen'))}</button>`;
+    return `<div class="cp-karte" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><h4>${esc(k.kopf)}</h4><dl>${k.zeilen.map(z => `<dt>${esc(z[0])}</dt><dd>${esc(z[1])}</dd>`).join('')}</dl><div class="cp-kn">${kn}</div></div>`;
+  }
   function gespraechHtml() {
     if (!Z.n.length && !Z.rechnet) return `<p class="cp-leer">${esc(T('leer'))}</p>`;
     let h = '';
@@ -154,9 +184,13 @@
       else {
         if (m.gesperrt && m.gesperrt.length) h += m.gesperrt.map(g => `<div class="cp-spur rot">${esc(T('nicht_gelesen'))}: „${esc(g.titel)}“ – ${esc(g.grund)}</div>`).join('');
         if (m.gelesen && m.gelesen.length) h += `<div class="cp-spur">${esc(T('gelesen'))}: ${esc(m.gelesen.slice(0, 4).join(' · '))}${m.gelesen.length > 4 ? ` +${m.gelesen.length - 4}` : ''}</div>`;
-        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div>`;
+        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.moeglich() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button></div>`;
         if (m.meldung) h += `<div class="cp-antw fehler" data-meldung>${esc(m.meldung)}</div>`;
         if (m.hinweise && m.hinweise.length) h += m.hinweise.map(x => `<div class="cp-spur rot">${esc(x)}</div>`).join('');
+        if (m.karten && m.karten.length) { h += m.karten.map(karteHtml).join('');
+          const offene = m.karten.filter(nr => { const k = G.karte(nr); return k && k.stand === 'offen'; });
+          if (offene.length > 1) h += `<button class="cp-k cp-alle" data-c="alle" data-nrs="${esc(offene.join(','))}">${esc(T('alle', offene.length))}</button>`; }
+        if (m.fehler) h += `<div class="cp-antw fehler" data-meldung>${esc(m.fehler)}</div>`;
       }
     }
     if (Z.rechnet) h += `<div class="cp-rechnet" data-rechnet><span class="cp-dreh"><i></i><i></i><i></i></span><span id="cp-rechnet-text">${esc(rechnetText())}</span></div>`;
@@ -190,7 +224,18 @@
       <div class="cp-ez"><label for="cp-knopf-an">${esc(T('knopf_an'))}</label><input type="checkbox" id="cp-knopf-an" data-cwahl="knopf" ${e.knopfAus ? '' : 'checked'}></div>
       <div class="cp-ez"><span>${esc(T('verb'))}<small>${K.verbesserungen.liste().length}</small></span><button class="cp-k hell" data-c="t-verb">${esc(T('ansehen'))}</button></div>
       <div class="cp-ez"><span>${esc(T('sprache'))}</span><button class="cp-k hell" data-c="sprache">${esc(T('waehlen'))}</button></div>
+      <div class="cp-ez"><span>${esc(T('laut'))}<small>${esc(SP.moeglich() ? SP.beschreibung() : T('keine_stimme'))}</small></span><button class="cp-k hell" data-c="t-laut">${esc(T('ansehen'))}</button></div>
       <div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
+  }
+  function lautTafel() {
+    const e = SP.einst(), st = SP.stimmen();
+    if (!SP.moeglich()) return `<div class="cp-tafel" data-tafel="laut"><h5>${esc(T('laut'))}</h5><p class="cp-spur rot" data-keine-stimme>${esc(T('keine_stimme'))}</p><div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
+    const regler = (k, min, max, step) => `<div class="cp-ez"><label for="cp-${k}">${esc(T(k))}</label><span class="cp-kn"><input type="range" id="cp-${k}" min="${min}" max="${max}" step="${step}" value="${e[k]}" data-claut="${k}"><output>${e[k]}</output></span></div>`;
+    return `<div class="cp-tafel" data-tafel="laut"><h5>${esc(T('laut'))}</h5>
+      <div class="cp-ez"><label for="cp-stimme">${esc(T('stimme'))}</label><select id="cp-stimme" class="cp-modell" data-claut="stimme"><option value="">${esc(T('stimme_auto'))}</option>${st.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === e.stimme ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select></div>
+      ${regler('tempo', 0.5, 2, 0.1)}${regler('hoehe', 0.5, 2, 0.1)}${regler('lautst', 0, 1, 0.1)}
+      <div class="cp-ez"><label for="cp-autolesen">${esc(T('auto_vorlesen'))}</label><input type="checkbox" id="cp-autolesen" data-claut="auto" ${e.auto ? 'checked' : ''}></div>
+      <div class="cp-kn"><button class="cp-k hell" data-c="laut-probe">${esc(T('probe'))}</button><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
   function profilTafel() {
     const eigen = K.profil.lesen(), m = K.profil.maske(), frei = K.frei.lesen(), auto = m.personen.filter(p => !eigen.some(x => x.toLowerCase() === p.toLowerCase()));
@@ -235,7 +280,7 @@
   function umfangHtml(o) {
     const dok = o.art === 'dokument', w = window.__wfpdf, docs = (w && w.S && w.S.docs) || [];
     const knopf = (u, an) => `<button data-c="u-${u}" data-u="${u}" aria-pressed="${Z.umfang === u}" ${an ? '' : 'disabled'} title="${esc(an ? T('u_' + u) : u === 'auswahl' ? T('keine_auswahl') : T('kein_dok'))}">${esc(T('u_' + u))}</button>`;
-    let h = `<div class="cp-umfang" role="group" aria-label="${esc(T('umfang'))}"><span>${esc(T('umfang'))}:</span>${knopf('seite', dok)}${knopf('auswahl', Boolean(Z.auswahl))}${knopf('dokument', dok)}${knopf('mehrere', docs.length > 0)}</div>`;
+    let h = `<div class="cp-umfang" role="group" aria-label="${esc(T('umfang'))}"><span>${esc(T('umfang'))}:</span>${knopf('seite', dok)}${knopf('auswahl', Boolean(Z.auswahl))}${knopf('dokument', dok)}${knopf('mehrere', docs.length > 0)}${dok && Z.weg === 'direkt' ? `<button data-c="seitenbild" title="${esc(T('bildhinweis'))}">${esc(T('seitenbild'))}</button>` : ''}</div>`;
     if (Z.umfang === 'mehrere') h += `<div class="cp-dokwahl" aria-label="${esc(T('mehr_wahl'))}" data-dokwahl>${docs.slice(0, 300).map(d => `<label><input type="checkbox" data-cmehr="${esc(d.id)}" ${Z.mehr.has(d.id) ? 'checked' : ''}><span>${esc(d.name)}</span></label>`).join('')}</div>`;
     return h;
   }
@@ -269,6 +314,7 @@
       else if (Z.tafel === 'wer') h += werTafel();
       else if (Z.tafel === 'gesehen') h += gesehenTafel();
       else if (Z.tafel === 'verb') h += verbTafel();
+      else if (Z.tafel === 'laut') h += lautTafel();
       else if (Z.weg === 'kopie') h += kopieHtml();
       else {
         h += `<div class="cp-gespraech" id="cp-gespraech" aria-live="polite">${gespraechHtml()}</div>`;
@@ -288,6 +334,16 @@
   async function bildLesen(f) { const bm = await createImageBitmap(f); const s = Math.min(1, 1568 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
     const url = c.toDataURL('image/jpeg', 0.85); return { typ: 'image/jpeg', daten: url.slice(url.indexOf(',') + 1), url }; }
+  /* „Diese Seite als Bild“ (Q4): nur auf ausdrücklichen Tipp. Die sichtbare Seite, auf 1568 px neu gezeichnet – geht UNVERDECKT hinaus (Hinweis). */
+  async function seiteAlsBild() {
+    const o = ort(); if (o.art !== 'dokument') return;
+    if (Z.bilder.length >= 4) { toast(T('max_bilder')); return; }
+    const bytes = await window.WFP.DB.getFile(o.docId); const pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    try { const page = await pdf.getPage(o.seite), v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1568 / Math.max(v1.width, v1.height) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: x, viewport: vp }).promise; const url = c.toDataURL('image/jpeg', 0.85); c.width = c.height = 0;
+      Z.bilder.push({ typ: 'image/jpeg', daten: url.slice(url.indexOf(',') + 1), url }); } finally { try { pdf.destroy(); } catch { /* zu */ } }
+  }
   async function bilderDazu(dateien) {
     const frei = 4 - Z.bilder.length; if (frei <= 0) { toast(T('max_bilder')); return; }
     for (const f of [...dateien].slice(0, frei)) { try { Z.bilder.push(await bildLesen(f)); } catch { /* Bild unlesbar */ } }
@@ -313,10 +369,11 @@
     const o = document.createElement('section'); o.id = 'cp'; o.className = 'cp'; o.setAttribute('role', 'dialog'); o.hidden = true;
     o.innerHTML = `<div class="cp-kopf" id="cp-kopf"></div><div id="cp-mitte" style="display:contents"></div>
       <div class="cp-bilder" id="cp-bilder" hidden></div>
-      <div class="cp-eing"><button type="button" class="cp-m" id="cp-klammer" data-c="bild">${I.klammer}</button><input type="file" id="cp-bilddatei" accept="image/*" multiple hidden><textarea id="cp-feld" rows="1"></textarea><span id="cp-eing-extra" style="display:contents"></span><button type="button" class="cp-s" id="cp-senden" data-c="senden">${I.send}</button></div>
+      <div class="cp-eing"><button type="button" class="cp-m" id="cp-klammer" data-c="bild">${I.klammer}</button><input type="file" id="cp-bilddatei" accept="image/*" multiple hidden><textarea id="cp-feld" rows="1"></textarea><button type="button" class="cp-m" id="cp-mikro">${I.mik}</button><button type="button" class="cp-s" id="cp-senden" data-c="senden">${I.send}</button></div>
       <div class="cp-fuss" id="cp-fuss"></div>`;
     document.body.appendChild(o);
-    o.addEventListener('click', klick); o.addEventListener('change', wechsel); o.addEventListener('submit', absenden);
+    o.addEventListener('click', klick); o.addEventListener('change', wechsel); o.addEventListener('submit', absenden); o.addEventListener('input', laufend); o.addEventListener('change', laufend);
+    mikroAnhaengen();
     o.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !Z.rechnet) { ev.stopPropagation(); zu(); } if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('mark[data-c]')) { ev.preventDefault(); ev.target.click(); } });
     $('cp-feld').addEventListener('paste', ev => { const f = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter(x => /^image\//.test(x.type)); if (f.length && Z.weg === 'direkt') { ev.preventDefault(); bilderDazu(f); } });
     o.addEventListener('dragover', ev => { if (ev.dataTransfer && [...ev.dataTransfer.types].includes('Files')) ev.preventDefault(); });
@@ -397,6 +454,44 @@
     if (!b.hidden) requestAnimationFrame(knopfEinpassen);
   }
 
+  // ── Sprache: Mikrofon (vorhandene Spracheingabe des Kerns mit der Pro-Weiche Google/Android/Whisper davor) und Vorlesen ────────
+  const SPRACHCODE = { de: 'de-DE', en: 'en-US', ru: 'ru-RU', ar: 'ar-SA' };
+  let mik = null, mikVor = '';
+  function mikroAnhaengen() {
+    const k = $('cp-mikro'); if (!k || mik !== null) return;
+    k.setAttribute('aria-label', T('mik'));
+    if (!window.WFSprechen) { mik = false; k.addEventListener('click', () => toast(T('kein_mik'))); return; }
+    k.addEventListener('pointerdown', () => { const f = $('cp-feld'); mikVor = f.value ? f.value.replace(/\s*$/, ' ') : ''; }, true);
+    mik = window.WFSprechen.anhaengen({ knopf: k, nach: k.closest('.cp-eing'), feld: $('cp-feld'), sprache: () => SPRACHCODE[spr()] || 'de-DE',
+      text(t) { const f = $('cp-feld'); if (f) { f.value = mikVor + t; f.dispatchEvent(new Event('input')); } }, meldung(m) { if (m) toast(m); } }) || false;
+    k.title = T('mik'); if (!mik) k.addEventListener('click', () => toast(T('kein_mik')));
+  }
+  /* Vorlesen: Sprachausgabe des Systems (speechSynthesis). Einstellungen je Gerät; ab Werk NICHT automatisch.
+     Gibt es keine Stimme, steht das ehrlich da und die Knöpfe sind aus. */
+  const SP = (() => {
+    const KEY = 'wpp_ki_vorlesen_v1', VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false };
+    let liest = null;
+    const synth = () => (typeof window.speechSynthesis === 'object' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
+    const einst = () => Object.assign({}, VORGABE, lies(KEY) || {});
+    const stimmen = () => { const s = synth(); if (!s) return []; const l = spr(); const alle = s.getVoices() || []; const eigene = alle.filter(v => String(v.lang || '').toLowerCase().startsWith(l)); return eigene.length ? eigene : alle; };
+    const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;
+    if (synth()) { try { synth().addEventListener('voiceschanged', () => { if (Z.auf) zeichnen(); }); } catch { /* ältere Browser */ } }
+    function stopp() { const s = synth(); if (s) { try { s.cancel(); } catch { /* schon still */ } } liest = null; }
+    function lesen(text, i) {
+      const s = synth(); if (!s || !moeglich()) { toast(T('keine_stimme')); return false; }
+      stopp(); const e = einst(), u = new SpeechSynthesisUtterance(String(text).slice(0, 8000));
+      u.lang = SPRACHCODE[spr()] || 'de-DE'; const v = (s.getVoices() || []).find(x => x.voiceURI === e.stimme); if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = e.tempo; u.pitch = e.hoehe; u.volume = e.lautst;
+      u.onend = u.onerror = () => { if (liest === i) { liest = null; if (Z.auf) zeichnen(); } };
+      liest = i; s.speak(u); window.__wppVorlesen = { text: u.text, lang: u.lang, rate: u.rate, pitch: u.pitch, volume: u.volume, stimme: v ? v.name : '' }; return true;
+    }
+    return { einst, stimmen, moeglich, stopp, lesen, liestGerade: i => liest === i,
+      setzen(k, w) { const e = einst(); e[k] = w; schreib(KEY, e); },
+      beschreibung: () => { const e = einst(); return `${e.tempo}× · ${Math.round(e.lautst * 100)} %${e.auto ? ' · ' + T('auto_vorlesen') : ''}`; } };
+  })();
+  window.WPPCopilotSprache = { aus() { try { if (mik && mik.laeuft && mik.laeuft()) mik.stop(); } catch { /* aus */ } SP.stopp(); },
+    antwort(text) { if (SP.einst().auto && SP.moeglich()) { const i = Z.n.length - 1; SP.lesen(text, i); if (Z.auf) zeichnen(); } } };
+
   // ── Senden ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const fragePerson = (text, ja) => new Promise(ok => { const m = { art: 'rueckfrage', text, ja, offen: true, antwort: false, ok }; Z.n.push(m); if (Z.groesse === 'klein') Z.groesse = 'normal'; Z.tafel = null; zeichnen(); if (Z.halt) Z.halt.signal.addEventListener('abort', () => { if (m.offen) { m.offen = false; ok(false); } }); });
   /** Umfang als Textstücke (Klartext, bleibt bis zur Maske auf dem Gerät). */
@@ -468,7 +563,7 @@
     if (c === 'm-maske' || c === 'm-offen') { K.modus.schreiben(c.slice(2)); return zeichnen(); }
     if (c === 'neu') { G = K.gespraech(); Z.n = []; return zeichnen(); }
     if (c.startsWith('t-')) { const t = c.slice(2); Z.tafel = Z.tafel === t ? null : t; Z.meld = ''; Z.vb = null; if (Z.tafel && Z.groesse === 'klein') Z.groesse = 'normal'; if (Z.tafel === 'einst') Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
-    if (c === 'tafel-zu') { Z.tafel = Z.tafel === 'profil' || Z.tafel === 'wer' || Z.tafel === 'verb' ? 'einst' : null; if (Z.weg === 'direkt' && Z.tafel === null && !bereit()) Z.tafel = 'schluessel'; if (Z.tafel === 'schluessel' && Z.schluessel && Z.schluessel.da) Z.tafel = null; return zeichnen(); }
+    if (c === 'tafel-zu') { Z.tafel = Z.tafel === 'profil' || Z.tafel === 'wer' || Z.tafel === 'verb' || Z.tafel === 'laut' ? 'einst' : null; if (Z.weg === 'direkt' && Z.tafel === null && !bereit()) Z.tafel = 'schluessel'; if (Z.tafel === 'schluessel' && Z.schluessel && Z.schluessel.da) Z.tafel = null; return zeichnen(); }
     if (c === 'schluessel-neu') { Z.tafel = 'schluessel'; Z.meld = ''; return zeichnen(); }
     if (c === 'schluessel-weg') { K.schluessel.loeschen(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
     if (c === 'kern-ja') { const r = await K.schluessel.kernUebernehmen(); Z.schluessel = await K.schluessel.stand(); if (r.ok) { K.einst.schreiben({}); Z.meld = ''; } else Z.meld = r.grund; return zeichnen(); }
@@ -481,6 +576,14 @@
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }
     if (c === 'rf-ja' || c === 'rf-nein') { const m = Z.n.filter(x => x.art === 'rueckfrage' && x.offen).pop(); if (m) { m.offen = false; m.antwort = c === 'rf-ja'; m.ok(m.antwort); } return zeichnen(); }
     if (c === 'hinter') { const w = G ? G.hinter(b.dataset.token) : ''; if (w) { const an = b.dataset.auf === '1'; b.dataset.auf = an ? '' : '1'; b.textContent = an ? b.dataset.token : `${b.dataset.token} = ${w}`; } return; }
+    if (c === 'seitenbild') { b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
+    if (c === 'vorlesen') { const i = +b.dataset.i; if (SP.liestGerade(i)) SP.stopp(); else { const m = Z.n[i]; if (m && m.text) SP.lesen(m.text, i); } return zeichnen(); }
+    if (c === 'laut-probe') { SP.lesen(T('probe_satz'), -1); return; }
+    if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } return zeichnen(); }
+    if (c === 'alle') { b.disabled = true; for (const nr of b.dataset.nrs.split(',')) { const k = G.karte(nr); if (!k || k.stand !== 'offen') continue; const r = await G.bestaetigen(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); break; } } return zeichnen(); }
+    if (c === 'nein') { G.verwerfen(b.dataset.nr); return zeichnen(); }
+    if (c === 'zurueck') { b.disabled = true; const r = await G.zurueck(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); return zeichnen(); }
+    if (c === 'neu-oeffnen') { groesse('klein'); try { await window.__wfpdf.oeffneDok(b.dataset.id); } catch { /* Dokument weg */ } return; }
     if (c === 'kopie-oeffnen' || c === 'kopie-nur') { const ok = await kopieren(Z.kopie.text); Z.kopie.meld = ok ? T('kopiert') : T('k_fehler'); Z.kopie.gut = ok; zeichnen(); if (ok && c === 'kopie-oeffnen') window.open(b.dataset.url, '_blank', 'noopener'); return; }
     if (c === 'kopie-datei') { await alsDatei(Z.kopie.text); return; }
     if (c === 'kopie-zurueck') { const t = $('cp-kopie-antwort').value.trim(); if (!t) return; const r = await K.kopie.zurueck(t); Z.kopie.klar = r.text; Z.kopie.hinweise = r.hinweise; Z.kopie.meld = ''; return zeichnen(); }
@@ -502,6 +605,8 @@
     if (e.dataset.cgrenze) { const g = { ...K.einst.lesen().grenzen }; g[e.dataset.cgrenze] = Number(e.value); K.einst.schreiben({ grenzen: g }); return; }
     if (e.dataset.cfrei !== undefined) { K.frei.setzen(e.dataset.cfrei, e.checked); return; }
   }
+  function laufend(ev) { const e = ev.target; if (!e.dataset || !e.dataset.claut) return; const k = e.dataset.claut;
+    SP.setzen(k, k === 'auto' ? e.checked : k === 'stimme' ? e.value : Number(e.value)); const o = e.parentElement && e.parentElement.querySelector('output'); if (o) o.textContent = e.value; }
   async function absenden(ev) {
     const f = ev.target; ev.preventDefault();
     if (f.matches('[data-cform=profil]')) { const w = f.wert.value.trim(); if (w.length >= 2) K.profil.setzen(w, true); f.wert.value = ''; return zeichnen(); }

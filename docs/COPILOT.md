@@ -76,10 +76,38 @@ Gespräche der FA (PA hat sie auch nicht; nichts Privates auf Platte) · „Ein 
 **Nicht gemessen:** echtes Gerät (Tablet, Handy), echte Antwort von Anthropic (nur gestellter Server), Windows-WebView2 und
 Android-WebView (nur Chromium im Browser), Texterkennung im Copilot an echten Scans.
 
-## Stufe 2 (folgt): WPP-Aufträge und Sprache
+## Stufe 2: WPP-Aufträge (Karten), Mikrofon, Vorlesen
 
-Zusammenfassen/Erklären (Karte „Als Textfeld“), Antwort/Widerspruch (Karte „Als neues PDF“ oder „Als Textfeld“), Formularfelder
-mit Vorschlägen (nur Bestätigtes), wichtige Stellen markieren (über `pro-markieren.js` aus B2, erst nach #117), Titel/Datum/Absender/
-Ordner vorschlagen, Übersetzen (Text; „Als übersetztes PDF“ = Kern-Übersetzung), Trennstellen in „Stapel prüfen“, Frist als Termin am
-Dokument; Mikrofon über die vorhandene Spracherkennung; Vorlesen mit Lautsprecher-Einstellungen (Stimme, Tempo, Tonhöhe,
-Lautstärke, „automatisch vorlesen“ ab Werk aus).
+Claude legt nur **Karten** vor („Übernehmen“ / „Verwerfen“, danach „Rückgängig“, bei mehreren „Alle n übernehmen“). Die App prüft jeden
+Vorschlag, bevor er als Karte erscheint (`vorschlagPruefen`, ändert nichts), und ändert erst in `bestaetigen()` – gerufen nur vom Tipp.
+Die Karte zeigt die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
+
+| Werkzeug | Karte | Beim „Übernehmen“ (Weg der App) | Rückgängig |
+|---|---|---|---|
+| `textfeld_vorschlagen` | Text als Textfeld ins Dokument (Zusammenfassung, Erklärung, Notiz) | Feld `type: 'text'` des Kerns auf der sichtbaren Seite, Dokument gespeichert und an derselben Stelle neu geöffnet | Feld wieder weg |
+| `pdf_entwerfen` | Antwort/Widerspruch als neues PDF | PDF mit Noto Sans des Kerns (Latein/Kyrillisch; Arabisch: benannte Lücke, Zeichen werden „?“), `importDateien` in den Ordner des offenen Dokuments; Original unverändert | neues PDF wieder entfernt |
+| `felder_lesen` + `felder_vorschlagen` | ein Wert je Feld (F1, F2 …) | nur bestätigte Werte in `d.fields[].value`; Unterschrift, QR-Code und Kästchen weist die App ab | alte Werte zurück |
+| `einordnen_vorschlagen` | Name, Briefdatum, Absender, vorhandener Ordner | wie „Briefkopf bearbeiten“ des Kerns (`d.briefkopf`, `d.name`, `d.folderId`); unbekannter Ordner wird abgewiesen (Claude bekommt die Liste, verdeckt) | alter Stand |
+| `termin_vorschlagen` | Frist am Dokument | `d.termine` wie „Stapel prüfen“ (kein Kalender in WPP) | Frist weg |
+| `uebersetzung_vorschlagen` | ganzes Dokument übersetzen | öffnet den Übersetzen-Dialog des Kerns (dort bestätigt die Person noch einmal); kurze Übersetzungen kommen als Antworttext | – |
+| `stapel_lesen` + `trennstelle_vorschlagen` | „Vor Seite n trennen“ / „zum vorigen Brief“ | in „Stapel prüfen“ derselbe Tipp in den Spalt wie von Hand (durchgezogen = sicher); „Ablegen erst, wenn alle bestätigt“ bleibt | Spalt zurück (nicht bei einem vorher nur vorgeschlagenen Schnitt) |
+| Markieren | – | **noch nicht**: kommt über `pro-markieren.js` aus B2, sobald #117 auf main ist | – |
+
+Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
+Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen.
+
+**Mikrofon:** derselbe Weg wie Bibliothekssuche und Bildbeschreibung – die Spracheingabe des Kerns (`WFSprechen`, Balken im Feld) mit der
+Pro-Weiche davor (Google, Android, „Auf dem Gerät“/Whisper aus `native-sprache.mjs`). Sprache der Erkennung = Sprache der App.
+
+**Vorlesen (neu, in PA/FA nicht vorhanden; Q2):** 🔊 an jeder Antwort (Tipp noch einmal = anhalten), Tafel „Lautsprecher · Vorlesen“ in
+den Einstellungen: Stimme (Stimmen der App-Sprache, ab Werk „passend zur Sprache“), Tempo 0,5–2, Tonhöhe 0,5–2, Lautstärke 0–1,
+„Probe hören“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt `wpp_ki_vorlesen_v1`. Sprachausgabe des Systems
+(`speechSynthesis`); gibt es keine Stimme, steht das ehrlich da und der Knopf ist aus. Auf Android-WebView und WebView2 ungemessen.
+
+Probe-Teile J–O (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
+Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 10 Sabotagen erweitert (Vorschlag ohne Tipp ausgeführt, Platzhalter im
+Dokument, Unterschrift ausgefüllt, PDF ohne Ordner, PDF nicht zurücknehmbar, Trennstelle nicht gesetzt, Mikrofon nicht angeschlossen,
+Vorlesen automatisch, Tempo ohne Wirkung, keine Stimme ohne Hinweis).
+
+**Noch offen:** Markieren (nach #117), Einstiege „KI ✦“ (B2) und „Mit KI ✦“ (B1) an `WPPCopilot.auf({ umfang, docIds, text, feld })`
+anschließen, sobald gemergt.

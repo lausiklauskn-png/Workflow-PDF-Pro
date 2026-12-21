@@ -225,9 +225,15 @@ teil('E', 'Maske: kein Klarname/IBAN/Anschrift in der Anfrage, Antwort zurückü
   await page.click('[data-c="t-gesehen"]'); const ges = await page.textContent('[data-gesehen]');
   assert.ok(!ges.includes(KLARNAME) && /⟦/.test(ges), 'Gesehen = verdeckt');
   await page.click('[data-tafel="gesehen"] [data-c="tafel-zu"]');
-  // offen (Klartext) nur auf Wunsch
+  // Seite als Bild: nur auf Tipp, mit Hinweis „unverdeckt“
+  assert.ok(!a.roh.includes('"type":"image"'), 'ab Werk kein Bild');
+  await page.click('[data-c="seitenbild"]'); await page.waitForSelector('.cp-bild img');
+  assert.match(await page.textContent('.cp-bildhinweis'), /unverdeckt/);
+  await fragen(page, 'Was steht auf dem Bild?');
+  assert.ok(anfragen[1].roh.includes('"type":"image"'), 'nach dem Tipp geht das Bild mit');
+    // offen (Klartext) nur auf Wunsch
   await page.click('[data-c="m-offen"]'); await fragen(page, 'Noch einmal ganz kurz');
-  assert.ok(anfragen[1].roh.includes('Mara'), 'Schalter „offen“ gibt Klartext');
+  assert.ok(anfragen[2].roh.includes('Mara'), 'Schalter „offen“ gibt Klartext');
   await schluesselNirgends(page, konsole);
   assert.deepEqual(fehler, []);
 });
@@ -323,6 +329,188 @@ teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fo
     assert.equal(await page.getAttribute('#cp', 'dir'), dir); assert.match(await page.textContent('#cp-kopf b'), new RegExp(wort));
     assert.equal(await page.getAttribute('[data-c="g-voll"]', 'aria-label'), { ar: 'ملء الشاشة', en: 'Full screen', ru: 'Во весь экран' }[lang]);
     if (FOTOS && lang === 'ar') await page.screenshot({ path: join(FOTOS, 'copilot-arabisch-360x740.png') });
+    assert.deepEqual(fehler, []);
+  }
+});
+
+// ── Stufe 2: WPP-Aufträge als Karten (Claude ändert nie selbst), Mikrofon, Vorlesen ──────────────────────────────────────────
+const KARTE = '[data-karte]';
+const vorschlagRunde = (werkzeuge, schluss = 'Ich habe Vorschläge vorbereitet.') => (body, n) => {
+  if (n <= werkzeuge.length) { const [name, input] = typeof werkzeuge[n - 1] === 'function' ? werkzeuge[n - 1](body) : werkzeuge[n - 1]; return werkzeugAntwort(name, input); }
+  return textAntwort(schluss);
+};
+const platzhalterIn = (body, re = /⟦(?:NAME|PERSON)-\d+⟧/) => (JSON.stringify(body.messages).match(re) || [''])[0];
+const dokVonName = (page, name) => page.evaluate((n) => { const d = window.__wfpdf.S.docs.find(x => x.name === n); return d ? JSON.parse(JSON.stringify(d)) : null; }, name);
+
+teil('J', 'Karte „Textfeld“: erst nach „Übernehmen“ im Dokument (mit echtem Namen), Rückgängig nimmt es weg; Verwerfen ändert nichts', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await claudeStellen(page, vorschlagRunde([(body) => ['textfeld_vorschlagen', { text: `Zusammenfassung: ${platzhalterIn(body)} soll 84,20 Euro bis 15.01.2027 zahlen.` }], ['textfeld_vorschlagen', { text: 'Zweiter Vorschlag' }]]));
+  await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page); await page.click('[data-c="u-dokument"]');
+  await fragen(page, 'Fasse den Brief zusammen und setz es als Textfeld');
+  assert.equal(await page.locator(KARTE).count(), 2, 'zwei Karten');
+  assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 0, 'vor dem Tipp: nichts geändert');
+  assert.match(await page.textContent(`${KARTE}[data-karte="V1"]`), /Testfeld/, 'Karte zeigt die echten Angaben (nur am Gerät)');
+  if (FOTOS) { await mkdir(FOTOS, { recursive: true }); await page.screenshot({ path: join(FOTOS, 'copilot-karten-1280x800.png') });
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200); await page.screenshot({ path: join(FOTOS, 'copilot-karten-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); }
+  await page.click('[data-karte="V2"] [data-c="nein"]');
+  assert.equal(await page.getAttribute('[data-karte="V2"]', 'data-stand'), 'verworfen');
+  await page.click('[data-karte="V1"] [data-c="ja"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const f = (await dokVonName(page, 'Jahresabrechnung-2026')).fields;
+  assert.equal(f.length, 1); assert.equal(f[0].type, 'text'); assert.match(f[0].value, /Testfeld/); assert.ok(!/⟦/.test(f[0].value));
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('#seiten .feld')].length >= 1), 'Feld ist im Dokument zu sehen');
+  await page.click('[data-karte="V1"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="offen"]');
+  assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 0, 'Rückgängig');
+  assert.deepEqual(fehler, []);
+});
+
+teil('K', 'Formularfelder: Vorschlag je Feld, Unterschrift wird abgewiesen, „Übernehmen“ setzt nur Bestätigtes, Rückgängig stellt her', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  const anfragen = await claudeStellen(page, vorschlagRunde([['felder_lesen', {}], ['felder_vorschlagen', { werte: [{ feld: 'F2', wert: 'x' }] }], (body) => ['felder_vorschlagen', { werte: [{ feld: 'F1', wert: platzhalterIn(body) || 'Mara Testfeld' }, { feld: 'F3', wert: '15.01.2027' }] }]]));
+  const id = await briefOeffnen(page);
+  await page.evaluate(async (id) => { const S = window.__wfpdf.S; const d = S.docs.find(x => x.id === id);
+    d.fields = [{ id: 'f1', page: 0, type: 'text', label: 'Name', x: 10, y: 80, w: 40, h: 3, value: '' }, { id: 'f2', page: 0, type: 'unterschrift', label: 'Unterschrift', x: 10, y: 86, w: 40, h: 5, value: '' }, { id: 'f3', page: 0, type: 'datum', label: 'Datum', x: 55, y: 80, w: 20, h: 3, value: '' }];
+    await window.WFP.DB.put('docs', d); await window.__wfpdf.oeffneDok(id); }, id);
+  await oeffnen(page); await schluesselEintragen(page);
+  await fragen(page, 'Fülle die Formularfelder aus');
+  const r2 = JSON.stringify(anfragen[1].body.messages), r3 = JSON.stringify(anfragen[2].body.messages);
+  assert.match(r2, /F2 · Seite 1 · unterschrift/, 'felder_lesen liefert Kennungen');
+  assert.match(r3, /Nicht möglich: Das Feld F2 \(Unterschrift/, 'Unterschrift abgewiesen');
+  assert.equal(await page.locator(KARTE).count(), 1);
+  assert.deepEqual((await dokVonName(page, 'Jahresabrechnung-2026')).fields.map(f => f.value), ['', '', ''], 'vor dem Tipp nichts');
+  await page.click('[data-c="ja"]'); await page.waitForSelector(`${KARTE}[data-stand="erledigt"]`);
+  const nach = (await dokVonName(page, 'Jahresabrechnung-2026')).fields.map(f => f.value);
+  assert.match(nach[0], /Testfeld/); assert.equal(nach[1], ''); assert.equal(nach[2], '15.01.2027');
+  await page.click('[data-c="zurueck"]'); await page.waitForSelector(`${KARTE}[data-stand="offen"]`);
+  assert.deepEqual((await dokVonName(page, 'Jahresabrechnung-2026')).fields.map(f => f.value), ['', '', ''], 'Rückgängig');
+  assert.deepEqual(fehler, []);
+});
+
+teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverändert; Rückgängig entfernt es; Einordnen, Frist, unbekannter Ordner', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  const anfragen = await claudeStellen(page, vorschlagRunde([
+    (body) => ['pdf_entwerfen', { titel: 'Widerspruch Jahresabrechnung', text: `${platzhalterIn(body)}\n\nSehr geehrte Damen und Herren,\nhiermit widerspreche ich der Abrechnung.\n\nMit freundlichen Grüßen` }],
+    ['einordnen_vorschlagen', { kennung: 'D1', ordner: 'Gibt es nicht' }],
+    ['einordnen_vorschlagen', { kennung: 'D1', titel: '2026-12-01 Stadtwerke Jahresabrechnung', datum: '2026-12-01', absender: 'Stadtwerke Musterstadt', ordner: 'Strom' }],
+    ['termin_vorschlagen', { kennung: 'D1', titel: 'Nachzahlung überweisen', datum: '2027-01-15' }],
+  ]));
+  await page.evaluate(() => window.__wfpdf.dlg.neuerOrdner && 0);
+  const id = await briefOeffnen(page);
+  await page.evaluate(async (id) => { const S = window.__wfpdf.S; const o = { id: 'ordnerStrom', name: 'Strom', createdAt: new Date().toISOString() }; await window.WFP.DB.put('folders', o); S.ordner.push(o);
+    const d = S.docs.find(x => x.id === id); d.folderId = 'ordnerStrom'; await window.WFP.DB.put('docs', d); await window.__wfpdf.oeffneDok(id); }, id);
+  const original = await page.evaluate(async (id) => Array.from(await window.WFP.DB.getFile(id)).length, id);
+  await oeffnen(page); await schluesselEintragen(page);
+  await page.fill('#cp-feld', 'Uebersicht'); await page.click('#cp-senden'); // Kennung D1 vergeben (über <offen>)
+  await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet);
+  assert.match(JSON.stringify(anfragen[2].body.messages), /Nicht möglich: Diesen Ordner gibt es nicht/, 'unbekannter Ordner abgewiesen, mit Liste');
+  assert.equal(await page.locator(KARTE).count(), 3);
+  const vorher = await page.evaluate(() => window.__wfpdf.S.docs.length);
+  await page.click('[data-c="alle"]'); await page.waitForFunction(() => document.querySelectorAll('[data-karte][data-stand="erledigt"]').length === 3, null, { timeout: 20000 });
+  const neu = await dokVonName(page, 'Widerspruch Jahresabrechnung');
+  assert.ok(neu, 'neues PDF angelegt'); assert.equal(neu.folderId, 'ordnerStrom', 'im selben Ordner');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), vorher + 1);
+  const txt = await page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); const pdf = await pdfjsLib.getDocument({ data: b.slice() }).promise; const p = await pdf.getPage(1); return (await p.getTextContent()).items.map(i => i.str).join(' '); }, neu.id);
+  assert.match(txt, /Testfeld/); assert.match(txt, /widerspreche/); assert.ok(!/⟦/.test(txt), 'echte Angaben im PDF');
+  const d = await dokVonName(page, '2026-12-01 Stadtwerke Jahresabrechnung');
+  assert.ok(d, 'umbenannt'); assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
+  assert.deepEqual(d.termine.map(x => [x.datum, x.titel]), [['2027-01-15', 'Nachzahlung überweisen']]);
+  assert.equal(await page.evaluate(async (id) => Array.from(await window.WFP.DB.getFile(id)).length, id), original, 'Original-PDF unverändert');
+  await page.click('[data-karte="V1"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="offen"]');
+  assert.equal(await dokVonName(page, 'Widerspruch Jahresabrechnung'), null, 'Rückgängig entfernt das neue PDF');
+  await page.click('[data-karte="V3"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V3"][data-stand="offen"]');
+  assert.equal((await page.evaluate((id) => window.__wfpdf.S.docs.find(x => x.id === id).termine || null, id)), null, 'Frist zurückgenommen');
+  assert.deepEqual(fehler, []);
+});
+
+teil('M', 'Stapel prüfen: stapel_lesen und Trennstelle als Karte; erst „Übernehmen“ setzt den Schnitt (durchgezogen)', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await page.evaluate(() => { window.__wppStapelProbe = true;
+    const z = (t, y) => ({ text: t, x: 8, y, w: 60, h: 1.6 });
+    window.__ocrFolge = [[z('Stadtwerke Musterstadt', 6), z('Bescheid Jahresabrechnung 2026', 20), z('Sehr geehrte Damen und Herren,', 30), z('die Abrechnung liegt bei.', 34)],
+      [z('Seite 2 von 2', 4), z('Verbrauch im Jahr 2026 laut Zähler.', 30), z('Mit freundlichen Grüßen', 60)]];
+    window.__wppStapelOcr = async () => (window.__ocrFolge.shift() || []).map(x => ({ ...x })); });
+  const anfragen = await claudeStellen(page, vorschlagRunde([['stapel_lesen', {}], ['trennstelle_vorschlagen', { seite: 2, art: 'trennen', grund: 'erfundener Grund' }]]));
+  await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); for (let i = 0; i < 2; i++) { const c = document.createElement('canvas'); c.width = 620; c.height = 877; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 620, 877); x.fillStyle = '#111'; x.font = '20px serif'; x.fillText('Seite ' + (i + 1), 60, 80);
+      const jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', .8))).arrayBuffer()); const im = await d.embedJpg(jpg); d.addPage([595, 842]).drawImage(im, { x: 0, y: 0, width: 595, height: 842 }); }
+    await WPPStapel.einreihen([{ name: 'Probestapel.pdf', bytes: await d.save() }]); });
+  for (let i = 0; i < 300 && !(await page.evaluate(async () => !WPPStapel.laeuft() && (await WPPStapel.auftraege()).some(a => a.stand === 'bereit'))); i++) await page.waitForTimeout(200);
+  await page.evaluate(async () => { const a = (await WPPStapel.auftraege()).find(x => x.stand === 'bereit'); await WPPStapel.pruefen(a.id); });
+  await page.waitForSelector('#wppStapel [data-spalt="1"]');
+  const vorher = await page.getAttribute('[data-spalt="1"]', 'class');
+  await page.evaluate(() => { const b = document.querySelector('[data-spalt="1"]'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
+  await page.waitForSelector('[data-spalt="1"][aria-pressed="false"]');
+  await oeffnen(page); assert.match(await page.textContent('#cp-ort'), /Stapel prüfen/); await schluesselEintragen(page);
+  await fragen(page, 'Prüfe die Trennstellen in diesem Stapel');
+  assert.match(JSON.stringify(anfragen[1].body.messages), /Seite 2 · Schnitt davor: kein/, 'Stapel gelesen mit Zustand der Schnitte');
+  assert.equal(await page.getAttribute('[data-spalt="1"]', 'aria-pressed'), 'false', 'vor dem Tipp kein Schnitt');
+  await page.click('[data-c="ja"]'); await page.waitForSelector(`${KARTE}[data-stand="erledigt"]`);
+  assert.equal(await page.locator('.wpp-spalt.sicher[data-spalt="1"]').count(), 1, 'Schnitt gesetzt (durchgezogen)');
+  await page.click('[data-c="zurueck"]'); await page.waitForSelector('[data-spalt="1"][aria-pressed="false"]');
+  assert.ok(vorher !== null); assert.deepEqual(fehler, []);
+});
+
+teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erkennung)', async (t) => {
+  const url = await server(t), b = await browser(t);
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+  await page.addInitScript(() => {
+    const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } };
+    class Gestellt { constructor() { this.lang = 'de-DE'; this.continuous = true; this.interimResults = true; } start() { window.__erkennungLang = this.lang; setTimeout(() => { this.onstart && this.onstart(); this.onspeechstart && this.onspeechstart();
+      const r = [Object.assign([{ transcript: 'Fasse diesen Brief zusammen', confidence: 0.9 }], { isFinal: true })]; this.onresult && this.onresult({ resultIndex: 0, results: r }); setTimeout(() => { this.onspeechend && this.onspeechend(); this.onend && this.onend(); }, 50); }, 30); }
+      stop() { this.onend && this.onend(); } abort() { this.stop(); } addEventListener() {} }
+    window.SpeechRecognition = Gestellt; window.webkitSpeechRecognition = Gestellt;
+  });
+  await page.goto(url); await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
+  await oeffnen(page);
+  assert.equal(await page.getAttribute('#cp-mikro', 'aria-label'), 'Sprechen');
+  await page.click('#cp-mikro');
+  await page.waitForFunction(() => /Fasse diesen Brief zusammen/.test(document.getElementById('cp-feld').value), null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__erkennungLang), 'de-DE');
+  assert.deepEqual(fehler, []);
+});
+
+teil('O', 'Vorlesen: Lautsprecher-Einstellungen wirken, ab Werk nicht automatisch, „automatisch“ liest; ohne Stimme ehrlich aus', async (t) => {
+  const url = await server(t), b = await browser(t);
+  for (const mitStimme of [true, false]) {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    await page.addInitScript((mitStimme) => {
+      const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } };
+      window.__gesprochen = [];
+      const stimmen = mitStimme ? [{ name: 'Probe-Stimme Deutsch', lang: 'de-DE', voiceURI: 'probe-de' }, { name: 'Probe Voice', lang: 'en-US', voiceURI: 'probe-en' }] : [];
+      window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => stimmen, speak: (u) => { window.__gesprochen.push({ text: u.text, rate: u.rate, pitch: u.pitch, volume: u.volume, voice: u.voice && u.voice.name, lang: u.lang }); setTimeout(() => u.onend && u.onend(), 20); }, cancel() {}, addEventListener() {} }, configurable: true });
+    }, mitStimme);
+    await page.goto(url); await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
+    await claudeStellen(page, [textAntwort('Die Nachzahlung beträgt 84,20 Euro.')]);
+    await oeffnen(page); await schluesselEintragen(page);
+    if (!mitStimme) {
+      await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]');
+      assert.ok(await page.isVisible('[data-keine-stimme]'), 'ohne Stimme: ehrlicher Hinweis');
+      await page.click('[data-tafel="laut"] [data-c="tafel-zu"]'); await page.click('[data-tafel="einst"] [data-c="tafel-zu"]');
+      await fragen(page, 'Wie viel?'); assert.ok(await page.isDisabled('[data-c="vorlesen"]'), 'Vorlesen-Knopf aus');
+      assert.deepEqual(await page.evaluate(() => window.__gesprochen), []); assert.deepEqual(fehler, []); continue;
+    }
+    await fragen(page, 'Wie viel?');
+    await page.waitForTimeout(200);
+    assert.deepEqual(await page.evaluate(() => window.__gesprochen), [], 'ab Werk nicht automatisch');
+    await page.click('[data-c="vorlesen"]');
+    let g = await page.evaluate(() => window.__gesprochen);
+    assert.equal(g.length, 1); assert.match(g[0].text, /84,20/); assert.equal(g[0].rate, 1); assert.equal(g[0].lang, 'de-DE');
+    await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]');
+    assert.deepEqual(await page.$$eval('#cp-stimme option', l => l.map(o => o.value)), ['', 'probe-de'], 'Stimmen der Sprache');
+    await page.selectOption('#cp-stimme', 'probe-de');
+    await page.fill('#cp-tempo', '1.5'); await page.dispatchEvent('#cp-tempo', 'change');
+    await page.fill('#cp-lautst', '0.4'); await page.dispatchEvent('#cp-lautst', 'change');
+    await page.check('#cp-autolesen');
+    await page.click('[data-c="laut-probe"]');
+    g = await page.evaluate(() => window.__gesprochen);
+    assert.equal(g[1].rate, 1.5); assert.equal(g[1].volume, 0.4); assert.equal(g[1].voice, 'Probe-Stimme Deutsch');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_ki_vorlesen_v1'))).auto, true, 'gemerkt');
+    await page.click('[data-tafel="laut"] [data-c="tafel-zu"]'); await page.click('[data-tafel="einst"] [data-c="tafel-zu"]');
+    await fragen(page, 'Und noch einmal?');
+    await page.waitForFunction(() => window.__gesprochen.length >= 3);
+    assert.match((await page.evaluate(() => window.__gesprochen))[2].text, /84,20/, '„automatisch vorlesen“ liest die neue Antwort');
+    if (FOTOS) { await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]'); await page.screenshot({ path: join(FOTOS, 'copilot-lautsprecher-1280x800.png') }); }
     assert.deepEqual(fehler, []);
   }
 });

@@ -236,6 +236,62 @@ export function sichtbareSeite() {
 /** Markierter Text im Dokument (Auswahl), falls die Person etwas markiert hat. */
 export function auswahlText() { try { const s = String(getSelection() || '').trim(); return s.length >= 2 ? s.slice(0, LESE_ZEICHEN) : ''; } catch { return ''; } }
 
+// ── Ändern: nur aus bestaetigen() (Tipp auf „Übernehmen“) ────────────────────────────────────────────────────────────────
+const offenesDok = () => { const w = W(); return w && w.S && w.S.doc && document.getElementById('sc-ed')?.classList.contains('on') ? w.S.doc : null; };
+const uid = () => `cp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+/** Dasselbe Dokument an derselben Stelle neu öffnen (wie der Knopf „OCR“): die Ansicht zeigt danach den gespeicherten Stand. */
+async function neuOeffnen(id) {
+  const roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0, push = history.pushState;
+  if (location.hash === '#dok') history.pushState = function (st, t, u) { return history.replaceState(st, t, u); };
+  try { await W().oeffneDok(id); } finally { history.pushState = push; }
+  if (document.scrollingElement) document.scrollingElement.scrollTop = roll;
+}
+async function dokSpeichern(d) {
+  d.updatedAt = new Date().toISOString();
+  await DB().put('docs', d);
+  const w = W(), i = w.S.docs.findIndex((x) => x.id === d.id); if (i >= 0 && w.S.docs[i] !== d) w.S.docs[i] = Object.assign(w.S.docs[i], d);
+  if (offenesDok() && offenesDok().id === d.id) await neuOeffnen(d.id);
+  else { try { w.suche.zeichneBibliothek(); } catch { /* Bibliothek zeichnet beim nächsten Öffnen */ } }
+}
+const klon = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);
+/** Neues PDF aus Text (Noto Sans aus dem Kern, Latein/Kyrillisch; was die Schrift nicht kennt, wird „?“). */
+async function textPdf(titel, text) {
+  const { PDFDocument, StandardFonts } = window.PDFLib; const pdf = await PDFDocument.create();
+  let font;
+  try {
+    if (!window.fontkit) await skript(new URL('vendor/fontkit.umd.min.js', document.baseURI).href);
+    pdf.registerFontkit(window.fontkit);
+    font = await pdf.embedFont(new Uint8Array(await (await fetch(new URL('vendor/fonts/NotoSans-Regular.ttf', document.baseURI).href)).arrayBuffer()), { subset: true });
+  } catch { font = await pdf.embedFont(StandardFonts.Helvetica); }
+  const geht = (z) => { try { font.encodeText(z); return true; } catch { return false; } };
+  const sauber = (t) => [...String(t)].map((z) => (z === '\t' ? '    ' : geht(z) ? z : '?')).join('');
+  const B = 595.28, H = 841.89, R = 64, groesse = 11, zeile = 15.5, breite = B - 2 * R;
+  let seite = pdf.addPage([B, H]), y = H - R;
+  const neueZeile = () => { y -= zeile; if (y < R) { seite = pdf.addPage([B, H]); y = H - R; } };
+  for (const absatz of sauber(text).split(/\n/)) {
+    if (!absatz.trim()) { neueZeile(); continue; }
+    let rest = absatz;
+    while (rest.length) {
+      let n = rest.length;
+      while (n > 1 && font.widthOfTextAtSize(rest.slice(0, n), groesse) > breite) { const leer = rest.lastIndexOf(' ', n - 1); n = leer > 0 ? leer : n - 1; }
+      seite.drawText(rest.slice(0, n).trimEnd(), { x: R, y, size: groesse, font }); neueZeile();
+      rest = rest.slice(n).trimStart();
+    }
+  }
+  pdf.setTitle(sauber(titel)); pdf.setCreator('Workflow PDF Pro · Copilot');
+  return pdf.save();
+}
+/** Offener Stapel in „Stapel prüfen“ (Schritt Trennen): Auftrag und Zustand der Spalten aus der Oberfläche. */
+async function offenerStapel() {
+  const p = document.getElementById('wppStapel'); if (!p || !window.WPPStapel) return null;
+  const name = (p.querySelector('.wpp-stapel-kopf h2') || {}).textContent || '';
+  const a = (await window.WPPStapel.auftraege()).find((x) => x.name === name && x.stand === 'bereit'); if (!a) return null;
+  const spalten = {}; p.querySelectorAll('[data-spalt]').forEach((b) => { spalten[+b.dataset.spalt] = b.getAttribute('aria-pressed') === 'true' ? (b.classList.contains('vorschlag') ? 'vorschlag' : 'sicher') : 'kein'; });
+  return { a, p, spalten, trennen: Object.keys(spalten).length > 0 };
+}
+const spaltKlick = (p, i) => { const b = p.querySelector(`[data-spalt="${i}"]`); if (!b) throw new Error('Diese Stelle ist gerade nicht zu sehen.'); b.click(); };
+
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
@@ -281,7 +337,92 @@ function gespraech() {
       const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : JSON.stringify(String(x.value ?? ''))}`);
       return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.' }], gesperrt: [] };
     },
+    async stapel_lesen() {
+      const st = await offenerStapel(); if (!st) return { stuecke: [], gesperrt: [], leer: 'In „Stapel prüfen“ ist gerade kein Stapel offen.' };
+      const seiten = await window.WPPStapel.seiten(st.a.id) || [];
+      const zeilen = seiten.map((x, i) => `— Seite ${i + 1}${i ? ` · Schnitt davor: ${st.spalten[i] || 'kein'}` : ''} —\n${((x && x.zeilen) || []).map((z) => z.text).join('\n').slice(0, 1500)}`);
+      return { stuecke: [{ kennung: 'STAPEL', art: 'stapel', titel: `Stapel ${st.a.name} (${seiten.length} Seiten)`, text: kuerzen(zeilen.join('\n\n')) }], gesperrt: [] };
+    },
   };
+  // ── Vorschläge: prüfen (ändert nichts), als Karte zeigen, erst nach dem Tipp ausführen ──
+  const karten = new Map();
+  const dokZu = (k) => (k ? dokVon(k) : offenesDok());
+  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name));
+  async function vorschlagPruefen(v) {
+    const ordnerListe = () => ((W() && W().S.ordner) || []).map((o) => o.name).join(', ');
+    if (v.art === 'textfeld') { const d = dokZu(v.kennung); if (!d) return { ok: false, grund: v.kennung ? 'Dieses Dokument kennt die App nicht.' : 'Gerade ist kein Dokument offen.' }; const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; }
+    else if (v.art === 'pdf') { if (!v.text.trim()) return { ok: false, grund: 'Der Text ist leer.' }; }
+    else if (v.art === 'felder') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' };
+      for (const w of v.werte) { const f = (d.fields || [])[+String(w.feld).slice(1) - 1]; if (!/^F\d+$/.test(w.feld) || !f) return { ok: false, grund: `Das Feld ${w.feld} gibt es nicht.` }; if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${w.feld} (Unterschrift, QR-Code oder Kästchen) füllt die App nicht aus.` }; } }
+    else if (v.art === 'einordnen') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; if (!v.titel && !v.datum && !v.absender && !v.ordner) return { ok: false, grund: 'Es ist nichts angegeben.' };
+      if (v.ordner && !ordnerFinden(v.ordner)) return { ok: false, grund: 'Diesen Ordner gibt es nicht. Vorhandene Ordner:', daten: ordnerListe() || 'keine' }; }
+    else if (v.art === 'termin' || v.art === 'uebersetzung') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; }
+    else if (v.art === 'trennstelle') { const st = await offenerStapel(); if (!st || !st.trennen) return { ok: false, grund: '„Stapel prüfen“ ist nicht beim Trennen offen.' }; if (!(v.seite - 1 in st.spalten)) return { ok: false, grund: 'Diese Seite gibt es im Stapel nicht (ab Seite 2).' }; }
+    else return { ok: false, grund: 'Unbekannter Vorschlag.' };
+    return { ok: true };
+  }
+  function karteVon(v) {
+    const d = v.kennung ? dokVon(v.kennung) : offenesDok(), name = d ? d.name : '';
+    const k = { nr: v.nr, art: v.art, stand: 'offen', rueck: false, zeilen: [], kopf: '', knopf: 'Übernehmen' };
+    if (v.art === 'textfeld') { k.kopf = 'Text als Textfeld ins Dokument'; k.zeilen = [['Dokument', name], ['Seite', String(v.seite || sichtbareSeite())], ['Text', v.text]]; }
+    else if (v.art === 'pdf') { k.kopf = 'Neues PDF'; k.zeilen = [['Name', v.titel], ['Ordner', (offenesDok() && ordnerName(offenesDok().folderId)) || 'ohne Ordner'], ['Text', v.text]]; k.knopf = 'Als PDF anlegen'; }
+    else if (v.art === 'felder') { const dd = offenesDok(); k.kopf = 'Formularfelder ausfüllen'; k.zeilen = v.werte.map((w) => { const f = dd.fields[+w.feld.slice(1) - 1]; return [`${w.feld} ${f.label || ''}`.trim(), `${f.value ? `${f.value} → ` : ''}${w.wert}`]; }); }
+    else if (v.art === 'einordnen') { k.kopf = 'Einordnen'; k.zeilen = [['Dokument', name], ...(v.titel ? [['Neuer Name', v.titel]] : []), ...(v.datum ? [['Briefdatum', v.datum]] : []), ...(v.absender ? [['Absender', v.absender]] : []), ...(v.ordner ? [['Ordner', v.ordner]] : [])]; }
+    else if (v.art === 'termin') { k.kopf = 'Frist am Dokument vermerken'; k.zeilen = [['Dokument', name], ['Datum', v.datum], ['Worum', v.titel]]; }
+    else if (v.art === 'uebersetzung') { k.kopf = 'Ganzes Dokument übersetzen'; k.zeilen = [['Dokument', name], ...(v.sprache ? [['Sprache', v.sprache]] : [])]; k.knopf = 'Übersetzen-Dialog öffnen'; }
+    else if (v.art === 'trennstelle') { k.kopf = v.wie === 'trennen' ? `Vor Seite ${v.seite} trennen` : `Seite ${v.seite} zum vorigen Brief`; k.zeilen = v.grund ? [['Grund', v.grund]] : []; }
+    return k;
+  }
+  /** Die EINE Stelle, an der der Copilot etwas ändert – nur nach dem Tipp auf den Knopf der Karte. */
+  async function bestaetigen(nr) {
+    const e = karten.get(nr); if (!e || e.karte.stand !== 'offen') return { ok: false, grund: 'Diese Karte ist schon erledigt.' };
+    const v = e.v, pr = await vorschlagPruefen(v); if (!pr.ok) return { ok: false, grund: pr.grund };
+    try {
+      if (v.art === 'textfeld') {
+        const d = dokZu(v.kennung), seite = (v.seite || (offenesDok() && offenesDok().id === d.id ? sichtbareSeite() : 1)) - 1;
+        const zeilen = Math.min(30, v.text.split('\n').reduce((n, z) => n + Math.max(1, Math.ceil(z.length / 80)), 0));
+        const f = { id: uid(), page: seite, type: 'text', label: 'Copilot', x: 8, y: 6, w: 84, h: Math.min(60, 1.9 * zeilen + 1), value: v.text, herkunft: 'copilot', geprueft: true, mehrzeilig: true };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
+        e.zurueck = async () => { const x = dokVon(kennung(d.id)) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+      } else if (v.art === 'pdf') {
+        const quelle = offenesDok(), ordner = quelle && ((W().S.ordner || []).find((o) => o.id === quelle.folderId) || {}).name;
+        const bytes = await textPdf(v.titel, v.text), name = v.titel.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Entwurf';
+        const neu = await W().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner || null, { still: true, async vorSpeichern(nd) { nd.name = name; nd.copilot = { aus: quelle ? quelle.id : null, am: new Date().toISOString() }; } });
+        const nd = neu && neu[neu.length - 1]; if (!nd) throw new Error('Das PDF ließ sich nicht anlegen.');
+        e.neuId = nd.id;
+        e.zurueck = async () => { for (const st of ['docs', 'files', 'texte']) { try { await DB().del(st, nd.id); } catch { /* war nicht da */ } } const w = W(); w.S.docs = w.S.docs.filter((x) => x.id !== nd.id); try { w.suche.zeichneBibliothek(); } catch { /* später */ } };
+      } else if (v.art === 'felder') {
+        const d = offenesDok(), alt = v.werte.map((w) => { const f = d.fields[+w.feld.slice(1) - 1]; return { id: f.id, value: f.value }; });
+        for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; f.geprueft = true; }
+        await dokSpeichern(d);
+        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) f.value = a.value; } await dokSpeichern(x); };
+      } else if (v.art === 'einordnen') {
+        const d = dokVon(v.kennung), alt = { name: d.name, briefkopf: klon(d.briefkopf), folderId: d.folderId };
+        const mit = (a, w) => Object.assign({}, a || {}, { wert: w, fund: 'Copilot' });
+        if (v.titel) d.name = v.titel.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+        if (v.datum || v.absender) d.briefkopf = Object.assign({}, d.briefkopf || { v: 1 }, { hand: true, am: new Date().toISOString(), ...(v.datum ? { datum: mit((d.briefkopf || {}).datum, v.datum) } : {}), ...(v.absender ? { absender: mit((d.briefkopf || {}).absender, v.absender) } : {}) });
+        if (v.ordner) d.folderId = ordnerFinden(v.ordner).id;
+        await dokSpeichern(d);
+        e.zurueck = async () => { d.name = alt.name; d.briefkopf = alt.briefkopf; d.folderId = alt.folderId; await dokSpeichern(d); };
+      } else if (v.art === 'termin') {
+        const d = dokVon(v.kennung), t = { datum: v.datum, titel: v.titel, stand: 'bestaetigt', aus: 'copilot', id: uid() };
+        d.termine = [...(d.termine || []), t]; await dokSpeichern(d);
+        e.zurueck = async () => { d.termine = (d.termine || []).filter((x) => x.id !== t.id); if (!d.termine.length) delete d.termine; await dokSpeichern(d); };
+      } else if (v.art === 'uebersetzung') {
+        await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false);
+      } else if (v.art === 'trennstelle') {
+        const st = await offenerStapel(), i = v.seite - 1, vorher = st.spalten[i];
+        if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);
+        else if (v.wie === 'trennen' && vorher === 'vorschlag') { spaltKlick(st.p, i); await new Promise((r) => setTimeout(r, 0)); spaltKlick(document.getElementById('wppStapel'), i); }
+        else if (v.wie === 'zusammen' && vorher !== 'kein') spaltKlick(st.p, i);
+        if (vorher === 'kein' || vorher === 'sicher') e.zurueck = async () => { const s2 = await offenerStapel(); if (!s2) throw new Error('„Stapel prüfen“ ist zu.'); if ((s2.spalten[i] === 'kein') !== (vorher === 'kein')) spaltKlick(s2.p, i); };
+      }
+    } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
+    e.karte.stand = 'erledigt'; e.karte.rueck = Boolean(e.zurueck);
+    const pr2 = protokoll.find((x) => x.id === e.protokoll); if (pr2) (pr2.geaendert = pr2.geaendert || []).push(v.kurz || v.art);
+    return { ok: true, karte: e.karte, neuId: e.neuId || null };
+  }
+
   return {
     kennung,
     /** frage: Text; o: { bilder, offen:{docId, art, titel, mehr}, umfang:[{titel,text}], signal, weiter, aufSchritt, ort } */
@@ -298,13 +439,20 @@ function gespraech() {
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
-        vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: aktiveWerkzeuge(e.werkzeuge) } });
+        vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: aktiveWerkzeuge(e.werkzeuge) } });
       verlauf = r.verlauf; map = r.map; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
-      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: [], eurText: eurGenau(eur), eur };
+      const neueKarten = r.vorschlaege.map((v) => { const karte = karteVon(v); karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); return v.nr; });
+      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
     },
+    karte: (nr) => (karten.get(nr) || {}).karte || null,
+    bestaetigen,
+    verwerfen(nr) { const e = karten.get(nr); if (e && e.karte.stand === 'offen') e.karte.stand = 'verworfen'; },
+    async zurueck(nr) { const e = karten.get(nr); if (!e || e.karte.stand !== 'erledigt' || !e.zurueck) return { ok: false, grund: 'Das lässt sich nicht zurücknehmen.' };
+      try { await e.zurueck(); } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
+      e.karte.stand = 'offen'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
     werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI).some((f) => gleich(f, wert)) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
     hinter: (token) => map[token] || '',

@@ -118,3 +118,18 @@
 @media (max-width: 480px) { .cp-zwei button { white-space: normal; line-height: 1.15; padding: .125rem .5rem; } }
 .cp-tafel > *, .cp-gespraech > *, .cp-form > * { flex-shrink: 0; }
 .cp-tafel details summary { min-height: var(--cp-zeile); display: flex; align-items: center; gap: .375rem; cursor: pointer; }
+
+/* Karten: Vorschlag von Claude, ausgeführt erst nach „Übernehmen“ */
+.cp-karte { border: 1px solid var(--linie, #dfe2e8); border-inline-start: 4px solid var(--ki, #e8870b); border-radius: .625rem; padding: .5rem .625rem; background: var(--flaeche, #fff); display: flex; flex-direction: column; gap: .375rem; }
+.cp-karte[data-stand="erledigt"] { border-inline-start-color: var(--ok, #15803d); }
+.cp-karte[data-stand="verworfen"] { opacity: .6; }
+.cp-karte h4 { margin: 0; font-size: .875rem; }
+.cp-karte dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: .125rem .5rem; font-size: .8125rem; }
+.cp-karte dt { color: var(--ink2, #555b66); }
+.cp-karte dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; }
+.cp-erl { color: var(--ok, #15803d); font-size: .8125rem; font-weight: 600; }
+.cp-alle { align-self: flex-start; }
+.cp-antw-kn { margin-top: -.25rem; }
+.cp input[type="range"] { width: 7rem; min-height: var(--cp-min); accent-color: var(--rot, #E0231B); }
+.cp-ez output { min-width: 2rem; font-size: .8125rem; text-align: end; }
+.cp-eing { position: relative; }

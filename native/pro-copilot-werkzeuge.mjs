@@ -18,12 +18,29 @@ export const WERKZEUGE = [
     input_schema: s('', { frage: str('Suchwörter', 200) }, ['frage']) },
   { name: 'uebersicht', description: 'Zeigt die Ordner der Bibliothek und die Dokumente darin (Kennung, Name, Seitenzahl, Datum).',
     input_schema: s('', {}, []) },
-  { name: 'felder_lesen', description: 'Liest die Formularfelder des offenen Dokuments (Feldname, Art, Seite, jetziger Inhalt).',
+  { name: 'felder_lesen', description: 'Liest die Formularfelder des offenen Dokuments (Kennung F1, F2 …, Feldname, Art, Seite, jetziger Inhalt).',
     input_schema: s('', {}, []) },
+  { name: 'stapel_lesen', description: 'Liest den Stapel, den die Person gerade in „Stapel prüfen“ offen hat: Text je Seite (gekürzt) und wo jetzt getrennt wird (sicher, Vorschlag oder nicht).',
+    input_schema: s('', {}, []) },
+  // ── Vorschläge: nur Karte, ausgeführt erst nach „Übernehmen“ ──
+  { name: 'textfeld_vorschlagen', description: 'Schlägt vor, einen Text (Zusammenfassung, Erklärung, Notiz, Antwortentwurf) als Textfeld auf eine Seite des Dokuments zu setzen. Ohne Kennung: das offene Dokument; ohne Seite: die Seite, die die Person sieht.',
+    input_schema: s('', { text: str('Der Text für das Feld', 4000), kennung: str('Kennung des Dokuments, z. B. D1', 8), seite: zahl('Seite, 1 = erste') }, ['text']) },
+  { name: 'pdf_entwerfen', description: 'Schlägt ein NEUES PDF-Dokument vor (Antwort, Widerspruch, Brief), das neben das offene Dokument in denselben Ordner kommt. Nur der Text; die Person prüft und übernimmt.',
+    input_schema: s('', { titel: str('Name des neuen Dokuments', 120), text: str('Der ganze Brieftext mit Absätzen', 12000) }, ['titel', 'text']) },
+  { name: 'felder_vorschlagen', description: 'Schlägt Werte für Formularfelder des offenen Dokuments vor (Kennungen F1, F2 … aus felder_lesen). Unterschrift, QR-Code und Kästchen füllt die App nicht aus.',
+    input_schema: s('', { werte: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), wert: str('Vorgeschlagener Inhalt', 600) }, required: ['feld', 'wert'], additionalProperties: false } } }, ['werte']) },
+  { name: 'einordnen_vorschlagen', description: 'Schlägt für ein Dokument einen besseren Namen, das Briefdatum (JJJJ-MM-TT), den Absender und/oder einen vorhandenen Ordner vor. Nur was du angibst, ändert sich.',
+    input_schema: s('', { kennung: str('Kennung des Dokuments, z. B. D1', 8), titel: str('Neuer Name', 120), datum: str('Briefdatum JJJJ-MM-TT', 10), absender: str('Absender', 120), ordner: str('Name eines vorhandenen Ordners', 100) }, ['kennung']) },
+  { name: 'termin_vorschlagen', description: 'Schlägt eine Frist oder einen Termin aus dem Dokument vor; er wird am Dokument vermerkt (kein Kalender).',
+    input_schema: s('', { kennung: str('Kennung des Dokuments, z. B. D1', 8), titel: str('Worum es geht, kurz', 90), datum: str('Datum JJJJ-MM-TT', 10) }, ['kennung', 'titel', 'datum']) },
+  { name: 'uebersetzung_vorschlagen', description: 'Schlägt vor, ein ganzes Dokument mit der Übersetzung der App als neues PDF zu übersetzen (öffnet den Übersetzen-Dialog der App). Für kurze Übersetzungen antworte einfach mit dem Text.',
+    input_schema: s('', { kennung: str('Kennung des Dokuments, z. B. D1', 8), sprache: str('Zielsprache, z. B. Englisch', 30) }, ['kennung']) },
+  { name: 'trennstelle_vorschlagen', description: 'In „Stapel prüfen“: schlägt vor, vor einer Seite zu trennen (neuer Brief beginnt) oder dort nicht zu trennen (gehört zum vorigen Brief).',
+    input_schema: s('', { seite: zahl('Seite, mit der ein neuer Brief beginnt bzw. die zum vorigen gehört (ab 2)'), art: { type: 'string', enum: ['trennen', 'zusammen'], description: 'trennen oder zusammen' }, grund: str('Kurzer Grund', 160) }, ['seite', 'art']) },
 ];
 
-export const LESEND = new Set(['seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen']);
-export const VORSCHLAG = new Set([]);
+export const LESEND = new Set(['seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen']);
+export const VORSCHLAG = new Set(['textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen']);
 /** Löschen gibt es in Workflow PDF nicht als Werkzeug. Die Menge bleibt für die gemeinsame Schnittstelle leer. */
 export const NUR_AUF_ANWEISUNG = new Set([]);
 export const verlangtLoeschen = () => false;
@@ -35,6 +52,14 @@ export const WERKZEUG_LISTE = [
   { name: 'suchen', gruppe: 'lesen', titel: 'In der Bibliothek suchen', abWerk: true },
   { name: 'uebersicht', gruppe: 'lesen', titel: 'Übersicht der Bibliothek', abWerk: true },
   { name: 'felder_lesen', gruppe: 'lesen', titel: 'Formularfelder lesen', abWerk: true },
+  { name: 'stapel_lesen', gruppe: 'lesen', titel: 'Stapel lesen (Stapel prüfen)', abWerk: true },
+  { name: 'textfeld_vorschlagen', gruppe: 'vorschlagen', titel: 'Text als Textfeld ins Dokument', abWerk: true },
+  { name: 'pdf_entwerfen', gruppe: 'vorschlagen', titel: 'Antwort/Widerspruch als neues PDF', abWerk: true },
+  { name: 'felder_vorschlagen', gruppe: 'vorschlagen', titel: 'Formularfelder ausfüllen', abWerk: true },
+  { name: 'einordnen_vorschlagen', gruppe: 'vorschlagen', titel: 'Name, Datum, Absender, Ordner', abWerk: true },
+  { name: 'termin_vorschlagen', gruppe: 'vorschlagen', titel: 'Frist am Dokument vermerken', abWerk: true },
+  { name: 'uebersetzung_vorschlagen', gruppe: 'vorschlagen', titel: 'Ganzes Dokument übersetzen (Dialog der App)', abWerk: true },
+  { name: 'trennstelle_vorschlagen', gruppe: 'vorschlagen', titel: 'Trennstellen im Stapel', abWerk: true },
 ];
 export const istAn = (name, wahl) => {
   const e = WERKZEUG_LISTE.find((w) => w.name === name); if (!e) return false;
@@ -56,13 +81,41 @@ export function eingabePruefen(name, roh) {
   for (const [k, p] of Object.entries(sch.properties)) {
     if (!(k in e)) continue;
     const v = e[k];
-    if (p.type === 'string') { if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength)) return { ok: false }; wert[k] = v.trim(); }
+    if (p.type === 'string') { if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength) || (p.enum && !p.enum.includes(v))) return { ok: false }; wert[k] = v.trim(); }
+    else if (p.type === 'array') {
+      if (!Array.isArray(v) || v.length > p.maxItems) return { ok: false };
+      const l = [];
+      for (const x of v) { const r = eingabePruefen.objekt(p.items, x); if (!r) return { ok: false }; l.push(r); }
+      wert[k] = l;
+    }
     else if (p.type === 'integer') { if (!Number.isInteger(v) || v < p.minimum || v > p.maximum) return { ok: false }; wert[k] = v; }
     else return { ok: false };
   }
-  if (name === 'dokument_lesen' && !DOK_KENNUNG.test(wert.kennung)) return { ok: false };
+  if ('kennung' in wert && wert.kennung && !DOK_KENNUNG.test(wert.kennung)) return { ok: false };
+  if (name === 'dokument_lesen' && !wert.kennung) return { ok: false };
+  for (const k of ['datum']) if (k in wert && wert[k] && !ISO_TAG.test(wert[k])) return { ok: false };
   return { ok: true, wert };
 }
+const ISO_TAG = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** Ein Objekt gegen ein einfaches Schema (nur Text-Felder). */
+eingabePruefen.objekt = (sch, e) => {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  for (const k of Object.keys(e)) if (!(k in sch.properties)) return null;
+  for (const k of sch.required) if (!(k in e)) return null;
+  const w = {};
+  for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k]; if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength)) return null; w[k] = v.trim(); }
+  return w;
+};
 
-/** Vorschläge entstehen über diese Tabelle (wie VORSCHLAG_BAU der Privaten Akte). Stufe 2 füllt sie. */
-export const VORSCHLAG_BAU = {};
+/** Vorschläge entstehen über diese Tabelle (wie VORSCHLAG_BAU der Privaten Akte). `klar` führt Platzhalter in die echten Angaben
+ *  zurück (nur auf dem Gerät); `kurz` steht im Protokoll. Kennungen (D…, F…) und Zahlen bleiben, wie Claude sie nannte. */
+const kurzText = (t, n = 60) => String(t || '').replace(/\s+/g, ' ').slice(0, n);
+export const VORSCHLAG_BAU = {
+  textfeld_vorschlagen: (e, klar, nr) => ({ nr, art: 'textfeld', text: klar(e.text), kennung: e.kennung || '', seite: e.seite || 0, kurz: `Textfeld: ${kurzText(e.text)}` }),
+  pdf_entwerfen: (e, klar, nr) => ({ nr, art: 'pdf', titel: klar(e.titel), text: klar(e.text), kurz: `Neues PDF: ${kurzText(e.titel)}` }),
+  felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
+  einordnen_vorschlagen: (e, klar, nr) => ({ nr, art: 'einordnen', kennung: e.kennung, titel: e.titel ? klar(e.titel) : '', datum: e.datum || '', absender: e.absender ? klar(e.absender) : '', ordner: e.ordner ? klar(e.ordner) : '', kurz: `Einordnen ${e.kennung}` }),
+  termin_vorschlagen: (e, klar, nr) => ({ nr, art: 'termin', kennung: e.kennung, titel: klar(e.titel), datum: e.datum, kurz: `Frist ${e.datum}: ${kurzText(e.titel)}` }),
+  uebersetzung_vorschlagen: (e, klar, nr) => ({ nr, art: 'uebersetzung', kennung: e.kennung, sprache: e.sprache || '', kurz: `Übersetzen ${e.kennung}` }),
+  trennstelle_vorschlagen: (e, klar, nr) => ({ nr, art: 'trennstelle', seite: e.seite, wie: e.art, grund: e.grund ? klar(e.grund) : '', kurz: `${e.art === 'trennen' ? 'Trennen vor' : 'Zusammen mit'} Seite ${e.seite}` }),
+};

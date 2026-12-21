@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEG', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNO', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -29,6 +29,17 @@ const FAELLE = [
   { name: '✦ liegt unter Dialogen', teil: 'B', datei: CSS, alt: '--cp-z: 2147482500;', neu: '--cp-z: 5;' },
   { name: 'Bedienflächen unter 24 px', teil: 'I', datei: CSS, alt: '--cp-min: 1.5rem;', neu: '--cp-min: 1rem;' },
   { name: 'Arabisch nicht rechts-nach-links', teil: 'I', datei: UI, alt: "spr() === 'ar' ? 'rtl' : 'ltr'", neu: "'ltr'" },
+  // Stufe 2: Claude ändert nie selbst
+  { name: 'Vorschlag wird ohne Tipp ausgeführt', teil: 'J', datei: KI, alt: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); return v.nr;', neu: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); void bestaetigen(v.nr); return v.nr;' },
+  { name: 'Platzhalter landen im Dokument (kein Rückweg)', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "art: 'textfeld', text: klar(e.text)", neu: "art: 'textfeld', text: e.text" },
+  { name: 'Unterschrift wird ausgefüllt', teil: 'K', datei: KI, alt: "const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);", neu: 'const SPERR_FELD = new Set([]);' },
+  { name: 'neues PDF landet ohne Ordner', teil: 'L', datei: KI, alt: "ordner || null, { still: true", neu: "null, { still: true" },
+  { name: 'neues PDF lässt sich nicht zurücknehmen', teil: 'L', datei: KI, alt: "e.zurueck = async () => { for (const st of ['docs', 'files', 'texte'])", neu: "e.zurueckX = async () => { for (const st of ['docs', 'files', 'texte'])" },
+  { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },
+  { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
+  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: UI, alt: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
+  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: UI, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
+  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
 ];
 
 async function kopie(fall) {
