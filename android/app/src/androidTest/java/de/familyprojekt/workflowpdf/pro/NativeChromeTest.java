@@ -75,12 +75,13 @@ public final class NativeChromeTest {
     // Abgewiesen, bevor der Inhalt gelesen ist: Die Antwort muss trotzdem ankommen (kein "Connection reset").
     @Test public void rejectedRequestWithUnreadBodyStillReceivesItsStatus()throws Exception{
         try(ChromeSession session=new ChromeSession(context,"de","ru","ru",reason->{})){
+            CompletableFuture<JSONObject> pending=session.offer(new JSONArray().put("Seite"));
             char[] viel=new char[200000];Arrays.fill(viel,'x');JSONObject gross=new JSONObject().put("texte",new String(viel));
             for(int i=0;i<10;i++){
                 assertEquals(403,request(session,"POST","/result",gross,key(session),null,null).status);
                 assertEquals(401,request(session,"POST","/result",gross,null,"own",null).status);
             }
-            assertFalse(session.closed());
+            assertFalse(pending.isDone());assertFalse(session.closed());
         }
     }
     private ChromeRuntime.Item begin()throws Exception{
