@@ -11,8 +11,10 @@ const WWW = join(root, 'www');
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'B', datei: null, gruen: true },
   { name: 'alter Stand: kein Knopf OCR im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-ocr\.js[^"]*"><\/script>\n?/, neu: '' },
-  { name: 'Textschicht wird nicht gespeichert', teil: 'C', datei: 'native/native-ocr.js', alt: 'await DB.putFile(id, neu);', neu: 'return null;' },
-  { name: 'Seitentext der Suche nicht wieder eingesetzt', teil: 'C', datei: 'native/native-ocr.js', alt: "await DB.put('texte', rec);", neu: '' },
+  // Seit 1.0.30 ersetzt native-ocr.js Datei und Seitentext über dateiMitText (ohne Lücke im Fach „texte“) – Anker sinngemäß nachgezogen.
+  { name: 'Textschicht wird nicht gespeichert', teil: 'C', datei: 'native/native-ocr.js', alt: 'await dateiMitText(DB, id, neu, rec);', neu: 'return null;' },
+  // Gleiche Absicht wie vorher („Seitentext der Suche nicht wieder eingesetzt“): die Datei über DB.putFile ersetzen, das Fach „texte“ geht dabei weg.
+  { name: 'Seitentext der Suche nicht wieder eingesetzt', teil: 'C', datei: 'native/native-ocr.js', alt: 'await dateiMitText(DB, id, neu, rec);', neu: 'await DB.putFile(id, neu);' },
   { name: 'offenes Dokument behält die alte Datei', teil: 'C', datei: 'native/native-ocr.js', alt: 'S.bytes = neu;', neu: '' },
   { name: 'keine Fortschrittszeile', teil: 'C', datei: 'native/native-ocr.js', alt: 'form.after(zeile);', neu: '' },
   { name: 'Aus weist die Arbeitskraft nicht ab', teil: 'D', datei: 'native/native-ocr.js', alt: 'if (!an()) { stand.abgewiesen++;', neu: 'if (false) { stand.abgewiesen++;' },
