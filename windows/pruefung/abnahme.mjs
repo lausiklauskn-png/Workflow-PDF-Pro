@@ -405,13 +405,31 @@ if (phase === 'erst') {
     const file = join(env('WFP_PRUEF_ARBEIT'), 'Geteilt.pdf');
     await writeFile(file, await makePdf('Geöffnet mit'));
     const before = await docs();
+    // Hinweis „1 Datei eingelesen · Rückgängig“ und Fehlerzeile mitschreiben (der Hinweis verschwindet nach ein paar Sekunden)
+    await page.evaluate(() => {
+      const p = window.__wfpOeffnenMit = { hinweise: [], fehler: [] };
+      new MutationObserver(() => {
+        const t = document.getElementById('toast');
+        // nur SICHTBARE Hinweise: der des Kerns („1 Dokument eingelesen“) ist während des Eingangs ausgeblendet (native-incoming.js)
+        if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible') { const z = { text: t.textContent.trim(), knopf: t.querySelector('button')?.textContent.trim() || '' }; if (!p.hinweise.some(h => h.text === z.text)) p.hinweise.push(z); }
+        const f = document.querySelector('#nativeIncoming[role="alert"]');
+        if (f && !p.fehler.includes(f.textContent.trim())) p.fehler.push(f.textContent.trim());
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
     spawn(env('WFP_APP_EXE'), [file], { detached: true, stdio: 'ignore' }).unref();
     // Neue Bibliothek (21.12.2026, „Wer teilt, will einlesen“): kein Kasten „Einlesen“ mehr – die Datei wird automatisch eingelesen
     // (lesen, SHA-256, Kernimport, Rücklesen, erst dann Quittung); danach steht keine Zeile „Dateien empfangen“ offen.
     const nachher = await waitDocs(before + 1);
     const offen = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.textContent.slice(0, 80)));
     await page.waitForFunction(() => !document.getElementById('nativeIncoming'), null, { timeout: 30000 });
-    return { vorher: before, nachher, automatisch: true, offeneDialoge: offen };
+    await page.waitForFunction(() => window.__wfpOeffnenMit.hinweise.some(h => /Rückgängig|Undo/.test(h.knopf)), null, { timeout: 15000 }).catch(() => {});
+    const mit = await page.evaluate(() => window.__wfpOeffnenMit);
+    const hinweis = mit.hinweise.find(h => /Rückgängig|Undo/.test(h.knopf));
+    expect(hinweis && /eingelesen|imported/.test(hinweis.text), 'Kein Hinweis „… eingelesen · Rückgängig“: ' + JSON.stringify(mit.hinweise));
+    const kern = mit.hinweise.filter(h => /Dokumente? eingelesen|documents? imported/.test(h.text));
+    expect(!kern.length, 'Hinweis des Kerns war zu sehen (nur EIN Hinweis erlaubt): ' + JSON.stringify(mit.hinweise));
+    expect(!mit.fehler.length, 'Fehlerhinweis beim Einlesen: ' + JSON.stringify(mit.fehler));
+    return { vorher: before, nachher, automatisch: true, offeneDialoge: offen, hinweis, fehler: mit.fehler };
   });
   await step('chromeAbbruch', async () => {
     const begin = await page.evaluate(() => Capacitor.Plugins.WorkflowChrome.begin({ von: 'de', nach: 'en', language: 'de' }));

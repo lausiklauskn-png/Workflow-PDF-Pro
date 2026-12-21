@@ -28,6 +28,11 @@ test('native reception with real browser/core and a protocol fixture', async t =
       const page = await browser.newPage({ viewport:{ width:360, height:740 } });
       await page.addInitScript(mode => {
         const f = window.fixture = { queue:[], archive:[], data:{}, mode, events:[], acks:[], reads:[], changes:0 };
+        // jeder SICHTBARE Hinweis (#toast) wird mitgeschrieben – gleich beim Setzen, nicht in Abständen
+        f.toasts = [];
+        document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => { const t = document.getElementById('toast');
+          if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible' && f.toasts[f.toasts.length - 1] !== t.textContent) f.toasts.push(t.textContent); })
+          .observe(document.documentElement, { subtree:true, childList:true, attributes:true, characterData:true }));
         window.Capacitor = { isNativePlatform:()=>true, Plugins:{ WorkflowIncoming:{
           // Match the actual injected Capacitor.Plugins contract, not the newer
           // registerPlugin promise wrapper. This caught a real native startup gap.
@@ -104,6 +109,9 @@ test('native reception with real browser/core and a protocol fixture', async t =
       assert.equal(await alterKasten(page),false,'kein Kasten „Einlesen / Nicht einlesen“');
       await page.waitForFunction(() => document.getElementById('toast')?.classList.contains('an'));
       assert.match(await page.textContent('#toast'),/2 Dateien eingelesen/);
+      const sicht=await page.evaluate(()=>fixture.toasts);
+      assert.deepEqual(sicht.filter(x=>/Dokumente? eingelesen/.test(x)),[],'nur EIN Hinweis: der des Kerns bleibt beim Eingang unsichtbar: '+JSON.stringify(sicht));
+      assert.ok(sicht.some(x=>/2 Dateien eingelesen/.test(x)),'unser Hinweis war zu sehen');
       const t=await page.evaluate(()=>{const b=document.getElementById('toast').getBoundingClientRect();return {h:b.height,unten:innerHeight-b.bottom};});
       assert.ok(t.h<=44&&t.unten<=16,'kleine Zeile unten: '+JSON.stringify(t));
       if (process.env.FOTOS) { await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-360x740.png') }); await page.setViewportSize({ width:1280, height:800 }); await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-1280x800.png') }); }
