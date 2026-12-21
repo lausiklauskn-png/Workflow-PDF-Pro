@@ -48,6 +48,17 @@ const FAELLE = [
   { name: 'Blattzeilen wieder 44 px', teil: 'K', datei: CSS, alt: 'html.wpp-neu body .wpp-ordner-blatt .ordner-chip { width: 100%; height: auto; min-height: 2.25rem;', neu: 'html.wpp-neu body .wpp-ordner-blatt .ordner-chip { width: 100%; height: auto; min-height: 2.75rem;' },
   { name: 'langer Ordnername rollt das Blatt quer', teil: 'K', datei: CSS, alt: 'min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25;', neu: 'min-width: 0; white-space: nowrap;' },
   { name: 'Schieber-Balken im Blatt', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-blatt .wfsch { display: none !important; }', neu: '' },
+  // Nachtrag HS-WPP: 6 px zur Suche, Umbenennen/Löschen im „⋯“ des Blatts, „+ Ordner“ fest unten
+  { name: 'Ordnerzeile klebt an der Suche', teil: 'K', datei: CSS, alt: ' margin-bottom: .375rem; }   /* 6 px bis zur Suche */', neu: ' }' },
+  { name: 'Umbenennen/Löschen wieder als Zeile in der Bibliothek', teil: 'K', datei: CSS, alt: 'html.wpp-neu #ordnerAktionen [data-ren], html.wpp-neu #ordnerAktionen [data-del], html.wpp-neu #ordnerAktionen [data-ausgabe] { display: none; }', neu: '' },
+  { name: 'kein „⋯“ im Blatt', teil: 'K', datei: JS, alt: 'if (blattMehr.hidden !== !zeig) blattMehr.hidden = !zeig;', neu: '' },
+  { name: '„⋯“ ohne Löschen', teil: 'K', datei: JS, alt: ", ['[data-del]', 'ordnerLoeschen', '🗑']]", neu: ']' },
+  { name: 'Löschen ohne Rückfrage', teil: 'K', datei: JS, alt: 'const ziel = kernAkt(sel); blattSetzen(false); ziel?.click();', neu: "const ziel = kernAkt(sel); blattSetzen(false); ziel?.click(); if (sel === '[data-del]') setTimeout(() => document.querySelector('.dlg [data-j]')?.click(), 0);" },
+  { name: '„+ Ordner“ rollt mit weg', teil: 'K', datei: CSS, alt: '  position: sticky; bottom: 0; flex: none; background: #fff; }', neu: '  flex: none; }' },
+  { name: 'alter Stand: das ganze Blatt rollt', teil: 'K', ersetze: [
+    [CSS, 'display: flex; flex-direction: column; overflow: visible; box-sizing: border-box;', 'display: block; overflow: auto; box-sizing: border-box;'],
+    [CSS, 'flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;', 'overflow: visible;'],
+    [CSS, '  position: sticky; bottom: 0; flex: none; background: #fff; }', '  flex: none; }']] },
   { name: 'Handy: Sortier-Chip mit Text', teil: 'K', datei: JS, alt: "const text = schmal() ? '' : t('sortieren') + ': ' + art;", neu: "const text = t('sortieren') + ': ' + art;" },
   { name: 'Kartenfuß dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,', neu: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .wpp-nie,' },
   { name: '„Noch nicht geprüft“ dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }', neu: '' },

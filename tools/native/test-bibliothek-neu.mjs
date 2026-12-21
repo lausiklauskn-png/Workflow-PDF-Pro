@@ -270,13 +270,14 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForSelector('#wppOrdnerWahl'); await page.waitForTimeout(400);
       const zeile = () => page.evaluate(() => { const z = document.getElementById('wppOrdnerZeile').getBoundingClientRect(), kinder = [...document.getElementById('wppOrdnerZeile').querySelectorAll('button')].filter(b => b.getBoundingClientRect().height > 0 && !b.hidden);
         const tops = new Set(kinder.map(b => Math.round(b.getBoundingClientRect().top / 4)));
-        return { h: z.height, zeilen: tops.size, liste: (document.querySelector('#dokGitter .dok') || document.getElementById('dokGitter')).getBoundingClientRect().top / innerHeight,
+        return { h: z.height, zeilen: tops.size, abstand: Math.round(document.getElementById('bibForm').getBoundingClientRect().top - z.bottom), liste: (document.querySelector('#dokGitter .dok') || document.getElementById('dokGitter')).getBoundingClientRect().top / innerHeight,
           sichtbareOrdnerKnoepfe: [...document.querySelectorAll('.ordner-chip')].filter(c => { const r = c.getBoundingClientRect(); return r.height > 0 && !c.closest('#wppOrdnerBlatt[hidden]'); }).length,
           wahl: document.getElementById('wppOrdnerWahl').textContent, quer: document.documentElement.scrollWidth - innerWidth,
           zuletzt: [...document.querySelectorAll('.wpp-ow-zuletzt')].filter(b => !b.hidden).map(b => { const r = b.getBoundingClientRect(), o = b.parentElement.getBoundingClientRect(); return r.right <= o.right + 1 && r.left >= o.left - 1; }) }; });
       let z = await zeile();
       assert.ok(z.h <= 32 && z.zeilen === 1, fall + 'Ordnerbereich genau eine Zeile: ' + JSON.stringify(z));
       assert.ok(z.liste <= 0.25, fall + 'Liste beginnt bei ≤ 25 % der Höhe: ' + z.liste.toFixed(3));
+      assert.ok(z.abstand >= 5 && z.abstand <= 8, fall + 'Ordnerzeile klebt nicht an der Suche (6 px): ' + z.abstand);
       assert.equal(z.sichtbareOrdnerKnoepfe, 0, fall + 'zu: kein Ordner-Knopf des Kerns in der Zeile');
       assert.match(z.wahl, /📁\s*Alle · 3\s*▾/, fall + 'Chip „📁 Alle · 3 ▾“');
       assert.equal(z.quer, 0, fall + 'kein Querrollen');
@@ -294,11 +295,21 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       assert.equal(b.n, ordner.length + 1, fall + 'alle Ordner + „Alle“ im Blatt'); assert.ok(b.neu, fall + '„+ Ordner“ im Blatt');
       assert.equal(b.suche, ordner.length > 8, fall + 'Suchfeld genau ab mehr als 8 Ordnern'); assert.ok(b.zeileH >= 34 && b.zeileH <= 38, fall + 'Zeilen 36 px: ' + b.zeileH);
       assert.ok(b.imBild, fall + 'Blatt ganz im Bild'); assert.equal(b.expanded, 'true');
+      const neuDa = () => page.evaluate(() => { const n = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-neu]'), r = n.getBoundingClientRect(), bl = document.getElementById('wppOrdnerBlatt').getBoundingClientRect();
+        return r.height > 30 && r.top >= bl.top && r.bottom <= bl.bottom + 0.5 && document.elementFromPoint(r.left + 20, r.top + r.height / 2)?.closest('[data-neu]') === n; });
+      assert.ok(await neuDa(), fall + '„+ Ordner“ unten im Blatt zu sehen');
+      if (ordner.length === 50) {
+        await page.evaluate(() => { document.querySelector('#wppOrdnerBlatt #ordnerLeiste').scrollTop = 400; });
+        const r = await page.evaluate(() => ({ liste: document.querySelector('#wppOrdnerBlatt #ordnerLeiste').scrollTop, suche: document.querySelector('#wppOrdnerBlatt .wpp-ordner-suche').getBoundingClientRect().top - document.getElementById('wppOrdnerBlatt').getBoundingClientRect().top }));
+        assert.ok(r.liste > 100 && r.suche < 12, fall + 'nur die Liste rollt, Suche bleibt oben: ' + JSON.stringify(r));
+        assert.ok(await neuDa(), fall + '„+ Ordner“ bleibt beim Rollen unten stehen');
+        await page.evaluate(() => { document.querySelector('#wppOrdnerBlatt #ordnerLeiste').scrollTop = 0; });
+      }
       assert.equal(await page.evaluate(() => [...document.querySelectorAll('.wfsch')].filter(e => e.getBoundingClientRect().height > 0).length), 0, fall + 'Blatt ohne Schieber-Balken');
       if (ordner.length === 50) {
         assert.ok(b.ab.some(x => /Steuer · EN/.test(x)), fall + 'Ableger eingerückt: ' + JSON.stringify(b.ab));
         if (process.env.FOTOS) await foto(page, `ordnerblatt-${w}x${h}`);
-        const quer = await page.evaluate(() => { const b = document.getElementById('wppOrdnerBlatt'); return b.scrollWidth - b.clientWidth; });
+        const quer = await page.evaluate(() => Math.max(...['#wppOrdnerBlatt', '#wppOrdnerBlatt #ordnerLeiste'].map(s => { const b = document.querySelector(s); return b.scrollWidth - b.clientWidth; })));
         assert.ok(quer <= 1, fall + 'Blatt rollt nicht quer (langer Ordnername): ' + quer);
         await page.fill('#wppOrdnerBlatt .wpp-ordner-suche', 'Versich');
         const sicht = await page.evaluate(() => [...document.querySelectorAll('#wppOrdnerBlatt .ordner-chip[data-o]')].filter(c => !c.hidden).map(c => c.dataset.o));
@@ -319,8 +330,9 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       const blattR = await page.locator('#wppOrdnerBlatt').boundingBox();
       if (ordner.length === 50) {
         assert.ok(await page.evaluate(() => { const c = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]').getBoundingClientRect(), b = document.getElementById('wppOrdnerBlatt').getBoundingClientRect(); return c.top > b.bottom; }), fall + 'Probe trifft den Fall: Ziel anfangs unter dem Rand');
-        await page.mouse.move(blattR.x + blattR.width / 2, blattR.y + blattR.height - 10, { steps: 6 });
-        await page.waitForFunction(() => { const c = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]').getBoundingClientRect(), b = document.getElementById('wppOrdnerBlatt').getBoundingClientRect(); return c.top >= b.top + 40 && c.bottom <= b.bottom - 40; }, null, { timeout: 8000, polling: 20 });
+        const neuR = await page.locator('#wppOrdnerBlatt .ordner-chip[data-neu]').boundingBox();
+        await page.mouse.move(blattR.x + blattR.width / 2, neuR.y - 12, { steps: 6 });
+        await page.waitForFunction(() => { const c = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]').getBoundingClientRect(), b = document.querySelector('#wppOrdnerBlatt #ordnerLeiste').getBoundingClientRect(), n = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-neu]').getBoundingClientRect(); return c.top >= b.top + 36 && c.bottom <= n.top - 36; }, null, { timeout: 8000, polling: 20 });
       }
       const ziel = await page.locator('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]').boundingBox();
       await page.mouse.move(ziel.x + ziel.width / 2, ziel.y + ziel.height / 2, { steps: 6 }); await page.waitForTimeout(100);
@@ -328,6 +340,8 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       await page.mouse.up();
       await page.waitForTimeout(450); // der Kern sperrt Tipps 400 ms nach dem Loslassen (klickSperre)
       await page.waitForFunction(i => window.__wfpdf.S.docs.find(d => d.id === i)?.folderId === 'o-Wohnung', id, { timeout: 5000 });
+      await page.waitForFunction(() => document.querySelector('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"] .anz')?.textContent.trim() === '1' && /Alle · 3/.test(document.getElementById('wppOrdnerWahl').textContent), null, { timeout: 1000 })
+        .catch(async () => assert.fail(fall + 'Zahlen nach dem Ziehen nicht sofort richtig: ' + await page.evaluate(() => document.querySelector('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]')?.textContent + ' / ' + document.getElementById('wppOrdnerWahl').textContent)));
       await page.waitForSelector('#wppOrdnerBlatt[hidden]', { state: 'attached' });
       z = await zeile();
       assert.ok(z.h <= 32 && z.zeilen === 1, fall + 'nach dem Ziehen weiter eine Zeile: ' + JSON.stringify(z));
@@ -343,8 +357,37 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
         z = await zeile();
         assert.ok(z.h <= 32 && z.zeilen === 1 && z.zuletzt.every(Boolean) && z.quer === 0, fall + 'geteilt 700 px: eine Zeile, kein Chip abgeschnitten: ' + JSON.stringify(z));
         assert.ok(z.zuletzt.length < 5, fall + '700 px: nicht alle fünf passen (Probe trifft den Fall): ' + z.zuletzt.length);
-        if (process.env.FOTOS && ordner.length === 50) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300); await foto(page, 'ordnerzeile-zuletzt-1280x800'); }
+        if (process.env.FOTOS && ordner.length === 50) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForFunction(() => !document.querySelector('#toast.an')); await page.waitForTimeout(300); await foto(page, 'ordnerzeile-zuletzt-1280x800'); }
       } else assert.equal(z.zuletzt.length, 0, fall + 'Handy: keine zuletzt-Chips');
+      // Umbenennen/Löschen: keine eigene Zeile in der Bibliothek, sondern „⋯“ unten rechts im Blatt (Kern-Knöpfe, Rückfrage beim Löschen)
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200);
+      await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerBlatt .ordner-chip[data-o="alle"]'); await page.waitForFunction(() => /Alle · 3/.test(document.getElementById('wppOrdnerWahl').textContent));
+      await page.click('#wppOrdnerWahl'); await page.waitForSelector('#wppOrdnerBlatt:not([hidden])');
+      assert.equal(await page.locator('#wppOrdnerMehr').isVisible(), false, fall + '„Alle“ gewählt: kein „⋯“');
+      await page.click('#wppOrdnerBlatt .ordner-chip[data-o="o-Wohnung"]'); await page.waitForSelector('#wppOrdnerBlatt[hidden]', { state: 'attached' });
+      await page.waitForFunction(() => /Wohnung · 1/.test(document.getElementById('wppOrdnerWahl').textContent));
+      const akt = await page.evaluate(() => ({ h: document.getElementById('ordnerAktionen').getBoundingClientRect().height, sicht: [...document.querySelectorAll('#ordnerAktionen > *')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.textContent.trim()) }));
+      assert.ok(akt.h <= 1 && !akt.sicht.length, fall + 'keine Zeile für Umbenennen/Löschen in der Bibliothek: ' + JSON.stringify(akt));
+      await page.click('#wppOrdnerWahl'); await page.waitForSelector('#wppOrdnerMehr:not([hidden])');
+      const mehr = await page.evaluate(() => { const m = document.getElementById('wppOrdnerMehr').getBoundingClientRect(), n = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-neu]').getBoundingClientRect(), b = document.getElementById('wppOrdnerBlatt').getBoundingClientRect();
+        return { b: Math.round(m.width), h: Math.round(m.height), zeile: Math.abs((m.top + m.height / 2) - (n.top + n.height / 2)) < 4, rechts: m.left >= n.right - 1 && m.right <= b.right, name: document.getElementById('wppOrdnerMehr').getAttribute('aria-label') }; });
+      assert.ok(mehr.b === 28 && mehr.h === 28 && mehr.zeile && mehr.rechts, fall + '„⋯“ 28×28 rechts neben „+ Ordner“: ' + JSON.stringify(mehr)); assert.match(mehr.name, /Wohnung/);
+      await page.click('#wppOrdnerMehr');
+      const punkte = await page.evaluate(() => [...document.querySelectorAll('#wppOrdnerBlatt .wpp-ordner-menue [data-wpp-om]')].map(b => b.dataset.wppOm));
+      assert.deepEqual(punkte, ['ordnerUmbenennen', 'ordnerAusgeben', 'ordnerLoeschen'], fall + 'Menü: Umbenennen, Ausgeben, Löschen');
+      assert.ok(await page.evaluate(() => { const m = document.querySelector('#wppOrdnerBlatt .wpp-ordner-menue').getBoundingClientRect(); return m.top >= 0 && m.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth; }), fall + 'Menü im Bild');
+      if (process.env.FOTOS && ordner.length === 4) await foto(page, `ordnermenue-${w}x${h}`);
+      await page.click('[data-wpp-om="ordnerUmbenennen"]'); await page.waitForSelector('.dlg [data-e]');
+      await page.fill('.dlg [data-e]', 'Wohnung neu'); await page.click('.dlg [data-j]');
+      await page.waitForFunction(() => /Wohnung neu · 1/.test(document.getElementById('wppOrdnerWahl').textContent));
+      // Löschen fragt nach; „Abbrechen“ lässt den Ordner stehen
+      await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerMehr'); await page.click('[data-wpp-om="ordnerLoeschen"]');
+      await page.waitForSelector('.dlg [data-j]'); assert.match(await page.textContent('.dlg'), /Ordner löschen\?/);
+      await page.click('.dlg [data-n]'); await page.waitForTimeout(200);
+      assert.ok(await page.evaluate(() => window.__wfpdf.S.ordner.some(o => o.id === 'o-Wohnung')), fall + 'Abbrechen löscht nicht');
+      await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerMehr'); await page.click('[data-wpp-om="ordnerLoeschen"]');
+      await page.waitForSelector('.dlg [data-j]'); await page.click('.dlg [data-j]');
+      await page.waitForFunction(() => !window.__wfpdf.S.ordner.some(o => o.id === 'o-Wohnung') && /Alle · 3/.test(document.getElementById('wppOrdnerWahl').textContent));
       assert.deepEqual(fehler, []); await page.close();
     }
   });
