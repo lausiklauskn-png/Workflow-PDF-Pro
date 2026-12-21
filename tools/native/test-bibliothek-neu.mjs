@@ -377,6 +377,11 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       const mehr = await page.evaluate(() => { const m = document.getElementById('wppOrdnerMehr').getBoundingClientRect(), n = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-neu]').getBoundingClientRect(), b = document.getElementById('wppOrdnerBlatt').getBoundingClientRect();
         return { b: Math.round(m.width), h: Math.round(m.height), zeile: Math.abs((m.top + m.height / 2) - (n.top + n.height / 2)) < 4, rechts: m.left >= n.right - 1 && m.right <= b.right, name: document.getElementById('wppOrdnerMehr').getAttribute('aria-label') }; });
       assert.ok(mehr.b === 28 && mehr.h === 28 && mehr.zeile && mehr.rechts, fall + '„⋯“ 28×28 rechts neben „+ Ordner“: ' + JSON.stringify(mehr)); assert.match(mehr.name, /Wohnung/);
+      // Streifen neben „+ Ordner“ (hinter dem „⋯“): keine Anzahl der Liste schaut hervor (zweite Abnahme: eine „0“ bei 360)
+      const hinten = await page.evaluate(() => { const n = document.querySelector('#wppOrdnerBlatt .ordner-chip[data-neu]').getBoundingClientRect(), l = document.getElementById('ordnerLeiste'), lr = l.getBoundingClientRect(), funde = [];
+        for (let roll = 0; roll <= 40; roll += 8) { l.scrollTop = roll; for (let y = n.top + 1; y < n.bottom - 1; y += 3) for (let x = n.right + 1; x < lr.right - 1; x += 3) { const c = document.elementsFromPoint(x, y).find(e => e.closest('#ordnerLeiste'))?.closest('.ordner-chip'); if (!c || c.hasAttribute('data-neu')) continue; funde.push(c.dataset.o); } }
+        l.scrollTop = 0; return { funde: [...new Set(funde)], rollt: l.scrollHeight > l.clientHeight + 40 }; });
+      assert.deepEqual(hinten.funde, [], fall + 'hinter dem „⋯“ schaut die Liste hervor'); if (ordner.length === 50) assert.ok(hinten.rollt, fall + 'Probe trifft den Fall: die Liste rollt');
       await page.click('#wppOrdnerMehr');
       const punkte = await page.evaluate(() => [...document.querySelectorAll('#wppOrdnerBlatt .wpp-ordner-menue [data-wpp-om]')].map(b => b.dataset.wppOm));
       assert.deepEqual(punkte, ['ordnerUmbenennen', 'ordnerAusgeben', 'ordnerLoeschen'], fall + 'Menü: Umbenennen, Ausgeben, Löschen');
@@ -575,10 +580,14 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     const LANG = 'Nebenkostenabrechnung der Wohnungseigentümergemeinschaft Musterstadt';
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
     await dokumenteEinlesen(page, [LANG, ...NAMEN.slice(0, 2)]); await page.click('[data-sich-spaeter]').catch(() => {});
-    const m = await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], p = k[0].querySelector('.wpp-dok-offen').getBoundingClientRect(), mehr = k[0].querySelector('.wpp-dok-mehr').getBoundingClientRect();
+    const m = await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], p = k[0].querySelector('.wpp-dok-offen').getBoundingClientRect(), mehr = k[0].querySelector('.wpp-dok-mehr').getBoundingClientRect(), hk = k[0].querySelector('.dok-haken').getBoundingClientRect();
       const n = [...document.querySelectorAll('#dokGitter .dok-name')].map(e => ({ t: e.textContent, zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), ab: e.scrollHeight > e.clientHeight + 1, karte: Math.round(e.closest('.dok').getBoundingClientRect().height) }));
-      return { luft: Math.round(mehr.left - p.right), n }; });
-    assert.ok(m.luft >= 3, 'Punkt klebt am „⋯“: Luft ' + m.luft);
+      return { ueber: Math.round(mehr.top + mehr.height / 2 - p.bottom), kreis: !(p.right <= hk.left || p.left >= hk.right || p.bottom <= hk.top || p.top >= hk.bottom), n }; });
+    assert.ok(m.ueber >= 8, 'Handy: Punkt klebt am „⋯“: Luft ' + m.ueber); assert.equal(m.kreis, false, 'Handy: Auswahl-Kreis (auf Touch-Geräten immer da) liegt auf dem Punkt');
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300);
+    const luft = await page.evaluate(() => { const k = document.querySelector('#dokGitter > .dok'); return Math.round(k.querySelector('.wpp-dok-mehr').getBoundingClientRect().left - k.querySelector('.wpp-dok-offen').getBoundingClientRect().right); });
+    assert.ok(luft >= 3, 'Tablet: Punkt klebt am „⋯“: Luft ' + luft);
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300);
     const lang = m.n.find(x => x.t.startsWith('Nebenkosten'));
     assert.ok(lang && lang.zeilen === 2, 'langer Name auf zwei Zeilen: ' + JSON.stringify(lang));
     // CI 612f91c: mit der breiteren Schrift dort brach auch „Grundsteuerbescheid 2026“ um, die Zeile war 60 px (Teil L: ≤ 56) – auch zweizeilig ≤ 56
@@ -589,6 +598,46 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       const s = document.createElement('style'); s.textContent = '#wppDemoMarke{display:inline-flex;align-items:center;height:22px;border-radius:11px}'; document.head.append(s); });
     assert.ok((await page.locator('#wppDemoMarke').boundingBox()).height >= 24, 'DEMO-Marke mindestens 24 px');
     assert.deepEqual(fehler, []); await page.close();
+  });
+
+  // Zweite Abnahme (21.12.2026)
+  await t.test('V Bedienflächen im Kopf ≥ 24 px (Name, Version, zuletzt benutzte Ordner), Kopf nicht höher', async () => {
+    for (const [w, h, kopfMax] of [[360, 740, 56], [1280, 800, 64]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.evaluate(async () => { for (const n of ['Steuer', 'Bank']) await WFP.DB.put('folders', { id: 'o-' + n, name: n }); localStorage.setItem('wpp_ordner_zuletzt_v1', JSON.stringify(['o-Steuer', 'o-Bank'])); });
+      await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(400);
+      const r = await page.evaluate(() => ({ kopf: document.querySelector('header.kopf').getBoundingClientRect().height, quer: document.documentElement.scrollWidth - innerWidth,
+        f: [...document.querySelectorAll('#wppMarkeName, #wppKopfVersion, .wpp-ow-zuletzt:not([hidden])')].map(e => { const x = e.getBoundingClientRect(), m = x.left + Math.min(12, x.width / 2), da = y => { const t = document.elementFromPoint(m, y); return t === e || e.contains(t); };
+          return { t: e.textContent.trim(), h: x.height, b: x.width, ganz: da(x.top + 1) && da(x.bottom - 1) }; }) }));
+      assert.equal(r.f.length, w === 1280 ? 4 : 2, w + ': alle Flächen gemessen: ' + JSON.stringify(r.f));
+      for (const f of r.f) assert.ok(f.h >= 24 && f.b >= 24 && f.ganz, w + ': Fläche unter 24 px oder verdeckt: ' + JSON.stringify(f));
+      assert.ok(r.kopf <= kopfMax, w + ': Kopf höher als vorher: ' + r.kopf); assert.equal(r.quer, 0);
+      await foto(page, `kopf-flaechen-${w}x${h}`);
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('W Ordner ausgeben: im „⋯“ eines Ordners mit Inhalt, wirksam bis zur ZIP mit beiden PDFs; leerer Ordner ohne den Punkt', async () => {
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.evaluate(async () => { for (const n of ['Steuer', 'Leer']) await WFP.DB.put('folders', { id: 'o-' + n, name: n }); for (const d of (await WFP.DB.all('docs')).slice(0, 2)) { d.folderId = 'o-Steuer'; await WFP.DB.put('docs', d); } });
+      await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(300);
+      await page.evaluate(() => { const f = Capacitor.Plugins.WorkflowFiles, z = window.__aus = { teile: [] }; f.begin = async a => { z.name = a.name; return { id: 'x' }; }; f.append = async a => { z.teile.push(a.data); return {}; }; f.save = async () => { z.gespeichert = true; return { saved: true }; }; });
+      const menue = async (o, name) => { await page.click('#wppOrdnerWahl'); await page.click(`#wppOrdnerBlatt .ordner-chip[data-o="${o}"]`); await page.waitForFunction(n => document.getElementById('wppOrdnerWahl').textContent.includes(n), name);
+        await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerMehr'); return page.evaluate(() => [...document.querySelectorAll('.wpp-ordner-menue [data-wpp-om]')].map(b => b.dataset.wppOm)); };
+      assert.deepEqual(await menue('o-Leer', 'Leer'), ['ordnerUmbenennen', 'ordnerLoeschen'], w + ': leerer Ordner');
+      await page.keyboard.press('Escape');
+      assert.ok((await menue('o-Steuer', 'Steuer · 2')).includes('ordnerAusgeben'), w + ': „Ordner ausgeben“ fehlt bei einem Ordner mit Inhalt');
+      await page.click('[data-wpp-om="ordnerAusgeben"]');
+      await page.waitForSelector('.dlg [data-weg="zip"]', { timeout: 3000 }).catch(() => assert.fail(w + ': „Ordner ausgeben“ öffnet nichts'));
+      assert.match(await page.textContent('.dlg'), /Steuer.*2 Dokumente/s);
+      await page.click('.dlg [data-weg="zip"]'); await page.waitForFunction(() => window.__aus.gespeichert, null, { timeout: 20000 });
+      const z = await page.evaluate(() => { const s = window.__aus.teile.map(atob).join(''); return { name: window.__aus.name, pk: s.slice(0, 2), pdfs: (s.match(/PK\x01\x02/g) || []).length }; });
+      assert.match(z.name, /Steuer.*\.zip$/); assert.equal(z.pk, 'PK'); assert.equal(z.pdfs, 2, w + ': beide PDFs in der ZIP');
+      assert.deepEqual(fehler, []); await page.close();
+    }
   });
 
   await t.test('I Startlage: die PDFs beginnen oben (< 25 % der Höhe), am Handy ohne Querrollen', async () => {

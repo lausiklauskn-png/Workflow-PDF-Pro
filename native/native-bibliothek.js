@@ -732,7 +732,10 @@
   function toastLage() {
     const tt = $('toast'); if (!tt) return;
     const f = $('edFuss'), r = f && f.offsetParent !== null ? f.getBoundingClientRect() : null;
-    const unten = r && r.height > 0 && r.top < innerHeight ? Math.round(innerHeight - r.top + 6) + 'px' : '';
+    // … und über der Fehlerzeile des Eingangs („Einlesen nicht vollständig … Erneut versuchen“), die unten stehen bleibt
+    const e = document.querySelector('#nativeIncoming[role="alert"]'), z = e ? e.getBoundingClientRect() : null;
+    const oben = Math.min(...[r, z].map(x => x && x.height > 0 ? x.top : innerHeight));
+    const unten = oben < innerHeight ? Math.round(innerHeight - oben + 6) + 'px' : '';
     if (tt.style.getPropertyValue('--wpp-toast-unten') !== unten) { if (unten) tt.style.setProperty('--wpp-toast-unten', unten); else tt.style.removeProperty('--wpp-toast-unten'); }
   }
 

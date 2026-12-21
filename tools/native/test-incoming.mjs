@@ -146,6 +146,20 @@ test('native reception with real browser/core and a protocol fixture', async t =
       await page.evaluate(() => fixture.mode='ok');await nochmal(page);
       await fertig(page);assert.equal(await page.evaluate(() => fixture.changes),0);await page.close();
     });
+    await t.test('error line stays visible beside the toast of the batch before (360 and 1280)', async () => {
+      for(const [w,h] of [[360,740],[1280,800]]){
+        const page=await pageFor('ok',{leer:true});await page.setViewportSize({width:w,height:h});
+        // Eingang 1 gelingt (Hinweis steht 7 s), Eingang 2 ist beschädigt (Prüfsumme passt nicht) → Fehlerzeile daneben
+        await page.evaluate(()=>{fixture.queue.push({id:'gut',files:[{id:'second',name:'gut.pdf',mime:'application/pdf'}]},{id:'kaputt',files:[{id:'second',name:'kaputt.pdf',mime:'application/pdf',size:fixture.data.second.length,sha256:'0'.repeat(64)}]});fixture.events.forEach(cb=>cb());});
+        await page.waitForFunction(()=>document.querySelector('#nativeIncoming[role="alert"]')&&fixture.acks.includes('gut'));await page.waitForTimeout(500);
+        const l=await page.evaluate(()=>{const f=document.getElementById('nativeIncoming').getBoundingClientRect(),e=document.getElementById('toast'),t=e.getBoundingClientRect(),k=document.querySelector('#nativeIncoming [data-retry]'),r=k.getBoundingClientRect();
+          return {an:e.classList.contains('an'),text:e.textContent,fehlerOben:f.top,hinweisUnten:t.bottom,hinweisOben:t.top,frei:k.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),punkt:document.getElementById('nativeIncoming').contains(document.elementFromPoint(f.left+20,f.top+f.height/2))};});
+        assert.ok(l.an&&/1 Datei eingelesen/.test(l.text),'Probe trifft den Fall, Hinweis steht noch: '+JSON.stringify(l));
+        assert.ok(l.hinweisUnten<=l.fehlerOben&&l.hinweisOben>=0&&l.frei&&l.punkt,w+': Hinweis überdeckt die Fehlerzeile: '+JSON.stringify(l));
+        if(process.env.FOTOS)await page.screenshot({path:join(root,`docs/vorschau/1.0.30/eingang-fehler-und-hinweis-${w}x${h}.png`)});
+        await page.close();
+      }
+    });
     await t.test('a second warm batch is imported automatically after the first', async () => {
       const page=await pageFor('ok',{vorher:()=>{fixture.queue.push({ id:'batch-2', files:[{ id:'second',name:'next.pdf',mime:'application/pdf' }] });}});
       await page.waitForFunction(()=>fixture.acks.length===2&&!document.getElementById('nativeIncoming'));
