@@ -406,9 +406,10 @@
           var erg; try { erg = await rechnen(k, S.laufend); } catch (e) { console.error(e); erg = S.laufend.map(function () { return { fehler: e }; }); }
           if (kennung() === k) await marken();
           var batch = S.laufend; S.laufend = []; zeichnen();
+          var gesagt = new Set();
           batch.forEach(function (a, i) {
-            var e = erg[i];
-            if (e.fehler) o.meldung('⚠️ ' + (kennung() === k ? '' : 'Vorheriges Dokument: ') + (e.fehler.message || e.fehler));
+            var e = erg[i], satz = e.fehler && String(e.fehler.message || e.fehler);
+            if (e.fehler) { if (!gesagt.has(satz)) o.meldung('⚠️ ' + (kennung() === k ? '' : 'Vorheriges Dokument: ') + satz); gesagt.add(satz); }
             else if (a.nach) try { a.nach(e, i === batch.length - 1 && !S.schlange.length && kennung() === k); } catch (x) { console.error(x); }
             a.fertig(e.fehler ? undefined : e.wert);
           });
@@ -428,7 +429,8 @@
     /* Rechnet die Aufträge auf dem Stand IHRES Dokuments. Ist inzwischen ein anderes offen, geht das Ergebnis in die Datei des eigenen,
        nie in das offene. Hat sich der Stand während des Rechnens geändert (Texterkennung, Seiten), wird auf dem neuen neu gerechnet. */
     async function rechnen(k, liste) {
-      for (var versuch = 0; versuch < 5; versuch++) {
+      var abgelehnt = 0;
+      for (var versuch = 0; versuch < 8; versuch++) {
         var offen = window.__markOhnePruefung || kennung() === k, zu = offen ? null : await geschlossen.lesen(k), quelle = offen ? o.bytes() : zu && zu.bytes;
         if (!quelle) throw new Error('Das Dokument ist nicht mehr da – nichts geschrieben.');
         var by = quelle, erg = [], seiten = offen ? o.seitenInfo() : zu.seiten;
@@ -446,12 +448,18 @@
           // Drittes Argument = die Ausgangs-Bytes: gehören sie nicht mehr zum offenen Dokument, weist die App ab (Abmachung mit WPP-B2).
           // Dann nichts verwerfen, sondern neu rechnen – für das inzwischen geschlossene Dokument in dessen eigene Datei.
           try { await o.speichern(by, 'markierungen', quelle); }
-          catch (e) { if (!window.__markAbweisungFehler && (kennung() !== k || o.bytes() !== quelle)) continue; throw e; }
+          catch (e) {
+            // Abgelehnt, auch im selben Dokument (die Texterkennung hat gerade ihre Textschicht geschrieben): kurz warten, auf dem neuen Stand neu
+            // rechnen, höchstens dreimal. Nicht auf o.bytes() verlassen – der gespeicherte Stand kann dem offenen kurz voraus sein.
+            if (window.__markAbweisungFehler) throw e;
+            if (++abgelehnt > 3) { console.warn('Markieren: Speichern abgelehnt', e); throw new Error(liste.length > 1 ? liste.length + ' Änderungen ließen sich nicht speichern – bitte noch einmal.' : 'Die Änderung ließ sich nicht speichern – bitte noch einmal.'); }
+            await new Promise(function (r) { setTimeout(r, 120 * abgelehnt); }); continue;
+          }
         }
         else {
           var stand = await geschlossen.lesen(k); if (!stand || !gleich(stand.bytes, quelle)) continue; // währenddessen gespeichert oder gelöscht: von vorn
           if (kennung() === k) continue;
-          await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) await o.speichern(by, 'markierungen', jetzt); }
+          await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
         return erg;
       }
       throw new Error('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');

@@ -143,6 +143,7 @@ async function bedienen(page, u, k) {
     await page.click('#wppTexterkennung label:has(input[value="schnell"])'); await warte(page, 'texterk', /Schnell/);
     assert.equal(await page.evaluate(() => window.WFPLesekern.wahl()), 'schnell');
   } else if (k === 'netz') {
+    await page.waitForSelector('#wppChefcode [data-pro-knopf="chefcode-chef"]', { timeout: 5000 }).catch(() => {});   // Modul 23 lädt nach dem Start
     assert.ok(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), 'Chefcode: „Ich bin der Chef“');
     assert.ok(await sichtbar(page, '#wppNetz [data-netz-an]'), 'Im Netz antworten: Schalter');
   } else if (k === 'ki') {
@@ -400,5 +401,20 @@ test('Einstellungen neu', async t => {
     assert.equal(await page.evaluate(() => [...document.querySelector('.dlg.wpp-einst').children].filter(e => !e.matches('.wpp-es-kopf, .wpp-es-liste, .wpp-es-fuss, .wpp-es-alt')).length), 0);
     await einstZu(page);
     assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('H Einstellungen gleich nach dem Start: der Chefcode-Kasten zeichnet sich nach, sobald Modul 23 da ist', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+    await page.waitForFunction(() => !!window.SbkimRendezvous);
+    await page.evaluate(() => { window.__rdv = window.SbkimRendezvous; window.SbkimRendezvous = undefined; });   // Stand kurz nach dem Start
+    await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'netz');
+    assert.equal(await page.getAttribute('#wppChefcode [data-pro-cc-lage]', 'data-pro-cc-lage'), 'fehlt', 'noch nicht geladen');
+    assert.equal(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), false);
+    await page.evaluate(() => { window.SbkimRendezvous = window.__rdv; });
+    await page.waitForSelector('#wppChefcode [data-pro-knopf="chefcode-chef"]', { timeout: 5000 }).catch(() => {});
+    assert.ok(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), 'Knopf erscheint ohne neues Öffnen');
+    await page.click('#wppChefcode [data-pro-knopf="chefcode-chef"]'); await page.fill('#wppChefcode [data-pro-cc-pin]', '1234'); await page.waitForTimeout(900);
+    assert.equal(await page.inputValue('#wppChefcode [data-pro-cc-pin]'), '1234', 'danach zeichnet nichts mehr über die Eingabe');
+    await einstZu(page); assert.deepEqual(fehler, []); await page.close();
   });
 });

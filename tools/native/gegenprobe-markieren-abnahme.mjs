@@ -16,6 +16,7 @@ const FAELLE = [
   { name: 'geschlossenes Dokument: gemerkte statt gespeicherte Bytes', teil: 'G', datei: JS, von: "return b ? { bytes: b, seiten: d.pages } : null; },", zu: "return b ? { bytes: window.__altBytes || b, seiten: d.pages } : null; },", auch: [["a.wo = a.wo || []; a.druck", "window.__altBytes = o.bytes(); a.wo = a.wo || []; a.druck"]] },
   { name: 'speichern ohne Ausgangs-Bytes', teil: 'A', datei: JS, von: "await o.speichern(by, 'markierungen', quelle);", zu: "await o.speichern(by, 'markierungen');" },
   { name: 'Abweisung verwirft die Striche', teil: 'A', alt: { __markAbweisungFehler: true } },
+  { name: 'nach einer Ablehnung nur neu rechnen, wenn sich o.bytes() schon geändert hat', teil: 'A', datei: JS, von: 'if (window.__markAbweisungFehler) throw e;', zu: 'if (kennung() === k && o.bytes() === quelle) throw e;' },
   { name: 'Seiten-Stand beim Rückgängig nicht geprüft', teil: 'A', datei: JS, von: 'if (!passt)', zu: 'if (false)', auch: [['if (!(await seitePasst(a, quelle, seiten)))', 'if (false)']] },
   { name: 'alter Stand: keine Warteschlange', teil: 'W', alt: { __markOhneSchlange: true } },
   { name: 'Strich erst nach dem Speichern zu sehen', teil: 'W', alt: { __markOffenUnsichtbar: true } },
