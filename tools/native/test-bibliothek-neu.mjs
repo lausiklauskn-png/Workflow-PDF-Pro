@@ -79,7 +79,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     const ids = await feldIds(page);
     for (const a of ['ordner', 'ueimport', 'pruefen', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'einst']) assert.ok(ids.includes(a), 'im Feld fehlt ' + a + ': ' + ids);
     for (const a of ['pdf', 'scan', 'foto', 'stapel', 'ocr']) assert.ok(!ids.includes(a), 'in der Leiste zu sehen, nicht doppelt im Feld: ' + a);
-    assert.equal(await page.getAttribute('#wppFeld [data-wpp-k="ki"]', 'aria-disabled'), 'true', '„Mit KI“ vorerst ausgegraut');
+    assert.equal(await page.getAttribute('#wppFeld [data-wpp-k="ki"]', 'aria-disabled'), null, '„Mit KI ✦“ ist an den Copilot angeschlossen (WPP-B4)');
     assert.equal(await page.locator('#wppLeisteZurueck').count(), 0, '„Leiste zurücksetzen“ erst nach eigener Änderung');
     const draussen = await page.evaluate(() => { const r = document.getElementById('wppFeld').getBoundingClientRect(); return { ok: r.right <= innerWidth && r.left >= 0 && r.bottom <= innerHeight, r: [r.left, r.top, r.right, r.bottom] }; });
     assert.ok(draussen.ok, 'Feld ganz im Bild: ' + JSON.stringify(draussen));

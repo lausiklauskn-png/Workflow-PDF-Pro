@@ -31,7 +31,7 @@ const faelle = [
   // 2 Keine offenen Dateien in den Tresor
   ['jvm', 'Nachbarordner mit gleichem Anfang gilt als Tresor', OW, 'return dp.equals(bp) || dp.startsWith(bp + "/");', 'return dp.startsWith(bp);'],
   ['jvm', 'fremder Anbieter verglichen', OW, 'if (!baumAnbieter.equals(dokAnbieter) || !EXTERN.equals(baumAnbieter)) return false;', ''],
-  ['web', 'Speichern: Hinweis fehlt', 'native/native-files.js', "else if (result.imTresor) notify(window.WFPWoLiegtWas?.text('imTresor') || t('fail'));", ''],
+  ['web', 'Speichern: Hinweis fehlt', 'native/native-files.js', "else if (result.imTresor) notify(window.WFPWoLiegtWas?.text('imTresor') || t('saveFail'));", ''],
   // Ein Schritt und Sperre (Klaus 2026-11-04)
   ['web', 'Java: Speichern unter ohne Sperrhinweis', J + 'workflowpdf/pro/ProFilesPlugin.java', 'TresorSchutz.gesperrt(getActivity(), call.getString("language", "de"), () -> {});', ''],
   ['web', 'Java: ganze Freigabe statt Tresor gesperrt', J + 'workflowpdf/pro/TresorSchutz.java', 'for (String ordner : OrdnerWahl.oberordner(wurzel, dok))', 'for (String ordner : java.util.List.of(wurzel))'],

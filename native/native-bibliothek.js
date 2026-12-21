@@ -132,7 +132,7 @@
     pruefen: [['Prüfen', 'Check', 'Проверка', 'فحص'], ['Prüfen und Einordnen zeigen', 'Show checking and sorting', 'Показать проверку и упорядочивание', 'إظهار الفحص والترتيب']],
     siegel: [['Siegel', 'Seal', 'Печать', 'ختم'], ['Siegel öffnen', 'Open seal', 'Открыть печать', 'فتح الختم']],
     aktiv: [['Aktivität', 'Activity', 'Активность', 'النشاط'], ['Aktivität des Knotens zeigen', 'Show node activity', 'Показать активность узла', 'إظهار نشاط العقدة']],
-    ki: [['Mit KI ✦', 'With AI ✦', 'С ИИ ✦', 'مع الذكاء ✦'], ['Mit KI arbeiten – kommt in einer eigenen Stufe', 'Work with AI – comes in a later step', 'Работа с ИИ – на следующем этапе', 'العمل مع الذكاء الاصطناعي – في مرحلة لاحقة']],
+    ki: [['Mit KI ✦', 'With AI ✦', 'С ИИ ✦', 'مع الذكاء ✦'], ['Copilot ✦: fragen, zusammenfassen, Antwort entwerfen, einordnen', 'Copilot ✦: ask, summarise, draft a reply, sort', 'Копилот ✦: спросить, кратко изложить, составить ответ, разложить', 'المساعد ✦: اسأل، لخّص، اكتب ردًا، رتّب']],
     bilder: [['Bilder', 'Images', 'Фото', 'صور'], ['Bildbeschreibung und Fotos beschreiben lassen zeigen', 'Show image description and describe photos', 'Показать описание изображений', 'إظهار وصف الصور']],
     felder: [['Felder', 'Fields', 'Поля', 'حقول'], ['Felder erkennen: Dokumente wählen', 'Detect fields: choose documents', 'Распознать поля: выбрать документы', 'التعرف على الحقول: اختيار المستندات']],
     drucken: [['Drucken', 'Print', 'Печать', 'طباعة'], ['Dokument drucken', 'Print a document', 'Напечатать документ', 'طباعة مستند']],
@@ -211,7 +211,9 @@
       punkt: () => offenZahl() ? 'orange' : '', zahl: () => offenZahl() },
     siegel: { tun: () => klick(document.querySelector('#siegel-platz button, #siegel-platz [role=button], #siegel-platz img, #siegel-platz > *')), da: () => !!$('siegel-platz')?.firstElementChild, punkt: () => lampe('lamp-alive') === 'on' ? 'gruen' : '' },
     aktiv: { tun: () => zeigSetzen('aktiv', !zeig.aktiv), bereich: 'aktiv', bleibt: true, lampen: true },
-    ki: { tun: () => toast(t('kiBald')), aus: true },
+    // „Mit KI ✦“ öffnet den Copilot (WPP-B4, native/pro-copilot.js); gewählte Dokumente der Bibliothek sind dann der Umfang („Mehrere“).
+    ki: { tun: () => { const w = window.__wfpdf, sel = w && w.dlg && w.dlg.WAHL; if (!window.WPPCopilot) { toast(t('kiBald')); return; } window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {}); },
+      get aus() { return !window.WPPCopilot; } },
     bilder: { tun: () => zeigSetzen('bilder', !zeig.bilder), bereich: 'bilder', da: () => !!$('bildZeilen') },
     drucken: { tun: () => drucken() },
     // Zusammenführen (Dokumentansicht, native-dokument.js): gewählte Karten → Container; sonst Auswahl aus der Bibliothek

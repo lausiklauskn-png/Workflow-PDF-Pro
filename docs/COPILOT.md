@@ -1,0 +1,187 @@
+# Copilot ✦ in Workflow PDF Pro
+
+Auftrag Klaus (21.12.2026, über HS-WPP, Bausitzung WPP-B4): Copilot ✦ wie in der Privaten Akte und der Familienakte,
+immer auf der Oberfläche, mit allen Funktionen dieser Copiloten. Was nur für die Akten gilt, entfällt; dafür kommen
+Workflow-PDF-eigene Aufträge dazu. Claude ändert nie selbst etwas: es schlägt vor, die **App** führt aus – selbst, wenn das
+Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
+
+## Grundsätze (Bedienmuster bewährter Copiloten, kein Nachbau fremder Marken)
+
+1. **Eingabe unten**, darüber das Gespräch, oben EINE Steuerzeile (28 px).
+2. **Knappe Statuszeile** während der Arbeit: „Claude liest … 3 s“, „Claude ändert Mit Angaben von Mara …“; **Anhalten** jederzeit (■).
+3. **Änderungen erscheinen in der Arbeitsfläche**, nicht im Copilot: im Dokument hervorgehoben (grün = erledigt, orange gestrichelt =
+   Vorschau, blau = neues Feld), im Stapel am Spalt, im Scanner mit Vorher/Nachher.
+4. **Eine Zeile Ergebnis**: „Erledigt: 3 Felder → Datum · Rückgängig“ – keine Karten, kein zweites Fenster. Rückgängig nimmt die
+   ganze Kette eines Auftrags zurück (rückwärts).
+5. **Werkzeug-Freigaben**: in ⚙ › Werkzeuge je Werkzeug (Lesen; Ändern: angehakt = selbst ausführen, sonst Vorschau +
+   „Übernehmen · Verwerfen“) – dauerhaft; „immer“ an einer Vorschlagszeile (unter „einzeln ›“) erlaubt es nur für diese Sitzung.
+   Ab Werk selbst: Felder, Mit meinen Angaben ausfüllen, Textfeld, Feld anlegen, Name/Datum/Absender/Ordner, Bild verbessern.
+   Ab Werk fragend: neues PDF, Frist, Übersetzen, Trennstellen. Löschen gibt es nicht.
+6. **Nur Werkzeuge der Ansicht** (Dokument, Bibliothek, Stapel, Scanner, Einstellungen).
+7. **Hinaus nur durch die Maske**; Werte aus „Meine Angaben“ gehen nie hinaus.
+8. **✦ weicht Fußzeilen aus**: Ist ein Blatt oder Dialog mit Fußzeile offen (Einstellungen, Unterblätter, Dialoge des Kerns, Stapel,
+   Scanner, Eingang-Zeile, Stapel-Leiste, sichtbarer Toast) und überdeckt ✦ dort einen Knopf oder die Fußleiste, rückt er darüber (8 px Luft) und danach zurück; die von Hand
+   gewählte Lage bleibt gemerkt (Probe Teil T, 360 und 1280 px).
+9. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
+   des Copilots) und „Meine Angaben“. Die Mikrofon-Zeile im Copilot öffnet den Abschnitt „Spracherkennung“.
+
+Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal
+auf Tipp übernehmen und danach im Kern entfernen · Q2 Vorlesen bauen, ab Werk nicht automatisch · Q3 Firmen-Schutz byte-gleich
+mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2) und Bibliothek (B1) mit vorgewähltem Umfang.
+
+## Stufe 1 (dieser Stand): Fenster, Knopf, Weg, Maske, Schlüssel, Kosten
+
+| Teil | Wo | Herkunft |
+|---|---|---|
+| ✦-Knopf, schwebend, ziehbar, Lage je Gerät gemerkt, dockt nah am Platz ab Werk an, wird bei Annäherung größer | `native/pro-copilot.js` `knopfZeichnen` | PA `copilot.js`, FA `fliegend.tsx` (`KiKnopf`, `useNahGross`, Andocken 24 px) |
+| Fenster am `<body>` über allem (z-index über Dialogen und Scanner), Kopf = Griff, Doppeltipp = zurück | `bauen`, `lage` | PA `copilot.js` |
+| Größen NUR als Symbole ▁ □ ⤢ × (Strichgrafik, Name in `aria-label` und `title`) | `zeichnen` | PA `I.min/norm/voll/zu` |
+| Eingabezeile und Kopf bleiben immer im Bild; Android-Navigationsleiste zählt nicht | `lage`, `untenFrei` | PA (Klaus 02.12.2026) |
+| Breit ≥ 900 px: Maß an der Ecke ziehbar und gemerkt; < 230 px hoch = klein | `ResizeObserver` | PA, FA `useFensterGroesse` |
+| Kopfzeile „Ort“: Bibliothek (Ordner) · Dokument „Titel“ · Seite n von m · Stapel prüfen · Einstellungen · Scanner | `ort()` | WPP-eigen (PA `offen()`) |
+| Weg „Kopieren und einfügen“ / „✦ Direkt mit Claude“ | `zeichnen`, `senden` | PA |
+| Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „KI fragt erst nach“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
+| Umfang: Seite · Auswahl · Dokument · Mehrere (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
+| Textgrundlage: gespeicherter Seitentext; Scan-Seite ohne Text → vorhandener Lesekern (Tesseract, über den Pro-Anschluss geputzt), höchstens 5 Seiten je Auftrag, nur wenn der Knopf „OCR“ an ist | `dokText`, `seiteErkennen` | FA `OCR_SEITEN`, WPP Lesekern |
+| Maske „durch die Maske / offen“ (bleibt, bis umgestellt; ab Werk Maske), Leck-Prüfung, Rückübersetzung | `pro-copilot-ki.mjs` `tor` | FA `maske.ts`, `claude-tor.ts`, `pseudokern` (gepinnt) + PA-Ergänzungen (Empfängerzeile, Großwörter, „darf Claude sehen“) |
+| Profil der Maske (eigene Namen) + Empfänger aus den Briefköpfen der Bibliothek (ohne „An“, „Frau“ …); Absender und Ordner bleiben lesbar | `profilBauen` | WPP-eigen (keine Personenliste wie in den Akten) |
+| „Wer ist wer?“, „Was hat Claude gesehen?“ (verdeckt gelb, Tipp zeigt nur am Gerät) | Tafeln `wer`, `gesehen` | PA |
+| Schleuse: Prüfliste des Kerns (`assets/pruefer-mail.js`, unverändert); ohne Liste geht nichts hinaus | `anweisungPruefer` | FA `claude-tor.ts` (gepinnt) |
+| Werkzeug-Runden (≤ 8), Grenzen je Auftrag/Tag mit Rückfrage „Weitermachen?“, Anhalten, Bilder (≤ 4, neu gezeichnet, Hinweis „unverdeckt“) | `pro-copilot-lauf.mjs` | FA `claudekern/lauf.ts` (Ausgangsstand) |
+| Lese-Werkzeuge `seite_lesen`, `dokument_lesen`, `suchen`, `uebersicht`, `felder_lesen`; Werkzeugliste zum Abhaken | `pro-copilot-werkzeuge.mjs` | WPP-eigen (Schnittstelle wie FA `werkzeuge.ts`) |
+| Kosten: dieser Auftrag · heute · Grenze; Modellwahl gründlich/ausgewogen/günstig | Fußzeile, `kosten.mjs` | FA `kosten.ts` (gepinnt), PA `anbieter.ts` (gepinnt) |
+| Schlüssel: Passwortfeld, „anzeigen“, „Schlüssel bei Anthropic holen“, **Anleitung in 4 Schritten hinter ⓘ**, Form-Prüfung ohne Nennung, nur „… abcd“, Ändern/Entfernen, Einmal-Haken „kein EU-Anbieter“ | Tafel `schluessel`, `einst` | PA, FA `schluessel.ts` (gepinnt) |
+| Schlüssel verschlüsselt (AES-GCM, HKDF aus Gerätegeheimnis); App: bleibt über Neustart/Update; PWA: nur bis zum Schließen | `schluesselHolen`, `speichern` | PA |
+| Kern-Schlüssel: steht unter Einstellungen › KI ein Klartext-Schlüssel von Anthropic, einmal „Übernehmen?“ (nur auf Tipp), danach Knopf „Klartext-Schlüssel im Kern entfernen“ (über `EINST` + `einstSpeichern` des Kerns; Kern byte-gleich) | `kernUebernehmen`, `kernEntfernen` | WPP-eigen (Q1) |
+| Verbesserungen für die App („Verbesserung: …“ bleibt auf dem Gerät, maskiert bündeln) | `verbesserungen` | PA |
+| ✦-Knopf zeigen (Einstellung), Spracherkennung wählen (öffnet die Einstellungen der App) | Tafel `einst` | PA |
+| DE/EN/RU/AR, Arabisch rechts-nach-links | `TX`, `T()` | WPP-eigen (PA/FA nur DE) |
+
+**Weggelassen (Grund):** Gesundheit verdeckt/frei, Akten-, Mail-, Kalender-, Portemonnaie- und Eingang-Vorschläge,
+Springen in andere Apps, Löschen (WPP hat diese Bereiche nicht; ein Lösch-Werkzeug gibt es bewusst nicht) · gemerkte
+Gespräche der FA (PA hat sie auch nicht; nichts Privates auf Platte) · „Ein Co-Pilot“-Schalter der PA (kein Private-Brain-Rahmen).
+
+## Eine Steuerzeile (Klaus 21.12.2026, Foto Handy)
+
+Der Bereich über dem Gespräch war am Handy ~5 Zeilen hoch. Jetzt EINE Zeile (28 px) unter dem Fensterkopf, nur Symbole/Chips mit Namen
+in `aria-label` und `title`: **Weg** (✦ Direkt bzw. ⧉ Kopieren – Tipp schaltet um) · **Maske** (Schild grün = verdeckt, rot mit „offen?“) ·
+**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Auswahl, Dokument, Mehrere mit Dokumentliste, + Seite als Bild) · **Auge** „Was hat Claude
+gesehen?“ · rechts **+** (nur wenn ein Gespräch läuft) und **⚙**. Die Modellwahl steht nur noch in ⚙ (mit Schlüssel, Grenzen, Lautsprecher,
+Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Vorschläge als eine Zeile je Vorschlag (siehe unten). Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
+keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge eine Zeile; Gegenprobe +4.
+
+## Technik und Herkunft
+
+- **Kern unverändert** (`upstream/workflow-pdf` byte-gleich). Gelesen wird über `window.__wfpdf` (`S`, `EINST`, `einstSpeichern`,
+  `oeffneDok`) und `WFP.DB` (`texte`, `files`).
+- **Gepinnt, byte-gleich** unter `native/ki-kern/` (Pin `HERKUNFT.json`, Quellen unter `quelle/`): FA `lib/claudekern/{kosten,schluessel}.ts`,
+  `lib/{maske,ki-auftrag,namensmuster,claude-tor}.ts`, `lib/pseudokern/*`, `lib/sortierkern/{ki-sortieren,betraege,vorzeichen,kategorien,lehrmodell,erkennen,typen}.ts`
+  (nur weil `claude-tor` `firmenSchuetzen` daraus holt), `public/native/25_pseudonym.js`; PA `src/kikern/anbieter.ts`.
+  Übersetzung: `node:module stripTypeScriptTypes` (nur Typen) und relative Importe `.ts` → `.mjs`. Nachziehen nur mit
+  `node tools/native/ki-kern-nachziehen.mjs --fa ../Meine-Familienakte --fa-commit … --pa ../Private-Akte --pa-commit …`;
+  `prepare-web` bricht bei Abweichung ab.
+- **WPP-eigen** (wie die Private Akte: „jede App trägt ihren eigenen KI-Kern“): `native/pro-copilot-lauf.mjs` (Ausgangsstand FA `lauf.ts`,
+  vier Zusicherungen unverändert; Vorschläge über eine Tabelle `VORSCHLAG_BAU`), `native/pro-copilot-werkzeuge.mjs`, Anschluss
+  `native/pro-copilot-ki.mjs`, Oberfläche `native/pro-copilot.js` + `.css`. Ausgangsstände stehen mit Prüfsumme unter `vorlagen` im Pin.
+- **Bündel:** Anschluss, Lauf, Werkzeuge und KI-Kern liegen in EINEM Ordner `native/copilot-<prüfsumme>/` (Service Worker des Kerns:
+  Vorrat zuerst); `pro-copilot.js` lädt ihn erst beim ersten Öffnen über `<meta name="wpp-copilot-ki">`.
+- **Netz:** genau ein Ziel, `https://api.anthropic.com/v1/messages`, mit dem Schlüssel der Person im Kopf `x-api-key` (kein SDK-Bündel;
+  der Lauf nutzt das SDK der FA nur als Typ). CSP: Windows erlaubt `connect-src https:` schon; Android und PWA haben keine
+  connect-Sperre – keine Änderung nötig.
+- **Maße** nach Familienakte (Knopf 28 px, Hauptknopf 32 px, Zeile 36/52 px, rem; jede Bedienfläche ≥ 24 px, geprüft).
+- **Für die Einstiege** (B1 „Mit KI ✦“, B2 „KI ✦“): `WPPCopilot.auf({ umfang, docIds, text, feld })` öffnet mit vorgewähltem Umfang;
+  `feld` bekommt das Ergebnis über „Ins Feld übernehmen“.
+
+## Proben
+
+- `npm run test:copilot` (CI-Job `copilot`), gestellter Claude-Server (`page.route`), nur erfundene Daten, Teile A–I:
+  Pin/Bündel/kein Schlüssel im Repo · überall erreichbar (Bibliothek, Dokument, Stapel prüfen, Einstellungen; ✦ obenauf) ·
+  Fenstergrößen nur Symbole, Ziehen, Merken, Doppeltipp, Eingabe im Bild · Schlüssel (Anleitung, verschlüsselt, nie im DOM/Speicher/
+  Konsole, App bleibt, PWA nicht) · Maske (kein Klarname/Anschrift/IBAN in der Anfrage, Antwort zurück, Kosten, „Gesehen“) ·
+  Werkzeug-Runde verdeckt + Schleuse sperrt eine Anweisung an eine KI · Kopier-Weg ohne Netz · Kern-Schlüssel übernehmen/entfernen ·
+  Lage 360×740 und 1280×800, Bedienflächen ≥ 24 px, AR/EN/RU.
+- `npm run test:copilot-gegenprobe` (CI-Job `copilot-gegenprobe`): 18 Sabotagen, jede rot; Kontrolle grün.
+- Fotos `docs/vorschau/1.0.30/copilot-*` (`FOTOS=1`).
+
+**Nicht gemessen:** echtes Gerät (Tablet, Handy), echte Antwort von Anthropic (nur gestellter Server), Windows-WebView2 und
+Android-WebView (nur Chromium im Browser), Texterkennung im Copilot an echten Scans.
+
+## Stufe 2: WPP-Aufträge (Vorschläge mit Vorschau), Mikrofon, Vorlesen
+
+**Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026):** Einstellungen › Abschnitt „Meine Angaben“ (`native/native-angaben.js`;
+in der Abschnittsliste aus #121 mit Zustand „n Personen“): Personen (ich, Partner/in, Kind, weitere) mit Vorname, Name, Geburtsdatum/-ort, Anschrift,
+Telefon, E-Mail, IBAN/BIC, Steuer-ID, Versicherungsnummer und frei ergänzbaren Angaben; Prüfziffer-Hinweis für IBAN und Steuer-ID wie
+Familienakte `stapel-werkzeug/kern/stammdaten.ts`. Abgelegt **verschlüsselt** mit dem Gerätegeheimnis des Copilots über die gepinnte
+Ablage `schluessel.mjs` (Zweck „angaben“), nie im Klartext; Demo mit eigenem erfundenem Satz (Namensraum der Demo); die gestreamte
+Sicherung legt die Angaben in ihr verschlüsseltes Kopfstück (Passwort der Sicherung), Zurückholen ergänzt nur. Werkzeuge (Dokument):
+`angaben_lesen` gibt nur die **Namen** der vorhandenen Angaben (VORNAME, GEBURTSDATUM (Datum), FREI_1 · Mitgliedsnummer …), nie Werte
+und nie den Namen der Person; `angaben_ausfuellen` ordnet Felder → Angabe (+ Feldart) zu und legt fehlende Felder neben Beschriftungen an;
+die **App setzt die Werte auf dem Gerät ein** (Datum als Datumsfeld TT.MM.JJJJ). Welche Person: ein Vorname im Auftrag („für Lio“, wird
+dabei maskiert – die Namen aus „Meine Angaben“ kennt die Maske immer), sonst der Chip 👤 in der Steuerzeile (bei mehreren Personen),
+ab Werk „ich“. Lücke: die Sicherung der PWA (Weg des Kerns) nimmt die Angaben nicht mit.
+
+**Vorschau statt Tabellenkarten (HS-WPP 21.12.2026), für nicht angehakte Werkzeuge:** Ein Vorschlag erscheint **sofort als Vorschau dort, wo er wirkt** – im Dokument
+orange gestrichelt über dem Feld (neues Feld blau, mit Feldart-Zeichen und Wert), in „Stapel prüfen“ am Spalt, im Scanner als echte
+Einstellung mit **Vorher/Nachher**-Bildchen. Im Copilot steht je Vorschlag nur EINE kurze Zeile („2 Felder → Datum“, „Textfeld auf S. 1:
+„…““, „Bild: Dokument Kontrast +20“) und darunter EINE Leiste **Übernehmen · Verwerfen · einzeln ›** (aufgeklappt je Zeile ✓/×).
+Die Vorschau speichert nichts (Ebene `.cp-vorschau-ebene` über der Seite, `aria-hidden`); erst „Übernehmen“ ruft `bestaetigen()`,
+danach „Rückgängig“. Verwerfen entfernt die Vorschau (Scanner: alte Einstellungen zurück). Die App prüft jeden Vorschlag, bevor er
+erscheint (`vorschlagPruefen`, ändert nichts). Die Zeilen zeigen die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
+
+**Werkzeuge je Ansicht:** Claude bekommt nur die Werkzeuge der Ansicht, in der der Copilot gerade steht (`JE_ANSICHT` in
+`pro-copilot-werkzeuge.mjs`): Dokument (Lesen, Felder, Textfeld, Feld anlegen, PDF, Einordnen, Frist, Übersetzen), Bibliothek (Suchen,
+Überblick, Einordnen), Stapel prüfen (`stapel_lesen`, `trennstelle_vorschlagen`), Scanner/Kamera (`bild_pruefen`,
+`bild_verbessern_vorschlagen`), Einstellungen (nur Fragen).
+
+**Scanner/Kamera „Bild verbessern“:** `bild_pruefen` misst das Bild **auf dem Gerät** (mittlere Helligkeit, Streuung, Schräglage über
+den Lesekern „Seiten putzen“ `WFPSeitePutzen`, jetzige Einstellungen) und gibt nur Zahlen hinaus – kein Bild. Claude schlägt
+Filter/Helligkeit/Kontrast/Schärfe/Drehen/Ränder vor; die App setzt sie über den Zustand und das Zeichnen des Kern-Scanners
+(`WFP.Scanner`, dieselben Felder wie seine Knöpfe), lokal. Verwerfen und Rückgängig stellen den alten Stand her.
+
+**Nicht gebaut (nichts nachbauen):** Seiten drehen/ordnen eines gespeicherten Dokuments gibt es im Kern nicht (nur Zuschneiden als
+zweites Dokument); „Zusammenführen“ der Bibliothek (Ausgabe „Zu einem PDF zusammenfügen“) ist noch nicht angeschlossen.
+
+| Werkzeug | Karte | Beim „Übernehmen“ (Weg der App) | Rückgängig |
+|---|---|---|---|
+| `textfeld_vorschlagen` | Text als Textfeld ins Dokument (Zusammenfassung, Erklärung, Notiz) | Feld `type: 'text'` des Kerns auf der sichtbaren Seite, Dokument gespeichert und an derselben Stelle neu geöffnet | Feld wieder weg |
+| `pdf_entwerfen` | Antwort/Widerspruch als neues PDF | PDF mit Noto Sans des Kerns (Latein/Kyrillisch; Arabisch: benannte Lücke, Zeichen werden „?“), `importDateien` in den Ordner des offenen Dokuments; Original unverändert | neues PDF wieder entfernt |
+| `felder_lesen` + `felder_vorschlagen` | Wert und auf Wunsch Feldart je Feld (F1, F2 …; „alle Datumsfelder“ → Feldart `datum`) | nur bestätigte Werte/Arten in `d.fields[]`; Unterschrift, QR-Code und Kästchen weist die App ab | alte Werte und Arten zurück |
+| `feld_anlegen_vorschlagen` | neues Feld neben einer Beschriftung („Geburtsort:“) | Lage aus den gespeicherten Textstücken des Kerns (rechts daneben), Feld des Kerns | Feld weg |
+| `bild_pruefen` + `bild_verbessern_vorschlagen` | Scanner-Einstellungen mit Vorher/Nachher | bleiben gesetzt (Vorschau = schon die echte Einstellung) | alter Stand |
+| `einordnen_vorschlagen` | Name, Briefdatum, Absender, vorhandener Ordner | wie „Briefkopf bearbeiten“ des Kerns (`d.briefkopf`, `d.name`, `d.folderId`); unbekannter Ordner wird abgewiesen (Claude bekommt die Liste, verdeckt) | alter Stand |
+| `termin_vorschlagen` | Frist am Dokument | `d.termine` wie „Stapel prüfen“ (kein Kalender in WPP) | Frist weg |
+| `uebersetzung_vorschlagen` | ganzes Dokument übersetzen | öffnet den Übersetzen-Dialog des Kerns (dort bestätigt die Person noch einmal); kurze Übersetzungen kommen als Antworttext | – |
+| `stapel_lesen` + `trennstelle_vorschlagen` | „Vor Seite n trennen“ / „zum vorigen Brief“ | in „Stapel prüfen“ derselbe Tipp in den Spalt wie von Hand (durchgezogen = sicher); „Ablegen erst, wenn alle bestätigt“ bleibt | Spalt zurück (nicht bei einem vorher nur vorgeschlagenen Schnitt) |
+| Markieren | – | **noch nicht**: kommt über `pro-markieren.js` aus B2, sobald #117 auf main ist | – |
+
+Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
+Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen; im Scanner „Bild für die Texterkennung verbessern“; im Formular „Datumsfelder zu Datum-Feldern“.
+
+**Spracherkennung nicht doppelt (Klaus über HS-WPP 21.12.2026):** in den Copilot-Einstellungen steht nur EINE Zeile
+„Mikrofon: Google ›“ (bzw. Android / Auf dem Gerät – die aktuelle Wahl aus `wpp_spracherkennung_v1`); ein Tipp öffnet die Einstellungen
+der App am Abschnitt „Spracherkennung“ (dort Wahl, Modellstufe und „Erkennung testen“). Im Copilot gibt es keine zweite Auswahl und
+keinen eigenen Test-Knopf. Die Lautsprecher-Einstellungen bleiben im Copilot.
+
+**Mikrofon:** derselbe Weg wie Bibliothekssuche und Bildbeschreibung – die Spracheingabe des Kerns (`WFSprechen`, Balken im Feld) mit der
+Pro-Weiche davor (Google, Android, „Auf dem Gerät“/Whisper aus `native-sprache.mjs`). Sprache der Erkennung = Sprache der App.
+
+**Vorlesen (neu, in PA/FA nicht vorhanden; Q2):** 🔊 an jeder Antwort (Tipp noch einmal = anhalten), Tafel „Lautsprecher · Vorlesen“ in
+den Einstellungen: Stimme (Stimmen der App-Sprache, ab Werk „passend zur Sprache“), Tempo 0,5–2, Tonhöhe 0,5–2, Lautstärke 0–1,
+„Probe hören“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt `wpp_ki_vorlesen_v1`. Sprachausgabe des Systems
+(`speechSynthesis`); gibt es keine Stimme, steht das ehrlich da und der Knopf ist aus. Auf Android-WebView und WebView2 ungemessen.
+
+Probe-Teile J–P (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
+Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 11 Sabotagen erweitert (dazu: Kachel nicht angeschlossen) (Vorschlag ohne Tipp ausgeführt, Platzhalter im
+Dokument, Unterschrift ausgefüllt, PDF ohne Ordner, PDF nicht zurücknehmbar, Trennstelle nicht gesetzt, Mikrofon nicht angeschlossen,
+Vorlesen automatisch, Tempo ohne Wirkung, keine Stimme ohne Hinweis).
+
+**Einstieg aus der Bibliothek (B1, #118 auf main):** die Kachel „Mit KI ✦“ im Feld ist nicht mehr ausgegraut; ein Tipp öffnet den
+Copilot, die in der Bibliothek gewählten Dokumente sind der Umfang „Mehrere“ (`native/native-bibliothek.js`, Probe-Teil P; die Probe
+`test-bibliothek-neu.mjs` erwartet die Kachel jetzt an statt aus).
+
+**Demo-Modus (#119, HS-WPP 21.12.2026):** der Copilot läuft auch in der Demo (ohne Ablage/Tresor; er benutzt sie ohnehin nicht).
+Entscheidung der Leitung: **Schlüssel gemeinsam** (gehört zum Gerät; ebenso Einstellungen, Grenzen und Tageskosten – das Geld ist echt),
+**Masken-Profil und Freigaben getrennt** (Demo-Namensraum `WPP-Demo-v1:` über `window.WFPDemo`); das Gespräch liegt nur im Speicher und
+endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Probe-Teil Q, Gegenprobe +2.
+
+**Noch offen:** Markieren und der Einstieg „KI ✦“ in der Werkzeugleiste des Dokuments (B2, #117) – beides, sobald #117 auf main ist.

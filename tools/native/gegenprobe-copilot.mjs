@@ -1,0 +1,141 @@
+// Gegenprobe zu tools/native/test-copilot.mjs: jede Sabotage (ein Riegel weg) muss die Probe ROT machen.
+// Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur der Copilot echt kopiert), fährt den zuständigen Teil der Probe.
+// NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm, cp } from 'node:fs/promises';
+import { tmpdir, freemem } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www');
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRST', gruen: true },
+  { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
+  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
+  { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
+  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
+  { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
+  { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
+  { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
+  { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
+  { name: 'Kopier-Weg geht ins Netz', teil: 'G', datei: UI, alt: "if (Z.weg === 'kopie') {\n      Z.tafel = null;", neu: "if (false) {\n      Z.tafel = null;" },
+  { name: 'Kern-Schlüssel wird nicht entfernt', teil: 'H', datei: KI, alt: "w.EINST.schluessel.anthropic = ''; w.einstSpeichern();", neu: 'w.einstSpeichern();' },
+  { name: 'Größen-Knopf mit Wort statt Symbol', teil: 'C', datei: UI, alt: '${I.min}</button>', neu: 'Minimieren</button>' },
+  { name: 'Lage und Größe nicht gemerkt', teil: 'C', datei: UI, alt: 'const merken = () => schreib(MERK,', neu: 'const merken = () => (' },
+  { name: 'Eingabezeile darf aus dem Bild', teil: 'C', datei: UI, alt: 'innerHeight - 4 - untenFrei() - r.bottom);\n    o.style.transform', neu: '1e9);\n    o.style.transform' },
+  { name: 'Ziehen des ✦ öffnet das Fenster', teil: 'C', datei: UI, alt: "if (Date.now() - (+b.dataset.gezogen || 0) < 400) return; auf();", neu: 'auf();' },
+  { name: '✦ liegt unter Dialogen', teil: 'B', datei: CSS, alt: '--cp-z: 2147482500;', neu: '--cp-z: 5;' },
+  { name: 'Bedienflächen unter 24 px', teil: 'I', datei: CSS, alt: '--cp-min: 1.5rem;', neu: '--cp-min: 1rem;' },
+  { name: 'Arabisch nicht rechts-nach-links', teil: 'I', datei: UI, alt: "spr() === 'ar' ? 'rtl' : 'ltr'", neu: "'ltr'" },
+  // Stufe 2: Claude ändert nie selbst
+  { name: 'Vorschlag wird ohne Tipp ausgeführt', teil: 'J', datei: KI, alt: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }', neu: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); await bestaetigen(v.nr); }' },
+  { name: 'Platzhalter landen im Dokument (kein Rückweg)', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "art: 'textfeld', text: klar(e.text)", neu: "art: 'textfeld', text: e.text" },
+  { name: 'Unterschrift wird ausgefüllt', teil: 'K', datei: KI, alt: "const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);", neu: 'const SPERR_FELD = new Set([]);' },
+  { name: 'neues PDF landet ohne Ordner', teil: 'L', datei: KI, alt: "ordner || null, { still: true", neu: "null, { still: true" },
+  { name: 'neues PDF lässt sich nicht zurücknehmen', teil: 'L', datei: KI, alt: "e.zurueck = async () => { for (const st of ['docs', 'files', 'texte'])", neu: "e.zurueckX = async () => { for (const st of ['docs', 'files', 'texte'])" },
+  { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },
+  { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
+  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: UI, alt: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
+  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: UI, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
+  { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
+  { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },
+  { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
+  // Einstellungen im neuen Design: die Zeile führt über WPPEinstellungen.oeffnen('spracherk') hin (der alte Weg über #wppSprache scrollt nur noch)
+  { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ }", neu: "" },
+  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "w === 'android' ? 'sr_android'", neu: "w === 'android' ? 'sr_google'" },
+  { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
+  { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },
+  { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
+  { name: 'Schnellaufträge brechen um', teil: 'I', datei: CSS, alt: '.cp-wege { flex-wrap: nowrap; }', neu: '.cp-wege { flex-wrap: wrap; }' },
+  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
+  // Vorschau statt Tabellenkarten, Werkzeuge je Ansicht, Scanner (HS-WPP 21.12.2026)
+  { name: 'Vorschau erscheint nicht im Dokument', teil: 'J', datei: UI, alt: "const el = seiten[r.seite]; if (!el) continue;", neu: 'continue;' },
+  { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "if (!k || (k.stand !== 'offen' && !hell) || !k.vorschau) continue;", neu: "if (!k || !k.vorschau) continue;" },
+  // Werkzeugliste mit Direktausführung (Klaus 21.12.2026)
+  { name: 'angehakt wird nicht selbst ausgeführt', teil: 'JR', datei: UI, alt: "if (k && k.stand === 'offen' && K.werkzeuge.selbst(k.art)) auto.push(nr);", neu: '' },
+  { name: 'Haken weg wirkt nicht (immer selbst)', teil: 'JK', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "(wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name))", neu: 'true' },
+  { name: 'Rückgängig nimmt nur den letzten Schritt zurück', teil: 'J', datei: UI, alt: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten))", neu: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice(-1) : m.karten))" },
+  { name: 'Selbst-Ausführung ohne Hervorhebung in der Ansicht', teil: 'J', datei: UI, alt: "k.auto = true; k.hell = Date.now() + 4000; if (x.neuId)", neu: "k.auto = true; if (x.neuId)" },
+  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'angaben_ausfuellen'," },
+  { name: 'Feldart wird nicht übernommen', teil: 'K', datei: KI, alt: 'f.value = w.wert; if (w.typ) f.type = w.typ;', neu: 'f.value = w.wert;' },
+  { name: 'Werkzeuge nicht je Ansicht (alle überall)', teil: 'KMR', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name));', neu: 'return aktiveWerkzeuge(wahl);' },
+  { name: 'Scanner: Verwerfen stellt das Bild nicht zurück', teil: 'R', datei: KI, alt: 'const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null;', neu: 'e.scanVorher = null;' },
+  { name: 'Scanner: keine Vorschau (Nachher = Vorher)', teil: 'R', datei: KI, alt: 'scanSetzen(z, e.v.einst); await naechsterRahmen(); e.karte.bildNachher', neu: 'await naechsterRahmen(); e.karte.bildNachher' },
+  { name: 'Scanner: Bild wird nicht auf dem Gerät gemessen', teil: 'R', datei: KI, alt: "const m = bildMessen(); if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };", neu: "const m = null; if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };" },
+  // Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026)
+  { name: 'Angaben: Werte gehen an Claude', teil: 'S', datei: KI, alt: "${l.map((a) => `${a.schluessel} · ${a.titel}", neu: "${l.map((a) => `${a.schluessel} · ${a.titel} = ${angabeWert(a.schluessel)}" },
+  { name: 'Angaben im Klartext abgelegt', teil: 'S', datei: ANG, alt: "paket = await A.zu(hex, 'geraet', ZWECK, JSON.stringify(s));", neu: 'paket = s;' },
+  { name: 'Sicherung ohne Angaben (Kopfstück)', teil: 'S', datei: SICH, alt: "...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ", neu: '' },
+  { name: 'Sicherung der App gibt die Angaben nicht mit', teil: 'S', datei: SICH, alt: '{ signal: l.signal, jetzt, quittungen, ausgaenge, angaben, fort:', neu: '{ signal: l.signal, jetzt, quittungen, ausgaenge, fort:' },
+  { name: 'Zurückholen überschreibt/verdoppelt Angaben', teil: 'S', datei: ANG, alt: 'var dazu = neu.filter(function (p) { return !da[p.id]; });', neu: 'var dazu = neu;' },
+  { name: 'Demo teilt die echten Angaben', teil: 'S', datei: ANG, alt: "var schl = function () { return demo() ?", neu: "var schl = function () { return false ?" },
+  { name: 'Datumsangabe wird kein Datumsfeld', teil: 'S', datei: KI, alt: "const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t;", neu: '' },
+  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
+  { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
+  { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
+  // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
+  { name: '✦ weicht nicht aus (liegt auf „Speichern“)', teil: 'T', datei: UI, alt: 'for (let i = 0; i < 4; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);', neu: 'for (let i = 0; i < 0; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);' },
+  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: "document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN)", neu: "document.querySelectorAll('.nichts-da')" },
+  { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, ", neu: "const RAND_LEISTEN = '" },
+  { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN)", neu: "[data-fusszeile]')" },
+  { name: '✦: Toast zählt auch unsichtbar', teil: 'T', datei: UI, alt: "if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }\n    return true;", neu: "if (st.display === 'none') return false; }\n    return true;" },
+  { name: 'Ausweichen überschreibt die gemerkte Lage', teil: 'T', datei: UI, alt: 'if (y <= 4 - r.top) break;\n    }', neu: 'if (y <= 4 - r.top) break;\n    }\n    if (fussOben({ top: -1e9, bottom: 1e9, left: -1e9, right: 1e9 }) != null) { knopfLage = { x, y }; schreib(KNOPF, knopfLage); }' },
+];
+
+async function kopie(fall) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-copilot-gp-'));
+  for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
+  await mkdir(join(ziel, 'native'));
+  const ordner = (await readdir(join(WWW, 'native'))).find(e => /^copilot-[0-9a-f]{12}$/.test(e));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js', 'native-angaben.js', 'native-sicherung.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  await cp(join(WWW, 'native', ordner), join(ziel, 'native', ordner), { recursive: true });
+  for (const rel of ['index.html', UI, CSS, BIB, ANG, SICH]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
+  if (fall.datei) {
+    const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
+    const vorher = await readFile(join(ziel, rel), 'utf8'), s = vorher.replace(fall.alt, fall.neu);
+    if (s === vorher) throw new Error('toter Anker: ' + fall.name);
+    await writeFile(join(ziel, rel), s);
+  }
+  return ziel;
+}
+
+const nur = process.env.NUR_FALL || '';
+/** Ein Fall in einer EIGENEN Prozessgruppe; danach wird die ganze Gruppe beendet (auch nach Frist oder Speichergrenze).
+ *  Befund 21.12.2026 („runner received a shutdown signal“ in der CI, lokal ein Speicher-Abbruch): in Teil Q ließ eine rote
+ *  assert.equal(ElementHandle, null) den Node-Testlauf beim Bauen der Meldung auf > 12 GB wachsen; behoben in test-copilot
+ *  (Zählen statt Handle), und je Fall stehen Dauer und höchster Speicher im Log. */
+const SPEICHER_GRENZE_MB = 1500;
+function fallFahren(fall, ziel) {
+  return new Promise((fertig) => {
+    const c = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    const gruppeWeg = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* schon weg */ } };
+    const frist = setTimeout(gruppeWeg, 900000);
+    // Höchster Speicher der Prozessgruppe (Node-Testlauf; Chromium läuft in eigener Gruppe). Befund 21.12.2026: eine rote
+    // assert.equal(ElementHandle, null) ließ Node beim Bauen der Meldung auf > 12 GB wachsen – so etwas bricht hier ab.
+    let spitze = 0;
+    const messen = setInterval(() => { const kb = (spawnSync('ps', ['-o', 'rss=', '-g', String(c.pid)], { encoding: 'utf8' }).stdout || '').split('\n').reduce((n, z) => n + (Number(z.trim()) || 0), 0); spitze = Math.max(spitze, kb);
+      if (kb > SPEICHER_GRENZE_MB * 1024) { out += `\nerror: 'Speicher ${Math.round(kb / 1024)} MB > ${SPEICHER_GRENZE_MB} MB'`; gruppeWeg(); } }, 500);
+    c.on('close', (status) => { clearTimeout(frist); clearInterval(messen); gruppeWeg(); fertig({ status, stdout: out, spitzeMb: Math.round(spitze / 1024) }); });
+  });
+}
+let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
+for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+  let ziel;
+  try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
+  const t0 = Date.now();
+  const r = await fallFahren(fall, ziel);
+  const rot = r.status !== 0;
+  const grund = ((r.stdout || '').match(/error: '?([^\n]*)/) || [])[1] || '';
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
+  else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
+  else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
+  await rm(ziel, { recursive: true, force: true });
+  // Messung je Fall (HS-WPP 21.12.2026: „runner shutdown“ belegen): Dauer, freier Speicher, übrige Browser-Prozesse.
+  if (r.spitzeMb > SPEICHER_GRENZE_MB) speicherFaelle++;
+  console.log(`      ${((Date.now() - t0) / 1000).toFixed(1)} s · Testlauf höchstens ${r.spitzeMb} MB · frei ${Math.round(freemem() / 1048576)} MB`);
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker · ${speicherFaelle} Fälle über ${SPEICHER_GRENZE_MB} MB`);
+process.exit(durch || tot || speicherFaelle ? 1 : 0);

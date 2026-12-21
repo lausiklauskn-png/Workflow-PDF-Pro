@@ -22,6 +22,8 @@
     "test:dokument-neu-gegenprobe": "npm run build:web && node tools/native/gegenprobe-dokument-neu.mjs",
     "test:bibliothek": "npm run build:web && node --test --test-concurrency=1 tools/native/test-bibliothek-neu.mjs",
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
+    "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot.mjs",
+    "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",
     "test:einstellungen": "npm run build:web && node --test --test-concurrency=1 tools/native/test-einstellungen-neu.mjs",
     "test:einstellungen-gegenprobe": "npm run build:web && node tools/native/gegenprobe-einstellungen-neu.mjs",
     "test:demo": "npm run build:web && node tools/native/demo-erzeugen.mjs --pruefen && node --test --test-concurrency=1 tools/native/test-demo.mjs",

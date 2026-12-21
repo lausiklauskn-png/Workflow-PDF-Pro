@@ -193,7 +193,7 @@ function obenHtml() {
   const geladen = STUFEN_FOLGE.filter((x) => da[x]).map((x) => stufenName(x, spr()));
   const stand = laedt ? fuelle(L('{0} wird geladen', '{0} is loading'), stufenName(laedt.stufe, spr())) : geladen.length ? fuelle(L('{0} geladen', '{0} loaded'), geladen.join(', ')) : L('keins geladen', 'none loaded');
   const modellZeile = `<div class="wpp-sr-zeile wpp-sr-modellzeile"><button type="button" class="wpp-sr-testknopf" data-sr="modelle" aria-expanded="${T.modelle}" aria-haspopup="dialog">${L('Modelle auf dem Gerät', 'Models on the device')} <span aria-hidden="true">›</span></button><small class="wpp-sr-hin">${esc(stand)}</small></div>`;
-  const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${T.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
+  const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${T.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="alles-zu" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
     + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + '</div>';
   return wahl + modellZeile + modelle + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
 }
@@ -237,7 +237,7 @@ function bauen() {
   oben = document.createElement('div'); oben.className = 'wpp-sr-oben';
   test = document.createElement('div'); test.className = 'wpp-sr-test'; test.hidden = true;
   test.setAttribute('role', 'dialog'); test.setAttribute('aria-label', L('Erkennung testen', 'Test recognition'));
-  test.innerHTML = `<div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="test" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Erkennung testen', 'Test recognition')}</b><button type="button" class="wpp-sr-rund" data-sr="test" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
+  test.innerHTML = `<div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="test" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Erkennung testen', 'Test recognition')}</b><button type="button" class="wpp-sr-rund" data-sr="alles-zu" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
     + '<div data-sr-teil="kopf"></div><div class="wpp-sr-hoer"></div><div class="wpp-sr-karten"></div>';
   hoerOrt = test.querySelector('.wpp-sr-hoer'); karten = test.querySelector('.wpp-sr-karten');
   k.rumpf.append(oben, test);
@@ -396,6 +396,8 @@ function tun(a, b) {
   else if (a === 'bedeutung') { if (nativ && !laedt) bedeutungInAblage().then(async (r) => { await stand(); meldung = r === 'nichts' ? '' : L('Das Bedeutungsmodell liegt jetzt in der Ablage.', 'The meaning model is now in the storage place.'); malen(); },
     (f) => { meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt.', 'Loading failed.'); malen(); }); }
   else if (a === 'test') { T.offen = !T.offen; malen(); }
+  else if (a === 'alles-zu') {   // × im Unterblatt: überall gleich – Blatt zu, Aufnahme aus, Einstellungen zu (‹ geht zurück in die Liste)
+    if (aufn) aufn.stopp(); if (goo) goo.stop(); T.offen = false; T.modelle = false; malen(); document.querySelector('.dlg.wpp-einst .wpp-es-zu')?.click(); }
   else if (a === 'modelle') { T.modelle = !T.modelle; malen(); }
   else if (a === 'satz') { const w = b.dataset.w; if (w === 'bsp') { T.eigen = null; T.nr = 0; } else if (w === 'anders') { T.eigen = null; T.nr++; } else if (T.eigen == null) T.eigen = '';
     T.karten = []; malen(); if (w === 'eigen') test.querySelector('[data-sr-feld="eigen"]')?.focus(); }

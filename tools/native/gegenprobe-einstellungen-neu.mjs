@@ -15,7 +15,7 @@ const FAELLE = [
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
   { name: 'Kästen im Kasten (Rand bleibt)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }', neu: '' },
   { name: 'Knöpfe 40 px', teil: 'B', datei: CSS, alt: '  height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;', neu: '  height: 2.5rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;' },
-  { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
+  { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
   { name: 'Abschnittszeilen 60 px', teil: 'B', datei: CSS, alt: 'gap: .5rem; height: 2.25rem; padding: 0 .375rem; margin: 0;', neu: 'gap: .5rem; height: 3.75rem; padding: 0 .375rem; margin: 0;' },
   { name: 'offener Abschnitt nicht gemerkt', teil: 'B', datei: JS, alt: "try { if (k) localStorage.setItem(MERK, k); else localStorage.removeItem(MERK); }", neu: 'try { void k; }' },
   { name: 'ⓘ in der Zeile öffnet den Abschnitt nicht', teil: 'B', datei: JS, alt: "if (ev.target.closest('.pro-info') && gebaut?.offen !== a.k) oeffnen(a.k, { infoBleibt: true });", neu: 'void ev;' },
@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'Satz „Speicher“ offen statt hinter ⓘ', teil: 'B', datei: JS, alt: "    if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {", neu: "    if (false) {" },
   { name: '„aktuell“ grün', teil: 'B', datei: JS, alt: "setzen('updates', t('aktuell'), 'neutral');", neu: "setzen('updates', t('aktuell') + ' ✓', 'gut');" },
   { name: 'Handy: kein Vollbild-Blatt', teil: 'C', datei: CSS, alt: /  \.wpp-einst-grund \{ padding: 0; align-items: stretch; \}\n  \.dlg\.wpp-einst \{[^}]*\}\n/, neu: '' },
-  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });", neu: "zurueck.addEventListener('click', () => schliessen());" },
+  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });", neu: "zurueck.addEventListener('click', () => schliessenEinst());" },
   { name: 'Handy: Querrollen (Inhalt breiter als das Blatt)', teil: 'C', datei: CSS, alt: '.wpp-es-rumpf > * { max-width: 100%; margin: 0; }', neu: '.wpp-es-rumpf > * { min-width: 26rem; margin: 0; }' },
   { name: 'Ablage? grün statt rot', teil: 'D', datei: JS, alt: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');", neu: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'gut');" },
   { name: 'Sicherung nie offen', teil: 'D', datei: JS, alt: "else setzen('sicherung', t('sicherungOffen'), 'offen');", neu: "else setzen('sicherung', t('sicherungOffen'), 'neutral');" },
@@ -42,6 +42,18 @@ const FAELLE = [
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
   { name: 'Unterblatt: „Schließen“ in Tresor & Ablage sichtbar', teil: 'G', datei: CSS, alt: 'dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }', neu: '' },
   { name: 'Unterblatt: × schließt Tresor & Ablage nur halb (bleibt im DOM)', teil: 'G', datei: JS, alt: "const eigen = d.querySelector('[data-vault=\"close\"], [data-vault=\"cancel\"], [data-pro-action=\"close\"], [data-pro-action=\"cancel\"]'); if (eigen) { eigen.click(); return; }", neu: '' },
+  // Meine Angaben (native-angaben.js) als eigener Abschnitt direkt nach „Tresor & Ablage“
+  { name: 'Angaben: kein eigener Abschnitt (bleiben bei der Texterkennung)', teil: 'B', datei: JS, alt: "    if (e.matches('#wppAngaben')) return 'angaben';", neu: '' },
+  { name: 'Angaben: „keine“ grün', teil: 'B', datei: JS, alt: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'neutral');", neu: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'gut');" },
+  { name: 'Angaben: Zahl folgt dem Eintragen nicht', teil: 'B', datei: JS, alt: "  window.addEventListener('wpp:angaben', () => { if (gebaut) angabenFragen(); });", neu: '' },
+  { name: 'Angaben: Felder 40 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 1.75rem; min-height: 0;', neu: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 2.5rem; min-height: 0;' },
+  // Abnahme HS-WPP: Chips ≥ 24 px; ‹ zurück in die Liste, × schließt die Einstellungen
+  { name: 'Chips 22 px (Spracherkennung)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem;' },
+  { name: 'Chips 22 px (Sprache der App)', teil: 'G', datei: CSS, alt: '.wahl { width: auto; display: inline-flex; align-items: center; height: 1.5rem;', neu: '.wahl { width: auto; display: inline-flex; align-items: center; height: 1.375rem;' },
+  { name: '‹ in „Bibliothek sichern“ schließt alles', teil: 'G', datei: JS, alt: "      if (vonSicherung && !d.isConnected) window.__wfpdf?.dlg?.einstellungen?.();\n", neu: '' },
+  { name: '× im Unterblatt lässt die Einstellungen offen', teil: 'G', datei: JS, alt: "      if (liste && !offenesBlatt(d)) allesZu();", neu: '      void liste;' },
+  { name: '„Sichern“ ohne Einstellungen: ‹ öffnet sie trotzdem', teil: 'G', datei: JS, alt: "const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;", neu: "const vonSicherung = name === 'sicherung';" },
+  { name: '‹ am breiten Schirm fehlt', teil: 'G', datei: CSS, alt: '.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }', neu: '' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 
