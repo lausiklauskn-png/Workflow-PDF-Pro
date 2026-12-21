@@ -74,10 +74,10 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
   // Neue Bibliothek (Klaus' Entwurf 21.12.2026, native-bibliothek.js): die Haken-Reihe steht in den Einstellungen („Suchen auch in“),
   // die eigene Bibliothek wird immer durchsucht; unter der Suche steht nur, was „Überall suchen“ findet. Die Zeile „Suche nach Bedeutung“
   // steht wieder unter der Suche (sie zeigt sich nur beim Laden/Einordnen/Fehler). Pillen: schlank, Tippfläche 44 – unverändert.
-  await t.test('Tablet 2000×1125: keine Haken-Reihe, Treffer direkt unter dem Suchfeld, kein „Suchen“, Dokumente rücken hoch',async()=>{
+  await t.test('Tablet 2000×1125: keine Haken-Reihe, Tresor-Treffer als kleine Gruppe unter den Karten, kein „Suchen“, Dokumente rücken hoch',async()=>{
     const {page,errors}=await seite(true,'de',{width:2000,height:1125});
     let l=await lage(page);
-    assert.equal(l.folgt,'wppUeberall','die Zeile steht direkt unter dem Suchfeld');
+    assert.equal(await page.evaluate(()=>document.getElementById('dokGitter').nextElementSibling?.id),'wppUeberall','„Überall suchen“ steht unter den Karten (Ergebnisse nur einmal, 21.12.2026)');
     assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(),false,'keine Haken-Reihe in der Daueransicht');
     assert.equal(await page.locator('#wppUeberall').isVisible(),false,'ohne Treffer nimmt „Überall suchen“ keinen Platz');
     assert.equal(l.bedIn,'sc-bib','„Suche nach Bedeutung“ unter der Suche, nicht in der Bildzeile');
@@ -89,7 +89,8 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     await page.fill('#bibSuche','Rechnung');await page.press('#bibSuche','Enter');
     await page.waitForFunction(()=>/Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent||''));
     l=await lage(page);
-    assert.ok(Math.abs(l.ue.top-l.form.bottom)<16,'Treffer direkt unter dem Suchfeld: '+l.ue.top+' / '+l.form.bottom);
+    assert.ok(l.ue.top>=l.gitter.top,'Tresor-Treffer unter den Karten: '+l.ue.top+' / '+l.gitter.top);
+    assert.equal(await page.locator('#wppUeberall [data-pro-ue-gruppe="app"]').count(),0,'die eigene Bibliothek nicht doppelt');
     assert.equal(await page.locator('#wppUeberall [data-pro-knopf="ueberall-suchen"]').isVisible(),false,'kein großer „Suchen“-Knopf');
     assert.equal(await page.locator('#wppUeberall h3').isVisible(),false,'keine Überschrift');
     if(process.env.WFP_BILD)await page.screenshot({path:process.env.WFP_BILD,clip:{x:380,y:60,width:1240,height:300}});

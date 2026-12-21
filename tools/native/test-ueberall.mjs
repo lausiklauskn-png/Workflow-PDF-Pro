@@ -44,11 +44,13 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     const gruppen = page => page.evaluate(() => [...document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]')].map(g => g.dataset.proUeGruppe + ':' + g.querySelectorAll('li').length));
     const { page, fehler } = await seite();
     await t.test('Kasten steht unter der Bibliothekssuche, nutzt deren Feld, Netz ab Werk aus', async () => {
+      await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]')?.checked === false);
       const r = await page.evaluate(() => { const k = document.getElementById('wppUeberall'), f = document.getElementById('bibForm');
         return { nach: !!(f.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING), feld: !k.querySelector('input[type=search]'), titel: k.querySelector('h3').textContent,
           haken: [...k.querySelectorAll('[data-pro-ue-quelle]')].map(c => c.dataset.proUeQuelle + '=' + c.checked).join(), infoZu: k.querySelector('[data-pro-info-inhalt]').hidden }; });
       assert.ok(r.nach && r.feld && r.titel === 'Überall suchen' && r.infoZu, JSON.stringify(r));
-      assert.equal(r.haken, 'app=true,tresor=true,netz=false');
+      // Neue Bibliothek (21.12.2026): die eigene Bibliothek zeigt der Kern als gefilterte Karten, „Überall suchen“ fragt nur Tresor/Netz.
+      assert.equal(r.haken, 'app=false,tresor=true,netz=false');
     });
     await t.test('Klaus 28.11.: die Kurzzeile steht nicht im Kasten (Erklärung nur hinter ⓘ)', async () => {
       const k = await page.evaluate(() => { const e = document.querySelector('#wppUeberall .pro-ue-kurz'); return e ? getComputedStyle(e).display : 'fehlt'; });
@@ -65,23 +67,25 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     await page.fill('#bibSuche', 'Lindenweg Mietvertrag');
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /Treffer|Nichts/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
-    await t.test('Bibliothek: Treffer über den Seitentext (UND über alle Wörter)', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
+    // Die eigene Bibliothek steht nicht mehr doppelt in der Liste (sie ist die gefilterte Kartenansicht des Kerns); der Seitentext-Fund
+    // der Bibliothek ist Sache des Kerns. Die Liste bringt nur, was der Kern nicht hat.
+    await t.test('Bibliothek nicht doppelt: ohne Tresor-/Netz-Treffer keine Liste', async () => assert.equal((await gruppen(page)).join(), ''));
     await page.fill('#bibSuche', 'Mietvertrag');
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]').length >= 2);
     await t.test('Liste mit Herkunft: Bibliothek, Private Brain, BookLedgerPro; eigenes Fach nicht gelesen, Netz nicht gefragt', async () => {
-      assert.equal((await gruppen(page)).join(), 'app:1,tresor:private-brain:1,tresor:bookledgerpro:1');
+      assert.equal((await gruppen(page)).join(), 'tresor:private-brain:1,tresor:bookledgerpro:1');
       assert.ok(await page.evaluate(() => !window.__tresor.gelesen.includes('workflow-pdf-pro') && window.__netz === 0));
     });
-    await t.test('Fremdes App-Format sagt, wo es sich öffnet; nur Bibliothekszeilen sind Knöpfe', async () => {
+    await t.test('Fremdes App-Format sagt, wo es sich öffnet, und ist kein Knopf', async () => {
       const r = await page.evaluate(() => ({ pb: document.querySelector('[data-pro-ue-gruppe="tresor:private-brain"] .pro-ue-stelle').textContent,
-        knopf: document.querySelector('[data-pro-ue-gruppe="app"] .pro-ue-name').tagName, fremd: document.querySelector('[data-pro-ue-gruppe="tresor:bookledgerpro"] .pro-ue-name').tagName }));
-      assert.ok(/öffnen in Private Brain Pro/.test(r.pb) && r.knopf === 'BUTTON' && r.fremd === 'SPAN', JSON.stringify(r));
+        fremd: document.querySelector('[data-pro-ue-gruppe="tresor:bookledgerpro"] .pro-ue-name').tagName }));
+      assert.ok(/öffnen in Private Brain Pro/.test(r.pb) && r.fremd === 'SPAN', JSON.stringify(r));
     });
     await page.evaluate(() => { window.__tresor.offen = false; });
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /gesperrt/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
-    await t.test('Tresorordner gesperrt: Bibliothek bleibt, ruhiger Hinweis', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
+    await t.test('Tresorordner gesperrt: ruhiger Hinweis, keine Liste', async () => assert.equal((await gruppen(page)).join(), ''));
     await page.evaluate(() => { window.__tresor.offen = true; });
     // Modul 23 lädt der Kern nach (Kette in sbkim-init.js); den Stub erst danach setzen.
     await page.waitForFunction(() => (window.WFP_KETTE || []).every(src => [...document.scripts].some(s => s.src.includes(src))), null, { timeout: 15000 }).catch(() => {});

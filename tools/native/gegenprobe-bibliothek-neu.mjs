@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJI', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOP', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'alte Kopfknöpfe bleiben sichtbar', teil: 'B', datei: CSS, alt: 'html.wpp-neu header.kopf > .kopf-rechts { display: none !important; }', neu: '' },
   { name: 'OCR-Knopf nicht in der Kachel (nur eine Ersatzkachel)', teil: 'B', datei: JS, alt: "r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste'))", neu: "r.map(a => kachel(a, 'leiste'))" },
@@ -33,6 +33,22 @@ const FAELLE = [
   { name: 'keine „Suchen auch in“ in den Einstellungen', teil: 'G', datei: JS, alt: "const backup = $('stSicherung'); if (!backup ||", neu: "const backup = $('stSicherung'); if (true ||" },
   { name: 'Prüfen-Kachel zeigt die Leiste nicht', teil: 'H', datei: CSS, alt: 'html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle', neu: 'html.wpp-neu #pruefAlle' },
   { name: 'Import-Kästen bleiben in der Daueransicht', teil: 'I', datei: CSS, alt: 'html.wpp-neu #sc-bib .import-leiste { display: none !important; }', neu: '' },
+  { name: 'Handy: Schieber-Balken unter den Chips', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile > .wfsch { display: none !important; }', neu: '' },
+  { name: 'Handy: Pillen abgeschnitten (kein Umbruch)', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile > #ordnerLeiste { flex-wrap: wrap; overflow: visible; row-gap: 0; }', neu: '' },
+  { name: 'Handy: Sortier-Chip mit Text', teil: 'K', datei: JS, alt: "const text = schmal() ? '' : t('sortieren') + ': ' + art;", neu: "const text = t('sortieren') + ': ' + art;" },
+  { name: 'Kartenfuß dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,', neu: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .wpp-nie,' },
+  { name: '„Noch nicht geprüft“ dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }', neu: '' },
+  { name: 'Handy: bildschirmhohe Karten', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }', neu: '' },
+  { name: 'Tablet: große Karten (6 Spalten)', teil: 'L', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; }', neu: 'grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; }' },
+  { name: 'kein „⋯“ an den Karten', teil: 'L', datei: JS, alt: 'kartenAnpassen(); sortBeschriften();', neu: 'sortBeschriften();' },
+  { name: 'Suche doppelt: Bibliothek auch in der Liste', teil: 'M', datei: JS, alt: "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", neu: "if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }" },
+  { name: 'Tresor-Treffer über den Karten', teil: 'M', datei: JS, alt: 'if (ue && g && g.nextElementSibling !== ue) g.after(ue);', neu: '' },
+  { name: 'Toast groß, mehrzeilig', teil: 'N', datei: CSS, alt: 'html.wpp-neu .toast { white-space: nowrap;', neu: 'html.wpp-neu .toast { white-space: normal; padding: 1rem; max-width: 12rem;' },
+  { name: 'Lampen-Pille des Knotens bleibt im Kopf', teil: 'O', ersetze: [
+    [JS, "if (netz) { const z = ziel(zeig.aktiv, 'wppFeldAktiv'); if (netz.parentElement !== z) z.append(netz); }", ''],
+    [CSS, 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke, html.wpp-neu header.kopf > .netzleiste,', 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke,']] },
+  { name: 'Feld ohne Schalter „Mit Beschreibung“', teil: 'P', datei: JS, alt: "kopf.append(titel, sw, zu);", neu: 'kopf.append(titel, zu);' },
+  { name: 'Beschreibung nicht gemerkt', teil: 'P', datei: JS, alt: "try { localStorage.setItem(MIT_BESCHR, cb.checked ? '1' : '0'); }", neu: 'try { void 0; }' },
   // Erster Stand dieser Arbeit (gemessen: 2400 Änderungen in 2 s Ruhe): Werte immer neu gesetzt UND der Beobachter reagiert auf unveränderte Werte.
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
     ["const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };", "const attr = (e, a, v) => { if (e) e.setAttribute(a, String(v)); };"],
@@ -47,7 +63,9 @@ async function kopie(fall) {
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   for (const rel of echt) {
     let s = await readFile(join(WWW, rel), 'utf8');
-    if (fall.datei === rel) for (const [alt, neu] of fall.ersetze || [[fall.alt, fall.neu]]) { const vorher = s; s = s.replace(alt, neu); if (s === vorher) throw new Error('toter Anker: ' + fall.name); }
+    // ersetze: [alt, neu] in fall.datei oder [datei, alt, neu] je Datei
+    const liste = (fall.ersetze || [[fall.alt, fall.neu]]).map(e => e.length === 3 ? e : [fall.datei, ...e]).filter(e => e[0] === rel);
+    for (const [, alt, neu] of liste) { const vorher = s; s = s.replace(alt, neu); if (s === vorher) throw new Error('toter Anker: ' + fall.name); }
     await writeFile(join(ziel, rel), s);
   }
   return ziel;

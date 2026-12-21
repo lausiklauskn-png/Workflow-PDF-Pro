@@ -58,7 +58,11 @@
     druckenWahl: ['Tippe auf das Dokument, das du drucken willst.', 'Tap the document you want to print.', 'Нажмите на документ, который хотите напечатать.', 'اضغط على المستند الذي تريد طباعته.'],
     kiBald: ['„Mit KI“ kommt in einer eigenen Stufe.', '“With AI” comes in a later step.', '«С ИИ» появится на следующем этапе.', '«مع الذكاء الاصطناعي» يأتي في مرحلة لاحقة.'],
     nichtsOffen: ['Alle Dokumente sind geprüft.', 'All documents are checked.', 'Все документы проверены.', 'تم فحص كل المستندات.'],
-    keineDoks: ['Noch keine Dokumente.', 'No documents yet.', 'Документов пока нет.', 'لا توجد مستندات بعد.']
+    keineDoks: ['Noch keine Dokumente.', 'No documents yet.', 'Документов пока нет.', 'لا توجد مستندات بعد.'],
+    beschreibung: ['Mit Beschreibung', 'With description', 'С описанием', 'مع الوصف'],
+    dokMehr: ['Mehr zu „{t}“: bearbeiten, Ordner, Kopie, Teilen, Löschen, Prüfung', 'More for “{t}”: edit, folder, copy, share, delete, check', 'Ещё для «{t}»: правка, папка, копия, отправить, удалить, проверка', 'المزيد لـ «{t}»: تحرير، مجلد، نسخة، مشاركة، حذف، فحص'],
+    dokWeniger: ['Weniger zu „{t}“', 'Less for “{t}”', 'Меньше для «{t}»', 'أقل لـ «{t}»'],
+    nichtGeprueft: ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد']
   };
   const t = (k, o = {}) => String((T[k] || [k])[idx()] ?? T[k][0]).replace(/\{(\w+)\}/g, (_, n) => o[n] ?? '');
   /* Zeichen (Strichgrafiken aus Klaus' Entwurf, 24er Raster). */
@@ -133,6 +137,38 @@
     install: [['Installieren', 'Install', 'Установить', 'تثبيت'], ['Als App auf dieses Gerät legen', 'Install as an app on this device', 'Установить как приложение', 'تثبيت كتطبيق على هذا الجهاز']],
     einst: [['Einstellungen', 'Settings', 'Настройки', 'الإعدادات'], ['Einstellungen öffnen', 'Open settings', 'Открыть настройки', 'فتح الإعدادات']]
   };
+  /* Kurze Beschreibung je Funktion (Klaus 21.12.2026: „wo möglich eine kurze Beschreibung“), höchstens 30 Zeichen.
+     Steht als title/aria-description an jeder Kachel und im Feld in der Form „Mit Beschreibung“ als zweite Zeile. */
+  const BESCHR = {
+    pdf: ['Datei aus dem Ordner einlesen', 'Import a file from a folder', 'Загрузить файл из папки', 'استيراد ملف من مجلد'],
+    scan: ['Blatt fotografieren → PDF', 'Photograph a page → PDF', 'Сфотографировать лист → PDF', 'تصوير ورقة ← PDF'],
+    foto: ['Kamera direkt öffnen', 'Open the camera directly', 'Сразу открыть камеру', 'فتح الكاميرا مباشرة'],
+    stapel: ['Scan-Stapel trennen, ablegen', 'Split and file scan stacks', 'Разделить и разложить скан', 'فصل رزم المسح وحفظها'],
+    ocr: ['Text in Scans erkennen', 'Recognise text in scans', 'Распознать текст в сканах', 'التعرف على النص في المسح'],
+    ordner: ['Alle Dateien eines Ordners', 'All files of a folder', 'Все файлы папки', 'كل ملفات مجلد'],
+    ueimport: ['Neue Datei übersetzen', 'Translate a new file', 'Перевести новый файл', 'ترجمة ملف جديد'],
+    ueb: ['Dokumente übersetzen', 'Translate documents', 'Перевести документы', 'ترجمة المستندات'],
+    netz: ['Mycel – andere Arbeitsplätze', 'Mycel – other workplaces', 'Мицелий – другие места', 'ميسيل – أماكن عمل أخرى'],
+    pruefen: ['Dokumente prüfen, einordnen', 'Check and sort documents', 'Проверить, упорядочить', 'فحص المستندات وترتيبها'],
+    siegel: ['Siegel – Echtheit des Knotens', 'Seal – this node’s identity', 'Печать – подлинность узла', 'الختم – هوية العقدة'],
+    aktiv: ['Lampen: lebt, Verkehr, fremd', 'Lamps: alive, traffic, foreign', 'Лампы: жив, трафик, чужое', 'المصابيح: حي، حركة، غريب'],
+    ki: ['Kommt in einer eigenen Stufe', 'Comes in a later step', 'Появится позже', 'يأتي لاحقًا'],
+    bilder: ['Bilder – Fotos beschreiben', 'Images – describe photos', 'Описать фотографии', 'وصف الصور'],
+    felder: ['Formularfelder erkennen', 'Detect form fields', 'Распознать поля формы', 'التعرف على حقول النموذج'],
+    drucken: ['Dokument wählen, drucken', 'Choose a document, print', 'Выбрать документ, печать', 'اختيار مستند وطباعته'],
+    tresor: ['Tresor und Ablage', 'Vault and storage', 'Сейф и хранилище', 'الخزنة والتخزين'],
+    sichern: ['Sichern und zurückholen', 'Back up and restore', 'Сохранить и восстановить', 'نسخ واستعادة'],
+    sprache: ['Sprache der App', 'App language', 'Язык приложения', 'لغة التطبيق'],
+    schrift: ['Schrift größer oder kleiner', 'Larger or smaller text', 'Крупнее или мельче', 'خط أكبر أو أصغر'],
+    hilfe: ['So geht es', 'How it works', 'Как это работает', 'طريقة الاستخدام'],
+    video: ['Erklärvideo ansehen', 'Watch the explainer video', 'Посмотреть видео', 'مشاهدة فيديو الشرح'],
+    neu: ['Neueste Fassung laden', 'Load the newest version', 'Загрузить новую версию', 'تحميل أحدث إصدار'],
+    install: ['Als App installieren', 'Install as an app', 'Установить как приложение', 'التثبيت كتطبيق'],
+    einst: ['Alle Einstellungen', 'All settings', 'Все настройки', 'كل الإعدادات']
+  };
+  const beschr = a => (BESCHR[a] || [''])[idx()] || BESCHR[a]?.[0] || '';
+  const MIT_BESCHR = 'wpp_feld_beschreibung_v1';
+  const mitBeschr = () => { try { return localStorage.getItem(MIT_BESCHR) === '1'; } catch { return false; } };
   const WERK = ['pdf', 'scan', 'foto', 'stapel', 'ocr'];
   const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'einst'];
   const ALLE = [...WERK, ...MEHR];
@@ -160,7 +196,7 @@
       da: () => !!(window.SbkimRendezvousUI?.show || document.querySelector('[data-sbkim-mycel-platz] button')), punkt: () => lampe('lamp-traffic') === 'on' ? 'gruen' : '' },
     pruefen: { tun: () => { if (!zeig.pruefen && !offenZahl() && !sichtbar($('pruefAlle'))) { toast(t('nichtsOffen')); return; } zeigSetzen('pruefen', !zeig.pruefen); }, bereich: 'pruefen',
       punkt: () => offenZahl() ? 'orange' : '', zahl: () => offenZahl() },
-    siegel: { tun: () => klick(document.querySelector('#siegel-platz button, #siegel-platz [role=button], #siegel-platz img, #siegel-platz > *')), da: () => !!$('siegel-platz')?.firstElementChild },
+    siegel: { tun: () => klick(document.querySelector('#siegel-platz button, #siegel-platz [role=button], #siegel-platz img, #siegel-platz > *')), da: () => !!$('siegel-platz')?.firstElementChild, punkt: () => lampe('lamp-alive') === 'on' ? 'gruen' : '' },
     aktiv: { tun: () => zeigSetzen('aktiv', !zeig.aktiv), bereich: 'aktiv', bleibt: true, lampen: true },
     ki: { tun: () => toast(t('kiBald')), aus: true },
     bilder: { tun: () => zeigSetzen('bilder', !zeig.bilder), bereich: 'bilder', da: () => !!$('bildZeilen') },
@@ -197,7 +233,7 @@
   function kachel(a, ort) {
     const k = KNOPF[a], b = el('button', 'wpp-k' + (k.farbe ? ' wpp-k-' + k.farbe : '') + (k.aus ? ' wpp-k-aus' : ''));
     b.type = 'button'; b.dataset.wppK = a; b.dataset.zieh = a; b.dataset.keinUe = '';
-    b.setAttribute('aria-label', name(a)); b.title = name(a);
+    b.setAttribute('aria-label', name(a)); b.title = name(a) + ' – ' + beschr(a); b.setAttribute('aria-description', beschr(a));
     if (k.aus) b.setAttribute('aria-disabled', 'true');
     if (k.bereich) b.setAttribute('aria-pressed', String(!!zeig[k.bereich]));
     if (ort === 'feld' && reihe().includes(a)) b.dataset.inLeiste = '1';
@@ -205,6 +241,7 @@
     b.append(zeichen(P[a]));
     if (k.lampen) { const l = el('span', 'wpp-k-lampen'); l.setAttribute('aria-hidden', 'true'); for (const id of ['lamp-alive', 'lamp-traffic', 'lamp-fremd']) { const i = el('i'); i.dataset.lampe = lampe(id); l.append(i); } b.append(l); }
     b.append(el('span', 'wpp-k-wort', a === 'sprache' ? t('spracheW', { l: spracheKurz() }).trim() : wort(a)));
+    if (ort === 'feld') b.append(el('span', 'wpp-k-beschr', beschr(a)));
     if (a === 'ocr') { const l = el('span', 'wpp-k-lampe'); l.setAttribute('aria-hidden', 'true'); b.append(l); }
     if (k.punkt) { const p = k.punkt(); if (p) { const s = el('span', 'wpp-k-punkt', k.zahl ? String(Math.min(99, k.zahl())) : ''); s.dataset.farbe = p; s.setAttribute('aria-hidden', 'true'); b.append(s); } }
     b.addEventListener('click', ev => { if (k.aus) { ev.preventDefault(); toast(t('kiBald')); return; } tun(a); });
@@ -302,7 +339,12 @@
     feld.setAttribute('aria-label', t('mehrAuf'));
     const kopf = el('div', 'wpp-feld-kopf'), titel = el('span', 'wpp-feld-titel', t('feldTitel'));
     const zu = el('button', 'wpp-feld-zu', '×'); zu.type = 'button'; zu.setAttribute('aria-label', t('schliessen')); zu.title = t('schliessen'); zu.addEventListener('click', () => { feldZu(); mehr.focus(); });
-    kopf.append(titel, zu);
+    // „Mit Beschreibung“ (Klaus 21.12.2026): Kacheln werden Zeilen (Zeichen, Wort, kurze Zeile); gemerkt je Gerät.
+    const sw = el('label', 'wpp-feld-schalter'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'wppFeldBeschreibung'; cb.checked = mitBeschr();
+    cb.addEventListener('change', () => { try { localStorage.setItem(MIT_BESCHR, cb.checked ? '1' : '0'); } catch { /* gilt nur jetzt */ } zeichneFeld(); document.getElementById('wppFeldBeschreibung')?.focus(); });
+    sw.append(cb, el('span', null, t('beschreibung')));
+    kopf.append(titel, sw, zu);
+    feld.classList.toggle('wpp-mit-beschreibung', mitBeschr());
     const r = reihe(), uberListe = r.filter(a => ueber.has(a) && da(a)), rest = ALLE.filter(a => !r.includes(a) && da(a));
     const teile = [kopf];
     if (uberListe.length) { const g = el('div', 'wpp-feld-raster wpp-feld-ueber'); g.dataset.ziehGruppe = 'feld'; g.title = t('ueber'); g.append(...uberListe.map(a => kachel(a, 'feld'))); teile.push(g); }
@@ -443,8 +485,9 @@
     if (!sortChip) return;
     const b = sortBox(), sel = b?.querySelector('[data-sort]');
     const art = sel ? (sel.selectedOptions[0]?.textContent || '').trim() : '';
-    const text = (schmal() ? '' : t('sortieren') + ': ') + art;
-    neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), el('span', 'wpp-sort-t', text), el('span', 'wpp-sort-pfeilchen', '▾')));
+    // Am Handy nur das Zeichen „⇅“ (der Name nennt die Sortierung, der Text steht im aufgeklappten Kasten).
+    const text = schmal() ? '' : t('sortieren') + ': ' + art;
+    neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), ...(text ? [el('span', 'wpp-sort-t', text)] : []), el('span', 'wpp-sort-pfeilchen', '▾')));
     attr(sortChip, 'aria-label', t('sortieren') + ': ' + art); attr(sortChip, 'aria-expanded', !!b?.open);
     neuWenn(sortPfeil, String(sortAb()), () => sortPfeil.replaceChildren(zeichen(sortAb() ? P.auf : P.ab, 2)));
     attr(sortPfeil, 'aria-label', t('richtung')); attr(sortPfeil, 'title', t('richtung'));
@@ -470,6 +513,23 @@
     for (const k of karten.reverse()) { g.insertBefore(k, anker); if (soll) k.dataset.wppGedreht = '1'; else delete k.dataset.wppGedreht; }
   }
 
+  /* ---------- Karten: Kartenfuß (Bearbeiten, Ordner, Kopie, Teilen, Löschen) und „Noch nicht geprüft“ erst auf „⋯“ ---------- */
+  function kartenAnpassen() {
+    const g = $('dokGitter'); if (!g) return;
+    for (const k of g.querySelectorAll(':scope > .dok')) {
+      if (k.querySelector(':scope > .wpp-dok-mehr')) continue;
+      const n = (k.querySelector('.dok-name')?.textContent || '').trim();
+      const b = el('button', 'wpp-dok-mehr'); b.type = 'button'; b.dataset.keinUe = ''; b.setAttribute('aria-expanded', 'false');
+      b.append(el('span', null, '⋯')); b.setAttribute('aria-label', t('dokMehr', { t: n })); b.title = b.getAttribute('aria-label');
+      if (k.querySelector('.dok-pruefung.offen')) { const p = el('i', 'wpp-dok-offen'); p.setAttribute('aria-hidden', 'true'); b.append(p); b.setAttribute('aria-label', b.getAttribute('aria-label') + ' – ' + t('nichtGeprueft')); }
+      b.addEventListener('click', ev => { ev.stopPropagation(); const auf = !k.classList.contains('wpp-auf'); k.classList.toggle('wpp-auf', auf); b.setAttribute('aria-expanded', String(auf)); b.setAttribute('aria-label', auf ? t('dokWeniger', { t: n }) : t('dokMehr', { t: n })); });
+      k.append(b);
+      // Die ganze Karte (Name, Angaben) öffnet das Dokument – nicht nur das kleine Bild (Handy-Zeilen).
+      const info = k.querySelector('.dok-info');
+      if (info && !info.dataset.wppAuf) { info.dataset.wppAuf = '1'; info.addEventListener('click', ev => { if (ev.target.closest('button, a, input, select, .dok-akt, [data-fundzeilen]')) return; k.querySelector('.dok-bild[data-auf]')?.click(); }); }
+    }
+  }
+
   /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
   let chip = null, angebot = null, spaeter = false, gesucht = false, uhr = null;
   const quelleAn = q => !!document.querySelector(`#wppUeberall [data-pro-ue-quelle="${q}"]`)?.checked;
@@ -487,9 +547,11 @@
       form.addEventListener('submit', () => { if (feldS.value.trim()) { gesucht = true; angebotZeigen(); void tresorPruefen(); } sortBeschriften(); });
       feldS.addEventListener('search', () => { if (!feldS.value.trim()) { spaeter = false; gesucht = false; angebotZeigen(); } });
     }
-    // „Überall suchen“: die eigene Bibliothek immer (ohne Haken), Tresor/Netz kommen aus den Einstellungen.
+    // „Überall suchen“: die eigene Bibliothek zeigt der Kern als gefilterte Karten (immer, ohne Haken); die Liste darunter bringt nur
+    // Tresor/Netz (aus den Einstellungen), als kleine Gruppe unter den Karten – kein Treffer erscheint doppelt.
     const app = document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]');
-    if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }
+    if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }
+    const ue = $('wppUeberall'), g = $('dokGitter'); if (ue && g && g.nextElementSibling !== ue) g.after(ue);
     // „Suche nach Bedeutung“ des Kerns gleich unter die Suche (nicht mehr in der Zeile der Bildbeschreibung)
     const bed = $('bedeutungLeiste'); if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);
     chipZeigen();
@@ -572,7 +634,7 @@
       else if (stand() !== leiste.dataset.stand) { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
       ocrAnpassen();
     }
-    arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); sortBeschriften(); sortLage();
+    arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); kartenAnpassen(); sortBeschriften(); sortLage();
     if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
     bereicheAbgleichen();
   }

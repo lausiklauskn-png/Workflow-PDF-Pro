@@ -12,7 +12,8 @@ const J = 'native/native-ueberall.js', C = 'native/native.css', B = 'native/nati
 const faelle = [
   ['Kontrolle (ohne Fehler)', J, "'use strict';", "'use strict';"],
   ['Kasten wieder groß', J, "    k.element.classList.add('wpp-ue-schlank');\n", ''],
-  ['Zeile nicht direkt unter dem Suchfeld', J, '    form.after(k.element);', "    (document.getElementById('bildZeilen') || form).after(k.element);"],
+  ['Tresor-Treffer nicht unter den Karten', B, "if (ue && g && g.nextElementSibling !== ue) g.after(ue);", ''],
+  ['eigene Bibliothek doppelt (Liste + Karten)', B, "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", ''],
   ['Enter sucht nicht über die Haken', J, '      if (weitere && (document.getElementById(\'bibSuche\')?.value || \'\').trim()) void k.suchen();', '      if (false) void k.suchen();'],
   ['Bedeutung bleibt in der Bildzeile', B, "if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);", ''],
   ['Pillen wieder dick', C, 'padding:2px 14px;line-height:1.4;min-height:44px', 'padding:7px 14px;line-height:1.4;min-height:44px'],
