@@ -407,11 +407,11 @@ if (phase === 'erst') {
     const before = await docs();
     // Hinweis „1 Datei eingelesen · Rückgängig“ und Fehlerzeile mitschreiben (der Hinweis verschwindet nach ein paar Sekunden)
     await page.evaluate(() => {
-      const p = window.__wfpOeffnenMit = { hinweise: [], fehler: [] };
+      const p = window.__wfpOeffnenMit = { hinweise: [], fehler: [], start: performance.now() };
       new MutationObserver(() => {
         const t = document.getElementById('toast');
         // nur SICHTBARE Hinweise: der des Kerns („1 Dokument eingelesen“) ist während des Eingangs ausgeblendet (native-incoming.js)
-        if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible') { const z = { text: t.textContent.trim(), knopf: t.querySelector('button')?.textContent.trim() || '' }; if (!p.hinweise.some(h => h.text === z.text)) p.hinweise.push(z); }
+        if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible') { const z = { text: t.textContent.trim(), knopf: t.querySelector('button')?.textContent.trim() || '', ms: Math.round(performance.now() - p.start), html: document.documentElement.className }; if (!p.hinweise.some(h => h.text === z.text)) p.hinweise.push(z); }
         const f = document.querySelector('#nativeIncoming[role="alert"]');
         if (f && !p.fehler.includes(f.textContent.trim())) p.fehler.push(f.textContent.trim());
       }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -423,13 +423,13 @@ if (phase === 'erst') {
     const offen = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.textContent.slice(0, 80)));
     await page.waitForFunction(() => !document.getElementById('nativeIncoming'), null, { timeout: 30000 });
     await page.waitForFunction(() => window.__wfpOeffnenMit.hinweise.some(h => /Rückgängig|Undo/.test(h.knopf)), null, { timeout: 15000 }).catch(() => {});
-    const mit = await page.evaluate(() => window.__wfpOeffnenMit);
+    const mit = await page.evaluate(() => ({ ...window.__wfpOeffnenMit, abgefangen: window.WFPNativeIncoming?.abgefangen?.() || null }));
     const hinweis = mit.hinweise.find(h => /Rückgängig|Undo/.test(h.knopf));
     expect(hinweis && /eingelesen|imported/.test(hinweis.text), 'Kein Hinweis „… eingelesen · Rückgängig“: ' + JSON.stringify(mit.hinweise));
     const kern = mit.hinweise.filter(h => /Dokumente? eingelesen|documents? imported/.test(h.text));
-    expect(!kern.length, 'Hinweis des Kerns war zu sehen (nur EIN Hinweis erlaubt): ' + JSON.stringify(mit.hinweise));
+    expect(!kern.length, 'Hinweis des Kerns war zu sehen (nur EIN Hinweis erlaubt): ' + JSON.stringify({ hinweise: mit.hinweise, abgefangen: mit.abgefangen }));
     expect(!mit.fehler.length, 'Fehlerhinweis beim Einlesen: ' + JSON.stringify(mit.fehler));
-    return { vorher: before, nachher, automatisch: true, offeneDialoge: offen, hinweis, fehler: mit.fehler };
+    return { vorher: before, nachher, automatisch: true, offeneDialoge: offen, hinweis, fehler: mit.fehler, abgefangen: mit.abgefangen };
   });
   await step('chromeAbbruch', async () => {
     const begin = await page.evaluate(() => Capacitor.Plugins.WorkflowChrome.begin({ von: 'de', nach: 'en', language: 'de' }));

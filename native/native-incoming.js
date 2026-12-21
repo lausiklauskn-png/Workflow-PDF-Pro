@@ -42,6 +42,15 @@
   // ohne Übergang – der Kern blendet #toast mit „transition: .25s“ (alle Eigenschaften) ein, sonst bliebe er bis zu 0,25 s sichtbar.
   const LIEST = 'wpp-eingang-liest';
   const stil = document.createElement('style'); stil.textContent = 'html.' + LIEST + ' #toast{visibility:hidden!important;transition:none!important}'; document.head.append(stil);
+  // Zusätzlich abfangen (Windows-Abnahme sah den Hinweis des Kerns trotz der Regel): ein Hinweis, der während des Einlesens erscheint,
+  // wird sofort wieder genommen – im Beobachter, also bevor er gezeichnet wird. Warnungen des Kerns („⚠️ …“) gehen durch.
+  const abgefangen = [];
+  const toastEl = document.getElementById('toast');
+  if (toastEl) new MutationObserver(() => {
+    if (!document.documentElement.classList.contains(LIEST) || !toastEl.classList.contains('an')) return;
+    const text = toastEl.textContent.trim(); if (!text || text.startsWith('⚠')) return;
+    abgefangen.push(text); toastEl.classList.remove('an'); toastEl.replaceChildren();
+  }).observe(toastEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   const bereit = () => !!document.getElementById('inDatei')?.onchange && !(window.WFPNativeVault?.gate?.blocked);
   function zeile(text, mitWiederholen, rolle = 'status') {
     if (!panel) { panel = document.createElement('div'); panel.id = 'nativeIncoming'; panel.dataset.keinUe = ''; panel.className = 'wpp-eingang-zeile'; document.body.append(panel); }
@@ -96,6 +105,7 @@
       const neu = (results || []).filter(r => r && !r.repeated).map(r => r.id);
       const n = files.length, text = n === 1 ? t('importedOne') : t('imported').replace('{n}', n);
       const toast = window.__wfpdf?.dlg?.toast;
+      document.documentElement.classList.remove(LIEST);   // der Hinweis des Kerns ist schon abgefangen; jetzt unserer
       if (toast) toast(text, neu.length ? { text: t('undo'), tun: () => void rueckgaengig(neu) } : undefined);
       return true;
     } catch {
@@ -104,7 +114,7 @@
       zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), true, 'alert'); panel.dataset.batch = batch.id; panel.title = t(dispatched ? 'uncertain' : 'failed');
       return false;
     } finally {
-      document.documentElement.classList.remove(LIEST);   // erst nach unserem Hinweis (oder der Fehlerzeile)
+      document.documentElement.classList.remove(LIEST);   // auch nach einem Fehler
     }
   }
   function show(vonHand) {
@@ -153,5 +163,5 @@
   // Erst bereit, wenn die Bibliothek steht (und ein Tresor entsperrt ist): dann einmal nachsehen.
   let nachgesehen = false;
   new MutationObserver(() => { if (!nachgesehen && bereit()) { nachgesehen = true; show(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-wfp-vault-locked'] });
-  window.WFPNativeIncoming = Object.freeze({ show,history });
+  window.WFPNativeIncoming = Object.freeze({ show,history,abgefangen:()=>abgefangen.slice() });
 })();
