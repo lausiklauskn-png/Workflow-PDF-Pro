@@ -35,8 +35,8 @@ const FAELLE = [
   { name: 'Prüfen-Kachel zeigt die Leiste nicht', teil: 'H', datei: CSS, alt: 'html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle', neu: 'html.wpp-neu #pruefAlle' },
   { name: 'Import-Kästen bleiben in der Daueransicht', teil: 'BI', datei: CSS, alt: 'html.wpp-neu #sc-bib .import-leiste { display: none !important; }', neu: '' },
   // Ordnerzeile (Klaus 21.12.2026: auch 50+ Ordner nur EINE Zeile)
-  { name: 'alter Stand: alle Ordner-Pillen in der Zeile', teil: 'K', datei: JS, alt: 'blatt.append(blattSuche, ol); document.body.append(blatt);', neu: 'blatt.append(blattSuche); document.body.append(blatt); z.append(ol);' },
-  { name: 'Zeile bricht um', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: nowrap; align-items: center; }', neu: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: wrap; } .wpp-ow-zuletzt-ort { flex: none !important; overflow: visible !important; }' },
+  { name: 'alter Stand: alle Ordner-Pillen in der Zeile', teil: 'K', datei: JS, alt: 'blatt.append(blattSuche, ol, blattMehr, blattMenue); document.body.append(blatt);', neu: 'blatt.append(blattSuche, blattMehr, blattMenue); document.body.append(blatt); z.append(ol);' },
+  { name: 'Zeile bricht um', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: nowrap; align-items: center; margin-bottom: .375rem; }', neu: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: wrap; margin-bottom: .375rem; } .wpp-ow-zuletzt-ort { flex: none !important; overflow: visible !important; }' },
   { name: 'zuletzt-Chips werden nicht gekürzt (abgeschnitten)', teil: 'K', datei: JS, alt: 'for (const b of [...zuletztOrt.children].reverse()) { if (zuletztOrt.scrollWidth <= zuletztOrt.clientWidth + 1) break; b.hidden = true; }', neu: '' },
   { name: 'Handy: zuletzt-Chips in der Zeile', teil: 'K', datei: JS, alt: 'const ids = schmal() ? [] :', neu: 'const ids = false ? [] :' },
   { name: 'Blatt klappt beim Ziehen nicht auf', teil: 'K', datei: JS, alt: 'if (zieht && !blattAuf) blattSetzen(true);', neu: 'if (false) blattSetzen(true);' },
