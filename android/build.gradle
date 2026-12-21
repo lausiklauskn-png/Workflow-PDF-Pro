@@ -18,6 +18,17 @@ buildscript {
 
 apply from: "variables.gradle"
 
+// Auch die Buildscripte der Untermodule (z. B. :capacitor-android aus node_modules, nicht änderbar) holen zuerst vom Spiegel:
+// dort stehen nur google(), mavenCentral(), plugins.gradle.org – auf 20d4466 scheiterte :capacitor-android an HTTP 429.
+// Vor dem Auswerten der Untermodule eingetragen, steht der Spiegel in deren Liste vorn.
+subprojects {
+    buildscript {
+        repositories {
+            maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+        }
+    }
+}
+
 allprojects {
     repositories {
         google()
