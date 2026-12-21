@@ -219,3 +219,23 @@
 .wpp-raster .wpp-seite-karte small { font-size: .75rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wpp-raster-gitter [data-zf-einfuegen="vor"] { box-shadow: inset 4px 0 0 #E0231B !important; }
 .wpp-raster-gitter [data-zf-einfuegen="nach"] { box-shadow: inset -4px 0 0 #E0231B !important; }
+
+/* Filter je Farbe (Gruppe Markieren) */
+.wpp-filter { position: fixed; z-index: 32; width: min(19rem, calc(100vw - 16px)); background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.2); padding: 6px; display: flex; flex-direction: column; gap: 2px; font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
+.wpp-filter-kopf { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px; font-size: .8125rem; }
+.wpp-filter-zeile { display: flex; align-items: center; gap: 4px; height: 2.25rem; }
+.wpp-filter-zeile label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: .8125rem; min-width: 0; cursor: pointer; }
+.wpp-filter-zeile small { color: #555b66; }
+.wpp-filter-zeile .wpp-k28:disabled { opacity: .35; }
+.wpp-f-muster { width: 1rem; height: 1rem; border-radius: 3px; border: 1px solid #dfe2e8; flex: none; display: inline-block; }
+.wpp-f-unter { border: 0; border-bottom: 2px solid #1d4ed8; border-radius: 0; height: .75rem; }
+.wpp-f-notiz { background: #ffe066; border-color: #555b66; }
+.wpp-filter-alle { align-self: flex-start; margin-top: 4px; color: #9a1b1b; }
+@media print { .wpp-filter { display: none !important; } }
+/* Handy: „Seite x von N“ als kurze Pille beim Blättern (Klaus über HS-WPP); Tipp darauf = Seite eingeben. */
+.wpp-dok-pille { position: fixed; left: 50%; top: 4rem; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; height: 2rem; padding: 0 .75rem; border-radius: 999px; background: rgba(22, 24, 29, .86); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); opacity: 0; pointer-events: none; transition: opacity .18s ease; }
+.wpp-dok-pille.an { opacity: 1; pointer-events: auto; }
+.wpp-dok-pille .wpp-dok-seite { color: #fff; font-size: .75rem; gap: .3125rem; }
+.wpp-dok-pille .wpp-dok-seite input { width: 2rem; height: 1.5rem; border-color: transparent; background: rgba(255, 255, 255, .16); color: #fff; }
+.wpp-dok-pille .wpp-dok-wort { display: inline; }
+#sc-ed:not(.on) ~ .wpp-dok-pille, #sc-ed:not(.on) .wpp-dok-pille { display: none; }

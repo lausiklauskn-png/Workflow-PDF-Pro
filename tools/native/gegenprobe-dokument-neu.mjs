@@ -42,7 +42,13 @@ const FAELLE = [
   ['Leiste liegt am Handy über dem Container', 'L', { leisteUeberContainer: true }],
   ['Höhe der Leiste wird nicht gemerkt', 'L', { hoeheNichtMerken: true }],
   ['Aufklappen vergisst die Stufe', 'L', { aufklappenSchmal: true }],
-  ['Gruppe „Markieren“ schaltet das Markieren nicht ein', 'D', { markierenAus: true }]
+  ['Gruppe „Markieren“ schaltet das Markieren nicht ein', 'D', { markierenAus: true }],
+  ['Markierung lässt sich nicht ändern (Farbe/Notiz)', 'M', { __markAendernTot: true }],
+  ['Text kopieren kopiert nichts', 'M', { __markKopierenTot: true }],
+  ['Filter blendet auf der Seite nichts aus', 'M', { __markFilterAus: true }],
+  ['Notiz liegt über dem Text statt am Rand', 'M', { __markNotizMitte: true }],
+  ['Handy: Seitenfeld bleibt fest im Kopf statt Pille', 'G', { seiteImmer: true }],
+  ['Handy: Seiten-Pille verschwindet nicht', 'G', { pilleBleibt: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

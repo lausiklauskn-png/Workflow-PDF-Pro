@@ -104,14 +104,32 @@
   function anordnen() {
     if (!kopf) return;
     var k = klasse(); if (angeordnet === k) return; angeordnet = k;
-    var feld = kopf.querySelector('[data-dok-seitenfeld]'), zoom = kopf.querySelector('.wpp-dok-zoom'), unter = kopf.querySelector('[data-dok-unter]');
-    if (k === 'schmal') { unter.textContent = ''; unter.appendChild(feld); var p = document.createElement('span'); p.className = 'wpp-dok-pz'; p.dataset.dokPz = ''; unter.appendChild(p); }
-    else { var pz = unter.querySelector('[data-dok-pz]'); if (pz) pz.remove(); zoom.after(feld); }
+    var feld = document.querySelector('[data-dok-seitenfeld]'), zoom = kopf.querySelector('.wpp-dok-zoom'), unter = kopf.querySelector('[data-dok-unter]');
+    /* Handy (Klaus über HS-WPP): „Seite x/N“ nur als kurze Pille beim Blättern (~1,2 s), Tipp darauf springt; unter dem Namen nur „N Seiten · 100 %“. */
+    if (k === 'schmal' && !alt('seiteImmer')) { unter.textContent = ''; var p = document.createElement('span'); p.className = 'wpp-dok-pz'; p.dataset.dokPz = ''; unter.appendChild(p); pille().appendChild(feld); }
+    else if (k === 'schmal') { unter.textContent = ''; unter.appendChild(feld); var p2 = document.createElement('span'); p2.className = 'wpp-dok-pz'; p2.dataset.dokPz = ''; unter.appendChild(p2); }
+    else { var pz = unter.querySelector('[data-dok-pz]'); if (pz) pz.remove(); zoom.after(feld); var pl = $('wppDokPille'); if (pl) pl.remove(); }
     titelZeigen();
+  }
+  var pilleUhr = 0;
+  function pille() {
+    var pl = $('wppDokPille'); if (pl) return pl;
+    pl = document.createElement('div'); pl.id = 'wppDokPille'; pl.className = 'wpp-dok-pille'; pl.dataset.keinUe = '';
+    var ed = $('sc-ed'); (ed || document.body).appendChild(pl);
+    pl.addEventListener('focusin', function () { clearTimeout(pilleUhr); pl.classList.add('an'); });
+    pl.addEventListener('focusout', function () { pilleZeigen(); });
+    pl.addEventListener('click', function (e) { var f = pl.querySelector('[data-dok-seite]'); if (f && e.target !== f) { f.focus(); f.select(); } });
+    return pl;
+  }
+  function pilleZeigen() {
+    var pl = $('wppDokPille'); if (!pl || klasse() !== 'schmal') return;
+    var fl = $('edFlaeche'); if (fl) pl.style.top = Math.round(fl.getBoundingClientRect().top + 8) + 'px';
+    pl.classList.add('an'); clearTimeout(pilleUhr);
+    pilleUhr = setTimeout(function () { if (!pl.contains(document.activeElement)) pl.classList.remove('an'); }, alt('pilleBleibt') ? 1e9 : 1200);
   }
   function titelZeigen() {
     var s = S(), d = s && s.doc; if (!kopf || !d) return;
-    var n = d.pages.length; kopf.querySelector('[data-dok-n]').textContent = n;
+    var n = d.pages.length; document.querySelector('[data-dok-n]').textContent = n;
     if (klasse() === 'breit') {
       var ordner = (s.ordner || []).find(function (o) { return o.id === d.folderId; });
       var datum = new Date(d.createdAt || d.updatedAt || Date.now()); var t = isNaN(datum) ? '' : datum.toLocaleDateString('de-DE');
@@ -149,7 +167,8 @@
   function aktZoom() { var s = S(); return s ? s.zoom || 1 : 1; }
   function zoomZeigen() {
     if (!kopf) return; var t = Math.round(aktZoom() * 100) + ' %';
-    kopf.querySelector('[data-dok-prozent]').textContent = t; var pz = kopf.querySelector('[data-dok-pz]'); if (pz) pz.textContent = ' · ' + t;
+    kopf.querySelector('[data-dok-prozent]').textContent = t; var pz = kopf.querySelector('[data-dok-pz]');
+    if (pz) { var s = S(), n = s && s.doc ? s.doc.pages.length : 0; pz.textContent = $('wppDokPille') ? n + (n === 1 ? ' Seite' : ' Seiten') + ' · ' + t : ' · ' + t; }
   }
   /* „Breite“: die Seite füllt die freie Fläche (der Kern begrenzt die Grundbreite auf 920 px). */
   function breiteZoom() { var fl = $('edFlaeche'); var w = Math.max(100, fl.clientWidth - 24); return clamp(w / Math.min(w, 920), ZMIN, ZMAX); }
@@ -213,10 +232,11 @@
       var oben = fl.getBoundingClientRect().top + fl.clientHeight * 0.3, i = 0;
       document.querySelectorAll('#seiten > .seite').forEach(function (el) { if (el.getBoundingClientRect().top <= oben) i = +el.dataset.i; });
       if (i !== jetzt) { jetzt = i; seiteZeigen(); }
+      pilleZeigen();
     });
   }
   function seiteZeigen() {
-    if (!kopf) return; var f = kopf.querySelector('[data-dok-seite]'); if (document.activeElement !== f) f.value = String(jetzt + 1);
+    if (!kopf) return; var f = document.querySelector('[data-dok-seite]'); if (document.activeElement !== f) f.value = String(jetzt + 1);
     if (minis) minis.querySelectorAll('[data-dok-mini]').forEach(function (b) { var an = +b.dataset.dokMini === jetzt; b.classList.toggle('jetzt', an); if (an) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   function zuSeite(i) {
@@ -302,7 +322,7 @@
      Tipp auf eine Gruppe mit Unterwerkzeugen öffnet direkt daneben eine kleine Unterleiste (28-px-Knöpfe, am Handy nur Symbole). */
   var GRUPPEN = [
     { id: 'ocr', d: P.ocr, c: '#15803d' },
-    { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'text'] },
+    { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'kopieren', 'notiz', 'filter', 'text'] },
     { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['ausfuellen', 'unterschrift', 'erkennen', 'text'] },
     { id: 'seiten', d: P.seiten, c: '#555b66' },
     { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
@@ -324,6 +344,9 @@
     weiterleiten: [['Weiterleiten', 'an Pro-Apps weitergeben'], ['Forward', 'Pass on to Pro apps'], ['Переслать', 'Передать в Pro-приложения'], ['إعادة توجيه', 'تمرير إلى تطبيقات Pro']],
     drucken: [['Drucken', 'ansehen und drucken'], ['Print', 'View and print'], ['Печать', 'Просмотр и печать'], ['طباعة', 'عرض وطباعة']],
     pdf: [['PDF speichern', 'als PDF speichern'], ['Save PDF', 'Save as PDF'], ['Сохранить PDF', 'Сохранить как PDF'], ['حفظ PDF', 'حفظ بصيغة PDF']],
+    kopieren: [['Text kopieren', 'Text in die Zwischenablage'], ['Copy text', 'Copy text to clipboard'], ['Копировать', 'Текст в буфер обмена'], ['نسخ النص', 'نسخ إلى الحافظة']],
+    notiz: [['Notiz', 'Notiz am Rand'], ['Note', 'Note in the margin'], ['Заметка', 'Заметка на полях'], ['ملاحظة', 'ملاحظة في الهامش']],
+    filter: [['Filter', 'Farben zeigen, springen, löschen'], ['Filter', 'Show colours, jump, delete'], ['Фильтр', 'Цвета: показ, переход, удал.'], ['تصفية', 'إظهار الألوان والانتقال والحذف']],
     unterstreichen: [['Unterstreichen', ''], ['Underline', ''], ['Подчеркнуть', ''], ['تسطير', '']],
     ausgabe: [['Ausgabe', 'teilen, drucken, speichern'], ['Output', 'Share, print, save'], ['Вывод', 'Поделиться, печать, сохр.'], ['إخراج', 'مشاركة وطباعة وحفظ']],
     ki: [['KI ✦', 'Copilot (kommt bald)'], ['AI ✦', 'Copilot (coming soon)'], ['ИИ ✦', 'Копилот (скоро)'], ['ذكاء ✦', 'المساعد (قريبًا)']],
@@ -477,12 +500,15 @@
   function bearbeiten() { var s = S(); if (s && s.modus !== 'bearbeiten') klick('mBearbeiten'); }
   async function werkzeug(id, b) {
     var s = S(); if (!s || !s.doc) return;
-    if (id !== 'markieren' && id !== 'radieren' && id !== 'mehr' && marker && marker.aktiv) markModus(null);
+    if (['markieren', 'radieren', 'mehr', 'kopieren', 'notiz', 'filter'].indexOf(id) < 0 && marker && marker.aktiv) markModus(null);
     if (id === 'markieren' || id === 'radieren') felderAn = false;
     switch (id) {
       case 'ocr': if (!klick('wppOcrKnopf') && window.WPPOcr) window.WPPOcr.setzen(!window.WPPOcr.an()); break;
       case 'markieren': markModus(marker && marker.aktiv === 'markieren' ? null : 'markieren'); break;
       case 'radieren': markModus(marker && marker.aktiv === 'radieren' ? null : 'radieren'); break;
+      case 'kopieren': markModus(marker && marker.aktiv === 'kopieren' ? null : 'kopieren'); if (marker.aktiv === 'kopieren') meldung('Über den Text ziehen – er wird kopiert.'); break;
+      case 'notiz': markModus(marker && marker.aktiv === 'notiz' ? null : 'notiz'); if (marker.aktiv === 'notiz') meldung('Auf die Stelle tippen – die Notiz kommt an den Rand.'); break;
+      case 'filter': filterZeigen(); return;
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
       case 'ausfuellen': if (felderAn && s.modus === 'ausfuellen') felderAn = false; else { klick('mAusfuellen'); felderAn = true; } break;
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
@@ -505,7 +531,7 @@
   }
   /* ---------- Gruppen und Unterleiste ---------- */
   var unter = null, offeneGruppe = null;
-  function unterZu() { if (unter) { unter.remove(); unter = null; } if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
+  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
   function gruppe(id) {
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
@@ -532,7 +558,7 @@
       h += window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" style="background:' + f.css + '"></button>'; }).join('');
       h += '<i class="wpp-unter-strich"></i>' + unterKnopf('unterstreichen', false, ' data-unterstreichen');
     }
-    h += g.unter.map(function (u) { return unterKnopf(u, u === 'radieren' ? marker && marker.aktiv === 'radieren' : null); }).join('');
+    h += g.unter.map(function (u) { return unterKnopf(u, ['radieren', 'kopieren', 'notiz', 'filter'].indexOf(u) >= 0 ? false : null); }).join('');
     unter.innerHTML = h; document.body.appendChild(unter);
     unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
       var w = b.dataset.werkzeug; if (w === 'unterstreichen') return;
@@ -549,14 +575,16 @@
     if (!unter) return;
     unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && !marker.unterstreichen() && b.dataset.farbe === marker.farbe())); });
     var u = unter.querySelector('[data-unterstreichen]'); if (u) u.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && marker.unterstreichen()));
-    var r = unter.querySelector('[data-werkzeug="radieren"]'); if (r) r.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'radieren'));
+    ['radieren', 'kopieren', 'notiz'].forEach(function (w) { var r = unter.querySelector('[data-werkzeug="' + w + '"]'); if (r) r.setAttribute('aria-pressed', String(!!marker && marker.aktiv === w)); });
+    var fz = unter.querySelector('[data-werkzeug="filter"]'); if (fz) fz.setAttribute('aria-pressed', String(!!$('wppFilter')));
   }
   /* Direkt neben der Gruppe: links der Leiste (rechts angeheftet) bzw. rechts davon; unten angeheftet darüber. Nie aus dem Bild. */
   function unterLage() {
     if (!unter || !leiste) return;
     var gb = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (!gb) return;
     var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
-    unter.style.maxWidth = Math.max(120, (p.seite === 'l' ? innerWidth - L.right : L.left) - 12) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+    // höchstens ~26 rem breit (bricht in zwei Reihen um) – sie soll möglichst wenig vom Dokument verdecken
+    unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
     if (leiste.classList.contains('unten')) { unter.style.left = clamp(r.left + r.width / 2 - uw / 2, 4, innerWidth - uw - 4) + 'px'; unter.style.top = (L.top - uh - 6) + 'px'; return; }
     unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
     unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
@@ -619,7 +647,9 @@
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; },
-      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung
+      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung,
+      pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
+      zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
   }
   function markModus(m) {
@@ -628,6 +658,39 @@
     unterMalen();
     if (m === 'radieren') meldung('Markierung antippen – sie wird entfernt.');
   }
+  /* Filter je Farbe (Klaus über HS-WPP): Haken = zeigen/ausblenden (nur Anzeige), Zähler, Springen ▲▼, Papierkorb je Farbe, „Alle löschen“ –
+     Löschen mit Rückgängig. Gilt auch für Markierungen aus anderen Programmen. */
+  var FILTER_WORT = { Unterstrichen: 'Unterstrichen', Notizen: 'Notizen' };
+  function filterZeigen() {
+    var f = $('wppFilter'); if (f) { f.remove(); unterMalen(); return; }
+    if (!marker) return;
+    f = document.createElement('div'); f.id = 'wppFilter'; f.className = 'wpp-filter'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Markierungen filtern'); f.dataset.keinUe = '';
+    document.body.appendChild(f);
+    var malen = function () {
+      var z = marker.zaehlen(), aus = marker.verborgen(), farbe = function (k) { var x = window.WFPMarkieren.FARBEN.find(function (q) { return q.name === k; }); return x ? x.css : k === 'Notizen' ? '#fff' : '#fff'; };
+      f.innerHTML = '<div class="wpp-filter-kopf"><b>Markierungen</b><button type="button" class="wpp-k22" data-filter-zu aria-label="Schließen" title="Schließen">×</button></div>' +
+        marker.KATEGORIEN.map(function (k) {
+          var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz"></i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
+          return '<div class="wpp-filter-zeile" data-filter-kat="' + k + '"><label><input type="checkbox" data-filter-zeigen' + (aus.indexOf(k) < 0 ? ' checked' : '') + '>' + muster + '<span>' + (FILTER_WORT[k] || k) + '</span><small data-filter-n>(' + z[k] + ')</small></label>' +
+            '<button type="button" class="wpp-k28 wpp-rand" data-filter-hoch aria-label="' + k + ': vorige" title="Vorige"' + (z[k] ? '' : ' disabled') + '>▲</button><button type="button" class="wpp-k28 wpp-rand" data-filter-runter aria-label="' + k + ': nächste" title="Nächste"' + (z[k] ? '' : ' disabled') + '>▼</button>' +
+            '<button type="button" class="wpp-k28 wpp-rand" data-filter-weg aria-label="Alle ' + k + ' löschen" title="Alle dieser Art löschen"' + (z[k] ? '' : ' disabled') + '>' + svg(P.weg, '#9a1b1b', 16) + '</button></div>';
+        }).join('') + '<button type="button" class="wpp-pille28 wpp-rand wpp-filter-alle" data-filter-alle' + (marker.marken.length ? '' : ' disabled') + '>Alle Markierungen löschen</button>';
+      f.querySelector('[data-filter-zu]').onclick = function () { f.remove(); unterMalen(); };
+      f.querySelectorAll('[data-filter-kat]').forEach(function (zeile) {
+        var k = zeile.dataset.filterKat;
+        zeile.querySelector('[data-filter-zeigen]').onchange = function () { marker.filter(k, this.checked); };
+        zeile.querySelector('[data-filter-hoch]').onclick = function () { marker.springen(k, -1); };
+        zeile.querySelector('[data-filter-runter]').onclick = function () { marker.springen(k, 1); };
+        zeile.querySelector('[data-filter-weg]').onclick = function () { marker.farbeLoeschen(k).then(malen); };
+      });
+      f.querySelector('[data-filter-alle]').onclick = function () { marker.alleLoeschen().then(malen); };
+      var u = $('wppUnter'), L = leiste.getBoundingClientRect(), r = u ? u.getBoundingClientRect() : L;
+      f.style.top = clamp(r.bottom + 6, 4, innerHeight - f.offsetHeight - 4) + 'px';
+      f.style.left = clamp(posJetzt().seite === 'l' ? L.right + 6 : L.left - f.offsetWidth - 6, 4, innerWidth - f.offsetWidth - 4) + 'px';
+    };
+    malen(); f.malen = malen; unterMalen();
+  }
+
   /* ---------- Seiten drehen, löschen, umsortieren (Originalseiten, pdf-lib) ---------- */
   function gedreht(r, grad) { // wie gedreht() im PDF-Leser der Familienakte, Rahmen in %
     var d = ((grad % 360) + 360) % 360;
@@ -914,7 +977,7 @@
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
     titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
-    if (marker) marker.neu();
+    if (marker) marker.neu().then(function () { var fz = $('wppFilter'); if (fz && fz.malen) fz.malen(); });
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;

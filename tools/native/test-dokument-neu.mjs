@@ -253,7 +253,6 @@ test('D Markieren in 5 Farben + Unterstreichen → echte Anmerkungen; Radieren m
     await page.click('#wppUnter [data-farbe="' + farben[i] + '"]');
     const z = await zeile(page, 0, 'Zeile ' + (i + 1) + '');
     await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move((z.x0 + z.x1) / 2, z.y, { steps: 4 }); await page.mouse.move(z.x1 - 2, z.y, { steps: 4 }); await page.mouse.up();
-    if (process.env.DEBUG) console.log(JSON.stringify(await page.evaluate(z => { const e = document.elementFromPoint(z.x0 + 5, z.y); return { z, e: e && (e.className + '|' + e.tagName), aktiv: window.WPPDokument.marker && window.WPPDokument.marker.aktiv, lagen: document.querySelectorAll('.pm-lage').length }; }, z)));
     await page.waitForFunction(n => window.WPPDokument.marker && window.WPPDokument.marker.stand.markiert >= n, i + 1, { timeout: 15000 });
   }
   await page.click('#wppUnter [data-unterstreichen]');
@@ -420,7 +419,20 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
     if (w === 360) {
       const handy = await page.$$eval('#wppLeiste [data-gruppe]', bs => bs.map(b => b.querySelector('.wpp-wz-wort').textContent.trim()));
       assert.deepEqual(handy, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 6 Gruppen');
-      assert.match(await page.textContent('[data-dok-unter]'), /Seite\s*von 2 · 100 %/, 'Handy: „Seite 1 von 2 · 100 %“');
+      assert.match(await page.textContent('[data-dok-unter]'), /^\s*2 Seiten · 100 %\s*$/, 'Handy: unter dem Namen nur „2 Seiten · 100 %“');
+      // Seite nur als kurze Pille beim Blättern (~1,2 s); Tipp darauf → Seite eingeben und springen
+      assert.equal(await page.isVisible('#wppDokPille.an'), false, 'Handy: Seiten-Pille ohne Blättern unsichtbar');
+      await page.evaluate(() => { const f = document.getElementById('edFlaeche'); f.scrollTop = f.scrollHeight; });
+      await page.waitForSelector('#wppDokPille.an', { timeout: 3000 });
+      const pl = await page.evaluate(() => { const p = document.getElementById('wppDokPille'), r = p.getBoundingClientRect(), k = document.getElementById('wppDokKopf').getBoundingClientRect(); return { text: p.textContent.replace(/\s+/g, ' ').trim(), wert: p.querySelector('input').value, t: r.top, kb: k.bottom, h: r.height, op: getComputedStyle(p).opacity }; });
+      assert.match(pl.text, /Seite\s*von 2/, 'Pille zeigt „Seite x von 2“'); assert.equal(pl.wert, '2', 'Pille zeigt die aktuelle Seite');
+      assert.ok(pl.t >= pl.kb, 'Pille unter dem Dokumentkopf'); assert.ok(pl.h >= 24, 'Pille ≥ 24 px hoch');
+      await page.waitForTimeout(1700);
+      assert.equal(await page.evaluate(() => document.getElementById('wppDokPille').classList.contains('an')), false, 'Pille verschwindet nach ~1,2 s');
+      await page.evaluate(() => { const f = document.getElementById('edFlaeche'); f.scrollTop -= 40; });
+      await page.waitForSelector('#wppDokPille.an', { timeout: 3000 });
+      await page.click('#wppDokPille'); await page.keyboard.type('1'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.WPPDokument.jetzt), 0, 'Tipp auf die Pille springt zur eingegebenen Seite');
       const unter = await page.evaluate(() => ({ kopf: document.getElementById('wppDokKopf').getBoundingClientRect().bottom, fl: document.getElementById('edFlaeche').getBoundingClientRect().top, fuss: getComputedStyle(document.getElementById('edFuss')).display }));
       assert.ok(Math.abs(unter.fl - unter.kopf) <= 2, 'Handy: das Dokument beginnt direkt unter dem Dokumentkopf (Kopf ' + unter.kopf + ', Fläche ' + unter.fl + ')');
       assert.equal(unter.fuss, 'none', 'Handy: keine „Feld setzen“-Zeile unten');
@@ -731,4 +743,103 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     assert.deepEqual(fehler, []);
     await page.close();
   }
+});
+
+test('M Markierungen jederzeit änderbar: fremde und eigene, nach Ausgeben + neu Einlesen; Notiz am Rand; Text kopieren; Filter je Farbe', { skip: !teil('M'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  // Erfundenes PDF mit einer FREMDEN Markierung (pdf-lib, ohne /NM und ohne Erscheinungsbild) und einer Durchstreichung
+  await page.evaluate(async () => {
+    const L = PDFLib, pdf = await L.PDFDocument.create(), f = await pdf.embedFont(L.StandardFonts.Helvetica);
+    for (let s = 0; s < 2; s++) { const p = pdf.addPage([595, 842]); p.drawText('Grundsteuerbescheid Musterstadt Seite ' + (s + 1), { x: 60, y: 760, size: 18, font: f }); for (let i = 0; i < 12; i++) p.drawText('Gegen diesen Bescheid ist der Widerspruch moeglich Zeile ' + (i + 1), { x: 60, y: 700 - i * 30, size: 12, font: f }); }
+    const p0 = pdf.getPage(0), ctx = pdf.context;
+    const hl = (st, y, c) => p0.node.addAnnot(ctx.register(ctx.obj({ Type: 'Annot', Subtype: st, Rect: [58, y - 3, 400, y + 12], QuadPoints: [58, y + 12, 400, y + 12, 58, y - 3, 400, y - 3], C: c, F: 4 })));
+    hl('Highlight', 400, [0.55, 0.91, 0.6]); hl('StrikeOut', 370, [1, 0.66, 0.3]);
+    await window.__wfpdf.importDateien([new File([await pdf.save()], 'Erfundenes-Fremd.pdf', { type: 'application/pdf' })], null, {});
+  });
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length === 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.WPPDokument.marker && window.WPPDokument.marker.marken.length === 2, null, { timeout: 15000 });
+  const pix0 = await seitenPixel(page);
+  let mk = await page.evaluate(() => window.WPPDokument.marker.marken.map(m => m.art + ':' + m.farbe));
+  assert.deepEqual(mk.sort(), ['Highlight:Grün', 'StrikeOut:Orange'], 'fremde Markierungen erkannt (Highlight, StrikeOut)');
+  // eigene Markierung dazu
+  await wz(page, 'markieren'); await page.click('#wppUnter [data-farbe="Gelb"]');
+  const z1 = await zeile(page, 0, 'Zeile 1');
+  await page.mouse.move(z1.x0 + 2, z1.y); await page.mouse.down(); await page.mouse.move(z1.x1 - 2, z1.y, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert >= 1, null, { timeout: 15000 });
+  // Text kopieren
+  await page.click('#wppUnter [data-werkzeug="kopieren"]');
+  const z3 = await zeile(page, 0, 'Zeile 3');
+  await page.mouse.move(z3.x0 + 2, z3.y); await page.mouse.down(); await page.mouse.move(z3.x1 - 2, z3.y, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => /Text kopiert/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 10000 });
+  const ablage = await page.evaluate(() => navigator.clipboard.readText().catch(e => 'Fehler: ' + e.message));
+  assert.match(ablage, /Widerspruch moeglich Zeile 3/, 'Text liegt wirklich in der Zwischenablage');
+  // Notiz am Rand
+  await page.click('#wppUnter [data-werkzeug="notiz"]');
+  const z5 = await zeile(page, 0, 'Zeile 5');
+  await page.mouse.click((z5.x0 + z5.x1) / 2, z5.y);
+  await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 15000 });
+  await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene Randnotiz'); await page.click('#pmBlatt [data-pm-zu]');
+  await page.waitForFunction(() => window.WPPDokument.marker.marken.some(m => m.art === 'Text' && m.notiz === 'Erfundene Randnotiz'), null, { timeout: 15000 });
+  const rand = await page.evaluate(async () => {
+    const el = document.querySelector('#seiten > .seite[data-i="0"]'), r = el.getBoundingClientRect(), n = el.querySelector('.pm-notiz').getBoundingClientRect();
+    const S = window.__wfpdf.S, p = await S.pdf.getPage(1), vp = p.getViewport({ scale: 1 }), tc = await p.getTextContent();
+    const woerter = tc.items.filter(i => i.str.trim()).map(i => { const tr = pdfjsLib.Util.transform(vp.transform, i.transform), fh = Math.hypot(tr[2], tr[3]); return { l: r.left + tr[4] / vp.width * r.width, r: r.left + (tr[4] + i.width) / vp.width * r.width, t: r.top + (tr[5] - fh) / vp.height * r.height, b: r.top + tr[5] / vp.height * r.height }; });
+    return { ueber: woerter.some(w => n.left < w.r && w.l < n.right && n.top < w.b && w.t < n.bottom), strich: !!el.querySelector('.pm-notiz-strich line'), amRand: n.left - r.left < r.width * 0.1 || r.right - n.right < r.width * 0.1 };
+  });
+  assert.ok(!rand.ueber, 'Notiz-Symbol liegt nicht über Text'); assert.ok(rand.amRand, 'Notiz am Rand der Seite'); assert.ok(rand.strich, 'kurzer Strich zur Stelle');
+  await page.keyboard.press('Escape');
+  await foto(page, 'markieren-notiz-1280x800');
+  // Ausgeben („fest“, Weg des Kerns) und neu einlesen: alles wieder da und bearbeitbar
+  const neuId = await page.evaluate(async () => {
+    const S = window.__wfpdf.S, e = await WFP.Export.exportieren(S.doc, S.bytes, 'fest', {}), by = e.bytes || e;
+    const [d] = await window.__wfpdf.importDateien([new File([by], 'Erfundenes-Fremd-ausgegeben.pdf', { type: 'application/pdf' })], null, { still: true });
+    await window.__wfpdf.oeffneDok(d.id); return d.id;
+  });
+  await page.waitForFunction(id => window.__wfpdf.S.doc.id === id && window.WPPDokument.marker.marken.length === 4, neuId, { timeout: 20000 });
+  mk = await page.evaluate(() => window.WPPDokument.marker.marken.map(m => m.art + ':' + m.farbe + (m.notiz && m.art === 'Text' ? ':' + m.notiz : '')));
+  assert.deepEqual(mk.sort(), ['Highlight:Gelb', 'Highlight:Grün', 'StrikeOut:Orange', 'Text:Gelb:Erfundene Randnotiz'], 'nach Ausgeben + neu Einlesen: alle Markierungen und die Notiz erkannt');
+  // fremde (grüne) antippen → Blau, mit Notiz; Rückgängig; dann entfernen
+  const gruen = await page.evaluate(() => window.WPPDokument.marker.marken.find(m => m.farbe === 'Grün').id);
+  await page.evaluate(() => window.WPPDokument.zuSeite(0)); await page.waitForTimeout(200);
+  await page.evaluate(id => document.querySelector('.pm-marke[data-mark-id="' + id + '"]').scrollIntoView({ block: 'center' }), gruen); await page.waitForTimeout(200);
+  const gr = await rect(page, '.pm-marke[data-mark-id="' + gruen + '"]');
+  await page.mouse.click(gr.l + gr.w / 2, gr.t + gr.h / 2);
+  await page.waitForSelector('#pmBlatt');
+  await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene Bemerkung'); await page.click('#pmBlatt [data-pm-farbe="Blau"]');
+  await page.waitForFunction(() => window.WPPDokument.marker.marken.some(m => m.farbe === 'Blau' && m.notiz === 'Erfundene Bemerkung'), null, { timeout: 15000 });
+  let a = await anmerkungen(page);
+  assert.ok(a.some(x => x.c === '0.46,0.75,0.99' && /^wpp-mark-/.test(x.nm)), 'Farbe geändert, eigene Kennung, im PDF');
+  await page.waitForSelector('#toast [data-rueckgaengig]'); await page.click('#toast [data-rueckgaengig]');
+  await page.waitForFunction(() => window.WPPDokument.marker.marken.some(m => m.farbe === 'Grün') && !window.WPPDokument.marker.marken.some(m => m.farbe === 'Blau'), null, { timeout: 15000 });
+  const gruen2 = await page.evaluate(() => window.WPPDokument.marker.marken.find(m => m.farbe === 'Grün').id);
+  await page.evaluate(id => document.querySelector('.pm-marke[data-mark-id="' + id + '"]').scrollIntoView({ block: 'center' }), gruen2); await page.waitForTimeout(200);
+  const gr2 = await rect(page, '.pm-marke[data-mark-id="' + gruen2 + '"]');
+  await page.mouse.click(gr2.l + gr2.w / 2, gr2.t + gr2.h / 2); await page.waitForSelector('#pmBlatt'); await page.click('#pmBlatt [data-pm-weg]');
+  await page.waitForFunction(() => !window.WPPDokument.marker.marken.some(m => m.farbe === 'Grün'), null, { timeout: 15000 });
+  assert.equal((await anmerkungen(page)).length, 3, 'fremde Markierung entfernt');
+  // Filter: Gelb ausblenden (nur Anzeige), Springen, Gelb löschen + Rückgängig, Alle löschen + Rückgängig
+  await wz(page, 'markieren'); await page.click('#wppUnter [data-werkzeug="filter"]');
+  await page.waitForSelector('#wppFilter');
+  const vorFilter = await page.evaluate(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length);
+  await page.click('#wppFilter [data-filter-kat="Gelb"] [data-filter-zeigen]'); await page.waitForTimeout(600);
+  const f1 = await page.evaluate(() => ({ gelb: document.querySelectorAll('.pm-marke[data-farbe="Gelb"]').length, unter: document.querySelectorAll('.pm-marke[data-art="StrikeOut"]').length, gelbPx: (() => { const el = document.querySelector('#seiten > .seite[data-i="0"]'), c = el.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 200 && d[i + 2] < 140) n++; return n; })() }));
+  assert.equal(f1.gelb, 0, 'Gelb ausgeblendet'); assert.ok(f1.unter > 0, 'andere bleiben'); assert.ok(f1.gelbPx < 50, 'auf der Seite nicht mehr zu sehen (' + f1.gelbPx + ')');
+  assert.equal(await page.evaluate(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length), vorFilter, 'Filter ändert das PDF nicht');
+  await foto(page, 'markieren-filter-1280x800');
+  await page.click('#wppFilter [data-filter-kat="Gelb"] [data-filter-zeigen]'); await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(() => document.querySelectorAll('.pm-marke[data-farbe="Gelb"]').length) > 0, 'wieder gezeigt');
+  await page.evaluate(() => { document.getElementById('edFlaeche').scrollTop = 99999; });
+  await page.click('#wppFilter [data-filter-kat="Notizen"] [data-filter-runter]'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.WPPDokument.jetzt), 0, 'Springen ▼ zur Notiz auf Seite 1');
+  await page.click('#wppFilter [data-filter-kat="Gelb"] [data-filter-weg]');
+  await page.waitForFunction(() => !window.WPPDokument.marker.marken.some(m => m.farbe === 'Gelb' && m.art === 'Highlight'), null, { timeout: 15000 });
+  a = await anmerkungen(page); assert.deepEqual(a.map(x => x.art).sort(), ['/StrikeOut', '/Text'], 'nur Gelb entfernt');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => window.WPPDokument.marker.marken.length === 3, null, { timeout: 15000 });
+  await page.click('#wppFilter [data-filter-alle]'); await page.waitForFunction(() => window.WPPDokument.marker.marken.length === 0, null, { timeout: 15000 });
+  assert.equal((await anmerkungen(page)).length, 0, 'Alle gelöscht – gespeichertes PDF ohne Anmerkung');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => window.WPPDokument.marker.marken.length === 3, null, { timeout: 15000 });
+  assert.deepEqual(await seitenPixel(page), pix0, 'Seiteninhalt die ganze Zeit pixelgleich');
+  assert.deepEqual(fehler, []);
 });
