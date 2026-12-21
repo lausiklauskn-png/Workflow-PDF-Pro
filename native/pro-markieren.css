@@ -1,0 +1,13 @@
+/* Markieren und Radieren (native/pro-markieren.js). Eigene Datei, damit jede App dasselbe Aussehen lädt; nur .pm-* und [data-pm-modus]. */
+.pm-lage { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.pm-lage[data-modus="markieren"] { pointer-events: auto; touch-action: none; cursor: text; }
+.pm-marke { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; pointer-events: none; border-radius: 2px; }
+.pm-lage[data-modus="radieren"] .pm-marke { pointer-events: auto; cursor: pointer; outline: 2px dashed #c62828; outline-offset: 1px; background: rgba(198, 40, 40, .08); min-height: 10px; }
+.pm-lage[data-modus="radieren"] .pm-marke:hover, .pm-lage[data-modus="radieren"] .pm-marke:focus-visible { background: rgba(198, 40, 40, .2); }
+/* Vorschau beim Ziehen – dieselben Farben wie im gespeicherten Erscheinungsbild */
+.pm-vorschau { position: absolute; pointer-events: none; mix-blend-mode: multiply; border-radius: 2px; }
+.pm-vorschau[data-farbe="Gelb"] { --pm: #ffe066; } .pm-vorschau[data-farbe="Grün"] { --pm: #8ce99a; } .pm-vorschau[data-farbe="Blau"] { --pm: #74c0fc; }
+.pm-vorschau[data-farbe="Rosa"] { --pm: #f783ac; } .pm-vorschau[data-farbe="Orange"] { --pm: #ffa94d; }
+.pm-vorschau[data-art="Highlight"] { background: var(--pm); }
+.pm-vorschau[data-art="Underline"] { border-bottom: 3px solid var(--pm); }
+@media print { .pm-lage { display: none; } }

@@ -215,7 +215,8 @@ test('F Lage: 1280 px in der Kopfleiste, 360 px in der zweiten Zeile rechts nebe
     const lage = () => page.evaluate(() => {
       const k = document.getElementById('wppOcrKnopf').getBoundingClientRect(), kopf = document.querySelector('header.kopf').getBoundingClientRect();
       const lampen = document.getElementById('lampen').getBoundingClientRect();
-      const erstes = document.querySelector('#sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on .import-leiste');
+      // Seit der neuen Dokumentansicht (1.0.30) ist der Kopf #wppDokKopf die erste Zeile des Editors; die Leiste des Kerns steht hinter „Mehr“.
+      const erstes = document.querySelector('#sc-ed.on #wppDokKopf, #sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on .import-leiste');
       const e = erstes ? erstes.getBoundingClientRect() : null;
       return { k: { l: k.left, r: k.right, t: k.top, b: k.bottom }, kopfUnten: kopf.bottom, lampen: { l: lampen.left, t: lampen.top }, erstesOben: e ? e.top : null, breite: innerWidth, quer: document.documentElement.scrollWidth > innerWidth,
         imNetz: !!document.querySelector('#netzleiste > #wppOcr'), imKopf: !!document.querySelector('header.kopf .kopf-rechts > #wppOcr') };

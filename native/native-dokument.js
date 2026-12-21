@@ -1,0 +1,570 @@
+/* Dokumentansicht nach Klaus' Entwurf (Bausitzung WPP-B2, 21.12.2026; Design-Leinwand „Tablet · Dokument mit Werkzeugen“ und
+ * „Handy 360 · Dokument“, Stufen 5 und 6). Grundregel: nichts neu erfinden, was es in Klaus' Apps schon gibt.
+ *
+ *   • LESER wie der PDF-Leser der Familienakte (stapel-werkzeug/pdf-leser.tsx, hier ohne React): Kopf in einer Zeile mit
+ *     Zoom − / + (0,25–3), „Breite“, „Seite [n] von N“ zum Springen, Suche im Dokument „2 von 3“ mit ▲▼/Enter (Treffer gelb –
+ *     die Suche des Kerns), Doppeltipp und Spreizen zoomen, Seitenbilder links (Tablet). Gezeichnet werden weiter nur Seiten
+ *     nahe der Sicht (das tut der Kern selbst, IntersectionObserver in zeichneSeiten).
+ *   • Der Editor des Kerns bleibt ganz: „Mehr ▾“ im Kopf klappt seine Leiste auf (Felder bearbeiten/Ausfüllen, Felder erkennen,
+ *     Zuschneiden, Speichern, Teilen, PDF ausgeben); Prüfbericht und Briefkopf stehen im Kopf, die OCR-Zeile darunter.
+ *   • SCHWEBENDE WERKZEUGLEISTE wie die Seitenleiste der Private Akte (app.js leistePos/leisteLage, Vorbild Familienakte
+ *     app/fliegend.tsx, Zieh-Schwelle 6 px): Griff ⠿ oben, ziehen heftet links/rechts an (Tablet auch unten), „›“ klappt ein,
+ *     Stelle je Gerätebreite gemerkt (wpp_leiste_v1), Doppeltipp auf den Griff = zurück an den Platz ab Werk. Angeheftet rückt
+ *     die Seite zur Seite – die Leiste verdeckt keinen Text. Werkzeuge rufen die vorhandenen Wege des Kerns auf.
+ *   • Markieren und Radieren: Baustein native/pro-markieren.js (WFPMarkieren). Seiten drehen/löschen/umsortieren: gibt es weder im
+ *     Kern noch in stapel.js für ein offenes Dokument → hier gebaut (Originalseiten, pdf-lib), Felder und Seitentext ziehen mit.
+ * Kern (upstream/) byte-gleich. Gegenprobe-Schalter (nur Proben): window.__dokAlt = { … } (siehe tools/native/gegenprobe-dokument-neu.mjs).
+ */
+(function () {
+  'use strict';
+  if (window.WPPDokument) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var alt = function (k) { return !!(window.__dokAlt && window.__dokAlt[k]); };
+  var K = function () { return window.__wfpdf; };
+  var S = function () { return K() && K().S; };
+  var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_leiste_v1';
+  var schmal = function () { return window.innerWidth <= 600; };
+  var klasse = function () { return schmal() ? 'schmal' : 'breit'; };
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function svg(d, farbe, gr) { return '<svg width="' + (gr || 20) + '" height="' + (gr || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (farbe || 'currentColor') + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d + '"></path></svg>'; }
+  var P = {
+    zurueck: 'M15 6l-6 6 6 6', lupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', runter: 'M6 9l6 6 6-6', hoch: 'M6 15l6-6 6 6',
+    ocr: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5', markieren: 'M4 20h6M14 4l6 6-9 9H5v-6z', radieren: 'M7 20h13M4 14l8-8 7 7-6 6H9z',
+    text: 'M5 6V4h14v2M12 4v16M9 20h6', ausfuellen: 'M4 5h16v14H4zM8 10h8M8 14h5', unterschrift: 'M3 17c3 0 4-8 6-8s0 8 3 8 3-4 5-4 2 2 4 2M3 21h18',
+    seiten: 'M7 3h8l4 4v10H7zM5 7v14h10M11 10a3 3 0 1 1 3 3', teilen: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8', weiter: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6',
+    drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', pdf: 'M12 3v12M7 10l5 5 5-5M5 21h14', mehr: 'M5 12h.01M12 12h.01M19 12h.01',
+    speichern: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', felder: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16 14v6M13 17h6', erkennen: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7h10v10H7z',
+    schnitt: 'M6 3v15h15M3 6h15v15', uebersetzen: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-9 4 9M14.5 18h5', anhaengen: 'M12 5v14M5 12h14',
+    drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+  };
+
+  /* ---------- Kopf ---------- */
+  var kopf = null, minis = null;
+  function kopfBauen() {
+    var ed = $('sc-ed'); if (!ed || kopf) return;
+    kopf = document.createElement('div'); kopf.id = 'wppDokKopf'; kopf.className = 'wpp-dok-kopf';
+    kopf.innerHTML =
+      '<button type="button" class="wpp-rund" data-dok-zurueck aria-label="Zurück zur Bibliothek">' + svg(P.zurueck, null, 16) + '</button>' +
+      '<div class="wpp-dok-titel"><span class="wpp-dok-name"></span><span class="wpp-dok-unter" data-dok-unter></span></div>' +
+      '<span class="wpp-dok-chips"></span><span class="wpp-dok-luecke"></span>' +
+      '<div class="wpp-dok-zoom" role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen">Breite</button></div>' +
+      '<label class="wpp-dok-seite" data-dok-seitenfeld><span class="wpp-dok-wort">Seite</span> <input inputmode="numeric" data-dok-seite aria-label="Zu Seite springen" value="1"> <span class="wpp-dok-wort">von</span> <span data-dok-n>1</span></label>' +
+      '<span class="wpp-dok-such-platz"></span>' +
+      '<button type="button" class="wpp-rund wpp-nur-schmal" data-dok-such-auf aria-label="Im Dokument suchen" aria-expanded="false">' + svg(P.lupe, null, 16) + '</button>' +
+      '<button type="button" class="wpp-rund wpp-copilot-platz" data-copilot-platz aria-label="Copilot (kommt in einer späteren Stufe)" hidden>✦</button>' +
+      '<button type="button" class="wpp-rund wpp-dunkel" data-dok-mehr aria-label="Mehr aufklappen" aria-expanded="false">' + svg(P.runter, '#fff', 16) + '</button>';
+    ed.insertBefore(kopf, ed.firstChild);
+    // Knoten des Kerns hineinholen (gleiche Kennungen, gleiche Handler): Name, Prüfbericht, Briefkopf, Suche.
+    var name = $('edName'); if (name) kopf.querySelector('.wpp-dok-name').appendChild(name);
+    var chips = kopf.querySelector('.wpp-dok-chips'); ['edPruefung', 'edBrief'].forEach(function (id) { if ($(id)) chips.appendChild($(id)); });
+    var form = $('edSuchForm');
+    if (form) {
+      kopf.querySelector('.wpp-dok-such-platz').appendChild(form);
+      var zahl = document.createElement('button'); zahl.type = 'button'; zahl.className = 'wpp-dok-treffer'; zahl.id = 'wppDokTreffer'; zahl.title = 'Nächster Treffer'; zahl.hidden = true;
+      zahl.addEventListener('click', function () { var w = $('edSuchWeiter'); if (w) w.click(); });
+      $('edSuche').after(zahl);
+      var z = $('edSuchZahl'); if (z) new MutationObserver(trefferZeigen).observe(z, { childList: true, characterData: true, subtree: true });
+    }
+    kopf.querySelector('[data-dok-zurueck]').onclick = function () { $('edZurueck').click(); };
+    kopf.querySelector('[data-dok-kleiner]').onclick = function () { zoomSetzen(aktZoom() / 1.25); };
+    kopf.querySelector('[data-dok-groesser]').onclick = function () { zoomSetzen(aktZoom() * 1.25); };
+    kopf.querySelector('[data-dok-breite]').onclick = function () { zoomSetzen(breiteZoom()); };
+    var feld = kopf.querySelector('[data-dok-seite]');
+    feld.addEventListener('focus', function () { feld.select(); });
+    feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var k = parseInt(feld.value, 10); if (k >= 1) zuSeite(k - 1); feld.blur(); } });
+    feld.addEventListener('blur', function () { feld.value = String(jetzt + 1); });
+    kopf.querySelector('[data-dok-mehr]').onclick = function () {
+      if (alt('mehrTot')) return;
+      var auf = !ed.classList.contains('wpp-mehr-auf'); ed.classList.toggle('wpp-mehr-auf', auf);
+      this.setAttribute('aria-expanded', String(auf)); this.setAttribute('aria-label', auf ? 'Mehr zuklappen' : 'Mehr aufklappen');
+      this.innerHTML = svg(auf ? P.hoch : P.runter, '#fff', 16); spaeter(lageMessen);
+    };
+    kopf.querySelector('[data-dok-such-auf]').onclick = function () {
+      var auf = !kopf.classList.contains('wpp-such-auf'); kopf.classList.toggle('wpp-such-auf', auf); this.setAttribute('aria-expanded', String(auf));
+      if (auf) { var i = $('edSuche'); if (i) i.focus(); } spaeter(lageMessen);
+    };
+    minis = document.createElement('nav'); minis.id = 'wppDokMinis'; minis.className = 'wpp-dok-minis'; minis.setAttribute('aria-label', 'Seitenbilder');
+    ed.appendChild(minis);
+    ed.querySelector('.ed-flaeche').addEventListener('scroll', beimRollen, { passive: true });
+    gesten(ed.querySelector('.ed-flaeche'));
+    new ResizeObserver(lageMessen).observe(ed);
+    // OCR-Zeile der Hülle (native-ocr.js setzt sie hinter die Suche) gehört unter den Kopf
+    new MutationObserver(function () { var z = $('wppOcrZeile'); if (z && z.parentElement !== ed) kopf.after(z); }).observe(ed, { childList: true, subtree: true });
+    anordnen();
+  }
+  /* Handy: Seitenfeld und Zoom stehen in der zweiten Zeile des Titels (Entwurf „Seite 1 von 2 · 100 %“). */
+  var angeordnet = null;
+  function anordnen() {
+    if (!kopf) return;
+    var k = klasse(); if (angeordnet === k) return; angeordnet = k;
+    var feld = kopf.querySelector('[data-dok-seitenfeld]'), zoom = kopf.querySelector('.wpp-dok-zoom'), unter = kopf.querySelector('[data-dok-unter]');
+    if (k === 'schmal') { unter.textContent = ''; unter.appendChild(feld); var p = document.createElement('span'); p.className = 'wpp-dok-pz'; p.dataset.dokPz = ''; unter.appendChild(p); }
+    else { var pz = unter.querySelector('[data-dok-pz]'); if (pz) pz.remove(); zoom.after(feld); }
+    titelZeigen();
+  }
+  function titelZeigen() {
+    var s = S(), d = s && s.doc; if (!kopf || !d) return;
+    var n = d.pages.length; kopf.querySelector('[data-dok-n]').textContent = n;
+    if (klasse() === 'breit') {
+      var ordner = (s.ordner || []).find(function (o) { return o.id === d.folderId; });
+      var datum = new Date(d.createdAt || d.updatedAt || Date.now()); var t = isNaN(datum) ? '' : datum.toLocaleDateString('de-DE');
+      kopf.querySelector('[data-dok-unter]').textContent = [ordner && ordner.name, t, n + (n === 1 ? ' Seite' : ' Seiten')].filter(Boolean).join(' · ');
+      kopf.querySelector('[data-dok-unter]').dataset.keinUe = '';
+    }
+    zoomZeigen();
+  }
+  function trefferZeigen() {
+    var s = S(), z = $('edSuchZahl'), b = $('wppDokTreffer'); if (!b || !z || !s) return;
+    var t = z.textContent.trim();
+    if (!t) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = s.funde && s.funde.length && /\d+ \/ \d+/.test(t) && !alt('trefferAlt') ? (Math.max(0, s.fundIdx) + 1) + ' von ' + s.funde.length : t;
+    b.dataset.dokTreffer = s.funde ? s.funde.length : 0;
+  }
+
+  /* ---------- Zoom ---------- */
+  function aktZoom() { var s = S(); return s ? s.zoom || 1 : 1; }
+  function zoomZeigen() {
+    if (!kopf) return; var t = Math.round(aktZoom() * 100) + ' %';
+    kopf.querySelector('[data-dok-prozent]').textContent = t; var pz = kopf.querySelector('[data-dok-pz]'); if (pz) pz.textContent = ' · ' + t;
+  }
+  /* „Breite“: die Seite füllt die freie Fläche (der Kern begrenzt die Grundbreite auf 920 px). */
+  function breiteZoom() { var fl = $('edFlaeche'); var w = Math.max(100, fl.clientWidth - 24); return clamp(w / Math.min(w, 920), ZMIN, ZMAX); }
+  function lageMerken() {
+    var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + jetzt + '"]'); if (!fl || !el) return null;
+    var r = el.getBoundingClientRect(), f = fl.getBoundingClientRect();
+    return { i: jetzt, anteil: (f.top - r.top) / Math.max(1, r.height), links: fl.scrollLeft / Math.max(1, fl.scrollWidth) };
+  }
+  function lageHolen(l) {
+    if (!l) return; var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + l.i + '"]'); if (!el) return;
+    var r = el.getBoundingClientRect(), f = fl.getBoundingClientRect();
+    fl.scrollTop += (r.top - f.top) + l.anteil * r.height; fl.scrollLeft = l.links * fl.scrollWidth;
+  }
+  /* Der Kern begrenzt seinen eigenen Zoom auf 0,5–3 (zoom()). Darüber hinaus nimmt er jede Größe beim Neuzeichnen nach einer
+     Breitenänderung – darum: ab 0,5 über seinen Knopf „Kleiner“, darunter über sein resize-Zeichnen. */
+  var zoomUhr = null;
+  function zoomSetzen(v, ohneLage) {
+    var s = S(); if (!s || !s.doc) return;
+    v = clamp(Math.round(v * 1000) / 1000, alt('zoomMin05') ? 0.5 : ZMIN, ZMAX);
+    var l = ohneLage ? null : lageMerken();
+    if (v >= 0.5) { s.zoom = v * 1.2; $('zMinus').click(); s.zoom = v; lageHolen(l); zoomZeigen(); return Promise.resolve(); }
+    s.zoom = v; window.dispatchEvent(new Event('resize'));
+    clearTimeout(zoomUhr);
+    return new Promise(function (r) { zoomUhr = setTimeout(function () { lageHolen(l); zoomZeigen(); r(); }, 320); });
+  }
+  /* Seiten neu zeichnen (nach Markieren/Radieren), ohne die Stelle zu verlieren. */
+  function neuZeichnen() {
+    var s = S(); if (!s || !s.doc) return Promise.resolve();
+    var z = aktZoom(), l = lageMerken();
+    if (z >= 0.5) { s.zoom = z * 1.2; $('zMinus').click(); s.zoom = z; lageHolen(l); return Promise.resolve(); }
+    s.zoom = 0.6; $('zMinus').click(); return zoomSetzen(z, true).then(function () { lageHolen(l); });
+  }
+  /* Doppeltipp wie im PDF-Leser: vergrößert auf das Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. */
+  function doppel() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
+  function gesten(fl) {
+    var finger = new Map(), spreiz = null, tipp = 0, steuer = 'button,input,select,textarea,a,label,.feld,.fund,.pm-lage[data-modus] *';
+    var abstand = function () { var p = Array.from(finger.values()); return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(); });
+    fl.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch') return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (finger.size === 2 && !alt('ohneSpreizen')) spreiz = { d: abstand(), z: aktZoom(), f: 1 };
+    }, true);
+    fl.addEventListener('pointermove', function (e) {
+      if (!finger.has(e.pointerId)) return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (spreiz && spreiz.d > 0) { spreiz.f = clamp(spreiz.z * abstand() / spreiz.d, ZMIN, ZMAX) / spreiz.z; $('seiten').style.transform = 'scale(' + spreiz.f + ')'; $('seiten').style.transformOrigin = '50% 0'; }
+    }, true);
+    var los = function (e) {
+      if (!finger.has(e.pointerId)) return; finger.delete(e.pointerId);
+      if (spreiz && finger.size < 2) { var z = spreiz.z * spreiz.f; spreiz = null; $('seiten').style.transform = ''; zoomSetzen(z); finger.clear(); tipp = 0; return; }
+      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(); } else tipp = t; }
+    };
+    fl.addEventListener('pointerup', los, true); fl.addEventListener('pointercancel', los, true);
+  }
+
+  /* ---------- Seiten: aktuelle Seite, Springen, Seitenbilder ---------- */
+  var jetzt = 0, rechne = 0;
+  function beimRollen() {
+    if (rechne) return;
+    rechne = requestAnimationFrame(function () {
+      rechne = 0; var fl = $('edFlaeche'); if (!fl) return;
+      var oben = fl.getBoundingClientRect().top + fl.clientHeight * 0.3, i = 0;
+      document.querySelectorAll('#seiten > .seite').forEach(function (el) { if (el.getBoundingClientRect().top <= oben) i = +el.dataset.i; });
+      if (i !== jetzt) { jetzt = i; seiteZeigen(); }
+    });
+  }
+  function seiteZeigen() {
+    if (!kopf) return; var f = kopf.querySelector('[data-dok-seite]'); if (document.activeElement !== f) f.value = String(jetzt + 1);
+    if (minis) minis.querySelectorAll('[data-dok-mini]').forEach(function (b) { var an = +b.dataset.dokMini === jetzt; b.classList.toggle('jetzt', an); if (an) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  }
+  function zuSeite(i) {
+    var s = S(); if (!s || !s.doc) return; i = clamp(i, 0, s.doc.pages.length - 1);
+    var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (!el) return;
+    fl.scrollTop += el.getBoundingClientRect().top - fl.getBoundingClientRect().top - (alt('springenFalsch') ? -200 : 8);
+    jetzt = i; seiteZeigen();
+  }
+  var miniBeob = null, miniSchluessel = '';
+  function minisBauen() {
+    var s = S(); if (!minis || !s || !s.doc || !s.pdf) return;
+    var key = s.doc.id + ':' + s.doc.pages.length + ':' + (s.bytes ? s.bytes.length : 0);
+    if (key === miniSchluessel) return; miniSchluessel = key;
+    if (miniBeob) miniBeob.disconnect();
+    minis.innerHTML = s.doc.pages.map(function (p, i) {
+      return '<button type="button" data-dok-mini="' + i + '" aria-label="Seite ' + (i + 1) + '"><canvas width="68" height="' + Math.round(68 * p.h / p.w) + '"></canvas><small>' + (i + 1) + '</small></button>';
+    }).join('');
+    var pdf = s.pdf;
+    miniBeob = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting || e.target.dataset.gezeichnet) return; e.target.dataset.gezeichnet = '1';
+        var i = +e.target.dataset.dokMini, c = e.target.querySelector('canvas');
+        pdf.getPage(i + 1).then(function (p) {
+          var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 136 / v1.width }); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        }).catch(function () { delete e.target.dataset.gezeichnet; });
+      });
+    }, { root: minis, rootMargin: '200px 0px' });
+    minis.querySelectorAll('[data-dok-mini]').forEach(function (b) { miniBeob.observe(b); b.onclick = function () { zuSeite(+b.dataset.dokMini); }; });
+    seiteZeigen();
+  }
+  /* Maße: Seitenbilder links (nur breit, ab 900 px Arbeitsfläche), Platz der angehefteten Leiste. */
+  function lageMessen() {
+    var ed = $('sc-ed'), fl = $('edFlaeche'); if (!ed || !fl || !ed.classList.contains('on')) return;
+    anordnen();
+    var miniAn = ed.clientWidth >= 900 && !alt('ohneMinis');
+    ed.classList.toggle('wpp-minis-an', miniAn);
+    if (minis) { minis.style.top = fl.offsetTop + 'px'; minis.style.height = fl.offsetHeight + 'px'; }
+    leisteLage();
+  }
+
+  /* ---------- Schwebende Werkzeugleiste ---------- */
+  var WERKZEUGE = [
+    { id: 'ocr', wort: 'OCR', d: P.ocr, c: '#15803d', titel: 'Texterkennung ein- oder ausschalten' },
+    { id: 'markieren', wort: 'Markieren', kurz: 'Marker', d: P.markieren, c: '#d4a000', bg: '#fff8d6', titel: 'Text farbig markieren' },
+    { id: 'radieren', wort: 'Radieren', d: P.radieren, c: '#c62828', titel: 'Markierung antippen, um sie zu entfernen' },
+    { id: 'text', wort: 'Text', d: P.text, c: '#1d4ed8', titel: 'Textfeld einfügen' },
+    { id: 'ausfuellen', wort: 'Ausfüllen', d: P.ausfuellen, c: '#1d4ed8', titel: 'Felder ausfüllen' },
+    { id: 'unterschrift', wort: 'Unterschrift', d: P.unterschrift, c: '#6d28d9', titel: 'Unterschriftsfeld setzen' },
+    { id: 'seiten', wort: 'Seiten', d: P.seiten, c: '#555b66', titel: 'Seiten drehen, löschen, umsortieren' },
+    { id: 'teilen', wort: 'Teilen', d: P.teilen, c: '#0f766e', titel: 'Teilen mit …' },
+    { id: 'weiterleiten', wort: 'Weiterleiten', d: P.weiter, c: '#0f766e', titel: 'An eine andere App weitergeben' },
+    { id: 'drucken', wort: 'Drucken', d: P.drucken, c: '#555b66', titel: 'Ansehen und drucken' },
+    { id: 'pdf', wort: 'PDF ausgeben', d: P.pdf, c: '#E0231B', titel: 'PDF ausgeben' }
+  ];
+  var MEHR = [
+    { id: 'speichern', wort: 'Speichern', d: P.speichern, c: '#555b66' },
+    { id: 'felder', wort: 'Felder setzen', d: P.felder, c: '#1d4ed8' },
+    { id: 'erkennen', wort: 'Felder erkennen', d: P.erkennen, c: '#1d4ed8' },
+    { id: 'zuschneiden', wort: 'Zuschneiden', d: P.schnitt, c: '#555b66' },
+    { id: 'uebersetzen', wort: 'Übersetzen', d: P.uebersetzen, c: '#0f766e' },
+    { id: 'anhaengen', wort: 'Seite anhängen', d: P.anhaengen, c: '#555b66' }
+  ];
+  var HANDY = ['markieren', 'text', 'seiten', 'teilen', 'drucken'];
+  var WERK_AB = { breit: { seite: 'r', oben: null, zu: false }, schmal: { seite: 'r', oben: null, zu: false } };
+  var pos = (function () { try { var p = JSON.parse(localStorage.getItem(LEISTE_KEY) || 'null'); if (p && p.breit && p.schmal) return p; } catch (_) {} return JSON.parse(JSON.stringify(WERK_AB)); })();
+  function posJetzt() { return pos[klasse()]; }
+  function posMerken() { if (alt('nichtMerken')) return; try { localStorage.setItem(LEISTE_KEY, JSON.stringify(pos)); } catch (_) {} }
+  var leiste = null, leisteKlasse = null;
+  function knopf(w, kurzname) {
+    return '<button type="button" class="wpp-werkzeug" data-werkzeug="' + w.id + '" title="' + esc(w.titel || w.wort) + '"' + (kurzname ? ' aria-label="' + esc(w.wort) + '"' : '') + ' style="--wz-bg:' + (w.bg || 'transparent') + '">' +
+      svg(w.d, w.c, kurzname ? 18 : 20) + '<span>' + esc(kurzname ? (w.kurz || w.wort) : w.wort) + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
+  }
+  function leisteBauen() {
+    var k = klasse(); if (leiste && leisteKlasse === k) return; leisteKlasse = k;
+    if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppLeiste'; leiste.className = 'wpp-leiste'; document.body.appendChild(leiste); leisteZiehen(); }
+    var liste = k === 'schmal' ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) >= 0; }) : WERKZEUGE;
+    leiste.dataset.klasse = k;
+    leiste.innerHTML = '<button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="Werkzeugleiste verschieben (ziehen; Doppeltipp: zurück an den Platz ab Werk)"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
+      '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="Werkzeuge">' + liste.map(function (w) { return knopf(w, k === 'schmal'); }).join('') + knopf({ id: 'mehr', wort: 'Mehr', d: P.mehr, c: '#16181d', titel: 'Weitere Werkzeuge' }, k === 'schmal') + '</div>' +
+      '<button type="button" class="wpp-leiste-klapp" data-leiste-klapp aria-label="Werkzeugleiste einklappen">›</button>';
+    leiste.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () { werkzeug(b.dataset.werkzeug, b); }); });
+    leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { posJetzt().zu = !posJetzt().zu; posMerken(); leisteLage(); });
+    werkzeugeZeigen(); leisteLage();
+  }
+  function werkzeugeZeigen() {
+    if (!leiste) return;
+    var m = marker && marker.aktiv;
+    var setz = function (id, an) { var b = leiste.querySelector('[data-werkzeug="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
+    setz('markieren', m === 'markieren'); setz('radieren', m === 'radieren');
+    var o = leiste.querySelector('[data-werkzeug="ocr"]');
+    if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
+    var s = S(); setz('ausfuellen', s && s.modus === 'ausfuellen');
+  }
+  function leisteLage() {
+    var ed = $('sc-ed'); if (!leiste || !ed) return;
+    var offen = ed.classList.contains('on') && !alt('leisteWeg');
+    leiste.hidden = !offen; document.body.classList.toggle('wpp-dok-on', offen);
+    if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
+    var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && klasse() === 'breit';
+    leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); leiste.classList.toggle('unten', u);
+    leiste.classList.toggle('zu', !!p.zu); leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (p.zu ? '-zu' : '');
+    var klapp = leiste.querySelector('[data-leiste-klapp]');
+    if (klapp) { klapp.textContent = p.zu ? (p.seite === 'l' ? '›' : '‹') : (p.seite === 'l' ? '‹' : '›'); klapp.setAttribute('aria-label', p.zu ? 'Werkzeugleiste aufklappen' : 'Werkzeugleiste einklappen'); klapp.setAttribute('aria-expanded', String(!p.zu)); }
+    var mini = ed.classList.contains('wpp-minis-an') ? minis.offsetWidth : 0;
+    leiste.style.left = leiste.style.right = leiste.style.top = leiste.style.bottom = ''; leiste.style.transform = '';
+    var rand = schmal() ? 4 : 8;
+    if (u) {
+      leiste.style.bottom = rand + 'px'; leiste.style.left = clamp(p.oben == null ? 50 : p.oben, 8, 92) + '%'; leiste.style.transform = 'translateX(-50%)';
+    } else {
+      var hoehe = leiste.offsetHeight, oben = p.oben == null ? fr.top + 8 : p.oben / 100 * innerHeight;
+      oben = clamp(oben, fr.top + 4, Math.max(fr.top + 4, innerHeight - hoehe - 6));
+      leiste.style.top = Math.round(oben) + 'px';
+      if (p.seite === 'l') leiste.style.left = (fr.left - (parseFloat(getComputedStyle(fl).marginLeft) || 0) + mini + rand) + 'px'; else leiste.style.right = rand + 'px';
+      leiste.style.maxHeight = Math.max(120, innerHeight - oben - 8) + 'px';
+    }
+    // Angeheftet rückt die Seite zur Seite: die Leiste verdeckt keinen Text (Klaus' Regel für alle Leisten).
+    var b = leiste.offsetWidth + rand * 2, h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
+    ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
+    ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
+    ed.style.setProperty('--wpp-pl-u', !frei && u ? h + 'px' : '0px');
+    var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
+  }
+  /* Ziehen am Griff: Schwelle 6 px (fliegend.tsx), angeheftet wird beim Loslassen – links/rechts nach der Hälfte, unten im untersten
+     Siebtel (nur breit). Wie leistePos der Private Akte: Höhe in Prozent. Doppeltipp auf den Griff = Platz ab Werk. */
+  function leisteZiehen() {
+    var zug = null, letzterTipp = 0;
+    leiste.addEventListener('pointerdown', function (e) {
+      var g = e.target.closest('[data-leiste-griff]'); if (!g || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault(); zug = { id: e.pointerId, x: e.clientX, y: e.clientY, weit: false, r: leiste.getBoundingClientRect() };
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    leiste.addEventListener('pointermove', function (e) {
+      if (!zug || zug.id !== e.pointerId) return;
+      var dx = e.clientX - zug.x, dy = e.clientY - zug.y; if (!zug.weit && Math.hypot(dx, dy) < SCHWELLE) return;
+      zug.weit = true; leiste.classList.add('zieht');
+      leiste.style.right = leiste.style.bottom = ''; leiste.style.transform = '';
+      leiste.style.left = clamp(zug.r.left + dx, 0, innerWidth - zug.r.width) + 'px'; leiste.style.top = clamp(zug.r.top + dy, 0, innerHeight - 40) + 'px';
+    });
+    var ende = function (e) {
+      if (!zug || zug.id !== e.pointerId) return; var z = zug; zug = null; leiste.classList.remove('zieht');
+      if (!z.weit) {
+        var t = Date.now(); if (t - letzterTipp < 360) { pos[klasse()] = JSON.parse(JSON.stringify(WERK_AB[klasse()])); posMerken(); letzterTipp = 0; leisteLage(); return; }
+        letzterTipp = t; leisteLage(); return;
+      }
+      var p = posJetzt();
+      if (e.clientY > innerHeight * 0.86 && klasse() === 'breit' && !alt('ohneUnten')) { p.seite = 'u'; p.oben = Math.round(clamp(e.clientX / innerWidth * 100, 8, 92)); }
+      else { p.seite = e.clientX < innerWidth / 2 ? 'l' : 'r'; if (alt('immerRechts')) p.seite = 'r'; p.oben = Math.round(clamp((z.r.top + (e.clientY - z.y)) / innerHeight * 100, 0, 92)); }
+      posMerken(); leisteLage();
+    };
+    leiste.addEventListener('pointerup', ende); leiste.addEventListener('pointercancel', ende);
+    leiste.addEventListener('dblclick', function (e) { if (e.target.closest('[data-leiste-griff]')) { pos[klasse()] = JSON.parse(JSON.stringify(WERK_AB[klasse()])); posMerken(); leisteLage(); } });
+  }
+
+  /* ---------- Werkzeuge: vorhandene Wege des Kerns aufrufen ---------- */
+  function klick(id) { var b = $(id); if (b) b.click(); return !!b; }
+  function bearbeiten() { var s = S(); if (s && s.modus !== 'bearbeiten') klick('mBearbeiten'); }
+  async function werkzeug(id, b) {
+    var s = S(); if (!s || !s.doc) return;
+    if (id !== 'markieren' && id !== 'radieren' && id !== 'mehr' && marker && marker.aktiv) markModus(null);
+    switch (id) {
+      case 'ocr': if (!klick('wppOcrKnopf') && window.WPPOcr) window.WPPOcr.setzen(!window.WPPOcr.an()); break;
+      case 'markieren': markModus(marker && marker.aktiv === 'markieren' ? null : 'markieren'); break;
+      case 'radieren': markModus(marker && marker.aktiv === 'radieren' ? null : 'radieren'); break;
+      case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
+      case 'ausfuellen': klick('mAusfuellen'); break;
+      case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
+      case 'seiten': seitenDialog(); break;
+      case 'teilen': klick('edTeilen'); break;
+      // Weiterleiten: derselbe Weg wie Teilen (feste PDF) – in der App bietet das Teilen zuerst die Pro-Apps an (native-files.js → WFPProVerbund.offer).
+      case 'weiterleiten': if (alt('weiterleitenTot')) break; klick('edTeilen'); break;
+      case 'drucken': if (alt('druckenTot')) break; klick('edExport'); setTimeout(function () { var d = document.querySelector('#modals [data-m="druck"]'); if (d) d.click(); }, 30); break;
+      case 'pdf': klick('edExport'); break;
+      case 'mehr': mehrMenue(b); return;
+      case 'speichern': klick('edSpeichern'); break;
+      case 'felder': klick('mBearbeiten'); break;
+      case 'erkennen': klick('edErkennen'); break;
+      case 'zuschneiden': klick('edZuschneiden'); break;
+      case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
+      case 'anhaengen': K().dlg.seiteDialog(); break;
+    }
+    werkzeugeZeigen();
+  }
+  var menue = null;
+  function menueZu() { if (menue) { menue.remove(); menue = null; var m = leiste && leiste.querySelector('[data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
+  function mehrMenue(b) {
+    if (menue) { menueZu(); return; }
+    var liste = (klasse() === 'schmal' ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) < 0; }) : []).concat(MEHR);
+    menue = document.createElement('div'); menue.id = 'wppLeisteMehr'; menue.className = 'wpp-leiste-mehr'; menue.setAttribute('role', 'menu');
+    menue.innerHTML = liste.map(function (w) { return '<button type="button" role="menuitem" data-werkzeug="' + w.id + '">' + svg(w.d, w.c, 18) + '<span>' + esc(w.wort) + '</span></button>'; }).join('');
+    document.body.appendChild(menue); b.setAttribute('aria-expanded', 'true');
+    var r = b.getBoundingClientRect(), mw = menue.offsetWidth, mh = menue.offsetHeight;
+    var links = posJetzt().seite === 'l' ? r.right + 6 : r.left - mw - 6; if (leiste.classList.contains('unten')) links = r.left;
+    menue.style.left = clamp(links, 4, innerWidth - mw - 4) + 'px'; menue.style.top = clamp(leiste.classList.contains('unten') ? r.top - mh - 6 : r.top, 4, innerHeight - mh - 4) + 'px';
+    menue.querySelectorAll('[data-werkzeug]').forEach(function (x) { x.addEventListener('click', function () { var id = x.dataset.werkzeug; menueZu(); werkzeug(id, x); }); });
+  }
+  document.addEventListener('pointerdown', function (e) { if (menue && !e.target.closest('#wppLeisteMehr, [data-werkzeug="mehr"]')) menueZu(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menueZu(); if (marker && marker.aktiv) markModus(null); } });
+
+  /* ---------- Markieren / Radieren ---------- */
+  var marker = null, farbKasten = null;
+  function stueckeVon(i) {
+    var s = S(), d = s.doc;
+    return window.WFP.DB.get('texte', d.id).then(function (rec) {
+      if (rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length) return rec.seiten[i];
+      // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
+      return s.pdf.getPage(i + 1).then(function (p) {
+        var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
+          var r2 = function (v) { return Math.round(v * 100) / 100; };
+          return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
+            var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
+            return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
+          });
+        });
+      });
+    });
+  }
+  /* Neue Bytes dauerhaft ablegen: Datei ersetzen (der Speicher wirft dabei den Seitentext weg – gleich wieder einsetzen, wie
+     native-ocr.js), S.bytes und die offene PDF nachziehen, Seiten an derselben Stelle neu zeichnen. */
+  async function bytesAblegen(bytes) {
+    var s = S(), d = s.doc, DB = window.WFP.DB, rec = null;
+    try { rec = await DB.get('texte', d.id); } catch (_) {}
+    await DB.putFile(d.id, bytes); if (rec) await DB.put('texte', rec);
+    s.bytes = bytes;
+    var neu = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, altPdf = s.pdf; s.pdf = neu; try { altPdf && altPdf.destroy(); } catch (_) {}
+    d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
+    miniSchluessel = ''; await neuZeichnen(); minisBauen();
+  }
+  function meldung(text, rueck) {
+    var m = $('wppMeldung');
+    if (!m) { m = document.createElement('div'); m.id = 'wppMeldung'; m.className = 'wpp-meldung'; m.setAttribute('role', 'status'); document.body.appendChild(m); }
+    m.innerHTML = '<span></span>'; m.firstChild.textContent = text;
+    if (rueck) { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Rückgängig'; b.dataset.rueckgaengig = ''; b.onclick = function () { m.hidden = true; rueck(); }; m.appendChild(b); }
+    m.hidden = false; clearTimeout(meldung.uhr); meldung.uhr = setTimeout(function () { m.hidden = true; }, rueck ? 7000 : 4000);
+  }
+  function markBinden() {
+    if (marker || !window.WFPMarkieren) return;
+    marker = window.WFPMarkieren.binden({
+      seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
+      seitenInfo: function () { return S().doc.pages; },
+      bytes: function () { return S().bytes; },
+      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung
+    });
+  }
+  function markModus(m) {
+    markBinden(); if (!marker) return;
+    marker.modus(m); werkzeugeZeigen();
+    if (m === 'markieren') farbenZeigen(); else if (farbKasten) { farbKasten.remove(); farbKasten = null; }
+    if (m === 'radieren') meldung('Markierung antippen – sie wird entfernt.');
+  }
+  function farbenZeigen() {
+    if (farbKasten) farbKasten.remove();
+    farbKasten = document.createElement('div'); farbKasten.id = 'wppFarben'; farbKasten.className = 'wpp-farben'; farbKasten.setAttribute('role', 'group'); farbKasten.setAttribute('aria-label', 'Markieren');
+    farbKasten.innerHTML = '<span class="wpp-farben-wort">Markieren</span>' + window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + f.name + '" style="background:' + f.css + '"></button>'; }).join('') +
+      '<span class="wpp-farben-strich"></span><button type="button" class="wpp-pille22" data-unterstreichen>Unterstreichen</button><button type="button" class="wpp-k22" data-farben-zu aria-label="Markieren beenden">×</button>';
+    document.body.appendChild(farbKasten);
+    var zeigen = function () {
+      farbKasten.querySelectorAll('[data-farbe]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.farbe === marker.farbe())); });
+      farbKasten.querySelector('[data-unterstreichen]').setAttribute('aria-pressed', String(marker.unterstreichen()));
+    };
+    farbKasten.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); zeigen(); }; });
+    farbKasten.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); zeigen(); };
+    farbKasten.querySelector('[data-farben-zu]').onclick = function () { markModus(null); };
+    var fr = $('edFlaeche').getBoundingClientRect(); farbKasten.style.top = Math.round(fr.top + 8) + 'px';
+    zeigen();
+  }
+
+  /* ---------- Seiten drehen, löschen, umsortieren (Originalseiten, pdf-lib) ---------- */
+  function gedreht(r, grad) { // wie gedreht() im PDF-Leser der Familienakte, Rahmen in %
+    var d = ((grad % 360) + 360) % 360;
+    if (d === 90) return { x: 100 - r.y - r.h, y: r.x, w: r.h, h: r.w };
+    if (d === 180) return { x: 100 - r.x - r.w, y: 100 - r.y - r.h, w: r.w, h: r.h };
+    if (d === 270) return { x: r.y, y: 100 - r.x - r.w, w: r.h, h: r.w };
+    return { x: r.x, y: r.y, w: r.w, h: r.h };
+  }
+  async function seitenAnwenden(plan) {
+    var s = S(), d = s.doc, DB = window.WFP.DB, L = window.PDFLib;
+    var doc = await L.PDFDocument.load(s.bytes, { ignoreEncryption: true, updateMetadata: false });
+    var kopien = await doc.copyPages(doc, plan.map(function (p) { return p.quelle; }));
+    for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
+    kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); });
+    var bytes = await doc.save({ useObjectStreams: false });
+    var pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, info = [];
+    for (var n = 1; n <= pdf.numPages; n++) { var pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }); info.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: pg.rotate || 0 }); }
+    var neuVon = {}; plan.forEach(function (p, k) { neuVon[p.quelle] = k; });
+    var pages = info.map(function (pi, k) { var a = d.pages[plan[k].quelle] || {}; return Object.assign({}, pi, a.text !== undefined ? { text: a.text } : {}); });
+    var fields = d.fields.filter(function (f) { return neuVon[f.page] !== undefined; }).map(function (f) {
+      var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign(f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
+    });
+    var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
+    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { return (rec.seiten[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
+    // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
+    try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; d.thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
+    try { pdf.destroy(); } catch (_) {}
+    await DB.putFile(d.id, bytes); if (rec) await DB.put('texte', rec);
+    if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
+    d.pages = pages; d.fields = fields; d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
+    var e = (s.docs || []).find(function (x) { return x.id === d.id; }); if (e && e !== d) Object.assign(e, { pages: d.pages, fields: d.fields, thumb: d.thumb, updatedAt: d.updatedAt });
+    // Neu öffnen wie native-ocr.js: ohne neuen Eintrag im Verlauf
+    var push = history.pushState; if (location.hash === '#dok') history.pushState = function (a, b, c) { return history.replaceState(a, b, c); };
+    try { await K().oeffneDok(d.id); } finally { history.pushState = push; }
+    miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
+  }
+  function seitenDialog() {
+    var s = S(); if (!s || !s.doc || $('wppSeiten')) return;
+    var plan = s.doc.pages.map(function (_, i) { return { quelle: i, dreh: 0, weg: false }; });
+    var m = document.createElement('div'); m.id = 'wppSeiten'; m.className = 'wpp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Seiten');
+    m.innerHTML = '<div class="wpp-modal-k"><h2>Seiten</h2><div class="wpp-seiten-gitter" data-seiten-gitter></div><p class="wpp-seiten-stand" data-seiten-stand role="status"></p>' +
+      '<div class="wpp-modal-fuss"><button type="button" class="wpp-pille32" data-seiten-ab>Abbrechen</button><button type="button" class="wpp-pille32 wpp-haupt" data-seiten-ok>Übernehmen</button></div></div>';
+    document.body.appendChild(m);
+    var bilder = {};
+    var malen = function () {
+      var g = m.querySelector('[data-seiten-gitter]');
+      g.innerHTML = plan.map(function (p, k) {
+        return '<div class="wpp-seite-karte' + (p.weg ? ' weg' : '') + '" data-seite-karte="' + p.quelle + '"><div class="wpp-seite-bild"><canvas data-bild="' + p.quelle + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas></div><small>Seite ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small>' +
+          '<div class="wpp-seite-knoepfe"><button type="button" class="wpp-k28" data-seite-links aria-label="Seite ' + (p.quelle + 1) + ' nach vorn"' + (k === 0 ? ' disabled' : '') + '>' + svg(P.links, null, 16) + '</button>' +
+          '<button type="button" class="wpp-k28" data-seite-drehen aria-label="Seite ' + (p.quelle + 1) + ' um 90° drehen">' + svg(P.drehen, null, 16) + '</button>' +
+          '<button type="button" class="wpp-k28" data-seite-weg aria-label="' + (p.weg ? 'Seite ' + (p.quelle + 1) + ' behalten' : 'Seite ' + (p.quelle + 1) + ' löschen') + '" aria-pressed="' + p.weg + '">' + svg(P.weg, p.weg ? '#c62828' : null, 16) + '</button>' +
+          '<button type="button" class="wpp-k28" data-seite-rechts aria-label="Seite ' + (p.quelle + 1) + ' nach hinten"' + (k === plan.length - 1 ? ' disabled' : '') + '>' + svg(P.rechts, null, 16) + '</button></div></div>';
+      }).join('');
+      g.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
+        var q = +karte.dataset.seiteKarte, k = plan.findIndex(function (p) { return p.quelle === q; });
+        var c = karte.querySelector('canvas'); if (bilder[q]) { c.width = bilder[q].width; c.height = bilder[q].height; c.getContext('2d').drawImage(bilder[q], 0, 0); }
+        karte.querySelector('[data-seite-drehen]').onclick = function () { plan[k].dreh = (plan[k].dreh + 90) % 360; malen(); };
+        karte.querySelector('[data-seite-weg]').onclick = function () { plan[k].weg = !plan[k].weg; malen(); };
+        karte.querySelector('[data-seite-links]').onclick = function () { if (k > 0) { var t = plan[k]; plan[k] = plan[k - 1]; plan[k - 1] = t; malen(); } };
+        karte.querySelector('[data-seite-rechts]').onclick = function () { if (k < plan.length - 1) { var t = plan[k]; plan[k] = plan[k + 1]; plan[k + 1] = t; malen(); } };
+      });
+      var weg = plan.filter(function (p) { return p.weg; }).length, felder = s.doc.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.quelle === f.page; }); }).length;
+      m.querySelector('[data-seiten-stand]').textContent = weg ? weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.' : '';
+      m.querySelector('[data-seiten-ok]').disabled = weg === plan.length;
+    };
+    malen();
+    s.doc.pages.forEach(function (_, i) {
+      s.pdf.getPage(i + 1).then(function (p) { var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 180 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { bilder[i] = c; var z = m.querySelector('canvas[data-bild="' + i + '"]'); if (z) { z.width = c.width; z.height = c.height; z.getContext('2d').drawImage(c, 0, 0); } }); }).catch(function () {});
+    });
+    var zu = function () { m.remove(); };
+    m.querySelector('[data-seiten-ab]').onclick = zu;
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
+    m.querySelector('[data-seiten-ok]').onclick = async function () {
+      var b = this, behalten = plan.filter(function (p) { return !p.weg; });
+      if (!behalten.length) return;
+      if (behalten.length === plan.length && behalten.every(function (p, k) { return p.quelle === k && !p.dreh; })) { zu(); return; }
+      b.disabled = true; b.textContent = 'Wird übernommen …';
+      try { await seitenAnwenden(behalten); zu(); meldung('Seiten übernommen.'); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Übernehmen'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
+    };
+    var erster = m.querySelector('button'); if (erster) erster.focus();
+  }
+
+  /* ---------- Anschluss: Editor geöffnet / Seiten neu gezeichnet ---------- */
+  var spaeter = function (f) { requestAnimationFrame(function () { requestAnimationFrame(f); }); };
+  var letzteId = null;
+  function nachZeichnen() {
+    var s = S(); if (!s || !s.doc) return;
+    if (s.doc.id !== letzteId) { letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; if (marker) { markModus(null); } }
+    titelZeigen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
+    if (marker) marker.neu();
+  }
+  function start() {
+    if (!$('sc-ed') || !$('seiten')) return;
+    kopfBauen(); leisteBauen(); markBinden();
+    new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); menueZu(); leisteLage(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', function () { if (leisteKlasse !== klasse()) leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
+    document.addEventListener('wpp:ocr', werkzeugeZeigen);
+    // OCR-Knopf der Kopfleiste und Moduswechsel des Kerns: nach jedem Tipp den Zustand der Werkzeuge nachziehen
+    document.addEventListener('click', function () { setTimeout(werkzeugeZeigen, 0); }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  window.WPPDokument = { zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenDialog: seitenDialog, werkzeug: werkzeug,
+    get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
+})();

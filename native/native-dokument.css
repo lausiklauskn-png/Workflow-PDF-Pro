@@ -1,0 +1,135 @@
+/* Dokumentansicht nach Klaus' Entwurf (native/native-dokument.js). Maße nach Familienakte „Feste Höhen und Maße“: Knopf 28 px,
+   Hauptknopf 32, Chip 22, Zeilen 36/52, in rem (wächst mit A··A), Tippfläche ≥ 44 px über durchsichtigen Rand/::after. */
+#sc-ed { position: relative; }
+.wpp-dok-kopf { display: flex; align-items: center; gap: .625rem; min-height: 3.25rem; padding: .25rem 1rem; box-sizing: border-box; background: #fff; border-bottom: 2px solid #E0231B; flex: 0 0 auto; min-width: 0; font-family: Inter, system-ui, sans-serif; }
+.wpp-dok-kopf > * { flex: 0 0 auto; }
+.wpp-dok-kopf .wpp-dok-luecke { flex: 1 1 0; min-width: 0; }
+.wpp-rund, .wpp-k28, .wpp-k22, .wpp-pille28, .wpp-pille22, .wpp-pille32 { position: relative; font: inherit; cursor: pointer; color: #16181d; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.wpp-rund::after, .wpp-k28::after, .wpp-k22::after, .wpp-pille28::after, .wpp-pille22::after, .wpp-werkzeug::after, .wpp-leiste-griff::after, .wpp-leiste-klapp::after, .wpp-farbe::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem); transform: translate(-50%, -50%); }
+.wpp-rund { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid #dfe2e8; background: #fff; padding: 0; }
+.wpp-rund.wpp-dunkel { background: #16181d; border-color: #16181d; color: #fff; }
+.wpp-k28 { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 0; background: #fff; font-size: 1rem; padding: 0; }
+.wpp-k22 { width: 1.375rem; height: 1.375rem; border-radius: 50%; border: 0; background: #f4f5f8; font-size: .875rem; padding: 0; }
+.wpp-pille28 { height: 1.75rem; padding: 0 .625rem; border-radius: .875rem; border: 0; background: #fff; font-size: .75rem; }
+.wpp-pille22 { height: 1.375rem; padding: 0 .5rem; border-radius: .6875rem; border: 1px solid #dfe2e8; background: #fff; font-size: .6875rem; }
+.wpp-pille22[aria-pressed="true"] { background: #16181d; color: #fff; border-color: #16181d; }
+.wpp-pille32 { height: 2rem; padding: 0 1rem; border-radius: 1rem; border: 1px solid #dfe2e8; background: #fff; font-size: .8125rem; }
+.wpp-pille32.wpp-haupt { background: #E0231B; border-color: #E0231B; color: #fff; font-weight: 600; }
+.wpp-pille32:disabled { opacity: .5; cursor: default; }
+.wpp-dok-titel { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; flex: 0 1 18rem !important; }
+.wpp-dok-name .ed-name { border: 0; background: none; padding: 0; margin: 0; font: 600 .9375rem/1.2 Inter, system-ui, sans-serif; color: #16181d; width: 100%; min-width: 0; text-overflow: ellipsis; }
+.wpp-dok-name .ed-name:focus { outline: 2px solid #1d4ed8; outline-offset: 2px; border-radius: 4px; }
+.wpp-dok-unter { font-size: .6875rem; color: #555b66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: .25rem; }
+.wpp-dok-chips { display: flex; gap: .375rem; align-items: center; min-width: 0; }
+.wpp-dok-chips .ed-pruefung { height: 1.375rem; padding: 0 .5625rem; border-radius: .6875rem; font-size: .6875rem; display: inline-flex; align-items: center; margin: 0; white-space: nowrap; }
+.wpp-dok-chips .ed-pruefung[hidden] { display: none; }
+.wpp-dok-zoom { display: flex; align-items: center; gap: .25rem; background: #f4f5f8; border-radius: 1rem; padding: 2px; }
+.wpp-dok-prozent { font-size: .75rem; width: 2.75rem; text-align: center; }
+.wpp-dok-seite { display: flex; align-items: center; gap: .375rem; font-size: .75rem; color: #16181d; }
+.wpp-dok-seite input { width: 2rem; height: 1.75rem; border: 1px solid #dfe2e8; border-radius: .5rem; background: #fff; text-align: center; font-family: inherit; font-size: .75rem; font-weight: 600; padding: 0; box-sizing: border-box; }
+/* Suche des Kerns (#edSuchForm) als Pille im Kopf */
+.wpp-dok-such-platz { min-width: 0; }
+.wpp-dok-kopf .ed-such { height: 2rem; width: 16.25rem; border: 1px solid #dfe2e8; border-radius: 1rem; padding: 0 .25rem 0 .75rem; gap: .375rem; background: #fff; box-sizing: border-box; border-bottom: 1px solid #dfe2e8; }
+.wpp-dok-kopf .ed-such .bib-suche { border: 0; background: none; height: 100%; padding: 0; font-size: .8125rem; outline: none; min-width: 0; box-shadow: none; }
+.wpp-dok-kopf .ed-such #edSuchZahl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wpp-dok-kopf .ed-such .knopf.klein { width: 1.5rem; height: 1.5rem; min-height: 0; border-radius: 50%; border: 0; background: #f4f5f8; font-size: .625rem; padding: 0; flex: none; }
+.wpp-dok-treffer { border: 0; background: none; font-family: inherit; font-size: .6875rem; color: #555b66; white-space: nowrap; padding: 0 2px; cursor: pointer; }
+.wpp-dok-treffer[hidden] { display: none; }
+.wpp-nur-schmal { display: none !important; }
+.wpp-copilot-platz { border-color: #f3c98a; background: #fff4e3; color: #e8870b; font-size: 1rem; }
+.wpp-copilot-platz[hidden] { display: none; }
+/* Die Leiste des Kerns steht hinter „Mehr ▾“ – alle Funktionen bleiben erreichbar. */
+#sc-ed:not(.wpp-mehr-auf) > .ed-leiste { display: none; }
+#sc-ed > #wppOcrZeile { padding-left: 1rem; }
+/* Seitenbilder links (breit) */
+.wpp-dok-minis { position: absolute; left: 0; width: 6.5rem; padding: .75rem; box-sizing: border-box; display: none; flex-direction: column; gap: .625rem; align-items: center; border-right: 1px solid #dfe2e8; background: #fff; overflow-y: auto; z-index: 2; }
+#sc-ed.on.wpp-minis-an { --wpp-mini: 6.5rem; }
+#sc-ed.on.wpp-minis-an > .wpp-dok-minis { display: flex; }
+.wpp-dok-minis button { border: 1px solid #dfe2e8; border-radius: 4px; background: #fff; padding: 0; display: grid; justify-items: center; gap: 2px; cursor: pointer; width: 4.25rem; }
+.wpp-dok-minis button.jetzt { border: 2px solid #E0231B; }
+.wpp-dok-minis canvas { width: 100%; height: auto; display: block; }
+.wpp-dok-minis small { font-size: .6875rem; color: #555b66; padding-bottom: 2px; }
+/* Platz für Seitenbilder und angeheftete Leiste: die Seite rückt zur Seite, nichts liegt über dem Text */
+#sc-ed.on > .ed-flaeche { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: var(--wpp-pl-r, 0px); margin-bottom: var(--wpp-pl-u, 0px); }
+#sc-ed.on > .ed-fuss, #sc-ed.on > .vorschlag-band, #sc-ed.on > .ed-bild { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: var(--wpp-pl-r, 0px); }
+#sc-ed.on > .ed-fuss { margin-bottom: var(--wpp-pl-u, 0px); }
+
+/* ---------- Schwebende Werkzeugleiste ---------- */
+.wpp-leiste { position: fixed; z-index: 30; width: 5.75rem; background: #fff; border: 1px solid #dfe2e8; border-radius: 1rem; box-shadow: 0 8px 24px rgba(20,24,33,.16); padding: 0 .25rem .375rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; overflow-y: auto; overscroll-behavior: contain; font-family: Inter, system-ui, sans-serif; }
+.wpp-leiste[hidden] { display: none; }
+.wpp-leiste-griff { position: relative; width: 100%; height: 1.5rem; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; flex: none; padding: 0; }
+.wpp-leiste.zieht { cursor: grabbing; box-shadow: 0 12px 32px rgba(20,24,33,.28); opacity: .95; }
+.wpp-leiste-werkzeuge { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; }
+.wpp-werkzeug { position: relative; width: 5.125rem; height: 3rem; border: 0; border-radius: .625rem; background: var(--wz-bg, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: inherit; color: #16181d; padding: 0; flex: none; }
+.wpp-werkzeug > span { font-size: .6875rem; line-height: 1.1; white-space: nowrap; }
+.wpp-werkzeug:hover { background: #f4f5f8; }
+.wpp-werkzeug[aria-pressed="true"] { background: #fff3a6; box-shadow: inset 0 0 0 2px #d4a000; }
+.wpp-werkzeug[data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; box-shadow: inset 0 0 0 2px #c62828; }
+.wpp-werkzeug[data-werkzeug="ocr"][aria-pressed] { background: transparent; box-shadow: none; }
+.wpp-wz-lampe { position: absolute; top: .375rem; right: 1rem; width: .5rem; height: .5rem; border-radius: 50%; background: #c62828; box-shadow: 0 0 5px 1px rgba(198,40,40,.6); }
+.wpp-werkzeug[data-an="ja"] .wpp-wz-lampe { background: #3f9b5a; box-shadow: 0 0 5px 1px rgba(63,155,90,.7); }
+.wpp-leiste-klapp { position: relative; width: 2rem; height: 1.375rem; border: 0; border-radius: .6875rem; background: #f4f5f8; font-size: .6875rem; color: #555b66; cursor: pointer; flex: none; margin-top: 2px; }
+.wpp-leiste.zu .wpp-leiste-werkzeuge { display: none; }
+.wpp-leiste.zu { width: 2.5rem; padding-bottom: .25rem; }
+.wpp-leiste.zu .wpp-leiste-griff svg { width: 20px; }
+/* unten angeheftet (nur breit): waagerecht */
+.wpp-leiste.unten { flex-direction: row; width: auto; max-width: calc(100vw - 16px); padding: .25rem .375rem; overflow-x: auto; overflow-y: hidden; }
+.wpp-leiste.unten .wpp-leiste-werkzeuge { flex-direction: row; width: auto; }
+.wpp-leiste.unten .wpp-leiste-griff { width: 1.5rem; height: 3rem; }
+.wpp-leiste.unten .wpp-leiste-griff svg { transform: rotate(90deg); }
+.wpp-leiste.unten .wpp-leiste-klapp { margin: 0 0 0 2px; height: 2rem; width: 1.375rem; }
+.wpp-leiste.unten.zu { width: auto; }
+/* Handy (schmal): 60 px, Wörter klein */
+.wpp-leiste[data-klasse="schmal"] { width: 3.75rem; border-radius: .875rem; padding: 0 3px 4px; }
+.wpp-leiste[data-klasse="schmal"] .wpp-leiste-griff { height: 1.25rem; }
+.wpp-leiste[data-klasse="schmal"] .wpp-leiste-griff svg { width: 20px; }
+.wpp-leiste[data-klasse="schmal"] .wpp-werkzeug { width: 3.25rem; height: 2.75rem; }
+.wpp-leiste[data-klasse="schmal"] .wpp-werkzeug > span { font-size: .5625rem; }
+.wpp-leiste[data-klasse="schmal"] .wpp-leiste-klapp { width: 1.75rem; height: 1.25rem; }
+.wpp-leiste[data-klasse="schmal"].zu { width: 2.25rem; }
+/* Menü „Mehr“ */
+.wpp-leiste-mehr { position: fixed; z-index: 31; background: #fff; border: 1px solid #dfe2e8; border-radius: .875rem; box-shadow: 0 10px 30px rgba(20,24,33,.18); padding: .375rem; display: grid; gap: 1px; min-width: 12rem; max-height: calc(100dvh - 16px); overflow-y: auto; font-family: Inter, system-ui, sans-serif; }
+.wpp-leiste-mehr button { display: flex; align-items: center; gap: .625rem; min-height: 2.25rem; padding: 0 .625rem; border: 0; border-radius: .5625rem; background: none; font: inherit; font-size: .8125rem; color: #16181d; text-align: left; cursor: pointer; white-space: nowrap; }
+.wpp-leiste-mehr button:hover, .wpp-leiste-mehr button:focus-visible { background: #f4f5f8; }
+/* Farben beim Markieren */
+.wpp-farben { position: fixed; z-index: 31; left: 50%; transform: translateX(-50%); display: flex; gap: .375rem; align-items: center; background: #fff; border: 1px solid #dfe2e8; border-radius: 1rem; padding: .375rem .5rem; box-shadow: 0 4px 14px rgba(20,24,33,.14); font-family: Inter, system-ui, sans-serif; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }
+.wpp-farben-wort { font-size: .6875rem; color: #555b66; margin-right: 2px; }
+.wpp-farbe { position: relative; width: 1.375rem; height: 1.375rem; border-radius: 50%; border: 1px solid #dfe2e8; padding: 0; cursor: pointer; flex: none; }
+.wpp-farbe[aria-pressed="true"] { border: 2px solid #16181d; }
+.wpp-farben-strich { width: 1px; height: 1.125rem; background: #dfe2e8; }
+/* Meldung mit „Rückgängig“ */
+.wpp-meldung { position: fixed; z-index: 62; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .75rem; align-items: center; background: #16181d; color: #fff; border-radius: .75rem; padding: .5rem .875rem; font: .8125rem/1.3 Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: calc(100vw - 32px); }
+.wpp-meldung[hidden] { display: none; }
+.wpp-meldung button { border: 0; background: none; color: #ffd166; font-family: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; padding: .375rem; min-height: 2rem; }
+/* Seiten drehen / löschen / umsortieren */
+.wpp-modal { position: fixed; inset: 0; z-index: 60; background: rgba(20,24,33,.45); display: flex; align-items: center; justify-content: center; padding: 1rem; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+.wpp-modal-k { background: #fff; border-radius: 1rem; padding: 1rem; width: min(52rem, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: .75rem; }
+.wpp-modal-k h2 { margin: 0; font-size: 1.0625rem; }
+.wpp-seiten-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; }
+.wpp-seite-karte { border: 1px solid #dfe2e8; border-radius: .75rem; padding: .5rem; display: grid; gap: .375rem; justify-items: center; background: #f9fafb; }
+.wpp-seite-karte.weg { opacity: .45; background: #fde2e2; }
+.wpp-seite-bild { width: 7.5rem; height: 7.5rem; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.wpp-seite-bild canvas { max-width: 7rem; max-height: 7rem; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,.2); background: #fff; transition: transform .15s; }
+.wpp-seite-karte small { font-size: .6875rem; color: #555b66; }
+.wpp-seite-knoepfe { display: flex; gap: .25rem; }
+.wpp-seite-knoepfe .wpp-k28 { border: 1px solid #dfe2e8; }
+.wpp-seite-knoepfe .wpp-k28:disabled { opacity: .35; }
+.wpp-seiten-stand { margin: 0; font-size: .8125rem; color: #9a3412; min-height: 1em; }
+.wpp-modal-fuss { display: flex; gap: .5rem; justify-content: flex-end; }
+
+/* ---------- Handy (≤ 600 px): Kopf wie im Entwurf „Handy 360 · Dokument“ ---------- */
+@media (max-width: 600px) {
+  .wpp-dok-kopf { gap: .5rem; padding: .25rem .75rem; min-height: 3.5rem; flex-wrap: wrap; }
+  .wpp-dok-titel { flex: 1 1 0 !important; }
+  .wpp-dok-name .ed-name { font-size: .875rem; }
+  .wpp-dok-kopf .wpp-dok-zoom, .wpp-dok-kopf .wpp-dok-luecke, .wpp-dok-chips:empty { display: none; }
+  .wpp-dok-chips { order: 10; flex: 1 1 100% !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .wpp-dok-chips:not(:has(> :not([hidden]))) { display: none; }
+  .wpp-nur-schmal { display: inline-flex !important; }
+  .wpp-dok-such-platz { display: none; order: 11; flex-basis: 100%; }
+  .wpp-dok-kopf.wpp-such-auf .wpp-dok-such-platz { display: block; padding-bottom: .25rem; }
+  .wpp-dok-kopf .ed-such { width: 100%; }
+  .wpp-dok-unter .wpp-dok-seite { gap: .1875rem; font-size: .6875rem; color: #555b66; }
+  .wpp-dok-unter .wpp-dok-seite input { width: 1.75rem; height: 1.25rem; font-size: .6875rem; border-radius: .375rem; }
+}
+@media print { .wpp-dok-kopf, .wpp-leiste, .wpp-dok-minis, .wpp-farben, .wpp-leiste-mehr, .wpp-meldung { display: none !important; } #sc-ed.on > .ed-flaeche { margin: 0 !important; } }

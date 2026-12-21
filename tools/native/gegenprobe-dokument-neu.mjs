@@ -1,0 +1,60 @@
+// Gegenprobe zu tools/native/test-dokument-neu.mjs: jede Sabotage muss die Probe rot machen (Klaus' Regel 4: neue Tests mit Gegenprobe belegen).
+// Sabotagen über Gegenprobe-Schalter (window.__dokAlt in native/native-dokument.js, window.__mark… in native/pro-markieren.js) und ein Bündel
+// ohne die Dokumentansicht. Ausgabe je Fall „gefangen“ oder „DURCHGERUTSCHT“; Rückgabe ≠ 0, wenn eine Sabotage durchrutscht oder die Kontrolle rot ist.
+// NUR_FALL=<Teil des Namens> fährt nur passende Fälle.
+import { spawnSync } from 'node:child_process';
+import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const probe = join(root, 'tools/native/test-dokument-neu.mjs');
+const FAELLE = [
+  ['Treffer als „1 / 36“ statt „1 von 36“', 'B', { trefferAlt: true }],
+  ['Zoom endet bei 50 %', 'B', { zoomMin05: true }],
+  ['Seitensprung landet daneben', 'B', { springenFalsch: true }],
+  ['keine Seitenbilder', 'B', { ohneMinis: true }],
+  ['„Mehr“ klappt die Leiste des Kerns nicht auf', 'B', { mehrTot: true }],
+  ['Spreizen wirkt nicht', 'B', { ohneSpreizen: true }],
+  ['Leiste merkt ihre Stelle nicht', 'C', { nichtMerken: true }],
+  ['Leiste liegt über dem Text', 'C', { ueberdeckt: true }],
+  ['unten anheften fehlt', 'C', { ohneUnten: true }],
+  ['heftet immer rechts an', 'C', { immerRechts: true }],
+  ['Leiste fehlt', 'C', { leisteWeg: true }],
+  ['Markierung ohne Erscheinungsbild', 'D', { __markOhneAp: true }],
+  ['Markieren verändert den Seiteninhalt', 'D', { __markInhalt: true }],
+  ['Radieren entfernt nichts', 'D', { __markRadierenTot: true }],
+  ['Rückgängig setzt nichts zurück', 'D', { __markRueckTot: true }],
+  ['Felder drehen nicht mit der Seite', 'E', { felderNichtDrehen: true }],
+  ['Weiterleiten tut nichts', 'F', { weiterleitenTot: true }],
+  ['Drucken tut nichts', 'F', { druckenTot: true }],
+  ['Leiste überdeckt am Handy den Text', 'G', { ueberdeckt: true }]
+];
+function lauf(env) {
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
+  return { ok: r.status === 0, rot: (r.stdout || '').split('\n').filter(z => /^not ok/.test(z)).map(z => z.replace(/^not ok \d+ - /, '')) };
+}
+const nur = process.env.NUR_FALL;
+let durch = 0, gefangen = 0;
+if (!nur) {
+  const k = lauf({});
+  console.log((k.ok ? 'Kontrolle grün' : 'KONTROLLE ROT: ' + k.rot.join(' | ')));
+  if (!k.ok) process.exit(1);
+}
+for (const [name, teil, alt] of FAELLE) {
+  if (nur && !name.includes(nur)) continue;
+  const r = lauf({ NUR_TEIL: teil, DOK_ALT: JSON.stringify(alt) });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: ' + name); } else { gefangen++; console.log('gefangen: ' + name + ' → ' + r.rot.join(' | ')); }
+}
+// Bündel ohne die Dokumentansicht (Skript-Anker weg)
+if (!nur || 'Bündel ohne Dokumentansicht'.includes(nur)) {
+  const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');
+  await cp(join(root, 'www'), www, { recursive: true });
+  const html = await readFile(join(www, 'index.html'), 'utf8');
+  await writeFile(join(www, 'index.html'), html.replace(/<script defer src="native\/native-dokument\.js\?v=[0-9a-f]+"><\/script>\n?/, ''));
+  const r = lauf({ NUR_TEIL: 'A', WWW: www });
+  await rm(tmp, { recursive: true, force: true });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Bündel ohne Dokumentansicht'); } else { gefangen++; console.log('gefangen: Bündel ohne Dokumentansicht → ' + r.rot.join(' | ')); }
+}
+console.log(gefangen + ' gefangen · ' + durch + ' durchgerutscht');
+process.exit(durch ? 1 : 0);

@@ -1,0 +1,411 @@
+// Dokumentansicht nach Klaus' Entwurf (Bausitzung WPP-B2, 21.12.2026): Leser (Zoom, Breite, Seitensprung, Seitenbilder, Suche,
+// Doppeltipp, Spreizen), schwebende Werkzeugleiste (ziehen, anheften, gemerkt, einklappen), Markieren/Radieren als echte PDF-Anmerkungen,
+// Seiten drehen/löschen/umsortieren, Editor des Kerns weiter erreichbar, Lage bei 360 und 1280 px.
+// Nur erfundene PDFs (pdf-lib, Helvetica). Gegenprobe: tools/native/gegenprobe-dokument-neu.mjs.
+// WWW=<Ordner> prüft ein anderes Bündel. DOK_ALT='{"schalter":true}' setzt Gegenprobe-Schalter. NUR_TEIL=B|C|… nur diese Teile.
+// FOTOS=1 legt Fotos in docs/vorschau/1.0.30/ ab.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { resolve, join, extname } from 'node:path';
+import { chromium } from 'playwright-core';
+import { root } from './prepare-web.mjs';
+
+const WWW = resolve(process.env.WWW || join(root, 'www'));
+const ALT = process.env.DOK_ALT ? JSON.parse(process.env.DOK_ALT) : null;
+const teil = (k) => !process.env.NUR_TEIL || process.env.NUR_TEIL.split(',').includes(k);
+
+test('A Bündel: Reihenfolge, Stile, Anker im Kern', { skip: !teil('A') }, async () => {
+  const html = await readFile(join(WWW, 'index.html'), 'utf8');
+  const ocr = html.indexOf('native/native-ocr.js'), mark = html.indexOf('native/pro-markieren.js?'), dok = html.indexOf('native/native-dokument.js?'), app = html.search(/assets\/app\.js\?v=/);
+  assert.ok(ocr > 0 && mark > ocr && dok > mark && app > dok, 'Reihenfolge: OCR-Knopf, Markieren, Dokumentansicht, app.js');
+  assert.match(html, /native\/pro-markieren\.css\?v=/); assert.match(html, /native\/native-dokument\.css\?v=/);
+  const kern = await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8');
+  assert.match(kern, /function zoom\(f\) \{ S\.zoom = clamp\(S\.zoom \* f, 0\.5, 3\); zeichneSeiten\(\); \}/, 'Zoom des Kerns (0,5–3, zeichnet neu)');
+  assert.match(kern, /\$\('zMinus'\)\.onclick = \(\) => zoom\(1 \/ 1\.2\)/);
+  assert.match(kern, /const b = seitenBreite\(\); if \(b === _rzBreite\) return; _rzBreite = b; zeichneSeiten\(\);/, 'Kern zeichnet bei neuer Breite neu');
+  assert.match(kern, /dlg: \{[^}]*platzierenStart[^}]*\}/, 'platzierenStart über __wfpdf.dlg');
+  assert.match(kern, /data-m="druck"/, 'Ansehen/Drucken im Ausgabe-Dialog');
+});
+
+function server(t) {
+  const s = createServer(async (req, res) => { try {
+    const path = resolve(WWW, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== WWW && !path.startsWith(WWW + '/')) throw Error();
+    const file = path === WWW ? join(path, 'index.html') : path;
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
+  } catch { res.statusCode = 404; res.end(); } });
+  t.after(() => s.close());
+  return new Promise(r => s.listen(0, '127.0.0.1', () => r('http://127.0.0.1:' + s.address().port + '/')));
+}
+async function browser(t) { const b = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => b.close()); return b; }
+async function appSeite(b, url, breite = 1280, hoehe = 800, opt = {}) {
+  const page = await b.newPage({ viewport: { width: breite, height: hoehe }, hasTouch: !!opt.touch }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+  await page.addInitScript(({ alt, vorher }) => {
+    const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
+    window.__geteilt = 0; f.share = async () => { window.__geteilt++; return {}; };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
+    window.__geoeffnet = 0; window.open = () => { window.__geoeffnet++; return {}; };
+    try { if (!sessionStorage.getItem('probe-start')) { sessionStorage.setItem('probe-start', '1'); localStorage.setItem('wpp_ocr_v1', 'aus'); for (const [k, v] of Object.entries(vorher || {})) localStorage.setItem(k, v); } } catch (_) {}
+    if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
+  }, { alt: ALT, vorher: opt.vorher || null });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument && window.WFPMarkieren, null, { timeout: 60000 });
+  await page.waitForTimeout(300);
+  return { page, fehler };
+}
+/* Erfundener Bescheid mit Textebene: n Seiten, je Überschrift „Seite k“ und 12 Zeilen mit „Widerspruch“. */
+async function bescheid(page, n = 3, name = 'Erfundener-Bescheid') {
+  await page.evaluate(async ({ n, name }) => {
+    const { PDFDocument, StandardFonts } = PDFLib; const pdf = await PDFDocument.create(); const f = await pdf.embedFont(StandardFonts.Helvetica);
+    for (let s = 0; s < n; s++) {
+      const p = pdf.addPage([595, 842]); p.drawText('Grundsteuerbescheid Musterstadt Seite ' + (s + 1), { x: 60, y: 760, size: 18, font: f });
+      for (let i = 0; i < 12; i++) p.drawText('Gegen diesen Bescheid ist der Widerspruch moeglich Zeile ' + (i + 1), { x: 60, y: 700 - i * 30, size: 12, font: f });
+    }
+    await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {});
+  }, { n, name });
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && window.__wfpdf.S.doc && document.querySelectorAll('#seiten > .seite').length, null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+}
+const rect = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }, sel);
+const zoom = page => page.evaluate(() => window.__wfpdf.S.zoom);
+const seiteBreite = page => page.evaluate(() => document.querySelector('#seiten > .seite').getBoundingClientRect().width);
+const schneiden = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+async function foto(page, name) {
+  if (!process.env.FOTOS) return;
+  const ziel = join(root, 'docs/vorschau/1.0.30'); await mkdir(ziel, { recursive: true });
+  await page.screenshot({ path: join(ziel, name + '.png') });
+}
+/* Lage einer Textzeile in Bildschirmpunkten (aus der Textebene, wie der Seitentext des Kerns) */
+const zeile = (page, seite, text) => page.evaluate(async ({ seite, text }) => {
+  const S = window.__wfpdf.S, p = await S.pdf.getPage(seite + 1), vp = p.getViewport({ scale: 1 }), tc = await p.getTextContent();
+  const it = tc.items.find(i => i.str.includes(text)); const tr = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tr[2], tr[3]);
+  const el = document.querySelector('#seiten > .seite[data-i="' + seite + '"]'), fl = document.getElementById('edFlaeche');
+  const yVon = () => { const r = el.getBoundingClientRect(); return r.top + (tr[5] - fh * 0.4) / vp.height * r.height; };
+  const f = fl.getBoundingClientRect(); fl.scrollTop += yVon() - (f.top + f.height / 2);
+  const r = el.getBoundingClientRect(), x0 = r.left + tr[4] / vp.width * r.width, x1 = r.left + (tr[4] + it.width) / vp.width * r.width, y = yVon();
+  return { x0, x1, y };
+}, { seite, text });
+/* Anmerkungen der GESPEICHERTEN Datei */
+const anmerkungen = page => page.evaluate(async () => {
+  const b = await WFP.DB.getFile(window.__wfpdf.S.doc.id), L = PDFLib, doc = await L.PDFDocument.load(b), out = [];
+  doc.getPages().forEach((pg, s) => { const a = pg.node.Annots(); if (!a) return; for (let i = 0; i < a.size(); i++) { const d = a.lookup(i); const st = d.lookup(L.PDFName.of('Subtype')).asString(); const nm = d.lookup(L.PDFName.of('NM')); const c = d.lookup(L.PDFName.of('C')); const ap = d.lookup(L.PDFName.of('AP'));
+    out.push({ s, art: st, nm: nm ? nm.decodeText() : '', c: c ? c.asArray().map(x => Math.round(x.asNumber() * 100) / 100).join(',') : '', ap: !!ap, q: (d.lookup(L.PDFName.of('QuadPoints')) || { size: () => 0 }).size() }); } });
+  return out;
+});
+/* Seiteninhalt (ohne Anmerkungen) als Pixel: gleich vorher/nachher = Bild unverändert */
+const seitenPixel = page => page.evaluate(async () => {
+  const b = await WFP.DB.getFile(window.__wfpdf.S.doc.id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, out = [];
+  for (let n = 1; n <= pdf.numPages; n++) { const p = await pdf.getPage(n), vp = p.getViewport({ scale: 0.6 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await p.render({ canvasContext: c.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; out.push(h); }
+  pdf.destroy(); return out;
+});
+
+test('B Leser (1280): Kopf, Mehr, Zoom 0,25–3, Breite, Doppeltipp, Seitensprung, Seitenbilder, Suche „2 von 3“', { skip: !teil('B'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page);
+  const kopf = await page.evaluate(() => {
+    const k = document.getElementById('wppDokKopf'), ed = document.getElementById('sc-ed');
+    return { kopfErst: ed.firstElementChild === k, name: !!k.querySelector('#edName'), suche: !!k.querySelector('#edSuchForm'), pruef: !!k.querySelector('#edPruefung'),
+      altSichtbar: getComputedStyle(ed.querySelector('.ed-leiste')).display !== 'none', copilot: !!k.querySelector('[data-copilot-platz]'), n: k.querySelector('[data-dok-n]').textContent,
+      hoehe: Math.round(k.getBoundingClientRect().height), knopf: Math.round(k.querySelector('[data-dok-mehr]').getBoundingClientRect().height), k28: Math.round(k.querySelector('[data-dok-groesser]').getBoundingClientRect().height) };
+  });
+  assert.deepEqual([kopf.kopfErst, kopf.name, kopf.suche, kopf.pruef, kopf.copilot, kopf.n], [true, true, true, true, true, '3'], 'Kopf: Name, Prüfbericht, Suche des Kerns, Platz für den Copilot, „von 3“');
+  assert.equal(kopf.altSichtbar, false, 'Leiste des Kerns zuerst hinter „Mehr“');
+  assert.equal(kopf.knopf, 32, 'Hauptknopf 32 px'); assert.equal(kopf.k28, 28, 'Zoomknopf 28 px'); assert.ok(kopf.hoehe >= 52 && kopf.hoehe <= 60, 'Kopfzeile ~52 px (' + kopf.hoehe + ')');
+  // „Mehr ▾“ klappt die Leiste des Kerns auf: alle Funktionen erreichbar
+  await page.click('[data-dok-mehr]');
+  const sichtbar = await page.evaluate(() => ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden', 'edSpeichern', 'edTeilen', 'edExport'].filter(id => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0; }));
+  assert.deepEqual(sichtbar, ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden', 'edSpeichern', 'edTeilen', 'edExport'], 'Mehr ▾: Editor des Kerns sichtbar');
+  assert.equal(await page.getAttribute('[data-dok-mehr]', 'aria-expanded'), 'true');
+  await page.click('[data-dok-mehr]'); await page.waitForTimeout(200);
+  // Zoom
+  const w1 = await seiteBreite(page);
+  await page.click('[data-dok-groesser]'); await page.waitForTimeout(150);
+  assert.equal(await zoom(page), 1.25, '+ = 125 %'); assert.equal(await page.textContent('[data-dok-prozent]'), '125 %');
+  assert.ok(Math.abs(await seiteBreite(page) - w1 * 1.25) < 3, 'Seite wird größer');
+  for (let i = 0; i < 12; i++) { await page.click('[data-dok-kleiner]'); await page.waitForTimeout(60); }
+  await page.waitForTimeout(450);
+  assert.equal(await zoom(page), 0.25, 'kleinste Stufe 25 %'); assert.ok(Math.abs(await seiteBreite(page) - w1 * 0.25) < 3, 'Seite auf ein Viertel (' + await seiteBreite(page) + ')');
+  for (let i = 0; i < 12; i++) { await page.click('[data-dok-groesser]'); await page.waitForTimeout(40); }
+  assert.equal(await zoom(page), 3, 'größte Stufe 300 %');
+  await page.click('[data-dok-breite]'); await page.waitForTimeout(150);
+  const fl = await page.evaluate(() => document.getElementById('edFlaeche').clientWidth);
+  assert.ok(Math.abs(await seiteBreite(page) - (fl - 24)) < 3, 'Breite: Seite füllt die Fläche');
+  const breite = await zoom(page);
+  const mitte = await rect(page, '#edFlaeche');
+  await page.mouse.dblclick(mitte.l + mitte.w / 2, mitte.t + mitte.h / 2); await page.waitForTimeout(200);
+  assert.ok(Math.abs(await zoom(page) - Math.min(3, breite * 2)) < 0.02, 'Doppeltipp: doppelt so groß');
+  await page.mouse.dblclick(mitte.l + mitte.w / 2, mitte.t + mitte.h / 2); await page.waitForTimeout(200);
+  assert.ok(Math.abs(await zoom(page) - breite) < 0.02, 'zweiter Doppeltipp: zurück auf Breite');
+  await page.click('[data-dok-kleiner]'); await page.click('[data-dok-kleiner]'); await page.waitForTimeout(200);
+  // Seitensprung
+  await page.fill('[data-dok-seite]', '3'); await page.press('[data-dok-seite]', 'Enter'); await page.waitForTimeout(250);
+  let oben = await page.evaluate(() => { const fl = document.getElementById('edFlaeche').getBoundingClientRect(); return document.querySelector('#seiten > .seite[data-i="2"]').getBoundingClientRect().top - fl.top; });
+  assert.ok(oben >= -2 && oben <= 30, 'Seite 3 oben (' + oben + ')');
+  assert.equal(await page.inputValue('[data-dok-seite]'), '3');
+  // Seitenbilder
+  const minis = await page.evaluate(() => ({ n: document.querySelectorAll('#wppDokMinis [data-dok-mini]').length, sichtbar: document.getElementById('wppDokMinis').getBoundingClientRect().width }));
+  assert.equal(minis.n, 3, 'drei Seitenbilder'); assert.ok(minis.sichtbar >= 100, 'Seitenbilder links sichtbar');
+  await page.waitForFunction(() => { const c = document.querySelector('#wppDokMinis [data-dok-mini="1"] canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 200) return true; return false; }, null, { timeout: 10000 });
+  await page.click('#wppDokMinis [data-dok-mini="1"]'); await page.waitForTimeout(250);
+  oben = await page.evaluate(() => { const fl = document.getElementById('edFlaeche').getBoundingClientRect(); return document.querySelector('#seiten > .seite[data-i="1"]').getBoundingClientRect().top - fl.top; });
+  assert.ok(oben >= -2 && oben <= 30, 'Tipp aufs Seitenbild springt zu Seite 2 (' + oben + ')');
+  assert.equal(await page.getAttribute('#wppDokMinis [data-dok-mini="1"]', 'aria-current'), 'page', 'Seitenbild 2 ist die aktuelle Seite');
+  // Suche im Dokument (die des Kerns): Treffer gelb, „1 von 36“, Enter/▼ weiter
+  await page.fill('#edSuche', 'Widerspruch'); await page.press('#edSuche', 'Enter');
+  await page.waitForFunction(() => /von 36$/.test(document.getElementById('wppDokTreffer').textContent), null, { timeout: 10000 });
+  const t1 = await page.textContent('#wppDokTreffer');
+  await page.click('#edSuchWeiter'); await page.waitForTimeout(150);
+  const t2 = await page.textContent('#wppDokTreffer');
+  const n1 = parseInt(t1, 10), n2 = parseInt(t2, 10);
+  assert.ok(/^\d+ von 36$/.test(t1) && n2 === n1 + 1, 'Treffer „x von 36“, ▼ = nächster (' + t1 + ' → ' + t2 + ')');
+  const gelb = await page.evaluate(() => { const f = document.querySelector('.fund'); return f ? getComputedStyle(f).backgroundColor : ''; });
+  assert.match(gelb, /rgba\(255, 214, 0/, 'Treffer gelb');
+  await foto(page, 'dokument-1280x800');
+  assert.deepEqual(fehler, []);
+});
+
+test('B2 Spreizen mit zwei Fingern (Handy 360)', { skip: !teil('B'), timeout: 120000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url, 360, 740, { touch: true });
+  await bescheid(page, 2);
+  const z0 = await zoom(page);
+  await page.evaluate(() => {
+    const fl = document.getElementById('edFlaeche'), r = fl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + 200;
+    const ev = (typ, id, x) => fl.dispatchEvent(new PointerEvent(typ, { pointerId: id, pointerType: 'touch', clientX: x, clientY: cy, bubbles: true, isPrimary: id === 1 }));
+    ev('pointerdown', 1, cx - 30); ev('pointerdown', 2, cx + 30); ev('pointermove', 1, cx - 60); ev('pointermove', 2, cx + 60); ev('pointerup', 1, cx - 60); ev('pointerup', 2, cx + 60);
+  });
+  await page.waitForTimeout(500);
+  assert.ok(Math.abs(await zoom(page) - z0 * 2) < 0.05, 'Spreizen auf den doppelten Abstand = doppelt so groß (' + await zoom(page) + ')');
+  assert.deepEqual(fehler, []);
+});
+
+test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/unten, gemerkt, einklappen, Doppeltipp = zurück', { skip: !teil('C'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page);
+  const lage = async () => ({ l: await rect(page, '#wppLeiste'), s: await rect(page, '#seiten > .seite[data-i="0"]'), fl: await rect(page, '#edFlaeche'), d: await page.getAttribute('#wppLeiste', 'data-leiste') });
+  let m = await lage();
+  assert.equal(m.d, 'r', 'ab Werk rechts'); assert.ok(!schneiden(m.l, m.s) && m.fl.r <= m.l.l, 'rechts: Seite und Fläche enden vor der Leiste');
+  const werkzeuge = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
+  assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Radieren', 'Text', 'Ausfüllen', 'Unterschrift', 'Seiten', 'Teilen', 'Weiterleiten', 'Drucken', 'PDF ausgeben', 'Mehr'], 'Werkzeuge mit Wort wie im Entwurf');
+  const g = await rect(page, '[data-leiste-griff]');
+  // Ziehen: unter 6 px bleibt es ein Tipp
+  await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2 - 4, g.t + g.h / 2); await page.mouse.up();
+  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'unter 6 px kein Ziehen');
+  await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(400, 300, { steps: 6 }); await page.mouse.move(120, 320, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
+  m = await lage();
+  assert.equal(m.d, 'l', 'nach links gezogen: links angeheftet');
+  assert.ok(!schneiden(m.l, m.s) && m.fl.l >= m.l.r, 'links: die Fläche beginnt rechts der Leiste (Leiste ' + m.l.r + ', Fläche ' + m.fl.l + ')');
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1'))).breit.seite, 'l', 'gemerkt');
+  await foto(page, 'leiste-links-1280x800');
+  await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf); await page.evaluate(id => window.__wfpdf.oeffneDok(id), await page.evaluate(() => window.__wfpdf.S.docs[0] && window.__wfpdf.S.docs[0].id));
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
+  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'l', 'nach dem Neuladen weiter links');
+  // nach unten
+  const g2 = await rect(page, '[data-leiste-griff]');
+  await page.mouse.move(g2.l + g2.w / 2, g2.t + g2.h / 2); await page.mouse.down(); await page.mouse.move(640, 600, { steps: 6 }); await page.mouse.move(640, 780, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
+  m = await lage();
+  assert.equal(m.d, 'u', 'nach unten gezogen: unten angeheftet');
+  assert.ok(m.l.w > m.l.h, 'unten: waagerecht'); assert.ok(m.fl.b <= m.l.t, 'unten: die Fläche endet über der Leiste');
+  await foto(page, 'leiste-unten-1280x800');
+  // einklappen
+  await page.mouse.move(m.l.l + 30, m.l.t + 10); await page.mouse.down(); await page.mouse.move(1100, 400, { steps: 6 }); await page.mouse.move(1200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(400);
+  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'nach rechts gezogen');
+  const vorher = await rect(page, '#edFlaeche');
+  await page.click('[data-leiste-klapp]'); await page.waitForTimeout(500);
+  m = await lage();
+  assert.equal(m.d, 'r-zu', 'eingeklappt'); assert.ok(m.l.w <= 44, 'eingeklappt schmal (' + m.l.w + ')'); assert.ok(m.fl.w > vorher.w + 30, 'eingeklappt: die Seite bekommt den Platz');
+  assert.equal(await page.isVisible('[data-werkzeug="markieren"]'), false, 'Werkzeuge eingeklappt verborgen');
+  await page.click('[data-leiste-klapp]'); await page.waitForTimeout(300);
+  // Doppeltipp auf den Griff = Platz ab Werk
+  await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.up(); // (nichts)
+  const g3 = await rect(page, '[data-leiste-griff]');
+  await page.mouse.move(g3.l + g3.w / 2, g3.t + g3.h / 2); await page.mouse.down(); await page.mouse.move(200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'l');
+  const g4 = await rect(page, '[data-leiste-griff]');
+  await page.mouse.dblclick(g4.l + g4.w / 2, g4.t + g4.h / 2); await page.waitForTimeout(300);
+  assert.equal(await page.getAttribute('#wppLeiste', 'data-leiste'), 'r', 'Doppeltipp auf den Griff: zurück nach rechts');
+  assert.deepEqual(fehler, []);
+});
+
+test('D Markieren in 5 Farben + Unterstreichen → echte Anmerkungen; Radieren mit Rückgängig; Bild pixelgleich', { skip: !teil('D'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 2);
+  const pix0 = await seitenPixel(page);
+  await page.click('#wppLeiste [data-werkzeug="markieren"]');
+  assert.equal(await page.getAttribute('#wppLeiste [data-werkzeug="markieren"]', 'aria-pressed'), 'true');
+  const farben = await page.$$eval('#wppFarben [data-farbe]', bs => bs.map(b => b.getAttribute('aria-label')));
+  assert.deepEqual(farben, ['Gelb', 'Grün', 'Blau', 'Rosa', 'Orange'], 'fünf Farben');
+  for (let i = 0; i < 5; i++) {
+    await page.click('#wppFarben [data-farbe="' + farben[i] + '"]');
+    const z = await zeile(page, 0, 'Zeile ' + (i + 1) + '');
+    await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move((z.x0 + z.x1) / 2, z.y, { steps: 4 }); await page.mouse.move(z.x1 - 2, z.y, { steps: 4 }); await page.mouse.up();
+    if (process.env.DEBUG) console.log(JSON.stringify(await page.evaluate(z => { const e = document.elementFromPoint(z.x0 + 5, z.y); return { z, e: e && (e.className + '|' + e.tagName), aktiv: window.WPPDokument.marker && window.WPPDokument.marker.aktiv, lagen: document.querySelectorAll('.pm-lage').length }; }, z)));
+    await page.waitForFunction(n => window.WPPDokument.marker && window.WPPDokument.marker.stand.markiert >= n, i + 1, { timeout: 15000 });
+  }
+  await page.click('#wppFarben [data-unterstreichen]');
+  const z6 = await zeile(page, 0, 'Zeile 6');
+  await page.mouse.move(z6.x0 + 2, z6.y); await page.mouse.down(); await page.mouse.move(z6.x1 - 2, z6.y, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert >= 6, null, { timeout: 15000 });
+  let a = await anmerkungen(page);
+  assert.equal(a.filter(x => x.art === '/Highlight').length, 5, 'fünf Highlight-Anmerkungen in der gespeicherten PDF');
+  assert.equal(a.filter(x => x.art === '/Underline').length, 1, 'eine Underline-Anmerkung');
+  assert.equal(new Set(a.filter(x => x.art === '/Highlight').map(x => x.c)).size, 5, 'fünf verschiedene Farben (C)');
+  assert.ok(a.every(x => /^wpp-mark-/.test(x.nm) && x.ap && x.q >= 8), 'Kennung, eigenes Erscheinungsbild, QuadPoints');
+  assert.deepEqual(await seitenPixel(page), pix0, 'Seiteninhalt (ohne Anmerkungen) pixelgleich');
+  // Sichtbar auf der gezeichneten Seite (pdf.js zeichnet das Erscheinungsbild): gelbe Pixel an Zeile 1
+  const gelb = await page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 400));
+    const el = document.querySelector('#seiten > .seite[data-i="0"]'), c = el.querySelector('canvas'), x = c.getContext('2d'), sx = c.width / el.clientWidth;
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 200 && d[i + 2] < 140) n++; return n;
+  });
+  assert.ok(gelb > 200, 'Markierung auf der Seite zu sehen (' + gelb + ' gelbe Bildpunkte)');
+  await foto(page, 'markieren-1280x800');
+  // Radieren: antippen → weg; Rückgängig → wieder da
+  await page.click('#wppLeiste [data-werkzeug="radieren"]');
+  assert.equal(await page.getAttribute('#wppLeiste [data-werkzeug="radieren"]', 'aria-pressed'), 'true');
+  const id = a.find(x => x.c === '1,0.88,0.4').nm;
+  await page.waitForSelector('.pm-marke[data-mark-id="' + id + '"]');
+  const mr = await rect(page, '.pm-marke[data-mark-id="' + id + '"]');
+  await page.mouse.click(mr.l + mr.w / 2, mr.t + mr.h / 2);
+  await page.waitForFunction(() => window.WPPDokument.marker.stand.radiert >= 1, null, { timeout: 15000 });
+  a = await anmerkungen(page);
+  assert.equal(a.length, 5, 'Radieren: eine Anmerkung weniger'); assert.ok(!a.some(x => x.nm === id), 'die angetippte ist weg');
+  await page.waitForSelector('#wppMeldung [data-rueckgaengig]'); await page.click('#wppMeldung [data-rueckgaengig]');
+  await page.waitForFunction(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length && true, null);
+  await page.waitForTimeout(800);
+  a = await anmerkungen(page);
+  assert.equal(a.length, 6, 'Rückgängig: wieder da'); assert.ok(a.some(x => x.nm === id), 'dieselbe Kennung');
+  assert.deepEqual(await seitenPixel(page), pix0, 'nach Radieren und Rückgängig: Seiteninhalt pixelgleich');
+  // Ausgabe trägt die Markierungen mit (S.bytes = gespeicherte Datei)
+  assert.equal(await page.evaluate(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length === window.__wfpdf.S.bytes.length), true, 'S.bytes nachgezogen (Teilen/Ausgabe)');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('#wppLeiste [data-werkzeug="radieren"]', 'aria-pressed'), 'false', 'Esc beendet den Modus');
+  assert.deepEqual(fehler, []);
+});
+
+test('E Seiten: drehen, löschen, umsortieren (Originalseiten); Felder und Seitentext ziehen mit', { skip: !teil('E'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 3);
+  // ein Feld auf Seite 3 (Weg des Kerns: Werkzeug „Text“, dann auf die Seite tippen)
+  await page.click('#wppLeiste [data-werkzeug="text"]');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.platzieren), 'text', 'Werkzeug Text: Feld setzen des Kerns');
+  await page.evaluate(() => window.WPPDokument.zuSeite(2)); await page.waitForTimeout(200);
+  const s3 = await rect(page, '#seiten > .seite[data-i="2"] .lage');
+  await page.mouse.click(s3.l + s3.w * 0.3, s3.t + 40);
+  await page.waitForFunction(() => window.__wfpdf.S.doc.fields.length === 1);
+  // ein zweites Feld auf Seite 1 (wird gedreht): seine Lage muss mit der Seite mitdrehen
+  await page.evaluate(() => { const S = window.__wfpdf.S; S.doc.fields.push(Object.assign({}, S.doc.fields[0], { id: 'probe-feld-1', page: 0, x: 10, y: 20, w: 30, h: 4 })); });
+  await page.click('#wppLeiste [data-werkzeug="seiten"]');
+  await page.waitForSelector('#wppSeiten [data-seite-karte="2"]');
+  await page.click('#wppSeiten [data-seite-karte="0"] [data-seite-drehen]');
+  await page.click('#wppSeiten [data-seite-karte="1"] [data-seite-weg]');
+  await page.click('#wppSeiten [data-seite-karte="2"] [data-seite-links]'); await page.click('#wppSeiten [data-seite-karte="2"] [data-seite-links]');
+  assert.match(await page.textContent('#wppSeiten [data-seiten-stand]'), /1 Seite wird gelöscht/);
+  await foto(page, 'seiten-1280x800');
+  await page.click('#wppSeiten [data-seiten-ok]');
+  await page.waitForFunction(() => !document.getElementById('wppSeiten') && window.__wppSeitenStand, null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(async () => {
+    const S = window.__wfpdf.S, b = await WFP.DB.getFile(S.doc.id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, t = [];
+    for (let n = 1; n <= pdf.numPages; n++) { const p = await pdf.getPage(n); t.push({ text: (await p.getTextContent()).items.map(i => i.str).join(' ').slice(0, 40), rot: p.rotate }); }
+    return { t, pages: S.doc.pages.length, sichtbar: document.querySelectorAll('#seiten > .seite').length, feld: S.doc.fields.map(f => f.page), w0: S.doc.pages[1].w > S.doc.pages[1].h, n: document.querySelector('[data-dok-n]').textContent };
+  });
+  assert.equal(r.pages, 2, 'eine Seite gelöscht'); assert.equal(r.sichtbar, 2); assert.equal(r.n, '2');
+  assert.match(r.t[0].text, /Seite 3/, 'Seite 3 steht vorn'); assert.match(r.t[1].text, /Seite 1/, 'danach Seite 1');
+  assert.equal(r.t[1].rot, 90, 'Seite 1 um 90° gedreht'); assert.ok(r.w0, 'gedrehte Seite liegt quer');
+  assert.deepEqual(r.feld, [0, 1], 'das Feld von Seite 3 steht jetzt auf Seite 1, das von Seite 1 auf Seite 2');
+  const gedreht = await page.evaluate(() => { const f = window.__wfpdf.S.doc.fields.find(x => x.id === 'probe-feld-1'); return [f.x, f.y, f.w, f.h].map(v => Math.round(v * 100) / 100); });
+  assert.deepEqual(gedreht, [76, 10, 4, 30], 'Feld auf der gedrehten Seite dreht mit (x = 100 − y − h, y = x)');
+  // Seitentext zieht mit: Suche findet „Seite 3“ auf der ersten Seite
+  await page.fill('#edSuche', 'Seite 3'); await page.press('#edSuche', 'Enter');
+  await page.waitForFunction(() => /von/.test(document.getElementById('wppDokTreffer').textContent), null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.funde[0].page), 0, 'Suche: Treffer auf der neuen Seite 1');
+  assert.equal(await page.evaluate(() => location.hash), '#dok');
+  assert.deepEqual(fehler, []);
+});
+
+test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen, Weiterleiten, Drucken, PDF ausgeben, Mehr)', { skip: !teil('F'), timeout: 180000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 1);
+  const zu = () => page.evaluate(() => { const m = document.getElementById('modals'); m.querySelectorAll('[data-x]').forEach(x => x.click()); m.innerHTML = ''; });
+  await page.click('#wppLeiste [data-werkzeug="unterschrift"]');
+  assert.deepEqual(await page.evaluate(() => [window.__wfpdf.S.modus, window.__wfpdf.S.platzieren]), ['bearbeiten', 'unterschrift'], 'Unterschrift: Feld setzen des Kerns');
+  await page.click('#wppLeiste [data-werkzeug="ausfuellen"]');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
+  assert.equal(await page.getAttribute('#wppLeiste [data-werkzeug="ausfuellen"]', 'aria-pressed'), 'true');
+  await page.click('#wppLeiste [data-werkzeug="pdf"]');
+  assert.ok(await page.isVisible('#modals [data-m="fest"]'), 'PDF ausgeben: Dialog des Kerns'); await zu();
+  await page.click('#wppLeiste [data-werkzeug="drucken"]');
+  // „Ansehen / Drucken“ des Kerns: window.open mit dem festen PDF – in der App zeigt native-files.js daraus die Vorschau mit „Drucken“
+  await page.waitForFunction(() => window.__geoeffnet > 0 || document.querySelector('.native-pdf-view'), null, { timeout: 15000 }).catch(() => {});
+  assert.ok(await page.evaluate(() => window.__geoeffnet > 0 || !!document.querySelector('.native-pdf-view')), 'Drucken: „Ansehen / Drucken“ des Kerns öffnet das feste PDF');
+  await page.evaluate(() => { const v = document.querySelector('.native-pdf-view'); if (v) v.close(); }); await zu();
+  for (const w of ['teilen', 'weiterleiten']) {
+    const vorher = await page.evaluate(() => window.__geteilt);
+    await page.click('#wppLeiste [data-werkzeug="' + w + '"]');
+    await page.waitForFunction(v => window.__geteilt > v, vorher, { timeout: 15000 }).catch(() => {});
+    assert.ok(await page.evaluate(v => window.__geteilt > v, vorher), w + ': Teilen-Weg des Kerns'); await zu();
+  }
+  await page.click('#wppLeiste [data-werkzeug="ocr"]');
+  assert.equal(await page.evaluate(() => window.WPPOcr.an()), true, 'OCR: schaltet den Knopf der Kopfleiste');
+  assert.equal(await page.getAttribute('#wppLeiste [data-werkzeug="ocr"]', 'data-an'), 'ja', 'OCR-Werkzeug zeigt die Lampe grün');
+  await page.click('#wppLeiste [data-werkzeug="ocr"]');
+  // Mehr: Speichern, Felder setzen, Felder erkennen, Zuschneiden, Übersetzen, Seite anhängen
+  await page.click('#wppLeiste [data-werkzeug="mehr"]');
+  const mehr = await page.$$eval('#wppLeisteMehr [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
+  assert.deepEqual(mehr, ['Speichern', 'Felder setzen', 'Felder erkennen', 'Zuschneiden', 'Übersetzen', 'Seite anhängen']);
+  await page.click('#wppLeisteMehr [data-werkzeug="felder"]');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Felder setzen: Bearbeiten-Modus des Kerns');
+  for (const w of ['speichern', 'erkennen', 'anhaengen']) {
+    await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="' + w + '"]'); await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.getElementById('modals').children.length > 0), w + ': Dialog des Kerns geöffnet'); await zu();
+  }
+  assert.deepEqual(fehler, []);
+});
+
+test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (rechts und links), Tippflächen', { skip: !teil('G'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await bescheid(page, 2);
+    for (const seite of ['r', 'l']) {
+      if (seite === 'l') { const g = await rect(page, '[data-leiste-griff]'); await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(w / 2, 300, { steps: 5 }); await page.mouse.move(20, 300, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(600); }
+      const m = await page.evaluate(() => {
+        const L = document.getElementById('wppLeiste').getBoundingClientRect(), seiten = Array.from(document.querySelectorAll('#seiten > .seite')).map(e => e.getBoundingClientRect());
+        const kopf = document.getElementById('wppDokKopf').getBoundingClientRect();
+        return { leiste: { l: L.left, r: L.right, t: L.top, b: L.bottom }, seiten: seiten.map(r => ({ l: r.left, r: r.right, t: r.top, b: r.bottom })), quer: document.documentElement.scrollWidth > innerWidth, kopfB: kopf.bottom, d: document.getElementById('wppLeiste').dataset.leiste,
+          kopfQuer: document.getElementById('wppDokKopf').scrollWidth > document.getElementById('wppDokKopf').clientWidth + 1 };
+      });
+      assert.equal(m.d, seite, w + ': angeheftet ' + seite);
+      assert.ok(!m.quer, w + ': kein seitliches Rollen');
+      assert.ok(m.seiten.every(s => !schneiden(m.leiste, s)), w + '/' + seite + ': Leiste liegt über keiner Seite');
+      assert.ok(m.leiste.t >= m.kopfB - 1, w + ': Leiste unter dem Kopf');
+      assert.ok(!m.kopfQuer, w + ': Kopf passt in die Breite');
+      await foto(page, 'dokument-' + (seite === 'l' ? 'links-' : '') + w + 'x' + h);
+    }
+    // Tippflächen ≥ 44 px (sichtbar 28/32, ::after)
+    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppLeiste [data-werkzeug]', '[data-leiste-klapp]'].map(s => { const e = document.querySelector(s); const a = getComputedStyle(e, '::after'); return Math.min(parseFloat(a.width), parseFloat(a.height)); }));
+    assert.ok(tipp.every(x => x >= 44), w + ': Tippflächen ≥ 44 px (' + tipp.join(', ') + ')');
+    if (w === 360) {
+      const handy = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
+      assert.deepEqual(handy, ['Marker', 'Text', 'Seiten', 'Teilen', 'Drucken', 'Mehr'], 'Handy: Werkzeuge wie im Entwurf');
+      assert.match(await page.textContent('[data-dok-unter]'), /Seite\s*von 2 · 100 %/, 'Handy: „Seite 1 von 2 · 100 %“');
+      await page.click('[data-dok-such-auf]'); assert.ok(await page.isVisible('#edSuche'), 'Handy: Lupe öffnet die Suche');
+      await foto(page, 'dokument-suche-360x740');
+      await page.click('#wppLeiste [data-werkzeug="mehr"]');
+      const mehr = await page.$$eval('#wppLeisteMehr [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
+      assert.deepEqual(mehr, ['OCR', 'Radieren', 'Ausfüllen', 'Unterschrift', 'Weiterleiten', 'PDF ausgeben', 'Speichern', 'Felder setzen', 'Felder erkennen', 'Zuschneiden', 'Übersetzen', 'Seite anhängen'], 'Handy: der Rest steht unter „Mehr“');
+      const mr = await rect(page, '#wppLeisteMehr'); assert.ok(mr.l >= 0 && mr.r <= w && mr.t >= 0 && mr.b <= h, 'Menü ganz im Bild');
+      await foto(page, 'leiste-mehr-360x740');
+    }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+});
