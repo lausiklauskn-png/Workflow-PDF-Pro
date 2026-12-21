@@ -125,7 +125,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.deepEqual(fehler, []); await page.close();
   });
 
-  await t.test('D Handy 360×740: drei Kacheln ohne Wort (OCR dabei), die übrigen vorn im Feld, kein Querrollen, Tippfläche 44', async () => {
+  await t.test('D Handy 360×740: drei Kacheln 40 px ohne Wort (OCR dabei), die übrigen vorn im Feld, kein Querrollen', async () => {
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
     await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]', { state: 'attached' });
     await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
@@ -134,9 +134,10 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     const k = await page.evaluate(() => [...document.querySelectorAll('#wppLeiste > [data-wpp-k]:not([hidden]), #wppMehr')].map(e => {
       const b = e.getBoundingClientRect(), w = e.querySelector('.wpp-k-wort, .wpp-ocr-wort'), mx = b.left + b.width / 2;
       const trifft = y => { const z = document.elementFromPoint(mx, y); return !!z && (z === e || e.contains(z)); };
-      return { id: e.dataset.wppK || e.id, wort: w ? w.getBoundingClientRect().width : 0, rechts: b.right, tipp: trifft(b.top + 1) && trifft(b.bottom - 1), h: b.height };
+      return { id: e.dataset.wppK || e.id, wort: w ? w.getBoundingClientRect().width : 0, rechts: b.right, tipp: trifft(b.top + 1) && trifft(b.bottom - 1), h: b.height, b: b.width };
     }));
-    for (const x of k) { assert.equal(x.wort, 0, 'am Handy ohne Wort: ' + x.id); assert.ok(x.rechts <= 360, 'im Bild: ' + x.id); assert.ok(x.tipp && x.h >= 44, 'Tippfläche 44: ' + JSON.stringify(x)); }
+    for (const x of k) { assert.equal(x.wort, 0, 'am Handy ohne Wort: ' + x.id); assert.ok(x.rechts <= 360, 'im Bild: ' + x.id); // Familienakte-Maße (WCAG 2.2, Mindestziel 24): Kachel 40 × 40 (Ausnahme Kachel), ganz antippbar, keine Fangzone darüber hinaus
+      assert.ok(x.tipp && x.h >= 38 && x.h <= 42 && x.b <= 42, 'Kachel 40 px: ' + JSON.stringify(x)); }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'kein Querrollen');
     await foto(page, 'bibliothek-360x740');
     await feldAuf(page);
@@ -160,7 +161,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.ok(reihe.gleicheZeile && reihe.rechts, 'Sortieren steht rechts in der Ordner-Zeile');
     assert.match(await page.textContent('#wppSort'), /Sortieren: Name/);
     await page.click('#wppSort');
-    const box = await page.evaluate(() => { const b = document.querySelector('#ordnerAktionen .sortier-box'), c = document.getElementById('wppSort').getBoundingClientRect(), r = b.getBoundingClientRect(); return { offen: b.open, unter: r.top >= c.bottom - 1 && r.top - c.bottom < 16, arten: b.querySelectorAll('[data-sort] option').length, rechts: r.right <= innerWidth }; });
+    const box = await page.evaluate(() => { const b = document.querySelector('#ordnerAktionen .sortier-box'), c = document.getElementById('wppSort').getBoundingClientRect(), r = b.getBoundingClientRect(); return { offen: b.open, unter: r.top >= c.bottom - 1 && r.top - c.bottom < 16 && Math.abs(r.right - c.right) < 4, arten: b.querySelectorAll('[data-sort] option').length, rechts: r.right <= innerWidth }; });
     assert.ok(box.offen && box.unter && box.rechts, 'Kasten unter dem Chip: ' + JSON.stringify(box)); assert.equal(box.arten, 6, 'die sechs Arten des Kerns');
     await foto(page, 'sortieren-1280x800');
     await page.selectOption('#ordnerAktionen [data-sort]', 'seiten');
@@ -298,6 +299,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       await erste.locator('.wpp-dok-mehr').click();
       assert.ok(await erste.locator('.dok-akt').isVisible() && await erste.locator('.dok-pruefung').first().isVisible(), w + ': „⋯“ zeigt Kartenfuß und Prüfstand');
       assert.equal(await erste.locator('.wpp-dok-mehr').getAttribute('aria-expanded'), 'true');
+      const gr = await erste.locator('.wpp-dok-mehr').boundingBox(); assert.ok(gr.height <= 30 && gr.width <= 30, w + ': „⋯“ ist ein Symbolknopf 28 × 28: ' + JSON.stringify(gr));
       await erste.locator('.dok-akt [data-verschieben]').click(); await page.waitForSelector('#modals .dlg-grund'); // die Knöpfe des Kerns wirken
       await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
