@@ -92,20 +92,21 @@ async function foto(page, name) {
   await page.screenshot({ path: join(ziel, name + '.png') });
 }
 
-test('B Knopf: rund, nur „OCR“, 28/13/600, Lampe grün = an / rot = aus, ab Werk an, gemerkt', { timeout: 120000 }, async t => {
+test('B Knopf als Kachel der Kopfleiste (neue Bibliothek 21.12.2026): Zeichen + „OCR“, Lampe grün = an / rot = aus, ab Werk an, gemerkt', { timeout: 120000 }, async t => {
   const url = await server(t), b = await browser(t);
   const { page, fehler } = await appSeite(b, url);
   const m = await page.evaluate(() => {
     const k = document.getElementById('wppOcrKnopf'), l = k && k.querySelector('.wpp-ocr-lampe'); if (!k) return null;
     const r = k.getBoundingClientRect(), lr = l.getBoundingClientRect(), cs = getComputedStyle(k), wort = k.querySelector('.wpp-ocr-wort');
-    const rechts = document.querySelector('header.kopf .kopf-rechts');
-    const nachbar = getComputedStyle(document.getElementById('btnSprache'));
+    // Neue Bibliothek: der Knopf ist eine Kachel der Kopfleiste, Rahmen wie die Nachbarkachel „Scannen“.
+    const nachbar = getComputedStyle(document.querySelector('#wppLeiste [data-wpp-k="scan"]'));
     return { rahmen: cs.borderTopColor, nachbarRahmen: nachbar.borderTopColor, lampeB: lr.width, schein: getComputedStyle(l).boxShadow, h: r.height, radius: parseFloat(cs.borderTopLeftRadius), schrift: getComputedStyle(wort).fontSize, gewicht: getComputedStyle(wort).fontWeight, text: k.textContent.trim(),
       lampeIn: lr.left >= r.left && lr.right <= r.right && lr.top >= r.top && lr.bottom <= r.bottom, lampe: getComputedStyle(l).getPropertyValue('--farbe').trim(), gedrueckt: k.getAttribute('aria-pressed'),
-      vorn: rechts.firstElementChild && rechts.firstElementChild.id === 'wppOcr', label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0] };
+      vorn: !!document.querySelector('#wppLeiste [data-wpp-k="ocr"] #wppOcr'), zeichen: !!k.querySelector('svg.wpp-ocr-zeichen'), label: k.getAttribute('aria-label'), titel: k.title.split(' – ')[0] };
   });
-  assert.ok(m, 'Knopf da'); assert.equal(m.h, 28, 'Höhe 28 px'); assert.ok(m.radius >= 14, 'rund (Pille)'); assert.equal(m.schrift, '13px'); assert.equal(m.gewicht, '600');
-  assert.equal(m.text, 'OCR', 'nur das Wort „OCR“'); assert.ok(m.lampeIn, 'Lampe ganz im Knopf'); assert.ok(m.vorn, 'breit: vorn in der Knopfgruppe der Kopfleiste');
+  // Vorher: runde Pille 28 px, 13 px. Klaus' Entwurf 21.12.2026: Kachel wie ihre Nachbarn (Tippfläche 44 px, Zeichen + Wort 11 px, 600).
+  assert.ok(m, 'Knopf da'); assert.equal(m.h, 44, 'Kachel 44 px'); assert.equal(m.radius, 10, 'Ecken wie die Nachbarkacheln'); assert.equal(m.schrift, '11px'); assert.equal(m.gewicht, '600');
+  assert.equal(m.text, 'OCR', 'nur das Wort „OCR“'); assert.ok(m.lampeIn, 'Lampe ganz im Knopf'); assert.ok(m.vorn && m.zeichen, 'als Kachel mit Zeichen in der Kopfleiste');
   assert.equal(m.rahmen, m.nachbarRahmen, 'an: Rahmen neutral wie die Nachbarknöpfe (' + m.rahmen + ')');
   assert.ok(m.lampeB >= 10 && m.lampeB <= 12, 'Lampe 10–12 px (' + m.lampeB + ')');
   assert.match(m.schein, /0px 0px 8px 3px/, 'Lampe mit deutlichem Neon-Schein (8 px)');
