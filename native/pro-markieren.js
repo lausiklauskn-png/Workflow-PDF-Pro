@@ -219,12 +219,24 @@
     var e = await einfuegen(r.bytes, seiten, m);
     return { bytes: e.bytes, alt: alt, id: e.id };
   }
+  /* Abdruck je Seite: Inhalt (Content-Streams) und Bilder. Anmerkungen zählen nicht, eine neue Textschicht kommt nur dazu – eine andere Seite an
+     derselben Stelle (umsortiert, gelöscht) fällt auf, auch wenn sie gleich groß ist. */
+  function kurz(b) { var h = 2166136261, n = b.length, schritt = n > 65536 ? Math.ceil(n / 65536) : 1; for (var i = 0; i < n; i += schritt) h = Math.imul(h ^ b[i], 16777619); return n + ':' + (h >>> 0); }
+  async function abdruck(bytes) {
+    var L = window.PDFLib, doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    return doc.getPages().map(function (page) {
+      var out = [], nimm = function (x) { if (x && x.contents && x.contents.length) out.push(kurz(x.contents)); };
+      try { var c = page.node.lookup(L.PDFName.of('Contents')); if (c && typeof c.size === 'function' && !c.contents) for (var i = 0; i < c.size(); i++) nimm(c.lookup(i)); else nimm(c); } catch (_) {}
+      try { var r = page.node.Resources(), x = r && r.lookup(L.PDFName.of('XObject')); if (x && x.keys) x.keys().forEach(function (k) { nimm(x.lookup(k)); }); } catch (_) {}
+      return out;
+    });
+  }
   function kategorie(m) { return m.art === 'Text' ? 'Notizen' : m.art === 'Highlight' ? m.farbe : 'Unterstrichen'; }
   var KATEGORIEN = FARBEN.map(function (f) { return f.name; }).concat(['Unterstrichen', 'Notizen']);
 
   /* ---------- Oberfläche ----------
      binden({ seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
-       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k), schreiben(k, bytes) } = ein Dokument, das nicht offen ist,
+       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes) } = ein Dokument, das nicht offen ist,
        speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
      Notiz am Rand) · null: eine Markierung oder Notiz antippen öffnet ihre kleine Leiste (Farbe, Art, Notiz, Entfernen – mit Rückgängig). */
@@ -237,7 +249,16 @@
       var k = window.__wfpdf && window.__wfpdf.S; return k ? (k.doc ? k.doc.id : null) : 'eins';
     }
     /* Stand der Seiten: Zahl, Größe und Drehung. Passt er nicht mehr, läge eine Markierung an der falschen Stelle. */
-    function seitenStand(seiten) { return (seiten || []).map(function (p) { return [p.w, p.h].concat(p.t || []).map(r2).join(','); }).join('|'); }
+    function seitenStand(seiten, wo) { return (seiten || []).filter(function (_, i) { return !wo || wo.indexOf(i) >= 0; }).map(function (p) { return [p.w, p.h].concat(p.t || []).map(r2).join(','); }).join('|'); }
+    var abdruecke = new WeakMap(); // Bytes → Abdruck; eigene Schritte ändern nur Anmerkungen und erben ihn
+    function abdruckVon(b) { if (!abdruecke.has(b)) abdruecke.set(b, abdruck(b).catch(function () { return null; })); return abdruecke.get(b); }
+    async function seitePasst(a, bytes, seiten) {
+      if (!a.wo.length || window.__markOhnePruefung) return true;
+      if (seitenStand(seiten, a.wo) !== seitenStand(a.seiten, a.wo)) return false;
+      if (window.__markOhneAbdruck) return true; // nur Gegenprobe
+      var alt = await a.druck, neu = await abdruckVon(bytes); if (!alt || !neu) return !!neu === !!alt;
+      return a.wo.every(function (i) { return neu[i] && (alt[i] || []).every(function (x) { return neu[i].indexOf(x) >= 0; }); });
+    }
     async function marken() {
       for (var n = 0; n < 5; n++) {
         var k = kennung(); if (k == null) { S.marken = []; S.markenK = null; return; } // zurück in der Bibliothek: nichts zu lesen
@@ -364,13 +385,13 @@
       function alt() { var t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0;left:-9999px'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (_) {} t.remove(); fertig(); }
     }
     /* ---------- Warteschlange ----------
-       auftrag({ k?, bau(bytes, seiten) → { bytes?, wert?, … }, nach?(ergebnis), offen?: Strich zum Anzeigen, weg?: [Kennungen] })
+       auftrag({ k?, wo: [Seiten, die passen müssen], bau(bytes, seiten) → { bytes?, wert?, … }, nach?(ergebnis), offen?: Strich zum Anzeigen, weg?: [Kennungen] })
        Aufträge desselben Dokuments, die schon warten, werden zusammen gerechnet und EINMAL gespeichert. */
     function auftrag(a) {
       if (a.k == null) a.k = kennung(); if (a.k == null) return Promise.resolve();
       if (window.__markOhneSchlange && (S.laeuft || S.schlange.length)) return Promise.resolve(); // nur Gegenprobe: alter Stand
       if (!a.seiten) a.seiten = o.seitenInfo();
-      a.stand = seitenStand(a.seiten);
+      a.wo = a.wo || []; a.druck = a.druck || abdruckVon(o.bytes());
       return new Promise(function (r) { a.fertig = r; S.schlange.push(a); zeichnen(); laufen(); });
     }
     function ohneZug() { return zug && zug.id != null ? new Promise(function (r) { zugEnde.push(r); }) : Promise.resolve(); }
@@ -387,7 +408,7 @@
           var batch = S.laufend; S.laufend = []; zeichnen();
           batch.forEach(function (a, i) {
             var e = erg[i];
-            if (e.fehler) o.meldung('⚠️ ' + (e.fehler.message || e.fehler));
+            if (e.fehler) o.meldung('⚠️ ' + (kennung() === k ? '' : 'Vorheriges Dokument: ') + (e.fehler.message || e.fehler));
             else if (a.nach) try { a.nach(e, i === batch.length - 1 && !S.schlange.length && kennung() === k); } catch (x) { console.error(x); }
             a.fertig(e.fehler ? undefined : e.wert);
           });
@@ -395,7 +416,8 @@
       } finally { S.laeuft = false; }
     }
     var geschlossen = o.geschlossen || {
-      lesen: function (k) { return window.WFP.DB.getFile(k); },
+      // immer der zuletzt GESPEICHERTE Stand samt Seiten; null = gelöscht
+      lesen: async function (k) { var d = await window.WFP.DB.get('docs', k), b = d && await window.WFP.DB.getFile(k); return b ? { bytes: b, seiten: d.pages } : null; },
       schreiben: async function (k, bytes) {
         var DB = window.WFP.DB, rec = await DB.get('texte', k).catch(function () { return null; });
         if (window.WPPDateiMitText) await window.WPPDateiMitText(DB, k, bytes, rec); else { await DB.putFile(k, bytes); if (rec) await DB.put('texte', rec); }
@@ -407,17 +429,18 @@
        nie in das offene. Hat sich der Stand während des Rechnens geändert (Texterkennung, Seiten), wird auf dem neuen neu gerechnet. */
     async function rechnen(k, liste) {
       for (var versuch = 0; versuch < 5; versuch++) {
-        var offen = window.__markOhnePruefung || kennung() === k, quelle = offen ? o.bytes() : await geschlossen.lesen(k);
-        if (!quelle) throw new Error('Das Dokument ist nicht mehr da – nichts geändert.');
-        var by = quelle, erg = [], seitenJetzt = offen ? o.seitenInfo() : null;
+        var offen = window.__markOhnePruefung || kennung() === k, zu = offen ? null : await geschlossen.lesen(k), quelle = offen ? o.bytes() : zu && zu.bytes;
+        if (!quelle) throw new Error('Das Dokument ist nicht mehr da – nichts geschrieben.');
+        var by = quelle, erg = [], seiten = offen ? o.seitenInfo() : zu.seiten;
         for (var i = 0; i < liste.length; i++) {
-          var a = liste[i], seiten = seitenJetzt || a.seiten;
+          var a = liste[i];
           try {
-            if (!window.__markOhnePruefung && seitenStand(seiten) !== a.stand) throw new Error('Die Seiten wurden inzwischen geändert – nichts geändert.');
+            if (!(await seitePasst(a, quelle, seiten))) throw new Error('Die Seiten wurden inzwischen geändert – nichts geschrieben.');
             var e = await a.bau(by, seiten); if (e.bytes) by = e.bytes; erg.push(e);
           } catch (x) { erg.push({ fehler: x }); }
         }
         if (by === quelle) return erg;
+        if (abdruecke.has(quelle)) abdruecke.set(by, abdruecke.get(quelle));
         if (!window.__markOhnePruefung && ((kennung() === k) !== offen || (offen && o.bytes() !== quelle))) continue;
         if (offen) {
           // Drittes Argument = die Ausgangs-Bytes: gehören sie nicht mehr zum offenen Dokument, weist die App ab (Abmachung mit WPP-B2).
@@ -425,24 +448,29 @@
           try { await o.speichern(by, 'markierungen', quelle); }
           catch (e) { if (!window.__markAbweisungFehler && (kennung() !== k || o.bytes() !== quelle)) continue; throw e; }
         }
-        else { await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) await o.speichern(by, 'markierungen', jetzt); }
+        else {
+          var stand = await geschlossen.lesen(k); if (!stand || !gleich(stand.bytes, quelle)) continue; // währenddessen gespeichert oder gelöscht: von vorn
+          if (kennung() === k) continue;
+          await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) await o.speichern(by, 'markierungen', jetzt); }
         return erg;
       }
       throw new Error('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
     }
 
     /* ---------- Rückgängig: jeder Schritt kennt sein Dokument und dessen Seiten ---------- */
-    function schritt(k, stand, tun) { var s = { k: k, stand: stand, tun: tun, erledigt: false }; S.schritte.push(s); if (S.schritte.length > 50) S.schritte.shift(); return s; }
-    function zurueck(s) {
-      if (!s || s.erledigt || window.__markRueckTot) return Promise.resolve();
+    function schritt(a, tun) { var s = { k: a.k, wo: a.wo, seiten: a.seiten, druck: a.druck, tun: tun, erledigt: false }; S.schritte.push(s); if (S.schritte.length > 50) S.schritte.shift(); return s; }
+    async function zurueck(s) {
+      if (!s || s.erledigt || window.__markRueckTot) return;
       if (!window.__markOhnePruefung) {
-        if (kennung() !== s.k) { o.meldung('„Rückgängig“ gehört zu einem anderen Dokument – hier wurde nichts geändert.'); return Promise.resolve(); }
-        if (seitenStand(o.seitenInfo()) !== s.stand) { o.meldung('Die Seiten wurden inzwischen geändert – „Rückgängig“ passt nicht mehr, nichts geändert.'); return Promise.resolve(); }
+        if (kennung() !== s.k) { o.meldung('„Rückgängig“ gehört zu einem anderen Dokument – hier wurde nichts geändert.'); return; }
+        s.erledigt = true; var passt = await seitePasst(s, o.bytes(), o.seitenInfo()); s.erledigt = false; // doppelter Tipp zählt einmal
+        if (kennung() !== s.k) return;
+        if (!passt) { o.meldung('Die Seiten wurden inzwischen geändert – „Rückgängig“ passt nicht mehr, nichts geändert.'); return; }
       }
       s.erledigt = true; S.schritte = S.schritte.filter(function (x) { return x !== s; });
-      return s.tun();
+      return s.tun({ wo: s.wo, seiten: s.seiten, druck: s.druck });
     }
-    function letzter() { var k = kennung(); for (var i = S.schritte.length - 1; i >= 0; i--) if (k != null && S.schritte[i].k === k) return S.schritte[i]; return null; }
+    function letzter() { var k = kennung(); for (var i = S.schritte.length - 1; i >= 0; i--) if (k != null && S.schritte[i].k === k && !S.schritte[i].erledigt) return S.schritte[i]; return null; }
     function rueckgaengig() { return zurueck(letzter()); }
     var melden = function (text, s) { o.meldung(text, function () { return zurueck(s); }); };
     var fremd = function (id) { return /^p\d+-\d+$/.test(id); };
@@ -464,10 +492,10 @@
 
     function markieren(i, rahmen, art, farbe) {
       var m = { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen };
-      return auftrag({ offen: m, bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
+      return auftrag({ offen: m, wo: [i], bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.markiert++;
-          var st = schritt(this.k, this.stand, function () { return auftrag({ weg: [m.id], bau: function (b, s) { return weg(b, s, [m]); } }); });
+          var st = schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], bau: function (b, s) { return weg(b, s, [m]); } }, h)); });
           if (zeigen) melden('Markiert', st);
         } });
     }
@@ -475,10 +503,10 @@
     function radieren(id) {
       var m = markeVon(id); if (!m) return Promise.resolve();
       if (S.laufend.concat(S.schlange).some(function (a) { return a.k === S.markenK && a.weg && a.weg.indexOf(id) >= 0; })) return Promise.resolve(); // schon angetippt
-      return auftrag({ weg: [id], bau: function (b, s) { return weg(b, s, [m]); }, nach: function (e, zeigen) { if (e.entfernt.length) { S.stand.radiert++; entferntMelden(this, e.entfernt, 'Markierung entfernt.', zeigen); } } });
+      return auftrag({ weg: [id], wo: [m.seite], bau: function (b, s) { return weg(b, s, [m]); }, nach: function (e, zeigen) { if (e.entfernt.length) { S.stand.radiert++; entferntMelden(this, e.entfernt, 'Markierung entfernt.', zeigen); } } });
     }
     function entferntMelden(a, entfernt, text, zeigen) {
-      var zurueckIn = entfernt.map(eigeneId), st = schritt(a.k, a.stand, function () { return auftrag({ bau: function (b, s) { return wieder(b, s, zurueckIn); } }); });
+      var zurueckIn = entfernt.map(eigeneId), st = schritt(Object.assign({}, a, { wo: zurueckIn.map(function (m) { return m.seite; }) }), function (h) { return auftrag(Object.assign({ bau: function (b, s) { return wieder(b, s, zurueckIn); } }, h)); });
       if (zeigen) melden(text, st);
     }
     /* Ändern mit Rückgängig: Rückgängig nimmt die geänderte weg und setzt die alte wieder ein. */
@@ -486,24 +514,24 @@
       if (window.__markAendernTot) return Promise.resolve(); // nur Gegenprobe
       var m = vonBlatt ? vonBlatt.m : markeVon(id); if (!m) return Promise.resolve();
       var neuId = fremd(m.id) ? neueKennung() : m.id;
-      return auftrag({ k: vonBlatt && vonBlatt.k, seiten: vonBlatt && vonBlatt.seiten,
+      return auftrag({ k: vonBlatt && vonBlatt.k, seiten: vonBlatt && vonBlatt.seiten, druck: vonBlatt && vonBlatt.druck, wo: [m.seite],
         bau: async function (b, s) {
           var da = finden(await lesen(b, s), m); if (!da) return {};
           var r = await aendern(b, s, da.id, Object.assign({}, neu, { id: neuId })); return { bytes: r.bytes, alt: r.alt, wert: neuId };
         },
         nach: function (e, zeigen) {
           if (!e.alt) return; S.stand.geaendert++;
-          var alt = eigeneId(e.alt), st = schritt(this.k, this.stand, function () {
-            return auftrag({ bau: async function (b, s) { var w = await weg(b, s, [{ id: neuId }]); if (!w.bytes) return {}; return { bytes: (await mehrereEinfuegen(w.bytes, s, [alt])).bytes }; } });
+          var alt = eigeneId(e.alt), st = schritt(this, function (h) {
+            return auftrag(Object.assign({ bau: async function (b, s) { var w = await weg(b, s, [{ id: neuId }]); if (!w.bytes) return {}; return { bytes: (await mehrereEinfuegen(w.bytes, s, [alt])).bytes }; } }, h));
           });
           if (zeigen) melden('Markierung geändert.', st);
         } });
     }
     function notizNeu(i, anker, ws) {
       var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, anker: anker, woerter: ws, notiz: '' };
-      return auftrag({ bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
+      return auftrag({ wo: [i], bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
-          S.stand.notizen++; schritt(this.k, this.stand, function () { return auftrag({ weg: [m.id], bau: function (b, s) { return weg(b, s, [m]); } }); });
+          S.stand.notizen++; schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], bau: function (b, s) { return weg(b, s, [m]); } }, h)); });
           if (zeigen) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
         } });
     }
@@ -512,7 +540,7 @@
     function blattZu() { if (blatt) { blatt.remove(); blatt = null; } }
     function bearbeiten(id, an, neu) {
       if (blatt) blatt.schliessen(); var m = markeVon(id); if (!m) return;
-      var her = { m: m, k: kennung(), seiten: o.seitenInfo() }; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
+      var her = { m: m, k: kennung(), seiten: o.seitenInfo(), druck: abdruckVon(o.bytes()) }; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
       blatt = document.createElement('div'); blatt.className = 'pm-blatt'; blatt.id = 'pmBlatt'; blatt.setAttribute('role', 'dialog'); blatt.setAttribute('aria-label', m.art === 'Text' ? 'Notiz' : 'Markierung'); blatt.dataset.markId = id;
       var farbe = FARBEN.map(function (f) { return '<button type="button" class="pm-farbe" data-pm-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" aria-pressed="' + (f.name === m.farbe) + '" style="background:' + f.css + '"></button>'; }).join('');
       var art = m.art === 'Text' ? '' : '<button type="button" class="pm-k" data-pm-art aria-label="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '" title="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '">' + (m.art === 'Highlight' ? 'U̲' : '▮') + '</button>';
