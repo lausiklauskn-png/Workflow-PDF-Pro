@@ -43,13 +43,15 @@ function server(t) {
 async function browser(t) { const b = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => b.close()); return b; }
 
 // Gestellte Hülle: Dateien-Brücke und ein Android-Eingang mit EINER wartenden Datei (Quittung in localStorage „probe_ack“ gezählt).
+// Seit dem automatischen Einlesen (21.12.2026, „Wer teilt, will einlesen“) kommt der Eingang erst, wenn „probe_eingang“ gesetzt ist –
+// die Probe lässt ihn WÄHREND der Demo ankommen: dort wartet er, nach dem Verlassen wird er in die eigene Bibliothek eingelesen.
 async function hülle(context, pdfB64) {
   await context.addInitScript((pdf) => {
     const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
     const bytes = Uint8Array.from(atob(pdf), c => c.charCodeAt(0));
     const sha = crypto.subtle.digest('SHA-256', bytes).then(h => [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''));
     const eingang = {
-      async pending() { if (localStorage.getItem('probe_ack')) return { empty: true }; return { id: 'probe-b1', files: [{ id: 'f1', name: 'Geteilt-von-aussen.pdf', mime: 'application/pdf', size: bytes.length, sha256: await sha }] }; },
+      async pending() { if (!localStorage.getItem('probe_eingang') || localStorage.getItem('probe_ack')) return { empty: true }; return { id: 'probe-b1', files: [{ id: 'f1', name: 'Geteilt-von-aussen.pdf', mime: 'application/pdf', size: bytes.length, sha256: await sha }] }; },
       async read({ offset }) { return { data: btoa(String.fromCharCode(...bytes.slice(offset))), done: true }; },
       async acknowledge() { localStorage.setItem('probe_ack', '1'); return {}; },
       addListener() { return { remove() {} }; }
@@ -117,9 +119,8 @@ test('B Demo an/aus: getrennter Bestand, Import bleibt in der Demo, Neuladen, Zu
   const page = await context.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
   await page.goto(url); await bereit(page);
 
-  // 1 Eigene Dokumente; der Eingang erscheint außerhalb der Demo – „Nicht einlesen“ lassen wir stehen (noch nicht quittiert)
+  // 1 Eigene Dokumente (noch kein Eingang)
   assert.equal(await eigeneEinlesen(page), 2, 'zwei eigene Dokumente');
-  await page.waitForSelector('#nativeIncoming', { timeout: 15000 });
   const vorher = await rohstand(page, 'WorkflohPDF1');
   assert.ok((await page.evaluate(() => window.__vaultRufe.length)) > 0, 'außerhalb der Demo spricht die Hülle mit der Ablage (Probe sieht Aufrufe)');
   assert.deepEqual(vorher.namen, ['Eigenes Dokument Eins', 'Eigenes Dokument Zwei']);
@@ -127,6 +128,8 @@ test('B Demo an/aus: getrennter Bestand, Import bleibt in der Demo, Neuladen, Zu
   assert.equal(await page.locator('#wppDemoMarke').count(), 0, 'ohne Demo kein DEMO im Kopf');
 
   // 2 Demo öffnen: wirkt sofort (Neuladen), eigene unsichtbar, 10 erfundene in 4 Ordnern, DEMO + roter Rahmen
+  // Ein Eingang von außen kommt an, während die Demo aufgeht: er wartet im Vorrat (nicht quittiert, nicht in die Demo)
+  await page.evaluate(() => localStorage.setItem('probe_eingang', '1'));
   await einstellungen(page); await tippUndNeu(page, 'demo-oeffnen'); await demoFertig(page);
   let s = await sichtbar(page);
   assert.ok(s.demo && s.marke && s.aktiv, 'DEMO im Kopf, roter Rahmen');
@@ -200,15 +203,16 @@ test('B Demo an/aus: getrennter Bestand, Import bleibt in der Demo, Neuladen, Zu
   await page.evaluate(async () => { const { PDFDocument } = PDFLib; const p = await PDFDocument.create(); p.addPage([300, 300]);
     await window.__wfpdf.importDateien([new File([await p.save()], 'Zweiter Demo-Import.pdf', { type: 'application/pdf' })], null, { still: true }); });
   await einstellungen(page); await tippUndNeu(page, 'demo-verlassen');
+  // Außerhalb der Demo wird der wartende Eingang automatisch in die EIGENE Bibliothek eingelesen und erst danach quittiert
+  await page.waitForFunction(() => localStorage.getItem('probe_ack') === '1' && window.__wfpdf.S.docs.some(d => d.name === 'Geteilt-von-aussen'), null, { timeout: 30000 });
   s = await sichtbar(page);
   assert.ok(!s.demo && !s.marke && !s.aktiv, 'kein DEMO, kein roter Rahmen');
-  assert.deepEqual(s.namen, ['Eigenes Dokument Eins', 'Eigenes Dokument Zwei'], 'nur die eigenen Dokumente');
+  assert.deepEqual(s.namen, ['Eigenes Dokument Eins', 'Eigenes Dokument Zwei', 'Geteilt-von-aussen'], 'die eigenen Dokumente und der Eingang');
   const nachher = await rohstand(page, 'WorkflohPDF1');
-  assert.deepEqual(nachher.namen, vorher.namen, 'eigene vollständig');
-  assert.deepEqual(nachher.dateien, vorher.dateien, 'eigene Dateien byte-gleich');
-  assert.deepEqual(nachher.docs, vorher.docs, 'eigene Einträge unverändert');
+  assert.deepEqual(nachher.namen.filter(n => n !== 'Geteilt-von-aussen'), vorher.namen, 'eigene vollständig');
+  assert.deepEqual(Object.fromEntries(Object.entries(nachher.dateien).filter(([k]) => k in vorher.dateien)), vorher.dateien, 'eigene Dateien byte-gleich');
+  assert.deepEqual(nachher.docs.filter(d => !d.includes('Geteilt-von-aussen')), vorher.docs, 'eigene Einträge unverändert');
   assert.deepEqual(nachher.ordner, vorher.ordner, 'eigene Ordner unverändert');
-  await page.waitForSelector('#nativeIncoming', { timeout: 15000 });
   // Die gewartete Scan-Anfrage wird nach dem Verlassen ausgeführt: der Scanner geht auf (nicht in der Demo)
   await page.waitForSelector('.scan', { timeout: 15000 });
   assert.equal(await page.evaluate(() => localStorage.getItem('probe_scan')), null, 'Scan-Anfrage abgeholt');
