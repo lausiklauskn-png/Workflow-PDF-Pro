@@ -132,6 +132,18 @@ test('Datenbank-Schutz', async t => {
         await neu('selb'); const a = await get('selb'), b = await get('selb'); a.name = 'von a'; b.name = 'von b'; delete b.alt; await D.put('docs', a); await D.put('docs', b); aus.selb = await get('selb');
         // Aus der Liste (all) gelesen gilt dasselbe
         await neu('liste'); const l = (await D.all('docs')).find(d => d.id === 'liste'), m = await get('liste'); m.name = 'M'; await D.put('docs', m); l.folderId = 'o2'; await D.put('docs', l); aus.liste = await get('liste');
+        // Felder nach Kennung: einer ordnet die Seiten (Lage) und entfernt eines, der andere trägt Werte ein und legt eines an – in beiden Reihenfolgen
+        const F = () => ['f1', 'f2', 'f3'].map((id, i) => ({ id, page: i, x: 10, value: '' })), kurz = d => d.fields.map(f => f.id + '@' + f.page + '/' + f.x + '=' + f.value).join(' ');
+        for (const zuerst of ['ordnet', 'traegtEin']) {
+          await neu('felder', { pages: [1, 1, 1], fields: F() }); const o = await get('felder'), w = await get('felder');
+          o.fields = o.fields.filter(f => f.id !== 'f3').map(f => ({ ...f, page: 1 - f.page, x: 50 })); w.fields[0].value = 'Mara'; w.fields[2].value = 'weg'; w.fields.push({ id: 'neu', page: 0, x: 5, value: 'dazu' });
+          for (const x of zuerst === 'ordnet' ? [o, w] : [w, o]) await D.put('docs', x);
+          aus['felder_' + zuerst] = kurz(await get('felder'));
+        }
+        // Rückgängig setzt einen ALTEN Wert wieder ein: das ist eine eigene Änderung gegenüber dem zuletzt geschriebenen Stand
+        await neu('rueck', { pages: [{ w: 1 }, { w: 2 }], fields: F(), wppOcr: { seiten: [0] } }); const R = await get('rueck'), alt = JSON.parse(JSON.stringify(R)), fremd = await get('rueck');
+        R.pages = [{ w: 2 }, { w: 1 }]; R.fields = R.fields.map(f => ({ ...f, page: 2 - f.page })); R.wppOcr = { seiten: [1] }; await D.put('docs', R); fremd.folderId = 'o4'; await D.put('docs', fremd);
+        R.pages = alt.pages; R.fields = alt.fields; R.wppOcr = alt.wppOcr; await D.put('docs', R); const rr = await get('rueck'); aus.rueck = [JSON.stringify([rr.pages, rr.fields, rr.wppOcr]) === JSON.stringify([alt.pages, alt.fields, alt.wppOcr]), rr.folderId];
         // Kopien und neue Objekte schreiben ganz; ein gelöschtes Dokument legt nur ein NEUES Objekt wieder an (Sicherung zurückholen)
         const k = JSON.parse(JSON.stringify(await get('selb'))); k.id = 'kopie'; await D.put('docs', k); aus.kopie = await get('kopie');
         const g = await get('kopie'); await D.del('docs', 'kopie'); g.name = 'zurück?'; await D.put('docs', g); aus.weg = (await get('kopie')) || null; aus.wegSchluessel = (await D.keys('docs')).includes('kopie');
@@ -148,6 +160,8 @@ test('Datenbank-Schutz', async t => {
       assert.deepEqual([e.lang.name, e.lang.folderId, e.lang.fields.length], ['C', 'o1', 1], ort + ': S.doc nimmt fremde Änderungen auch beim dritten Speichern nicht zurück');
       assert.deepEqual([e.selb.name, 'alt' in e.selb], ['von b', false], ort + ': gleicher Schlüssel – der spätere; entfernter Schlüssel ist weg');
       assert.deepEqual([e.liste.name, e.liste.folderId], ['M', 'o2'], ort + ': auch aus der Liste gelesene Objekte');
+      assert.deepEqual([e.felder_ordnet, e.felder_traegtEin], Array(2).fill('f1@1/50=Mara f2@0/50= neu@0/5=dazu'), ort + ': Felder – Lage vom Ordnen, Wert vom Eintragen, Entferntes bleibt weg, Neues bleibt');
+      assert.deepEqual(e.rueck, [true, 'o4'], ort + ': Rückgängig setzt Seiten, Felder und Textschicht-Vermerk zurück, der fremde Ordner bleibt');
       assert.equal(e.kopie.name, 'von b', ort + ': Kopie ganz geschrieben');
       assert.deepEqual([e.weg, e.wegSchluessel, e.wieder], [null, false, 'aus Sicherung'], ort + ': gelöscht bleibt gelöscht, neues Objekt darf');
       assert.deepEqual(e.zwei, ['Z', 'o3'], ort + ': zwei gleichzeitige Schreiber');
@@ -156,6 +170,26 @@ test('Datenbank-Schutz', async t => {
       await neuLaden(page); assert.deepEqual(await page.evaluate(() => window.WFP.DB.get('docs', 'lang').then(d => [d.name, d.folderId, d.fields.length])), ['C', 'o1', 1], ort + ': nach dem Neuladen');
       await page.close();
     }
+  });
+
+  for (const [ort, opt] of ORTE.slice(0, 2)) await t.test(`F ${ort}: Seiten ordnen, während die Prüfung schreibt, Rückgängig, neu laden – Reihenfolge und Felder wie vorher`, async () => {
+    const { page, fehler } = await seite(opt);
+    // drei GLEICH große Seiten: d.pages ist nach dem Ordnen wertgleich, nur Datei, Seitentext und Felder zeigen es
+    const id = await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), f = await pdf.embedFont(StandardFonts.Helvetica); for (const n of ['Eins', 'Zwei', 'Drei']) pdf.addPage([595, 842]).drawText('Blatt ' + n + ' - erfundenes Musterschreiben aus Musterstadt mit genug Text, damit es kein Scan ist', { x: 50, y: 780, size: 11, font: f });
+      const d = (await window.__wfpdf.importDateien([new File([await pdf.save()], 'Muster seiten.pdf', { type: 'application/pdf' })], null, { still: true }))[0], D = window.WFP.DB, x = await D.get('docs', d.id);
+      x.fields = [0, 2].map(i => ({ id: 'f' + i, page: i, type: 'text', label: 'Feld ' + i, x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true })); await D.put('docs', x); return d.id; });
+    const lage = () => page.evaluate(async id => { const D = window.WFP.DB, d = await D.get('docs', id), pdf = await pdfjsLib.getDocument({ data: (await D.getFile(id)).slice(0) }).promise, blatt = [];
+      for (let i = 1; i <= pdf.numPages; i++) blatt.push((await (await pdf.getPage(i)).getTextContent()).items.map(x => x.str).join('').match(/Blatt (\w+)/)[1]); return { blatt: blatt.join(' '), felder: d.fields.map(f => f.id + '@' + f.page + '=' + f.value).join(' ') }; }, id);
+    await halter(page, true); await page.evaluate(id => window.__wfpdf.oeffneDok(id), id);
+    await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id && document.querySelectorAll('#seiten .seite').length === 3, id); await gelesen(page);
+    await page.evaluate(id => window.WPPDokument.seitenMitRueck([2, 0, 1].map(quelle => ({ quelle, dreh: 0 })), id, 'Seiten neu geordnet.', 'Reihenfolge zurückgesetzt.'), id);
+    await page.evaluate(() => window.__weiter()); await page.waitForFunction(id => !window.__wfpdf.eingang.PRUEF.laufend.has(id), id); await page.waitForTimeout(150);
+    assert.deepEqual(await lage(), { blatt: 'Drei Eins Zwei', felder: 'f0@1= f2@0=' }, ort + ': geordnet, die Felder stehen auf ihren Seiten');
+    await page.waitForSelector('#toast [data-rueckgaengig]'); await page.click('#toast [data-rueckgaengig]');
+    await page.waitForFunction(() => /zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+    await zu(page); await neuLaden(page);
+    assert.deepEqual(await lage(), { blatt: 'Eins Zwei Drei', felder: 'f0@0= f2@2=' }, ort + ': nach Rückgängig und Neuladen wie vorher');
+    assert.ok((await inDb(page, id)).pruefung?.stand, ort + ': Prüfbericht da'); assert.deepEqual(fehler, []); await page.close();
   });
 
   await t.test('E Tempo bei 500 Dokumenten (Vorschaubild 30 KB, 40 Felder): Bibliothek laden und einzeln speichern ohne spürbare Verzögerung', async () => {

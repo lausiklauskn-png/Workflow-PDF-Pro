@@ -8,13 +8,15 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), H = 'native/native-db-schutz.js', V = 'native/vault-db.js', G = 'native/vault-gate.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCD', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDF', gruen: true },
   { name: 'ohne Hülle (Stand 1.0.29): alle vier Änderungen in Browser und Demo verloren', teil: 'BC', datei: 'index.html', alt: /<script defer src="native\/native-db-schutz\.js[^"]*"><\/script>\n?/, neu: '',
     soll: [...['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`), 'pruefGefragt nimmt die Umbenennung nicht zurück'] },
   // (Ohne die Hülle ist WFP.DB im Tresor eingefroren, die Probe kann dort niemanden anhalten: der Tresor hat seinen eigenen Fall.)
   { name: 'Tresor ohne Schutz (Tor schreibt ganz)', teil: 'B', datei: G, alt: "typeof target.putDocs !== 'function' ? target.put", neu: 'true ? target.put', soll: [`Tresor: verloren gegangen: ${ALLE4}`] },
   { name: 'Gelöschtes wird wieder angelegt', teil: 'B', datei: H, alt: 'if (!jetzt) return WEG;', neu: 'if (!jetzt) return neu;', soll: ['Browser: verloren gegangen: loeschen', 'Tresor: verloren gegangen: loeschen', 'Demo: verloren gegangen: loeschen'] },
   { name: 'gemerkter Stand = Ergebnis der Zusammenführung (S.doc nimmt Fremdes beim nächsten Speichern zurück)', teil: 'D', datei: H, alt: 'stand.set(obj, neu); return r;', neu: 'stand.set(obj, kopie(await db.get(FACH, neu.id) || neu)); return r;', soll: ['auch beim dritten Speichern nicht zurück'] },
+  { name: 'gemerkter Stand wird nach dem Schreiben nicht erneuert (Rückgängig wirkt nicht)', teil: 'DF', datei: H, alt: 'stand.set(obj, neu); return r;', neu: 'if (!basis) stand.set(obj, neu); return r;', soll: ['Browser: Rückgängig setzt Seiten, Felder'] },
+  { name: 'Felder als ein Stück (der spätere überschreibt alle)', teil: 'D', datei: H, alt: 'Array.isArray(aus.pages) ? aus.pages.length : 0) || neu.fields;', neu: '0) && neu.fields;', soll: ['Felder – Lage vom Ordnen, Wert vom Eintragen'] },
   { name: 'nur get merkt den Stand, die Liste nicht', teil: 'D', datei: H, alt: 'l.forEach(merken);', neu: '', soll: ['auch aus der Liste gelesene Objekte'] },
   { name: 'Browser: Lesen und Schreiben in zwei Transaktionen', teil: 'D', datei: H, alt: "if (m !== WEG) st.put(m); }", neu: "if (m !== WEG) setTimeout(() => db.transaction(FACH, 'readwrite').objectStore(FACH).put(m), 5); }", soll: ['Browser: '] },
   { name: 'Stand beim Schreiben statt beim Aufruf', teil: 'D', datei: H, alt: 'try { neu = kopie(obj); }', neu: 'try { neu = obj; }', soll: ['Reihenfolge ohne Warten'] },
