@@ -77,7 +77,7 @@ const FAELLE = [
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
   { name: '✦ weicht nicht aus (liegt auf „Speichern“)', teil: 'T', datei: UI, alt: 'for (let i = 0; i < 4; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);', neu: 'for (let i = 0; i < 0; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);' },
   { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: "document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile]')", neu: "document.querySelectorAll('.nichts-da')" },
-  { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast';", neu: "const RAND_LEISTEN = '#wppStapelLeiste, #toast';" },
+  { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, ", neu: "const RAND_LEISTEN = '" },
   { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN)", neu: "[data-fusszeile]')" },
   { name: '✦: Toast zählt auch unsichtbar', teil: 'T', datei: UI, alt: "if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }\n    return true;", neu: "if (st.display === 'none') return false; }\n    return true;" },
   { name: 'Ausweichen überschreibt die gemerkte Lage', teil: 'T', datei: UI, alt: 'if (y <= 4 - r.top) break;\n    }', neu: 'if (y <= 4 - r.top) break;\n    }\n    if (fussOben({ top: -1e9, bottom: 1e9, left: -1e9, right: 1e9 }) != null) { knopfLage = { x, y }; schreib(KNOPF, knopfLage); }' },

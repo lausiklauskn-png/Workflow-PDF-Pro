@@ -317,8 +317,8 @@ teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fo
     const zuKlein = await page.$$eval('#cp button:not([hidden]), #cp select, #cp input[type=checkbox]', l => l.filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return [e.dataset.c || e.tagName, Math.round(b.width), Math.round(b.height)]; }).filter(([, x, y]) => x < 24 || y < 24));
     assert.deepEqual(zuKlein, [], 'jede Bedienfläche mindestens 24 px');
     // Steuerbereich EINE Zeile (≤ 36 px), Modellwahl nicht dauerhaft sichtbar, Schnellaufträge eine wischbare Zeile
-    const steuer = await page.evaluate(() => { const l = document.querySelector('[data-leiste]').getBoundingClientRect(); const w = document.querySelector('.cp-wege');
-      return { h: Math.round(l.height), modell: !!document.querySelector('#cp-mitte > .cp-reihe select, [data-leiste] select'), umfangOffen: !!document.querySelector('[data-umfang-menue]'), wegeH: w ? Math.round(w.getBoundingClientRect().height) : 0, wegeUmbruch: w ? getComputedStyle(w).flexWrap : '' }; });
+    const steuer = await page.evaluate(() => { const l = document.querySelector('#cp [data-leiste]').getBoundingClientRect(); const w = document.querySelector('.cp-wege');
+      return { h: Math.round(l.height), modell: !!document.querySelector('#cp-mitte > .cp-reihe select, #cp [data-leiste] select'), umfangOffen: !!document.querySelector('[data-umfang-menue]'), wegeH: w ? Math.round(w.getBoundingClientRect().height) : 0, wegeUmbruch: w ? getComputedStyle(w).flexWrap : '' }; });
     assert.ok(steuer.h <= 36, `Steuerbereich eine Zeile: ${steuer.h} px`); assert.equal(steuer.modell, false, 'Modellwahl nicht dauerhaft sichtbar');
     assert.equal(steuer.umfangOffen, false);
     if (FOTOS) await page.screenshot({ path: join(FOTOS, `copilot-schluessel-${w}x${h}.png`) });
@@ -329,7 +329,7 @@ teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fo
     assert.ok(anteil >= 0.6, `Gespräch ≥ 60 % der Fensterhöhe: ${Math.round(anteil * 100)} %`);
     const wege = await page.evaluate(() => { const x = document.querySelector('.cp-wege'), r = x.getBoundingClientRect(), k = x.firstElementChild.getBoundingClientRect(); return { umbruch: getComputedStyle(x).flexWrap, h: r.height, k: k.height, wisch: x.scrollWidth > x.clientWidth || x.children.length < 3 }; });
     assert.equal(wege.umbruch, 'nowrap', 'Schnellaufträge brechen nicht um'); assert.ok(wege.h < wege.k * 1.8, 'Schnellaufträge: eine Zeile'); assert.ok(wege.wisch, 'wischbar');
-    assert.ok((await page.evaluate(() => document.querySelector('[data-leiste]').getBoundingClientRect().height)) <= 36, 'Steuerzeile bleibt eine Zeile im Gespräch');
+    assert.ok((await page.evaluate(() => document.querySelector('#cp [data-leiste]').getBoundingClientRect().height)) <= 36, 'Steuerzeile bleibt eine Zeile im Gespräch');
     await page.click('[data-c="t-einst"]'); if (FOTOS) await page.screenshot({ path: join(FOTOS, `copilot-einstellungen-${w}x${h}.png`) });
     await page.click('[data-tafel="einst"] [data-c="tafel-zu"]'); await wegKopie(page);
     await page.fill('#cp-feld', 'Schreib eine Antwort'); await page.click('#cp-senden'); await page.waitForSelector('[data-kopie-text]');

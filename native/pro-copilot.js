@@ -511,8 +511,9 @@
     b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 ? 'ja' : '';
   }
   /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */
-  // Leisten am unteren Rand, die als ganze Fläche zählen: Eingang-Zeile (native-incoming.js), Stapel-Leiste, Toast des Kerns
-  const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast';
+  // Leisten, die als ganze Fläche zählen: Eingang-Zeile (native-incoming.js), Stapel-Leiste, Toast des Kerns und die schwebende
+  // Werkzeugleiste der Dokumentansicht (#117: native-dokument.js – Leiste, Unterleiste, Mehr-Menü, Seiten-Pille)
+  const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
   const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
   /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
   function sichtbar(e) {
@@ -522,8 +523,10 @@
   function fussOben(k) {
     if (!document.querySelector(FUSS_IN)) return null;
     let oben = null;
-    for (const e of document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
-      if (e.closest('#cp, #cp-stern') || !e.closest(FUSS_IN)) continue;
+    const gesehen = new Set();
+    for (const c of document.querySelectorAll(FUSS_IN)) for (const e of c.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
+      if (gesehen.has(e)) continue; gesehen.add(e);
+      if (e.closest('#cp, #cp-stern')) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
       if (!sichtbar(e)) continue;
       const zeile = e.parentElement && e.parentElement.getBoundingClientRect(), t = zeile && zeile.height <= 120 && zeile.top <= r.top ? zeile.top : r.top;
@@ -539,7 +542,7 @@
   }
   let fussPlan = 0;
   new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
-    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class'] });
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
   document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);
   function knopfZeichnen() {
