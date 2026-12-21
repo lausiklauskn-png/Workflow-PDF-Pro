@@ -121,12 +121,18 @@
     warten: ['Aus anderen Apps geteilte Dateien warten, bis du die Demo verlässt.', 'Files shared from other apps wait until you leave the demo.', 'Файлы из других приложений ждут, пока вы не выйдете из демо.', 'تنتظر الملفات المشاركة من تطبيقات أخرى حتى تغادر العرض.'],
     ladefehler: ['Die Demo-Dokumente ließen sich nicht laden.', 'The demo documents could not be loaded.', 'Не удалось загрузить демо-документы.', 'تعذّر تحميل مستندات العرض.'],
     laeuft: ['Gerade läuft noch etwas (Texterkennung, Stapel, Prüfen oder Einordnen). Umschalten geht, sobald es fertig oder abgebrochen ist.', 'Something is still running (text recognition, stack, checking or sorting). You can switch once it has finished or been cancelled.', 'Ещё идёт работа (распознавание, стопка, проверка или упорядочивание). Переключить можно после её завершения или отмены.', 'لا يزال شيء قيد التشغيل (التعرف على النص أو الرزمة أو الفحص أو الترتيب). يمكنك التبديل بعد انتهائه أو إلغائه.'],
+    bereit: ['Demo bereit: {d} erfundene Dokumente in {o} Ordnern.', 'Demo ready: {d} made-up documents in {o} folders.', 'Демо готово: документов {d}, папок {o} (выдуманные).', 'العرض جاهز: {d} مستندات مختلَقة في {o} مجلدات.'],
     marke: ['Demo – tippen zum Verlassen oder Zurücksetzen', 'Demo – tap to leave or reset', 'Демо — нажмите, чтобы выйти или сбросить', 'العرض التجريبي — اضغط للمغادرة أو إعادة الضبط']
   };
   const t = key => W[key][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String(document.documentElement.lang || 'de').slice(0, 2)))];
 
   // ---------- Demo-Bestand einspielen (beim ersten Öffnen und nach dem Zurücksetzen) ----------
   const stand = { eingespielt: 0, fehler: null, laeuft: false };
+  function ruhigEnde() {
+    if (!document.documentElement.classList.contains('wpp-demo-fuellt')) return;
+    document.getElementById('toast')?.classList.remove('an');   // die letzte Meldung des Kerns nicht nachträglich zeigen
+    document.documentElement.classList.remove('wpp-demo-fuellt');
+  }
   async function einspielen() {
     if (!aktiv || stand.laeuft) return;
     try { if (localStorage.getItem(BESTAND) === '1') return; } catch (_) { return; }
@@ -136,6 +142,9 @@
       await new Promise(res => { const p = () => (window.__wfpdf?.importDateien && window.WFP?.DB ? res() : setTimeout(p, 100)); p(); });
       if ((await WFP.DB.keys('docs')).length) { localStorage.setItem(BESTAND, '1'); return; }
       const liste = await (await fetch('native/demo/demo.json', { cache: 'no-store' })).json();
+      // Ruhig befüllen (HS-WPP 21.12.2026): der Kern meldet je Ordner „n Dokumente eingelesen“ (4×). Solange die Demo befüllt
+      // wird, bleibt seine Meldung unsichtbar; danach genau EIN Hinweis „Demo bereit“. Der Kern bleibt byte-gleich.
+      document.documentElement.classList.add('wpp-demo-fuellt');
       for (const ordner of liste.ordner) {
         const dateien = [];
         for (const d of liste.dokumente.filter(x => x.ordner === ordner)) {
@@ -147,8 +156,10 @@
       }
       localStorage.setItem(BESTAND, '1');
       const S = window.__wfpdf.S; if (S) { S.aktOrdner = 'alle'; window.__wfpdf.suche?.zeichneBibliothek?.(); }
+      ruhigEnde();
+      try { window.__wfpdf?.dlg?.toast?.(t('bereit').replace('{d}', stand.eingespielt).replace('{o}', liste.ordner.length)); } catch (_) {}
     } catch (e) { stand.fehler = String(e && e.message || e); zeichnen(); }
-    finally { stand.laeuft = false; }
+    finally { ruhigEnde(); stand.laeuft = false; }
   }
 
   // ---------- Oberfläche: Marke im Kopf und Kasten in den Einstellungen ----------
@@ -203,7 +214,7 @@
     } catch (_) {}
   }
   const stil = document.createElement('style');
-  stil.textContent = 'html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}'
+  stil.textContent = 'html.wpp-demo-fuellt #toast{visibility:hidden!important}html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}'
     + '#wppDemoMarke{display:inline-flex;align-items:center;flex:0 0 auto;box-sizing:border-box;height:22px;min-width:24px;padding:0 .55rem;margin-inline-start:.4rem;border:0;border-radius:11px;background:#c62828;color:#fff;font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle;cursor:pointer}'
     + '#wppDemoMarke:focus-visible{outline:2px solid #c62828;outline-offset:2px}'
     + 'html.wpp-demo #sicherungErinnerung,html.wpp-demo #stSicherung,html.wpp-demo #stIncomingHistory,html.wpp-demo .mycel-platz{display:none!important}'

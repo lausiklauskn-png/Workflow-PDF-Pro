@@ -11,6 +11,7 @@ const WWW = join(root, 'www');
 const D = 'native/native-demo.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'B', datei: null, gruen: true },
+  { name: 'Kontrolle D (ruhig befüllen): unverändert grün', teil: 'D', datei: null, gruen: true },
   { name: 'gemeinsamer DB-Name (keine Umlenkung)', teil: 'B', datei: D, alt: "DATENBANKEN.includes(String(name)) ? PREFIX + name : name", neu: "DATENBANKEN.includes(String(name)) ? name : name" },
   // Ein gewöhnliches Skript am Ende des <body> liefe noch vor allen defer-Skripten des Kerns – der echte Fehler ist „defer nach app.js“.
   { name: 'Demo-Schalter erst nach dem Kern (defer hinter app.js)', teil: 'B', datei: 'index.html', alt: /<script src="(native\/native-demo\.js[^"]*)"><\/script>\n([\s\S]*?)(<script defer src="assets\/app\.js\?v=\d+"><\/script>)/, neu: '$2$3\n<script defer src="$1"></script>' },
@@ -21,6 +22,9 @@ const FAELLE = [
   { name: 'Demo-Dokumente werden nicht eingespielt', teil: 'B', datei: D, alt: 'void einspielen(); ', neu: '' },
   { name: 'Eingang in der Demo angeschlossen', teil: 'B', datei: 'native/native-incoming.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
   { name: 'Netz-Antworten in der Demo angeschlossen', teil: 'B', datei: 'native/native-netz.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
+  { name: 'Kern-Meldungen beim Befüllen sichtbar (4× eingelesen)', teil: 'D', datei: D, alt: "document.documentElement.classList.add('wpp-demo-fuellt');", neu: '' },
+  { name: 'kein Hinweis „Demo bereit“', teil: 'D', datei: D, alt: "try { window.__wfpdf?.dlg?.toast?.(t('bereit')", neu: "try { void (t('bereit')" },
+  { name: 'Meldungen bleiben nach dem Befüllen unterdrückt', teil: 'D', datei: D, alt: "document.documentElement.classList.remove('wpp-demo-fuellt');", neu: '' },
   { name: 'kein DEMO im Kopf', teil: 'C', datei: D, alt: 'if (ort && (chip.parentElement !== ort || ort.lastElementChild !== chip)) ort.append(chip);', neu: '' },
   { name: 'DEMO nur am alten Kopf (nicht neben der Version)', teil: 'C', datei: D, alt: "document.getElementById('wppMarkeZeile') || ", neu: '' },
   { name: 'Ablage/Tresor in der Demo angeschlossen', teil: 'B', datei: 'native/native-vault.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
