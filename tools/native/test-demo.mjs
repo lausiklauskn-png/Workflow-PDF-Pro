@@ -102,7 +102,10 @@ const sichtbar = page => page.evaluate(() => ({ namen: window.__wfpdf.S.docs.map
   demo: document.documentElement.classList.contains('wpp-demo'), marke: !!document.getElementById('wppDemoMarke'), aktiv: window.WFPDemo.aktiv }));
 async function einstellungen(page) {
   // Der neue Kopf (native-bibliothek.js) blendet das Zahnrad des Kerns aus; die Kachel „Einstellungen“ tippt es an.
-  await page.evaluate(() => document.getElementById('btnEinst').click()); await page.waitForSelector('#wppDemo [data-pro-knopf]', { timeout: 15000 });
+  await page.evaluate(() => document.getElementById('btnEinst').click());
+  // Einstellungen neu (WPP-B5): der Kasten liegt im Abschnitt „Demo“ – erst aufklappen
+  await page.waitForFunction(() => window.WPPEinstellungen?.oeffnen('demo') && !document.getElementById('wppEsRumpf-demo').hidden, null, { timeout: 15000 });
+  await page.waitForSelector('#wppDemo [data-pro-knopf]', { timeout: 15000 });
 }
 async function tippUndNeu(page, knopf) {
   await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.click('#wppDemo [data-pro-knopf="' + knopf + '"]')]);
@@ -251,12 +254,20 @@ test('C Lage 360×740 und 1280×800: DEMO im Kopf, Kasten in den Einstellungen, 
     assert.equal(await page.locator('[data-wpp-k="demo"]').last().getAttribute('aria-pressed'), 'true', w + ' px: Kachel „Demo“ im Feld, gedrückt');
     if (FOTOS) await page.screenshot({ path: join(root, `docs/vorschau/1.0.30/demo-feld-${w}x${h}.png`) });
     await page.click('#wppMehr');
-    await einstellungen(page);
+    // Der DEMO-Chip im Kopf öffnet die Einstellungen mit aufgeklapptem Abschnitt „Demo“ (Einstellungen neu, WPP-B5)
+    await page.click('#wppDemoMarke');
+    await page.waitForFunction(() => window.WPPEinstellungen?.offen() === 'demo' && !document.getElementById('wppEsRumpf-demo').hidden, null, { timeout: 15000 });
+    await page.waitForSelector('#wppDemo [data-pro-knopf]');
     await page.locator('#wppDemo').scrollIntoViewIfNeeded();
+    for (const k of ['ablage', 'sicherung']) assert.deepEqual(await page.evaluate(k => window.WPPEinstellungen.zustand(k), k), { text: 'in der Demo aus', art: 'neutral' }, w + ' px: ' + k + ' in der Demo nicht rot');
     const k = await page.evaluate(() => { const r = document.getElementById('wppDemo').getBoundingClientRect(); return { r: r.right, b: innerWidth, knopf: document.querySelector('#wppDemo [data-pro-knopf]').getBoundingClientRect().height }; });
     assert.ok(k.r <= k.b + 1, w + ' px: Kasten passt');
     assert.ok(k.knopf >= 24, w + ' px: Knopf mindestens 24 px');
+    // Einstellungen neu (WPP-B5): den Abschnitt „Sicherung“ aufklappen – zugeklappt wäre der Knopf ohnehin unsichtbar
+    await page.waitForFunction(() => window.WPPEinstellungen.oeffnen('sicherung') && !document.getElementById('wppEsRumpf-sicherung').hidden);
+    assert.equal(await page.locator('#stSicherung').count(), 1, w + ' px: Knopf vorhanden (nur verborgen)');
     assert.equal(await page.locator('#stSicherung').isVisible(), false, w + ' px: Sicherung in der Demo nicht angeboten');
+    await page.waitForFunction(() => window.WPPEinstellungen.oeffnen('demo'));
     if (FOTOS) await page.screenshot({ path: join(root, `docs/vorschau/1.0.30/demo-einstellungen-${w}x${h}.png`) });
     await context.close();
   }
