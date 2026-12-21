@@ -112,6 +112,7 @@ test('native reception with real browser/core and a protocol fixture', async t =
       const sicht=await page.evaluate(()=>fixture.toasts);
       assert.deepEqual(sicht.filter(x=>/Dokumente? eingelesen/.test(x)),[],'nur EIN Hinweis: der des Kerns bleibt beim Eingang unsichtbar: '+JSON.stringify(sicht));
       assert.ok(sicht.some(x=>/2 Dateien eingelesen/.test(x)),'unser Hinweis war zu sehen');
+      assert.ok((await page.evaluate(()=>WFPNativeIncoming.abgefangen())).some(x=>/Dokument/.test(x)),'der Hinweis des Kerns wurde abgefangen (nicht nur versteckt)');
       const t=await page.evaluate(()=>{const b=document.getElementById('toast').getBoundingClientRect();return {h:b.height,unten:innerHeight-b.bottom};});
       assert.ok(t.h<=44&&t.unten<=16,'kleine Zeile unten: '+JSON.stringify(t));
       if (process.env.FOTOS) { await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-360x740.png') }); await page.setViewportSize({ width:1280, height:800 }); await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-1280x800.png') }); }
