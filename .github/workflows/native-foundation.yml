@@ -54,6 +54,7 @@ jobs:
           cache: npm
       - run: npm ci
         id: dependencies
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - name: Unveränderte Browserprüfungen mit Android-Referenzschrift vorbereiten
@@ -90,6 +91,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
@@ -107,6 +109,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
@@ -124,6 +127,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Lesekern im gebündelten App-Stand
         run: npm run test:lesekern
@@ -139,6 +143,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Knopf OCR im gebündelten App-Stand
         run: npm run test:ocr-knopf
@@ -153,6 +158,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Knopf OCR
         run: npm run test:ocr-knopf-gegenprobe
@@ -168,6 +174,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Stapel prüfen im gebündelten App-Stand
         run: npm run test:stapel
