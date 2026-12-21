@@ -7,8 +7,8 @@
     lang='de-DE';interimResults=true;continuous=true;maxAlternatives=1;
     start(){
       if(this.id)throw new DOMException('Already started','InvalidStateError');
-      const id=this.id=crypto.randomUUID();sessions.set(id,this);
-      Promise.resolve(api.start({id,language:this.lang,art:window.WFPSprachArt?.()||'google'})).catch(error=>{
+      const id=this.id=crypto.randomUUID();sessions.set(id,this);this.art=window.WFPSprachArt?.(this.lang)||'google';this.zweit=false;
+      Promise.resolve(api.start({id,language:this.lang,art:this.art})).catch(error=>{
         if(this.id!==id)return;
         this.onerror?.({error:error?.message||'audio-capture'});this.end();
       });
@@ -25,7 +25,16 @@
       const result=[{transcript:event.text,confidence:0}];result.isFinal=event.final;
       rec.onresult?.({resultIndex:0,results:[result]});return;
     }
-    if(event.kind==='error'){rec.onerror?.({error:event.error});return;}
+    if(event.kind==='error'){
+      // Android „auf dem Gerät“ ohne Sprachpaket für diese Sprache (HS-WPP 21.12.2026): ehrlich melden und einmal mit Google weiter
+      if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){
+        rec.zweit=true;rec.art='google';window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{detail:{lang:rec.lang}}));
+        sessions.delete(rec.id);const id=rec.id=crypto.randomUUID();sessions.set(id,rec);
+        Promise.resolve(api.start({id,language:rec.lang,art:'google'})).catch(error=>{if(rec.id!==id)return;rec.onerror?.({error:error?.message||'audio-capture'});rec.end();});
+        return;
+      }
+      rec.onerror?.({error:event.error});return;
+    }
     if(['start','speechstart','speechend'].includes(event.kind))rec['on'+event.kind]?.();
   })).catch(()=>{});
   window.SpeechRecognition=NativeRecognition;
