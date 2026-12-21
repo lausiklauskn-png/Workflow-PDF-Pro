@@ -23,7 +23,12 @@
   function notify(text) {
     let line = document.getElementById('nativeFileStatus');
     if (!line) { line = document.createElement('p'); line.id = 'nativeFileStatus'; line.setAttribute('role', 'status'); document.body.append(line); }
-    line.textContent = text; line.hidden = false;
+    line.textContent = text;
+    // Neues Design (Abnahme 21.12.2026): nur EIN Hinweis im Stil des Kerns – „Datei gespeichert und geprüft.“ ersetzt dort „PDF gespeichert“;
+    // die Zeile bleibt als Statusquelle (role=status) im Dokument, aber unsichtbar. Ohne Kern-Hinweis wie bisher die gelbe Zeile.
+    const toast = window.__wfpdf?.dlg?.toast;
+    if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }
+    line.hidden = false;
     clearTimeout(notify.timer); notify.timer = setTimeout(() => { line.hidden = true; }, 8000);
   }
   const fail = key => error => { if (error?.name !== 'AbortError') notify(t(key)); };   // Abbrechen durch den Nutzer ist kein Fehler

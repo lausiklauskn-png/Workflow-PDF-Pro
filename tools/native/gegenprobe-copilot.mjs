@@ -85,15 +85,17 @@ const FAELLE = [
   // Dokumentansicht (#117): Markieren, Seiten, Zusammenführen
   { name: 'Markieren ab Werk nicht selbst', teil: 'U', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', ", neu: "SELBST_AB_WERK = new Set([" },
   { name: 'Seiten ab Werk ohne Rückfrage', teil: 'U', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', ", neu: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', " },
-  { name: 'Markierung bleibt nach Rückgängig', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await window.WPPDokument.marker.radieren(id); };', neu: 'e.zurueck = async () => {};' },
+  { name: 'Markierung bleibt nach Rückgängig', teil: 'U', datei: KI, alt: 'const mk = window.WPPDokument.marker; await mk.radieren(id);', neu: 'const mk = window.WPPDokument.marker;' },
   { name: 'alle Seiten löschbar', teil: 'U', datei: KI, alt: "if (v.seiten.length >= n) return { ok: false, grund: 'Mindestens eine Seite muss bleiben.", neu: "if (false) return { ok: false, grund: 'Mindestens eine Seite muss bleiben." },
-  { name: 'Seiten-Rückgängig stellt die Datei nicht her', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await dokStandZurueck(stand); };', neu: 'e.zurueck = async () => { await window.WPPDokument.seitenAnwenden(plan); };' },
+  { name: 'Seiten-Rückgängig stellt die Datei nicht her', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await dokStandZurueck(stand, nachher); };', neu: 'e.zurueck = async () => {};' },
+  { name: 'Seiten-Rückgängig auf geändertem Stand', teil: 'U', datei: KI, alt: "if (nachher && !gleicheBytes(await DB().getFile(st.id), nachher)) throw", neu: "if (false) throw" },
   { name: 'unvollständige Reihenfolge löscht stillschweigend Seiten', teil: 'U', datei: KI, alt: "if (v.reihenfolge && (v.reihenfolge.length !== n || new Set(v.reihenfolge).size !== n || v.reihenfolge.some((q) => q < 1 || q > n)))", neu: "if (false)" },
   { name: 'Zusammenführen nicht angeschlossen', teil: 'U', datei: KI, alt: 'await window.WPPDokument.zusammenMit(v.kennungen.map', neu: 'void (v.kennungen.map' },
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026)
   { name: 'Wechsel: Vorschlag trifft das andere Dokument', teil: 'V', datei: KI, alt: 'if (anDok(v)) { if (v.docId === undefined)', neu: 'if (false) { if (v.docId === undefined)' },
   { name: 'Wechsel: Kennung erst beim Tipp statt beim Start', teil: 'V', datei: KI, alt: 'if (v.docId === undefined) v.docId = startDoc;', neu: 'v.docId = offenesDok() ? offenesDok().id : null;' },
   { name: 'Wechsel: Rückgängig im falschen Dokument', teil: 'V', datei: KI, alt: 'if (e.v.docId && anDok(e.v)) {', neu: 'if (false) {' },
+  { name: 'Rückgängig vergleicht Felder und Seiten nicht', teil: 'U', datei: KI, alt: "if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return", neu: "if (false) return" },
 ];
 
 async function kopie(fall) {

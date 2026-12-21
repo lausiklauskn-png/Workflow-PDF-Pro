@@ -698,7 +698,7 @@
     if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
     if (!angebot.hidden && angebot.dataset.lang === String(idx())) return;
     angebot.dataset.lang = String(idx());
-    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', null, t('bedFrage') + ' '), document.createTextNode(t('bedBeispiel')));
+    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', null, t('bedFrage') + ' '), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
     const info = window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
     if (info) satz.append(' ', info.knopf);
     const zeile = el('div', 'wpp-bed-knoepfe');
@@ -708,7 +708,32 @@
     nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });
     zeile.append(ja, nein);
     angebot.replaceChildren(satz, ...(info ? [info.inhalt] : []), zeile);
-    angebot.hidden = false;
+    angebot.hidden = false; angebotLage();
+  }
+  // Bei Treffern nur eine schmale Zeile (≤ 32 px) unter den Treffern; groß nur bei null Treffern (Abnahme 21.12.2026)
+  function angebotLage() {
+    if (!angebot || angebot.hidden) return;
+    const g = $('dokGitter'), ue = $('wppUeberall'); if (!g) return;
+    const ziel = g.nextElementSibling === ue && ue ? ue : g;
+    if (angebot.previousElementSibling !== ziel) ziel.after(angebot);
+    const treffer = g.querySelectorAll(':scope > .dok').length > 0;
+    if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);
+  }
+  // „Überall suchen“ meldet nur „Nichts gefunden.“ (Tresor/Netz leer): unter den Treffern der eigenen Bibliothek irreführend – dann
+  // ausgeblendet. Andere Hinweise (gesperrt, Fehler, Netz) bleiben sichtbar.
+  const NICHTS = /^(Nichts gefunden\.|Nothing found\.|Ничего не найдено\.|لم يُعثر على شيء\.)$/;
+  function ueberallNichts() {
+    const ue = $('wppUeberall'); if (!ue) return;
+    const st = ue.querySelector('[data-pro-ue-status]'), leer = !ue.querySelector('[data-pro-ue-liste] > *');
+    const nichts = leer && !!st && NICHTS.test(st.textContent.trim());
+    if (ue.classList.contains('wpp-ue-nichts') !== nichts) ue.classList.toggle('wpp-ue-nichts', nichts);
+  }
+  // Hinweis (#toast) im Dokument über dem Fuß (#edFuss), damit er Werkzeuge wie „Notizfeld“ oder „Feld setzen“ nicht verdeckt
+  function toastLage() {
+    const tt = $('toast'); if (!tt) return;
+    const f = $('edFuss'), r = f && f.offsetParent !== null ? f.getBoundingClientRect() : null;
+    const unten = r && r.height > 0 && r.top < innerHeight ? Math.round(innerHeight - r.top + 6) + 'px' : '';
+    if (tt.style.getPropertyValue('--wpp-toast-unten') !== unten) { if (unten) tt.style.setProperty('--wpp-toast-unten', unten); else tt.style.removeProperty('--wpp-toast-unten'); }
   }
 
   /* ---------- Einstellungen: „Suchen auch in“ (Tresorordner, Netz) ---------- */
@@ -752,6 +777,7 @@
       ocrAnpassen();
     }
     arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); kartenAnpassen(); sortBeschriften(); sortLage();
+    ueberallNichts(); angebotLage(); toastLage();
     if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
     bereicheAbgleichen();
   }

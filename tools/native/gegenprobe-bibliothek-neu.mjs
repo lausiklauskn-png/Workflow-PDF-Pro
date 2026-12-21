@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css';
+const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOP', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTU', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'alte Kopfknöpfe bleiben sichtbar', teil: 'B', datei: CSS, alt: 'html.wpp-neu header.kopf > .kopf-rechts { display: none !important; }', neu: '' },
   { name: 'OCR-Knopf nicht in der Kachel (nur eine Ersatzkachel)', teil: 'B', datei: JS, alt: "r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste'))", neu: "r.map(a => kachel(a, 'leiste'))" },
@@ -67,12 +67,24 @@ const FAELLE = [
   { name: 'kein „⋯“ an den Karten', teil: 'L', datei: JS, alt: 'kartenAnpassen(); sortBeschriften();', neu: 'sortBeschriften();' },
   { name: 'Suche doppelt: Bibliothek auch in der Liste', teil: 'M', datei: JS, alt: "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", neu: "if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }" },
   { name: 'Tresor-Treffer über den Karten', teil: 'M', datei: JS, alt: 'if (ue && g && g.nextElementSibling !== ue) g.after(ue);', neu: '' },
-  { name: 'Toast groß, mehrzeilig', teil: 'N', datei: CSS, alt: 'html.wpp-neu .toast { white-space: nowrap;', neu: 'html.wpp-neu .toast { white-space: normal; padding: 1rem; max-width: 12rem;' },
+  { name: 'Toast groß, mehrzeilig', teil: 'N', datei: CSS, alt: 'html.wpp-neu .toast { white-space: normal;', neu: 'html.wpp-neu .toast { white-space: normal; padding: 1rem; max-width: 12rem !important;' },
   { name: 'Lampen-Pille des Knotens bleibt im Kopf', teil: 'O', ersetze: [
     [JS, "if (netz) { const z = ziel(zeig.aktiv, 'wppFeldAktiv'); if (netz.parentElement !== z) z.append(netz); }", ''],
     [CSS, 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke, html.wpp-neu header.kopf > .netzleiste,', 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke,']] },
   { name: 'Feld ohne Schalter „Mit Beschreibung“', teil: 'P', datei: JS, alt: "kopf.append(titel, sw, zu);", neu: 'kopf.append(titel, zu);' },
   { name: 'Beschreibung nicht gemerkt', teil: 'P', datei: JS, alt: "try { localStorage.setItem(MIT_BESCHR, cb.checked ? '1' : '0'); }", neu: 'try { void 0; }' },
+  // Abnahme main 447d1cf (21.12.2026)
+  { name: 'Papierkorb unter dem „⋯“ (Tablet)', teil: 'Q', datei: CSS, alt: '@media (min-width: 601px) { html.wpp-neu #dokGitter .dok.wpp-auf .dok-akt { padding-right: 2.25rem; } }', neu: '' },
+  { name: 'Hinweis eine Zeile, abgeschnitten', teil: 'R', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; bottom: var(--wpp-toast-unten,', neu: 'white-space: nowrap; bottom: var(--wpp-toast-unten,' },
+  { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); angebotLage(); toastLage();', neu: '    ueberallNichts(); angebotLage();' },
+  { name: 'Knopf im Hinweis unter 24 px', teil: 'R', datei: CSS, alt: 'flex: none; min-height: 1.5rem; margin-left: .25rem;', neu: 'flex: none; margin-left: .25rem;' },
+  { name: 'Angebot bei Treffern groß', teil: 'S', datei: JS, alt: "if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);", neu: '' },
+  { name: 'Angebot klebt an den Treffern', teil: 'S', datei: CSS, alt: 'html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }', neu: '' },
+  { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
+  { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
+  { name: 'Punkt klebt am „⋯“', teil: 'U', datei: CSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%);', neu: '.wpp-dok-offen { position: absolute; top: 0; right: 0;' },
+  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }', neu: 'line-height: 1.25; }' },
+  { name: 'DEMO-Marke 22 px', teil: 'U', datei: CSS, alt: 'html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }', neu: '' },
   // Erster Stand dieser Arbeit (gemessen: 2400 Änderungen in 2 s Ruhe): Werte immer neu gesetzt UND der Beobachter reagiert auf unveränderte Werte.
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
     ["const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };", "const attr = (e, a, v) => { if (e) e.setAttribute(a, String(v)); };"],
@@ -81,7 +93,7 @@ const FAELLE = [
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

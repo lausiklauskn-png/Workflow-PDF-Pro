@@ -788,6 +788,35 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 2);
   await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]', { timeout: 20000 });
   assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 3); assert.equal(await datei(), vorher);
+  // 3b) Rückgängig nur auf dem Stand danach: wurde die Datei inzwischen anders geändert (hier von Hand markiert), wird nichts zurückgenommen
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_loeschen_vorschlagen', { seiten: [2] }]];
+  await fragen(page, 'Entferne Seite 2'); await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  await page.evaluate(async () => { const w = window.WFPMarkieren.woerter([['Seite eins', 10, 10, 30, 2]]); await window.WPPDokument.marker.markieren(0, w, 'Highlight', 'Grün'); });
+  const geaendert = await datei();
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(800);
+  assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Rückgängig auf geändertem Stand abgelehnt');
+  assert.equal(await datei(), geaendert, 'Datei bleibt, wie sie ist'); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 2);
+  // 3c) Felder: von Hand geändert nach dem Copilot → Rückgängig nimmt nichts zurück (Vergleich von Feldern und Seiten)
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'fx', page: 0, type: 'text', label: 'Name', x: 40, y: 20, w: 30, h: 2.5, value: '' }]; await window.WFP.DB.put('docs', S.doc); });
+  await page.click('[data-c="neu"]');
+  plan = [['felder_vorschlagen', { werte: [{ feld: 'F1', wert: 'Vom Copilot' }] }]];
+  await fragen(page, 'Fülle das Feld'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields[0].value = 'Von Hand'; await window.WFP.DB.put('docs', S.doc); });
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
+  assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Felder: Rückgängig auf geändertem Stand abgelehnt');
+  assert.equal(await page.evaluate(async () => (await window.WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value), 'Von Hand', 'die Hand-Änderung bleibt');
+  // 3d) Seiten ordnen → Feld von Hand ausfüllen → Rückgängig: der Wert bleibt (Feldwerte stehen nicht in der Datei)
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_ordnen_vorschlagen', { reihenfolge: [2, 1] }]];
+  await fragen(page, 'Tausche die Seiten'); await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields[0].value = 'Nach dem Ordnen von Hand'; await window.WFP.DB.put('docs', JSON.parse(JSON.stringify(S.doc))); });
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(600);
+  assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Seiten: Rückgängig nach Feldeintrag abgelehnt');
+  assert.equal(await page.evaluate(async () => (await window.WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value), 'Nach dem Ordnen von Hand', 'der Eintrag bleibt (Datenbank, frisch gelesen)');
+  const vorZusammen = await datei();
   // 4) Zusammenführen: in den Container der Dokumentansicht, die Originale bleiben
   await page.click('[data-c="neu"]');
   plan = [['uebersicht', {}], ['zusammenfuehren_vorschlagen', { kennungen: ['D1', 'D2'] }]];
@@ -796,9 +825,9 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.match(await page.textContent('[data-karte="V1"]'), /Zusammenführen: Drei Seiten \+ Anhang Probe \(Originale bleiben\)/);
   await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
   const zf = await page.evaluate(() => { const z = window.WPPDokument.zusammen; return { offen: z.offen, n: z.liste.length }; });
-  assert.deepEqual(zf, { offen: true, n: 4 }, 'Container mit 3 + 1 Seiten');
+  assert.deepEqual(zf, { offen: true, n: 3 }, 'Container mit 2 + 1 Seiten');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), 2, 'Originale unverändert, kein Dokument entfernt');
-  assert.equal(await datei(), vorher);
+  assert.equal(await datei(), vorZusammen);
   assert.deepEqual(fehler, []);
 });
 
