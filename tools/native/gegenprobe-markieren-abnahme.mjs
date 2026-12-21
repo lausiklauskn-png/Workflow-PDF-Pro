@@ -1,0 +1,59 @@
+// Gegenprobe zu tools/native/test-markieren-abnahme.mjs: jede Sabotage muss die Probe ROT machen, die Kontrolle bleibt grün.
+// Schalter window.__mark… in native/pro-markieren.js oder eine Kopie des Bündels mit geänderter Datei (Verweise auf www/).
+// Die Fälle laufen zu dritt nebeneinander (GP_PARALLEL). NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { spawn } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css';
+const FAELLE = [
+  { name: 'Kontrolle R', teil: 'R', gruen: true }, { name: 'Kontrolle W', teil: 'W', gruen: true }, { name: 'Kontrolle U', teil: 'U', gruen: true }, { name: 'Kontrolle N', teil: 'N', gruen: true }, { name: 'Kontrolle K', teil: 'K', gruen: true },
+  { name: 'alter Stand: Rückgängig und Speichern ohne Prüfung des Dokuments', teil: 'R', alt: { __markOhnePruefung: true } },
+  { name: 'Dokumentwechsel mitten im Schritt ohne Prüfung', teil: 'W', alt: { __markOhnePruefung: true } },
+  { name: 'Seiten-Stand beim Rückgängig nicht geprüft', teil: 'R', datei: JS, von: 'if (seitenStand(o.seitenInfo()) !== s.stand)', zu: 'if (false)' },
+  { name: 'alter Stand: keine Warteschlange', teil: 'W', alt: { __markOhneSchlange: true } },
+  { name: 'Strich erst nach dem Speichern zu sehen', teil: 'W', alt: { __markOffenUnsichtbar: true } },
+  { name: 'schnelle Striche zoomen die Seite (keine Tippfläche)', teil: 'W', alt: { __markOhneFlaeche: true } },
+  { name: 'fremde Markierungen nur nach Stelle in der Liste', teil: 'W', alt: { __markStelleBlind: true } },
+  { name: 'kein Hinweis nach dem Markieren', teil: 'U', datei: JS, von: "if (zeigen) melden('Markiert', st);", zu: '' },
+  { name: 'kein Strg+Z', teil: 'U', alt: { __markOhneTaste: true } },
+  { name: 'Strg+Z greift auch im Textfeld', teil: 'U', datei: JS, von: "var z = e.target; if (z && z.closest", zu: 'var z = e.target; if (false && z.closest' },
+  { name: 'erster Tipp nach dem Strich verschluckt', teil: 'U', alt: { __markSchwung: true } },
+  { name: 'Hinweis verschluckt den Strich', teil: 'U', datei: JS, von: `e.target.closest('[role="status"]')`, zu: 'false' },
+  { name: 'Strich der Notiz läuft durch den Text', teil: 'N', alt: { __markStrichDurch: true } },
+  { name: 'Farbe ändern löscht den Notiztext', teil: 'N', datei: JS, von: '{ farbe: f, notiz: tx.value } : { farbe: f }', zu: '{ farbe: f, notiz: tx.value } : { farbe: f, notiz: undefined }' },
+  { name: '„1 Markierungen“', teil: 'K', datei: JS, von: "n === 1 ? '1 Markierung entfernt.' :", zu: '' },
+  { name: '× im Filter wieder 22 px', teil: 'K', datei: CSS, von: '.wpp-filter [data-filter-zu] {', zu: '.wpp-nichts {' },
+  // Zwei Riegel decken einander (Auftragslauf liest nur das offene Dokument, Lesen prüft selbst): beide weg
+  { name: 'Lesen ohne offenes Dokument (Konsolenwarnung)', teil: 'K', datei: JS, von: 'if (k == null) { S.marken = []; S.markenK = null; return; }', zu: '', auch: [['if (kennung() === k) await marken();', 'await marken();']] },
+  { name: 'offene Notiz geht beim Zurück verloren', teil: 'K', datei: JS, von: "window.addEventListener('popstate', function () { if (blatt) blatt.schliessen(); });", zu: "window.addEventListener('popstate', function () { blattZu(); });" }
+];
+
+async function kopie(f) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-mark-gp-'));
+  for (const e of await readdir(WWW)) if (e !== 'native') await symlink(join(WWW, e), join(ziel, e));
+  await mkdir(join(ziel, 'native'));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== f.datei) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  const s = await readFile(join(WWW, 'native', f.datei), 'utf8'); if (s.split(f.von).length !== 2) throw new Error('toter Anker: ' + f.name);
+  let neu = s.replace(f.von, () => f.zu); for (const [von, zu] of f.auch || []) { if (neu.split(von).length !== 2) throw new Error('toter Anker: ' + f.name); neu = neu.replace(von, () => zu); }
+  await writeFile(join(ziel, 'native', f.datei), neu); return ziel;
+}
+const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-concurrency=1', join(root, 'tools/native/test-markieren-abnahme.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.on('close', c => r({ c, aus })); });
+
+const nur = process.env.NUR_FALL || '', offen = FAELLE.filter(f => f.name.includes(nur));
+let gefangen = 0, durch = 0, tot = 0;
+async function arbeiter() {
+  for (let f; (f = offen.shift());) {
+    let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
+    const { c, aus } = await fahren({ NUR_TEIL: f.teil, MARK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
+    const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
+    if (f.gruen) { console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (c) durch++; }
+    else if (c) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
+    if (ziel) await rm(ziel, { recursive: true, force: true });
+  }
+}
+await Promise.all(Array.from({ length: +(process.env.GP_PARALLEL || 3) }, arbeiter));
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht (oder Kontrolle rot) · ${tot} tote Anker`);
+process.exit(durch || tot ? 1 : 0);

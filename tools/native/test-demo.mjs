@@ -282,11 +282,12 @@ test('D Ruhig befüllen: beim ersten Öffnen genau EIN Hinweis „Demo bereit“
   const context = await b.newContext({ viewport: { width: 1280, height: 800 } }); await hülle(context, btoa('x'));
   await context.addInitScript(() => {
     try { localStorage.setItem('probe_ack', '1'); } catch (_) {}
-    // Jede SICHTBARE Meldung des Kerns (#toast mit Klasse „an“, nicht während des Befüllens versteckt) wird mitgeschrieben.
+    // Jede WIRKLICH sichtbare Meldung, Bild für Bild (Fund B1: der Kern blendet #toast mit .25s über, visibility allein blitzt noch auf).
     window.__toasts = [];
-    const schreiben = el => { if (!el.classList.contains('an') || document.documentElement.classList.contains('wpp-demo-fuellt')) return; /* .an = sichtbar; der Kern blendet mit Übergang ein */ const x = el.textContent.trim(); if (x && window.__toasts[window.__toasts.length - 1] !== x) window.__toasts.push(x); };
-    document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('toast'); if (!el) return;
-      new MutationObserver(() => schreiben(el)).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); });
+    const blick = () => { const el = document.getElementById('toast');
+      if (el) { const c = getComputedStyle(el), x = el.textContent.trim(); if (x && c.visibility !== 'hidden' && +c.opacity > 0.01 && window.__toasts[window.__toasts.length - 1] !== x) window.__toasts.push(x); }
+      requestAnimationFrame(blick); };
+    requestAnimationFrame(blick);
   });
   const page = await context.newPage(); await page.goto(url); await bereit(page);
   await page.evaluate(() => window.WFPDemo.oeffnen()).catch(() => {});
@@ -303,6 +304,10 @@ test('D Ruhig befüllen: beim ersten Öffnen genau EIN Hinweis „Demo bereit“
   toasts = await page.evaluate(() => window.__toasts);
   assert.deepEqual(toasts.filter(x => /Demo bereit|eingelesen/.test(x)), [], 'nach dem Neuladen kein Hinweis: ' + JSON.stringify(toasts));
   // Eine gewöhnliche Meldung des Kerns ist in der Demo weiter sichtbar
-  await page.evaluate(() => window.__wfpdf.dlg.toast('Probe-Meldung'));
+  await page.evaluate(() => window.__wfpdf.dlg.toast('Probe-Meldung')); await page.waitForTimeout(400);
   assert.ok((await page.evaluate(() => window.__toasts)).includes('Probe-Meldung'), 'Meldungen nicht dauerhaft unterdrückt');
+  // Steht beim Beginn des Befüllens schon ein Hinweis, ist er im nächsten Bild weg (kein Ausblenden über .25s)
+  const sofort = await page.evaluate(async () => { const el = document.getElementById('toast'), vorher = getComputedStyle(el).visibility; document.documentElement.classList.add('wpp-demo-fuellt');
+    const r = getComputedStyle(el).visibility; document.documentElement.classList.remove('wpp-demo-fuellt'); return [vorher, r]; });
+  assert.deepEqual(sofort, ['visible', 'hidden'], 'stehender Hinweis verschwindet sofort');
 });

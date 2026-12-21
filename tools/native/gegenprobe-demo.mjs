@@ -23,6 +23,7 @@ const FAELLE = [
   { name: 'Eingang in der Demo angeschlossen', teil: 'B', datei: 'native/native-incoming.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
   { name: 'Netz-Antworten in der Demo angeschlossen', teil: 'B', datei: 'native/native-netz.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
   { name: 'Kern-Meldungen beim Befüllen sichtbar (4× eingelesen)', teil: 'D', datei: D, alt: "document.documentElement.classList.add('wpp-demo-fuellt');", neu: '' },
+  { name: 'Kern-Meldung blitzt auf (Übergang bleibt an)', teil: 'D', datei: D, alt: 'visibility:hidden!important;transition:none!important', neu: 'visibility:hidden!important' },
   { name: 'kein Hinweis „Demo bereit“', teil: 'D', datei: D, alt: "try { window.__wfpdf?.dlg?.toast?.(t('bereit')", neu: "try { void (t('bereit')" },
   { name: 'Meldungen bleiben nach dem Befüllen unterdrückt', teil: 'D', datei: D, alt: "document.documentElement.classList.remove('wpp-demo-fuellt');", neu: '' },
   { name: 'kein DEMO im Kopf', teil: 'C', datei: D, alt: 'if (ort && (chip.parentElement !== ort || ort.lastElementChild !== chip)) ort.append(chip);', neu: '' },
