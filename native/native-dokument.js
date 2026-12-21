@@ -29,6 +29,8 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function svg(d, farbe, gr) { return '<svg width="' + (gr || 20) + '" height="' + (gr || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (farbe || 'currentColor') + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d + '"></path></svg>'; }
   var P = {
+    teilenAndroid: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', ablage: 'M12 3v10M8 9l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+    bearbeiten: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
     weiterleiten: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6v1',
     zurueck: 'M15 6l-6 6 6 6', lupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', runter: 'M6 9l6 6 6-6', hoch: 'M6 15l6-6 6 6',
     ocr: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5', markieren: 'M4 20h6M14 4l6 6-9 9H5v-6z', radieren: 'M7 20h13M4 14l8-8 7 7-6 6H9z',
@@ -48,15 +50,22 @@
     kopf = document.createElement('div'); kopf.id = 'wppDokKopf'; kopf.className = 'wpp-dok-kopf';
     kopf.innerHTML =
       '<button type="button" class="wpp-rund" data-dok-zurueck aria-label="Zurück zur Bibliothek">' + svg(P.zurueck, null, 16) + '</button>' +
-      '<div class="wpp-dok-titel"><span class="wpp-dok-name"></span><span class="wpp-dok-unter" data-dok-unter></span></div>' +
-      '<button type="button" class="wpp-dok-zustand wpp-nur-schmal" data-dok-zustand aria-expanded="false" aria-label="Zustand: Prüfbericht und Briefkopf zeigen"><i class="wpp-zp" aria-hidden="true"></i><span aria-hidden="true">˅</span></button>' +
+      /* Pfad als Brotkrumen (Klaus über HS-WPP): Bibliothek / Ordner / Titel – der Titel ist das Namensfeld des Kerns (antippen = umbenennen) */
+      '<div class="wpp-dok-titel"><nav class="wpp-dok-pfad" aria-label="Pfad"><button type="button" class="wpp-dok-krume" data-dok-pfad-bib>Bibliothek</button><span class="wpp-dok-sep" aria-hidden="true">/</span>' +
+      '<button type="button" class="wpp-dok-krume" data-dok-pfad-ordner hidden></button><span class="wpp-dok-sep" data-dok-pfad-sep hidden aria-hidden="true">/</span><span class="wpp-dok-name"></span></nav>' +
+      '<span class="wpp-dok-unter" data-dok-unter></span></div>' +
+      '<button type="button" class="wpp-dok-zustand" data-dok-zustand aria-expanded="false" aria-label="Zustand: Prüfbericht und Briefkopf zeigen"><i class="wpp-zp" aria-hidden="true"></i><span aria-hidden="true">˅</span></button>' +
       '<span class="wpp-dok-chips" data-dok-chips></span><span class="wpp-dok-luecke"></span>' +
       '<div class="wpp-dok-zoom" role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen">Breite</button></div>' +
       '<label class="wpp-dok-seite" data-dok-seitenfeld><span class="wpp-dok-wort">Seite</span> <input inputmode="numeric" data-dok-seite aria-label="Zu Seite springen" value="1"> <span class="wpp-dok-wort">von</span> <span data-dok-n>1</span></label>' +
       '<span class="wpp-dok-such-platz"></span>' +
       '<button type="button" class="wpp-rund wpp-nur-schmal" data-dok-such-auf aria-label="Im Dokument suchen" aria-expanded="false">' + svg(P.lupe, null, 16) + '</button>' +
       '<button type="button" class="wpp-rund wpp-copilot-platz" data-copilot-platz aria-label="Copilot (kommt in einer späteren Stufe)" hidden>✦</button>' +
-      '<button type="button" class="wpp-rund wpp-dunkel" data-dok-mehr aria-label="Mehr aufklappen" aria-expanded="false">' + svg(P.runter, '#fff', 16) + '</button>';
+      /* rechts NUR Symbole (Klaus): Speichern · Teilen · PDF ausgeben – mit aria-label/title; die Leiste des Kerns ist nie mehr zu sehen */
+      '<span class="wpp-dok-symbole" role="group" aria-label="Speichern und ausgeben">' +
+      '<button type="button" class="wpp-rund" data-dok-speichern aria-label="Speichern" title="Speichern">' + svg(P.speichern, null, 16) + '</button>' +
+      '<button type="button" class="wpp-rund" data-dok-teilen aria-label="Teilen" title="Teilen">' + svg(P.teilenAndroid, null, 16) + '</button>' +
+      '<button type="button" class="wpp-rund" data-dok-pdf aria-label="PDF ausgeben" title="PDF ausgeben">' + svg(P.ablage, null, 16) + '</button></span>';
     ed.insertBefore(kopf, ed.firstChild);
     // Knoten des Kerns hineinholen (gleiche Kennungen, gleiche Handler): Name, Prüfbericht, Briefkopf, Suche.
     var name = $('edName'); if (name) kopf.querySelector('.wpp-dok-name').appendChild(name);
@@ -81,12 +90,12 @@
     feld.addEventListener('focus', function () { feld.select(); });
     feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var k = parseInt(feld.value, 10); if (k >= 1) zuSeite(k - 1); feld.blur(); } });
     feld.addEventListener('blur', function () { feld.value = String(jetzt + 1); });
-    kopf.querySelector('[data-dok-mehr]').onclick = function () {
-      if (alt('mehrTot')) return;
-      var auf = !ed.classList.contains('wpp-mehr-auf'); ed.classList.toggle('wpp-mehr-auf', auf);
-      this.setAttribute('aria-expanded', String(auf)); this.setAttribute('aria-label', auf ? 'Mehr zuklappen' : 'Mehr aufklappen');
-      this.innerHTML = svg(auf ? P.hoch : P.runter, '#fff', 16); spaeter(lageMessen);
-    };
+    kopf.querySelector('[data-dok-speichern]').onclick = function () { if (!alt('symboleTot')) klick('edSpeichern'); };
+    kopf.querySelector('[data-dok-teilen]').onclick = function () { if (!alt('symboleTot')) weitergeben('teilen'); };
+    kopf.querySelector('[data-dok-pdf]').onclick = function () { if (!alt('symboleTot')) klick('edExport'); };
+    kopf.querySelector('[data-dok-pfad-bib]').onclick = function () { $('edZurueck').click(); };
+    kopf.querySelector('[data-dok-pfad-ordner]').onclick = function () { var s = S(); if (s && s.doc && s.doc.folderId) s.aktOrdner = s.doc.folderId; $('edZurueck').click(); };
+    if (alt('kernLeiste')) ed.classList.add('wpp-mehr-auf'); // nur Gegenprobe: alte Knopfreihe des Kerns sichtbar
     kopf.querySelector('[data-dok-such-auf]').onclick = function () {
       var auf = !kopf.classList.contains('wpp-such-auf'); kopf.classList.toggle('wpp-such-auf', auf); this.setAttribute('aria-expanded', String(auf));
       if (auf) { var i = $('edSuche'); if (i) i.focus(); } spaeter(lageMessen);
@@ -97,7 +106,7 @@
     gesten(ed.querySelector('.ed-flaeche'));
     new ResizeObserver(lageMessen).observe(ed);
     // OCR-Zeile der Hülle (native-ocr.js setzt sie hinter die Suche) gehört unter den Kopf
-    new MutationObserver(function () { var z = $('wppOcrZeile'); if (z && z.parentElement !== ed) kopf.after(z); }).observe(ed, { childList: true, subtree: true });
+    new MutationObserver(function () { var z = $('wppOcrZeile'), t = kopf.querySelector('.wpp-dok-titel'); if (!z) return; if (alt('ocrZeile')) { if (z.parentElement !== ed) kopf.after(z); } else if (z.parentElement !== t) t.appendChild(z); }).observe(ed, { childList: true, subtree: true });
     anordnen();
   }
   /* Handy: Seitenfeld und Zoom stehen in der zweiten Zeile des Titels (Entwurf „Seite 1 von 2 · 100 %“). */
@@ -131,10 +140,14 @@
   function titelZeigen() {
     var s = S(), d = s && s.doc; if (!kopf || !d) return;
     var n = d.pages.length; document.querySelector('[data-dok-n]').textContent = n;
+    var ordner = (s.ordner || []).find(function (o) { return o.id === d.folderId; });
+    var ok = kopf.querySelector('[data-dok-pfad-ordner]'), sep = kopf.querySelector('[data-dok-pfad-sep]');
+    ok.hidden = sep.hidden = !ordner; ok.textContent = ordner ? ordner.name : ''; ok.title = ordner ? 'Zum Ordner „' + ordner.name + '“' : '';
     if (klasse() === 'breit') {
-      var ordner = (s.ordner || []).find(function (o) { return o.id === d.folderId; });
-      var datum = new Date(d.createdAt || d.updatedAt || Date.now()); var t = isNaN(datum) ? '' : datum.toLocaleDateString('de-DE');
-      kopf.querySelector('[data-dok-unter]').textContent = [ordner && ordner.name, t, n + (n === 1 ? ' Seite' : ' Seiten')].filter(Boolean).join(' · ');
+      // Unterzeile klein: Briefdatum · Absender (wenn erkannt), sonst nur die Seitenzahl
+      var k = d.briefkopf || {}, tag = k.datum && k.datum.wert ? new Date(k.datum.wert) : null;
+      var bz = [tag && !isNaN(tag) ? tag.toLocaleDateString('de-DE') : '', k.absender && k.absender.wert ? k.absender.wert : ''];
+      kopf.querySelector('[data-dok-unter]').textContent = bz.concat([n + (n === 1 ? ' Seite' : ' Seiten')]).filter(Boolean).join(' · ');
       kopf.querySelector('[data-dok-unter]').dataset.keinUe = '';
     }
     zoomZeigen();
@@ -152,7 +165,10 @@
   function felderZeigen() {
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
-    ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!(felderAn || (s && (s.sel || s.platzieren))));
+    // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
+    var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
+    var fuellen = s && s.modus === 'ausfuellen';
+    ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!((felderAn && !fuellen) || (s && s.platzieren) || (gew && (!fuellen || gew.type === 'qr'))));
     if (vorher !== ed.classList.contains('wpp-felder-an')) { zfLage(); spaeter(leisteLage); }
   }
   function trefferZeigen() {
@@ -324,7 +340,7 @@
   var GRUPPEN = [
     { id: 'ocr', d: P.ocr, c: '#15803d' },
     { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'kopieren', 'notiz', 'filter', 'text'] },
-    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['ausfuellen', 'unterschrift', 'erkennen', 'text'] },
+    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
     { id: 'seiten', d: P.seiten, c: '#555b66' },
     { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
     { id: 'ki', d: P.ki, c: '#e8870b' }
@@ -353,6 +369,7 @@
     ki: [['KI ✦', 'Copilot (kommt bald)'], ['AI ✦', 'Copilot (coming soon)'], ['ИИ ✦', 'Копилот (скоро)'], ['ذكاء ✦', 'المساعد (قريبًا)']],
     mehr: [['Mehr', 'weitere Werkzeuge'], ['More', 'More tools'], ['Ещё', 'Другие инструменты'], ['المزيد', 'أدوات أخرى']],
     speichern: [['Speichern', ''], ['Save', ''], ['Сохранить', ''], ['حفظ', '']],
+    bearbeiten: [['Felder bearbeiten', 'Felder verschieben, ändern'], ['Edit fields', 'Move and change fields'], ['Правка полей', 'Двигать, менять поля'], ['تحرير الحقول', 'نقل الحقول وتغييرها']],
     felder: [['Felder setzen', ''], ['Place fields', ''], ['Расставить поля', ''], ['وضع الحقول', '']],
     erkennen: [['Felder erkennen', ''], ['Detect fields', ''], ['Найти поля', ''], ['اكتشاف الحقول', '']],
     zuschneiden: [['Zuschneiden', ''], ['Crop', ''], ['Обрезать', ''], ['قص', '']],
@@ -417,7 +434,7 @@
     setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
-    var s = S(); setz('ausfuellen', felderAn);
+    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
     unterMalen(); felderZeigen();
   }
   function leisteLage() {
@@ -515,7 +532,7 @@
       case 'notiz': markModus(marker && marker.aktiv === 'notiz' ? null : 'notiz'); if (marker.aktiv === 'notiz') meldung('Auf die Stelle tippen – die Notiz kommt an den Rand.'); break;
       case 'filter': filterZeigen(); return;
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
-      case 'ausfuellen': if (felderAn && s.modus === 'ausfuellen') felderAn = false; else { klick('mAusfuellen'); felderAn = true; } break;
+      case 'ausfuellen': felderAn = false; klick(s.modus === 'ausfuellen' ? 'mBearbeiten' : 'mAusfuellen'); break;
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
       case 'zusammen': zusammenUmschalten(); break;
@@ -527,6 +544,8 @@
       case 'mehr': mehrMenue(b); return;
       case 'speichern': klick('edSpeichern'); break;
       case 'felder': if (felderAn && s.modus === 'bearbeiten') felderAn = false; else { klick('mBearbeiten'); felderAn = true; } break;
+      // Felder bearbeiten (Modus des Kerns): Felder antippen, verschieben, ändern – die Feld-Zeile erscheint erst mit einem gewählten Feld
+      case 'bearbeiten': klick('mBearbeiten'); felderAn = false; break;
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
@@ -772,6 +791,7 @@
       m.innerHTML = '<div class="wpp-raster-kopf"><b>Seiten · ' + sicht.length + '</b>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-pdf title="Seiten eines anderen PDFs anhängen">+ PDF</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-neu title="Diese Seiten als neues PDF in der Bibliothek ablegen – das Original bleibt">Als neues PDF</button>' +
+        '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-zuschneiden title="Zuschneiden, gerade ziehen, Seitengröße wählen (Weg des Kerns)">Zuschneiden</button>' +
         (klasse() === 'breit' ? '<button type="button" class="wpp-pille28 wpp-rand" data-werkzeug="zusammen" title="Zusammenführen-Container neben dem Leser">Container</button>' : '') +
         '<span class="wpp-dok-luecke"></span><button type="button" class="wpp-k28 wpp-rand" data-seiten-ab aria-label="Abbrechen" title="Abbrechen">×</button>' +
         '<button type="button" class="wpp-pille28 wpp-haupt" data-seiten-ok>Fertig</button></div>' +
@@ -810,6 +830,7 @@
       m.querySelector('[data-seiten-stand]').textContent = weg ? weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.' : '';
       m.querySelector('[data-seiten-ab]').onclick = zu;
       var z = m.querySelector('[data-werkzeug="zusammen"]'); if (z) z.onclick = function () { zu(); werkzeug('zusammen'); };
+      m.querySelector('[data-seiten-zuschneiden]').onclick = function () { zu(); werkzeug('zuschneiden'); };
       m.querySelector('[data-seiten-pdf]').onclick = function () { zfBibliothek(function (id) { var dd = (s.docs || []).find(function (x) { return x.id === id; }); if (!dd) return; dd.pages.forEach(function (_, i) { if (!plan.some(function (x) { return x.qKey === id && x.quelle === i; })) plan.push({ qKey: id, quelle: i, dreh: 0, weg: false, name: dd.name }); }); malen(); }); };
       m.querySelector('[data-seiten-neu]').onclick = function () {
         var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });

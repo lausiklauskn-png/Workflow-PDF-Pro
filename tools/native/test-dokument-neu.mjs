@@ -78,7 +78,7 @@ async function foto(page, name) {
 }
 
 /* 6 Gruppen (OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
-const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
+const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', bearbeiten: 'ausfuellen', felder: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
 async function wz(page, id) {
   if (['ocr', 'seiten', 'markieren', 'ki'].includes(id)) { await page.click('#wppWzLeiste [data-gruppe="' + id + '"]'); return; }
   const g = GRUPPE[id];
@@ -110,25 +110,65 @@ const seitenPixel = page => page.evaluate(async () => {
   pdf.destroy(); return out;
 });
 
-test('B Leser (1280): Kopf, Mehr, Zoom 0,25–3, Breite, Doppeltipp, Seitensprung, Seitenbilder, Suche „2 von 3“', { skip: !teil('B'), timeout: 180000 }, async t => {
+test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktionen in der Leiste, Zoom 0,25–3, Breite, Doppeltipp, Seitensprung, Seitenbilder, Suche „2 von 3“', { skip: !teil('B'), timeout: 180000 }, async t => {
   const url = await server(t), b = await browser(t);
   const { page, fehler } = await appSeite(b, url);
   await bescheid(page);
   const kopf = await page.evaluate(() => {
     const k = document.getElementById('wppDokKopf'), ed = document.getElementById('sc-ed');
-    return { kopfErst: ed.firstElementChild === k, name: !!k.querySelector('#edName'), suche: !!k.querySelector('#edSuchForm'), pruef: !!k.querySelector('#edPruefung'),
-      altSichtbar: getComputedStyle(ed.querySelector('.ed-leiste')).display !== 'none', copilot: !!k.querySelector('[data-copilot-platz]'), n: k.querySelector('[data-dok-n]').textContent,
-      hoehe: Math.round(k.getBoundingClientRect().height), knopf: Math.round(k.querySelector('[data-dok-mehr]').getBoundingClientRect().height), k28: Math.round(k.querySelector('[data-dok-groesser]').getBoundingClientRect().height) };
+    const sym = [...k.querySelectorAll('.wpp-dok-symbole button')].map(x => [x.getAttribute('aria-label'), x.title, x.textContent.trim(), !!x.querySelector('svg')]);
+    return { kopfErst: ed.firstElementChild === k, name: !!k.querySelector('.wpp-dok-pfad #edName'), pfad: [...k.querySelector('.wpp-dok-pfad').children].filter(x => !x.hidden && x.getBoundingClientRect().width > 0).map(x => x.querySelector('input') ? x.querySelector('input').value : x.textContent.trim()).join(' '), suche: !!k.querySelector('#edSuchForm'), pruef: !!k.querySelector('#edPruefung'),
+      altSichtbar: getComputedStyle(ed.querySelector('.ed-leiste')).display !== 'none', copilot: !!k.querySelector('[data-copilot-platz]'), n: k.querySelector('[data-dok-n]').textContent, sym,
+      mehr: !!k.querySelector('[data-dok-mehr]'), zustand: getComputedStyle(k.querySelector('[data-dok-zustand]')).display !== 'none', chips: getComputedStyle(k.querySelector('[data-dok-chips]')).display,
+      hoehe: Math.round(k.getBoundingClientRect().height), knopf: Math.round(k.querySelector('[data-dok-speichern]').getBoundingClientRect().height), k28: Math.round(k.querySelector('[data-dok-groesser]').getBoundingClientRect().height) };
   });
-  assert.deepEqual([kopf.kopfErst, kopf.name, kopf.suche, kopf.pruef, kopf.copilot, kopf.n], [true, true, true, true, true, '3'], 'Kopf: Name, Prüfbericht, Suche des Kerns, Platz für den Copilot, „von 3“');
-  assert.equal(kopf.altSichtbar, false, 'Leiste des Kerns zuerst hinter „Mehr“');
-  assert.equal(kopf.knopf, 32, 'Hauptknopf 32 px'); assert.equal(kopf.k28, 28, 'Zoomknopf 28 px'); assert.ok(kopf.hoehe >= 52 && kopf.hoehe <= 60, 'Kopfzeile ~52 px (' + kopf.hoehe + ')');
-  // „Mehr ▾“ klappt die Leiste des Kerns auf: alle Funktionen erreichbar
-  await page.click('[data-dok-mehr]');
-  const sichtbar = await page.evaluate(() => ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden', 'edSpeichern', 'edTeilen', 'edExport'].filter(id => { const e = document.getElementById(id); return e && e.getBoundingClientRect().width > 0; }));
-  assert.deepEqual(sichtbar, ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden', 'edSpeichern', 'edTeilen', 'edExport'], 'Mehr ▾: Editor des Kerns sichtbar');
-  assert.equal(await page.getAttribute('[data-dok-mehr]', 'aria-expanded'), 'true');
-  await page.click('[data-dok-mehr]'); await page.waitForTimeout(200);
+  assert.deepEqual([kopf.kopfErst, kopf.name, kopf.suche, kopf.pruef, kopf.copilot, kopf.n], [true, true, true, true, true, '3'], 'Kopf: Titel im Pfad, Prüfbericht, Suche des Kerns, Platz für den Copilot, „von 3“');
+  assert.equal(kopf.pfad, 'Bibliothek / Erfundener-Bescheid', 'Pfad: Bibliothek / Titel (ohne Ordner)');
+  assert.equal(kopf.altSichtbar, false, 'keine Knopfreihe des Kerns'); assert.equal(kopf.mehr, false, 'kein „Mehr ▾“ für die Kern-Leiste');
+  assert.deepEqual(kopf.sym.map(x => x[0]), ['Speichern', 'Teilen', 'PDF ausgeben'], 'rechts drei Symbole');
+  assert.ok(kopf.sym.every(x => x[1] === x[0] && x[2] === '' && x[3]), 'nur Symbole, ohne Text, mit title');
+  assert.ok(kopf.zustand && kopf.chips === 'none', 'Prüfbericht/Briefkopf hinter dem Zustandspunkt');
+  assert.equal(kopf.knopf, 32, 'Symbolknopf 32 px'); assert.equal(kopf.k28, 28, 'Zoomknopf 28 px'); assert.ok(kopf.hoehe >= 52 && kopf.hoehe <= 60, 'Kopfzeile ~52 px (' + kopf.hoehe + ')');
+  // Über dem Dokument höchstens zwei Zeilen: App-Kopf + Dokumentzeile
+  const zeilen = await page.evaluate(() => { const fl = document.getElementById('edFlaeche').getBoundingClientRect().top; const kopfApp = document.querySelector('header.kopf').getBoundingClientRect(), dok = document.getElementById('wppDokKopf').getBoundingClientRect();
+    const sichtbar = [...document.querySelectorAll('#sc-ed > *')].filter(e => e !== document.getElementById('wppDokKopf') && e.id !== 'edFlaeche' && e.id !== 'wppDokMinis' && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().bottom <= fl + 1).map(e => e.id || e.className);
+    return { fl, appUnten: kopfApp.bottom, dokOben: dok.top, dokUnten: dok.bottom, sichtbar }; });
+  assert.deepEqual(zeilen.sichtbar, [], 'nichts weiter über dem Dokument: ' + zeilen.sichtbar);
+  assert.ok(Math.abs(zeilen.dokOben - zeilen.appUnten) <= 2 && Math.abs(zeilen.fl - zeilen.dokUnten) <= 2, 'App-Kopf, Dokumentzeile, dann gleich das Dokument');
+  // Pfad mit Ordner: Bibliothek / Ordner / Titel – Tipp auf den Ordner führt in die Bibliothek mit diesem Ordner
+  await page.evaluate(async () => { const S = window.__wfpdf.S, o = { id: 'probe-ordner', name: 'Erfundene Steuer', createdAt: new Date().toISOString() };
+    await window.WFP.DB.put('folders', o); S.ordner.push(o); S.doc.folderId = o.id; await window.WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+  await page.waitForFunction(() => !document.querySelector('[data-dok-pfad-ordner]').hidden, null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => [...document.querySelector('.wpp-dok-pfad').children].filter(x => !x.hidden).map(x => x.querySelector('input') ? x.querySelector('input').value : x.textContent.trim()).join(' ')),
+    'Bibliothek / Erfundene Steuer / Erfundener-Bescheid', 'Pfad: Bibliothek / Ordner / Titel');
+  await foto(page, 'dokument-pfad-1280x800');
+  await page.click('[data-dok-pfad-ordner]');
+  await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on'), null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.aktOrdner), 'probe-ordner', 'Tipp auf den Ordner: Bibliothek mit diesem Ordner');
+  await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
+  await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length === 3); await page.waitForTimeout(300);
+  // Zustandspunkt klappt Prüfbericht/Briefkopf über dem Dokument auf
+  await page.waitForSelector('[data-dok-zustand]:not([hidden])'); await page.click('[data-dok-zustand]');
+  assert.ok(await page.isVisible('#edBrief, #edPruefung'), 'Tipp auf den Zustandspunkt zeigt Prüfbericht/Briefkopf');
+  assert.equal(await page.evaluate(() => document.getElementById('edFlaeche').getBoundingClientRect().top), zeilen.fl, 'aufgeklappt rückt nichts');
+  await page.click('[data-dok-zustand]');
+  // Symbole rufen die Wege des Kerns
+  await page.evaluate(() => { window.__kern = []; for (const id of ['edSpeichern', 'edExport']) document.getElementById(id).addEventListener('click', () => window.__kern.push(id)); });
+  await page.evaluate(() => { document.querySelector('[data-dok-speichern]').click(); document.querySelector('[data-dok-pdf]').click(); }); await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => window.__kern), ['edSpeichern', 'edExport'], 'Speichern/PDF ausgeben = Knöpfe des Kerns');
+  await page.evaluate(() => { const m = document.getElementById('modals'); if (m) m.innerHTML = ''; document.querySelectorAll('.dlg, dialog[open]').forEach(x => x.remove && x.remove()); });
+  // Alle Funktionen der Kern-Leiste über die Werkzeugleiste/Mehr erreichbar
+  await page.evaluate(() => { window.__kern2 = []; for (const id of ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden']) document.getElementById(id).addEventListener('click', e => { window.__kern2.push(id); if (id === 'edErkennen' || id === 'edZuschneiden') e.stopImmediatePropagation(); }, true); });
+  await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForSelector('#wppUnter[data-gruppe="ausfuellen"]');
+  const unterA = await page.$$eval('#wppUnter [data-werkzeug]', bs => bs.map(x => x.dataset.werkzeug));
+  assert.deepEqual(unterA, ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
+  for (const w of ['bearbeiten', 'ausfuellen', 'erkennen']) { if (!(await page.isVisible('#wppUnter[data-gruppe="ausfuellen"]'))) await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="' + w + '"]'); await page.waitForTimeout(100); }
+  await page.click('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seiten-zuschneiden]'); await page.click('#wppSeiten [data-seiten-zuschneiden]'); await page.waitForTimeout(100);
+  assert.deepEqual(await page.evaluate(() => window.__kern2), ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden'], 'Felder bearbeiten, Ausfüllen, Felder erkennen (Leiste) und Zuschneiden (Seiten) = Wege des Kerns');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#sc-ed .ed-leiste')).display), 'none', 'Kern-Leiste bleibt verborgen');
+  if (await page.isVisible('#wppSeiten')) await page.click('#wppSeiten [data-seiten-ab]');
+  if (await page.isVisible('#wppUnter')) await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]').catch(() => {});
+  await page.evaluate(() => document.getElementById('mBearbeiten').click()); await page.waitForTimeout(150);
   // Zoom
   const w1 = await seiteBreite(page);
   await page.click('[data-dok-groesser]'); await page.waitForTimeout(150);
@@ -347,14 +387,16 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   const zu = () => page.evaluate(() => { const m = document.getElementById('modals'); m.querySelectorAll('[data-x]').forEach(x => x.click()); m.innerHTML = ''; });
   const fuss = () => page.evaluate(() => getComputedStyle(document.getElementById('edFuss')).display !== 'none' && document.getElementById('edFuss').getBoundingClientRect().height > 0);
   assert.equal(await fuss(), false, '„Feld setzen“-Zeile ab Werk verborgen');
+  // Klaus über HS-WPP: keine zweite/dritte Knopfreihe – die Zeile „Feld setzen“ nur bei „Felder setzen“ (Gruppe Ausfüllen), nicht beim Ausfüllen
   await wz(page, 'ausfuellen');
-  assert.equal(await fuss(), true, 'Ausfüllen: Zeile des Kerns da');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
+  assert.equal(await fuss(), false, 'Ausfüllen: keine Zeile des Kerns');
   await wz(page, 'ausfuellen');
-  assert.equal(await fuss(), false, 'Ausfüllen noch einmal: wieder weg');
-  await wz(page, 'mehr'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Ausfüllen noch einmal: zurück');
+  await wz(page, 'felder');
   assert.equal(await fuss(), true, 'Felder setzen: Zeile „Feld setzen“ da');
   assert.match(await page.textContent('#edFuss'), /Feld setzen/);
-  await wz(page, 'mehr'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]');
+  await wz(page, 'felder');
   assert.equal(await fuss(), false, 'Felder setzen noch einmal: wieder weg');
   await wz(page, 'unterschrift');
   assert.equal(await fuss(), true, 'beim Setzen eines Felds steht die Zeile da (Abbrechen)');
@@ -410,10 +452,19 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       assert.ok(m.seiten.every(s => !schneiden(m.leiste, s)), w + '/' + seite + ': Leiste liegt über keiner Seite');
       assert.ok(m.leiste.t >= m.kopfB - 1, w + ': Leiste unter dem Kopf');
       assert.ok(!m.kopfQuer, w + ': Kopf passt in die Breite');
+      // Klaus über HS-WPP: über dem Dokument höchstens zwei Zeilen (App-Kopf + Dokumentzeile), keine Kern-Leiste, rechts drei Symbole
+      const z2 = await page.evaluate(() => { const fl = document.getElementById('edFlaeche').getBoundingClientRect().top, app = document.querySelector('header.kopf').getBoundingClientRect(), dok = document.getElementById('wppDokKopf').getBoundingClientRect();
+        const rest = [...document.querySelectorAll('#sc-ed > *')].filter(e => !['wppDokKopf', 'edFlaeche', 'wppDokMinis'].includes(e.id) && !['fixed', 'absolute'].includes(getComputedStyle(e).position) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().bottom <= fl + 1).map(e => e.id || e.className);
+        const sym = [...document.querySelectorAll('#wppDokKopf .wpp-dok-symbole button')].filter(x => x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().right <= innerWidth).map(x => x.getAttribute('aria-label'));
+        return { rest, kern: getComputedStyle(document.querySelector('#sc-ed .ed-leiste')).display, zwei: Math.abs(dok.top - app.bottom) <= 2 && Math.abs(fl - dok.bottom) <= 2, dokH: dok.height, sym }; });
+      assert.deepEqual(z2.rest, [], w + ': nichts weiter über dem Dokument');
+      assert.equal(z2.kern, 'none', w + ': keine Knopfreihe des Kerns');
+      assert.ok(z2.zwei && z2.dokH <= 60, w + ': App-Kopf, eine Dokumentzeile (' + z2.dokH + ' px), dann das Dokument');
+      assert.deepEqual(z2.sym, ['Speichern', 'Teilen', 'PDF ausgeben'], w + ': rechts drei Symbole ganz zu sehen');
       await foto(page, 'dokument-' + (seite === 'l' ? 'links-' : '') + w + 'x' + h);
     }
     // Maße nach Familienakte „Feste Höhen und Maße“ (Klaus über HS-WPP): Mindestziel 24 × 24 (WCAG 2.2), Einträge der Leiste ~40 px, nichts darüber
-    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppWzLeiste [data-gruppe]', '[data-leiste-klapp]'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-teilen]', '[data-leiste-griff]', '#wppWzLeiste [data-gruppe]', '[data-leiste-klapp]'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
     assert.ok(tipp.every(x => x >= 24), w + ': Tippflächen ≥ 24 px (' + tipp.join(', ') + ')');
     const eintrag = await page.evaluate(() => Math.round(document.querySelector('#wppWzLeiste [data-gruppe]').getBoundingClientRect().height));
     assert.ok(eintrag >= 36 && eintrag <= 40, w + ': Werkzeug-Eintrag ~40 px (' + eintrag + ')');
@@ -1015,6 +1066,7 @@ test('P Weitergeben: Fest · Ausfüllbar (echte Felder + leeres Unterschriftsfel
   });
   await page.waitForFunction(id => window.WPPOcr.stand.schichten.some(s => s.id === id), scanId, { timeout: 180000 });
   await page.evaluate(id => window.__wfpdf.oeffneDok(id), scanId); await page.waitForFunction(id => window.__wfpdf.S.doc.id === id && window.__wfpdf.S.doc.wppOcr, scanId); await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => !!document.querySelector('#wppDokKopf .wpp-dok-titel > #wppOcrZeile')), 'Fortschritt der Texterkennung steht im Titel (keine eigene Zeile)');
   await zeile();
   z = await page.evaluate(() => { const u = document.getElementById('wppUnter'); return { text: u.querySelector('[data-ausgabe-text]').checked, aus: u.querySelector('[data-ausgabe-text]').disabled, af: u.querySelector('[data-ausgabe-form="ausfuellbar"]').disabled }; });
   assert.ok(z.text && !z.aus, 'Scan mit Textschicht: „Text durchsuchbar“ an und abwählbar'); assert.ok(z.af, 'ohne Felder: „Ausfüllbar“ ausgegraut');
