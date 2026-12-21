@@ -236,7 +236,7 @@
 
   /* ---------- Oberfläche ----------
      binden({ seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
-       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes) } = ein Dokument, das nicht offen ist,
+       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes), folge?(k, tun) = nacheinander } = ein Dokument, das nicht offen ist,
        speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
      Notiz am Rand) · null: eine Markierung oder Notiz antippen öffnet ihre kleine Leiste (Farbe, Art, Notiz, Entfernen – mit Rückgängig). */
@@ -423,7 +423,9 @@
         var DB = window.WFP.DB, rec = await DB.get('texte', k).catch(function () { return null; });
         if (window.WPPDateiMitText) await window.WPPDateiMitText(DB, k, bytes, rec); else { await DB.putFile(k, bytes); if (rec) await DB.put('texte', rec); }
         var d = await DB.get('docs', k); if (d && kennung() !== k) { d.updatedAt = new Date().toISOString(); await DB.put('docs', d); }
-      }
+      },
+      // je Dokument schreibt nur einer zur Zeit (native-ocr.js); darin nie o.speichern aufrufen
+      folge: function (k, tun) { return window.WPPDateiFolge ? window.WPPDateiFolge(k, tun) : tun(); }
     };
     function gleich(a, b) { if (!a || !b || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
     /* Rechnet die Aufträge auf dem Stand IHRES Dokuments. Ist inzwischen ein anderes offen, geht das Ergebnis in die Datei des eigenen,
@@ -457,9 +459,13 @@
           }
         }
         else {
-          var stand = await geschlossen.lesen(k); if (!stand || !gleich(stand.bytes, quelle)) continue; // währenddessen gespeichert oder gelöscht: von vorn
-          if (kennung() === k) continue;
-          await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
+          // Nachlesen, vergleichen und schreiben am Stück: sonst legte eine laufende Textschicht (Texterkennung) danach ihre Datei vom alten Stand ab und der Strich wäre weg.
+          var geschrieben = await (geschlossen.folge || function (_, tun) { return tun(); })(k, async function () {
+            var stand = await geschlossen.lesen(k); if (!stand || !gleich(stand.bytes, quelle) || kennung() === k) return false;
+            await geschlossen.schreiben(k, by); return true;
+          });
+          if (!geschrieben) continue; // währenddessen gespeichert, gelöscht oder wieder geöffnet: von vorn
+          var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
         return erg;
       }
       throw new Error('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
