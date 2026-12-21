@@ -783,6 +783,17 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 2);
   await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]', { timeout: 20000 });
   assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 3); assert.equal(await datei(), vorher);
+  // 3b) Rückgängig nur auf dem Stand danach: wurde die Datei inzwischen anders geändert (hier von Hand markiert), wird nichts zurückgenommen
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_loeschen_vorschlagen', { seiten: [2] }]];
+  await fragen(page, 'Entferne Seite 2'); await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  await page.evaluate(async () => { const w = window.WFPMarkieren.woerter([['Seite eins', 10, 10, 30, 2]]); await window.WPPDokument.marker.markieren(0, w, 'Highlight', 'Grün'); });
+  const geaendert = await datei();
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(800);
+  assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Rückgängig auf geändertem Stand abgelehnt');
+  assert.equal(await datei(), geaendert, 'Datei bleibt, wie sie ist'); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 2);
+  const vorZusammen = await datei();
   // 4) Zusammenführen: in den Container der Dokumentansicht, die Originale bleiben
   await page.click('[data-c="neu"]');
   plan = [['uebersicht', {}], ['zusammenfuehren_vorschlagen', { kennungen: ['D1', 'D2'] }]];
@@ -791,9 +802,9 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.match(await page.textContent('[data-karte="V1"]'), /Zusammenführen: Drei Seiten \+ Anhang Probe \(Originale bleiben\)/);
   await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
   const zf = await page.evaluate(() => { const z = window.WPPDokument.zusammen; return { offen: z.offen, n: z.liste.length }; });
-  assert.deepEqual(zf, { offen: true, n: 4 }, 'Container mit 3 + 1 Seiten');
+  assert.deepEqual(zf, { offen: true, n: 3 }, 'Container mit 2 + 1 Seiten');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), 2, 'Originale unverändert, kein Dokument entfernt');
-  assert.equal(await datei(), vorher);
+  assert.equal(await datei(), vorZusammen);
   assert.deepEqual(fehler, []);
 });
 
