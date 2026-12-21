@@ -1,0 +1,9 @@
+/* Ziehen und Zusammenführen-Container – übernommen aus der Familienakte (stapel-werkzeug/zusammen.css), Maße gleich, Farben aus den
+   Variablen der App mit Ersatz. Ergänzt: Einfügemarke (data-zf-einfuegen) für Klaus' „Einfügemarke zeigt den Platz“. */
+.zf-geist { position: fixed; z-index: 2000; pointer-events: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 8px; border-radius: 8px; background: var(--navy, #16365c); color: #fff; font-size: .8rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+body[data-zf-zieht] { user-select: none; -webkit-user-select: none; }
+[data-zf-einfuegen="vor"] { box-shadow: inset 0 3px 0 #E0231B !important; }
+[data-zf-einfuegen="nach"] { box-shadow: inset 0 -3px 0 #E0231B !important; }
+.wpp-seiten-gitter [data-zf-einfuegen="vor"] { box-shadow: inset 4px 0 0 #E0231B !important; }
+.wpp-seiten-gitter [data-zf-einfuegen="nach"] { box-shadow: inset -4px 0 0 #E0231B !important; }

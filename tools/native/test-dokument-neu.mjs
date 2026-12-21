@@ -481,3 +481,40 @@ test('H Kein Augenblick ohne Seitentext: Datei ersetzen (Textschicht, Markieren,
   assert.match(text[0], /Seite 2/, 'Seitentext steht nach dem Umsortieren bei seiner Seite'); assert.match(text[1], /Seite 1/);
   assert.deepEqual(fehler, []);
 });
+
+test('I Seiten von Hand ziehen: Seitenbild 3 auf Platz 1 (sofort, mit Rückgängig) und im Seiten-Gitter (Einfügemarke)', { skip: !teil('I'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 3);
+  const folge = () => page.evaluate(async () => {
+    const S = window.__wfpdf.S, b = await WFP.DB.getFile(S.doc.id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, out = [];
+    for (let n = 1; n <= pdf.numPages; n++) out.push(((await (await pdf.getPage(n)).getTextContent()).items.map(i => i.str).join(' ').match(/Seite (\d)/) || [])[1]);
+    const t = await WFP.DB.get('texte', S.doc.id); pdf.destroy();
+    return { pdf: out.join(','), text: t.seiten.map(s => (s.map(i => i[0]).join(' ').match(/Seite (\d)/) || [])[1]).join(',') };
+  });
+  const ziehen = async (von, nach, oben) => { const a = await rect(page, von), z = await rect(page, nach);
+    await page.mouse.move(a.l + a.w / 2, a.t + a.h / 2); await page.mouse.down(); await page.mouse.move(a.l + a.w / 2, a.t + a.h / 2 - 20, { steps: 4 });
+    await page.mouse.move(z.l + z.w / 2, oben ? z.t + 4 : z.t + z.h / 2, { steps: 8 });
+    const marke = await page.evaluate(() => { const m = document.querySelector('[data-zf-einfuegen]'); return m ? m.getAttribute('data-zf-einfuegen') : null; });
+    await page.mouse.up(); return marke; };
+  const m1 = await ziehen('#wppDokMinis [data-dok-mini="2"]', '#wppDokMinis [data-dok-mini="0"]', true);
+  assert.equal(m1, 'vor', 'Einfügemarke vor Seite 1');
+  await page.waitForFunction(() => window.__wppSeitenStand, null, { timeout: 30000 }); await page.waitForTimeout(400);
+  assert.deepEqual(await folge(), { pdf: '3,1,2', text: '3,1,2' }, 'gespeichert: 3, 1, 2 – der Text bleibt bei seiner Seite');
+  await foto(page, 'seiten-gezogen-1280x800');
+  await page.evaluate(() => { window.__wppSeitenStand = null; });
+  await page.click('#wppMeldung [data-rueckgaengig]');
+  await page.waitForFunction(() => window.__wppSeitenStand, null, { timeout: 30000 }); await page.waitForTimeout(400);
+  assert.deepEqual(await folge(), { pdf: '1,2,3', text: '1,2,3' }, 'Rückgängig: wieder 1, 2, 3');
+  // Seiten-Gitter: Karte 3 vor Karte 1 ziehen, dann übernehmen
+  await page.click('#wppLeiste [data-werkzeug="seiten"]'); await page.waitForSelector('#wppSeiten [data-seite-karte="2"]');
+  await page.evaluate(() => { window.__wppSeitenStand = null; });
+  const m2 = await ziehen('#wppSeiten [data-seite-karte="2"] .wpp-seite-bild', '#wppSeiten [data-seite-karte="0"]', false);
+  assert.ok(m2 === 'vor' || m2 === 'nach', 'Einfügemarke im Gitter (' + m2 + ')');
+  const karten = await page.$$eval('#wppSeiten [data-seite-karte]', ks => ks.map(k => k.dataset.seiteKarte).join(','));
+  assert.equal(karten, m2 === 'vor' ? '2,0,1' : '0,2,1', 'Gitter zeigt die neue Folge');
+  await page.click('#wppSeiten [data-seiten-ok]');
+  await page.waitForFunction(() => window.__wppSeitenStand && !document.getElementById('wppSeiten'), null, { timeout: 30000 }); await page.waitForTimeout(400);
+  assert.equal((await folge()).pdf, m2 === 'vor' ? '3,1,2' : '1,3,2', 'Gitter übernommen');
+  assert.deepEqual(fehler, []);
+});

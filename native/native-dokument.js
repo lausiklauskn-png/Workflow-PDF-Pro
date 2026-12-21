@@ -229,7 +229,7 @@
     if (key === miniSchluessel) return; miniSchluessel = key;
     if (miniBeob) miniBeob.disconnect();
     minis.innerHTML = s.doc.pages.map(function (p, i) {
-      return '<button type="button" data-dok-mini="' + i + '" aria-label="Seite ' + (i + 1) + '"><canvas width="68" height="' + Math.round(68 * p.h / p.w) + '"></canvas><small>' + (i + 1) + '</small></button>';
+      return '<button type="button" data-dok-mini="' + i + '" data-zf-id="' + i + '" aria-label="Seite ' + (i + 1) + '" title="Antippen: zur Seite · Ziehen: an eine neue Stelle (Finger: am Griff lange drücken)"><span class="wpp-mini-griff" data-mini-griff aria-hidden="true">⠿</span><canvas width="68" height="' + Math.round(68 * p.h / p.w) + '"></canvas><small>' + (i + 1) + '</small></button>';
     }).join('');
     var pdf = s.pdf;
     miniBeob = new IntersectionObserver(function (es) {
@@ -242,7 +242,23 @@
         }).catch(function () { delete e.target.dataset.gezeichnet; });
       });
     }, { root: minis, rootMargin: '200px 0px' });
-    minis.querySelectorAll('[data-dok-mini]').forEach(function (b) { miniBeob.observe(b); b.onclick = function () { zuSeite(+b.dataset.dokMini); }; });
+    minis.setAttribute('data-zf-ziel', 'minis');
+    minis.querySelectorAll('[data-dok-mini]').forEach(function (b) {
+      miniBeob.observe(b);
+      b.onclick = function () { if (window.WFPZiehen && WFPZiehen.ziehtGerade()) return; zuSeite(+b.dataset.dokMini); };
+      // Seiten von Hand umsortieren (Klaus über HS-WPP): Seitenbild ziehen – Maus überall, Finger am Griff lange drücken
+      b.addEventListener('pointerdown', function (e) {
+        if (!window.WFPZiehen || alt('ohneZiehen') || (e.pointerType === 'touch' && !e.target.closest('[data-mini-griff]'))) return;
+        var von = +b.dataset.dokMini;
+        WFPZiehen.anfangen(e, 'Seite ' + (von + 1), function (ziel, unter, x, y) {
+          if (!ziel || ziel.dataset.zfZiel !== 'minis') return;
+          var vor = WFPZiehen.zielVor(unter, y, x, false), n = S().doc.pages.length, folge = [];
+          for (var k = 0; k < n; k++) folge.push(k);
+          folge.splice(von, 1); var at = vor == null ? folge.length : folge.indexOf(+vor); folge.splice(at < 0 ? folge.length : at, 0, von);
+          umordnen(folge);
+        });
+      });
+    });
     seiteZeigen();
   }
   /* Maße: Seitenbilder links (nur breit, ab 900 px Arbeitsfläche), Platz der angehefteten Leiste. */
@@ -519,6 +535,13 @@
     try { await K().oeffneDok(d.id); } finally { history.pushState = push; }
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
   }
+  /* Neue Reihenfolge sofort übernehmen, mit „Rückgängig“ (umgekehrte Folge). folge[k] = bisherige Seite an Stelle k. */
+  async function umordnen(folge) {
+    if (folge.every(function (q, k) { return q === k; })) return;
+    await seitenAnwenden(folge.map(function (q) { return { quelle: q, dreh: 0 }; }));
+    var zurueck = []; folge.forEach(function (q, k) { zurueck[q] = k; });
+    meldung('Seiten neu geordnet.', function () { if (!alt('rueckOrdnenTot')) seitenAnwenden(zurueck.map(function (q) { return { quelle: q, dreh: 0 }; })).then(function () { meldung('Reihenfolge zurückgesetzt.'); }); });
+  }
   function seitenDialog() {
     var s = S(); if (!s || !s.doc || $('wppSeiten')) return;
     var plan = s.doc.pages.map(function (_, i) { return { quelle: i, dreh: 0, weg: false }; });
@@ -530,14 +553,23 @@
     var malen = function () {
       var g = m.querySelector('[data-seiten-gitter]');
       g.innerHTML = plan.map(function (p, k) {
-        return '<div class="wpp-seite-karte' + (p.weg ? ' weg' : '') + '" data-seite-karte="' + p.quelle + '"><div class="wpp-seite-bild"><canvas data-bild="' + p.quelle + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas></div><small>Seite ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small>' +
+        return '<div class="wpp-seite-karte' + (p.weg ? ' weg' : '') + '" data-seite-karte="' + p.quelle + '" data-zf-id="' + p.quelle + '"><span class="wpp-seite-griff" data-seite-griff title="Ziehen: an eine neue Stelle (Finger: lange drücken)" aria-hidden="true">⠿</span><div class="wpp-seite-bild"><canvas data-bild="' + p.quelle + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas></div><small>Seite ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small>' +
           '<div class="wpp-seite-knoepfe"><button type="button" class="wpp-k28" data-seite-links aria-label="Seite ' + (p.quelle + 1) + ' nach vorn"' + (k === 0 ? ' disabled' : '') + '>' + svg(P.links, null, 16) + '</button>' +
           '<button type="button" class="wpp-k28" data-seite-drehen aria-label="Seite ' + (p.quelle + 1) + ' um 90° drehen">' + svg(P.drehen, null, 16) + '</button>' +
           '<button type="button" class="wpp-k28" data-seite-weg aria-label="' + (p.weg ? 'Seite ' + (p.quelle + 1) + ' behalten' : 'Seite ' + (p.quelle + 1) + ' löschen') + '" aria-pressed="' + p.weg + '">' + svg(P.weg, p.weg ? '#c62828' : null, 16) + '</button>' +
           '<button type="button" class="wpp-k28" data-seite-rechts aria-label="Seite ' + (p.quelle + 1) + ' nach hinten"' + (k === plan.length - 1 ? ' disabled' : '') + '>' + svg(P.rechts, null, 16) + '</button></div></div>';
       }).join('');
+      g.setAttribute('data-zf-ziel', 'gitter');
       g.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
         var q = +karte.dataset.seiteKarte, k = plan.findIndex(function (p) { return p.quelle === q; });
+        karte.addEventListener('pointerdown', function (e) {
+          if (!window.WFPZiehen || alt('ohneZiehen') || e.target.closest('button') || (e.pointerType === 'touch' && !e.target.closest('[data-seite-griff]'))) return;
+          WFPZiehen.anfangen(e, 'Seite ' + (q + 1), function (ziel, unter, x, y) {
+            if (!ziel || ziel.dataset.zfZiel !== 'gitter') return;
+            var vor = WFPZiehen.zielVor(unter, y, x, true), eintrag = plan.splice(plan.findIndex(function (p) { return p.quelle === q; }), 1)[0];
+            var at = vor == null ? plan.length : plan.findIndex(function (p) { return p.quelle === +vor; }); plan.splice(at < 0 ? plan.length : at, 0, eintrag); malen();
+          }, { quer: true });
+        });
         var c = karte.querySelector('canvas'); if (bilder[q]) { c.width = bilder[q].width; c.height = bilder[q].height; c.getContext('2d').drawImage(bilder[q], 0, 0); }
         karte.querySelector('[data-seite-drehen]').onclick = function () { plan[k].dreh = (plan[k].dreh + 90) % 360; malen(); };
         karte.querySelector('[data-seite-weg]').onclick = function () { plan[k].weg = !plan[k].weg; malen(); };
