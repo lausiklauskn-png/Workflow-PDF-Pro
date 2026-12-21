@@ -14,6 +14,7 @@ const FAELLE = [
   { name: 'Dokumentwechsel mitten im Schritt ohne Prüfung', teil: 'W', alt: { __markOhnePruefung: true } },
   { name: 'gleich große Seiten vertauscht: nicht erkannt', teil: 'G', alt: { __markOhneAbdruck: true } },
   { name: 'geschlossenes Dokument: gemerkte statt gespeicherte Bytes', teil: 'G', datei: JS, von: "return b ? { bytes: b, seiten: d.pages } : null; },", zu: "return b ? { bytes: window.__altBytes || b, seiten: d.pages } : null; },", auch: [["a.wo = a.wo || []; a.druck", "window.__altBytes = o.bytes(); a.wo = a.wo || []; a.druck"]] },
+  { name: 'geschlossenes Dokument: an der laufenden Textschicht vorbei geschrieben', teil: 'G', datei: JS, von: 'return window.WPPDateiFolge ? window.WPPDateiFolge(k, tun) : tun();', zu: 'return tun();' },
   { name: 'speichern ohne Ausgangs-Bytes', teil: 'A', datei: JS, von: "await o.speichern(by, 'markierungen', quelle);", zu: "await o.speichern(by, 'markierungen');" },
   { name: 'Abweisung verwirft die Striche', teil: 'A', alt: { __markAbweisungFehler: true } },
   { name: 'nach einer Ablehnung nur neu rechnen, wenn sich o.bytes() schon geändert hat', teil: 'A', datei: JS, von: 'if (window.__markAbweisungFehler) throw e;', zu: 'if (kennung() === k && o.bytes() === quelle) throw e;' },
