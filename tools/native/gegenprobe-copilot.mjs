@@ -1,9 +1,9 @@
 // Gegenprobe zu tools/native/test-copilot.mjs: jede Sabotage (ein Riegel weg) muss die Probe ROT machen.
 // Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur der Copilot echt kopiert), fährt den zuständigen Teil der Probe.
 // NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm, cp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir, freemem } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
@@ -94,17 +94,40 @@ async function kopie(fall) {
 }
 
 const nur = process.env.NUR_FALL || '';
-let gefangen = 0, durch = 0, tot = 0;
+/** Ein Fall in einer EIGENEN Prozessgruppe; danach wird die ganze Gruppe beendet (auch nach Frist oder Speichergrenze).
+ *  Befund 21.12.2026 („runner received a shutdown signal“ in der CI, lokal ein Speicher-Abbruch): in Teil Q ließ eine rote
+ *  assert.equal(ElementHandle, null) den Node-Testlauf beim Bauen der Meldung auf > 12 GB wachsen; behoben in test-copilot
+ *  (Zählen statt Handle), und je Fall stehen Dauer und höchster Speicher im Log. */
+const SPEICHER_GRENZE_MB = 1500;
+function fallFahren(fall, ziel) {
+  return new Promise((fertig) => {
+    const c = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    const gruppeWeg = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* schon weg */ } };
+    const frist = setTimeout(gruppeWeg, 900000);
+    // Höchster Speicher der Prozessgruppe (Node-Testlauf; Chromium läuft in eigener Gruppe). Befund 21.12.2026: eine rote
+    // assert.equal(ElementHandle, null) ließ Node beim Bauen der Meldung auf > 12 GB wachsen – so etwas bricht hier ab.
+    let spitze = 0;
+    const messen = setInterval(() => { const kb = (spawnSync('ps', ['-o', 'rss=', '-g', String(c.pid)], { encoding: 'utf8' }).stdout || '').split('\n').reduce((n, z) => n + (Number(z.trim()) || 0), 0); spitze = Math.max(spitze, kb);
+      if (kb > SPEICHER_GRENZE_MB * 1024) { out += `\nerror: 'Speicher ${Math.round(kb / 1024)} MB > ${SPEICHER_GRENZE_MB} MB'`; gruppeWeg(); } }, 500);
+    c.on('close', (status) => { clearTimeout(frist); clearInterval(messen); gruppeWeg(); fertig({ status, stdout: out, spitzeMb: Math.round(spitze / 1024) }); });
+  });
+}
+let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
 for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, encoding: 'utf8', timeout: 900000 });
+  const t0 = Date.now();
+  const r = await fallFahren(fall, ziel);
   const rot = r.status !== 0;
   const grund = ((r.stdout || '').match(/error: '?([^\n]*)/) || [])[1] || '';
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });
+  // Messung je Fall (HS-WPP 21.12.2026: „runner shutdown“ belegen): Dauer, freier Speicher, übrige Browser-Prozesse.
+  if (r.spitzeMb > SPEICHER_GRENZE_MB) speicherFaelle++;
+  console.log(`      ${((Date.now() - t0) / 1000).toFixed(1)} s · Testlauf höchstens ${r.spitzeMb} MB · frei ${Math.round(freemem() / 1048576)} MB`);
 }
-console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);
-process.exit(durch || tot ? 1 : 0);
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker · ${speicherFaelle} Fälle über ${SPEICHER_GRENZE_MB} MB`);
+process.exit(durch || tot || speicherFaelle ? 1 : 0);

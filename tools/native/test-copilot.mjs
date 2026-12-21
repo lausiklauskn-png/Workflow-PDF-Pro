@@ -192,7 +192,7 @@ teil('D', 'Schlüssel: eintragen mit Anleitung, verschlüsselt, nie im DOM/Speic
   await schluesselNirgends(page, konsole);
   assert.ok(await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1') || '{}').anthropic; return p && p.format && p.iv && p.daten; }), 'verschlüsseltes Paket');
   await page.reload(); await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern')); await oeffnen(page);
-  assert.equal(await page.$('[data-tafel="schluessel"]'), null, 'nach Neuladen kein neues Eintragen nötig');
+  assert.equal(await page.locator('[data-tafel="schluessel"]').count(), 0, 'nach Neuladen kein neues Eintragen nötig');
   await page.click('[data-c="t-einst"]');
   assert.equal((await page.textContent('[data-schluessel-stand]')).trim().slice(0, 6), '… ' + PROBE_SCHLUESSEL.slice(-4), 'nur die letzten vier Zeichen');
   await schluesselNirgends(page, konsole);
@@ -299,7 +299,7 @@ teil('H', 'Kern-Schlüssel: Angebot „übernehmen?“ nur auf Tipp; danach Klar
   await page.click('[data-kern-weg] [data-c="kern-weg"]');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('wfpdf_einst_v1')).schluessel.anthropic), '', 'Kern-Einstellung leer');
   assert.equal(await page.evaluate(() => window.__wfpdf.EINST.schluessel.anthropic), '', 'Kern im Speicher leer');
-  assert.equal(await page.$('[data-kern-weg]'), null);
+  assert.equal(await page.locator('[data-kern-weg]').count(), 0);
   await schluesselNirgends(page, konsole);
   assert.deepEqual(fehler, []);
 });
@@ -750,7 +750,7 @@ teil('Q', 'Demo-Modus: Copilot läuft, Schlüssel gemeinsam (Gerät), Masken-Pro
   await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '1')); await page.reload();
   await page.waitForFunction(() => window.WFPDemo && window.WFPDemo.aktiv && window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
   await oeffnen(page);
-  assert.equal(await page.$('[data-tafel="schluessel"]'), null, 'Schlüssel gilt auch in der Demo (Gerät)');
+  assert.equal(await page.locator('[data-tafel="schluessel"]').count(), 0, 'Schlüssel gilt auch in der Demo (Gerät)');
   assert.match(await page.textContent('#cp-ort'), /^Demo · /, 'Kopfzeile nennt die Demo');
   assert.deepEqual(await page.evaluate(() => [window.WPPCopilot.ki.profil.lesen(), window.WPPCopilot.ki.frei.lesen()]), [[], []], 'Demo sieht das eigene Profil nicht');
   await page.evaluate(() => window.WPPCopilot.ki.profil.setzen('Demo Name Probe', true));
