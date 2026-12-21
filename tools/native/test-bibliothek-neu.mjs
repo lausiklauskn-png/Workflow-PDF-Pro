@@ -490,6 +490,105 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     }
   });
 
+  // Abnahme von main 447d1cf (21.12.2026): Punkte 1–5
+  await t.test('Q Papierkorb der aufgeklappten Karte: mittig getippt fragt er nach (1280, 700, 360) – das „⋯“ liegt nicht darüber', async () => {
+    for (const [w, h] of [[1280, 800], [700, 800], [360, 740]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      const k = page.locator('#dokGitter > .dok').first(); await k.locator('.wpp-dok-mehr').click(); await page.waitForTimeout(200);
+      const r = await page.evaluate(() => { const k = document.querySelector('#dokGitter > .dok');
+        return [...k.querySelectorAll('.dok-akt button')].map(b => { const x = b.getBoundingClientRect(); const top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { a: [...b.attributes].map(a => a.name).find(n => n.startsWith('data-')), trifft: b === top || b.contains(top) }; }); });
+      assert.deepEqual(r.filter(x => !x.trifft), [], w + ': Knopf im Kartenfuß verdeckt: ' + JSON.stringify(r));
+      const pk = await k.locator('[data-loeschen]').boundingBox();
+      await page.mouse.click(pk.x + pk.width / 2, pk.y + pk.height / 2);
+      await page.waitForSelector('.dlg [data-j]', { timeout: 3000 }).catch(() => assert.fail(w + ': Papierkorb mittig getippt – keine Löschfrage'));
+      await page.click('.dlg [data-n]');
+      assert.equal(await page.locator('#dokGitter > .dok').count(), 3, w + ': Abbrechen löscht nicht');
+      if (w === 1280) await foto(page, 'karte-auf-1280x800');
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('R Hinweise: lange umbrechen (höchstens zwei Zeilen, nichts abgeschnitten); im Dokument über dem Fuß, Werkzeuge frei; Knöpfe ≥ 24 px', async () => {
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 1)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.waitForSelector('[data-dok-pdf]', { state: 'visible' });   // ein Dokument: der Kern öffnet es gleich
+      await page.click('[data-gruppe]:has-text("Ausfüllen")'); await page.waitForTimeout(300);
+      await page.locator('[data-werkzeug]:visible', { hasText: /^Text$/ }).first().click();
+      await page.waitForFunction(() => /Text-Feld soll/.test(document.getElementById('toast')?.textContent || '') && document.getElementById('toast').classList.contains('an'));
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => { const t = document.getElementById('toast'), r = t.getBoundingClientRect(), cs = getComputedStyle(t), zeile = parseFloat(cs.lineHeight);
+        const innen = r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const verdeckt = [...document.querySelectorAll('#edFuss button, #edFuss [data-werkzeug]')].filter(b => { const x = b.getBoundingClientRect(); return x.height > 0 && x.bottom > r.top && x.top < r.bottom && x.right > r.left && x.left < r.right; }).map(b => b.textContent.trim().slice(0, 20));
+        return { zeilen: Math.round(innen / zeile), ganz: t.scrollWidth <= t.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth, verdeckt }; });
+      assert.ok(m.zeilen <= 2 && m.ganz, w + ': Hinweis höchstens zwei Zeilen, nicht abgeschnitten: ' + JSON.stringify(m));
+      assert.deepEqual(m.verdeckt, [], w + ': Hinweis verdeckt Werkzeuge im Fuß');
+      if (w === 360) await foto(page, 'hinweis-dokument-360x740');
+      // Knopf im Hinweis mindestens 24 px
+      await page.evaluate(() => __wfpdf.dlg.toast('Probe', { text: 'Rückgängig', tun() {} }));
+      const kb = await page.locator('#toast button').boundingBox();
+      assert.ok(kb.height >= 24, w + ': Knopf im Hinweis ' + kb.height + ' px');
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('S Bedeutungs-Angebot: bei Treffern schmale Zeile (≤ 32 px) unter den Treffern, 6 px Abstand; groß nur bei null Treffern', async () => {
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
+      await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(300);
+      const m = () => page.evaluate(() => { const a = document.getElementById('wppBedAngebot').getBoundingClientRect(), g = document.getElementById('dokGitter'), k = [...g.querySelectorAll(':scope > .dok')];
+        const unten = k.length ? Math.max(...k.map(x => x.getBoundingClientRect().bottom)) : g.getBoundingClientRect().bottom;
+        return { n: k.length, h: Math.round(a.height), abstand: Math.round(a.top - unten), knoepfe: [...document.querySelectorAll('#wppBedAngebot button')].filter(b => b.getBoundingClientRect().height > 0).length }; });
+      let x = await m();
+      assert.equal(x.n, 1, w + ': ein Treffer');
+      assert.ok(x.h <= 32 && x.abstand >= 5 && x.abstand <= 8 && x.knoepfe >= 2, w + ': schmale Zeile unter den Treffern: ' + JSON.stringify(x));
+      if (w === 360) await foto(page, 'bedeutung-schmal-360x740');
+      await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Zebrastreifen'); await page.press('#bibSuche', 'Enter');
+      await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(300);
+      x = await m();
+      assert.equal(x.n, 0, w + ': keine Treffer'); assert.ok(x.h > 40, w + ': ohne Treffer groß: ' + JSON.stringify(x));
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('T Speichern: nur EIN Hinweis, im neuen Stil (kein gelber Balken)', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 1)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await page.evaluate(() => { Capacitor.Plugins.WorkflowFiles.save = async () => ({ saved: true }); });
+    await page.waitForSelector('[data-dok-pdf]', { state: 'visible' });
+    await page.evaluate(() => { window.__sicht = []; new MutationObserver(() => { for (const e of [document.getElementById('toast'), document.getElementById('nativeFileStatus')]) { if (!e) continue;
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (r.height > 0 && cs.visibility === 'visible' && cs.display !== 'none' && (e.id !== 'toast' || e.classList.contains('an'))) __sicht.push({ id: e.id, t: e.textContent, mit: [document.getElementById('toast')?.classList.contains('an'), !!(document.getElementById('nativeFileStatus') && !document.getElementById('nativeFileStatus').hidden)] }); } })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); });
+    await page.click('[data-dok-pdf]'); await page.click('.dlg [data-m]');
+    await page.waitForFunction(() => __sicht.some(s => /Datei gespeichert/.test(s.t)), null, { timeout: 5000 });
+    const s = await page.evaluate(() => __sicht);
+    assert.deepEqual(s.filter(x => x.id === 'nativeFileStatus'), [], 'kein gelber Balken: ' + JSON.stringify(s));
+    assert.deepEqual(s.filter(x => x.mit[0] && x.mit[1]), [], 'nie zwei Hinweise zugleich');
+    assert.equal(await page.textContent('#nativeFileStatus'), 'Datei gespeichert und geprüft.', 'die Statuszeile trägt den Text weiter (für Proben und Vorlesen)');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('U Kleines: Punkt nicht am „⋯“, lange Namen am Handy auf zwei Zeilen, DEMO-Marke ≥ 24 px', async () => {
+    const LANG = 'Nebenkostenabrechnung der Wohnungseigentümergemeinschaft Musterstadt';
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await dokumenteEinlesen(page, [LANG, ...NAMEN.slice(0, 2)]); await page.click('[data-sich-spaeter]').catch(() => {});
+    const m = await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], p = k[0].querySelector('.wpp-dok-offen').getBoundingClientRect(), mehr = k[0].querySelector('.wpp-dok-mehr').getBoundingClientRect();
+      const n = [...document.querySelectorAll('#dokGitter .dok-name')].map(e => ({ t: e.textContent, zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), ab: e.scrollHeight > e.clientHeight + 1 }));
+      return { luft: Math.round(mehr.left - p.right), n }; });
+    assert.ok(m.luft >= 3, 'Punkt klebt am „⋯“: Luft ' + m.luft);
+    const lang = m.n.find(x => x.t.startsWith('Nebenkosten'));
+    assert.ok(lang && lang.zeilen === 2, 'langer Name auf zwei Zeilen: ' + JSON.stringify(lang));
+    await foto(page, 'karten-lang-360x740');
+    // DEMO-Marke (native-demo.js) – hier gestellt, gemessen wird die Regel der Hülle
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'wppDemoMarke'; b.textContent = 'DEMO'; b.style.cssText = 'height:22px'; b.removeAttribute('style'); (document.getElementById('wppMarkeZeile') || document.body).append(b);
+      const s = document.createElement('style'); s.textContent = '#wppDemoMarke{display:inline-flex;align-items:center;height:22px;border-radius:11px}'; document.head.append(s); });
+    assert.ok((await page.locator('#wppDemoMarke').boundingBox()).height >= 24, 'DEMO-Marke mindestens 24 px');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
   await t.test('I Startlage: die PDFs beginnen oben (< 25 % der Höhe), am Handy ohne Querrollen', async () => {
     for (const [w, h] of [[2000, 1125], [1280, 800], [360, 740]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
