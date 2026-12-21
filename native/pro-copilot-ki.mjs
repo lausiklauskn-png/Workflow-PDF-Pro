@@ -366,9 +366,16 @@ async function dokStand(d) {
   const S = W().S; let rec = null; try { rec = await DB().get('texte', d.id); } catch { rec = null; }
   return { id: d.id, bytes: S.bytes ? S.bytes.slice(0) : await DB().getFile(d.id), rec: rec ? JSON.parse(JSON.stringify(rec)) : null, pages: JSON.parse(JSON.stringify(d.pages || [])), fields: JSON.parse(JSON.stringify(d.fields || [])), thumb: d.thumb };
 }
-async function dokStandZurueck(st) {
+const gleicheBytes = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+/** Rückgängig der Seiten: nur, wenn die Datei seit der Änderung unverändert ist (sonst wäre auf altem Stand gerechnet), und in der
+ *  Dateifolge der Dokumentansicht (WPPDateiFolge), damit kein anderes Schreiben dazwischen kommt. */
+async function dokStandZurueck(st, nachher) {
   const w = W(), d = w.S.docs.find((x) => x.id === st.id); if (!d) throw new Error('Das Dokument gibt es nicht mehr.');
-  await window.WPPDateiMitText(DB(), st.id, st.bytes, st.rec);
+  const tun = async () => {
+    if (nachher && !gleicheBytes(await DB().getFile(st.id), nachher)) throw new Error('Das Dokument wurde inzwischen geändert. Es wurde nichts zurückgenommen.');
+    await window.WPPDateiMitText(DB(), st.id, st.bytes, st.rec);
+  };
+  if (typeof window.WPPDateiFolge === 'function') await window.WPPDateiFolge(st.id, tun); else await tun();
   if (w.suche && w.suche.TEXTE) w.suche.TEXTE.delete(st.id);
   Object.assign(d, { pages: st.pages, fields: st.fields, thumb: st.thumb, updatedAt: new Date().toISOString() }); await DB().put('docs', d);
   if (w.S.doc && w.S.doc.id === st.id) { const push = history.pushState; if (location.hash === '#dok') history.pushState = (a, b, c) => history.replaceState(a, b, c); try { await w.oeffneDok(st.id); } finally { history.pushState = push; } }
@@ -563,7 +570,8 @@ function gespraech() {
         // Über den Markier-Baustein der Dokumentansicht (#117): echte /Highlight- bzw. /Underline-Anmerkung, gespeichert wie von Hand.
         const m = window.WPPDokument.marker, id = await m.markieren(v.seite - 1, v.rahmen, v.unter ? 'Underline' : 'Highlight', v.farbe);
         if (!id) throw new Error('Die Markierung ließ sich nicht setzen.');
-        e.zurueck = async () => { await window.WPPDokument.marker.radieren(id); };
+        e.zurueck = async () => { const mk = window.WPPDokument.marker; await mk.radieren(id);
+          if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Markierung ließ sich nicht entfernen.'); };
       } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
         // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
         const d = offenesDok(), n = d.pages.length, stand = await dokStand(d);
@@ -571,7 +579,8 @@ function gespraech() {
         if (v.art === 'seiten') { const dreh = new Map(v.drehen.map((x) => [x.seite, x.grad])); plan = (v.reihenfolge || [...Array(n).keys()].map((i) => i + 1)).map((q) => ({ quelle: q - 1, dreh: dreh.get(q) || 0 })); }
         else { const weg = new Set(v.seiten); plan = [...Array(n).keys()].filter((i) => !weg.has(i + 1)).map((i) => ({ quelle: i, dreh: 0 })); }
         await window.WPPDokument.seitenAnwenden(plan, d.id);   // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument
-        e.zurueck = async () => { await dokStandZurueck(stand); };
+        const nachher = await DB().getFile(d.id);                // Stand danach: Rückgängig nur, solange er gilt
+        e.zurueck = async () => { await dokStandZurueck(stand, nachher); };
       } else if (v.art === 'zusammen') {
         // In den Zusammenführen-Container (#117); das neue PDF entsteht dort mit „Als neues PDF“, die Originale bleiben.
         await window.WPPDokument.zusammenMit(v.kennungen.map((x) => zurueckKenn.get(x)));
