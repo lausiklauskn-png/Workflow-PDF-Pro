@@ -64,9 +64,9 @@ public final class NativeIncomingTest {
             Uri document=DocumentsContract.buildDocumentUri(authority,"sourceA/Received Мüller.pdf");
             Intent view=new Intent(context,MainActivity.class).setAction(Intent.ACTION_VIEW).setDataAndType(document,"application/pdf").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION);
             scenario.onActivity(a->a.startActivity(view));
-            until(scenario,"Boolean(document.querySelector('#nativeIncoming button'))");
-            eval(scenario,"document.querySelector('#nativeIncoming button').click();true");
+            /* Neue Bibliothek (21.12.2026): kein Kasten „Einlesen“ mehr – der Eingang wird automatisch eingelesen und erst nach dem Rücklesen bestätigt. */
             until(scenario,"Boolean(__wfpdf.S.docs.find(d=>d.name==='Received Мüller'))");
+            until(scenario,"!document.getElementById('nativeIncoming')");
             eval(scenario,"window.__coreReceipt=null;(async()=>{const d=(await WFP.DB.all('docs')).find(d=>d.name==='Received Мüller');let binary='';for(const byte of await WFP.DB.getFile(d.id))binary+=String.fromCharCode(byte);window.__coreReceipt={original:btoa(binary)===__incomingPdf,value:d.fields[0].value,unexamined:!d.pruefung};})();true");
             until(scenario,"Boolean(window.__coreReceipt)");
             assertEquals("true",eval(scenario,"__coreReceipt.original && __coreReceipt.value==='Müller' && __coreReceipt.unexamined"));
