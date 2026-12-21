@@ -86,6 +86,8 @@ public final class ProSpeechPlugin extends Plugin {
             case SpeechRecognizer.ERROR_NO_MATCH:case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:return "no-speech";
             case SpeechRecognizer.ERROR_NETWORK:case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:case SpeechRecognizer.ERROR_SERVER:return "network";
             case SpeechRecognizer.ERROR_AUDIO:case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:return "audio-capture";
+            // Android 12+: Sprache auf dem Gerät nicht unterstützt (12) oder Sprachpaket nicht geladen (13) → native-speech.js meldet es und nimmt Google
+            case 12:case 13:return "language-unavailable";
             default:return "service-not-allowed";
         }
     }

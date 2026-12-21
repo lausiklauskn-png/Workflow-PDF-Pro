@@ -162,6 +162,24 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Knopf OCR
         run: npm run test:ocr-knopf-gegenprobe
+  incoming-gegenprobe:
+    # Gegenprobe Eingang von außen (native-incoming.js): seit dem automatischen Einlesen (21.12.2026) acht Sabotagen, je mit dem
+    # ganzen Elternfall – zusammen mit Netz und Pro-Verbund riss native-gegenproben die 20-Minuten-Grenze. Geteilt, nichts entfällt.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
+      - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
+      - name: Gegenprobe Eingang
+        run: npm run test:incoming-gegenprobe
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
@@ -215,6 +233,9 @@ jobs:
     # Copilot ✦ (native/pro-copilot.*, KI-Kern gepinnt aus Familienakte/Private Akte): gestellter Claude-Server – Maske vor dem Senden,
     # Rückübersetzung, Schleuse, Kopier-Weg, Schlüssel nie im DOM/Speicher/Protokoll, Fenstergrößen per Symbol, überall erreichbar, 360/1280 px,
     # Karten (erst nach „Übernehmen“), Mikrofon, Vorlesen.
+  einstellungen:
+    # Einstellungen im neuen Design (WPP-B5, native/native-einstellungen.js): eine Liste von Abschnitten (Zeile ≤ 52 px, Zustand
+    # rot „…?“/grün ✓), nur einer offen und gemerkt, Erklärtexte hinter ⓘ, Knöpfe 28/32 px, Chips 22 px, Handy-Vollbild-Blatt, AR rtl.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -230,6 +251,10 @@ jobs:
         run: npm run test:copilot
   copilot-gegenprobe:
     # Jede Sabotage (ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
+      - name: Einstellungen neu im gebündelten App-Stand
+        run: npm run test:einstellungen
+  einstellungen-gegenprobe:
+    # Jede Sabotage (alter Stand, ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -243,6 +268,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Copilot
         run: npm run test:copilot-gegenprobe
+      - name: Gegenprobe Einstellungen neu
+        run: npm run test:einstellungen-gegenprobe
   stapel:
     # „Stapel prüfen“ (native/native-stapel.mjs, Kern aus der Familienakte): Herkunft, Trennblatt, 3-Brief-Stapel mit echter
     # Texterkennung, Prüfen/Bestätigen/Ablegen, lesbare Kopie, Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.

@@ -1,6 +1,8 @@
 /* Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, Stufen 1–4): native/native-bibliothek.js.
-   Maße nach Familienakte „Feste Höhen und Maße“: Knopf 28 px, Hauptknopf 32, Chip 22, Suchfeld 32, Zeilen 36/52 – alles in rem
-   (wächst mit A··A), Tippfläche ≥ 44 px (durchsichtiger Rand), keine Kästen im Kasten, Erklärtexte hinter ⓘ. */
+   Maße verbindlich nach Familienakte „Feste Höhen und Maße“ + „Handy kompakt“ (Grundlage WCAG 2.2, Mindestziel 24×24 – nicht 44):
+   Knopf 28 (Schrift 13), Hauptknopf 32, Symbolknopf 28×28, Suchfeld 32, Chip 22, Zeilen 36/52, Lücke 6, in Listen/Leisten nichts
+   über 32 px, keine min-height, alles in rem (wächst mit A··A), keine unsichtbaren Fangzonen (nur für Griffe), Erklärungen hinter ⓘ.
+   Ausnahme mit Grund: die Kacheln der Kopfleiste und des Feldes sind 40–44 hoch, weil sie Zeichen UND Wort tragen (Klaus' Entwurf). */
 
 /* ---------- Kopfleiste ---------- */
 html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke, html.wpp-neu header.kopf > .netzleiste,
@@ -57,10 +59,8 @@ html.wpp-neu header.kopf { gap: .375rem; min-height: 4rem; padding-left: 1.25rem
   .wpp-marke-name small { display: none; }
   .wpp-marke-zeile .wpp-kopf-version { font-size: .6875rem; font-weight: 400; }
 
-  /* 40 px zu sehen, 44 px Tippfläche: durchsichtiger Rand, die Linie als innerer Schatten (wie die Ordner-Pillen) */
-  .wpp-leiste .wpp-k:not(.wpp-k-ocr), .wpp-mehr { width: 2.75rem; height: 2.75rem; border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--linie, #dfe2e8); }
-  .wpp-leiste .wpp-k-rot { box-shadow: none; }
-  .wpp-leiste .wpp-k-ocr { width: 2.75rem; height: 2.75rem; padding: 2px; }
+  /* Kacheln am Handy 40 × 40 (Ausnahme Kachel, siehe oben), ohne unsichtbare Fangzone */
+  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.5rem; height: 2.5rem; }
   .wpp-leiste .wpp-k-wort, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-wort { display: none; }
   .wpp-leiste { gap: .25rem; }
   .wpp-leiste .wpp-k-lampen, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-lampe { top: 3px; right: 3px; }
@@ -73,10 +73,9 @@ html.wpp-neu header.kopf { gap: .375rem; min-height: 4rem; padding-left: 1.25rem
 .wpp-feld[hidden] { display: none; }
 .wpp-feld-kopf { display: flex; align-items: center; gap: .5rem; }
 .wpp-feld-titel { flex: 1; font-size: .8125rem; color: var(--ink2, #555b66); }
-.wpp-feld-zu { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--linie, #dfe2e8); background: #fff; font-size: 1rem; line-height: 1; cursor: pointer; position: relative; flex: none; }
-.wpp-feld-zu::before { content: ""; position: absolute; inset: -6px; }
+.wpp-feld-zu { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--linie, #dfe2e8); background: #fff; font-size: 1rem; line-height: 1; cursor: pointer; position: relative; flex: none; }
 .wpp-feld-raster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .375rem; }
-.wpp-feld-raster .wpp-k { width: auto; height: auto; min-height: 2.875rem; padding: .25rem 0; }
+.wpp-feld-raster .wpp-k { width: auto; height: 2.75rem; padding: 0; }
 .wpp-feld-raster .wpp-k-wort { font-weight: 400; color: var(--ink2, #555b66); white-space: normal; text-align: center; overflow-wrap: normal; hyphens: manual; }
 .wpp-feld-raster .wpp-k-wort { padding: 0; }
 .wpp-feld-raster .wpp-k-wort.wpp-eng { font-size: .625rem; letter-spacing: -.01em; }
@@ -90,7 +89,7 @@ html.wpp-neu header.kopf { gap: .375rem; min-height: 4rem; padding-left: 1.25rem
 .wpp-feld-bereich .netzleiste .lamp-t { display: inline; }
 .wpp-feld-bereich .pro-schrift { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; position: static; }
 .wpp-feld-bereich .pro-schrift-feld { position: static; box-shadow: none; }
-.wpp-feld-reset { align-self: flex-start; border: 0; background: none; padding: .25rem 0; min-height: 2.75rem; font: inherit; font-size: .9375rem; color: #b71a13; cursor: pointer; }
+.wpp-feld-reset { align-self: flex-start; border: 0; background: none; padding: 0; height: 1.75rem; font: inherit; font-size: .9375rem; color: #b71a13; cursor: pointer; }
 .wpp-feld-reset:hover { color: var(--ink, #16181d); }
 @media (max-width: 600px) {
   .wpp-sort-t { max-width: 5.5rem; }
@@ -118,7 +117,6 @@ html.wpp-neu #sc-bib .import-leiste { display: none !important; }
 .wpp-sort-pfeil { width: 1.75rem; padding: 0; justify-content: center; }
 .wpp-sort-pfeil[hidden] { display: none; }
 .wpp-sort-pfeil[aria-pressed="true"] { border-color: var(--rot, #E0231B); color: #b71a13; }
-.wpp-sort-chip::before, .wpp-sort-pfeil::before { content: ""; position: absolute; inset: -8px -2px; }
 .wpp-sort-chip svg, .wpp-sort-pfeil svg { width: .875rem; height: .875rem; flex: none; }
 .wpp-sort-t { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .wpp-sort-chip:focus-visible, .wpp-sort-pfeil:focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: 2px; }
@@ -134,8 +132,6 @@ html.wpp-neu #ordnerAktionen:not(:has(> :not(.sortier-box):not([data-ueb]):not([
 
 /* Suche: Suchfeld 32 px sichtbar, Tippfläche 44 (Rand); Hinweis-Chip der Quellen */
 html.wpp-neu #bibForm { position: relative; }
-/* 12 px Tippfläche unter dem Feld (32 + 12 = 44) (im Abstand zur nächsten Zeile); nach oben nicht – dort liegt die Tippfläche der Ordner-Pillen */
-html.wpp-neu #bibForm::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -.75rem; }
 html.wpp-neu #bibSuche { height: 2rem; min-height: 2rem; }
 .wpp-quellen-chip { position: absolute; top: 50%; right: 5.5rem; transform: translateY(-50%); height: 1.375rem; padding: 0 .5rem; margin: 0; border: 1px solid var(--linie, #dfe2e8); border-radius: 99px;
   background: #f1f2f5; color: var(--ink2, #555b66); font: inherit; font-size: .6875rem; cursor: pointer; white-space: nowrap; z-index: 1; }
@@ -149,9 +145,8 @@ html.wpp-neu #wppUeberall:not(:has([data-pro-ue-liste] > *)):not(:has([data-pro-
 .wpp-bed-satz { margin: 0; font-size: .8125rem; line-height: 1.35; }
 .wpp-bed-angebot .pro-info-inhalt p { margin: 0; font-size: .8125rem; }
 .wpp-bed-knoepfe { display: flex; gap: .5rem; flex-wrap: wrap; }
-.wpp-bed-ja, .wpp-bed-nein { position: relative; height: 2rem; padding: 0 .875rem; border-radius: 99px; font: inherit; font-size: .8125rem; cursor: pointer; }
-.wpp-bed-ja::before, .wpp-bed-nein::before { content: ""; position: absolute; inset: -6px -2px; }
-.wpp-bed-ja { border: 0; background: var(--rot, #E0231B); color: #fff; font-weight: 600; }
+.wpp-bed-ja, .wpp-bed-nein { position: relative; height: 1.75rem; padding: 0 .75rem; border-radius: 99px; font: inherit; font-size: .8125rem; cursor: pointer; }
+.wpp-bed-ja { height: 2rem; border: 0; background: var(--rot, #E0231B); color: #fff; font-weight: 600; }   /* Hauptknopf 32 */
 .wpp-bed-nein { border: 1px solid var(--linie, #dfe2e8); background: #fff; color: var(--ink, #16181d); }
 /* Die Zeile „Suche nach Bedeutung“ des Kerns nur, solange sie lädt, einordnet oder einen Fehler meldet; sonst unsichtbar. */
 html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }
@@ -167,7 +162,7 @@ html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle:not(:has([data-pruef-alle-lauf], 
 
 /* ---------- Nachbesserung HS-WPP 21.12.2026 (Klaus' Fotos) ---------- */
 /* Feld „Mit Beschreibung“: Zeilen 36 px – Zeichen, Wort, kurze Zeile; Ziehen bleibt (gleiche Kacheln) */
-.wpp-feld-schalter { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; font-size: .8125rem; color: var(--ink2, #555b66); cursor: pointer; white-space: nowrap; }
+.wpp-feld-schalter { display: inline-flex; align-items: center; gap: .375rem; height: 1.75rem; font-size: .8125rem; color: var(--ink2, #555b66); cursor: pointer; white-space: nowrap; }
 .wpp-feld-schalter input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--rot, #E0231B); }
 .wpp-k-beschr { display: none; }
 /* Breit genug, dass keine Beschreibung abgeschnitten wird (CI-Schrift ist breiter als die lokale): zwei Spalten erst ab 760 px */
@@ -192,15 +187,15 @@ html.wpp-neu .wpp-ordner-zeile > .wfsch { display: none !important; }
 /* Karten: kleiner (Tablet ≈ 4 Spalten, Bild 110 px), Kartenfuß und Prüfstand erst auf „⋯“; ein Fund bleibt immer zu sehen */
 html.wpp-neu #dokGitter { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; }
 html.wpp-neu #dokGitter .dok-bild { aspect-ratio: auto; height: 6.875rem; }
-html.wpp-neu #dokGitter .dok-info { padding: .5rem 2.75rem .5rem .625rem; }
+html.wpp-neu #dokGitter .dok-info { padding: .5rem 2.5rem .5rem .625rem; }
 html.wpp-neu #dokGitter .dok-name { font-size: .8125rem; }
 html.wpp-neu #dokGitter .dok-meta { font-size: .6875rem; }
 html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,
 html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }
-.wpp-dok-mehr { position: absolute; right: .25rem; bottom: .25rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink2, #555b66); font-size: 1.25rem; line-height: 1; cursor: pointer; z-index: 2; }
+.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink2, #555b66); font-size: 1.25rem; line-height: 1; cursor: pointer; z-index: 2; }
 .wpp-dok-mehr:hover, .wpp-dok-mehr[aria-expanded="true"] { background: var(--grund, #f4f5f8); color: var(--ink, #16181d); }
 .wpp-dok-mehr:focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: -2px; }
-.wpp-dok-offen { position: absolute; top: .5rem; right: .5rem; width: .5rem; height: .5rem; border-radius: 50%; background: #e8870b; }
+.wpp-dok-offen { position: absolute; top: 0; right: 0; width: .5rem; height: .5rem; border-radius: 50%; background: #e8870b; }
 @media (max-width: 600px) {
   html.wpp-neu #dokGitter { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   html.wpp-neu #dokGitter .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }
@@ -209,9 +204,10 @@ html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft)
   html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .25rem 6rem .25rem .625rem; }
   html.wpp-neu #dokGitter .dok-name { font-size: .875rem; }
   html.wpp-neu #dokGitter .dok-akt { flex-basis: 100%; }
-  .wpp-dok-mehr { top: .25rem; bottom: auto; }
-  html.wpp-neu #dokGitter .dok-haken { top: .75rem; right: 3.25rem; }
-  html.wpp-neu #dokGitter .dok .treffer-zahl.dok-treffer { top: 1rem; right: 5.5rem; }
+  .wpp-dok-mehr { top: 50%; bottom: auto; transform: translateY(-50%); }
+  html.wpp-neu #dokGitter .dok-info { padding-right: 4.5rem; }
+  html.wpp-neu #dokGitter .dok-haken { top: 50%; transform: translateY(-50%); right: 2.5rem; }
+  html.wpp-neu #dokGitter .dok .treffer-zahl.dok-treffer { top: .25rem; right: 4.5rem; }
   html.wpp-neu #dokGitter .dok-hoch { display: none; }
 }
 
@@ -224,3 +220,19 @@ html.wpp-neu .toast button { margin-left: .25rem; padding: .125rem .5rem; font-s
 
 /* Kopf höchstens zwei Zeilen: die alte zweite Zeile (OCR + Lampen-Pille) gibt es nicht mehr */
 html.wpp-neu body.wpp-ocr-z2 #app { padding-top: 0; }
+
+/* Eingang von außen (native-incoming.js, Klaus 21.12.2026): kein Kasten mehr – nur bei einem Fehler eine kleine Zeile unten
+   im Stil des Toasts, Knopf 28 px „Erneut versuchen“ und × (blendet nur aus). Während des Lesens dieselbe Zeile, still. */
+:root #nativeIncoming.wpp-eingang-zeile { position: fixed; inset-inline: auto; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); z-index: 89;
+  display: flex; align-items: center; gap: .375rem; width: max-content; max-width: min(92vw, 34rem); max-height: none; overflow: visible; padding: .25rem .375rem .25rem .75rem;
+  border: 0; border-radius: 10px; background: #1c1f26; color: #fff; font-size: .8125rem; line-height: 1.3; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+:root #nativeIncoming.wpp-eingang-zeile p { margin: 0; flex: 1 1 auto; min-width: 0; }
+:root #nativeIncoming.wpp-eingang-zeile button { margin: 0; flex: none; }
+:root #nativeIncoming.wpp-eingang-zeile .knopf { height: 1.75rem; min-height: 0; padding: 0 .625rem; font-size: .8125rem; background: #fff; color: #16181d; border: 0; border-radius: 99px; white-space: nowrap; }
+.wpp-eingang-zu { width: 1.75rem; height: 1.75rem; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 1rem; cursor: pointer; }
+
+/* Ordner-Pillen: 28 hoch, ohne durchsichtige Fangzone (Familienakte-Maße statt 44 px) */
+html.wpp-neu body .ordner-chip { min-height: 0; height: 1.75rem; border: 0; box-shadow: inset 0 0 0 1px var(--linie, #dfe2e8); padding: 0 .75rem; line-height: 1.75rem; font-size: .8125rem; display: inline-flex; align-items: center; }
+html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); }
+html.wpp-neu body .ordner-leiste { gap: .375rem; }
+@media (max-width: 600px) { html.wpp-neu body .ordner-leiste { row-gap: .375rem; } .wpp-sort { padding-top: 0; } }

@@ -12,6 +12,7 @@ import { resolve, join, extname } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 const sha = b => createHash('sha256').update(b).digest('hex');
 async function kernLaden() { const c = {}; runInNewContext(await readFile(join(root, 'native/lesekern/seite-putzen.js'), 'utf8'), c); return c.WFPSeitePutzen; }
@@ -140,8 +141,8 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   assert.equal(r.rus.leser, 'tesseract', 'Kyrillisch liest Tesseract'); assert.match(r.rus.text, /Привет/);
   // Einstellungen (Handy-Breite): Kasten „Texterkennung“ mit zwei Wahlen, Wahl wird gemerkt
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
-  await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await p2.waitForSelector('#wppTexterkennung');
-  const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!e.querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
+  await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
+  const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!(e.closest('[data-wpp-es]') || e).querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
   assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
   await p2.click('#wppTexterkennung input[value="genau"]');

@@ -21,6 +21,20 @@ const L = (de, en) => text(spr(), de, en);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sprachName = (k) => { try { return new Intl.DisplayNames([spr()], { type: 'language' }).of(k) || k; } catch { return k; } };
 const kurzSprache = () => (SPRACHEN.find(([k]) => k === spr()) || SPRACHEN[0])[1];
+/* „Sprache beim Sprechen“ (HS-WPP 21.12.2026): Automatisch = Sprache der App; sonst fest; „wie das Dokument“, wenn die Sprache des offenen
+   Dokuments bekannt ist (Übersetzung des Kerns: uebersetzung.nach). Gilt für alle Mikrofone der App (WahlErkennung unten) und je Weg:
+   Google/Android bekommen sie als lang (EXTRA_LANGUAGE), Whisper als language. Whisper erkennt hier nicht selbst: der Sprachkern setzt die
+   Sprache immer (whisperSprache), „Automatisch“ heißt darum auch dort: Sprache der App. */
+const SPRECH = [['auto', ''], ['de', 'de-DE'], ['en', 'en-US'], ['ru', 'ru-RU'], ['ar', 'ar-SA'], ['dok', '']];
+const EIGENNAME = { de: 'Deutsch', en: 'English', ru: 'Русский', ar: 'العربية' };
+const dokSprache = () => { const k = String(W.__wfpdf?.S?.doc?.uebersetzung?.nach || '').slice(0, 2).toLowerCase(); return EIGENNAME[k] ? k : ''; };
+const code = (k) => (SPRECH.find(([x]) => x === k) || [])[1] || '';
+function sprechSprache(vorgabe) {
+  const e = E();
+  if (e.sprech === 'dok') { const d = dokSprache(); return d ? code(d) : (vorgabe || kurzSprache()); }
+  return e.sprech === 'auto' ? (vorgabe || kurzSprache()) : code(e.sprech);
+}
+const kuerzel = (lang) => String(lang || '').slice(0, 2).toLowerCase();
 
 /* ---------- Einstellung (nur dieses Gerät) ---------- */
 function E() {
@@ -29,6 +43,8 @@ function E() {
   if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';
   if (!STUFEN[e.stufe]) e.stufe = 'mittel';
   if (!e.jeSprache || typeof e.jeSprache !== 'object') e.jeSprache = {};
+  if (!SPRECH.some(([k]) => k === e.sprech)) e.sprech = 'auto';   /* „Sprache beim Sprechen“ (HS-WPP 21.12.2026) */
+  if (!e.paketFehlt || typeof e.paketFehlt !== 'object') e.paketFehlt = {};   /* Android „auf dem Gerät“: Sprachpaket fehlt → Google */
   return e;
 }
 const sichern = (e) => { try { localStorage.setItem(MERK, JSON.stringify(e)); } catch { /* nur dieses Mal */ } };
@@ -86,7 +102,15 @@ const balkenJetzt = () => [...document.querySelectorAll('[data-wfs]')].find((b) 
 const Original = W.SpeechRecognition || W.webkitSpeechRecognition || null;   /* Android: native-speech.js (Androids Erkennung), sonst Browser */
 const RUFE = ['onresult', 'onerror', 'onend', 'onstart', 'onspeechstart', 'onspeechend', 'onsoundstart', 'onsoundend', 'onaudiostart', 'onaudioend', 'onnomatch'];
 let letzterTipp = 0, zwingeGoogle = false;
-W.WFPSprachArt = () => (!zwingeGoogle && androidDa && E().weg === 'android' ? 'android' : 'google');
+W.WFPSprachArt = (lang) => (!zwingeGoogle && androidDa && E().weg === 'android' && !E().paketFehlt[kuerzel(lang || sprechSprache())] ? 'android' : 'google');
+W.WFPSprechSprache = (vorgabe) => (zwingeGoogle ? (vorgabe || kurzSprache()) : sprechSprache(vorgabe));
+let letzte = null;   /* zuletzt gestartet: { weg, lang } – für die Proben */
+/* Android „auf dem Gerät“ ohne Sprachpaket (native-speech.js meldet es und nimmt Google): ehrlich sagen, sich merken. */
+W.addEventListener('wpp-sprachpaket-fehlt', (ev) => {
+  const lang = ev.detail?.lang || '', k = kuerzel(lang), e = E(); e.paketFehlt[k] = true; sichern(e);
+  meldung = fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät. Google erkennt diese Sprache, bis du das Paket in den Android-Einstellungen (Spracherkennung auf dem Gerät) lädst.', 'Android’s on-device language pack for {0} is missing. Google recognises this language until you download the pack in Android settings (on-device speech recognition).'), sprachName(k));
+  malen();
+});
 for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { letzterTipp = Date.now(); }, true);
 const mikro = (wo) => mikroErlaubnis({ wo, schluessel: WEITER, vorher: freigeben });
 function whisperKlasse() {
@@ -98,11 +122,14 @@ class WahlErkennung {
   constructor() { this.lang = kurzSprache(); this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this._i = null; this._geraet = false; }
   start() {
     if (this._i) throw new DOMException('Already started', 'InvalidStateError');
-    const geraet = !zwingeGoogle && bereit(this.lang);
+    const lang = zwingeGoogle ? this.lang : sprechSprache(this.lang);   /* Testfeld: seine eigene Sprache */
+    const geraet = !zwingeGoogle && bereit(lang);
     const I = geraet ? whisperKlasse() : Original;
     if (!I) { setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); }); return; }
     const i = this._i = new I(); this._geraet = geraet;
     for (const k of ['lang', 'continuous', 'interimResults', 'maxAlternatives']) try { i[k] = this[k]; } catch { /* nur lesbar */ }
+    try { i.lang = lang; } catch { /* nur lesbar */ }
+    letzte = { weg: geraet ? 'geraet' : W.WFPSprachArt(lang), lang };
     for (const n of RUFE) i[n] = (ev) => {
       if (n === 'onend') this._i = null;
       if (n === 'onerror' && geraet && ev && ev.error === 'geraet') { kaputt = true; meldung = L('Whisper ging hier nicht. Bis zum Neustart erkennt wieder Google.', 'Whisper did not work here. Until restart, Google recognises again.'); malen(); }
@@ -120,9 +147,9 @@ if (Original || E().weg === 'geraet') W.SpeechRecognition = WahlErkennung;
 freigebenImHintergrund(document);
 
 /* ---------- Kasten in den Einstellungen ---------- */
-const T = { offen: false, sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
+const T = { offen: false, modelle: false, sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
 let kasten = null, oben = null, test = null, hoerOrt = null, karten = null;
-const tSprache = () => T.sprache || kurzSprache();
+const tSprache = () => T.sprache || sprechSprache(kurzSprache());
 const tSatz = () => (T.eigen != null ? T.eigen : probesatz(tSprache(), T.nr, 'kueche'));
 
 function stufeZeile(x) {
@@ -138,21 +165,37 @@ function stufeZeile(x) {
     : `<button type="button" class="pro-knopf" data-sr="laden" data-st="${x}" ${laedt ? 'disabled' : ''}>${L('Herunterladen', 'Download')}</button>`;
   return `<div class="wpp-sr-zeile" data-st="${x}"><span class="wpp-sr-name">${esc(n)}${marke}<small>${esc(unter)}</small></span><span class="wpp-sr-knoepfe">${knoepfe}</span></div>`;
 }
+function sprechHtml(e) {
+  const d = dokSprache(), sp = (k) => k === 'auto' ? fuelle(L('Automatisch ({0})', 'Automatic ({0})'), EIGENNAME[kuerzel(kurzSprache())] || sprachName(kuerzel(kurzSprache())))
+    : k === 'dok' ? fuelle(L('wie das Dokument ({0})', 'like the document ({0})'), EIGENNAME[d] || '?') : EIGENNAME[k];
+  const wahl = SPRECH.filter(([k]) => k !== 'dok' || d || e.sprech === 'dok').map(([k]) => `<button type="button" class="pro-knopf" role="radio" aria-checked="${e.sprech === k}" data-sr="sprech" data-sp="${k}"${k === 'auto' || k === 'dok' ? '' : ` lang="${k}" dir="auto"`}>${esc(sp(k))}</button>`).join('');
+  const fehlt = Object.keys(e.paketFehlt).filter((k) => e.paketFehlt[k]);
+  const paket = e.weg === 'android' && fehlt.length ? `<small class="wpp-sr-hin" data-sr-paket>${esc(fuelle(L('Android auf dem Gerät: Sprachpaket fehlt für {0} – dort erkennt Google.', 'Android on the device: language pack missing for {0} – Google recognises there.'), fehlt.map(sprachName).join(', ')))}</small>` : '';
+  return `<div class="wpp-sr-sprechkopf">${L('Sprache beim Sprechen', 'Language when speaking')}</div><div class="wpp-sr-wahl wpp-sr-sprech" role="radiogroup" aria-label="${esc(L('Sprache beim Sprechen', 'Language when speaking'))}">${wahl}</div>${paket}`;
+}
 function obenHtml() {
   const e = E(), sp = kurzSprache(), k = sp.split('-')[0], weg = wegFuer(sp, e, da[e.stufe]);
   const wahl = `<div class="wpp-sr-wahl" role="radiogroup" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}">
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'google' || (e.weg === 'android' && !androidDa)}" data-sr="weg" data-weg="google">Google</button>
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'android' && androidDa}" data-sr="weg" data-weg="android" ${androidDa ? '' : 'disabled'}>Android</button>
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'geraet'}" data-sr="weg" data-weg="geraet" ${irgendeine() ? '' : 'disabled'}>${L('Auf dem Gerät', 'On the device')}</button></div>
-    ${irgendeine() ? '' : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`;
+    ${irgendeine() ? '' : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`
+    + sprechHtml(e);
   const spZeile = e.weg === 'geraet' ? `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${esc(fuelle(L('Für {0}', 'For {0}'), sprachName(k)))}<small>${esc(weg === 'geraet' ? L('auf dem Gerät', 'on the device') : 'Google' + (GOOGLE_VORZUG.has(k) && !e.jeSprache[k] ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : ''))}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="sprache">${L('Umschalten', 'Switch')}</button></span></div>` : '';
   const geraet = `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${L('Dieses Gerät', 'This device')}<small>${esc(urteilText(speicherUrteil(e.stufe, gb()), gb()))}</small></span></div>`;
   const ablage = !nativ ? '' : `<div class="wpp-sr-zeile" data-sr-teil="ablage"><span class="wpp-sr-name">${L('Ablage', 'Storage place')}<small>${ab.gewaehlt ? esc(fuelle(L('„{0}“ auf {1}', '“{0}” on {1}'), WHISPER_ORDNER, ab.ort || '?')) : L('Speicher dieser App', 'This app’s storage')}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="ablage" ${laedt ? 'disabled' : ''}>${ab.gewaehlt ? L('Ändern', 'Change') : L('Ablage wählen', 'Choose place')}</button></span></div>`
     + (ab.gewaehlt ? '' : `<p class="wpp-sr-hin">${L('Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.', 'Create a folder “KI-Modelle” and choose it. All apps choose the same one.')}</p>`)
     + (ab.gewaehlt ? `<p class="wpp-sr-hin">${esc(fuelle(L('Das Modell liegt in „{0}“ auf {1} und bleibt beim Deinstallieren erhalten. Löschen über den Mülleimer oder die Datei-App.', 'The model is in “{0}” on {1} and stays when the app is uninstalled. Delete it with the bin or the Files app.'), WHISPER_ORDNER, ab.ort || '?'))}</p>`
       + `<div class="wpp-sr-zeile" data-sr-teil="bedeutung"><span class="wpp-sr-name">${L('Bedeutungsmodell (Suche nach Bedeutung)', 'Meaning model (search by meaning)')}<small>${ab.bedeutung === 'ja' ? esc(fuelle(L('liegt in „{0}“', 'is in “{0}”'), BEDEUTUNG_ORDNER)) : esc(fuelle(L('nicht in der Ablage · {0} MB', 'not in the storage place · {0} MB'), mb(paketGroesse(paket('bedeutung')))))}</small></span>${ab.bedeutung === 'ja' ? '' : `<span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="bedeutung" ${laedt ? 'disabled' : ''}>${L('In die Ablage holen', 'Put into storage place')}</button></span>`}</div>` : '');
-  const testKnopf = `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${L('Testfeld', 'Test field')}<small>${L('Denselben Satz zweimal sprechen: einmal für Google, einmal für Whisper', 'Say the same sentence twice: once for Google, once for Whisper')}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="test" aria-expanded="${T.offen}">${T.offen ? L('Zu', 'Close') : L('Öffnen', 'Open')}</button></span></div>`;
-  return wahl + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
+  /* Testfeld klein (HS-WPP nach Klaus' Fotos): eine Zeile „Erkennung testen ›“, das Testfeld selbst geht als Unterblatt auf */
+  const testKnopf = `<div class="wpp-sr-zeile wpp-sr-testzeile"><button type="button" class="wpp-sr-testknopf" data-sr="test" aria-expanded="${T.offen}" aria-haspopup="dialog">${L('Erkennung testen', 'Test recognition')} <span aria-hidden="true">›</span></button></div>`;
+  /* Modelle klein (HS-WPP): eine Zeile „Modelle auf dem Gerät ›“ mit kurzem Stand; Stufen, Ablage, Gerät stehen im Unterblatt */
+  const geladen = STUFEN_FOLGE.filter((x) => da[x]).map((x) => stufenName(x, spr()));
+  const stand = laedt ? fuelle(L('{0} wird geladen', '{0} is loading'), stufenName(laedt.stufe, spr())) : geladen.length ? fuelle(L('{0} geladen', '{0} loaded'), geladen.join(', ')) : L('keins geladen', 'none loaded');
+  const modellZeile = `<div class="wpp-sr-zeile wpp-sr-modellzeile"><button type="button" class="wpp-sr-testknopf" data-sr="modelle" aria-expanded="${T.modelle}" aria-haspopup="dialog">${L('Modelle auf dem Gerät', 'Models on the device')} <span aria-hidden="true">›</span></button><small class="wpp-sr-hin">${esc(stand)}</small></div>`;
+  const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${T.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
+    + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + '</div>';
+  return wahl + modellZeile + modelle + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
 }
 function testKopfHtml() {
   const sp = tSprache(), geladen = STUFEN_FOLGE.filter((x) => da[x]);
@@ -193,7 +236,9 @@ function bauen() {
   k.element.id = 'wppSprache'; k.element.dataset.keinUe = '';
   oben = document.createElement('div'); oben.className = 'wpp-sr-oben';
   test = document.createElement('div'); test.className = 'wpp-sr-test'; test.hidden = true;
-  test.innerHTML = '<div data-sr-teil="kopf"></div><div class="wpp-sr-hoer"></div><div class="wpp-sr-karten"></div>';
+  test.setAttribute('role', 'dialog'); test.setAttribute('aria-label', L('Erkennung testen', 'Test recognition'));
+  test.innerHTML = `<div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="test" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Erkennung testen', 'Test recognition')}</b><button type="button" class="wpp-sr-rund" data-sr="test" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
+    + '<div data-sr-teil="kopf"></div><div class="wpp-sr-hoer"></div><div class="wpp-sr-karten"></div>';
   hoerOrt = test.querySelector('.wpp-sr-hoer'); karten = test.querySelector('.wpp-sr-karten');
   k.rumpf.append(oben, test);
   k.element.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sr]'); if (b && !b.disabled) tun(b.dataset.sr, b); });
@@ -340,7 +385,8 @@ async function stufeWeg(x) {
 }
 function tun(a, b) {
   const e = E();
-  if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
+  if (a === 'sprech') { e.sprech = b.dataset.sp; T.sprache = ''; T.karten = []; sichern(e); malen(); }
+  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
   else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; if (w === 'google') e.weg = 'google'; else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
     meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufenName(w, spr())); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);
@@ -350,6 +396,7 @@ function tun(a, b) {
   else if (a === 'bedeutung') { if (nativ && !laedt) bedeutungInAblage().then(async (r) => { await stand(); meldung = r === 'nichts' ? '' : L('Das Bedeutungsmodell liegt jetzt in der Ablage.', 'The meaning model is now in the storage place.'); malen(); },
     (f) => { meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt.', 'Loading failed.'); malen(); }); }
   else if (a === 'test') { T.offen = !T.offen; malen(); }
+  else if (a === 'modelle') { T.modelle = !T.modelle; malen(); }
   else if (a === 'satz') { const w = b.dataset.w; if (w === 'bsp') { T.eigen = null; T.nr = 0; } else if (w === 'anders') { T.eigen = null; T.nr++; } else if (T.eigen == null) T.eigen = '';
     T.karten = []; malen(); if (w === 'eigen') test.querySelector('[data-sr-feld="eigen"]')?.focus(); }
   else if (a === 'los') testLos(b.dataset.weg);
@@ -370,6 +417,15 @@ const STIL = `
 #wppSprache .wpp-sr-hin,#wppSprache .wpp-sr-leer{margin:4px 0;color:var(--pro-leise);font-size:.86em;overflow-wrap:anywhere}
 #wppSprache .wpp-sr-meldung{margin:6px 0;font-size:.9em;overflow-wrap:anywhere}
 #wppSprache .wpp-sr-test{border-top:1px solid var(--pro-linie);padding-top:8px;min-width:0}
+#wppSprache .wpp-sr-sprechkopf{margin:8px 0 4px;font-size:.88em;font-weight:600}
+#wppSprache .wpp-sr-modellzeile{border-top:0}#wppSprache .wpp-sr-modellzeile small{flex:1 1 auto;text-align:end}
+#wppSprache .wpp-sr-testknopf{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--pro-akzent);font:inherit;font-weight:600;padding:0;cursor:pointer}
+#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;z-index:75;inset:0;margin:0;background:var(--pro-flaeche,#fff);overflow:auto;padding:0 12px 16px;border:0;box-sizing:border-box}
+@media (min-width:601px){#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){inset:5vh auto auto 50%;transform:translateX(-50%);width:min(40rem,calc(100vw - 2rem));max-height:90vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}}
+#wppSprache .wpp-sr-blattkopf{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:8px 0;background:var(--pro-flaeche,#fff);border-bottom:1px solid var(--pro-linie);margin:0 0 8px}
+#wppSprache .wpp-sr-blattkopf b{flex:1;min-width:0;font-size:1rem}
+#wppSprache .wpp-sr-rund{flex:none;width:28px;height:28px;padding:0;border:1px solid var(--pro-linie);border-radius:50%;background:var(--pro-flaeche,#fff);color:var(--pro-tinte);font-size:16px;line-height:1;cursor:pointer}
+[dir="rtl"] #wppSprache .wpp-sr-blattkopf .wpp-sr-rund:first-child{transform:scaleX(-1)}
 #wppSprache .wpp-sr-kopf,#wppSprache .wpp-sr-los{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 #wppSprache .wpp-sr-kopf select,#wppSprache textarea{font:inherit;max-width:100%;min-height:30px;box-sizing:border-box;border:1px solid var(--pro-linie);border-radius:6px;background:var(--pro-flaeche);color:var(--pro-tinte)}
 #wppSprache textarea{width:100%}
@@ -395,4 +451,4 @@ stand().then(malen, () => {});
 /* Nach einem Neustart während der Mikrofon-Frage (Android baut die App dabei manchmal neu auf): Testfeld wieder öffnen. */
 const weiter = weiterNachStart({ schluessel: WEITER });
 if (weiter && weiter.wo === 'testfeld') { T.offen = true; setTimeout(() => document.getElementById('btnEinst')?.click(), 800); }
-W.WPPSprache = Object.freeze({ stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE });
+W.WPPSprache = Object.freeze({ stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE, sprechSprache, letzte: () => letzte });

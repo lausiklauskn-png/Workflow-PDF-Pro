@@ -376,7 +376,9 @@ if (phase === 'erst') {
     const end = Date.now() + 30000;
     while (pages().some(p => p.url().includes('/windows/ersatz.html'))) { if (Date.now() > end) throw new Error('Ersatzschlüsselfenster blieb offen'); await sleep(300); }
     await page.waitForFunction(() => /Ersatzschlüssel vorhanden/.test(document.getElementById('nativeVaultRecovery')?.textContent || ''), null, { timeout: 30000 });
-    await clickText('Schließen');
+    // Einstellungen neu (Unterblatt): „Schließen“ ist verborgen, das × der Kopfzeile schließt wie der Nutzer (tippt denselben Knopf)
+    await page.locator('dialog[open] .wpp-ub-zu').first().click();
+    await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 10000 });
     const names = await readdir(join(env('WFP_PRUEF_TRESOR'), 'Workflow PDF Pro'));
     expect(names.filter(n => n.startsWith('workflow-pdf-pro.ersatz-')).length === 1, 'Ersatzschlüsseldatei fehlt');
     await writeFile(join(env('WFP_PRUEF_ARBEIT'), 'ersatz.json'), JSON.stringify(shares));
@@ -387,12 +389,12 @@ if (phase === 'erst') {
     await writeFile(file, await makePdf('Geöffnet mit'));
     const before = await docs();
     spawn(env('WFP_APP_EXE'), [file], { detached: true, stdio: 'ignore' }).unref();
-    await page.waitForSelector('#nativeIncoming button', { state: 'attached', timeout: 60000 });
-    const button = page.locator('#nativeIncoming').getByRole('button', { name: 'Einlesen', exact: true });
-    const sichtbar = await button.isVisible();
+    // Neue Bibliothek (21.12.2026, „Wer teilt, will einlesen“): kein Kasten „Einlesen“ mehr – die Datei wird automatisch eingelesen
+    // (lesen, SHA-256, Kernimport, Rücklesen, erst dann Quittung); danach steht keine Zeile „Dateien empfangen“ offen.
+    const nachher = await waitDocs(before + 1);
     const offen = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.textContent.slice(0, 80)));
-    await button.click({ timeout: 10000 }).catch(() => button.evaluate(b => b.click()));
-    return { vorher: before, nachher: await waitDocs(before + 1), sichtbar, offeneDialoge: offen };
+    await page.waitForFunction(() => !document.getElementById('nativeIncoming'), null, { timeout: 30000 });
+    return { vorher: before, nachher, automatisch: true, offeneDialoge: offen };
   });
   await step('chromeAbbruch', async () => {
     const begin = await page.evaluate(() => Capacitor.Plugins.WorkflowChrome.begin({ von: 'de', nach: 'en', language: 'de' }));
