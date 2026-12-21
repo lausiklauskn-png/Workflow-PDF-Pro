@@ -169,3 +169,7 @@
 .cp-vorschau.neu { border-color: var(--blau, #1d4ed8); background: rgba(29,78,216,.1); color: #1e3a8a; }
 .cp-vorschau.erledigt { border-style: solid; border-color: #2e7d32; background: rgba(46,125,50,.12); color: #1b5e20; transition: opacity .6s; }
 .wpp-spalt.cp-vorschau-spalt { outline: 3px dashed var(--ki, #e8870b); outline-offset: 2px; }
+/* Vorschau der Werkzeuge aus der Dokumentansicht (#117): Markierung, Seite ordnen/drehen, Seite entfernen */
+.cp-vorschau[data-typ="mark"] { border: 1px dashed var(--ki, #e8870b); background: rgba(255, 224, 102, .55); padding: 0; }
+.cp-vorschau[data-typ="seite"], .cp-vorschau[data-typ="weg"] { border-width: 3px; display: flex; align-items: flex-start; justify-content: flex-end; font-size: 1rem; font-weight: 600; padding: .5rem; background: rgba(232, 135, 11, .06); }
+.cp-vorschau[data-typ="weg"] { border-color: #c62828; background: rgba(198, 40, 40, .16); color: #8e0000; }

@@ -72,7 +72,16 @@ const FAELLE = [
   ['Abnahme: seitenAnwenden ohne passende Kennung', 'S', { ohneKennung: true }],
   ['Abnahme: Browser rollt beim Ziehen mit dem Finger', 'T', { __ziehenOhneHalt: true }],
   ['Abnahme: schmaler Kopf erst ab 600 px (Skript)', 'U', { kopfNur600: true }],
-  ['Abnahme: kein Rückgängig nach „Fertig“', 'W', { ohneRueckFertig: true }]
+  ['Abnahme: kein Rückgängig nach „Fertig“', 'W', { ohneRueckFertig: true }],
+  ['Abnahme: Ablegen setzt die Bytes ins gerade offene Dokument', 'ZA', { ablegenOhnePruefung: true }],
+  ['Abnahme: „Seite anhängen“ auf dem Weg des Kerns', 'ZC', { anhaengenKern: true }],
+  ['Abnahme: zwei Schreiber zugleich', 'ZA', { __dateiOhneFolge: true }],
+  ['Abnahme: Vermerk der Textschicht bleibt auf alten Seitennummern', 'ZA', { ocrVermerkBleibt: true }],
+  ['Abnahme: beim Ziehen rollt am Rand nichts', 'ZB', { __ziehenOhneRollen: true }],
+  ['Abnahme: Unterleiste „Markieren“ auf den ersten Zeilen', 'X', { unterVerdeckt: true }],
+  ['Abnahme: Hinweis liegt auf der Unterleiste', 'X', { hinweisAufLeiste: true }],
+  ['Abnahme: „Markieren“ dauernd gelb unterlegt', 'Z', { immerGelb: true }],
+  ['Abnahme: unten ohne breite Stufe', 'Z', { untenOhneBreit: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
@@ -116,7 +125,14 @@ for (const [name, teil, datei, von, nach] of [
   ['Abnahme: Seitenraster rollt nicht (touch-action none)', 'T', 'native-dokument.css', /(\.wpp-raster \.wpp-seite-karte \{[^}]*)touch-action: pan-y/, '$1touch-action: none'],
   ['Abnahme: Zusammenführen-Liste rollt nicht (touch-action none)', 'T', 'pro-zusammen.css', /(\.zf-liste li \{[^}]*)touch-action: pan-y/, '$1touch-action: none'],
   ['Abnahme: schmaler Kopf erst ab 600 px (Stil)', 'U', 'native-dokument.css', /@media \(max-width: 900px\)/g, '@media (max-width: 600px)'],
-  ['Abnahme: langer Name schiebt „＋ ganz“ hinaus', 'V', 'pro-zusammen.css', 'grid-template-columns: minmax(0, 1fr); ', '']
+  ['Abnahme: langer Name schiebt „＋ ganz“ hinaus', 'V', 'pro-zusammen.css', 'grid-template-columns: minmax(0, 1fr); ', ''],
+  ['Abnahme: Dokument endet nicht über der Unterleiste', 'X', 'native-dokument.css', ' + var(--wpp-unter-u, 0px)', ''],
+  ['Abnahme: × des Containers abgeschnitten', 'X', 'pro-zusammen.css', /#wppZusammen \.zf-kopf b \{[^}]*\}/, ''],
+  ['Abnahme: Werkzeugleiste auf dem Seitenraster', 'Y', 'native-dokument.css', 'padding: 0 var(--wpp-pl-r, 0px) var(--wpp-pl-u, 0px) var(--wpp-raster-l, 0px);', ''],
+  ['Abnahme: eingeklappte Lasche 18 px', 'Z', 'native-dokument.css', /\.wpp-leiste-klapp \{ width: 1\.5rem; height: 4\.75rem/, '.wpp-leiste-klapp { width: 1.125rem; height: 4.75rem'],
+  ['Abnahme: Zustandspunkt 22 px hoch', 'Z', 'native-dokument.css', 'gap: 2px; height: 1.5rem;', 'gap: 2px; height: 1.375rem;'],
+  ['Abnahme: „Bibliothek“ im Pfad 16 px hoch', 'Z', 'native-dokument.css', 'min-height: 1.5rem; border: 0;', 'border: 0;'],
+  ['Abnahme: Seitenbild im Container 20 px', 'Z', 'pro-zusammen.css', '.zf-bild { width: 1.5rem; height: 2rem;', '.zf-bild { width: 1.25rem; height: 1.75rem;']
 ]) {
   if (nur && !name.includes(nur)) continue;
   const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');

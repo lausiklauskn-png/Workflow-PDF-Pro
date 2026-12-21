@@ -13,6 +13,13 @@
     const k = window.ProChefcode.kasten({ rdv: () => window.SbkimRendezvous || null });
     k.element.id = 'wppChefcode'; k.element.dataset.keinUe = '';
     backup.parentElement.after(k.element);
+    nachziehen(k, 0);
+  }
+  /* Modul 23 lädt der Kern erst nach dem Start: Wer die Einstellungen gleich öffnet, sah sonst dauerhaft „nicht geladen“ ohne Knöpfe.
+     Solange der Kasten offen ist, nachsehen und neu zeichnen, sobald das Modul da ist (höchstens 60 s; „fehlt“ hat keine Eingaben). */
+  function nachziehen(k, n) {
+    if (n >= 200 || k.element.querySelector('[data-pro-cc-lage]')?.dataset.proCcLage !== 'fehlt') return;
+    setTimeout(() => { if (!k.element.isConnected) return; if (window.SbkimRendezvous) k.zeichnen(); nachziehen(k, n + 1); }, 300);
   }
   new MutationObserver(einsetzen).observe(document.documentElement, { childList: true, subtree: true });
   window.WPPChefcode = Object.freeze({ einsetzen });

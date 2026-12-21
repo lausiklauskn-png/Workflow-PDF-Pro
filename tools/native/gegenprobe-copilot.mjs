@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRST', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUV', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -58,7 +58,7 @@ const FAELLE = [
   { name: 'Haken weg wirkt nicht (immer selbst)', teil: 'JK', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "(wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name))", neu: 'true' },
   { name: 'Rückgängig nimmt nur den letzten Schritt zurück', teil: 'J', datei: UI, alt: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten))", neu: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice(-1) : m.karten))" },
   { name: 'Selbst-Ausführung ohne Hervorhebung in der Ansicht', teil: 'J', datei: UI, alt: "k.auto = true; k.hell = Date.now() + 4000; if (x.neuId)", neu: "k.auto = true; if (x.neuId)" },
-  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'angaben_ausfuellen'," },
+  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'markieren_vorschlagen', 'angaben_ausfuellen'," },
   { name: 'Feldart wird nicht übernommen', teil: 'K', datei: KI, alt: 'f.value = w.wert; if (w.typ) f.type = w.typ;', neu: 'f.value = w.wert;' },
   { name: 'Werkzeuge nicht je Ansicht (alle überall)', teil: 'KMR', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name));', neu: 'return aktiveWerkzeuge(wahl);' },
   { name: 'Scanner: Verwerfen stellt das Bild nicht zurück', teil: 'R', datei: KI, alt: 'const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null;', neu: 'e.scanVorher = null;' },
@@ -82,6 +82,18 @@ const FAELLE = [
   { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN)", neu: "[data-fusszeile]')" },
   { name: '✦: Toast zählt auch unsichtbar', teil: 'T', datei: UI, alt: "if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }\n    return true;", neu: "if (st.display === 'none') return false; }\n    return true;" },
   { name: 'Ausweichen überschreibt die gemerkte Lage', teil: 'T', datei: UI, alt: 'if (y <= 4 - r.top) break;\n    }', neu: 'if (y <= 4 - r.top) break;\n    }\n    if (fussOben({ top: -1e9, bottom: 1e9, left: -1e9, right: 1e9 }) != null) { knopfLage = { x, y }; schreib(KNOPF, knopfLage); }' },
+  // Dokumentansicht (#117): Markieren, Seiten, Zusammenführen
+  { name: 'Markieren ab Werk nicht selbst', teil: 'U', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', ", neu: "SELBST_AB_WERK = new Set([" },
+  { name: 'Seiten ab Werk ohne Rückfrage', teil: 'U', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', ", neu: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', " },
+  { name: 'Markierung bleibt nach Rückgängig', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await window.WPPDokument.marker.radieren(id); };', neu: 'e.zurueck = async () => {};' },
+  { name: 'alle Seiten löschbar', teil: 'U', datei: KI, alt: "if (v.seiten.length >= n) return { ok: false, grund: 'Mindestens eine Seite muss bleiben.", neu: "if (false) return { ok: false, grund: 'Mindestens eine Seite muss bleiben." },
+  { name: 'Seiten-Rückgängig stellt die Datei nicht her', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await dokStandZurueck(stand); };', neu: 'e.zurueck = async () => { await window.WPPDokument.seitenAnwenden(plan); };' },
+  { name: 'unvollständige Reihenfolge löscht stillschweigend Seiten', teil: 'U', datei: KI, alt: "if (v.reihenfolge && (v.reihenfolge.length !== n || new Set(v.reihenfolge).size !== n || v.reihenfolge.some((q) => q < 1 || q > n)))", neu: "if (false)" },
+  { name: 'Zusammenführen nicht angeschlossen', teil: 'U', datei: KI, alt: 'await window.WPPDokument.zusammenMit(v.kennungen.map', neu: 'void (v.kennungen.map' },
+  // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026)
+  { name: 'Wechsel: Vorschlag trifft das andere Dokument', teil: 'V', datei: KI, alt: 'if (anDok(v)) { if (v.docId === undefined)', neu: 'if (false) { if (v.docId === undefined)' },
+  { name: 'Wechsel: Kennung erst beim Tipp statt beim Start', teil: 'V', datei: KI, alt: 'if (v.docId === undefined) v.docId = startDoc;', neu: 'v.docId = offenesDok() ? offenesDok().id : null;' },
+  { name: 'Wechsel: Rückgängig im falschen Dokument', teil: 'V', datei: KI, alt: 'if (e.v.docId && anDok(e.v)) {', neu: 'if (false) {' },
 ];
 
 async function kopie(fall) {

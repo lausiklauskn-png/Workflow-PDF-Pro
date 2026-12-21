@@ -59,7 +59,7 @@ async function claudeStellen(page, antworten) {
   await page.route('https://api.anthropic.com/**', async (route) => {
     const r = route.request(); const body = JSON.parse(r.postData() || '{}');
     anfragen.push({ url: r.url(), kopf: r.headers(), body, roh: r.postData() || '' });
-    const a = typeof antworten === 'function' ? antworten(body, anfragen.length) : antworten[Math.min(anfragen.length - 1, antworten.length - 1)];
+    const a = typeof antworten === 'function' ? await antworten(body, anfragen.length) : antworten[Math.min(anfragen.length - 1, antworten.length - 1)];   // darf warten (Probe V: späte Antwort)
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
   });
   return anfragen;
@@ -91,7 +91,8 @@ async function briefOeffnen(page, zeilen = BRIEF, name = 'Jahresabrechnung-2026'
   }, { zeilen, name });
   await page.waitForFunction((name) => window.__wfpdf.S.docs.some(d => d.name === name), name, { timeout: 30000 });
   const id = await page.evaluate((name) => window.__wfpdf.S.docs.find(d => d.name === name).id, name);
-  await page.waitForFunction(async (id) => { const r = await window.WFP.DB.get('texte', id); return !!(r && r.seiten && r.seiten.length); }, id, { timeout: 30000 }).catch(() => {});
+  // auf den Seitentext warten (waitForFunction mit async-Funktion wäre sofort erfüllt: ein Promise ist „wahr“)
+  for (let i = 0; i < 150 && !(await page.evaluate(async (id) => { const r = await window.WFP.DB.get('texte', id); return !!(r && r.seiten && r.seiten.length); }, id)); i++) await page.waitForTimeout(200);
   await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id);
   await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelector('#seiten .seite'), null, { timeout: 30000 });
   await page.waitForTimeout(300);
@@ -722,6 +723,130 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
   assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ki_knopf_v1')), gemerkt, 'gemerkte Lage unverändert');
   await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); }); await ruhig(page);
   assert.deepEqual(await rechteck(page), hand, 'danach wieder an der von Hand gewählten Stelle');
+});
+
+teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rückgängig), Seiten ordnen/drehen und löschen (Vorschau, erst „Übernehmen“, nie alle Seiten, Rückgängig stellt die Datei her), Zusammenführen (Container, Originale bleiben)', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  // OCR aus (Knopf „OCR“): sonst schreibt die Texterkennung nebenher eine Textschicht in die Datei, und der Vergleich der Datei wackelt
+  await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
+  let plan = [];
+  const anfragen = await claudeStellen(page, (body) => { const z = JSON.stringify(body.messages.slice(-1)); if (!/tool_result/.test(z) || plan.length) { const w = plan.shift(); if (w) return werkzeugAntwort(w[0], w[1]); } return textAntwort('Erledigt.'); });
+  const seitenPdf = (name, texte) => page.evaluate(async ({ name, texte }) => { const { PDFDocument, StandardFonts } = PDFLib; const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+    for (const t of texte) pdf.addPage([595, 842]).drawText(t, { x: 60, y: 760, size: 14, font });
+    await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {}); }, { name, texte });
+  await seitenPdf('Anhang Probe', ['Anhang eins erfunden']);
+  await seitenPdf('Drei Seiten', ['Seite eins: Rechnung über 84,20 Euro fällig.', 'Seite zwei: leere Rückseite', 'Seite drei: Anhang']);
+  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2);
+  const id = await page.evaluate(() => window.__wfpdf.S.docs.find(d => d.name === 'Drei Seiten').id);
+  await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id);
+  await page.waitForFunction(() => window.WPPDokument && window.WPPDokument.marker && document.querySelectorAll('#seiten .seite').length === 3, null, { timeout: 30000 });
+  const datei = () => page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b[i]) | 0; return `${b.length}:${h}`; }, id);
+  const marken = () => page.evaluate(async (id) => (await window.WFPMarkieren.lesen(await window.WFP.DB.getFile(id), window.__wfpdf.S.doc.pages)).map(m => m.art + ':' + m.farbe), id);
+  await oeffnen(page); await schluesselEintragen(page);
+  // 1) Markieren – ab Werk angehakt: selbst
+  plan = [['markieren_vorschlagen', { seite: 1, text: '84,20 Euro', farbe: 'Gelb' }]];
+  await fragen(page, 'Markiere den Betrag');
+  await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const wz = anfragen[0].body.tools.map(w => w.name);
+  for (const n of ['markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen']) assert.ok(wz.includes(n), `Werkzeug ${n} in der Dokumentansicht`);
+  assert.deepEqual(await marken(), ['Highlight:Gelb'], 'echte Markierung in der gespeicherten Datei');
+  assert.match(await page.textContent('[data-karte="V1"]'), /Erledigt: Markieren \(Gelb\) auf S\. 1: „84,20 Euro“/);
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]');
+  for (let i = 0; i < 50 && (await marken()).length; i++) await page.waitForTimeout(200);
+  assert.deepEqual(await marken(), [], 'Rückgängig entfernt die Markierung aus der Datei');
+  // 2) Seiten ordnen und drehen – ab Werk fragend
+  const vorher = await datei();
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_ordnen_vorschlagen', { reihenfolge: [1, 2] }], ['seiten_ordnen_vorschlagen', { reihenfolge: [3, 1, 2], drehen: [{ seite: 1, grad: 90 }] }]];
+  await fragen(page, 'Ordne die Seiten');
+  await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  assert.match(JSON.stringify(anfragen.at(-2).body.messages), /muss jede der 3 Seiten genau einmal nennen/, 'unvollständige Reihenfolge abgewiesen');
+  assert.equal(await vorschauZahl(page), 3, 'Vorschau auf den Seiten: je Seite ein Rahmen');
+  assert.equal((await page.textContent('#seiten .seite[data-i="0"] .cp-vorschau')).trim(), '→ Stelle 2 · ↻ 90°', 'Seite 1: verschoben und gedreht in einer Beschriftung');
+  assert.equal(await datei(), vorher, 'nichts gespeichert bis „Übernehmen“');
+  if (FOTOS) await page.screenshot({ path: join(FOTOS, 'copilot-seiten-1280x800.png') });
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  const neu = await page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id), pdf = await PDFLib.PDFDocument.load(b), js = await pdfjsLib.getDocument({ data: b.slice(0) }).promise;
+    const erste = (await (await js.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); js.destroy();
+    return { erste, dreh: pdf.getPages().map(p => p.getRotation().angle) }; }, id);
+  assert.match(neu.erste, /Seite drei/, 'neue Reihenfolge'); assert.deepEqual(neu.dreh, [0, 90, 0], 'alte Seite 1 gedreht');
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]', { timeout: 20000 });
+  assert.equal(await datei(), vorher, 'Rückgängig stellt die Datei her');
+  // 3) Seiten löschen – nie alle, Vorschau rot
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_loeschen_vorschlagen', { seiten: [1, 2, 3] }], ['seiten_loeschen_vorschlagen', { seiten: [2], grund: 'leere Rückseite' }]];
+  await fragen(page, 'Entferne leere Seiten');
+  await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  assert.match(JSON.stringify(anfragen.at(-2).body.messages), /Mindestens eine Seite muss bleiben/, 'alle Seiten löschen abgewiesen');
+  assert.equal(await page.locator('#seiten .cp-vorschau[data-typ="weg"]').count(), 1);
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 2);
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]', { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 3); assert.equal(await datei(), vorher);
+  // 4) Zusammenführen: in den Container der Dokumentansicht, die Originale bleiben
+  await page.click('[data-c="neu"]');
+  plan = [['uebersicht', {}], ['zusammenfuehren_vorschlagen', { kennungen: ['D1', 'D2'] }]];
+  await fragen(page, 'Führe beide zusammen');
+  await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  assert.match(await page.textContent('[data-karte="V1"]'), /Zusammenführen: Drei Seiten \+ Anhang Probe \(Originale bleiben\)/);
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const zf = await page.evaluate(() => { const z = window.WPPDokument.zusammen; return { offen: z.offen, n: z.liste.length }; });
+  assert.deepEqual(zf, { offen: true, n: 4 }, 'Container mit 3 + 1 Seiten');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), 2, 'Originale unverändert, kein Dokument entfernt');
+  assert.equal(await datei(), vorher);
+  assert.deepEqual(fehler, []);
+});
+
+teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort ändert B nicht (byte-gleich), ruhiger Hinweis; Rückgängig nur im eigenen Dokument', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
+  let freigabe = null, plan = [];
+  const anfragen = await claudeStellen(page, async (body) => {
+    const z = JSON.stringify(body.messages.slice(-1));
+    if (!/tool_result/.test(z) && plan.length) { const w = plan.shift(); if (w[2] === 'spaet') await new Promise((r) => { freigabe = r; }); return werkzeugAntwort(w[0], w[1]); }
+    return textAntwort('Fertig.'); });
+  const felderDok = (name) => page.evaluate(async (name) => { const { PDFDocument, StandardFonts } = PDFLib; const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+    const p = pdf.addPage([595, 842]); p.drawText('Antrag (erfunden) Name:', { x: 60, y: 760, size: 12, font }); p.drawText('Wichtig: 84,20 Euro', { x: 60, y: 700, size: 12, font });
+    await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {}); }, name);
+  await felderDok('Dokument A'); await felderDok('Dokument B');
+  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2);
+  const ids = await page.evaluate(async () => { const S = window.__wfpdf.S, r = {}; for (const d of S.docs) { d.fields = [{ id: 'f1' + d.name, page: 0, type: 'text', label: 'Name', x: 40, y: 9, w: 30, h: 2.5, value: '' }]; await window.WFP.DB.put('docs', d); r[d.name] = d.id; } return r; });
+  const stand = (id) => page.evaluate(async (id) => { const d = await window.WFP.DB.get('docs', id), b = await window.WFP.DB.getFile(id); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b[i]) | 0; return JSON.stringify({ felder: d.fields, b: `${b.length}:${h}` }); }, id);
+  const oeffne = async (id) => { await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction((id) => window.__wfpdf.S.doc && window.__wfpdf.S.doc.id === id && document.querySelector('#seiten .seite'), id); };
+  await oeffne(ids['Dokument A']);
+  await oeffnen(page); await schluesselEintragen(page);
+  const vorB = await stand(ids['Dokument B']);
+  // 1) Felder: Antwort kommt erst, nachdem B offen ist
+  plan = [['felder_vorschlagen', { werte: [{ feld: 'F1', wert: 'Erfundener Wert' }] }, 'spaet']];
+  await page.fill('#cp-feld', 'Fülle das Feld'); await page.click('#cp-senden');
+  await page.waitForFunction(() => window.WPPCopilot.zustand.rechnet);
+  for (let i = 0; i < 50 && !freigabe; i++) await page.waitForTimeout(100);
+  await oeffne(ids['Dokument B']); freigabe();
+  await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 20000 });
+  assert.equal(await stand(ids['Dokument B']), vorB, 'B bleibt byte-gleich (Datei und Felder)');
+  assert.match(JSON.stringify(anfragen.at(-1).body.messages), /Inzwischen ist ein anderes Dokument offen\. Es wurde nichts geändert\./, 'Claude erfährt es ruhig');
+  // 2) Markieren und Seiten: Vorschlag in A (nicht angehakt → Vorschau), dann B öffnen, dann „Übernehmen“ → nichts in B
+  await oeffne(ids['Dokument A']); await page.evaluate(() => { window.WPPCopilot.auf(); window.WPPCopilot.ki.werkzeuge.setzen('markieren_vorschlagen', false); });
+  await page.click('#cp [data-c="neu"]');
+  plan = [['markieren_vorschlagen', { seite: 1, text: '84,20 Euro' }], ['seiten_ordnen_vorschlagen', { drehen: [{ seite: 1, grad: 90 }] }]];
+  await page.fill('#cp-feld', 'Markiere und drehe'); await page.click('#cp-senden');
+  await page.waitForSelector('#cp [data-vleiste] [data-c="alle"]');
+  const vorA = await stand(ids['Dokument A']);
+  await oeffne(ids['Dokument B']);
+  await page.click('#cp [data-vleiste] [data-c="alle"]'); await page.waitForTimeout(600);
+  assert.equal(await stand(ids['Dokument B']), vorB, 'B bleibt byte-gleich nach „Übernehmen“');
+  assert.equal(await stand(ids['Dokument A']), vorA, 'A unverändert, weil A nicht offen ist');
+  assert.match(await page.textContent('#cp'), /Inzwischen ist ein anderes Dokument offen/, 'ruhiger Hinweis im Copilot');
+  // 3) Rückgängig gehört zum eigenen Dokument
+  await oeffne(ids['Dokument A']); await page.evaluate(() => window.WPPCopilot.ki.werkzeuge.setzen('markieren_vorschlagen', true)); await page.click('#cp [data-c="neu"]');
+  plan = [['markieren_vorschlagen', { seite: 1, text: '84,20 Euro' }]];
+  await fragen(page, 'Markiere den Betrag'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const mitMarke = await stand(ids['Dokument A']);
+  await oeffne(ids['Dokument B']);
+  await page.click('#cp [data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
+  assert.match(await page.textContent('#cp'), /Dafür bitte „Dokument A“ wieder öffnen/);
+  assert.equal(await stand(ids['Dokument B']), vorB); assert.equal(await stand(ids['Dokument A']), mitMarke, 'A bleibt, bis es wieder offen ist');
+  assert.deepEqual(fehler, []);
 });
 
 teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erkennung)', async (t) => {
