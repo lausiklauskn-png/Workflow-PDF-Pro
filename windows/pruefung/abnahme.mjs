@@ -393,7 +393,8 @@ if (phase === 'erst') {
       const p = window.__wfpOeffnenMit = { hinweise: [], fehler: [] };
       new MutationObserver(() => {
         const t = document.getElementById('toast');
-        if (t && t.classList.contains('an')) { const z = { text: t.textContent.trim(), knopf: t.querySelector('button')?.textContent.trim() || '' }; if (!p.hinweise.some(h => h.text === z.text)) p.hinweise.push(z); }
+        // nur SICHTBARE Hinweise: der des Kerns („1 Dokument eingelesen“) ist während des Eingangs ausgeblendet (native-incoming.js)
+        if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible') { const z = { text: t.textContent.trim(), knopf: t.querySelector('button')?.textContent.trim() || '' }; if (!p.hinweise.some(h => h.text === z.text)) p.hinweise.push(z); }
         const f = document.querySelector('#nativeIncoming[role="alert"]');
         if (f && !p.fehler.includes(f.textContent.trim())) p.fehler.push(f.textContent.trim());
       }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -404,11 +405,12 @@ if (phase === 'erst') {
     const nachher = await waitDocs(before + 1);
     const offen = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.textContent.slice(0, 80)));
     await page.waitForFunction(() => !document.getElementById('nativeIncoming'), null, { timeout: 30000 });
-    await page.waitForFunction(() => window.__wfpOeffnenMit.hinweise.some(h => /eingelesen|imported/.test(h.text)), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => window.__wfpOeffnenMit.hinweise.some(h => /Rückgängig|Undo/.test(h.knopf)), null, { timeout: 15000 }).catch(() => {});
     const mit = await page.evaluate(() => window.__wfpOeffnenMit);
-    const hinweis = mit.hinweise.find(h => /eingelesen|imported/.test(h.text));
-    expect(hinweis, 'Kein Hinweis „… eingelesen“: ' + JSON.stringify(mit.hinweise));
-    expect(/Rückgängig|Undo/.test(hinweis.knopf), 'Hinweis ohne „Rückgängig“: ' + JSON.stringify(hinweis));
+    const hinweis = mit.hinweise.find(h => /Rückgängig|Undo/.test(h.knopf));
+    expect(hinweis && /eingelesen|imported/.test(hinweis.text), 'Kein Hinweis „… eingelesen · Rückgängig“: ' + JSON.stringify(mit.hinweise));
+    const kern = mit.hinweise.filter(h => /Dokumente? eingelesen|documents? imported/.test(h.text));
+    expect(!kern.length, 'Hinweis des Kerns war zu sehen (nur EIN Hinweis erlaubt): ' + JSON.stringify(mit.hinweise));
     expect(!mit.fehler.length, 'Fehlerhinweis beim Einlesen: ' + JSON.stringify(mit.fehler));
     return { vorher: before, nachher, automatisch: true, offeneDialoge: offen, hinweis, fehler: mit.fehler };
   });

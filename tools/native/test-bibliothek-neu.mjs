@@ -305,6 +305,11 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
         assert.ok(await neuDa(), fall + '„+ Ordner“ bleibt beim Rollen unten stehen');
         await page.evaluate(() => { document.querySelector('#wppOrdnerBlatt #ordnerLeiste').scrollTop = 0; });
       }
+      // Schieber des Kerns im Blatt: die Regel direkt messen – die Schiene zeigt sich sonst nur, wenn die Liste quer überläuft (das verhindert der Umbruch),
+      // darum kurz „hidden“ abnehmen und den berechneten Stil lesen (CI fand die Sabotage über die Sichtbarkeit nicht)
+      const schiene = await page.evaluate(() => [...document.querySelectorAll('#wppOrdnerBlatt .wfsch')].map(e => { const war = e.hidden; e.hidden = false; const d = getComputedStyle(e).display; e.hidden = war; return d; }));
+      assert.ok(schiene.length >= 1, fall + 'Probe trifft den Fall: Schiene des Kerns liegt im Blatt');
+      assert.ok(schiene.every(d => d === 'none'), fall + 'Blatt ohne Schieber-Balken (Regel): ' + JSON.stringify(schiene));
       assert.equal(await page.evaluate(() => [...document.querySelectorAll('.wfsch')].filter(e => e.getBoundingClientRect().height > 0).length), 0, fall + 'Blatt ohne Schieber-Balken');
       if (ordner.length === 50) {
         assert.ok(b.ab.some(x => /Steuer · EN/.test(x)), fall + 'Ableger eingerückt: ' + JSON.stringify(b.ab));
