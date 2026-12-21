@@ -1,0 +1,116 @@
+// Gegenprobe zu tools/native/test-dokument-neu.mjs: jede Sabotage muss die Probe rot machen (Klaus' Regel 4: neue Tests mit Gegenprobe belegen).
+// Sabotagen über Gegenprobe-Schalter (window.__dokAlt in native/native-dokument.js, window.__mark… in native/pro-markieren.js) und ein Bündel
+// ohne die Dokumentansicht. Ausgabe je Fall „gefangen“ oder „DURCHGERUTSCHT“; Rückgabe ≠ 0, wenn eine Sabotage durchrutscht oder die Kontrolle rot ist.
+// NUR_FALL=<Teil des Namens> fährt nur passende Fälle.
+import { spawnSync } from 'node:child_process';
+import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const probe = join(root, 'tools/native/test-dokument-neu.mjs');
+const FAELLE = [
+  ['Treffer als „1 / 36“ statt „1 von 36“', 'B', { trefferAlt: true }],
+  ['Zoom endet bei 50 %', 'B', { zoomMin05: true }],
+  ['Seitensprung landet daneben', 'B', { springenFalsch: true }],
+  ['keine Seitenbilder', 'B', { ohneMinis: true }],
+  ['alte Knopfreihe des Kerns sichtbar', 'B', { kernLeiste: true }],
+  ['Symbole Speichern/PDF tun nichts', 'B', { symboleTot: true }],
+  ['Fortschritt der Texterkennung als eigene Zeile', 'P', { ocrZeile: true }],
+  ['Spreizen wirkt nicht', 'B', { ohneSpreizen: true }],
+  ['Leiste merkt ihre Stelle nicht', 'C', { nichtMerken: true }],
+  ['Leiste liegt über dem Text', 'C', { ueberdeckt: true }],
+  ['unten anheften fehlt', 'C', { ohneUnten: true }],
+  ['heftet immer rechts an', 'C', { immerRechts: true }],
+  ['Leiste fehlt', 'C', { leisteWeg: true }],
+  ['Markierung ohne Erscheinungsbild', 'D', { __markOhneAp: true }],
+  ['Markieren verändert den Seiteninhalt', 'D', { __markInhalt: true }],
+  ['Radieren entfernt nichts', 'D', { __markRadierenTot: true }],
+  ['Rückgängig setzt nichts zurück', 'D', { __markRueckTot: true }],
+  ['Felder drehen nicht mit der Seite', 'E', { felderNichtDrehen: true }],
+  ['Weiterleiten tut nichts', 'F', { weiterleitenTot: true }],
+  ['Drucken tut nichts', 'F', { druckenTot: true }],
+  ['Leiste überdeckt am Handy den Text', 'G', { ueberdeckt: true }],
+  ['„Feld setzen“-Zeile steht immer da', 'F', { feldZeileImmer: true }],
+  ['Zustand als eigene Zeile am Handy', 'G', { zustandZeile: true }],
+  ['Datei ersetzen löscht den Seitentext zwischendurch (alter Weg)', 'H', { __dateiAltLoeschen: true }],
+  ['Seiten lassen sich nicht ziehen', 'I', { ohneZiehen: true }],
+  ['Rückgängig nach dem Ziehen tut nichts', 'I', { rueckOrdnenTot: true }],
+  ['Stufe „breit“ ohne Beschreibungen', 'J', { ohneBreit: true }],
+  ['Container nimmt nichts an', 'K', { zfAblegenTot: true }],
+  ['Entfernen im Container tut nichts', 'K', { zfEntfernenTot: true }],
+  ['Zusammenführen ohne Seitentext der Quellen', 'K', { zfOhneText: true }],
+  ['Container liegt über dem Dokument', 'K', { zfUeberdeckt: true }],
+  ['Leiste liegt am Handy über dem Container', 'L', { leisteUeberContainer: true }],
+  ['Höhe der Leiste wird nicht gemerkt', 'L', { hoeheNichtMerken: true }],
+  ['Aufklappen vergisst die Stufe', 'L', { aufklappenSchmal: true }],
+  ['Gruppe „Markieren“ schaltet das Markieren nicht ein', 'D', { markierenAus: true }],
+  ['Markierung lässt sich nicht ändern (Farbe/Notiz)', 'M', { __markAendernTot: true }],
+  ['Text kopieren kopiert nichts', 'M', { __markKopierenTot: true }],
+  ['Filter blendet auf der Seite nichts aus', 'M', { __markFilterAus: true }],
+  ['Notiz liegt über dem Text statt am Rand', 'M', { __markNotizMitte: true }],
+  ['Handy: Seitenfeld bleibt fest im Kopf statt Pille', 'G', { seiteImmer: true }],
+  ['Handy: Seiten-Pille verschwindet nicht', 'G', { pilleBleibt: true }],
+  ['Handy: unten anheften nicht möglich', 'N', { ohneUntenSchmal: true }],
+  ['unten: nicht über der Systemleiste (safe-area)', 'N', { ohneSafeArea: true }],
+  ['Handy unten: Leiste liegt im Container', 'N', { untenUnterContainer: true }],
+  ['unten anheften fehlt (Tablet)', 'N', { ohneUnten: true }],
+  ['Kachel „Zusammenführen“ tut nichts', 'O', { kachelTot: true }],
+  ['keine Ablage beim Ziehen von Karten', 'O', { ablageWeg: true }],
+  ['Ausfüllbar ohne Unterschriftsfeld', 'P', { ohneSig: true }],
+  ['Feld und Widget getrennt (pdf.js-Wert am falschen Ort)', 'P', { getrennt: true }],
+  ['Weitergeben ohne Herkunft', 'P', { ohneHerkunft: true }],
+  ['„Ausfüllbar“ gibt doch fest weiter', 'P', { ausfuellbarFest: true }],
+  ['„Text durchsuchbar“ abwählbar ohne eigene Textschicht', 'P', { textImmerFrei: true }],
+  ['Fassung vor der Textschicht nicht aufgehoben', 'P', { __vorOcrNicht: true }],
+  ['Änderung nach der Texterkennung nicht erkannt', 'P', { __vorOcrImmer: true }],
+  ['keine Unicode-Schrift beim Weitergeben', 'R', { ohneSchrift: true }],
+  ['arabische Punkte neben dem Buchstaben (ccmp)', 'R', { mitCcmp: true }]
+];
+function lauf(env) {
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
+  return { ok: r.status === 0, rot: (r.stdout || '').split('\n').filter(z => /^not ok/.test(z)).map(z => z.replace(/^not ok \d+ - /, '')) };
+}
+const nur = process.env.NUR_FALL;
+let durch = 0, gefangen = 0;
+if (!nur) {
+  const k = lauf({});
+  console.log((k.ok ? 'Kontrolle grün' : 'KONTROLLE ROT: ' + k.rot.join(' | ')));
+  if (!k.ok) process.exit(1);
+}
+for (const [name, teil, alt] of FAELLE) {
+  if (nur && !name.includes(nur)) continue;
+  const r = lauf({ NUR_TEIL: teil, DOK_ALT: JSON.stringify(alt) });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: ' + name); } else { gefangen++; console.log('gefangen: ' + name + ' → ' + r.rot.join(' | ')); }
+}
+// Bündel ohne die Dokumentansicht (Skript-Anker weg)
+if (!nur || 'Bündel ohne Dokumentansicht'.includes(nur)) {
+  const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');
+  await cp(join(root, 'www'), www, { recursive: true });
+  const html = await readFile(join(www, 'index.html'), 'utf8');
+  await writeFile(join(www, 'index.html'), html.replace(/<script defer src="native\/native-dokument\.js\?v=[0-9a-f]+"><\/script>\n?/, ''));
+  const r = lauf({ NUR_TEIL: 'A', WWW: www });
+  await rm(tmp, { recursive: true, force: true });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Bündel ohne Dokumentansicht'); } else { gefangen++; console.log('gefangen: Bündel ohne Dokumentansicht → ' + r.rot.join(' | ')); }
+}
+// Demo trennt den Container nicht (Schlüssel aus der Liste der Demo genommen)
+if (!nur || 'Demo trennt den Container nicht'.includes(nur)) {
+  const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');
+  await cp(join(root, 'www'), www, { recursive: true });
+  const datei = join(www, 'native', 'native-demo.js'), alt = await readFile(datei, 'utf8'), neu = alt.replace("SCHLUESSEL.push('wpp_zusammen_v1');", '');
+  if (neu === alt) throw new Error('Gegenprobe: Anker wpp_zusammen_v1 in native-demo.js fehlt');
+  await writeFile(datei, neu);
+  const r = lauf({ NUR_TEIL: 'Q', WWW: www });
+  await rm(tmp, { recursive: true, force: true });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Demo trennt den Container nicht'); } else { gefangen++; console.log('gefangen: Demo trennt den Container nicht → ' + r.rot.join(' | ')); }
+}
+// Sicherung ohne die Fassung vor der Textschicht (test-sicherung-vorocr.mjs)
+if (!nur || 'Sicherung ohne Fassung vor der Textschicht'.includes(nur)) {
+  const probeS = join(root, 'tools/native/test-sicherung-vorocr.mjs');
+  const k = spawnSync(process.execPath, ['--test', probeS], { env: process.env, encoding: 'utf8', timeout: 900000 });
+  if (k.status !== 0) { console.log('KONTROLLE ROT: test-sicherung-vorocr'); process.exit(1); }
+  const r = spawnSync(process.execPath, ['--test', probeS], { env: { ...process.env, SICHERUNG_ALT: '1' }, encoding: 'utf8', timeout: 900000 });
+  if (r.status === 0) { durch++; console.log('DURCHGERUTSCHT: Sicherung ohne Fassung vor der Textschicht'); } else { gefangen++; console.log('gefangen: Sicherung ohne Fassung vor der Textschicht'); }
+}
+console.log(gefangen + ' gefangen · ' + durch + ' durchgerutscht');
+process.exit(durch ? 1 : 0);

@@ -317,8 +317,8 @@ teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fo
     const zuKlein = await page.$$eval('#cp button:not([hidden]), #cp select, #cp input[type=checkbox]', l => l.filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return [e.dataset.c || e.tagName, Math.round(b.width), Math.round(b.height)]; }).filter(([, x, y]) => x < 24 || y < 24));
     assert.deepEqual(zuKlein, [], 'jede Bedienfläche mindestens 24 px');
     // Steuerbereich EINE Zeile (≤ 36 px), Modellwahl nicht dauerhaft sichtbar, Schnellaufträge eine wischbare Zeile
-    const steuer = await page.evaluate(() => { const l = document.querySelector('[data-leiste]').getBoundingClientRect(); const w = document.querySelector('.cp-wege');
-      return { h: Math.round(l.height), modell: !!document.querySelector('#cp-mitte > .cp-reihe select, [data-leiste] select'), umfangOffen: !!document.querySelector('[data-umfang-menue]'), wegeH: w ? Math.round(w.getBoundingClientRect().height) : 0, wegeUmbruch: w ? getComputedStyle(w).flexWrap : '' }; });
+    const steuer = await page.evaluate(() => { const l = document.querySelector('#cp [data-leiste]').getBoundingClientRect(); const w = document.querySelector('.cp-wege');
+      return { h: Math.round(l.height), modell: !!document.querySelector('#cp-mitte > .cp-reihe select, #cp [data-leiste] select'), umfangOffen: !!document.querySelector('[data-umfang-menue]'), wegeH: w ? Math.round(w.getBoundingClientRect().height) : 0, wegeUmbruch: w ? getComputedStyle(w).flexWrap : '' }; });
     assert.ok(steuer.h <= 36, `Steuerbereich eine Zeile: ${steuer.h} px`); assert.equal(steuer.modell, false, 'Modellwahl nicht dauerhaft sichtbar');
     assert.equal(steuer.umfangOffen, false);
     if (FOTOS) await page.screenshot({ path: join(FOTOS, `copilot-schluessel-${w}x${h}.png`) });
@@ -329,7 +329,7 @@ teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fo
     assert.ok(anteil >= 0.6, `Gespräch ≥ 60 % der Fensterhöhe: ${Math.round(anteil * 100)} %`);
     const wege = await page.evaluate(() => { const x = document.querySelector('.cp-wege'), r = x.getBoundingClientRect(), k = x.firstElementChild.getBoundingClientRect(); return { umbruch: getComputedStyle(x).flexWrap, h: r.height, k: k.height, wisch: x.scrollWidth > x.clientWidth || x.children.length < 3 }; });
     assert.equal(wege.umbruch, 'nowrap', 'Schnellaufträge brechen nicht um'); assert.ok(wege.h < wege.k * 1.8, 'Schnellaufträge: eine Zeile'); assert.ok(wege.wisch, 'wischbar');
-    assert.ok((await page.evaluate(() => document.querySelector('[data-leiste]').getBoundingClientRect().height)) <= 36, 'Steuerzeile bleibt eine Zeile im Gespräch');
+    assert.ok((await page.evaluate(() => document.querySelector('#cp [data-leiste]').getBoundingClientRect().height)) <= 36, 'Steuerzeile bleibt eine Zeile im Gespräch');
     await page.click('[data-c="t-einst"]'); if (FOTOS) await page.screenshot({ path: join(FOTOS, `copilot-einstellungen-${w}x${h}.png`) });
     await page.click('[data-tafel="einst"] [data-c="tafel-zu"]'); await wegKopie(page);
     await page.fill('#cp-feld', 'Schreib eine Antwort'); await page.click('#cp-senden'); await page.waitForSelector('[data-kopie-text]');
@@ -658,6 +658,68 @@ teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausf
   await page.waitForFunction(() => window.WPPAngaben && !(window.WFPDemo && window.WFPDemo.aktiv), null, { timeout: 60000 });
   assert.ok(!(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen.map(p => p.vorname))).includes('Demo-Geändert'), 'Demo-Änderung bleibt in der Demo');
   assert.deepEqual(fehler, []);
+});
+
+teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den Einstellungen (und im Unterblatt „Sicherung“) keinen sichtbaren Knopf, danach zurück; die von Hand gewählte Lage bleibt gemerkt', async (t) => {
+  const url = await server(t), b = await browser(t);
+  const rechteck = (page) => page.evaluate(() => { const r = document.querySelector('#cp-stern').getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; });
+  /** Sichtbare Knöpfe in offenen Dialogen/Blättern, die ✦ überdeckt. */
+  const ueberdeckt = (page) => page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect();
+    const sicht = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; } return true; };
+    return [...document.querySelectorAll('button, a[href], input, select')].filter(e => !e.closest('#cp, #cp-stern') && e.closest('dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #nativeIncoming, #wppStapelLeiste, #toast'))
+      .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && sicht(e) && r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right; })
+      .map(e => (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30)); });
+  const ruhig = (page) => page.waitForTimeout(350);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await page.setViewportSize({ width: w, height: h }); await ruhig(page);
+    const ab = await rechteck(page);
+    await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.wpp-es-fuss button'); await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt in den Einstellungen nichts`);
+    const fuss = await page.evaluate(() => { const r = document.querySelector('.wpp-es-fuss').getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right }; });
+    const inn = await rechteck(page);
+    if (ab.b > fuss.t && ab.r > fuss.l && ab.l < fuss.r) assert.ok(inn.b <= fuss.t - 8 + 1, `${w} px: ✦ liegt über der Fußzeile (${inn.b} ≤ ${fuss.t - 8})`);
+    if (FOTOS && w === 360) await page.screenshot({ path: join(FOTOS, 'copilot-knopf-einstellungen-360x740.png') });
+    // Unterblatt „Sicherung“ (Dialog des Kerns mit Fußzeile)
+    await page.evaluate(() => { try { window.__wfpdf.dlg.sicherungDialog(); } catch { /* ohne */ } }); await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt im Unterblatt nichts`);
+    await page.keyboard.press('Escape'); await ruhig(page); await page.keyboard.press('Escape'); await ruhig(page);
+    await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); document.querySelectorAll('#modals .dlg').forEach(d => d.closest('.dlg-grund')?.remove()); }); await ruhig(page);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: ✦ danach wieder an seinem Platz`);
+    // Leisten am unteren Rand: Eingang-Zeile (Aufbau wie native-incoming.js), Stapel-Leiste (native-stapel.mjs), Toast des Kerns
+    await page.evaluate(() => { const p = document.createElement('div'); p.id = 'nativeIncoming'; p.className = 'wpp-eingang-zeile'; p.setAttribute('role', 'alert');
+      p.innerHTML = '<p>Eine geteilte Datei ist nicht vollständig angekommen.</p><button type="button" class="knopf klein" data-retry>Erneut</button><button type="button" class="wpp-eingang-zu" data-zu aria-label="Schließen">×</button>'; document.body.append(p); });
+    await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt die Eingang-Zeile nicht`);
+    await page.locator('#nativeIncoming [data-zu]').click({ trial: true, timeout: 2000 });
+    await page.evaluate(() => document.getElementById('nativeIncoming').remove()); await ruhig(page);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: nach der Eingang-Zeile zurück`);
+    await page.evaluate(() => { const l = document.createElement('div'); l.id = 'wppStapelLeiste'; l.className = 'wpp-stapel-leiste'; l.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff';
+      l.innerHTML = '<button type="button" class="knopf">Abbrechen</button><span>Seite 37 von 120, Datei 4 von 31</span>'; document.body.append(l); });
+    await ruhig(page);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt die Stapel-Leiste nicht`);
+    assert.ok(await page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect(), l = document.getElementById('wppStapelLeiste').getBoundingClientRect(); return k.bottom <= l.top - 7; }), `${w} px: ✦ ganz über der Stapel-Leiste (auch über ihrem Text)`);
+    await page.evaluate(() => document.getElementById('wppStapelLeiste').remove()); await ruhig(page);
+    // Toast: steht immer im Dokument; nur sichtbar ausweichen
+    assert.deepEqual(await rechteck(page), ab, `${w} px: unsichtbarer Toast verschiebt ✦ nicht`);
+    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);
+    assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt den Toast nicht`);
+    await page.evaluate(() => document.getElementById('toast').classList.remove('an')); await page.waitForTimeout(700);
+    assert.deepEqual(await rechteck(page), ab, `${w} px: nach dem Toast zurück`);
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+  // Von Hand gewählte Lage: bleibt gemerkt, ✦ weicht nur vorübergehend aus
+  const { page } = await appSeite(b, url, 360, 740); await ruhig(page);
+  const k = await rechteck(page);
+  await page.mouse.move(k.l + 10, k.t + 10); await page.mouse.down(); await page.mouse.move(k.l - 60, k.t + 2, { steps: 6 }); await page.mouse.up(); await ruhig(page);
+  const gemerkt = await page.evaluate(() => localStorage.getItem('wpp_ki_knopf_v1')); assert.ok(gemerkt, 'Lage gemerkt');
+  const hand = await rechteck(page);
+  await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.wpp-es-fuss button'); await ruhig(page);
+  assert.deepEqual(await ueberdeckt(page), [], 'auch von Hand verschoben: nichts überdeckt');
+  assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ki_knopf_v1')), gemerkt, 'gemerkte Lage unverändert');
+  await page.evaluate(() => { const z = document.querySelector('.wpp-es-zu'); if (z && z.offsetParent) z.click(); }); await ruhig(page);
+  assert.deepEqual(await rechteck(page), hand, 'danach wieder an der von Hand gewählten Stelle');
 });
 
 teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erkennung)', async (t) => {

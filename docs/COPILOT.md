@@ -19,7 +19,10 @@ Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
    Ab Werk fragend: neues PDF, Frist, Übersetzen, Trennstellen. Löschen gibt es nicht.
 6. **Nur Werkzeuge der Ansicht** (Dokument, Bibliothek, Stapel, Scanner, Einstellungen).
 7. **Hinaus nur durch die Maske**; Werte aus „Meine Angaben“ gehen nie hinaus.
-8. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
+8. **✦ weicht Fußzeilen aus**: Ist ein Blatt oder Dialog mit Fußzeile offen (Einstellungen, Unterblätter, Dialoge des Kerns, Stapel,
+   Scanner, Eingang-Zeile, Stapel-Leiste, sichtbarer Toast) und überdeckt ✦ dort einen Knopf oder die Fußleiste, rückt er darüber (8 px Luft) und danach zurück; die von Hand
+   gewählte Lage bleibt gemerkt (Probe Teil T, 360 und 1280 px).
+9. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
    des Copilots) und „Meine Angaben“. Die Mikrofon-Zeile im Copilot öffnet den Abschnitt „Spracherkennung“.
 
 Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal

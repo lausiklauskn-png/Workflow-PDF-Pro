@@ -499,9 +499,52 @@
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
-    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right), y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
+    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+    // Über Fußzeilen ausweichen (HS-WPP/B5 21.12.2026, Foto Handy: ✦ lag auf „Speichern“): überdeckt ✦ einen sichtbaren Knopf in einem
+    // offenen Dialog oder Blatt, rückt er über dessen Zeile (8 px Luft). Nur vorübergehend – die gemerkte Lage (knopfLage) bleibt.
+    for (let i = 0; i < 4; i++) {
+      const k = b.getBoundingClientRect(), oben = fussOben(k); if (oben == null) break;
+      y = Math.max(4 - r.top, y - (k.bottom - oben + 8)); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+      if (y <= 4 - r.top) break;
+    }
+    b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 ? 'ja' : '';
   }
+  /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */
+  // Leisten, die als ganze Fläche zählen: Eingang-Zeile (native-incoming.js), Stapel-Leiste, Toast des Kerns und die schwebende
+  // Werkzeugleiste der Dokumentansicht (#117: native-dokument.js – Leiste, Unterleiste, Mehr-Menü, Seiten-Pille)
+  const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
+  const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
+  /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
+  function sichtbar(e) {
+    for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }
+    return true;
+  }
+  function fussOben(k) {
+    if (!document.querySelector(FUSS_IN)) return null;
+    let oben = null;
+    const gesehen = new Set();
+    for (const c of document.querySelectorAll(FUSS_IN)) for (const e of c.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
+      if (gesehen.has(e)) continue; gesehen.add(e);
+      if (e.closest('#cp, #cp-stern')) continue;
+      const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
+      if (!sichtbar(e)) continue;
+      const zeile = e.parentElement && e.parentElement.getBoundingClientRect(), t = zeile && zeile.height <= 120 && zeile.top <= r.top ? zeile.top : r.top;
+      oben = oben == null ? t : Math.min(oben, t);
+    }
+    // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns
+    // dazu ganze Leisten am unteren Rand: Eingang-Zeile, Stapel-Leiste, Toast des Kerns (nur sichtbar)
+    for (const e of document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN)) {
+      const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right || !sichtbar(e)) continue;
+      oben = oben == null ? r.top : Math.min(oben, r.top);
+    }
+    return oben;
+  }
+  let fussPlan = 0;
+  new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
+  // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
+  document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);
   function knopfZeichnen() {
     let b = $('cp-stern');
     if (!b) {
