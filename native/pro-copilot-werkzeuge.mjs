@@ -1,7 +1,7 @@
 // Copilot ✦ · Werkzeuge von Workflow PDF Pro (WPP-B4, 21.12.2026). WPP-eigen, nicht gepinnt.
 // Ausgangsstand: Familienakte lib/claudekern/werkzeuge.ts (Prüfsumme in native/ki-kern/HERKUNFT.json › vorlagen) – dieselbe
 // Schnittstelle (LESEND, VORSCHLAG, aktiveWerkzeuge, eingabePruefen …), aber die Liste von Workflow PDF: keine Akte, kein
-// Postfach, kein Kalender. Lesen ja; alles Ändernde nur als VORSCHLAG (Karte, erst nach „Übernehmen“). Kein Lösch-Werkzeug.
+// Postfach, kein Kalender. Lesen ja; alles Ändernde als VORSCHLAG – ausgeführt von der App (selbst, wenn angehakt; sonst erst nach „Übernehmen“). Kein Lösch-Werkzeug.
 // Reine Daten und Prüfungen: kein Netz, kein DOM.
 
 export const DOK_KENNUNG = /^D\d{1,4}$/;
@@ -33,6 +33,11 @@ export const WERKZEUGE = [
     input_schema: s('', { werte: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), wert: str('Vorgeschlagener Inhalt', 600), typ: { type: 'string', enum: FELD_TYPEN, description: 'Neue Art des Feldes, wenn sie falsch ist (z. B. ein Text-Feld, das ein Datum meint → datum)' } }, required: ['feld', 'wert'], additionalProperties: false } } }, ['werte']) },
   { name: 'feld_anlegen_vorschlagen', description: 'Schlägt ein NEUES Formularfeld rechts neben einer Beschriftung auf der Seite vor (z. B. neben „Geburtsdatum:“), mit Art und Inhalt.',
     input_schema: s('', { seite: zahl('Seite, 1 = erste'), bei_text: str('Beschriftung, neben die das Feld kommt (genau so, wie sie auf der Seite steht)', 80), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' }, wert: str('Inhalt', 600), name: str('Name des Feldes', 60) }, ['seite', 'bei_text', 'typ']) },
+  { name: 'angaben_lesen', description: 'Zeigt, welche gespeicherten Angaben der Person für das Ausfüllen da sind (nur die NAMEN der Angaben wie VORNAME, GEBURTSDATUM, IBAN – nie die Werte; die App setzt sie selbst ein). Für „mit meinen Angaben ausfüllen“.',
+    input_schema: s('', {}, []) },
+  { name: 'angaben_ausfuellen', description: 'Füllt Formularfelder mit den gespeicherten Angaben der Person: du ordnest nur zu, welche Angabe (Name aus angaben_lesen, z. B. VORNAME) in welches Feld gehört (F1, F2 … aus felder_lesen) und welche Art das Feld haben soll (Geburtsdatum → datum). Fehlt ein Feld, gib es unter „neu“ mit der Beschriftung an, neben der es hin soll. Die Werte setzt die App auf dem Gerät ein.',
+    input_schema: s('', { zuordnung: { type: 'array', maxItems: 40, items: { type: 'object', properties: { feld: str('Kennung F1, F2 …', 6), angabe: str('Name der Angabe, z. B. VORNAME', 24), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' } }, required: ['feld', 'angabe'], additionalProperties: false } },
+      neu: { type: 'array', maxItems: 20, items: { type: 'object', properties: { seite: zahl('Seite, 1 = erste'), bei_text: str('Beschriftung, neben die das Feld kommt (genau wie auf der Seite)', 80), angabe: str('Name der Angabe, z. B. GEBURTSORT', 24), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' } }, required: ['seite', 'bei_text', 'angabe'], additionalProperties: false } } }, []) },
   { name: 'bild_pruefen', description: 'Nur in der Scanner-/Kamera-Ansicht: misst das aktuelle Bild auf dem Gerät (Helligkeit, Kontrast, Schräglage, jetzige Einstellungen). Das Bild selbst geht nicht hinaus.',
     input_schema: s('', {}, []) },
   { name: 'bild_verbessern_vorschlagen', description: 'Nur in der Scanner-/Kamera-Ansicht: schlägt Einstellungen vor, damit die Texterkennung das Blatt gut liest (Filter, Helligkeit, Kontrast, Schärfe, drehen, Ränder automatisch). Die App zeigt Vorher/Nachher; übernommen wird erst nach dem Tipp. Schräglage und Papier gleicht die Texterkennung („Seiten putzen“) ohnehin aus.',
@@ -47,13 +52,22 @@ export const WERKZEUGE = [
     input_schema: s('', { seite: zahl('Seite, mit der ein neuer Brief beginnt bzw. die zum vorigen gehört (ab 2)'), art: { type: 'string', enum: ['trennen', 'zusammen'], description: 'trennen oder zusammen' }, grund: str('Kurzer Grund', 160) }, ['seite', 'art']) },
 ];
 
-export const LESEND = new Set(['seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen', 'bild_pruefen']);
-export const VORSCHLAG = new Set(['textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
+export const LESEND = new Set(['angaben_lesen', 'seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen', 'bild_pruefen']);
+export const VORSCHLAG = new Set(['angaben_ausfuellen', 'textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Löschen gibt es in Workflow PDF nicht als Werkzeug. Die Menge bleibt für die gemeinsame Schnittstelle leer. */
 export const NUR_AUF_ANWEISUNG = new Set([]);
 export const verlangtLoeschen = () => false;
 
-export const GRUPPEN_TITEL = { lesen: 'Lesen', vorschlagen: 'Vorschlagen (Karte, erst nach „Übernehmen“)' };
+export const GRUPPEN_TITEL = { lesen: 'Lesen', vorschlagen: 'Ändern – angehakt: selbst ausführen (mit Rückgängig), sonst Vorschau und fragen' };
+/** Werkzeugliste wie in Familienakte/Privater Akte (Klaus 21.12.2026): Ändern-Werkzeuge, die angehakt sind, führt der Copilot selbst aus;
+ *  das Ergebnis steht sofort in der Ansicht, im Copilot nur „Erledigt: … · Rückgängig“. Nicht angehakt: Vorschau und „Übernehmen · Verwerfen“.
+ *  Ab Werk selbst: Felder, Textfeld, Markieren, Umbenennen/Ordner, Bild verbessern. Neues PDF, Frist, Übersetzen, Trennstellen fragen ab Werk.
+ *  Löschen gibt es weiter nicht. */
+export const SELBST_AB_WERK = new Set(['angaben_ausfuellen', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'einordnen_vorschlagen', 'bild_verbessern_vorschlagen']);
+/** Art des Vorschlags → Werkzeug (für die Frage „selbst ausführen?“). */
+export const ART_WERKZEUG = { angaben: 'angaben_ausfuellen', textfeld: 'textfeld_vorschlagen', pdf: 'pdf_entwerfen', felder: 'felder_vorschlagen', feld_neu: 'feld_anlegen_vorschlagen', bild: 'bild_verbessern_vorschlagen', einordnen: 'einordnen_vorschlagen', termin: 'termin_vorschlagen', uebersetzung: 'uebersetzung_vorschlagen', trennstelle: 'trennstelle_vorschlagen' };
+/** wahl = gespeicherte Haken (dauerhaft), sitzung = für diese Sitzung erlaubt. */
+export const selbstAn = (name, wahl, sitzung) => (sitzung && sitzung.has && sitzung.has(name)) || (wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name));
 export const WERKZEUG_LISTE = [
   { name: 'seite_lesen', gruppe: 'lesen', titel: 'Seite lesen', abWerk: true },
   { name: 'dokument_lesen', gruppe: 'lesen', titel: 'Dokument lesen', abWerk: true },
@@ -69,11 +83,14 @@ export const WERKZEUG_LISTE = [
   { name: 'uebersetzung_vorschlagen', gruppe: 'vorschlagen', titel: 'Ganzes Dokument übersetzen (Dialog der App)', abWerk: true },
   { name: 'trennstelle_vorschlagen', gruppe: 'vorschlagen', titel: 'Trennstellen im Stapel', abWerk: true },
   { name: 'feld_anlegen_vorschlagen', gruppe: 'vorschlagen', titel: 'Neues Formularfeld neben einer Beschriftung', abWerk: true },
+  { name: 'angaben_lesen', gruppe: 'lesen', titel: 'Welche meiner Angaben da sind (nur Namen, nie Werte)', abWerk: true },
+  { name: 'angaben_ausfuellen', gruppe: 'vorschlagen', titel: 'Mit meinen Angaben ausfüllen (Werte setzt die App ein)', abWerk: true },
   { name: 'bild_pruefen', gruppe: 'lesen', titel: 'Scanner-Bild messen (bleibt auf dem Gerät)', abWerk: true },
   { name: 'bild_verbessern_vorschlagen', gruppe: 'vorschlagen', titel: 'Scanner-Bild für die Texterkennung verbessern', abWerk: true },
 ];
 export const istAn = (name, wahl) => {
   const e = WERKZEUG_LISTE.find((w) => w.name === name); if (!e) return false;
+  if (e.gruppe === 'vorschlagen') return true; // Ändern ist immer möglich – der Haken entscheidet nur „selbst“ oder „fragen“
   return wahl && typeof wahl[name] === 'boolean' ? wahl[name] : e.abWerk;
 };
 export const aktiveWerkzeuge = (wahl) => WERKZEUGE.filter((w) => istAn(w.name, wahl));
@@ -115,7 +132,9 @@ eingabePruefen.objekt = (sch, e) => {
   for (const k of Object.keys(e)) if (!(k in sch.properties)) return null;
   for (const k of sch.required) if (!(k in e)) return null;
   const w = {};
-  for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k]; if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength) || (p.enum && !p.enum.includes(v))) return null; w[k] = v.trim(); }
+  for (const [k, p] of Object.entries(sch.properties)) { if (!(k in e)) continue; const v = e[k];
+    if (p.type === 'integer') { if (!Number.isInteger(v) || v < p.minimum || v > p.maximum) return null; w[k] = v; continue; }
+    if (typeof v !== 'string' || (p.maxLength && v.length > p.maxLength) || (p.enum && !p.enum.includes(v))) return null; w[k] = v.trim(); }
   return w;
 };
 
@@ -126,6 +145,7 @@ export const VORSCHLAG_BAU = {
   textfeld_vorschlagen: (e, klar, nr) => ({ nr, art: 'textfeld', text: klar(e.text), kennung: e.kennung || '', seite: e.seite || 0, kurz: `Textfeld: ${kurzText(e.text)}` }),
   pdf_entwerfen: (e, klar, nr) => ({ nr, art: 'pdf', titel: klar(e.titel), text: klar(e.text), kurz: `Neues PDF: ${kurzText(e.titel)}` }),
   felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert), ...(w.typ ? { typ: w.typ } : {}) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
+  angaben_ausfuellen: (e, klar, nr) => ({ nr, art: 'angaben', zuordnung: (e.zuordnung || []).map((z) => ({ feld: z.feld, angabe: z.angabe, ...(z.typ ? { typ: z.typ } : {}) })), neu: (e.neu || []).map((z) => ({ seite: z.seite, beiText: klar(z.bei_text), angabe: z.angabe, ...(z.typ ? { typ: z.typ } : {}) })), kurz: `Angaben: ${(e.zuordnung || []).length} Felder, ${(e.neu || []).length} neu` }),
   feld_anlegen_vorschlagen: (e, klar, nr) => ({ nr, art: 'feld_neu', seite: e.seite, beiText: klar(e.bei_text), typ: e.typ, wert: e.wert ? klar(e.wert) : '', name: e.name ? klar(e.name) : '', kurz: `Neues Feld (${e.typ}) S. ${e.seite}` }),
   bild_verbessern_vorschlagen: (e, klar, nr) => ({ nr, art: 'bild', einst: Object.fromEntries(['filter', 'hell', 'kontrast', 'schaerfe', 'drehen', 'raender'].filter((k) => k in e).map((k) => [k, e[k]])), grund: e.grund ? klar(e.grund) : '', kurz: 'Bild verbessern' }),
   einordnen_vorschlagen: (e, klar, nr) => ({ nr, art: 'einordnen', kennung: e.kennung, titel: e.titel ? klar(e.titel) : '', datum: e.datum || '', absender: e.absender ? klar(e.absender) : '', ordner: e.ordner ? klar(e.ordner) : '', kurz: `Einordnen ${e.kennung}` }),
@@ -136,7 +156,7 @@ export const VORSCHLAG_BAU = {
 
 /** Werkzeuge je Ansicht (Klaus 21.12.2026: „nur was dort Sinn hat“). Die Werkzeugliste der Person (Haken) gilt zusätzlich. */
 export const JE_ANSICHT = {
-  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
+  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'angaben_lesen', 'angaben_ausfuellen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
   bib: ['dokument_lesen', 'suchen', 'uebersicht', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'pdf_entwerfen'],
   stapel: ['stapel_lesen', 'trennstelle_vorschlagen'],
   scanner: ['bild_pruefen', 'bild_verbessern_vorschlagen'],

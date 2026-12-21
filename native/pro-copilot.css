@@ -167,4 +167,5 @@
 .cp-vorschau-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .cp-vorschau { position: absolute; box-sizing: border-box; border: 2px dashed var(--ki, #e8870b); background: rgba(232,135,11,.12); color: #7c3a00; font-size: .75rem; line-height: 1.2; padding: 0 .125rem; overflow: hidden; border-radius: .1875rem; }
 .cp-vorschau.neu { border-color: var(--blau, #1d4ed8); background: rgba(29,78,216,.1); color: #1e3a8a; }
+.cp-vorschau.erledigt { border-style: solid; border-color: #2e7d32; background: rgba(46,125,50,.12); color: #1b5e20; transition: opacity .6s; }
 .wpp-spalt.cp-vorschau-spalt { outline: 3px dashed var(--ki, #e8870b); outline-offset: 2px; }

@@ -16,7 +16,7 @@
   const gem = lies(MERK) || {};
   const Z = { auf: false, groesse: ['klein', 'normal', 'voll'].includes(gem.groesse) ? gem.groesse : 'normal', weg: gem.weg === 'kopie' ? 'kopie' : 'direkt',
     x: +gem.x || 0, y: +gem.y || 0, w: +gem.w || 0, h: +gem.h || 0, umfang: ['seite', 'auswahl', 'dokument', 'mehrere'].includes(gem.umfang) ? gem.umfang : 'seite',
-    tafel: null, ohneOffen: false, n: [], rechnet: null, halt: null, schluessel: null, meld: '', kopie: null, bilder: [], mehr: new Set(), auswahl: '', vb: null, wzAuf: false, anleitung: false };
+    tafel: null, ohneOffen: false, personen: [], person: null, n: [], rechnet: null, halt: null, schluessel: null, meld: '', kopie: null, bilder: [], mehr: new Set(), auswahl: '', vb: null, wzAuf: false, anleitung: false };
   let K = null, G = null, geladen = null, uhr = 0;
   const merken = () => schreib(MERK, { groesse: Z.groesse, weg: Z.weg, x: Z.x, y: Z.y, w: Z.w, h: Z.h, umfang: Z.umfang });
 
@@ -109,7 +109,9 @@
     kein_dok: ['Kein Dokument offen', 'No document open', 'Документ не открыт', 'لا يوجد مستند مفتوح'], keine_auswahl: ['Nichts markiert', 'Nothing selected', 'Ничего не выделено', 'لم يُحدَّد شيء'],
     mehr_wahl: ['Dokumente wählen (höchstens 12)', 'Choose documents (max. 12)', 'Выберите документы (макс. 12)', 'اختر المستندات (12 كحد أقصى)'],
     rechnet: ['Claude {0} … {1} s', 'Claude {0} … {1} s', 'Claude {0} … {1} с', 'Claude {0} … {1} ث'],
-    v_frage: ['denkt nach', 'is thinking', 'думает', 'يفكر'], v_lesen: ['liest', 'is reading', 'читает', 'يقرأ'], v_suchen: ['sucht', 'is searching', 'ищет', 'يبحث'],
+    person_fuer: ['Angaben von: {0} (tippen zum Wechseln)', 'Details of: {0} (tap to switch)', 'Данные: {0} (нажмите, чтобы сменить)', 'بيانات: {0} (انقر للتبديل)'],
+    v_frage: ['denkt nach', 'is thinking', 'думает', 'يفكر'], v_aendern: ['ändert', 'is changing', 'изменяет', 'يغيّر'],
+    erl_kurz: ['Erledigt', 'Done', 'Готово', 'تم'], immer: ['immer', 'always', 'всегда', 'دائمًا'], immer_info: ['Für diese Sitzung selbst ausführen', 'Do it myself for this session', 'Выполнять самому в этом сеансе', 'نفّذه تلقائيًا في هذه الجلسة'], v_lesen: ['liest', 'is reading', 'читает', 'يقرأ'], v_suchen: ['sucht', 'is searching', 'ищет', 'يبحث'],
     grenze_frage: ['Die Grenze je {0} ist erreicht (bisher {1}). Weitermachen?', 'The limit per {0} is reached (so far {1}). Continue?', 'Лимит на {0} достигнут (пока {1}). Продолжить?', 'تم بلوغ الحد لكل {0} (حتى الآن {1}). متابعة؟'],
     g_tag_w: ['Tag', 'day', 'день', 'يوم'], g_auftrag_w: ['Auftrag', 'request', 'запрос', 'طلب'],
     nicht_fertig: ['Der Auftrag wurde nicht fertig.', 'The request did not finish.', 'Запрос не завершён.', 'لم يكتمل الطلب.'],
@@ -152,16 +154,16 @@
   /* Kurze Wege über der Eingabe, je nachdem, wo die Person ist. Mit „…“ füllen sie nur das Feld. Stufe 2 bringt die WPP-Aufträge. */
   const WEGE = {
     de: { bib: ['Gib mir einen Überblick über meine Bibliothek', 'Suche …', 'Schlag für die gewählten Dokumente Name, Datum, Absender und Ordner vor'],
-      dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?', 'Entwirf eine Antwort als neues PDF', 'Entwirf einen Widerspruch als neues PDF', 'Fülle die Formularfelder aus', 'Mach Datumsfelder zu Datum-Feldern', 'Schlag Name, Datum, Absender und Ordner vor', 'Übersetze diese Seite ins …'],
+      dokument: ['Fasse diesen Brief zusammen', 'Erkläre mir diese Seite in einfachen Worten', 'Gibt es hier eine Frist?', 'Entwirf eine Antwort als neues PDF', 'Entwirf einen Widerspruch als neues PDF', 'Fülle mit meinen Angaben aus', 'Fülle die Formularfelder aus', 'Mach Datumsfelder zu Datum-Feldern', 'Schlag Name, Datum, Absender und Ordner vor', 'Übersetze diese Seite ins …'],
       stapel: ['Prüfe die Trennstellen in diesem Stapel'], einst: ['Was kann ich hier einstellen?'], scanner: ['Verbessere das Bild für die Texterkennung'] },
     en: { bib: ['Give me an overview of my library', 'Search …', 'Suggest name, date, sender and folder for the selected documents'],
-      dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?', 'Draft a reply as a new PDF', 'Draft an objection as a new PDF', 'Fill in the form fields', 'Make date fields into date fields', 'Suggest name, date, sender and folder', 'Translate this page into …'],
+      dokument: ['Summarise this letter', 'Explain this page in simple words', 'Is there a deadline here?', 'Draft a reply as a new PDF', 'Draft an objection as a new PDF', 'Fill in with my details', 'Fill in the form fields', 'Make date fields into date fields', 'Suggest name, date, sender and folder', 'Translate this page into …'],
       stapel: ['Check the split points in this stack'], einst: ['What can I set here?'], scanner: ['Improve the image for text recognition'] },
     ru: { bib: ['Дай обзор моей библиотеки', 'Найди …', 'Предложи имя, дату, отправителя и папку для выбранных документов'],
-      dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?', 'Составь ответ как новый PDF', 'Составь возражение как новый PDF', 'Заполни поля формы', 'Сделай поля с датой полями даты', 'Предложи имя, дату, отправителя и папку', 'Переведи эту страницу на …'],
+      dokument: ['Кратко изложи это письмо', 'Объясни эту страницу простыми словами', 'Есть ли здесь срок?', 'Составь ответ как новый PDF', 'Составь возражение как новый PDF', 'Заполни моими данными', 'Заполни поля формы', 'Сделай поля с датой полями даты', 'Предложи имя, дату, отправителя и папку', 'Переведи эту страницу на …'],
       stapel: ['Проверь места разделения в этой стопке'], einst: ['Что здесь можно настроить?'], scanner: ['Улучши изображение для распознавания текста'] },
     ar: { bib: ['أعطني نظرة عامة على مكتبتي', 'ابحث عن …', 'اقترح الاسم والتاريخ والمرسل والمجلد للمستندات المحددة'],
-      dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟', 'اكتب ردًا كملف PDF جديد', 'اكتب اعتراضًا كملف PDF جديد', 'املأ حقول النموذج', 'حوّل حقول التاريخ إلى حقول تاريخ', 'اقترح الاسم والتاريخ والمرسل والمجلد', 'ترجم هذه الصفحة إلى …'],
+      dokument: ['لخّص هذه الرسالة', 'اشرح لي هذه الصفحة بكلمات بسيطة', 'هل يوجد موعد نهائي هنا؟', 'اكتب ردًا كملف PDF جديد', 'اكتب اعتراضًا كملف PDF جديد', 'املأ ببياناتي', 'املأ حقول النموذج', 'حوّل حقول التاريخ إلى حقول تاريخ', 'اقترح الاسم والتاريخ والمرسل والمجلد', 'ترجم هذه الصفحة إلى …'],
       stapel: ['افحص مواضع الفصل في هذه الرزمة'], einst: ['ما الذي يمكنني ضبطه هنا؟'], scanner: ['حسّن الصورة للتعرف على النص'] },
   };
   const verbWeg = () => ({ de: 'Verbesserung: …', en: 'Improvement: …', ru: 'Улучшение: …', ar: 'تحسين: …' })[spr()];
@@ -173,8 +175,8 @@
   // ── Zeichnen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const ph = t => esc(t).replace(/⟦[^⟧]{1,40}⟧/g, m => `<mark>${m}</mark>`);
   const anbieter = () => { const e = K.einst.lesen(); return K.anbieter.find(a => a.id === e.anbieter) || K.anbieter[0]; };
-  const VERB = { frage: 'v_frage', seite_lesen: 'v_lesen', dokument_lesen: 'v_lesen', felder_lesen: 'v_lesen', suchen: 'v_suchen', uebersicht: 'v_suchen' };
-  const rechnetText = () => Z.rechnet ? T('rechnet', T(VERB[Z.rechnet.schritt] || 'v_frage'), Math.max(0, Math.round((Date.now() - Z.rechnet.seit) / 1000))) : '';
+  const VERB = { aendern: 'v_aendern', frage: 'v_frage', angaben_lesen: 'v_lesen', seite_lesen: 'v_lesen', dokument_lesen: 'v_lesen', felder_lesen: 'v_lesen', suchen: 'v_suchen', uebersicht: 'v_suchen' };
+  const rechnetText = () => Z.rechnet ? T('rechnet', T(VERB[Z.rechnet.schritt] || 'v_frage') + (Z.rechnet.was ? ` ${Z.rechnet.was}` : ''), Math.max(0, Math.round((Date.now() - Z.rechnet.seit) / 1000))) : '';
   const letzteAntwort = () => { for (let i = Z.n.length - 1; i >= 0; i--) { const m = Z.n[i]; if (m.art === 'antwort' && (m.text || m.meldung)) return m.text || m.meldung; } return ''; };
 
   /* Vorschläge (Klaus 21.12.2026, Foto Handy): KEINE Tabellenkarten. Je Vorschlag EINE kurze Zeile, die Wirkung steht sofort als
@@ -185,15 +187,15 @@
     const stand = k => ({ erledigt: T('erledigt'), verworfen: T('verworfen'), zurueck: T('zurueckgenommen') })[k.stand] || '';
     let h = `<div class="cp-vorschlaege" data-vorschlaege>`;
     for (const [nr, k] of ks) {
-      h += `<div class="cp-vline" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}"><span class="cp-vtext">${esc(k.zeile)}</span>${k.stand !== 'offen' ? `<span class="cp-spur">${esc(stand(k))}</span>` : ''}
-        ${m.einzeln && k.stand === 'offen' ? `<button class="cp-kb cp-chip" data-c="ja" data-nr="${esc(nr)}" aria-label="${esc(T('uebernehmen'))}" title="${esc(T('uebernehmen'))}">✓</button><button class="cp-kb cp-chip" data-c="nein" data-nr="${esc(nr)}" aria-label="${esc(T('verwerfen'))}" title="${esc(T('verwerfen'))}">✕</button>` : ''}
+      h += `<div class="cp-vline" data-karte="${esc(nr)}" data-art="${esc(k.art)}" data-stand="${esc(k.stand)}">${k.auto && k.stand === 'erledigt' ? `<span class="cp-erl">${esc(T('erl_kurz'))}:</span> ` : ''}<span class="cp-vtext">${esc(k.zeile)}</span>${k.stand !== 'offen' && !(k.auto && k.stand === 'erledigt') ? `<span class="cp-spur">${esc(stand(k))}</span>` : ''}
+        ${m.einzeln && k.stand === 'offen' ? `<button class="cp-kb cp-chip" data-c="ja" data-nr="${esc(nr)}" aria-label="${esc(T('uebernehmen'))}" title="${esc(T('uebernehmen'))}">✓</button><button class="cp-kb cp-chip" data-c="nein" data-nr="${esc(nr)}" aria-label="${esc(T('verwerfen'))}" title="${esc(T('verwerfen'))}">✕</button><button class="cp-k hell" data-c="immer" data-nr="${esc(nr)}" title="${esc(T('immer_info'))}" aria-label="${esc(T('immer_info'))}">${esc(T('immer'))}</button>` : ''}
         ${m.einzeln && k.stand === 'erledigt' && k.rueck ? `<button class="cp-k hell" data-c="zurueck" data-nr="${esc(nr)}">${esc(T('rueckgaengig'))}</button>` : ''}
         ${k.neuId ? `<button class="cp-k hell" data-c="neu-oeffnen" data-id="${esc(k.neuId)}">${esc(T('oeffnen'))}</button>` : ''}</div>`;
-      if (k.bildVorher && k.bildNachher && k.stand === 'offen') h += `<div class="cp-vorher-nachher" data-vorher-nachher><figure><img src="${k.bildVorher}" alt="${esc(T('vorher'))}"><figcaption>${esc(T('vorher'))}</figcaption></figure><figure><img src="${k.bildNachher}" alt="${esc(T('nachher'))}"><figcaption>${esc(T('nachher'))}</figcaption></figure></div>`;
+      if (k.bildVorher && k.bildNachher && (k.stand === 'offen' || (k.auto && k.stand === 'erledigt'))) h += `<div class="cp-vorher-nachher" data-vorher-nachher><figure><img src="${k.bildVorher}" alt="${esc(T('vorher'))}"><figcaption>${esc(T('vorher'))}</figcaption></figure><figure><img src="${k.bildNachher}" alt="${esc(T('nachher'))}"><figcaption>${esc(T('nachher'))}</figcaption></figure></div>`;
     }
     const i = Z.n.indexOf(m);
-    if (offen.length) h += `<div class="cp-vleiste" data-vleiste><button class="cp-k" data-c="alle" data-i="${i}">${esc(T('uebernehmen'))}</button><button class="cp-k hell" data-c="alle-weg" data-i="${i}">${esc(T('verwerfen'))}</button>${ks.length > 1 || rueck.length ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
-    else if (rueck.length) h += `<div class="cp-vleiste" data-vleiste><span class="cp-erl">${esc(T('erledigt'))}</span><button class="cp-k hell" data-c="alle-zurueck" data-i="${i}">${esc(T('rueckgaengig'))}</button>${ks.length > 1 ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
+    if (offen.length) h += `<div class="cp-vleiste" data-vleiste><button class="cp-k" data-c="alle" data-i="${i}">${esc(T('uebernehmen'))}</button><button class="cp-k hell" data-c="alle-weg" data-i="${i}">${esc(T('verwerfen'))}</button>${rueck.length ? `<button class="cp-k hell" data-c="alle-zurueck" data-i="${i}">${esc(T('rueckgaengig'))}</button>` : ''}${ks.length > 1 || rueck.length ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
+    else if (rueck.length) h += `<div class="cp-vleiste" data-vleiste>${rueck.every(([, k]) => k.auto) ? '' : `<span class="cp-erl">${esc(T('erledigt'))}</span>`}<button class="cp-k hell" data-c="alle-zurueck" data-i="${i}">${esc(T('rueckgaengig'))}</button>${ks.length > 1 ? `<button class="cp-k hell" data-c="einzeln" data-i="${i}" aria-expanded="${Boolean(m.einzeln)}">${esc(T('einzeln'))} ${m.einzeln ? '‹' : '›'}</button>` : ''}</div>`;
     return h + '</div>';
   }
   /* Vorschau im Dokument: für jeden offenen Vorschlag gestrichelte Rechtecke auf der Seite, mit dem künftigen Inhalt. Gespeichert wird nichts. */
@@ -204,13 +206,13 @@
     if (!G) return;
     const S = window.__wfpdf && window.__wfpdf.S, seiten = [...document.querySelectorAll('#seiten .seite')];
     for (const m of Z.n) for (const nr of (m.karten || [])) {
-      const k = G.karte(nr); if (!k || k.stand !== 'offen' || !k.vorschau) continue;
+      const k = G.karte(nr), hell = k && k.stand === 'erledigt' && k.hell > Date.now(); if (!k || (k.stand !== 'offen' && !hell) || !k.vorschau) continue;
       if (k.vorschau.stapel != null) { const b = document.querySelector(`#wppStapel [data-spalt="${k.vorschau.stapel}"]`); if (b) b.classList.add('cp-vorschau-spalt'); continue; }
       if (!k.vorschau.rechtecke || !S || !S.doc || S.doc.id !== k.vorschau.docId) continue;
       for (const r of k.vorschau.rechtecke) {
         const el = seiten[r.seite]; if (!el) continue;
         let ebene = el.querySelector(':scope > .cp-vorschau-ebene'); if (!ebene) { ebene = document.createElement('div'); ebene.className = 'cp-vorschau-ebene'; ebene.setAttribute('aria-hidden', 'true'); el.appendChild(ebene); }
-        const d = document.createElement('div'); d.className = 'cp-vorschau' + (r.neu ? ' neu' : ''); d.dataset.vorschau = nr; d.dataset.typ = r.typ || '';
+        const d = document.createElement('div'); d.className = 'cp-vorschau' + (hell ? ' erledigt' : r.neu ? ' neu' : ''); d.dataset.vorschau = nr; d.dataset.typ = r.typ || '';
         d.style.cssText = `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
         d.textContent = `${TYP_ICO[r.typ] || ''} ${r.text || ''}`.trim(); if (r.typAlt) d.title = `${r.typAlt} → ${r.typ}`;
         ebene.appendChild(d);
@@ -352,6 +354,7 @@
         <button class="cp-kb cp-chip cp-maske" data-c="maske-um" data-modus="${modus}" aria-pressed="${maskeAn}" aria-label="${esc(maskeAn ? T('maske_an') : T('maske_aus'))}" title="${esc(maskeAn ? T('maske_an') : T('maske_aus'))}">${I.schild}${maskeAn ? '' : `<span>${esc(T('offen'))}?</span>`}</button>
         <button class="cp-chip cp-umfang-chip" data-c="umfang-menue" aria-haspopup="menu" aria-expanded="${Boolean(Z.umfangAuf)}" aria-label="${esc(T('umfang'))}: ${esc(T('u_' + u))}" title="${esc(T('umfang'))}">${esc(T('u_' + u))}${Z.umfang === 'mehrere' && Z.mehr.size ? ` ${Z.mehr.size}` : ''} ▾</button>
         ${Z.weg === 'direkt' ? `<button class="cp-kb cp-chip" data-c="t-gesehen" aria-label="${esc(T('gesehen'))}" title="${esc(T('gesehen'))}" aria-pressed="${Z.tafel === 'gesehen'}">${I.auge}</button>` : ''}
+        ${Z.weg === 'direkt' && off && off.art === 'dokument' && Z.personen.length > 1 ? (() => { const p = Z.personen.find(x => x.id === Z.person) || Z.personen.find(x => x.ich) || Z.personen[0]; return `<button class="cp-chip cp-person" data-c="person-um" data-person="${esc(p.id)}" aria-label="${esc(T('person_fuer', p.name))}" title="${esc(T('person_fuer', p.name))}"><span aria-hidden="true">👤</span> ${esc(p.vorname || p.name)}</button>`; })() : ''}
         <span class="cp-leiste-luft"></span>
         ${Z.weg === 'direkt' && Z.n.length ? `<button class="cp-kb cp-chip" data-c="neu" aria-label="${esc(T('neu'))}" title="${esc(T('neu'))}">${I.neu}</button>` : ''}
         <button class="cp-kb cp-chip" data-c="t-einst" aria-label="${esc(T('einst'))}" title="${esc(T('einst'))}" aria-pressed="${Z.tafel === 'einst'}">${I.rad}</button></div>`;
@@ -447,12 +450,16 @@
   // ── Öffnen, Schließen, Knopf ───────────────────────────────────────────────────────────────────────────────────────────────
   /* opt: { umfang: 'seite'|'auswahl'|'dokument'|'mehrere', docIds: [], text: '…', feld: Element } – für die Einstiege „KI ✦“ (Werkzeugleiste)
      und „Mit KI ✦“ (Bibliothek): vorgewählter Umfang, vorbefülltes Feld, Ergebnis zurück ins aufrufende Feld. */
+  // „Meine Angaben“: nur Kennung und Name für den Chip (Werte bleiben in native-angaben.js).
+  async function personenLaden() { const A = window.WPPAngaben; if (!A) return; try { const d = await A.lesen(); const vorher = JSON.stringify(Z.personen); Z.personen = d.personen.map(p => ({ id: p.id, name: A.personName(p), vorname: p.vorname, ich: p.rolle === 'ich' })); if (Z.auf && vorher !== JSON.stringify(Z.personen)) zeichnen(); } catch { Z.personen = []; } }
+  window.addEventListener('wpp:angaben', () => personenLaden());
   async function auf(opt = {}) {
     merkeAuswahl();
     if (opt.umfang && ['seite', 'auswahl', 'dokument', 'mehrere'].includes(opt.umfang)) Z.umfang = opt.umfang;
     if (Array.isArray(opt.docIds) && opt.docIds.length) { Z.mehr = new Set(opt.docIds.slice(0, 12)); Z.umfang = 'mehrere'; }
     else if (Z.umfang === 'mehrere' && !Z.mehr.size) { const w = window.__wfpdf; const sel = w && w.dlg && w.dlg.WAHL; if (sel && sel.size) Z.mehr = new Set([...sel].slice(0, 12)); }
     Z.feld = opt.feld || null;
+    personenLaden();
     bauen(); Z.auf = true; $('cp').hidden = false; knopfZeichnen(); zeichnen();
     if (typeof opt.text === 'string') { const f = $('cp-feld'); f.value = opt.text; }
     try { await laden(); } catch (err) { $('cp-mitte').innerHTML = `<p class="cp-leer">${esc(T('ki_fehlt'))}</p>`; return; }
@@ -581,15 +588,22 @@
     try {
       const umfang = await umfangStuecke(o);
       const offen = o.art === 'dokument' && !Z.ohneOffen ? { docId: o.docId, art: 'dokument', titel: o.titel, mehr: `${o.seiten} Seiten · offen ist Seite ${o.seite}` } : undefined;
-      r = await G.fragen(text, { bilder, offen, umfang, ort: o.zeile, ansicht: o.art, signal: Z.halt.signal,
+      r = await G.fragen(text, { bilder, offen, umfang, ort: o.zeile, ansicht: o.art, person: Z.person, signal: Z.halt.signal,
         weiter: (grund, eur) => fragePerson(T('grenze_frage', grund === 'tag' ? T('g_tag_w') : T('g_auftrag_w'), K.euro(eur)), T('weiter')),
         aufSchritt: x => { if (Z.rechnet) Z.rechnet.schritt = x.werkzeug; } });
     } catch (err) { r = { ende: 'fehler', antwort: '', meldung: String(err && err.message || err), hinweise: [], gelesen: [], gesperrt: [], karten: [] }; }
+    // Angehakte Ändern-Werkzeuge führt der Copilot selbst aus (Klaus 21.12.2026, wie FA/PA): sichtbar in der Ansicht, eine Zeile „Erledigt: … · Rückgängig“.
+    const auto = [];
+    for (const nr of (r && r.karten) || []) { const k = G.karte(nr); if (k && k.stand === 'offen' && K.werkzeuge.selbst(k.art)) auto.push(nr); }
+    for (const nr of auto) { if (Z.halt && Z.halt.signal.aborted) break; const k = G.karte(nr); Z.rechnet = { ...(Z.rechnet || { seit: Date.now() }), schritt: 'aendern', was: k.zeile }; zeichnen();
+      if (k.vorschau && k.vorschau.scanner) await G.vorschauAn(nr);
+      const x = await G.bestaetigen(nr); if (x.ok) { k.auto = true; k.hell = Date.now() + 4000; if (x.neuId) k.neuId = x.neuId; } else { r.meldung = `${T('ging_nicht')}: ${x.grund}`; G.verwerfen(nr); } }
+    if (auto.length) setTimeout(() => vorschauZeichnen(), 4100);
     clearInterval(uhr); Z.rechnet = null; Z.halt = null;
     Z.n.push({ art: 'antwort', text: r.antwort, meldung: r.ende === 'fertig' ? (r.meldung || '') : (r.meldung || T('nicht_fertig')), hinweise: r.hinweise, gelesen: r.gelesen, gesperrt: r.gesperrt, karten: r.karten || [], eurText: r.eurText });
     if (Z.groesse === 'klein' && (r.karten || []).length) Z.groesse = 'normal';
     zeichnen();
-    if ((r.karten || []).length) { await vorschauAn(Z.n[Z.n.length - 1]); zeichnen(); }
+    if ((r.karten || []).length) { await vorschauAn(Z.n[Z.n.length - 1]); zeichnen(); vorschauZeichnen(); }
     if (window.WPPCopilotSprache && r.antwort) window.WPPCopilotSprache.antwort(r.antwort);
   }
 
@@ -610,6 +624,7 @@
     if (c === 'bild-weg') { Z.bilder.splice(+b.dataset.i, 1); return zeichnen(); }
     if (c === 'weg') { const f = $('cp-feld'), t = b.dataset.text; if (/…/.test(t)) { f.value = t.replace(/\s*…\s*$/, ' ').replace(/…/g, ''); f.focus(); } else { f.value = t; senden(); } return; }
     if (c.startsWith('u-')) { Z.umfang = b.dataset.u; if (Z.umfang !== 'mehrere') Z.umfangAuf = false; merken(); return zeichnen(); }
+    if (c === 'person-um') { const i = Z.personen.findIndex(x => x.id === b.dataset.person); Z.person = Z.personen[(i + 1) % Z.personen.length].id; return zeichnen(); }
     if (c === 'umfang-menue') { Z.umfangAuf = !Z.umfangAuf; return zeichnen(); }
     if (c === 'anleitung') { Z.anleitung = !Z.anleitung; return zeichnen(); }
     if (!K) return;
@@ -639,9 +654,13 @@
     if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } vorschauZeichnen(); return zeichnen(); }
     if (c === 'nein') { G.verwerfen(b.dataset.nr); vorschauZeichnen(); return zeichnen(); }
     if (c === 'zurueck') { b.disabled = true; const r = await G.zurueck(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); vorschauZeichnen(); return zeichnen(); }
+    if (c === 'immer') { const k = G.karte(b.dataset.nr); if (!k) return; K.werkzeuge.sitzung(K.werkzeuge.werkzeugVon(k.art)); b.disabled = true;
+      const r = await G.bestaetigen(b.dataset.nr); if (r.ok) { k.auto = true; k.hell = Date.now() + 4000; if (r.neuId) k.neuId = r.neuId; setTimeout(() => vorschauZeichnen(), 4100); } else Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` });
+      vorschauZeichnen(); return zeichnen(); }
     if (c === 'einzeln') { const m = Z.n[+b.dataset.i]; if (m) m.einzeln = !m.einzeln; return zeichnen(); }
     if (c === 'alle' || c === 'alle-weg' || c === 'alle-zurueck') { b.disabled = true; const m = Z.n[+b.dataset.i]; if (!m) return;
-      for (const nr of m.karten) { const k = G.karte(nr); if (!k) continue;
+      // Rückgängig nimmt die ganze Kette des Auftrags zurück – rückwärts, wie sie ausgeführt wurde.
+      for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten)) { const k = G.karte(nr); if (!k) continue;
         if (c === 'alle' && k.stand === 'offen') { const r = await G.bestaetigen(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); break; } if (r.neuId) k.neuId = r.neuId; }
         else if (c === 'alle-weg' && k.stand === 'offen') G.verwerfen(nr);
         else if (c === 'alle-zurueck' && k.stand === 'erledigt' && k.rueck) { const r = await G.zurueck(nr); if (!r.ok) { Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); break; } } }

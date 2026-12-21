@@ -44,7 +44,7 @@
   }
 
   /* Schreiben: `schreib(bytes)` hängt Bytes an die Datei (await). `fort(fertig, gesamt, name)` meldet den Stand. */
-  async function verschliessen(pw, db, schreib, { fort = () => {}, signal = null, jetzt = new Date(), quittungen = [], ausgaenge = [] } = {}) {
+  async function verschliessen(pw, db, schreib, { fort = () => {}, signal = null, jetzt = new Date(), quittungen = [], ausgaenge = [], angaben = null } = {}) {
     if (String(pw || '').length < 8) throw new Error('passwort-kurz');
     const salz = welt.crypto.getRandomValues(new Uint8Array(16));
     const payloads=ausgaenge.map(ausgangMeta);
@@ -71,7 +71,9 @@
     }
     await schreib(kopfBytes);
     const ordner = await db.all('folders'), docs = await db.all('docs');
-    await json(A.KOPF, { ordner, docs: docs.length, ...(quittungen.length ? { proQuittungen: { version: 1, rows: quittungen } } : {}) });
+    // „Meine Angaben“ (native-angaben.js) im verschlüsselten Kopfstück – Passwort der Sicherung, nicht das Gerätegeheimnis (sonst auf
+    // einem neuen Gerät nicht lesbar). Ältere Leser übergehen das Feld.
+    await json(A.KOPF, { ordner, docs: docs.length, ...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ...(quittungen.length ? { proQuittungen: { version: 1, rows: quittungen } } : {}) });
     let mitDatei = 0, ohne = 0, originale = 0;
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i]; fort(i, docs.length, d.name);
@@ -111,7 +113,7 @@
     if (kopf.fassung !== fassung || kopf.runden !== RUNDEN || fassung===3&&typeof beiAusgang!=='function') throw new Error('fassung');
     const kopfHash = new Uint8Array(await subtle().digest('SHA-256', enc.encode(magie + kopfText + '\n')));
     const key = await schluessel(pw, vonB64(kopf.salz));
-    let n = 0, ordner = null, dok = null, datei = null, offen = null, schluss = null, gesamt = 0, fertig = 0, proQuittungen = null;
+    let n = 0, ordner = null, dok = null, datei = null, offen = null, schluss = null, gesamt = 0, fertig = 0, proQuittungen = null, angaben = null;
     const ausgaenge=new Set();
     const abschliessen = async () => {
       if(offen?.ausgang){if(await sha(offen.bytes)!==offen.ausgang.sha256)throw Error('beschaedigt');await beiAusgang({...offen.ausgang,bytes:offen.bytes});}
@@ -129,7 +131,7 @@
       catch (_) { throw new Error(n === 0 ? 'passwort' : 'beschaedigt'); }
       n++;
       const art = klar[0], inhalt = klar.subarray(1), j = () => JSON.parse(dec.decode(inhalt));
-      if (n === 1) { if (art !== A.KOPF) throw new Error('beschaedigt'); const k = j(); ordner = k.ordner || []; gesamt = k.docs || 0;
+      if (n === 1) { if (art !== A.KOPF) throw new Error('beschaedigt'); const k = j(); ordner = k.ordner || []; gesamt = k.docs || 0; angaben = k.angaben && Array.isArray(k.angaben.personen) ? k.angaben : null;
         if(k.proQuittungen!==undefined){if(k.proQuittungen?.version!==1||!Array.isArray(k.proQuittungen.rows))throw Error('beschaedigt');proQuittungen=k.proQuittungen.rows;}
         await beiKopf({ ordner, erstellt: kopf.erstellt }); continue; }
       if (art !== A.BYTES && datei && datei.pos !== datei.bytes.length) throw new Error('beschaedigt');   // Datei unvollständig
@@ -152,7 +154,7 @@
       } else throw new Error('beschaedigt');
     }
     if (!schluss) throw new Error('unvollstaendig');
-    return { erstellt: kopf.erstellt, ordner, schluss, proQuittungen };
+    return { erstellt: kopf.erstellt, ordner, schluss, proQuittungen, angaben };
   }
 
   const API = { MAGIE, MAGIE3, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
@@ -249,9 +251,10 @@
       const store=welt.WFPProTransferStore;
       const r = await store.run(async ctx=>{
         const quittungen=await store.snapshotIn(ctx),ausgaenge=store.pendingPayloads(quittungen);
+        const angaben=welt.WPPAngaben?await welt.WPPAngaben.fuerSicherung():null;
         return verschliessen(p1, ctx.db, async bytes => {
           for (let i = 0; i < bytes.length; i += 196608) { const s = bytes.subarray(i, i + 196608); await files.append({ id, offset, data: b64(s) }); offset += s.length; }
-        }, { signal: l.signal, jetzt, quittungen, ausgaenge, fort: (i, n) => l.text(t('laeuft', { i: Math.min(i + 1, n), n }), i, n) });
+        }, { signal: l.signal, jetzt, quittungen, ausgaenge, angaben, fort: (i, n) => l.text(t('laeuft', { i: Math.min(i + 1, n), n }), i, n) });
       });
       await files.finish({ id, size: offset });
       dlg.querySelector('#siPw1').value = dlg.querySelector('#siPw2').value = '';
@@ -294,6 +297,7 @@
           // Only the authenticated end can commit receipts. No nested storage
           // lease: a library change waits for the entire restore operation.
           if(restored.proQuittungen)await store.restoreIn(restored.proQuittungen,ctx);
+          if(restored.angaben&&welt.WPPAngaben){try{await welt.WPPAngaben.ergaenzen(restored.angaben);}catch(_){/* Angaben ließen sich nicht ablegen – Dokumente bleiben zurückgeholt */}}
         } finally {
           // A cancelled/truncated backup may have staged output bytes already.
           // Remove only newly staged files that no durable receipt references.

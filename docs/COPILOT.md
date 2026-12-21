@@ -2,7 +2,23 @@
 
 Auftrag Klaus (21.12.2026, über HS-WPP, Bausitzung WPP-B4): Copilot ✦ wie in der Privaten Akte und der Familienakte,
 immer auf der Oberfläche, mit allen Funktionen dieser Copiloten. Was nur für die Akten gilt, entfällt; dafür kommen
-Workflow-PDF-eigene Aufträge dazu. **Claude ändert nie selbst**: jeder Änderungswunsch ist eine Karte mit „Übernehmen“/„Verwerfen“.
+Workflow-PDF-eigene Aufträge dazu. Claude ändert nie selbst etwas: es schlägt vor, die **App** führt aus – selbst, wenn das
+Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
+
+## Grundsätze (Bedienmuster bewährter Copiloten, kein Nachbau fremder Marken)
+
+1. **Eingabe unten**, darüber das Gespräch, oben EINE Steuerzeile (28 px).
+2. **Knappe Statuszeile** während der Arbeit: „Claude liest … 3 s“, „Claude ändert Mit Angaben von Mara …“; **Anhalten** jederzeit (■).
+3. **Änderungen erscheinen in der Arbeitsfläche**, nicht im Copilot: im Dokument hervorgehoben (grün = erledigt, orange gestrichelt =
+   Vorschau, blau = neues Feld), im Stapel am Spalt, im Scanner mit Vorher/Nachher.
+4. **Eine Zeile Ergebnis**: „Erledigt: 3 Felder → Datum · Rückgängig“ – keine Karten, kein zweites Fenster. Rückgängig nimmt die
+   ganze Kette eines Auftrags zurück (rückwärts).
+5. **Werkzeug-Freigaben**: in ⚙ › Werkzeuge je Werkzeug (Lesen; Ändern: angehakt = selbst ausführen, sonst Vorschau +
+   „Übernehmen · Verwerfen“) – dauerhaft; „immer“ an einer Vorschlagszeile (unter „einzeln ›“) erlaubt es nur für diese Sitzung.
+   Ab Werk selbst: Felder, Mit meinen Angaben ausfüllen, Textfeld, Feld anlegen, Name/Datum/Absender/Ordner, Bild verbessern.
+   Ab Werk fragend: neues PDF, Frist, Übersetzen, Trennstellen. Löschen gibt es nicht.
+6. **Nur Werkzeuge der Ansicht** (Dokument, Bibliothek, Stapel, Scanner, Einstellungen).
+7. **Hinaus nur durch die Maske**; Werte aus „Meine Angaben“ gehen nie hinaus.
 
 Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal
 auf Tipp übernehmen und danach im Kern entfernen · Q2 Vorlesen bauen, ab Werk nicht automatisch · Q3 Firmen-Schutz byte-gleich
@@ -87,7 +103,19 @@ Android-WebView (nur Chromium im Browser), Texterkennung im Copilot an echten Sc
 
 ## Stufe 2: WPP-Aufträge (Vorschläge mit Vorschau), Mikrofon, Vorlesen
 
-**Vorschau statt Tabellenkarten (HS-WPP 21.12.2026):** Ein Vorschlag erscheint **sofort als Vorschau dort, wo er wirkt** – im Dokument
+**Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026):** Einstellungen › Kasten „Meine Angaben“ (`native/native-angaben.js`,
+nach „Texterkennung“; B5 sortiert ein): Personen (ich, Partner/in, Kind, weitere) mit Vorname, Name, Geburtsdatum/-ort, Anschrift,
+Telefon, E-Mail, IBAN/BIC, Steuer-ID, Versicherungsnummer und frei ergänzbaren Angaben; Prüfziffer-Hinweis für IBAN und Steuer-ID wie
+Familienakte `stapel-werkzeug/kern/stammdaten.ts`. Abgelegt **verschlüsselt** mit dem Gerätegeheimnis des Copilots über die gepinnte
+Ablage `schluessel.mjs` (Zweck „angaben“), nie im Klartext; Demo mit eigenem erfundenem Satz (Namensraum der Demo); die gestreamte
+Sicherung legt die Angaben in ihr verschlüsseltes Kopfstück (Passwort der Sicherung), Zurückholen ergänzt nur. Werkzeuge (Dokument):
+`angaben_lesen` gibt nur die **Namen** der vorhandenen Angaben (VORNAME, GEBURTSDATUM (Datum), FREI_1 · Mitgliedsnummer …), nie Werte
+und nie den Namen der Person; `angaben_ausfuellen` ordnet Felder → Angabe (+ Feldart) zu und legt fehlende Felder neben Beschriftungen an;
+die **App setzt die Werte auf dem Gerät ein** (Datum als Datumsfeld TT.MM.JJJJ). Welche Person: ein Vorname im Auftrag („für Lio“, wird
+dabei maskiert – die Namen aus „Meine Angaben“ kennt die Maske immer), sonst der Chip 👤 in der Steuerzeile (bei mehreren Personen),
+ab Werk „ich“. Lücke: die Sicherung der PWA (Weg des Kerns) nimmt die Angaben nicht mit.
+
+**Vorschau statt Tabellenkarten (HS-WPP 21.12.2026), für nicht angehakte Werkzeuge:** Ein Vorschlag erscheint **sofort als Vorschau dort, wo er wirkt** – im Dokument
 orange gestrichelt über dem Feld (neues Feld blau, mit Feldart-Zeichen und Wert), in „Stapel prüfen“ am Spalt, im Scanner als echte
 Einstellung mit **Vorher/Nachher**-Bildchen. Im Copilot steht je Vorschlag nur EINE kurze Zeile („2 Felder → Datum“, „Textfeld auf S. 1:
 „…““, „Bild: Dokument Kontrast +20“) und darunter EINE Leiste **Übernehmen · Verwerfen · einzeln ›** (aufgeklappt je Zeile ✓/×).

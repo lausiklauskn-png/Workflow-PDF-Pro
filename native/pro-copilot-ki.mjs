@@ -18,7 +18,8 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 import { auftragFahren, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT } from './pro-copilot-werkzeuge.mjs';
+import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
+const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
 const W = () => window.__wfpdf;
 const DB = () => window.WFP && window.WFP.DB;
@@ -40,7 +41,7 @@ function einstLesen() {
   const e = lesen(EINST) || {}, a = anbieterVon(e.anbieter);
   const modell = a.modelle.some((m) => m.id === e.modell) && istModell(e.modell) ? e.modell : a.vorgabe;
   return { anbieter: a.id, modell, grenzen: grenzenLesen(e.grenzen || GRENZEN_VORGABE), euOk: e.euOk === true, knopfAus: e.knopfAus === true,
-    werkzeuge: e.werkzeuge && typeof e.werkzeuge === 'object' ? e.werkzeuge : {}, rueckfragen: e.rueckfragen === true };
+    werkzeuge: e.werkzeuge && typeof e.werkzeuge === 'object' ? e.werkzeuge : {}, selbst: e.selbst && typeof e.selbst === 'object' ? e.selbst : {}, rueckfragen: e.rueckfragen === true };
 }
 const einstSchreiben = (teil) => { const e = { ...einstLesen(), ...teil }; schreiben(EINST, { ...e, grenzen: grenzenLesen(e.grenzen) }); return einstLesen(); };
 const modusLesen = () => (lesen(MODUS) === 'offen' ? 'offen' : 'maske');
@@ -134,6 +135,7 @@ export function empfaengerNamen(text, stellen = []) {
 }
 const ohneMarke = (t) => String(t).replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, '');
 /** Was die Maske kennt: Namen aus dem Profil und die Empfänger aus den Briefköpfen (immer verdeckt); Absender, Ordner und Freigaben lesbar. */
+let ANGABEN_MASKE = [];
 function profilBauen(mitFrei = true) {
   const w = W(), docs = (w && w.S && w.S.docs) || [], ordner = (w && w.S && w.S.ordner) || [];
   const frei = mitFrei ? listeLesen(FREI()) : [];
@@ -142,7 +144,7 @@ function profilBauen(mitFrei = true) {
     .map((x) => String(x).split(/\n|,/)[0].replace(/^\s*(?:an|z\.\s?hd\.?|zu händen|empfänger:?)\s+/i, '').replace(/^\s*(?:herrn?|frau)\s+/i, '').trim()).filter((n) => !FIRMA_WORT.test(n));
   const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => String(x).split(/\n|,/)[0].trim()))].filter((s) => s.length >= 3);
   return {
-    personen: [...new Set([...listeLesen(PROFIL()), ...empf])].filter((n) => n.length >= 3 && !frei.some((f) => gleich(f, n))),
+    personen: [...new Set([...listeLesen(PROFIL()), ...empf, ...ANGABEN_MASKE])].filter((n) => n.length >= 3 && !frei.some((f) => gleich(f, n))),
     stellen,
     nieVerdecken: [...new Set([...ordner.map((o) => String(o.name || '').trim()).filter((t) => t.length >= 3), ...frei])],
   };
@@ -341,12 +343,23 @@ async function platzNeben(d, seite, text) {
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
+  // „Mit meinen Angaben ausfüllen“: die Person (nur auf dem Gerät) – Vorname im Auftrag, sonst der gewählte Chip, sonst „ich“.
+  let angaben = null, person = null;
+  const ANG = () => window.WPPAngaben || null;
+  const angabeWert = (schl) => (person && ANG() ? ANG().wert(person, schl) : '');
+  const angabeDatum = (schl) => Boolean(ANG() && ANG().ANGABEN.some((a) => a[1] === schl && a[6]));
   const kenn = new Map(), zurueckKenn = new Map();
   const kennung = (id) => { if (!kenn.has(id)) { const k = `D${kenn.size + 1}`; kenn.set(id, k); zurueckKenn.set(k, id); } return kenn.get(id); };
   const docs = () => (W() && W().S && W().S.docs) || [];
   const dokVon = (k) => docs().find((d) => d.id === zurueckKenn.get(k));
   const ordnerName = (id) => { const o = ((W() && W().S.ordner) || []).find((x) => x.id === id); return o ? o.name : 'ohne Ordner'; };
   const ausfuehrer = {
+    async angaben_lesen() {
+      if (!person) return { stuecke: [], gesperrt: [], leer: 'Es sind noch keine Angaben gespeichert (Einstellungen › Meine Angaben).' };
+      const l = ANG().platzhalter(person), rolle = { ich: 'die Person selbst', partner: 'Partner/in', kind: 'ein Kind', weitere: 'eine weitere Person' }[person.rolle] || '';
+      return { stuecke: [{ kennung: 'ANGABEN', art: 'angaben', titel: `Gespeicherte Angaben (${rolle})`,
+        text: `Werte bleiben auf dem Gerät. Vorhanden:\n${l.map((a) => `${a.schluessel} · ${a.titel}${a.datum ? ' (Datum)' : ''}`).join('\n')}` }], gesperrt: [] };
+    },
     async seite_lesen(e) {
       const d = W() && W().S && W().S.doc; if (!d) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Dokument offen.' };
       const nr = e.seite || sichtbareSeite(); const n = (d.pages && d.pages.length) || 0;
@@ -409,6 +422,13 @@ function gespraech() {
     else if (v.art === 'termin' || v.art === 'uebersetzung') { if (!dokVon(v.kennung)) return { ok: false, grund: 'Dieses Dokument kennt die App nicht.' }; }
     else if (v.art === 'feld_neu') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
       if (!(await platzNeben(d, v.seite, v.beiText))) return { ok: false, grund: 'Diese Beschriftung steht nicht im Text der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'angaben') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!person) return { ok: false, grund: 'Es sind noch keine Angaben gespeichert.' };
+      if (!v.zuordnung.length && !v.neu.length) return { ok: false, grund: 'Es ist nichts angegeben.' };
+      const da = new Set(ANG().platzhalter(person).map((a) => a.schluessel));
+      for (const z of [...v.zuordnung, ...v.neu]) if (!da.has(z.angabe)) return { ok: false, grund: `Die Angabe ${z.angabe} ist nicht gespeichert. Vorhanden:`, daten: [...da].join(', ') };
+      for (const z of v.zuordnung) { const f = (d.fields || [])[+String(z.feld).slice(1) - 1]; if (!/^F\d+$/.test(z.feld) || !f) return { ok: false, grund: `Das Feld ${z.feld} gibt es nicht.` }; if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift, QR-Code oder Kästchen) füllt die App nicht aus.` }; }
+      const n = (d.pages && d.pages.length) || 1;
+      for (const z of v.neu) { if (z.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; if (!(await platzNeben(d, z.seite, z.beiText))) return { ok: false, grund: `Die Beschriftung „${z.beiText}“ steht nicht im Text der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.` }; } }
     else if (v.art === 'bild') { if (!scanner()) return { ok: false, grund: 'Gerade ist kein Scanner-Bild offen.' }; if (!Object.keys(v.einst).length) return { ok: false, grund: 'Es ist nichts angegeben.' }; }
     else if (v.art === 'trennstelle') { const st = await offenerStapel(); if (!st || !st.trennen) return { ok: false, grund: '„Stapel prüfen“ ist nicht beim Trennen offen.' }; if (!(v.seite - 1 in st.spalten)) return { ok: false, grund: 'Diese Seite gibt es im Stapel nicht (ab Seite 2).' }; }
     else return { ok: false, grund: 'Unbekannter Vorschlag.' };
@@ -426,6 +446,12 @@ function gespraech() {
     else if (v.art === 'felder') { const dd = offenesDok(), typen = [...new Set(v.werte.map((w) => w.typ).filter(Boolean))];
       k.zeile = typen.length === 1 && v.werte.every((w) => w.typ) ? `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} → ${TYP_NAME[typen[0]] || typen[0]}` : `${v.werte.length} ${v.werte.length === 1 ? 'Feld' : 'Felder'} ausfüllen`;
       k.vorschau = { docId: dd.id, rechtecke: v.werte.map((w) => { const f = dd.fields[+w.feld.slice(1) - 1]; return { seite: f.page || 0, x: f.x, y: f.y, w: f.w, h: f.h, text: w.wert, typ: w.typ || f.type, typAlt: w.typ && w.typ !== f.type ? f.type : '' }; }) }; }
+    else if (v.art === 'angaben') { const dd = offenesDok(), nameP = ANG().personName(person);
+      for (const z of v.neu) z.rahmen = await platzNeben(dd, z.seite, z.beiText);
+      const typVon = (z, alt) => z.typ || (angabeDatum(z.angabe) ? 'datum' : alt);
+      k.zeile = `Mit Angaben von ${nameP}: ${v.zuordnung.length + v.neu.length} ${v.zuordnung.length + v.neu.length === 1 ? 'Feld' : 'Felder'}${v.neu.length ? ` (${v.neu.length} neu)` : ''}`;
+      k.vorschau = { docId: dd.id, rechtecke: [...v.zuordnung.map((z) => { const f = dd.fields[+z.feld.slice(1) - 1], t = typVon(z, f.type); return { seite: f.page || 0, x: f.x, y: f.y, w: f.w, h: f.h, text: angabeWert(z.angabe), typ: t, typAlt: t !== f.type ? f.type : '' }; }),
+        ...v.neu.map((z) => ({ seite: z.seite - 1, ...z.rahmen, text: angabeWert(z.angabe), typ: typVon(z, 'text'), neu: true }))] }; }
     else if (v.art === 'feld_neu') { const dd = offenesDok(); v.rahmen = await platzNeben(dd, v.seite, v.beiText);
       k.zeile = `Neues Feld (${TYP_NAME[v.typ] || v.typ}) neben „${v.beiText}“, S. ${v.seite}`; k.vorschau = { docId: dd.id, rechtecke: [{ seite: v.seite - 1, ...v.rahmen, text: v.wert, typ: v.typ, neu: true }] }; }
     else if (v.art === 'pdf') k.zeile = `Neues PDF „${v.titel}“ im Ordner ${(offenesDok() && ordnerName(offenesDok().folderId)) || 'ohne Ordner'}`;
@@ -467,6 +493,13 @@ function gespraech() {
         for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; if (w.typ) f.type = w.typ; f.geprueft = true; }
         await dokSpeichern(d);
         e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+      } else if (v.art === 'angaben') {
+        // Erst hier, auf dem Gerät, kommen die echten Werte ins Dokument. Datumsangaben werden Datumsfelder.
+        const d = offenesDok(), alt = (d.fields || []).map((f) => ({ id: f.id, value: f.value, type: f.type })), neuIds = [];
+        for (const z of v.zuordnung) { const f = d.fields[+z.feld.slice(1) - 1]; f.value = angabeWert(z.angabe); const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t; f.geprueft = true; }
+        for (const z of v.neu) { const r = z.rahmen || await platzNeben(d, z.seite, z.beiText); const f = { id: uid(), page: z.seite - 1, type: z.typ || (angabeDatum(z.angabe) ? 'datum' : 'text'), label: z.beiText.replace(/[:\s]+$/, ''), ...r, value: angabeWert(z.angabe), herkunft: 'copilot', geprueft: true, mehrzeilig: false }; d.fields = [...(d.fields || []), f]; neuIds.push(f.id); }
+        await dokSpeichern(d);
+        e.zurueck = async () => { const x = W().S.docs.find((y) => y.id === d.id) || d; x.fields = (x.fields || []).filter((y) => !neuIds.includes(y.id)); for (const a of alt) { const f = x.fields.find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
       } else if (v.art === 'feld_neu') {
         const d = offenesDok(), f = { id: uid(), page: v.seite - 1, type: v.typ, label: v.name || v.beiText.replace(/[:\s]+$/, ''), ...v.rahmen, value: v.wert, herkunft: 'copilot', geprueft: true, mehrzeilig: false };
         d.fields = [...(d.fields || []), f]; await dokSpeichern(d);
@@ -510,6 +543,10 @@ function gespraech() {
       const e = einstLesen(), a = anbieterVon(e.anbieter), s = await schluesselHolen(e.anbieter), modus = modusLesen();
       if (!s.wert) return { ende: 'fehler', antwort: '', meldung: s.fehler || 'Noch kein Schlüssel eingetragen.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       if (!a.eu && !e.euOk) return { ende: 'fehler', antwort: '', meldung: 'Bitte erst bestätigen, dass Anthropic kein EU-Anbieter ist.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
+      try { angaben = ANG() ? await ANG().lesen() : null; } catch { angaben = null; }
+      person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
+      // Die Namen aus „Meine Angaben“ kennt die Maske immer (wie die Personen der Akte).
+      ANGABEN_MASKE = angaben ? angaben.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '']).filter((x) => x && x.length >= 3) : [];
       const t = await tor(true); if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
       const tag = tagLesen();
@@ -596,8 +633,14 @@ const api = {
   schluessel, tag: () => tagLesen(), euro: (eur) => eurGenau(eur), euroGrenze: (eur) => eurText(eur),
   frei: { lesen: () => listeLesen(FREI()), setzen: (w, an) => listeSetzen(FREI(), w, an) },
   profil: { lesen: () => listeLesen(PROFIL()), setzen: (w, an) => listeSetzen(PROFIL(), w, an), maske: () => profilBauen(true) },
-  werkzeuge: { liste: () => { const w = einstLesen().werkzeuge; return WERKZEUG_LISTE.map((x) => ({ name: x.name, titel: x.titel, gruppe: x.gruppe, gruppeTitel: GRUPPEN_TITEL[x.gruppe], an: istAn(x.name, w) })); },
-    setzen(name, an) { if (WERKZEUG_LISTE.some((x) => x.name === name)) einstSchreiben({ werkzeuge: { ...einstLesen().werkzeuge, [name]: an === true } }); } },
+  werkzeuge: { liste: () => { const e = einstLesen(); return WERKZEUG_LISTE.map((x) => ({ name: x.name, titel: x.titel, gruppe: x.gruppe, gruppeTitel: GRUPPEN_TITEL[x.gruppe], an: x.gruppe === 'vorschlagen' ? selbstAn(x.name, e.selbst) : istAn(x.name, e.werkzeuge), sitzung: SITZUNG_SELBST.has(x.name) })); },
+    setzen(name, an) { const x = WERKZEUG_LISTE.find((y) => y.name === name); if (!x) return;
+      if (x.gruppe === 'vorschlagen') { if (an !== true) SITZUNG_SELBST.delete(name); einstSchreiben({ selbst: { ...einstLesen().selbst, [name]: an === true } }); }
+      else einstSchreiben({ werkzeuge: { ...einstLesen().werkzeuge, [name]: an === true } }); },
+    /** „Für diese Sitzung selbst ausführen“ (aus der Zeile eines Vorschlags), nicht gespeichert. */
+    sitzung(name) { if (WERKZEUG_LISTE.some((y) => y.name === name && y.gruppe === 'vorschlagen')) SITZUNG_SELBST.add(name); },
+    selbst: (art) => { const n = ART_WERKZEUG[art]; return Boolean(n) && selbstAn(n, einstLesen().selbst, SITZUNG_SELBST); },
+    werkzeugVon: (art) => ART_WERKZEUG[art] || '' },
   verbesserungen: { woerter: VERBESSERUNG_WOERTER, gemeint: (t) => VERBESSERUNG_WORT.test(t), liste: () => verbesserungen(),
     merken(text, ort) { const id = `VB${Date.now().toString(36).toUpperCase()}`; schreiben(VERB, [...verbesserungen(), { id, zeit: Date.now(), text: String(text), ort: String(ort || ''), fassung: fassung() }].slice(-200)); return id; },
     loeschen: (id) => schreiben(VERB, verbesserungen().filter((x) => x.id !== id)),

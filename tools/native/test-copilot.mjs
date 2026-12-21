@@ -360,29 +360,51 @@ const dokVonName = (page, name) => page.evaluate((n) => { const d = window.__wfp
 const vorschauZahl = (page) => page.evaluate(() => document.querySelectorAll('#seiten .cp-vorschau').length);
 async function einzeln(page) { if (!(await page.$('[data-c="einzeln"][aria-expanded="true"]'))) await page.click('[data-c="einzeln"]'); }
 
-teil('J', 'Vorschlag „Textfeld“: sofort als Vorschau im Dokument, EINE Zeile + Leiste; erst „Übernehmen“ schreibt; Verwerfen nimmt die Vorschau weg; Rückgängig', async (t) => {
+const selbst = (page, name, an) => page.evaluate(([n, a]) => window.WPPCopilot.ki.werkzeuge.setzen(n, a), [name, an]);
+
+teil('J', 'Werkzeugliste: angehakt (ab Werk „Textfeld“) → selbst ausgeführt, sichtbar im Dokument, EINE Zeile „Erledigt … · Rückgängig“; Haken weg → Vorschau, nichts gespeichert bis „Übernehmen“; Verwerfen nimmt sie weg', async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
-  await claudeStellen(page, vorschlagRunde([(body) => ['textfeld_vorschlagen', { text: `Zusammenfassung: ${platzhalterIn(body)} soll 84,20 Euro bis 15.01.2027 zahlen.` }], ['textfeld_vorschlagen', { text: 'Zweiter Vorschlag' }]]));
+  const runde = vorschlagRunde([(body) => ['textfeld_vorschlagen', { text: `Zusammenfassung: ${platzhalterIn(body)} soll 84,20 Euro bis 15.01.2027 zahlen.` }], ['textfeld_vorschlagen', { text: 'Zweiter Vorschlag' }]]);
+  await claudeStellen(page, (body, n) => runde(body, ((n - 1) % 3) + 1)); // je Auftrag dieselbe Runde
   await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page); await umfang(page, 'dokument');
+  // Werkzeugliste in ⚙: Lesen und Ändern je Werkzeug, „Textfeld“ ab Werk angehakt, „Neues PDF“ und „Frist“ nicht
+  await page.click('[data-c="t-einst"]'); await page.click('[data-werkzeuge] summary');
+  const haken = await page.$$eval('[data-werkzeuge] input[data-cwahl="werkzeug"]', (l) => Object.fromEntries(l.map((i) => [i.value, i.checked])));
+  assert.equal(haken.seite_lesen, true); assert.equal(haken.textfeld_vorschlagen, true); assert.equal(haken.felder_vorschlagen, true); assert.equal(haken.einordnen_vorschlagen, true); assert.equal(haken.bild_verbessern_vorschlagen, true);
+  assert.equal(haken.pdf_entwerfen, false, 'neues PDF fragt ab Werk'); assert.equal(haken.termin_vorschlagen, false); assert.equal(haken.trennstelle_vorschlagen, false);
+  assert.match(await page.textContent('[data-werkzeuge]'), /Ändern – angehakt: selbst ausführen/);
+  await page.click('[data-c="tafel-zu"]');
   await fragen(page, 'Fasse den Brief zusammen und setz es als Textfeld');
-  await page.waitForSelector('[data-vleiste]');
-  assert.equal(await page.locator(KARTE).count(), 2, 'eine Zeile je Vorschlag');
+  await page.waitForSelector('[data-karte="V2"][data-stand="erledigt"]');
+  const f = (await dokVonName(page, 'Jahresabrechnung-2026')).fields;
+  assert.equal(f.length, 2, 'selbst ausgeführt, ohne Tipp'); assert.match(f[0].value, /Testfeld/); assert.ok(!/⟦/.test(f[0].value), 'echte Angaben im Dokument');
+  assert.match(await page.textContent('[data-karte="V1"]'), /^\s*Erledigt: Textfeld auf S\. 1: „Zusammenfassung: Mara Testfeld/, 'eine Zeile „Erledigt: …“');
+  assert.equal(await page.locator('[data-vleiste] [data-c="alle"]').count(), 0, 'kein „Übernehmen“');
+  assert.equal(await page.locator('[data-vleiste] [data-c="alle-zurueck"]').count(), 1, 'Rückgängig');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#seiten .cp-vorschau.erledigt').length >= 1), 'Änderung in der Ansicht hervorgehoben');
+  if (FOTOS) { await mkdir(FOTOS, { recursive: true }); await page.screenshot({ path: join(FOTOS, 'copilot-erledigt-1280x800.png') });
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await page.screenshot({ path: join(FOTOS, 'copilot-erledigt-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); }
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]');
+  assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 0, 'Rückgängig stellt die ganze Kette her');
+
+  // Haken weg (in ⚙ abgewählt) → Vorschau und fragen
+  await page.click('[data-c="t-einst"]'); if (!(await page.$('[data-werkzeuge][open]'))) await page.click('[data-werkzeuge] summary');
+  await page.uncheck('[data-werkzeuge] input[value="textfeld_vorschlagen"]'); await page.click('[data-c="tafel-zu"]'); await page.click('[data-c="neu"]');
+  await fragen(page, 'Fasse den Brief zusammen und setz es als Textfeld');
+  await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  assert.match(await page.textContent('[data-karte="V1"]'), /^\s*Textfeld auf S\. 1: „Zusammenfassung: Mara Testfeld/, 'kurze Zeile');
   assert.equal(await page.locator('[data-vorschlaege] dl, [data-vorschlaege] table').count(), 0, 'keine Tabellenkarten');
-  assert.match(await page.textContent('[data-karte="V1"]'), /^Textfeld auf S\. 1: „Zusammenfassung: Mara Testfeld/, 'kurze Zeile mit echten Angaben');
   assert.equal(await vorschauZahl(page), 2, 'beide sofort als Vorschau im Dokument');
-  assert.match(await page.textContent('#seiten .cp-vorschau[data-vorschau="V1"]'), /Testfeld/);
   assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 0, 'Vorschau speichert nichts');
-  if (FOTOS) { await mkdir(FOTOS, { recursive: true }); await page.screenshot({ path: join(FOTOS, 'copilot-vorschau-1280x800.png') });
+  if (FOTOS) { await page.screenshot({ path: join(FOTOS, 'copilot-vorschau-1280x800.png') });
     await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await page.screenshot({ path: join(FOTOS, 'copilot-vorschau-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); }
   await einzeln(page);
   await page.click('[data-karte="V2"] [data-c="nein"]');
   assert.equal(await page.getAttribute('[data-karte="V2"]', 'data-stand'), 'verworfen');
   assert.equal(await vorschauZahl(page), 1, 'Verwerfen nimmt die Vorschau weg');
   await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
-  const f = (await dokVonName(page, 'Jahresabrechnung-2026')).fields;
-  assert.equal(f.length, 1); assert.equal(f[0].type, 'text'); assert.match(f[0].value, /Testfeld/); assert.ok(!/⟦/.test(f[0].value));
-  assert.equal(await vorschauZahl(page), 0, 'nach Übernehmen keine Vorschau mehr, sondern das echte Feld');
-  assert.ok(await page.evaluate(() => [...document.querySelectorAll('#seiten .feld')].length >= 1), 'Feld ist im Dokument zu sehen');
+  assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 1);
+  assert.equal(await vorschauZahl(page), 0, 'nach Übernehmen keine Vorschau mehr');
   await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]');
   assert.equal((await dokVonName(page, 'Jahresabrechnung-2026')).fields.length, 0, 'Rückgängig');
   assert.deepEqual(fehler, []);
@@ -398,6 +420,7 @@ teil('K', '„Alle Datumsfelder“: Feldart + Wert als Vorschau, nichts gespeich
     d.fields = [{ id: 'f1', page: 0, type: 'text', label: 'Geburtsdatum', x: 30, y: 7, w: 30, h: 2.5, value: '' }, { id: 'f2', page: 0, type: 'unterschrift', label: 'Unterschrift', x: 30, y: 12, w: 30, h: 4, value: '' }, { id: 'f3', page: 0, type: 'text', label: 'Datum', x: 30, y: 9.5, w: 20, h: 2.5, value: '' }];
     await window.WFP.DB.put('docs', d); await window.__wfpdf.oeffneDok(id); }, id);
   await oeffnen(page); await schluesselEintragen(page);
+  await selbst(page, 'felder_vorschlagen', false); await selbst(page, 'feld_anlegen_vorschlagen', false); // nicht angehakt → Vorschau und fragen
   await fragen(page, 'Mach alle Textfelder, die ein Datum meinen, zu Datum-Feldern und trag das Datum ein');
   await page.waitForSelector('[data-vleiste]');
   const r2 = JSON.stringify(anfragen[1].body.messages), r3 = JSON.stringify(anfragen[2].body.messages);
@@ -499,6 +522,7 @@ teil('R', 'Scanner/Kamera: nur Bild-Werkzeuge; Bild auf dem Gerät gemessen (kei
   await page.evaluate(() => { const st = WFP.Scanner.zustand(); st.ansicht = 'ergebnis'; WFP.Scanner.zeichne(); }); await page.waitForTimeout(500);
   const anfang = await page.evaluate(() => { const s = WFP.Scanner.zustand().seiten[0]; return { filter: s.filter, kontrast: s.kontrast || 0 }; });
   await oeffnen(page); assert.match(await page.textContent('#cp-ort'), /Scanner/); await schluesselEintragen(page);
+  await selbst(page, 'bild_verbessern_vorschlagen', false);
   await fragen(page, 'Verbessere das Bild für die Texterkennung');
   assert.deepEqual(anfragen[0].body.tools.map(w => w.name).sort(), ['bild_pruefen', 'bild_verbessern_vorschlagen'], 'nur Werkzeuge der Scanner-Ansicht');
   assert.ok(!anfragen.some(a => a.roh.includes('"type":"image"')), 'das Bild geht nicht hinaus');
@@ -518,6 +542,110 @@ teil('R', 'Scanner/Kamera: nur Bild-Werkzeuge; Bild auf dem Gerät gemessen (kei
   assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten[0].filter), 'dokument', 'Übernehmen behält');
   await page.click('[data-vleiste] [data-c="alle-zurueck"]');
   assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten[0].filter), anfang.filter, 'Rückgängig');
+  // angehakt (ab Werk): selbst ausgeführt, Vorher/Nachher bleibt zu sehen, Rückgängig stellt her
+  await selbst(page, 'bild_verbessern_vorschlagen', true);
+  await fragen(page, 'Und jetzt selbst');
+  await page.waitForSelector('[data-karte="V3"][data-stand="erledigt"]');
+  assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten[0].filter), 'dokument', 'selbst ausgeführt');
+  assert.match(await page.textContent('[data-karte="V3"]'), /Erledigt: Bild: Dokument Kontrast \+20/);
+  assert.equal(await page.locator('[data-vorher-nachher] img').count(), 2, 'Vorher/Nachher auch beim Selbst-Ausführen');
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V3"][data-stand="zurueck"]');
+  assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten[0].filter), anfang.filter, 'Rückgängig nach dem Selbst-Ausführen');
+  assert.deepEqual(fehler, []);
+});
+
+teil('S', 'Meine Angaben: verschlüsselt eingetragen; „Mit meinen Angaben ausfüllen“ schickt nur Namen der Angaben, die App setzt die Werte ein (Datum als Datumsfeld, neues Feld an der Beschriftung); „für Lio“; Vorschau wenn nicht angehakt; Demo getrennt; Sicherung verschlüsselt', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  // 1) Einstellungen › Meine Angaben
+  await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
+  await page.waitForSelector('#wppAngaben [data-ang="neu"]');
+  assert.ok(await page.evaluate(() => { const a = document.getElementById('wppAngaben'), b = document.getElementById('wppTexterkennung'); return !b || Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'Kasten nach „Texterkennung“');
+  const eintragen = async (werte) => {
+    await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form');
+    for (const [k, v] of Object.entries(werte)) { if (k === 'rolle') await page.selectOption(`#wppAngaben form [name="rolle"]`, v); else await page.fill(`#wppAngaben form [name="${k}"]`, v); }
+  };
+  await eintragen({ vorname: 'Mara', name: 'Testfeld', geburtsdatum: '1980-02-01', geburtsort: 'Musterstadt', strasse: 'Musterweg 7', plz: '12345', ort: 'Musterstadt', iban: 'DE02 1203 0000 0000 2020 99', frei_name_0: 'Mitgliedsnummer', frei_wert_0: 'M-4711' });
+  assert.match(await page.textContent('#wppAngaben [data-ang-hinweis]'), /IBAN: Prüfziffer passt nicht/, 'Hinweis bei falscher IBAN');
+  await page.fill('#wppAngaben form [name="iban"]', 'DE02 1203 0000 0000 2020 51');
+  assert.equal((await page.textContent('#wppAngaben [data-ang-hinweis]')).trim(), '');
+  await page.click('#wppAngaben [data-ang="speichern"]'); await page.waitForSelector('#wppAngaben [data-ang-meld]');
+  await eintragen({ rolle: 'kind', vorname: 'Lio', name: 'Testfeld', geburtsdatum: '2015-06-15' });
+  await page.click('#wppAngaben [data-ang="speichern"]'); await page.waitForFunction(() => document.querySelectorAll('#wppAngaben [data-ang-person]').length === 2);
+  const roh = await page.evaluate(() => localStorage.getItem('wpp_angaben_v1'));
+  assert.ok(roh && /familyprojekt-claude-ablage/.test(roh), 'verschlüsselt abgelegt (Paket des KI-Kerns)');
+  for (const w of ['Mara', 'Testfeld', '1980', 'DE02', 'Musterweg', 'M-4711']) assert.ok(!roh.includes(w), `kein Klartext „${w}“`);
+  assert.ok(!(await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage))))).includes('Testfeld'), 'nirgends im Speicher im Klartext');
+  if (FOTOS) { await page.click('#wppAngaben [data-ang="auf"]'); await page.evaluate(() => document.getElementById('wppAngaben').scrollIntoView()); await page.screenshot({ path: join(FOTOS, 'angaben-1280x800.png') });
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await page.evaluate(() => document.getElementById('wppAngaben').scrollIntoView()); await page.screenshot({ path: join(FOTOS, 'angaben-360x740.png') }); await page.setViewportSize({ width: 1280, height: 800 }); await page.click('#wppAngaben [data-ang="abbrechen"]'); }
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+
+  // 2) Formular öffnen, Copilot füllt mit Platzhalter-Zuordnung
+  const anfragen = await claudeStellen(page, (body, n) => { const z = JSON.stringify(body.messages.slice(-1));
+    if (!/tool_result/.test(z)) return werkzeugAntwort('angaben_lesen', {});
+    if (/FREI_1 ist nicht gespeichert/.test(z)) return werkzeugAntwort('angaben_ausfuellen', { zuordnung: [{ feld: 'F1', angabe: 'VORNAME' }, { feld: 'F2', angabe: 'GEBURTSDATUM', typ: 'datum' }] });
+    if (/GEBURTSDATUM/.test(z)) return werkzeugAntwort('angaben_ausfuellen', { zuordnung: [{ feld: 'F1', angabe: 'VORNAME' }, { feld: 'F2', angabe: 'GEBURTSDATUM', typ: 'datum' }, { feld: 'F3', angabe: 'VORNAME' }, { feld: 'F4', angabe: 'FREI_1' }], neu: [{ seite: 1, bei_text: 'Geburtsort:', angabe: 'GEBURTSORT' }] });
+    if (/F3 \(Unterschrift/.test(z)) return werkzeugAntwort('angaben_ausfuellen', { zuordnung: [{ feld: 'F1', angabe: 'VORNAME' }, { feld: 'F2', angabe: 'GEBURTSDATUM', typ: 'datum' }, { feld: 'F4', angabe: 'FREI_1' }], neu: [{ seite: 1, bei_text: 'Geburtsort:', angabe: 'GEBURTSORT' }] });
+    return textAntwort('Ausgefüllt.'); });
+  const id = await briefOeffnen(page, ['Antrag (erfunden)', 'Vorname:', 'Geburtsdatum:', 'Geburtsort:', 'Mitgliedsnummer:', 'Unterschrift:'], 'Antrag');
+  const felderSetzen = () => page.evaluate(async (id) => { const S = window.__wfpdf.S; const d = S.docs.find(x => x.id === id);
+    d.fields = [{ id: 'f1', page: 0, type: 'text', label: 'Vorname', x: 30, y: 9.5, w: 30, h: 2.5, value: '' }, { id: 'f2', page: 0, type: 'text', label: 'Geburtsdatum', x: 30, y: 12, w: 30, h: 2.5, value: '' }, { id: 'f3', page: 0, type: 'unterschrift', label: 'Unterschrift', x: 30, y: 19, w: 30, h: 4, value: '' }, { id: 'f4', page: 0, type: 'text', label: 'Mitgliedsnummer', x: 30, y: 16.5, w: 30, h: 2.5, value: '' }];
+    await window.WFP.DB.put('docs', d); await window.__wfpdf.oeffneDok(id); }, id);
+  await felderSetzen();
+  await oeffnen(page); await schluesselEintragen(page);
+  assert.equal(await page.locator('[data-c="person-um"]').count(), 1, 'Personen-Chip bei mehreren Personen');
+  assert.match(await page.getAttribute('[data-c="person-um"]', 'aria-label'), /Angaben von: Mara Testfeld/, 'ab Werk „ich“');
+  await fragen(page, 'Fülle mit meinen Angaben aus');
+  await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const alles = anfragen.map(a => a.roh).join('\n');
+  for (const w of ['Mara', 'Testfeld', '01.02.1980', '1980-02-01', 'Musterstadt', 'Musterweg', 'DE02', '2020 51', 'M-4711']) assert.ok(!alles.includes(w), `kein echter Wert „${w}“ in der Anfrage`);
+  assert.match(alles, /VORNAME · Vorname/); assert.match(alles, /GEBURTSDATUM · Geburtsdatum \(Datum\)/); assert.match(alles, /FREI_1 · Mitgliedsnummer/);
+  assert.match(JSON.stringify(anfragen[2].body.messages), /F3 \(Unterschrift/, 'Unterschrift abgewiesen');
+  assert.match(await page.textContent('[data-karte="V1"]'), /Erledigt: Mit Angaben von Mara Testfeld: 4 Felder \(1 neu\)/);
+  const f = (await dokVonName(page, 'Antrag')).fields;
+  assert.deepEqual(f.slice(0, 4).map(x => [x.type, x.value]), [['text', 'Mara'], ['datum', '01.02.1980'], ['unterschrift', ''], ['text', 'M-4711']], 'echte Werte, Datum als Datumsfeld');
+  assert.equal(f.length, 5); assert.equal(f[4].value, 'Musterstadt'); assert.ok(f[4].x > 10, 'neues Feld neben „Geburtsort:“');
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]');
+  assert.deepEqual((await dokVonName(page, 'Antrag')).fields.map(x => [x.type, x.value]), [['text', ''], ['text', ''], ['unterschrift', ''], ['text', '']], 'Rückgängig');
+
+  // 3) „für Lio“ (Vorname im Auftrag, nur auf dem Gerät aufgelöst) und nicht angehakt → Vorschau
+  await page.evaluate(() => window.WPPCopilot.ki.werkzeuge.setzen('angaben_ausfuellen', false)); await page.click('[data-c="neu"]');
+  const vorher = anfragen.length;
+  await fragen(page, 'Fülle das für Lio aus');
+  await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  assert.ok(!anfragen.slice(vorher).map(a => a.roh).join('\n').includes('Lio'), 'der Name geht verdeckt hinaus');
+  assert.match(await page.textContent('[data-karte="V1"]'), /Mit Angaben von Lio Testfeld/);
+  assert.match(await page.$$eval('#seiten .cp-vorschau[data-vorschau="V1"]', (l) => l.map((x) => x.textContent).join(' | ')), /📝 Lio \| 📅 15\.06\.2015/, 'Vorschau zeigt die Werte');
+  assert.equal((await dokVonName(page, 'Antrag')).fields.filter(x => x.value).length, 0, 'nichts gespeichert bis „Übernehmen“');
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  assert.equal((await dokVonName(page, 'Antrag')).fields[0].value, 'Lio');
+
+  // 4) Sicherung: Angaben im verschlüsselten Kopfstück, Zurückholen ergänzt
+  const sich = await page.evaluate(async () => {
+    const teile = []; const db = { all: async () => [], getFile: async () => null, get: async () => null };
+    await window.WFPSicherung2.verschliessen('Probe-Passwort-123', db, async (b) => { teile.push(b.slice()); }, { angaben: await window.WPPAngaben.fuerSicherung() });
+    const ganz = new Uint8Array(teile.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of teile) { ganz.set(b, o); o += b.length; }
+    const klartext = new TextDecoder('latin1').decode(ganz);
+    const r = await window.WFPSicherung2.oeffnen('Probe-Passwort-123', async (a, e) => ganz.slice(a, e), ganz.length, async () => {});
+    localStorage.removeItem('wpp_angaben_v1');
+    const leer = (await window.WPPAngaben.lesen()).personen.length;
+    const dazu = await window.WPPAngaben.ergaenzen(r.angaben), zweimal = await window.WPPAngaben.ergaenzen(r.angaben);
+    return { imKlartext: /Testfeld|Musterweg|DE02/.test(klartext), namen: r.angaben.personen.map(p => p.vorname), dazu, zweimal, leer };
+  });
+  assert.equal(sich.imKlartext, false, 'Sicherung enthält die Angaben nur verschlüsselt');
+  assert.deepEqual(sich.namen, ['Mara', 'Lio']); assert.equal(sich.leer, 0); assert.equal(sich.dazu, 2, 'Zurückholen bringt die Angaben zurück'); assert.equal(sich.zweimal, 0, 'Zurückholen ergänzt nur');
+  assert.match(await readFile(join(WWW, 'native/native-sicherung.js'), 'utf8'), /angaben=welt\.WPPAngaben\?await welt\.WPPAngaben\.fuerSicherung\(\):null;[\s\S]*?ausgaenge, angaben, fort:/, 'die Sicherung der App gibt die Angaben mit');
+
+  // 5) Demo: eigener erfundener Satz, die echten Angaben bleiben unberührt
+  const echt = await page.evaluate(() => localStorage.getItem('wpp_angaben_v1'));
+  await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '1')); await page.reload();
+  await page.waitForFunction(() => window.WFPDemo && window.WFPDemo.aktiv && window.WPPAngaben, null, { timeout: 60000 });
+  const demo = await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen.map(p => [p.rolle, p.vorname, p.geburtsdatum]));
+  assert.deepEqual(demo, [['ich', 'Mara', '1980-02-01'], ['kind', 'Lio', '2015-06-15']], 'Demo: erfundener Satz');
+  await page.evaluate(async () => { const d = await window.WPPAngaben.lesen(); d.personen[0].vorname = 'Demo-Geändert'; await window.WPPAngaben.schreiben(d); });
+  assert.equal(await page.evaluate(() => localStorage.getItem('wpp_angaben_v1')), echt, 'echte Angaben in der Demo unberührt');
+  await page.evaluate(() => localStorage.removeItem('wpp_demo_v1')); await page.reload();
+  await page.waitForFunction(() => window.WPPAngaben && !(window.WFPDemo && window.WFPDemo.aktiv), null, { timeout: 60000 });
+  assert.ok(!(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen.map(p => p.vorname))).includes('Demo-Geändert'), 'Demo-Änderung bleibt in der Demo');
   assert.deepEqual(fehler, []);
 });
 

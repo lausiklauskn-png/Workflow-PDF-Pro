@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQR', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRS', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -51,21 +51,39 @@ const FAELLE = [
   { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
   // Vorschau statt Tabellenkarten, Werkzeuge je Ansicht, Scanner (HS-WPP 21.12.2026)
   { name: 'Vorschau erscheint nicht im Dokument', teil: 'J', datei: UI, alt: "const el = seiten[r.seite]; if (!el) continue;", neu: 'continue;' },
-  { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "const k = G.karte(nr); if (!k || k.stand !== 'offen' || !k.vorschau) continue;", neu: "const k = G.karte(nr); if (!k || !k.vorschau) continue;" },
+  { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "if (!k || (k.stand !== 'offen' && !hell) || !k.vorschau) continue;", neu: "if (!k || !k.vorschau) continue;" },
+  // Werkzeugliste mit Direktausführung (Klaus 21.12.2026)
+  { name: 'angehakt wird nicht selbst ausgeführt', teil: 'JR', datei: UI, alt: "if (k && k.stand === 'offen' && K.werkzeuge.selbst(k.art)) auto.push(nr);", neu: '' },
+  { name: 'Haken weg wirkt nicht (immer selbst)', teil: 'JK', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "(wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name))", neu: 'true' },
+  { name: 'Rückgängig nimmt nur den letzten Schritt zurück', teil: 'J', datei: UI, alt: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten))", neu: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice(-1) : m.karten))" },
+  { name: 'Selbst-Ausführung ohne Hervorhebung in der Ansicht', teil: 'J', datei: UI, alt: "k.auto = true; k.hell = Date.now() + 4000; if (x.neuId)", neu: "k.auto = true; if (x.neuId)" },
+  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'angaben_ausfuellen'," },
   { name: 'Feldart wird nicht übernommen', teil: 'K', datei: KI, alt: 'f.value = w.wert; if (w.typ) f.type = w.typ;', neu: 'f.value = w.wert;' },
   { name: 'Werkzeuge nicht je Ansicht (alle überall)', teil: 'KMR', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name));', neu: 'return aktiveWerkzeuge(wahl);' },
   { name: 'Scanner: Verwerfen stellt das Bild nicht zurück', teil: 'R', datei: KI, alt: 'const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null;', neu: 'e.scanVorher = null;' },
   { name: 'Scanner: keine Vorschau (Nachher = Vorher)', teil: 'R', datei: KI, alt: 'scanSetzen(z, e.v.einst); await naechsterRahmen(); e.karte.bildNachher', neu: 'await naechsterRahmen(); e.karte.bildNachher' },
   { name: 'Scanner: Bild wird nicht auf dem Gerät gemessen', teil: 'R', datei: KI, alt: "const m = bildMessen(); if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };", neu: "const m = null; if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };" },
+  // Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026)
+  { name: 'Angaben: Werte gehen an Claude', teil: 'S', datei: KI, alt: "${l.map((a) => `${a.schluessel} · ${a.titel}", neu: "${l.map((a) => `${a.schluessel} · ${a.titel} = ${angabeWert(a.schluessel)}" },
+  { name: 'Angaben im Klartext abgelegt', teil: 'S', datei: ANG, alt: "paket = await A.zu(hex, 'geraet', ZWECK, JSON.stringify(s));", neu: 'paket = s;' },
+  { name: 'Sicherung ohne Angaben (Kopfstück)', teil: 'S', datei: SICH, alt: "...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ", neu: '' },
+  { name: 'Sicherung der App gibt die Angaben nicht mit', teil: 'S', datei: SICH, alt: '{ signal: l.signal, jetzt, quittungen, ausgaenge, angaben, fort:', neu: '{ signal: l.signal, jetzt, quittungen, ausgaenge, fort:' },
+  { name: 'Zurückholen überschreibt/verdoppelt Angaben', teil: 'S', datei: ANG, alt: 'var dazu = neu.filter(function (p) { return !da[p.id]; });', neu: 'var dazu = neu;' },
+  { name: 'Demo teilt die echten Angaben', teil: 'S', datei: ANG, alt: "var schl = function () { return demo() ?", neu: "var schl = function () { return false ?" },
+  { name: 'Datumsangabe wird kein Datumsfeld', teil: 'S', datei: KI, alt: "const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t;", neu: '' },
+  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
+  { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
+  { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
 ];
+
 async function kopie(fall) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-copilot-gp-'));
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   const ordner = (await readdir(join(WWW, 'native'))).find(e => /^copilot-[0-9a-f]{12}$/.test(e));
-  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js', 'native-angaben.js', 'native-sicherung.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   await cp(join(WWW, 'native', ordner), join(ziel, 'native', ordner), { recursive: true });
-  for (const rel of ['index.html', UI, CSS, BIB]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
+  for (const rel of ['index.html', UI, CSS, BIB, ANG, SICH]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
   if (fall.datei) {
     const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
     const vorher = await readFile(join(ziel, rel), 'utf8'), s = vorher.replace(fall.alt, fall.neu);
