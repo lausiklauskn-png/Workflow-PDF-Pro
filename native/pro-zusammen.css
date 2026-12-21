@@ -48,7 +48,8 @@ body[data-zf-zieht] { user-select: none; -webkit-user-select: none; }
 #wppZusammen[data-klasse="schmal"] .zf-bild { width: 24px; height: 32px; }
 .wpp-zf-gross { max-width: 100%; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 .wpp-zf-suche { height: 2rem; border: 1px solid #dfe2e8; border-radius: 1rem; padding: 0 .75rem; font: inherit; }
-.wpp-zf-wahl { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
+.wpp-zf-wahl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 50vh; overflow: auto; }
+.wpp-zf-wahl li > button, .wpp-zf-wahl li > small { flex: none; }
 .wpp-zf-wahl li { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; background: #f4f6f9; }
 @media print { #wppZusammen, .wpp-zf-seite { display: none !important; } }
 /* Nichts läuft seitlich aus dem Container (ein Fokus darf ihn nicht verschieben) */
@@ -68,7 +69,7 @@ body[data-zf-zieht] { user-select: none; -webkit-user-select: none; }
 #wppZusammen .zf-hilfe[hidden] { display: none; }
 #wppZusammen .zf-zu::after, #wppZusammen .zf-klapp::after, #wppZusammen .zf-klein::after, #wppZusammen .zf-griff::after { content: none; }
 #wppZusammen .zf-pdf-zeile { display: flex; }
-#wppZusammen .zf-liste li { min-height: 0; height: 2.25rem; padding: 0 2px 0 4px; gap: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#wppZusammen .zf-liste li { min-height: 0; height: 2.25rem; padding: 0 2px 0 4px; gap: 6px; cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 #wppZusammen .zf-liste li:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
 #wppZusammen .zf-bild { width: 1.25rem; height: 1.75rem; flex: none; }
 #wppZusammen .zf-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.1; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }

@@ -65,7 +65,14 @@ const FAELLE = [
   ['Fassung vor der Textschicht nicht aufgehoben', 'P', { __vorOcrNicht: true }],
   ['Änderung nach der Texterkennung nicht erkannt', 'P', { __vorOcrImmer: true }],
   ['keine Unicode-Schrift beim Weitergeben', 'R', { ohneSchrift: true }],
-  ['arabische Punkte neben dem Buchstaben (ccmp)', 'R', { mitCcmp: true }]
+  ['arabische Punkte neben dem Buchstaben (ccmp)', 'R', { mitCcmp: true }],
+  ['Abnahme: Rückgängig prüft Dokument und Stand nicht', 'S', { rueckOhneStand: true }],
+  ['Abnahme: Hinweis „Rückgängig“ überlebt das Zurück', 'S', { hinweisBleibt: true }],
+  ['Abnahme: Seitenraster überlebt den Dokumentwechsel', 'S', { rasterBleibt: true }],
+  ['Abnahme: seitenAnwenden ohne passende Kennung', 'S', { ohneKennung: true }],
+  ['Abnahme: Browser rollt beim Ziehen mit dem Finger', 'T', { __ziehenOhneHalt: true }],
+  ['Abnahme: schmaler Kopf erst ab 600 px (Skript)', 'U', { kopfNur600: true }],
+  ['Abnahme: kein Rückgängig nach „Fertig“', 'W', { ohneRueckFertig: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
@@ -103,6 +110,23 @@ if (!nur || 'Demo trennt den Container nicht'.includes(nur)) {
   const r = lauf({ NUR_TEIL: 'Q', WWW: www });
   await rm(tmp, { recursive: true, force: true });
   if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Demo trennt den Container nicht'); } else { gefangen++; console.log('gefangen: Demo trennt den Container nicht → ' + r.rot.join(' | ')); }
+}
+// Fälle im Stil: Zeile im gebauten Bündel ändern (Abnahme 21.12.2026)
+for (const [name, teil, datei, von, nach] of [
+  ['Abnahme: Seitenraster rollt nicht (touch-action none)', 'T', 'native-dokument.css', /(\.wpp-raster \.wpp-seite-karte \{[^}]*)touch-action: pan-y/, '$1touch-action: none'],
+  ['Abnahme: Zusammenführen-Liste rollt nicht (touch-action none)', 'T', 'pro-zusammen.css', /(\.zf-liste li \{[^}]*)touch-action: pan-y/, '$1touch-action: none'],
+  ['Abnahme: schmaler Kopf erst ab 600 px (Stil)', 'U', 'native-dokument.css', /@media \(max-width: 900px\)/g, '@media (max-width: 600px)'],
+  ['Abnahme: langer Name schiebt „＋ ganz“ hinaus', 'V', 'pro-zusammen.css', 'grid-template-columns: minmax(0, 1fr); ', '']
+]) {
+  if (nur && !name.includes(nur)) continue;
+  const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');
+  await cp(join(root, 'www'), www, { recursive: true });
+  const d = join(www, 'native', datei), alt = await readFile(d, 'utf8'), neu = alt.replace(von, nach);
+  if (neu === alt) throw new Error('Gegenprobe: toter Anker – ' + name);
+  await writeFile(d, neu);
+  const r = lauf({ NUR_TEIL: teil, WWW: www });
+  await rm(tmp, { recursive: true, force: true });
+  if (r.ok) { durch++; console.log('DURCHGERUTSCHT: ' + name); } else { gefangen++; console.log('gefangen: ' + name + ' → ' + r.rot.join(' | ')); }
 }
 // Sicherung ohne die Fassung vor der Textschicht (test-sicherung-vorocr.mjs)
 if (!nur || 'Sicherung ohne Fassung vor der Textschicht'.includes(nur)) {
