@@ -104,5 +104,13 @@ if (!nur || 'Demo trennt den Container nicht'.includes(nur)) {
   await rm(tmp, { recursive: true, force: true });
   if (r.ok) { durch++; console.log('DURCHGERUTSCHT: Demo trennt den Container nicht'); } else { gefangen++; console.log('gefangen: Demo trennt den Container nicht → ' + r.rot.join(' | ')); }
 }
+// Sicherung ohne die Fassung vor der Textschicht (test-sicherung-vorocr.mjs)
+if (!nur || 'Sicherung ohne Fassung vor der Textschicht'.includes(nur)) {
+  const probeS = join(root, 'tools/native/test-sicherung-vorocr.mjs');
+  const k = spawnSync(process.execPath, ['--test', probeS], { env: process.env, encoding: 'utf8', timeout: 900000 });
+  if (k.status !== 0) { console.log('KONTROLLE ROT: test-sicherung-vorocr'); process.exit(1); }
+  const r = spawnSync(process.execPath, ['--test', probeS], { env: { ...process.env, SICHERUNG_ALT: '1' }, encoding: 'utf8', timeout: 900000 });
+  if (r.status === 0) { durch++; console.log('DURCHGERUTSCHT: Sicherung ohne Fassung vor der Textschicht'); } else { gefangen++; console.log('gefangen: Sicherung ohne Fassung vor der Textschicht'); }
+}
 console.log(gefangen + ' gefangen · ' + durch + ' durchgerutscht');
 process.exit(durch ? 1 : 0);
