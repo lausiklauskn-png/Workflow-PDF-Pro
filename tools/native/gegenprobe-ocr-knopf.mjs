@@ -1,0 +1,59 @@
+// Gegenprobe zu tools/native/test-ocr-knopf.mjs: jede Sabotage (alter Stand oder ein Riegel weg) muss die Probe ROT machen.
+// Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur die geänderte Datei echt), fährt den zuständigen Teil der Probe.
+// NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www');
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: 'B', datei: null, gruen: true },
+  { name: 'alter Stand: kein Knopf OCR im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-ocr\.js[^"]*"><\/script>\n?/, neu: '' },
+  { name: 'Textschicht wird nicht gespeichert', teil: 'C', datei: 'native/native-ocr.js', alt: 'await DB.putFile(id, neu);', neu: 'return null;' },
+  { name: 'Seitentext der Suche nicht wieder eingesetzt', teil: 'C', datei: 'native/native-ocr.js', alt: "await DB.put('texte', rec);", neu: '' },
+  { name: 'offenes Dokument behält die alte Datei', teil: 'C', datei: 'native/native-ocr.js', alt: 'S.bytes = neu;', neu: '' },
+  { name: 'keine Fortschrittszeile', teil: 'C', datei: 'native/native-ocr.js', alt: 'form.after(zeile);', neu: '' },
+  { name: 'Aus weist die Arbeitskraft nicht ab', teil: 'D', datei: 'native/native-ocr.js', alt: 'if (!an()) { stand.abgewiesen++;', neu: 'if (false) { stand.abgewiesen++;' },
+  { name: 'Tipp auf An liest nicht nachträglich', teil: 'D', datei: 'native/native-ocr.js', alt: 'if (ja) void nachtraeglich();', neu: '' },
+  { name: 'kein Hybrid: schlecht gelesene Seite bleibt „Schnell“', teil: 'E', datei: 'native/native-ocr.js', alt: 'function schlecht(data, tinte) {', neu: 'function schlecht(data, tinte) { return false;' },
+  { name: 'Hybrid ohne Folge-Regel (nach 2 schlechten nicht gleich „Genau“)', teil: 'E', datei: 'native/native-ocr.js', alt: 'if (window.__wppOcrHybridAlt) return false;', neu: 'return false;' },
+  { name: '„Schnell las nichts“ zählt nicht als schlecht', teil: 'E', datei: 'native/native-ocr.js', alt: 'if (w.length < FAST_NICHTS', neu: 'if (false' },
+  { name: 'Lesekern-Anschluss überhört den erzwungenen Leser', teil: 'E', datei: 'native/native-lesekern.js', alt: "if (e === 'paddle' || e === 'tesseract') return e;", neu: '' },
+  { name: 'Handy: Knopf bleibt in der vollen Kopfzeile', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = schmal && netz ? netz : rechts;', neu: 'var ziel = rechts;' },
+  { name: 'Handy: keine echte zweite Zeile (Knopf verdeckt den ersten Knopf)', teil: 'F', datei: 'native/native-ocr.js', alt: "'@media (max-width:600px){body.wpp-ocr-z2 #app{padding-top:34px}}',", neu: '' },
+  { name: 'Lampe immer grün', teil: 'B', datei: 'native/native-ocr.js', alt: "var LAMPE = { an: '#3f9b5a', aus: '#c62828' };", neu: "var LAMPE = { an: '#3f9b5a', aus: '#3f9b5a' };" },
+];
+
+async function kopie(fall) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-ocr-gp-'));
+  for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
+  await mkdir(join(ziel, 'native'));
+  for (const e of await readdir(join(WWW, 'native'))) if (!['native-ocr.js', 'native-lesekern.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const rel of ['index.html', 'native/native-ocr.js', 'native/native-lesekern.js']) {
+    let s = await readFile(join(WWW, rel), 'utf8');
+    if (fall.datei === rel) {
+      const vorher = s; s = typeof fall.alt === 'string' ? s.replace(fall.alt, fall.neu) : s.replace(fall.alt, fall.neu);
+      if (s === vorher) throw new Error('toter Anker: ' + fall.name);
+    }
+    await writeFile(join(ziel, rel), s);
+  }
+  return ziel;
+}
+
+const nur = process.env.NUR_FALL || '';
+let gefangen = 0, durch = 0, tot = 0;
+for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+  let ziel;
+  try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
+  const r = spawnSync(process.execPath, ['--test', '--test-name-pattern=^' + fall.teil + ' ', join(root, 'tools/native/test-ocr-knopf.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, encoding: 'utf8', timeout: 900000 });
+  const rot = r.status !== 0;
+  const grund = ((r.stdout || '').match(/error: '?([^\n]*)/) || [])[1] || '';
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
+  else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
+  else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
+  await rm(ziel, { recursive: true, force: true });
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);
+process.exit(durch || tot ? 1 : 0);

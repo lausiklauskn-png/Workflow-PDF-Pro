@@ -1,0 +1,328 @@
+/* Knopf „OCR“ in der Kopfleiste (HS5 für Klaus, 21.12.2026; Vorbild Familienbüro Pro 0.1.13).
+ *
+ * EIN runder Knopf, nur das Wort „OCR“ im Emblem, eine Neon-Lampe darin: grün = Texterkennung an, rot = aus. Ab Werk an,
+ * gemerkt in localStorage „wpp_ocr_v1“. Breit steht er vorn in der Knopfgruppe der Kopfleiste, am Handy (≤ 600 px) in der
+ * zweiten Zeile rechts – links neben der Lasche mit den Lampen des Knotens.
+ *
+ * Wirkung: gilt für das EINE geöffnete Dokument. Der Kern (upstream/, byte-gleich) liest beim Öffnen die Seiten ohne
+ * Textebene selbst (scanTextLesen, nur für die Suche). Diese Hülle
+ *   • AN: lässt ihn lesen – schneller als Hybrid (erst „Schnell“ = Tesseract, eine schlecht gelesene Seite einmal „Genau“ =
+ *     PaddleOCR; nach 2 schlechten Seiten in Folge gleich „Genau“, jede 4. Seite wieder erst „Schnell“; Vorbild Familienakte
+ *     2.28.130, Datei-Organizer 0.4.48) – und legt danach den erkannten Text als unsichtbare Textschicht in die gespeicherte
+ *     PDF. Das Bild bleibt, wie es ist; Teilen und Ausgabe sind danach durchsuchbar, beim nächsten Öffnen liest nichts neu.
+ *   • AUS: weist die Arbeitskraft des Kerns ab – es wird nichts gelesen (läuft gerade etwas, hält es nach der Seite an).
+ *     Die Prüfung auf versteckte Anweisungen (Prüfkern, eigene Arbeitskraft) bleibt unberührt.
+ *   • Tipp auf AN bei offenem Dokument mit ungelesenen Scan-Seiten: die Erkennung startet sofort (Dokument wird an
+ *     derselben Stelle neu geöffnet). Kein Massenlauf, kein zusätzliches Fenster.
+ * Fortschritt: eine schmale Zeile unter der Suche im Dokument „Texterkennung · Seite 2 von 4“ mit wandernden Punkten.
+ */
+(function () {
+  'use strict';
+  if (window.WPPOcr) return;
+  var SCHLUESSEL = 'wpp_ocr_v1';
+  // Hybrid (Familienakte stapel-werkzeug/kern: unsicherVerdichten, direktGenau) – dieselben Zahlen.
+  var SCHLECHT_AB = 15, SCHLECHT_ANTEIL = 0.12, GENAU_AB = 2, PROBE_ALLE = 4;
+  var LAMPE = { an: '#3f9b5a', aus: '#c62828' };
+  var stand = { seiten: [], schnell: 0, genau: 0, nachgelesen: 0, direkt: 0, abgewiesen: 0, schichten: [] };
+
+  var spr = function () { return String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase(); };
+  var L = function (de, en) { return spr() === 'de' ? de : en; };
+  function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
+  function setzen(wert) { try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
+
+  /* ---------- Hybrid ---------- */
+  function direktGenau(schlechtFolge, seitGenau) {
+    if (window.__wppOcrHybridAlt) return false; // nur Gegenprobe: Hybrid ohne Anpassung
+    return schlechtFolge >= GENAU_AB && (seitGenau + 1) % PROBE_ALLE !== 0;
+  }
+  /* Schlecht gelesen: mindestens 15 unsichere Wörter und mindestens 12 % aller Wörter (Schwelle des Lesekerns) –
+     oder (eigene Ergänzung, gemessen: verrauschte, blasse Seiten las „Schnell“ als 0 Wörter) fast nichts gelesen,
+     obwohl Schrift auf der Seite ist. Eine leere Seite kostet so kein „Genau“. */
+  var FAST_NICHTS = 3, TINTE_MIN = 0.003;
+  function schlecht(data, tinte) {
+    var w = (data && data.woerter) || [], u = (data && data.unsicher) || [];
+    if (u.length >= SCHLECHT_AB && u.length / Math.max(1, w.length) >= SCHLECHT_ANTEIL) return 'unsicher';
+    if (w.length < FAST_NICHTS && typeof tinte === 'number' && tinte >= TINTE_MIN && !window.__wppOcrNurUnsicher) return 'leer gelesen';
+    return false;
+  }
+  /* Anteil dunkler Bildpunkte (verkleinert auf 200 px Breite) – Seiten des Kerns sind auf Weiß gezeichnet. */
+  function tinteAnteil(c) {
+    try {
+      if (!c || !c.width || !c.height || typeof c.getContext !== 'function') return null;
+      var b = 200, h = Math.max(1, Math.round(c.height * b / c.width)), k = document.createElement('canvas'); k.width = b; k.height = h;
+      var x = k.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, b, h); x.drawImage(c, 0, 0, b, h);
+      var d = x.getImageData(0, 0, b, h).data, n = 0; for (var i = 0; i < d.length; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 200) n++;
+      k.width = k.height = 0; return n / (b * h);
+    } catch (_) { return null; }
+  }
+  function paddleDa() { return !!(window.WFPPaddleLeser && typeof window.WFPPaddleLeser.lesen === 'function' && window.WFPLesekern && window.WFPLesekern.an()); }
+  /* Ausdrücklich „Genau“ gewählt (Einstellungen → Texterkennung)? Dann liest jede Seite gleich „Genau“. */
+  function nurGenau() { try { return localStorage.getItem('wfp_texterkennung_v1') === 'genau'; } catch (_) { return false; } }
+  function mitLeser(leser, f) {
+    var LK = window.WFPLesekern; if (LK) LK.erzwungen = leser;
+    return Promise.resolve().then(f).then(function (r) { if (LK && LK.erzwungen === leser) LK.erzwungen = null; return r; },
+      function (e) { if (LK && LK.erzwungen === leser) LK.erzwungen = null; throw e; });
+  }
+  function hybridHuelle(w, opt) {
+    opt = opt || {};
+    if (!w || w.__wppOcr) return w;
+    var lesen = w.recognize.bind(w), ende = typeof w.terminate === 'function' ? w.terminate.bind(w) : null;
+    var schlechtFolge = 0, seitGenau = 0;
+    w.recognize = function () {
+      var args = arguments;
+      if (!an() && !opt.immer) return Promise.reject(new Error('Texterkennung aus (Knopf OCR)'));
+      var nimm = function (leser) { return mitLeser(leser, function () { return lesen.apply(null, args); }); };
+      var eintrag = { leser: 'tesseract' }; stand.seiten.push(eintrag);
+      if (!paddleDa()) { stand.schnell++; return nimm('tesseract'); }
+      if (nurGenau() || direktGenau(schlechtFolge, seitGenau)) {
+        eintrag.leser = 'paddle'; eintrag.direkt = !nurGenau(); if (eintrag.direkt) { stand.direkt++; seitGenau++; }
+        stand.genau++; zeileZusatz(L('genau', 'accurate'));
+        return nimm('paddle').then(function (r) { eintrag.wirklich = r && r.data && r.data.leser; zeileZusatz(''); return r; });
+      }
+      stand.schnell++;
+      var tinte = tinteAnteil(args[0]);
+      return nimm('tesseract').then(function (r) {
+        var bad = schlecht(r && r.data, tinte); eintrag.schlecht = bad;
+        schlechtFolge = bad ? schlechtFolge + 1 : 0; seitGenau = 0;
+        if (!bad || (!an() && !opt.immer)) return r;
+        stand.nachgelesen++; stand.genau++; eintrag.nachgelesen = true; zeileZusatz(L('genauer nachlesen', 'reading accurately'));
+        return nimm('paddle').then(function (r2) {
+          zeileZusatz('');
+          // Scheitert PaddleOCR, liest der Lesekern ersatzweise Tesseract – dann bleibt das erste Ergebnis.
+          if (r2 && r2.data && r2.data.leser === 'paddle') { eintrag.leser = 'paddle'; return r2; }
+          return r;
+        }, function () { zeileZusatz(''); return r; });
+      });
+    };
+    if (ende) w.terminate = function () {
+      var a = arguments;
+      var fertig = opt.nachher ? Promise.resolve().then(opt.nachher).catch(function (e) { console.warn('Textschicht', e); }) : Promise.resolve();
+      return fertig.then(function () { return ende.apply(null, a); });
+    };
+    w.__wppOcr = true;
+    return w;
+  }
+
+  /* ---------- Arbeitskraft des Kerns erkennen und umhüllen ---------- */
+  function vomKern() { try { return /ocrWorkerHolen/.test(String(new Error().stack || '')); } catch (_) { return false; } }
+  function lauf() { var s = window.__wfpdfScanText; return s ? { id: s.id, n: s.gelesen || 0 } : { id: null, n: 0 }; }
+  function anbinden(T) {
+    if (!T || T.__wppOcr || typeof T.createWorker !== 'function') return T;
+    var erzeugen = T.createWorker;
+    T.createWorker = function () {
+      if (!vomKern()) return erzeugen.apply(T, arguments);
+      if (!an()) { stand.abgewiesen++; return Promise.reject(new Error('Texterkennung aus (Knopf OCR)')); }
+      var vorher = lauf(), offen = window.__wfpdf && window.__wfpdf.S && window.__wfpdf.S.doc ? window.__wfpdf.S.doc.id : null;
+      return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) {
+        return hybridHuelle(w, { nachher: function () {
+          // Welche Datei las der Kern? __wfpdfScanText trägt die Kennung nach jeder fertigen Seite.
+          var jetzt = lauf(); if (!jetzt.id) return null;
+          var neu = jetzt.id !== vorher.id ? jetzt.n : jetzt.n - vorher.n;
+          if (neu <= 0) return null;
+          zeileZeigen(L('Textschicht wird eingefügt', 'Adding text layer'));
+          return textschicht(jetzt.id || offen).then(function (e) { zeileZeigen(''); return e; }, function (e) { zeileZeigen(''); throw e; });
+        } });
+      });
+    };
+    try { Object.defineProperty(T, '__wppOcr', { value: true }); } catch (_) {}
+    return T;
+  }
+  (function fenster() {
+    var d = Object.getOwnPropertyDescriptor(window, 'Tesseract');
+    if (d && d.get && d.set && d.configurable) {
+      Object.defineProperty(window, 'Tesseract', { configurable: true, enumerable: true, get: d.get,
+        set: function (neu) { d.set.call(window, neu); anbinden(d.get.call(window)); } });
+      if (d.get.call(window)) anbinden(d.get.call(window));
+      return;
+    }
+    if (window.Tesseract) { anbinden(window.Tesseract); return; }
+    var T;
+    try { Object.defineProperty(window, 'Tesseract', { configurable: true, enumerable: true, get: function () { return T; }, set: function (neu) { T = neu ? anbinden(neu) : neu; } }); } catch (_) {}
+  })();
+
+  /* ---------- Unsichtbare Textschicht ---------- */
+  var OCR_LEER = 20; // wie der Kern: weniger Zeichen in der Textebene = gescannte Seite
+  // Helvetica (WinAnsi) kann nur diese Zeichen; alles andere wird „?“ (nur in der unsichtbaren Schicht).
+  var winAnsi = function (t) { return String(t).normalize('NFC').replace(/[^\x20-\x7e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '?'); };
+  /* Wörter des Kerns ([text, x %, y %, b %, h %] der angezeigten Seite, Maßstab 1) über die Matrix der Seite
+     (doc.pages[i].t, wie der Export) zurück in PDF-Koordinaten; gedrehte Seiten bekommen gedrehten Text. */
+  function wortLage(it, seite) {
+    var t = seite.t, W = seite.w, H = seite.h;
+    var det = t[0] * t[3] - t[1] * t[2]; if (!det) return null;
+    var inv = function (vx, vy) { return [(t[3] * (vx - t[4]) - t[2] * (vy - t[5])) / det, (-t[1] * (vx - t[4]) + t[0] * (vy - t[5])) / det]; };
+    var x0 = it[1] / 100 * W, y0 = it[2] / 100 * H, bw = it[3] / 100 * W, bh = it[4] / 100 * H;
+    var p = inv(x0, y0 + bh * 0.8), q = inv(x0 + bw, y0 + bh * 0.8), o = inv(x0, y0);
+    return { x: p[0], y: p[1], breite: Math.hypot(q[0] - p[0], q[1] - p[1]), hoehe: Math.hypot(o[0] - p[0], o[1] - p[1]) * 1.25, winkel: Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI };
+  }
+  function seitenTextZeichen(items) { return (items || []).reduce(function (n, a) { return n + String(a[0] || '').trim().length; }, 0); }
+  async function textschicht(id) {
+    var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
+    if (!DB || !Lib || !id) return null;
+    var rec = await DB.get('texte', id).catch(function () { return null; });
+    var d = await DB.get('docs', id).catch(function () { return null; });
+    var bytes = await DB.getFile(id).catch(function () { return null; });
+    if (!rec || !d || !bytes || !Array.isArray(rec.seiten) || !rec.ocr || !Array.isArray(rec.ocr.erkannt)) return null;
+    var dok; try { dok = await Lib.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch (e) { return null; }
+    if (dok.isEncrypted) return null;
+    var seiten = dok.getPages(), schrift = null, geschrieben = [], woerter = 0;
+    // Schon eingefügte Seiten (gleiche Kennung, gleicher Text) nicht doppelt schreiben
+    var schon = new Set(((d.wppOcr && d.wppOcr.seiten) || []));
+    for (var k = 0; k < rec.ocr.erkannt.length; k++) {
+      var i = rec.ocr.erkannt[k], items = rec.seiten[i], info = (d.pages || [])[i];
+      if (schon.has(i) || !seiten[i] || !info || !info.t || !items || seitenTextZeichen(items) < 1) continue;
+      schrift = schrift || await dok.embedFont(Lib.StandardFonts.Helvetica);
+      for (var j = 0; j < items.length; j++) {
+        var text = winAnsi(items[j][0]).trim(); if (!text) continue;
+        var lage = wortLage(items[j], info); if (!lage || !(lage.breite > 0)) continue;
+        var b1 = schrift.widthOfTextAtSize(text, 1) || 1;
+        var groesse = Math.max(1, Math.min(lage.breite / b1, Math.max(2, lage.hoehe)));
+        seiten[i].drawText(text, { x: lage.x, y: lage.y, size: groesse, font: schrift, opacity: 0, rotate: Lib.degrees(lage.winkel) });
+        woerter++;
+      }
+      geschrieben.push(i);
+    }
+    if (!geschrieben.length) return { seiten: [], woerter: 0 };
+    var neu = await dok.save();
+    // DB.putFile wirft den Seitentext (Fach „texte“) und die Vektoren weg – den Seitentext gleich wieder einsetzen.
+    await DB.putFile(id, neu);
+    await DB.put('texte', rec);
+    var vermerk = { seiten: [...schon].concat(geschrieben).sort(function (a, b) { return a - b; }), am: new Date().toISOString(), woerter: woerter };
+    var S = window.__wfpdf && window.__wfpdf.S;
+    if (S && S.doc && S.doc.id === id) {
+      // Offen: der Kern hält den neuesten Stand (Einträge) im Speicher – ihn mit Vermerk schreiben, nicht einen älteren aus der Datenbank.
+      S.bytes = neu; S.doc.wppOcr = vermerk; await DB.put('docs', S.doc);
+    } else {
+      var akt = await DB.get('docs', id).catch(function () { return null; }) || d;
+      akt.wppOcr = vermerk; await DB.put('docs', akt);
+    }
+    var e = { id: id, seiten: geschrieben, woerter: woerter };
+    stand.schichten.push(e);
+    return e;
+  }
+
+  /* ---------- Fortschrittszeile unter der Suche im Dokument ---------- */
+  var zeile = null, zusatz = '', textJetzt = '';
+  function zeileHolen() {
+    if (zeile && zeile.isConnected) return zeile;
+    var form = document.getElementById('edSuchForm'); if (!form) return null;
+    zeile = document.createElement('div'); zeile.id = 'wppOcrZeile'; zeile.className = 'wpp-ocr-zeile'; zeile.setAttribute('role', 'status');
+    zeile.dataset.keinUe = ''; zeile.hidden = true;
+    zeile.innerHTML = '<span class="wpp-ocr-zeile-t"></span><span class="wpp-ocr-punkte" aria-hidden="true"><i></i><i></i><i></i></span>';
+    form.after(zeile);
+    return zeile;
+  }
+  function malen() {
+    var z = zeileHolen(); if (!z) return;
+    z.hidden = !textJetzt;
+    z.querySelector('.wpp-ocr-zeile-t').textContent = textJetzt ? textJetzt + (zusatz ? ' · ' + zusatz : '') : '';
+  }
+  function zeileZeigen(t) { textJetzt = t || ''; malen(); }
+  function zeileZusatz(t) { zusatz = t || ''; malen(); }
+  // Der Kern schreibt seinen Stand in #edOcr („Text wird erkannt … Seite x von n“); die Zeile übernimmt ihn.
+  function kernStand() {
+    var el = document.getElementById('edOcr'); if (!el) return;
+    if (el.hidden || !el.textContent) { if (!/Textschicht|text layer/.test(textJetzt)) zeileZeigen(''); return; }
+    var m = /(\d+)\D+(\d+)\s*$/.exec(el.textContent);
+    zeileZeigen(L('Texterkennung', 'Text recognition') + (m ? ' · ' + L('Seite ', 'page ') + m[1] + L(' von ', ' of ') + m[2] : ''));
+  }
+
+  /* ---------- Knopf ---------- */
+  var knopf = null, slot = null, laeuft = false;
+  var SCHMAL = '(max-width: 600px)';
+  function beschriften() {
+    if (!knopf) return;
+    var ja = an(), tut = ja ? L('Texterkennung ausschalten', 'Turn text recognition off') : L('Texterkennung einschalten', 'Turn text recognition on');
+    knopf.setAttribute('aria-pressed', String(ja));
+    knopf.setAttribute('aria-label', tut);
+    knopf.title = tut + ' – ' + (ja ? L('an: gescannte Seiten des geöffneten Dokuments bekommen eine Textschicht', 'on: scanned pages of the open document get a text layer') : L('aus: es wird nichts gelesen', 'off: nothing is read'));
+  }
+  function platzieren() {
+    if (!slot) return;
+    var schmal = window.matchMedia && window.matchMedia(SCHMAL).matches;
+    var netz = document.getElementById('netzleiste'), rechts = document.querySelector('header.kopf .kopf-rechts');
+    var ziel = schmal && netz ? netz : rechts;
+    if (!ziel) return;
+    slot.classList.toggle('wpp-ocr-zeile2', ziel === netz);
+    document.body.classList.toggle('wpp-ocr-z2', ziel === netz);
+    if (ziel.firstChild !== slot) ziel.insertBefore(slot, ziel.firstChild);
+  }
+  async function offeneScanSeiten() {
+    var S = window.__wfpdf && window.__wfpdf.S, d = S && S.doc;
+    if (!d || !document.getElementById('sc-ed') || !document.getElementById('sc-ed').classList.contains('on')) return null;
+    var rec = await window.WFP.DB.get('texte', d.id).catch(function () { return null; });
+    var n = (d.pages || []).length;
+    if (!rec || !Array.isArray(rec.seiten) || rec.seiten.length !== n) return d; // noch nicht erfasst → der Kern entscheidet
+    var erkannt = new Set((rec.ocr && rec.ocr.erkannt) || []);
+    return rec.seiten.some(function (it, i) { return seitenTextZeichen(it) < OCR_LEER && !erkannt.has(i); }) ? d : null;
+  }
+  async function nachtraeglich() {
+    if (laeuft) return; laeuft = true; knopf.setAttribute('aria-busy', 'true');
+    try {
+      var d = await offeneScanSeiten(); if (!d || !an()) return;
+      // Dasselbe Dokument an derselben Stelle neu öffnen: der Kern liest dabei die Scan-Seiten (scanTextLesen).
+      var roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0, push = history.pushState;
+      if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
+      try { await window.__wfpdf.oeffneDok(d.id); } finally { history.pushState = push; }
+      if (document.scrollingElement) document.scrollingElement.scrollTop = roll;
+      stand.nachtraeglich = (stand.nachtraeglich || 0) + 1;
+    } finally { laeuft = false; knopf.removeAttribute('aria-busy'); }
+  }
+  function einsetzen() {
+    if (!document.querySelector('header.kopf .kopf-rechts')) return;
+    if (!slot) {
+      slot = document.createElement('div'); slot.id = 'wppOcr'; slot.className = 'wpp-ocr';
+      knopf = document.createElement('button'); knopf.type = 'button'; knopf.id = 'wppOcrKnopf'; knopf.className = 'wpp-ocr-knopf'; knopf.dataset.keinUe = '';
+      knopf.innerHTML = '<span class="wpp-ocr-wort" aria-hidden="true">OCR</span><span class="wpp-ocr-lampe" aria-hidden="true"></span>';
+      knopf.addEventListener('click', function () {
+        var ja = !an(); setzen(ja); beschriften();   // sofort umschalten, dann im Hintergrund
+        if (ja) void nachtraeglich();
+      });
+      slot.appendChild(knopf);
+    }
+    beschriften();
+    platzieren();
+  }
+  var stil = document.createElement('style');
+  stil.id = 'wppOcrStil';
+  stil.textContent = [
+    '.wpp-ocr{display:inline-flex;align-items:center;flex:none}',
+    // Knopfmaß der App-Familie: 28 px hoch, 13 px, Gewicht 600. Rund (Pille), nur das Wort „OCR“, Lampe rechts im Emblem.
+    '.wpp-ocr-knopf{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;min-width:28px;padding:0 8px 0 9px;margin:0;border:1.5px solid var(--rot,#E0231B);border-radius:999px;background:linear-gradient(#fff,#fdf1f0);color:var(--ink,#16181d);font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.02em;cursor:pointer;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgb(0 0 0/.12)}',
+    '.wpp-ocr-knopf:hover{background:#fff}',
+    '.wpp-ocr-knopf:focus-visible{outline:2px solid var(--blau,#1d4ed8);outline-offset:2px}',
+    '.wpp-ocr-knopf:active{transform:scale(.95)}',
+    '.wpp-ocr-wort{display:block;font-size:13px;font-weight:600}',
+    '.wpp-ocr-lampe{--farbe:' + LAMPE.aus + ';--hell:#e48686;--tief:#811a1a;--schein:rgba(198,40,40,.55);display:block;width:9px;height:9px;flex:none;border-radius:50%;background:radial-gradient(circle at 40% 36%,#fff 0 14%,var(--hell) 36%,var(--farbe) 64%,var(--tief) 100%);box-shadow:0 0 0 1.5px #fff,0 0 0 2.1px rgba(0,0,0,.28),0 0 3px 1.5px var(--farbe),0 0 3px 3px var(--schein);transition:background .2s,box-shadow .2s}',
+    '.wpp-ocr-knopf[aria-pressed="true"] .wpp-ocr-lampe{--farbe:' + LAMPE.an + ';--hell:#97c8a5;--tief:#29653b;--schein:rgba(63,155,90,.55)}',
+    '.wpp-ocr-knopf[aria-busy="true"] .wpp-ocr-lampe{animation:wpp-ocr-puls 1s ease-in-out infinite}',
+    '@keyframes wpp-ocr-puls{50%{opacity:.55}}',
+    // Handy: zweite Zeile rechts, links neben der Lasche des Knotens (Kopf ist dort voll)
+    '.netzleiste .wpp-ocr.wpp-ocr-zeile2{align-self:flex-start;margin-top:3px;margin-right:2px}',
+    '.netzleiste .wpp-ocr.wpp-ocr-zeile2 .wpp-ocr-knopf{box-shadow:0 3px 8px rgb(0 0 0/.14)}',
+    // … und die Zeile ist eine echte zweite Zeile: der Inhalt beginnt darunter (sonst lägen Knopf und Lasche über dem ersten Knopf).
+    '@media (max-width:600px){body.wpp-ocr-z2 #app{padding-top:34px}}',
+    '.wpp-ocr-zeile{display:flex;align-items:center;gap:6px;margin:2px 10px 4px;min-height:22px;font-size:13px;font-weight:600;color:var(--ink2,#555b66);overflow-wrap:anywhere}',
+    '.wpp-ocr-zeile[hidden]{display:none}',
+    '.wpp-ocr-punkte{display:inline-flex;gap:3px}',
+    '.wpp-ocr-punkte i{width:5px;height:5px;border-radius:50%;background:var(--rot,#E0231B);animation:wpp-ocr-punkt 1.2s ease-in-out infinite}',
+    '.wpp-ocr-punkte i:nth-child(2){animation-delay:.2s}.wpp-ocr-punkte i:nth-child(3){animation-delay:.4s}',
+    '@keyframes wpp-ocr-punkt{0%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-3px);opacity:1}}',
+    // Der knappe Stand des Kerns neben der Suche weicht der Zeile
+    '#edOcr{display:none!important}',
+    '@media (prefers-reduced-motion:reduce){.wpp-ocr-lampe{transition:none}.wpp-ocr-knopf[aria-busy="true"] .wpp-ocr-lampe,.wpp-ocr-punkte i{animation:none}}'
+  ].join('\n');
+  document.head.append(stil);
+
+  function los() {
+    einsetzen();
+    new MutationObserver(function () { einsetzen(); }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+    var mq = window.matchMedia && window.matchMedia(SCHMAL);
+    if (mq && mq.addEventListener) mq.addEventListener('change', platzieren);
+    var beob = function () { var el = document.getElementById('edOcr'); if (!el) return false; new MutationObserver(kernStand).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); return true; };
+    if (!beob()) { var t = setInterval(function () { if (beob()) clearInterval(t); }, 300); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
+
+  window.WPPOcr = { an: an, setzen: function (w) { setzen(w); beschriften(); }, stand: stand, schlecht: schlecht, tinteAnteil: tinteAnteil, direktGenau: direktGenau, hybridHuelle: hybridHuelle,
+    textschicht: textschicht, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
+})();
