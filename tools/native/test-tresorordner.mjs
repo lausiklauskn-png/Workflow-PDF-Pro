@@ -7,6 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis aus der echten Bibliothek',async t=>{
   const base=join(root,'www');
@@ -80,7 +81,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
         const [doc]=await __wfpdf.importDateien([new File([bytes],'Probe.pdf',{type:'application/pdf'})],null,{still:true});
         __wfpdf.dlg.einstellungen();return doc.id;
       });
-      await page.waitForSelector('#stNativeVault');await page.click('#stNativeVault');
+      await abschnitt(page,'ablage');await page.click('#stNativeVault');
       await page.waitForSelector('.native-vault-dialog');
       assert.equal(await page.locator('#nativeTresorordner').count(),0);
       assert.equal(fixture.log.length,0);
@@ -92,7 +93,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
     });
     const oeffnen=async()=>{
       await page.evaluate(()=>{document.querySelector('.native-vault-dialog')?.remove();__wfpdf.dlg.einstellungen();});
-      await page.waitForSelector('#stNativeVault');await page.click('#stNativeVault');
+      await abschnitt(page,'ablage');await page.click('#stNativeVault');
       await page.waitForSelector('#nativeTresorordner[data-zustand]');
     };
     await t.test('Knopf „In den Tresorordner einziehen“ im Tresor-Kasten, Erklärung nennt Probe-Kopie, kein Passwortfeld',async()=>{
@@ -170,6 +171,18 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
       assert.match(await page.textContent('#nativeTresorordnerHinweis'),/Eingezogen/);
       assert.match(await page.textContent('#nativeTresorordnerHinweis'),/Verbunden ist jetzt der Ordner darüber, in dem „tresorordner\.json“ liegt/,'App-Ordner gewählt, Ebene darüber genommen: gesagt');fixture.ebeneHoeher=false;
       assert.match(await page.textContent('#nativeTresorordnerZeile'),/verbunden: Tresor-Probe · Einträge im Inhaltsverzeichnis: 1/);
+    });
+    await t.test('Einstellungen neu (WPP-B5): eingerichtet = EINE Zeile „Tresor ✓ · …“ + kleiner Knopf „Ändern“, Pfad im title, Satz hinter ⓘ',async()=>{
+      await page.evaluate(()=>{const v=document.querySelector('.native-vault-dialog');v?.close?.();v?.remove();document.querySelectorAll('#modals .dlg-grund').forEach(g=>g.remove());__wfpdf.dlg.einstellungen();});
+      await abschnitt(page,'ablage');await page.waitForFunction(()=>WPPEinstellungen.zustand('ablage')?.art==='gut',null,{timeout:8000}).catch(async()=>{throw new Error('Zustand: '+JSON.stringify(await page.evaluate(()=>[WPPEinstellungen.zustand('ablage'),!!WFPNativeVault.aktiv()])));});
+      const r=await page.evaluate(()=>{const x=document.getElementById('wppEsRumpf-ablage'),z=x.querySelector('.wpp-es-ablage-text'),b=document.getElementById('stNativeVault');
+        return {zustand:WPPEinstellungen.zustand('ablage'),zeile:z.textContent,title:z.title,knopf:b.textContent,haupt:b.hasAttribute('data-wpp-es-haupt'),hoehe:b.getBoundingClientRect().height,
+          sichtbar:[...x.children].filter(e=>e.getClientRects().length).length,speicher:document.getElementById('stSpeicher').getClientRects().length,verbund:document.getElementById('stNativeVerbundKarte')?.closest('[data-wpp-es]')?.dataset.wppEs||'fehlt'};});
+      assert.deepEqual(r.zustand,{text:'Tresor ✓',art:'gut'});
+      assert.ok(r.title.length>3,'ganzer Pfad im title: '+r.title);assert.equal(r.zeile,'Tresor ✓ · '+r.title.split('/').filter(Boolean).slice(-2).join(' › '),'Zeile: Zustand · Pfad gekürzt');
+      assert.equal(r.knopf,'Ändern');assert.equal(r.haupt,false,'eingerichtet: kein roter Hauptknopf');assert.ok(r.hoehe<=29.5,'Ändern 28 px: '+r.hoehe);
+      assert.equal(r.sichtbar,1,'nur die eine Zeile');assert.equal(r.speicher,0,'Satz „Speicher“ hinter ⓘ');assert.equal(r.verbund,'weiteres','Pro-App-Verbund unter „Weiteres“');
+      await page.click('#stNativeVault');await page.waitForSelector('#nativeTresorordner[data-zustand="verbunden"]');
     });
     await t.test('Eingang-WorkflowPDF: neue Datei anderer Pro-Apps steht da, „Übernehmen“ liest sie ein und markiert erst danach',async()=>{
       const pdf=await PDFDocument.create();const f=await pdf.embedFont(StandardFonts.Helvetica);

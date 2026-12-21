@@ -383,7 +383,9 @@ if (phase === 'erst') {
     const end = Date.now() + 30000;
     while (pages().some(p => p.url().includes('/windows/ersatz.html'))) { if (Date.now() > end) throw new Error('Ersatzschlüsselfenster blieb offen'); await sleep(300); }
     await page.waitForFunction(() => /Ersatzschlüssel vorhanden/.test(document.getElementById('nativeVaultRecovery')?.textContent || ''), null, { timeout: 30000 });
-    await clickText('Schließen');
+    // Einstellungen neu (Unterblatt): „Schließen“ ist verborgen, das × der Kopfzeile schließt wie der Nutzer (tippt denselben Knopf)
+    await page.locator('dialog[open] .wpp-ub-zu').first().click();
+    await page.waitForFunction(() => !document.querySelector('dialog.native-vault-dialog'), null, { timeout: 10000 });
     const names = await readdir(join(env('WFP_PRUEF_TRESOR'), 'Workflow PDF Pro'));
     expect(names.filter(n => n.startsWith('workflow-pdf-pro.ersatz-')).length === 1, 'Ersatzschlüsseldatei fehlt');
     await writeFile(join(env('WFP_PRUEF_ARBEIT'), 'ersatz.json'), JSON.stringify(shares));

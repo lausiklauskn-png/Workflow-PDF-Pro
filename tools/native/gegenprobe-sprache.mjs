@@ -10,8 +10,17 @@ import { fileURLToPath } from 'node:url';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const faelle = [
   ['Kontrolle (ohne Fehler)', 'native/native-sprache.mjs', 'const W = window;', 'const W = window;'],
-  ['Mikrofon gibt die Art nicht weiter', 'native/native-speech.js', ",art:window.WFPSprachArt?.()||'google'", ''],
-  ['Wahl „Android“ wirkt nicht', 'native/native-sprache.mjs', "W.WFPSprachArt = () => (!zwingeGoogle && androidDa && E().weg === 'android' ? 'android' : 'google');", "W.WFPSprachArt = () => 'google';"],
+  ['Mikrofon gibt die Art nicht weiter', 'native/native-speech.js', "this.art=window.WFPSprachArt?.(this.lang)||'google';", "this.art='google';"],
+  ['Wahl „Android“ wirkt nicht', 'native/native-sprache.mjs', "W.WFPSprachArt = (lang) => (!zwingeGoogle && androidDa && E().weg === 'android' && !E().paketFehlt[kuerzel(lang || sprechSprache())] ? 'android' : 'google');", "W.WFPSprachArt = () => 'google';"],
+  /* „Sprache beim Sprechen“ (HS-WPP 21.12.2026) */
+  ['Gewählte Sprache geht nicht an die Erkennung', 'native/native-sprache.mjs', '    try { i.lang = lang; } catch { /* nur lesbar */ }\n', ''],
+  ['„Sprache beim Sprechen“ wird vergessen', 'native/native-sprache.mjs', "  if (!SPRECH.some(([k]) => k === e.sprech)) e.sprech = 'auto';", "  e.sprech = 'auto';"],
+  ['„Automatisch“ nimmt nicht die Sprache der App', 'native/native-sprache.mjs', "return e.sprech === 'auto' ? (vorgabe || kurzSprache()) : code(e.sprech);", "return e.sprech === 'auto' ? 'en-US' : code(e.sprech);"],
+  ['Fehlendes Sprachpaket: kein Rückfall auf Google', 'native/native-speech.js', "if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){", 'if(false){'],
+  ['Fehlendes Sprachpaket wird nicht gemerkt', 'native/native-sprache.mjs', " && !E().paketFehlt[kuerzel(lang || sprechSprache())]", ''],
+  ['Java meldet fehlendes Sprachpaket nicht', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', 'case 12:case 13:return "language-unavailable";', ''],
+  ['Testfeld und Modelle kein Unterblatt', 'native/native-sprache.mjs', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:static;'],
+  ['Modelle stehen offen in der Liste', 'native/native-sprache.mjs', "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\" ${T.modelle ? '' : 'hidden'}>", "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\">"],
   ['„Android“ auch ohne Android-App wählbar', 'native/native-sprache.mjs', `data-weg="android" \${androidDa ? '' : 'disabled'}`, 'data-weg="android"'],
   ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';", "  if (e.weg !== 'geraet') e.weg = 'google';"],
   ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
