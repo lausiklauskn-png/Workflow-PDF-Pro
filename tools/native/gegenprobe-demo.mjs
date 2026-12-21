@@ -21,12 +21,19 @@ const FAELLE = [
   { name: 'Demo-Dokumente werden nicht eingespielt', teil: 'B', datei: D, alt: 'void einspielen(); ', neu: '' },
   { name: 'Eingang in der Demo angeschlossen', teil: 'B', datei: 'native/native-incoming.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
   { name: 'Netz-Antworten in der Demo angeschlossen', teil: 'B', datei: 'native/native-netz.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
-  { name: 'kein DEMO im Kopf', teil: 'C', datei: D, alt: '    ort.append(m);', neu: '' },
+  { name: 'kein DEMO im Kopf', teil: 'C', datei: D, alt: 'if (ort && (chip.parentElement !== ort || ort.lastElementChild !== chip)) ort.append(chip);', neu: '' },
+  { name: 'DEMO nur am alten Kopf (nicht neben der Version)', teil: 'C', datei: D, alt: "document.getElementById('wppMarkeZeile') || ", neu: '' },
+  { name: 'Ablage/Tresor in der Demo angeschlossen', teil: 'B', datei: 'native/native-vault.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
+  { name: 'Scan-Direktstart in der Demo abgeholt', teil: 'B', datei: 'native/native-scan-direkt.js', alt: 'if (window.WFPDemo?.aktiv) return;', neu: '' },
+  { name: 'Umschalten trotz laufender Hintergrundaufgabe', teil: 'B', datei: D, alt: 'if (beschaeftigt().length) { sperreMelden(); return false; }\n    gesperrt = false;', neu: 'gesperrt = false;' },
+  { name: 'keine Kachel „Demo“ im Feld', teil: 'B', datei: 'native/native-bibliothek.js', alt: "'install', 'demo', 'einst'];", neu: "'install', 'einst'];" },
+  { name: 'Tresor-Kachel in der Demo angeboten', teil: 'B', datei: 'native/native-bibliothek.js', alt: "WorkflowVault && !window.WFPDemo?.aktiv },", neu: 'WorkflowVault },' },
   { name: 'kein roter Rahmen', teil: 'C', datei: D, alt: 'html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}', neu: '' },
   { name: 'Sicherung in der Demo angeboten', teil: 'C', datei: D, alt: 'html.wpp-demo #stSicherung,', neu: '' },
-  { name: 'Mycel-Blase in der Demo sichtbar', teil: 'C', datei: D, alt: ',html.wpp-demo .mycel-platz', neu: '' }
+  // Der neue Kopf (#118) blendet die alte Netzleiste ganz aus; Mycel gibt es dort nur als Kachel.
+  { name: 'Mycel-Kachel in der Demo angeboten', teil: 'B', datei: 'native/native-bibliothek.js', alt: 'da: () => !window.WFPDemo?.aktiv && !!(window.SbkimRendezvousUI?.show ||', neu: 'da: () => !!(window.SbkimRendezvousUI?.show ||' }
 ];
-const ECHT = ['index.html', D, 'native/native-incoming.js', 'native/native-netz.js'];
+const ECHT = ['index.html', D, 'native/native-incoming.js', 'native/native-netz.js', 'native/native-vault.js', 'native/native-scan-direkt.js', 'native/native-bibliothek.js'];
 
 async function kopie(fall) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-demo-gp-'));

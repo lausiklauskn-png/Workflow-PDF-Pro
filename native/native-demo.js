@@ -70,13 +70,32 @@
     try { history.replaceState(null, '', location.pathname); } catch (_) {}
     location.reload();
   }
+  /* Läuft noch etwas, das schreibt (Hintergrundaufgabe, Stapel, Texterkennung/Textschicht, Prüfen, Einordnen), wird nicht
+     umgeschaltet: ein Neuladen mitten darin bräche die Arbeit ab, und sie gehört zur Ebene, in der sie begann. */
+  function beschaeftigt() {
+    const w = window.__wfpdf, was = [];
+    try { if (window.ProHintergrund?.aktiv?.() > 0) was.push('hintergrund'); } catch (_) {}
+    try { if (window.WPPStapel?.laeuft?.()) was.push('stapel'); } catch (_) {}
+    try { const z = document.getElementById('wppOcrZeile'); if (z && !z.hidden) was.push('ocr'); } catch (_) {}
+    try { if (w?.eingang?.PRUEF?.laufend?.size || w?.eingang?.ALLE?.an) was.push('pruefen'); } catch (_) {}
+    try { if (w?.bedeutung?.BED?.zustand === 'ordnet') was.push('einordnen'); } catch (_) {}
+    return was;
+  }
+  let gesperrt = false;
+  function sperreMelden() {
+    gesperrt = true; zeichnen();
+    try { window.__wfpdf?.dlg?.toast?.(t('laeuft')); } catch (_) {}
+  }
   async function schalten(an) {
+    if (beschaeftigt().length) { sperreMelden(); return false; }
+    gesperrt = false;
     await vorherSpeichern();
     try { if (an) localStorage.setItem(SCHALTER, '1'); else localStorage.removeItem(SCHALTER); } catch (_) { return false; }
     neuLaden(); return true;
   }
   async function zuruecksetzen() {
     if (!aktiv) return false;
+    if (beschaeftigt().length) { sperreMelden(); return false; }
     try { sessionStorage.setItem(ZURUECK, '1'); } catch (_) { return false; }
     neuLaden(); return true;
   }
@@ -99,6 +118,7 @@
     bleibt: ['Die Demo bleibt gespeichert, bis du sie zurücksetzt.', 'The demo stays saved until you reset it.', 'Демо сохраняется, пока вы его не сбросите.', 'يبقى العرض محفوظاً حتى تعيد ضبطه.'],
     warten: ['Aus anderen Apps geteilte Dateien warten, bis du die Demo verlässt.', 'Files shared from other apps wait until you leave the demo.', 'Файлы из других приложений ждут, пока вы не выйдете из демо.', 'تنتظر الملفات المشاركة من تطبيقات أخرى حتى تغادر العرض.'],
     ladefehler: ['Die Demo-Dokumente ließen sich nicht laden.', 'The demo documents could not be loaded.', 'Не удалось загрузить демо-документы.', 'تعذّر تحميل مستندات العرض.'],
+    laeuft: ['Gerade läuft noch etwas (Texterkennung, Stapel, Prüfen oder Einordnen). Umschalten geht, sobald es fertig oder abgebrochen ist.', 'Something is still running (text recognition, stack, checking or sorting). You can switch once it has finished or been cancelled.', 'Ещё идёт работа (распознавание, стопка, проверка или упорядочивание). Переключить можно после её завершения или отмены.', 'لا يزال شيء قيد التشغيل (التعرف على النص أو الرزمة أو الفحص أو الترتيب). يمكنك التبديل بعد انتهائه أو إلغائه.'],
     marke: ['Demo – tippen zum Verlassen oder Zurücksetzen', 'Demo – tap to leave or reset', 'Демо — нажмите, чтобы выйти или сбросить', 'العرض التجريبي — اضغط للمغادرة أو إعادة الضبط']
   };
   const t = key => W[key][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String(document.documentElement.lang || 'de').slice(0, 2)))];
@@ -148,6 +168,7 @@
     r.append(zeile);
     if (aktiv && !fragen) { const b = document.createElement('p'); b.className = 'wpp-demo-leise'; b.textContent = t('bleibt'); r.append(b); }
     if (aktiv && wartend) { const w = document.createElement('p'); w.className = 'wpp-demo-leise'; w.dataset.demoWartet = String(wartend); w.textContent = t('warten'); r.append(w); }
+    if (gesperrt) { const g = document.createElement('p'); g.className = 'wpp-demo-frage'; g.dataset.demoGesperrt = ''; g.setAttribute('role', 'alert'); g.textContent = t('laeuft'); r.append(g); }
     if (stand.fehler) { const e = document.createElement('p'); e.className = 'wpp-demo-frage'; e.textContent = t('ladefehler') + ' ' + stand.fehler; r.append(e); }
   }
   function kastenEinsetzen() {
@@ -159,15 +180,18 @@
     }
     if (!document.getElementById('wppDemo')) { anker.parentElement.before(kasten.element); fragen = false; zeichnen(); }
   }
+  // Neuer Einzeilen-Kopf (native-bibliothek.js): Chip in der Zeile unter dem Namen, neben „Version“; sonst neben dem alten Namen.
+  let chip = null;
   function markeEinsetzen() {
-    if (!aktiv || document.getElementById('wppDemoMarke')) return;
-    const ort = document.querySelector('header.kopf .marke') || document.querySelector('header.kopf');
-    if (!ort) return;
-    const m = document.createElement('button'); m.type = 'button'; m.id = 'wppDemoMarke'; m.dataset.keinUe = '';
-    m.textContent = 'DEMO'; m.title = t('marke'); m.setAttribute('aria-label', t('marke'));
-    m.addEventListener('click', ev => { ev.stopPropagation(); document.getElementById('btnEinst')?.click();
-      requestAnimationFrame(() => document.getElementById('wppDemo')?.scrollIntoView({ block: 'center' })); });
-    ort.append(m);
+    if (!aktiv) return;
+    if (!chip) {
+      chip = document.createElement('button'); chip.type = 'button'; chip.id = 'wppDemoMarke'; chip.dataset.keinUe = '';
+      chip.textContent = 'DEMO'; chip.title = t('marke'); chip.setAttribute('aria-label', t('marke'));
+      chip.addEventListener('click', ev => { ev.stopPropagation(); document.getElementById('btnEinst')?.click();
+        requestAnimationFrame(() => document.getElementById('wppDemo')?.scrollIntoView({ block: 'center' })); });
+    }
+    const ort = document.getElementById('wppMarkeZeile') || document.querySelector('header.kopf .marke') || document.querySelector('header.kopf');
+    if (ort && (chip.parentElement !== ort || ort.lastElementChild !== chip)) ort.append(chip);
   }
   async function eingaengeZaehlen() {
     if (!aktiv) return;
@@ -178,7 +202,7 @@
   }
   const stil = document.createElement('style');
   stil.textContent = 'html.wpp-demo header.kopf{box-shadow:inset 0 0 0 3px #c62828}'
-    + '#wppDemoMarke{display:inline-flex;align-items:center;height:22px;min-width:24px;padding:0 .55rem;margin-inline-start:.4rem;border:0;border-radius:11px;background:#c62828;color:#fff;font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle;cursor:pointer}'
+    + '#wppDemoMarke{display:inline-flex;align-items:center;flex:0 0 auto;box-sizing:border-box;height:22px;min-width:24px;padding:0 .55rem;margin-inline-start:.4rem;border:0;border-radius:11px;background:#c62828;color:#fff;font:700 .75rem/1 system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle;cursor:pointer}'
     + '#wppDemoMarke:focus-visible{outline:2px solid #c62828;outline-offset:2px}'
     + 'html.wpp-demo #sicherungErinnerung,html.wpp-demo #stSicherung,html.wpp-demo #stIncomingHistory,html.wpp-demo .mycel-platz{display:none!important}'
     + '#wppDemo .wpp-demo-knoepfe{display:flex;flex-wrap:wrap;gap:.5rem}#wppDemo .wpp-demo-satz{margin:0 0 .5rem}'
@@ -194,5 +218,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 
-  window.WFPDemo = Object.freeze({ aktiv, PREFIX, DATENBANKEN, SCHLUESSEL, name: umlenken, oeffnen: () => schalten(true), verlassen: () => schalten(false), zuruecksetzen, stand });
+  window.WFPDemo = Object.freeze({ aktiv, PREFIX, DATENBANKEN, SCHLUESSEL, name: umlenken, oeffnen: () => schalten(true), verlassen: () => schalten(false), zuruecksetzen, beschaeftigt, stand });
 })();

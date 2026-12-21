@@ -6,18 +6,20 @@ Vorbild: Familienakte `docs/DEMO-ARBEITSBEREICH.md`.
 ## Bedienung
 
 - Einstellungen → Kasten **„Demo“** (Erklärung hinter ⓘ): **Demo öffnen**. Der Schalter wirkt sofort (die Seite lädt neu).
-- In der Demo: oben ein **roter Rahmen** um den Kopf und der Chip **DEMO** (22 px) neben dem Namen. Ein Tipp auf DEMO öffnet die Einstellungen beim Kasten.
+- Kachel **„Demo“** im Feld (˄, neuer Kopf aus #118): ein Tipp öffnet die Demo, in der Demo verlässt er sie (Kachel gedrückt). Wie jede Kachel kann sie in die Leiste gezogen werden.
+- In der Demo: ein **roter Rahmen** um den Kopf und der Chip **DEMO** (22 px) in der Zeile unter dem Namen, neben „Version“. Ein Tipp auf DEMO öffnet die Einstellungen beim Kasten.
+- **Umschalten ist gesperrt, solange etwas schreibt** (Hintergrundaufgabe, Stapel prüfen, Texterkennung/Textschicht, Prüfen, Einordnen). Dann steht im Kasten: „Gerade läuft noch etwas … Umschalten geht, sobald es fertig oder abgebrochen ist.“ Nichts wird neu geladen.
 - **Demo verlassen** führt zu den eigenen Dokumenten zurück. Die Demo bleibt gespeichert.
 - **Demo zurücksetzen …** fragt einmal nach („Ja, zurücksetzen“ / „Abbrechen“). Danach sind alle Änderungen und Einlesungen in der Demo weg, und die erfundenen Dokumente kommen neu.
 - Neuladen behält die Ebene.
 - Was in der Demo eingelesen oder geändert wird, bleibt in der Demo.
-- Die Kachel „Demo“ im Feld (˄) kommt nach dem Umbau der Kopfleiste (#118).
 
 ## Was in der Demo nicht angeschlossen ist
 
-Pro-Tresor und Ablage, Sicherung (Knopf und Erinnerung ausgeblendet), „Im Netz antworten“ und Chefcode, Mycel-Blase, „Überall suchen“ (Tresor/Netz), Pro-Verbund, Eingang-WorkflowPDF und die externen Eingänge (Android Teilen, Scanner-Direktstart aus BookLedgerPro).
+Pro-Tresor und Ablage (kein einziger Aufruf an `WorkflowVault`; die Kachel „Tresor“ fehlt im Feld), Sicherung samt „Wohin sicherst du?“ (Knopf, Kachel und Erinnerung ausgeblendet), „Im Netz antworten“ und Chefcode, Mycel-Blase, „Überall suchen“ (Tresor/Netz), Pro-Verbund, Eingang-WorkflowPDF und die externen Eingänge (Android Teilen, Scanner-Direktstart aus BookLedgerPro).
 Diese Dateien fragen `window.WFPDemo.aktiv` und steigen aus.
-Geteilte Dateien bleiben im nativen Eingang liegen. Der Kasten sagt: „Aus anderen Apps geteilte Dateien warten, bis du die Demo verlässt.“ Nach dem Verlassen erscheinen sie wie gewohnt.
+Geteilte Dateien bleiben im nativen Eingang liegen.
+Ein **Scanner-Direktstart** aus BookLedgerPro während der Demo bleibt im Plugin (`ProScanDirektPlugin.offenVon`), denn die Seite holt ihn in der Demo nicht ab. Nach „Demo verlassen“ (Neuladen der Seite, das Plugin bleibt) holt die Hülle ihn ab und der Scanner geht auf. Wird die App dazwischen beendet, ist die Anfrage ruhig weg (das Plugin hält sie nur im Speicher). In die Demo wird nichts geholt. Der Kasten sagt: „Aus anderen Apps geteilte Dateien warten, bis du die Demo verlässt.“ Nach dem Verlassen erscheinen sie wie gewohnt.
 
 ## Wie getrennt wird (Kern byte-gleich)
 
@@ -58,11 +60,12 @@ Eingespielt wird über `__wfpdf.importDateien(…, ordner, { still: true })` bei
 ## Proben
 
 - `npm run test:demo` (CI-Job `demo`): A Bündel und Dateien · B ganzer Ablauf mit Prüfsummen der eigenen Dateien vor und nach der Demo · C Lage 360×740 und 1280×800 (`FOTOS=1` → `docs/vorschau/1.0.30/`).
-- `npm run test:demo-gegenprobe` (im selben CI-Job): 13 Sabotagen + Kontrolle, z. B. gemeinsamer DB-Name, Schalter erst nach dem Kern, Zurücksetzen löscht nicht, Eingang/Netz angeschlossen. `NUR_FALL="…"`.
+- B prüft außerdem: in der Demo kein Aufruf an Ablage/Tresor (außerhalb sieht die Probe Aufrufe), Scan-Anfrage wartet und wird nach dem Verlassen ausgeführt, Umschalten bei laufender Hintergrundaufgabe gesperrt, Kachel „Demo“ im Feld (rein und raus), keine Tresor/Sichern/Mycel-Kacheln in der Demo.
+- `npm run test:demo-gegenprobe` (im selben CI-Job): 20 Sabotagen + Kontrolle, z. B. gemeinsamer DB-Name, Schalter erst nach dem Kern, Zurücksetzen löscht nicht, Eingang/Netz/Ablage/Scan-Direktstart angeschlossen, Umschalten trotz laufender Aufgabe, keine Feld-Kachel. `NUR_FALL="…"`.
 
 ## Grenzen (benannt)
 
 - Nicht am Gerät gemessen (Tablet, Handy, Windows); die Android-Brücken sind in der Probe gestellt.
-- Scanner-Direktstart: ob Android die Anfrage aufhebt, bis die Demo verlassen ist, hängt von `WorkflowScanDirekt.offen()` ab (ungemessen).
+- Scanner-Direktstart: in der Probe ist das Plugin gestellt (wie im Java-Quelltext: Anfrage bis `offen()`); am Gerät ungemessen.
 - Die Bedeutungssuche (Sprachmodell) und die Bildbeschreibung teilen ihren Modell-Vorrat mit dem eigenen Bestand; die Vektoren sind getrennt.
 - Windows: gleiche Hülle, nicht eigens gemessen.
