@@ -10,6 +10,7 @@ import {resolve,join,extname} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 const WEB=/\b(Browser\w*|browser\w*|installier\w*|Installier\w*|localStorage|Browserdaten|dauerhafte[rn]? Speicher\w*|Dauerhaft speichern|persistent storage|install)\b|браузер\w*|المتصفح/;
 test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
@@ -105,6 +106,10 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       await zu(page);await schritt().catch(e=>{funde[name]=['(Schritt scheiterte: '+e.message+')'];});
       await page.waitForTimeout(500);
       const f=await sichtbar(page);if(f.length)funde[name]=(funde[name]||[]).concat(f);
+      // Einstellungen neu (WPP-B5): jeder Abschnitt einmal aufgeklappt – Zugeklapptes zählt nicht als „weg“
+      if(name==='einstellungen')for(const k of await page.evaluate(()=>window.WPPEinstellungen?.abschnitte()||[])){
+        await page.evaluate(k=>window.WPPEinstellungen.oeffnen(k),k);await page.waitForTimeout(120);
+        const g=await sichtbar(page);if(g.length)funde[name+':'+k]=g;}
     }
     await zu(page);
     return funde;
@@ -131,7 +136,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
     await t.test('Tresor & Ablage: Kasten, ● Zustand, ganzer Pfad, In Dateien öffnen, ein farbiger Knopf',async()=>{
       const {page,errors}=await seite(true);
       // ohne Ordner: nur Gerätespeicher, „Ordner wählen“ ist der farbige nächste Schritt
-      await page.evaluate(()=>__wfpdf.dlg.einstellungen());
+      await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
       assert.equal(await page.textContent('#stNativeVault'),'Tresor & Ablage');
       assert.match(await page.textContent('#stSpeicher'),/Gerätespeicher/);
       await page.click('#stNativeVault');await page.waitForSelector('.native-vault-dialog');
@@ -145,7 +150,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       await page.locator('.native-vault-dialog button',{hasText:'Übernahme starten'}).click();
       await page.waitForFunction(()=>!document.querySelector('.native-vault-dialog')&&window.WFPNativeVault?.aktiv?.());
       await page.waitForFunction(()=>window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.__wfpdf);
-      await page.evaluate(()=>__wfpdf.dlg.einstellungen());
+      await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
       assert.equal(await page.textContent('#stSpeicher'),'Ablage von Workflow PDF Pro: SD-Karte/Privat Brain Pro Hauptablageordner/Workflow PDF Pro');
       await page.click('#stNativeVault');await page.waitForSelector('#nativeTresorordner[data-zustand]');
       const ort=await page.evaluate(()=>({a:document.querySelector('#nativeAblageOrt .pro-zustand')?.textContent,ap:document.querySelector('#nativeAblageOrt .pro-pfad')?.textContent,
@@ -258,7 +263,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
     await t.test('Auf Updates prüfen nennt die Version (neu und aktuell); Herunterladen öffnet die Seite',async()=>{
       fx.updates={status:'available',version:'1.0.7',installiert:'1.0.6',tag:'v1.0.7'};fx.laden=0;
       const {page,errors}=await seite(true);
-      await page.evaluate(()=>__wfpdf.dlg.einstellungen());
+      await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'updates');
       await page.click('#stUpdates');
       await page.waitForFunction(()=>/Neu: 1\.0\.7 \(du hast 1\.0\.6\)/.test(document.getElementById('stUpdatesStand')?.textContent||''));
       assert.match(await page.getAttribute('#stUpdatesLaden','data-pro-haupt')??'x',/^$/);

@@ -9,6 +9,7 @@ import {resolve,join,extname} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root,digest,nativeFiles} from './prepare-web.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
   const pin=JSON.parse(await readFile(join(root,'native/pro-verbund.herkunft.json'),'utf8'));
@@ -69,7 +70,7 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     await page.evaluate(()=>__wfpdf.dlg.einstellungen());
-    await page.waitForSelector('#stSicherung');await page.waitForTimeout(300);
+    await page.waitForSelector('#stSicherung',{state:'attached'});await page.waitForTimeout(300);if(app)await abschnitt(page,'ablage');
     return {page,errors};
   }
   await t.test('Gegenprobe: als PWA (ohne App-Brücke) kein Eintrag',async()=>{
@@ -98,7 +99,7 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
     await b.click();await d.waitFor();
     assert.equal(await page.evaluate(()=>window.WFPNativeNavigation?.back()),true,'Zurück nicht abgefangen');
     await page.waitForFunction(()=>!document.getElementById('nativeVerbundKarte'));
-    assert.ok(await page.locator('#stSicherung').isVisible(),'Zurück schloss mehr als die Karte');
+    assert.ok(await page.locator('#stNativeVerbundKarte').isVisible(),'Zurück schloss mehr als die Karte');
     assert.deepEqual(errors,[]);await page.close();
   });
   await t.test('Klaus 1.0.23: Hauptseite mit COEP – Karte im Rahmen lädt nur mit denselben Kopfzeilen (sonst ERR_BLOCKED_BY_RESPONSE)',async()=>{

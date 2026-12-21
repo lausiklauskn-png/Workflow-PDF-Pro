@@ -22,6 +22,7 @@ export async function umgebung(t,{www=WWW}={}){
   const fx={records:new Map(),batch:null,tickets:new Map(),tresorOffen:true,gefragt:{}};const key=(s,i)=>JSON.stringify([s,i]);
   async function call(method,a={}){
     fx.gefragt[method]=(fx.gefragt[method]||0)+1;
+    if(fx.ueber?.[method])return fx.ueber[method](a);   // eine Probe stellt eine Antwort um (z. B. „Update verfügbar“)
     const view=()=>fx.batch||fx.records;
     if(method==='state')return {configured:false,internal:true};
     if(method==='migration')return {location:null};

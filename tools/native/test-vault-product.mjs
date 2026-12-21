@@ -6,6 +6,7 @@ import {resolve,join,extname} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('product vault: real core and IndexedDB, native transport protocol fixture',async t=>{
   const base=join(root,'www');
@@ -69,7 +70,7 @@ test('product vault: real core and IndexedDB, native transport protocol fixture'
         localStorage.setItem('wfpdf_einst_v1',JSON.stringify({schluessel:{mistral:'synthetic-device-secret'},kiOk:{mistral:true},ueVon:'de',ueNach:'ru'}));
         __wfpdf.dlg.einstellungen();return {id:doc.id,expected:Array.from(bytes)};
       }));
-      await page.waitForSelector('#stNativeVault');assert.equal(fixture.primary,null);
+      await abschnitt(page,'ablage');assert.equal(fixture.primary,null);
     });
     await t.test('explicit transfer switches only after encrypted destination and real index transaction; survives reload',async()=>{
       await page.click('#stNativeVault');await page.locator('.native-vault-dialog button').filter({hasText:'Ordner wählen'}).click();

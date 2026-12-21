@@ -7,6 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis aus der echten Bibliothek',async t=>{
   const base=join(root,'www');
@@ -80,7 +81,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
         const [doc]=await __wfpdf.importDateien([new File([bytes],'Probe.pdf',{type:'application/pdf'})],null,{still:true});
         __wfpdf.dlg.einstellungen();return doc.id;
       });
-      await page.waitForSelector('#stNativeVault');await page.click('#stNativeVault');
+      await abschnitt(page,'ablage');await page.click('#stNativeVault');
       await page.waitForSelector('.native-vault-dialog');
       assert.equal(await page.locator('#nativeTresorordner').count(),0);
       assert.equal(fixture.log.length,0);
@@ -92,7 +93,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
     });
     const oeffnen=async()=>{
       await page.evaluate(()=>{document.querySelector('.native-vault-dialog')?.remove();__wfpdf.dlg.einstellungen();});
-      await page.waitForSelector('#stNativeVault');await page.click('#stNativeVault');
+      await abschnitt(page,'ablage');await page.click('#stNativeVault');
       await page.waitForSelector('#nativeTresorordner[data-zustand]');
     };
     await t.test('Knopf „In den Tresorordner einziehen“ im Tresor-Kasten, Erklärung nennt Probe-Kopie, kein Passwortfeld',async()=>{

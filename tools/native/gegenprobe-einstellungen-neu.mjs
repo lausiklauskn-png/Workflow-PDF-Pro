@@ -1,0 +1,62 @@
+// Gegenprobe zu tools/native/test-einstellungen-neu.mjs: jede Sabotage (alter Stand oder ein Riegel weg) muss die Probe ROT machen.
+// Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur die geänderten Dateien echt) und fährt die zuständigen Teile.
+// NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css';
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEF', gruen: true },
+  { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
+  { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
+  { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
+  { name: 'Kästen im Kasten (Rand bleibt)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }', neu: '' },
+  { name: 'Knöpfe 40 px', teil: 'B', datei: CSS, alt: '  height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;', neu: '  height: 2.5rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;' },
+  { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
+  { name: 'Abschnittszeilen 60 px', teil: 'B', datei: CSS, alt: 'gap: .5rem; height: 2.25rem; padding: 0 .375rem; margin: 0;', neu: 'gap: .5rem; height: 3.75rem; padding: 0 .375rem; margin: 0;' },
+  { name: 'offener Abschnitt nicht gemerkt', teil: 'B', datei: JS, alt: "try { if (k) localStorage.setItem(MERK, k); else localStorage.removeItem(MERK); }", neu: 'try { void k; }' },
+  { name: 'ⓘ in der Zeile öffnet den Abschnitt nicht', teil: 'B', datei: JS, alt: "if (ev.target.closest('.pro-info') && gebaut?.offen !== a.k) oeffnen(a.k, { infoBleibt: true });", neu: 'void ev;' },
+  { name: 'Handy: kein Vollbild-Blatt', teil: 'C', datei: CSS, alt: /  \.wpp-einst-grund \{ padding: 0; align-items: stretch; \}\n  \.dlg\.wpp-einst \{[^}]*\}\n/, neu: '' },
+  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });", neu: "zurueck.addEventListener('click', () => schliessen());" },
+  { name: 'Handy: Querrollen (Inhalt breiter als das Blatt)', teil: 'C', datei: CSS, alt: '.wpp-es-rumpf > * { max-width: 100%; margin: 0; }', neu: '.wpp-es-rumpf > * { min-width: 26rem; margin: 0; }' },
+  { name: 'Ablage? grün statt rot', teil: 'D', datei: JS, alt: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');", neu: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'gut');" },
+  { name: 'Sicherung nie offen', teil: 'D', datei: JS, alt: "else setzen('sicherung', t('sicherungOffen'), 'offen');", neu: "else setzen('sicherung', t('sicherungOffen'), 'neutral');" },
+  { name: 'Sicherung immer grün', teil: 'D', datei: JS, alt: "if (zuletzt && Date.now() - zuletzt.getTime() < TAGE_SICHERUNG * 864e5) setzen", neu: "if (true) setzen" },
+  { name: 'Update? nicht rot', teil: 'D', datei: JS, alt: "if (neu) setzen('updates', t('updateOffen', { v: still?.version || version }).replace('  ', ' '), 'offen');", neu: "if (neu) setzen('updates', t('updateOffen', { v: still?.version || version }).replace('  ', ' '), 'neutral');" },
+  { name: '„Tresor & Ablage“ nicht Hauptknopf, solange offen', teil: 'D', datei: JS, alt: "if (b.hasAttribute('data-wpp-es-haupt') !== offen) b.toggleAttribute('data-wpp-es-haupt', offen);", neu: '' },
+  { name: 'Arabisch: Titel bleiben deutsch', teil: 'E', datei: JS, alt: "ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'الخزنة والتخزين'],", neu: "ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'Tresor & Ablage'],"},
+  { name: 'Arabisch: Zeile links nach rechts', teil: 'E', datei: CSS, alt: '.wpp-es-tipp:hover {', neu: '.wpp-es-tipp { direction: ltr; }\n.wpp-es-tipp:hover {' },
+  { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
+];
+
+async function kopie(fall) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS];
+  for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
+  await mkdir(join(ziel, 'native'));
+  for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const rel of echt) {
+    let s = await readFile(join(WWW, rel), 'utf8');
+    if (fall.datei === rel) { const vorher = s; s = s.replace(fall.alt, fall.neu); if (s === vorher) throw new Error('toter Anker: ' + fall.name); }
+    await writeFile(join(ziel, rel), s);
+  }
+  return ziel;
+}
+
+const nur = process.env.NUR_FALL || '';
+let gefangen = 0, durch = 0, tot = 0;
+for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+  let ziel;
+  try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
+  const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-einstellungen-neu.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: fall.teil }, encoding: 'utf8', timeout: 900000 });
+  const rot = r.status !== 0;
+  const grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
+  else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
+  else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
+  await rm(ziel, { recursive: true, force: true });
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);
+process.exit(durch || tot ? 1 : 0);
