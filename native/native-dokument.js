@@ -278,7 +278,8 @@
       es.forEach(function (e) {
         if (!e.isIntersecting || e.target.dataset.gezeichnet) return; e.target.dataset.gezeichnet = '1';
         var i = +e.target.dataset.dokMini, c = e.target.querySelector('canvas');
-        pdf.getPage(i + 1).then(function (p) {
+        // inzwischen neu geöffnet oder die Datei ersetzt: getPage eines geschlossenen PDFs wirft sofort, nicht erst im Promise
+        Promise.resolve().then(function () { return pdf.getPage(i + 1); }).then(function (p) {
           var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 136 / v1.width }); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
           return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         }).catch(function () { delete e.target.dataset.gezeichnet; });

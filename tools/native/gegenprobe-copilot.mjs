@@ -33,6 +33,8 @@ const FAELLE = [
   { name: 'Vorschlag wird ohne Tipp ausgeführt', teil: 'J', datei: KI, alt: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }', neu: 'karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); await bestaetigen(v.nr); }' },
   { name: 'Platzhalter landen im Dokument (kein Rückweg)', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "art: 'textfeld', text: klar(e.text)", neu: "art: 'textfeld', text: e.text" },
   { name: 'Unterschrift wird ausgefüllt', teil: 'K', datei: KI, alt: "const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);", neu: 'const SPERR_FELD = new Set([]);' },
+  { name: 'Einordnen/Frist schreibt den ganzen Datensatz (gerade Ausgefülltes weg)', teil: 'L', datei: KI, alt: "(x) => { for (const k of angaben) if (x !== d) {", neu: "(x) => { for (const k of Object.keys(d)) if (x !== d) { werte[k] = klon(d[k]);" },
+  { name: 'Übernehmen ändert nur den Speicher, nicht die Datenbank', teil: 'L', datei: KI, alt: "const r = await window.WPPDocAendern(d.id, (x) =>", neu: "const r = d; void ((x) =>" },
   { name: 'neues PDF landet ohne Ordner', teil: 'L', datei: KI, alt: "ordner || null, { still: true", neu: "null, { still: true" },
   { name: 'neues PDF lässt sich nicht zurücknehmen', teil: 'L', datei: KI, alt: "e.zurueck = async () => { for (const st of ['docs', 'files', 'texte'])", neu: "e.zurueckX = async () => { for (const st of ['docs', 'files', 'texte'])" },
   { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },

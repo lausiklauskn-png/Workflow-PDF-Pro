@@ -356,7 +356,12 @@ const vorschlagRunde = (werkzeuge, schluss = 'Ich habe Vorschläge vorbereitet.'
   return textAntwort(schluss);
 };
 const platzhalterIn = (body, re = /⟦(?:NAME|PERSON)-\d+⟧/) => (JSON.stringify(body.messages).match(re) || [''])[0];
-const dokVonName = (page, name) => page.evaluate((n) => { const d = window.__wfpdf.S.docs.find(x => x.name === n); return d ? JSON.parse(JSON.stringify(d)) : null; }, name);
+/* Das Dokument aus der Liste – und dieselben Angaben stehen auch in der Datenbank (sonst ist „Rückgängig“ nach dem Neuladen wieder weg). */
+const dokVonName = async (page, name) => {
+  const { d, db } = await page.evaluate(async (n) => { const d = window.__wfpdf.S.docs.find(x => x.name === n), k = (x) => (x ? JSON.parse(JSON.stringify(x)) : null); return { d: k(d), db: d ? k(await window.WFP.DB.get('docs', d.id)) : null }; }, name);
+  if (d) for (const k of ['name', 'folderId', 'fields', 'pages', 'termine', 'briefkopf']) assert.deepEqual(db && db[k], d[k], `„${name}“: ${k} in der Datenbank wie im Speicher`);
+  return d;
+};
 
 const vorschauZahl = (page) => page.evaluate(() => document.querySelectorAll('#seiten .cp-vorschau').length);
 async function einzeln(page) { if (!(await page.$('[data-c="einzeln"][aria-expanded="true"]'))) await page.click('[data-c="einzeln"]'); }
@@ -463,15 +468,18 @@ teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverän
   assert.match(await page.textContent('[data-karte="V1"] .cp-vtext'), /^Neues PDF „Widerspruch Jahresabrechnung“ im Ordner Strom/);
   assert.match(await page.textContent('[data-karte="V3"] .cp-vtext'), /^Frist 15\.01\.2027: Nachzahlung überweisen/);
   const vorher = await page.evaluate(() => window.__wfpdf.S.docs.length);
+  // Gerade ausgefüllt: das offene Dokument und die Datenbank kennen den Wert, der Eintrag der Liste noch nicht (so macht es der Kern beim Tippen)
+  await page.evaluate(async (id) => { const S = window.__wfpdf.S, f = () => [{ id: 'getippt', page: 0, type: 'text', label: 'Vorname', x: 20, y: 90, w: 30, h: 3, value: 'Mara', geprueft: true }]; S.doc.fields = f(); await window.WFP.DB.aendern('docs', id, x => { x.fields = f(); }); }, id);
   await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForFunction(() => document.querySelectorAll('[data-karte][data-stand="erledigt"]').length === 3, null, { timeout: 20000 });
+  const inDb = () => page.evaluate((id) => window.WFP.DB.get('docs', id).then(x => JSON.parse(JSON.stringify(x))), id);
+  assert.deepEqual((await inDb()).fields.map(f => f.value), ['Mara'], 'Einordnen und Frist lassen das gerade Ausgefüllte stehen');
   const neu = await dokVonName(page, 'Widerspruch Jahresabrechnung');
   assert.ok(neu, 'neues PDF angelegt'); assert.equal(neu.folderId, 'ordnerStrom', 'im selben Ordner');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), vorher + 1);
   const txt = await page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); const pdf = await pdfjsLib.getDocument({ data: b.slice() }).promise; const p = await pdf.getPage(1); return (await p.getTextContent()).items.map(i => i.str).join(' '); }, neu.id);
   assert.match(txt, /Testfeld/); assert.match(txt, /widerspreche/); assert.ok(!/⟦/.test(txt), 'echte Angaben im PDF');
-  const d = await dokVonName(page, '2026-12-01 Stadtwerke Jahresabrechnung');
-  // Einmal rot in einem Gesamtlauf (B5, 21.12.2026), danach 116 Einzelläufe grün: die Meldung nennt darum den Stand in Speicher, Ansicht und Datenbank
-  if (!d) assert.fail('umbenannt: ' + JSON.stringify(await page.evaluate(async (id) => ({ speicher: window.__wfpdf.S.docs.map(x => x.name), offen: window.__wfpdf.S.doc && window.__wfpdf.S.doc.name, db: ((await window.WFP.DB.get('docs', id)) || {}).name }), id)));
+  const d = await inDb();
+  if (d.name !== '2026-12-01 Stadtwerke Jahresabrechnung') assert.fail('nicht umbenannt in der Datenbank: ' + d.name);
   assert.equal(d.briefkopf.datum.wert, '2026-12-01'); assert.equal(d.briefkopf.absender.wert, 'Stadtwerke Musterstadt');
   assert.deepEqual(d.termine.map(x => [x.datum, x.titel]), [['2027-01-15', 'Nachzahlung überweisen']]);
   assert.equal(await page.evaluate(async (id) => Array.from(await window.WFP.DB.getFile(id)).length, id), original, 'Original-PDF unverändert');
@@ -479,7 +487,9 @@ teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverän
   await page.click('[data-karte="V1"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]');
   assert.equal(await dokVonName(page, 'Widerspruch Jahresabrechnung'), null, 'Rückgängig entfernt das neue PDF');
   await page.click('[data-karte="V3"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V3"][data-stand="zurueck"]');
-  assert.equal((await page.evaluate((id) => window.__wfpdf.S.docs.find(x => x.id === id).termine || null, id)), null, 'Frist zurückgenommen');
+  assert.equal((await page.evaluate((id) => window.__wfpdf.S.docs.find(x => x.id === id).termine || null, id)), null, 'Frist zurückgenommen'); assert.equal((await inDb()).termine, undefined, 'Frist auch in der Datenbank zurückgenommen');
+  await page.click('[data-karte="V2"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V2"][data-stand="zurueck"]');
+  assert.deepEqual([(await inDb()).name, (await inDb()).fields.map(f => f.value), (await inDb()).folderId], ['Jahresabrechnung-2026', ['Mara'], 'ordnerStrom'], 'Einordnen zurückgenommen, auch in der Datenbank; Ausgefülltes bleibt');
   assert.deepEqual(fehler, []);
 });
 

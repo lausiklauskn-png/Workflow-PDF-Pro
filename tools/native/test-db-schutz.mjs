@@ -24,15 +24,16 @@ async function neuLaden(page) {
   await page.reload(); await bereit(page);
 }
 /* Hält den Hintergrund an: vor seinem DB.aendern; gibt es das nicht (Gegenprobe, alter Weg), nach seinem DB.get, also mit altem Stand in der Hand.
-   nachPruefung: erst, wenn die Prüfung des Kerns gerechnet hat. abGet: das wievielte Lesen von „docs“ auf dem alten Weg gehört dem Hintergrund. */
-const halter = (page, nachPruefung, abGet = 1) => page.evaluate(([nachPruefung, abGet]) => {
+   nachPruefung: erst, wenn die Prüfung des Kerns gerechnet hat. abGet: das wievielte Lesen von „docs“ auf dem alten Weg gehört dem Hintergrund.
+   wer: nur anhalten, wenn dieser Name im Aufrufstapel steht (sonst träfe es zufällig einen anderen Schreiber, z. B. den Briefkopf des Kerns). */
+const halter = (page, nachPruefung, abGet = 1, wer = '') => page.evaluate(([nachPruefung, abGet, wer]) => {
   const D = window.WFP.DB, get = D.get, aendern = D.aendern, E = window.WFP.Eingang, pruefen = E.pruefen;
   let scharf = !nachPruefung, n = 0; window.__gelesen = null;
   const halten = name => { scharf = false; D.get = get; D.aendern = aendern; return new Promise(ja => { window.__weiter = ja; window.__gelesen = name; }); };
   if (nachPruefung) E.pruefen = async function (...x) { const r = await pruefen.apply(this, x); scharf = true; E.pruefen = pruefen; return r; };
   D.get = async function (fach, id) { const r = await get.call(D, fach, id); if (scharf && fach === 'docs' && ++n >= abGet && !aendern) await halten(r ? r.name : 'nichts'); return r; };
-  if (aendern) D.aendern = async function (fach, id, fn) { if (scharf && fach === 'docs') await halten(((await get.call(D, fach, id)) || {}).name || 'nichts'); return aendern.call(D, fach, id, fn); };
-}, [nachPruefung, abGet]);
+  if (aendern) D.aendern = async function (fach, id, fn) { if (scharf && fach === 'docs' && (!wer || new Error().stack.includes(wer))) { window.__stapel = new Error().stack; await halten(((await get.call(D, fach, id)) || {}).name || 'nichts'); } return aendern.call(D, fach, id, fn); };
+}, [nachPruefung, abGet, wer]);
 const fertig = page => page.evaluate(() => Promise.race([window.__fertig, new Promise(ja => setTimeout(() => ja('nicht fertig geworden'), 30000))]));
 const gelesen = page => page.waitForFunction(() => window.__gelesen, null, { timeout: 30000 });
 const inDb = (page, id) => page.evaluate(id => window.WFP.DB.get('docs', id).then(d => (d ? JSON.parse(JSON.stringify(d)) : null)), id);
@@ -240,10 +241,10 @@ test('Datenbank-Schutz', async t => {
       const x = JSON.parse(JSON.stringify(await window.WFP.DB.get('docs', id))); if (was.name) x.name = was.name; if (was.wert) x.fields[0].value = was.wert; if (was.ordner) x.folderId = was.ordner; await window.WFP.DB.put('docs', x); window.__weiter(); }, [id, was]);
     const stand = async id => { const d = await inDb(page, id); return [d.name, d.fields[0]?.value, d.folderId || null]; }, alles = { name: 'Neu', wert: 'Mara', ordner: 'o' }, bleibt = ['Neu', 'Mara', 'o'];
     // 1 Datei des offenen Dokuments (Markieren, Radieren, Textschicht: native-dokument.js bytesAblegen)
-    let id = await neu('Muster offen'); await auf(id); await halter(page, false); await page.evaluate(() => { const S = window.__wfpdf.S; window.__fertig = window.WPPDokument.bytesAblegen(S.bytes.slice(0), 'probe', S.bytes).then(() => 'ok', e => String(e)); });
+    let id = await neu('Muster offen'); await auf(id); await halter(page, false, 1, 'native-dokument.js'); await page.evaluate(() => { const S = window.__wfpdf.S; window.__fertig = window.WPPDokument.bytesAblegen(S.bytes.slice(0), 'probe', S.bytes).then(() => 'ok', e => String(e)); });
     await gelesen(page); await nutzer(id, alles); assert.equal(await fertig(page), 'ok'); assert.deepEqual(await stand(id), bleibt, ort + ': Datei ablegen'); await zu(page); assert.deepEqual(await stand(id), bleibt, ort + ': Datei ablegen, nach dem Schließen');
     // 2 Seiten drehen/ordnen (native-dokument.js seitenAblegen): der Wert steckt in den Feldern, die auch der Schreiber anfasst
-    id = await neu('Muster seite'); await auf(id); await halter(page, false); await page.evaluate(id => { window.__fertig = window.WPPDokument.seitenAnwenden([{ quelle: 0, dreh: 90 }], id).then(() => 'ok', e => String(e)); }, id);
+    id = await neu('Muster seite'); await auf(id); await halter(page, false, 1, 'native-dokument.js'); await page.evaluate(id => { window.__fertig = window.WPPDokument.seitenAnwenden([{ quelle: 0, dreh: 90 }], id).then(() => 'ok', e => String(e)); }, id);
     await gelesen(page); await nutzer(id, { name: 'Neu', ordner: 'o' }); assert.equal(await fertig(page), 'ok'); assert.deepEqual(await stand(id), ['Neu', '', 'o'], ort + ': Seiten');
     assert.ok((await inDb(page, id)).pages[0].w > (await inDb(page, id)).pages[0].h, 'gedreht'); await zu(page); assert.deepEqual(await stand(id), ['Neu', '', 'o'], ort + ': Seiten, nach dem Schließen');
     // 3 Markieren, Dokument inzwischen geschlossen (pro-markieren.js geschlossen.schreiben)
@@ -251,13 +252,13 @@ test('Datenbank-Schutz', async t => {
     await page.evaluate(() => { const L = PDFLib.PDFDocument, load = L.load; let los; const tor = new Promise(r => { los = r; }); L.load = async function () { await tor; return load.apply(L, arguments); }; window.__los = () => { L.load = load; los(); }; window.WPPDokument.marker.farbe('Gelb'); window.WPPDokument.marker.modus('markieren'); });
     const z = await page.evaluate(async () => { document.getElementById('edFlaeche').scrollTop = 0; const p = await window.__wfpdf.S.pdf.getPage(1), v = p.getViewport({ scale: 1 }), it = (await p.getTextContent()).items[0], m = pdfjsLib.Util.transform(v.transform, it.transform), r = document.querySelector('#seiten > .seite').getBoundingClientRect(); return { x: r.left + m[4] / v.width * r.width, w: it.width / v.width * r.width, y: r.top + (m[5] - 5) / v.height * r.height }; });
     await page.mouse.move(z.x + 4, z.y); await page.mouse.down(); await page.mouse.move(z.x + z.w * 0.4, z.y, { steps: 4 }); await page.mouse.up(); await zu(page);
-    await halter(page, false); await page.evaluate(() => window.__los()); await gelesen(page); await nutzer(id, alles); await page.waitForTimeout(600);
+    await halter(page, false, 1, 'pro-markieren'); await page.evaluate(() => window.__los()); await gelesen(page); await nutzer(id, alles); await page.waitForTimeout(600);
     assert.ok(await page.evaluate(async id => (await window.WFP.DB.getFile(id)).length, id) > vorher, ort + ': der Strich ist gespeichert'); assert.deepEqual(await stand(id), bleibt, ort + ': Markieren nach dem Schließen');
     // 4 „Stapel prüfen“: Original wandert, Zurückholen (native-stapel.mjs)
-    id = await neu('Muster stapel'); await halter(page, false);
+    id = await neu('Muster stapel'); await halter(page, false, 1, 'native-stapel');
     await page.evaluate(id => { window.__auftrag = { id: 'auftragProbe', docId: id, name: 'Muster stapel.pdf', stand: 'bereit', briefe: [{ seiten: [0], bestaetigt: true, termine: [], titel: 'Brief erfunden' }] }; window.__fertig = window.WFP.DB.getFile(id).then(b => window.WPPStapel.ablegen(window.__auftrag, [{ i: 0, zeilen: [], stuecke: [] }], b)).then(() => 'ok', e => String(e && e.stack || e)); }, id);
     await gelesen(page); assert.equal(await page.evaluate(() => window.__gelesen), 'Muster stapel', 'angehalten beim Original'); await nutzer(id, { name: 'Neu', wert: 'Mara' }); assert.equal(await fertig(page), 'ok');
-    assert.deepEqual(await stand(id), ['Neu', 'Mara', 'stapel-originale'], ort + ': Stapel, Original'); await halter(page, false); await page.evaluate(() => { window.__fertig = window.WPPStapel.zurueckholen('auftragProbe', { fragen: false }).then(String, e => String(e)); });
+    assert.deepEqual(await stand(id), ['Neu', 'Mara', 'stapel-originale'], ort + ': Stapel, Original'); await halter(page, false, 1, 'native-stapel'); await page.evaluate(() => { window.__fertig = window.WPPStapel.zurueckholen('auftragProbe', { fragen: false }).then(String, e => String(e)); });
     await gelesen(page); await nutzer(id, { name: 'Neuer', wert: 'Mara T' }); assert.equal(await fertig(page), 'true'); assert.deepEqual(await stand(id), ['Neuer', 'Mara T', null], ort + ': Stapel, Zurückholen'); assert.equal((await inDb(page, id)).stapelAufgeteilt, undefined);
     assert.deepEqual(fehler, []); await page.close();
   });
