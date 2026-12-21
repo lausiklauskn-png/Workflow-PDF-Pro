@@ -41,7 +41,8 @@ const FAELLE = [
   ['Container liegt über dem Dokument', 'K', { zfUeberdeckt: true }],
   ['Leiste liegt am Handy über dem Container', 'L', { leisteUeberContainer: true }],
   ['Höhe der Leiste wird nicht gemerkt', 'L', { hoeheNichtMerken: true }],
-  ['Aufklappen vergisst die Stufe', 'L', { aufklappenSchmal: true }]
+  ['Aufklappen vergisst die Stufe', 'L', { aufklappenSchmal: true }],
+  ['Gruppe „Markieren“ schaltet das Markieren nicht ein', 'D', { markierenAus: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

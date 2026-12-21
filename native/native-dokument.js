@@ -36,6 +36,7 @@
     drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', pdf: 'M12 3v12M7 10l5 5 5-5M5 21h14', mehr: 'M5 12h.01M12 12h.01M19 12h.01',
     speichern: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', felder: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16 14v6M13 17h6', erkennen: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7h10v10H7z',
     schnitt: 'M6 3v15h15M3 6h15v15', uebersetzen: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-9 4 9M14.5 18h5', anhaengen: 'M12 5v14M5 12h14',
+    ki: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', unterstreichen: 'M6 4v7a6 6 0 0 0 12 0V4M5 20h14', kopieren: 'M8 8h11v13H8zM5 16V3h11', notiz: 'M5 3h14v12l-6 6H5zM13 21v-6h6M12 7v6M9 10h6', filter: 'M3 5h18l-7 8v6l-4 2v-8z',
     drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', zusammen: 'M4 4h7v9H4zM13 11h7v9h-7zM11 8h4a2 2 0 0 1 2 2v1M13 16H9a2 2 0 0 1-2-2v-1', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
   };
 
@@ -297,22 +298,35 @@
     { id: 'uebersetzen', wort: 'Übersetzen', d: P.uebersetzen, c: '#0f766e' },
     { id: 'anhaengen', wort: 'Seite anhängen', d: P.anhaengen, c: '#555b66' }
   ];
-  var HANDY = ['markieren', 'text', 'seiten', 'teilen', 'drucken'];
+  /* 6 Gruppen (Klaus' Ja über HS-WPP, Vorbild klickbare Vorschau „Workflow PDF Pro 1.0.30“): OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI ✦.
+     Tipp auf eine Gruppe mit Unterwerkzeugen öffnet direkt daneben eine kleine Unterleiste (28-px-Knöpfe, am Handy nur Symbole). */
+  var GRUPPEN = [
+    { id: 'ocr', d: P.ocr, c: '#15803d' },
+    { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'text'] },
+    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['ausfuellen', 'unterschrift', 'erkennen', 'text'] },
+    { id: 'seiten', d: P.seiten, c: '#555b66' },
+    { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
+    { id: 'ki', d: P.ki, c: '#e8870b' }
+  ];
+  var HANDY = [];
   /* Wort und kurze Beschreibung (≤ 30 Zeichen) je Werkzeug in DE/EN/RU/AR (Klaus über HS-WPP: Stufe „breit“ mit Beschreibung).
      Die Leiste trägt data-kein-ue: sprache.js des Kerns übersetzt sie nicht halb, die Hülle wählt selbst nach <html lang>. */
   var WORT = {
     ocr: [['OCR', 'Text erkennen, durchsuchbar'], ['OCR', 'Recognise text, searchable'], ['OCR', 'Распознать текст, поиск'], ['OCR', 'التعرّف على النص للبحث']],
-    markieren: [['Markieren', 'Text farbig hervorheben', 'Marker'], ['Highlight', 'Highlight text in colour', 'Marker'], ['Выделить', 'Выделить текст цветом', 'Маркер'], ['تمييز', 'تمييز النص بالألوان', 'قلم']],
+    markieren: [['Markieren', 'Text farbig hervorheben'], ['Highlight', 'Highlight text in colour', 'Marker'], ['Выделить', 'Выделить текст цветом', 'Маркер'], ['تمييز', 'تمييز النص بالألوان', 'قلم']],
     radieren: [['Radieren', 'Markierung antippen = weg'], ['Erase', 'Tap a highlight to remove'], ['Стереть', 'Нажать выделение – удалить'], ['مسح', 'انقر على التمييز لحذفه']],
     text: [['Text', 'Textfeld einfügen'], ['Text', 'Insert a text field'], ['Текст', 'Вставить текстовое поле'], ['نص', 'إدراج حقل نص']],
-    ausfuellen: [['Ausfüllen', 'Felder ausfüllen'], ['Fill in', 'Fill in the form fields'], ['Заполнить', 'Заполнить поля формы'], ['تعبئة', 'تعبئة حقول النموذج']],
+    ausfuellen: [['Ausfüllen', 'Felder, Unterschrift'], ['Fill in', 'Fill in the form fields'], ['Заполнить', 'Заполнить поля формы'], ['تعبئة', 'تعبئة حقول النموذج']],
     unterschrift: [['Unterschrift', 'Unterschriftsfeld setzen'], ['Signature', 'Place a signature field'], ['Подпись', 'Поле для подписи'], ['توقيع', 'وضع حقل توقيع']],
     seiten: [['Seiten', 'drehen, löschen, ordnen'], ['Pages', 'Rotate, delete, reorder'], ['Страницы', 'Поворот, удаление, порядок'], ['الصفحات', 'تدوير وحذف وترتيب']],
     zusammen: [['Zusammenführen', 'Seiten zu neuem PDF', 'Zusammen'], ['Merge', 'Pages into a new PDF', 'Merge'], ['Объединить', 'Страницы в новый PDF', 'Объед.'], ['دمج', 'صفحات في PDF جديد', 'دمج']],
     teilen: [['Teilen', 'an andere Apps senden'], ['Share', 'Send to other apps'], ['Поделиться', 'Отправить в приложения'], ['مشاركة', 'إرسال إلى تطبيقات أخرى']],
     weiterleiten: [['Weiterleiten', 'an Pro-Apps weitergeben'], ['Forward', 'Pass on to Pro apps'], ['Переслать', 'Передать в Pro-приложения'], ['إعادة توجيه', 'تمرير إلى تطبيقات Pro']],
     drucken: [['Drucken', 'ansehen und drucken'], ['Print', 'View and print'], ['Печать', 'Просмотр и печать'], ['طباعة', 'عرض وطباعة']],
-    pdf: [['PDF ausgeben', 'als PDF speichern'], ['Export PDF', 'Save as PDF'], ['Экспорт PDF', 'Сохранить как PDF'], ['تصدير PDF', 'حفظ بصيغة PDF']],
+    pdf: [['PDF speichern', 'als PDF speichern'], ['Save PDF', 'Save as PDF'], ['Сохранить PDF', 'Сохранить как PDF'], ['حفظ PDF', 'حفظ بصيغة PDF']],
+    unterstreichen: [['Unterstreichen', ''], ['Underline', ''], ['Подчеркнуть', ''], ['تسطير', '']],
+    ausgabe: [['Ausgabe', 'teilen, drucken, speichern'], ['Output', 'Share, print, save'], ['Вывод', 'Поделиться, печать, сохр.'], ['إخراج', 'مشاركة وطباعة وحفظ']],
+    ki: [['KI ✦', 'Copilot (kommt bald)'], ['AI ✦', 'Copilot (coming soon)'], ['ИИ ✦', 'Копилот (скоро)'], ['ذكاء ✦', 'المساعد (قريبًا)']],
     mehr: [['Mehr', 'weitere Werkzeuge'], ['More', 'More tools'], ['Ещё', 'Другие инструменты'], ['المزيد', 'أدوات أخرى']],
     speichern: [['Speichern', ''], ['Save', ''], ['Сохранить', ''], ['حفظ', '']],
     felder: [['Felder setzen', ''], ['Place fields', ''], ['Расставить поля', ''], ['وضع الحقول', '']],
@@ -353,19 +367,19 @@
   }
   function leisteZeichnen() {
     var k = klasse(), st = stufe(), breit = st === 'breit' && !alt('ohneBreit');
-    var liste = k === 'schmal' && !breit ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) >= 0; }) : WERKZEUGE;
+    var liste = GRUPPEN;
     leiste.dataset.klasse = k; leiste.dataset.stufe = st; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
     // Kopf: Griff ⠿ (ziehen: Seite und Höhe) + offenes Dreieck zum Einklappen (Klaus: ◁/▷ nur Umriss, ersetzt › und »).
     // Eingeklappt bleibt nur ein schmaler Tab am Rand (wie der Griff der Seitenleiste der Private Akte, 18 × 76) mit dem Dreieck.
     leiste.innerHTML = '<div class="wpp-leiste-kopf"><button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="' + esc(satz('griff')) + '" title="' + esc(satz('griff')) + '"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
       '<button type="button" class="wpp-leiste-klapp" data-leiste-klapp></button></div>' +
-      '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="' + esc(satz('werkzeuge')) + '">' + liste.map(function (w) { return knopf(w, k === 'schmal', breit); }).join('') + knopf({ id: 'mehr', d: P.mehr, c: '#16181d' }, k === 'schmal', breit) + '</div>' +
+      '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="' + esc(satz('werkzeuge')) + '">' + liste.map(function (w) { return knopf(w, k === 'schmal', breit).replace('data-werkzeug=', 'data-gruppe=').replace('<button ', '<button aria-expanded="false" '); }).join('') + '</div>' +
       '<div class="wpp-leiste-fuss"><button type="button" class="wpp-leiste-breiter" data-leiste-breiter><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" data-kein-strich><path d="M4 6h16M4 12h10M4 18h13"/></svg></button></div>';
-    leiste.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
-      var id = b.dataset.werkzeug;
-      // Handy: „breit“ ist ein Blatt über dem Dokument – es schließt beim Tipp auf ein Werkzeug
-      if (klasse() === 'schmal' && stufe() === 'breit' && id !== 'mehr') { posJetzt().stufe = 'schmal'; posMerken(); leisteZeichnen(); }
-      werkzeug(id, leiste.querySelector('[data-werkzeug="' + id + '"]') || b);
+    leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.addEventListener('click', function () {
+      var id = b.dataset.gruppe;
+      // Handy: „breit“ ist ein Blatt über dem Dokument – es schließt beim Tipp auf eine Gruppe
+      if (klasse() === 'schmal' && stufe() === 'breit') { posJetzt().stufe = 'schmal'; posMerken(); leisteZeichnen(); }
+      gruppe(id);
     }); });
     // Aufklappen bringt die Stufe von vorher zurück (schmal oder breit)
     leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { var p = posJetzt(); if (stufe() === 'zu') stufeSetzen(p.vorZu === 'breit' && !alt('aufklappenSchmal') ? 'breit' : 'schmal'); else { p.vorZu = stufe(); stufeSetzen('zu'); } });
@@ -375,12 +389,12 @@
   function werkzeugeZeigen() {
     if (!leiste) return;
     var m = marker && marker.aktiv;
-    var setz = function (id, an) { var b = leiste.querySelector('[data-werkzeug="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
-    setz('markieren', m === 'markieren'); setz('radieren', m === 'radieren'); setz('zusammen', zf.offen);
-    var o = leiste.querySelector('[data-werkzeug="ocr"]');
+    var setz = function (id, an) { var b = leiste.querySelector('[data-gruppe="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
+    setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
+    var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
-    var s = S(); setz('ausfuellen', felderAn && s && s.modus === 'ausfuellen');
-    felderZeigen();
+    var s = S(); setz('ausfuellen', felderAn);
+    unterMalen(); felderZeigen();
   }
   function leisteLage() {
     var ed = $('sc-ed'); if (!leiste || !ed) return;
@@ -424,6 +438,7 @@
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-u', !frei && u ? h + 'px' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
+    if (unter) { if (zu) unterZu(); else unterLage(); }
   }
   function schmalBreite() { return Math.round(3.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)); }
   /* Ziehen am Griff: Schwelle 6 px (fliegend.tsx), angeheftet wird beim Loslassen – links/rechts nach der Hälfte, unten im untersten
@@ -488,11 +503,69 @@
     }
     werkzeugeZeigen();
   }
+  /* ---------- Gruppen und Unterleiste ---------- */
+  var unter = null, offeneGruppe = null;
+  function unterZu() { if (unter) { unter.remove(); unter = null; } if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
+  function gruppe(id) {
+    var s = S(); if (!s || !s.doc) return;
+    var war = offeneGruppe === id; menueZu();
+    if (marker && marker.aktiv && id !== 'markieren') markModus(null);
+    unterZu();
+    if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
+    if (id === 'ocr') { werkzeug('ocr'); return; }
+    if (id === 'seiten') { werkzeug('seiten'); return; }
+    if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
+    if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
+    unterZeigen(id);
+  }
+  function unterKnopf(id, an, extra) {
+    var wo = wort(id), be = beschr(id);
+    return '<button type="button" class="wpp-uk" data-werkzeug="' + id + '" aria-label="' + esc(wo) + '" title="' + esc(be ? wo + ' – ' + be : wo) + '"' + (an != null ? ' aria-pressed="' + !!an + '"' : '') + (extra || '') + '>' + svg(P[id] || P.mehr, null, 16) + '<span>' + esc(wo) + '</span></button>';
+  }
+  function unterZeigen(id) {
+    var g = GRUPPEN.find(function (x) { return x.id === id; }); if (!g || !g.unter) return;
+    offeneGruppe = id; var gb = leiste.querySelector('[data-gruppe="' + id + '"]'); if (gb) gb.setAttribute('aria-expanded', 'true');
+    unter = document.createElement('div'); unter.id = 'wppUnter'; unter.className = 'wpp-unter'; unter.setAttribute('role', 'toolbar'); unter.setAttribute('aria-label', wort(id));
+    unter.dataset.keinUe = ''; unter.dataset.gruppe = id; unter.dataset.klasse = klasse(); unter.dir = spr() === 3 ? 'rtl' : 'ltr';
+    var h = '';
+    if (id === 'markieren') {
+      h += window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" style="background:' + f.css + '"></button>'; }).join('');
+      h += '<i class="wpp-unter-strich"></i>' + unterKnopf('unterstreichen', false, ' data-unterstreichen');
+    }
+    h += g.unter.map(function (u) { return unterKnopf(u, u === 'radieren' ? marker && marker.aktiv === 'radieren' : null); }).join('');
+    unter.innerHTML = h; document.body.appendChild(unter);
+    unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
+      var w = b.dataset.werkzeug; if (w === 'unterstreichen') return;
+      werkzeug(w, b);
+      if (id !== 'markieren' && w !== 'mehr') unterZu(); else unterMalen();
+    }); });
+    if (id === 'markieren') {
+      unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); marker.unterstreichen(false); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); }; });
+      unter.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); };
+    }
+    unterMalen(); unterLage();
+  }
+  function unterMalen() {
+    if (!unter) return;
+    unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && !marker.unterstreichen() && b.dataset.farbe === marker.farbe())); });
+    var u = unter.querySelector('[data-unterstreichen]'); if (u) u.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && marker.unterstreichen()));
+    var r = unter.querySelector('[data-werkzeug="radieren"]'); if (r) r.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'radieren'));
+  }
+  /* Direkt neben der Gruppe: links der Leiste (rechts angeheftet) bzw. rechts davon; unten angeheftet darüber. Nie aus dem Bild. */
+  function unterLage() {
+    if (!unter || !leiste) return;
+    var gb = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (!gb) return;
+    var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
+    unter.style.maxWidth = Math.max(120, (p.seite === 'l' ? innerWidth - L.right : L.left) - 12) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+    if (leiste.classList.contains('unten')) { unter.style.left = clamp(r.left + r.width / 2 - uw / 2, 4, innerWidth - uw - 4) + 'px'; unter.style.top = (L.top - uh - 6) + 'px'; return; }
+    unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
+    unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
+  }
   var menue = null;
-  function menueZu() { if (menue) { menue.remove(); menue = null; var m = leiste && leiste.querySelector('[data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
+  function menueZu() { if (menue) { menue.remove(); menue = null; var m = document.querySelector('#wppUnter [data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
   function mehrMenue(b) {
     if (menue) { menueZu(); return; }
-    var liste = (klasse() === 'schmal' ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) < 0; }) : []).concat(MEHR);
+    var liste = MEHR.concat([{ id: 'zusammen', d: P.zusammen, c: '#7c3aed' }]);
     menue = document.createElement('div'); menue.id = 'wppLeisteMehr'; menue.className = 'wpp-leiste-mehr'; menue.setAttribute('role', 'menu');
     menue.dataset.keinUe = ''; menue.dir = spr() === 3 ? 'rtl' : 'ltr';
     menue.innerHTML = liste.map(function (w) { var be = beschr(w.id); return '<button type="button" role="menuitem" data-werkzeug="' + w.id + '"' + (be ? ' title="' + esc(be) + '" aria-description="' + esc(be) + '"' : '') + '>' + svg(w.d, w.c, 18) + '<span>' + esc(wort(w.id)) + '</span></button>'; }).join('');
@@ -503,7 +576,7 @@
     menue.querySelectorAll('[data-werkzeug]').forEach(function (x) { x.addEventListener('click', function () { var id = x.dataset.werkzeug; menueZu(); werkzeug(id, x); }); });
   }
   document.addEventListener('pointerdown', function (e) { if (menue && !e.target.closest('#wppLeisteMehr, [data-werkzeug="mehr"]')) menueZu(); }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menueZu(); if (marker && marker.aktiv) markModus(null); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menueZu(); unterZu(); if (marker && marker.aktiv) markModus(null); werkzeugeZeigen(); } });
 
   /* ---------- Markieren / Radieren ---------- */
   var marker = null, farbKasten = null;
@@ -552,26 +625,9 @@
   function markModus(m) {
     markBinden(); if (!marker) return;
     marker.modus(m); werkzeugeZeigen();
-    if (m === 'markieren') farbenZeigen(); else if (farbKasten) { farbKasten.remove(); farbKasten = null; }
+    unterMalen();
     if (m === 'radieren') meldung('Markierung antippen – sie wird entfernt.');
   }
-  function farbenZeigen() {
-    if (farbKasten) farbKasten.remove();
-    farbKasten = document.createElement('div'); farbKasten.id = 'wppFarben'; farbKasten.className = 'wpp-farben'; farbKasten.setAttribute('role', 'group'); farbKasten.setAttribute('aria-label', 'Markieren');
-    farbKasten.innerHTML = '<span class="wpp-farben-wort">Markieren</span>' + window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + f.name + '" style="background:' + f.css + '"></button>'; }).join('') +
-      '<span class="wpp-farben-strich"></span><button type="button" class="wpp-pille22" data-unterstreichen>Unterstreichen</button><button type="button" class="wpp-k22" data-farben-zu aria-label="Markieren beenden">×</button>';
-    document.body.appendChild(farbKasten);
-    var zeigen = function () {
-      farbKasten.querySelectorAll('[data-farbe]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.farbe === marker.farbe())); });
-      farbKasten.querySelector('[data-unterstreichen]').setAttribute('aria-pressed', String(marker.unterstreichen()));
-    };
-    farbKasten.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); zeigen(); }; });
-    farbKasten.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); zeigen(); };
-    farbKasten.querySelector('[data-farben-zu]').onclick = function () { markModus(null); };
-    var fr = $('edFlaeche').getBoundingClientRect(); farbKasten.style.top = Math.round(fr.top + 8) + 'px';
-    zeigen();
-  }
-
   /* ---------- Seiten drehen, löschen, umsortieren (Originalseiten, pdf-lib) ---------- */
   function gedreht(r, grad) { // wie gedreht() im PDF-Leser der Familienakte, Rahmen in %
     var d = ((grad % 360) + 360) % 360;
@@ -583,19 +639,28 @@
   async function seitenAnwenden(plan) {
     var s = S(), d = s.doc, DB = window.WFP.DB, L = window.PDFLib;
     var doc = await L.PDFDocument.load(s.bytes, { ignoreEncryption: true, updateMetadata: false });
-    var kopien = await doc.copyPages(doc, plan.map(function (p) { return p.quelle; }));
+    var eigen = function (p) { return !p.qKey || p.qKey === d.id; };
+    // Seiten anderer PDFs („+ PDF“ im Seitenraster): Originalseiten aus deren Datei, Seitentext aus deren Fach „texte“
+    var fremd = new Map();
+    for (var f0 = 0; f0 < plan.length; f0++) { var q0 = plan[f0]; if (eigen(q0) || fremd.has(q0.qKey)) continue;
+      var fb = await DB.getFile(q0.qKey), frec = null; try { frec = await DB.get('texte', q0.qKey); } catch (_) {}
+      fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(fb, { ignoreEncryption: true, updateMetadata: false }), rec: frec, d: (s.docs || []).find(function (x) { return x.id === q0.qKey; }) || await DB.get('docs', q0.qKey) }); }
+    var kopien = [];
+    for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0]; kopien.push((await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
     for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
     kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); });
     var bytes = await doc.save({ useObjectStreams: false });
     var pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, info = [];
     for (var n = 1; n <= pdf.numPages; n++) { var pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }); info.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: pg.rotate || 0 }); }
-    var neuVon = {}; plan.forEach(function (p, k) { neuVon[p.quelle] = k; });
-    var pages = info.map(function (pi, k) { var a = d.pages[plan[k].quelle] || {}; return Object.assign({}, pi, a.text !== undefined ? { text: a.text } : {}); });
+    var neuVon = {}; plan.forEach(function (p, k) { if (eigen(p)) neuVon[p.quelle] = k; });
+    var pages = info.map(function (pi, k) { var pk = plan[k], a = (eigen(pk) ? d.pages[pk.quelle] : ((fremd.get(pk.qKey).d || {}).pages || [])[pk.quelle]) || {}; return Object.assign({}, pi, a.text !== undefined ? { text: a.text } : {}); });
     var fields = d.fields.filter(function (f) { return neuVon[f.page] !== undefined; }).map(function (f) {
       var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign(f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
     });
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
-    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { return (rec.seiten[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
+    if (!rec && fremd.size) rec = { id: d.id, v: 1, seiten: [] };
+    if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
+    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; d.thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
@@ -615,61 +680,85 @@
     var zurueck = []; folge.forEach(function (q, k) { zurueck[q] = k; });
     meldung('Seiten neu geordnet.', function () { if (!alt('rueckOrdnenTot')) seitenAnwenden(zurueck.map(function (q) { return { quelle: q, dreh: 0 }; })).then(function () { meldung('Reihenfolge zurückgesetzt.'); }); });
   }
+  /* Seitenraster (Gruppe „Seiten“, Vorbild klickbare Vorschau): alle Seiten als Karten über der Arbeitsfläche. Gedrückt halten + ziehen
+     (Maus sofort, Finger 0,45 s) ordnet um, Einfügemarke zeigt den Platz; je Karte Drehen und Papierkorb (mit Rückgängig); Tastatur: Karte
+     wählen, Alt+Pfeil. Oben „+ PDF“ (Seiten eines anderen PDFs anhängen), „Als neues PDF“ (= Zusammenführen, Original bleibt), „Fertig“.
+     Am Handy ersetzt das den eigenen Container; am Tablet bleibt er (Knopf „Container“). */
   function seitenDialog() {
     var s = S(); if (!s || !s.doc || $('wppSeiten')) return;
-    var plan = s.doc.pages.map(function (_, i) { return { quelle: i, dreh: 0, weg: false }; });
-    var m = document.createElement('div'); m.id = 'wppSeiten'; m.className = 'wpp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Seiten');
-    m.innerHTML = '<div class="wpp-modal-k"><h2>Seiten</h2><div class="wpp-seiten-gitter" data-seiten-gitter></div><p class="wpp-seiten-stand" data-seiten-stand role="status"></p>' +
-      '<div class="wpp-modal-fuss"><button type="button" class="wpp-pille32" data-seiten-ab>Abbrechen</button><button type="button" class="wpp-pille32 wpp-haupt" data-seiten-ok>Übernehmen</button></div></div>';
-    document.body.appendChild(m);
-    var bilder = {};
-    var malen = function () {
-      var g = m.querySelector('[data-seiten-gitter]');
-      g.innerHTML = plan.map(function (p, k) {
-        return '<div class="wpp-seite-karte' + (p.weg ? ' weg' : '') + '" data-seite-karte="' + p.quelle + '" data-zf-id="' + p.quelle + '"><span class="wpp-seite-griff" data-seite-griff title="Ziehen: an eine neue Stelle (Finger: lange drücken)" aria-hidden="true">⠿</span><div class="wpp-seite-bild"><canvas data-bild="' + p.quelle + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas></div><small>Seite ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small>' +
-          '<div class="wpp-seite-knoepfe"><button type="button" class="wpp-k28" data-seite-links aria-label="Seite ' + (p.quelle + 1) + ' nach vorn"' + (k === 0 ? ' disabled' : '') + '>' + svg(P.links, null, 16) + '</button>' +
-          '<button type="button" class="wpp-k28" data-seite-drehen aria-label="Seite ' + (p.quelle + 1) + ' um 90° drehen">' + svg(P.drehen, null, 16) + '</button>' +
-          '<button type="button" class="wpp-k28" data-seite-weg aria-label="' + (p.weg ? 'Seite ' + (p.quelle + 1) + ' behalten' : 'Seite ' + (p.quelle + 1) + ' löschen') + '" aria-pressed="' + p.weg + '">' + svg(P.weg, p.weg ? '#c62828' : null, 16) + '</button>' +
-          '<button type="button" class="wpp-k28" data-seite-rechts aria-label="Seite ' + (p.quelle + 1) + ' nach hinten"' + (k === plan.length - 1 ? ' disabled' : '') + '>' + svg(P.rechts, null, 16) + '</button></div></div>';
-      }).join('');
-      g.setAttribute('data-zf-ziel', 'gitter');
-      g.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
-        var q = +karte.dataset.seiteKarte, k = plan.findIndex(function (p) { return p.quelle === q; });
+    unterZu();
+    var d = s.doc, plan = d.pages.map(function (_, i) { return { qKey: d.id, quelle: i, dreh: 0, weg: false, name: d.name }; });
+    var m = document.createElement('div'); m.id = 'wppSeiten'; m.className = 'wpp-raster'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Seiten');
+    $('sc-ed').appendChild(m); werkzeugeZeigen();
+    var bilder = {}, pdfs = {};
+    var bildHolen = function (p) {
+      var k = p.qKey + '#' + p.quelle; if (bilder[k] !== undefined) return; bilder[k] = null;
+      var pdfP = p.qKey === d.id ? Promise.resolve(s.pdf) : (pdfs[p.qKey] = pdfs[p.qKey] || window.WFP.DB.getFile(p.qKey).then(function (b) { return window.pdfjsLib.getDocument({ data: b.slice(0) }).promise; }));
+      pdfP.then(function (pdf) { return pdf.getPage(p.quelle + 1); }).then(function (pg) { var v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 180 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { bilder[k] = c; var z = m.querySelector('canvas[data-bild="' + k + '"]'); if (z) { z.width = c.width; z.height = c.height; z.getContext('2d').drawImage(c, 0, 0); } }); }).catch(function () {});
+    };
+    var schluessel = function (p) { return p.qKey + '#' + p.quelle; };
+    var malen = function (fokus) {
+      var sicht = plan.filter(function (p) { return !p.weg; });
+      m.innerHTML = '<div class="wpp-raster-kopf"><b>Seiten · ' + sicht.length + '</b>' +
+        '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-pdf title="Seiten eines anderen PDFs anhängen">+ PDF</button>' +
+        '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-neu title="Diese Seiten als neues PDF in der Bibliothek ablegen – das Original bleibt">Als neues PDF</button>' +
+        (klasse() === 'breit' ? '<button type="button" class="wpp-pille28 wpp-rand" data-werkzeug="zusammen" title="Zusammenführen-Container neben dem Leser">Container</button>' : '') +
+        '<span class="wpp-dok-luecke"></span><button type="button" class="wpp-k28 wpp-rand" data-seiten-ab aria-label="Abbrechen" title="Abbrechen">×</button>' +
+        '<button type="button" class="wpp-pille28 wpp-haupt" data-seiten-ok>Fertig</button></div>' +
+        '<p class="wpp-seiten-stand" data-seiten-stand role="status"></p><div class="wpp-raster-gitter" data-seiten-gitter data-zf-ziel="gitter" aria-label="Seiten – gedrückt halten und ziehen zum Umsortieren">' +
+        sicht.map(function (p, k) {
+          var key = schluessel(p), fremdName = p.qKey !== d.id ? p.name + ' · ' : '';
+          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
+            '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas>' +
+            '<span class="wpp-seite-knoepfe"><button type="button" class="wpp-k28 wpp-rand" data-seite-drehen aria-label="Seite ' + (k + 1) + ' um 90° drehen" title="Drehen">' + svg(P.drehen, null, 16) + '</button>' +
+            '<button type="button" class="wpp-k28 wpp-rand" data-seite-weg aria-label="Seite ' + (k + 1) + ' löschen" title="Löschen">' + svg(P.weg, null, 16) + '</button></span></div>' +
+            '<small><b>' + (k + 1) + '</b> ' + esc(fremdName) + 'S. ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small></div>';
+        }).join('') + '</div>';
+      m.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
+        var key = karte.dataset.zfId, p = plan.find(function (x) { return schluessel(x) === key; });
+        bildHolen(p); var c = karte.querySelector('canvas'), b = bilder[key]; if (b) { c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); }
+        karte.querySelector('[data-seite-drehen]').onclick = function (e) { e.stopPropagation(); p.dreh = (p.dreh + 90) % 360; malen(key); };
+        karte.querySelector('[data-seite-weg]').onclick = function (e) {
+          e.stopPropagation(); if (plan.filter(function (x) { return !x.weg; }).length <= 1) return; p.weg = true; malen();
+          meldung('Seite gelöscht.', function () { p.weg = false; malen(key); });
+        };
+        karte.addEventListener('keydown', function (e) {
+          if (!e.altKey || ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(e.key) < 0) return; e.preventDefault();
+          var sicht = plan.filter(function (x) { return !x.weg; }), i = sicht.indexOf(p), j = i + (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1); if (j < 0 || j >= sicht.length) return;
+          var a = plan.indexOf(p), bIdx = plan.indexOf(sicht[j]); plan[a] = sicht[j]; plan[bIdx] = p; malen(key);
+        });
         karte.addEventListener('pointerdown', function (e) {
-          if (!window.WFPZiehen || alt('ohneZiehen') || e.target.closest('button') || (e.pointerType === 'touch' && !e.target.closest('[data-seite-griff]'))) return;
-          WFPZiehen.anfangen(e, 'Seite ' + (q + 1), function (ziel, unter, x, y) {
+          if (!window.WFPZiehen || alt('ohneZiehen') || e.target.closest('button')) return;
+          WFPZiehen.anfangen(e, 'Seite ' + (p.quelle + 1), function (ziel, unter, x, y) {
             if (!ziel || ziel.dataset.zfZiel !== 'gitter') return;
-            var vor = WFPZiehen.zielVor(unter, y, x, true), eintrag = plan.splice(plan.findIndex(function (p) { return p.quelle === q; }), 1)[0];
-            var at = vor == null ? plan.length : plan.findIndex(function (p) { return p.quelle === +vor; }); plan.splice(at < 0 ? plan.length : at, 0, eintrag); malen();
+            var vor = WFPZiehen.zielVor(unter, y, x, true); plan.splice(plan.indexOf(p), 1);
+            var at = vor == null ? plan.length : plan.findIndex(function (x) { return schluessel(x) === vor; }); plan.splice(at < 0 ? plan.length : at, 0, p); malen(key);
           }, { quer: true });
         });
-        var c = karte.querySelector('canvas'); if (bilder[q]) { c.width = bilder[q].width; c.height = bilder[q].height; c.getContext('2d').drawImage(bilder[q], 0, 0); }
-        karte.querySelector('[data-seite-drehen]').onclick = function () { plan[k].dreh = (plan[k].dreh + 90) % 360; malen(); };
-        karte.querySelector('[data-seite-weg]').onclick = function () { plan[k].weg = !plan[k].weg; malen(); };
-        karte.querySelector('[data-seite-links]').onclick = function () { if (k > 0) { var t = plan[k]; plan[k] = plan[k - 1]; plan[k - 1] = t; malen(); } };
-        karte.querySelector('[data-seite-rechts]').onclick = function () { if (k < plan.length - 1) { var t = plan[k]; plan[k] = plan[k + 1]; plan[k + 1] = t; malen(); } };
       });
-      var weg = plan.filter(function (p) { return p.weg; }).length, felder = s.doc.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.quelle === f.page; }); }).length;
+      var weg = plan.filter(function (p) { return p.weg && p.qKey === d.id; }).length, felder = d.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.qKey === d.id && p.quelle === f.page; }); }).length;
       m.querySelector('[data-seiten-stand]').textContent = weg ? weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.' : '';
-      m.querySelector('[data-seiten-ok]').disabled = weg === plan.length;
+      m.querySelector('[data-seiten-ab]').onclick = zu;
+      var z = m.querySelector('[data-werkzeug="zusammen"]'); if (z) z.onclick = function () { zu(); werkzeug('zusammen'); };
+      m.querySelector('[data-seiten-pdf]').onclick = function () { zfBibliothek(function (id) { var dd = (s.docs || []).find(function (x) { return x.id === id; }); if (!dd) return; dd.pages.forEach(function (_, i) { if (!plan.some(function (x) { return x.qKey === id && x.quelle === i; })) plan.push({ qKey: id, quelle: i, dreh: 0, weg: false, name: dd.name }); }); malen(); }); };
+      m.querySelector('[data-seiten-neu]').onclick = function () {
+        var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });
+        zfZusammenfuehren(liste).then(function (ok) { if (ok) { zu(); } });
+      };
+      m.querySelector('[data-seiten-ok]').onclick = async function () {
+        var b = this, behalten = plan.filter(function (p) { return !p.weg; });
+        if (!behalten.length) return;
+        if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); return; }
+        b.disabled = true; b.textContent = 'Wird übernommen …';
+        try { await seitenAnwenden(behalten); zu(); meldung('Seiten übernommen.'); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
+      };
+      if (fokus) { var f = m.querySelector('[data-zf-id="' + fokus + '"]'); if (f) f.focus(); }
     };
-    malen();
-    s.doc.pages.forEach(function (_, i) {
-      s.pdf.getPage(i + 1).then(function (p) { var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 180 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { bilder[i] = c; var z = m.querySelector('canvas[data-bild="' + i + '"]'); if (z) { z.width = c.width; z.height = c.height; z.getContext('2d').drawImage(c, 0, 0); } }); }).catch(function () {});
-    });
-    var zu = function () { m.remove(); };
-    m.querySelector('[data-seiten-ab]').onclick = zu;
+    var zu = function () { m.remove(); werkzeugeZeigen(); };
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
-    m.querySelector('[data-seiten-ok]').onclick = async function () {
-      var b = this, behalten = plan.filter(function (p) { return !p.weg; });
-      if (!behalten.length) return;
-      if (behalten.length === plan.length && behalten.every(function (p, k) { return p.quelle === k && !p.dreh; })) { zu(); return; }
-      b.disabled = true; b.textContent = 'Wird übernommen …';
-      try { await seitenAnwenden(behalten); zu(); meldung('Seiten übernommen.'); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Übernehmen'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
-    };
-    var erster = m.querySelector('button'); if (erster) erster.focus();
+    malen();
+    var erster = m.querySelector('[data-seiten-ok]'); if (erster) erster.focus();
   }
-
   /* ---------- Zusammenführen-Container (Baustein native/pro-zusammen.js, Vorbild Familienakte stapel-werkzeug/zusammen-container) ----------
      Rechts neben dem Leser (zwischen Seite und Werkzeugleiste), am Handy ein einklappbares Unterteil. Seiten des offenen Dokuments
      (Seitenbild ziehen, ⠿ an der Seite ziehen oder ＋) und ganze PDFs aus der Bibliothek hinein; „Zusammenführen“ legt ein NEUES
@@ -714,7 +803,8 @@
     document.body.appendChild(m); m.querySelector('[data-zf-ansicht-zu]').onclick = function () { m.remove(); }; m.querySelector('[data-zf-ansicht-zu]').focus();
     zfPdf(e.qKey).then(function (pdf) { return pdf.getPage(e.seite + 1); }).then(function (p) { var c = m.querySelector('canvas'), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(2, 900 / v1.width) }); c.width = vp.width; c.height = vp.height; return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; }).catch(function () {});
   }
-  function zfBibliothek() {
+  function zfBibliothek(waehlen) {
+    waehlen = waehlen || function (id) { zfAblegen({ art: 'pdf', qKey: id }, null); };
     var s = S(); if ($('wppZfWahl')) return;
     var docs = (s.docs || []).filter(function (d) { return d.pages && d.pages.length; });
     var m = document.createElement('div'); m.className = 'wpp-modal'; m.id = 'wppZfWahl'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'PDF aus der Bibliothek');
@@ -724,22 +814,24 @@
       var q = m.querySelector('[data-zf-wahl-suche]').value.trim().toLowerCase();
       m.querySelector('[data-zf-wahl]').innerHTML = docs.filter(function (d) { return !q || d.name.toLowerCase().indexOf(q) >= 0; }).map(function (d) {
         return '<li><span class="zf-name">' + esc(d.name) + '</span><small>' + d.pages.length + ' S.</small><button type="button" class="zf-klein" data-zf-wahl-dok="' + esc(d.id) + '">＋ ganz</button></li>'; }).join('') || '<li>Nichts gefunden.</li>';
-      m.querySelectorAll('[data-zf-wahl-dok]').forEach(function (b) { b.onclick = function () { zfAblegen({ art: 'pdf', qKey: b.dataset.zfWahlDok }, null); b.textContent = '✓ drin'; b.disabled = true; }; });
+      m.querySelectorAll('[data-zf-wahl-dok]').forEach(function (b) { b.onclick = function () { waehlen(b.dataset.zfWahlDok); b.textContent = '✓ drin'; b.disabled = true; }; });
     };
     m.querySelector('[data-zf-wahl-suche]').oninput = malen; m.querySelector('[data-zf-wahl-zu]').onclick = function () { m.remove(); };
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); });
     malen(); m.querySelector('[data-zf-wahl-suche]').focus();
   }
-  async function zfZusammenfuehren() {
-    if (!zf.liste.length || zf.arbeit) return;
-    zf.arbeit = true; zfZeichnen();
+  async function zfZusammenfuehren(vonRaster) {
+    var liste0 = Array.isArray(vonRaster) ? vonRaster : null;
+    if (!liste0 && (!zf.liste.length || zf.arbeit)) return false;
+    var ok = false;
+    if (!liste0) { zf.arbeit = true; zfZeichnen(); }
     try {
-      var s = S(), DB = window.WFP.DB, quellen = {}, texte = {}, keys = Array.from(new Set(zf.liste.map(function (e) { return e.qKey; })));
+      var s = S(), DB = window.WFP.DB, quellen = {}, texte = {}, quellListe = liste0 || zf.liste, keys = Array.from(new Set(quellListe.map(function (e) { return e.qKey; })));
       for (var i = 0; i < keys.length; i++) {
         var q = keys[i]; quellen[q] = s.doc && s.doc.id === q && s.bytes ? s.bytes : await DB.getFile(q);
         try { texte[q] = await DB.get('texte', q); } catch (_) { texte[q] = null; }
       }
-      var liste = zf.liste.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
+      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
       var name = 'Zusammengeführt – ' + liste[0].name + (keys.length > 1 ? ' + ' + (keys.length - 1) : '');
       var ordner = s.doc && (s.ordner || []).find(function (o) { return o.id === s.doc.folderId; });
       var neu = await K().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner ? ordner.name : null, { still: true });
@@ -752,11 +844,12 @@
         await DB.put('texte', Object.assign({}, rec || { id: d.id, v: 1 }, { id: d.id, seiten: seiten }, erkannt.length ? { ocr: Object.assign({}, rec && rec.ocr, { erkannt: erkannt }) } : {}));
         if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
       }
-      zf.liste = []; zf.ergebnis = name; zf.ergebnisId = d.id; zfMerken();
+      if (!liste0) { zf.liste = []; zf.ergebnis = name; zf.ergebnisId = d.id; zfMerken(); }
       window.__wppZusammenStand = { id: d.id, seiten: liste.length };
-      meldung('„' + name + '“ liegt in der Bibliothek.');
+      meldung('„' + name + '“ liegt in der Bibliothek – das Original bleibt unverändert.'); ok = true;
     } catch (e) { console.error(e); meldung('⚠️ ' + (e.message || e)); }
-    finally { zf.arbeit = false; zfZeichnen(); }
+    finally { if (!liste0) { zf.arbeit = false; zfZeichnen(); } }
+    return ok;
   }
   function zfZeichnen() {
     var ed = $('sc-ed'); if (!ed || !window.WFPZusammen) return;
@@ -768,9 +861,9 @@
       eintraege: zf.liste, bild: zfBild,
       onAblegen: zfAblegen, onVerschieben: function (id, vor) { zfAblegen({ art: 'eintrag', id: id }, vor); },
       onEntfernen: function (id) { if (alt('zfEntfernenTot')) return; zf.liste = window.WFPZusammen.zfEntfernen(zf.liste, id); zfMerken(); zfZeichnen(); },
-      onAnsehen: zfAnsehen, onZusammenfuehren: zfZusammenfuehren, onSchliessen: function () { zusammenUmschalten(false); },
+      onAnsehen: zfAnsehen, onZusammenfuehren: function () { zfZusammenfuehren(); }, onSchliessen: function () { zusammenUmschalten(false); },
       onTeilen: function () { if (zf.ergebnisId) K().dlg.teilenDocs([zf.ergebnisId]); }, onOeffnen: function () { if (zf.ergebnisId) K().oeffneDok(zf.ergebnisId); },
-      onPdfWaehlen: zfBibliothek, arbeit: zf.arbeit, ergebnis: zf.ergebnis,
+      onPdfWaehlen: function () { zfBibliothek(); }, arbeit: zf.arbeit, ergebnis: zf.ergebnis,
       zu: zf.zu && klasse() === 'schmal', onKlappen: klasse() === 'schmal' ? function () { zf.zu = !zf.zu; zfMerken(); zfZeichnen(); } : null
     });
     seitenGriffe(); werkzeugeZeigen(); zfLage();
@@ -827,7 +920,7 @@
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });

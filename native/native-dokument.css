@@ -79,7 +79,7 @@
 .wpp-werkzeug:hover { background: #f4f5f8; }
 .wpp-werkzeug[aria-pressed="true"] { background: #fff3a6; box-shadow: inset 0 0 0 2px #d4a000; }
 .wpp-werkzeug[data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; box-shadow: inset 0 0 0 2px #c62828; }
-.wpp-werkzeug[data-werkzeug="ocr"][aria-pressed] { background: transparent; box-shadow: none; }
+.wpp-werkzeug[data-gruppe="ocr"][aria-pressed] { background: transparent; box-shadow: none; }
 .wpp-wz-lampe { position: absolute; top: .375rem; right: 1rem; width: .5rem; height: .5rem; border-radius: 50%; background: #c62828; box-shadow: 0 0 5px 1px rgba(198,40,40,.6); }
 .wpp-werkzeug[data-an="ja"] .wpp-wz-lampe { background: #3f9b5a; box-shadow: 0 0 5px 1px rgba(63,155,90,.7); }
 .wpp-leiste-klapp { position: relative; width: 2rem; height: 1.375rem; border: 0; border-radius: .6875rem; background: #f4f5f8; font-size: .6875rem; color: #555b66; cursor: pointer; flex: none; margin-top: 2px; }
@@ -186,3 +186,36 @@
 .wpp-leiste.zu .wpp-leiste-klapp { width: 1.125rem; height: 4.75rem; border-radius: inherit; color: #16181d; }
 .wpp-leiste.unten.zu { width: 4.75rem !important; height: 1.125rem; border-radius: .75rem .75rem 0 0; border-bottom: 0; border-right: 1px solid #dfe2e8; }
 .wpp-leiste.unten.zu .wpp-leiste-klapp { width: 4.75rem; height: 1.125rem; }
+
+/* ---------- 6 Gruppen: Unterleiste direkt neben der Gruppe (28-px-Knöpfe, am Handy nur Symbole) ---------- */
+.wpp-unter { position: fixed; z-index: 31; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
+.wpp-uk { position: relative; height: 1.75rem; padding: 0 .5rem; border-radius: .5rem; border: 1px solid #dfe2e8; background: #fff; display: inline-flex; align-items: center; gap: 5px; font-family: inherit; font-size: .75rem; color: #16181d; cursor: pointer; white-space: nowrap; }
+.wpp-uk[aria-pressed="true"] { background: #fff8d6; border-color: #e9c46a; }
+.wpp-unter[data-gruppe="markieren"] [data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; border-color: #c62828; }
+.wpp-unter[data-klasse="schmal"] .wpp-uk span { display: none; }
+.wpp-unter[data-klasse="schmal"] .wpp-uk { width: 1.75rem; padding: 0; justify-content: center; }
+.wpp-unter .wpp-farbe { width: 1.5rem; height: 1.5rem; }
+.wpp-unter .wpp-farbe[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #16181d; border-color: transparent; }
+.wpp-unter-strich { width: 1px; height: 1.125rem; background: #dfe2e8; }
+.wpp-leiste [data-gruppe][aria-expanded="true"] { background: #f4f5f8; box-shadow: inset 0 0 0 1px #dfe2e8; }
+.wpp-leiste [data-gruppe="markieren"][aria-pressed="true"] { background: #fff8d6; box-shadow: inset 0 0 0 1px #e9c46a; }
+@media print { .wpp-unter { display: none !important; } }
+
+/* Seitenraster (Gruppe „Seiten“) über der Arbeitsfläche */
+.wpp-raster { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 20; background: #f4f5f8; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; }
+.wpp-raster-kopf { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border-bottom: 1px solid #dfe2e8; flex-wrap: wrap; flex: none; }
+.wpp-raster-kopf b { font-size: .875rem; margin-right: 4px; }
+.wpp-rand { border: 1px solid #dfe2e8 !important; }
+.wpp-pille28.wpp-haupt { background: #E0231B; color: #fff; border-color: #E0231B; font-weight: 600; }
+.wpp-raster .wpp-seiten-stand { margin: 0; padding: 0 12px; min-height: 0; }
+.wpp-raster-gitter { flex: 1; overflow: auto; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 10px; align-content: start; }
+.wpp-raster .wpp-seite-karte { position: relative; background: #fff; border: 1px solid #dfe2e8; border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.wpp-raster .wpp-seite-karte.neu { border-color: #74c0fc; }
+.wpp-raster .wpp-seite-karte:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+.wpp-raster .wpp-seite-bild { position: relative; width: 100%; aspect-ratio: .72; height: auto; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
+.wpp-raster .wpp-seite-bild canvas { max-width: 100%; max-height: 100%; }
+.wpp-raster .wpp-seite-knoepfe { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 4px; }
+.wpp-raster .wpp-seite-knoepfe .wpp-k28 { background: rgba(255,255,255,.95); }
+.wpp-raster .wpp-seite-karte small { font-size: .75rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wpp-raster-gitter [data-zf-einfuegen="vor"] { box-shadow: inset 4px 0 0 #E0231B !important; }
+.wpp-raster-gitter [data-zf-einfuegen="nach"] { box-shadow: inset -4px 0 0 #E0231B !important; }
