@@ -55,18 +55,23 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
     await page.waitForFunction(()=>window.__wfpdf&&window.PDFLib&&window.WFP?.Bild);
     return {page,errors};
   }
+  // Neue Bibliothek (Klaus' Entwurf 21.12.2026): Prüfen-Leiste und Bildbeschreibung stehen nicht mehr in der Daueransicht –
+  // die Kachel im Feld „Lange drücken und nach oben ziehen“ zeigt sie (so wie Klaus sie erreicht).
+  const zeigen=async(page,k)=>{if(await page.evaluate(k=>document.documentElement.classList.contains('wpp-zeig-'+k),k))return;
+    await page.tap('#wppMehr');await page.tap('#wppFeld [data-wpp-k="'+k+'"]');await page.waitForFunction(k=>document.documentElement.classList.contains('wpp-zeig-'+k),k);};
   const warte=ms=>new Promise(r=>setTimeout(r,ms));
   const foto=page=>page.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#38a';g.fillRect(0,0,64,64);g.fillStyle='#fd3';g.fillRect(10,10,20,20);
     const b=await new Promise(r=>c.toBlob(r,'image/png'));const [d]=await __wfpdf.importDateien([new File([b],'Urlaub.png',{type:'image/png'})],null,{still:true});return d.quelle;});
 
   // ---------- Gegenprobe PWA: ohne ProHintergrund läuft dasselbe einfach so, ohne Anmeldung ----------
   {const {page}=await seite(false);
-   await page.waitForSelector('#bildLeiste [data-bild-beschreiben]',{timeout:20000});
+   await page.waitForFunction(()=>window.WPPBibliothek);await zeigen(page,'bilder');await page.waitForSelector('#bildLeiste [data-bild-beschreiben]',{timeout:20000});
    assert.equal(await page.evaluate(()=>window.ProHintergrund?.verfuegbar?.()??false),false,'Gegenprobe: als PWA steht kein Android-Dienst dahinter');
    await page.context().close();}
 
   const {page,errors}=await seite(true);
   // 1 · Bildbeschreibung wartet auf den Knopf (Kern)
+  await page.waitForFunction(()=>window.WPPBibliothek);await zeigen(page,'bilder');
   await page.waitForSelector('#bildLeiste [data-bild-beschreiben]',{timeout:20000});
   await warte(1500);
   assert.equal(await page.evaluate(()=>WFP.Bild.zustand().zustand),'wartet','beim Öffnen wird kein Bildmodell geladen');
@@ -89,7 +94,7 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
   // 2 · Dienst beim Laden aufgeräumt; Prüfen meldet sich an, mit Stand, und ab
   assert.equal(await page.evaluate(()=>__hg[0][0]),'aufraeumen');
   await page.evaluate(async b64=>{const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));await __wfpdf.importDateien([new File([b],'Brief.pdf',{type:'application/pdf'})],null,{still:true});},bytes);
-  await page.waitForSelector('[data-pruef-alle-los]');
+  await zeigen(page,'pruefen');await page.waitForSelector('[data-pruef-alle-los]');
   await page.tap('[data-pruef-alle-los]');
   await page.tap('.dlg [data-j]');
   await page.waitForFunction(()=>__hg.some(e=>e[0]==='beginnen'&&e[1]==='pruefen'),null,{timeout:10000});

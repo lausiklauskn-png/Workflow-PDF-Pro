@@ -25,8 +25,9 @@
       });
       const name = m.querySelector('.marke-name'); (name || m).after(b);
     }
-    b.textContent = 'v' + v;
+    // Neue Kopfleiste (Klaus' Entwurf 21.12.2026): „Version 1.0.30“ ausgeschrieben unter dem Namen (native-bibliothek.js).
     b.title = window.ProBedienung ? window.ProBedienung.wort('version', { v }) : 'Version ' + v;
+    b.textContent = b.title;
     b.setAttribute('aria-label', b.title);
   }
   function los() { schrift(); version(); }

@@ -1,0 +1,389 @@
+// Neue Bibliotheksansicht (Klaus' freigegebener Entwurf 21.12.2026, Stufen 1–4): native/native-bibliothek.js + .css.
+// Kopfleiste mit Kacheln, Feld „Lange drücken und nach oben ziehen“ (ziehen, zurücksetzen, gemerkt), Handy höchstens drei Kacheln,
+// „Sortieren ▾“ mit Richtungspfeil, Angebot „Auch nach Bedeutung suchen?“ einmal und still danach, Quellen-Chip und „Suchen auch in“,
+// Startlage der PDFs < 25 % der Höhe bei 2000×1125 und 1280×800, 360 px ohne Querrollen. Nur erfundene Testdaten.
+// WWW=<Ordner> prüft ein anderes Bündel (die Gegenprobe tools/native/gegenprobe-bibliothek-neu.mjs legt sabotierte Kopien an).
+// FOTOS=1 legt die Fotos in docs/vorschau/1.0.30/ ab (deviceScaleFactor 1).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+import { umgebung, dokumenteEinlesen, NAMEN, WWW } from './bibliothek-umgebung.mjs';
+
+const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
+async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
+const sichtbar = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
+const leisteIds = page => page.evaluate(() => [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].filter(k => !k.hidden).map(k => k.dataset.wppK));
+const feldIds = page => page.evaluate(() => [...document.querySelectorAll('#wppFeld [data-wpp-k]')].map(k => k.dataset.wppK));
+async function feldAuf(page) { if (!(await page.evaluate(() => WPPBibliothek.offen()))) await page.click('#wppMehr'); await page.waitForSelector('#wppFeld:not([hidden])'); }
+/* Lange drücken (0,6 s), dann in Schritten ziehen – wie ein Finger. */
+async function ziehen(page, von, nach, { lang = true } = {}) {
+  await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]'); await page.waitForTimeout(200);   // Kacheln, die später kommen, sind da
+  const a = await page.locator(von).first().boundingBox(), b = typeof nach === 'string' ? await page.locator(nach).first().boundingBox() : nach;
+  const x1 = a.x + a.width / 2, y1 = a.y + a.height / 2, x2 = b.x + (b.width ?? 0) * (b.dx ?? 0.5), y2 = b.y + (b.height ?? 0) / 2;
+  await page.mouse.move(x1, y1); await page.mouse.down(); if (lang) await page.waitForTimeout(600);
+  for (let i = 1; i <= 12; i++) { await page.mouse.move(x1 + (x2 - x1) * i / 12, y1 + (y2 - y1) * i / 12); await page.waitForTimeout(16); }
+  await page.mouse.up(); await page.waitForTimeout(250);
+}
+const startLage = page => page.evaluate(() => { const g = document.querySelector('#dokGitter .dok'); return g ? g.getBoundingClientRect().top / innerHeight : 1; });
+
+test('A Bündel: Modul und Stil nach dem Kopf, vor app.js; Kern unberührt', async () => {
+  const html = await readFile(join(WWW, 'index.html'), 'utf8');
+  const kopf = html.indexOf('native/native-kopf.js'), bib = html.indexOf('native/native-bibliothek.js'), app = html.search(/assets\/app\.js\?v=/);
+  assert.ok(kopf > 0 && bib > kopf && app > bib, 'Reihenfolge: native-kopf.js, native-bibliothek.js, app.js');
+  assert.match(html, /native\/native-bibliothek\.css\?v=/);
+  assert.match(await readFile(join(WWW, 'native/native-ocr.js'), 'utf8'), /wppOcrPlatz/, 'OCR-Knopf kennt seinen Platz in der Leiste');
+  const kern = await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8');
+  assert.match(kern, /const SORTIERUNG = \{ name:/, 'Sortierung des Kerns wird benutzt');
+  assert.match(kern, /bedeutungDialog, sicherungDialog, sicherungErinnerung/, 'der Kern stellt die benutzten Dialoge bereit');
+});
+
+test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', async t => {
+  const u = await umgebung(t);
+  // TEIL=CE fährt nur die Teile C und E (Gegenprobe); ohne TEIL alle.
+  const teil = process.env.TEIL || '', sub = t.test.bind(t);
+  t = { test: (name, fn) => sub(name, { skip: !!teil && !teil.includes(name[0]) }, fn) };
+
+  await t.test('B Kopf 1280×800: „Workflow Pro“, Version darunter, fünf Kacheln mit Wort, alte Kopfknöpfe weg, OCR unverändert', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]');
+    const k = await page.evaluate(() => {
+      const n = document.getElementById('wppMarkeName').getBoundingClientRect(), v = document.getElementById('wppKopfVersion'), vr = v.getBoundingClientRect(), kopf = document.querySelector('header.kopf').getBoundingClientRect();
+      return { name: document.getElementById('wppMarkeName').textContent.replace(/\s+/g, ' ').trim(), version: v.textContent, unter: vr.top >= n.bottom - 2, kopfH: kopf.height,
+        kacheln: [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].map(e => { const r = e.getBoundingClientRect(), w = e.querySelector('.wpp-k-wort, .wpp-ocr-wort'); return { id: e.dataset.wppK, h: r.height, b: r.width, drin: r.right <= innerWidth && r.bottom <= kopf.bottom, wort: w ? w.textContent : '', wortZuSehen: !!w && w.getBoundingClientRect().width > 0, zeichen: !!e.querySelector('svg') }; }) };
+    });
+    assert.equal(k.name, 'Workflow Pro'); assert.equal(k.version, 'Version 1.0.29'); assert.ok(k.unter, 'Version steht unter dem Namen');
+    assert.deepEqual(k.kacheln.map(x => x.id), ['pdf', 'scan', 'foto', 'stapel', 'ocr']);
+    assert.deepEqual(k.kacheln.map(x => x.wort), ['PDF/Bild', 'Scannen', 'Foto', 'Stapel', 'OCR']);
+    for (const x of k.kacheln) { assert.ok(x.h >= 44, 'Kachel zu niedrig: ' + JSON.stringify(x)); assert.ok(x.drin && x.wortZuSehen && x.zeichen, 'Kachel unvollständig: ' + JSON.stringify(x)); }
+    for (const sel of ['#btnEinst', '#btnHilfe', '#btnSprache', '#btnNeu', '#btnVideo', 'header.kopf .pro-schrift', '#lampen', '#siegel-platz', '[data-sbkim-mycel-platz]', '#flohKnopf', '#sc-bib .import-leiste', '#bildZeilen', '#wppUeberall [data-pro-ue-quellen]'])
+      assert.equal(await sichtbar(page, sel), false, 'aus der Daueransicht verschwunden: ' + sel);
+    // OCR: der Knopf aus native-ocr.js steht in der Kachel, Lampe grün = an; ein Tipp schaltet wie bisher
+    assert.equal(await page.evaluate(() => !!document.querySelector('#wppLeiste [data-wpp-k="ocr"] #wppOcrKnopf .wpp-ocr-lampe')), true);
+    assert.equal(await page.getAttribute('#wppOcrKnopf', 'aria-pressed'), 'true');
+    await page.click('#wppOcrKnopf'); assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ocr_v1')), 'aus'); assert.equal(await page.getAttribute('#wppOcrKnopf', 'aria-pressed'), 'false');
+    await page.click('#wppOcrKnopf'); assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ocr_v1')), 'an');
+    // PDF/Bild öffnet die Dateiwahl des Kerns (#inDatei)
+    const [wahl] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#wppLeiste [data-wpp-k="pdf"]')]);
+    assert.ok(wahl.isMultiple(), 'die Dateiwahl des Kerns (mehrere Dateien)');
+    await foto(page, 'bibliothek-kopf-1280x800');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('C Feld: alle weiteren Funktionen, Tipps erreichen die Funktionen des Kerns, Ziehen hinein/heraus/ordnen, gemerkt, zurücksetzen', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await feldAuf(page);
+    assert.equal(await page.textContent('#wppFeld .wpp-feld-titel'), 'Lange drücken und nach oben ziehen');
+    const ids = await feldIds(page);
+    for (const a of ['ordner', 'ueimport', 'pruefen', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'einst']) assert.ok(ids.includes(a), 'im Feld fehlt ' + a + ': ' + ids);
+    for (const a of ['pdf', 'scan', 'foto', 'stapel', 'ocr']) assert.ok(!ids.includes(a), 'in der Leiste zu sehen, nicht doppelt im Feld: ' + a);
+    assert.equal(await page.getAttribute('#wppFeld [data-wpp-k="ki"]', 'aria-disabled'), 'true', '„Mit KI“ vorerst ausgegraut');
+    assert.equal(await page.locator('#wppLeisteZurueck').count(), 0, '„Leiste zurücksetzen“ erst nach eigener Änderung');
+    const draussen = await page.evaluate(() => { const r = document.getElementById('wppFeld').getBoundingClientRect(); return { ok: r.right <= innerWidth && r.left >= 0 && r.bottom <= innerHeight, r: [r.left, r.top, r.right, r.bottom] }; });
+    assert.ok(draussen.ok, 'Feld ganz im Bild: ' + JSON.stringify(draussen));
+    await foto(page, 'bibliothek-feld-1280x800');
+    // Bereiche im Feld: Aktivität (Lampen des Knotens), A··A (Schriftgröße)
+    await page.click('#wppFeld [data-wpp-k="aktiv"]');
+    assert.ok(await sichtbar(page, '#wppFeld #netzleiste #lampen'), 'Aktivität zeigt die Lampen im Feld');
+    await page.click('#wppFeld [data-wpp-k="schrift"]');
+    await page.waitForFunction(() => { const f = document.querySelector('#wppFeld .pro-schrift-feld'); return f && !f.hidden; });
+    // Einstellungen, Hilfe, Sprache: die Fenster des Kerns
+    await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#stSicherung');
+    assert.equal(await page.evaluate(() => WPPBibliothek.offen()), false, 'das Feld schließt beim Öffnen einer Funktion');
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('#modals [data-x], #modals .dlg-grund')?.click()); await page.waitForTimeout(300);
+    await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
+    await feldAuf(page); await page.click('#wppFeld [data-wpp-k="hilfe"]'); await page.waitForFunction(() => /So geht/.test(document.getElementById('modals').textContent));
+    await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
+    // Ziehen: „Ordner“ aus dem Feld auf „Stapel“ in der Leiste
+    await feldAuf(page);
+    await ziehen(page, '#wppFeld [data-wpp-k="ordner"]', '#wppLeiste [data-wpp-k="stapel"]');
+    let r = await leisteIds(page); assert.ok(r.includes('ordner'), 'Ordner liegt in der Leiste: ' + r);
+    assert.ok(Math.abs(r.indexOf('ordner') - r.indexOf('stapel')) === 1, 'neben Stapel: ' + r);
+    assert.ok(!(await feldIds(page)).includes('ordner'), 'nicht mehr im Feld');
+    assert.ok(await page.locator('#wppLeisteZurueck').isVisible(), 'nach eigener Änderung: „Leiste zurücksetzen“');
+    // Ordnen in der Leiste: „PDF/Bild“ hinter „Scannen“ (antippen und schieben ordnet gleich)
+    await ziehen(page, '#wppLeiste [data-wpp-k="pdf"]', { ...(await page.locator('#wppLeiste [data-wpp-k="scan"]').boundingBox()), dx: 0.85 }, { lang: false });
+    r = await leisteIds(page); assert.ok(r.indexOf('pdf') > r.indexOf('scan'), 'PDF/Bild steht hinter Scannen: ' + r);
+    // Heraus: „Foto“ aus der Leiste weit nach unten
+    await ziehen(page, '#wppLeiste [data-wpp-k="foto"]', { x: 640, y: 600, width: 0, height: 0 });
+    r = await leisteIds(page); assert.ok(!r.includes('foto'), 'Foto ist aus der Leiste: ' + r);
+    await feldAuf(page); assert.ok((await feldIds(page)).includes('foto'), 'Foto wieder im Feld');
+    const gemerkt = JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')));
+    // gemerkt je Gerät: nach dem Neuladen dieselbe Leiste
+    await page.reload(); await page.waitForSelector('#wppLeiste [data-wpp-k]');
+    await page.waitForFunction(() => document.querySelector('#wppLeiste [data-wpp-k="stapel"]'));
+    assert.deepEqual(await leisteIds(page), gemerkt.reihe, 'nach dem Neuladen gleich');
+    // zurücksetzen
+    await feldAuf(page); await page.click('#wppLeisteZurueck');
+    assert.deepEqual(await leisteIds(page), ['pdf', 'scan', 'foto', 'stapel', 'ocr']);
+    assert.equal(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')), null);
+    assert.equal(await page.locator('#wppLeisteZurueck').count(), 0);
+    // Esc schließt
+    await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => WPPBibliothek.offen()), false);
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('D Handy 360×740: drei Kacheln ohne Wort (OCR dabei), die übrigen vorn im Feld, kein Querrollen, Tippfläche 44', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]', { state: 'attached' });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+    const r = await leisteIds(page);
+    assert.equal(r.length, 3, 'höchstens drei: ' + r); assert.ok(r.includes('ocr'), 'OCR bleibt zu sehen: ' + r);
+    const k = await page.evaluate(() => [...document.querySelectorAll('#wppLeiste > [data-wpp-k]:not([hidden]), #wppMehr')].map(e => {
+      const b = e.getBoundingClientRect(), w = e.querySelector('.wpp-k-wort, .wpp-ocr-wort'), mx = b.left + b.width / 2;
+      const trifft = y => { const z = document.elementFromPoint(mx, y); return !!z && (z === e || e.contains(z)); };
+      return { id: e.dataset.wppK || e.id, wort: w ? w.getBoundingClientRect().width : 0, rechts: b.right, tipp: trifft(b.top + 1) && trifft(b.bottom - 1), h: b.height };
+    }));
+    for (const x of k) { assert.equal(x.wort, 0, 'am Handy ohne Wort: ' + x.id); assert.ok(x.rechts <= 360, 'im Bild: ' + x.id); assert.ok(x.tipp && x.h >= 44, 'Tippfläche 44: ' + JSON.stringify(x)); }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'kein Querrollen');
+    await foto(page, 'bibliothek-360x740');
+    await feldAuf(page);
+    const ueber = await page.evaluate(() => [...document.querySelectorAll('#wppFeld .wpp-feld-ueber [data-wpp-k]')].map(k => k.dataset.wppK));
+    assert.deepEqual(ueber.sort(), ['pdf', 'scan', 'foto', 'stapel', 'ocr'].filter(a => !r.includes(a)).sort(), 'was nicht hineinpasst, steht vorn im Feld');
+    const f = await page.evaluate(() => { const b = document.getElementById('wppFeld').getBoundingClientRect(); return { l: b.left, r: b.right, quer: document.documentElement.scrollWidth - innerWidth,
+      abgeschnitten: [...document.querySelectorAll('#wppFeld .wpp-k-wort')].filter(w => w.scrollWidth > w.clientWidth + 1).map(w => w.textContent) }; });
+    assert.ok(f.l >= 0 && f.r <= 360 && f.quer === 0, 'Feld im Bild: ' + JSON.stringify(f));
+    assert.deepEqual(f.abgeschnitten, [], 'Wörter der Kacheln ganz zu sehen');
+    await foto(page, 'bibliothek-feld-360x740');
+    // Foto aus dem Feld antippen: der Scanner des Kerns öffnet mit der Kamera
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('E Sortieren ▾: die Wahl des Kerns unter dem Chip, Richtungspfeil dreht um und bleibt gemerkt', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 4)); await page.click('[data-sich-spaeter]').catch(() => {});
+    const namen = () => page.evaluate(() => [...document.querySelectorAll('#dokGitter .dok')].map(d => d.querySelector('.dok-name, h3, .dok-titel, [data-name]')?.textContent?.trim() || d.dataset.id));
+    await page.waitForSelector('#wppSort');
+    const reihe = await page.evaluate(() => { const o = document.getElementById('ordnerLeiste').getBoundingClientRect(), s = document.getElementById('wppSort').getBoundingClientRect(); return { gleicheZeile: Math.abs((o.top + o.height / 2) - (s.top + s.height / 2)) < 8, rechts: s.left > o.left }; });
+    assert.ok(reihe.gleicheZeile && reihe.rechts, 'Sortieren steht rechts in der Ordner-Zeile');
+    assert.match(await page.textContent('#wppSort'), /Sortieren: Name/);
+    await page.click('#wppSort');
+    const box = await page.evaluate(() => { const b = document.querySelector('#ordnerAktionen .sortier-box'), c = document.getElementById('wppSort').getBoundingClientRect(), r = b.getBoundingClientRect(); return { offen: b.open, unter: r.top >= c.bottom - 1 && r.top - c.bottom < 16, arten: b.querySelectorAll('[data-sort] option').length, rechts: r.right <= innerWidth }; });
+    assert.ok(box.offen && box.unter && box.rechts, 'Kasten unter dem Chip: ' + JSON.stringify(box)); assert.equal(box.arten, 6, 'die sechs Arten des Kerns');
+    await foto(page, 'sortieren-1280x800');
+    await page.selectOption('#ordnerAktionen [data-sort]', 'seiten');
+    await page.waitForFunction(() => /Seitenzahl/.test(document.getElementById('wppSort').textContent));
+    await page.selectOption('#ordnerAktionen [data-sort]', 'name');
+    await page.waitForFunction(() => /Name/.test(document.getElementById('wppSort').textContent));
+    await page.mouse.click(640, 700); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.querySelector('#ordnerAktionen .sortier-box').open), false, 'ein Tipp daneben schließt');
+    const vorher = await namen();
+    await page.click('#wppSortRichtung'); await page.waitForTimeout(200);
+    assert.deepEqual(await namen(), [...vorher].reverse(), 'Pfeil dreht die Reihenfolge um');
+    await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(400);
+    assert.deepEqual(await namen(), [...vorher].reverse(), 'umgedreht auch nach dem Neuladen');
+    await page.click('#wppSortRichtung'); await page.waitForTimeout(200); assert.deepEqual(await namen(), vorher);
+    await page.fill('#bibSuche', 'Musterstadt'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(300);
+    assert.equal(await sichtbar(page, '#wppSortRichtung'), false, 'bei einer Suche ordnet die Trefferzahl – kein Pfeil');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('F Bedeutung: erst Wörter, dann einmal das Angebot; Später = still bis zur nächsten Suche; eingeschaltet = unsichtbar', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
+    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'ohne Suche kein Angebot');
+    await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
+    await page.waitForSelector('#wppBedAngebot:not([hidden])');
+    assert.match(await page.textContent('#wppBedAngebot'), /Auch nach Bedeutung suchen\?/);
+    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten|Später)$/ }).count(), 2);
+    assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche hat schon gefunden');
+    await foto(page, 'bedeutung-angebot-360x740');
+    await page.click('[data-wpp-bed-spaeter]'); assert.equal(await page.locator('#wppBedAngebot').isVisible(), false);
+    await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(300);
+    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'nach „Später“ still bei derselben Suche');
+    await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Versicherung'); await page.press('#bibSuche', 'Enter');
+    await page.waitForSelector('#wppBedAngebot:not([hidden])', { timeout: 5000 });
+    // Einschalten = derselbe Weg wie „Modell laden“ des Kerns (gestellt: ohne Netz kein Modell)
+    await page.evaluate(() => { window.__bedGestartet = 0; __wfpdf.bedeutung.bedeutungStarten = () => { window.__bedGestartet++; __wfpdf.bedeutung.BED.zustand = 'laedt'; __wfpdf.bedeutung.bedeutungZeichnen(); }; });
+    await page.click('[data-wpp-bed-ja]');
+    assert.equal(await page.evaluate(() => [window.__bedGestartet, __wfpdf.EINST.bedeutung]).then(x => x.join()), '1,true');
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display !== 'none', null, { timeout: 3000 });
+    await page.evaluate(() => { __wfpdf.bedeutung.BED.zustand = 'bereit'; __wfpdf.bedeutung.bedeutungZeichnen(); });
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display === 'none', null, { timeout: 3000 });
+    await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Kontoauszug'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'eingeschaltet: kein Angebot mehr');
+    assert.equal(await page.locator('#bedeutungLeiste').isVisible(), false, 'eingeschaltet und bereit: unsichtbar');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('G Quellen: eigene Bibliothek immer, Tresor/Netz in den Einstellungen, Chip nur bei mehr als einer Quelle', async () => {
+    u.fx.gefragt = {};
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    // Die eigene Bibliothek zeigt der Kern als gefilterte Karten; „Überall suchen“ fragt nur Tresor/Netz (kein Treffer doppelt).
+    await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]')?.checked === false);
+    assert.equal(await page.locator('#wppQuellenChip').isVisible(), false, 'beim Start wird der Tresor nicht gefragt');
+    assert.equal(u.fx.gefragt.tresorZustand || 0, 0, 'kein Aufruf des Tresors beim Start');
+    await page.fill('#bibSuche', 'Rechnung'); await page.press('#bibSuche', 'Enter');
+    await page.waitForSelector('#wppQuellenChip:not([hidden])', { timeout: 5000 });
+    assert.equal(await page.textContent('#wppQuellenChip'), 'auch Tresor', 'nach der Suche: verbundener Tresor ist dabei');
+    await page.waitForFunction(() => /Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent || ''));
+    assert.ok(await page.locator('#wppUeberall [data-pro-ue-liste]').isVisible(), 'Treffer aus dem Tresor stehen unter der Suche');
+    assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(), false, 'keine Haken-Reihe über den Treffern');
+    await page.evaluate(() => document.getElementById('btnEinst').click()); await page.waitForSelector('#wppSuchQuellen');
+    const q = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#wppSuchQuellen [data-wpp-quelle]')].map(c => [c.dataset.wppQuelle, c.checked])));
+    assert.deepEqual(q, { tresor: true, netz: false }, 'ab Werk Tresor an (verbunden), Netz aus');
+    assert.equal(await page.locator('#wppSuchQuellen .pro-info').count(), 1, 'Erklärung hinter ⓘ');
+    await page.click('#wppSuchQuellen [data-wpp-quelle="tresor"]');
+    assert.equal(await page.locator('#wppQuellenChip').isVisible(), false, 'nur die eigene Bibliothek: kein Chip');
+    await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]');
+    assert.equal(await page.textContent('#wppQuellenChip'), 'auch Netz');
+    assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('pro_ueberall_quellen_v1'))), { app: false, tresor: false, netz: true }, 'gemerkt im gemeinsamen Baustein');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('H Bilder und Prüfen: die Kachel zeigt die Leiste des Kerns, sonst nicht in der Daueransicht', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
+    assert.equal(await sichtbar(page, '#pruefAlle'), false); assert.equal(await sichtbar(page, '#bildZeilen'), false);
+    await feldAuf(page);
+    assert.equal(await page.textContent('#wppFeld [data-wpp-k="pruefen"] .wpp-k-punkt'), '2', 'Zähler-Punkt: zwei ungeprüft');
+    await page.click('#wppFeld [data-wpp-k="pruefen"]');
+    await page.waitForFunction(() => { const b = document.querySelector('#pruefAlle [data-pruef-alle-los]'); return b && b.getBoundingClientRect().height > 0; });
+    await feldAuf(page); await page.click('#wppFeld [data-wpp-k="bilder"]');
+    await page.waitForFunction(() => document.querySelector('#bildZeilen [data-bild-filter]')?.getBoundingClientRect().height > 0);
+    // „Übersetzen“/„Felder erkennen“ tippen die Knöpfe des Kerns an (Dokumente wählen)
+    await feldAuf(page); await page.click('#wppFeld [data-wpp-k="felder"]'); await page.waitForFunction(() => document.querySelector('#modals .dlg-grund'));
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('J Ruhe: in Ruhe baut die Hülle nichts um (keine Schleife zwischen den Beobachtern), mit und ohne offenes Feld', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+    const messen = () => page.evaluate(() => new Promise(r => { let n = 0; const o = new MutationObserver(m => { n += m.length; }); o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); setTimeout(() => { o.disconnect(); r(n); }, 1500); }));
+    await page.waitForTimeout(800); assert.equal(await messen(), 0, 'Änderungen in Ruhe');
+    await feldAuf(page); await page.click('#wppFeld [data-wpp-k="aktiv"]'); await page.waitForTimeout(800); assert.equal(await messen(), 0, 'Änderungen in Ruhe mit offenem Feld');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('K Handy-Chips: kein Schieber-Balken, „+ Ordner“ ganz zu sehen, Sortieren nur als Zeichen „⇅“', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await page.evaluate(async () => { for (const n of ['Steuer', 'Versicherung', 'Wohnung', 'Bank', 'Verträge', 'Gesundheit', 'Auto', 'Schule']) await WFP.DB.put('folders', { id: 'o-' + n, name: n }); });
+    await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(400);
+    const r = await page.evaluate(() => ({ schieber: [...document.querySelectorAll('#wppOrdnerZeile .wfsch')].filter(e => e.getBoundingClientRect().height > 0).length,
+      chips: [...document.querySelectorAll('#ordnerLeiste .ordner-chip')].map(c => { const b = c.getBoundingClientRect(); return { t: c.textContent.trim(), ganz: b.left >= 0 && b.right <= innerWidth + 0.5 && c.scrollWidth <= c.clientWidth + 1 }; }),
+      sortText: (document.querySelector('#wppSort .wpp-sort-t')?.textContent || ''), sortName: document.getElementById('wppSort').getAttribute('aria-label'), sortB: document.getElementById('wppSort').getBoundingClientRect().width,
+      quer: document.documentElement.scrollWidth - innerWidth }));
+    assert.equal(r.schieber, 0, 'kein roter Balken unter den Chips');
+    for (const c of r.chips) assert.ok(c.ganz, 'Chip abgeschnitten: ' + c.t);
+    assert.ok(r.chips.some(c => /Ordner/.test(c.t)), '„+ Ordner“ da');
+    assert.equal(r.sortText, '', 'am Handy kein Text im Chip'); assert.match(r.sortName, /^Sortieren: Name/); assert.ok(r.sortB <= 48, 'Zeichen-Chip schmal: ' + r.sortB);
+    assert.equal(r.quer, 0);
+    await foto(page, 'bibliothek-chips-360x740');
+    // breiter (geteilter Bildschirm): die Pillen rollen, aber auch dann kein roter Schieber-Balken darunter
+    await page.setViewportSize({ width: 700, height: 740 }); await page.waitForTimeout(400);
+    const breit = await page.evaluate(() => ({ rollt: document.getElementById('ordnerLeiste').scrollWidth > document.getElementById('ordnerLeiste').clientWidth + 1,
+      schieber: [...document.querySelectorAll('#wppOrdnerZeile .wfsch')].filter(e => e.getBoundingClientRect().height > 0).length }));
+    assert.ok(breit.rollt, '700 px: die Pillen rollen (Probe trifft den Fall)'); assert.equal(breit.schieber, 0, '700 px: kein Schieber-Balken');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('L Karten: Handy kompakte Zeilen, Tablet 4 Spalten mit Bild 110 px, Kartenfuß und Prüfstand erst auf „⋯“', async () => {
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN); await page.click('[data-sich-spaeter]').catch(() => {}); await page.waitForTimeout(300);
+      const m = () => page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], r = k.map(e => e.getBoundingClientRect());
+        return { n: k.length, h: Math.max(...r.map(x => x.height)), spalten: new Set(r.map(x => Math.round(x.left))).size, bild: document.querySelector('#dokGitter .dok-bild').getBoundingClientRect().height,
+          fuss: k.filter(e => e.querySelector('.dok-akt').getBoundingClientRect().height > 0).length, pruef: k.filter(e => { const p = e.querySelector('.dok-pruefung.offen'); return p && p.getBoundingClientRect().height > 0; }).length,
+          mehr: k.filter(e => e.querySelector('.wpp-dok-mehr .wpp-dok-offen')).length }; });
+      let x = await m();
+      assert.equal(x.fuss, 0, w + ': kein Kartenfuß in der Daueransicht'); assert.equal(x.pruef, 0, w + ': „Noch nicht geprüft“ nicht dauerhaft');
+      assert.equal(x.mehr, x.n, w + ': ungeprüft = Punkt am „⋯“');
+      if (w === 360) { assert.ok(x.h <= 56, 'Handy: Zeilen ≈ 52 px, nicht ' + x.h); assert.equal(x.spalten, 1); }
+      else { assert.equal(x.spalten, 4, '1280: vier Spalten'); assert.ok(Math.abs(x.bild - 110) <= 2, 'Bild ≈ 110 px: ' + x.bild); }
+      const erste = page.locator('#dokGitter > .dok').first();
+      await erste.locator('.wpp-dok-mehr').click();
+      assert.ok(await erste.locator('.dok-akt').isVisible() && await erste.locator('.dok-pruefung').first().isVisible(), w + ': „⋯“ zeigt Kartenfuß und Prüfstand');
+      assert.equal(await erste.locator('.wpp-dok-mehr').getAttribute('aria-expanded'), 'true');
+      await erste.locator('.dok-akt [data-verschieben]').click(); await page.waitForSelector('#modals .dlg-grund'); // die Knöpfe des Kerns wirken
+      await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      await foto(page, 'karten-' + w + 'x' + h);
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('M Suche: Ergebnisse nur einmal – eigene Bibliothek als gefilterte Karten, Tresor als kleine Gruppe darunter', async () => {
+    const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
+    await dokumenteEinlesen(page, ['Rechnung Garage', ...NAMEN.slice(0, 3)]); await page.click('[data-sich-spaeter]').catch(() => {});
+    await page.fill('#bibSuche', 'Rechnung'); await page.press('#bibSuche', 'Enter');
+    await page.waitForFunction(() => /Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent || ''));
+    const r = await page.evaluate(() => ({ karten: [...document.querySelectorAll('#dokGitter > .dok .dok-name')].map(e => e.textContent.trim()),
+      gruppen: [...document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]')].map(g => g.dataset.proUeGruppe),
+      darunter: !!(document.getElementById('dokGitter').compareDocumentPosition(document.getElementById('wppUeberall')) & Node.DOCUMENT_POSITION_FOLLOWING) }));
+    assert.deepEqual(r.karten, ['Rechnung Garage'], 'eigene Bibliothek = gefilterte Karten');
+    assert.ok(!r.gruppen.includes('app') && r.gruppen.length >= 1, 'keine Liste der eigenen Bibliothek doppelt: ' + r.gruppen);
+    assert.ok(r.darunter, 'Tresor-Treffer unter den Karten');
+    await foto(page, 'suche-1280x800');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('N Toast nach dem Einlesen: klein, unten, eine Zeile', async () => {
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 2));
+    await page.waitForSelector('#toast.an');
+    const r = await page.evaluate(() => { const b = document.getElementById('toast').getBoundingClientRect(); return { h: b.height, abstand: innerHeight - b.bottom, l: b.left, r: b.right }; });
+    assert.ok(r.h <= 44 && r.abstand <= 16 && r.l >= 0 && r.r <= 360, 'Toast: ' + JSON.stringify(r));
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('O Kopf höchstens zwei Zeilen, auch im Dokument: keine OCR-Zeile, keine Pille des Knotens', async () => {
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
+      for (const ort of ['bibliothek', 'dokument']) {
+        if (ort === 'dokument') { await page.click('#dokGitter .dok [data-auf]'); await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on')); await page.waitForTimeout(400); }
+        const r = await page.evaluate(() => { const k = document.querySelector('header.kopf').getBoundingClientRect(), sicht = id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; };
+          return { kopfH: k.height, z2: document.body.classList.contains('wpp-ocr-z2'), netz: sicht('netzleiste'), lampen: sicht('lampen'), siegel: sicht('siegel-platz'), ocrUnter: document.getElementById('wppOcrKnopf').getBoundingClientRect().top >= k.bottom,
+            mycel: [...document.querySelectorAll('[data-sbkim-mycel-platz], .sbkim-widget, [class*="sbkim-float"]')].some(e => e.getBoundingClientRect().height > 0) }; });
+        assert.deepEqual({ z2: r.z2, netz: r.netz, lampen: r.lampen, siegel: r.siegel, ocrUnter: r.ocrUnter, mycel: r.mycel }, { z2: false, netz: false, lampen: false, siegel: false, ocrUnter: false, mycel: false }, w + ' ' + ort);
+        assert.ok(r.kopfH <= 72, w + ' ' + ort + ': Kopf eine Zeile hoch: ' + r.kopfH);
+        if (ort === 'dokument') await foto(page, 'dokument-kopf-' + w + 'x' + h);
+      }
+      // Mycel und Siegel stehen im Feld (Zustand als Punkt)
+      await feldAuf(page); assert.ok((await feldIds(page)).includes('netz'));
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('P Feld „Mit Beschreibung“: Zeilen mit kurzer Beschreibung, gemerkt, Ziehen geht weiter', async () => {
+    for (const [w, h] of [[1280, 800], [360, 740]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await feldAuf(page);
+      assert.equal(await page.locator('#wppFeld .wpp-k-beschr').first().isVisible(), false, 'ab Werk Kacheln ohne Beschreibung');
+      assert.match(await page.getAttribute('#wppFeld [data-wpp-k="netz"], #wppFeld [data-wpp-k="ordner"]', 'aria-description'), /\S/, 'Beschreibung als aria-description');
+      await page.check('#wppFeldBeschreibung');
+      const r = await page.evaluate(() => [...document.querySelectorAll('#wppFeld .wpp-feld-raster [data-wpp-k]')].map(k => { const b = k.querySelector('.wpp-k-beschr'); const x = k.getBoundingClientRect();
+        return { id: k.dataset.wppK, h: x.height, text: b?.textContent || '', zuSehen: !!b && b.getBoundingClientRect().width > 0, ganz: !!b && b.scrollWidth <= b.clientWidth + 1 }; }));
+      for (const z of r) { assert.ok(z.zuSehen && z.text.length > 0 && z.text.length <= 30, 'Beschreibung: ' + JSON.stringify(z)); assert.ok(z.h >= 36 && z.h <= 48, 'Zeile ≈ 36 px: ' + JSON.stringify(z)); }
+      for (const z of r) assert.ok(z.ganz, w + ': Beschreibung abgeschnitten: ' + z.text);
+      await foto(page, 'feld-beschreibung-' + w + 'x' + h);
+      await page.reload(); await page.waitForSelector('#wppLeiste .wpp-k'); await feldAuf(page);
+      assert.equal(await page.isChecked('#wppFeldBeschreibung'), true, 'gemerkt je Gerät');
+      if (w === 1280) {
+        await ziehen(page, '#wppFeld [data-wpp-k="hilfe"]', '#wppLeiste [data-wpp-k="scan"]');
+        assert.ok((await leisteIds(page)).includes('hilfe'), 'Ziehen aus der Zeilenform in die Kopfleiste');
+        await page.evaluate(() => WPPBibliothek.leisteZurueck());
+      }
+      await page.evaluate(() => localStorage.removeItem('wpp_feld_beschreibung_v1'));
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('I Startlage: die PDFs beginnen oben (< 25 % der Höhe), am Handy ohne Querrollen', async () => {
+    for (const [w, h] of [[2000, 1125], [1280, 800], [360, 740]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
+      await dokumenteEinlesen(page, NAMEN); await page.click('[data-sich-spaeter]').catch(() => {}); await page.waitForTimeout(300);
+      const lage = await startLage(page);
+      if (w >= 1280) assert.ok(lage < 0.25, w + '×' + h + ': PDFs beginnen bei ' + Math.round(lage * 100) + ' % (vorher ~57 %)');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, w + ': kein Querrollen');
+      const ueber = await page.evaluate(() => [...document.querySelectorAll('header.kopf *, #wppOrdnerZeile *, #bibForm *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.id || e.className));
+      assert.deepEqual(ueber, [], w + ': nichts über den Rand');
+      if (w === 1280) await foto(page, 'bibliothek-1280x800');
+      if (w === 2000) await foto(page, 'bibliothek-2000x1125');
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+});

@@ -44,11 +44,13 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     const gruppen = page => page.evaluate(() => [...document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]')].map(g => g.dataset.proUeGruppe + ':' + g.querySelectorAll('li').length));
     const { page, fehler } = await seite();
     await t.test('Kasten steht unter der Bibliothekssuche, nutzt deren Feld, Netz ab Werk aus', async () => {
+      await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]')?.checked === false);
       const r = await page.evaluate(() => { const k = document.getElementById('wppUeberall'), f = document.getElementById('bibForm');
         return { nach: !!(f.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING), feld: !k.querySelector('input[type=search]'), titel: k.querySelector('h3').textContent,
           haken: [...k.querySelectorAll('[data-pro-ue-quelle]')].map(c => c.dataset.proUeQuelle + '=' + c.checked).join(), infoZu: k.querySelector('[data-pro-info-inhalt]').hidden }; });
       assert.ok(r.nach && r.feld && r.titel === 'Überall suchen' && r.infoZu, JSON.stringify(r));
-      assert.equal(r.haken, 'app=true,tresor=true,netz=false');
+      // Neue Bibliothek (21.12.2026): die eigene Bibliothek zeigt der Kern als gefilterte Karten, „Überall suchen“ fragt nur Tresor/Netz.
+      assert.equal(r.haken, 'app=false,tresor=true,netz=false');
     });
     await t.test('Klaus 28.11.: die Kurzzeile steht nicht im Kasten (Erklärung nur hinter ⓘ)', async () => {
       const k = await page.evaluate(() => { const e = document.querySelector('#wppUeberall .pro-ue-kurz'); return e ? getComputedStyle(e).display : 'fehlt'; });
@@ -65,23 +67,25 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     await page.fill('#bibSuche', 'Lindenweg Mietvertrag');
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /Treffer|Nichts/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
-    await t.test('Bibliothek: Treffer über den Seitentext (UND über alle Wörter)', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
+    // Die eigene Bibliothek steht nicht mehr doppelt in der Liste (sie ist die gefilterte Kartenansicht des Kerns); der Seitentext-Fund
+    // der Bibliothek ist Sache des Kerns. Die Liste bringt nur, was der Kern nicht hat.
+    await t.test('Bibliothek nicht doppelt: ohne Tresor-/Netz-Treffer keine Liste', async () => assert.equal((await gruppen(page)).join(), ''));
     await page.fill('#bibSuche', 'Mietvertrag');
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelectorAll('#wppUeberall [data-pro-ue-gruppe]').length >= 2);
     await t.test('Liste mit Herkunft: Bibliothek, Private Brain, BookLedgerPro; eigenes Fach nicht gelesen, Netz nicht gefragt', async () => {
-      assert.equal((await gruppen(page)).join(), 'app:1,tresor:private-brain:1,tresor:bookledgerpro:1');
+      assert.equal((await gruppen(page)).join(), 'tresor:private-brain:1,tresor:bookledgerpro:1');
       assert.ok(await page.evaluate(() => !window.__tresor.gelesen.includes('workflow-pdf-pro') && window.__netz === 0));
     });
-    await t.test('Fremdes App-Format sagt, wo es sich öffnet; nur Bibliothekszeilen sind Knöpfe', async () => {
+    await t.test('Fremdes App-Format sagt, wo es sich öffnet, und ist kein Knopf', async () => {
       const r = await page.evaluate(() => ({ pb: document.querySelector('[data-pro-ue-gruppe="tresor:private-brain"] .pro-ue-stelle').textContent,
-        knopf: document.querySelector('[data-pro-ue-gruppe="app"] .pro-ue-name').tagName, fremd: document.querySelector('[data-pro-ue-gruppe="tresor:bookledgerpro"] .pro-ue-name').tagName }));
-      assert.ok(/öffnen in Private Brain Pro/.test(r.pb) && r.knopf === 'BUTTON' && r.fremd === 'SPAN', JSON.stringify(r));
+        fremd: document.querySelector('[data-pro-ue-gruppe="tresor:bookledgerpro"] .pro-ue-name').tagName }));
+      assert.ok(/öffnen in Private Brain Pro/.test(r.pb) && r.fremd === 'SPAN', JSON.stringify(r));
     });
     await page.evaluate(() => { window.__tresor.offen = false; });
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => /gesperrt/.test(document.querySelector('#wppUeberall [data-pro-ue-status]').textContent));
-    await t.test('Tresorordner gesperrt: Bibliothek bleibt, ruhiger Hinweis', async () => assert.equal((await gruppen(page)).join(), 'app:1'));
+    await t.test('Tresorordner gesperrt: ruhiger Hinweis, keine Liste', async () => assert.equal((await gruppen(page)).join(), ''));
     await page.evaluate(() => { window.__tresor.offen = true; });
     // Modul 23 lädt der Kern nach (Kette in sbkim-init.js); den Stub erst danach setzen.
     await page.waitForFunction(() => (window.WFP_KETTE || []).every(src => [...document.scripts].some(s => s.src.includes(src))), null, { timeout: 15000 }).catch(() => {});
@@ -89,21 +93,30 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
     await page.evaluate(() => { const r = window.SbkimRendezvous || (window.SbkimRendezvous = {});
       r.discover = async () => ({ ok: true, cards: [{ nodeName: 'Büro-PC' }] });
       r.askNode = async () => { window.__netz++; return { ok: true, results: [{ label: 'Mietvertrag Lager', anchorId: 'n1' }] }; }; });
-    await page.check('#wppUeberall [data-pro-ue-quelle="netz"]');
+    // Neue Bibliothek (Klaus' Entwurf 21.12.2026): die Quelle „Netz“ steht in den Einstellungen („Suchen auch in“), nicht in der Suchzeile.
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#wppSuchQuellen');
+    await page.check('#wppSuchQuellen [data-wpp-quelle="netz"]');
+    assert.equal(await page.evaluate(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="netz"]').checked), true);
+    await page.click('#modals [data-x]').catch(() => {}); await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
     await page.press('#bibSuche', 'Enter');   /* Klaus 09.12.2026: gesucht wird mit dem Suchfeld (Lupe/Enter) */
     await page.waitForFunction(() => document.querySelector('#wppUeberall [data-pro-ue-gruppe="netz"]'));
     await t.test('Mit Haken „Netz“: Modul 23 gefragt, Zeile nennt den Knoten', async () =>
       assert.ok(await page.evaluate(() => window.__netz === 1 && /von Büro-PC/.test(document.querySelector('[data-pro-ue-gruppe="netz"] .pro-ue-stelle').textContent))));
-    await t.test('A··A steht vor dem Zahnrad und vergrößert nur die Schrift', async () => {
-      const r = await page.evaluate(() => { const a = document.querySelector('header.kopf .pro-schrift'), e = document.getElementById('btnEinst');
-        const hoehe = e.getBoundingClientRect().height; ProBedienung.schriftSetzen(130); const groesser = document.documentElement.style.fontSize === '130%'; const hoehe2 = e.getBoundingClientRect().height; ProBedienung.schriftSetzen(100);
-        return { vor: !!a && a.nextElementSibling === e, groesser, gleich: Math.abs(hoehe - hoehe2) < 1 }; });
-      assert.ok(r.vor && r.groesser && r.gleich, JSON.stringify(r));
+    // Neue Bibliothek (Klaus' Entwurf 21.12.2026): A··A ist eine Kachel im Feld „Lange drücken und nach oben ziehen“, der gemeinsame
+    // Schriftknopf öffnet sich dort; die Version steht ausgeschrieben unter dem Namen.
+    await t.test('A··A im Feld öffnet den gemeinsamen Schriftknopf und vergrößert die Schrift', async () => {
+      await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="schrift"]');
+      await page.waitForFunction(() => { const f = document.querySelector('#wppFeld .pro-schrift .pro-schrift-feld'); return f && !f.hidden; });
+      const r = await page.evaluate(() => { ProBedienung.schriftSetzen(130); const groesser = document.documentElement.style.fontSize === '130%'; ProBedienung.schriftSetzen(100);
+        return { imFeld: !!document.querySelector('#wppFeld .pro-schrift'), imKopf: !!document.querySelector('header.kopf .pro-schrift'), groesser }; });
+      assert.ok(r.imFeld && !r.imKopf && r.groesser, JSON.stringify(r));
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     });
-    await t.test('Version klein neben dem Namen, sobald die App ihre Nummer kennt', async () => {
-      const v = await page.evaluate(() => { document.querySelector('meta[name="wfp-version"]').content = '1.0.10'; document.dispatchEvent(new Event('wfp-version'));
-        const b = document.getElementById('wppKopfVersion'); return b && b.textContent + '|' + (b.previousElementSibling?.className || ''); });
-      assert.equal(v, 'v1.0.10|marke-name');
+    await t.test('Version unter dem Namen, sobald die App ihre Nummer kennt', async () => {
+      await page.evaluate(() => { document.querySelector('meta[name="wfp-version"]').content = '1.0.10'; document.dispatchEvent(new Event('wfp-version')); });
+      await page.waitForFunction(() => document.getElementById('wppKopfVersion')?.parentElement.id === 'wppMarkeZeile', null, { timeout: 3000 }).catch(() => {});
+      const v = await page.evaluate(() => { const b = document.getElementById('wppKopfVersion'); return b && b.textContent + '|' + b.parentElement.id; });
+      assert.equal(v, 'Version 1.0.10|wppMarkeZeile');
     });
     await t.test('Android: Schriftzoom 100 %, Brücke tresorFach liest nur (fachLesen, Sperr-Regel wie beim Eingang)', async () => {
       const main = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'), 'utf8');
@@ -114,7 +127,7 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       assert.ok(/public void tresorFach\(PluginCall call\)\{work\(call,\(\)->tresor\.fachLesen\(call\.getString\("fach"\)\)\);\}/.test(pl));
     });
     // Pro-Umbau 13: Chefcode (gemeinsamer Baustein pro-chefcode.js) in den Einstellungen, gegen das echte Modul 23 des Kerns.
-    await page.click('#btnEinst');
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]');
     await page.waitForFunction(() => document.getElementById('wppChefcode') && typeof window.SbkimRendezvous?.saveNetwork === 'function', null, { timeout: 15000 });
     await t.test('Chefcode steht in den Einstellungen unter Sicherung/Tresor, ab Werk öffentliches Netz, ohne Code-Feld (Fassung 2)', async () => {
       const r = await page.evaluate(() => { const k = document.getElementById('wppChefcode'), s = document.getElementById('stSicherung');

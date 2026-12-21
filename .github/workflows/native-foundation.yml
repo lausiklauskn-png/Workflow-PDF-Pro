@@ -162,6 +162,37 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Knopf OCR
         run: npm run test:ocr-knopf-gegenprobe
+  bibliothek:
+    # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
+    # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Neue Bibliothek im gebündelten App-Stand
+        run: npm run test:bibliothek
+  bibliothek-gegenprobe:
+    # Jede Sabotage (alter Stand, ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe neue Bibliothek
+        run: npm run test:bibliothek-gegenprobe
   demo:
     # Demo-Modus (native/native-demo.js): getrennter Bestand, eigene Dokumente byte-gleich, Import bleibt in der Demo, Neuladen,
     # Zurücksetzen, Eingang wartet; Demo-Dateien reproduzierbar (demo-erzeugen --pruefen); danach die Gegenprobe (Sabotagen rot).

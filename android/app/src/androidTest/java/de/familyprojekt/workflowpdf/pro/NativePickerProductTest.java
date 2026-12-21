@@ -51,7 +51,7 @@ public final class NativePickerProductTest {
             until(scenario,"Boolean(window.__wfpdf&&window.PDFLib)");
             eval(scenario,"window.__pickerPdf=null;(async()=>{const p=await PDFLib.PDFDocument.create();p.addPage();const b=await p.save();let text='';for(const byte of b)text+=String.fromCharCode(byte);window.__pickerPdf=btoa(text);})();true");until(scenario,"typeof window.__pickerPdf==='string'");
             String base64=(String)new JSONTokener(eval(scenario,"__pickerPdf")).nextValue();File file=new File(context.getCacheDir(),"fixture-documents/sourceA/Picker product.pdf");try(FileOutputStream out=new FileOutputStream(file)){out.write(android.util.Base64.decode(base64,android.util.Base64.NO_WRAP));}
-            tap(scenario,"document.getElementById('inDatei').parentElement");until(scenario,"Boolean(__wfpdf.S.docs.find(d=>d.name==='Picker product'))");assertEquals(1,hits.get());
+            tap(scenario,"document.querySelector('#wppLeiste [data-wpp-k=pdf]')");/* neue Bibliothek 21.12.2026: Kachel „PDF/Bild“ statt des Import-Kastens */until(scenario,"Boolean(__wfpdf.S.docs.find(d=>d.name==='Picker product'))");assertEquals(1,hits.get());
             eval(scenario,"window.__pickerProof=null;(async()=>{const doc=(await WFP.DB.all('docs')).find(d=>d.name==='Picker product');let b='';for(const byte of await WFP.DB.getFile(doc.id))b+=String.fromCharCode(byte);window.__pickerProof=btoa(b)===__pickerPdf&&!doc.pruefung;})();true");until(scenario,"window.__pickerProof!==null");assertEquals("true",eval(scenario,"__pickerProof"));
         }finally{instrumentation.removeMonitor(monitor);}
     }
