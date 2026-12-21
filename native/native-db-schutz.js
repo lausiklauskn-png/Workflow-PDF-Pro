@@ -6,7 +6,8 @@
 
    Jetzt merkt sich die Hülle zu jedem Objekt, das WFP.DB.get/all liefert, den gelesenen Stand. WFP.DB.put vergleicht je Schlüssel der
    obersten Ebene dreifach (gelesen · jetzt gewollt · steht in der Datenbank) und übernimmt NUR, was dieser Schreiber selbst geändert
-   hat; haben beide denselben Schlüssel geändert, gilt der spätere. Lesen und Schreiben geschehen dabei in EINEM Zug:
+   hat; haben beide denselben Schlüssel geändert, gilt der spätere – außer bei `fields`: Felder werden einzeln nach Kennung und
+   Eigenschaft zusammengeführt (Lage von dem, der die Seiten ordnet, Wert von dem, der ausfüllt). Lesen und Schreiben geschehen dabei in EINEM Zug:
      - Browser und Demo: eine readwrite-Transaktion (eigene Verbindung; die Demo lenkt den Datenbanknamen beim Öffnen um),
      - Tresor: vault-db.js putDocs (gesammelter Stand bzw. Journal).
    Ein inzwischen gelöschtes Dokument legt put nicht wieder an. Objekte ohne gelesenen Stand (neu angelegt, kopiert, aus einer
@@ -37,15 +38,35 @@
     for (const k of ka) if (!Object.hasOwn(b, k) || !gleich(a[k], b[k])) return false;
     return true;
   }
-  /** jetzt = Datenbank, basis = was der Schreiber gelesen hatte (ohne: ganz schreiben), neu = was er schreiben will. null = nicht schreiben (gelöscht). */
-  function mischen(jetzt, basis, neu) {
-    if (!basis || basis.id !== neu.id) return neu;
-    if (!jetzt) return WEG;
+  /* Felder einzeln: `pages` allein verrät ein Umordnen nicht (gleich große Seiten sind wertgleich), aber jedes Feld trägt danach seine neue
+     Seite und Lage. Wer die Seiten ändert, bestimmt so die Lage, auch wenn ein anderer gerade einen Wert einträgt – in beiden Reihenfolgen.
+     Entfernt einer ein Feld (oder dessen Seite), bleibt es weg. Ein gleichzeitig NEU angelegtes Feld eines anderen bleibt, wenn es seine
+     Seite noch gibt. null = nicht nach Kennung möglich, dann gilt der spätere Schreiber ganz. */
+  function felderMischen(jetzt, basis, neu, seiten) {
+    const nach = l => { if (!Array.isArray(l)) return null; const m = new Map(); for (const f of l) { if (!f || typeof f !== 'object' || f.id == null || m.has(f.id)) return null; m.set(f.id, f); } return m; };
+    const j = nach(jetzt), b = nach(basis), n = nach(neu); if (!j || !b || !n) return null;
+    const aus = [];
+    for (const [id, f] of j) {
+      if (!b.has(id)) { aus.push(n.has(id) ? n.get(id) : f); continue; }   // von einem anderen angelegt
+      if (n.has(id)) aus.push(schluesselMischen(f, b.get(id), n.get(id)));
+    }
+    for (const [id, f] of n) if (!b.has(id) && !j.has(id)) aus.push(f);     // von diesem Schreiber angelegt
+    return seiten ? aus.filter(f => !(f.page >= seiten)) : aus;
+  }
+  function schluesselMischen(jetzt, basis, neu) {
     const aus = { ...jetzt };
     for (const k of new Set([...Object.keys(basis), ...Object.keys(neu)])) {
       if (gleich(basis[k], neu[k])) continue;                       // nicht von ihm geändert: es bleibt, was in der Datenbank steht
       if (Object.hasOwn(neu, k)) aus[k] = neu[k]; else delete aus[k];
     }
+    return aus;
+  }
+  /** jetzt = Datenbank, basis = was der Schreiber gelesen hatte (ohne: ganz schreiben), neu = was er schreiben will. null = nicht schreiben (gelöscht). */
+  function mischen(jetzt, basis, neu) {
+    if (!basis || basis.id !== neu.id) return neu;
+    if (!jetzt) return WEG;
+    const aus = schluesselMischen(jetzt, basis, neu);
+    if (!gleich(basis.fields, neu.fields) && !gleich(basis.fields, jetzt.fields)) aus.fields = felderMischen(jetzt.fields, basis.fields, neu.fields, Array.isArray(aus.pages) ? aus.pages.length : 0) || neu.fields;
     return aus;
   }
 
