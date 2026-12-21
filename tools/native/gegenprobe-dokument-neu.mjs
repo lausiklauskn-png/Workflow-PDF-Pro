@@ -38,7 +38,10 @@ const FAELLE = [
   ['Container nimmt nichts an', 'K', { zfAblegenTot: true }],
   ['Entfernen im Container tut nichts', 'K', { zfEntfernenTot: true }],
   ['Zusammenführen ohne Seitentext der Quellen', 'K', { zfOhneText: true }],
-  ['Container liegt über dem Dokument', 'K', { zfUeberdeckt: true }]
+  ['Container liegt über dem Dokument', 'K', { zfUeberdeckt: true }],
+  ['Leiste liegt am Handy über dem Container', 'L', { leisteUeberContainer: true }],
+  ['Höhe der Leiste wird nicht gemerkt', 'L', { hoeheNichtMerken: true }],
+  ['Aufklappen vergisst die Stufe', 'L', { aufklappenSchmal: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

@@ -4,7 +4,8 @@
  *   stapel-werkzeug/zusammen.css → native/pro-zusammen.css
  * Seiten oder ganze PDFs hineinziehen (Maus; Finger: lange drücken – native/pro-ziehen.js = ziehen.ts) oder mit ＋ dazulegen, umsortieren
  * (ziehen oder ↑/↓), entfernen, ansehen, „Zusammenführen“, teilen. Die Liste gehört der App; der Container zeichnet sie nur.
- * Ergänzt für Workflow PDF Pro: Einklappen (am Handy ein Unterteil), Knopf „＋ PDF“ (die App bietet ihre Bibliothek an).
+ * Ergänzt für Workflow PDF Pro: Einklappen (am Handy ein Unterteil), Knopf „＋ PDF“ (die App bietet ihre Bibliothek an);
+ * schlanke Zeilen ohne ↑/↓ und Griff (Klaus, siehe zeichnen).
  * Quelle der Rechnung bleibt die Familienakte – dort ändern, hier nachziehen.
  */
 (function () {
@@ -69,27 +70,27 @@
     zu: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-kein-strich><path d="M18 6L6 18M6 6l12 12"/></svg>',
     teilen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" data-kein-strich><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>'
   };
-  /** Zeichnet den Container in `el`. o = { eintraege, bild(e), quellen [{qKey,name,seiten}], onAblegen(zug, vorId), onVerschieben(id, vorId),
-   *  onEntfernen(id), onAnsehen(e), onZusammenfuehren(), onSchliessen(), onTeilen?(), onOeffnen?(), onPdfWaehlen?(), arbeit, ergebnis, zu, onKlappen?() } */
+  /** Zeichnet den Container in `el`. o = { eintraege, bild(e), onAblegen(zug, vorId), onVerschieben(id, vorId), onEntfernen(id), onAnsehen(e),
+   *  onZusammenfuehren(), onSchliessen(), onTeilen?(), onOeffnen?(), onPdfWaehlen?(), arbeit, ergebnis, zu, onKlappen?() }
+   *  Abweichung von der FA-Vorlage auf Klaus' Wunsch (über HS-WPP, 21.12.2026): je Zeile nur Miniatur + Name + EIN Papierkorb – keine ↑/↓ und kein
+   *  eigener Griff; umsortiert wird durch Halten und Ziehen der ganzen Zeile (Maus sofort, Finger 0,45 s), Tastatur: Zeile wählen, Alt+↑/↓.
+   *  Kopf „Zusammenführen · n Seiten“, darunter EIN Knopf „+ PDF“. Maße nach FA „Feste Höhen und Maße“ (Zeile 36, Knopf 28). */
   function zeichnen(el, o) {
     var Z = window.WFPZiehen, ez = o.eintraege, n = ez.length;
     el.className = 'zf-container' + (o.zu ? ' zf-zu-geklappt' : ''); el.setAttribute('data-zf-ziel', 'container'); el.setAttribute('aria-label', 'Zusammenführen'); el.dataset.zfContainer = n;
-    var h = '<div class="zf-kopf">' + (o.onKlappen ? '<button type="button" class="zf-klapp" data-zf-klapp aria-expanded="' + !o.zu + '" aria-label="' + (o.zu ? 'Zusammenführen aufklappen' : 'Zusammenführen einklappen') + '">' + (o.zu ? '▴' : '▾') + '</button>' : '') +
-      '<b>Zusammenführen</b><span class="zf-zahl">' + n + ' ' + (n === 1 ? 'Seite' : 'Seiten') + '</span>' +
-      '<button type="button" class="icon-button zf-zu" data-zf-schliessen aria-label="Zusammenführen schließen">' + I.zu + '</button></div>';
+    var h = '<div class="zf-kopf">' + (o.onKlappen ? '<button type="button" class="zf-klapp" data-zf-klapp aria-expanded="' + !o.zu + '" aria-label="' + (o.zu ? 'Zusammenführen aufklappen' : 'Zusammenführen einklappen') + '" title="' + (o.zu ? 'Aufklappen' : 'Einklappen') + '">' + (o.zu ? '▴' : '▾') + '</button>' : '') +
+      '<b>Zusammenführen</b><span class="zf-zahl">· ' + n + ' ' + (n === 1 ? 'Seite' : 'Seiten') + '</span>' +
+      '<button type="button" class="zf-info" data-zf-info aria-expanded="false" aria-label="Hilfe zum Zusammenführen" title="Hilfe">ⓘ</button>' +
+      '<button type="button" class="icon-button zf-zu" data-zf-schliessen aria-label="Zusammenführen schließen" title="Schließen">' + I.zu + '</button></div>' +
+      '<p class="zf-hilfe" data-zf-hilfe hidden>Seiten hierher ziehen oder an der Seite ＋ tippen. Umsortieren: eine Zeile halten und ziehen (Finger: kurz gedrückt halten). Mit der Tastatur: Zeile wählen, Alt+↑ oder Alt+↓.</p>';
     if (!o.zu) {
-      h += '<ul class="zf-quellen" aria-label="Ganze PDFs">' + (o.quellen || []).map(function (q) {
-        return '<li><span class="zf-griff" data-zf-pdf-griff="' + esc(q.qKey) + '" title="Ziehen: ganzes PDF hinein (Finger: lange drücken)">' + I.griff + '</span><span class="zf-name" title="' + esc(q.name) + '">' + esc(q.name) + '</span>' +
-          '<button type="button" class="zf-klein" data-zf-pdf-dazu="' + esc(q.qKey) + '" aria-label="' + esc(q.name) + ' ganz dazulegen">' + I.plus + 'PDF</button></li>';
-      }).join('') + (o.onPdfWaehlen ? '<li class="zf-pdf-wahl"><button type="button" class="zf-klein" data-zf-pdf-waehlen>' + I.plus + 'PDF aus der Bibliothek …</button></li>' : '') + '</ul>';
+      if (o.onPdfWaehlen) h += '<div class="zf-pdf-zeile"><button type="button" class="zf-klein" data-zf-pdf-waehlen title="Ganzes PDF aus der Bibliothek dazulegen">' + I.plus + 'PDF</button></div>';
       h += !n ? '<p class="zf-leer" data-zf-leer>Seiten hierher ziehen oder an der Seite ＋ tippen.</p>' : '<ol class="zf-liste">' + ez.map(function (z, i) {
-        var b = o.bild && o.bild(z);
-        return '<li data-zf-id="' + z.id + '" data-zf-eintrag="' + esc(z.qKey + '#' + z.seite) + '"><span class="zf-griff" data-zf-griff="' + (i + 1) + '" title="Ziehen: umsortieren (Finger: lange drücken)">' + I.griff + '</span>' +
-          '<button type="button" class="zf-bild" data-zf-ansehen="' + (i + 1) + '" aria-label="Seite ' + (z.seite + 1) + ' aus ' + esc(z.name) + ' ansehen">' + (b ? '<img src="' + b + '" alt="">' : I.auge) + '</button>' +
-          '<span class="zf-name" title="' + esc(z.name) + ' · Seite ' + (z.seite + 1) + '"><b>' + (i + 1) + '.</b> S. ' + (z.seite + 1) + ' · ' + esc(z.name) + '</span>' +
-          '<span class="zf-knoepfe"><button type="button" class="zf-klein" data-zf-hoch="' + (i + 1) + '" aria-label="nach oben"' + (i === 0 ? ' disabled' : '') + '>' + I.hoch + '</button>' +
-          '<button type="button" class="zf-klein" data-zf-runter="' + (i + 1) + '" aria-label="nach unten"' + (i === n - 1 ? ' disabled' : '') + '>' + I.runter + '</button>' +
-          '<button type="button" class="zf-klein" data-zf-weg="' + (i + 1) + '" aria-label="aus dem Container nehmen">' + I.weg + '</button></span></li>';
+        var b = o.bild && o.bild(z), voll = z.name + ' · Seite ' + (z.seite + 1);
+        return '<li data-zf-id="' + z.id + '" data-zf-eintrag="' + esc(z.qKey + '#' + z.seite) + '" data-zf-zeile="' + (i + 1) + '" tabindex="0" title="' + esc(voll) + '" aria-label="' + (i + 1) + '. ' + esc(voll) + '">' +
+          '<button type="button" class="zf-bild" data-zf-ansehen="' + (i + 1) + '" aria-label="' + esc(voll) + ' ansehen" title="Ansehen">' + (b ? '<img src="' + b + '" alt="">' : I.auge) + '</button>' +
+          '<span class="zf-name" data-zf-name><b>' + (i + 1) + '.</b> ' + esc(z.name) + ' <small>S. ' + (z.seite + 1) + '</small></span>' +
+          '<button type="button" class="zf-weg" data-zf-weg="' + (i + 1) + '" aria-label="' + esc(voll) + ' aus dem Container nehmen" title="Entfernen">' + I.weg + '</button></li>';
       }).join('') + '</ol>';
       h += '<div class="zf-fuss"><button type="button" class="wpp-pille32 wpp-haupt" data-zf-los title="Als ein PDF zusammenführen"' + (!n || o.arbeit ? ' disabled' : '') + '>' + (o.arbeit ? 'Wird zusammengeführt …' : 'Zusammenführen') + '</button>' +
         (o.ergebnis ? '<p class="zf-ergebnis" data-zf-ergebnis="' + esc(o.ergebnis) + '"><span class="zf-name" title="' + esc(o.ergebnis) + '">✓ ' + esc(o.ergebnis) + '</span>' +
@@ -100,24 +101,28 @@
     var klick = function (f) { return function () { if (Z && Z.ziehtGerade()) return; f.apply(this, arguments); }; };
     an('[data-zf-schliessen]', function (b) { b.onclick = o.onSchliessen; });
     an('[data-zf-klapp]', function (b) { b.onclick = o.onKlappen; });
+    an('[data-zf-info]', function (b) { b.onclick = function () { var p = el.querySelector('[data-zf-hilfe]'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }; });
     an('[data-zf-pdf-waehlen]', function (b) { b.onclick = o.onPdfWaehlen; });
     an('[data-zf-los]', function (b) { b.onclick = o.onZusammenfuehren; });
     an('[data-zf-teilen]', function (b) { b.onclick = o.onTeilen; });
     an('[data-zf-oeffnen]', function (b) { b.onclick = o.onOeffnen; });
-    an('[data-zf-pdf-dazu]', function (b) { b.onclick = klick(function () { o.onAblegen({ art: 'pdf', qKey: b.dataset.zfPdfDazu }, null); }); });
-    an('[data-zf-pdf-griff]', function (g) {
-      var q = (o.quellen || []).find(function (x) { return x.qKey === g.dataset.zfPdfGriff; });
-      g.addEventListener('pointerdown', function (e) { if (!Z) return; Z.anfangen(e, q.name + ' (' + q.seiten + ' S.)', function (ziel, unter, x, y) { if (ziel && ziel.dataset.zfZiel === 'container') o.onAblegen({ art: 'pdf', qKey: q.qKey }, Z.zielVor(unter, y)); }); });
-    });
-    var nach = function (i, um) { var z = ez[i], j = i + um; if (!z || j < 0 || j >= n) return; o.onVerschieben(z.id, um < 0 ? ez[j].id : (ez[j + 1] ? ez[j + 1].id : null)); };
-    an('[data-zf-hoch]', function (b) { b.onclick = function () { nach(+b.dataset.zfHoch - 1, -1); }; });
-    an('[data-zf-runter]', function (b) { b.onclick = function () { nach(+b.dataset.zfRunter - 1, 1); }; });
-    an('[data-zf-weg]', function (b) { b.onclick = function () { o.onEntfernen(ez[+b.dataset.zfWeg - 1].id); }; });
+    an('[data-zf-weg]', function (b) { b.onclick = function (e) { e.stopPropagation(); o.onEntfernen(ez[+b.dataset.zfWeg - 1].id); }; });
     an('[data-zf-ansehen]', function (b) { b.onclick = klick(function () { o.onAnsehen(ez[+b.dataset.zfAnsehen - 1]); }); });
-    an('[data-zf-griff]', function (g) {
-      var z = ez[+g.dataset.zfGriff - 1];
-      g.addEventListener('pointerdown', function (e) { if (!Z) return; Z.anfangen(e, 'Seite ' + (z.seite + 1) + ' · ' + z.name, function (ziel, unter, x, y) { if (ziel && ziel.dataset.zfZiel === 'container') o.onVerschieben(z.id, Z.zielVor(unter, y)); }); });
+    an('[data-zf-zeile]', function (li) {
+      var i = +li.dataset.zfZeile - 1, z = ez[i];
+      li.addEventListener('pointerdown', function (e) {
+        if (!Z || e.target.closest('[data-zf-weg]')) return;
+        Z.anfangen(e, 'Seite ' + (z.seite + 1) + ' · ' + z.name, function (ziel, unter, x, y) { if (ziel && ziel.dataset.zfZiel === 'container') o.onVerschieben(z.id, Z.zielVor(unter, y)); });
+      });
+      li.addEventListener('keydown', function (e) {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault(); var j = e.key === 'ArrowUp' ? i - 1 : i + 1; if (j < 0 || j >= n) return;
+        el.dataset.zfFokus = z.id;
+        o.onVerschieben(z.id, e.key === 'ArrowUp' ? ez[j].id : (ez[j + 1] ? ez[j + 1].id : null));
+      });
     });
+    // nach dem Verschieben mit der Tastatur bleibt der Fokus auf der Zeile
+    if (el.dataset.zfFokus) { var f = el.querySelector('[data-zf-id="' + el.dataset.zfFokus + '"]'); delete el.dataset.zfFokus; if (f) f.focus(); }
   }
 
   window.WFPZusammen = Object.freeze({ zfDazu: zfDazu, zfVerschieben: zfVerschieben, zfEntfernen: zfEntfernen, zfQuellen: zfQuellen, seitenZusammenfuegen: seitenZusammenfuegen, zeichnen: zeichnen });

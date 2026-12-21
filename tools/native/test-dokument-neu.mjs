@@ -275,7 +275,7 @@ test('D Markieren in 5 Farben + Unterstreichen → echte Anmerkungen; Radieren m
   await page.waitForFunction(() => window.WPPDokument.marker.stand.radiert >= 1, null, { timeout: 15000 });
   a = await anmerkungen(page);
   assert.equal(a.length, 5, 'Radieren: eine Anmerkung weniger'); assert.ok(!a.some(x => x.nm === id), 'die angetippte ist weg');
-  await page.waitForSelector('#wppMeldung [data-rueckgaengig]'); await page.click('#wppMeldung [data-rueckgaengig]');
+  await page.waitForSelector('#toast [data-rueckgaengig]'); await page.click('#toast [data-rueckgaengig]');
   await page.waitForFunction(async () => (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).length && true, null);
   await page.waitForTimeout(800);
   a = await anmerkungen(page);
@@ -402,9 +402,11 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       assert.ok(!m.kopfQuer, w + ': Kopf passt in die Breite');
       await foto(page, 'dokument-' + (seite === 'l' ? 'links-' : '') + w + 'x' + h);
     }
-    // Tippflächen ≥ 44 px (sichtbar 28/32, ::after)
-    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppLeiste [data-werkzeug]', '[data-leiste-klapp]'].map(s => { const e = document.querySelector(s); const a = getComputedStyle(e, '::after'); return Math.min(parseFloat(a.width), parseFloat(a.height)); }));
-    assert.ok(tipp.every(x => x >= 44), w + ': Tippflächen ≥ 44 px (' + tipp.join(', ') + ')');
+    // Maße nach Familienakte „Feste Höhen und Maße“ (Klaus über HS-WPP): Mindestziel 24 × 24 (WCAG 2.2), Einträge der Leiste ~40 px, nichts darüber
+    const tipp = await page.evaluate(() => ['[data-dok-zurueck]', '[data-dok-mehr]', '[data-leiste-griff]', '#wppLeiste [data-werkzeug]', '[data-leiste-klapp]'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+    assert.ok(tipp.every(x => x >= 24), w + ': Tippflächen ≥ 24 px (' + tipp.join(', ') + ')');
+    const eintrag = await page.evaluate(() => Math.round(document.querySelector('#wppLeiste [data-werkzeug]').getBoundingClientRect().height));
+    assert.ok(eintrag >= 36 && eintrag <= 40, w + ': Werkzeug-Eintrag ~40 px (' + eintrag + ')');
     if (w === 360) {
       const handy = await page.$$eval('#wppLeiste [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
       assert.deepEqual(handy, ['Marker', 'Text', 'Seiten', 'Teilen', 'Drucken', 'Mehr'], 'Handy: Werkzeuge wie im Entwurf');
@@ -503,7 +505,7 @@ test('I Seiten von Hand ziehen: Seitenbild 3 auf Platz 1 (sofort, mit Rückgäng
   assert.deepEqual(await folge(), { pdf: '3,1,2', text: '3,1,2' }, 'gespeichert: 3, 1, 2 – der Text bleibt bei seiner Seite');
   await foto(page, 'seiten-gezogen-1280x800');
   await page.evaluate(() => { window.__wppSeitenStand = null; });
-  await page.click('#wppMeldung [data-rueckgaengig]');
+  await page.click('#toast [data-rueckgaengig]');
   await page.waitForFunction(() => window.__wppSeitenStand, null, { timeout: 30000 }); await page.waitForTimeout(400);
   assert.deepEqual(await folge(), { pdf: '1,2,3', text: '1,2,3' }, 'Rückgängig: wieder 1, 2, 3');
   // Seiten-Gitter: Karte 3 vor Karte 1 ziehen, dann übernehmen
@@ -606,9 +608,22 @@ test('K Zusammenführen: Seiten aus 2 erfundenen PDFs → neues Dokument in rich
     const liste = () => page.$$eval('#wppZusammen [data-zf-eintrag]', ls => ls.map(l => l.dataset.zfEintrag));
     let l = await liste();
     assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#0', ids.b + '#1'], w + ': A1 (gezogen, vorn), A3 (＋), B ganz');
-    // umsortieren: B2 nach oben (↑), dann A3 entfernen
-    await page.click('#wppZusammen [data-zf-hoch="4"]');
-    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#1', ids.b + '#0'], '↑ verschiebt');
+    // umsortieren nur per Halten und Ziehen der Zeile (keine ↑/↓, kein eigener Griff): B2 vor B1 ziehen, dann A3 entfernen
+    assert.equal(await page.$$eval('#wppZusammen [data-zf-hoch], #wppZusammen [data-zf-runter], #wppZusammen [data-zf-griff]', x => x.length), 0, 'keine ↑/↓ und kein Griff je Zeile');
+    const z4 = await rect(page, '#wppZusammen [data-zf-zeile="4"] [data-zf-name]'), z3 = await rect(page, '#wppZusammen [data-zf-zeile="3"]');
+    await page.mouse.move(z4.l + 10, z4.t + z4.h / 2); await page.mouse.down(); await page.mouse.move(z4.l + 10, z4.t - 8, { steps: 4 }); await page.mouse.move(z3.l + 40, z3.t + 3, { steps: 8 }); await page.mouse.up();
+    await page.waitForTimeout(200);
+    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#1', ids.b + '#0'], 'Ziehen verschiebt');
+    // Tastatur: Zeile wählen, Alt+↓ / Alt+↑
+    await page.focus('#wppZusammen [data-zf-zeile="3"]'); await page.keyboard.press('Alt+ArrowDown');
+    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#0', ids.b + '#1'], 'Alt+↓ verschiebt');
+    await page.keyboard.press('Alt+ArrowUp');
+    l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.a + '#2', ids.b + '#1', ids.b + '#0'], 'Alt+↑ verschiebt zurück (Fokus bleibt auf der Zeile)');
+    const zeile = await page.evaluate(() => { const li = document.querySelector('#wppZusammen [data-zf-zeile="1"]'), w = li.querySelector('[data-zf-weg]').getBoundingClientRect(), n = li.querySelector('[data-zf-name]');
+      return { h: Math.round(li.getBoundingClientRect().height), weg: [Math.round(w.width), Math.round(w.height)], title: li.title, ganz: n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1, pdf: document.querySelectorAll('#wppZusammen [data-zf-pdf-waehlen]').length, kopf: document.querySelector('#wppZusammen .zf-kopf').textContent }; });
+    assert.equal(zeile.h, 36, 'Zeile 36 px'); assert.deepEqual(zeile.weg, [28, 28], 'Papierkorb 28 × 28');
+    assert.ok(zeile.ganz || /Erfundenes-A · Seite 1/.test(zeile.title), 'Name ganz lesbar oder vollständig im Hinweis (' + zeile.title + ')');
+    assert.equal(zeile.pdf, 1, 'genau ein Knopf „+ PDF“'); assert.match(zeile.kopf, /Zusammenführen· 4 Seiten/, 'Kopf „Zusammenführen · n Seiten“');
     await page.click('#wppZusammen [data-zf-weg="2"]');
     l = await liste(); assert.deepEqual(l, [ids.a + '#0', ids.b + '#1', ids.b + '#0'], 'entfernt');
     // Lage: Container verdeckt keine Seite, Leiste verdeckt den Container nicht
@@ -633,6 +648,7 @@ test('K Zusammenführen: Seiten aus 2 erfundenen PDFs → neues Dokument in rich
     assert.ok(neu.inBib, 'neues Dokument in der Bibliothek'); assert.match(neu.name, /^Zusammengeführt – /);
     assert.deepEqual({ a: await hash(ids.a), b: await hash(ids.b) }, vorher, 'Originale byte-gleich');
     assert.ok(await page.isVisible('[data-zf-ergebnis] [data-zf-teilen]'), 'Ergebnis mit „Teilen“');
+    assert.equal(await page.$$eval('.wpp-meldung, #wppMeldung', t => t.length), 0, 'nur ein Hinweis zur Zeit (der des Kerns, keine zweite Meldung darüber)');
     const v = await page.evaluate(() => window.__geteilt); await page.click('[data-zf-ergebnis] [data-zf-teilen]');
     await page.waitForFunction(v => window.__geteilt > v, v, { timeout: 15000 });
     await page.evaluate(() => { const m = document.getElementById('modals'); m.innerHTML = ''; });
@@ -649,6 +665,60 @@ test('K Zusammenführen: Seiten aus 2 erfundenen PDFs → neues Dokument in rich
       const zu = await page.evaluate(() => document.getElementById('wppZusammen').getBoundingClientRect().height);
       assert.ok(zu <= 50, 'Handy: Container einklappbar (' + zu + ' px)');
     }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+});
+
+test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, nie über Container oder „Feld setzen“, Einklappen zum Tab', { skip: !teil('L'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[1280, 800], [360, 740]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await bescheid(page, 2);
+    const m = () => page.evaluate(() => { const L = document.getElementById('wppLeiste').getBoundingClientRect(), k = document.getElementById('wppDokKopf').getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect();
+      return { t: L.top, b: L.bottom, l: L.left, r: L.right, w: L.width, h: L.height, kopf: k.bottom, flR: f.right, d: document.getElementById('wppLeiste').dataset.leiste }; });
+    let a = await m();
+    assert.ok(a.t - a.kopf >= 6 && a.t - a.kopf <= 12, w + ': ab Werk oben bündig, ~8 px unter dem Dokumentkopf (' + (a.t - a.kopf) + ')');
+    // Höhe ziehen (gleiche Seite) und gemerkt
+    const g = await rect(page, '[data-leiste-griff]');
+    await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2, g.t + 60, { steps: 5 }); await page.mouse.move(g.l + g.w / 2, g.t + 120, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(300);
+    const nach = await m();
+    assert.equal(nach.d, 'r', 'bleibt rechts'); assert.ok(nach.t > a.t + 60, w + ': Höhe folgt dem Ziehen (' + a.t + ' → ' + nach.t + ')');
+    assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_leiste_v1')))[w <= 600 ? 'schmal' : 'breit'].oben >= 8, 'Höhe in % gemerkt');
+    await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
+    await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(600);
+    assert.ok(Math.abs((await m()).t - nach.t) <= 8, w + ': nach dem Neuladen auf derselben Höhe');
+    const g2 = await rect(page, '[data-leiste-griff]'); await page.mouse.dblclick(g2.l + g2.w / 2, g2.t + g2.h / 2); await page.waitForTimeout(300);
+    a = await m(); assert.ok(a.t - a.kopf >= 6 && a.t - a.kopf <= 12, 'Doppeltipp: zurück oben bündig');
+    // „Feld setzen“-Zeile offen: die Leiste endet darüber
+    if (w === 1280) {
+      await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]'); await page.waitForTimeout(400);
+      const fuss = await rect(page, '#edFuss'); a = await m();
+      assert.ok(a.b <= fuss.t + 1, '1280: Leiste endet über der „Feld setzen“-Zeile (' + a.b + ' / ' + fuss.t + ')');
+      await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="felder"]'); await page.waitForTimeout(300);
+    } else {
+      // Handy: Container unten offen – die Leiste liegt nie darüber, Einklappen bleibt erreichbar (vorher weit nach unten gezogen)
+      const g3 = await rect(page, '[data-leiste-griff]');
+      await page.mouse.move(g3.l + g3.w / 2, g3.t + g3.h / 2); await page.mouse.down(); await page.mouse.move(g3.l + g3.w / 2, g3.t + 100, { steps: 5 }); await page.mouse.move(g3.l + g3.w / 2, h * 0.7, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(300);
+      await page.click('#wppLeiste [data-werkzeug="mehr"]'); await page.click('#wppLeisteMehr [data-werkzeug="zusammen"]'); await page.waitForTimeout(500);
+      const c = await rect(page, '#wppZusammen'); a = await m();
+      assert.ok(a.b <= c.t + 1, '360: Leiste endet über dem Container (' + a.b + ' / ' + c.t + ')');
+      assert.ok(await page.isVisible('[data-leiste-klapp]'), 'Einklappen sichtbar, auch mit Container');
+      await foto(page, 'leiste-container-360x740');
+    }
+    // Einklappen → nur ein schmaler Tab am Rand, Dokument frei; Aufklappen → alte Stufe
+    if (w === 1280) { await page.click('[data-leiste-breiter]'); await page.waitForTimeout(200); }
+    const vorStufe = await page.getAttribute('#wppLeiste', 'data-stufe');
+    const k = await page.evaluate(() => { const b = document.querySelector('[data-leiste-klapp]'); const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, r: b.dataset.richtung, svg: b.querySelector('path').getAttribute('d'), fill: b.querySelector('svg').getAttribute('fill') }; });
+    assert.ok(k.w >= 24 && k.h >= 24 && k.w <= 32, 'Einklapp-Dreieck 24–28 px (' + k.w + ')'); assert.equal(k.r, 'rechts', 'offen: Dreieck zeigt zum Rand'); assert.equal(k.fill, 'none', 'nur Umriss');
+    await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
+    a = await m();
+    assert.equal(a.d, 'r-zu'); assert.ok(Math.round(a.w) <= 20 && a.h >= 70 && a.h <= 80, 'eingeklappt: Tab ~18 × 76 (' + a.w + ' × ' + a.h + ')');
+    assert.ok(a.r >= w - 1, 'Tab am Rand'); assert.ok(a.flR >= w - 24, 'Dokument frei bis an den Tab (' + a.flR + ')');
+    assert.equal(await page.getAttribute('[data-leiste-klapp]', 'data-richtung'), 'links', 'eingeklappt: Dreieck ◁ zeigt in den Bildschirm');
+    await foto(page, 'leiste-tab-' + w + 'x' + h);
+    await page.click('[data-leiste-klapp]'); await page.waitForTimeout(300);
+    assert.equal(await page.getAttribute('#wppLeiste', 'data-stufe'), vorStufe, 'Aufklappen: wieder die alte Stufe (' + vorStufe + ')');
     assert.deepEqual(fehler, []);
     await page.close();
   }

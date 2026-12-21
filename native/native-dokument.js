@@ -133,7 +133,7 @@
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
     ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!(felderAn || (s && (s.sel || s.platzieren))));
-    if (vorher !== ed.classList.contains('wpp-felder-an')) zfLage();
+    if (vorher !== ed.classList.contains('wpp-felder-an')) { zfLage(); spaeter(leisteLage); }
   }
   function trefferZeigen() {
     var s = S(), z = $('edSuchZahl'), b = $('wppDokTreffer'); if (!b || !z || !s) return;
@@ -355,16 +355,20 @@
     var k = klasse(), st = stufe(), breit = st === 'breit' && !alt('ohneBreit');
     var liste = k === 'schmal' && !breit ? WERKZEUGE.filter(function (w) { return HANDY.indexOf(w.id) >= 0; }) : WERKZEUGE;
     leiste.dataset.klasse = k; leiste.dataset.stufe = st; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
-    leiste.innerHTML = '<button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="' + esc(satz('griff')) + '"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
+    // Kopf: Griff ⠿ (ziehen: Seite und Höhe) + offenes Dreieck zum Einklappen (Klaus: ◁/▷ nur Umriss, ersetzt › und »).
+    // Eingeklappt bleibt nur ein schmaler Tab am Rand (wie der Griff der Seitenleiste der Private Akte, 18 × 76) mit dem Dreieck.
+    leiste.innerHTML = '<div class="wpp-leiste-kopf"><button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="' + esc(satz('griff')) + '" title="' + esc(satz('griff')) + '"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
+      '<button type="button" class="wpp-leiste-klapp" data-leiste-klapp></button></div>' +
       '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="' + esc(satz('werkzeuge')) + '">' + liste.map(function (w) { return knopf(w, k === 'schmal', breit); }).join('') + knopf({ id: 'mehr', d: P.mehr, c: '#16181d' }, k === 'schmal', breit) + '</div>' +
-      '<div class="wpp-leiste-fuss"><button type="button" class="wpp-leiste-klapp" data-leiste-klapp></button><button type="button" class="wpp-leiste-klapp" data-leiste-breiter></button></div>';
+      '<div class="wpp-leiste-fuss"><button type="button" class="wpp-leiste-breiter" data-leiste-breiter><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" data-kein-strich><path d="M4 6h16M4 12h10M4 18h13"/></svg></button></div>';
     leiste.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
       var id = b.dataset.werkzeug;
       // Handy: „breit“ ist ein Blatt über dem Dokument – es schließt beim Tipp auf ein Werkzeug
       if (klasse() === 'schmal' && stufe() === 'breit' && id !== 'mehr') { posJetzt().stufe = 'schmal'; posMerken(); leisteZeichnen(); }
       werkzeug(id, leiste.querySelector('[data-werkzeug="' + id + '"]') || b);
     }); });
-    leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { stufeSetzen(stufe() === 'zu' ? 'schmal' : 'zu'); });
+    // Aufklappen bringt die Stufe von vorher zurück (schmal oder breit)
+    leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { var p = posJetzt(); if (stufe() === 'zu') stufeSetzen(p.vorZu === 'breit' && !alt('aufklappenSchmal') ? 'breit' : 'schmal'); else { p.vorZu = stufe(); stufeSetzen('zu'); } });
     leiste.querySelector('[data-leiste-breiter]').addEventListener('click', function () { stufeSetzen(stufe() === 'breit' ? 'schmal' : 'breit'); });
     werkzeugeZeigen(); leisteLage();
   }
@@ -389,22 +393,33 @@
     leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt);
     leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (zu ? '-zu' : st === 'breit' ? '-breit' : '');
     var klapp = leiste.querySelector('[data-leiste-klapp]'), breiter = leiste.querySelector('[data-leiste-breiter]'), links = p.seite === 'l';
-    if (klapp) { klapp.textContent = zu ? (links ? '›' : '‹') : (links ? '‹' : '›'); klapp.setAttribute('aria-label', satz(zu ? 'aufklappen' : 'zuklappen')); klapp.setAttribute('aria-expanded', String(!zu)); }
-    if (breiter) { breiter.hidden = zu || u; breiter.textContent = st === 'breit' ? (links ? '«' : '»') : (links ? '»' : '«'); breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
+    // Offenes Dreieck: zu → zeigt in den Bildschirm (aufklappen), offen → zum Rand (einklappen); links gespiegelt. Unten: nach unten/oben.
+    var nachLinks = u ? null : (zu ? !links : links), d3 = u ? (zu ? 'M6 15l6-6 6 6z' : 'M6 9l6 6 6-6z') : nachLinks ? 'M15 5l-8 7 8 7z' : 'M9 5l8 7-8 7z';
+    if (klapp) { klapp.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d3 + '"/></svg>'; klapp.dataset.richtung = u ? (zu ? 'hoch' : 'runter') : nachLinks ? 'links' : 'rechts';
+      klapp.setAttribute('aria-label', satz(zu ? 'aufklappen' : 'zuklappen')); klapp.title = satz(zu ? 'aufklappen' : 'zuklappen'); klapp.setAttribute('aria-expanded', String(!zu)); }
+    if (breiter) { breiter.hidden = zu || u; breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.title = satz(st === 'breit' ? 'schmaler' : 'breiter'); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
     var mini = ed.classList.contains('wpp-minis-an') ? minis.offsetWidth : 0;
     leiste.style.left = leiste.style.right = leiste.style.top = leiste.style.bottom = ''; leiste.style.transform = '';
-    var rand = schmal() ? 4 : 8;
+    var rand = zu ? 0 : schmal() ? 4 : 8;
+    leiste.style.maxHeight = '';
     if (u) {
       leiste.style.bottom = rand + 'px'; leiste.style.left = clamp(p.oben == null ? 50 : p.oben, 8, 92) + '%'; leiste.style.transform = 'translateX(-50%)';
     } else {
-      var hoehe = leiste.offsetHeight, oben = p.oben == null ? fr.top + 8 : p.oben / 100 * innerHeight;
-      oben = clamp(oben, fr.top + 4, Math.max(fr.top + 4, innerHeight - hoehe - 6));
+      /* Höhe: ab Werk oben bündig 8 px unter dem Dokumentkopf; sonst die gemerkte Höhe (8–92 %). Nie über Container (Handy unten),
+         „Feld setzen“-Zeile oder Tastatur: was unten belegt ist, schiebt die Leiste nach oben; reicht es nicht, rollt sie (max. freier Platz). */
+      var vv = window.visualViewport, sichtUnten = vv ? vv.offsetTop + vv.height : innerHeight, unten = sichtUnten;
+      var fuss = $('edFuss'); if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) unten = Math.min(unten, fuss.getBoundingClientRect().top);
+      if (zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('leisteUeberContainer')) unten = Math.min(unten, zfEl.getBoundingClientRect().top);
+      unten -= 6;
+      var hoehe = leiste.offsetHeight, ganzOben = fr.top + (zu ? 8 : 8);
+      var oben = p.oben == null ? ganzOben : clamp(p.oben, 8, 92) / 100 * innerHeight;
+      oben = Math.max(ganzOben, Math.min(oben, unten - hoehe));
       leiste.style.top = Math.round(oben) + 'px';
       if (p.seite === 'l') leiste.style.left = (fr.left - (parseFloat(getComputedStyle(fl).marginLeft) || 0) + mini + rand) + 'px'; else leiste.style.right = rand + 'px';
-      leiste.style.maxHeight = Math.max(120, innerHeight - oben - 8) + 'px';
+      leiste.style.maxHeight = Math.max(76, Math.round(unten - oben)) + 'px';
     }
     // Angeheftet rückt die Seite zur Seite: die Leiste verdeckt keinen Text (Klaus' Regel für alle Leisten).
-    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + rand * 2, h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
+    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2), h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-u', !frei && u ? h + 'px' : '0px');
@@ -435,7 +450,7 @@
       }
       var p = posJetzt();
       if (e.clientY > innerHeight * 0.86 && klasse() === 'breit' && !alt('ohneUnten')) { p.seite = 'u'; p.oben = Math.round(clamp(e.clientX / innerWidth * 100, 8, 92)); }
-      else { p.seite = e.clientX < innerWidth / 2 ? 'l' : 'r'; if (alt('immerRechts')) p.seite = 'r'; p.oben = Math.round(clamp((z.r.top + (e.clientY - z.y)) / innerHeight * 100, 0, 92)); }
+      else { p.seite = e.clientX < innerWidth / 2 ? 'l' : 'r'; if (alt('immerRechts')) p.seite = 'r'; p.oben = alt('hoeheNichtMerken') ? null : Math.round(clamp((z.r.top + (e.clientY - z.y)) / innerHeight * 100, 8, 92)); }
       posMerken(); leisteLage();
     };
     leiste.addEventListener('pointerup', ende); leiste.addEventListener('pointercancel', ende);
@@ -519,12 +534,11 @@
     d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
     miniSchluessel = ''; await neuZeichnen(); minisBauen();
   }
+  /* Meldungen über den Hinweis des Kerns (toast mit Aktion): so steht nie ein zweiter Hinweis darüber (Klaus über HS-WPP). */
   function meldung(text, rueck) {
-    var m = $('wppMeldung');
-    if (!m) { m = document.createElement('div'); m.id = 'wppMeldung'; m.className = 'wpp-meldung'; m.setAttribute('role', 'status'); document.body.appendChild(m); }
-    m.innerHTML = '<span></span>'; m.firstChild.textContent = text;
-    if (rueck) { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Rückgängig'; b.dataset.rueckgaengig = ''; b.onclick = function () { m.hidden = true; rueck(); }; m.appendChild(b); }
-    m.hidden = false; clearTimeout(meldung.uhr); meldung.uhr = setTimeout(function () { m.hidden = true; }, rueck ? 7000 : 4000);
+    var k = K(); if (!k || !k.dlg || !k.dlg.toast) return;
+    k.dlg.toast(text, rueck ? { text: 'Rückgängig', tun: rueck } : undefined);
+    var t = $('toast'), b = t && t.querySelector('button'); if (b && rueck) b.dataset.rueckgaengig = '';
   }
   function markBinden() {
     if (marker || !window.WFPMarkieren) return;
@@ -751,7 +765,7 @@
     if (!zfEl) { zfEl = document.createElement('aside'); zfEl.id = 'wppZusammen'; ed.appendChild(zfEl); }
     zfEl.hidden = false; zfEl.dataset.klasse = klasse();
     window.WFPZusammen.zeichnen(zfEl, {
-      eintraege: zf.liste, bild: zfBild, quellen: [{ qKey: s.doc.id, name: s.doc.name, seiten: s.doc.pages.length }],
+      eintraege: zf.liste, bild: zfBild,
       onAblegen: zfAblegen, onVerschieben: function (id, vor) { zfAblegen({ art: 'eintrag', id: id }, vor); },
       onEntfernen: function (id) { if (alt('zfEntfernenTot')) return; zf.liste = window.WFPZusammen.zfEntfernen(zf.liste, id); zfMerken(); zfZeichnen(); },
       onAnsehen: zfAnsehen, onZusammenfuehren: zfZusammenfuehren, onSchliessen: function () { zusammenUmschalten(false); },
@@ -769,6 +783,7 @@
       var h = zf.zu ? Math.round(2.75 * 16) : Math.round(Math.min(ed.clientHeight * 0.45, 330));
       zfEl.style.cssText = 'left:0;right:var(--wpp-pl-r,0px);bottom:' + fh + 'px;height:' + h + 'px;top:auto;width:auto';
       ed.style.setProperty('--wpp-zf-r', '0px'); ed.style.setProperty('--wpp-zf-u', alt('zfUeberdeckt') ? '0px' : h + 'px');
+      spaeter(leisteLage);
     } else {
       var b = Math.round(Math.min(300, ed.clientWidth * 0.3)), r = parseFloat(getComputedStyle(ed).getPropertyValue('--wpp-pl-r')) || 0;
       zfEl.style.cssText = 'top:' + fl.offsetTop + 'px;height:' + fl.offsetHeight + 'px;right:' + r + 'px;width:' + b + 'px;left:auto;bottom:auto';
@@ -815,6 +830,7 @@
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === klasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
     new MutationObserver(function () { leisteBauen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     // OCR-Knopf der Kopfleiste und Moduswechsel des Kerns: nach jedem Tipp den Zustand der Werkzeuge nachziehen
     document.addEventListener('click', function () { setTimeout(werkzeugeZeigen, 0); }, true);
