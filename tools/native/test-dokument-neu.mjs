@@ -786,8 +786,8 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     assert.ok(k.w >= 24 && k.h >= 24 && k.w <= 32, 'Einklapp-Dreieck 24–28 px (' + k.w + ')'); assert.equal(k.r, 'rechts', 'offen: Dreieck zeigt zum Rand'); assert.equal(k.fill, 'none', 'nur Umriss');
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
     a = await m();
-    assert.equal(a.d, 'r-zu'); assert.ok(Math.round(a.w) <= 20 && a.h >= 70 && a.h <= 80, 'eingeklappt: Tab ~18 × 76 (' + a.w + ' × ' + a.h + ')');
-    assert.ok(a.r >= w - 1, 'Tab am Rand'); assert.ok(a.flR >= w - 24, 'Dokument frei bis an den Tab (' + a.flR + ')');
+    assert.equal(a.d, 'r-zu'); assert.ok(Math.round(a.w) === 24 && a.h >= 70 && a.h <= 80, 'eingeklappt: Tab 24 × 76 (Mindestziel 24 px, Abnahme HS-WPP) (' + a.w + ' × ' + a.h + ')');
+    assert.ok(a.r >= w - 1, 'Tab am Rand'); assert.ok(a.flR >= w - 28, 'Dokument frei bis an den Tab (' + a.flR + ')');
     assert.equal(await page.getAttribute('[data-leiste-klapp]', 'data-richtung'), 'links', 'eingeklappt: Dreieck ◁ zeigt in den Bildschirm');
     await foto(page, 'leiste-tab-' + w + 'x' + h);
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(300);
@@ -927,7 +927,7 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     // einklappen ▽ → Lasche unten, △ klappt wieder auf
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
     const z = await lage();
-    assert.equal(z.d, 'u-zu', w + ': eingeklappt'); assert.equal(z.richtung, 'hoch', w + ': △ zeigt nach oben'); assert.ok(z.h <= 20 && z.b <= h, w + ': flache Lasche am unteren Rand (' + z.h + ')');
+    assert.equal(z.d, 'u-zu', w + ': eingeklappt'); assert.equal(z.richtung, 'hoch', w + ': △ zeigt nach oben'); assert.ok(z.h >= 24 && z.h <= 26 && z.b <= h, w + ': flache Lasche am unteren Rand (' + z.h + ')');
     assert.ok(z.flH > m.flH + 20, w + ': eingeklappt bekommt das Dokument den Platz');
     await foto(page, 'leiste-unten-zu-' + w + 'x' + h);
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
@@ -1340,4 +1340,173 @@ test('W Seitenraster „Fertig“: „Seiten übernommen · Rückgängig“ setz
   assert.equal(await page.isVisible('#toast [data-rueckgaengig]'), false, 'nach „Abbrechen“ kein „Rückgängig“ mehr');
   assert.deepEqual(await gespeichert(page, id), vor);
   assert.deepEqual(fehler, []);
+});
+
+/* Zeile, wie sie am Dokumentanfang (nicht gerollt) steht; trifft = dort liegt die Seite oben auf, nichts darüber */
+const zeilenOben = page => page.evaluate(async () => {
+  const S = window.__wfpdf.S, p = await S.pdf.getPage(1), vp = p.getViewport({ scale: 1 }), tc = await p.getTextContent(), el = document.querySelector('#seiten > .seite'), r = el.getBoundingClientRect();
+  return tc.items.filter(i => i.str.trim()).slice(0, 4).map(it => { const tr = pdfjsLib.Util.transform(vp.transform, it.transform), y = r.top + (tr[5] - 4) / vp.height * r.height, x0 = r.left + tr[4] / vp.width * r.width, x1 = r.left + (tr[4] + it.width) / vp.width * r.width;
+    return { t: it.str.slice(0, 20), x0, x1, y, frei: [0.02, 0.25, 0.5, 0.75, 0.98].every(a => { const z = document.elementFromPoint(x0 + (x1 - x0) * a, y); return !!z && el.contains(z); }) }; });
+});
+const leisteLage = (seite, stufe) => ({ wpp_werkzeugleiste_v1: JSON.stringify({ breit: { seite, oben: null, stufe: stufe || 'schmal' }, schmal: { seite, oben: null, stufe: stufe || 'schmal' } }) });
+
+test('X Unterleiste „Markieren“: Überschrift und erste Zeilen bleiben frei und lassen sich markieren; das Dokumentende bleibt erreichbar', { skip: !teil('X'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h, seite] of [[360, 740, 'r'], [360, 740, 'l'], [360, 740, 'u'], [700, 800, 'r'], [1024, 768, 'r'], [1280, 800, 'r'], [1280, 800, 'u']]) {
+    const wo = w + '/' + seite, { page, fehler } = await appSeite(b, url, w, h, { vorher: leisteLage(seite) });
+    await bescheid(page, 2); await wz(page, 'markieren'); await page.waitForSelector('#wppUnter'); await page.waitForTimeout(400);
+    const u = await rect(page, '#wppUnter'), L = await rect(page, '#wppWzLeiste'), fl = await rect(page, '#edFlaeche'), z = await zeilenOben(page);
+    assert.equal(await page.evaluate(() => document.getElementById('edFlaeche').scrollTop), 0, wo + ': am Dokumentanfang');
+    assert.deepEqual(z.filter(x => !x.frei).map(x => x.t), [], wo + ': Überschrift und Zeilen 1–3 liegen frei');
+    assert.ok(!schneiden(u, fl), wo + ': Unterleiste liegt nicht auf der Dokumentfläche'); assert.ok(!schneiden(u, L), wo + ': nicht auf der Werkzeugleiste');
+    assert.ok(u.l >= 0 && u.r <= w && u.b <= h, wo + ': ganz im Bild');
+    if (w === 360 && seite === 'r') {
+      await foto(page, 'markieren-360x740');
+      await page.mouse.move(z[0].x0 + 2, z[0].y); await page.mouse.down(); await page.mouse.move(z[0].x1 - 2, z[0].y, { steps: 8 }); await page.mouse.up();
+      await page.waitForFunction(async () => { const b = await WFP.DB.getFile(window.__wfpdf.S.doc.id), d = await PDFLib.PDFDocument.load(b), a = d.getPage(0).node.Annots(); return !!a && a.size() > 0; }, null, { timeout: 20000 });
+      assert.equal((await anmerkungen(page))[0].art, '/Highlight', 'die Überschrift ist markiert');
+      // Filter geht darüber auf, nicht über der Unterleiste
+      await page.click('#wppUnter [data-werkzeug="filter"]'); const f = await rect(page, '#wppFilter'), u2 = await rect(page, '#wppUnter'); assert.ok(!schneiden(f, u2) && f.t >= 0 && f.b <= h, 'Filter über der Unterleiste, im Bild'); await page.click('[data-filter-zu]');
+    }
+    // ganz unten: die letzte Seite endet über der Unterleiste
+    await page.evaluate(() => { const f = document.getElementById('edFlaeche'); f.scrollTop = f.scrollHeight; }); await page.waitForTimeout(200);
+    const ende = await page.evaluate(() => [...document.querySelectorAll('#seiten > .seite')].pop().getBoundingClientRect().bottom);
+    assert.ok(ende <= u.t + 1, wo + ': Ende der letzten Seite über der Unterleiste (' + ende + ' / ' + u.t + ')');
+    const vor = fl.h; await wz(page, 'markieren'); await page.waitForTimeout(300); assert.ok((await rect(page, '#edFlaeche')).h > vor + 20, wo + ': zugeklappt bekommt das Dokument den Platz zurück');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+  // geteilter Bildschirm mit Container: beide bleiben bedienbar, × des Containers im Bild
+  for (const seite of ['r', 'u']) {
+    const { page, fehler } = await appSeite(b, url, 700, 800, { vorher: leisteLage(seite, 'breit') });
+    await bescheid(page, 4); await page.evaluate(() => window.WPPDokument.zusammenMit([window.__wfpdf.S.doc.id])); await page.waitForSelector('#wppZusammen .zf-liste li');
+    await wz(page, 'markieren'); await page.waitForTimeout(500); const u = await rect(page, '#wppUnter'), c = await rect(page, '#wppZusammen');
+    assert.ok(!schneiden(u, c), '700/' + seite + ': Unterleiste nicht über dem Container');
+    const x = await rect(page, '#wppZusammen [data-zf-schliessen]'); assert.ok(x.r <= c.r && x.l >= c.l, '700/' + seite + ': × des Containers im Bild'); await page.click('#wppZusammen [data-zf-schliessen]');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+test('Y Seitenraster: die Werkzeugleiste verdeckt keine Karte, kein Drehen und keinen Papierkorb', { skip: !teil('Y'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [700, 800], [1280, 800]]) for (const seite of ['r', 'l', 'u']) {
+    const wo = w + '/' + seite, { page, fehler } = await appSeite(b, url, w, h, { vorher: leisteLage(seite) });
+    await bescheid(page, 9); await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte]'); await page.waitForTimeout(500);
+    if (seite === 'r' && w < 1280) await foto(page, 'seiten-raster-' + w);
+    const verdeckt = await page.evaluate(async () => { const aus = [];
+      for (const k of document.querySelectorAll('#wppSeiten [data-seite-karte]')) { k.scrollIntoView({ block: 'end' }); await new Promise(r => setTimeout(r, 30));
+        for (const x of [...k.querySelectorAll('[data-seite-drehen], [data-seite-weg]')]) { const r = x.getBoundingClientRect(), z = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!z || !x.contains(z)) aus.push(k.dataset.seiteKarte + ':' + x.getAttribute('aria-label')); }
+        const a = k.getBoundingClientRect(), l = document.getElementById('wppWzLeiste').getBoundingClientRect(); if (a.left < l.right - 1 && l.left < a.right - 1 && a.top < l.bottom - 1 && l.top < a.bottom - 1) aus.push('Karte ' + k.dataset.seiteKarte); }
+      for (const x of document.querySelectorAll('#wppSeiten .wpp-raster-kopf button')) { const r = x.getBoundingClientRect(), z = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (r.width && (!z || !x.contains(z))) aus.push('Kopf ' + x.textContent); }
+      return aus; });
+    assert.deepEqual(verdeckt, [], wo + ': alles frei');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+test('Z Werkzeugleiste: „Markieren“ nur unterlegt, wenn offen; breite Stufe auch unten; jeder Knopf ≥ 24 px', { skip: !teil('Z'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [700, 800], [1280, 800]]) for (const seite of ['r', 'u']) {
+    const wo = w + '/' + seite, { page, fehler } = await appSeite(b, url, w, h, { vorher: leisteLage(seite) });
+    await bescheid(page, 2); await page.mouse.move(5, 200);
+    const grund = () => page.evaluate(() => getComputedStyle(document.querySelector('#wppWzLeiste [data-gruppe="markieren"]')).backgroundColor);
+    const klein = () => page.evaluate(() => [...document.querySelectorAll('#wppWzLeiste button, #wppDokKopf button, #wppUnter button, #wppZusammen button, #wppZusammen .zf-griff')].map(e => { const r = e.getBoundingClientRect(); return { n: e.getAttribute('aria-label') || e.textContent, w: r.width, h: r.height }; }).filter(x => x.w && Math.min(x.w, x.h) < 23.9).map(x => x.n + ' ' + Math.round(x.w) + '×' + Math.round(x.h)));
+    assert.equal(await grund(), 'rgba(0, 0, 0, 0)', wo + ': zu = nicht unterlegt'); assert.deepEqual(await klein(), [], wo + ': Ziele ≥ 24 px');
+    await wz(page, 'markieren'); await page.mouse.move(5, 200); await page.waitForTimeout(150); assert.notEqual(await grund(), 'rgba(0, 0, 0, 0)', wo + ': offen = unterlegt'); assert.deepEqual(await klein(), [], wo + ': Unterleiste ≥ 24 px'); await wz(page, 'markieren');
+    // schmal → breit → schmal
+    const vor = await rect(page, '#wppWzLeiste'); assert.ok(await page.isVisible('[data-leiste-breiter]'), wo + ': Knopf für die breite Stufe');
+    await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); await page.mouse.move(5, 200);
+    const br = await page.evaluate(() => { const l = document.getElementById('wppWzLeiste').getBoundingClientRect(), g = [...document.querySelectorAll('#wppWzLeiste [data-gruppe]')]; return { l: l.left, r: l.right, t: l.top, b: l.bottom, fl: document.getElementById('edFlaeche').getBoundingClientRect().bottom,
+      text: g.filter(x => { const b = x.querySelector('[data-wz-beschr]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 20 && r.left >= l.left && r.right <= l.right + 1 && r.bottom <= l.bottom + 1 && b.scrollWidth <= b.clientWidth + 1; }).length }; });
+    assert.equal(br.text, 6, wo + ': sechs Beschreibungen ganz zu sehen'); assert.ok(br.l >= 0 && br.r <= w && br.b <= h, wo + ': breite Stufe im Bild');
+    if (seite === 'u') { await foto(page, 'leiste-unten-breit-' + w + 'x' + h); if (w > 600) assert.ok(br.fl <= br.t + 1, wo + ': das Dokument endet über der breiten Leiste'); }
+    assert.deepEqual(await klein(), [], wo + ': breite Stufe ≥ 24 px');
+    await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); const wieder = await rect(page, '#wppWzLeiste'); assert.ok(Math.abs(wieder.w - vor.w) < 2 && Math.abs(wieder.h - vor.h) < 2, wo + ': zurück zur schmalen Stufe');
+    await page.evaluate(() => window.WPPDokument.zusammenMit([window.__wfpdf.S.doc.id])); await page.waitForSelector('#wppZusammen .zf-liste li'); await page.waitForTimeout(300);
+    assert.deepEqual(await klein(), [], wo + ': Container ≥ 24 px'); const bild = await rect(page, '#wppZusammen .zf-liste .zf-bild'); assert.ok(bild.w >= 24 && bild.h >= 24, wo + ': Seitenbild im Container');
+    await page.click('[data-leiste-klapp]'); await page.waitForTimeout(300); assert.deepEqual(await klein(), [], wo + ': eingeklappt ≥ 24 px');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+/* Bytes einer Datei als kurze Prüfsumme (gespeichert bzw. im Speicher der App) */
+const pruefsumme = (page, id) => page.evaluate(async id => { const h = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(b)))).slice(0, 8).join('.'); const S = window.__wfpdf.S; return { datei: await h(await WFP.DB.getFile(id)), offen: S.doc && S.doc.id === id ? await h(S.bytes) : null }; }, id);
+
+test('ZA Wechsel während des Ablegens: B bleibt byte-gleich, A bekommt seine Änderung; Textschicht und Markieren schreiben nacheinander', { skip: !teil('ZA'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  // Das Ablegen an drei Stellen künstlich verzögern: Datei schreiben · Eintrag schreiben · neue PDF laden
+  for (const stelle of ['datei', 'eintrag', 'pdf']) for (const was of ['markieren', 'seiten']) {
+    const { page, fehler } = await appSeite(b, url), wo = stelle + '/' + was;
+    await bescheid(page, 5, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id), vorB = await pruefsumme(page, B), textB = await gespeichert(page, B);
+    await bescheid(page, 3, 'Erfundenes-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id), vorA = await pruefsumme(page, A);
+    let z; if (was === 'markieren') { await wz(page, 'markieren'); await page.waitForTimeout(300); z = await zeile(page, 0, 'Zeile 4'); }
+    await page.evaluate(({ stelle, A }) => {
+      const warte = () => { window.__haengt = true; return new Promise(r => { window.__weiter = r; }); }; let einmal = true;
+      if (stelle === 'datei') { const f = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { if (einmal && a[1] === A) { einmal = false; await warte(); } return f(...a); }; }
+      if (stelle === 'eintrag') { const f = WFP.DB.put; let scharf = false; const m = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { const r = await m(...a); scharf = a[1] === A; return r; }; WFP.DB.put = async function (st, o) { if (einmal && scharf && st === 'docs' && o.id === A) { einmal = false; await warte(); } return f.apply(this, arguments); }; }
+      if (stelle === 'pdf') { const m = window.WPPDateiMitText, g = pdfjsLib.getDocument; let scharf = false; window.WPPDateiMitText = async (...a) => { const r = await m(...a); scharf = a[1] === A; return r; };
+        const neu = function (...a) { const x = g.apply(pdfjsLib, a); if (!einmal || !scharf) return x; einmal = false; return { promise: warte().then(() => x.promise) }; };
+        try { pdfjsLib.getDocument = neu; } catch (_) {} if (pdfjsLib.getDocument !== neu) window.pdfjsLib = new Proxy(pdfjsLib, { get: (o, k) => k === 'getDocument' ? neu : o[k] }); }
+    }, { stelle, A });
+    if (was === 'markieren') { await page.mouse.move(z.x0 + 3, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 3, z.y, { steps: 6 }); await page.mouse.up(); } else await page.evaluate(A => { window.__lauf = window.WPPDokument.seitenMitRueck([{ quelle: 2, dreh: 0 }, { quelle: 0, dreh: 0 }, { quelle: 1, dreh: 0 }], A, 'Probe', 'Probe zurück').catch(e => e.message); }, A);
+    await page.waitForFunction(() => window.__haengt, null, { timeout: 20000 });
+    await page.evaluate(B => { window.__auf = window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(B => window.__wfpdf.S.doc.id === B, B); await page.waitForTimeout(stelle === 'pdf' ? 200 : 600);
+    await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1500);
+    const nach = await pruefsumme(page, B); assert.equal(nach.offen, vorB.offen, wo + ': im Speicher steht weiter die Datei von B'); assert.equal(nach.datei, vorB.datei, wo + ': gespeichert bleibt B gleich');
+    assert.equal(await page.evaluate(() => window.__wfpdf.S.pdf.numPages), 5, wo + ': die offene PDF ist die von B');
+    // B speichern (auch mit einer eigenen Änderung an den Seiten), neu laden: B hat nur seine Seiten
+    await page.click('[data-dok-speichern]'); await page.waitForTimeout(500);
+    assert.notEqual((await pruefsumme(page, A)).datei, vorA.datei, wo + ': die Änderung an A ist gespeichert');
+    await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPDokument && window.__wfpdf.S.docs.length === 2); await dokOeffnen(page, B);
+    assert.equal((await pruefsumme(page, B)).datei, vorB.datei, wo + ': nach dem Neuladen ist B byte-gleich'); assert.equal((await gespeichert(page, B)).seiten, textB.seiten);
+    const a = await gespeichert(page, A); assert.equal(a.seiten, was === 'seiten' ? '3,1,2' : '1,2,3', wo + ': A hat seinen Stand'); assert.equal(a.text, was === 'seiten' ? '3,1,2' : a.text);
+    assert.deepEqual(fehler, []); await page.close();
+  }
+  // Schreiber desselben Dokuments nacheinander: wer auf einem alten Stand rechnete, wird abgewiesen statt den anderen zu überschreiben
+  const { page, fehler } = await appSeite(b, url); await bescheid(page, 3, 'Erfundenes-Eins');
+  const k = await page.evaluate(async () => {
+    const S = window.__wfpdf.S, id = S.doc.id, basis = S.bytes, L = PDFLib, mit = async t => { const d = await L.PDFDocument.load(basis); d.setTitle(t); return d.save(); }, X = await mit('Textschicht'), Y = await mit('Markierung');
+    const erster = window.WPPDateiFolge(id, async () => { await new Promise(r => setTimeout(r, 400)); await WFP.DB.put('files', { id, bytes: X }); S.bytes = X; });
+    let zweiter = 'abgelegt'; try { await window.WPPDokument.bytesAblegen(Y, 'markieren', basis); } catch (e) { zweiter = e.message; } await erster;
+    return { zweiter, titel: (await L.PDFDocument.load(await WFP.DB.getFile(id))).getTitle(), speicher: (await L.PDFDocument.load(S.bytes)).getTitle() };
+  });
+  assert.match(k.zweiter, /gewechselt oder geändert/, 'der zweite Schreiber merkt den neuen Stand'); assert.equal(k.titel, 'Textschicht'); assert.equal(k.speicher, 'Textschicht');
+  // Vermerk der Textschicht: Seitennummern ziehen beim Umordnen und Löschen mit, Rückgängig stellt ihn wieder her
+  const v = await page.evaluate(async () => { const S = window.__wfpdf.S, id = S.doc.id; S.doc.wppOcr = { seiten: [0, 2], vorOcr: false }; await WFP.DB.put('docs', S.doc);
+    await window.WPPDokument.seitenMitRueck([{ quelle: 2, dreh: 0 }, { quelle: 1, dreh: 0 }], id, 'Probe', 'Probe zurück'); return (await WFP.DB.get('docs', id)).wppOcr.seiten; });
+  assert.deepEqual(v, [0], 'Seite 3 (mit Textschicht) steht jetzt vorn, Seite 1 ist gelöscht');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /Probe zurück/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(async () => (await WFP.DB.get('docs', window.__wfpdf.S.doc.id)).wppOcr.seiten), [0, 2], 'Rückgängig: Vermerk wie vorher');
+  assert.deepEqual(fehler, []);
+});
+
+test('ZB Ziehen am Rand rollt mit: Seite 30 nach vorn holen (Raster und Zusammenführen mit dem Finger, Seitenbilder mit der Maus)', { skip: !teil('ZB'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  { const { page, fehler } = await appSeite(b, url, 360, 740, { touch: true });
+    const cdp = await page.context().newCDPSession(page), tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const nachVorn = async (liste, letzte, erste) => {
+      await page.evaluate(l => { const e = document.querySelector(l); e.scrollTop = e.scrollHeight; }, liste); await page.waitForTimeout(300);
+      const L = await rect(page, liste), k = await rect(page, letzte), x = k.l + k.w / 3, y0 = k.t + Math.min(30, k.h / 2), oben = L.t + 8;
+      await tp('touchStart', x, y0); await page.waitForTimeout(650); for (let i = 1; i <= 10; i++) { await tp('touchMove', x, y0 + (oben - y0) * i / 10); await page.waitForTimeout(16); }
+      await page.waitForFunction(l => document.querySelector(l).scrollTop === 0, liste, { timeout: 20000 }).catch(() => {});
+      const top = await page.evaluate(l => document.querySelector(l).scrollTop, liste), e = await rect(page, erste);
+      await tp('touchMove', e.l + 6, e.t + 6); await page.waitForTimeout(60); await tp('touchEnd'); await page.waitForTimeout(500); return top;
+    };
+    await bescheid(page, 30, 'Erfundenes-Dreissig'); await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seite-karte="29"]');
+    assert.equal(await nachVorn('#wppSeiten [data-seiten-gitter]', '#wppSeiten [data-seite-karte="29"]', '#wppSeiten [data-seite-karte="0"]'), 0, 'Raster rollt am Rand bis nach oben');
+    assert.equal(await page.$$eval('#wppSeiten [data-seite-karte]', ks => ks.slice(0, 3).map(k => +k.dataset.seiteKarte + 1).join(',')), '30,1,2', 'Seite 30 steht vorn');
+    // stehen lassen rollt nichts mehr
+    await page.waitForTimeout(300); assert.equal(await page.evaluate(() => document.querySelector('#wppSeiten [data-seiten-gitter]').scrollTop), 0);
+    await page.click('#wppSeiten [data-seiten-ab]');
+    await page.evaluate(() => window.WPPDokument.zusammenMit([window.__wfpdf.S.doc.id])); await page.waitForSelector('#wppZusammen .zf-liste li:nth-child(30)'); await page.waitForTimeout(400);
+    assert.equal(await nachVorn('#wppZusammen .zf-liste', '#wppZusammen .zf-liste li:nth-child(30)', '#wppZusammen .zf-liste li:nth-child(1)'), 0, 'Liste rollt am Rand bis nach oben');
+    assert.equal(await page.evaluate(() => window.WPPDokument.zusammen.liste.slice(0, 3).map(e => e.seite + 1).join(',')), '30,1,2', 'Zusammenführen: Seite 30 steht vorn');
+    assert.deepEqual(fehler, []); await page.close(); }
+  { const { page, fehler } = await appSeite(b, url); await bescheid(page, 30, 'Erfundenes-Dreissig');
+    // Seitenbilder: Seite 1 ans Ende – am unteren Rand rollt die Spalte
+    const roll = '#wppDokMinis', M = await rect(page, roll), a = await rect(page, '#wppDokMinis [data-dok-mini="0"]');
+    await page.mouse.move(a.l + 20, a.t + 40); await page.mouse.down(); await page.mouse.move(a.l + 24, a.t + 60, { steps: 3 }); await page.mouse.move(a.l + 20, M.b - 6, { steps: 8 });
+    await page.waitForFunction(() => { const e = document.getElementById('wppDokMinis'); return e.scrollTop + e.clientHeight >= e.scrollHeight - 2; }, null, { timeout: 20000 });
+    const l = await rect(page, '#wppDokMinis [data-dok-mini="29"]'); await page.mouse.move(l.l + 20, l.b - 8); await page.mouse.up();
+    await page.waitForSelector('#toast.an [data-rueckgaengig]', { timeout: 20000 }); const g = (await gespeichert(page, await page.evaluate(() => window.__wfpdf.S.doc.id))).seiten.split(',');
+    assert.equal(g[0], '2'); assert.equal(g[29], '1', 'Seite 1 steht am Ende'); assert.deepEqual(fehler, []); }
 });
