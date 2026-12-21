@@ -52,8 +52,9 @@
     aus: ['aus', 'off', 'выкл.', 'متوقف'], an: ['an', 'on', 'вкл.', 'مفعّل'],
     linienAn: ['Linien an', 'Lines on', 'Линии вкл.', 'الخطوط مفعّلة'], linienAus: ['Linien aus', 'Lines off', 'Линии выкл.', 'الخطوط متوقفة'],
     updateOffen: ['Update {v}?', 'Update {v}?', 'Обновление {v}?', 'تحديث {v}؟'],
-    aktuell: ['Aktuell ✓', 'Up to date ✓', 'Актуально ✓', 'محدّث ✓'],
-    aendern: ['Ändern …', 'Change …', 'Изменить …', 'تغيير …'],
+    aktuell: ['aktuell', 'up to date', 'актуально', 'محدّث'],
+    aendern: ['Ändern', 'Change', 'Изменить', 'تغيير'],
+    woArbeiten: ['Wo arbeitest du?', 'Where do you work?', 'Где вы работаете?', 'أين تعمل؟'],
     aendernName: ['Tresor & Ablage ändern', 'Change vault & storage', 'Изменить сейф и хранилище', 'تغيير الخزنة والتخزين'],
     kiInfo: ['Erklärung zur KI-Felderkennung', 'About AI field detection', 'Об ИИ-распознавании полей', 'عن كشف الحقول'],
   };
@@ -66,18 +67,19 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; e.dataset.keinUe = ''; return e; };
 
   /* ---------- Abschnitte (Reihenfolge = Reihenfolge der Liste) ---------- */
+  // Reihenfolge nach Häufigkeit (HS-WPP 21.12.2026)
   const ABSCHNITTE = [
     { k: 'ablage', d: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3' },
     { k: 'sicherung', d: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z' },
-    { k: 'quellen', d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3' },
-    { k: 'spracherk', d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
     { k: 'texterk', d: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5' },
-    { k: 'netz', d: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5' },
+    { k: 'spracherk', d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
+    { k: 'quellen', d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3' },
     { k: 'ki', d: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' },
     { k: 'sprache', d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
+    { k: 'netz', d: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5' },
     { k: 'erkennung', d: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z' },
-    { k: 'updates', d: 'M12 3v12M7 10l5 5 5-5M5 21h14' },
     { k: 'demo', d: 'M4 5h16v14H4zM10 9l5 3-5 3z' },
+    { k: 'updates', d: 'M12 3v12M7 10l5 5 5-5M5 21h14' },
     { k: 'weiteres', d: 'M5 12h.01M12 12h.01M19 12h.01' },
   ];
   const KERN_ZONEN = ['ki', 'sprache', 'erkennung', 'ablage'];   // Reihenfolge der h3 im Dialog des Kerns (app.js einstellungen())
@@ -94,7 +96,8 @@
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
-    if (e.matches('#stNativeVault, #stSpeicher, #stNativeProVerbund, .native-verbund-eintrag, [data-pro-info-inhalt="verbund-karte"], [data-pro-link]')) return 'ablage';
+    if (e.matches('#stNativeVault, #stSpeicher')) return 'ablage';
+    if (e.matches('#stNativeProVerbund, .native-verbund-eintrag, [data-pro-info-inhalt="verbund-karte"], [data-pro-link]')) return 'weiteres';   // Pro-App-Verbund: kleine Zeile unter „Weiteres“
     if (e.matches('#stGooglePrivacy, #stIncomingHistory, [data-einst-install]')) return 'weiteres';
     if (hat('a[href*="impressum"]')) return 'weiteres';
     if (hat('#stSprache')) return 'sprache';
@@ -138,6 +141,7 @@
       sek[a.k] = { s, zeile, tipp, titel, zustand, info, rumpf };
     }
     dlg.prepend(kopf, liste); dlg.append(fuss, alt);
+    tresorZeit = 0; tresorStand = null;   // jeder neue Dialog fragt frisch
     gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', wartet: '', zonen: false, lang: '' };
     beschriften();
     const g = wunsch || offenGemerkt(); wunsch = ''; if (sek[g]) { gebaut.wartet = g; oeffnen(g, { still: true }); }
@@ -248,16 +252,30 @@
     x.info.append(i.knopf); x.rumpf.prepend(i.inhalt);
   }
 
-  /* „Tresor & Ablage“: ist die Ablage gewählt, heißt der Knopf nur noch „Ändern …“ (er öffnet denselben Dialog). */
+  /* „Tresor & Ablage“ (HS-WPP nach Klaus' Fotos): eingerichtet = EINE Zeile „Tresor ✓ · Family_Projekt_de › Workflow PDF Pro“ (ganzer Pfad
+     im title, Satz „Speicher“ hinter ⓘ) + kleiner Knopf „Ändern“; nicht eingerichtet = nur der eine Hauptknopf „Wo arbeitest du?“.
+     Der Knopf ist #stNativeVault (native-vault.js) – derselbe Dialog wie bisher, nur anders beschriftet. */
   function tresorKnopf() {
-    const b = $('stNativeVault'); if (!b) return;
-    const gewaehlt = !!window.WFPNativeVault?.aktiv?.();
-    if (gewaehlt) {
-      if (b.dataset.wppEsAendern !== String(idx())) { if (!b.dataset.wppEsName) b.dataset.wppEsName = b.textContent; b.textContent = t('aendern'); b.setAttribute('aria-label', t('aendernName')); b.dataset.wppEsAendern = String(idx()); }
-    } else if (b.dataset.wppEsAendern) { b.textContent = b.dataset.wppEsName || b.textContent; b.removeAttribute('aria-label'); delete b.dataset.wppEsAendern; }
-    // Offener Pflicht-Schritt („Ablage?“, „Tresor?“): dieser Knopf ist der eine Hauptknopf des Abschnitts
-    const offen = gebaut?.sek.ablage.zustand.dataset.wppZustand === 'offen';
-    if (b.hasAttribute('data-wpp-es-haupt') !== offen) b.toggleAttribute('data-wpp-es-haupt', offen);
+    const g = gebaut, x = g?.sek.ablage, b = $('stNativeVault'); if (!x || !b) return;
+    let z = x.rumpf.querySelector(':scope > .wpp-es-ablage');
+    if (!z) { z = el('div', 'wpp-es-ablage'); z.append(el('span', 'wpp-es-ablage-text')); x.rumpf.prepend(z); }
+    if (b.parentElement !== z) z.append(b);
+    const sp = $('stSpeicher'), P = window.ProBedienung;
+    if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {
+      const box = document.createElement('div'); box.append(sp);
+      const i = P.info('wpp-es-ablage', box); i.inhalt.dataset.wppEsAblageInfo = ''; x.info.prepend(i.knopf); x.rumpf.append(i.inhalt);
+    }
+    if (!b.dataset.wppEsName) b.dataset.wppEsName = b.textContent;
+    const offen = x.zustand.dataset.wppZustand === 'offen', gewaehlt = !!window.WFPNativeVault?.aktiv?.();
+    const voll = (sp?.textContent || '').replace(/^[^:]*:\s*/, '').trim(), kurz = gewaehlt ? voll.split('/').filter(Boolean).slice(-2).join(' › ') : '';
+    const span = z.querySelector('.wpp-es-ablage-text'), text = offen ? '' : x.zustand.textContent + (kurz ? ' · ' + kurz : '');
+    if (span.textContent !== text) span.textContent = text;
+    if (span.title !== voll) span.title = voll;
+    span.dataset.wppZustand = x.zustand.dataset.wppZustand || '';
+    const wort = t(offen ? 'woArbeiten' : 'aendern'), name = offen ? wort : t('aendernName');
+    if (b.textContent !== wort) b.textContent = wort;
+    if (b.getAttribute('aria-label') !== name) b.setAttribute('aria-label', name);
+    if (b.hasAttribute('data-wpp-es-haupt') !== offen) b.toggleAttribute('data-wpp-es-haupt', offen);   // der eine Hauptknopf, solange offen
   }
 
   /* ---------- Zustände rechts in der Zeile ---------- */
@@ -269,7 +287,7 @@
   }
   let bald = 0;
   function zustaendeBald() { clearTimeout(bald); bald = setTimeout(zustaende, 120); }
-  let tresorStand = null, tresorZeit = 0;
+  let tresorStand = null, tresorZeit = 0, tresorNach = 0;
   async function tresorFragen() {
     const api = window.Capacitor?.Plugins?.WorkflowVault, aktiv = window.WFPNativeVault?.aktiv?.();
     if (!aktiv) { tresorStand = { art: 'ablage' }; return; }
@@ -283,7 +301,9 @@
   function zustaende() {
     const g = gebaut; if (!g || !g.dlg.isConnected) return;
     // Tresor & Ablage (Pflicht: „Wo arbeitest du?“)
-    if (Date.now() - tresorZeit > 1500) { tresorZeit = Date.now(); tresorFragen().then(() => { if (gebaut === g) zustaende(); }); }
+    // Höchstens alle 0,5 s fragen; eine Änderung dazwischen wird kurz danach nachgefragt (z. B. nach dem Einzug im Tresor-Dialog)
+    if (Date.now() - tresorZeit > 500) { tresorZeit = Date.now(); tresorFragen().then(() => { if (gebaut === g) zustaende(); }); }
+    else if (!tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
     const ts = tresorStand?.art;
     if (!ts) setzen('ablage', '…', 'neutral');
     else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');
@@ -292,10 +312,10 @@
     else if (ts === 'gesperrt') setzen('ablage', t('tresorZu'), 'neutral');
     else if (ts === 'fern') setzen('ablage', t('tresorFern'), 'offen');
     else setzen('ablage', t('tresorOffen'), 'offen');
-    tresorKnopf();
     // In der Demo steigen Ablage, Tresor und Sicherung absichtlich aus (native-demo.js): kein roter Pflicht-Schritt
     const demo = document.documentElement.classList.contains('wpp-demo');
     if (demo) setzen('ablage', t('demoAus'), 'neutral');
+    tresorKnopf();
     // Sicherung (wie die Erinnerung des Kerns: offen ab 14 Tagen ohne Sicherung, solange eigene Dokumente da sind)
     let zuletzt = null; try { const v = localStorage.getItem('wfpdf_sicherung_zuletzt'); if (v) { const d = new Date(v); if (!isNaN(d)) zuletzt = d; } } catch { /* ohne Speicher */ }
     const docs = (window.__wfpdf?.S?.docs || []).filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');
@@ -329,7 +349,7 @@
     const neu = $('stUpdatesLaden') || still?.status === 'available';
     const version = (stand.match(/\d+\.\d+\.\d+/g) || [])[0] || still?.version || '';
     if (neu) setzen('updates', t('updateOffen', { v: still?.version || version }).replace('  ', ' '), 'offen');
-    else if ($('stUpdatesKasten') && (still?.status === 'current' || /aktuell|up to date|актуальн|أحدث|الأحدث/i.test(stand))) setzen('updates', t('aktuell'), 'gut');
+    else if ($('stUpdatesKasten') && (still?.status === 'current' || /aktuell|up to date|актуальн|أحدث|الأحدث/i.test(stand))) setzen('updates', t('aktuell'), 'neutral');   // grau: nur „Update X?“ ist eine Farbe wert (HS-WPP)
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
     setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
     setzen('weiteres', '', 'neutral');

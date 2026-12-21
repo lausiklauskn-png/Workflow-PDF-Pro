@@ -103,13 +103,13 @@
 .dlg.wpp-einst .wpp-sr-name { font-size: .875rem; }
 .dlg.wpp-einst .wpp-sr-name small { font-size: .75rem; }
 
-/* Tresor & Ablage: Zustand/Pfad, dann der eine Knopf (rot und 32 px, solange „Ablage?“/„Tresor?“ offen ist), dann der Verbund */
-.wpp-es-rumpf > #stSpeicher { order: 0; }
-.wpp-es-rumpf > #stNativeVault { order: 1; }
-.wpp-es-rumpf > #stNativeProVerbund, .wpp-es-rumpf > .native-verbund-eintrag { order: 2; }
-.wpp-es-rumpf > [data-pro-info-inhalt="verbund-karte"] { order: 3; }
-.wpp-es-rumpf > [data-pro-link] { order: 4; }
-.dlg.wpp-einst .wpp-es-rumpf > [data-wpp-es-haupt] { height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
+/* Tresor & Ablage: eine Zeile „Tresor ✓ · Ordner › Workflow PDF Pro“ + „Ändern“; nicht eingerichtet nur „Wo arbeitest du?“ (rot, 32 px) */
+.wpp-es-rumpf > .wpp-es-ablage { align-self: stretch; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.wpp-es-ablage-text { flex: 1 1 auto; min-width: 0; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink, #16181d); }
+.wpp-es-ablage-text:empty { display: none; }
+.wpp-es-ablage-text[data-wpp-zustand="gut"] { color: var(--es-gruen); font-weight: 600; }
+.wpp-es-ablage > #stNativeVault { flex: none; }
+.dlg.wpp-einst .wpp-es-ablage > [data-wpp-es-haupt] { height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
 
 /* Fuß: Version · Abbrechen · Speichern (fest unten) */
 .wpp-es-fuss { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding: .5rem .75rem; border-top: 1px solid var(--es-linie); background: var(--flaeche, #fff); }

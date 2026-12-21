@@ -13,7 +13,7 @@ import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
-const ALLE = ['ablage', 'sicherung', 'quellen', 'spracherk', 'texterk', 'netz', 'ki', 'sprache', 'erkennung', 'updates', 'demo', 'weiteres'];
+const ALLE = ['ablage', 'sicherung', 'texterk', 'spracherk', 'quellen', 'ki', 'sprache', 'netz', 'erkennung', 'demo', 'updates', 'weiteres'];   // Reihenfolge nach Häufigkeit (HS-WPP)
 
 async function einstAuf(page, { ueberFeld = false } = {}) {
   if (ueberFeld) { if (!(await page.evaluate(() => window.WPPBibliothek?.offen?.()))) await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); }
@@ -82,11 +82,14 @@ async function farbe(page, k) { return page.evaluate(k => getComputedStyle(docum
 async function bedienen(page, u, k) {
   await abschnitt(page, k);
   if (k === 'ablage') {
-    assert.ok(await sichtbar(page, '#stSpeicher'), 'Ablage: Zeile „Speicher“');
-    assert.ok(await sichtbar(page, '#stNativeVault'), 'Ablage: Knopf Tresor & Ablage');
+    assert.equal(await sichtbar(page, '#stSpeicher'), false, 'Ablage: Satz „Speicher“ hinter ⓘ');
+    await page.click('[data-wpp-es="ablage"] .wpp-es-info .pro-info'); assert.ok(await sichtbar(page, '#stSpeicher'), 'Ablage: ⓘ zeigt den Satz');
+    await page.click('[data-wpp-es="ablage"] .wpp-es-info .pro-info');
+    assert.ok(await sichtbar(page, '#stNativeVault'), 'Ablage: der eine Knopf');
+    assert.equal(await page.textContent('#stNativeVault'), 'Wo arbeitest du?', 'ohne Ablage: „Wo arbeitest du?“, nicht der Name des Abschnitts');
     await page.click('#stNativeVault'); await page.waitForSelector('.native-vault-dialog', { timeout: 5000 });
     await page.evaluate(() => { const v = document.querySelector('.native-vault-dialog'); v.close?.(); v.remove(); });
-    assert.ok(await sichtbar(page, '.native-verbund-eintrag #stNativeVerbundKarte'), 'Ablage: Pro-App-Verbund');
+    assert.equal(await page.evaluate(() => [...document.getElementById('wppEsRumpf-ablage').children].filter(e => e.getClientRects().length).length), 1, 'Ablage: eine Zeile');
   } else if (k === 'sicherung') {
     assert.ok(await sichtbar(page, '#stSicherung'), 'Sicherung: Knopf');
     assert.ok(await sichtbar(page, '[data-wpp-es-zuletzt]'), 'Sicherung: letzte Sicherung genannt');
@@ -128,11 +131,13 @@ async function bedienen(page, u, k) {
     const vor = u.fx.gefragt.check || 0; await page.click('#stUpdates');
     await page.waitForFunction(() => /1\.0\.29/.test(document.getElementById('stUpdatesStand')?.textContent || ''));
     assert.ok((u.fx.gefragt.check || 0) > vor, 'Updates: Prüfen fragt die Brücke');
+    await page.waitForTimeout(300); assert.deepEqual(await zustand(page, 'updates'), { text: 'aktuell', art: 'neutral' }, 'aktuell ist grau, nicht grün');
   } else if (k === 'demo') {
     assert.ok(await sichtbar(page, '#wppDemo [data-pro-knopf="demo-oeffnen"]'), 'Demo: „Demo öffnen“');
     assert.equal((await zustand(page, 'demo')).text, 'aus');
   } else if (k === 'weiteres') {
     assert.ok(await sichtbar(page, '[data-wpp-es="weiteres"] a[href*="impressum"]'), 'Weiteres: Impressum & Datenschutz');
+    assert.ok(await sichtbar(page, '[data-wpp-es="weiteres"] .native-verbund-eintrag #stNativeVerbundKarte'), 'Weiteres: Pro-App-Verbund (kleine Zeile)');
   }
 }
 

@@ -137,7 +137,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       const {page,errors}=await seite(true);
       // ohne Ordner: nur Gerätespeicher, „Ordner wählen“ ist der farbige nächste Schritt
       await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
-      assert.equal(await page.textContent('#stNativeVault'),'Tresor & Ablage');
+      assert.equal(await page.textContent('#stNativeVault'),'Wo arbeitest du?','ohne Ablage: der eine Knopf heißt „Wo arbeitest du?“ (Einstellungen neu)');
       assert.match(await page.textContent('#stSpeicher'),/Gerätespeicher/);
       await page.click('#stNativeVault');await page.waitForSelector('.native-vault-dialog');
       assert.equal(await page.textContent('.native-vault-dialog h2'),'Tresor & Ablage');

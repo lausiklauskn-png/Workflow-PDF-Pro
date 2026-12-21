@@ -70,7 +70,7 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     await page.evaluate(()=>__wfpdf.dlg.einstellungen());
-    await page.waitForSelector('#stSicherung',{state:'attached'});await page.waitForTimeout(300);if(app)await abschnitt(page,'ablage');
+    await page.waitForSelector('#stSicherung',{state:'attached'});await page.waitForTimeout(300);if(app)await abschnitt(page,'weiteres');
     return {page,errors};
   }
   await t.test('Gegenprobe: als PWA (ohne App-Brücke) kein Eintrag',async()=>{
