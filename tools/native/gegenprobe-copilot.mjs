@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTU', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUV', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -89,6 +89,10 @@ const FAELLE = [
   { name: 'Seiten-Rückgängig stellt die Datei nicht her', teil: 'U', datei: KI, alt: 'e.zurueck = async () => { await dokStandZurueck(stand); };', neu: 'e.zurueck = async () => { await window.WPPDokument.seitenAnwenden(plan); };' },
   { name: 'unvollständige Reihenfolge löscht stillschweigend Seiten', teil: 'U', datei: KI, alt: "if (v.reihenfolge && (v.reihenfolge.length !== n || new Set(v.reihenfolge).size !== n || v.reihenfolge.some((q) => q < 1 || q > n)))", neu: "if (false)" },
   { name: 'Zusammenführen nicht angeschlossen', teil: 'U', datei: KI, alt: 'await window.WPPDokument.zusammenMit(v.kennungen.map', neu: 'void (v.kennungen.map' },
+  // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026)
+  { name: 'Wechsel: Vorschlag trifft das andere Dokument', teil: 'V', datei: KI, alt: 'if (anDok(v)) { if (v.docId === undefined)', neu: 'if (false) { if (v.docId === undefined)' },
+  { name: 'Wechsel: Kennung erst beim Tipp statt beim Start', teil: 'V', datei: KI, alt: 'if (v.docId === undefined) v.docId = startDoc;', neu: 'v.docId = offenesDok() ? offenesDok().id : null;' },
+  { name: 'Wechsel: Rückgängig im falschen Dokument', teil: 'V', datei: KI, alt: 'if (e.v.docId && anDok(e.v)) {', neu: 'if (false) {' },
 ];
 
 async function kopie(fall) {

@@ -138,6 +138,12 @@ den Lesekern „Seiten putzen“ `WFPSeitePutzen`, jetzige Einstellungen) und gi
 Filter/Helligkeit/Kontrast/Schärfe/Drehen/Ränder vor; die App setzt sie über den Zustand und das Zeichnen des Kern-Scanners
 (`WFP.Scanner`, dieselben Felder wie seine Knöpfe), lokal. Verwerfen und Rückgängig stellen den alten Stand her.
 
+**Schutz beim Dokumentwechsel:** Jeder Vorschlag, der ein Dokument ändert (Textfeld, Felder, Angaben, Feld anlegen, neues PDF,
+Markieren, Seiten), gehört zu dem Dokument, das beim **Start des Auftrags** offen war. Ist inzwischen ein anderes offen – weil die
+Antwort spät kam oder erst später „Übernehmen“ getippt wird –, ändert die App nichts und sagt ruhig „Inzwischen ist ein anderes
+Dokument offen. Es wurde nichts geändert.“ „Rückgängig“ wirkt nur, wenn das eigene Dokument offen ist. Seiten gehen über
+`WPPDokument.seitenAnwenden(plan, id)` mit Kennung (#127). Probe Teil V: A starten, B öffnen, Antwort kommt – B bleibt byte-gleich.
+
 **Seiten und Zusammenführen** laufen über die Dokumentansicht aus #117 (`WPPDokument`), nichts nachgebaut. „Dokument ersetzen“ gibt es
 nicht als Werkzeug (benannt).
 

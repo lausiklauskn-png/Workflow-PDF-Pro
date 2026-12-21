@@ -59,7 +59,7 @@ async function claudeStellen(page, antworten) {
   await page.route('https://api.anthropic.com/**', async (route) => {
     const r = route.request(); const body = JSON.parse(r.postData() || '{}');
     anfragen.push({ url: r.url(), kopf: r.headers(), body, roh: r.postData() || '' });
-    const a = typeof antworten === 'function' ? antworten(body, anfragen.length) : antworten[Math.min(anfragen.length - 1, antworten.length - 1)];
+    const a = typeof antworten === 'function' ? await antworten(body, anfragen.length) : antworten[Math.min(anfragen.length - 1, antworten.length - 1)];   // darf warten (Probe V: späte Antwort)
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) });
   });
   return anfragen;
@@ -791,6 +791,58 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.deepEqual(zf, { offen: true, n: 4 }, 'Container mit 3 + 1 Seiten');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), 2, 'Originale unverändert, kein Dokument entfernt');
   assert.equal(await datei(), vorher);
+  assert.deepEqual(fehler, []);
+});
+
+teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort ändert B nicht (byte-gleich), ruhiger Hinweis; Rückgängig nur im eigenen Dokument', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
+  let freigabe = null, plan = [];
+  const anfragen = await claudeStellen(page, async (body) => {
+    const z = JSON.stringify(body.messages.slice(-1));
+    if (!/tool_result/.test(z) && plan.length) { const w = plan.shift(); if (w[2] === 'spaet') await new Promise((r) => { freigabe = r; }); return werkzeugAntwort(w[0], w[1]); }
+    return textAntwort('Fertig.'); });
+  const felderDok = (name) => page.evaluate(async (name) => { const { PDFDocument, StandardFonts } = PDFLib; const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+    const p = pdf.addPage([595, 842]); p.drawText('Antrag (erfunden) Name:', { x: 60, y: 760, size: 12, font }); p.drawText('Wichtig: 84,20 Euro', { x: 60, y: 700, size: 12, font });
+    await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {}); }, name);
+  await felderDok('Dokument A'); await felderDok('Dokument B');
+  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2);
+  const ids = await page.evaluate(async () => { const S = window.__wfpdf.S, r = {}; for (const d of S.docs) { d.fields = [{ id: 'f1' + d.name, page: 0, type: 'text', label: 'Name', x: 40, y: 9, w: 30, h: 2.5, value: '' }]; await window.WFP.DB.put('docs', d); r[d.name] = d.id; } return r; });
+  const stand = (id) => page.evaluate(async (id) => { const d = await window.WFP.DB.get('docs', id), b = await window.WFP.DB.getFile(id); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b[i]) | 0; return JSON.stringify({ felder: d.fields, b: `${b.length}:${h}` }); }, id);
+  const oeffne = async (id) => { await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction((id) => window.__wfpdf.S.doc && window.__wfpdf.S.doc.id === id && document.querySelector('#seiten .seite'), id); };
+  await oeffne(ids['Dokument A']);
+  await oeffnen(page); await schluesselEintragen(page);
+  const vorB = await stand(ids['Dokument B']);
+  // 1) Felder: Antwort kommt erst, nachdem B offen ist
+  plan = [['felder_vorschlagen', { werte: [{ feld: 'F1', wert: 'Erfundener Wert' }] }, 'spaet']];
+  await page.fill('#cp-feld', 'Fülle das Feld'); await page.click('#cp-senden');
+  await page.waitForFunction(() => window.WPPCopilot.zustand.rechnet);
+  for (let i = 0; i < 50 && !freigabe; i++) await page.waitForTimeout(100);
+  await oeffne(ids['Dokument B']); freigabe();
+  await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 20000 });
+  assert.equal(await stand(ids['Dokument B']), vorB, 'B bleibt byte-gleich (Datei und Felder)');
+  assert.match(JSON.stringify(anfragen.at(-1).body.messages), /Inzwischen ist ein anderes Dokument offen\. Es wurde nichts geändert\./, 'Claude erfährt es ruhig');
+  // 2) Markieren und Seiten: Vorschlag in A (nicht angehakt → Vorschau), dann B öffnen, dann „Übernehmen“ → nichts in B
+  await oeffne(ids['Dokument A']); await page.evaluate(() => { window.WPPCopilot.auf(); window.WPPCopilot.ki.werkzeuge.setzen('markieren_vorschlagen', false); });
+  await page.click('#cp [data-c="neu"]');
+  plan = [['markieren_vorschlagen', { seite: 1, text: '84,20 Euro' }], ['seiten_ordnen_vorschlagen', { drehen: [{ seite: 1, grad: 90 }] }]];
+  await page.fill('#cp-feld', 'Markiere und drehe'); await page.click('#cp-senden');
+  await page.waitForSelector('#cp [data-vleiste] [data-c="alle"]');
+  const vorA = await stand(ids['Dokument A']);
+  await oeffne(ids['Dokument B']);
+  await page.click('#cp [data-vleiste] [data-c="alle"]'); await page.waitForTimeout(600);
+  assert.equal(await stand(ids['Dokument B']), vorB, 'B bleibt byte-gleich nach „Übernehmen“');
+  assert.equal(await stand(ids['Dokument A']), vorA, 'A unverändert, weil A nicht offen ist');
+  assert.match(await page.textContent('#cp'), /Inzwischen ist ein anderes Dokument offen/, 'ruhiger Hinweis im Copilot');
+  // 3) Rückgängig gehört zum eigenen Dokument
+  await oeffne(ids['Dokument A']); await page.evaluate(() => window.WPPCopilot.ki.werkzeuge.setzen('markieren_vorschlagen', true)); await page.click('#cp [data-c="neu"]');
+  plan = [['markieren_vorschlagen', { seite: 1, text: '84,20 Euro' }]];
+  await fragen(page, 'Markiere den Betrag'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]');
+  const mitMarke = await stand(ids['Dokument A']);
+  await oeffne(ids['Dokument B']);
+  await page.click('#cp [data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
+  assert.match(await page.textContent('#cp'), /Dafür bitte „Dokument A“ wieder öffnen/);
+  assert.equal(await stand(ids['Dokument B']), vorB); assert.equal(await stand(ids['Dokument A']), mitMarke, 'A bleibt, bis es wieder offen ist');
   assert.deepEqual(fehler, []);
 });
 
