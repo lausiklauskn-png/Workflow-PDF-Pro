@@ -24,6 +24,9 @@ const FAELLE = [
   { name: 'Handy: Knopf bleibt in der vollen Kopfzeile', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = schmal && netz ? netz : rechts;', neu: 'var ziel = rechts;' },
   { name: 'Handy: keine echte zweite Zeile (Knopf verdeckt den ersten Knopf)', teil: 'F', datei: 'native/native-ocr.js', alt: "'@media (max-width:600px){body.wpp-ocr-z2 #app{padding-top:34px}}',", neu: '' },
   { name: 'Name nennt den Zustand statt der Handlung', teil: 'B', datei: 'native/native-ocr.js', alt: "tut = ja ? L('Texterkennung ausschalten', 'Turn text recognition off') : L('Texterkennung einschalten', 'Turn text recognition on');", neu: "tut = ja ? L('Texterkennung an', 'on') : L('Texterkennung aus', 'off');" },
+  { name: 'roter Rahmen (widerspricht „an“)', teil: 'B', datei: 'native/native-ocr.js', alt: 'border:2px solid var(--linie,#dfe2e8);', neu: 'border:1.5px solid var(--rot,#E0231B);' },
+  { name: 'Lampe wieder klein (9 px)', teil: 'B', datei: 'native/native-ocr.js', alt: 'width:11px;height:11px;', neu: 'width:9px;height:9px;' },
+  { name: 'Rahmen wechselt mit dem Zustand', teil: 'B', datei: 'native/native-ocr.js', alt: "'.wpp-ocr-knopf:hover{background:#fff}',", neu: "'.wpp-ocr-knopf:hover{background:#fff}','.wpp-ocr-knopf[aria-pressed=\"false\"]{border-color:#c62828}'," },
   { name: 'Lampe immer grün', teil: 'B', datei: 'native/native-ocr.js', alt: "var LAMPE = { an: '#3f9b5a', aus: '#c62828' };", neu: "var LAMPE = { an: '#3f9b5a', aus: '#3f9b5a' };" },
 ];
 

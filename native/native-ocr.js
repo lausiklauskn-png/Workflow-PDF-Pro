@@ -287,13 +287,14 @@
   stil.textContent = [
     '.wpp-ocr{display:inline-flex;align-items:center;flex:none}',
     // Knopfmaß der App-Familie: 28 px hoch, 13 px, Gewicht 600. Rund (Pille), nur das Wort „OCR“, Lampe rechts im Emblem.
-    '.wpp-ocr-knopf{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;min-width:28px;padding:0 8px 0 9px;margin:0;border:1.5px solid var(--rot,#E0231B);border-radius:999px;background:linear-gradient(#fff,#fdf1f0);color:var(--ink,#16181d);font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.02em;cursor:pointer;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgb(0 0 0/.12)}',
+    // Rahmen neutral wie die Nachbarknöpfe (HS5 21.12.: ein roter Rahmen widerspräche „an“) – den Zustand zeigt NUR die Lampe.
+    '.wpp-ocr-knopf{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;min-width:28px;padding:0 9px 0 9px;margin:0;border:2px solid var(--linie,#dfe2e8);border-radius:999px;background:var(--flaeche,#fff);color:var(--ink,#16181d);font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.02em;cursor:pointer;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgb(0 0 0/.12)}',
     '.wpp-ocr-knopf:hover{background:#fff}',
     '.wpp-ocr-knopf:focus-visible{outline:2px solid var(--blau,#1d4ed8);outline-offset:2px}',
     '.wpp-ocr-knopf:active{transform:scale(.95)}',
     '.wpp-ocr-wort{display:block;font-size:13px;font-weight:600}',
-    '.wpp-ocr-lampe{--farbe:' + LAMPE.aus + ';--hell:#e48686;--tief:#811a1a;--schein:rgba(198,40,40,.55);display:block;width:9px;height:9px;flex:none;border-radius:50%;background:radial-gradient(circle at 40% 36%,#fff 0 14%,var(--hell) 36%,var(--farbe) 64%,var(--tief) 100%);box-shadow:0 0 0 1.5px #fff,0 0 0 2.1px rgba(0,0,0,.28),0 0 3px 1.5px var(--farbe),0 0 3px 3px var(--schein);transition:background .2s,box-shadow .2s}',
-    '.wpp-ocr-knopf[aria-pressed="true"] .wpp-ocr-lampe{--farbe:' + LAMPE.an + ';--hell:#97c8a5;--tief:#29653b;--schein:rgba(63,155,90,.55)}',
+    '.wpp-ocr-lampe{--farbe:' + LAMPE.aus + ';--hell:#e48686;--tief:#811a1a;--schein:rgba(198,40,40,.7);display:block;width:11px;height:11px;flex:none;border-radius:50%;background:radial-gradient(circle at 40% 36%,#fff 0 12%,var(--hell) 32%,var(--farbe) 60%,var(--tief) 100%);box-shadow:0 0 0 1.5px #fff,0 0 0 2.2px rgba(0,0,0,.3),0 0 4px 2px var(--farbe),0 0 8px 3px var(--schein);transition:background .2s,box-shadow .2s}',
+    '.wpp-ocr-knopf[aria-pressed="true"] .wpp-ocr-lampe{--farbe:' + LAMPE.an + ';--hell:#97c8a5;--tief:#29653b;--schein:rgba(63,155,90,.7)}',
     '.wpp-ocr-knopf[aria-busy="true"] .wpp-ocr-lampe{animation:wpp-ocr-puls 1s ease-in-out infinite}',
     '@keyframes wpp-ocr-puls{50%{opacity:.55}}',
     // Handy: zweite Zeile rechts, links neben der Lasche des Knotens (Kopf ist dort voll)
