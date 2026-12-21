@@ -148,7 +148,7 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   await page.click('[data-dok-pfad-ordner]');
   await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on'), null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.__wfpdf.S.aktOrdner), 'probe-ordner', 'Tipp auf den Ordner: Bibliothek mit diesem Ordner');
-  await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
+  await page.waitForFunction(() => window.__wfpdf.S.docs && window.__wfpdf.S.docs.length); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
   await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length === 3); await page.waitForTimeout(300);
   // Zustandspunkt klappt Prüfbericht/Briefkopf über dem Dokument auf
   await page.waitForSelector('[data-dok-zustand]:not([hidden])'); await page.click('[data-dok-zustand]');
@@ -627,7 +627,7 @@ test('J Werkzeugleiste in drei Stufen (zu · schmal · breit mit Beschreibung), 
       assert.equal(await page.evaluate(() => window.__wfpdf.S.platzieren), 'text', '… und das Werkzeug wirkt');
     } else {
       await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
-      await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
+      await page.waitForFunction(() => window.__wfpdf.S.docs && window.__wfpdf.S.docs.length); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
       assert.equal((await stand()).stufe, 'breit', 'nach dem Neuladen weiter breit');
       await page.click('[data-leiste-breiter]'); await page.waitForTimeout(200);
       assert.equal((await stand()).stufe, 'schmal', '« zurück auf schmal');
@@ -761,7 +761,7 @@ test('L Leiste: oben bündig unter dem Dokumentkopf, Höhe ziehen und gemerkt, n
     assert.equal(nach.d, 'r', 'bleibt rechts'); assert.ok(nach.t > a.t + 60, w + ': Höhe folgt dem Ziehen (' + a.t + ' → ' + nach.t + ')');
     assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w <= 600 ? 'schmal' : 'breit'].oben >= 8, 'Höhe in % gemerkt');
     await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
-    await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(600);
+    await page.waitForFunction(() => window.__wfpdf.S.docs && window.__wfpdf.S.docs.length); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForFunction(() => document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(600);
     assert.ok(Math.abs((await m()).t - nach.t) <= 8, w + ': nach dem Neuladen auf derselben Höhe');
     const g2 = await rect(page, '[data-leiste-griff]'); await page.mouse.dblclick(g2.l + g2.w / 2, g2.t + g2.h / 2); await page.waitForTimeout(300);
     a = await m(); assert.ok(a.t - a.kopf >= 6 && a.t - a.kopf <= 12, 'Doppeltipp: zurück oben bündig');
@@ -936,7 +936,7 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     assert.equal((await lage()).d, 'u', w + ': wieder aufgeklappt');
     // nach dem Neuladen weiter unten
     await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
-    await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
+    await page.waitForFunction(() => window.__wfpdf.S.docs && window.__wfpdf.S.docs.length); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
     await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
     assert.equal((await lage()).d, 'u', w + ': nach dem Neuladen weiter unten');
     if (w === 360) {
