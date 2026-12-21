@@ -21,8 +21,9 @@ const FAELLE = [
   { name: 'Hybrid ohne Folge-Regel (nach 2 schlechten nicht gleich „Genau“)', teil: 'E', datei: 'native/native-ocr.js', alt: 'if (window.__wppOcrHybridAlt) return false;', neu: 'return false;' },
   { name: '„Schnell las nichts“ zählt nicht als schlecht', teil: 'E', datei: 'native/native-ocr.js', alt: 'if (w.length < FAST_NICHTS', neu: 'if (false' },
   { name: 'Lesekern-Anschluss überhört den erzwungenen Leser', teil: 'E', datei: 'native/native-lesekern.js', alt: "if (e === 'paddle' || e === 'tesseract') return e;", neu: '' },
-  { name: 'Handy: Knopf bleibt in der vollen Kopfzeile', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = schmal && netz ? netz : rechts;', neu: 'var ziel = rechts;' },
-  { name: 'Handy: keine echte zweite Zeile (Knopf verdeckt den ersten Knopf)', teil: 'F', datei: 'native/native-ocr.js', alt: "'@media (max-width:600px){body.wpp-ocr-z2 #app{padding-top:34px}}',", neu: '' },
+  // Neue Bibliothek (21.12.2026): der Knopf steht als Kachel in der Kopfleiste (#wppOcrPlatz aus native-bibliothek.js).
+  { name: 'Knopf nicht in seiner Kachel (bleibt im verborgenen Kopf)', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = platz || (neu ? rechts : (schmal && netz ? netz : rechts));', neu: 'var ziel = neu ? rechts : (schmal && netz ? netz : rechts);' },
+  { name: 'Handy: Knopf in der Leiste des Knotens statt in seiner Kachel', teil: 'F', datei: 'native/native-ocr.js', alt: 'var ziel = platz || (neu ? rechts : (schmal && netz ? netz : rechts));', neu: 'var ziel = schmal && netz ? netz : (platz || rechts);' },
   { name: 'Name nennt den Zustand statt der Handlung', teil: 'B', datei: 'native/native-ocr.js', alt: "tut = ja ? L('Texterkennung ausschalten', 'Turn text recognition off') : L('Texterkennung einschalten', 'Turn text recognition on');", neu: "tut = ja ? L('Texterkennung an', 'on') : L('Texterkennung aus', 'off');" },
   { name: 'roter Rahmen (widerspricht „an“)', teil: 'B', datei: 'native/native-ocr.js', alt: 'border:2px solid var(--linie,#dfe2e8);', neu: 'border:1.5px solid var(--rot,#E0231B);' },
   { name: 'Lampe wieder klein (9 px)', teil: 'B', datei: 'native/native-ocr.js', alt: 'width:11px;height:11px;', neu: 'width:9px;height:9px;' },
