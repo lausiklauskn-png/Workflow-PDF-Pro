@@ -288,3 +288,26 @@ test('T Neue Textschicht (OCR) während des Strichs: gilt nicht als andere Seite
   assert.ok(await page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise; return (await (await p.getPage(1)).getTextContent()).items.some(i => /erfundene Textschicht/.test(i.str)); }, A), 'Textschicht nicht überschrieben');
   assert.deepEqual(fehler, []);
 });
+
+test('A3 speichern lehnt im SELBEN Dokument ab (Textschicht gerade geschrieben): neu gerechnet, kein Strich verloren; lehnt es immer ab, nach drei Wiederholungen ein ruhiger Satz', teil('A'), async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await app(b, url, [1280, 800]);
+  const r = await page.evaluate(async () => {
+    const L = PDFLib, seiten = [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }], neu = async () => { const p = await L.PDFDocument.create(), f = await p.embedFont(L.StandardFonts.Helvetica); p.addPage([595, 842]).drawText('erfunden', { x: 60, y: 700, size: 12, font: f }); return p.save(); };
+    const schicht = async by => { const p = await L.PDFDocument.load(by), f = await p.embedFont(L.StandardFonts.Helvetica); p.getPage(0).drawText('Textschicht', { x: 60, y: 100, size: 10, font: f, opacity: 0 }); return p.save(); };
+    const lauf = async immer => {
+      let offen = await neu(), datei = offen; const mitText = await schicht(offen), meldungen = []; let n = 0;
+      const m = WFPMarkieren.binden({ seitenWurzel: '#gibtsnicht', kennung: () => 'A', seitenElemente: () => [], seitenInfo: () => seiten, bytes: () => offen, stuecke: async () => [], meldung: x => meldungen.push(x),
+        speichern: async (by, was, q) => { n++;
+          if (n === 1) { datei = mitText; setTimeout(() => { offen = mitText; }, 60); }   // die Datei ist dem offenen Stand kurz voraus
+          if (immer || q !== datei) throw new Error('Das Dokument wurde inzwischen gewechselt oder geändert.');
+          datei = offen = by; } });
+      const ids = await Promise.all([10, 20, 30].map(y => m.markieren(0, [{ x: 10, y, w: 30, h: 2 }])));
+      const pdf = await pdfjsLib.getDocument({ data: datei.slice(0) }).promise, text = (await (await pdf.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+      return { n, in: (await WFPMarkieren.lesen(datei, seiten)).map(x => ids.indexOf(x.id)), text: /Textschicht/.test(text), meldungen, ids: ids.filter(Boolean).length };
+    };
+    return [await lauf(false), await lauf(true)];
+  });
+  assert.deepEqual([r[0].in, r[0].text, r[0].ids], [[0, 1, 2], true, 3], 'alle drei Striche auf dem neuen Stand: ' + JSON.stringify(r[0])); assert.ok(r[0].n <= 3, 'Speicherversuche ' + r[0].n);
+  assert.equal(r[1].n, 4, 'einmal und höchstens drei Wiederholungen'); assert.deepEqual(r[1].in, []); assert.equal(r[1].meldungen.length, 1, 'genau ein Satz, nicht je Strich: ' + r[1].meldungen); assert.match(r[1].meldungen[0], /ließen sich nicht speichern/);
+  assert.deepEqual(fehler, []);
+});
