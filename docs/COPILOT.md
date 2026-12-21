@@ -19,6 +19,8 @@ Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
    Ab Werk fragend: neues PDF, Frist, Übersetzen, Trennstellen. Löschen gibt es nicht.
 6. **Nur Werkzeuge der Ansicht** (Dokument, Bibliothek, Stapel, Scanner, Einstellungen).
 7. **Hinaus nur durch die Maske**; Werte aus „Meine Angaben“ gehen nie hinaus.
+8. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
+   des Copilots) und „Meine Angaben“. Die Mikrofon-Zeile im Copilot öffnet den Abschnitt „Spracherkennung“.
 
 Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal
 auf Tipp übernehmen und danach im Kern entfernen · Q2 Vorlesen bauen, ab Werk nicht automatisch · Q3 Firmen-Schutz byte-gleich
@@ -103,8 +105,8 @@ Android-WebView (nur Chromium im Browser), Texterkennung im Copilot an echten Sc
 
 ## Stufe 2: WPP-Aufträge (Vorschläge mit Vorschau), Mikrofon, Vorlesen
 
-**Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026):** Einstellungen › Kasten „Meine Angaben“ (`native/native-angaben.js`,
-nach „Texterkennung“; B5 sortiert ein): Personen (ich, Partner/in, Kind, weitere) mit Vorname, Name, Geburtsdatum/-ort, Anschrift,
+**Meine Angaben + „Mit meinen Angaben ausfüllen“ (Klaus 21.12.2026):** Einstellungen › Abschnitt „Meine Angaben“ (`native/native-angaben.js`;
+in der Abschnittsliste aus #121 mit Zustand „n Personen“): Personen (ich, Partner/in, Kind, weitere) mit Vorname, Name, Geburtsdatum/-ort, Anschrift,
 Telefon, E-Mail, IBAN/BIC, Steuer-ID, Versicherungsnummer und frei ergänzbaren Angaben; Prüfziffer-Hinweis für IBAN und Steuer-ID wie
 Familienakte `stapel-werkzeug/kern/stammdaten.ts`. Abgelegt **verschlüsselt** mit dem Gerätegeheimnis des Copilots über die gepinnte
 Ablage `schluessel.mjs` (Zweck „angaben“), nie im Klartext; Demo mit eigenem erfundenem Satz (Namensraum der Demo); die gestreamte

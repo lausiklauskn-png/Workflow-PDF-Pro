@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
   const base = join(root, 'www');
@@ -94,7 +95,7 @@ test('Überall suchen und Kopf in Workflow PDF Pro', async t => {
       r.discover = async () => ({ ok: true, cards: [{ nodeName: 'Büro-PC' }] });
       r.askNode = async () => { window.__netz++; return { ok: true, results: [{ label: 'Mietvertrag Lager', anchorId: 'n1' }] }; }; });
     // Neue Bibliothek (Klaus' Entwurf 21.12.2026): die Quelle „Netz“ steht in den Einstellungen („Suchen auch in“), nicht in der Suchzeile.
-    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#wppSuchQuellen');
+    await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(page, 'quellen');
     await page.check('#wppSuchQuellen [data-wpp-quelle="netz"]');
     assert.equal(await page.evaluate(() => document.querySelector('#wppUeberall [data-pro-ue-quelle="netz"]').checked), true);
     await page.click('#modals [data-x]').catch(() => {}); await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });

@@ -70,6 +70,7 @@ test('generated bundle imports a real form, preserves its original and survives 
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     await page.waitForFunction(() => window.__wfpdf && window.PDFLib);
     await page.evaluate(()=>__wfpdf.dlg.einstellungen());
+    await page.waitForFunction(()=>window.WPPEinstellungen?.oeffnen('netz')&&!document.getElementById('wppEsRumpf-netz').hidden);   // Einstellungen neu (WPP-B5): Abschnitt aufklappen
     await page.waitForSelector('#wppNetz');
     assert.equal(await page.locator('[data-netz-an]').count(),1,'one visible control for answering in Mycel');
     assert.equal(await page.evaluate(()=>typeof WFPNetz), 'undefined');

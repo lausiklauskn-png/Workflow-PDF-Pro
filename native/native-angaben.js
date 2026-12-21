@@ -144,7 +144,9 @@
     return l;
   }
 
-  window.WPPAngaben = Object.freeze({ ANGABEN: ANGABEN, ROLLEN: ROLLEN, lesen: lesen, schreiben: schreiben, ergaenzen: ergaenzen, fuerSicherung: fuerSicherung,
+  /** Anzahl der Personen aus dem letzten Lesen (für die Zeile in den Einstellungen); null = noch nicht gelesen. */
+  var zahl = function () { return cache && cacheSchl === schl() ? cache.personen.length : null; };
+  window.WPPAngaben = Object.freeze({ zahl: zahl, ANGABEN: ANGABEN, ROLLEN: ROLLEN, lesen: lesen, schreiben: schreiben, ergaenzen: ergaenzen, fuerSicherung: fuerSicherung,
     personFuer: personFuer, personName: personName, wert: wert, platzhalter: platzhalter, ibanGueltig: ibanGueltig, steuerIdGueltig: steuerIdGueltig });
 
   /* ---------- Kasten in den Einstellungen ---------- */

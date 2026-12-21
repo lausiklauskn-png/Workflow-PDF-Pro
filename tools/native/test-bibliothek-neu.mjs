@@ -10,6 +10,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 import { umgebung, dokumenteEinlesen, NAMEN, WWW } from './bibliothek-umgebung.mjs';
+const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
@@ -89,7 +90,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.click('#wppFeld [data-wpp-k="schrift"]');
     await page.waitForFunction(() => { const f = document.querySelector('#wppFeld .pro-schrift-feld'); return f && !f.hidden; });
     // Einstellungen, Hilfe, Sprache: die Fenster des Kerns
-    await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#stSicherung');
+    await page.click('#wppFeld [data-wpp-k="einst"]'); await page.waitForSelector('#stSicherung', { state: 'attached' });
     assert.equal(await page.evaluate(() => WPPBibliothek.offen()), false, 'das Feld schließt beim Öffnen einer Funktion');
     await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('#modals [data-x], #modals .dlg-grund')?.click()); await page.waitForTimeout(300);
     await page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
@@ -221,10 +222,10 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.waitForFunction(() => /Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent || ''));
     assert.ok(await page.locator('#wppUeberall [data-pro-ue-liste]').isVisible(), 'Treffer aus dem Tresor stehen unter der Suche');
     assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(), false, 'keine Haken-Reihe über den Treffern');
-    await page.evaluate(() => document.getElementById('btnEinst').click()); await page.waitForSelector('#wppSuchQuellen');
+    await page.evaluate(() => document.getElementById('btnEinst').click()); await abschnitt(page, 'quellen');
     const q = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#wppSuchQuellen [data-wpp-quelle]')].map(c => [c.dataset.wppQuelle, c.checked])));
     assert.deepEqual(q, { tresor: true, netz: false }, 'ab Werk Tresor an (verbunden), Netz aus');
-    assert.equal(await page.locator('#wppSuchQuellen .pro-info').count(), 1, 'Erklärung hinter ⓘ');
+    assert.equal(await page.locator('[data-wpp-es="quellen"] .pro-info').count(), 1, 'Erklärung hinter ⓘ (in der Abschnittszeile, Einstellungen neu)');
     await page.click('#wppSuchQuellen [data-wpp-quelle="tresor"]');
     assert.equal(await page.locator('#wppQuellenChip').isVisible(), false, 'nur die eigene Bibliothek: kein Chip');
     await page.click('#wppSuchQuellen [data-wpp-quelle="netz"]');
