@@ -42,6 +42,8 @@
     ja: ['Ja', 'Yes', 'Да', 'نعم'], nein: ['Nein', 'No', 'Нет', 'لا'],
     kein_eu: ['kein EU-Anbieter', 'not an EU provider', 'не из ЕС', 'ليس من الاتحاد الأوروبي'],
     seitenbild: ['+ Seite als Bild', '+ Page as image', '+ Страница как изображение', '+ الصفحة كصورة'],
+    mik_zeile: ['Mikrofon: {0}', 'Microphone: {0}', 'Микрофон: {0}', 'الميكروفون: {0}'], sr_google: ['Google', 'Google', 'Google', 'Google'], sr_android: ['Android', 'Android', 'Android', 'Android'],
+    sr_geraet: ['Auf dem Gerät', 'On the device', 'На устройстве', 'على الجهاز'],
     mik: ['Sprechen', 'Speak', 'Говорить', 'تحدث'], vorlesen: ['Vorlesen', 'Read aloud', 'Прочитать вслух', 'قراءة بصوت عالٍ'], vorlesen_stopp: ['Vorlesen anhalten', 'Stop reading', 'Остановить чтение', 'إيقاف القراءة'],
     laut: ['Lautsprecher · Vorlesen', 'Speaker · read aloud', 'Динамик · чтение вслух', 'السماعة · القراءة'], stimme: ['Stimme', 'Voice', 'Голос', 'الصوت'], stimme_auto: ['passend zur Sprache', 'matching the language', 'по языку', 'حسب اللغة'],
     tempo: ['Tempo', 'Speed', 'Скорость', 'السرعة'], hoehe: ['Tonhöhe', 'Pitch', 'Высота', 'طبقة الصوت'], lautst: ['Lautstärke', 'Volume', 'Громкость', 'مستوى الصوت'],
@@ -225,7 +227,7 @@
       <div class="cp-ez"><label for="cp-rueck">${esc(T('rueckfragen'))}</label><input type="checkbox" id="cp-rueck" data-cwahl="rueckfragen" ${e.rueckfragen ? 'checked' : ''}></div>
       <div class="cp-ez"><label for="cp-knopf-an">${esc(T('knopf_an'))}</label><input type="checkbox" id="cp-knopf-an" data-cwahl="knopf" ${e.knopfAus ? '' : 'checked'}></div>
       <div class="cp-ez"><span>${esc(T('verb'))}<small>${K.verbesserungen.liste().length}</small></span><button class="cp-k hell" data-c="t-verb">${esc(T('ansehen'))}</button></div>
-      <div class="cp-ez"><span>${esc(T('sprache'))}</span><button class="cp-k hell" data-c="sprache">${esc(T('waehlen'))}</button></div>
+      <button class="cp-ez cp-zeile-knopf" data-c="sprache" data-mikro-zeile><span>${esc(T('mik_zeile', mikroName()))}</span><span aria-hidden="true">›</span></button>
       <div class="cp-ez"><span>${esc(T('laut'))}<small>${esc(SP.moeglich() ? SP.beschreibung() : T('keine_stimme'))}</small></span><button class="cp-k hell" data-c="t-laut">${esc(T('ansehen'))}</button></div>
       <div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
@@ -456,6 +458,10 @@
     if (!b.hidden) requestAnimationFrame(knopfEinpassen);
   }
 
+  /* Welche Spracherkennung das Mikrofon nimmt – die Wahl selbst steht NUR in den Einstellungen (Abschnitt „Spracherkennung“,
+     native-sprache.mjs, Klaus über HS-WPP 21.12.2026: nicht doppelt im Copilot). */
+  function mikroName() { let w = 'google'; try { w = (JSON.parse(localStorage.getItem('wpp_spracherkennung_v1') || '{}') || {}).weg || 'google'; } catch { /* ab Werk */ }
+    return T(w === 'geraet' ? 'sr_geraet' : w === 'android' ? 'sr_android' : 'sr_google'); }
   // ── Sprache: Mikrofon (vorhandene Spracheingabe des Kerns mit der Pro-Weiche Google/Android/Whisper davor) und Vorlesen ────────
   const SPRACHCODE = { de: 'de-DE', en: 'en-US', ru: 'ru-RU', ar: 'ar-SA' };
   let mik = null, mikVor = '';
@@ -572,7 +578,8 @@
     if (c === 'kern-nein') { K.schluessel.kernNein(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
     if (c === 'kern-weg') { const r = K.schluessel.kernEntfernen(); Z.schluessel = await K.schluessel.stand(); if (!r.ok) toast(r.grund); return zeichnen(); }
     if (c === 'profil-weg') { K.profil.setzen(b.dataset.wert, false); return zeichnen(); }
-    if (c === 'sprache') { groesse('klein'); try { window.__wfpdf.dlg.einstellungen(); } catch { /* ohne Einstellungen */ } setTimeout(() => { const s = document.querySelector('[data-wpp-sprache], #wppSprache, .wpp-sprache'); if (s) s.scrollIntoView({ block: 'center' }); }, 300); return; }
+    if (c === 'sprache') { groesse('klein'); try { window.__wfpdf.dlg.einstellungen(); } catch { /* ohne Einstellungen */ }
+      setTimeout(() => { const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
     if (c === 'vb-weg') { K.verbesserungen.loeschen(b.dataset.id); Z.vb = null; return zeichnen(); }
     if (c === 'vb-buendeln') { Z.vb = await K.verbesserungen.buendeln(); return zeichnen(); }
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }

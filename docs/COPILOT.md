@@ -96,6 +96,11 @@ Die Karte zeigt die echten Angaben (nur am Gerät); hinaus gingen Platzhalter.
 Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
 Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen.
 
+**Spracherkennung nicht doppelt (Klaus über HS-WPP 21.12.2026):** in den Copilot-Einstellungen steht nur EINE Zeile
+„Mikrofon: Google ›“ (bzw. Android / Auf dem Gerät – die aktuelle Wahl aus `wpp_spracherkennung_v1`); ein Tipp öffnet die Einstellungen
+der App am Abschnitt „Spracherkennung“ (dort Wahl, Modellstufe und „Erkennung testen“). Im Copilot gibt es keine zweite Auswahl und
+keinen eigenen Test-Knopf. Die Lautsprecher-Einstellungen bleiben im Copilot.
+
 **Mikrofon:** derselbe Weg wie Bibliothekssuche und Bildbeschreibung – die Spracheingabe des Kerns (`WFSprechen`, Balken im Feld) mit der
 Pro-Weiche davor (Google, Android, „Auf dem Gerät“/Whisper aus `native-sprache.mjs`). Sprache der Erkennung = Sprache der App.
 

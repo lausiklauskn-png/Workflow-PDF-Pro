@@ -133,3 +133,5 @@
 .cp input[type="range"] { width: 7rem; min-height: var(--cp-min); accent-color: var(--rot, #E0231B); }
 .cp-ez output { min-width: 2rem; font-size: .8125rem; text-align: end; }
 .cp-eing { position: relative; }
+.cp-zeile-knopf { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--linie, #dfe2e8); font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.cp-zeile-knopf > span:last-child { color: var(--ink2, #555b66); font-size: 1.125rem; }

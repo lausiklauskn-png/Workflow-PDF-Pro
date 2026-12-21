@@ -466,6 +466,18 @@ teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erken
   await page.click('#cp-mikro');
   await page.waitForFunction(() => /Fasse diesen Brief zusammen/.test(document.getElementById('cp-feld').value), null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.__erkennungLang), 'de-DE');
+  // Wahl der Erkennung NUR in den Einstellungen: im Copilot eine Zeile „Mikrofon: …  ›“, kein eigener Test-Knopf
+  await page.evaluate(() => localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg: 'android' })));
+  await page.click('[data-c="t-einst"]');
+  assert.equal(await page.textContent('[data-mikro-zeile] span:first-child'), 'Mikrofon: Android');
+  assert.equal(await page.locator('#cp button', { hasText: /testen/i }).count(), 0, 'kein Test-Knopf im Copilot');
+  assert.equal(await page.locator('#cp select, #cp [role=radiogroup]', { hasText: /Google|Whisper|Auf dem Gerät/ }).count(), 0, 'keine zweite Auswahl im Copilot');
+  await page.click('[data-mikro-zeile]');
+  await page.waitForSelector('.dlg-grund #wppSprache', { timeout: 10000 });
+  await page.waitForTimeout(400);
+  const lage = await page.evaluate(() => { const k = document.getElementById('wppSprache').getBoundingClientRect(), d = document.querySelector('.dlg-grund .dlg').getBoundingClientRect(); return { k: Math.round(k.top), d: Math.round(d.top), h: innerHeight }; });
+  assert.ok(lage.k >= lage.d - 2 && lage.k <= lage.d + 160, 'Abschnitt „Spracherkennung“ oben im Bild: ' + JSON.stringify(lage));
+  assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.groesse), 'klein', 'Copilot macht Platz');
   assert.deepEqual(fehler, []);
 });
 
