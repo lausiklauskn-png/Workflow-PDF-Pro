@@ -30,6 +30,41 @@
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
   function setzen(wert) { try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
 
+  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen, ohne dass das Fach „texte“ zwischendurch fehlt.
+     DB.putFile (Kern, auch der Tresor) löscht „texte“ und die Vektoren, damit kein veralteter Text bleibt; wer den neuen Text schon hat,
+     schreibt ihn hier gleich darüber: erst die Datei, dann den Text (überschreiben, nie löschen), dann die Vektoren weg (die Bedeutungssuche
+     ordnet neu ein). Ohne Text (rec = null) bleibt es beim Weg des Kerns. Gegenprobe-Schalter window.__dateiAltLoeschen = alter Weg. */
+  async function dateiMitText(DB, id, bytes, rec) {
+    if (!rec || window.__dateiAltLoeschen) { await DB.putFile(id, bytes); if (rec) await DB.put('texte', rec); return; }
+    await DB.put('files', { id: id, bytes: bytes });
+    await DB.put('texte', rec);
+    if (typeof DB.vektorenWeg === 'function') await DB.vektorenWeg(id);
+  }
+  window.WPPDateiMitText = dateiMitText;
+
+  /* ---------- Fassung vor der Textschicht (HS-WPP für Klaus: „Text durchsuchbar: nein“ beim Weitergeben = Variante A) ----------
+     Vor der ersten Textschicht bleibt die Datei als „‹id›~vorOcr“ liegen; der Vermerk trägt die Prüfsumme danach. Weitergeben ohne
+     Textschicht gibt es nur, solange die Datei seitdem nicht geändert wurde (Markieren, Seiten …) – sonst ehrlich ausgegraut. */
+  var VOR = '~vorOcr';
+  async function sha(bytes) {
+    var h = await crypto.subtle.digest('SHA-256', bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    return Array.from(new Uint8Array(h)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+  }
+  function loeschenMit(DB) {
+    // Wer ein Dokument löscht, löscht auch seine Fassung vor der Textschicht (der Kern kennt sie nicht).
+    if (!DB || !DB.del || DB.del.__wppVorOcr) return;
+    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(function () { return del.call(DB, 'files', id + VOR); }).catch(function () {}); return r; };
+    DB.del.__wppVorOcr = true;
+  }
+  async function ohneTextschicht(doc, bytes) {
+    var DB = window.WFP && window.WFP.DB, v = doc && doc.wppOcr;
+    if (!v || !v.seiten || !v.seiten.length) return { grund: 'keine' };
+    if (!v.vorOcr || !v.nachSha) return { grund: 'alt' };
+    if (window.__vorOcrImmer !== true && await sha(bytes) !== v.nachSha) return { grund: 'geaendert' };
+    var r = DB && await DB.get('files', doc.id + VOR).catch(function () { return null; });
+    return r && r.bytes ? { bytes: r.bytes } : { grund: 'fehlt' };
+  }
+
   /* ---------- Hybrid ---------- */
   function direktGenau(schlechtFolge, seitGenau) {
     if (window.__wppOcrHybridAlt) return false; // nur Gegenprobe: Hybrid ohne Anpassung
@@ -183,10 +218,13 @@
     }
     if (!geschrieben.length) return { seiten: [], woerter: 0 };
     var neu = await dok.save();
-    // DB.putFile wirft den Seitentext (Fach „texte“) und die Vektoren weg – den Seitentext gleich wieder einsetzen.
-    await DB.putFile(id, neu);
-    await DB.put('texte', rec);
-    var vermerk = { seiten: [...schon].concat(geschrieben).sort(function (a, b) { return a - b; }), am: new Date().toISOString(), woerter: woerter };
+    loeschenMit(DB);
+    var vorDa = d.wppOcr ? !!d.wppOcr.vorOcr : true;
+    if (!d.wppOcr && !window.__vorOcrNicht) await DB.put('files', { id: id + VOR, bytes: bytes });
+    // Datei und Seitentext ohne Lücke ersetzen (dateiMitText): DB.putFile löschte das Fach „texte“ erst und es wurde danach neu geschrieben –
+    // wer dazwischen las (Suche, Briefkopf, eine Probe), bekam keinen Seitentext (Befund test-stapel, 21.12.2026).
+    await dateiMitText(DB, id, neu, rec);
+    var vermerk = { seiten: [...schon].concat(geschrieben).sort(function (a, b) { return a - b; }), am: new Date().toISOString(), woerter: woerter, vorOcr: vorDa && !window.__vorOcrNicht, nachSha: await sha(neu) };
     var S = window.__wfpdf && window.__wfpdf.S;
     if (S && S.doc && S.doc.id === id) {
       // Offen: der Kern hält den neuesten Stand (Einträge) im Speicher – ihn mit Vermerk schreiben, nicht einen älteren aus der Datenbank.
@@ -328,5 +366,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
 
   window.WPPOcr = { an: an, setzen: function (w) { setzen(w); beschriften(); }, stand: stand, schlecht: schlecht, tinteAnteil: tinteAnteil, direktGenau: direktGenau, hybridHuelle: hybridHuelle,
-    textschicht: textschicht, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
+    textschicht: textschicht, ohneTextschicht: ohneTextschicht, sha: sha, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
 })();

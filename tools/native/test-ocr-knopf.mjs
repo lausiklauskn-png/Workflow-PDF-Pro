@@ -215,7 +215,8 @@ test('F Lage: als Kachel in der Kopfleiste (neue Bibliothek 21.12.2026), 1280 px
     await page.waitForTimeout(800);
     const lage = () => page.evaluate(() => {
       const k = document.getElementById('wppOcrKnopf').getBoundingClientRect(), kopf = document.querySelector('header.kopf').getBoundingClientRect();
-      const erstes = document.querySelector('#sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on #wppOrdnerZeile');
+      // Seit der neuen Dokumentansicht (1.0.30) ist der Kopf #wppDokKopf die erste Zeile des Editors; die Leiste des Kerns steht hinter „Mehr“.
+      const erstes = document.querySelector('#sc-ed.on #wppDokKopf, #sc-ed.on .ed-leiste, #sc-ed.on > *:not([hidden]), #sc-bib.on #wppOrdnerZeile');
       const e = erstes ? erstes.getBoundingClientRect() : null;
       const sichtbar = [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].filter(x => !x.hidden).map(x => x.dataset.wppK);
       return { k: { l: k.left, r: k.right, t: k.top, b: k.bottom }, kopfOben: kopf.top, kopfUnten: kopf.bottom, erstesOben: e ? e.top : null, breite: innerWidth, quer: document.documentElement.scrollWidth > innerWidth,

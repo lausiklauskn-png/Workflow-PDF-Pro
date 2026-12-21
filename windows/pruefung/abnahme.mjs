@@ -346,7 +346,14 @@ if (phase === 'erst') {
     await sleep(3000);
     await ready();
     await waitDocs(before, 90000);
-    const state = await vaultState();
+    // Die Dokumentzahl ändert sich beim Umzug nicht – waitDocs kehrt sofort zurück. Darum auf das Ende der Übernahme selbst warten
+    // (eingerichtet, offen, Hauptablage), statt den Zustand einmal nach 3 s zu lesen (Befund #117: „configured:false“ = Übernahme lief noch).
+    let state = null; const bis = Date.now() + 90000;
+    while (Date.now() < bis) {
+      state = await vaultState().catch(() => null);
+      if (state && state.unlocked === true && state.primary === true) break;
+      await sleep(1000); await ready().catch(() => {});
+    }
     const root = join(env('WFP_PRUEF_TRESOR'), 'Workflow PDF Pro');
     const names = await readdir(root);
     expect(state.unlocked === true && state.primary === true && names.includes('workflow-pdf-pro.tresor.json') && names.filter(n => n.endsWith('.wpv')).length > 3, 'Tresor nicht angelegt: ' + JSON.stringify(state));
