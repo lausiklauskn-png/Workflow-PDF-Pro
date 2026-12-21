@@ -36,7 +36,8 @@
   window.WFPLesekern = { stand: stand, an: an, wahl: wahl, vorgabe: VORGABE, abschnittHtml: function () { return ''; }, binden: function () {}, waehlen: function (w) { try { localStorage.setItem(LESER, w === 'schnell' ? 'schnell' : 'genau'); } catch (_) {} } };
   Kern.fensterAnbinden(window, {
     an: an,
-    leser: function () { return wahl() === 'genau' ? 'paddle' : 'tesseract'; },
+    // Knopf „OCR“ (native-ocr.js) liest hybrid: er bestimmt den Leser einer Seite selbst (erzwungen), sonst gilt die Wahl.
+    leser: function () { var e = window.WFPLesekern && window.WFPLesekern.erzwungen; if (e === 'paddle' || e === 'tesseract') return e; return wahl() === 'genau' ? 'paddle' : 'tesseract'; },
     paddle: function () { return window.WFPPaddleLeser || null; },
     auslassen: function () { var j = vomPruefkern(); if (j) stand.ausgelassen++; return j; },
     melde: function (m) { stand.geputzt++; stand.letzte = m; if (m.leser === 'paddle') stand.paddle = (stand.paddle || 0) + 1; if (m.ersatz) { stand.ersatz = (stand.ersatz || 0) + 1; stand.ersatzGrund = m.ersatz; } }
