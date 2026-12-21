@@ -145,6 +145,7 @@ async function bedienen(page, u, k) {
   } else if (k === 'netz') {
     await page.waitForSelector('#wppChefcode [data-pro-knopf="chefcode-chef"]', { timeout: 5000 }).catch(() => {});   // Modul 23 lädt nach dem Start
     assert.ok(await sichtbar(page, '#wppChefcode [data-pro-knopf="chefcode-chef"]'), 'Chefcode: „Ich bin der Chef“');
+    await page.waitForSelector('#wppNetz [data-netz-an]', { state: 'visible', timeout: 5000 }).catch(() => {});
     assert.ok(await sichtbar(page, '#wppNetz [data-netz-an]'), 'Im Netz antworten: Schalter');
   } else if (k === 'ki') {
     await page.fill('#stKey', 'erfundener-probe-schluessel');
