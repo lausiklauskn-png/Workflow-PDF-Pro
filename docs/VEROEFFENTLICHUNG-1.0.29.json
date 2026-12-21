@@ -1,0 +1,20 @@
+{
+ "version": "1.0.29",
+ "build": 30,
+ "source": {"android": "cc9618524efc8682bb88658418e1684344e4e2fb", "windows": "cc9618524efc8682bb88658418e1684344e4e2fb", "pwa": "cc9618524efc8682bb88658418e1684344e4e2fb"},
+ "pullRequest": [112, 113, 114, 115],
+ "recordedUtc": "2026-12-21T14:35:00Z",
+ "freigabe": "Veröffentlicht am 21.12.2026 durch die Hauptsitzung HS5 (Auftrag an die Bausitzung: „Veröffentlichen macht HS5“). Nicht erneut auslösen.",
+ "inhalt": "Knopf „OCR“ in der Kopfleiste (Textschicht beim Öffnen, Aus = nichts gelesen, nachträglich per Tipp) und Hybrid „Schnell → Genau“ (#112); CI: Maven-Spiegel auch für Untermodule (#113), Absturzspuren und -no-snapshot (#114), Emulator 6 GB nach belegtem Speicherdruck auf API 31 (#115).",
+ "releases": [
+  {"tag": "v1.0.29", "run": 50815494813, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-1.0.29.apk", "bytes": 114590195, "sha256": "e2d4459e472f04f6ccb2c16cc86cdcb2c4bbe6c385009f8967e38648badeeadc", "versionCode": 30, "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "windows-v1.0.29", "run": 50815499786, "attempt": 1, "conclusion": "success",
+   "downloadProof": [{"name": "Workflow-PDF-Pro-Windows-1.0.29-Setup.exe", "bytes": 41295426, "sha256": "fe1321eaaba4e48b36fa206c1a6aeb880e850f031c03e145bcb74adca19ad082", "anonymousDownload": true, "matchesSha256File": true}]},
+  {"tag": "pwa (GitHub Pages)", "run": 50810861517, "attempt": 1, "conclusion": "success", "note": "pages build and deployment aus cc96185; die Seite selbst ist aus dieser Sitzung nicht abrufbar (Netzregel), nur der Lauf geprüft."}
+ ],
+ "vorbedingungen": {"freigabepruefung": 50810864552, "windowsAbnahme": 50810948767},
+ "gegengeprueft": "Bausitzung WPP-126 am 21.12.2026: beide Tags zeigen auf cc96185 (= main), Dateien ohne Anmeldung geladen, SHA-256 gleich den .sha256-Dateien, versionCode 30 und Zertifikat aus Workflow-PDF-Pro-1.0.29.apk.json; HS5 hat die SHA-256 unabhängig ebenfalls geprüft.",
+ "notChecked": ["Tablet, DeX und Windows-PC", "PWA-Seite im Browser", "OCR-Knopf an echten Scans"],
+ "naechsteFreieFassung": "1.0.30"
+}
