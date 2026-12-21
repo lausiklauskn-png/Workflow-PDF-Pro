@@ -8,14 +8,14 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const J = 'native/native-ueberall.js', C = 'native/native.css';
+const J = 'native/native-ueberall.js', C = 'native/native.css', B = 'native/native-bibliothek.js';
 const faelle = [
   ['Kontrolle (ohne Fehler)', J, "'use strict';", "'use strict';"],
   ['Kasten wieder groß', J, "    k.element.classList.add('wpp-ue-schlank');\n", ''],
-  ['Zeile nicht direkt unter dem Suchfeld', J, '    form.after(k.element);', "    (document.getElementById('bildZeilen') || form).after(k.element);"],
-  ['ⓘ nicht in der Zeile', J, '    if (ihaken && ikopf) ihaken.append(ikopf);', ''],
+  ['Tresor-Treffer nicht unter den Karten', B, "if (ue && g && g.nextElementSibling !== ue) g.after(ue);", ''],
+  ['eigene Bibliothek doppelt (Liste + Karten)', B, "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", ''],
   ['Enter sucht nicht über die Haken', J, '      if (weitere && (document.getElementById(\'bibSuche\')?.value || \'\').trim()) void k.suchen();', '      if (false) void k.suchen();'],
-  ['Bedeutung bleibt eigene Zeile', J, '    if (bed && bild && bed.parentElement !== bild) bild.append(bed);', ''],
+  ['Bedeutung bleibt in der Bildzeile', B, "if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);", ''],
   ['Pillen wieder dick', C, 'padding:2px 14px;line-height:1.4;min-height:44px', 'padding:7px 14px;line-height:1.4;min-height:44px'],
   ['Tippfläche unter 44 px', C, 'border:7px solid transparent;border-left-width:0;border-right-width:0;background-clip:padding-box;box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4;min-height:44px', 'box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4'],
   ['gewählte Pille mit Farbrand', C, 'body .ordner-chip.on{border-color:transparent;', 'body .ordner-chip.on{'],

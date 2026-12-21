@@ -39,6 +39,10 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
     const id=await page.evaluate(async b64=>{const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const [d]=await __wfpdf.importDateien([new File([b],'Brief.pdf',{type:'application/pdf'})],null,{still:true});return d.id;},bytes);
     return {page,errors,id};
   }
+  // Neue Bibliothek (Klaus' Entwurf 21.12.2026): Prüfen-Leiste und Bildbeschreibung stehen nicht mehr in der Daueransicht –
+  // die Kachel im Feld „Lange drücken und nach oben ziehen“ zeigt sie (so wie Klaus sie erreicht).
+  const zeigen=async(page,k)=>{if(await page.evaluate(k=>document.documentElement.classList.contains('wpp-zeig-'+k),k))return;
+    await page.tap('#wppMehr');await page.tap('#wppFeld [data-wpp-k="'+k+'"]');await page.waitForFunction(k=>document.documentElement.classList.contains('wpp-zeig-'+k),k);};
   const warte=ms=>new Promise(r=>setTimeout(r,ms));
   const neu=(page,name)=>page.evaluate(async([b64,n])=>{const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const [d]=await __wfpdf.importDateien([new File([b],n+'.pdf',{type:'application/pdf'})],null,{still:true});return d.id;},[bytes,name]);
 
@@ -47,7 +51,7 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
   assert.deepEqual(Object.keys(await page.evaluate(()=>window.WFPNativeHintergrund)),['START']);
   assert.equal(await page.evaluate(()=>!!window.SbkimEmbedding?.__wppGebunden),false,'das Modell wird nicht mehr von außen angehalten');
   // 1 · Einordnen: beim Öffnen nichts (der Kern), Knopf „Einordnen“ über den Karten, Frage „Alle 1 …?“
-  await page.waitForSelector('#pruefAlle [data-einordnen]',{timeout:20000});
+  await zeigen(page,'pruefen');await page.waitForSelector('#pruefAlle [data-einordnen]',{timeout:20000});
   await warte(1500);
   assert.equal(await page.evaluate(()=>__emb.batches),0,'beim Öffnen wird nichts eingeordnet');
   assert.equal(await page.locator('[data-wpp-einordnen],[data-wpp-pruefen-wahl],dialog[data-wpp-frage]').count(),0,'keine Knöpfe/Fenster der alten Pro-Schicht');
@@ -78,7 +82,7 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
    assert.equal(await page.locator('.dlg').count(),0,'kein Start, keine Frage: der Tipp begann nicht auf dem Knopf');
    assert.equal(await page.getAttribute('[data-pruef-alle-los]','data-wpp-tipp-verworfen'),'1');}
   // Gegenprobe PWA: derselbe Tipp öffnet dort die Frage (der Kern hat keinen Tipp-Schutz)
-  {const {page:pw}=await seite(false);await pw.waitForSelector('[data-pruef-alle-los]');
+  {const {page:pw}=await seite(false);await zeigen(pw,'pruefen');await pw.waitForSelector('[data-pruef-alle-los]');
    const pos=await nachstellen(pw);await pw.touchscreen.tap(pos.x,pos.y);
    await pw.waitForSelector('.dlg',{timeout:5000}).catch(()=>{});
    assert.equal(await pw.locator('.dlg').count(),1,'Gegenprobe: ohne Schutz startet der durchgereichte Tipp');

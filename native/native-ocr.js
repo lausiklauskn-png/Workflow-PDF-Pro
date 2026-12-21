@@ -252,7 +252,10 @@
     if (!slot) return;
     var schmal = window.matchMedia && window.matchMedia(SCHMAL).matches;
     var netz = document.getElementById('netzleiste'), rechts = document.querySelector('header.kopf .kopf-rechts');
-    var ziel = schmal && netz ? netz : rechts;
+    // Neue Bibliothek (native-bibliothek.js, Klaus' Entwurf 21.12.2026): der Knopf steht als Kachel in der Leiste (#wppOcrPlatz);
+    // ist er dort gerade nicht, wartet er im verborgenen Kopf – die Kachel im Feld tippt ihn an.
+    var platz = document.getElementById('wppOcrPlatz'), neu = !!document.getElementById('wppLeiste');
+    var ziel = platz || (neu ? rechts : (schmal && netz ? netz : rechts));
     if (!ziel) return;
     slot.classList.toggle('wpp-ocr-zeile2', ziel === netz);
     document.body.classList.toggle('wpp-ocr-z2', ziel === netz);
