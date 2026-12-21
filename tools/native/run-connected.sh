@@ -7,8 +7,16 @@ cd "$(dirname "$0")/../.." || exit 1
 # must be installed here too, not only in the production-acceptance wrapper.
 bash tools/native/install-family-share-probe.sh || exit 1
 cd android || exit 1
+# Laufendes Mitschreiben (21.12.2026): stürzt der Emulator ab, ist danach kein „adb logcat -d“ mehr möglich
+# (API 31, „device emulator-5554 not found“). Darum während der Tests nur Fehler, Abstürze und Speicherdruck
+# in eine Datei schreiben und bei rotem Lauf die letzten Zeilen ins Job-Log geben.
+native_crash_log="${RUNNER_TEMP:-/tmp}/workflow-native-crash.txt"
+timeout 10 adb shell logcat -c >/dev/null 2>&1 || true
+adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W > "$native_crash_log" 2>&1 &
+native_logcat_pid=$!
 ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest
 native_test_status=$?
+kill "$native_logcat_pid" 2>/dev/null || true
 mkdir -p ../work/acceptance/appwechsel
 for file in chooser.xml chooser.png; do
   timeout 10 adb exec-out run-as de.familyprojekt.workflowpdf.pro.debug cat "files/$file" > "../work/acceptance/appwechsel/$file" || rm -f "../work/acceptance/appwechsel/$file"
@@ -18,6 +26,18 @@ if (( native_test_status != 0 )); then
   # Begrenzt: Ist der Emulator abgestürzt, wartet „adb logcat“ sonst unbegrenzt
   # auf das Gerät, und der Job hängt bis zur Zeitgrenze (API 31, 01.12. und 09.12.2026).
   timeout 20 adb logcat -d -s AndroidRuntime:E Capacitor/Console:E > "$native_runtime_log" 2>&1 || true
+  python3 - "$native_crash_log" <<'PY'
+import re, sys
+from pathlib import Path
+lines = Path(sys.argv[1]).read_text(errors='replace').splitlines()
+wichtig = re.compile(r'FATAL|Fatal signal|has died|Process .* died|lowmemorykiller|Kill .*reason|ANR in|crash|Crash|SIGSEGV|SIGABRT|Out of memory|OutOfMemory|renderer|Renderer|tombstone|backtrace', re.I)
+treffer = [l for l in lines if wichtig.search(l)][-80:]
+text = '\n'.join(treffer)[-12000:] or '(keine Absturzzeilen im laufenden Mitschnitt; Zeilen gesamt: %d)' % len(lines)
+for offset in range(0, len(text), 3000):
+    piece = text[offset:offset + 3000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+    print('::notice title=Native Absturzspuren::' + piece)
+PY
+  mkdir -p ../work/acceptance && cp "$native_crash_log" ../work/acceptance/logcat-fehler.txt 2>/dev/null || true
   python3 - "$native_runtime_log" <<'PY'
 import sys
 from pathlib import Path
