@@ -261,3 +261,33 @@ test('C Lage 360×740 und 1280×800: DEMO im Kopf, Kasten in den Einstellungen, 
     await context.close();
   }
 });
+
+test('D Ruhig befüllen: beim ersten Öffnen genau EIN Hinweis „Demo bereit“, keine „eingelesen“-Meldungen; danach keiner', async (t) => {
+  const url = await server(t), b = await browser(t);
+  const context = await b.newContext({ viewport: { width: 1280, height: 800 } }); await hülle(context, btoa('x'));
+  await context.addInitScript(() => {
+    try { localStorage.setItem('probe_ack', '1'); } catch (_) {}
+    // Jede SICHTBARE Meldung des Kerns (#toast mit Klasse „an“, nicht während des Befüllens versteckt) wird mitgeschrieben.
+    window.__toasts = [];
+    const schreiben = el => { if (!el.classList.contains('an') || document.documentElement.classList.contains('wpp-demo-fuellt')) return; /* .an = sichtbar; der Kern blendet mit Übergang ein */ const x = el.textContent.trim(); if (x && window.__toasts[window.__toasts.length - 1] !== x) window.__toasts.push(x); };
+    document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('toast'); if (!el) return;
+      new MutationObserver(() => schreiben(el)).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); });
+  });
+  const page = await context.newPage(); await page.goto(url); await bereit(page);
+  await page.evaluate(() => window.WFPDemo.oeffnen()).catch(() => {});
+  await page.waitForFunction(() => window.WFPDemo?.aktiv && document.readyState === 'complete', null, { timeout: 30000 }); await bereit(page); await demoFertig(page);
+  await page.waitForTimeout(800);
+  let toasts = await page.evaluate(() => window.__toasts);
+  assert.equal(toasts.filter(x => /eingelesen/.test(x)).length, 0, 'keine Meldung „… eingelesen“ beim Befüllen: ' + JSON.stringify(toasts));
+  assert.equal(toasts.filter(x => /Demo bereit/.test(x)).length, 1, 'genau ein Hinweis „Demo bereit“: ' + JSON.stringify(toasts));
+  assert.match(toasts.find(x => /Demo bereit/.test(x)), /10 erfundene Dokumente in 4 Ordnern/);
+  assert.equal(toasts.length, 1, 'sonst keine Meldung: ' + JSON.stringify(toasts));
+  assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains('wpp-demo-fuellt'))), 'Meldungen danach wieder sichtbar');
+  // Neuladen: schon befüllt – kein Hinweis mehr
+  await page.reload(); await bereit(page); await demoFertig(page); await page.waitForTimeout(1500);
+  toasts = await page.evaluate(() => window.__toasts);
+  assert.deepEqual(toasts.filter(x => /Demo bereit|eingelesen/.test(x)), [], 'nach dem Neuladen kein Hinweis: ' + JSON.stringify(toasts));
+  // Eine gewöhnliche Meldung des Kerns ist in der Demo weiter sichtbar
+  await page.evaluate(() => window.__wfpdf.dlg.toast('Probe-Meldung'));
+  assert.ok((await page.evaluate(() => window.__toasts)).includes('Probe-Meldung'), 'Meldungen nicht dauerhaft unterdrückt');
+});
