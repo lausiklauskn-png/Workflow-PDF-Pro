@@ -41,7 +41,9 @@ public final class NativeVaultProductTest {
                 JSONObject seed=new JSONObject((String)new JSONTokener(eval(scenario,"JSON.stringify(__vaultSeed)")).nextValue());
                 eval(scenario,"window.__vaultOldPage=true;Capacitor.Plugins.WorkflowVault.state({location:"+JSONObject.quote(location)+"}).then(state=>WFPNativeVault.selectLocation(state));true");
                 until(scenario,"Boolean(document.querySelector('.native-vault-dialog button'))");
-                eval(scenario,"document.querySelector('.native-vault-dialog button:last-child').click();true");
+                // „Übernahme starten“ über seine Kennung: seit dem Unterblatt (Einstellungen neu) ist das letzte Kind einer Knopfgruppe auch das × der Kopfzeile
+                until(scenario,"Boolean(document.querySelector('.native-vault-dialog [data-vault=confirm]'))");
+                eval(scenario,"document.querySelector('.native-vault-dialog [data-vault=confirm]').click();true");
                 until(scenario,"Boolean(window.WFPNativeVault && !WFPNativeVault.gate.blocked && window.__wfpdf && !window.__vaultOldPage)");
                 String id=JSONObject.quote(seed.getString("id")),expected=JSONObject.quote(seed.getString("expected"));
                 eval(scenario,"window.__vaultProof=null;(async()=>{const id="+id+",doc=await WFP.DB.get('docs',id),original=await WFP.DB.get('files',id+'~original'),job=await WFP.DB.get('files','ue:'+id+':de-ru');let b='';for(const byte of await WFP.DB.getFile(id))b+=String.fromCharCode(byte);const q=indexedDB.open('WorkflohPDF1',3);const db=await new Promise(r=>q.onsuccess=()=>r(q.result));const raw=await new Promise(r=>{const request=db.transaction('files').objectStore('files').get(id);request.onsuccess=()=>r(request.result);});db.close();window.__vaultProof={bytes:btoa(b)==="+expected+",value:doc.fields[0].value,photo:Array.from(original.bytes).join(','),page:job.job.page,reference:!!raw.__wfpVault&&!raw.bytes};})().catch(error=>window.__vaultProof={error:String(error),blocked:WFPNativeVault.gate.blocked,fault:WFPNativeVault.gate.fault});true");

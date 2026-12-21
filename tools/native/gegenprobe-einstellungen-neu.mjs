@@ -41,7 +41,7 @@ const FAELLE = [
   { name: 'Unterblatt: Sprachen nicht als Chips', teil: 'G', datei: CSS, alt: '.wpp-ub .sprach-liste .wahl { width: auto;', neu: '.wpp-ub .sprach-liste .wahl { width: auto; min-height: 2.5rem !important;' },
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
   { name: 'Unterblatt: „Schließen“ in Tresor & Ablage sichtbar', teil: 'G', datei: CSS, alt: 'dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }', neu: '' },
-  { name: 'Unterblatt: × schließt Tresor & Ablage nur halb (bleibt im DOM)', teil: 'G', datei: JS, alt: "const eigen = d.querySelector('[data-vault=\"close\"]'); if (eigen) { eigen.click(); return; }", neu: '' },
+  { name: 'Unterblatt: × schließt Tresor & Ablage nur halb (bleibt im DOM)', teil: 'G', datei: JS, alt: "const eigen = d.querySelector('[data-vault=\"close\"], [data-vault=\"cancel\"], [data-pro-action=\"close\"], [data-pro-action=\"cancel\"]'); if (eigen) { eigen.click(); return; }", neu: '' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 

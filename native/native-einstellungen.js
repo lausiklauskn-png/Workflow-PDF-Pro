@@ -373,8 +373,9 @@
     zurueck.type = zu.type = 'button'; zurueck.append(strich('M15 6l-6 6 6 6')); zu.append(strich('M6 6l12 12M18 6L6 18'));
     zurueck.title = t('zurueck'); zurueck.setAttribute('aria-label', t('zurueck')); zu.title = t('zu'); zu.setAttribute('aria-label', t('zu'));
     const schliessen = () => {
-      // Hat das Fenster einen eigenen Schließen-Knopf (Tresor & Ablage: data-vault="close"), tut × genau dasselbe; der Knopf selbst ist verborgen
-      const eigen = d.querySelector('[data-vault="close"]'); if (eigen) { eigen.click(); return; }
+      // Hat das Fenster einen eigenen Schließen-/Abbrechen-Knopf, tut × genau dasselbe (Tresor & Ablage: data-vault="close" ist verborgen;
+      // Übernahme bestätigen: data-vault="cancel" – während der Übernahme bricht er ab, ist er gesperrt, tut auch × nichts; Pro-Apps: data-pro-action)
+      const eigen = d.querySelector('[data-vault="close"], [data-vault="cancel"], [data-pro-action="close"], [data-pro-action="cancel"]'); if (eigen) { eigen.click(); return; }
       if (kern) { grund?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   // wie ein Tipp neben den Dialog (zu() des Kerns)
       const ev = new Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if (!ev.defaultPrevented && d.open) d.close();   // wie Esc
     };

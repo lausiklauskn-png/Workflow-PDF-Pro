@@ -74,7 +74,14 @@ test('product vault: real core and IndexedDB, native transport protocol fixture'
     });
     await t.test('explicit transfer switches only after encrypted destination and real index transaction; survives reload',async()=>{
       await page.click('#stNativeVault');await page.locator('.native-vault-dialog button').filter({hasText:'Ordner wählen'}).click();
-      await page.locator('.native-vault-dialog button').filter({hasText:'Übernahme starten'}).click();
+      // Unterblatt (Einstellungen neu): das × der Kopfzeile bricht die Übernahme ab wie „Abbrechen“ – nichts übernommen, Fenster weg
+      await page.waitForSelector('dialog.native-vault-dialog[open] [data-vault="confirm"]');
+      await page.click('dialog.native-vault-dialog[open] .wpp-ub-zu');
+      await page.waitForFunction(()=>!document.querySelector('.native-vault-dialog'));assert.equal(fixture.primary,null,'× übernimmt nichts');
+      await page.click('#stNativeVault');await page.locator('dialog.native-vault-dialog[open] button').filter({hasText:'Ordner wählen'}).click();
+      // wie die Android-Probe (NativeVaultProductTest): „Übernahme starten“ über seine Kennung
+      assert.match(await page.textContent('dialog.native-vault-dialog[open] [data-vault="confirm"]'),/Übernahme starten/);
+      await page.click('dialog.native-vault-dialog[open] [data-vault="confirm"]');
       await page.waitForFunction(()=>window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.__wfpdf?.S.docs.some(d=>d.name==='Portable'));
       await page.waitForFunction(()=>!document.querySelector('.native-vault-dialog'));
       assert.equal(fixture.primary,'target');assert.equal(fixture.migration,null);
