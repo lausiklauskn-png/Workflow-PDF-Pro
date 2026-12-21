@@ -802,6 +802,15 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
   assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Felder: Rückgängig auf geändertem Stand abgelehnt');
   assert.equal(await page.evaluate(async () => (await window.WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value), 'Von Hand', 'die Hand-Änderung bleibt');
+  // 3d) Seiten ordnen → Feld von Hand ausfüllen → Rückgängig: der Wert bleibt (Feldwerte stehen nicht in der Datei)
+  await page.click('[data-c="neu"]');
+  plan = [['seiten_ordnen_vorschlagen', { reihenfolge: [2, 1] }]];
+  await fragen(page, 'Tausche die Seiten'); await page.waitForSelector('[data-vleiste] [data-c="alle"]');
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 });
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields[0].value = 'Nach dem Ordnen von Hand'; await window.WFP.DB.put('docs', JSON.parse(JSON.stringify(S.doc))); });
+  await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(600);
+  assert.match(await page.textContent('#cp'), /inzwischen geändert\. Es wurde nichts zurückgenommen/, 'Seiten: Rückgängig nach Feldeintrag abgelehnt');
+  assert.equal(await page.evaluate(async () => (await window.WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value), 'Nach dem Ordnen von Hand', 'der Eintrag bleibt (Datenbank, frisch gelesen)');
   const vorZusammen = await datei();
   // 4) Zusammenführen: in den Container der Dokumentansicht, die Originale bleiben
   await page.click('[data-c="neu"]');
