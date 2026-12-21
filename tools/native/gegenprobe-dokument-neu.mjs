@@ -79,6 +79,7 @@ const FAELLE = [
   ['Abnahme: Vermerk der Textschicht bleibt auf alten Seitennummern', 'ZA', { ocrVermerkBleibt: true }],
   ['Abnahme: beim Ziehen rollt am Rand nichts', 'ZB', { __ziehenOhneRollen: true }],
   ['Abnahme: Unterleiste „Markieren“ auf den ersten Zeilen', 'X', { unterVerdeckt: true }],
+  ['Abnahme 2: Unterleiste überlebt den Dokumentwechsel', 'ZG', { unterleisteBleibt: true }],
   ['Abnahme: Hinweis liegt auf der Unterleiste', 'X', { hinweisAufLeiste: true }],
   ['Abnahme: „Markieren“ dauernd gelb unterlegt', 'Z', { immerGelb: true }],
   ['Abnahme: unten ohne breite Stufe', 'Z', { untenOhneBreit: true }]
@@ -126,6 +127,10 @@ for (const [name, teil, datei, von, nach] of [
   ['Abnahme: Zusammenführen-Liste rollt nicht (touch-action none)', 'T', 'pro-zusammen.css', /(\.zf-liste li \{[^}]*)touch-action: pan-y/, '$1touch-action: none'],
   ['Abnahme: schmaler Kopf erst ab 600 px (Stil)', 'U', 'native-dokument.css', /@media \(max-width: 900px\)/g, '@media (max-width: 600px)'],
   ['Abnahme: langer Name schiebt „＋ ganz“ hinaus', 'V', 'pro-zusammen.css', 'grid-template-columns: minmax(0, 1fr); ', ''],
+  ['Abnahme 2: Marken im Modus „Ausfüllen“ nicht antippbar', 'ZE', 'pro-markieren.css', '.seite.platzieren .pm-marke { pointer-events: none !important; }', '.seite.platzieren .pm-marke, #seiten.ausfuellen .pm-marke { pointer-events: none !important; }'],
+  ['Abnahme 2: Marke nimmt dem Feld den Tipp weg', 'ZE', 'pro-markieren.css', '#seiten.ausfuellen .feld { z-index: 8; }', '#seiten.ausfuellen .feld { z-index: 1; }'],
+  ['Abnahme 2: Hinweis hinter der Druckvorschau', 'ZF', 'native.css', 'body:has(.native-pdf-view) .toast { z-index: 10001; }', ''],
+  ['Abnahme 2: Name im Kopf nur eine Schriftzeile hoch', 'ZG', 'native-dokument.css', 'box-sizing: border-box; height: 1.5rem; margin: -.1875rem 0;', ''],
   ['Abnahme: Dokument endet nicht über der Unterleiste', 'X', 'native-dokument.css', ' + var(--wpp-unter-u, 0px)', ''],
   ['Abnahme: × des Containers abgeschnitten', 'X', 'pro-zusammen.css', /#wppZusammen \.zf-kopf b \{[^}]*\}/, ''],
   ['Abnahme: Werkzeugleiste auf dem Seitenraster', 'Y', 'native-dokument.css', 'padding: 0 var(--wpp-pl-r, 0px) var(--wpp-pl-u, 0px) var(--wpp-raster-l, 0px);', ''],

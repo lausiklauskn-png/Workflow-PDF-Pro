@@ -18,6 +18,8 @@
 .wpp-pille32:disabled { opacity: .5; cursor: default; }
 .wpp-dok-titel { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; flex: 0 1 18rem !important; }
 .wpp-dok-name .ed-name { border: 0; background: none; padding: 0; margin: 0; font: 600 .9375rem/1.2 Inter, system-ui, sans-serif; color: #16181d; width: 100%; min-width: 0; text-overflow: ellipsis; }
+/* Tippfläche 24 px, ohne den Kopf höher zu machen: der Rand gleicht aus, was über die Schriftzeile hinausgeht */
+.wpp-dok-name .ed-name { position: relative; z-index: 1; box-sizing: border-box; height: 1.5rem; margin: -.1875rem 0; }
 .wpp-dok-name .ed-name:focus { outline: 2px solid #1d4ed8; outline-offset: 2px; border-radius: 4px; }
 .wpp-dok-unter { font-size: .6875rem; color: #555b66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: .25rem; }
 .wpp-dok-chips { display: flex; gap: .375rem; align-items: center; min-width: 0; }
