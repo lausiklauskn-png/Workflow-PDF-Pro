@@ -2,6 +2,7 @@
    bytes across restart; only the receiving app's durable mark means receipt. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if(!window.Capacitor?.isNativePlatform?.())return;
   const api=Capacitor.Plugins.WorkflowVault,C=window.WFPProContract,store=window.WFPProTransferStore;
   if(typeof api?.tresorVerbinden!=='function'||typeof api.tresorUebergabe!=='function')return;

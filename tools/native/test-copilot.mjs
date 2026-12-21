@@ -530,3 +530,23 @@ teil('P', 'Einstieg aus der Bibliothek: Kachel „Mit KI ✦“ öffnet den Copi
   assert.deepEqual(await page.evaluate(() => window.WPPCopilot.zustand.mehr), [id], 'gewähltes Dokument ist der Umfang');
   assert.deepEqual(fehler, []);
 });
+
+teil('Q', 'Demo-Modus: Copilot läuft, Schlüssel gemeinsam (Gerät), Masken-Profil und Freigaben getrennt, Kopfzeile nennt „Demo“', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await oeffnen(page); await schluesselEintragen(page);
+  await page.evaluate(() => { const K = window.WPPCopilot.ki; K.profil.setzen('Echter Name Probe', true); K.frei.setzen('Freigabe Echt', true); });
+  await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '1')); await page.reload();
+  await page.waitForFunction(() => window.WFPDemo && window.WFPDemo.aktiv && window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
+  await oeffnen(page);
+  assert.equal(await page.$('[data-tafel="schluessel"]'), null, 'Schlüssel gilt auch in der Demo (Gerät)');
+  assert.match(await page.textContent('#cp-ort'), /^Demo · /, 'Kopfzeile nennt die Demo');
+  assert.deepEqual(await page.evaluate(() => [window.WPPCopilot.ki.profil.lesen(), window.WPPCopilot.ki.frei.lesen()]), [[], []], 'Demo sieht das eigene Profil nicht');
+  await page.evaluate(() => window.WPPCopilot.ki.profil.setzen('Demo Name Probe', true));
+  await page.evaluate(() => localStorage.removeItem('wpp_demo_v1')); await page.reload();
+  await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern') && !(window.WFPDemo && window.WFPDemo.aktiv), null, { timeout: 60000 });
+  await oeffnen(page);
+  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.profil.lesen()), ['Echter Name Probe'], 'eigenes Profil unberührt, Demo-Name nicht darin');
+  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.frei.lesen()), ['Freigabe Echt']);
+  assert.ok(!/Demo · /.test(await page.textContent('#cp-ort')));
+  assert.deepEqual(fehler, []);
+});

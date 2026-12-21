@@ -2,6 +2,7 @@
    imports or sends a file. All actions below use the durable transfer adapter. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   const T=window.WFPProTransfers,C=window.WFPProContract;
   if(!T)return;
   const api=Capacitor.Plugins.WorkflowVault,names={familienakte:'Familienakte Pro','private-brain':'Private Brain Pro',bookledgerpro:'BookLedgerPro','workflow-pdf-pro':'Workflow PDF Pro'};

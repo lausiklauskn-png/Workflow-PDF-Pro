@@ -10,6 +10,7 @@
    Vorbild: BookLedgerPro src/sbkim/netz.js + src/domain/ueberall.js (antwortFilter, abschnitteWaehlen). */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (window.WPPNetz) return;
   const DB_NAME = 'WorkflohPDF1';
   const JE_DOK = 60, GESAMT = 4000, ENDE = 3, DOKS_MAX = 300, LABEL_MAX = 200;

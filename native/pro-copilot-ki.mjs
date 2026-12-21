@@ -24,7 +24,13 @@ const W = () => window.__wfpdf;
 const DB = () => window.WFP && window.WFP.DB;
 const lesen = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const schreiben = (k, w) => { try { localStorage.setItem(k, JSON.stringify(w)); return true; } catch { return false; } };
-const EINST = 'wpp_ki_einst_v1', MODUS = 'wpp_ki_modus_v1', TAG = 'wpp_ki_tag_v1', FREI = 'wpp_ki_frei_v1', PROFIL = 'wpp_ki_profil_v1', GERAET = 'wpp_ki_geraet_v1', SCHLUESSEL = 'wpp_ki_schluessel_v1', VERB = 'wpp_ki_verbesserungen_v1', KERN_GEFRAGT = 'wpp_ki_kern_gefragt_v1';
+// Demo-Modus (native-demo.js, HS-WPP 21.12.2026): Schlüssel, Einstellungen und Tageskosten gelten für das Gerät (gemeinsam);
+// das Masken-Profil und die Freigaben gehören zum Bestand und liegen in der Demo im Demo-Namensraum. Das Gespräch liegt ohnehin
+// nur im Speicher (Umschalten der Demo lädt die Seite neu).
+const demo = () => Boolean(window.WFPDemo && window.WFPDemo.aktiv);
+const imBestand = (k) => (demo() ? `${window.WFPDemo.PREFIX || 'WPP-Demo-v1:'}${k}` : k);
+const EINST = 'wpp_ki_einst_v1', MODUS = 'wpp_ki_modus_v1', TAG = 'wpp_ki_tag_v1', FREI_ROH = 'wpp_ki_frei_v1', PROFIL_ROH = 'wpp_ki_profil_v1',
+  FREI = () => imBestand(FREI_ROH), PROFIL = () => imBestand(PROFIL_ROH), GERAET = 'wpp_ki_geraet_v1', SCHLUESSEL = 'wpp_ki_schluessel_v1', VERB = 'wpp_ki_verbesserungen_v1', KERN_GEFRAGT = 'wpp_ki_kern_gefragt_v1';
 const KERN_EINST = 'wfpdf_einst_v1';
 export const API_URL = 'https://api.anthropic.com/v1/messages';
 const PRO = () => Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -130,13 +136,13 @@ const ohneMarke = (t) => String(t).replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, '
 /** Was die Maske kennt: Namen aus dem Profil und die Empfänger aus den Briefköpfen (immer verdeckt); Absender, Ordner und Freigaben lesbar. */
 function profilBauen(mitFrei = true) {
   const w = W(), docs = (w && w.S && w.S.docs) || [], ordner = (w && w.S && w.S.ordner) || [];
-  const frei = mitFrei ? listeLesen(FREI) : [];
+  const frei = mitFrei ? listeLesen(FREI()) : [];
   // Empfänger aus dem Briefkopf: erste Zeile ohne „An“, „z. Hd.“, „Herrn/Frau“ (der Kern liest die Zeile, wie sie im Brief steht).
   const empf = docs.map((d) => d.briefkopf && d.briefkopf.empfaenger && d.briefkopf.empfaenger.wert).filter(Boolean)
     .map((x) => String(x).split(/\n|,/)[0].replace(/^\s*(?:an|z\.\s?hd\.?|zu händen|empfänger:?)\s+/i, '').replace(/^\s*(?:herrn?|frau)\s+/i, '').trim()).filter((n) => !FIRMA_WORT.test(n));
   const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => String(x).split(/\n|,/)[0].trim()))].filter((s) => s.length >= 3);
   return {
-    personen: [...new Set([...listeLesen(PROFIL), ...empf])].filter((n) => n.length >= 3 && !frei.some((f) => gleich(f, n))),
+    personen: [...new Set([...listeLesen(PROFIL()), ...empf])].filter((n) => n.length >= 3 && !frei.some((f) => gleich(f, n))),
     stellen,
     nieVerdecken: [...new Set([...ordner.map((o) => String(o.name || '').trim()).filter((t) => t.length >= 3), ...frei])],
   };
@@ -170,7 +176,7 @@ function mitFreigabe(tor, frei) {
     return { ...r, text: r.text.replace(/⟦FREI-(\d+)⟧/g, (_, n) => werte[Number(n) - 1] ?? '') };
   } };
 }
-async function tor(mitFrei = true) { const p = await pseudonymisierer(); return p ? mitFreigabe(torBauen(p, profilBauen(mitFrei)), mitFrei ? listeLesen(FREI) : []) : null; }
+async function tor(mitFrei = true) { const p = await pseudonymisierer(); return p ? mitFreigabe(torBauen(p, profilBauen(mitFrei)), mitFrei ? listeLesen(FREI()) : []) : null; }
 
 // ── Texte der Dokumente ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Seitentext aus den gespeicherten Textstücken des Kerns ([str, x, y, w, h]) – Zeilen nach Höhe, links nach rechts. */
@@ -453,7 +459,7 @@ function gespraech() {
     async zurueck(nr) { const e = karten.get(nr); if (!e || e.karte.stand !== 'erledigt' || !e.zurueck) return { ok: false, grund: 'Das lässt sich nicht zurücknehmen.' };
       try { await e.zurueck(); } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
       e.karte.stand = 'offen'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
-    werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI).some((f) => gleich(f, wert)) })),
+    werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI()).some((f) => gleich(f, wert)) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
     hinter: (token) => map[token] || '',
     /** Für die Probe: die Zuordnung bleibt auf dem Gerät, die Probe prüft nur, dass sie existiert. */
@@ -513,8 +519,8 @@ const api = {
   einst: { lesen: einstLesen, schreiben: einstSchreiben },
   modus: { lesen: modusLesen, schreiben: (m) => { schreiben(MODUS, m === 'offen' ? 'offen' : 'maske'); } },
   schluessel, tag: () => tagLesen(), euro: (eur) => eurGenau(eur), euroGrenze: (eur) => eurText(eur),
-  frei: { lesen: () => listeLesen(FREI), setzen: (w, an) => listeSetzen(FREI, w, an) },
-  profil: { lesen: () => listeLesen(PROFIL), setzen: (w, an) => listeSetzen(PROFIL, w, an), maske: () => profilBauen(true) },
+  frei: { lesen: () => listeLesen(FREI()), setzen: (w, an) => listeSetzen(FREI(), w, an) },
+  profil: { lesen: () => listeLesen(PROFIL()), setzen: (w, an) => listeSetzen(PROFIL(), w, an), maske: () => profilBauen(true) },
   werkzeuge: { liste: () => { const w = einstLesen().werkzeuge; return WERKZEUG_LISTE.map((x) => ({ name: x.name, titel: x.titel, gruppe: x.gruppe, gruppeTitel: GRUPPEN_TITEL[x.gruppe], an: istAn(x.name, w) })); },
     setzen(name, an) { if (WERKZEUG_LISTE.some((x) => x.name === name)) einstSchreiben({ werkzeuge: { ...einstLesen().werkzeuge, [name]: an === true } }); } },
   verbesserungen: { woerter: VERBESSERUNG_WOERTER, gemeint: (t) => VERBESSERUNG_WORT.test(t), liste: () => verbesserungen(),
@@ -529,7 +535,7 @@ const api = {
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
         'Bitte: je Punkt prüfen, Vorschau zeigen, nach meinem Ja bauen; Proben mit erfundenen Daten; nichts ausgeben ohne mein Wort.'].join('\n') };
     } },
-  gespraech, kopie, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
+  demo, gespraech, kopie, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
 };
 window.WPPCopilotKI = api;
 export default api;

@@ -95,6 +95,7 @@
     gelesen: ['Gelesen', 'Read', 'Прочитано', 'تمت القراءة'], nicht_gelesen: ['Nicht gelesen', 'Not read', 'Не прочитано', 'لم يُقرأ'],
     bildhinweis: ['Bilder gehen unverdeckt hinaus – die Maske sieht nicht hinein.', 'Images go out unmasked – the mask cannot see inside.', 'Изображения уходят без маски — маска их не видит.', 'تُرسل الصور دون قناع — لا يرى القناع داخلها.'],
     offen_x: ['Dieses Dokument nicht mitgeben', 'Do not include this document', 'Не передавать этот документ', 'لا تُرسل هذا المستند'],
+    demo: ['Demo', 'Demo', 'Демо', 'تجريبي'],
     ort_bib: ['Bibliothek', 'Library', 'Библиотека', 'المكتبة'], ort_dok: ['Dokument', 'Document', 'Документ', 'المستند'], ort_stapel: ['Stapel prüfen', 'Check stacks', 'Проверка стопок', 'فحص الرزم'],
     ort_einst: ['Einstellungen', 'Settings', 'Настройки', 'الإعدادات'], ort_scan: ['Scanner', 'Scanner', 'Сканер', 'الماسح'],
     seite_von: ['Seite {0} von {1}', 'page {0} of {1}', 'стр. {0} из {1}', 'صفحة {0} من {1}'],
@@ -126,7 +127,8 @@
   const toast = t => { try { if (window.__wfpdf && window.__wfpdf.dlg && window.__wfpdf.dlg.toast) return window.__wfpdf.dlg.toast(t); } catch { /* ohne Kern-Meldung */ } };
 
   // ── Wo ist die Person gerade? ──────────────────────────────────────────────────────────────────────────────────────────────
-  function ort() {
+  function ort() { const o = ortRoh(); if (window.WFPDemo && window.WFPDemo.aktiv) o.zeile = `${T('demo')} · ${o.zeile}`; return o; }
+  function ortRoh() {
     const w = window.__wfpdf, S = w && w.S, sicht = el => el && !el.hidden && el.getClientRects().length > 0;
     if (sicht(document.querySelector('.pro-scanner, #proScanner, .scan-ansicht.on'))) return { art: 'scanner', zeile: T('ort_scan') };
     if (sicht($('wppStapel'))) return { art: 'stapel', zeile: T('ort_stapel') };

@@ -113,4 +113,9 @@ Vorlesen automatisch, Tempo ohne Wirkung, keine Stimme ohne Hinweis).
 Copilot, die in der Bibliothek gewählten Dokumente sind der Umfang „Mehrere“ (`native/native-bibliothek.js`, Probe-Teil P; die Probe
 `test-bibliothek-neu.mjs` erwartet die Kachel jetzt an statt aus).
 
+**Demo-Modus (#119, HS-WPP 21.12.2026):** der Copilot läuft auch in der Demo (ohne Ablage/Tresor; er benutzt sie ohnehin nicht).
+Entscheidung der Leitung: **Schlüssel gemeinsam** (gehört zum Gerät; ebenso Einstellungen, Grenzen und Tageskosten – das Geld ist echt),
+**Masken-Profil und Freigaben getrennt** (Demo-Namensraum `WPP-Demo-v1:` über `window.WFPDemo`); das Gespräch liegt nur im Speicher und
+endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Probe-Teil Q, Gegenprobe +2.
+
 **Noch offen:** Markieren und der Einstieg „KI ✦“ in der Werkzeugleiste des Dokuments (B2, #117) – beides, sobald #117 auf main ist.

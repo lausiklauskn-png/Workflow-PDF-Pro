@@ -8,6 +8,7 @@
    Ein Tipp auf eine Zeile der Bibliothek öffnet das Dokument wie seine Karte. Der Kern (upstream/) bleibt unverändert. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (window.WPPUeberall) return;
   const TEXT_MAX = 8000;
   const api = () => window.Capacitor?.Plugins?.WorkflowVault;

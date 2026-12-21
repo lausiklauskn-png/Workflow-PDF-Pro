@@ -4,6 +4,7 @@
    „Durchsuchbar“ für diesen Scan und nennt den Rückweg (📤 Teilen → die App wählen). Kaltstart und laufende App gleich. */
 (() => {
   'use strict';
+  if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if (!window.Capacitor?.isNativePlatform?.()) return;
   const api = window.Capacitor?.Plugins?.WorkflowScanDirekt;
   if (!api || typeof api.offen !== 'function') return;
