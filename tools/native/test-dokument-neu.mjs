@@ -843,3 +843,57 @@ test('M Markierungen jederzeit änderbar: fremde und eigene, nach Ausgeben + neu
   assert.deepEqual(await seitenPixel(page), pix0, 'Seiteninhalt die ganze Zeit pixelgleich');
   assert.deepEqual(fehler, []);
 });
+
+test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Unterleiste nach oben, ▽/△, gemerkt, über dem Container', { skip: !teil('N'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[1280, 800], [360, 740]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await bescheid(page);
+    const g = await rect(page, '[data-leiste-griff]');
+    await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(w / 2, h * 0.6, { steps: 6 }); await page.mouse.move(w / 2, h - 8, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(500);
+    const lage = () => page.evaluate(() => {
+      const L = document.getElementById('wppWzLeiste'), r = L.getBoundingClientRect(), fl = document.getElementById('edFlaeche').getBoundingClientRect();
+      const gr = [...L.querySelectorAll('[data-gruppe], [data-leiste-klapp], [data-leiste-griff]')].map(x => x.getBoundingClientRect()).map(q => q.width > 0 && q.left >= r.left - 1 && q.right <= r.right + 1 && q.top >= r.top - 1 && q.bottom <= r.bottom + 1);
+      return { d: L.dataset.leiste, l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, flB: fl.bottom, flH: fl.height, gruppen: gr, boden: L.style.bottom, richtung: L.querySelector('[data-leiste-klapp]').dataset.richtung, quer: document.documentElement.scrollWidth > innerWidth };
+    });
+    let m = await lage();
+    await foto(page, 'leiste-unten-' + w + 'x' + h);
+    assert.equal(m.d, 'u', w + ': nach unten gezogen → unten angeheftet');
+    assert.ok(m.w > m.h, w + ': waagerecht'); assert.ok(m.l >= 0 && m.r <= w && m.b <= h, w + ': ganz im Bild');
+    assert.ok(m.gruppen.length === 8 && m.gruppen.every(Boolean), w + ': Griff, alle 6 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
+    assert.ok(m.flB <= m.t + 1, w + ': das Dokument endet über der Leiste (Fläche ' + m.flB + ', Leiste ' + m.t + ')');
+    assert.match(m.boden, /safe-area-inset-bottom/, w + ': über der Systemleiste (safe-area)');
+    assert.ok(!m.quer, w + ': kein seitliches Rollen');
+    assert.equal(m.richtung, 'runter', w + ': offenes Dreieck ▽ zum Rand');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w > 600 ? 'breit' : 'schmal'].seite, 'u', w + ': gemerkt');
+    // Unterleiste klappt nach oben auf
+    await page.click('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForSelector('#wppUnter:not([hidden])');
+    const u = await rect(page, '#wppUnter');
+    assert.ok(u.b <= m.t + 1 && u.t >= 0 && u.l >= 0 && u.r <= w, w + ': Unterleiste über der Leiste und im Bild');
+    await foto(page, 'leiste-unten-markieren-' + w + 'x' + h);
+    await page.click('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForTimeout(200);
+    // einklappen ▽ → Lasche unten, △ klappt wieder auf
+    await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
+    const z = await lage();
+    assert.equal(z.d, 'u-zu', w + ': eingeklappt'); assert.equal(z.richtung, 'hoch', w + ': △ zeigt nach oben'); assert.ok(z.h <= 20 && z.b <= h, w + ': flache Lasche am unteren Rand (' + z.h + ')');
+    assert.ok(z.flH > m.flH + 20, w + ': eingeklappt bekommt das Dokument den Platz');
+    await foto(page, 'leiste-unten-zu-' + w + 'x' + h);
+    await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
+    assert.equal((await lage()).d, 'u', w + ': wieder aufgeklappt');
+    // nach dem Neuladen weiter unten
+    await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf);
+    await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id));
+    await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
+    assert.equal((await lage()).d, 'u', w + ': nach dem Neuladen weiter unten');
+    if (w === 360) {
+      // Handy: Container offen → die Leiste steht darüber, nichts deckt sich
+      await page.evaluate(() => window.WPPDokument.werkzeug('zusammen')); await page.waitForTimeout(600);
+      await page.waitForSelector('#wppZusammen:not([hidden])');
+      const c = await rect(page, '#wppZusammen'), n = await lage();
+      assert.ok(n.b <= c.t + 1, '360: Leiste über dem Container (Leiste ' + n.b + ', Container ' + c.t + ')');
+      await foto(page, 'leiste-unten-container-360x740');
+    }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+});

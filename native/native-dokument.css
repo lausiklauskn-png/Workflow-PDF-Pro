@@ -239,3 +239,15 @@
 .wpp-dok-pille .wpp-dok-seite input { width: 2rem; height: 1.5rem; border-color: transparent; background: rgba(255, 255, 255, .16); color: #fff; }
 .wpp-dok-pille .wpp-dok-wort { display: inline; }
 #sc-ed:not(.on) ~ .wpp-dok-pille, #sc-ed:not(.on) .wpp-dok-pille { display: none; }
+/* Unten angeheftet (Tablet und Handy, Klaus über HS-WPP): waagerecht – Griff links, die 6 Gruppen, ▽ rechts. */
+.wpp-wzleiste.unten:not(.zu) { align-items: center; gap: 2px; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-kopf { display: contents; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-griff { order: 0; flex: none; width: 1.25rem; height: 2.5rem; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-werkzeuge { order: 1; flex: none; gap: 2px; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-klapp { order: 2; margin: 0; }
+.wpp-wzleiste.unten .wpp-leiste-fuss { display: none; }
+.wpp-wzleiste.unten .wpp-leiste-werkzeuge [data-gruppe] { width: 3.5rem; flex: none; }
+.wpp-wzleiste.unten[data-klasse="schmal"]:not(.zu) { width: auto; padding: .125rem .25rem; max-width: calc(100vw - 8px); border-radius: .875rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-werkzeuge [data-gruppe] { width: 2.875rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-griff { width: 1rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-wz-wort { font-size: .625rem; }

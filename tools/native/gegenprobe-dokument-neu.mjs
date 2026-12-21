@@ -48,7 +48,11 @@ const FAELLE = [
   ['Filter blendet auf der Seite nichts aus', 'M', { __markFilterAus: true }],
   ['Notiz liegt über dem Text statt am Rand', 'M', { __markNotizMitte: true }],
   ['Handy: Seitenfeld bleibt fest im Kopf statt Pille', 'G', { seiteImmer: true }],
-  ['Handy: Seiten-Pille verschwindet nicht', 'G', { pilleBleibt: true }]
+  ['Handy: Seiten-Pille verschwindet nicht', 'G', { pilleBleibt: true }],
+  ['Handy: unten anheften nicht möglich', 'N', { ohneUntenSchmal: true }],
+  ['unten: nicht über der Systemleiste (safe-area)', 'N', { ohneSafeArea: true }],
+  ['Handy unten: Leiste liegt im Container', 'N', { untenUnterContainer: true }],
+  ['unten anheften fehlt (Tablet)', 'N', { ohneUnten: true }]
 ];
 function lauf(env) {
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });

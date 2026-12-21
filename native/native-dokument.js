@@ -8,7 +8,7 @@
  *   • Der Editor des Kerns bleibt ganz: „Mehr ▾“ im Kopf klappt seine Leiste auf (Felder bearbeiten/Ausfüllen, Felder erkennen,
  *     Zuschneiden, Speichern, Teilen, PDF ausgeben); Prüfbericht und Briefkopf stehen im Kopf, die OCR-Zeile darunter.
  *   • SCHWEBENDE WERKZEUGLEISTE wie die Seitenleiste der Private Akte (app.js leistePos/leisteLage, Vorbild Familienakte
- *     app/fliegend.tsx, Zieh-Schwelle 6 px): Griff ⠿ oben, ziehen heftet links/rechts an (Tablet auch unten), „›“ klappt ein,
+ *     app/fliegend.tsx, Zieh-Schwelle 6 px): Griff ⠿ oben, ziehen heftet links/rechts an und unten (Tablet und Handy), „›“ klappt ein,
  *     Stelle je Gerätebreite gemerkt (wpp_werkzeugleiste_v1), Doppeltipp auf den Griff = zurück an den Platz ab Werk. Angeheftet rückt
  *     die Seite zur Seite – die Leiste verdeckt keinen Text. Werkzeuge rufen die vorhandenen Wege des Kerns auf.
  *   • Markieren und Radieren: Baustein native/pro-markieren.js (WFPMarkieren). Seiten drehen/löschen/umsortieren: gibt es weder im
@@ -424,9 +424,9 @@
     var offen = ed.classList.contains('on') && !alt('leisteWeg');
     leiste.hidden = !offen; document.body.classList.toggle('wpp-dok-on', offen);
     if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
-    var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && klasse() === 'breit';
+    var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && (klasse() === 'breit' || !alt('ohneUntenSchmal'));
     leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); leiste.classList.toggle('unten', u);
-    var st = stufe(), zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
+    var st = stufe(); if (u && st === 'breit') st = 'schmal'; var zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
     leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt);
     leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (zu ? '-zu' : st === 'breit' ? '-breit' : '');
     var klapp = leiste.querySelector('[data-leiste-klapp]'), breiter = leiste.querySelector('[data-leiste-breiter]'), links = p.seite === 'l';
@@ -440,7 +440,11 @@
     var rand = zu ? 0 : schmal() ? 4 : 8;
     leiste.style.maxHeight = '';
     if (u) {
-      leiste.style.bottom = rand + 'px'; leiste.style.left = clamp(p.oben == null ? 50 : p.oben, 8, 92) + '%'; leiste.style.transform = 'translateX(-50%)';
+      /* Unten (Klaus: alle drei Ränder, auch am Handy): waagerecht, über der Systemleiste (safe-area), am Handy über dem Container. */
+      var drunter = 0; if (zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('untenUnterContainer')) drunter = Math.max(0, innerHeight - zfEl.getBoundingClientRect().top);
+      leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + env(safe-area-inset-bottom, 0px))';
+      var lw = leiste.offsetWidth, mitte = clamp(p.oben == null ? 50 : p.oben, 8, 92) / 100 * innerWidth;
+      leiste.style.left = Math.round(clamp(mitte - lw / 2, 4, Math.max(4, innerWidth - lw - 4))) + 'px';
     } else {
       /* Höhe: ab Werk oben bündig 8 px unter dem Dokumentkopf; sonst die gemerkte Höhe (8–92 %). Nie über Container (Handy unten),
          „Feld setzen“-Zeile oder Tastatur: was unten belegt ist, schiebt die Leiste nach oben; reicht es nicht, rollt sie (max. freier Platz). */
@@ -459,7 +463,7 @@
     var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2), h = leiste.offsetHeight + rand * 2, frei = alt('ueberdeckt');
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
-    ed.style.setProperty('--wpp-pl-u', !frei && u ? h + 'px' : '0px');
+    ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + env(safe-area-inset-bottom, 0px))' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
     if (unter) { if (zu) unterZu(); else unterLage(); }
   }
@@ -487,7 +491,7 @@
         letzterTipp = t; leisteLage(); return;
       }
       var p = posJetzt();
-      if (e.clientY > innerHeight * 0.86 && klasse() === 'breit' && !alt('ohneUnten')) { p.seite = 'u'; p.oben = Math.round(clamp(e.clientX / innerWidth * 100, 8, 92)); }
+      if (e.clientY > innerHeight * 0.86 && !alt('ohneUnten') && (klasse() === 'breit' || !alt('ohneUntenSchmal'))) { p.seite = 'u'; p.oben = Math.round(clamp(e.clientX / innerWidth * 100, 8, 92)); }
       else { p.seite = e.clientX < innerWidth / 2 ? 'l' : 'r'; if (alt('immerRechts')) p.seite = 'r'; p.oben = alt('hoeheNichtMerken') ? null : Math.round(clamp((z.r.top + (e.clientY - z.y)) / innerHeight * 100, 8, 92)); }
       posMerken(); leisteLage();
     };
