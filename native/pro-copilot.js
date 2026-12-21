@@ -34,8 +34,14 @@
     umfang: ['Umfang', 'Scope', 'Объём', 'النطاق'], u_seite: ['Seite', 'Page', 'Страница', 'صفحة'], u_auswahl: ['Auswahl', 'Selection', 'Выделение', 'التحديد'],
     u_dokument: ['Dokument', 'Document', 'Документ', 'المستند'], u_mehrere: ['Mehrere', 'Several', 'Несколько', 'عدة'],
     feld: ['Frag oder sag, was zu tun ist …', 'Ask or say what to do …', 'Спросите или скажите, что сделать …', 'اسأل أو قل ما يجب فعله …'],
+    feld_kurz: ['Frag oder sag …', 'Ask …', 'Спросите …', 'اسأل …'],
     senden: ['Senden', 'Send', 'Отправить', 'إرسال'], halt: ['Anhalten', 'Stop', 'Остановить', 'إيقاف'], bild: ['Bild anhängen (höchstens 4)', 'Attach image (max. 4)', 'Прикрепить изображение (макс. 4)', 'إرفاق صورة (4 كحد أقصى)'],
-    leer: ['Frag etwas zu deinen Dokumenten – oder sag, was zu tun ist. Claude schlägt nur vor; geändert wird erst nach „Übernehmen“.', 'Ask about your documents – or say what to do. Claude only suggests; nothing changes until you tap “Apply”.', 'Спросите о документах или скажите, что сделать. Claude только предлагает; изменения — только после «Применить».', 'اسأل عن مستنداتك أو قل ما يجب فعله. Claude يقترح فقط؛ لا يتغير شيء قبل «تطبيق».'],
+    leer: ['Frag etwas zu deinen Dokumenten – oder sag, was zu tun ist.', 'Ask about your documents – or say what to do.', 'Спросите о документах или скажите, что сделать.', 'اسأل عن مستنداتك أو قل ما يجب فعله.'],
+    // Begrüßung nach der echten Werkzeugliste (Abnahme 2): was angehakt ist, erledigt die App selbst – sichtbar und mit Rückgängig.
+    leer_selbst: ['Selbst erledigt (mit Rückgängig): {0}.', 'Done right away (with Undo): {0}.', 'Сразу выполняется (с отменой): {0}.', 'يُنفَّذ مباشرة (مع تراجع): {0}.'],
+    leer_fragen: ['Mit Vorschau und „Übernehmen“: {0}.', 'Preview first, then “Apply”: {0}.', 'Сначала предпросмотр, затем «Применить»: {0}.', 'معاينة أولاً ثم «تطبيق»: {0}.'],
+    leer_alles_fragen: ['Jede Änderung zeigt er erst als Vorschau; geändert wird nach „Übernehmen“.', 'Every change is shown as a preview first; nothing changes until “Apply”.', 'Каждое изменение сначала показывается как предпросмотр; применяется после «Применить».', 'كل تغيير يُعرض أولاً كمعاينة؛ ولا يتغير شيء قبل «تطبيق».'],
+    leer_einst: ['Einstellen unter ⚙ › Werkzeuge.', 'Change under ⚙ › Tools.', 'Настройка: ⚙ › Инструменты.', 'الضبط من ⚙ › الأدوات.'],
     bereit: ['Bereit.', 'Ready.', 'Готово.', 'جاهز.'], laedt: ['Wird geladen …', 'Loading …', 'Загрузка …', 'جارٍ التحميل …'],
     auftrag: ['Dieser Auftrag', 'This request', 'Этот запрос', 'هذا الطلب'], heute: ['heute', 'today', 'сегодня', 'اليوم'], grenze: ['Grenze', 'Limit', 'Лимит', 'الحد'],
     fertig: ['Fertig', 'Done', 'Готово', 'تم'], abbrechen: ['Abbrechen', 'Cancel', 'Отмена', 'إلغاء'], speichern: ['Speichern', 'Save', 'Сохранить', 'حفظ'],
@@ -220,8 +226,31 @@
     }
   }
   async function vorschauAn(m) { for (const nr of (m.karten || [])) { const k = G.karte(nr); if (k && k.stand === 'offen' && k.vorschau && k.vorschau.scanner) await G.vorschauAn(nr); } vorschauZeichnen(); }
+  const WZ_KURZ = {
+    felder_vorschlagen: ['Felder', 'fields', 'поля', 'الحقول'], angaben_ausfuellen: ['Meine Angaben', 'my details', 'мои данные', 'بياناتي'],
+    textfeld_vorschlagen: ['Textfeld', 'text box', 'текстовое поле', 'مربع نص'], feld_anlegen_vorschlagen: ['neue Felder', 'new fields', 'новые поля', 'حقول جديدة'],
+    einordnen_vorschlagen: ['Name und Ordner', 'name and folder', 'имя и папка', 'الاسم والمجلد'], bild_verbessern_vorschlagen: ['Bild verbessern', 'improve image', 'улучшить изображение', 'تحسين الصورة'],
+    markieren_vorschlagen: ['Markieren', 'highlight', 'выделение', 'تمييز'], pdf_entwerfen: ['neues PDF', 'new PDF', 'новый PDF', 'PDF جديد'],
+    termin_vorschlagen: ['Frist', 'deadline', 'срок', 'موعد'], uebersetzung_vorschlagen: ['Übersetzen', 'translate', 'перевод', 'ترجمة'],
+    trennstelle_vorschlagen: ['Trennstellen', 'split points', 'места разделения', 'نقاط الفصل'], seiten_ordnen_vorschlagen: ['Seiten ordnen', 'order pages', 'порядок страниц', 'ترتيب الصفحات'],
+    seiten_loeschen_vorschlagen: ['Seiten löschen', 'delete pages', 'удалить страницы', 'حذف الصفحات'], zusammenfuehren_vorschlagen: ['Zusammenführen', 'merge', 'объединить', 'دمج'],
+  };
+  /** Welche Ändern-Werkzeuge gerade selbst laufen und welche fragen – aus der echten Werkzeugliste (Titel auf Deutsch aus der Liste). */
+  function leerWerkzeuge() {
+    const kurz = x => { const k = WZ_KURZ[x.name]; return k ? k[Math.max(0, SPR.indexOf(spr()))] || k[1] : x.titel; };
+    const l = K.werkzeuge.liste().filter(x => x.gruppe === 'vorschlagen'), an = l.filter(x => x.an).map(kurz), aus = l.filter(x => !x.an).map(kurz);
+    return '<br>' + (an.length ? esc(T('leer_selbst', an.join(', '))) + ' ' + (aus.length ? esc(T('leer_fragen', aus.join(', '))) : '') : esc(T('leer_alles_fragen'))) + ' ' + esc(T('leer_einst'));
+  }
+  /** Passt ein Text in ein Eingabefeld (Schrift und Innenabstand des Felds)? */
+  let messFlaeche = null;
+  function passt(feld, text) {
+    if (!feld.clientWidth) return true;
+    const st = getComputedStyle(feld), c = messFlaeche || (messFlaeche = document.createElement('canvas').getContext('2d'));
+    c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    return c.measureText(text).width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) + 2 <= feld.clientWidth;
+  }
   function gespraechHtml() {
-    if (!Z.n.length && !Z.rechnet) return `<p class="cp-leer">${esc(T('leer'))}</p>`;
+    if (!Z.n.length && !Z.rechnet) return `<p class="cp-leer" data-leer>${esc(T('leer'))}${K ? leerWerkzeuge() : ''}</p>`;
     let h = '';
     for (const m of Z.n) {
       if (m.art === 'frage') h += `<div class="cp-frage">${esc(m.text)}</div>`;
@@ -374,7 +403,7 @@
     }
     $('cp-mitte').innerHTML = h;
     const sk = $('cp-senden'); if (sk) { sk.className = 'cp-s' + (Z.rechnet ? ' halt' : ''); sk.innerHTML = Z.rechnet ? I.halt : I.send; sk.setAttribute('aria-label', Z.rechnet ? T('halt') : T('senden')); sk.title = sk.getAttribute('aria-label'); }
-    const feld = $('cp-feld'); if (feld) { feld.placeholder = T('feld'); feld.setAttribute('aria-label', T('feld')); }
+    const feld = $('cp-feld'); if (feld) { feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz'); feld.setAttribute('aria-label', T('feld')); }   // 360 px: kurzer Platzhalter, nie abgeschnitten
     const kl2 = $('cp-klammer'); if (kl2) { kl2.hidden = Z.weg !== 'direkt' || kl; kl2.setAttribute('aria-label', T('bild')); kl2.title = T('bild'); }
     const fuss = $('cp-fuss'); fuss.hidden = kl || !k || Z.weg !== 'direkt';
     if (k && !kl) { const t = k.tag(); const lz = Z.n.filter(m => m.art === 'antwort' && m.eurText).pop();
@@ -453,6 +482,12 @@
   // „Meine Angaben“: nur Kennung und Name für den Chip (Werte bleiben in native-angaben.js).
   async function personenLaden() { const A = window.WPPAngaben; if (!A) return; try { const d = await A.lesen(); const vorher = JSON.stringify(Z.personen); Z.personen = d.personen.map(p => ({ id: p.id, name: A.personName(p), vorname: p.vorname, ich: p.rolle === 'ich' })); if (Z.auf && vorher !== JSON.stringify(Z.personen)) zeichnen(); } catch { Z.personen = []; } }
   window.addEventListener('wpp:angaben', () => personenLaden());
+  // Schnelle Copilot-Änderungen öffnen das Dokument neu, während pdf.js noch zeichnet; pdf.js bricht dann ab und meldet das als
+  // unbehandeltes RenderingCancelledException (Abnahme 2). Gewollt und harmlos – nur genau diese Meldung wird abgefangen.
+  const abgebrochenesZeichnen = (e) => !!e && (e.name === 'RenderingCancelledException' || /^Rendering cancelled/.test(String(e.message || '')));
+  window.addEventListener('unhandledrejection', (ev) => { if (abgebrochenesZeichnen(ev.reason)) ev.preventDefault(); });
+  // Der Kern fängt das Abbrechen in seiteRendern selbst und schreibt es mit console.error(e) – genau diese eine Meldung bleibt still.
+  { const konsoleFehler = console.error; console.error = function (...a) { if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return konsoleFehler.apply(this, a); }; }
   /* Abschnitt „Copilot ✦“ in den Einstellungen der App (Liste aus native-einstellungen.js): ein Knopf, der die Einstellungen des
      Copilots öffnet (Schlüssel, Modell, Grenzen, Werkzeuge, Lautsprecher). Die Einstellungen selbst bleiben im Copilot (⚙). */
   const EK = { titel: ['Copilot ✦', 'Copilot ✦', 'Copilot ✦', 'Copilot ✦'], knopf: ['Einstellungen des Copilots öffnen', 'Open Copilot settings', 'Открыть настройки Copilot', 'فتح إعدادات Copilot'],
@@ -498,6 +533,7 @@
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
+    if (b.dataset.klein) delete b.dataset.klein;
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
     const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
@@ -508,13 +544,55 @@
       y = Math.max(4 - r.top, y - (k.bottom - oben + 8)); b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
       if (y <= 4 - r.top) break;
     }
-    b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 ? 'ja' : '';
+    // Liegt ✦ danach noch auf einem Bedienelement oder einer Leiste (Abnahme 2: niedrige Höhe, Kopf, Einstellungen, Bibliothek),
+    // sucht es die nächste freie Stelle – senkrecht bevorzugt; gibt es keine, dockt es verkleinert an den Rand.
+    const H = hindernisse();
+    if (trifft(b.getBoundingClientRect(), H)) { const p = freiePlatz(b, x, y, H); if (p) { b.style.transform = `translate(${p.x}px,${p.y}px)`; y = p.y; } }
+    b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 || b.dataset.klein ? 'ja' : '';
+  }
+  /** Rechtecke, auf denen ✦ nie liegen darf: sichtbare Bedienelemente (außer dem Copilot selbst) und Fußzeilen/Leisten als ganze Fläche. */
+  const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [contenteditable="true"]';
+  function hindernisse() {
+    const H = [], W = innerWidth, V = innerHeight;
+    const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; if (!sichtbar(e)) return; if (oben && !obenauf(e, q)) return; H.push(q); };
+    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern')) dazu(e, true);
+    for (const e of document.querySelectorAll(FUSS_FLAECHEN)) dazu(e, true);
+    return H;
+  }
+  /** Liegt das Element an seinem Mittelpunkt obenauf (nicht unter einem Blatt oder Dialog)? ✦ und das Copilot-Fenster zählen nicht. */
+  function obenauf(e, q) {
+    // Mitte und vier Punkte nahe den Ecken: ein halb verdecktes Element (Zeile unter der Fußleiste) zählt, wenn ein Teil frei liegt
+    const l = Math.max(q.left, 0), r = Math.min(q.right, innerWidth - 1), o = Math.max(q.top, 0), u = Math.min(q.bottom, innerHeight - 1); if (r <= l || u <= o) return false;
+    const dx = Math.min(3, (r - l) / 2), dy = Math.min(3, (u - o) / 2);
+    for (const [x, y] of [[(l + r) / 2, (o + u) / 2], [l + dx, o + dy], [r - dx, o + dy], [l + dx, u - dy], [r - dx, u - dy]]) {
+      const oben = document.elementsFromPoint(x, y).find((n) => !n.closest('#cp, #cp-stern'));
+      if (!oben || oben === e || e.contains(oben) || oben.contains(e)) return true;
+    }
+    return false;
+  }
+  const trifft = (k, H, rand = 2) => H.some((q) => q.right > k.left - rand && q.left < k.right + rand && q.bottom > k.top - rand && q.top < k.bottom + rand);
+  function freiePlatz(b, x0, y0, H) {
+    for (const klein of [false, true]) {
+      if (klein) b.dataset.klein = 'ja';
+      b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
+      const xmin = 4 - r.left, xmax = innerWidth - 4 - r.right, ymin = 4 - r.top, ymax = innerHeight - 4 - untenFrei() - r.bottom;
+      const xs = Math.min(Math.max(x0, xmin), xmax), ys = Math.min(Math.max(y0, ymin), ymax);
+      let best = null;
+      for (let dy = ymin; dy <= ymax; dy += 6) for (let dx = xmin; dx <= xmax; dx += 6) {
+        const kosten = Math.abs(dy - ys) + 2 * Math.abs(dx - xs); if (best && kosten >= best.k) continue;
+        if (!trifft({ left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy }, H, 4)) best = { x: Math.round(dx), y: Math.round(dy), k: kosten };
+      }
+      if (best) return best;
+    }
+    return null;   // nirgends frei: klein am alten Platz
   }
   /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */
   // Leisten, die als ganze Fläche zählen: Eingang-Zeile (native-incoming.js), Stapel-Leiste, Toast des Kerns und die schwebende
   // Werkzeugleiste der Dokumentansicht (#117: native-dokument.js – Leiste, Unterleiste, Mehr-Menü, Seiten-Pille)
   const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
   const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
+  // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns, dazu die Leisten oben
+  const FUSS_FLAECHEN = '.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
   /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
   function sichtbar(e) {
     for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }
@@ -534,7 +612,7 @@
     }
     // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns
     // dazu ganze Leisten am unteren Rand: Eingang-Zeile, Stapel-Leiste, Toast des Kerns (nur sichtbar)
-    for (const e of document.querySelectorAll('.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN)) {
+    for (const e of document.querySelectorAll(FUSS_FLAECHEN)) {
       const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right || !sichtbar(e)) continue;
       oben = oben == null ? r.top : Math.min(oben, r.top);
     }
@@ -543,6 +621,10 @@
   let fussPlan = 0;
   new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
+  // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
+  const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };
+  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; neuEinpassen(); }, { capture: true, passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', neuEinpassen);   // Tastatur
   // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
   document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);
   function knopfZeichnen() {

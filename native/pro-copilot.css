@@ -158,7 +158,8 @@
 .cp-vline { display: flex; align-items: center; gap: .375rem; min-height: var(--cp-k); font-size: .875rem; }
 .cp-vline .cp-vtext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-vline[data-stand="verworfen"] .cp-vtext, .cp-vline[data-stand="zurueck"] .cp-vtext { text-decoration: line-through; color: var(--ink2, #555b66); }
-.cp-vleiste { display: flex; gap: .375rem; flex-wrap: nowrap; align-items: center; }
+.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }
+.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }   /* 360 px: lieber umbrechen als abschneiden (Abnahme 2) */
 .cp-vleiste .cp-k, .cp-vline .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; }
 .cp-vorher-nachher { display: flex; gap: .375rem; }
 .cp-vorher-nachher figure { margin: 0; flex: 1 1 0; }
@@ -173,3 +174,7 @@
 .cp-vorschau[data-typ="mark"] { border: 1px dashed var(--ki, #e8870b); background: rgba(255, 224, 102, .55); padding: 0; }
 .cp-vorschau[data-typ="seite"], .cp-vorschau[data-typ="weg"] { border-width: 3px; display: flex; align-items: flex-start; justify-content: flex-end; font-size: 1rem; font-weight: 600; padding: .5rem; background: rgba(232, 135, 11, .06); }
 .cp-vorschau[data-typ="weg"] { border-color: #c62828; background: rgba(198, 40, 40, .16); color: #8e0000; }
+
+/* Kein freier Platz (Abnahme 2): ✦ dockt verkleinert an (24 px), bleibt antippbar */
+.cp-stern[data-klein="ja"] { width: 1.5rem; height: 1.5rem; padding: 0; }   /* Tippfläche 24 px (WCAG-Minimum) */
+.cp-stern[data-klein="ja"] > span { width: 1.5rem; height: 1.5rem; font-size: .875rem; }

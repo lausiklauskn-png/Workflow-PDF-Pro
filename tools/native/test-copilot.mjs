@@ -694,6 +694,7 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
       p.innerHTML = '<p>Eine geteilte Datei ist nicht vollständig angekommen.</p><button type="button" class="knopf klein" data-retry>Erneut</button><button type="button" class="wpp-eingang-zu" data-zu aria-label="Schließen">×</button>'; document.body.append(p); });
     await ruhig(page);
     assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt die Eingang-Zeile nicht`);
+    assert.ok(await page.evaluate(() => { const k = document.querySelector('#cp-stern').getBoundingClientRect(), l = document.getElementById('nativeIncoming').getBoundingClientRect(); return k.bottom <= l.top || k.top >= l.bottom || k.right <= l.left || k.left >= l.right; }), `${w} px: ✦ ganz außerhalb der Eingang-Zeile (auch über ihrem Text)`);
     await page.locator('#nativeIncoming [data-zu]').click({ trial: true, timeout: 2000 });
     await page.evaluate(() => document.getElementById('nativeIncoming').remove()); await ruhig(page);
     assert.deepEqual(await rechteck(page), ab, `${w} px: nach der Eingang-Zeile zurück`);
@@ -875,6 +876,94 @@ teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort 
   await page.click('#cp [data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
   assert.match(await page.textContent('#cp'), /Dafür bitte „Dokument A“ wieder öffnen/);
   assert.equal(await stand(ids['Dokument B']), vorB); assert.equal(await stand(ids['Dokument A']), mitMarke, 'A bleibt, bis es wieder offen ist');
+  assert.deepEqual(fehler, []);
+});
+
+/** Bedienelemente, die ✦ überdeckt (unabhängig von der Liste im Code: alles Antippbare, sichtbar, außer dem Copilot). */
+const unterStern = (page) => page.evaluate(() => {
+  const b = document.getElementById('cp-stern'); if (!b || b.hidden) return [];
+  const k = b.getBoundingClientRect(), sicht = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; } return true; };
+  return [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=checkbox], [role=switch]')]
+    .filter((e) => !e.closest('#cp, #cp-stern')).filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > k.left && r.left < k.right && r.bottom > k.top && r.top < k.bottom && sicht(e); })
+    // nur, was man antippen könnte: an einem Punkt unter ✦ liegt es obenauf (nicht unter einem Blatt oder Dialog)
+    .filter((e) => { const r = e.getBoundingClientRect(), x0 = Math.max(r.left, k.left), x1 = Math.min(r.right, k.right), y0 = Math.max(r.top, k.top), y1 = Math.min(r.bottom, k.bottom);
+      for (const [x, y] of [[(x0 + x1) / 2, (y0 + y1) / 2], [x0 + 1, y0 + 1], [x1 - 1, y1 - 1]]) { const o = document.elementsFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1)).find((n) => !n.closest('#cp, #cp-stern')); if (o && (o === e || e.contains(o) || o.contains(e))) return true; } return false; })
+    .map((e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30));
+});
+/** Warten, bis nichts mehr rollt oder sich bewegt (sanftes Rollen beim Aufklappen), dann noch zwei Bilder für ✦. */
+const ruhig = async (page) => { let vor = ''; for (let i = 0; i < 30; i++) { const jetzt = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('.dlg, .wpp-es-liste, #edFlaeche, #cp-stern')].map((e) => [e.scrollTop, Math.round(e.getBoundingClientRect().top)]))); if (jetzt === vor) break; vor = jetzt; await page.waitForTimeout(120); } await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+const sternImBild = (page) => page.evaluate(() => { const k = document.getElementById('cp-stern').getBoundingClientRect(); return k.left >= 0 && k.top >= 0 && k.right <= innerWidth && k.bottom <= innerHeight; });
+
+teil('W', 'Abnahme 2: ✦ nie über Bedienelementen (niedrige Höhe, Kopf, Einstellungen, Bibliothek), Straßen im Fließtext verdeckt, Begrüßung nach der echten Werkzeugliste, 360 nichts abgeschnitten, abgebrochenes Zeichnen still', async (t) => {
+  const url = await server(t), b = await browser(t);
+  // 1) ✦ – Bibliothek, Dokument, Einstellungen in vielen Größen
+  for (const [w, h] of [[740, 360], [800, 400], [360, 407], [1280, 440], [360, 740], [700, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h);
+    await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib; for (const n of ['Brief Probe A', 'Brief Probe B']) { const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica); pdf.addPage([595, 842]).drawText('Erfundener Brief ' + n, { x: 60, y: 760, size: 12, font }); await window.__wfpdf.importDateien([new File([await pdf.save()], n + '.pdf', { type: 'application/pdf' })], null, {}); } });
+    await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2); await page.waitForTimeout(500);
+    assert.deepEqual(await unterStern(page), [], `${w}×${h} Bibliothek: ✦ überdeckt nichts`); assert.ok(await sternImBild(page));
+    const id = await page.evaluate(() => window.__wfpdf.S.docs[0].id);
+    await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .seite'); await page.waitForTimeout(500);
+    assert.deepEqual(await unterStern(page), [], `${w}×${h} Dokument: ✦ überdeckt nichts (Kopf: PDF ausgeben, Teilen …)`); assert.ok(await sternImBild(page));
+    if (w === 360 || w === 740) {
+      await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForFunction(() => window.WPPEinstellungen && window.WPPEinstellungen.abschnitte); await page.waitForTimeout(300);
+      for (const k of await page.evaluate(() => window.WPPEinstellungen.abschnitte())) {
+        await page.evaluate((k) => window.WPPEinstellungen.oeffnen(k), k); await ruhig(page);
+        const u = await unterStern(page);
+        assert.deepEqual(u, [], `${w}×${h} Einstellungen „${k}“: ✦ überdeckt nichts`); assert.ok(await sternImBild(page));
+      }
+      // Rollen allein (ohne Änderung im DOM) schiebt Zeilen unter ✦ – es muss neu rechnen
+      await page.evaluate(() => window.WPPEinstellungen.oeffnen(null)); await ruhig(page);
+      const hoehe = await page.evaluate(() => { const l = document.querySelector('.wpp-es-liste'); return l ? l.scrollHeight - l.clientHeight : 0; });
+      for (let t = 0; t <= hoehe; t += 37) {
+        await page.evaluate((t) => { document.querySelector('.wpp-es-liste').scrollTop = t; }, t); await ruhig(page);
+        assert.deepEqual(await unterStern(page), [], `${w}×${h} Einstellungen gerollt auf ${t}: ✦ überdeckt nichts`);
+      }
+      if (FOTOS && w === 360 && h === 740) await page.screenshot({ path: join(FOTOS, 'copilot-knopf-frei-360x740.png') });
+    }
+    assert.deepEqual(fehler, []);
+    await page.close();
+  }
+  // 2) Straßen im Fließtext · 3) Begrüßung · 4) 360 · 5) abgebrochenes Zeichnen
+  const { page, fehler, konsole } = await appSeite(b, url, 360, 740);
+  const anfragen = await claudeStellen(page, (body) => textAntwort(`Gelesen: ${(JSON.stringify(body.messages).match(/⟦ADRESSE-\d+⟧/g) || []).join(' ')}`));
+  await oeffnen(page); await schluesselEintragen(page);
+  const begruessung = await page.textContent('[data-leer]');
+  assert.match(begruessung, /Selbst erledigt \(mit Rückgängig\): .*Felder.*Meine Angaben.*Markieren/, 'Begrüßung nennt, was selbst läuft');
+  assert.match(begruessung, /Mit Vorschau und „Übernehmen“: .*neues PDF.*Frist/, 'und was fragt');
+  assert.doesNotMatch(begruessung, /geändert wird erst nach/, 'kein falsches „erst nach Übernehmen“');
+  await page.evaluate(() => { window.WPPCopilot.ki.werkzeuge.setzen('felder_vorschlagen', false); window.WPPCopilot.neu(); });
+  { const t = await page.textContent('[data-leer]'), selbst = (t.match(/Selbst erledigt[^.]*\./) || [''])[0], fragen = (t.match(/Mit Vorschau[^.]*\./) || [''])[0];
+    assert.match(fragen, /(: |, )Felder(,|\.)/, 'folgt der echten Einstellung (Felder fragt)'); assert.doesNotMatch(selbst, /(: |, )Felder(,|\.)/, 'Felder nicht mehr bei „selbst“'); }
+  await page.evaluate(() => { document.documentElement.lang = 'en'; window.WPPCopilot.neu(); });
+  assert.match(await page.textContent('[data-leer]'), /Done right away \(with Undo\): .*my details/, 'Englisch');
+  await page.evaluate(() => { document.documentElement.lang = 'de'; window.WPPCopilot.ki.werkzeuge.setzen('felder_vorschlagen', true); window.WPPCopilot.neu(); });
+  // Platzhalter passt bei 360
+  const ph = await page.evaluate(() => { const f = document.getElementById('cp-feld'), st = getComputedStyle(f), c = document.createElement('canvas').getContext('2d'); c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; return { passt: c.measureText(f.placeholder).width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) <= f.clientWidth, text: f.placeholder }; });
+  assert.ok(ph.passt, `Platzhalter ganz zu sehen: „${ph.text}“`);
+  // Maske
+  await fragen(page, 'Sie wohnt Am Alten Markt 7 und schreibt an In der Au 14b. Am 7. Mai steht In der Anlage 3, Zum 1. Januar und Im Jahr 2026 alles drin.');
+  const roh = anfragen[0].roh;
+  for (const w of ['Am Alten Markt 7', 'In der Au 14b']) assert.ok(!roh.includes(w), `„${w}“ verdeckt`);
+  for (const w of ['Am 7. Mai', 'In der Anlage 3', 'Zum 1. Januar', 'Im Jahr 2026']) assert.ok(roh.includes(w), `„${w}“ bleibt lesbar`);
+  assert.match(await page.textContent('[data-antwort]'), /Gelesen: Am Alten Markt 7 In der Au 14b/, 'Antwort zurückübersetzt');
+  // 360: Leiste mit „einzeln ›“ nicht abgeschnitten
+  await page.evaluate(() => { window.WPPCopilot.ki.werkzeuge.setzen('textfeld_vorschlagen', false); });
+  await page.click('[data-c="neu"]');
+  let n = 0; await page.unroute('https://api.anthropic.com/**');
+  await claudeStellen(page, () => (++n <= 2 ? werkzeugAntwort('textfeld_vorschlagen', { text: 'Erfundene Notiz ' + n }) : n === 3 ? werkzeugAntwort('markieren_vorschlagen', { seite: 1, text: 'Stadtwerke Musterstadt', farbe: 'Gelb' }) : textAntwort('Fertig.')));   // zwei fragen, einer selbst → vier Knöpfe
+  await briefOeffnen(page); if (await page.isHidden('#cp')) await oeffnen(page);
+  await page.evaluate(() => { document.documentElement.lang = 'ru'; });   // längste Beschriftungen („по одному“)
+  await fragen(page, 'Zwei Notizen bitte'); await page.waitForSelector('[data-vleiste] [data-c="alle-zurueck"]', { timeout: 30000 });
+  const abgeschnitten = await page.evaluate(() => { const cp = document.getElementById('cp').getBoundingClientRect(); return [...document.querySelectorAll('[data-vleiste] .cp-k')].filter((e) => { const r = e.getBoundingClientRect(); const z = document.createRange(); z.selectNodeContents(e); const zeilen = new Set([...z.getClientRects()].map((q) => Math.round(q.top))).size; return zeilen > 1 || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || r.right > cp.right + 0.5 || r.left < cp.left - 0.5; }).map((e) => e.textContent.trim()); });
+  assert.deepEqual(abgeschnitten, [], 'kein Knopf der Leiste abgeschnitten');
+  await page.evaluate(() => { document.documentElement.lang = 'de'; });
+  if (FOTOS) await page.screenshot({ path: join(FOTOS, 'copilot-leiste-360x740.png') });
+  // 5) abgebrochenes Zeichnen von pdf.js bleibt still, andere Fehler nicht
+  await page.evaluate(() => { const e = new Error('Rendering cancelled, page 1'); e.name = 'RenderingCancelledException'; Promise.reject(e); const e2 = new Error('Rendering cancelled, page 2'); e2.name = 'RenderingCancelledException'; console.error(e2); console.error('Probe: anderer Fehler bleibt sichtbar'); });
+  await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForTimeout(800);
+  assert.ok(!konsole.some((x) => /RenderingCancelled|Rendering cancelled/.test(x)), 'keine RenderingCancelledException in der Konsole');
+  assert.ok(konsole.some((x) => x.includes('Probe: anderer Fehler bleibt sichtbar')), 'andere Fehler bleiben sichtbar');
   assert.deepEqual(fehler, []);
 });
 
