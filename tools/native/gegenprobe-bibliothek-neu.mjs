@@ -83,7 +83,8 @@ const FAELLE = [
   { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
   { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
   { name: 'Punkt klebt am „⋯“', teil: 'U', datei: CSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%);', neu: '.wpp-dok-offen { position: absolute; top: 0; right: 0;' },
-  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }', neu: 'line-height: 1.25; }' },
+  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
+  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: CSS, alt: 'padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */', neu: 'padding: .25rem 6rem .25rem .625rem; }' },
   { name: 'DEMO-Marke 22 px', teil: 'U', datei: CSS, alt: 'html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }', neu: '' },
   // Erster Stand dieser Arbeit (gemessen: 2400 Änderungen in 2 s Ruhe): Werte immer neu gesetzt UND der Beobachter reagiert auf unveränderte Werte.
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [

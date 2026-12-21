@@ -209,8 +209,8 @@ html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft)
   html.wpp-neu #dokGitter .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }
   html.wpp-neu #dokGitter .dok-bild { width: 2.25rem; height: 3rem; flex: none; margin: .125rem 0 .125rem .5rem; border-radius: 3px; background-size: cover; }
   html.wpp-neu #dokGitter .dok-bild .marken { display: none; }
-  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .25rem 6rem .25rem .625rem; }
-  html.wpp-neu #dokGitter .dok-name { font-size: .875rem; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */
+  html.wpp-neu #dokGitter .dok-name { font-size: .875rem; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
   html.wpp-neu #dokGitter .dok-akt { flex-basis: 100%; }
   .wpp-dok-mehr { top: 50%; bottom: auto; transform: translateY(-50%); }
   html.wpp-neu #dokGitter .dok-info { padding-right: 4.5rem; }

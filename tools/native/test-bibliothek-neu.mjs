@@ -576,11 +576,13 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
     await dokumenteEinlesen(page, [LANG, ...NAMEN.slice(0, 2)]); await page.click('[data-sich-spaeter]').catch(() => {});
     const m = await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], p = k[0].querySelector('.wpp-dok-offen').getBoundingClientRect(), mehr = k[0].querySelector('.wpp-dok-mehr').getBoundingClientRect();
-      const n = [...document.querySelectorAll('#dokGitter .dok-name')].map(e => ({ t: e.textContent, zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), ab: e.scrollHeight > e.clientHeight + 1 }));
+      const n = [...document.querySelectorAll('#dokGitter .dok-name')].map(e => ({ t: e.textContent, zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), ab: e.scrollHeight > e.clientHeight + 1, karte: Math.round(e.closest('.dok').getBoundingClientRect().height) }));
       return { luft: Math.round(mehr.left - p.right), n }; });
     assert.ok(m.luft >= 3, 'Punkt klebt am „⋯“: Luft ' + m.luft);
     const lang = m.n.find(x => x.t.startsWith('Nebenkosten'));
     assert.ok(lang && lang.zeilen === 2, 'langer Name auf zwei Zeilen: ' + JSON.stringify(lang));
+    // CI 612f91c: mit der breiteren Schrift dort brach auch „Grundsteuerbescheid 2026“ um, die Zeile war 60 px (Teil L: ≤ 56) – auch zweizeilig ≤ 56
+    assert.ok(lang.karte <= 56, 'Zeile mit zweizeiligem Namen ≤ 56 px, nicht ' + lang.karte);
     await foto(page, 'karten-lang-360x740');
     // DEMO-Marke (native-demo.js) – hier gestellt, gemessen wird die Regel der Hülle
     await page.evaluate(() => { const b = document.createElement('button'); b.id = 'wppDemoMarke'; b.textContent = 'DEMO'; b.style.cssText = 'height:22px'; b.removeAttribute('style'); (document.getElementById('wppMarkeZeile') || document.body).append(b);
