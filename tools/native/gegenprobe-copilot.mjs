@@ -57,7 +57,7 @@ const FAELLE = [
   { name: 'Haken weg wirkt nicht (immer selbst)', teil: 'JK', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "(wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name))", neu: 'true' },
   { name: 'Rückgängig nimmt nur den letzten Schritt zurück', teil: 'J', datei: UI, alt: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice().reverse() : m.karten))", neu: "for (const nr of (c === 'alle-zurueck' ? m.karten.slice(-1) : m.karten))" },
   { name: 'Selbst-Ausführung ohne Hervorhebung in der Ansicht', teil: 'J', datei: UI, alt: "k.auto = true; k.hell = Date.now() + 4000; if (x.neuId)", neu: "k.auto = true; if (x.neuId)" },
-  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'angaben_ausfuellen'," },
+  { name: 'neues PDF ab Werk selbst ausgeführt', teil: 'J', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: "SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'angaben_ausfuellen',", neu: "SELBST_AB_WERK = new Set(['pdf_entwerfen', 'markieren_vorschlagen', 'angaben_ausfuellen'," },
   { name: 'Feldart wird nicht übernommen', teil: 'K', datei: KI, alt: 'f.value = w.wert; if (w.typ) f.type = w.typ;', neu: 'f.value = w.wert;' },
   { name: 'Werkzeuge nicht je Ansicht (alle überall)', teil: 'KMR', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'return aktiveWerkzeuge(wahl).filter((w) => l.includes(w.name));', neu: 'return aktiveWerkzeuge(wahl);' },
   { name: 'Scanner: Verwerfen stellt das Bild nicht zurück', teil: 'R', datei: KI, alt: 'const z = scanner(); if (z) scanZurueck(z, e.scanVorher); e.scanVorher = null;', neu: 'e.scanVorher = null;' },
