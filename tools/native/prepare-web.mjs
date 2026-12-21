@@ -20,7 +20,7 @@ export const lesekernFiles = ['lesekern/seite-putzen.js', 'lesekern/paddle-leser
 export const lesekernDaten = ['lesekern/modelle/paddle-det-v4-mobil.onnx', 'lesekern/modelle/paddle-latin-v5-mobil-rec.onnx', 'lesekern/modelle/paddle-latin-dict.txt', 'lesekern/modelle/LICENSE-Apache-2.0.txt',
   'lesekern/onnxruntime/ort.wasm.min.js', 'lesekern/onnxruntime/ort-wasm-simd-threaded.mjs', 'lesekern/onnxruntime/ort-wasm-simd-threaded.wasm', 'lesekern/onnxruntime/LICENSE.txt'];
 // Dokumentansicht nach Klaus' Entwurf (Bausitzung WPP-B2): Leser, schwebende Werkzeugleiste; Markieren/Radieren als eigener Baustein.
-export const dokumentFiles = ['pro-markieren.js', 'pro-markieren.css', 'pro-ziehen.js', 'pro-zusammen.js', 'pro-zusammen.css', 'native-dokument.js', 'native-dokument.css'];
+export const dokumentFiles = ['pro-markieren.js', 'pro-markieren.css', 'pro-ziehen.js', 'pro-zusammen.js', 'pro-zusammen.css', 'native-dokument.js', 'native-dokument.css', 'schriften/NotoSansArabic-Regular.ttf', 'schriften/OFL-NotoSansArabic.txt'];
 export const nativeFiles = [...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ocr.js', ...dokumentFiles, ...lesekernDaten, 'native-ohne-web.js', 'native-stapel.css', 'trennblatt.pdf', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-bibliothek.js', 'native-bibliothek.css', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt', 'native-demo.js'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch
 // (Pin native/sprachkern/HERKUNFT.json). Der Kern liegt im Bündel unter einem Ordner mit Prüfsumme im Namen, damit der Service Worker
@@ -66,6 +66,9 @@ export async function prepareWeb(out = join(root, 'www')) {
     if ((await lstat(path)).isSymbolicLink()) throw new Error('Unsafe native adapter: ' + name);
     adapters.set(name, await readFile(path));
   }
+  // Schrift für arabische Feldeinträge (native-dokument.js): Prüfsumme wie in native/schriften/HERKUNFT.json
+  const schriftHerkunft = JSON.parse(await readFile(join(root, 'native/schriften/HERKUNFT.json'), 'utf8'));
+  for (const [datei, h] of Object.entries(schriftHerkunft.dateien)) if (digest(await readFile(join(root, 'native/schriften', datei))) !== h.sha256) throw new Error('Schrift weicht von native/schriften/HERKUNFT.json ab: ' + datei);
   // Demo-Modus: erfundene Dokumente (tools/native/demo-erzeugen.mjs), Liste und Prüfsummen in native/demo/demo.json.
   const demoListe = JSON.parse(await readFile(join(root, 'native/demo/demo.json'), 'utf8'));
   adapters.set('demo/demo.json', await readFile(join(root, 'native/demo/demo.json')));

@@ -1125,3 +1125,65 @@ test('Q Demo-Modus: Container und Fassung vor der Textschicht getrennt, Lage der
   assert.ok(!zurueck.demo && zurueck.container === 2 && zurueck.vor, 'zurück im eigenen Bestand: Container und Fassung unverändert');
   assert.deepEqual(fehler, []);
 });
+
+test('R Weitergeben mit kyrillischen und arabischen Einträgen: passende Schrift (Noto Sans / Noto Sans Arabic), Text bleibt lesbar', { skip: !teil('R'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  const fall = async (name, wert) => {
+    await bescheid(page, 1, name);
+    await wz(page, 'text');
+    const s1 = await rect(page, '#seiten > .seite[data-i="0"] .lage');
+    await page.mouse.click(s1.l + s1.w * 0.2, s1.t + 60);
+    await page.waitForFunction(() => window.__wfpdf.S.doc.fields.length === 1);
+    await page.evaluate(w => { const f = window.__wfpdf.S.doc.fields[0]; Object.assign(f, { label: 'Name', value: w, x: 10, y: 80, w: 50, h: 4 }); }, wert);
+    await page.keyboard.press('Escape');
+    const erg = {};
+    for (const form of ['ausfuellbar', 'fest']) {
+      if (!(await page.isVisible('#wppUnter[data-gruppe="ausgabe"]'))) await page.click('#wppWzLeiste [data-gruppe="ausgabe"]');
+      await page.waitForSelector('#wppUnter [data-ausgabe-wahl]'); await page.waitForTimeout(200);
+      await page.click('#wppUnter [data-ausgabe-form="' + form + '"]');
+      const vor = await page.evaluate(() => window.__geteilt);
+      await page.click('#wppUnter [data-werkzeug="teilen"]'); await page.waitForFunction(v => window.__geteilt > v, vor, { timeout: 20000 });
+      erg[form] = await page.evaluate(async ({ form, wert }) => {
+        const a = window.WPPDokument.letzteAusgabe(); if (!a || a.form !== form) return { kern: true };
+        const L = PDFLib, roh = new TextDecoder('latin1').decode(a.bytes);
+        const geladen = await L.PDFDocument.load(a.bytes), schrift = geladen.context.enumerateIndirectObjects().map(([, o]) => o instanceof L.PDFDict && o.get(L.PDFName.of('BaseFont')) ? String(o.get(L.PDFName.of('BaseFont'))).replace('/', '') : null).filter(Boolean); void roh;
+        let feld = null; if (form === 'ausfuellbar') feld = (await L.PDFDocument.load(a.bytes)).getForm().getTextField('Name').getText();
+        const doc = await pdfjsLib.getDocument({ data: a.bytes.slice() }).promise, p = await doc.getPage(1);
+        const text = (await p.getTextContent()).items.map(i => i.str).join(' ').normalize('NFKC');
+        // gezeichnet: Pixel im Feldbereich (Seite gerendert, ohne Formular-Ebene des Kerns)
+        const vp = p.getViewport({ scale: 1.5 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await p.render({ canvasContext: c.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS ? pdfjsLib.AnnotationMode.ENABLE : 1 }).promise;
+        const x0 = Math.round(c.width * 0.1), y0 = Math.round(c.height * 0.8), px = c.getContext('2d').getImageData(x0, y0, Math.round(c.width * 0.5), Math.round(c.height * 0.04)).data;
+        let dunkel = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0 && px[i] < 120 && px[i + 1] < 120) dunkel++;
+        { const z = document.createElement('canvas'); z.width = Math.round(c.width * 0.6); z.height = Math.round(c.height * 0.08); z.getContext('2d').drawImage(c, x0 - 10, y0 - Math.round(c.height * 0.02), z.width, z.height, 0, 0, z.width, z.height); window.__bild = (window.__bild || []).concat([z.toDataURL()]); }
+        // Lücken zwischen Tintenspalten (Wortabstand = 1; danebenstehende Punkte eines Buchstabens = eine Lücke mehr)
+        const w = Math.round(c.width * 0.5), h = Math.round(c.height * 0.04), spalten = []; for (let x = 0; x < w; x++) { let t = false; for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; if (px[i + 3] > 0 && px[i] < 120 && px[i + 1] < 120) { t = true; break; } } spalten.push(t); }
+        const erste = spalten.indexOf(true), letzte = spalten.lastIndexOf(true); let luecken = 0, lauf = 0; for (let x = erste; x <= letzte; x++) { if (!spalten[x]) lauf++; else { if (lauf >= 6) luecken++; lauf = 0; } }
+        return { schrift, feld, text, dunkel, luecken, fragezeichen: /\?{2,}/.test(text) };
+      }, { form, wert });
+    }
+    return erg;
+  };
+  const kyr = await fall('Erfundenes-Formular-Kyrillisch', 'Иван Петров');
+  assert.ok(kyr.ausfuellbar.schrift.some(x => /NotoSans/.test(x) && !/Arabic/.test(x)), 'kyrillisch, ausfüllbar: Noto Sans eingebettet ' + kyr.ausfuellbar.schrift);
+  assert.equal(kyr.ausfuellbar.feld, 'Иван Петров', 'kyrillisch: Wert im Feld unverändert');
+  assert.ok(kyr.ausfuellbar.dunkel > 30, 'kyrillisch: Eintrag sichtbar gezeichnet (' + kyr.ausfuellbar.dunkel + ')');
+  assert.ok(kyr.fest.kern, 'kyrillisch, fest: Weg des Kerns (er kann Noto Sans selbst)');
+  const ar = await fall('Erfundenes-Formular-Arabisch', 'محمد علي');
+  assert.ok(ar.ausfuellbar.schrift.some(x => /NotoSansArabic/.test(x)), 'arabisch, ausfüllbar: Noto Sans Arabic eingebettet ' + ar.ausfuellbar.schrift);
+  assert.equal(ar.ausfuellbar.feld, 'محمد علي', 'arabisch: Wert im Feld unverändert');
+  assert.ok(ar.ausfuellbar.dunkel > 30, 'arabisch, ausfüllbar: Eintrag sichtbar gezeichnet (' + ar.ausfuellbar.dunkel + ')');
+  assert.ok(!ar.fest.kern, 'arabisch, fest: über die Hülle (der Kern hat keine arabische Schrift)');
+  assert.ok(ar.fest.schrift.some(x => /NotoSansArabic/.test(x)), 'arabisch, fest: Noto Sans Arabic eingebettet');
+  assert.ok(ar.fest.dunkel > 30 && !ar.fest.fragezeichen, 'arabisch, fest: Eintrag gezeichnet, keine Fragezeichen');
+  assert.equal(ar.fest.luecken, 1, 'arabisch, fest: zwei Wörter, Punkte am Buchstaben (nicht daneben) – Lücken ' + ar.fest.luecken);
+  assert.ok(/[\u0600-\u06FF]/.test(ar.fest.text), 'arabisch, fest: arabischer Text lesbar (' + ar.fest.text.slice(-30) + ')');
+  if (process.env.FOTOS) {
+    const bilder = await page.evaluate(() => window.__bild);
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(join(root, 'docs/vorschau/1.0.30/weitergeben-arabisch-fest.png'), Buffer.from(bilder[bilder.length - 1].split(',')[1], 'base64'));
+    await writeFile(join(root, 'docs/vorschau/1.0.30/weitergeben-kyrillisch-ausfuellbar.png'), Buffer.from(bilder[0].split(',')[1], 'base64'));
+  }
+  assert.deepEqual(fehler, []);
+});

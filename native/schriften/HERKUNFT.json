@@ -1,0 +1,11 @@
+{
+  "zweck": "Arabische Feldeinträge beim Weitergeben (native-dokument.js, Weg der Hülle) – der Kern bringt nur Noto Sans (lateinisch, kyrillisch, griechisch) mit.",
+  "dateien": {
+    "NotoSansArabic-Regular.ttf": {
+      "schrift": "Noto Sans Arabic Regular (The Noto Project Authors, github.com/notofonts/arabic)",
+      "quelle": "npm @expo-google-fonts/noto-sans-arabic@0.4.3, Datei 400Regular/NotoSansArabic_400Regular.ttf (unverändert)",
+      "sha256": "252629ca0e87b6233851249b8cbf7b43445211a8caf199f1b306a19202251508",
+      "lizenz": "SIL Open Font License 1.1 – OFL-NotoSansArabic.txt"
+    }
+  }
+}

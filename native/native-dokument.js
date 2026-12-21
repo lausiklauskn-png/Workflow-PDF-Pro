@@ -1105,17 +1105,44 @@
     });
     return pdf.save({ updateFieldAppearances: false });
   }
+  /* Schrift für Einträge außerhalb der PDF-Standardschrift (HS-WPP: die App ist auch russisch/arabisch):
+     kyrillisch/griechisch → Noto Sans des Kerns (WFP.Uebersetzung.schriftLaden, lädt auch fontkit), arabisch → Noto Sans Arabic der Hülle
+     (native/schriften, OFL). Der Exporter des Kerns nimmt EINE zusätzliche Schrift: Arabisch hat Vorrang (benannte Grenze: ein Dokument mit
+     kyrillischen UND arabischen Einträgen). fontkit formt die arabischen Buchstaben beim Zeichnen (pdf-lib nutzt font.layout). */
+  var ARABISCH = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/, arabSchrift = null;
+  function schriftBedarf(d) {
+    var werte = (d.fields || []).filter(function (f) { return typeof f.value === 'string' && f.value; }).map(function (f) { return f.value; });
+    if (werte.some(function (v) { return ARABISCH.test(v); })) return 'arabisch';
+    if (werte.some(function (v) { return /[^\u0000-\u024F\u2000-\u206F€]/.test(v); })) return 'unicode';
+    return null;
+  }
+  async function schriftFuer(bedarf) {
+    if (!bedarf || alt('ohneSchrift')) return null;
+    var U = window.WFP && window.WFP.Uebersetzung, noto = null;
+    try { noto = await U.schriftLaden('vendor/'); } catch (e) { console.warn('Schrift', e); }
+    if (bedarf !== 'arabisch') return noto;
+    if (!arabSchrift) { var r = await fetch('native/schriften/NotoSansArabic-Regular.ttf'); if (!r.ok) throw new Error('Arabische Schrift lädt nicht (' + r.status + ')'); arabSchrift = new Uint8Array(await r.arrayBuffer()); }
+    return arabSchrift;
+  }
   async function weitergeben(wie) {
     var s = S(), d = s && s.doc; if (!d || !s.bytes) return;
     herkunftAnschliessen();
     if (ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
-    if (ausgabe.form === 'fest' && ausgabe.text && !alt('immerHuelle')) { klick('edTeilen'); return; }
+    var bedarf = schriftBedarf(d);
+    // Der Kern kann kyrillisch (Noto Sans), aber nicht arabisch – arabische Einträge gehen immer über die Hülle
+    if (ausgabe.form === 'fest' && ausgabe.text && bedarf !== 'arabisch' && !alt('immerHuelle')) { klick('edTeilen'); return; }
     try {
       var bytes = s.bytes;
       if (!ausgabe.text) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
       var werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; }), r;
-      if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', {})).bytes, d);
-      else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', {})).bytes : bytes;
+      var opt = { schrift: await schriftFuer(bedarf), unicodeFelder: false }, fk = window.fontkit, create = fk && fk.create;
+      /* Arabisch: Noto zerlegt Buchstaben mit Punkten über „ccmp“ in Grundform + Punkte und setzt die Punkte per GPOS – pdf-lib zeichnet ohne
+         GPOS, die Punkte stünden daneben. Ohne „ccmp“ bleiben die fertigen Buchstaben mit Punkten (Formung init/medi/fina bleibt). */
+      if (bedarf === 'arabisch' && create && !alt('mitCcmp')) fk.create = function () { var f = create.apply(fk, arguments), lay = f.layout; f.layout = function (t, feat) { var m = Array.isArray(feat) ? feat.reduce(function (o, k) { o[k] = true; return o; }, {}) : Object.assign({}, feat || {}); m.ccmp = false; return lay.call(f, t, m); }; return f; };
+      try {
+        if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes, d);
+        else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
+      } finally { if (create) fk.create = create; }
       var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
