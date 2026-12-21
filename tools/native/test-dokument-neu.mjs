@@ -221,7 +221,8 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   assert.ok(m.l.w > m.l.h, 'unten: waagerecht'); assert.ok(m.fl.b <= m.l.t, 'unten: die Fläche endet über der Leiste');
   await foto(page, 'leiste-unten-1280x800');
   // einklappen
-  await page.mouse.move(m.l.l + 30, m.l.t + 10); await page.mouse.down(); await page.mouse.move(1100, 400, { steps: 6 }); await page.mouse.move(1200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(400);
+  const gu = await rect(page, '[data-leiste-griff]'); // unten waagerecht: der Griff sitzt links
+  await page.mouse.move(gu.l + gu.w / 2, gu.t + gu.h / 2); await page.mouse.down(); await page.mouse.move(1100, 400, { steps: 6 }); await page.mouse.move(1200, 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(400);
   assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'r', 'nach rechts gezogen');
   const vorher = await rect(page, '#edFlaeche');
   await page.click('[data-leiste-klapp]'); await page.waitForTimeout(500);

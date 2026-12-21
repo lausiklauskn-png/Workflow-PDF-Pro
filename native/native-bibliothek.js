@@ -127,7 +127,7 @@
     bilder: [['Bilder', 'Images', 'Фото', 'صور'], ['Bildbeschreibung und Fotos beschreiben lassen zeigen', 'Show image description and describe photos', 'Показать описание изображений', 'إظهار وصف الصور']],
     felder: [['Felder', 'Fields', 'Поля', 'حقول'], ['Felder erkennen: Dokumente wählen', 'Detect fields: choose documents', 'Распознать поля: выбрать документы', 'التعرف على الحقول: اختيار المستندات']],
     drucken: [['Drucken', 'Print', 'Печать', 'طباعة'], ['Dokument drucken', 'Print a document', 'Напечатать документ', 'طباعة مستند']],
-    zusammen: [['Zusammenführen', 'Merge', 'Объединить', 'دمج'], ['Dokumente zu einem PDF zusammenführen', 'Merge documents into one PDF', 'Объединить документы в один PDF', 'دمج المستندات في PDF واحد']],
+    zusammen: [['Zusammen', 'Merge', 'Объединить', 'دمج'], ['Dokumente zu einem PDF zusammenführen', 'Merge documents into one PDF', 'Объединить документы в один PDF', 'دمج المستندات في PDF واحد']],
     tresor: [['Tresor', 'Vault', 'Сейф', 'الخزنة'], ['Tresor und Ablage öffnen', 'Open vault and storage', 'Открыть сейф и хранилище', 'فتح الخزنة والتخزين']],
     sichern: [['Sichern', 'Back up', 'Резерв', 'نسخ'], ['Bibliothek sichern und zurückholen', 'Back up and restore the library', 'Резервная копия библиотеки', 'نسخ المكتبة واستعادتها']],
     sprache: [['Sprache', 'Language', 'Язык', 'اللغة'], ['Sprache der App wählen', 'Choose the app language', 'Выбрать язык приложения', 'اختيار لغة التطبيق']],
