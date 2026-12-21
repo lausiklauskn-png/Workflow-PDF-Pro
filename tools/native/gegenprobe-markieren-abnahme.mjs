@@ -9,10 +9,12 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css';
 const FAELLE = [
-  { name: 'Kontrolle R', teil: 'R', gruen: true }, { name: 'Kontrolle W', teil: 'W', gruen: true }, { name: 'Kontrolle U', teil: 'U', gruen: true }, { name: 'Kontrolle N', teil: 'N', gruen: true }, { name: 'Kontrolle K', teil: 'K', gruen: true },
-  { name: 'alter Stand: Rückgängig und Speichern ohne Prüfung des Dokuments', teil: 'R', alt: { __markOhnePruefung: true } },
+  { name: 'Kontrolle R', teil: 'R', gruen: true }, { name: 'Kontrolle W', teil: 'W', gruen: true }, { name: 'Kontrolle U', teil: 'U', gruen: true }, { name: 'Kontrolle N', teil: 'N', gruen: true }, { name: 'Kontrolle K', teil: 'K', gruen: true }, { name: 'Kontrolle A', teil: 'A', gruen: true },
+  { name: 'alter Stand: Rückgängig und Speichern ohne Prüfung des Dokuments', teil: 'A', alt: { __markOhnePruefung: true } },
   { name: 'Dokumentwechsel mitten im Schritt ohne Prüfung', teil: 'W', alt: { __markOhnePruefung: true } },
-  { name: 'Seiten-Stand beim Rückgängig nicht geprüft', teil: 'R', datei: JS, von: 'if (seitenStand(o.seitenInfo()) !== s.stand)', zu: 'if (false)' },
+  { name: 'speichern ohne Ausgangs-Bytes', teil: 'A', datei: JS, von: "await o.speichern(by, 'markierungen', quelle);", zu: "await o.speichern(by, 'markierungen');" },
+  { name: 'Abweisung verwirft die Striche', teil: 'A', alt: { __markAbweisungFehler: true } },
+  { name: 'Seiten-Stand beim Rückgängig nicht geprüft', teil: 'A', datei: JS, von: 'if (seitenStand(o.seitenInfo()) !== s.stand)', zu: 'if (false)' },
   { name: 'alter Stand: keine Warteschlange', teil: 'W', alt: { __markOhneSchlange: true } },
   { name: 'Strich erst nach dem Speichern zu sehen', teil: 'W', alt: { __markOffenUnsichtbar: true } },
   { name: 'schnelle Striche zoomen die Seite (keine Tippfläche)', teil: 'W', alt: { __markOhneFlaeche: true } },

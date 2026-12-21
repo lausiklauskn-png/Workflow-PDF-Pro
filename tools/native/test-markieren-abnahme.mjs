@@ -92,11 +92,11 @@ for (const g of GROESSEN) {
       await tun(await zeilen(page)); await page.waitForSelector('#toast.an [data-rueckgaengig]', { timeout: 15000 }); await ruhe(page);
       const nachher = await gespeichert(page, A); assert.notDeepEqual(nachher, vorher, was + ': in A geändert');
       await oeffnen(page, B0);
-      // Der Hinweis steht noch (oder wird gerade durch einen des Kerns ersetzt): genau seinen Knopf antippen
-      await tippAuf(page, cdp, '#toast.an [data-rueckgaengig]'); await page.waitForTimeout(900);
+      // Steht der Hinweis noch, genau seinen Knopf antippen. Nimmt ihn die App beim Wechsel weg, ist auch das richtig (die Prüfung selbst misst A2)
+      const steht = await page.locator('#toast.an [data-rueckgaengig]').count(); if (steht) await tippAuf(page, cdp, '#toast.an [data-rueckgaengig]'); await page.waitForTimeout(900);
       assert.equal(await sha(page, B0), shaB, was + ': B byte-gleich');
       assert.deepEqual(await gespeichert(page, A), nachher, was + ': A unverändert, solange B offen ist');
-      assert.match(await toast(page), /anderen Dokument/, was + ': ruhiger Hinweis, warum nichts geschah');
+      if (steht) assert.match(await toast(page), /anderen Dokument|inzwischen gewechselt/, was + ': ruhiger Hinweis, warum nichts geschah');
       assert.equal(await page.evaluate(async () => { const S = window.__wfpdf.S, f = await WFP.DB.getFile(S.doc.id); return f.length === S.bytes.length; }), true, was + ': B im Speicher = B in der Datei');
       await oeffnen(page, A); await page.keyboard.press('Control+z'); await page.waitForTimeout(300); await ruhe(page);
       const zurueck = await gespeichert(page, A), kern = l => l.map(m => [m.art, m.farbe, m.y, m.notiz].join()).sort();
@@ -217,3 +217,36 @@ for (const g of GROESSEN) {
     assert.deepEqual(warnungen, [], 'keine Konsolenwarnung'); assert.deepEqual(fehler, []);
   });
 }
+
+test('A Abmachung mit der App: speichern bekommt die Ausgangs-Bytes; weist sie ab, landen die Striche in der eigenen Datei, nie im neuen Dokument', teil('A'), async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await app(b, url, [1280, 800]);
+  const r = await page.evaluate(async () => {
+    const L = PDFLib, neu = async () => { const p = await L.PDFDocument.create(); p.addPage([595, 842]); return p.save(); };
+    const datei = { A: await neu(), B: await neu() }, seiten = [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }], bVorher = datei.B;
+    let offen = 'A', bytes = datei.A; const ein = [], meldungen = [];
+    const m = WFPMarkieren.binden({ seitenWurzel: '#gibtsnicht', kennung: () => offen, seitenElemente: () => [], seitenInfo: () => seiten, bytes: () => bytes, stuecke: async () => [], meldung: x => meldungen.push(x),
+      geschlossen: { lesen: async k => datei[k], schreiben: async (k, by) => { datei[k] = by; } },
+      speichern: async (by, was, q) => { ein.push(q === bytes && q === datei.A); offen = 'B'; bytes = datei.B; if (q !== bytes) throw new Error('Das Dokument wurde inzwischen gewechselt oder geändert.'); datei[offen] = by; } });
+    const rahmen = y => [{ x: 10, y, w: 30, h: 2 }];
+    const ids = await Promise.all([m.markieren(0, rahmen(10)), m.markieren(0, rahmen(20))]);
+    return { ein, ids: ids.length, inA: (await WFPMarkieren.lesen(datei.A, seiten)).map(x => ids.indexOf(x.id)), bGleich: datei.B === bVorher && bytes === bVorher, meldungen };
+  });
+  assert.deepEqual(r, { ein: [true], ids: 2, inA: [0, 1], bGleich: true, meldungen: [] }); assert.deepEqual(fehler, []);
+});
+
+test('A2 Rückgängig prüft Dokument und Seiten selbst, ohne Hilfe der App', teil('A'), async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await app(b, url, [1280, 800]);
+  const r = await page.evaluate(async () => {
+    const L = PDFLib, neu = async () => { const p = await L.PDFDocument.create(); p.addPage([595, 842]); return p.save(); };
+    const datei = { A: await neu(), B: await neu() }, seiten = { A: [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }], B: [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }] }, bVorher = datei.B;
+    let offen = 'A', knopf = null; const saetze = [], zahl = async k => (await WFPMarkieren.lesen(datei[k], seiten[k])).length, aus = {};
+    const m = WFPMarkieren.binden({ seitenWurzel: '#gibtsnicht', kennung: () => offen, seitenElemente: () => [], seitenInfo: () => seiten[offen], bytes: () => datei[offen], stuecke: async () => [], meldung: (x, tun) => { if (tun) knopf = tun; else saetze.push(x); },
+      geschlossen: { lesen: async k => datei[k], schreiben: async (k, by) => { datei[k] = by; } }, speichern: async by => { datei[offen] = by; } });
+    await m.neu(); const id = await m.markieren(0, [{ x: 10, y: 10, w: 30, h: 2 }]); await m.radieren(id); const rueck = knopf;
+    offen = 'B'; await m.neu(); await rueck(); await m.rueckgaengig(); aus.inB = [await zahl('B'), datei.B === bVorher, await zahl('A')];
+    offen = 'A'; await m.neu(); const s0 = seiten.A; seiten.A = [{ w: 842, h: 595, t: [0, 1, 1, 0, 0, 0] }]; await rueck(); seiten.A = s0; aus.gedreht = await zahl('A');
+    await rueck(); aus.zurueck = await zahl('A'); await rueck(); aus.nochmal = await zahl('A'); return { ...aus, saetze };
+  });
+  assert.deepEqual([r.inB, r.gedreht, r.zurueck, r.nochmal], [[0, true, 0], 0, 1, 1], JSON.stringify(r));
+  assert.match(r.saetze[0], /anderen Dokument/); assert.match(r.saetze[1], /Seiten wurden inzwischen geändert/); assert.deepEqual(fehler, []);
+});

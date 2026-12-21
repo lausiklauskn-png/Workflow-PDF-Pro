@@ -224,7 +224,8 @@
 
   /* ---------- Oberfläche ----------
      binden({ seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
-       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k), schreiben(k, bytes) } = ein Dokument, das nicht offen ist })
+       kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k), schreiben(k, bytes) } = ein Dokument, das nicht offen ist,
+       speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
      Notiz am Rand) · null: eine Markierung oder Notiz antippen öffnet ihre kleine Leiste (Farbe, Art, Notiz, Entfernen – mit Rückgängig). */
   function binden(o) {
@@ -418,8 +419,13 @@
         }
         if (by === quelle) return erg;
         if (!window.__markOhnePruefung && ((kennung() === k) !== offen || (offen && o.bytes() !== quelle))) continue;
-        if (offen) await o.speichern(by, 'markierungen');
-        else { await geschlossen.schreiben(k, by); if (kennung() === k && !gleich(o.bytes(), by)) await o.speichern(by, 'markierungen'); }
+        if (offen) {
+          // Drittes Argument = die Ausgangs-Bytes: gehören sie nicht mehr zum offenen Dokument, weist die App ab (Abmachung mit WPP-B2).
+          // Dann nichts verwerfen, sondern neu rechnen – für das inzwischen geschlossene Dokument in dessen eigene Datei.
+          try { await o.speichern(by, 'markierungen', quelle); }
+          catch (e) { if (!window.__markAbweisungFehler && (kennung() !== k || o.bytes() !== quelle)) continue; throw e; }
+        }
+        else { await geschlossen.schreiben(k, by); var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) await o.speichern(by, 'markierungen', jetzt); }
         return erg;
       }
       throw new Error('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
