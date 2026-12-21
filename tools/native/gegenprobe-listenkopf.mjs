@@ -11,8 +11,9 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const J = 'native/native-ueberall.js', B = 'native/native-bibliothek.js', K = 'native/native-bibliothek.css';
 const faelle = [
   // Familienakte-Maße (21.12.2026): Pillen 28 ohne Fangzone, gewählte mit feinem Rand – die Regel steht in native-bibliothek.css
-  ['Pillen wieder 44 hoch mit Fangzone', K, 'html.wpp-neu body .ordner-chip { min-height: 0; height: 1.75rem; border: 0;', 'html.wpp-neu body .ordner-chip { min-height: 2.75rem; height: 2.75rem; border: 8px solid transparent; background-clip: padding-box;'],
-  ['gewählte Pille mit dickem Farbrand', K, 'html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); }', 'html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 3px var(--rot, #E0231B); }'],
+  // Ordnerzeile (21.12.2026): der Auswahl-Chip ist die Pille der Zeile – 28 hoch ohne Fangzone, feiner Rand
+  ['Pillen wieder 44 hoch mit Fangzone', K, '.wpp-ordner-wahl { flex: 0 1 auto; min-width: 0; height: 1.75rem;', '.wpp-ordner-wahl { flex: 0 1 auto; min-width: 0; height: 2.75rem; border: 8px solid transparent !important; background-clip: padding-box;'],
+  ['gewählte Pille mit dickem Farbrand', K, 'box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); color: var(--rot-d, #b71a13);\n  font: inherit;', 'box-shadow: inset 0 0 0 3px var(--rot, #E0231B); color: var(--rot-d, #b71a13);\n  font: inherit;'],
   ['Kontrolle (ohne Fehler)', J, "'use strict';", "'use strict';"],
   ['Kasten wieder groß', J, "    k.element.classList.add('wpp-ue-schlank');\n", ''],
   ['Tresor-Treffer nicht unter den Karten', B, "if (ue && g && g.nextElementSibling !== ue) g.after(ue);", ''],
