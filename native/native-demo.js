@@ -16,9 +16,9 @@
   // Datenbanken der App (Kern, Kern-Stapel, Pro-Stapel, Pro-Übergaben). Modell-Vorräte (Cache, OPFS) bleiben gemeinsam.
   const DATENBANKEN = ['WorkflohPDF1', 'WorkflohPDFStapel1', 'WPPStapel1', 'WorkflowProTransfers1'];
   // Daten-Schlüssel, die zu einem Bestand gehören (Notstand der Felder, zuletzt offenes Dokument, Sicherungs-Erinnerung, Netz).
-  const SCHLUESSEL = ['wfpdf_notstand_v1', 'wfpdf_weiter_v1', 'wfpdf_sicherung_zuletzt', 'wfpdf_sicherung_spaeter', 'wfpdf_netz_v1', 'wpp_netz_v1', 'wpp_sr_weiter_v1', BESTAND,
-    // Container „Zusammenführen“ der Dokumentansicht (native-dokument.js): Liste mit Dokument-Kennungen dieses Bestands
-    'wpp_zusammen_v1'];
+  const SCHLUESSEL = ['wfpdf_notstand_v1', 'wfpdf_weiter_v1', 'wfpdf_sicherung_zuletzt', 'wfpdf_sicherung_spaeter', 'wfpdf_netz_v1', 'wpp_netz_v1', 'wpp_sr_weiter_v1', BESTAND];
+  // Container „Zusammenführen“ der Dokumentansicht (native-dokument.js): Liste mit Dokument-Kennungen dieses Bestands
+  SCHLUESSEL.push('wpp_zusammen_v1');
 
   let aktiv = false;
   try { aktiv = localStorage.getItem(SCHALTER) === '1'; } catch (_) { aktiv = false; }
