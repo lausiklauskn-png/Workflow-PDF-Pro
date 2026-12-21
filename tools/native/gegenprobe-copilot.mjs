@@ -95,6 +95,7 @@ const FAELLE = [
   { name: 'Wechsel: Vorschlag trifft das andere Dokument', teil: 'V', datei: KI, alt: 'if (anDok(v)) { if (v.docId === undefined)', neu: 'if (false) { if (v.docId === undefined)' },
   { name: 'Wechsel: Kennung erst beim Tipp statt beim Start', teil: 'V', datei: KI, alt: 'if (v.docId === undefined) v.docId = startDoc;', neu: 'v.docId = offenesDok() ? offenesDok().id : null;' },
   { name: 'Wechsel: Rückgängig im falschen Dokument', teil: 'V', datei: KI, alt: 'if (e.v.docId && anDok(e.v)) {', neu: 'if (false) {' },
+  { name: 'Rückgängig vergleicht Felder und Seiten nicht', teil: 'U', datei: KI, alt: "if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return", neu: "if (false) return" },
 ];
 
 async function kopie(fall) {
