@@ -186,7 +186,8 @@
 .cp-umfang-chip > span[aria-hidden] { color: inherit; font-size: .75rem; }
 .cp-eing[hidden] { display: none; }
 .cp-tafel[data-tafel="profil"], .cp-tafel[data-tafel="einst"], .cp-tafel[data-tafel="wer"] { gap: .25rem; }
-.cp-tafel[data-tafel="einst"] .cp-ez { min-height: var(--cp-zeile); }
+.cp-tafel[data-tafel="einst"] .cp-ez, .cp-tafel[data-tafel="laut"] .cp-ez { min-height: var(--cp-zeile); }
+.cp-tafel[data-tafel="laut"], .cp-tafel[data-tafel="sprache"] { gap: .25rem; }
 .cp-vs { background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .375rem .5rem; }
 .cp-vs-kopf { display: flex; align-items: center; gap: .375rem; font-size: .8125rem; }
 .cp-vs ul { list-style: none; margin: .25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .125rem .75rem; font-size: .8125rem; }
