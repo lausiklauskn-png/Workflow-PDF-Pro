@@ -4,7 +4,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 
 | Datei | Ohne WPP-Bezug nutzbar? | Braucht |
 |---|---|---|
-| `native/pro-markieren.js` + `.css` (Fassung 6) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
+| `native/pro-markieren.js` + `.css` (Fassung 7) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
 | `native/pro-ziehen.js` | ja | nichts |
 | `native/pro-zusammen.js` + `.css` | ja; die Rechnung stammt aus der Familienakte, dort ist die Quelle | `pro-ziehen.js`, pdf-lib |
 | `native/native-dokument.js` + `.css` (Leiste, Kopf, Seitenraster, Feld-Editor) | **nein**, hängt am Kern (`window.__wfpdf`, seine Kennungen) | Verhalten nachbauen, nicht kopieren |
@@ -16,7 +16,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 - `kennung()` → Kennung des offenen Dokuments oder `null`. Fehlt sie, sucht der Baustein `window.__wfpdf`.
 - `bytes()` → die PDF des offenen Dokuments, `Uint8Array`. Bei jedem neuen Stand ein **neues** Objekt; daran erkennt der Baustein die Änderung.
 - `seitenInfo()` → `[{ w, h, t }]` je Seite: Größe und Matrix des pdf.js-Viewports bei Maßstab 1.
-- `stuecke(i)` → Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung). Auf schiefen Seiten zusätzlich ein sechstes Feld mit den vier Ecken der Schrift, ebenfalls in Prozent: `[x0,y0, x1,y1, x2,y2, x3,y3]` = oben links, oben rechts, unten rechts, unten links (aus `schrift.ecken` des Lesekerns ab Fassung 3, geteilt durch Breite und Höhe des Bilds). Ohne das Feld bleibt der Kasten gerade.
+- `stuecke(i, k)` → für Seite `i` des Dokuments `k`, das inzwischen auch geschlossen sein kann; bei einem Fehler **ablehnen**, nie eine leere Liste liefern (sonst ginge der Strich verloren). Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung). Auf schiefen Seiten zusätzlich ein sechstes Feld mit den vier Ecken der Schrift, ebenfalls in Prozent: `[x0,y0, x1,y1, x2,y2, x3,y3]` = oben links, oben rechts, unten rechts, unten links (aus `schrift.ecken` des Lesekerns ab Fassung 3, geteilt durch Breite und Höhe des Bilds). Ohne das Feld bleibt der Kasten gerade.
 
 **Name der App**
 - `programm` → Text oder Funktion; steht als Verfasser (`/T`) an jeder Anmerkung. Ohne Angabe „Workflow PDF Pro“.
@@ -32,6 +32,9 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 - `speichern(bytes, was, ausgangsBytes)` → Promise. Muss mit einem Fehler **abweisen**, wenn `ausgangsBytes` nicht mehr zum offenen Dokument gehören; der Baustein rechnet dann neu. Nach dem Speichern liefert `bytes()` den neuen Stand, die Seiten werden neu gezeichnet und `neu()` wird gerufen.
 - `geschlossen: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes), folge(k, tun) }` → für ein Dokument, das inzwischen nicht mehr offen ist. `folge` lässt je Dokument nur einen zur Zeit schreiben. Ohne Angabe gilt der Weg von Workflow PDF Pro (`WFP.DB`).
 - In den Akten bleibt das Original unverändert: dort legt `speichern` eine neue, verknüpfte Fassung an, und `kennung()` meint diese Fassung.
+
+- `notstand: { merken(eintrag) → Schlüssel, druck(schlüssel, abdruck), weg(schlüssel[]), lesen() → Einträge }` → freiwillig, empfohlen: hält angenommene, noch nicht gespeicherte Schritte fest, falls die App beendet wird. Einträge tragen `{ k, op, wo, seiten, druck }`, beim Lesen zusätzlich `nr` = Schlüssel; nur eigene Ablage und keine Schritte einer noch laufenden Sitzung liefern. Vorlage `stricheNotstand` in `native-dokument.js`.
+- Die App ruft nach dem Start `nachtragen()` (erst wenn ihre Ablage offen ist) und vor dem Sperren sowie im Hintergrund `sichern()`.
 
 **Rückgängig**
 - `meldung(text, rueck?)` → Hinweis; mit `rueck` ein Knopf „Rückgängig“, der `rueck()` ruft. Dokument und Seiten prüft der Baustein selbst, Strg+Z auch. Der Hinweis trägt `role="status"`.
