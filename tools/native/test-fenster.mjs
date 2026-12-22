@@ -102,6 +102,18 @@ export async function langsam(u, alt = null) {
     const n = await lage(page); assert.ok(n.seite === vor.seite && Math.abs(n.anteil - vor.anteil) < 0.06, `Langsames Gerät: ${vor.seite}/${vor.anteil.toFixed(2)} → ${n.seite}/${n.anteil.toFixed(2)}`);
   } finally { await page.close(); }
 }
+/* Handy quer mit offener Tastatur: 914 × 150 px bleiben. Das Feld muss ganz zu sehen sein, danach sind die Kopfzeilen wieder da. */
+export async function quer(u, alt = null) {
+  const { page, fehler } = await u.seite({ breite: 411, hoehe: 578, vorher: { wpp_ocr_v1: 'aus' } });
+  try {
+    if (alt?.mitKopf) await page.addStyleTag({ content: 'body header.kopf, body #wppDokKopf { display: flex !important; } @media (max-height: 260px) { body:has(#seiten input:focus) :is(header.kopf, #wppDokKopf) { display: flex !important; } }' });
+    await ANSICHTEN.dokument(page); await ruhe(page); await page.evaluate(f => { const e = document.querySelector(f); e.scrollIntoView({ block: 'center' }); e.focus(); }, FELD);
+    const lage = () => page.evaluate(f => { const e = document.querySelector(f), r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return { ganz: r.top >= 0 && r.bottom <= innerHeight, frei: x === e, cursor: document.activeElement === e, kopf: document.querySelector('#wppDokKopf').checkVisibility() && document.querySelector('header.kopf').checkVisibility(), mass: Math.round(r.top) + '…' + Math.round(r.bottom) + ' von ' + innerHeight }; }, FELD);
+    for (const [w, h] of [[914, 150], [748, 190], [914, 240]]) { await umbauen(page, w, h); const l = await lage(); assert.ok(l.ganz && l.frei && l.cursor, `Quer ${w}×${h}: Feld sichtbar, Cursor bleibt ${JSON.stringify(l)}`); }
+    await umbauen(page, 914, 411); assert.ok((await lage()).kopf, 'Tastatur zu: Kopfzeilen wieder da'); await umbauen(page, 914, 150); await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(100); assert.ok((await lage()).kopf, 'Feld verlassen: Kopfzeilen wieder da');
+    assert.deepEqual(fehler, []);
+  } finally { await page.close(); }
+}
 /* Stift (S Pen), Maus und Tastatur: derselbe Weg wie mit dem Finger (Finger: test-markieren-abnahme, test-dokument-neu). Chromium, kein echter Stift. */
 export async function bedienung(u, alt = null) {
   const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
@@ -129,7 +141,7 @@ export async function bedienung(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
-const FAELLE = { oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz };
+const FAELLE = { quer, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer /], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
