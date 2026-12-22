@@ -530,12 +530,22 @@
   document.addEventListener('selectionchange', () => { merkeAuswahl(); });
 
   let knopfLage = lies(KNOPF);
+  /** Handy, Bibliothek: Kreis und „⋯“ stehen in jeder Zeile an derselben Stelle. Selbst hingezogen darf ✦ dort nicht stehen bleiben –
+      es rückt waagerecht auf die nähere Seite (rechts die freie Spalte, links über den Namen); beim Rollen ändert sich daran nichts. */
+  function nebenKnoepfen(x, r) {
+    if (innerWidth > 600 || !document.querySelector('#sc-bib.on')) return x;
+    const m = document.querySelector('#dokGitter > .dok:not(.wpp-gross) > .wpp-dok-mehr'); if (!m || !m.offsetWidth) return x;
+    const q = m.getBoundingClientRect(), h = m.parentElement.querySelector('.dok-haken'), links = (h && h.offsetWidth ? h.getBoundingClientRect().left : q.left) - 2, rechts = q.right + 1;
+    if (r.right + x <= links || r.left + x >= rechts) return x;
+    const nachRechts = innerWidth - 4 - r.right, nachLinks = links - r.right;
+    return (r.left + r.right) / 2 + x < links ? nachLinks : nachRechts;
+  }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     if (b.dataset.klein) delete b.dataset.klein;
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
-    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
+    const x = nebenKnoepfen(Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right), r); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     // Über Fußzeilen ausweichen (HS-WPP/B5 21.12.2026, Foto Handy: ✦ lag auf „Speichern“): überdeckt ✦ einen sichtbaren Knopf in einem
     // offenen Dialog oder Blatt, rückt er über dessen Zeile (8 px Luft). Nur vorübergehend – die gemerkte Lage (knopfLage) bleibt.
