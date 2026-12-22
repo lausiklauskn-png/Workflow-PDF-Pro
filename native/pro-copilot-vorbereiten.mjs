@@ -1,6 +1,6 @@
 // Copilot ✦ · Text für die Maske vorbereiten (WPP-B4, 22.12.2026). Reine Rechnung, kein Netz, kein DOM. WPP-eigen, vor dem gepinnten Maskenkern.
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
+const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue000\ue001\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
 /** Gleiche Zeichen gleich schreiben: zerlegte Umlaute, besondere Leerzeichen, unsichtbare Trenner. */
 export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(INTERN, '').replace(LEER, ' ').normalize('NFC');   // noch einmal: zwischen „u“ und seinem Punkt stand vielleicht ein entferntes Zeichen
 /** Namen in Dateinamen („Brief_Frau_Mara_Muster“, „Brief-Herr-Muster.pdf“): nur der Name wird ersetzt, der übrige Text bleibt Zeichen für Zeichen
@@ -79,7 +79,12 @@ export function werteLesbar(t, werte) {
     else if (w.length >= 3) for (const m of t.matchAll(new RegExp(`(\\p{Lu}[\\p{L}-]+)[ ]${w.split(/\s+/).map(R).join('[ ]')}(?!\\p{L})`, 'gu'))) if (istFirma(m[1]) || /^(?:Stadt|Gemeinde|Landkreis|Kreis|Bezirksamt|Stadtwerke|Universität|Hochschule|Rathaus|Bürgerbüro|Polizei)$/.test(m[1])) aus.add(m[0]); }
   return [...aus];
 }
-export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
+/* „1.234,56 EUR“ ist ein Betrag, auch wenn unter „Meine Angaben“ das Telefon 123456 (ohne Vorwahl) steht. Nur mit Cent, nur in üblicher
+   Schreibweise und nie hinter einem Wort, das eine Nummer ankündigt. */
+const BETRAG_GANZ = /(?<![\p{L}\p{N}.,/-]|\d )(?:\d{1,3}(?:[. ]\d{3})+|\d{1,6}),\d{2}(?![\p{L}\p{N}]|[.,/-]\d| \d)/gu;
+const NR_WORT = /(?:(?<!\p{L})(?:tel|telefon|telefax|fon|fax|mobil|handy|ruf|rückruf|phone|id|pin|code|kunde|vertrag)|(?:nr|nummer|konto|kennung|zeichen))\.?[ ]?:?[ ]?$/iu;
+function istBetrag(ab, m, t) { const von = Math.max(0, ab - 12), stueck = t.slice(von, ab + m.length + 6); for (const b of stueck.matchAll(BETRAG_GANZ)) { const s = von + b.index; if (s <= ab && s + b[0].length >= ab + m.length && !(von && !b.index)) return !NR_WORT.test(t.slice(Math.max(0, s - 24), s)); } return false; }
+export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (...a) => (x.art === 'TELEFON' && istBetrag(a.at(-1) && typeof a.at(-1) === 'object' ? a.at(-3) : a.at(-2), a[0], t) ? a[0] : merke(a[0], x.art))); } return t; }
 /* Wörter, die eine Person bezeichnen – als Beschriftung („Vermieter“, „Kind 1“) oder nach „Name des/der …“. */
 const PERSON_WORT = '(?:antragsteller|mieter|vermieter|untermieter|ansprechpartner|unterzeichner|unterzeichnende|kontoinhaber|karteninhaber|inhaber|versicherte|patient|kind|kinde|kinder|ehegatt|ehefrau|ehemann|ehepartner|lebenspartner|partner|mutter|vater|eltern|sohn|tochter|person|kunde|kundin|käufer|verkäufer|halter|fahrer|eigentümer|bevollmächtigt|betreuer|erziehungsberechtigt|sorgeberechtigt|zahler|zahlungspflichtig|empfänger|absender|mitglied|schüler|teilnehmer|arbeitnehmer|beschäftigt|erblasser|zeuge|bewohner|auftraggeber|besteller|gast|anmelder|geschädigt|schuldner|gläubiger|begünstigt|beschenkt|vertreter)';
 const PERSON_RE = new RegExp(`(?<!\\p{L})${PERSON_WORT}(?:in|innen|en|er|e|n|s|es)?(?:[/*:-]?in(?:nen)?)?(?!\\p{L})`, 'iu');
@@ -156,11 +161,15 @@ const iban97 = (x) => { const s = x.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase()
 /** E-Mail als Ganzes (vor den Namen darin), IBAN in Kleinbuchstaben, Telefon mit Punkten. */
 export function kontaktFinden(t, merke) {
   return t.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'MAIL'))
-    .replace(/(?<![\p{L}\p{N}])[A-Za-z]{2}\d{2}(?:[ .-]?[\dA-Za-z]{4}){2,7}(?:[ .-]?[\dA-Za-z]{1,4})?(?![\p{L}\p{N}])/gu, (m) => (/^de\d{2}(?:[ .-]?\d{4}){4}[ .-]?\d{2}$/i.test(m) || iban97(m) ? merke(m, 'IBAN') : m))
+    .replace(/(?<![\p{L}\p{N}])[A-Za-z]{2}\d{2}(?:(?:[ .-]|[ \t]*\n[ \t]*)?[\dA-Za-z]{4}){2,7}(?:(?:[ .-]|[ \t]*\n[ \t]*)?[\dA-Za-z]{1,4})?(?![\p{L}\p{N}])/gu, (m) => (/^de\d{2}(?:[\s.-]*\d{4}){4}[\s.-]*\d{2}$/i.test(m) || iban97(m) ? merke(m, 'IBAN') : m))
     // Umbruch mitten in der Nummer („Tel. 04321/“, „987654“); nur wenn vor dem Umbruch erst die Vorwahl steht
     .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Fon|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+\d{2}[ ]?)?\(?\d{2,5}\)?[ ]?[/-]?[ ]*\n[ ]*\d(?:[ -]?\d){3,9})(?![\p{L}\p{N}]|[.,/-]\d|[ ]+\p{L})/giu, (m, w, z) => w + merke(z, 'TELEFON'))
     .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Fon|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+|\(?0)[\d ().\/-]{5,22}\d)(?![\p{L}\p{N}])/giu, (m, w, z) => ((z.match(/\d/g) || []).length >= 6 ? w + merke(z, 'TELEFON') : m))
     .replace(/(?<![\p{L}\p{N}.,/-])(?<!(?:Version|Ver|Artikel|Art|Modell|Typ|Teil|Bestell|Serien|Rechnung|Charge|Fassung|Nr|Nummer|Code|Zeichnung)[-. :]{0,3}(?:(?:Nr|Nummer)\.?:?[ ]?)?)0\d{2,4}[./]\d{5,9}(?![\p{L}\p{N}]|[.,]\d)/giu, (m) => merke(m, 'TELEFON'))
+    // Zugang und ausländische Kennnummern, auch allein im deutschen Text
+    .replace(/((?<!\p{L})(?:Passwor(?:t|d)|Kennwort|Passcode|Zugangscode|Password)[ \t]*[:=][ \t]*)([^\s⟦⟧]{3,80})/giu, (m, w, z) => w + merke(z, 'SCHLUESSEL'))
+    .replace(/((?<!\p{L})(?:PIN|PUK|TAN)(?:-?(?:Nr\.?|Nummer|Code))?[ \t]*:?[ \t]*)(\d{4,8})(?![\d.,/-])/gu, (m, w, z) => w + merke(z, 'SCHLUESSEL'))
+    .replace(/((?<!\p{L})(?:PESEL|NIP|REGON|T\.?[ ]?C\.?[ ]*(?:Kimlik)?(?:[ ]*(?:No|Nr|Numarası))?|Kimlik(?:[ ]*(?:No|Numarası))?|ИНН|СНИЛС|SSN|NINO|BSN)\.?[ \t]*:?[ \t]*)(\d[\d -]{7,14}\d)(?!\d)/giu, (m, w, z) => w + merke(z, 'NUMMER'))
     // Versicherungsnummer der Rente mit Leerzeichen („12 010280 T 123“); „Absender: Muster Mara“ ohne Anrede
     .replace(/(?<![\p{L}\p{N}])\d{2}[ .-]?\d{6}[ .-]?[A-Z][ .-]?\d{3}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'NUMMER'))
     .replace(/^([ ]*(?:Absender|Von|Empfänger|An|Ansprechpartner(?:in)?|Bearbeiter(?:in)?|Sachbearbeiter(?:in)?|Kontakt|Unterzeichner(?:in)?|Zeuge|Zeugin)[ ]*:[ ]*)((?:Herrn?[ ]|Frau[ ])?)(\p{Lu}[\p{L}'’-]+,?(?:[ ]\p{Lu}[\p{L}'’.-]*){1,3})(?=[ ]*(?:$|[,;·|]))/gmu, (m, a, b, n) => (istFirma(n) || BRANCHE.test(n) || n.split(/[ ,]+/).some((w) => SACHE.test(w)) ? m : a + b + merke(n, 'NAME')));
@@ -279,6 +288,102 @@ export function tabellenVerdecken(text, merke, bleibt = []) {
 /** Kopfzeile nur mit einfachen Leerzeichen, Überschriften auch aus mehreren Wörtern („First name Last name Date of birth“). */
 function koepfeOhneTrenner(z) { const w = [...z.matchAll(/\S+/g)], aus = []; for (let i = 0; i < w.length;) { let n = Math.min(5, w.length - i); for (; n > 1; n--) { const t = z.slice(w[i].index, w[i + n - 1].index + w[i + n - 1][0].length), a = kopfArt(t); if (a && a !== '?') break; } aus.push({ a: w[i].index, t: z.slice(w[i].index, w[i + n - 1].index + w[i + n - 1][0].length) }); i += n; } return aus; }
 
+// ── Beschriftung und Name in einer Zeile („Full name: …“, „Versicherte Person: …“; Befund Familienbüro, 22.12.2026) ───────────────
+const IN = '(?:[/:*]?\\(?-?in(?:nen)?\\)?)?';
+const LABEL_SICHER = '(?:nach)?name, ?vorname|vorname, ?(?:nach)?name|(?:full|first|last|family|given|middle|maiden|customer|patient|insured|client|member|employee|contact|account|tenant|applicant)(?:[’\']s)? ?names?|vor- ?(?:und|u\\.|&|/) ?(?:nach|zu|familien)?namen?|(?:nach|zu|vor|familien|geburts|kunden|mieter|patienten|empfänger|absender)namen?|name (?:des|der|vom|von) (?:\\p{L}+ )?' + PERSON_ART + '|surname|namen?';
+const LABEL_PERSON = `(?:mit)?versicherte(?:r|n|/r|\\(r\\))?(?: person)?|(?:konto|karten|wohnungs|vertrags|firmen)?inhaber${IN}|ansprech(?:partner${IN}|person)|kontaktperson|notfallkontakt|(?:rechnungs|zahlungs|leistungs|waren|brief|mit)?empfänger${IN}|absender${IN}|kunde|kundin|kund:in|(?:unter|haupt|ver|mit)?mieter${IN}|patient${IN}|auftrag(?:geber|nehmer)${IN}|(?:sach)?bearbeiter${IN}|(?:fahrzeug)?halter${IN}|fahrer${IN}|arbeitnehmer${IN}|(?:erziehungs|sorge)berechtigte(?:r|n|/r)?|betreuer${IN}|betreute(?:r|n)?|bevollmächtigte(?:r|n|/r)?|ehe(?:partner${IN}|gatt(?:e|in)|frau|mann)|lebenspartner${IN}|(?:groß|schwieger|pflege)?(?:eltern|mutter|vater)|kind(?:er)?|sohn|tochter|bruder|schwester|geschwister|eheleute|familie|(?:ver)?käufer${IN}|eigentümer${IN}|antragsteller${IN}|unterzeichner${IN}|zeug(?:e|in)|teilnehmer${IN}|schüler${IN}|mitarbeiter${IN}|(?:ge(?:samt|setz))?lich(?:e|er|en)? vertreter${IN}|kläger${IN}|beklagte(?:r|n|/r)?|beschuldigte(?:r|n|/r)?|angeklagte(?:r|n)?|geschädigte(?:r|n)?|schuldner${IN}|gläubiger${IN}|erblasser${IN}|erb(?:e|in|en)|(?:ver)?pächter${IN}|mitglied|bewohner${IN}|pflegebedürftige(?:r|n)?(?: person)?|begünstigte(?:r|n|/r)?|auszubildende(?:r|n|/r)?|ausbilder${IN}|praktikant${IN}|vollmachtgeber${IN}|bürg(?:e|in)|(?:rechnung|lieferung|zahlung|brief|kopie|versand) an|(?:bearbeitet|erstellt|geprüft|genehmigt|unterschrieben|ausgestellt|betreut|vertreten) (?:von|durch)|unterschrift|gez\\.?`
+  + '|insured(?: person)?|policy ?holder|account ?holder|card ?holder|beneficiary|contact(?: person)?|tenant|landlord|employee|payee|payer|applicant|claimant|client|customer|recipient|sender|signed(?: by)?|guardian|spouse|parents?|mother|father|child(?:ren)?|son|daughter|next of kin|driver|buyer|seller|patient';
+const LABEL_WORT = '(?:von|vom|van|vander|de|del|della|der|den|di|da|dos|zu|zur|ten|ter|bin|al|el|la|le)', NW = "\\p{Lu}[\\p{L}'’.-]*", LABEL_UND = '(?:und|u\\.|&|\\+|and|sowie)', LABEL_NAME = `${NW}(?:(?:[ ]${LABEL_WORT}){0,2}(?:,[ ]?|[ ](?:${LABEL_UND}[ ])?)${NW}){0,7}`;   // zwei Leerzeichen trennen Spalten, nicht Namen
+const LABEL_RE = new RegExp(`(^|[\\t|;,]|[ ]{2,}|[.!?][ ]|(?<=[^\\p{L}\\n][ ]))((?:${LABEL_SICHER})|(?:${LABEL_PERSON}))((?:[ \\t]*[:=]|[ \\t]*\\|)[ \\t]*(?:\\n[ \\t]*)?|\\t[ \\t]*|[ ]{2,}|[ ])(${LABEL_NAME})(?=([^\\n]?))`, 'gimu');
+// Mitten in der Zeile nach einem Wort („… Kind : Sandkuhl“): nur mit Doppelpunkt
+const LABEL_MITTEN = new RegExp(`((?<=\\p{L}[ ]))((?:${LABEL_SICHER})|(?:${LABEL_PERSON}))([ ]*:[ ]*)(${LABEL_NAME})(?=([^\\n]?))`, 'gimu');
+const LABEL_ALLES = new RegExp(`^(?:${LABEL_SICHER}|${LABEL_PERSON})$`, 'iu');
+/** merke(klar, art, wert) → Zeichen. Firmen, Behörden, Sachen und Formularwörter bleiben lesbar. */
+export function namenAusBeschriftung(text, merke) {
+  const kein = (w) => KEIN_NAME.test(w) || KEIN_ANSCHRIFTNAME.test(w) || SACHE.test(w) || LABEL_ALLES.test(w) || LABEL_NICHT.test(w);
+  // Von hinten nach vorn in Zeilen: eine lange Zeile mit vielen Zellen bleibt ein Durchlauf
+  const einsetzen = (m, vor, label, trenn, roh, nach, ab, ganz) => {
+    if (!/^\p{Lu}/u.test(roh)) return m;                                            // das i-Flag gilt den Beschriftungen, nicht dem Namen
+    const w = []; for (const t of roh.split(/(,?[ ]+|,)/)) w.push(t); while (w.length && !/^\p{Lu}/u.test(w[w.length - 1])) w.pop();
+    // Leeres Formular („Vorname:“ und darunter „Geburtsdatum:“): was selbst vor einem Doppelpunkt steht, ist die nächste Beschriftung
+    if (/^[ \t]*:/.test(ganz.slice(ab + m.length, ab + m.length + 40))) { w.pop(); while (w.length && !/^\p{Lu}/u.test(w[w.length - 1])) w.pop(); if (!w.length || /\n/.test(trenn)) return m; }
+    let n = w.join(''); const knapp = /^[ ]$/.test(trenn), worte = () => n.split(/[ ,]+/).filter((x) => /^\p{Lu}/u.test(x));
+    // Name endet vor dem ersten Wort, das keiner ist („Jorin Mooskamp Datum“), oder vor einer weiteren Beschriftung („Jorin Mooskamp, Ort“)
+    for (;;) { const l = n.split(/(,?[ ]+|,)/), i = l.findIndex((x, k) => k % 2 === 0 && x && !LABEL_KLEIN.test(x) && !LABEL_U.test(x) && (kein(x.replace(/[.]$/, '')) || !/^\p{Lu}/u.test(x))); if (i < 0) break; n = l.slice(0, i).join('').replace(/[ ,]+$/, ''); if (!n) return m; }
+    n = n.replace(LABEL_ENDE, ''); const zahl = worte().length; if (!zahl || istFirma(n) || FIRMA_EIGEN.test(n) || BRANCHE.test(n)) return m;
+    const danach = ganz.slice(ab + m.length - 0, ab + m.length + 1), rest = n.length < roh.length; if (zahl === 1 && !knapp && !LABEL_FEST.test(label) && !((/[:=]/.test(trenn) || (/^[ ]*\|[ ]*$|^[ ]*\t[ ]*$|^[ ]{2,}$/.test(trenn) && (/[^\n]*$/.exec(ganz.slice(Math.max(0, ab - 300), ab + vor.length))[0] + /^[^\n]*/.exec(ganz.slice(ab + vor.length + label.length + trenn.length, ab + m.length + 300))[0]).search(/[\t|]|[ ]{4}/) < 0) || (/[\t|]|[ ]{2}/.test(trenn) && /^[ ]?(?:,|\()[ ]?\p{Lu}/u.test(ganz.slice(ab + m.length, ab + m.length + 8)))) && LABEL_PERSONEN.test(label) && !LABEL_EINZELN.test(n) && !/^\p{Lu}{2,5}$/u.test(n) && !/^[ ]?[\p{L}\d]/u.test(ganz.slice(ab + vor.length + label.length + trenn.length + n.length)))) return m; if (zahl === 1 && (/^\p{Lu}{2,5}$/u.test(n) || /^[ ]\d/.test(ganz.slice(ab + vor.length + label.length + trenn.length + n.length)))) return m; if (zahl === 1 && knapp && (LABEL_EINZELN.test(n) || !LABEL_PERSONEN.test(label))) return m;
+    if (knapp && ((rest && !LABEL_ALLES.test((/^[ ,]*([^ :,]+)/.exec(roh.slice(n.length)) || [])[1] || '')) || (!rest && danach && !/[\n,;|]/.test(danach) && !(LABEL_PERSONEN.test(label) || LABEL_FEST.test(label) ? /^(?:[ ]{2,3}\p{Lu}|[ ]?\([ ]?\p{Lu}|[ ],)/u : /^(?!)/).test(ganz.slice(ab + m.length, ab + m.length + 6))) || !/^(?:|[ \t]*)$/.test(vor))) return m;   // ohne Doppelpunkt nur, wenn die Zeile genau so aussieht
+    // „Tilda und Jorin Mooskamp“: jeder Name für sich, das „und“ bleibt lesbar
+    return `${vor}${label}${trenn}${n.split(LABEL_TEILEN).map((x, k) => (k % 2 ? x : merke(x, 'NAME', nameWert(x)))).join('')}${roh.slice(n.length)}`;
+  };
+  return text.replace(LABEL_RE, einsetzen).replace(LABEL_MITTEN, einsetzen).replace(LABEL_KLEINNAME, (m, vor, label, trenn, n) => (n.split(' ').filter((x) => !LABEL_U.test(x)).some((x) => LABEL_ALLTAG.test(x) || LABEL_ENDUNG.test(x) || kein(x)) || istFirma(n) || BRANCHE.test(n) ? m : `${vor}${label}${trenn}${n.split(LABEL_TEILEN).map((x, k) => (k % 2 ? x : merke(x, 'NAME', nameWert(x)))).join('')}`));
+}
+const LABEL_EINZELN = /^(?:haftung|beide|einzelheiten|erwachsene[rn]?|kinder|krank|gesund|staat|erde|natur|rückseite|vorderseite|oben|unten|hier|geld|platz|zuschlag|freibetrag|tag|teil|haus|gottes|sprache|schutz|partei|parteien)$/iu, LABEL_PERSONEN = /^(?:halter(?:in)?|kinder|eltern|versicherte[rn]?|versicherte person|kunde|kundin|antragsteller(?:in)?|ansprechpartner(?:in)?|kontoinhaber(?:in)?|beklagte[rn]?|gläubiger(?:in)?|pächter(?:in)?|rechnung an|lieferung an|bearbeitet von|erstellt von|kind|sohn|tochter|bruder|schwester|mutter|vater|familie|absender(?:in)?|empfänger(?:in)?|mieter(?:in)?|fahrer(?:in)?|patient(?:in)?|zeug(?:e|in)|mitglied|bewohner(?:in)?|kläger(?:in)?|schuldner(?:in)?|erb(?:e|in)|unterzeichner(?:in)?|child|son|daughter|mother|father|patient|tenant)$/iu;
+const LABEL_FEST = new RegExp(`^(?:${LABEL_SICHER})$`, 'iu'), LABEL_U = new RegExp(`^${LABEL_UND}$`, 'u'), LABEL_TEILEN = new RegExp(`([ ]+${LABEL_UND}[ ]+)`, 'u'), LABEL_ENDE = new RegExp(`(?:[ ,]+(?:${LABEL_UND}|${LABEL_WORT}))+$`, 'u');
+// Klein geschrieben („Kunde: jorin mooskamp“): nur mit Doppelpunkt und nur, wenn genau zwei oder drei Wörter die Zeile füllen, keines davon ein Alltagswort
+const LABEL_KLEINNAME = new RegExp(`(^|[\t|;])((?:${LABEL_SICHER})|(?:${LABEL_PERSON}))([ \t]*[:=][ \t]*)(\\p{L}[\\p{L}'’-]{2,}(?: (?:${LABEL_UND} )?\\p{L}[\\p{L}'’-]{2,}){1,3})(?=[ \t]*(?:$|[\n\t|;]))`, 'gimu');
+const LABEL_ALLTAG = /^(?:der|die|das|den|dem|des|ein|eine[rnms]?|und|oder|nicht|noch|nur|auch|mit|ohne|für|von|vom|zum|zur|bei|nach|vor|auf|aus|über|unter|bis|seit|wie|als|wenn|dass|ist|sind|war|hat|haben|wird|werden|kann|muss|soll|bitte|siehe|oben|unten|hier|dort|alle|jede[rns]?|kein[er]?|neue[rns]?|alte[rns]?|erste[rns]?|zweite[rns]?|selbst|zahlt|ruft|meldet|kommt|wünscht|möchte|gesucht|geändert|bekannt|unbekannt|erforderlich|fehlt|folgt|offen|privat|gesetzlich|wohnhaft|verstorben|volljährig|minderjährig|the|and|for|with|not|see|above|below|please|new|old|same|none|unknown|required|missing|page|deutlich|leserlich|ausfüllen|eintragen|ankreuzen|unterschreiben|wechselt|vorhanden|anwesend|abwesend|ganze[rns]?|eigene[rns]?|zwei|drei|vier|fünf|sechs|heute|gestern|morgen|immer|krank|gesund|beide[rn]?|parteien|getrennt|gemeinsam|ledig|verheiratet|geschieden|verwitwet|allein|zuhause|weiblich|männlich|divers|erledigt|bezahlt|angerufen|informiert|persönlich|telefonisch|schriftlich)$/iu, LABEL_ENDUNG = /^\p{Ll}*(?:end|lich|isch|bar|los|iert|eien|ungen|tätig)$/u;
+const LABEL_KLEIN = new RegExp(`^${LABEL_WORT}$`, 'u');
+const LABEL_NICHT = /^(?:agentur|bundesagentur|gema|adac|dr|prof|dipl|steuer(?:-.+)?|iban|bic|tel|telefon|mobil|handy|fax|e-?mail|geb|geburtsdatum|geburtsort|\p{L}+(?:nummer|datum)|\p{L}+-(?:id|nr|nummer)|vor-?|nach-|zu-|familien-|geburts-|frist|fristen|edelstahl|aluminium|kunststoff|holz|metall|siehe|wie|unbekannt|keine?r?|ja|nein|privat|intern|extern|neu|alt|offen|bitte|folgt|diverse|team|support|service|info|hotline|online|monat|datum|ort|stempel|kopie|original|january|february|march|april|may|june|july|august|september|october|november|december|see|none|n\/a|unknown|page|date|the|your|our|department|office)$/iu;
+
+// ── Anrede und Name, was der gepinnte Kern nicht kennt (Abnahme 22.12.2026): Adelswort gleich hinter der Anrede, alles GROSS, Zeilenumbruch ──────
+const A_TITEL = '(?:(?:Dr|Prof|Dipl|Mag|Ing|med|jur|rer|nat|phil|h|c)\\.[ \\t]*(?:-[ ]?Ing\\.[ ]*)?)*', A_ADEL = '(?:von|vom|van|de|del|della|den|der|dem|di|da|dos|du|zu|zur|zum|ten|ter|la|le|al|el|bin)', A_WORT = "\\p{Lu}[\\p{Ll}ß]+(?:[-'’]\\p{Lu}?[\\p{Ll}ß]+)*";
+const ANREDE_ADEL = new RegExp(`((?<!\\p{L})(?:Herrn?|Frau|Fräulein|Familie|Eheleute|Hr\\.|Fr\\.)[ \\t]+${A_TITEL})((?:${A_WORT}[ ]){0,2}(?:${A_ADEL}[ ]){1,3}${A_WORT})(?!\\p{L})`, 'gu');
+const ANREDE_GROSS = new RegExp(`((?<!\\p{L})(?:HERRN?|FRAU|FRÄULEIN|FAMILIE|EHELEUTE)[ \\t]+(?:(?:DR|PROF)\\.[ ]*(?:MED\\.[ ]*)?)*)((?:(?:VON|VAN|DE|DER|DEN|ZU)[ ])*\\p{Lu}[\\p{Lu}'’-]+(?:[ ](?:(?:VON|VAN|DE|DER|DEN|ZU)[ ])*\\p{Lu}[\\p{Lu}'’-]+){0,3})(?!\\p{L})`, 'gu');
+const ANREDE_UMBRUCH = new RegExp(`((?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)[ \\t]+${A_TITEL})(${A_WORT}(?:[ ]${A_WORT}){0,2})([ \\t]*\\n[ \\t]*)(${A_WORT})(?![\\p{L}:]|[ ]*:)`, 'gu');
+const SILBE = new RegExp(`((?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)[ \\t]+${A_TITEL}(?:${A_WORT}[ ])?)(\\p{Lu}\\p{Ll}+-[ \\t]*\\n[ \\t]*\\p{Ll}{2,})(?!\\p{L})`, 'gu');
+const GROSS_ENDE = /^(?:UND|ODER|IST|SIND|HAT|HABEN|WIRD|WERDEN|WAR|ZAHLT|ZAHLEN|BITTE|AM|IM|IN|AN|AUF|MIT|FÜR|VOM|ZUM|ZUR|BIS|DIE|DAS|EIN|EINE|NICHT|WOHNT|GEBOREN|GEB|TEL|IHR|IHRE|IHREN|SIE|WIR|DATUM|SEITE|RECHNUNG|MAHNUNG|BESCHEID|ANTRAG|VERTRAG|BETREFF)$/u;
+export function anredeNamen(text, merker) {
+  return text.replace(SILBE, (m, a, n) => a + merker(n, 'NAME'))
+    .replace(ANREDE_ADEL, (m, a, n) => a + merker(n, 'NAME'))
+    .replace(ANREDE_GROSS, (m, a, n) => { const w = n.split(' '), i = w.findIndex((x) => GROSS_ENDE.test(x)), v = (i < 0 ? w : w.slice(0, i)).join(' '); return v ? a + merker(v, 'NAME') + n.slice(v.length) : m; })
+    .replace(new RegExp(`((?<!\\p{L})(?:(?:Dr|Prof)\\.(?:[ ]med\\.)?|HERRN?|FRAU|Herrn?|Frau|Familie|Eheleute)[ ]{1,3})((?:\\p{Lu}\\.[ ]?){0,2}\\p{Lu}[\\p{L}'’-]{2,}(?:[ ]{1,2}\\p{Lu}[\\p{Lu}'’-]{2,})?)(?![\\p{L}.])`, 'gu'), (m, a, n) => { const w = n.split(/[ ]+/).filter((x) => !x.endsWith('.')), gross = w.some((x) => /^[\p{Lu}'’-]+$/u.test(x)); if (!(gross || /\p{Lu}\./u.test(n) || /^(?:HERR|FRAU)/.test(a))) return m;
+      const nie = (x) => GROSS_ENDE.test(x) || KEIN_NAME.test(x) || UMBRUCH_NIE.test(x) || SACHE.test(x) || istFirma(x); if (nie(w[0])) return m; if (w[1] && nie(w[1])) { const kurz = n.slice(0, n.lastIndexOf(w[1])).trimEnd(); return a + merker(kurz, 'NAME') + n.slice(kurz.length); } return a + merker(n, 'NAME'); })
+    .replace(ANREDE_UMBRUCH, (m, a, n, leer, x) => (n.includes(' ') || KEIN_NAME.test(x) || KEIN_ANSCHRIFTNAME.test(x) || UMBRUCH_NIE.test(x) || istFirma(x) || SACHE.test(x) ? m : a + merker(n, 'NAME') + leer + merker(x, 'NAME')))
+    .replace(NAME_GEBOREN, (m, n) => { const w = n.split(' '), nie = (x) => KEIN_NAME.test(x) || KEIN_ANSCHRIFTNAME.test(x) || SACHE.test(x) || UMBRUCH_NIE.test(x) || /^(?:Frau|Herrn?|Familie|Eheleute|Kind|Sohn|Tochter)$/.test(x); let i = 0; while (i < w.length && nie(w[i])) i++;
+      const v = w.slice(i).join(' '); return !v || w.slice(i).some(nie) || istFirma(v) ? m : n.slice(0, n.length - v.length) + merker(v, 'NAME'); })
+    .replace(/(?<![\p{L}\p{N}-])\p{Lu}\p{Ll}{2,}(?:stieg|steig|steg|kamp|redder|twiete|brook|koppel|horst|pfad)[ ]\d{1,4}(?:[ ]?[a-z](?!\p{L}))?(?![\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|Euro|%))/gu, (m) => merker(m, 'ADRESSE'))
+    .replace(/(?<=^|\n)([ \t]*)((?:D-)?\d{5}[ ]+)(\p{Lu}[\p{Lu}-]{2,}(?:[ ]\p{Lu}[\p{Lu}-]+){0,2})(?=[ \t]*(?:\n|$))/gu, (m, v, plz, ort) => (/^(?:EUR|EURO|USD|CHF|KWH|KW|KG|STK|STÜCK|KM|CENT|PUNKTE)$/u.test(ort) ? m : v + merker(plz + ort, 'ORT')));
+}
+// „Berit Osterloh, geboren 03.04.1980“ ohne Anrede
+const NAME_GEBOREN = new RegExp(`(?<![\\p{L}\\p{N}-])(${A_WORT}(?:[ ]${A_WORT}){1,2})(?=,?[ ]\\(?(?:geb\\.|geboren|\\*)[ ]?(?:am[ ])?\\d)`, 'gu');
+const UMBRUCH_NIE = /^(?:Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Wir|Ich|Es|Er|Bitte|Am|Im|In|An|Auf|Mit|Für|Von|Vom|Zum|Zur|Bei|Nach|Wenn|Da|Hier|Hiermit|Diese[rs]?|Dieses|Guten|Hallo|Liebe[r]?|Danke|Vielen|Straße|Telefon|Tel|Geburtsdatum|Kundennummer|Vertragsnummer|Aktenzeichen|Zahlung|Miete|Strom|Euro|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Herrn?|Frau|Familie)$/u;
+
+/** Feste Ausdrücke, die der gepinnte Kern für einen Namen hielte („Kind Krank“, „Mitgliedsnummer:“ im leeren Formular). */
+/** Rund um eine schon verdeckte Straße: Ort darunter, Rest des Namens darüber. merke(klar, art). */
+export function umAnschrift(text, merke) {
+  const A = '⟦ADRESSE-\\d+⟧', nie = (x) => /^(?:EUR|USD|CHF|KWH|AG|KG|SE|UG|OHG)$/i.test(x) || nieName(x[0] + x.slice(1).toLowerCase());
+  const kette = `(?:\\p{Lu}\\.[ ])?${W_NAME}(?:[ ]{1,2}(?:${A_ADEL}[ ]){0,2}${W_NAME}){0,2}(?:[ ]?,[ ]?${W_NAME})?`;
+  return text.replace(new RegExp(`((?:⟦[A-Z][A-Z0-9_]*-\\d+⟧|\\d)[ \\t]+)(${kette})(?=[ \\t]*\\n[ \\t]*(?:⟦(?:NAME|PERSON)-\\d+⟧[ \\t]*\\n[ \\t]*)?${A})`, 'gu'), (m, a, n) => (n.split(/[ ,]+/).some(nie) ? m : a + merke(n, 'NAME')))
+    .replace(new RegExp(`(${A}[ \\t]*\\n[ \\t]*)((?:D-)?\\d{5}[ ]\\p{Lu}[\\p{L}-]{2,})`, 'gu'), (m, a, o) => a + merke(o, 'ORT'))
+    .replace(new RegExp(`(⟦(?:NAME|PERSON)-\\d+⟧[ ]{1,3})(${W_NAME})(?=[ \\t]*\\n[ \\t]*${A})`, 'gu'), (m, a, n) => (nie(n) ? m : a + merke(n, 'NAME')))
+    .replace(new RegExp(`((?:^|\\n|\\t|(?<![ ])[ ]{2,}|⟧[ ]))(${W_NAME})(?=(?:[ \\t]*\\n[ \\t]*|[ ]{0,2},?[ ]{0,2})⟦(?:NAME|PERSON)-\\d+⟧(?:-⟦(?:NAME|PERSON)-\\d+⟧)?[ \\t]*\\n[ \\t]*${A})`, 'gu'), (m, a, n) => (nie(n) ? m : a + merke(n, 'NAME')))
+    .replace(new RegExp(`(?<![\\p{L}\\p{N}])(${W_NAME})(?=-⟦(?:NAME|PERSON)-)`, 'gu'), (m, n) => (nie(n) ? m : merke(n, 'NAME')))
+    .replace(/(⟦(?:ORT|NAME)-\d+⟧[ ]?:[ ]?)(\d{1,2}\.[ ]?\d{1,2}\.[ ]?(?:19|20)\d{2})(?!\d)/g, (m, a, z) => a + merke(z, 'GEBURTSDATUM'))
+    .replace(/(⟦(?:ORT|NAME)-\d+⟧[ ]?:[ ]?)(\d[\d ]{4,}\d)(?![\d.,])/g, (m, a, z) => a + merke(z, 'NUMMER'));
+}
+/** Name in der letzten Spalte einer Zeile, darunter Straße und PLZ („Mieter: …⇥Tilda Sandkuhl“): vor dem Zusammenlegen der Tabulatoren. */
+export function spalteUeberAnschrift(text, merke) {
+  return text.replace(new RegExp(`((?:^|\\n|\\t|[,;][ ])[ ]*|(?<![ \\t\\n])[ ]{2,})((?:\\p{Lu}\\.[ ])?${W_NAME}(?:[ ]{1,2}(?:${A_ADEL}[ ]){0,2}${W_NAME}){0,2}(?:[ ]?,[ ]?${W_NAME}|[ ]?\\(${W_NAME}\\)(?:[ ]${W_NAME})?)?)(?=[ \\t]*\\n[ \\t]*\\p{Lu}[\\p{L} .-]{3,40}[ ]\\d{1,4}[ ]?[a-z]?[ \\t]*\\n[ \\t]*(?:D-)?\\d{5}[ ])`, 'gu'), (m, a, n) => ((/^(?:|[ \n]*)$/.test(a) && !/[(,]/.test(n)) || n.split(/[ ,()]+/).some((x) => KEIN_NAME.test(x) || KEIN_ANSCHRIFTNAME.test(x) || SACHE.test(x) || LABEL_ALLES.test(x) || LABEL_NICHT.test(x)) || istFirma(n) || BRANCHE.test(n) || FIRMA_EIGEN.test(n) ? m : a + merke(n, 'NAME')));
+}
+/** Der Name geht weiter: hinter einem schon verdeckten Namen steht noch ein Stück von ihm („Jorin⏎Mooskamp“, „Jorin  MOOSKAMP“, „Mooskamp , Jorin“, „Jorin (Tjark)
+ *  Mooskamp“, „Anna-Lena von Kruthoff“). klar(Zeichen) → verdeckter Name oder null. Hinter einem ganzen Namen gilt nur Adelswort und Klammer. */
+const W_NAME = "\\p{Lu}[\\p{L}'’]+(?:-\\p{Lu}[\\p{L}'’]+)*", WEITER = new RegExp(`(⟦[A-Za-z][A-Z0-9_]*-?\\d+⟧)(?:([ ]{1,3}(?:${A_ADEL}[ ]){1,3})(${W_NAME})|([ ]?\\([ ]?)(${W_NAME})([ ]?\\))(?:([ ]{1,3})(${W_NAME}))?|(-|[ ]{0,2},[ ]{0,2}|[ ]{1,3}|[ ]*\\n[ ]*)(${W_NAME}))(?![\\p{L}\\p{N}]|[ ]?[:=@]|-\\p{L})`, 'gu');
+const nieName = (x) => x.split('-').some((y) => KEIN_NAME.test(y) || KEIN_ANSCHRIFTNAME.test(y) || SACHE.test(y) || LABEL_ALLES.test(y) || LABEL_NICHT.test(y) || LABEL_EINZELN.test(y) || UMBRUCH_NIE.test(y) || LABEL_ALLTAG.test(y) || GROSS_ENDE.test(y)) || istFirma(x) || BRANCHE.test(x) || FIRMA_EIGEN.test(x) || TITEL_WORT.test(x) || /^\p{Lu}{2,3}$/u.test(x);
+/** Die Namenswörter aus einem Fund des Kerns („Osterloh⇥Kind“ → Osterloh). */
+export const namensWorte = (x) => (x.replace(/⟦[^⟧]*⟧/g, ' ').match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}'’]{2,}(?:-\p{Lu}[\p{L}'’]+)*(?![\p{L}\p{N}]|[ ]?[:=])/gu) || []).filter((y) => !nieName(y) && !/^\p{Lu}{2,5}$/u.test(y));
+export function namenWeiter(text, klar, merke) {
+  const kein = nieName, n = (x) => merke(x, 'NAME');
+  for (let k = 0; k < 2; k++) { const neu = text.replace(WEITER, (m, z, adel, a1, kl, a2, zu, l2, a3, tr, a4, ab, ganz) => { const w = klar(z); if (!w || /\d/.test(w)) return m; const einzeln = !/[ ,\n]/.test(w.trim());
+      if (a1) return kein(a1) ? m : z + adel + n(a1);
+      if (a2) return kein(a2) || (!einzeln && !a3) ? m : z + kl + n(a2) + zu + (a3 ? l2 + (kein(a3) ? a3 : n(a3)) : '');
+      if (tr === '-') return z + tr + n(a4); if (!einzeln || kein(a4)) return m; const rest = /^[^\n\t]*/.exec(ganz.slice(ab + m.length, ab + m.length + 200))[0]; if (/^[ ]?\d|^[ ](?:AG|GmbH|KG|OHG|eG|SE|e\.|für)(?!\p{L})/u.test(rest)) return m;
+      if (/\n/.test(tr) && !/^[ ]*$|^[ ]{2,}|^[ ]*[,;|⟦]|^[ ]*(?:geb|\*)/.test(rest)) return m;                        // eine neue Zeile gehört nur dazu, wenn sie allein aus dem Wort besteht
+      if (/,/.test(tr) && !/^[ ]*$|^[ ]{2,}|^[ ]*[,;|.)⟦]|^[ ]*(?:geb|\*)/.test(rest)) return m;
+      return z + tr + n(a4); }); if (neu === text) break; text = neu; }
+  return text;
+}
+export const festeAusdruecke = (t) => t.match(/(?<![\p{L}⟧])(?:(?:Kind|Vater) (?:Krank|Staat|Freibetrag|Zuschlag)|(?:Bundesa|A)gentur für Arbeit)(?![\p{L}-])|(?<=^|\n)(?:\p{Lu}\p{Ll}+(?:nummer|datum)|(?:Vor|Nach|Zu|Familien|Geburts)name|(?:Geburts|Wohn)ort)(?=[ \t]*:)/gu) || [];
 /** „Name:“ und darunter Vor- und Nachname, jeder in seiner Zeile. */
 export function nameUnterFeld(text, merke) {
   const z = text.split('\n'), feld = /^(?:Vor- und (?:Nach|Zu)name|(?:Nachn|N)ame, ?Vorname|Vorname, ?(?:Nachn|N)ame|Name|Vorname|Nachname|Familienname|Antragsteller(?:\/?in)?|Versicherte[rn]?|Patient(?:\/?in)?|(?:Ver)?Mieter(?:\/?in)?|Kontoinhaber(?:\/?in)?|Ansprechpartner(?:\/?in)?)[ \t]*(:?)[ \t]*$/iu;

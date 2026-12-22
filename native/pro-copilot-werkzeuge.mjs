@@ -40,6 +40,10 @@ export const WERKZEUGE = [
       neu: { type: 'array', maxItems: 20, items: { type: 'object', properties: { seite: zahl('Seite, 1 = erste'), bei_text: str('Beschriftung, neben die das Feld kommt (genau wie auf der Seite)', 80), angabe: str('Name der Angabe, z. B. GEBURTSORT', 24), typ: { type: 'string', enum: FELD_TYPEN, description: 'Art des Feldes' } }, required: ['seite', 'bei_text', 'angabe'], additionalProperties: false } } }, []) },
   { name: 'markieren_vorschlagen', description: 'Markiert eine Textstelle auf einer Seite des offenen Dokuments farbig (echte PDF-Markierung, andere Programme zeigen sie). Gib die Stelle genau so an, wie seite_lesen sie zeigt.',
     input_schema: s('', { seite: zahl('Seite, 1 = erste'), text: str('Die Textstelle, genau wie auf der Seite', 300), farbe: { type: 'string', enum: ['Gelb', 'Grün', 'Blau', 'Rosa', 'Orange'], description: 'Farbe (ab Werk Gelb)' }, unterstreichen: { type: 'boolean', description: 'unterstreichen statt hervorheben' } }, ['seite', 'text']) },
+  { name: 'text_aendern_vorschlagen', description: 'Ändert GEDRUCKTEN Text im offenen Dokument an Ort und Stelle (auch in einem Scan); der alte Text ist danach aus der Datei heraus. „alt“ genau so, wie seite_lesen ihn zeigt, innerhalb EINER Zeile und eindeutig auf der Seite; „neu“ ersetzt nur diese Stelle (leer = entfernen) und muss ungefähr in die Zeile passen. Je Stelle ein Aufruf. Für Formularfelder felder_vorschlagen, für zusätzlichen Text textfeld_vorschlagen.',
+    input_schema: s('', { seite: zahl('Seite, 1 = erste'), alt: str('Der jetzige Text, genau wie auf der Seite', 300), neu: str('Der neue Text für diese Stelle', 300) }, ['seite', 'alt', 'neu']) },
+  { name: 'notiz_vorschlagen', description: 'Setzt eine Notiz (echte PDF-Notiz, Zettel am Seitenrand) neben eine Textstelle des offenen Dokuments. Der gedruckte Text bleibt, wie er ist.',
+    input_schema: s('', { seite: zahl('Seite, 1 = erste'), bei_text: str('Textstelle, zu der die Notiz gehört, genau wie auf der Seite', 300), text: str('Der Text der Notiz', 1000) }, ['seite', 'bei_text', 'text']) },
   { name: 'seiten_ordnen_vorschlagen', description: 'Ordnet die Seiten des offenen Dokuments neu und/oder dreht Seiten. reihenfolge = ALLE Seitennummern in der neuen Reihenfolge (zum Löschen gibt es seiten_loeschen_vorschlagen). drehen = Seiten mit Grad im Uhrzeigersinn.',
     input_schema: s('', { reihenfolge: { type: 'array', maxItems: 500, items: { type: 'integer', minimum: 1, maximum: 9999 } }, drehen: { type: 'array', maxItems: 500, items: { type: 'object', properties: { seite: zahl('Seite, 1 = erste'), grad: { type: 'integer', enum: [90, 180, 270], description: 'Grad im Uhrzeigersinn' } }, required: ['seite', 'grad'], additionalProperties: false } } }, []) },
   { name: 'seiten_loeschen_vorschlagen', description: 'Schlägt vor, einzelne Seiten aus dem offenen Dokument zu entfernen (z. B. leere Rückseiten). Mindestens eine Seite bleibt. Ganze Dokumente löscht der Copilot nie.',
@@ -61,7 +65,7 @@ export const WERKZEUGE = [
 ];
 
 export const LESEND = new Set(['angaben_lesen', 'seite_lesen', 'dokument_lesen', 'suchen', 'uebersicht', 'felder_lesen', 'stapel_lesen', 'bild_pruefen']);
-export const VORSCHLAG = new Set(['markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
+export const VORSCHLAG = new Set(['text_aendern_vorschlagen', 'notiz_vorschlagen', 'markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'pdf_entwerfen', 'felder_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'trennstelle_vorschlagen', 'feld_anlegen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Löschen gibt es in Workflow PDF nicht als Werkzeug. Die Menge bleibt für die gemeinsame Schnittstelle leer. */
 export const NUR_AUF_ANWEISUNG = new Set([]);
 export const verlangtLoeschen = () => false;
@@ -71,9 +75,9 @@ export const GRUPPEN_TITEL = { lesen: 'Lesen', vorschlagen: 'Ändern – angehak
  *  das Ergebnis steht sofort in der Ansicht, im Copilot nur „Erledigt: … · Rückgängig“. Nicht angehakt: Vorschau und „Übernehmen · Verwerfen“.
  *  Ab Werk selbst: Felder, Textfeld, Markieren, Umbenennen/Ordner, Bild verbessern. Neues PDF, Frist, Übersetzen, Trennstellen fragen ab Werk.
  *  Löschen gibt es weiter nicht. */
-export const SELBST_AB_WERK = new Set(['markieren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'einordnen_vorschlagen', 'bild_verbessern_vorschlagen']);
+export const SELBST_AB_WERK = new Set(['notiz_vorschlagen', 'markieren_vorschlagen', 'angaben_ausfuellen', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'einordnen_vorschlagen', 'bild_verbessern_vorschlagen']);
 /** Art des Vorschlags → Werkzeug (für die Frage „selbst ausführen?“). */
-export const ART_WERKZEUG = { markieren: 'markieren_vorschlagen', seiten: 'seiten_ordnen_vorschlagen', seiten_weg: 'seiten_loeschen_vorschlagen', zusammen: 'zusammenfuehren_vorschlagen', angaben: 'angaben_ausfuellen', textfeld: 'textfeld_vorschlagen', pdf: 'pdf_entwerfen', felder: 'felder_vorschlagen', feld_neu: 'feld_anlegen_vorschlagen', bild: 'bild_verbessern_vorschlagen', einordnen: 'einordnen_vorschlagen', termin: 'termin_vorschlagen', uebersetzung: 'uebersetzung_vorschlagen', trennstelle: 'trennstelle_vorschlagen' };
+export const ART_WERKZEUG = { drucktext: 'text_aendern_vorschlagen', notiz: 'notiz_vorschlagen', markieren: 'markieren_vorschlagen', seiten: 'seiten_ordnen_vorschlagen', seiten_weg: 'seiten_loeschen_vorschlagen', zusammen: 'zusammenfuehren_vorschlagen', angaben: 'angaben_ausfuellen', textfeld: 'textfeld_vorschlagen', pdf: 'pdf_entwerfen', felder: 'felder_vorschlagen', feld_neu: 'feld_anlegen_vorschlagen', bild: 'bild_verbessern_vorschlagen', einordnen: 'einordnen_vorschlagen', termin: 'termin_vorschlagen', uebersetzung: 'uebersetzung_vorschlagen', trennstelle: 'trennstelle_vorschlagen' };
 /** wahl = gespeicherte Haken (dauerhaft), sitzung = für diese Sitzung erlaubt. */
 export const selbstAn = (name, wahl, sitzung) => (sitzung && sitzung.has && sitzung.has(name)) || (wahl && typeof wahl[name] === 'boolean' ? wahl[name] : SELBST_AB_WERK.has(name));
 export const WERKZEUG_LISTE = [
@@ -94,6 +98,8 @@ export const WERKZEUG_LISTE = [
   { name: 'angaben_lesen', gruppe: 'lesen', titel: 'Welche meiner Angaben da sind (nur Namen, nie Werte)', abWerk: true },
   { name: 'angaben_ausfuellen', gruppe: 'vorschlagen', titel: 'Mit meinen Angaben ausfüllen (Werte setzt die App ein)', abWerk: true },
   { name: 'markieren_vorschlagen', gruppe: 'vorschlagen', titel: 'Textstellen markieren', abWerk: true },
+  { name: 'text_aendern_vorschlagen', gruppe: 'vorschlagen', titel: 'Gedruckten Text ändern (mit „Original zurück“)', abWerk: true },
+  { name: 'notiz_vorschlagen', gruppe: 'vorschlagen', titel: 'Notiz an eine Textstelle', abWerk: true },
   { name: 'seiten_ordnen_vorschlagen', gruppe: 'vorschlagen', titel: 'Seiten drehen und ordnen', abWerk: true },
   { name: 'seiten_loeschen_vorschlagen', gruppe: 'vorschlagen', titel: 'Seiten löschen (nie das ganze Dokument)', abWerk: true },
   { name: 'zusammenfuehren_vorschlagen', gruppe: 'vorschlagen', titel: 'Dokumente zusammenführen (Originale bleiben)', abWerk: true },
@@ -162,6 +168,8 @@ export const VORSCHLAG_BAU = {
   pdf_entwerfen: (e, klar, nr) => ({ nr, art: 'pdf', titel: klar(e.titel), text: klar(e.text), kurz: `Neues PDF: ${kurzText(e.titel)}` }),
   felder_vorschlagen: (e, klar, nr) => ({ nr, art: 'felder', werte: e.werte.map((w) => ({ feld: w.feld, wert: klar(w.wert), ...(w.typ ? { typ: w.typ } : {}) })), kurz: `Felder: ${e.werte.map((w) => w.feld).join(', ')}` }),
   markieren_vorschlagen: (e, klar, nr) => ({ nr, art: 'markieren', seite: e.seite, text: klar(e.text), farbe: e.farbe || 'Gelb', unter: e.unterstreichen === true, kurz: `Markieren S. ${e.seite}` }),
+  text_aendern_vorschlagen: (e, klar, nr) => ({ nr, art: 'drucktext', seite: e.seite, alt: klar(e.alt), neu: klar(e.neu), kurz: `Text ändern S. ${e.seite}` }),
+  notiz_vorschlagen: (e, klar, nr) => ({ nr, art: 'notiz', seite: e.seite, beiText: klar(e.bei_text), text: klar(e.text), kurz: `Notiz S. ${e.seite}` }),
   seiten_ordnen_vorschlagen: (e, klar, nr) => ({ nr, art: 'seiten', reihenfolge: e.reihenfolge || null, drehen: (e.drehen || []).map((d) => ({ seite: d.seite, grad: d.grad })), kurz: 'Seiten ordnen/drehen' }),
   seiten_loeschen_vorschlagen: (e, klar, nr) => ({ nr, art: 'seiten_weg', seiten: [...new Set(e.seiten)].sort((a, b) => a - b), grund: e.grund ? klar(e.grund) : '', kurz: `Seiten löschen: ${e.seiten.join(', ')}` }),
   zusammenfuehren_vorschlagen: (e, klar, nr) => ({ nr, art: 'zusammen', kennungen: e.kennungen, kurz: `Zusammenführen ${e.kennungen.join(', ')}` }),
@@ -176,7 +184,7 @@ export const VORSCHLAG_BAU = {
 
 /** Werkzeuge je Ansicht (Klaus 21.12.2026: „nur was dort Sinn hat“). Die Werkzeugliste der Person (Haken) gilt zusätzlich. */
 export const JE_ANSICHT = {
-  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'angaben_lesen', 'angaben_ausfuellen', 'markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
+  dokument: ['seite_lesen', 'dokument_lesen', 'felder_lesen', 'angaben_lesen', 'angaben_ausfuellen', 'text_aendern_vorschlagen', 'notiz_vorschlagen', 'markieren_vorschlagen', 'seiten_ordnen_vorschlagen', 'seiten_loeschen_vorschlagen', 'zusammenfuehren_vorschlagen', 'suchen', 'uebersicht', 'textfeld_vorschlagen', 'felder_vorschlagen', 'feld_anlegen_vorschlagen', 'pdf_entwerfen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen'],
   bib: ['dokument_lesen', 'suchen', 'uebersicht', 'zusammenfuehren_vorschlagen', 'einordnen_vorschlagen', 'termin_vorschlagen', 'uebersetzung_vorschlagen', 'pdf_entwerfen'],
   stapel: ['stapel_lesen', 'trennstelle_vorschlagen'],
   scanner: ['bild_pruefen', 'bild_verbessern_vorschlagen'],

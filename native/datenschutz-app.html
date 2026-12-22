@@ -1,0 +1,59 @@
+<!--WPP-PRO-->
+<h2 id="pro">Workflow PDF Pro als App (Android und Windows)</h2>
+<p>Stand: 22.12.2026. Wo die Abschnitte oben vom „Browser“ und seinem Speicher sprechen, ist hier die App mit ihrem eigenen Speicher auf dem Gerät gemeint. Beschreiben beide Teile etwas verschieden, gilt für die App dieser Abschnitt.</p>
+<h3>A1. Bezug und Updates</h3>
+<p>Kurz nach dem Start und beim Zurückholen fragt die App <b>von selbst</b>, höchstens einmal je Stunde, ob es eine neuere Fassung gibt. Dabei werden technische Daten wie die IP-Adresse übertragen, aber keine Dokumente und keine Angaben daraus. Geladen wird eine neue Fassung erst nach einem Tipp.</p>
+<div data-plattform="android">
+<p class="plattform"><b>Android:</b> Gefragt wird der Server des Betreibers (family-projekt.de); ein Tipp auf das Update lädt auch von dort. „Neue Version herunterladen“ in den Einstellungen öffnet die Seite bei GitHub.</p>
+</div>
+<div data-plattform="windows">
+<p class="plattform"><b>Windows:</b> Gefragt wird GitHub (api.github.com). Zum Herunterladen öffnet die App die Seite bei GitHub.</p>
+</div>
+<h3>A2. Copilot ✦ (freiwillig)</h3>
+<p>Der Copilot sendet nichts von selbst. Es gibt zwei Wege:</p>
+<ul>
+  <li><b>Kopieren und einfügen:</b> Die App stellt den Text zusammen und legt ihn auf Tipp in die Zwischenablage oder in eine Datei. Die App selbst sendet dabei nichts. Der Nutzer fügt den Text selbst bei einem Dienst seiner Wahl ein; dort gelten dessen Bedingungen.</li>
+  <li><b>Direkt mit Claude:</b> nur mit einem eigenen Schlüssel des Nutzers und erst, wenn er eine Frage abschickt. Empfänger ist Anthropic PBC (USA), Adresse api.anthropic.com. Gesendet werden die Frage, das laufende Gespräch und der Text der gewählten Seiten oder Dokumente. Während eines Auftrags kann Claude über die App weitere Textstellen aus der Bibliothek anfordern, zum Beispiel beim Suchen. Welche dieser Werkzeuge erlaubt sind, stellt der Nutzer im Copilot ein.</li>
+</ul>
+<p>Zum Text gehören auch die Namen der Dokumente und Ordner, die Claude dabei zu sehen bekommt.</p>
+<p><b>Maske:</b> Ab Werk ersetzt die App vor dem Senden oder Kopieren erkannte Namen, Anschriften, Nummern und ähnliche Angaben durch Platzhalter, auch in den Namen von Dokumenten und Ordnern. Das geschieht auf dem Gerät.</p>
+<p><b>Andere Sprachen:</b> Eigene Regeln hat die Maske für Deutsch, Englisch, Russisch, Ukrainisch, Polnisch, Türkisch, Französisch, Spanisch und Italienisch. Bemerkt die App Text in einer anderen Sprache, zum Beispiel Arabisch oder Niederländisch, fragt sie vor dem Senden oder Kopieren. Ohne Zustimmung geht dieser Text nicht hinaus. Einen sehr kurzen Satz kann sie dabei übersehen.</p>
+<p><b>Grenzen der Maske:</b> Sie erkennt nicht alles. Ein Name mitten im Satz ohne Anrede kann lesbar bleiben, wenn er der Maske nicht genannt wurde. Beträge, Fristen, Firmen und Behörden bleiben lesbar. Auch Angaben zu Gesundheit, Pflegegrad oder Religion können lesbar mitgehen, ebenso Namen in manchen Tabellen und Namen, die die Texterkennung falsch gelesen hat. <b>Bilder werden nicht verdeckt.</b> Sie gehen nur hinaus, wenn der Nutzer sie anhängt oder „Seite als Bild“ wählt. Der Nutzer kann die Maske ausschalten; dann geht der Text lesbar hinaus. Was gesendet wird, zeigt das Auge im Copilot.</p>
+<!--KI-MASKE--><p><b>Mit KI übersetzen:</b> Auch hier verdeckt die App den Text vorher; das lässt sich dort nicht ausschalten. Es gelten dieselben Grenzen und dieselbe Frage bei anderen Sprachen. Lässt sich die Maske nicht laden, geht nichts hinaus. Vor dem ersten Senden an einen Anbieter fragt die App.</p><!--/KI-MASKE-->
+<p><b>Felder mit KI erkennen:</b> Dabei geht jede Seite als Bild hinaus. Es wird nicht verdeckt. Die App fragt vor jedem Auftrag.</p>
+<p>Die Werte aus „Meine Angaben“ werden zum Ausfüllen nicht gesendet, nur die Bezeichnungen (zum Beispiel „Geburtsdatum“). Die App setzt die Werte auf dem Gerät ein. Stehen dieselben Werte in einem Dokument, gilt dafür die Maske.</p>
+<h3>A3. Spracheingabe</h3>
+<p>Nichts wird aufgenommen, bevor der Nutzer auf ein Mikrofon tippt. Mikrofone gibt es im Suchfeld und an weiteren Eingabefeldern. Der Nutzer wählt in den Einstellungen, welche Erkennung zuhört.</p>
+<div data-plattform="android">
+<p class="plattform"><b>Android:</b></p>
+<ul>
+  <li><b>Android:</b> die Spracherkennung des Systems. Bietet das Gerät eine Erkennung auf dem Gerät an, benutzt die App diese; sie ist dann ab Werk gewählt. Sonst bittet die App den Erkennungsdienst des Geräts, ohne Netz zu arbeiten; ob er das tut, entscheidet er selbst. Fehlt das Sprachpaket einer Sprache, erkennt für diese Sprache der Dienst unter „Google“.</li>
+  <li><b>Google:</b> der voreingestellte Erkennungsdienst des Geräts, meist von Google. Die Aufnahme geht dafür in der Regel an dessen Anbieter; es gelten dessen Bedingungen.</li>
+</ul>
+</div>
+<div data-plattform="windows">
+<p class="plattform"><b>Windows:</b> Unter „Google“ benutzt die App die Spracherkennung, die der eingebaute Windows-Baustein Microsoft WebView2 anbietet, falls er eine anbietet. Die Aufnahme kann dafür ins Netz gehen. Wohin, bestimmt dieser Baustein; es gelten die Bedingungen seines Anbieters.</p>
+</div>
+<ul>
+  <li><b>Auf dem Gerät (Whisper):</b> Die Erkennung rechnet auf dem Gerät, die Aufnahme verlässt es dabei nicht. Dafür lädt die App nach einem Tipp einmalig ein Modell (rund 77, 249 oder 1085 MB): den Programmteil von jsDelivr, die Modelldateien von Hugging Face. Dabei werden technische Daten wie die IP-Adresse an diese Anbieter übertragen. Scheitert Whisper oder ist die Sprache Paschtu, hört die Erkennung unter „Google“ zu.</li>
+</ul>
+<h3>A4. Vorlesen</h3>
+<p>Antworten des Copiloten liest die App nur mit Stimmen vor, die als auf dem Gerät vorhanden gemeldet sind. Gibt es keine, wird nicht vorgelesen.</p>
+<div data-plattform="android">
+<h3>A5. Übersetzer auf dem Gerät (Android)</h3>
+<p>Der „Übersetzer auf dem Gerät“ benutzt Google-Sprachmodelle (ML Kit), nach einer Zustimmung in der App. Texte und Ergebnisse werden dabei nicht an Google gesendet. Der Google-Baustein lädt die Modelle und übermittelt technische Geräte-, App-, Nutzungs- und Leistungsdaten an Google.</p>
+</div>
+<h3>A6. Wo die Daten in der App liegen</h3>
+<ul>
+  <li><b>Dokumente ohne gewählte Ablage:</b> unverschlüsselt im Speicher dieser App auf dem Gerät. Sie sind weg, wenn die App deinstalliert oder ihre Daten gelöscht werden.</li>
+  <li><b>Dokumente mit gewählter Ablage („Wo arbeitest du?“):</b> Die Dateien liegen verschlüsselt im gewählten Ordner. Damit die App arbeiten kann, liegt zusätzlich ein Arbeitsverzeichnis <b>unverschlüsselt</b> im Speicher der App: Namen, Vorschaubilder, eingetragene Werte und der Text der Seiten. Es bleibt dort auch, wenn die Ablage gesperrt ist. Geänderte PDF-Dateien, die noch nicht im Ordner stehen, warten verschlüsselt im Speicher der App.</li>
+  <li><b>„Stapel prüfen“:</b> Ein Stapel, der noch nicht abgelegt oder verworfen ist, liegt mit PDF und gelesenem Text <b>unverschlüsselt</b> im Speicher der App, auch mit gewählter Ablage.</li>
+  <li><b>Gemeinsamer Tresor:</b> Zieht die App in den Tresor ein, schreibt sie dort ein verschlüsseltes Inhaltsverzeichnis (Name, Datum, kurzer Textauszug). Die anderen Pro-Apps des Nutzers können es lesen, solange der Tresor offen ist.</li>
+  <li><b>„Meine Angaben“:</b> verschlüsselt im Speicher der App. Der Schlüssel dazu liegt im selben Speicher; wer diese App auf dem Gerät öffnen kann, kann sie lesen. Sie sind auch in der Sicherung enthalten, die mit dem Passwort des Nutzers verschlüsselt wird.</li>
+  <li><b>KI-Schlüssel:</b> je Anbieter einer für Copilot, Übersetzen und Felderkennung. Er liegt verschlüsselt im Speicher der App, der Schlüssel zum Öffnen im selben Speicher. Lässt er sich auf dem Gerät nicht verschlüsseln, bleibt er unverschlüsselt liegen. Ein früher unverschlüsselt abgelegter Schlüssel wird gelöscht, sobald die verschlüsselte Fassung nach einem Neustart lesbar war.</li>
+  <li><b>Namen, die der Nutzer der Maske nennt,</b> und gemerkte Verbesserungsvorschläge liegen unverschlüsselt im Speicher der App. Das Gespräch mit dem Copiloten wird nicht gespeichert.</li>
+</ul>
+<div data-plattform="android">
+<p>Android: Die App ist von Androids automatischer Sicherung ausgenommen.</p>
+</div>
+<!--/WPP-PRO-->

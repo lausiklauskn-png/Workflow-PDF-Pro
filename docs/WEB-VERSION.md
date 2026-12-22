@@ -79,7 +79,7 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 ## Proben
 
 `npm run test:web-version` (A–J und V, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
-(31 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 375 Ansichten
+(39 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 375 Ansichten
 (Android, Windows, ohne Brücke; DE/EN/RU/AR) mit und ohne die Web-Zweige in `native/`: gleich bis auf das Vorlesen (Netz-Stimmen fallen überall weg).
 
 Bestehende Proben am Web-Bau (`WWW=www-pwa`): Markieren und „Stapel prüfen“ laufen unverändert. Andere stellen Voreinstellungen ohne Vorsatz in den

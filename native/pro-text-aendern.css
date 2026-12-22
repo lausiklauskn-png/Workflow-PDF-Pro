@@ -16,6 +16,8 @@
 .wpp-ta-pille.gross .wpp-ta-feld { flex: 1 1 auto; min-width: 0; height: 2rem; padding: 0 .5rem; border: 1px solid #c9ced8; border-radius: .5rem; font-size: 1rem; background: #fff; color: #16181d; }
 .wpp-ta-k { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 1px solid #dfe2e8; border-radius: 50%; background: #fff; color: #16181d; font-size: 1rem; line-height: 1; cursor: pointer; }
 .wpp-ta-k.ok { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wpp-ta-schrift { font-size: .8125rem; font-weight: 400; } .wpp-ta-schrift.fett { font-weight: 700; } .wpp-ta-schrift.kursiv { font-style: italic; font-family: Georgia, serif; } .wpp-ta-schrift[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; } .wpp-ta-schrift:disabled { opacity: .4; }
+.wpp-ta-pille:has(.wpp-ta-reihe:not([hidden])) { flex-wrap: wrap; border-radius: 1rem; max-width: min(14.5rem, calc(100vw - 8px)); } .wpp-ta-pille.gross:has(.wpp-ta-reihe) { flex-wrap: wrap; max-width: none; } .wpp-ta-reihe { display: flex; gap: .25rem; flex: 0 0 100%; } .wpp-ta-reihe[hidden] { display: none; }
 .wpp-ta-nur { flex: 0 0 auto; height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; color: #16181d; font-size: .75rem; line-height: 1; font-weight: 500; white-space: nowrap; cursor: pointer; } .wpp-ta-nur[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; }
 .wpp-ta-pille.rechnet { opacity: .7; } .wpp-ta-pille.rechnet .wpp-ta-k { pointer-events: none; } .wpp-ta-pille.rechnet .ok { animation: wppTaPuls 1s ease-in-out infinite; }
 @keyframes wppTaPuls { 50% { opacity: .35; } }
