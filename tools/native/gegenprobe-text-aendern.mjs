@@ -26,7 +26,7 @@ const FAELLE = [
   { name: 'Scan: i-Punkte bleiben stehen', teil: 'F', schalter: { scanZuFlach: true } },
   { name: 'Scan: Neigung nicht beachtet', teil: 'F', datei: TA, alt: 'return wert > null0 * 1.06 ? best : 0;', neu: 'return 0;' },
   { name: 'Scan: Linien werden mit entfernt', teil: 'F', datei: BILD, alt: 'if (c - luecke - s >= lang)', neu: 'if (false)' },
-  { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: TA, alt: 'while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: '' },
+  { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: TA, alt: 'aw = z.woerter; let v = 0, hi = 0; while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: 'aw = z.woerter; let v = 0, hi = 0;' },
   { name: 'Scan: Schrift nicht verglichen', teil: 'F', datei: TA, alt: 'for (const st of KAND) {', neu: 'for (const st of KAND.slice(0, 1)) {' },
   { name: 'Scan: unsichtbarer alter Text bleibt', teil: 'F', datei: KERN, alt: 'q < zeile.q + zeile.hoehe * 1.0) entf.add(g);', neu: 'q < zeile.q - 9) entf.add(g);' },
   { name: 'Notweg ohne Frage', teil: 'G', datei: UI, alt: "if (!await frage(T('bildTitel')", neu: "if (false && !await frage(T('bildTitel')" },
@@ -43,6 +43,16 @@ const FAELLE = [
   { name: 'Handy: Eingabe in winziger Schrift', teil: 'I', datei: UI, alt: 'klein = px / 1.1 < 13', neu: 'klein = false' },
   { name: 'Handy: Hinweis liegt auf der Leiste', teil: 'I', datei: CSS, alt: '.wpp-ta-an .toast {', neu: '.gibtsnicht .toast {' },
   { name: 'Handy: überlappende Tippflächen treffen die falsche Zeile', teil: 'I', datei: UI, alt: 'const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b;', neu: 'const n = b;' },
+  { name: 'Baustein ändert die Eingabe-Bytes', teil: 'K', datei: TA, alt: 'async function aendern(o, U) {', neu: 'async function aendern(o, U) { if (o.neu.length > 3) setTimeout(() => { o.bytes[0] ^= 1; }, 0);', grund: /unverändert/ },
+  { name: 'zu lang: wird still kleiner', teil: 'K', datei: KERN, alt: "|| (f < 0.97 && !opt.eng)", neu: '' },
+  { name: 'zu lang: nur das neue Stück wird gequetscht', teil: 'M', datei: KERN, alt: 'if (W0 > platz + 0.05 && v > 0 && !opt.ganz)', neu: 'if (false)' },
+  { name: 'Berichtigen: alter Verleser bleibt in der Suche', teil: 'L', datei: TA, alt: '!weg.some((x) => x.roh && String(x.roh) === String(it))', neu: 'true' },
+  { name: 'Berichtigen ändert auch das Bild', teil: 'L', datei: TA, alt: "farbe: [0, 0, 0], stil: { familie: 'sans' }, unsichtbar: true }", neu: "farbe: [0, 0, 0], stil: { familie: 'sans' } }" },
+  { name: 'Titel, XMP und Lesezeichen behalten den alten Text', teil: 'N', datei: TA, alt: 'function neben(dok, a, n) {', neu: 'function neben(dok, a, n) { return [];' },
+  { name: 'Unterschrift: keine Frage vorher', teil: 'N', datei: TA, alt: "=> enthaelt(bytes, '/ByteRange')", neu: '=> false' },
+  { name: 'schiefer Scan: Zeile zerfällt', teil: 'O', schalter: { ohneSteigung: true }, grund: /bleibt ganz/ },
+  { name: 'schiefer Scan: schräge Schrift geraten', teil: 'O', schalter: { ohneVorrang: true }, grund: /gerade/ },
+  { name: 'fremde Textschicht: Rest der alten Schrift bleibt', teil: 'O', schalter: { ohneSchriftbreite: true }, grund: /alten Schrift/ },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
