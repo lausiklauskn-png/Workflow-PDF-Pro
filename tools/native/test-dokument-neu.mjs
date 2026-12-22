@@ -1680,6 +1680,19 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
     for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
       const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
+    // Fest, nicht nach der Uhr: „Rückgängig“ ist getippt, die Datei wird noch geschrieben, da kommt der erste Buchstabe. (Auf langsamen Rechnern
+    // traf der Takt oben diese Lücke nicht immer, dann blieb die Gegenprobe grün.)
+    if (dr === drosseln[0]) {
+      await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', label: 'Erfunden', type: 'text', geprueft: true, value: '', page: 0, x: 10, y: 20, w: 70, h: 4 }]; await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
+      await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 1); await page.waitForTimeout(400);
+      await page.evaluate(async () => { const S = window.__wfpdf.S, n = S.doc.pages.length; await window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), S.doc.id, 'Probe', 'Probe fest zurück'); }); await page.waitForTimeout(500);
+      await page.evaluate(() => { const alt = window.WPPDateiMitText; window.WPPDateiMitText = async function (...a) { window.WPPDateiMitText = alt; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; return alt.apply(this, a); };
+        const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); document.querySelector('#toast [data-rueckgaengig]').onclick(); });
+      await page.waitForFunction(() => window.__haengt); await page.keyboard.type('M'); await page.evaluate(() => window.__weiter()); await page.keyboard.type('ara', { delay: 60 });
+      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(1100);
+      const r = await page.evaluate(async () => { const S = window.__wfpdf.S; return [document.querySelector('.feld[data-id="f1"] input').value, S.doc.fields[0].value, (await WFP.DB.get('docs', S.doc.id)).fields[0].value]; });
+      if (r.some(x => x !== 'Mara')) schlecht.push([w, 'rueck, Buchstabe während des Schreibens', JSON.stringify(r)].join(' · ')); laeufe++;
+    }
     assert.deepEqual(fehler, []); await page.close();
   }
   if (process.env.ZAHLEN) console.log('ZI', schlecht.length + ' von ' + laeufe + ' schlecht\n' + schlecht.join('\n'));
