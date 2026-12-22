@@ -27,6 +27,8 @@ if (teil('B')) test('B Capacitor: ohne cover hält Android die Seite selbst übe
   // Streifen hinter den Leisten: Grundfarbe der App, dunkle Symbole, auch bei dunklem Android (Capacitor nimmt windowBackground)
   assert.match(j, /getDecorView\(\)\.setBackgroundColor\(getThemeColor\(getContext\(\), android\.R\.attr\.windowBackground\)\)/); assert.equal(sb.style, 'LIGHT');
   const stile = await readFile(join(root, 'android/app/src/main/res/values/styles.xml'), 'utf8'), farben = await readFile(join(root, 'android/app/src/main/res/values/colors.xml'), 'utf8');
+  // „--“ im Kommentar ist kein gültiges XML: der Android-Bau bräche ab, hier fiele es sonst nicht auf
+  for (const x of [stile, farben]) for (const k of x.match(/<!--[\s\S]*?-->/g) || []) assert.ok(!k.slice(4, -3).includes('--'), 'ungültiger XML-Kommentar: ' + k);
   const thema = /<style name="AppTheme\.NoActionBar"[\s\S]*?<\/style>/.exec(stile)[0];
   for (const n of ['windowBackground', 'statusBarColor', 'navigationBarColor']) assert.ok(thema.includes('<item name="android:' + n + '">@color/leisten_grund</item>'), n);
   const grund = /--grund:(#[0-9a-f]{6})/i.exec(await readFile(join(root, 'upstream/workflow-pdf/assets/style.css'), 'utf8'))[1];
