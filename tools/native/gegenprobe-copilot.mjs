@@ -8,15 +8,15 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWYZ', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
-  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
+  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
   { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
-  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      // Klartext', neu: 'const anweisung = () => [];\n      // Klartext' },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
   { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
@@ -76,7 +76,7 @@ const FAELLE = [
   { name: 'Zurückholen überschreibt/verdoppelt Angaben', teil: 'S', datei: ANG, alt: 'var dazu = neu.filter(function (p) { return !da[p.id]; });', neu: 'var dazu = neu;' },
   { name: 'Demo teilt die echten Angaben', teil: 'S', datei: ANG, alt: "var schl = function () { return demo() ?", neu: "var schl = function () { return false ?" },
   { name: 'Datumsangabe wird kein Datumsfeld', teil: 'S', datei: KI, alt: "const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t;", neu: '' },
-  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
+  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = a ?', neu: 'ANGABEN_MASKE = false ?' },
   { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
@@ -104,7 +104,7 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
   { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
-  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), map = vor.map;', neu: 'const vor = { text, map: map0, lesbar: [] }, map = vor.map;' },
+  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(anfang, mapA), map', neu: 'const vor = { text: anfang, map: mapA, lesbar: [] }, map' },
   { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
   { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
@@ -113,6 +113,43 @@ const FAELLE = [
   { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
+  { name: 'Dicht: Freigaben zählen als „schon verdeckt“', teil: 'Y', datei: KI, alt: 'return `⟦f${werte.length}⟧`; });', neu: 'return `⟦FREI-${werte.length}⟧`; });', auch: [['x.replace(/⟦f(\\d+)⟧/g', 'x.replace(/⟦FREI-(\\d+)⟧/g'], ['return `⟦m${eigene.length}⟧`; })', 'return m; })'], ['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: Straßen zählen als „schon verdeckt“', teil: 'Y', datei: KI, alt: 'eigene.push(m); return `⟦m${eigene.length}⟧`; })', neu: 'return m; })', auch: [['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: fremde ⟦…⟧ und Kopfzeile nicht entschärft', teil: 'Y', datei: KI, alt: 'rein = (x) => entschaerfen(ebnen(x), map, eigen);', neu: 'rein = (x) => String(x);', auch: [['return `⟦m${eigene.length}⟧`; })', 'return m; })'], ['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: Dokumentname in der Lage im Klartext', teil: 'Y', datei: LAUF, alt: 'const lageR = o.lage ?', neu: 'const lageR = o.lage ? { hinaus: o.lage, map } : o.lage ?' },
+  { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
+  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: '(verlaufOffen || strenger(', neu: '(strenger(' },
+  { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
+  { name: 'Dicht: Versicherten- und Kartennummer offen', teil: 'Y', datei: KI, alt: 'dateiNamen(nummernFinden(vor.text, merke), merke)', neu: 'dateiNamen(vor.text, merke)' },
+  { name: 'Dicht: zweite Sicherung fehlt', teil: 'Z', datei: KI, alt: 'if (r.schonPseudonymisiert) return', neu: 'if (false) return' },
+  { name: 'F1: Feldwerte wieder als JSON', teil: '1', datei: KI, alt: "`„${String(x.value ?? '').replace(/\\r\\n?/g, '\\n')}“`", neu: "JSON.stringify(String(x.value ?? ''))", grund: /F1/ },
+  { name: 'F2: jeder Absender bleibt lesbar', teil: '1', datei: KI, alt: 'stellen: stellen.filter((s) => istFirma(s, bekannt)),', neu: 'stellen,', grund: /F2/ },
+  { name: 'F2: Ordnername hebelt das Profil aus', teil: '1', datei: KI, alt: 'nieVerdecken: [],', neu: 'nieVerdecken: ((w && w.S && w.S.ordner) || []).map((o) => o.name),', grund: /F2|F8/ },
+  { name: 'F3: Ort der Verbesserung im Klartext', teil: '2', datei: KI, alt: "ort = o.leck ? 'Ansicht' : o.text;", neu: 'ort = x.ort;', grund: /F3/ },
+  { name: 'F4/F7: Zeichen nicht vereinheitlicht', teil: '1', datei: KI, alt: 'rein = (x) => entschaerfen(ebnen(x), map, eigen);', neu: 'rein = (x) => entschaerfen(String(x), map, eigen);', grund: /F4|F7/ },
+  { name: 'F5: Meine Angaben erst nach der ersten Frage bekannt', teil: '2', datei: KI, alt: 'if (!p) return null; await angabenLaden();', neu: 'if (!p) return null;', grund: /F5/ },
+  { name: 'F6: Umfang vor der Maske geschnitten', teil: '1', datei: VOR, alt: 'grenze = max + 4000;', neu: 'grenze = max;', auch: [['const RAND = 400;', 'const RAND = 0;'], ['t.slice(0, i > max ? i : grenze)', 't.slice(0, grenze)']], grund: /F6/ },
+  { name: 'F6: halber Platzhalter am Schnitt', teil: '1', datei: VOR, alt: 'if (e < text.length && auf2 > zu2) e = auf2;', neu: '', grund: /F6/ },
+  { name: 'F6: Suche vor der Maske geschnitten', teil: '1', datei: KI, alt: 't.slice(Math.max(0, i - 520), i + 620)', neu: 't.slice(Math.max(0, i - 120), i + 220)', auch: [['vorne: i > 520, hinten: i + 620 < t.length', 'vorne: false, hinten: false']], grund: /F6/ },
+  { name: 'F6: Stapel vor der Maske geschnitten', teil: '2', datei: KI, alt: ".map((z) => z.text).join('\\n')}`, max: 1500", neu: ".map((z) => z.text).join('\\n').slice(0, 1500)}`, max: 0", grund: /Stapel/ },
+  { name: 'F7: Nummern nur mit einfachem Leerzeichen', teil: '1', datei: VOR, alt: "const G = '[ .\\\\n-]{0,2}'", neu: "const G = '[ ]?'", grund: /F7/ },
+  { name: 'F8: Dateinamen nicht getrennt', teil: '1', datei: KI, alt: 'dateiNamen(nummernFinden(vor.text, merke), merke)', neu: 'nummernFinden(vor.text, merke)', grund: /F8/ },
+  { name: 'F8: zusammengeschriebene Namen offen', teil: '1', datei: KI, alt: 'geklebteNamen(dateiNamen(nummernFinden(vor.text, merke), merke), basis.personen, (m, name) => merke(name, \'PERSON\'))', neu: 'dateiNamen(nummernFinden(vor.text, merke), merke)', grund: /F7|F8/ },
+  { name: 'F9: fremder Platzhalter mit bekannter Nummer bleibt', teil: '1', datei: KI, alt: '(eigen && x !== undefined', neu: '(x !== undefined', grund: /F9/ },
+  { name: 'F10: eigene Zeichen aus der Antwort kommen ins Dokument', teil: '1', datei: KI, alt: 'offen: [...r.offen, ...fremd]', neu: 'offen: r.offen', grund: /F10/ },
+  { name: 'F11: alter Verlauf geht nach strengerer Maske mit', teil: '2', datei: KI, alt: '(verlaufOffen || strenger(verlaufStand, standJetzt))', neu: 'verlaufOffen', grund: /F11/ },
+  { name: 'F11: neuer Profileintrag zählt nicht', teil: '2', datei: KI, alt: ' || neu.zu.some((x) => !alt.zu.includes(x))', neu: '', grund: /F11/ },
+  { name: 'F12: Gründe im Klartext', teil: '3', datei: LAUF, alt: 'const v = o.tor.verdecken(String(g), map); if (v.leck)', neu: 'if (true) return String(g); const v = { leck: 1 }; if (v.leck)', grund: /3: / },
+  { name: 'N1: Werte aus „Meine Angaben“ nicht in der Maske', teil: '4', datei: KI, alt: 'fs.zurueck(werteVerdecken(fs.schuetzen(anfang), profil.werte || [], merkeA))', neu: 'anfang', grund: /N1 Text/ },
+  { name: 'N1: persönliches Feld geht im Klartext', teil: '4', datei: KI, alt: '(istPersoenlich(x.label, x.type) || eigene', neu: '(eigene', grund: /N1 Feld/ },
+  { name: 'N1: Wert aus „Meine Angaben“ in fremd beschriftetem Feld', teil: '4', datei: KI, alt: " || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))", neu: ')', grund: /N1 kurz/ },
+  { name: 'N1: gewöhnlicher Feldwert verdeckt den übrigen Text', teil: '4', datei: KI, alt: "merkeA(nurHier(g), 'ANGABE')", neu: "merkeA(g, 'ANGABE')", grund: /übriger Text lesbar/ },
+  { name: 'N1: Zeichen am gewöhnlichen Wert bleibt auf dem Rückweg', teil: '4', datei: KI, alt: 'ohneMarke(nurHierWeg(r.text))', neu: 'ohneMarke(r.text)', grund: /Rückweg/ },
+  { name: 'N2: Verlauf nicht noch einmal verdeckt', teil: '4', datei: LAUF, alt: "if (o.modus === 'maske' && verlauf.length) {", neu: 'if (false) {', grund: /N2/ },
+  { name: 'N3: Unterstriche überall getrennt', teil: '4', datei: KI, alt: 'rein = (x) => entschaerfen(ebnen(x), map, eigen);', neu: "rein = (x) => entschaerfen(ebnen(x).replace(/_/g, ' '), map, eigen);", grund: /N3/ },
+  { name: 'N4: Nachnamen mit Firmenendung geschützt', teil: '4', datei: VOR, alt: 'const FIRMA_TEIL = /(?:kasse|', neu: 'const FIRMA_TEIL = /(?:bank|markt|bau|land|kreis|post|kasse|', grund: /N4/ },
+  { name: 'N5: Schleuse sieht nur den rohen Text', teil: '4', datei: LAUF, alt: 'const f = anweisung(text), e = ebnen(text);', neu: 'const f = anweisung(text), e = text;', grund: /N5/ },
+  { name: 'N6: Name an Ziffern geklebt', teil: '4', datei: VOR, alt: '(?<=\\\\p{Ll}|\\\\d|(?<!\\\\p{L})\\\\p{Lu})', neu: '(?<=\\\\p{Ll})', grund: /N6/ },
 ];
 
 async function kopie(fall) {
@@ -169,8 +206,9 @@ for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
   const r = await fallFahren(fall, ziel);
-  const rot = r.status !== 0;
+  const rot0 = r.status !== 0;
   const rote = roteTeile(r.stdout), grund = rote.length ? `${rote[0].name.slice(0, 1)}: ${rote[0].meldung.replace(/\s+/g, ' ')}` : `ohne Meldung (Status ${r.status})`;
+  const rot = rot0 && (!fall.grund || fall.grund.test(grund)); if (rot0 && !rot) console.log('      falscher Grund:', grund.slice(0, 200));   // rot zählt nur beim erwarteten Fund
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) { durch++; for (const x of rote) console.log(`      durchgefallen: ${x.name}\n${x.meldung.replace(/^/gm, '        ')}`); if (!rote.length) console.log((r.stdout || '').slice(-3000)); } }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
