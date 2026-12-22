@@ -1688,8 +1688,9 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
       await page.evaluate(async () => { const S = window.__wfpdf.S, n = S.doc.pages.length; await window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), S.doc.id, 'Probe', 'Probe fest zurück'); }); await page.waitForTimeout(500);
       await page.evaluate(() => { const alt = window.WPPDateiMitText; window.WPPDateiMitText = async function (...a) { window.WPPDateiMitText = alt; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; return alt.apply(this, a); };
         const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); document.querySelector('#toast [data-rueckgaengig]').onclick(); });
-      await page.waitForFunction(() => window.__haengt); await page.keyboard.type('M'); await page.evaluate(() => window.__weiter()); await page.keyboard.type('ara', { delay: 60 });
-      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(1100);
+      await page.waitForFunction(() => window.__haengt); await page.keyboard.type('M'); await page.evaluate(() => window.__weiter());
+      // Die nächste Taste erst nach dem Umbau: kommt sie währenddessen, rettet die Brücke den ganzen Text, und der Fehler bliebe unsichtbar
+      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(300); await page.keyboard.type('ara', { delay: 60 }); await page.waitForTimeout(1100);
       const r = await page.evaluate(async () => { const S = window.__wfpdf.S; return [document.querySelector('.feld[data-id="f1"] input').value, S.doc.fields[0].value, (await WFP.DB.get('docs', S.doc.id)).fields[0].value]; });
       if (r.some(x => x !== 'Mara')) schlecht.push([w, 'rueck, Buchstabe während des Schreibens', JSON.stringify(r)].join(' · ')); laeufe++;
     }
