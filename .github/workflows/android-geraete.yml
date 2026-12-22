@@ -4,7 +4,11 @@ name: Android-Geräte (Klappen, Drehen, Fenster, neue Android-Fassungen)
 # android-foundation (dort ohne Klappsensor, mit gesetzter Fenstergröße).
 on:
   workflow_call:
+    inputs:
+      nur_klapp: { type: boolean, default: false, description: Nur die beiden Klappgeräte }
   workflow_dispatch:
+    inputs:
+      nur_klapp: { type: boolean, default: false, description: Nur die beiden Klappgeräte }
 permissions:
   contents: read
 concurrency:
@@ -49,11 +53,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: '36', bauart: klapp, abbild: google_apis }
-          - { api: '37.0', bauart: klapp, abbild: google_apis }
-          - { api: '37.0', bauart: handy, abbild: google_apis_ps16k }
-          - { api: '36', bauart: tablet, abbild: google_apis }
+        # Klappgeräte immer; Handy (16-KB-Seiten) und Tablet nur im vollen Lauf.
+        include: ${{ fromJSON(inputs.nur_klapp && '[{"api":"36","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]' || '[{"api":"36","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"handy","abbild":"google_apis_ps16k"},{"api":"36","bauart":"tablet","abbild":"google_apis"}]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

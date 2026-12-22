@@ -1,0 +1,11 @@
+name: Klappgeräte nachfahren (vorübergehend, nur claude/wpp-132-zusammen)
+on:
+  push:
+    branches: [claude/wpp-132-zusammen]
+permissions:
+  contents: read
+jobs:
+  klapp:
+    uses: ./.github/workflows/android-geraete.yml
+    with:
+      nur_klapp: true
