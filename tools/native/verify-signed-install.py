@@ -50,6 +50,18 @@ def stable_tap(predicate):
             tap(node);return
         previous=node.get('bounds')
     raise RuntimeError('Visible control did not settle within its 30-second budget: '+str(last_error))
+# Seit dem neuen Aufbau (1.0.30) liegen die Ordner und „+ Ordner“ in einem Blatt hinter der Ordnerauswahl der Bibliothek.
+folder_picker=lambda node:re.search(r'(Ordner wählen|choose folder)$',node.get('text','').strip()) is not None
+folder_button=lambda node:node.get('text','').strip() in ['＋ Ordner','+ Ordner','＋ Folder','+ Folder']
+def open_folders():
+    # Same bounded observation as before; an already open sheet is not toggled shut.
+    for attempt in range(3):
+        try:wait_node(folder_button,2);return
+        except RuntimeError:pass
+        stable_tap(folder_picker)
+        try:wait_node(folder_button,5);return
+        except RuntimeError:
+            if attempt==2:raise
 def launch():
     result=adb('shell','am','start','-W','-n',package+'/de.familyprojekt.workflowpdf.pro.MainActivity')
     launch_results.append(result)
@@ -105,8 +117,8 @@ try:
         # production installation, and retain all data for the following reinstall.
         adb('uninstall',package)
     install();launch()
-    folder_button=lambda node:node.get('text','').strip() in ['＋ Ordner','+ Ordner','＋ Folder','+ Folder']
     for attempt in range(3):
+        open_folders()
         stable_tap(folder_button)
         try:
             # The phone header finishes its identity/status layout after startup.
@@ -134,6 +146,8 @@ try:
     assert_running()
     adb('shell','am','force-stop',package)
     install();launch()
+    # After a start the library shows all folders; the retained one is listed in the sheet.
+    open_folders()
     wait_node(lambda node:marker in node.get('text',''))
     assert_running()
     proof={'applicationId':package,'apkSha256':digest,'commit':receipt['commit'],'versionCode':receipt['versionCode'],'api':int(adb('shell','getprop','ro.build.version.sdk').strip()),'firstInstall':True,'reinstallPreservesData':True,'developmentProbe':development,'probe':'visible WebView UI; folder retained across signed APK reinstall; no debug JS access'}
