@@ -134,6 +134,7 @@ teil('E', 'Haken und Ausnahmen: nur in diesem Dokument, immer, alte Einstellunge
   p = M.aendern.immer(p, p.eintraege[0], true, 'dokA'); assert.equal(p.eintraege[0].an, false); p = M.aendern.haken(p, p.eintraege[0], true, 'dokA'); assert.ok(M.eintragAn(p.eintraege[0], 'dokA') && M.eintragAn(p.eintraege[0], 'dokB'));
   // Firma oder Ordner gleichen Namens macht einen angehakten Eintrag nicht lesbar
   r = await maske('Kieselhof Nord schreibt', [{ text: 'Kieselhof Nord' }], { profil: { stellen: ['Kieselhof Nord'], nieVerdecken: ['Kieselhof Nord'] } }); weg(r, ['Kieselhof']);
+  r = await maske('Quellbach zahlt 5 Euro', [{ text: 'Quellbach' }], { profil: { stellen: ['Quellbach'] } }); weg(r, ['Quellbach']); // ein Wort allein: hier greift kein zweiter Schutz
 });
 
 // ── Browser ──
@@ -292,5 +293,8 @@ teil('L', 'Sehr lange Werte und Wörter (Befund BookLedgerPro, 22.12.2026): kein
 
 teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-Haus 4“ verdeckt; Beträge, Jahre und gewöhnliche Wörter bleiben', async () => {
   for (const [vor, x] of [['Ich wohne ', 'Alter Markt 5'], ['Termin im ', 'Ernst-Reuter-Haus 4'], ['', 'Neuer Wall 12'], ['Lieferung an ', 'Hohe Bleichen 7a'], ['', 'Karl-Marx-Straße 5']]) { const r = await maske(vor + x + ' bitte notieren'); weg(r, [x]); da(r, ['bitte notieren', vor]); }
+  da(await maske('Im Quartal 4\n12345 Musterstadt'), ['Im Quartal 4']);   // die Zahl ist keine Hausnummer, auch wenn darunter ein Ort steht
+  // Telefonnummern mit Klammern, ohne das Wort „Tel.“ davor und mit Eintrag oder ohne (stand in 1.0.32 lesbar)
+  for (const x of ['+49 (0) 4321 987654', '+49 (0)4321 / 98 76 54', '(04321) 987654', '0049 (0) 171 2345678', '+49(0)171-2345678']) for (const l of [[], [{ text: x }]]) { const r = await maske(`Bitte notieren: ${x}, danke.`, l); assert.ok(!/\d{4}/.test(r.text.replace(/⟦[^⟧]*⟧/g, '')), r.text); da(r, ['Bitte notieren', 'danke']); }
   for (const x of ['Neuer Markt 2027 startet', 'Neuer Tarif 5 gilt', 'Hoher Betrag 200 Euro', 'Reihenhaus 2 verkauft', 'Haus 4', 'Krankenhaus 3 Tage', 'Alter 45 Jahre']) da(await maske(x), [x]);
 });

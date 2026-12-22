@@ -115,7 +115,7 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
   // „Straßen im Fließtext“ hat hier keinen Fall mehr: seit dem KI-Kern ca42808 verdeckt sie auch der Kern, ein Riegel allein zeigt nichts. Die Probe W prüft sie weiter.
   { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: MASKE, alt: "if (name.split(/\\s+/).some((w) => KEINE_STRASSE.has(w.toLocaleLowerCase('de')))) { lesbar.push(ganz); return ganz; }", neu: '' },
-  // Entfallen: „Gegenfälle nicht vor dem Kern geschützt“ – die gepinnte Maske lässt sie seit ihrer neuen Fassung selbst lesbar, der Schutz davor ist nur noch der zweite.
+  { name: 'Gegenfälle nicht vor dem Kern geschützt', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'firmenSchuetzen([...firmen, ...str.lesbar, ', neu: 'firmenSchuetzen([...firmen, ', grund: /Im Quartal 4/ },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
   { name: 'Abnahme 2: Begrüßung folgt der Einstellung nicht', teil: 'W', datei: UI, alt: 'an = l.filter(x => x.an).map(kurz), aus = l.filter(x => !x.an).map(kurz)', neu: 'an = l.map(kurz), aus = []' },
   { name: 'Abnahme 2: Platzhalter bei 360 abgeschnitten', teil: 'W', datei: UI, alt: "feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz');", neu: "feld.placeholder = T('feld');" },
@@ -195,7 +195,7 @@ const FAELLE = [
   { name: 'N1: Werte aus „Meine Angaben“ nicht in der Maske', teil: '4', datei: MASKE, alt: 'f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker))', neu: 't', grund: /N1 Text/ },
   { name: 'N1: persönliches Feld geht im Klartext', teil: '4', datei: KI, alt: '(istPersoenlich(x.label, x.type, x.value) || eigene', neu: '(eigene', grund: /N1 Feld/ },
   { name: 'N1: Wert aus „Meine Angaben“ in fremd beschriftetem Feld', teil: '4', datei: KI, alt: " || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))", neu: ')', grund: /N1 kurz/ },
-  { name: 'N1: gewöhnlicher Feldwert verdeckt den übrigen Text', teil: '4', datei: MASKE, alt: "merker(g, 'ANGABE', nurHier(klarVon(g)))", neu: "merker(g, 'ANGABE')", grund: /übriger Text lesbar/ },
+  { name: 'N1: gewöhnlicher Feldwert verdeckt den übrigen Text', teil: '4', datei: MASKE, alt: "merker(g, 'ANGABE', nurHier(klarVon(g)))", neu: "merker(g, 'ANGABE')", grund: /übriger Text lesbar|assert\.ok\(drei\)/ },
   { name: 'N1: Zeichen am gewöhnlichen Wert bleibt auf dem Rückweg', teil: '4', datei: MASKE, alt: 'ohneMarke(nurHierWeg(r.text))', neu: 'ohneMarke(r.text)', grund: /Rückweg/ },
   { name: 'M1: Freigabe öffnet das ganze Feld', teil: '5', datei: MASKE, alt: "for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x)))))", neu: "for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && x.includes(e.text))))", grund: /M1/ },
   { name: 'M2: Name nur mit Unterstrich gemerkt', teil: '5', datei: VOR, alt: "merke(m, 'NAME', m.split(ganz[ab - 1]).join(' '))", neu: "merke(m, 'NAME')", grund: /M2/ },
@@ -232,6 +232,7 @@ const FAELLE = [
   { name: '„Stellplatz 20,00 EUR“ als Anschrift', teil: '9', datei: MASKE, alt: '...keineAnschrift(t, [...an, ...profil.personen]), ', neu: '', grund: /Stellplatz/ },
   { name: 'Alter Markt 5 bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '|chaussee|markt|wall|graben|tor|steig|stieg|steg|kai|bleichen|burstah)', neu: '|chaussee)', grund: /Alter Markt 5/ },
   { name: 'Ernst-Reuter-Haus 4 bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '{2,8}(?:haus|heim|stift)', neu: '{2,8}(?:haus9)', grund: /Ernst-Reuter-Haus 4/ },
+  { name: 'Nummer mit Klammern bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '(?:(?:\\+|00)\\d{2}[ ]?(?:\\(0\\)[ ]?)?|', neu: '(?:(?:\\+|00)\\d{2}[ ]?|', auch: [["join(LUECKE)", "join('[\\\\s./-]{0,3}')"]] },
   { name: 'Langer Wert: Muster sprengt den Stapel', teil: 'L', probe: 'test-copilot-maske.mjs', datei: VOR, alt: 'if (w.length > LANG) return langesMuster(w);', neu: '' },
   { name: 'Langer Eintrag wird abgeschnitten', teil: 'L', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '.trim().slice(0, 200000); if', neu: '.trim().slice(0, 200); if', grund: /unverdeckt/ },
   { name: 'Riesenwort geht lesbar hinaus', teil: 'L', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "t.replace(RIESENWORT, (m) => inStuecken(m, (x) => merke(x, 'ANGABE')))", neu: 't' },
