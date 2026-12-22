@@ -12,7 +12,7 @@ Zwei getrennte Arten: **sichtbaren Text ändern** (ab Werk) und **nur die Textsc
 - **Neben der Schrift** zoomt der Doppeltipp wie bisher; beim Markieren, beim Setzen von Feldern und mit zwei Fingern bleibt alles wie es war.
 - **Seite noch nicht gelesen:** die App liest nur diese Seite (auch bei ausgeschaltetem OCR, der Schalter bleibt aus), an der Stelle steht „Seite wird gelesen …“, dann geht die Zeile auf (`WPPOcr.seiteLesen`).
 - **Liest die Texterkennung gerade**, hält sie nach der laufenden Seite an, solange eine Zeile offen ist, und liest 4 s danach weiter (`WPPOcr.halten`). Sonst schriebe sie ihren Stand vom Anfang zurück und die Suche fände wieder den alten Text.
-- **Kleine Schrift** (unter 13 px): die Ansicht holt die Zeile heran (Ziel 16 px, höchstens 300 %) und steht danach wieder wie vorher; lange Zeilen rollen mit der Schreibmarke. ✓ und × bleiben neben der Werkzeugleiste und über der Bildschirmtastatur.
+- **Kleine Schrift** (unter 13 px): die Ansicht holt die Zeile heran (Ziel 16 px, höchstens 300 %) und steht danach wieder wie vorher; lange Zeilen rollen mit der Schreibmarke. ✓ und × stehen an der nächsten Stelle ohne Schrift, neben der Werkzeugleiste und über der Bildschirmtastatur.
 - **Werkzeug „Text ändern“** steht direkt unter OCR: damit sind alle Zeilen umrandet und ein einfacher Tipp genügt; „Original zurück …“ steht dort.
 - Nach dem ersten Lesen sagt die App einmal je Gerät: „Text erkannt. Zeile doppelt antippen zum Ändern.“ (`wpp_text_hinweis_v1`).
 
@@ -64,10 +64,11 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 - Als Kurven gezeichnete Schrift, CMYK-, Fax- und JPEG-2000-Bilder: nur Notweg.
 - Titel, XMP und Lesezeichen ziehen mit, wenn der alte Wortlaut auf keiner Seite mehr steht. Anhänge und Notizen fasst die App nicht an, sie sagt aber, dass er dort noch steht.
 - Eine seitengroße Aufnahme mit etwas echtem Text (Eingangsstempel) gilt dem Kern ab 20 Zeichen als „hat Text“ und wird nicht gelesen: dann ist nur der Stempel änderbar (Folgeauftrag Kern, `OCR_LEER`).
+- Am Scan gilt als Linie nur, was überall dünn ist oder in einer Wortlücke weiterläuft (`istLinie`); vorher blieb in kleiner Schrift ein feiner Strich an den Füßen der alten Buchstaben stehen (Probe J). Eine Unterstreichung, die ein einzelnes Wort berührt und genau so breit ist wie es, geht beim Ändern mit weg.
 - Erkennt der Vergleich Schrift, fett oder kursiv falsch, gibt es noch keine Auswahl von Hand.
 - Handschrift am Scan bekommt eine Druckschrift.
 - Nicht am Gerät geprüft, nicht an echten fremden Dokumenten.
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 25 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, 26 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.

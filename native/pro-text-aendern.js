@@ -103,7 +103,7 @@
       if (!offen(id0) || !an) { frei(); return; }
     } catch (e) { if (frei) frei(); console.warn('Text ändern', e); meldung(T('fehler')); return; } finally { oeffnend = false; if (direkt && !frei) setTimeout(direktEnde); }
     const s = S(), g = lageIn(z, s.doc.pages[i]), px = el.clientHeight * g.h / 100, lage = el.querySelector('.wpp-ta-lage'), klein = px / 1.1 < 9;
-    const box = document.createElement('div'); box.className = 'wpp-ta-box'; box.style.cssText = `left:${g.x}%;top:${g.y}%;min-width:${g.b}%;height:${g.h}%;font-size:${px / 1.1}px;color:${farbeCss(z)};background:${grund};` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : '');
+    const box = document.createElement('div'); box.className = 'wpp-ta-box'; box.style.cssText = `left:${g.x}%;top:${g.y}%;min-width:${g.b}%;height:${g.h}%;font-size:${px / 1.1}px;color:${farbeCss(z)};background:${grund};--grund:${grund};` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : '');
     const pille = document.createElement('div'); pille.className = 'wpp-ta-pille'; pille.dataset.keinUe = ''; pille.dir = 'ltr'; const eingabe = document.createElement('input'); eingabe.type = 'text'; eingabe.value = z.text; eingabe.className = 'wpp-ta-feld'; eingabe.setAttribute('aria-label', T('feld')); eingabe.autocomplete = 'off'; eingabe.spellcheck = false; eingabe.setAttribute('enterkeyhint', 'done');
     const spiegel = document.createElement('span'); spiegel.className = 'wpp-ta-spiegel'; spiegel.textContent = z.text; box.append(spiegel); if (!klein) box.append(eingabe);
     pille.innerHTML = `<button type="button" class="wpp-ta-k ok" data-ta-ok aria-label="${esc(T('ok'))}" title="${esc(T('ok'))}">✓</button><button type="button" class="wpp-ta-k" data-ta-weg aria-label="${esc(T('weg'))}" title="${esc(T('weg'))}">×</button>` + (z.art === 'scan' ? `<button type="button" class="wpp-ta-nur" data-ta-nur aria-pressed="false" title="${esc(T('nurInfo'))}">${esc(T('nur'))}</button>` : ''); if (klein) { pille.prepend(eingabe); pille.classList.add('gross'); }
@@ -192,10 +192,16 @@
     let n = 0; const uhr = setInterval(() => { if (++n > 40 || !offen(id)) { clearInterval(uhr); return; } if (an || lesend || window.WPPOcr.kernLiest() || !$('wppOcrZeile') || !$('wppOcrZeile').hidden) return; clearInterval(uhr); einmalGezeigt(); meldung(T('einmal')); }, 250);
   });
 
-  function pilleLage() { if (!akt) return; const r = akt.box.getBoundingClientRect(), p = akt.pille, f = freiraum(), unten = f.u; if (p.classList.contains('gross')) p.style.maxWidth = f.r - f.l - 8 + 'px'; const w = p.offsetWidth, h = p.offsetHeight; let y = r.bottom + 6, x = Math.max(r.left, Math.min(r.right, (strecke(akt.spiegel, akt.eingabe.selectionEnd || 0) || r.left)) - w / 2); if (p.classList.contains('gross')) x = r.left; if (y + h > unten - 4) y = r.top - h - 6;
-    // Kleine Fassung (nur ✓ ×): rechts neben dem Text, damit die nächste Zeile frei bleibt
-    const rand = f.r; if (!p.classList.contains('gross') && r.right + 10 + w < rand - 4) { x = r.right + 10; y = r.top + (r.height - h) / 2; }
-    p.style.top = Math.round(Math.max(f.o + 4, Math.min(unten - h - 4, y))) + 'px'; p.style.left = Math.round(Math.max(f.l + 4, Math.min(f.r - w - 4, x))) + 'px'; }
+  /* ✓ × an die nächste freie Stelle: neben der Zeile, sonst dort, wo sie am wenigsten Schrift verdeckt (Klaus über HS-WPP: nie die nächste Zeile).
+     Immer im freien Raum: neben der Werkzeugleiste, über der Bildschirmtastatur. Beim Schreiben bleibt sie stehen, solange sie nicht im Weg ist. */
+  function pilleLage() {
+    if (!akt) return; const r = akt.box.getBoundingClientRect(), p = akt.pille, f = freiraum(), gross = p.classList.contains('gross'); if (gross) p.style.maxWidth = f.r - f.l - 8 + 'px'; const w = p.offsetWidth, h = p.offsetHeight, l0 = f.l + 4, l1 = Math.max(l0, f.r - w - 4), o0 = f.o + 4, o1 = Math.max(o0, f.u - h - 4);
+    const texte = [...document.querySelectorAll('.wpp-ta-z')].filter((b) => b !== akt.knopf).map((b) => b.getBoundingClientRect()).filter((q) => q.bottom > f.o && q.top < f.u && q.right > f.l && q.left < f.r), marke = strecke(akt.spiegel, akt.eingabe.selectionEnd || 0) || r.left;
+    const schnitt = (x, y, q, m) => Math.max(0, Math.min(x + w, q.right + m) - Math.max(x, q.left - m)) * Math.max(0, Math.min(y + h, q.bottom + m) - Math.max(y, q.top - m)); let best = null, wert = Infinity;
+    const xs = [r.right + 10, l0, l1, marke - w / 2, r.left].map((x) => Math.max(l0, Math.min(l1, x))), ys = [r.top + (r.height - h) / 2]; for (let k = 0; k <= 20; k++) ys.push(r.bottom + 6 + k * 8, r.top - h - 6 - k * 8);
+    for (const y of ys) { if (y < o0 || y > o1) continue; for (const x of xs) { if (schnitt(x, y, r, 4)) continue; let k = alt('pilleEgal') ? 0 : texte.reduce((s, q) => s + schnitt(x, y, q, 0), 0) * 4; const dx = Math.max(0, marke - x - w, x - marke), dy = Math.max(0, r.top - y - h, y - r.bottom); k += dy * 3 + dx * 0.6 + (y < r.top ? 6 : 0); if (akt.platz && Math.abs(akt.platz[0] - x) < 2 && Math.abs(akt.platz[1] - (y - r.top)) < 2) k -= 60; if (k < wert) { wert = k; best = [x, y]; } } }
+    if (!best) best = [Math.max(l0, Math.min(l1, r.left)), Math.max(o0, Math.min(o1, r.bottom + 6))]; akt.platz = [best[0], best[1] - r.top]; p.style.left = Math.round(best[0]) + 'px'; p.style.top = Math.round(best[1]) + 'px';
+  }
   ['resize', 'scroll'].forEach((e) => window.addEventListener(e, () => pilleLage(), true)); if (window.visualViewport) window.visualViewport.addEventListener('resize', () => pilleLage());
   function schliessen() { if (!akt) return; const a = akt; akt = null; if (a.frei) a.frei(); a.box.remove(); a.pille.remove(); a.knopf.classList.remove('auf'); a.lage.classList.remove('schreibt'); delete a.lage.dataset.offen; }
   /* Zeichnet der Kern dasselbe Dokument neu (Texterkennung fertig, Datei nachgesehen), verschwindet die Seite samt Eingabe: dieselbe Zeile wieder öffnen,
