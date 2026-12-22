@@ -134,18 +134,20 @@ for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(
 /* Aufnahme mit sicherem Ende (Befund WPP-B7, 22.12.2026). Der gepinnte Sprachkern (aufnehmen) verschluckt einen Stopp, der kommt, bevor das Mikrofon offen
    ist: sein Ende tut nichts, solange noch kein Ton läuft, und danach blieb das Mikrofon AN und nichts wurde je fertig. Hier: Stopp vor dem Öffnen
    beendet sofort (leerer Ton = „nichts gehört“), und ein Mikrofon, das dann noch aufgeht, wird im selben Augenblick wieder geschlossen.
+   Bricht der Kern NACH dem Öffnen ab (AudioContext, Quelle oder ScriptProcessor wirft), schließt er das Mikrofon ebenfalls nicht: das macht `raeumen`.
    Solange noch kein Ton ankommt, steht „Mikrofon startet …“ statt „Ich höre zu …“ – was man vorher sagt, hört niemand. */
 let tonStand = { laeuft: false, gehoert: false };   /* laeuft = Ton kommt wirklich an, gehoert = lauter als Ruhe (für die Proben: WPPSprache.aufnahme) */
 function aufnehmenSicher(o = {}) {
-  const st = tonStand = { laeuft: false, gehoert: false }, medien = navigator.mediaDevices; let zu = false, offen = false, leer;
+  const st = tonStand = { laeuft: false, gehoert: false }, medien = navigator.mediaDevices, Ton = W.AudioContext || W.webkitAudioContext; let zu = false, offen = false, leer, strom = null, ton = null;
   const vorher = new Promise((gut) => { leer = () => gut({ audio: new Float32Array(0), rate: 16000, sek: 0 }); });
   const balken = balkenJetzt(), uhr = setTimeout(() => { if (balken && !balken.hidden) { balken.classList.add('wpp-sr-startet'); denkt('start', () => (balken.hidden ? null : balken), L('Mikrofon startet …', 'Microphone is starting …')); } }, 250);
   const startet = () => { clearTimeout(uhr); if (balken) balken.classList.remove('wpp-sr-startet'); denkt('start', null, ''); };
-  const kern = aufnehmen({ ...o,
-    medien: medien && { getUserMedia: async (c) => { const strom = await medien.getUserMedia(c); if (zu) { strom.getTracks().forEach((t) => t.stop()); throw new DOMException('beendet', 'AbortError'); } offen = true; return strom; } },
+  const raeumen = () => { strom?.getTracks().forEach((t) => t.stop()); ton?.close().catch(() => {}); };
+  const kern = aufnehmen({ ...o, AC: Ton && function () { return (ton = new Ton()); },
+    medien: medien && { getUserMedia: async (c) => { strom = await medien.getUserMedia(c); if (zu) { strom.getTracks().forEach((t) => t.stop()); throw new DOMException('beendet', 'AbortError'); } offen = true; return strom; } },
     beiPegel: (p) => { if (!st.laeuft) { st.laeuft = true; startet(); } if (p >= STILLE_SCHWELLE) st.gehoert = true; o.beiPegel?.(p); } });
   const fertig = Promise.race([kern.fertig, vorher]).finally(() => { startet(); st.laeuft = false; });
-  kern.fertig.catch(() => {});   /* nach einem frühen Stopp wartet niemand mehr darauf */
+  kern.fertig.catch(() => { if (offen) raeumen(); });   /* nach einem frühen Stopp wartet niemand mehr darauf */
   return { fertig, stopp: () => { zu = true; if (offen) kern.stopp(); else leer(); } };
 }
 const mikro = (wo) => mikroErlaubnis({ wo, schluessel: WEITER, vorher: freigeben });
@@ -443,12 +445,14 @@ function systemEinmal(sprache, art) {
       text: (t, f) => { davor = letzte; letzte = Date.now(); wert = t; if (f) fertig = true; }, meldung: (m) => { fehler = m; } });
     if (!h) { zwinge = ''; knopf.remove(); anker.remove(); gut({ hinweis: L('gibt es hier nicht', 'not available here') }); return; }
     goo = h; knopf.click();
-    const uhr = setInterval(() => { if (h.laeuft()) { angefangen = true; return; } if (!angefangen && !fertig && !fehler) { angefangen = true; return; }
+    const uhr = setInterval(() => { if (h.laeuft()) { angefangen = true; if (!imBlick(V)) h.stop(); return; } if (!angefangen && !fertig && !fehler) { angefangen = true; return; }
       clearInterval(uhr); zwinge = ''; goo = null;
       setTimeout(() => { h.balken.remove(); knopf.remove(); anker.remove(); gut(testOhnePaket ? { hinweis: fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät.', 'Android’s on-device language pack for {0} is missing.'), sprachName(kuerzel(sprache))) }
         : wert ? { text: wert.trim(), ms: davor && letzte ? letzte - davor : null } : { hinweis: fehler || (art === 'android' ? L('Android hat nichts erkannt', 'Android recognised nothing') : L('Google hat nichts erkannt', 'Google recognised nothing')) }); }, 300); }, 250);
   });
 }
+/* Testfeld verlassen (‹, Zurück, Esc, Tipp daneben): was niemand mehr sieht, hört auch nicht weiter zu (WPP-B7, 22.12.2026). */
+const imBlick = (V) => V.test.isConnected && V.test.getClientRects().length > 0;
 async function testLos(w) {
   if (T.laeuft) return;
   const satz = tSatz(), sp = tSprache(), k = sp.split('-')[0], stufen = STUFEN_FOLGE.filter((y) => da[y]);
@@ -462,12 +466,14 @@ async function testLos(w) {
   }
   if (!stufen.length) return;
   if (!(await mikro('testfeld'))) { meldung = L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.'); malen(); return; }
+  if (T.laeuft) return;   /* Doppeltipp während der Erlaubnis-Abfrage: nur eine Aufnahme, sonst blieb die erste bis zu 60 s an */
   T.laeuft = 'hoert'; malen();
   aufn = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Luft holen beendet nichts) */
+  const V = aktiv, hier = aufn, wache = setInterval(() => { if (!imBlick(V)) hier.stopp(); }, 250);
   let ton;
-  try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; meldung = L('Mikrofon ging nicht', 'Microphone did not work') + ': ' + String((e && e.message) || e).slice(0, 80); malen(); return; }
+  try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; meldung = L('Mikrofon ging nicht', 'Microphone did not work') + ': ' + String((e && e.message) || e).slice(0, 80); malen(); return; } finally { clearInterval(wache); }
   aufn = null; T.laeuft = 'rechnet'; malen();
-  const V = aktiv, ort = () => V.test.querySelector('.wpp-sr-los');
+  const ort = () => V.test.querySelector('.wpp-sr-los');
   for (const x of stufen) {
     const n = stufe4(x);
     try {

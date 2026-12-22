@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gegenprobe Spracherkennung (Wahl „Android“, Klaus 09.12.2026): je Fall wird die Korrektur in einer Wegwerf-Kopie zurückgenommen;
-// tools/native/test-sprache.mjs muss dann rot werden. Braucht WFP_CHROMIUM wie die Probe. NUR_FALL=<Teil des Titels>.
+// tools/native/test-sprache.mjs muss dann rot werden. Braucht WFP_CHROMIUM wie die Probe. NUR_FALL=<Teil des Titels>, FALL_TEIL=2/4 (jeder vierte Fall, zum Aufteilen).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,6 +30,14 @@ const faelle = [
   ['Nach dem Stopp in der Abfrage geht das Mikrofon doch auf', 'native/native-sprache.mjs', 'if (this._i !== i) return; this._wartet = false;', 'this._wartet = false;'],
   ['Sprachwechsel in der Abfrage lässt die alte Aufnahme laufen', 'native/native-sprache.mjs', "if (this._wartet) return this._vorbei(''); ", ''],
   ['„Ich höre zu“, obwohl das Mikrofon noch zu ist', 'native/native-sprache.mjs', '[data-wfs].wpp-sr-startet .wfs-status{display:none}', ''],
+  /* Drei Fälle aus Private Brain Pro und was beim Nachstellen dazukam (WPP-B7, 22.12.2026) */
+  ['Fehler nach dem Öffnen: Mikrofon bleibt an', 'native/native-sprache.mjs', 'if (offen) raeumen(); });', '});'],
+  ['Fehler nach dem Öffnen: Tonweg bleibt offen', 'native/native-sprache.mjs', ' ton?.close().catch(() => {});', ''],
+  ['„Android“: nach dem Stopp hört Google weiter zu', 'native/native-speech.js', '||rec.aus)', ')'],
+  ['Testfeld: Doppeltipp öffnet zwei Mikrofone', 'native/native-sprache.mjs', '  if (T.laeuft) return;   /* Doppeltipp', '  /* Doppeltipp'],
+  ['Testfeld verlassen: Whisper hört weiter zu', 'native/native-sprache.mjs', 'if (!imBlick(V)) hier.stopp();', ''],
+  ['Testfeld verlassen: Android hört weiter zu', 'native/native-sprache.mjs', ' if (!imBlick(V)) h.stop();', ''],
+  ['Mikrofon an aufnehmenSicher vorbei', 'native/native-sprache.mjs', 'const W = window;', 'const W = window; const eigenesMikro = () => navigator.mediaDevices.getUserMedia({ audio: true });'],
   /* Klaus 22.12.2026: Sprache am Mikrofon, Testfeld „Android“, Felder und Notizen */
   ['Mikrofon ohne Sprachwahl', 'native/native-sprache.mjs', "h.balken.insertBefore(chip, h.balken.querySelector('.wfs-fertig'));", ''],
   ['Neue Sprache: alte Aufnahme läuft weiter', 'native/native-sprache.mjs', '      if (laufend) laufend.abort();\n', ''],
@@ -55,10 +63,10 @@ const faelle = [
   ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android' && e.weg !== 'google') {", "  if (e.weg !== 'geraet' && e.weg !== 'google') {"],
   ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
 ];
-const nur = process.env.NUR_FALL;
+const nur = process.env.NUR_FALL, [teil, teile] = (process.env.FALL_TEIL || '1/1').split('/').map(Number);
 let gefangen = 0, durch = 0;
-for (const [titel, datei, alt, neu] of faelle) {
-  if (nur && !titel.includes(nur)) continue;
+for (const [nr, [titel, datei, alt, neu]] of faelle.entries()) {
+  if ((nur && !titel.includes(nur)) || nr % teile !== teil - 1) continue;
   const tmp = mkdtempSync(join(tmpdir(), 'sprache-gp-'));
   try {
     for (const teil of ['android/app/src', 'android/app/build.gradle', 'windows/src-tauri/tauri.conf.json', 'native', 'tools', 'upstream', 'docs', 'windows/bridge', 'package.json']) cpSync(join(repo, teil), join(tmp, teil), { recursive: true });
@@ -68,13 +76,13 @@ for (const [titel, datei, alt, neu] of faelle) {
     const geaendert = text.replace(alt, neu);
     if (!titel.startsWith('Kontrolle') && geaendert === text) { console.log(`OHNE WIRKUNG   ${titel}`); durch++; continue; }
     writeFileSync(join(tmp, datei), geaendert);
-    let rot = false;
+    let rot = false, wo = '';
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
       execFileSync('node', ['--test', join(tmp, 'tools/native/test-sprache.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
-    } catch { rot = true; }
+    } catch (e) { rot = true; wo = [...String(e.stdout || '').matchAll(/^(?:not ok \d+ - |✖ )(.{0,60})/gm)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i).join(' | '); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}`); if (rot) durch++; continue; }
-    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}`);
+    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${wo ? '   ← ' + wo : ''}`);
     rot ? gefangen++ : durch++;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
