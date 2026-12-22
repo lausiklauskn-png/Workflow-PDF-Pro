@@ -84,8 +84,8 @@ const FAELLE = [
   { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
   { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
   { name: 'Punkt klebt am „⋯“', teil: 'U', datei: KCSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .1875rem);', neu: '.wpp-dok-offen { position: absolute; top: 50%; right: 100%;' },
-  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: KCSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
-  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: KCSS, alt: 'padding: .125rem 5.75rem .125rem .625rem; }', neu: 'padding: .5rem 5.75rem .5rem .625rem; }' },
+  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: KCSS, alt: 'white-space: normal; overflow-wrap: anywhere; word-break: normal; -webkit-hyphens: auto; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
+  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: KCSS, alt: 'padding: .125rem; padding-inline: .625rem 4rem; }', neu: 'padding: .5rem; padding-inline: .625rem 4rem; }' },
   // Zweite Abnahme (21.12.2026)
   { name: 'Handy: Auswahl-Kreis auf dem Punkt', teil: 'U', datei: KCSS, alt: '  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }', neu: '' },
   { name: 'Name im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; padding-top: .25rem; line-height: 1.25rem; }', neu: '}' },

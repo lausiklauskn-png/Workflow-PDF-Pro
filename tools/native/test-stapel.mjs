@@ -507,6 +507,7 @@ test('B Stapel prüfen im App-Stand', async t => {
       const { page, fehler } = await seite({ lang, groesse: { width: 360, height: 740 } }), pdf = await digital(page);
       await einreihen(page, [['Zq.pdf', pdf], ['Zr.pdf', [1, 2]]]); await bereit(page); await page.evaluate(() => WPPStapel.oeffnen());
       page.ablehnen = true; await page.locator('#wppStapel [data-stapel-verwerfen]').first().click();
+      for (let i = 0; i < 100 && !page.dialoge.length; i++) await page.waitForTimeout(50); assert.equal(page.dialoge.length, 1, lang + ': eine Rückfrage');   // sie kommt erst nach dem Lesen des Zwischenspeichers
       const texte = page.dialoge.join('\n') + '\n' + await page.locator('#wppStapel [data-stapel-verwerfen]').first().getAttribute('aria-label') + '\n' + await page.locator('#wppStapel [data-stapel-verwerfen]').first().innerText() + '\n' + await page.evaluate(() => [...document.querySelectorAll('#wppStapel h3')].map(e => e.textContent).join('\n'));
       if (lang !== 'de') assert.doesNotMatch(texte, /verwerfen|Gelöscht|Dokumente|Nicht lesbar|Verwerfen/, lang + ': deutscher Rest'); if (['ru', 'ar'].includes(lang)) assert.doesNotMatch(texte.replace(/Z[qr]\.pdf/g, ''), /[A-Za-z]{3}/, lang + ': englischer Rest: ' + texte);
       const breit = await page.evaluate(() => document.getElementById('wppStapel').scrollWidth - innerWidth); assert.ok(breit <= 0, lang + ': kein seitliches Schieben');

@@ -54,7 +54,7 @@ const faelle = [
   ['ⓘ in den Einstellungen verschweigt den lesbaren Suchindex', 'D5', 'native/native-einstellungen.js', "      if (satz) { const p", "      if (false) { const p"],
   ['Dialog „Tresor & Ablage“ verschweigt den lesbaren Suchindex', 'D5', 'native/native-vault.js', "'klartext','notice'])", "'notice'])"],
   ['Ohne Ordner: verschweigt, dass auch die PDFs lesbar liegen', 'D5', 'native/native-vault.js', "klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),", "klartext:()=>t('klartext'),"],
-  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Удалить пачку?'", "'Discard stack?'"],
+  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Будет удалена рабочая копия: страницы, распознанный текст и ваше разделение.'", "'The working copy is deleted: the pages, the recognised text and your split.'"],
   ['Leiste wird vor dem Lesen gesucht (zwei gleichzeitige Aufrufe → zwei Leisten)', 'E2', M, "  const alle = await S1.alle().catch(() => []);\n  let el = document.getElementById('wppStapelLeiste');", "  let el = document.getElementById('wppStapelLeiste');\n  const alle = await S1.alle().catch(() => []);"],
   ['Knöpfe wieder 44 px hoch', 'E1', S, "min-height: 1.75rem; min-width: 0; padding: .1875rem", "min-height: 44px; min-width: 0; padding: .1875rem"],
   ['Leiste wieder als gelber Kasten', 'E1', S, "padding: .125rem .5rem; background: var(--flaeche, #fff);", "padding: .125rem .5rem; background: #fff7e6;"],

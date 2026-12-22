@@ -125,9 +125,10 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
         const {page,errors}=await seite(true,lang);
         const f=await rundgang(page);
         assert.deepEqual(f,{},'noch da: '+JSON.stringify(f,null,1));
-        // Kein Hin und Her mit der Sprachschicht des Kerns: offenes Fenster, danach keine DOM-Änderungen mehr.
+        // Kein Hin und Her mit der Sprachschicht des Kerns: offenes Fenster, danach keine DOM-Änderungen mehr. Auf langsamen Rechnern zeichnet sich die
+        // Bibliothek nach dem Rundgang noch einmal fertig; darum bis zu 10 s auf 1,2 s völlige Ruhe warten. Ein Hin und Her wird nie ruhig.
         await page.evaluate(()=>__wfpdf.dlg.einstellungen());await page.waitForTimeout(600);
-        const unruhe=await page.evaluate(()=>new Promise(r=>{let n=0;const m=new MutationObserver(l=>{n+=l.length;});m.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});setTimeout(()=>{m.disconnect();r(n);},1200);}));
+        let unruhe=-1;for(let i=0;i<8&&unruhe;i++)unruhe=await page.evaluate(()=>new Promise(r=>{let n=0;const m=new MutationObserver(l=>{n+=l.length;});m.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});setTimeout(()=>{m.disconnect();r(n);},1200);}));
         assert.equal(unruhe,0,'DOM ändert sich weiter ('+unruhe+')');
         assert.deepEqual(errors,[]);
         await page.close();
