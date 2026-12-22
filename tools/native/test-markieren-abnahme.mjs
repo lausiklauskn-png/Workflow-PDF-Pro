@@ -482,5 +482,14 @@ test('V5 Seitentext lässt sich gar nicht lesen oder lädt beim Beenden noch: de
     assert.deepEqual(fehler, []); await ctx.close();
   }
 });
+test('V6 Notiz entfernt, App beendet, nachgetragen: ihr Text steht weder im Notstand noch irgendwo in der Datei; die andere Markierung bleibt', teil('VE'), async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await app(b, url, [1280, 800]), A = await dokument(page, 'Erfunden-Rest'); await oeffnen(page, A);
+  const reste = () => page.evaluate(async id => { const L = PDFLib, d = await L.PDFDocument.load(await WFP.DB.getFile(id)), aus = []; for (const [, o] of d.context.enumerateIndirectObjects()) if (o instanceof L.PDFDict) for (const [, v] of o.entries()) if (v && v.decodeText) try { aus.push(v.decodeText()); } catch (_) {} return aus.filter(x => /Geheimwort/.test(x)).length; }, A);
+  const id = await page.evaluate(async () => { const m = window.WPPDokument.marker, a = await m.markieren(0, [{ x: 10, y: 10, w: 30, h: 2 }], 'Highlight', 'Gelb'); await m.markieren(0, [{ x: 10, y: 20, w: 30, h: 2 }], 'Highlight', 'Rosa'); await m.aendern(a, { notiz: 'Geheimwort erfunden' }); await m.ruhe(); return a; });
+  assert.ok(await reste() > 0, 'vorher steht sie darin'); await page.evaluate(id => { window.__schritte = []; const add = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function (v) { if (this.name === 'schritte') window.__schritte.push(JSON.stringify(v)); return add.apply(this, arguments); }; window.WPPDateiMitText = () => new Promise(() => {}); void window.WPPDokument.marker.radieren(id); }, id);
+  for (let i = 0; i < 60 && await notstand(page) < 1; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), 1); assert.ok(!(await page.evaluate(() => window.__schritte.join())).includes('Geheimwort'), 'nicht im Notstand');
+  await page.reload(); await page.waitForFunction(() => window.WPPDokument?.marker && window.PDFLib, null, { timeout: 60000 }); for (let i = 0; i < 100 && await notstand(page); i++) await page.waitForTimeout(100);
+  assert.equal(await notstand(page), 0); assert.deepEqual(await farbenIn(page, A), ['Rosa']); assert.equal(await reste(), 0, 'Notiztext aus der Datei weg'); assert.deepEqual(fehler, []);
+});
 /* Anmerkungen zählen, auch wenn PDFLib gebremst ist (pdf.js liest) */
 async function gespeichert2(page, id) { return page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, n = (await (await p.getPage(1)).getAnnotations()).length; p.destroy(); return n; }, id); }

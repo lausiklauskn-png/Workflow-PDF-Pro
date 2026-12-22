@@ -17,7 +17,8 @@
  * Fassung 3 (Abnahme HS-WPP, 21.12.2026): jeder Schritt ist ein Auftrag und trägt die Kennung SEINES Dokuments. Eine Warteschlange
  *   arbeitet sie der Reihe nach ab; schnelle Striche gehen nicht verloren und sind sofort zu sehen. Vor dem Speichern wird geprüft, ob noch
  *   dasselbe Dokument mit demselben Stand offen ist. Rückgängig (Hinweis und Strg+Z) gilt nur für das Dokument, zu dem der Schritt gehört.
- * Fassung 3.1 (Eil-Fassung aus 3, 22.12.2026; Neuerungen der Fassungen 4 bis 6 fehlen, die Behebungen aus 5 und 7 sind drin):
+ * Fassung 4.1 (Eil-Fassung aus 3 mit „PDF ohne Reste“, 22.12.2026; Farbleiste, Notizzettel und schiefe Scans der Fassungen 4 bis 6 des
+ *   Sammelstands fehlen, die Behebungen aus dessen 5 und 7 sind drin):
  *   kein Strich geht verloren. Ein Strich gehört vom Aufsetzen an zu seinem Dokument, samt Seiten und Bytes. Scheitert das Lesen des Seitentexts
  *   (die PDF wurde gerade ersetzt), wird es wiederholt statt „kein Text“ zu melden. Bricht das System den Finger ab, gilt der gezogene Strich.
  *   Wartende Schritte liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen;
@@ -26,7 +27,7 @@
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 3.1, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen
+  var FASSUNG = 4.1, PROGRAMM = 'Workflow PDF Pro'; // 4: ein entferntes Zeichen geht samt Notiztext aus der Datei; 4.1: dazu kein verlorener Strich (22.12.2026)
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -228,14 +229,18 @@
   async function mehrereEntfernen(bytes, seiten, ids) {
     var vorher = await lesen(bytes, seiten), weg = vorher.filter(function (x) { return ids.indexOf(x.id) >= 0; });
     if (window.__markRadierenTot || !weg.length) return { bytes: bytes, entfernt: [] }; // Schalter nur Gegenprobe
-    var L = window.PDFLib, doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    var L = window.PDFLib, doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }), toteRefs = [];
     doc.getPages().forEach(function (page, s) {
       var annots = page.node.Annots(); if (!annots) return;
       for (var i = annots.size() - 1; i >= 0; i--) {
         var d = annots.lookup(i); if (!d || typeof d.lookup !== 'function' || MARKEN.indexOf(subtyp(L, d)) < 0) continue;
-        if (ids.indexOf(nmVon(L, d) || ('p' + s + '-' + i)) >= 0) annots.remove(i);
+        if (ids.indexOf(nmVon(L, d) || ('p' + s + '-' + i)) >= 0) { toteRefs.push(annots.get(i), d.get(L.PDFName.of('Popup'))); annots.remove(i); }
       }
     });
+    // Auch das Objekt selbst muss weg: pdf-lib schriebe es samt Notiztext weiter in die Datei. Mit ihm sein Notizfenster; Antworten bleiben eigene Notizen.
+    var weg0 = new Set(toteRefs.filter(function (x) { return x instanceof L.PDFRef; }));
+    doc.getPages().forEach(function (page) { var an = page.node.Annots(); if (!an) return; for (var i = an.size() - 1; i >= 0; i--) { if (weg0.has(an.get(i))) { an.remove(i); continue; } var d = an.lookup(i); if (d && typeof d.get === 'function' && weg0.has(d.get(L.PDFName.of('IRT')))) { d.delete(L.PDFName.of('IRT')); d.delete(L.PDFName.of('RT')); } } });
+    weg0.forEach(function (x) { doc.context.delete(x); });
     return { bytes: await doc.save({ useObjectStreams: false }), entfernt: weg };
   }
   /* Ändern = alte Anmerkung weg, dieselbe mit neuer Farbe/Art/Notiz wieder ein (gleiche Kennung bei eigenen; fremde bekommen eine eigene). */
