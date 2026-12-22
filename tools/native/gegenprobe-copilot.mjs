@@ -8,20 +8,43 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', SPM = 'native/native-sprache.mjs';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', ANS = 'native/native-ki-anschluss.js', UEB = 'KI/pro-copilot-uebersetzen.mjs', FREMD = 'KI/pro-copilot-fremd.mjs', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWXYZ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcde', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
   { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: MASKE, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
   { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      // Klartext', neu: 'const anweisung = () => [];\n      // Klartext' },
-  { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
-  { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
   { name: 'Kopier-Weg geht ins Netz', teil: 'G', datei: UI, alt: "if (Z.weg === 'kopie') {\n      Z.tafel = null;", neu: "if (false) {\n      Z.tafel = null;" },
-  { name: 'Kern-Schlüssel wird nicht entfernt', teil: 'H', datei: KI, alt: "w.EINST.schluessel.anthropic = ''; w.einstSpeichern();", neu: 'w.einstSpeichern();' },
+  { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: ANS, alt: "return k === 'toJSON' ? function () { return Object.assign({}, klar); } : werte[k];", neu: "return k === 'toJSON' ? function () { return Object.assign({}, werte); } : werte[k];" },
+  { name: 'Web-Fassung legt den Schlüssel ab', teil: 'c', datei: ANS, alt: "if (!PRO) { werte[a] = w; sitzung[a] = true;", neu: "if (!PRO) { werte[a] = w; klar[a] = w; sitzung[a] = true;" },
+  { name: 'Klartext gelöscht, bevor ein Neustart das Paket geöffnet hat', teil: 'H', datei: ANS, alt: "await verschliessen(a, vorher)) delete fehler[a];", neu: "await verschliessen(a, vorher)) { delete fehler[a]; delete klar[a]; kernSpeichern(); }" },
+  { name: 'Klartext bleibt für immer', teil: 'H', datei: ANS, alt: "if (klar[a]) { delete klar[a]; kernSpeichern(); } }", neu: '}' },
+  { name: 'Klartext gelöscht, obwohl das Verschlüsseln scheiterte', teil: 'b', datei: ANS, alt: "if (w) { werte[a] = w; if (klar[a])", neu: "if (true) { if (w) werte[a] = w; if (klar[a])" },
+  { name: 'nicht zu öffnendes Paket wird weggeworfen', teil: 'b', datei: ANS, alt: "catch (_) { fehler[a] = 'zu'; }", neu: "catch (_) { fehler[a] = 'zu'; delete pakete[a]; schreiben(PAKETE, pakete); }" },
+  { name: 'Copilot-Schlüssel gilt nicht für den Kern', teil: 'c', datei: ANS, alt: "Object.defineProperty(einst, 'schluessel',", neu: "if (false) Object.defineProperty(einst, 'schluessel'," },
+  { name: 'Anbieter des Kerns bleibt ohne Schlüssel', teil: 'c', datei: ANS, alt: "if (einst && werte[a] && !text(werte[einst.anbieter]))", neu: 'if (false)' },
+  { name: 'Entfernen lässt das Paket liegen', teil: 'H', datei: ANS, alt: "if (alle && alle[a]) { delete alle[a]; schreiben(PAKETE, alle); }", neu: '' },
+  { name: 'Sprache wird dem Dialog nicht genannt', teil: 'd', datei: KI, alt: ", v.sprache ? { nach: v.sprache } : undefined)", neu: ')' },
+  { name: 'Kopieren nimmt die erste Antwort', teil: 'd', datei: UI, alt: "const m = Z.n[+b.dataset.i], ok = Boolean(m && m.text)", neu: "const m = Z.n.find(x => x.text), ok = Boolean(m && m.text)" },
+  { name: 'Maske lädt nicht: Klartext statt Sperre', teil: 'e', datei: ANS, alt: "return { texte: [], sperre: s, zurueck: async function () { throw new Error(s); } };", neu: "return { texte: texte, sperre: '', zurueck: async function (x) { return x; } };" },
+  { name: 'Übersetzen folgt dem Modus „offen“', teil: 'e', datei: KI, alt: "const uebersetzen = maskeBauen({", neu: "const uebersetzen = modusLesen() === 'offen' ? { verdecken: async (t) => ({ texte: t, sperre: '', zurueck: async (x) => x }) } : maskeBauen({" },
+  ...[
+    { name: 'Übersetzen: ohne Gelerntes aus dem Dokument', teil: 'B', datei: UEB, alt: "ganz && ganz.length ? [ganz.join('\\n')] : []", neu: '[]' },
+    { name: 'Übersetzen: Absätze ohne das Gelernte verdeckt', teil: 'AB', datei: UEB, alt: "personen: [...new Set([...(profil.personen || []), ...g.personen])], werte: [...(profil.werte || []), ...g.werte]", neu: '' },
+    { name: 'Einträge ohne Angabe der Felder gehen hinaus', teil: 'D', datei: UEB, alt: "if (info.zweck === 'eintraege' && !felder) return zu('felder');", neu: '' },
+    { name: 'Einträge: persönliche Werte nicht ganz verdeckt', teil: 'D', datei: UEB, alt: "(istPersoenlich(f.label, f.typ, t) ||", neu: '(' },
+    { name: 'Übersetzen: Fehlermeldung mit Text in der Konsole', teil: 'F', datei: UEB, alt: "console.warn('Maske', e && e.name); return zu('maske'); }", neu: "console.warn('Maske', e && e.message); return zu('maske'); }" },
+    { name: 'Übersetzen: erfundener Platzhalter wird übernommen', teil: 'G', datei: UEB, alt: "if (r.offen.length) throw", neu: 'if (false) throw' },
+    { name: 'Wächter vergleicht Nummern mit Gliederung', teil: 'H', datei: UEB, alt: 'eng.includes(nummer(suchform(x.wert)))', neu: 'eng.includes(x.wert)' },
+    { name: 'Übersetzen: jede Seite lernt das ganze Dokument neu', teil: 'I', datei: UEB, alt: 'if (!g || g.stand !== stand) {', neu: 'if (true) {' },
+    { name: 'russische Vorlage ohne eigene Regeln', teil: 'J', datei: FREMD, alt: '...(kyrillisch(t) ? RU : [])', neu: '...[]' },
+    { name: 'russische Namen nur in der Grundform', teil: 'J', datei: FREMD, alt: "if (kyrillisch(x)) formen(t, x).forEach((f) => dazu(f, 'NAME'));", neu: "if (kyrillisch(x)) dazu(x, 'NAME');" },
+    { name: 'englische Vorlage ohne eigene Regeln', teil: 'K', datei: FREMD, alt: "...(von === 'en' ? EN : [])", neu: '...[]' },
+  ].map((f) => ({ ...f, probe: 'test-ki-uebersetzen.mjs' })),
   { name: 'Größen-Knopf mit Wort statt Symbol', teil: 'C', datei: UI, alt: '${I.min}</button>', neu: 'Minimieren</button>' },
   { name: 'Lage und Größe nicht gemerkt', teil: 'C', datei: UI, alt: 'const merken = () => schreib(MERK,', neu: 'const merken = () => (' },
   { name: 'Eingabezeile darf aus dem Bild', teil: 'C', datei: UI, alt: 'innerHeight - 4 - untenFrei() - r.bottom);\n    o.style.transform', neu: '1e9);\n    o.style.transform' },
@@ -262,9 +285,9 @@ async function kopie(fall) {
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   const ordner = (await readdir(join(WWW, 'native'))).find(e => /^copilot-[0-9a-f]{12}$/.test(e));
-  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js', 'native-angaben.js', 'native-sicherung.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const e of await readdir(join(WWW, 'native'))) if (e !== ordner && !['pro-copilot.js', 'pro-copilot.css', 'native-bibliothek.js', 'native-angaben.js', 'native-ki-anschluss.js', 'native-sicherung.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   await cp(join(WWW, 'native', ordner), join(ziel, 'native', ordner), { recursive: true });
-  for (const rel of ['index.html', UI, CSS, BIB, ANG, SICH]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
+  for (const rel of ['index.html', UI, CSS, BIB, ANG, ANS, SICH]) await writeFile(join(ziel, rel), await readFile(join(WWW, rel)));
   if (fall.datei) {
     const rel = fall.datei.replace(/^KI\//, `native/${ordner}/`);
     const vorher = await readFile(join(ziel, rel), 'utf8'); let s = vorher.replace(fall.alt, fall.neu);

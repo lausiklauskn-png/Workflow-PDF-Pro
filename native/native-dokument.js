@@ -185,9 +185,9 @@
   window.addEventListener('wpp:speichern', speicherZeigen);
   function zustandZeigen() {
     if (!kopf) return; var b = kopf.querySelector('[data-dok-zustand]'), m = kopf.querySelector('#edPruefung [data-pruefung]');
-    var st = m ? m.dataset.pruefung : '', sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });
+    var st = m ? m.dataset.pruefung : ''; if (st !== 'warnung' && kopf.querySelector('#edPruefung [data-pdf-rest]')) st = 'rest'; var sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });
     b.dataset.zustand = st || 'leer'; b.hidden = !sichtbar;
-    var wort = { laeuft: 'wird geprüft', warnung: 'Verdächtiger Inhalt', sauber: 'geprüft', herkunft: 'geprüft, mit Herkunft', offen: 'noch nicht geprüft', ungeprueft: 'nicht ganz geprüft' }[st] || '';
+    var wort = { laeuft: 'wird geprüft', warnung: 'Verdächtiger Inhalt', rest: 'nicht aufgeräumt', sauber: 'geprüft', herkunft: 'geprüft, mit Herkunft', offen: 'noch nicht geprüft', ungeprueft: 'nicht ganz geprüft' }[st] || '';
     b.setAttribute('aria-label', 'Zustand' + (wort ? ' (' + wort + ')' : '') + ': Prüfbericht und Briefkopf ' + (kopf.classList.contains('wpp-zustand-auf') ? 'zuklappen' : 'zeigen'));
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
@@ -1594,13 +1594,13 @@
     });
     tausch.forEach(function (_, wRef) { var m = /^(\d+) (\d+) R$/.exec(wRef); if (m) ctx.delete(L.PDFRef.of(+m[1], +m[2])); });
   }
-  async function sigFelder(bytes, d) {
-    var L = window.PDFLib, pdf = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), ctx = pdf.context, seiten = pdf.getPages();
+  async function sigFelder(bytes, d, maße) {
+    var L = window.PDFLib, pdf = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), ctx = pdf.context, seiten = pdf.getPages(), lage = maße || d.pages;
     feldWidgetZusammen(pdf);
     var leer = alt('ohneSig') ? [] : (d.fields || []).filter(function (f) { return f.type === 'unterschrift' && !f.value; });
     var namen = new Set(form.getFields().map(function (x) { return x.getName(); }));
     leer.forEach(function (f) {
-      var info = d.pages[f.page], page = seiten[f.page]; if (!info || !page) return;
+      var info = lage[f.page], page = seiten[f.page]; if (!info || !page) return;
       var inv = window.WFP.Export.invert(info.t), W = info.w, H = info.h;
       var u = f.x / 100 * W, v = f.y / 100 * H, bw = f.w / 100 * W, bh = f.h / 100 * H;
       var ecken = [inv(u, v), inv(u + bw, v), inv(u, v + bh), inv(u + bw, v + bh)];
@@ -1633,6 +1633,18 @@
     if (!arabSchrift) { var r = await fetch('native/schriften/NotoSansArabic-Regular.ttf'); if (!r.ok) throw new Error('Arabische Schrift lädt nicht (' + r.status + ')'); arabSchrift = new Uint8Array(await r.arrayBuffer()); }
     return arabSchrift;
   }
+  /* „Als Bilder ausgeben“: gebaut vom Kern, Seiten neu als Bild (nachweislich saubere bleiben). Danach stehen gedrehte Seiten aufrecht,
+     darum Maße und Lage der Unterschriftsfelder neu aus der fertigen Datei. Arabisch kann der Kern nicht schreiben: dort das schon ausgefüllte PDF zu Bildern. */
+  async function alsBilder(d, bytes, fertig, bedarf) {
+    var W = window.WFP, r;
+    if (bedarf === 'arabisch' && ausgabe.form === 'fest') r = await W.ausgabeAlsBilder(Object.assign({}, d, { fields: [] }), fertig, 'original');
+    else if (ausgabe.form === 'ausfuellbar') {
+      r = await W.ausgabeAlsBilder(d, bytes, 'ausfuellbar'); var pdf = await window.pdfjsLib.getDocument({ data: r.bytes.slice(0) }).promise, maße = [];
+      try { for (var n = 1; n <= pdf.numPages; n++) { var v = (await pdf.getPage(n)).getViewport({ scale: 1 }); maße.push({ w: v.width, h: v.height, t: v.transform.slice() }); } } finally { pdf.destroy(); }
+      return sigFelder(r.bytes, d, alt('sigAlteLage') ? null : maße);
+    } else r = await W.ausgabeAlsBilder(d, bytes, 'fest');
+    return r.bytes;
+  }
   async function weitergeben(wie) {
     var s = S(), d = s && s.doc; if (!d || !s.bytes) return;
     herkunftAnschliessen();
@@ -1652,12 +1664,20 @@
         if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes, d);
         else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
       } finally { if (create) fk.create = create; }
-      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
+      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf', rein = window.WPPPdfRein, bilder = false;
+      if (rein && !alt('ohneRestFrage')) {
+        var wahl = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!wahl) return;
+        if (wahl === 'bilder') { r = await alsBilder(d, bytes, r, bedarf); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
+      }
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
       var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (_) {}
-      if (window.WPPPdfRein && (window.WPPPdfRein.kernFragt() || !teilbar) && !await window.WPPPdfRein.fragen([d.id])) return;   // sonst fragt die Wache am Teilen
-      if (teilbar) { await navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); return; }
+      if (teilbar) {
+        var teilen = function () { return navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); };
+        // Bilder bauen dauert: im Browser ist der Tipp dann verbraucht, ein neuer teilt die fertige Datei
+        try { await teilen(); } catch (e) { if (!bilder || !e || e.name !== 'NotAllowedError') throw e; K().dlg.toast('Fertig als Bilder.', { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); }
+        return;
+      }
       var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     } catch (e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
   }

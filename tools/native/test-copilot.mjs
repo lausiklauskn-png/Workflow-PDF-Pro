@@ -290,22 +290,72 @@ teil('G', 'Kopier-Weg: maskierter Auftrag, kein Netz, Antwort einfügen → echt
   assert.deepEqual(fehler, []);
 });
 
-teil('H', 'Kern-Schlüssel: Angebot „übernehmen?“ nur auf Tipp; danach Klartext im Kern entfernen (über die Kern-Einstellungen)', async (t) => {
+teil('H', 'Ein Schlüssel für alles: Klartext des Kerns wird übernommen und verschwindet erst, wenn das Paket nach einem Neustart aufging', async (t) => {
   const url = await server(t), b = await browser(t);
   const kern = JSON.stringify({ anbieter: 'anthropic', schluessel: { anthropic: PROBE_SCHLUESSEL }, modell: {}, uebModell: {} });
-  const { page, fehler, konsole } = await appSeite(b, url, 1280, 800, { vorher: { wfpdf_einst_v1: kern } });
-  await oeffnen(page);
-  assert.ok(await page.isVisible('[data-kern-angebot]'), 'Angebot steht da');
-  assert.equal(await page.evaluate(() => localStorage.getItem('wpp_ki_schluessel_v1')), null, 'ohne Tipp nichts übernommen');
-  await page.click('[data-c="kern-ja"]'); await page.check('[data-cform="schluessel"] input[name="eu"]'); await page.click('[data-cform="schluessel"] button[type="submit"]');
-  await page.waitForFunction(() => !document.querySelector('[data-tafel="schluessel"]'));
-  await page.click('[data-c="t-einst"]'); assert.ok(await page.isVisible('[data-kern-weg]'), 'Knopf „Klartext-Schlüssel im Kern entfernen“');
-  await page.click('[data-kern-weg] [data-c="kern-weg"]');
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('wfpdf_einst_v1')).schluessel.anthropic), '', 'Kern-Einstellung leer');
-  assert.equal(await page.evaluate(() => window.__wfpdf.EINST.schluessel.anthropic), '', 'Kern im Speicher leer');
-  assert.equal(await page.locator('[data-kern-weg]').count(), 0);
-  await schluesselNirgends(page, konsole);
-  assert.deepEqual(fehler, []);
+  const klar = page => page.evaluate(() => (JSON.parse(localStorage.getItem('wfpdf_einst_v1') || '{}').schluessel || {}).anthropic || ''), paket = page => page.evaluate(() => Boolean((JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1') || '{}').anthropic || {}).daten));
+  const gilt = page => page.evaluate(async () => [window.__wfpdf.EINST.schluessel.anthropic || '', await window.WPPKiSchluessel.wert('anthropic') || '']);
+  const neuLaden = async page => { await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPKiSchluessel && window.WPPCopilot, null, { timeout: 60000 }); await page.evaluate(() => window.WPPKiSchluessel.bereit()); };
+  const { page, fehler, konsole } = await appSeite(b, url, 1280, 800, { vorher: { wfpdf_einst_v1: kern } }); await page.evaluate(() => window.WPPKiSchluessel.bereit());
+  assert.deepEqual([await klar(page), await paket(page), await gilt(page)], [PROBE_SCHLUESSEL, true, [PROBE_SCHLUESSEL, PROBE_SCHLUESSEL]], 'erster Start: Paket liegt dazu, der Klartext bleibt noch');
+  // Der Copilot kennt ihn, ohne Eintragen: nur noch der Haken
+  await oeffnen(page); await page.waitForSelector('[data-schluessel-da]'); assert.equal((await page.textContent('[data-schluessel-da]')).slice(-5), ' ' + PROBE_SCHLUESSEL.slice(-4)); await page.check('[data-cform="schluessel"] input[name="eu"]'); await page.click('[data-cform="schluessel"] button[type="submit"]'); await page.waitForFunction(() => !document.querySelector('[data-tafel="schluessel"]'));
+  await neuLaden(page); assert.deepEqual([await klar(page), await gilt(page)], ['', [PROBE_SCHLUESSEL, PROBE_SCHLUESSEL]], 'zweiter Start: Klartext weg, Schlüssel gilt für beide'); await schluesselNirgends(page, konsole);
+  await page.evaluate(() => window.__wfpdf.einstSpeichern()); await neuLaden(page); assert.deepEqual([await klar(page), await gilt(page)], ['', [PROBE_SCHLUESSEL, PROBE_SCHLUESSEL]]);
+  // Entfernen beim Copilot gilt auch für den Kern
+  await page.evaluate(() => window.WPPKiSchluessel.weg('anthropic')); assert.deepEqual([await paket(page), await gilt(page)], [false, ['', '']]); assert.deepEqual(fehler, []);
+});
+
+teil('b', 'Schlüssel geht nie verloren: Verschlüsseln geht nicht, Geheimnis des Geräts weg, Paket beschädigt', async (t) => {
+  const url = await server(t), b = await browser(t), kern = JSON.stringify({ anbieter: 'anthropic', schluessel: { anthropic: PROBE_SCHLUESSEL, mistral: 'erfunden-mistral-1' }, modell: {}, uebModell: {} });
+  const bereit = page => page.evaluate(() => window.WPPKiSchluessel.bereit()), klar = page => page.evaluate(() => (JSON.parse(localStorage.getItem('wfpdf_einst_v1') || '{}').schluessel || {})), gilt = page => page.evaluate(() => Object.assign({}, window.__wfpdf.EINST.schluessel));
+  const laden = async page => { await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPKiSchluessel); await bereit(page); };
+  const beide = { anthropic: PROBE_SCHLUESSEL, mistral: 'erfunden-mistral-1' };
+  // 1. AES-GCM fällt aus: Klartext bleibt, auch nach Neustarts, und alles geht weiter
+  const a = await appSeite(b, url, 1280, 800, { vorher: { wfpdf_einst_v1: kern } }); await a.page.addInitScript(() => { SubtleCrypto.prototype.encrypt = async () => { throw new Error('aus'); }; }); await a.page.evaluate(() => localStorage.removeItem('wpp_ki_schluessel_v1'));
+  await laden(a.page); await a.page.evaluate(() => window.__wfpdf.einstSpeichern()); await laden(a.page); assert.deepEqual([await klar(a.page), await gilt(a.page)], [beide, beide], 'ohne Verschlüsselung'); await a.ctx.close();
+  // 2. Geheimnis weg, bevor der Klartext gelöscht wurde: neu verschlossen, nichts verloren; danach ein guter Neustart räumt auf
+  const c = await appSeite(b, url, 1280, 800, { vorher: { wfpdf_einst_v1: kern } }); await bereit(c.page); await c.page.evaluate(() => localStorage.removeItem('wpp_ki_geraet_v1')); await laden(c.page); assert.deepEqual([await klar(c.page), await gilt(c.page)], [beide, beide], 'Paket ging nicht auf: Klartext bleibt');
+  await laden(c.page); assert.deepEqual([await klar(c.page), await gilt(c.page)], [{}, beide]);
+  // 3. Paket später beschädigt (Klartext ist schon weg): ehrliche Meldung, nichts gelöscht, neu eintragen geht
+  await c.page.evaluate(() => { const p = JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1')); p.anthropic.daten = 'AAAA' + p.anthropic.daten.slice(4); localStorage.setItem('wpp_ki_schluessel_v1', JSON.stringify(p)); }); await laden(c.page); assert.equal(await c.page.evaluate(() => window.WPPKiSchluessel.fehler('anthropic')), 'zu'); assert.deepEqual(await gilt(c.page), { mistral: 'erfunden-mistral-1' });
+  await c.page.evaluate(() => window.__wfpdf.einstSpeichern()); assert.ok(await c.page.evaluate(() => JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1')).anthropic), 'Paket bleibt liegen');
+  await c.page.evaluate(w => window.WPPKiSchluessel.setzen('anthropic', w), PROBE_SCHLUESSEL); await laden(c.page); assert.deepEqual(await gilt(c.page), beide); assert.deepEqual(c.fehler, []);
+});
+
+teil('c', 'Einmal eintragen: in den Einstellungen des Kerns → Copilot; beim Copilot → „Mit KI übersetzen“ (auch der Anbieter passt); Web-Fassung nur bis zum Schließen', async (t) => {
+  const url = await server(t), b = await browser(t); const { page, fehler, konsole } = await appSeite(b, url);
+  // Copilot → Kern
+  await oeffnen(page); await schluesselEintragen(page); assert.deepEqual(await page.evaluate(() => [window.__wfpdf.EINST.anbieter, window.__wfpdf.EINST.schluessel.anthropic.length]), ['anthropic', PROBE_SCHLUESSEL.length]); await page.evaluate(() => document.querySelector('[data-c="zu"]')?.click());
+  await briefOeffnen(page); await page.evaluate(() => void window.__wfpdf.dlg.uebersetzenDialog([window.__wfpdf.S.doc.id], false)); await page.waitForSelector('[data-weg="ki"]'); assert.doesNotMatch(await page.textContent('[data-weg="ki"]'), /Noch kein Schlüssel/); await page.click('.dlg [data-x]'); await schluesselNirgends(page, konsole);
+  // Kern-Einstellungen → Copilot: der Dialog des Kerns selbst, mit einem anderen Schlüssel
+  const zwei = PROBE_SCHLUESSEL.slice(0, -3) + 'Yy8'; await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('#stKey', { state: 'attached' });
+  await page.evaluate(w => { const k = document.getElementById('stKey'); k.value = w; k.dispatchEvent(new Event('input', { bubbles: true })); k.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.dlg [data-ok]').click(); }, zwei);
+  await page.waitForFunction(async () => true); await page.waitForTimeout(600); assert.equal(await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic')), zwei); assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(zwei), 'nicht im Klartext');
+  await page.reload(); await page.waitForFunction(() => window.WPPKiSchluessel && window.__wfpdf); assert.equal(await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic')), zwei, 'nach dem Neustart'); assert.deepEqual(fehler, []);
+  // Web-Fassung: Copilot-Schlüssel gilt auch für den Kern, liegt aber nirgends; ein Schlüssel des Kerns bleibt, wie der Kern ihn ablegt
+  const w = await appSeite(b, url, 1280, 800, { nativ: false }); await oeffnen(w.page); await schluesselEintragen(w.page); assert.equal(await w.page.evaluate(() => window.__wfpdf.EINST.schluessel.anthropic.length), PROBE_SCHLUESSEL.length); await w.page.evaluate(() => window.__wfpdf.einstSpeichern()); await schluesselNirgends(w.page, w.konsole);
+  const alt = await appSeite(b, url, 1280, 800, { nativ: false, vorher: { wfpdf_einst_v1: JSON.stringify({ anbieter: 'mistral', schluessel: { mistral: 'erfunden-mistral-1' }, modell: {}, uebModell: {} }) } }); await alt.page.evaluate(() => { window.__wfpdf.einstSpeichern(); }); assert.equal(await alt.page.evaluate(() => JSON.parse(localStorage.getItem('wfpdf_einst_v1')).schluessel.mistral), 'erfunden-mistral-1');
+});
+
+teil('d', '„Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Antwort kopieren nimmt genau den gezeigten Text', async (t) => {
+  const url = await server(t), b = await browser(t); const { page, fehler } = await appSeite(b, url);
+  await claudeStellen(page, [werkzeugAntwort('uebersetzung_vorschlagen', { kennung: 'D1', sprache: 'Englisch' }), textAntwort('Ich öffne den Dialog. ⟦NAME-1⟧'), textAntwort(`Frau Testfeld zahlt 84,20 Euro.`)]);
+  await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page); await page.evaluate(() => { window.__ueb = []; window.__wfpdf.dlg.uebersetzenDialog = async (...a) => { window.__ueb.push(a); }; });
+  await fragen(page, `Übersetze das ganze Dokument für ${KLARNAME} ins Englische`);
+  if (!(await page.evaluate(() => window.__ueb.length))) await page.click('[data-c="alle"]'); await page.waitForFunction(() => window.__ueb.length);
+  const a = await page.evaluate(() => [window.__ueb[0], window.__wfpdf.S.doc.id]); assert.deepEqual(a[0], [[a[1]], false, { nach: 'Englisch' }]);
+  const knopf = page.locator('[data-c="antwort-kopieren"]').last(); assert.equal(await knopf.getAttribute('aria-label'), 'Kopieren'); const r = await knopf.boundingBox(); assert.ok(r.width >= 24 && r.height >= 24); await knopf.click();
+  await page.waitForFunction(() => /Kopiert/.test(document.getElementById('toast')?.textContent || document.body.textContent)); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), (await page.locator('[data-antwort]').last().textContent())); assert.deepEqual(fehler, []);
+});
+
+teil('e', 'WFP.kiMaske: steht sofort da, verdeckt den Text eines echten Dokuments, sperrt, wenn die Maske nicht lädt – auch bei „offen“', async (t) => {
+  const url = await server(t), b = await browser(t); const { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ki_modus_v1: '"offen"' } });
+  assert.equal(await page.evaluate(() => typeof window.WFP.kiMaske.verdecken), 'function'); const id = await briefOeffnen(page);
+  const r = await page.evaluate(async ({ id, z }) => { const r = await window.WFP.kiMaske.verdecken(z, { zweck: 'seite', dok: id, von: 'de', nach: 'en' }); return { sperre: r.sperre, texte: r.texte, zurueck: r.sperre ? [] : await r.zurueck(r.texte) }; }, { id, z: ['Testfeld', STRASSE, 'Nachzahlung von 84,20 Euro'] });
+  assert.equal(r.sperre, ''); assert.ok(!r.texte.join().includes('Testfeld') && !r.texte.join().includes('Lindenweg'), r.texte.join('|')); assert.equal(r.texte[2], 'Nachzahlung von 84,20 Euro'); assert.deepEqual(r.zurueck, ['Testfeld', STRASSE, 'Nachzahlung von 84,20 Euro']);
+  const s = await appSeite(b, url); await s.page.route('**/ki-kern/25_pseudonym.js*', x => x.abort()); const g = await s.page.evaluate(() => window.WFP.kiMaske.verdecken(['Mara Testfeld'], { zweck: 'seite', dok: null }).then(r => [r.sperre, r.texte])); assert.match(g[0], /Es geht nichts hinaus/); assert.deepEqual(g[1], []);
+  const m = await appSeite(b, url); await m.page.route('**/pro-copilot-ki.mjs*', x => x.abort()); const h = await m.page.evaluate(() => window.WFP.kiMaske.verdecken(['Mara Testfeld'], {}).then(r => [r.sperre, r.texte])); assert.match(h[0], /Es geht nichts hinaus/); assert.deepEqual(h[1], []); assert.deepEqual(fehler, []);
 });
 
 teil('I', 'Lage 360×740 und 1280×800, Arabisch rechts-nach-links, Englisch; Fotos (FOTOS=1)', async (t) => {
