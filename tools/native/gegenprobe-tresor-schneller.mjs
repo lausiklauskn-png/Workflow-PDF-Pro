@@ -8,12 +8,12 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
   { name: 'Keine Höchstzeit bei Dauerbetrieb', teil: 'B', datei: DB, alt: 'Math.min(sammeln.ruheMs || 10000, seit + (sammeln.hoechstensMs || 60000) - jetzt)', neu: '(sammeln.ruheMs || 10000)', soll: ['Höchstzeit'] },
-  { name: 'Nach einem Absturz nicht eingespielt', teil: 'C', datei: NV, alt: '    if(platz)await zwischenEinspielen();\n', neu: '', soll: ['beide Striche wieder da'] },
+  { name: 'Nach einem Absturz nicht eingespielt', teil: 'C', datei: NV, alt: '{if(platz)await zwischenEinspielen();await notstand', neu: '{await notstand', soll: ['beide Striche wieder da'] },
   { name: 'Neuerer Stand im Tresor wird überschrieben', teil: 'C', datei: NV, alt: 'if(basis.includes(ref)){await gebunden.dateiMitText', neu: 'if(true){await gebunden.dateiMitText', soll: ['nicht gesicherter Stand'] },
   { name: 'Eigener Stand ohne Kopie verworfen', teil: 'C', datei: NV, alt: "if(doc&&!await original.get('docs',id)){\n        for", neu: "if(false){\n        for", soll: ['nicht gesicherter Stand'] },
   { name: 'Zwischenplatz gelöscht, bevor es bestätigt ist', teil: 'D', datei: DB, alt: '      const r = journal.mutate(async () => [', neu: '      if (dateien.length) await0(platz.weg(dateien.map(x => [x.id, x.stempel])));\n      function await0(p) { void p; }\n      const r = journal.mutate(async () => [', soll: ['bleibt der Zwischenplatz gültig'] },
@@ -43,7 +43,7 @@ const FAELLE = [
   { name: 'Verlorenes löschen ersetzt einen guten Schlüssel', teil: 'Q', datei: Z, alt: 'await this.weg(paare); await loslassen(); }', neu: 'await this.weg(paare); schluessel = einlesen(true); await schluessel; }', soll: ['der Schlüssel ist gut und bleibt'] },
   { name: 'Tresor zu gilt als „kein Tresor“: Strich im Klartext', teil: 'R', datei: NV, alt: 'siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:', neu: 'siegel:()=>!active?null:', soll: ['nativeNurImSpeicher'] },
   { name: 'Tresor zu: Strich bleibt danach nur im Speicher', teil: 'R', datei: D, alt: 'sagen(); void nachlegen(this);', neu: 'sagen();', soll: ['nachversiegelt'] },
-  { name: 'Tresor zu: der Person nicht gesagt', teil: 'R', datei: D, alt: 'v.nurImSpeicher(speicher.size)', neu: 'void 0', soll: ['nativeNurImSpeicher'] },
+  { name: 'Tresor zu: der Person nicht gesagt', teil: 'R', datei: D, alt: 'v.nurImSpeicher(speicher.size + wartet.size)', neu: 'void 0', soll: ['nativeNurImSpeicher'] },
   { name: 'Eingespielt bei wenig Speicher: Eintrag bleibt', teil: 'S', datei: NV, alt: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);weg.push([x.id,x.stempel]);n++;', neu: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);n++;', soll: ['Zwischenplatz wird nicht leer'] },
   { name: 'Reihenfolge hängt am Prüfwert', teil: 'T', datei: DB, alt: "x.hashP.catch(() => {});\n", neu: "x.hashP.catch(() => {}); await x.hashP;\n", soll: ['der spätere Aufruf gilt'] },
   { name: 'Löschen räumt nach laufendem Schreiben nicht nach', teil: 'T', datei: 'native/native-ocr.js', alt: "String(id).indexOf('~') < 0 && folgen.has(id))", neu: "false)", soll: ['keine verwaiste Datei'] },
@@ -52,9 +52,17 @@ const FAELLE = [
   { name: 'Zweites Fenster wirft den Schlüssel weg', teil: 'V', datei: Z, alt: 'return L ? L.request(', neu: 'return false ? L.request(', soll: ['Fenster 1 benutzt ihn noch'] },
   { name: 'Striche-Datenbank mit festem Namen', teil: 'W', datei: D, alt: "(window.WPPSpeicherNamen || {}).striche || 'WPPStricheNotstand1'", neu: "'WPPStricheNotstand1'", soll: ['0 !== 1'] },
   { name: 'Zwischenplatz mit festem Namen', teil: 'W', datei: Z, alt: "(g.WPPSpeicherNamen || {}).zwischen || 'WPPTresorZwischen1'", neu: "'WPPTresorZwischen1'", soll: ['0 !== 1'] },
-  { name: 'Notiz-Entwurf: der erste gilt', teil: 'Z', datei: D, alt: "if (istZu() || inhalt.get(nr) !== e) return; return sicher(e,", neu: "return; return sicher(e,", soll: ['der letzte Entwurf gilt'] },
-  { name: 'Notiz-Entwurf legt Gelöschtes wieder an', teil: 'Z', datei: D, alt: "r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); });\n        reihe", neu: "r.onsuccess = function () { s.put(versiegelt(r.result || { nr: nr }, x, e)); }; }); }); });\n        reihe", auch: [['|| inhalt.get(nr) !== e) return;', ') return;']], soll: ['kein Wiederanlegen'] },
-  { name: 'Offenes aus 1.0.32 bleibt lesbar', teil: 'Z', datei: D, alt: 'if (g) await offenVersiegeln(this, e);', neu: '', soll: ['auch Offenes aus 1.0.32 ist versiegelt'] },
+  { name: 'Notiz-Entwurf: der erste gilt', teil: 'Z', datei: D, alt: "if (inhalt.get(nr) !== e) return; if (istZu()) return warten(api, nr, { op: e.op }); return sicher(e,", neu: "return; return sicher(e,", soll: ['der letzte Entwurf gilt'] },
+  { name: 'Notiz-Entwurf legt Gelöschtes wieder an', teil: 'Z', datei: D, alt: "r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); });\n        reihe", neu: "r.onsuccess = function () { s.put(versiegelt(r.result || { nr: nr }, x, e)); }; }); }); });\n        reihe", auch: [['if (inhalt.get(nr) !== e) return; if (istZu())', 'if (istZu())']], soll: ['kein Wiederanlegen'] },
+  { name: 'Offenes aus 1.0.32 bleibt lesbar', teil: 'Z', datei: D, alt: 'if (g) await offenVersiegeln(e);', neu: '', soll: ['auch Offenes aus 1.0.32 ist versiegelt'] },
+  { name: 'Verwaiste Fassungen bleiben liegen', teil: '1', datei: D, alt: 'verwaisteWeg().catch(', neu: 'Promise.resolve().catch(', soll: ['nur Verwaistes ist weg'] },
+  { name: 'Verwaist: auch Gültiges gelöscht', teil: '1', datei: D, alt: "&& !da.has(k.replace(/~[^~]+$/, '')); });", neu: '; });', auch: [["if (bereit() && !await DB.get('docs', k.replace(/~[^~]+$/, '')))", 'if (bereit())']], soll: ['nur Verwaistes ist weg'] },
+  { name: 'Verwaist: leere Bibliothek gilt als geladen', teil: '1', datei: D, alt: 'if (!bereit() || !docs.length || (S1.docs || []).length !== docs.length) return null;', neu: 'if (!bereit()) return null;', soll: ['leere Bibliothek: nichts angerührt'] },
+  { name: 'Abdruck erst im zweiten Schreibvorgang', teil: '2', datei: D, alt: 'await sicher(e.druck ? { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck } : ', neu: 'await sicher(', soll: ['der Abdruck ist noch da'] },
+  { name: 'Entwurf bei geschlossener Ablage: verschwindet still', teil: 'Z', datei: D, alt: 'var api = this; if (istZu()) return warten(api, nr, { op: e.op });', neu: 'var api = this; if (istZu()) return Promise.resolve();', soll: ['Hinweis zählt den wartenden Entwurf nicht mit'] },
+  { name: 'Entwurf bei geschlossener Ablage: nach dem Öffnen nicht nachgelegt', teil: 'Z', datei: D, alt: 'if (w.op) await api.ersetzen(p2[0], { op: w.op });', neu: '', soll: ['auch der bei geschlossener Ablage'] },
+  { name: 'Zweites Fenster spielt ein, was das erste hält', teil: '3', datei: Z, alt: ') && await frei()) await tun();', neu: ')) await tun();', soll: ['wartet weiter'] },
+  { name: 'Angaben ohne Sperre eingespielt', teil: '3', datei: NV, alt: 'if(platz)await platz.einspielen(alles,async()=>(await notstand.lesen()).length);else await alles();', neu: 'await platz.einspielen(zwischenEinspielen);await notstandEinspielen(notstand);', soll: ['keine Kopie'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

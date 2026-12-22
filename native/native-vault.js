@@ -105,8 +105,9 @@
     await local.commit(changes);
     const notstand=WFPVaultNotstand.create(state.id);platz?.vergessen();platz=platzFuer(state);await knappMessen();
     gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
-    if(platz)await zwischenEinspielen();
-    await notstandEinspielen(notstand);
+    // Dateien und Angaben unter EINER Sperre: zwei Fenster zugleich legten sonst eine überflüssige Kopie an
+    verloren=[];const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};
+    if(platz)await platz.einspielen(alles,async()=>(await notstand.lesen()).length);else await alles();
     return gebunden;
   }
   // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt

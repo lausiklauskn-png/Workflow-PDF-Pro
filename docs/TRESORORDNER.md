@@ -407,6 +407,8 @@ Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er 
   Arbeitsspeicher der App, wie das offene Dokument auch.
 - **Während der Tresor schreibt**, liest die App den gesammelten Stand ohne Warten (`vault-db.js`, `fremd`): der nächste Strich wartet nicht auf den
   vorigen. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher erst danach.
+- **Verwaiste Fassungen** (`~vorOcr`, `~vorText`, `~original` ohne ihr Dokument; bis 1.0.32 blieben sie beim Löschen manchmal liegen) räumt die App einmal nach dem
+  Start weg: nur bei vollständig geladener, nicht leerer Bibliothek und nur, was eine Minute später noch immer kein Dokument hat.
 - **Eine nicht lesbare Datei** im Zwischenplatz hält die Ablage nie zu; ihr Stand wird als Kopie abgelegt.
 - **Dieselbe Ablage erneut freigegeben** („Ordner erneut freigeben …“, „Ordner wählen“) behält den Schlüssel; ist sie unter zwei Orten bekannt, gibt es
   trotzdem nur einen, und „weggeworfen“ gilt für beide (`VaultLocations`).
@@ -455,6 +457,9 @@ Wartendes bleibt dann liegen und wird in 1.0.32 nicht gesehen. Die nächste neue
 geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. Feste Probe
 `tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
 verloren, 1.0.32 rührt Wartendes nicht an.
+
+**Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
+Stand. Verloren geht dabei nichts.
 
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
 unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.

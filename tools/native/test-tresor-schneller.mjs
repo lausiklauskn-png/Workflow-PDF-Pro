@@ -19,12 +19,13 @@ test('Tresor schneller', async t => {
   /* Ein eigener Browser mit bleibendem Profil: toeten() beendet ihn mit SIGKILL, starten() öffnet dasselbe Profil wieder */
   async function geraet({ frei: freiAnfang = 4e10 } = {}) {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-schnell-')); let ctx = null, page = null; const fehler = [];
-    const starten = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false, still = false } = {}) => {
+    const starten = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false, still = false, verwaist = 0 } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.setDefaultTimeout(30000);
       if (namen) await page.addInitScript(n => { window.WPPSpeicherNamen = n; }, namen);
       await page.addInitScript(ortStellen, 'tresor');
       if (still) await page.addInitScript(() => { let P; Object.defineProperty(window, 'WFPMarkieren', { configurable: true, get: () => P, set: v => { const b = v.binden; P = { ...v, binden: o => ({ ...b(o), nachtragen: async () => ({ eingetragen: 0, abgelehnt: [] }) }) }; } }); });   // nichts von selbst nachtragen
+      if (verwaist) await page.addInitScript(ms => { window.__verwaistNach = ms; }, verwaist);
       if (umzug) await page.addInitScript(() => { const V = window.Capacitor.Plugins.WorkflowVault; V.tresorZustand = async () => ({ gewaehlt: true, vorhanden: true, erreichbar: true, offen: false, pruefung: 'OHNE_TRESOR', ordner: 'Family_Projekt_de' }); V.tresorEinziehen = async () => ({ abgebrochen: true }); V.tresorUmziehen = async () => ({ state: await V.state({ location: 'zwei' }) }); });
       await page.addInitScript(frei => { localStorage.setItem('wpp_ocr_v1', 'aus'); const W = window.Capacitor.Plugins.WorkflowFiles; if (W) W.speicher = async () => ({ frei }); }, frei);
       await page.goto(u.url); if (warten) await bereit(); return page;
@@ -224,7 +225,7 @@ test('Tresor schneller', async t => {
     const g = await geraet(); let page = await g.starten(); const schritte = () => idb(page, 'WPPStricheNotstand1', 'schritte'), haengen = async () => { await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); void window.WPPDokument.marker.markieren(0, [{ x: 10, y: 10, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Orange'); }); for (let i = 0; i < 50 && !(await schritte()).length; i++) await page.waitForTimeout(100); assert.equal((await schritte()).length, 1); };
     try {
       const id = await einlesen(page); await haengen(); await page.evaluate(() => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const t = o.result.transaction('k', 'readwrite'); t.objectStore('k').put('kaputt', '!zwischen'); t.oncomplete = () => { o.result.close(); ja(); }; }; }));
-      await g.toeten(); page = await g.starten(); await page.waitForSelector('#wppGeblieben'); const text = await page.textContent('#wppGeblieben'); assert.match(text, /„Musterbrief“/); assert.match(text, /Der Schlüssel dafür ist nicht mehr da/); assert.equal((await schritte()).length, 1, 'noch nicht gelöscht');
+      await g.toeten(); page = await g.starten(); await page.waitForSelector('#wppGeblieben'); const text = await page.textContent('#wppGeblieben'); assert.match(text, /„Musterbrief“/); assert.match(text, /Der Schlüssel dafür ist nicht mehr da/); assert.equal((await schritte()).length, 1, 'noch nicht gelöscht'); assert.equal(await page.locator('#wppGeblieben [data-gb-nochmal]').isVisible(), false, 'noch einmal versuchen hülfe nicht');
       await page.click('#wppGeblieben [data-gb-weg]'); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), []);
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => document.querySelector('.pm-lage')); await haengen(); await page.evaluate(id => window.WFP.DB.del('docs', id), id); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), [], 'mit dem Dokument weg'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
@@ -362,8 +363,44 @@ test('Tresor schneller', async t => {
       // gelöscht bleibt gelöscht, auch wenn ein Entwurf noch unterwegs ist
       await page.evaluate(async ([nr, o]) => { const N = window.WPPStricheNotstand; const p = N.ersetzen(nr, { op: o }); await N.weg([nr]); await p; await N.ersetzen(nr, { op: o }); }, [nr, op(4)]); assert.equal((await roh()).length, 1, 'kein Wiederanlegen');
       await sperren(page); const zu = await page.evaluate(async ([id, o1, o2]) => { const N = window.WPPStricheNotstand, nr = await N.merken({ k: id, op: o1, wo: [0], seiten: [] }); await N.ersetzen(nr, { op: o2 }); return nr; }, [id, op(5), op(6)]); assert.ok(zu < 0); assert.equal((await roh()).length, 1, 'Ablage zu: nichts abgelegt');
-      await page.click('.native-vault-dialog [data-vault="unlock"]'); await g.bereit(); for (let i = 0; i < 50 && (await roh()).length < 2; i++) await page.waitForTimeout(100); await page.evaluate(([nr, o]) => window.WPPStricheNotstand.ersetzen(nr, { op: o }), [zu, op(7)]); l = await roh(); assert.equal(l.length, 2); for (const x of l) assert.ok(!/Geheime/.test(x.text));
-      await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); }); await g.toeten(); page = await g.starten({ still: true }); const danach = await page.evaluate(async () => { const N = window.WPPStricheNotstand; return (await N.lesen()).map(e => e.op.aendern.neu.notiz).sort(); }); assert.deepEqual(danach, ['Geheime Notiz 7', 'Geheime Notiz 9'], 'der letzte Entwurf gilt');
+      // Ein schon versiegelter Entwurf, bei geschlossener Ablage weitergetippt: zählt im Hinweis, steht nach dem Öffnen versiegelt da
+      const fremd = await page.evaluate(() => { window.__fremd = null; return new Promise(ja => { const q = indexedDB.open('WPPStricheNotstand1'); q.onsuccess = () => { const r = q.result.transaction('schritte').objectStore('schritte').getAllKeys(); r.onsuccess = () => { q.result.close(); ja(r.result[0]); }; }; }); });
+      await page.evaluate(async ([nr, o1, o2]) => { const N = window.WPPStricheNotstand; void N.ersetzen(nr, { op: o1 }); await N.ersetzen(nr, { op: o2 }); }, [fremd, op(10), op(11)]); await page.waitForFunction(() => /: 2 Markierung/.test(document.getElementById('nativeNurImSpeicher')?.textContent || ''), null, { timeout: 5000 }).catch(() => { throw new Error('Hinweis zählt den wartenden Entwurf nicht mit'); });
+      await page.click('.native-vault-dialog [data-vault="unlock"]'); await g.bereit(); for (let i = 0; i < 50 && ((await roh()).length < 2 || await page.locator('#nativeNurImSpeicher').count()); i++) await page.waitForTimeout(100); await page.evaluate(([nr, o]) => window.WPPStricheNotstand.ersetzen(nr, { op: o }), [zu, op(7)]); l = await roh(); assert.equal(l.length, 2); for (const x of l) assert.ok(!/Geheime/.test(x.text));
+      await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); }); await g.toeten(); page = await g.starten({ still: true }); const danach = await page.evaluate(async () => { const N = window.WPPStricheNotstand; return (await N.lesen()).map(e => e.op.aendern.neu.notiz).sort(); }); assert.deepEqual(danach, ['Geheime Notiz 11', 'Geheime Notiz 7'], 'der letzte Entwurf gilt, auch der bei geschlossener Ablage');
+    } finally { await g.ende(); }
+  });
+
+  await t.test('1 Beim Start gehen aufgehobene Fassungen ohne Dokument weg; Gültiges bleibt, auch was sein Dokument erst gleich danach bekommt; eine leere Bibliothek wird nicht angerührt', async () => {
+    const g = await geraet(); let page = await g.starten(); const da = () => idb(page, 'ProbeTresor', 'k').then(l => l.map(x => x.key).filter(k => k.startsWith('files|')).map(k => k.slice(6)).sort()); try {
+      const id = await einlesen(page);
+      // Der Kern löscht „~original“ nach seiner Prüfung selbst: erst wenn sie durch ist, zählt das Bleiben
+      await page.waitForFunction(id => window.__wfpdf.S.docs.find(d => d.id === id)?.pruefung && !window.__wfpdf.eingang.PRUEF.laufend.size, id); await page.evaluate(async id => { for (const k of [id + '~vorOcr', id + '~vorText', id + '~original', 'weg~vorOcr', 'weg~vorText', 'weg~original', 'spaet~original']) await window.WFP.DB.put('files', { id: k, bytes: new Uint8Array([1, 2, 3]) }); }, id); await flush(page); assert.deepEqual((await da()).length, 8, 'vorher: ' + await da()); await g.toeten();
+      page = await g.starten({ verwaist: 2500 }); await page.waitForTimeout(3300); await page.evaluate(async id => { const d = await window.WFP.DB.get('docs', id); await window.WFP.DB.put('docs', { ...d, id: 'spaet', name: 'Später' }); window.__wfpdf.S.docs.push({ ...d, id: 'spaet', name: 'Später' }); }, id);
+      for (let i = 0; i < 80 && (await da()).some(k => k.startsWith('weg~')); i++) await page.waitForTimeout(100); await page.waitForTimeout(500); await flush(page);
+      assert.deepEqual(await da(), [id, id + '~original', id + '~vorOcr', id + '~vorText', 'spaet~original'].sort(), 'nur Verwaistes ist weg'); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+    const h = await geraet(); page = await h.starten(); try {
+      await page.evaluate(() => window.WFP.DB.put('files', { id: 'weg~original', bytes: new Uint8Array([1]) })); await flush(page); await h.toeten(); page = await h.starten({ verwaist: 700 }); await page.waitForTimeout(3500); assert.deepEqual(await da(), ['weg~original'], 'leere Bibliothek: nichts angerührt');
+    } finally { await h.ende(); }
+  });
+
+  await t.test('2 Offener Strich aus 1.0.32: Schritt und Seiten-Abdruck werden in EINEM Schreibvorgang versiegelt; Absturz direkt danach verliert den Abdruck nicht', async () => {
+    const g = await geraet(); let page = await g.starten({ still: true }); try {
+      const id = await einlesen(page); await page.evaluate(id => new Promise(ja => { const q = indexedDB.open('WPPStricheNotstand1', 1); q.onupgradeneeded = () => q.result.createObjectStore('schritte', { keyPath: 'nr', autoIncrement: true }); q.onsuccess = () => { const t = q.result.transaction('schritte', 'readwrite'); t.objectStore('schritte').add({ ablage: 'vault-probe', sitzung: 'alt', k: id, op: { rein: [] }, wo: [0], seiten: [], druck: ['abdruck-erfunden'] }); t.oncomplete = () => { q.result.close(); ja(); }; }; }), id);
+      const n = await page.evaluate(async () => { let n = 0; const P = IDBObjectStore.prototype, put = P.put; P.put = function (...a) { if (this.name === 'schritte' && ++n > 1) return this.get(1); return put.apply(this, a); }; await window.WPPStricheNotstand.lesen(); return n; }); assert.equal(n, 1, 'genau ein Schreibvorgang');   // jeder weitere ginge verloren (Absturz dazwischen)
+      assert.ok(!/abdruck-erfunden|rein/.test((await idb(page, 'WPPStricheNotstand1', 'schritte'))[0].text)); await g.toeten(); page = await g.starten({ still: true });
+      assert.deepEqual(await page.evaluate(async () => (await window.WPPStricheNotstand.lesen()).map(e => e.druck)), [['abdruck-erfunden']], 'der Abdruck ist noch da');
+      // und bleibt, wenn der Entwurf danach ersetzt wird
+      await page.evaluate(async () => { const N = window.WPPStricheNotstand, [e] = await N.lesen(); await N.ersetzen(e.nr, { op: { weg: [] } }); }); assert.deepEqual(await page.evaluate(async () => (await window.WPPStricheNotstand.lesen()).map(e => [Object.keys(e.op), e.druck])), [[['weg'], ['abdruck-erfunden']]]);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('3 Zwei Fenster: das zweite spielt nicht ein, was das erste gerade wartend hält; nach einem Absturz starten beide zugleich und es gibt keine Kopie', async () => {
+    const g = await geraet(); let page = await g.starten(); const zweites = async () => { const p = await page.context().newPage(); await p.addInitScript(ortStellen, 'tresor'); await p.goto(u.url); return p; }, offen = p => p.waitForFunction(() => window.WFPNativeVault?.aktiv() && !window.WFPNativeVault.gate.blocked); try {
+      const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page); await strich(page, 20, 'Blau'); const [e] = await platz(page);
+      const zwei = await zweites(); await offen(zwei); const danach = await platz(page); assert.equal(danach.length, 1, 'wartet weiter'); assert.equal(danach[0].text, e.text, 'unberührt'); assert.deepEqual(await imTresor(page, id), ['Gelb'], 'Fenster 2 hat nichts geschrieben');
+      await strich(page, 30, 'Rosa'); await g.toeten(); page = await g.starten({ warten: false }); const wieder = await zweites(); await g.bereit(); await offen(wieder); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb', 'Rosa']); await flush(page); await flush(wieder); assert.deepEqual(await namen(page), ['Musterbrief'], 'keine Kopie'); assert.deepEqual(await namen(wieder), ['Musterbrief'], 'keine Kopie'); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb', 'Rosa']);
     } finally { await g.ende(); }
   });
 

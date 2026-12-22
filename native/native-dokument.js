@@ -825,40 +825,46 @@
        sobald DIESELBE Ablage wieder offen ist, wird er versiegelt nachgelegt (Abnahme 22.12.2026, Fund 3) */
     var speicher = new Map(), echt = new Map(), vnr = 0, wache = false;
     // Schritte dieser Sitzung im Speicher (für ersetzen) und je Eintrag eine Reihenfolge: der spätere Entwurf gilt
-    var inhalt = new Map(), reihe = new Map();
+    var inhalt = new Map(), reihe = new Map(), wartet = new Map();
     // Eintrag mit neuem Inhalt; versiegelt bleibt nichts Lesbares von einem älteren, offenen (1.0.32) stehen
     var versiegelt = function (da, x, e) { if (!x.geheim) return Object.assign(da, { op: e.op }); var n = { nr: da.nr, ablage: da.ablage, sitzung: da.sitzung, k: da.k, geheim: x.geheim }; if (da.geheimDruck) n.geheimDruck = da.geheimDruck; return n; };
-    var sagen = function () { var v = window.WFPNativeVault; if (v && v.nurImSpeicher) v.nurImSpeicher(speicher.size); };
+    var sagen = function () { var v = window.WFPNativeVault; if (v && v.nurImSpeicher) v.nurImSpeicher(speicher.size + wartet.size); };
     var istZu = function () { var g = siegel(); return !!g && !!g.zu; };
-    async function offenVersiegeln(api, e) {   // nacheinander: das Versiegeln läuft in einer Reihe (vault-db.js), ineinander wartete es auf sich selbst
-      try { await sicher({ k: e.k, op: e.op, wo: e.wo, seiten: e.seiten }, function (x) { return tx('readwrite', function (s) { var r = s.get(e.nr); r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); });
-        if (e.druck) await api.druck(e.nr, e.druck); } catch (x) { console.warn('Notstand der Markierungen', x); }
+    /* Von 1.0.32 lesbar abgelegt: Schritt und Abdruck der Seiten zusammen versiegelt, in EINEM Schreibvorgang. Nacheinander fehlte nach einem Absturz
+       dazwischen der Abdruck und damit der Schutz „Seiten wurden inzwischen geändert“ (Nachprüfung 22.12.2026, A) */
+    async function offenVersiegeln(e) {
+      try { await sicher(e.druck ? { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck } : { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten }, function (x) { return tx('readwrite', function (s) { var r = s.get(e.nr); r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); } catch (x) { console.warn('Notstand der Markierungen', x); }
     }
     async function nachlegen(api) {
       if (wache) return; wache = true;
-      try { while (speicher.size) {
+      try { while (speicher.size || wartet.size) {
         await new Promise(function (r) { setTimeout(r, 300); }); if (istZu()) continue;
         for (var paar of Array.from(speicher)) { var n = paar[0], e = paar[1]; if (e.ablage !== ablage() || istZu() || !speicher.has(n)) continue;
           try { var war = e.schritt, r = await api.merken(war); if (r < 0) continue; if (!speicher.has(n)) { await api.weg([r]); continue; } echt.set(n, r); speicher.delete(n); if (e.schritt !== war) await api.ersetzen(r, { op: e.schritt.op }); if (e.druck) await api.druck(r, e.druck); sagen(); } catch (x) { console.warn('Notstand der Markierungen', x); } }
+        for (var p2 of Array.from(wartet)) { var w = p2[1]; if (w.ablage !== ablage() || istZu() || wartet.get(p2[0]) !== w) continue;
+          wartet.delete(p2[0]); try { if (w.op) await api.ersetzen(p2[0], { op: w.op }); if (w.druck) await api.druck(p2[0], w.druck); } catch (x) { if (!wartet.has(p2[0])) wartet.set(p2[0], w); console.warn('Notstand der Markierungen', x); } sagen(); }
       } } finally { wache = false; }
     }
+    // Ablage zu, der Eintrag liegt aber schon versiegelt da: das Neue wartet hier und zählt im Hinweis mit (Nachprüfung 22.12.2026, B)
+    function warten(api, nr, neu) { wartet.set(nr, Object.assign({}, wartet.get(nr), neu, { ablage: ablage() })); sagen(); void nachlegen(api); return Promise.resolve(); }
     var sicher = function (wert, ablegen) { var g = siegel(); if (g && g.zu) return Promise.reject(new Error('VAULT_LOCKED')); return g ? g.merken(wert, function (geheim) { return ablegen({ geheim: geheim }); }) : ablegen(wert); };
     if (L) L.request('wpp-striche-' + sitzung, function () { return new Promise(function () {}); }).catch(function () {});
     return {
       merken: function (e) { if (istZu()) { var n = -(++vnr); speicher.set(n, { schritt: e, ablage: ablage() }); sagen(); void nachlegen(this); return Promise.resolve(n); } return sicher(e, function (x) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung, k: e.k }, x)); r.onsuccess = function () { inhalt.set(r.result, e); aus(r.result); }; }); }); },
       /* Nur op eines vorhandenen Eintrags neu (Notiz beim Tippen, pro-markieren.js Fassung 8): ganz neu versiegelt; ist er schon weg, bleibt er weg.
-         Geht das Versiegeln gerade nicht (Ablage zu), bleibt der vorige Stand – nie Klartext */
+         Ist die Ablage zu, wartet der neue Stand im Speicher und wird nach dem Öffnen versiegelt nachgelegt – nie Klartext */
       ersetzen: function (nr, neu) {
         if (speicher.has(nr)) { var h = speicher.get(nr); h.schritt = Object.assign({}, h.schritt, { op: neu.op }); return Promise.resolve(); }
         nr = echt.get(nr) || nr; var e = inhalt.get(nr); if (!e) return Promise.resolve(); e = Object.assign({}, e, { op: neu.op }); inhalt.set(nr, e);
-        var p = (reihe.get(nr) || Promise.resolve()).then(function () { if (istZu() || inhalt.get(nr) !== e) return; return sicher(e, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); });
+        var api = this; if (istZu()) return warten(api, nr, { op: e.op });
+        var p = (reihe.get(nr) || Promise.resolve()).then(function () { if (inhalt.get(nr) !== e) return; if (istZu()) return warten(api, nr, { op: e.op }); return sicher(e, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); });
         reihe.set(nr, p.catch(function () {})); return p;
       },
-      druck: function (nr, d) { if (speicher.has(nr)) { speicher.get(nr).druck = d; return Promise.resolve(); } nr = echt.get(nr) || nr; if (nr < 0 || istZu()) return Promise.resolve(); return sicher({ druck: d }, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, x.geheim ? { geheimDruck: x.geheim } : x)); }; }); }); },
+      druck: function (nr, d) { if (speicher.has(nr)) { speicher.get(nr).druck = d; return Promise.resolve(); } nr = echt.get(nr) || nr; if (nr < 0) return Promise.resolve(); if (istZu()) return inhalt.has(nr) ? warten(this, nr, { druck: d }) : Promise.resolve(); return sicher({ druck: d }, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, x.geheim ? { geheimDruck: x.geheim } : x)); }; }); }); },
       zahl: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier && e.geheim; }).length; },
-      weg: function (nr) { if (nr.filter(function (n) { return speicher.delete(n); }).length) sagen(); nr = nr.map(function (n) { return echt.get(n) || n; }).filter(function (n) { return n > 0; }); nr.forEach(function (n) { inhalt.delete(n); reihe.delete(n); }); return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
+      weg: function (nr) { var weniger = nr.filter(function (n) { return speicher.delete(n); }).length; nr = nr.map(function (n) { return echt.get(n) || n; }); weniger += nr.filter(function (n) { return wartet.delete(n); }).length; if (weniger) sagen(); nr = nr.filter(function (n) { return n > 0; }); nr.forEach(function (n) { inhalt.delete(n); reihe.delete(n); }); return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
       // Dokument gelöscht: seine Schritte gleich mit
-      wegVon: function (k) { speicher.forEach(function (e, n) { if (e.schritt.k === k) speicher.delete(n); }); return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
+      wegVon: function (k) { speicher.forEach(function (e, n) { if (e.schritt.k === k) speicher.delete(n); }); inhalt.forEach(function (e, n) { if (e.k === k) { inhalt.delete(n); reihe.delete(n); wartet.delete(n); } }); sagen(); return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
       lesen: async function () {
         var l = await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; }), da = new Set();
         if (L && L.query) (await L.query()).held.forEach(function (x) { da.add(x.name); });
@@ -866,10 +872,10 @@
         l = l.filter(function (e) { return e.ablage === hier && e.sitzung !== sitzung && !da.has('wpp-striche-' + e.sitzung); });
         var g = siegel(), aus = []; this.unlesbar = [];
         for (var e of l) {
-          if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(this, e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
-          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.' }); }
+          if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
         }
-        aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten }); });
+        aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck }); });
         return aus;
       }
     };
@@ -890,6 +896,23 @@
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
     try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
+    setTimeout(function () { verwaisteWeg().catch(function (e) { console.warn('Verwaiste Fassungen', e); }); }, window.__verwaistNach || 15000);
+  }
+  /* Einmal nach dem Start: aufgehobene Fassungen (~vorOcr, ~vorText, ~original) ohne ihr Dokument wegräumen. Bis 1.0.32 blieben sie beim Löschen
+     manchmal liegen (native-ocr.js, loeschenMit). Vorsichtig: nur bei offener, vollständig geladener Bibliothek, nur was auch eine Minute später noch
+     kein Dokument hat (Einlesen und Zurückholen legen Dateien kurz vor ihrem Dokument ab), und zuletzt je Dokument in dessen Dateifolge geprüft. */
+  async function verwaisteWeg() {
+    var DB = window.WFP.DB, v = window.WFPNativeVault, S1 = S(); if (!DB.keys) return 0;
+    var bereit = function () { return !(v && (v.gate.blocked || v.gate.fault || v.gate.leases)); };
+    var finden = async function () {
+      var docs = await DB.keys('docs'); if (!bereit() || !docs.length || (S1.docs || []).length !== docs.length) return null;
+      var da = new Set(docs); return (await DB.keys('files')).filter(function (k) { return /~(vorOcr|vorText|original)$/.test(k) && !da.has(k.replace(/~[^~]+$/, '')); });
+    };
+    var erst = await finden(); if (!erst || !erst.length) return 0;
+    await new Promise(function (r) { setTimeout(r, window.__verwaistNach || 60000); });
+    var noch = await finden(), n = 0; if (!noch) return 0;
+    for (var k of noch.filter(function (x) { return erst.indexOf(x) >= 0; })) await window.WPPDateiFolge(k.replace(/~[^~]+$/, ''), async function () { if (bereit() && !await DB.get('docs', k.replace(/~[^~]+$/, ''))) { await DB.del('files', k); n++; } });
+    return n;
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
@@ -906,8 +929,10 @@
     f.innerHTML = '<b>' + esc(T('Nicht gespeicherte Markierungen')) + '</b><ul>' + Array.from(zeilen.values()).map(function (z) { return '<li><strong>' + esc(z[0]) + (z[2] > 1 ? ' (' + z[2] + ')' : '') + '</strong><span>' + esc(T(z[1])) + '</span></li>'; }).join('') + '</ul><p>' + esc(T('Sie bleiben vorgemerkt, bis du sie verwirfst.')) + '</p>' +
       '<div><button type="button" class="wpp-pille28 wpp-rand" data-gb-nochmal>' + esc(T('Noch einmal versuchen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-weg>' + esc(T('Verwerfen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-spaeter>' + esc(T('Später')) + '</button></div>';
     document.body.appendChild(f);
+    // Was sich nicht mehr entschlüsseln lässt, kann man nur verwerfen; beim nochmaligen Versuch bleibt es stehen
+    var unlesbar = Array.from(geblieben.values()).filter(function (x) { return x.unlesbar; }); if (unlesbar.length === geblieben.size) f.querySelector('[data-gb-nochmal]').style.display = 'none';
     var nr = function () { var l = Array.from(geblieben.keys()); geblieben.clear(); f.remove(); return l; };
-    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(nachgetragen).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
+    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(function (r) { r.abgelehnt = r.abgelehnt.concat(unlesbar); return nachgetragen(r); }).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
     f.querySelector('[data-gb-weg]').onclick = function () { marker.verwerfen(nr()).catch(function (e) { console.warn('Markierungen verwerfen', e); }); };
     f.querySelector('[data-gb-spaeter]').onclick = function () { f.remove(); };
   }

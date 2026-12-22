@@ -60,6 +60,16 @@
         }
         return aus;
       },
+      /* Einspielen beim Start: immer nur ein Fenster, und keines, solange ein anderes den Zwischenplatz benutzt (sonst nach einem Absturz zwei Kopien).
+         Eigene Sperren der vorigen Seite sind nach einem Neuladen gleich weg, darum wird kurz gewartet. Hängt das andere Fenster, geht es ohne weiter;
+         was wartet, bleibt liegen. */
+      einspielen(tun, nochMehr = async () => 0) {
+        if (!L) return tun();
+        const frei = async () => { for (let i = 0; i < 15; i++) { if (await L.request(SPERRE, { mode: 'exclusive', ifAvailable: true }, x => !!x)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+        const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 15000);
+        return L.request(SPERRE + '|einspielen', { mode: 'exclusive', signal: ab.signal }, async () => { clearTimeout(uhr); if (((await wartend()).length || await nochMehr()) && await frei()) await tun(); })
+          .catch(error => { clearTimeout(uhr); if (error?.name !== 'AbortError') throw error; });
+      },
       /** Was wartet, ohne den Schlüssel: für den Hinweis beim Sperren */
       wartend,
       /** Genanntes Unlesbares nach Bestätigung löschen: nur genau diese Stände [Kennung, Stempel], Neueres bleibt. Einen neuen Schlüssel holt erst das
