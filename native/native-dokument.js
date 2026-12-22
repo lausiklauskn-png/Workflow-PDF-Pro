@@ -1283,17 +1283,23 @@
   var letzteId = null;
   /* Dokument gewechselt oder Editor verlassen: nichts vom alten Dokument bleibt bedienbar (Hinweis, Seitenraster, gehaltener Stand). */
   function altesWeg() { rueckWeg(); letzterStand = null; var r = $('wppSeiten'); if (r && !alt('rasterBleibt')) { if (r.schliessen) r.schliessen(); else r.remove(); } }
-  function nachZeichnen() {
+  /* Beim Dokumentwechsel sofort aufräumen, nicht erst zwei Bilder später: Wer gleich auf „Ausfüllen“ tippt, dem ging die Leiste sonst auf und
+     sofort wieder zu (Emulator, API 36, 22.12.2026). */
+  function wechselPruefen() {
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+  }
+  function nachZeichnen() {
+    var s = S(); if (!s || !s.doc) return;
+    wechselPruefen();
     titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu().then(function () { var fz = $('wppFilter'); if (fz && fz.malen) fz.malen(); });
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden(); stricheMitLoeschen(); stricheNachtragen();
-    new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { wechselPruefen(); spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) { wechselPruefen(); spaeter(nachZeichnen); } else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
