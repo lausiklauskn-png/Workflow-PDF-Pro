@@ -46,6 +46,8 @@ const FAELLE=[
   { name: 'Datumsfeld ohne vollen Namen für Vorleser', teil: 'G', datei: BJS, alt: "e.setAttribute('aria-label', mt(k + 'Lang'));", neu: '' },
   { name: 'kein Punkt bei gesetztem Zeitraum', teil: 'G', datei: BCSS, alt: '.wpp-sort-chip.wpp-gefiltert::after {', neu: '.wpp-nie::after {' },
   { name: '„Thema“ ohne Themen', teil: 'G', datei: BJS, alt: 'if (th.length || S.thema) {', neu: 'if (true) {' },
+  { name: 'Auswahl-Kreis wieder ein leerer Fleck', teil: 'K', datei: CSS, alt: '> .dok-haken:empty::before { content: "✓";', neu: '> .dok-haken:empty::before {' },
+  { name: 'Esc lässt die Kachel groß', teil: 'K', datei: JS, alt: "k.querySelector('.wpp-dok-mehr')?.focus(); } else klein(); });", neu: "k.querySelector('.wpp-dok-mehr')?.focus(); } });" },
   { name: 'Reihen springen beim „⋯“', teil: 'E', datei: CSS, alt: '.dok.wpp-auf > .wpp-dok-blatt { position: absolute; width: 16rem;', neu: '.dok.wpp-auf > .wpp-dok-blatt { width: auto;' },
   { name: 'Blatt klappt immer nach unten', teil: 'E', datei: JS, alt: 'if (r.bottom + 4 + h > innerHeight - 8 && r.bottom - 34 - h > 8)', neu: 'if (false)' },
   { name: 'Tipp daneben schließt das Blatt nicht', teil: 'E', datei: JS, alt: "document.addEventListener('pointerdown', ev => { const k = offeneKarte();", neu: "document.addEventListener('pointerdown-aus', ev => { const k = offeneKarte();" },

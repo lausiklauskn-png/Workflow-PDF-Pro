@@ -18,6 +18,10 @@ html.wpp-neu #dokGitter .dok-info > .bild-feld, html.wpp-neu #dokGitter > .dok >
 html.wpp-neu #dokGitter .marken { top: auto; bottom: .25rem; left: .25rem; right: .25rem; flex-wrap: nowrap; overflow: hidden; }
 html.wpp-neu #dokGitter .marke-klein { font-size: .625rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.wpp-neu #dokGitter .dok-haken { top: .25rem; right: .25rem; width: 1.625rem; height: 1.625rem; }
+/* Auswahl-Kreis: weißer Ring mit feinem ✓ (leer sah er aus wie ein grauer Fleck); gewählt rot gefüllt wie im Kern */
+html.wpp-neu #dokGitter .dok:not(.gewaehlt) > .dok-haken { background: rgba(255,255,255,.92); border: 1.5px solid #6b7280; color: #6b7280; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+html.wpp-neu #dokGitter .dok:not(.gewaehlt) > .dok-haken:empty::before { content: "✓"; font-size: .8125rem; font-weight: 600; opacity: .75; }
+html.wpp-neu #dokGitter .dok:not(.gewaehlt) > .dok-haken:hover { border-color: var(--rot, #E0231B); color: var(--rot, #E0231B); }
 html.wpp-neu #dokGitter .dok-hoch { top: .25rem; right: 2.125rem; width: 1.625rem; height: 1.625rem; }
 html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: 2.125rem; right: .25rem; left: auto; }
 @media (hover: hover) { html.wpp-neu #dokGitter > .dok:not(:hover):not(:focus-within) .dok-hoch { display: none; } }   /* mit Maus nur an der Kachel unter dem Zeiger */

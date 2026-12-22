@@ -61,7 +61,8 @@ if(teil('D'))test('D · Maus: nach kurzer Ruhe wächst die Kachel an Ort und Ste
         await page.mouse.down();await page.mouse.up();const blatt=page.locator(gross+' > .wpp-dok-blatt');await blatt.waitFor();const q=await blatt.boundingBox();await page.mouse.move(q.x+20,q.y+20,{steps:15});await page.waitForTimeout(400);
         assert.equal(await page.locator(gross).getAttribute('data-id'),id);assert.ok(await blatt.isVisible(),'„⋯“ bleibt offen');assert.match(await blatt.innerText(),/Prüfbericht|jetzt prüfen/);assert.deepEqual(await verdeckt(page,gross+' > .wpp-dok-blatt button'),[]);
         if(name==='mitte'&&m[0]===1000)await foto(page,'gross-mehr-1000');}
-      await page.mouse.move(b.x>20?3:m[0]-3,3);await page.waitForTimeout(60);assert.equal(await page.locator('.wpp-gross, .wpp-auf').count(),0,'wird beim Verlassen klein');assert.deepEqual(await lagen(page),alt);}
+      await page.mouse.move(b.x>20?3:m[0]-3,3);await page.waitForTimeout(60);assert.equal(await page.locator('.wpp-gross, .wpp-auf').count(),0,'wird beim Verlassen klein');assert.deepEqual(await lagen(page),alt);
+      assert.deepEqual(await verdeckt(page,'header.kopf button, #sicherungErinnerung button'),[],'Kopf und Sicherungs-Hinweis wieder frei');}
     // zügig über viele Kacheln: nichts wächst
     await page.evaluate(()=>{window.__v=0;new MutationObserver(l=>{for(const x of l)if(x.target.classList?.contains('wpp-gross'))window.__v++;}).observe(document.getElementById('dokGitter'),{subtree:true,attributes:true,attributeFilter:['class']});});
     const r=await page.locator(G).first().boundingBox();for(let i=0;i<sp*4;i++){await page.mouse.move(r.x+20+(i%sp)*(r.width+10)+(i%3)*8,r.y+50+Math.floor(i/sp));await page.waitForTimeout(45);}await page.mouse.move(3,3);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>window.__v),0,'flackert beim Darüberfahren');
@@ -76,6 +77,10 @@ if(teil('K'))test('K · Große Kachel: Klick öffnet, Kreis wählt, Ziehen wähl
   const klick=async sel=>{const r=await page.locator(gross+' '+sel).boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:8});await page.mouse.down();await page.mouse.up();};
   // Auswahlkreis
   await zeig(3);await klick('> .dok-haken');assert.equal(await page.evaluate(()=>__wfpdf.dlg.WAHL.size),1);assert.equal(await page.locator(gross).count(),1,'bleibt groß');await page.evaluate(()=>__wfpdf.dlg.wahlEnde());
+  // … er ist als Auswahl zu erkennen: Ring mit ✓, Name, gedrückt ja/nein
+  {const h=await page.evaluate(G=>{const k=document.querySelectorAll(G)[1].querySelector('.dok-haken'),c=getComputedStyle(k);return {z:getComputedStyle(k,'::before').content,name:k.getAttribute('aria-label'),an:k.getAttribute('aria-pressed'),rand:parseFloat(c.borderWidth),bg:c.backgroundColor};},G);assert.equal(h.z,'"✓"');assert.equal(h.name,'Auswählen');assert.equal(h.an,'false');assert.ok(h.rand>=1&&/255, 255, 255/.test(h.bg),JSON.stringify(h));}
+  // Esc macht auch die mit der Maus vergrößerte Kachel klein
+  await zeig(3);await page.keyboard.press('Escape');assert.equal(await page.locator(gross).count(),0);
   // Papierkorb: die Frage liegt obenauf, die Karte ist klein
   await zeig(3);await klick('> .dok-akt [data-loeschen]');await page.waitForSelector('.dlg [data-n]');await page.waitForFunction(s=>!document.querySelector(s),gross);await page.click('.dlg [data-n]');assert.equal(await page.locator(G).count(),12);
   // ⚠ in der großen Kachel
