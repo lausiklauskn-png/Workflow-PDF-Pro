@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', ANS = 'native/native-ki-anschluss.js', UEB = 'KI/pro-copilot-uebersetzen.mjs', FREMD = 'KI/pro-copilot-fremd.mjs', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcdef', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcdefgk', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -27,9 +27,9 @@ const FAELLE = [
   { name: 'nicht zu öffnendes Paket wird weggeworfen', teil: 'b', datei: ANS, alt: "catch (_) { fehler[a] = 'zu'; }", neu: "catch (_) { fehler[a] = 'zu'; delete pakete[a]; schreiben(PAKETE, pakete); }" },
   { name: 'Copilot-Schlüssel gilt nicht für den Kern', teil: 'c', datei: ANS, alt: "Object.defineProperty(einst, 'schluessel',", neu: "if (false) Object.defineProperty(einst, 'schluessel'," },
   { name: 'Anbieter des Kerns bleibt ohne Schlüssel', teil: 'c', datei: ANS, alt: "if (einst && werte[a] && !text(werte[einst.anbieter]))", neu: 'if (false)' },
-  { name: 'zwei Schlüssel: der des Kerns wird still gelöscht', teil: 'f', datei: ANS, alt: "if (w && vorher && w !== vorher) streit[a] = w;", neu: 'if (false) ;' },
-  { name: 'zwei Schlüssel: Wahl wirkt nicht', teil: 'f', datei: ANS, alt: "if (welcher === 'kern') await ablegenBehalten(a, kern);", neu: "if (false) ;" },
-  { name: 'zwei Schlüssel: Frage zeigt den ganzen Schlüssel', teil: 'f', datei: ANS, alt: "text(w).slice(-4)", neu: "text(w)" },
+  { name: 'zwei Schlüssel: der des Kerns wird still gelöscht', teil: 'k', datei: ANS, alt: "if (w && vorher && w !== vorher) streit[a] = w;", neu: 'if (false) ;' },
+  { name: 'zwei Schlüssel: Wahl wirkt nicht', teil: 'k', datei: ANS, alt: "if (welcher === 'kern') await ablegenBehalten(a, kern);", neu: "if (false) ;" },
+  { name: 'zwei Schlüssel: Frage zeigt den ganzen Schlüssel', teil: 'k', datei: ANS, alt: "text(w).slice(-4)", neu: "text(w)" },
   { name: 'Entfernen lässt das Paket liegen', teil: 'H', datei: ANS, alt: "if (alle && alle[a]) { delete alle[a]; schreiben(PAKETE, alle); }", neu: '' },
   { name: 'Sprache wird dem Dialog nicht genannt', teil: 'd', datei: KI, alt: ", v.sprache ? { nach: v.sprache } : undefined)", neu: ')' },
   { name: 'Kopieren nimmt die erste Antwort', teil: 'd', datei: UI, alt: "const m = Z.n[+b.dataset.i], ok = Boolean(m && m.text)", neu: "const m = Z.n.find(x => x.text), ok = Boolean(m && m.text)" },

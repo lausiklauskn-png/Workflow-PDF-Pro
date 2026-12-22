@@ -299,8 +299,8 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 **Schlüssel (`native/native-ki-anschluss.js`, Kern byte-gleich).** Je Anbieter ein Schlüssel für Copilot und Kern, eingetragen an einer der beiden Stellen. In der App liegt er
 verschlüsselt (`wpp_ki_schluessel_v1`, wie bisher). `EINST.schluessel` des Kerns ist dafür ein Zugriff: im Arbeitsspeicher der Wert, in `JSON.stringify` nur, was noch nicht sicher
 verschlüsselt liegt. Ein Klartext-Schlüssel von früher bekommt beim ersten Start ein Paket dazu und verschwindet erst, wenn das Paket nach einem Neustart wirklich wieder aufging.
-Geht etwas nicht (AES fehlt, Geheimnis des Geräts weg, Paket beschädigt), bleibt der Klartext stehen bzw. das Paket liegen. Lagen beim Kern und beim Copilot verschiedene Schlüssel
-desselben Anbieters, gilt der des Copiloten. Hat der Anbieter des Kerns keinen Schlüssel, stellt die App auf den um, der einen hat. Web-Fassung: Der Kern legt ab wie immer, der
+Geht etwas nicht (AES fehlt, Geheimnis des Geräts weg, Paket beschädigt), bleibt der Klartext stehen bzw. das Paket liegen. Liegen beim Kern und beim Copilot verschiedene Schlüssel
+desselben Anbieters, bleiben beide und gelten je an ihrer Stelle; die App fragt einmal, welcher bleiben soll (Anbieter und letzte vier Zeichen), danach steht die Wahl unter ⚙. Hat der Anbieter des Kerns keinen Schlüssel, stellt die App auf den um, der einen hat. Web-Fassung: Der Kern legt ab wie immer, der
 Schlüssel aus dem Copilot gilt auch dort nur bis zum Schließen. Die Knöpfe „Übernehmen?“ und „im Kern entfernen“ sind weg.
 
 **Maske (`WFP.kiMaske`, Schnittstelle Kern ab 1.2.14; `pro-copilot-uebersetzen.mjs`, `pro-copilot-fremd.mjs`).** `verdecken(texte, { zweck, dok, von, nach, felder })` →
@@ -309,13 +309,23 @@ Schlüssel aus dem Copilot gilt auch dort nur bis zum Schließen. Die Knöpfe �
 (`zweck: 'eintraege'`) sagt `felder`, was ein Wert ist; Persönliches geht nur ganz verdeckt hinaus, ohne `felder` wird gesperrt. Lädt die Maske nicht, wirft sie oder steht am Ende
 noch etwas Gelerntes lesbar da, geht nichts hinaus.
 
-**Russische und englische Vorlagen:** Der gepinnte Maskenkern kennt nur deutsche Briefe. Dafür gibt es eigene Regeln (Anrede, Vatersname in jeder Beugung, Initialen, Beschriftung,
-Grußformel, Anschrift, Geburtsdatum, Ausweis- und Vertragsnummern, Telefon).
+**Fremdsprachige Vorlagen (`native/pro-copilot-fremd.mjs`, Baustein für alle Apps, Quelle hier, Pin `pro-copilot-fremd-herkunft.json`, nach jeder Änderung
+`node tools/native/fremd-pins.mjs --schreiben`).** Der gepinnte Maskenkern kennt nur deutsche Briefe. Benutzt im Gespräch (Tor und Gegenkontrolle, `'auto'`) und beim Übersetzen.
 
-Grenzen: Ein Name ganz ohne Kennzeichen (keine Anrede, keine Beschriftung, nicht in „Meine Angaben“) kann lesbar bleiben, wie beim Copilot. Das Gespräch des Copiloten benutzt die
-russischen und englischen Regeln noch nicht. „Mit KI erkennen“ schickt ein Bild der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, nicht am Gerät.
+| Sprache | Namen | Anschrift, Ort | Geburtsdatum | Nummern | Telefon |
+|---|---|---|---|---|---|
+| Englisch, Russisch, Ukrainisch, Polnisch, Türkisch, Französisch, Spanisch, Italienisch | nach Anrede, Gruß, Beschriftung, Grußformel, Zahlungswort; Initialen, Vatersname, mitten im Satz, über einer Anschrift; Russisch und Ukrainisch in jeder Beugung | ja | nach Beschriftung („born on“, „né le“, „г.р.“ …) | nach Beschriftung (Ausweis, Vertrag, Kunde, Steuer, PESEL, ИНН …), ab neun Ziffern immer | ja |
+| Arabisch | nur nach Anrede, Beschriftung, Gruß oder mit „بن“/„عبد“ | nur „شارع …“ und nach „العنوان“ | ja | ja | ja |
+| andere Sprachen und Schriften (Niederländisch, Portugiesisch, Rumänisch, Griechisch, Chinesisch …) | nein | nein | nach bekannter Beschriftung | ab neun Ziffern | meist |
 
-**Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-ki-uebersetzen.mjs` (A–K), `test-copilot` H, b, c, d, e.
+Beim Übersetzen fragt die App bei Arabisch und den Sprachen der letzten Zeile je Dokument einmal, bevor etwas hinausgeht („Nicht senden“ ist vorgewählt). Lesbar bleiben Beträge, Fristen,
+Rechnungsnummer und -datum, Firmen. `bekannteFunde` findet schon bekannte Personen auch gebeugt, in GROSS, in lateinischer Schreibweise und mit anderer Vorwahl.
+
+Grenzen: Die Sprache wird an häufigen Wörtern geschätzt; ein einzelner kurzer Satz in einer Sprache ohne Regeln kann durchfallen. Ein Name ganz ohne Kennzeichen (nur ein Wort, nicht in „Meine
+Angaben“) kann lesbar bleiben. Zwei große Wörter mitten im Satz gelten in diesen Sprachen als Name; so wird auch einmal ein Straßen- oder Schulname verdeckt. „Mit KI erkennen“ schickt ein Bild
+der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, keine echte KI-Antwort, nicht am Gerät.
+
+**Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-maske-fremd.mjs` (A–O, Messfälle aus BookLedgerPro), `test-ki-uebersetzen.mjs` (A–L), `test-copilot` H, b–e, k und g (g fährt eine ganze Übersetzung mit dem Kern ab 1.2.14).
 
 **Fremdsprachige Briefe im Gespräch (Befund WPP-B3, 22.12.2026, 1.0.33):** russischer, englischer und arabischer Text ging im Copilot fast unverdeckt hinaus. Das Tor (`torBauen`, `fremdVerdecken`) nimmt jetzt für jedes Stück die Funde aus `pro-copilot-fremd.mjs` (`fremdeFunde(text, 'auto')`: englische Teile findet es selbst), dazu alle Namen, die ein früheres Stück verraten hat, in jeder Form (`namensFormen`: russisch gebeugt, arabisch mit „و“, „ل“ …). Das gilt für Frage, Umfang, Werkzeug-Ergebnisse, Verlauf, Vorschau und Kopier-Weg. Gegenkontrolle: steht nach dem Verdecken noch ein Fund da, geht nichts hinaus. Der Kopier-Weg verdeckt jetzt in zwei Durchgängen wie das Gespräch. 60.000 Zeichen brauchen unter 0,5 s, deutsche Briefe ändern sich nicht. Grenze: ein Name ohne jedes Kennzeichen, den kein Brief verrät, bleibt lesbar. Proben `test-copilot-maske` N, `test-copilot` f, Gegenprobe +9.
 
