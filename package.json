@@ -41,7 +41,7 @@
     "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",
     "test:speichern-still": "npm run build:web && node --test --test-concurrency=1 tools/native/test-speichern-still.mjs",
     "test:speichern-still-gegenprobe": "npm run build:web && node tools/native/gegenprobe-speichern-still.mjs",
-    "test:tresor-schneller": "npm run build:web && node --test --test-concurrency=1 tools/native/test-tresor-schneller.mjs",
+    "test:tresor-schneller": "npm run build:web && node --test --test-concurrency=1 tools/native/test-tresor-schneller.mjs tools/native/test-tresor-fassungen.mjs",
     "test:tresor-schneller-gegenprobe": "npm run build:web && node tools/native/gegenprobe-tresor-schneller.mjs",
     "test:db-schutz": "npm run build:web && node --test --test-concurrency=1 tools/native/test-db-schutz.mjs",
     "test:db-schutz-gegenprobe": "npm run build:web && node tools/native/gegenprobe-db-schutz.mjs",

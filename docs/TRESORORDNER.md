@@ -443,9 +443,9 @@ Angaben · Bibliothek frei · Striche nachtragen. Mit falschem Passwort gibt die
 Zwischenplatz bleibt, wie er ist. Ein neues Passwort ändert den Ablage-Schlüssel nicht, Wartendes bleibt lesbar.
 
 **Zurück auf 1.0.32:** Wartendes bleibt liegen und wird dort nicht gesehen. Die nächste neuere Fassung spielt es ein oder legt, wenn sich der Tresor inzwischen
-geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen – vorher einmal in den Hintergrund gehen, dann wartet nichts. Mit dem echten
-Bündel 1.0.32 im selben Browser-Profil durchgespielt (1.0.32 → neu → zurück → neu, gestellte Ablage): nichts verloren, der wartende Stand lag am Ende als Kopie
-daneben. Wartende Striche waren dabei nicht im Spiel.
+geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen – vorher einmal in den Hintergrund gehen, dann wartet nichts. Feste Probe
+`tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
+verloren, 1.0.32 rührt Wartendes nicht an.
 
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
 unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
