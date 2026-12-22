@@ -1,8 +1,8 @@
 // Copilot ✦ · Text für die Maske vorbereiten (WPP-B4, 22.12.2026). Reine Rechnung, kein Netz, kein DOM. WPP-eigen, vor dem gepinnten Maskenkern.
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu;
+const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
 /** Gleiche Zeichen gleich schreiben: zerlegte Umlaute, besondere Leerzeichen, unsichtbare Trenner. */
-export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(LEER, ' ');
+export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(INTERN, '').replace(LEER, ' ');
 /** Namen in Dateinamen („Brief_Frau_Mara_Muster“, „Brief-Herr-Muster.pdf“): nur der Name wird ersetzt, der übrige Text bleibt Zeichen für Zeichen
  *  („KD_2026_15“ und „Kunden_Nr:“ dürfen sich nicht ändern). */
 const DATEINAME = /(?<=(?:^|[^\p{L}])(?:Frau|Herrn?|Familie|Fam|Eheleute)[_-])\p{L}[\p{L}ß]+(?:[_-]\p{Lu}[\p{Ll}ß]+){0,2}/gu;
@@ -82,7 +82,7 @@ export function suchform(t) {
   return String(t ?? '').replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
     .replace(/[\u2028\u2029\u0085\u000b\u000c]/g, '\n').replace(/[\u2010\u2011\u2012\u2043\ufe58\ufe63]/g, '-')
     // Halbgeviert-, Geviertstrich und Minus nur mitten im Wort oder zwischen Ziffern („0431 – 123456“); „A – B“ und „−20,00“ bleiben
-    .replace(/[\u2013\u2014\u2212]/g, (c, i, g) => { const v = g[i - 1] || '', n = g[i + 1] || ''; return (/[\p{L}\p{N}.]/u.test(v) && /[\p{L}\p{N}\n]/u.test(n)) || (/\d ?$/.test(g.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(g.slice(i + 1, i + 3))) ? '-' : c; });
+    .replace(/[\u2013\u2014\u2015\u2212]/g, (c, i, g) => { const v = g[i - 1] || '', n = g[i + 1] || ''; return (/[\p{L}\p{N}.]/u.test(v) && /[\p{L}\p{N}\n]/u.test(n)) || (/\d ?$/.test(g.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(g.slice(i + 1, i + 3))) ? '-' : c; });
 }
 /** rechne(suchtext, zuordnung) → { text, map, leck } läuft auf der Suchform; danach stehen im Rest des Textes und in neuen Platzhaltern wieder die Originalzeichen. */
 export function mitOriginal(e, map0, rechne) {
@@ -132,7 +132,7 @@ const ANSCHRIFT_NAME = new RegExp(`^(${ANREDE}(?:c[/.]o\\.?:?[ \\t]*|z\\.[ \\t]?
 const KEIN_ANSCHRIFTNAME = /^(?:Einschreiben|Persönlich|Vertraulich|Lieferadresse|Rechnungsadresse|Kontakt|Kunde|Kundin|Mieter|Vermieter|Eigentümer|Versicherter?|Patient(?:in)?|Wohnhaft|Name|Vorname|Nachname|Straße|Ort|PLZ|Telefon|Unterschrift|Hinweis|Objekt|Wohnung|Baustelle|Treffpunkt|Zählerstand|Abteilung|Zentrale|Hauptsitz|Postfach|Ladung|Einladung|Kündigung|Erinnerung|Gutschrift|Quittung|Lieferschein|Mietvertrag|Kaufvertrag|Termin|Ihr|Unsere?|Bei|Nach|Von|Vom|Für|Bitte|Wir|Sie|Es|Und|Oder|Auch|Adressat|Zustelladresse)$/iu;
 const STRASSE_Z = "(?:⟦[^⟦⟧\\n]{1,24}⟧|\\p{Lu}[\\p{L}ß.'-]*(?:[ -][\\p{L}ß.'-]+){0,4}[ \\t]+[\\dOIl]{1,4}[ \\t]?[a-zA-Z]?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?)?)", PLZ_Z = '(?:(?:D-)?(?=[\\dOIl]*\\d)[\\dOIl]{5}(?!\\d)|⟦[^⟦⟧\\n]{1,24}⟧)';
 const Z_STRASSE = new RegExp(`^${STRASSE_Z}[ \\t]*,?[ \\t]*$`, 'u'), Z_PLZ = new RegExp(`^${PLZ_Z}(?:[ \\t]+(?:\\p{Lu}|⟦)|[ \\t]*$)`, 'u'), Z_BEIDES = new RegExp(`^${STRASSE_Z}[ \\t]*[·•|,–—-][ \\t]*${PLZ_Z}`, 'u');
-const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧⟫_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
+const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧\uE013_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
 /** Führende Anrede- und Formularwörter ab, Rest ist der Name; '' = keiner. */
 function anschriftName(n, fest) {
   const w = n.split(/[ \t]+/); while (w.length && (KEIN_NAME.test(w[0]) || KEIN_ANSCHRIFTNAME.test(w[0]))) w.shift();
@@ -141,15 +141,16 @@ function anschriftName(n, fest) {
 }
 const FIRMA_EIGEN = /(?<!\p{L})(?:firma|praxis|schule|verein|team|service|center|zentrum|postfach|abteilung|energie|versicherung|stadtwerke|bank|verwaltung|amt|kasse)(?!\p{L})/iu;
 export function namenAmAnschriftfeld(text0, merker, fest, istAnschrift) {
-  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind
-  const text = text0.replace(/⟦([^⟦⟧\n]*)⟧/g, (m, n) => (istAnschrift(m) ? m : `⟪${n}⟫`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
+  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind; die anderen stehen solange zwischen zwei Zeichen, die ebnen()
+  // vorher aus jedem Text nimmt – sonst machte der Rückweg hier aus einem fremden „⟪NAME-1⟫“ einen echten Platzhalter
+  const text = text0.replace(/⟦([^⟦⟧\n]*)⟧/g, (m, n) => (istAnschrift(m) ? m : `\uE012${n}\uE013`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
   for (let i = 1; i < z.length; i++) {
     const hier = z[i].trim(); let k = i + 1; while (k < z.length && k < i + 3 && !z[k].trim()) k++;
     if (!(Z_BEIDES.test(hier) || (Z_STRASSE.test(hier) && k < z.length && Z_PLZ.test(z[k].trim())))) continue;
     // bis zu vier Zeilen darüber (Name, c/o, zweiter Name, Zusatz); eine einzelne Leerzeile (Texterkennung) darf dazwischen liegen
-    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/[⟦⟪]/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
+    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/[⟦\uE012]/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
   }
-  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/⟪([^⟪⟫\n]*)⟫/g, '⟦$1⟧');
+  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/\uE012([^\uE012\uE013\n]*)\uE013/g, '⟦$1⟧');
 }
 
 // ── Tabellen: unter einer Kopfzeile spaltenweise ─────────────────────────────────────────────────────────────────────────────
