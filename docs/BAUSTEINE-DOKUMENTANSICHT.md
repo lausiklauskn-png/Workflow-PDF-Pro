@@ -18,6 +18,11 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 - `seitenInfo()` → `[{ w, h, t }]` je Seite: Größe und Matrix des pdf.js-Viewports bei Maßstab 1.
 - `stuecke(i)` → Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung).
 
+**Name der App**
+- `programm` → Text oder Funktion; steht als Verfasser (`/T`) an jeder Anmerkung. Ohne Angabe „Workflow PDF Pro“.
+- `WFPZusammen.seitenZusammenfuegen(quellen, liste, pdfLib, programm)` schreibt den Namen als Producer und Creator („… · zusammengeführt“); ohne Angabe steht dort kein App-Name. `pro-ziehen.js` trägt keinen Namen.
+- In WPP steht der Name an einer Stelle (`PROGRAMM` in `native-dokument.js`, überschreibbar mit `window.WPP_PROGRAMM`).
+
 **Anzeige**
 - `seitenElemente()` → Seitenelemente mit `data-i` (ab 0), `position: relative`, ohne Rahmen und Innenabstand.
 - `seitenWurzel` → Selektor des Elements, dessen direkte Kinder die Seiten sind (ab Werk `#seiten`); sein Elternelement ist die rollende Fläche.
