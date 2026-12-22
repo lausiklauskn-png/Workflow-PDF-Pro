@@ -37,6 +37,14 @@ test('A · Format: Fassung 4 nur mit Fassung vor der Textschicht, sonst unverän
   assert.notEqual(S.MAGIE4, S.MAGIE3, 'ältere Apps (Fassung 2/3) erkennen Fassung 4 nicht und lehnen sie ab, statt das Stück als PDF zu lesen');
 });
 
+test('A2 · Format: Fassung 5 mit der Fassung vor der ersten Textänderung (Text ändern) – eigene Marke, 1.0.30 lehnt sie ab', async () => {
+  const S = await codec(), pdf = new Uint8Array([37, 80, 68, 70, 1, 2, 3]), vor = new Uint8Array([37, 80, 68, 70, 7, 7, 7]), db = speicher([{ id: 'd1', name: 'Erfundener Brief', fields: [], pages: [{}], wppText: { am: 'x' } }], { d1: pdf });
+  const get = db.get; db.get = async (s, id) => id === 'd1~vorText' ? { id, bytes: vor } : get(s, id);
+  const mit = await sichern(S, db); assert.equal(mit.subarray(0, S.MAGIE5.length).toString(), S.MAGIE5); assert.equal(await S.istGestreamt(lies(mit)), true); assert.ok(new Set([S.MAGIE, S.MAGIE3, S.MAGIE4, S.MAGIE5]).size === 4);
+  const zurueck = []; await S.oeffnen('geheim-123', lies(mit), mit.length, async x => zurueck.push(x), { beiAusgang: async () => {} });
+  assert.deepEqual(zurueck.map(x => [x.doc.id, [...x.vorText], [...x.bytes]]), [['d1', [...vor], [...pdf]]], 'das geänderte PDF bleibt das PDF, das Original kommt daneben');
+});
+
 test('B · App: erfundener Scan mit Textschicht sichern, in frischer App zurückholen – „ohne Textschicht“ geht weiter', { timeout: 300000 }, async t => {
   const base = join(root, 'www');
   const server = createServer(async (req, res) => { try {

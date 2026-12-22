@@ -85,3 +85,5 @@ Geblieben ist nur der **Tipp-Schutz** (Start-Knöpfe reagieren nur auf einen Tip
 - Zurückholen legt die Fassung nur zu einem neu dazugekommenen Dokument ab (gleiche Kennung = derselbe Eintrag, nichts überschrieben).
 - Probe `tools/native/test-sicherung-vorocr.mjs` (Format ohne Browser; App: erfundener Scan → Textschicht → sichern → frische App →
   zurückholen → Fassung Byte für Byte gleich, „ohne Textschicht“ geht), Gegenprobe in `gegenprobe-dokument-neu.mjs`. Nicht am Gerät.
+
+**Fassung 5 (1.0.31, „Text ändern“):** enthält zusätzlich die Fassung vor der ersten Textänderung (`‹id›~vorText`, Datei-Art `vorText`), nur wenn es eine gibt (`d.wppText`). Eigene Marke `WFPDF-SICHERUNG-5`: 1.0.30 kennt die Art nicht und hielte sie für das PDF selbst; so lehnt es die Datei sauber ab. Ohne Textänderung entstehen weiter Fassung 2, 3 oder 4.

@@ -38,7 +38,7 @@
     weiterleiten: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6v1',
     zurueck: 'M15 6l-6 6 6 6', lupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', runter: 'M6 9l6 6 6-6', hoch: 'M6 15l6-6 6 6',
     ocr: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5', markieren: 'M4 20h6M14 4l6 6-9 9H5v-6z', radieren: 'M7 20h13M4 14l8-8 7 7-6 6H9z',
-    text: 'M5 6V4h14v2M12 4v16M9 20h6', ausfuellen: 'M4 5h16v14H4zM8 10h8M8 14h5', unterschrift: 'M3 17c3 0 4-8 6-8s0 8 3 8 3-4 5-4 2 2 4 2M3 21h18',
+    textaendern: 'M4 6V4h12v2M10 4v13M7 17h5M15.5 19.5l5-5a1.4 1.4 0 0 0-2-2l-5 5-.5 2.5z', text: 'M5 6V4h14v2M12 4v16M9 20h6', ausfuellen: 'M4 5h16v14H4zM8 10h8M8 14h5', unterschrift: 'M3 17c3 0 4-8 6-8s0 8 3 8 3-4 5-4 2 2 4 2M3 21h18',
     seiten: 'M7 3h8l4 4v10H7zM5 7v14h10M11 10a3 3 0 1 1 3 3', teilen: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8', weiter: 'M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6',
     drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', pdf: 'M12 3v12M7 10l5 5 5-5M5 21h14', mehr: 'M5 12h.01M12 12h.01M19 12h.01',
     speichern: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', felder: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16 14v6M13 17h6', erkennen: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7h10v10H7z',
@@ -345,7 +345,7 @@
   var GRUPPEN = [
     { id: 'ocr', d: P.ocr, c: '#15803d' },
     { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'kopieren', 'notiz', 'filter', 'text'] },
-    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
+    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
     { id: 'seiten', d: P.seiten, c: '#555b66' },
     { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
     { id: 'ki', d: P.ki, c: '#e8870b' }
@@ -357,6 +357,7 @@
     ocr: [['OCR', 'Text erkennen, durchsuchbar'], ['OCR', 'Recognise text, searchable'], ['OCR', 'Распознать текст, поиск'], ['OCR', 'التعرّف على النص للبحث']],
     markieren: [['Markieren', 'Text farbig hervorheben'], ['Highlight', 'Highlight text in colour', 'Marker'], ['Выделить', 'Выделить текст цветом', 'Маркер'], ['تمييز', 'تمييز النص بالألوان', 'قلم']],
     radieren: [['Radieren', 'Markierung antippen = weg'], ['Erase', 'Tap a highlight to remove'], ['Стереть', 'Нажать выделение – удалить'], ['مسح', 'انقر على التمييز لحذفه']],
+    textaendern: [['Text ändern', 'Zeile antippen und schreiben'], ['Edit text', 'Tap a line and type'], ['Изменить текст', 'Нажать строку и писать'], ['تعديل النص', 'انقر على سطر واكتب']],
     text: [['Text', 'Textfeld einfügen'], ['Text', 'Insert a text field'], ['Текст', 'Вставить текстовое поле'], ['نص', 'إدراج حقل نص']],
     ausfuellen: [['Ausfüllen', 'Felder, Unterschrift'], ['Fill in', 'Fill in the form fields'], ['Заполнить', 'Заполнить поля формы'], ['تعبئة', 'تعبئة حقول النموذج']],
     unterschrift: [['Unterschrift', 'Unterschriftsfeld setzen'], ['Signature', 'Place a signature field'], ['Подпись', 'Поле для подписи'], ['توقيع', 'وضع حقل توقيع']],
@@ -439,7 +440,7 @@
     setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', T(an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten')); }
-    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
+    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen') || (window.WPPText && window.WPPText.an));
     unterMalen(); felderZeigen();
   }
   function leisteLage() {
@@ -529,6 +530,7 @@
     var s = S(); if (!s || !s.doc) return;
     if (['markieren', 'radieren', 'mehr', 'kopieren', 'notiz', 'filter'].indexOf(id) < 0 && marker && marker.aktiv) markModus(null);
     if (id === 'markieren' || id === 'radieren') felderAn = false;
+    if (id !== 'textaendern' && window.WPPText && window.WPPText.an) window.WPPText.setzen(false);
     switch (id) {
       case 'ocr': if (!klick('wppOcrKnopf') && window.WPPOcr) window.WPPOcr.setzen(!window.WPPOcr.an()); break;
       case 'markieren': markModus(marker && marker.aktiv === 'markieren' ? null : 'markieren'); break;
@@ -536,6 +538,7 @@
       case 'kopieren': markModus(marker && marker.aktiv === 'kopieren' ? null : 'kopieren'); if (marker.aktiv === 'kopieren') meldung('Über den Text ziehen – er wird kopiert.'); break;
       case 'notiz': markModus(marker && marker.aktiv === 'notiz' ? null : 'notiz'); if (marker.aktiv === 'notiz') meldung('Auf die Stelle tippen – die Notiz kommt an den Rand.'); break;
       case 'filter': filterZeigen(); return;
+      case 'textaendern': felderAn = false; window.WPPText.umschalten(); break; // Zeile antippen und schreiben (pro-text-aendern.js)
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
       case 'ausfuellen': felderAn = false; klick(s.modus === 'ausfuellen' ? 'mBearbeiten' : 'mAusfuellen'); break;
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
@@ -565,6 +568,7 @@
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
     if (marker && marker.aktiv && id !== 'markieren') markModus(null);
+    if (window.WPPText && window.WPPText.an && id !== 'ausfuellen') window.WPPText.setzen(false);
     unterZu();
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
     if (id === 'ocr') { werkzeug('ocr'); return; }
@@ -691,13 +695,13 @@
   /* Kritisch (Abnahme HS-WPP/B3, 21.12.2026): das Ablegen dauert, und in der Zeit kann das Dokument wechseln. Darum steht `d` am Anfang fest;
      geschrieben wird nur unter d.id, und S.bytes/S.pdf ändern sich nur, solange genau dieses Dokument offen ist (nach JEDEM await geprüft).
      quelle = die Bytes, aus denen `bytes` entstanden: passen sie nicht zum offenen oder zum gespeicherten Stand, wird nichts abgelegt. */
-  async function bytesAblegen(bytes, was, quelle) {
+  async function bytesAblegen(bytes, was, quelle, recNeu) { // recNeu: geänderter Seitentext (Fach „texte“), sonst bleibt der vorhandene
     var s = S(), d = s.doc, DB = window.WFP.DB, basis = quelle || s.bytes, offen = function () { return !!s.doc && (s.doc.id === d.id || alt('ablegenOhnePruefung')); };
     if (!d || basis !== s.bytes) throw new Error(GEWECHSELT);
     return window.WPPDateiFolge(d.id, async function () {
       if (!gleicheBytes(await DB.getFile(d.id), basis)) throw new Error(GEWECHSELT);
       var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
-      await window.WPPDateiMitText(DB, d.id, bytes, rec);
+      await window.WPPDateiMitText(DB, d.id, bytes, recNeu ? Object.assign({}, rec || {}, { id: d.id, v: recNeu.v || 1, seiten: recNeu.seiten }) : rec);
       if (offen()) s.bytes = bytes;
       var wann = new Date().toISOString(); await window.WPPDocAendern(offen() ? s.doc.id : d.id, function (x) { x.updatedAt = wann; });
       if (!offen()) return;
@@ -1376,6 +1380,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

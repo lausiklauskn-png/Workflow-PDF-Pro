@@ -1,0 +1,56 @@
+// Gegenprobe zu test-text-aendern.mjs: jede Sabotage muss den genannten Teil rot machen. Sabotage = Schalter (window.__textAlt) oder eine
+// Ersetzung in einer Kopie des Bündels. NUR_FALL="…" fährt nur passende Fälle · NUR_ANKER=1 prüft nur, ob die Stellen noch da sind.
+import { spawnSync } from 'node:child_process';
+import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+const KERN = 'native/pro-text-kern.js', BILD = 'native/pro-text-bild.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css';
+const FAELLE = [
+  { name: 'Kontrolle', teil: '', gruen: true },
+  { name: 'alter Weg: Kasten über dem alten Text', teil: 'B', schalter: { nurDecken: true } },
+  { name: 'alter Weg: Prüfkern meldet unsichtbaren Text', teil: 'D', schalter: { nurDecken: true }, grund: /VERSTECKTER|versteckter/i },
+  { name: 'alter Seiteninhalt bleibt als verwaistes Objekt', teil: 'B', datei: KERN, alt: 'if (!da.has(ref)) { ctx.delete(ref); n++; }', neu: 'if (false) { ctx.delete(ref); n++; }' },
+  { name: 'Nachbartext rückt nach (kein Vorschub)', teil: 'C', datei: KERN, alt: 'schub += -g.adv * 1000 / (z.tfs * z.th);', neu: '' },
+  { name: 'Farbe geht verloren', teil: 'B', datei: KERN, alt: "z.farbe.fuell || '0 g', z.tr === 1", neu: "'0 g', z.tr === 1" },
+  { name: 'eingebettete Schrift nie weiterbenutzt', teil: 'B', datei: KERN, alt: 'const da = a.g.lauf.e === E', neu: 'const da = false && a.g.lauf.e === E' },
+  { name: 'Teilschrift: fehlende Zeichen nicht geprüft', teil: 'B', datei: KERN, alt: "[...a.text].every((u) => u === ' ' || f.gesehen.has(u))", neu: 'true' },
+  { name: 'rechtsbündiges Datum wandert', teil: 'B', datei: KERN, alt: "const lage = li ? 'links'", neu: "const lage = true ? 'links'" },
+  { name: 'Tabellenlinie begrenzt nicht', teil: 'B', datei: KERN, alt: 'if (a[0] >= p2 - 0.5) rechts = Math.min(rechts, a[0] - 1.5);', neu: '' },
+  { name: 'Tabellenzellen verschmelzen', teil: 'I', datei: KERN, alt: '(g.p - ende > g.hoehe * 0.2 && strichDazwischen(A, s, g, ende))', neu: 'false' },
+  { name: 'Vorlesetext behält den alten Wortlaut', teil: 'C', datei: KERN, alt: "teil('ActualText'); teil('Alt'); teil('E');", neu: '' },
+  { name: 'unsichtbare Kopie bleibt', teil: 'C', datei: KERN, alt: 'if (!sichtbar(g) ? Math.abs(q - zeile.q) < zeile.hoehe * 0.5 :', neu: 'if (!sichtbar(g) ? false :' },
+  { name: 'geteiltes Formular ändert auch die andere Seite', teil: 'C', datei: KERN, alt: "xd.set(N(frei), ctx.register(x));", neu: "xd.set(N(frei), ctx.register(x)); for (const [r, q] of ctx.enumerateIndirectObjects()) if (q === e.obj) ctx.assign(r, x);" },
+  { name: 'JPEG wird neu komprimiert', teil: 'A', datei: BILD, alt: 'fertig: () => jpegPacken(J) };', neu: 'fertig: () => { J.komp.forEach((c) => { for (let i = 0; i < c.k.length; i += 64) if (i % 640 === 0) c.k[i] += 1; }); return jpegPacken(J); } };' },
+  { name: 'Scan: Bild behält die alte Schrift', teil: 'F', schalter: { scanNurDecken: true } },
+  { name: 'Scan: i-Punkte bleiben stehen', teil: 'F', schalter: { scanZuFlach: true } },
+  { name: 'Scan: Neigung nicht beachtet', teil: 'F', datei: UI, alt: 'return wert > null0 * 1.06 ? best : 0;', neu: 'return 0;' },
+  { name: 'Scan: Linien werden mit entfernt', teil: 'F', datei: BILD, alt: 'if (c - luecke - s >= lang)', neu: 'if (false)' },
+  { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: UI, alt: 'while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: '' },
+  { name: 'Scan: Schrift nicht verglichen', teil: 'F', datei: UI, alt: 'for (const st of KAND) {', neu: 'for (const st of KAND.slice(0, 1)) {' },
+  { name: 'Scan: unsichtbarer alter Text bleibt', teil: 'F', datei: KERN, alt: 'q < zeile.q + zeile.hoehe * 1.0) entf.add(g);', neu: 'q < zeile.q - 9) entf.add(g);' },
+  { name: 'Notweg ohne Frage', teil: 'G', datei: UI, alt: "if (!await frage(T('bildTitel')", neu: "if (false && !await frage(T('bildTitel')" },
+  { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: UI, alt: 'await gedreht(c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(c, dreh) : jpg, [], r.satz' },
+  { name: 'Suche findet weiter den alten Text', teil: 'D', datei: DOK, alt: 'recNeu ? Object.assign', neu: 'false ? Object.assign' },
+  { name: 'Original wird nicht aufgehoben', teil: 'E', schalter: { ohneOriginal: true } },
+  { name: 'aufgehobene Fassung überlebt das Löschen', teil: 'E', datei: OCR, alt: "id + '~vorText'); })", neu: "id + '~nichts'); })" },
+  { name: 'Tipp auf andere Zeile verwirft die Eingabe', teil: 'E', datei: UI, alt: 'if (geaendert(akt)) { const t = z.text', neu: 'if (false) { const t = z.text' },
+  { name: 'Esc übernimmt', teil: 'E', datei: UI, alt: 'e.stopPropagation(); schliessen(); }', neu: 'e.stopPropagation(); uebernehmen(); }' },
+  { name: 'Rückgängig ohne Vorschaubild', teil: 'E', datei: UI, alt: 'if (l.thumb) x.thumb = l.thumb;', neu: '' },
+  { name: 'Eingabe wandert ins nächste Dokument', teil: 'E', datei: UI, alt: 'if (akt) schliessen(); an && setzen(false);', neu: '' },
+  { name: 'Zustand der Texterkennung fehlt', teil: 'H', schalter: { __standAlt: true } },
+  { name: '„jetzt lesen“ tut nichts', teil: 'H', datei: OCR, alt: 'if (!an()) { setzen(true); beschriften(); } void nachtraeglich();', neu: '' },
+  { name: 'Handy: Eingabe in winziger Schrift', teil: 'I', datei: UI, alt: 'klein = px / 1.1 < 13', neu: 'klein = false' },
+  { name: 'Handy: Hinweis liegt auf der Leiste', teil: 'I', datei: CSS, alt: '.wpp-ta-an .toast {', neu: '.gibtsnicht .toast {' },
+  { name: 'Handy: überlappende Tippflächen treffen die falsche Zeile', teil: 'I', datei: UI, alt: 'const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b;', neu: 'const n = b;' },
+];
+const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
+for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
+  let ziel = join(root, 'www');
+  if (f.datei) { const t = await readFile(join(ziel, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name + ' (' + (t.split(f.alt).length - 1) + '×)'); tot++; continue; } if (process.env.NUR_ANKER) continue; const o = await mkdtemp(join(tmpdir(), 'wpp-ta-')); await cp(ziel, o, { recursive: true }); await writeFile(join(o, f.datei), t.replace(f.alt, () => f.neu)); ziel = o; } else if (process.env.NUR_ANKER) continue;
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
+  const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = ((e && (e[1] || e[2])) || 'ohne Meldung').replace(/\s+/g, ' ').trim().slice(0, 150);
+  if (f.gruen) { console.log((rot ? 'ROT   ' : 'GRÜN  ') + f.name + (rot ? ' — ' + grund : '')); if (rot) durch++; } else if (rot && f.grund && !f.grund.test(e ? e[0] : '')) { durch++; console.log('FALSCHER GRUND ' + f.name + ' — ' + grund); } else if (rot) { gefangen++; console.log(`gefangen ${f.name} — ${f.teil}: ${grund} (${Math.round((Date.now() - t0) / 1000)} s)`); } else { durch++; console.log('DURCHGERUTSCHT ' + f.name); }
+  if (ziel !== join(root, 'www')) await rm(ziel, { recursive: true, force: true });
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);
