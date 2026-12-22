@@ -70,6 +70,7 @@ const zeilen = page => page.evaluate(async () => {
   return out;
 });
 const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+const zug = async (cdp, a, b) => { await touch(cdp, 'touchStart', a[0], a[1]); for (let i = 1; i <= 6; i++) await touch(cdp, 'touchMove', a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6); await touch(cdp, 'touchEnd'); };
 async function strich(cdp, z) { await touch(cdp, 'touchStart', z.x0 + 3, z.y); for (const k of [0.3, 0.6, 0.97]) await touch(cdp, 'touchMove', z.x0 + (z.x1 - z.x0) * k, z.y); await touch(cdp, 'touchEnd'); }
 async function tipp(cdp, x, y) { await touch(cdp, 'touchStart', x, y); await touch(cdp, 'touchEnd'); }
 const mitte = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }, sel);
@@ -326,4 +327,34 @@ test('A3 speichern lehnt im SELBEN Dokument ab (Textschicht gerade geschrieben):
   assert.deepEqual([r[0].in, r[0].text, r[0].ids], [[0, 1, 2], true, 3], 'alle drei Striche auf dem neuen Stand: ' + JSON.stringify(r[0])); assert.ok(r[0].n <= 3, 'Speicherversuche ' + r[0].n);
   assert.equal(r[1].n, 4, 'einmal und höchstens drei Wiederholungen'); assert.deepEqual(r[1].in, []); assert.equal(r[1].meldungen.length, 1, 'genau ein Satz, nicht je Strich: ' + r[1].meldungen); assert.match(r[1].meldungen[0], /ließen sich nicht speichern/);
   assert.deepEqual(fehler, []);
+});
+
+/* Befund Datei-Organizer (22.12.2026): Züge, die im Leeren beginnen oder enden. Zeilen enden bei 43 % der Breite. */
+test('L Zug ins Leere: bis zum Zeilenende bzw. ab dem Anfang – rechts, links, rückwärts, mehrere Zeilen, unter und über dem Absatz', teil('L'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of GROESSEN) {
+    const { page, cdp, fehler, ctx } = await app(b, url, g);
+    const r = await page.evaluate(() => {
+      const ws = [], zeile = (y, worte, x = 10) => worte.forEach((w, i) => ws.push({ text: w, x: x + i * 11.2, y, w: 10.4, h: 2 }));
+      zeile(10, ['a1', 'a2', 'a3']); zeile(13, ['b1', 'b2', 'b3']); zeile(16, ['c1', 'c2']); zeile(40, ['d1', 'd2', 'd3']); // Zeilen bis 42,8 %, Absatz 2 weit darunter
+      ws.push({ text: 'links', x: 10, y: 60, w: 8, h: 2 }, { text: 'rechts', x: 80, y: 60, w: 8, h: 2 });
+      const z = (x0, y0, x1, y1) => window.WFPMarkieren.auswahl(ws, { x: x0, y: y0 }, { x: x1, y: y1 }).map(q => q.text).join(' / ');
+      return { rechts: z(11, 11, 60, 11), weit: z(11, 11, 99, 11.5), mitte: z(23, 11, 60, 11), links: z(40, 11, 2, 11), linksHer: z(2, 11, 30, 11), rueck: z(60, 11, 11, 11), ueberAlles: z(2, 11, 70, 11),
+        zwei: z(23, 11, 70, 14), zweiRueck: z(70, 14, 23, 11), kurzeZeile: z(23, 11, 70, 17), drunter: z(23, 14, 30, 28), drunterRueck: z(30, 28, 23, 14), darueber: z(23, 14, 30, 3), absatz: z(30, 28, 23, 41),
+        luecke: z(12, 61, 50, 61), lueckeRueck: z(85, 61, 50, 61), nichts: z(60, 25, 80, 30), rand: z(2, 5, 2, 50), tipp: z(70, 11, 70, 11), genau: z(11, 11, 22, 11) };
+    });
+    assert.deepEqual(r, { rechts: 'a1 a2 a3', weit: 'a1 a2 a3', mitte: 'a2 a3', links: 'a1 a2 a3', linksHer: 'a1 a2', rueck: 'a1 a2 a3', ueberAlles: 'a1 a2 a3',
+      zwei: 'a2 a3 / b1 b2 b3', zweiRueck: 'a2 a3 / b1 b2 b3', kurzeZeile: 'a2 a3 / b1 b2 b3 / c1 c2', drunter: 'b2 b3 / c1 c2', drunterRueck: 'b2 b3 / c1 c2', darueber: 'a1 a2 a3 / b1 b2', absatz: 'd1 d2',
+      luecke: 'links', lueckeRueck: 'rechts', nichts: '', rand: '', tipp: '', genau: 'a1 a2' });
+    // Mit dem Finger im echten Dokument: weit rechts neben dem Zeilenende loslassen, rückwärts, und in den leeren Raum unter dem Text
+    const A = await dokument(page, 'Erfunden-Leere'); await oeffnen(page, A); await modus(page, 'markieren', 'Gelb');
+    let z = await zeilen(page); const s = await page.evaluate(() => { const q = document.querySelector('#seiten > .seite').getBoundingClientRect(); return { l: q.left, r: q.right }; });
+    const lang = async n => page.evaluate(async ([id, n]) => { const d = await WFP.DB.get('docs', id), m = await WFPMarkieren.lesen(await WFP.DB.getFile(id), d.pages); return m.slice(-1)[0].rahmen.slice(n)[0]; }, [A, n]);
+    const soll = z[2].x1 - z[2].x0, breit = s.r - s.l;
+    await zug(cdp, [z[2].x0 + 3, z[2].y], [s.r - 4, z[2].y]); await ruhe(page); let q = await lang(0); assert.ok(Math.abs(q.w / 100 * breit - soll) < 8, 'rechts neben dem Zeilenende: ganze Zeile (' + q.w / 100 * breit + ' statt ' + soll + ')');
+    z = await zeilen(page); await zug(cdp, [s.r - 4, z[5].y], [z[5].x0 + 3, z[5].y]); await ruhe(page); q = await lang(0); assert.ok(Math.abs(q.w / 100 * breit - (z[5].x1 - z[5].x0)) < 8, 'rückwärts');
+    z = await zeilen(page); const d = await page.evaluate(() => { const f = document.getElementById('edFlaeche'), v = f.scrollTop; f.scrollTop += Math.max(0, document.querySelector('#seiten > .seite').offsetHeight * 0.35); return f.scrollTop - v; }); await page.waitForTimeout(200); const y12 = z[12].y - d;
+    await zug(cdp, [z[12].x0 + 3, y12], [z[12].x0 + 60, y12 + breit * 0.12]); await ruhe(page); q = await lang(0); assert.ok(Math.abs(q.w / 100 * breit - (z[12].x1 - z[12].x0)) < 8, 'in den leeren Raum unter dem Absatz: bis zum Zeilenende');
+    assert.equal((await gespeichert(page, A)).length, 3); assert.deepEqual(fehler, []); await ctx.close();
+  }
 });
