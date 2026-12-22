@@ -32,11 +32,14 @@
  *   liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen.
  *   Was sich nicht speichern lässt, bleibt vorgemerkt und wird über o.geblieben genannt. Enthält alles aus der Eil-Fassung 4.1 (auch: ein
  *   entferntes Zeichen geht samt Notiztext aus der Datei).
+ * Fassung 8 (Notiz-Entwurf, HS-WPP 22.12.2026): während des Schreibens liegt der Notiztext als EIN Entwurf im Notstand (nach 0,5 s Pause, beim
+ *   Weitertippen alle 2 s, immer überschrieben). Endet die App ohne jedes Ereignis, trägt der nächste Start ihn nach; wurde die Notiz inzwischen
+ *   geändert, bleibt er vorgemerkt. Braucht o.notstand.ersetzen(nr, { op }).
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 7, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 8, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -584,6 +587,25 @@
       a.nr = Promise.resolve().then(function () { return o.notstand.merken(window.__markNotstandVoll ? { k: a.k, op: a.op, wo: a.wo, seiten: a.seiten } : { k: a.k, op: opSchlank(a.op), wo: a.wo, seiten: nurSeiten(a.seiten, a.wo, function (p) { return { w: p.w, h: p.h, t: p.t }; }) }); }).catch(function (e) { console.warn('Notstand der Markierungen', e); return null; });
       Promise.all([a.nr, a.druck]).then(function (x) { if (x[0] != null && x[1] && !a.erledigt) return o.notstand.druck(x[0], nurSeiten(x[1], a.wo, function (d) { return d; })); }).catch(function () {});
     }
+    function zeilenGleich(t) { return String(t || '').replace(/\r\n?/g, '\n'); }
+    function textKurz(t) { return kurz(new TextEncoder().encode(zeilenGleich(t))); } // Prüfwert statt Text: der alte Wortlaut gehört nicht in den Notstand
+    function notizText(m) { return m.notizGesetzt ? m.notiz : ''; }
+    /* Entwurf zum offenen Notizfeld: schreiben() bei jeder Eingabe, weg() sobald der Text ein Schritt ist (oder unverändert) */
+    function entwurf(tx, her, vorher) {
+      var e = null, uhr = null, seit = 0, jetzt = function () {
+        clearTimeout(uhr); uhr = null; seit = 0; var v = tx.value, h = her(); if (!o.notstand || !o.notstand.ersetzen || window.__markOhneEntwurf) return;
+        if (v === vorher()) { weg(); return; }
+        var m = h.m, neuId = !fremd(m.id) ? m.id : (m.neu = m.neu || neueKennung()), op = { aendern: { m: m, neu: { notiz: v }, neuId: neuId, vorher: textKurz(vorher()) } };
+        if (!e) { e = { k: h.k, op: op, wo: [m.seite], seiten: h.seiten, druck: h.druck }; merken(e); return; }
+        Promise.resolve(e.nr).then(function (nr) { if (nr != null) return o.notstand.ersetzen(nr, { op: opSchlank(op) }); }).catch(function (x) { console.warn('Entwurf der Notiz', x); });
+      };
+      // Erst gehen, wenn der Schritt, der ihn ablöst, selbst im Notstand liegt – dazwischen stünde der Text nirgends
+      function weg() {
+        clearTimeout(uhr); uhr = null; seit = 0; if (!e || window.__markEntwurfBleibt) return; var alt = e; e = null;
+        S.entwurfWeg = Promise.all([S.entwurfWeg].concat(S.schlange.concat(S.laufend).map(function (a) { return a.nr; }))).then(function () { return vergessen([alt]); });
+      }
+      return { weg: weg, schreiben: function () { var t = Date.now(); seit = seit || t; clearTimeout(uhr); uhr = setTimeout(jetzt, Math.max(0, Math.min(500, seit + 2000 - t))); } };
+    }
     async function vergessen(batch) {
       batch.forEach(function (a) { a.erledigt = true; });
       if (!o.notstand) return; var nr = (await Promise.all(batch.map(function (a) { return a.nr; }))).filter(function (x) { return x != null; }); nr.forEach(function (n) { S.geblieben.delete(n); });
@@ -595,7 +617,13 @@
           var zg = op.zug, zi = s[zg.m.seite], ra = auswahl(woerter(await o.stuecke(zg.m.seite, k).catch(function (e) { console.warn('Seitentext lesen', e); throw satz(UNLESBAR); })), zg.von, zg.bis, zi && zi.w ? zi.h / zi.w : 1.414);
           if (!ra.length) throw satz('An dieser Stelle ist kein Text erkannt.'); return wieder(b, s, [Object.assign({}, zg.m, { rahmen: ra })]);
         }
-        if (op.aendern) { var x = op.aendern, da = finden(await lesen(b, s), x.m); return da ? { bytes: (await aendern(b, s, da.id, Object.assign({}, x.neu, { id: x.neuId }))).bytes } : {}; }
+        if (op.aendern) {
+          var x = op.aendern, da = finden(await lesen(b, s), x.m);
+          // Entwurf einer Notiz: nie einen anderen Stand überschreiben, nie still fallen lassen
+          if (x.vorher != null && !da) throw satz('Die Markierung zu dieser Notiz gibt es nicht mehr.', { passt: false });
+          if (x.vorher != null && !window.__markEntwurfBlind && textKurz(notizText(da)) !== x.vorher && zeilenGleich(notizText(da)) !== zeilenGleich(x.neu.notiz)) throw satz('Die Notiz wurde inzwischen geändert – nichts überschrieben.', { passt: false });
+          return da ? { bytes: (await aendern(b, s, da.id, Object.assign({}, x.neu, { id: x.neuId }))).bytes } : {};
+        }
         if (op.alles) { var ids = (await lesen(b, s)).filter(function (m) { return op.alles === true || kategorie(m) === op.alles; }).map(function (m) { return m.id; }); return ids.length ? mehrereEntfernen(b, s, ids) : {}; }
         var w = op.weg ? (await weg(b, s, op.weg)).bytes : null, r = op.rein ? (await wieder(w || b, s, op.rein)).bytes : null; return { bytes: r || w };
       };
@@ -603,8 +631,10 @@
     /* → { eingetragen: Zahl, abgelehnt: [{ nr, k, seiten, grund, passt }] }. Was nicht ging, bleibt im Notstand (passt: false = die Seiten sind andere,
        sonst nur gerade nicht möglich); den Satz dazu sagt die App. Nur Schritte gelöschter Dokumente gehen ohne Wort mit. */
     async function nachtragen() { return o.notstand ? einspielen(await o.notstand.lesen()) : { eingetragen: 0, abgelehnt: [] }; }
+    // Nummern unter 0 vergibt die App, solange ihre Ablage zu ist (−1, −2, …): sie sind jünger als alle abgelegten
+    function folge(nr) { return nr < 0 ? 1e12 - nr : nr; }
     async function einspielen(l) {
-      var auf = l.slice().sort(function (a, b) { return a.nr - b.nr; }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
+      var auf = l.slice().sort(function (a, b) { return folge(a.nr) - folge(b.nr); }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
       await Promise.all(auf.map(auftrag));
       return { eingetragen: auf.filter(function (a) { return a.gespeichert; }).length, abgelehnt: auf.map(function (a) { return a.geblieben; }).filter(Boolean) };
     }
@@ -614,7 +644,7 @@
     /* Vor dem Sperren, Wechseln der Ablage und im Hintergrund: offener Notiztext wird ein Schritt, dann alles speichern */
     function sichern() { if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe(); }
     /* Wartet, bis alle angenommenen Striche gespeichert sind (Seiten ordnen: sonst fehlten sie dem „Rückgängig“) */
-    async function ruhe() { for (;;) { await endeKette; await ohneZug(); var l = S.schlange.concat(S.laufend || []); if (!l.length && !S.laeuft) return; await new Promise(function (r) { setTimeout(r, 20); }); } }
+    async function ruhe() { for (;;) { await endeKette; await ohneZug(); await S.entwurfWeg; var l = S.schlange.concat(S.laufend || []); if (!l.length && !S.laeuft) return; await new Promise(function (r) { setTimeout(r, 20); }); } }
     function ohneZug() { return zug && zug.id != null ? new Promise(function (r) { zugEnde.push(r); }) : Promise.resolve(); }
     async function laufen() {
       if (S.laeuft) return; S.laeuft = true;
@@ -831,10 +861,12 @@
         kn(' pm-weg', 'data-pm-weg', 'Entfernen', '🗑') + (q.kurz ? '' : kn('', 'data-pm-zu', 'Schließen', '×')) + '</div>' +
         (q.kurz ? '' : '<textarea class="pm-notiztext" data-pm-notiz rows="' + (text ? 3 : 2) + '" placeholder="' + (text ? 'Notiz' : 'Notiz zur Markierung') + '" aria-label="Notiz">' + esc(m.notizGesetzt ? m.notiz : '') + '</textarea>');
       document.body.appendChild(b); stellen();
-      var s = function (x) { return b.querySelector(x); }, tx = s('[data-pm-notiz]'), vorher = tx ? tx.value : '', schliessen;
+      var s = function (x) { return b.querySelector(x); }, tx = s('[data-pm-notiz]'), vorher = tx ? tx.value : '', schliessen, ent = tx && entwurf(tx, function () { return her; }, function () { return vorher; });
+      if (ent) tx.addEventListener('input', ent.schreiben);
+      var entWeg = function () { if (ent) ent.weg(); };
       b.querySelectorAll('[data-pm-farbe]').forEach(function (k) { k.onclick = function () {
         var f = k.dataset.pmFarbe;
-        if (tx) { blattZu(); aendernUI(id, tx.value !== vorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); /* ohne neue Notiz bleibt die alte stehen */ return; }
+        if (tx) { blattZu(); aendernUI(id, tx.value !== vorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); entWeg(); /* ohne neue Notiz bleibt die alte stehen */ return; }
         if (f === her.m.farbe) return;
         aendernUI(id, { farbe: f }, her); neuerStand({ farbe: f });
         b.querySelectorAll('[data-pm-farbe]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === k)); });
@@ -843,16 +875,16 @@
       function neuerStand(neu) { her = Object.assign({}, her, { m: Object.assign({}, her.m, neu) }); b.m = her.m; if (!q.fertig) return; if (neu.farbe) S.farbe = neu.farbe; if (neu.art) S.unter = neu.art === 'Underline'; if (o.wahlGeaendert) o.wahlGeaendert(); }
       if (s('[data-pm-art]')) s('[data-pm-art]').onclick = function () {
         var art = her.m.art === 'Highlight' ? 'Underline' : 'Highlight'; if (tx) blattZu();
-        aendernUI(id, tx && tx.value !== vorher ? { art: art, notiz: tx.value } : { art: art }, her); if (tx) return;
+        aendernUI(id, tx && tx.value !== vorher ? { art: art, notiz: tx.value } : { art: art }, her); entWeg(); if (tx) return;
         neuerStand({ art: art }); this.textContent = artZeichen(); this.title = artWort(); this.setAttribute('aria-label', artWort());
       };
-      s('[data-pm-weg]').onclick = function () { blattZu(); radierenM(her.m, her); }; // gleich in die Schlange: der Strich davor steht schon darin
+      s('[data-pm-weg]').onclick = function () { blattZu(); radierenM(her.m, her); entWeg(); }; // gleich in die Schlange: der Strich davor steht schon darin
       if (s('[data-pm-notiz-auf]')) s('[data-pm-notiz-auf]').onclick = function () { da.then(function () { if (kennung() !== her.k) return; var stand = markeVon(id); if (stand) blattAuf(Object.assign({}, stand, { farbe: her.m.farbe, art: her.m.art }), { neu: true, x: q.x, an: q.an }); }); };
-      schliessen = function () { var v = tx ? tx.value : ''; if (blatt === b) blattZu(); else b.remove(); if (tx && v !== vorher && !window.__markNotizVerwerfen) aendernUI(id, { notiz: v }, her); };
+      schliessen = function () { var v = tx ? tx.value : ''; if (blatt === b) blattZu(); else b.remove(); if (tx && v !== vorher && !window.__markNotizVerwerfen) aendernUI(id, { notiz: v }, her); entWeg(); };
       if (s('[data-pm-zu]')) s('[data-pm-zu]').onclick = schliessen; if (s('[data-pm-fertig]')) s('[data-pm-fertig]').onclick = schliessen;
       b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === tx && !e.shiftKey && !text) { e.preventDefault(); schliessen(); } if (e.key === 'Escape') { e.stopPropagation(); schliessen(); } });
       b.schliessen = schliessen;
-      b.zwischen = function () { if (tx && tx.value !== vorher) { vorher = tx.value; aendernUI(id, { notiz: vorher }, her); } };
+      b.zwischen = function () { if (tx && tx.value !== vorher) { vorher = tx.value; aendernUI(id, { notiz: vorher }, her); } entWeg(); };
       if (tx && (q.neu || text)) tx.focus({ preventScroll: true });
     }
     /* Maus oder Tastatur auf dem Notizzettel: der Text steht sofort daneben */

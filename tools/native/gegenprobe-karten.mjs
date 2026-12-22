@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {root} from './prepare-web.mjs';
 const WWW=join(root,'www'),JS='native/native-karten.js',CSS='native/native-karten.css',BJS='native/native-bibliothek.js',BCSS='native/native-bibliothek.css',CP='native/pro-copilot.js',CPC='native/pro-copilot.css';
 const FAELLE=[
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMN', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQR', gruen: true },
   { name: 'große Karten wie 1.0.30', teil: 'A', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));', neu: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));' },
   { name: 'ganzer Schirm bleibt 1200 px schmal', teil: 'A', datei: CSS, alt: 'html.wpp-neu #sc-bib { max-width: 128rem; padding-bottom: 4.5rem; }', neu: '' },
   { name: '„0 Felder“ wieder unter dem Bild', teil: 'B', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok-info > .dok-meta:not(.wpp-dok-zeile):not(.wpp-dok-brief),', neu: '' },
@@ -15,8 +15,8 @@ const FAELLE=[
   { name: 'Absender breiter als die Kachel', teil: 'B', datei: CSS, alt: 'line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }', neu: 'line-height: 1.3; white-space: nowrap; width: max-content; margin: 0; }' },
   { name: '⚠ ohne Wirkung', teil: 'C', datei: JS, alt: "(k.querySelector('.dok-pruefung[data-pruefung=\"warnung\"]') || k.querySelector('[data-pdf-rest]'))?.click();", neu: '' },
   { name: '⚠ unter 24 px', teil: 'C', datei: CSS, alt: 'z-index: 2; width: 1.625rem; height: 1.625rem; padding: 0; margin: 0;', neu: 'z-index: 2; width: 1.25rem; height: 1.25rem; padding: 0; margin: 0;' },
-  { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 7.5rem; }', neu: '' },
-  { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'const VERZUG = 200,', neu: 'const VERZUG = 0,' },
+  { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-inline-end: 5.875rem; }', neu: '' },
+  { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'VERZUG = 200,', neu: 'VERZUG = 0,' },
   { name: 'große Kachel nur aus dem kleinen Bild', teil: 'D', datei: JS, alt: "i.src = e.url; i.dataset.scharf = 'ja';", neu: "i.dataset.scharf = 'ja';" },
   { name: 'Raster verschiebt sich', teil: 'D', datei: JS, alt: "k.style.marginBottom = (a.height - h) + 'px';", neu: '' },
   { name: 'große Kachel ragt aus dem Fenster', teil: 'D', datei: JS, alt: 'Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b))', neu: '(a.left + a.width / 2 - b / 2)' },
@@ -36,10 +36,24 @@ const FAELLE=[
   { name: 'Handy: Tipp daneben schließt nicht', teil: 'L', datei: JS, alt: 'if (!k || k.contains(ev.target) || dialogOffen()) return; klein();', neu: 'if (!k || k.contains(ev.target) || dialogOffen()) return;' },
   { name: '✦ springt in Hinweis oder Text (Kacheln als Hindernis)', teil: 'M', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
   { name: 'letzte Reihe liegt unter ✦', teil: 'M', datei: CSS, alt: 'max-width: 128rem; padding-bottom: 4.5rem; }', neu: 'max-width: 128rem; padding-bottom: 0; } .rechtfuss, .rechtfuss-zeile { display: none; }' },
-  { name: 'Handy: keine freie Spalte neben „⋯“', teil: 'N', datei: CSS, alt: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: 1.75rem;', neu: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: .375rem;' },
-  { name: 'Handy: ✦ zu breit für die freie Spalte', teil: 'N', datei: CPC, alt: 'width: 2.25rem; padding: .125rem; } }', neu: '} }' },
-  { name: 'Handy: ✦ auf „⋯“ gezogen bleibt dort', teil: 'N', datei: CP, alt: 'if (innerWidth > 600 ||', neu: 'if (true ||' },
+  { name: 'Handy: „⋯“ nicht am Zeilenrand', teil: 'N', datei: CSS, alt: 'right: auto; inset-inline-end: .125rem;', neu: 'right: auto; inset-inline-end: 1.75rem;' },
+  { name: 'Handy: ✦ zu hoch für die Lücke', teil: 'N', datei: CPC, alt: 'width: 2rem; height: 2rem; padding: 0; } }', neu: 'width: 2rem; padding: 0; } }' },
+  { name: 'Handy: ✦ springt schon beim Rollen', teil: 'N', datei: CP, alt: 'if (!rollt) versatz = inDieLuecke(b);', neu: 'versatz = inDieLuecke(b);' },
+  { name: 'Handy: Name endet früh vor dem Kreis', teil: 'N', datei: CSS, alt: 'padding-inline: .625rem 4rem; }', neu: 'padding-inline: .625rem 5.75rem; }' },
+  { name: 'Handy: lange Wörter ohne Silbentrennung', teil: 'N', datei: JS, alt: "attr(name, 'lang', 'de');", neu: '' },
+  { name: 'Handy: ✦ rückt nicht in die Lücke', teil: 'N', datei: CP, alt: "if (b.dataset.klein ||", neu: "if (true || b.dataset.klein ||" },
+  { name: 'niedriges Fenster: ✦ weicht auf „Später“ aus', teil: 'R', datei: CP, alt: 'const H = [...Q, ...hindernisse()],', neu: 'const H = [...Q],' },
+  { name: 'Tablet und Klapphandy: ✦ liegt auf „⋯“', teil: 'R', datei: CP, alt: "if (b.dataset.klein ||", neu: "if (innerWidth > 600 || b.dataset.klein ||" },
   { name: '✦ über dem Sortier-Menü', teil: 'M', datei: BJS, alt: "classList.toggle('wpp-menue-offen', !!menue && !menue.hidden)", neu: "classList.remove('wpp-menue-offen')" },
+  { name: 'Handy: auf „⋯“ losgelassen bleibt ✦ darauf liegen', teil: 'N', datei: CP, alt: 'schreib(KNOPF, knopfLage); knopfEinpassen();', neu: 'schreib(KNOPF, knopfLage);' },
+  { name: 'Kachel breiter als die Seite (210/260)', teil: 'O', datei: CSS, alt: 'aspect-ratio: 210 / 297;', neu: 'aspect-ratio: 210 / 260;' },
+  { name: 'große Kachel mindestens 300 px breit', teil: 'P', datei: JS, alt: 'MIN_BREIT = 184', neu: 'MIN_BREIT = 300' },
+  { name: 'große Kachel rechnet mit fester Fußhöhe', teil: 'P', datei: JS, alt: 'for (let i = 0; i < 3; i++) masse(', neu: 'for (let i = 0; i < 0; i++) masse(' },
+  { name: 'Sicherungs-Hinweis am Handy wieder hoch', teil: 'Q', datei: BJS, alt: 'toastLage(); sichKurz();', neu: 'toastLage();' },
+  { name: '„Auch nach Bedeutung suchen?“ lang am Handy', teil: 'Q', datei: BCSS, alt: '.wpp-bed-angebot.wpp-schmal .wpp-bed-lang { display: none; }', neu: '' },
+  { name: 'Trefferzahl auf dem Namen', teil: 'Q', datei: CSS, alt: '.dok-name { padding-inline-end: 3rem; }', neu: '.dok-name { padding-inline-end: 0; }' },
+  { name: 'Querseite am Handy abgeschnitten', teil: 'O', datei: CSS, alt: 'border-radius: 3px; background-size: contain; }', neu: 'border-radius: 3px; background-size: cover; }' },
+  { name: 'Querseite am Tablet abgeschnitten', teil: 'O', datei: CSS, alt: '0 0; background-size: contain; }', neu: '0 0; background-size: cover; }' },
   { name: 'Menü breit wie der alte Kasten', teil: 'G', datei: BJS, alt: 'Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16)', neu: 'Math.min(344, innerWidth - 16)' },
   { name: 'Menü ohne Haken', teil: 'G', datei: BJS, alt: "an ? '✓' : ''", neu: "''" },
   { name: 'Tipp wählt, schließt aber nicht', teil: 'G', datei: BJS, alt: 'sortZu(true); if (w &&', neu: 'if (w &&' },
@@ -57,7 +71,7 @@ const FAELLE=[
   { name: 'Kopf und Leiste rollen nach einer Bildschirmhöhe weg (Kern)', teil: 'F', datei: CSS, alt: 'html.wpp-neu body:has(#sc-bib.on) { height: auto; min-height: 100%; }', neu: '' },
   { name: 'Auswahl-Leiste unter dem Kopf (1.0.30)', teil: 'F', datei: CSS, alt: 'top: calc(var(--wpp-kopf-h, 3rem) + .25rem); z-index: 20;', neu: 'top: 0; z-index: 5;' },
   { name: 'Auswahl-Leiste zweizeilig', teil: 'F', datei: CSS, alt: 'z-index: 20; display: flex; flex-wrap: nowrap;', neu: 'z-index: 20; display: flex; flex-wrap: wrap; max-width: 20rem;' },
-  { name: 'Auswahl-Leiste starr (CI: 3 px über)', teil: 'F', datei: CSS, alt: '  html.wpp-neu .wahl-leiste:not([hidden]) { gap: .1875rem; padding-inline: .375rem; }\n  html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; }\n  html.wpp-neu .wahl-leiste .knopf:has(> .wpp-wl-zeichen):not(.wpp-wl-eigen) { flex: 0 1 2.125rem; padding: 0; }\n', neu: '' },
+  { name: 'Auswahl-Leiste gibt nicht nach (CI: 9 px über)', teil: 'F', datei: CSS, alt: 'flex: 0 1 2.125rem; min-width: 1.5rem; padding: 0; }', neu: 'flex: 0 0 2.125rem; padding: 0; }' },
   { name: 'Erklärsatz steht in der Leiste', teil: 'F', datei: CSS, alt: 'html.wpp-neu .wahl-leiste .wahl-tipp { display: none; }', neu: '' },
   { name: '„Prüfen (0)“ steht da', teil: 'F', datei: JS, alt: 'if (!z) { if (b) b.remove(); continue; }', neu: '' },
   { name: 'zweite Leiste „für die Auswahl“', teil: 'F', datei: BCSS, alt: '[data-pruef-alle-ende])) { display: none !important; }', neu: '[data-pruef-alle-ende], [data-arbeit-wahl])) { display: none !important; }' },
@@ -76,7 +90,7 @@ async function kopie(f){const ziel=await mkdtemp(join(tmpdir(),'wpp-ka-gp-'));fo
   for(const rel of echt){let s=await readFile(join(WWW,rel),'utf8');if(rel===f.datei)for(const [alt,neu] of f.ersetze||[[f.alt,f.neu]]){const v=s;s=s.replace(alt,()=>neu);if(s===v)throw new Error('toter Anker');}await writeFile(join(ziel,rel),s);}return ziel;}
 const nur=process.env.NUR_FALL||'';let gefangen=0,durch=0,tot=0;
 for(const f of FAELLE.filter(x=>!nur||x.name.includes(nur))){let ziel;try{ziel=await kopie(f);}catch(e){console.log('TOT  ',f.name,'—',e.message);tot++;continue;}
-  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:600000}),rot=r.status!==0,grund=((r.stdout||'').match(/error: (?:'|\|-\n\s*)?([^\n]*)/)||[])[1]||'';
+  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:f.gruen?1500000:600000}),rot=r.status!==0,grund=((r.stdout||'').match(/error: (?:'|\|-\n\s*)?([^\n]*)/)||[])[1]||'';
   if(f.gruen){console.log(rot?'ROT  ':'GRÜN ',f.name,rot?'— '+grund:'');if(rot)durch++;}else if(rot){gefangen++;console.log('ROT  ',f.name,'— gefangen:',grund.slice(0,140));}else{durch++;console.log('GRÜN ',f.name,'— DURCHGERUTSCHT');}
   await rm(ziel,{recursive:true,force:true});}
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);process.exit(durch||tot?1:0);

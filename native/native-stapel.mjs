@@ -141,8 +141,10 @@ export async function lesen(bytes, w = {}) {
       else if (!seite.leer && !seite.trennblatt) {
         if (w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);
         const gross = await zeichnen(s, OCR_BREITE);
+        const h = window.WFPLesekern?.abgebrochen?.();
         try { seite.zeilen = await ocr(gross); seite.ocr = true; } catch (_) { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;
+        if (h !== window.WFPLesekern?.abgebrochen?.() && w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);   // „Abbrechen“ hat „Genau“ mitten in der Seite angehalten: beim Fortsetzen neu lesen
         if (seite.zeilen && istTrennblattText(seite.zeilen.map(z => z.text).join(' '))) seite.trennblatt = true;
       } else if (text.length) seite.zeilen = text;
       try { s.cleanup(); } catch (_) {}
@@ -206,7 +208,7 @@ export async function einreihen(dateien, { automatisch = false } = {}) {
   leiste(); void lauf();
   return neu.map(a => a.id);
 }
-export function abbrechen() { if (LAUF.aktiv) { LAUF.stopp = true; leiste(); } }
+export function abbrechen() { if (LAUF.aktiv) { LAUF.stopp = true; window.WFPLesekern?.abbrechen?.(); leiste(); } }
 export async function fortsetzen() {
   for (const a of await S1.alle()) if (a.stand === 'angehalten') { a.stand = 'wartet'; await S1.put(a); }
   return lauf();

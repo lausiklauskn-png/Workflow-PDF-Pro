@@ -6,7 +6,7 @@
    WorkflohPDF1, bleibt auch bei gesperrter Ablage) liegt er unverschlüsselt im App-Speicher; Passwörter und Schlüssel stehen nie darin. */
 ((g) => {
   'use strict';
-  const NAME = 'WPPTresorNotstand1';
+  const NAME = (g.WPPSpeicherNamen || {}).angaben || 'WPPTresorNotstand1';   // einstellbar wie in vault-zwischen.js
   function create(vaultId) {
     let auf = null;
     const oeffnen = () => auf || (auf = new Promise((ja, nein) => {

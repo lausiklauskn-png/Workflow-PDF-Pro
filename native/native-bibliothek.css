@@ -289,3 +289,16 @@ html.wpp-neu #ordnerAktionen [data-ren], html.wpp-neu #ordnerAktionen [data-del]
 
 /* DEMO-Marke mindestens 24 px hoch (Abnahme 21.12.2026; die Marke selbst baut native-demo.js) */
 html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }
+
+/* Handy: Hinweise über und unter der Liste je eine Zeile (Klaus 22.12.2026); reicht die Breite nicht, bricht der Text um, nichts wird abgeschnitten */
+.wpp-sich-kurz, .wpp-bed-kurz { display: none; }
+@media (max-width: 600px) {
+  html.wpp-neu #sicherungErinnerung { gap: .375rem; margin: .375rem 0; padding: .1875rem .375rem .1875rem .625rem; }
+  html.wpp-neu #sicherungErinnerung > span:not(.wpp-sich-kurz) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html.wpp-neu #sicherungErinnerung > .wpp-sich-kurz { display: block; flex: 1 1 5.5rem; min-width: 0; font-size: .8125rem; line-height: 1.2; }
+  html.wpp-neu #sicherungErinnerung > .knopf { flex: none; min-height: 1.75rem; padding: 0 .5rem; font-size: .75rem; }
+  .wpp-bed-angebot.wpp-schmal { height: auto; min-height: 2rem; gap: .25rem; padding-inline: .5rem .25rem; }
+  .wpp-bed-angebot.wpp-schmal .wpp-bed-satz { display: flex; align-items: center; white-space: normal; line-height: 1.2; font-size: .75rem; }
+  .wpp-bed-angebot.wpp-schmal .wpp-bed-lang { display: none; }
+  .wpp-bed-angebot.wpp-schmal .wpp-bed-kurz { display: inline; }
+}

@@ -64,7 +64,7 @@
 /* Kurze Erklärzeile des Chefcode-Bausteins: das ⓘ in der Zeile erklärt dasselbe */
 .dlg.wpp-einst .pro-ue-kurz { display: none; }
 /* Auswahl-Hinweis der Spracherkennung und Lizenzzeile klein */
-.dlg.wpp-einst .wpp-sr-hin, .dlg.wpp-einst .wpp-ocr-lizenz { font-size: .75rem; color: var(--es-leise); line-height: 1.35; }
+.dlg.wpp-einst .wpp-sr-hin { font-size: .75rem; color: var(--es-leise); line-height: 1.35; }
 
 /* Felder und Auswahl: 28 px */
 .dlg.wpp-einst label { margin: .375rem 0 .125rem; font-size: .8125rem; }
@@ -73,6 +73,7 @@
   height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
 .dlg.wpp-einst .wpp-es-rumpf > input, .dlg.wpp-einst .wpp-es-rumpf > select { align-self: stretch; }
 .dlg.wpp-einst input[type=checkbox] { width: 1rem; height: 1rem; margin: 0 .25rem 0 0; vertical-align: -.1875rem; }
+.dlg.wpp-einst label:has(> input[type=checkbox]) { box-sizing: border-box; min-height: 1.75rem; padding-block: .3125rem; }   /* Tippfläche samt Beschriftung ≥ 24 px */
 
 /* Knöpfe: 28 px, Hauptknopf 32 px; so breit wie ihr Inhalt. Passt der Text nicht in die Zeile (breite Schrift), wird der Knopf zweizeilig */
 .dlg.wpp-einst .knopf, .dlg.wpp-einst .pro-knopf, .dlg.wpp-einst .wpp-es-rumpf button:where(:not(.pro-info):not(.wpp-es-tipp)) {

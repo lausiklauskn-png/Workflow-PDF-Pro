@@ -3,8 +3,7 @@
  "build": 31,
  "source": {
   "android": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
-  "windows": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
-  "pwa": "bfded5a7a54859f1b7655bb9307e4de179ba9b67"
+  "windows": "bfded5a7a54859f1b7655bb9307e4de179ba9b67"
  },
  "pullRequest": [
   117,
@@ -60,8 +59,8 @@
    "tag": "pwa (GitHub Pages)",
    "run": 50982623261,
    "attempt": 1,
-   "conclusion": "success",
-   "note": "pages build and deployment aus bfded5a; die Seite selbst ist aus dieser Sitzung nicht abrufbar (Netzregel), nur der Lauf geprüft."
+   "conclusion": "nicht ausgeliefert",
+   "note": "Berichtigt 22.12.2026: Die Web-Version der Pro-App gab es unter dieser Fassung nicht. Pages baut main aus dem Wurzelordner, dort liegt keine index.html, und das gebaute www ist nicht eingecheckt. Grün war nur der Pages-Lauf."
   }
  ],
  "vorabGeprueft": {
