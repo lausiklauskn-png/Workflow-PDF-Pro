@@ -53,6 +53,10 @@
     auch: ['auch {q}', 'also {q}', 'также {q}', 'أيضًا {q}'],
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
     quellenTitel: ['Suchen auch in', 'Also search in', 'Искать также в', 'البحث أيضًا في'],
+    quellenInfoWeb: ['Die eigene Bibliothek wird immer durchsucht. Netz: andere Arbeitsplätze im Mycel – nur, wenn du es hier einschaltest.',
+      'Your own library is always searched. Network: other workplaces in the Mycel – only if you turn it on here.',
+      'Своя библиотека просматривается всегда. Сеть: другие рабочие места в Мицелии – только если включить здесь.',
+      'يُبحث دائمًا في مكتبتك. الشبكة: أماكن عمل أخرى في ميسيل – فقط إذا شغّلتها هنا.'],   // Web-Version (window.WPPWeb): kein Tresorordner
     quellenInfo: ['Die eigene Bibliothek wird immer durchsucht. Tresorordner: die Fächer der anderen Pro-Apps (nur bei offenem Tresor). Netz: andere Arbeitsplätze im Mycel – nur, wenn du es hier einschaltest.',
       'Your own library is always searched. Shared vault: the compartments of the other Pro apps (only while the vault is open). Network: other workplaces in the Mycel – only if you turn it on here.',
       'Собственная библиотека ищется всегда. Общий сейф: отделения других Pro-приложений (только при открытом сейфе). Сеть: другие рабочие места в Мицелии – только если включить здесь.',
@@ -788,7 +792,7 @@
   function einstellungen() {
     const backup = $('stSicherung'); if (!backup || $('wppSuchQuellen') || !window.ProBedienung?.kasten) return;
     const ue = $('wppUeberall'); if (!ue) return;
-    const k = window.ProBedienung.kasten('wpp-suchquellen', t('quellenTitel'), { erklaerung: t('quellenInfo') });
+    const k = window.ProBedienung.kasten('wpp-suchquellen', t('quellenTitel'), { erklaerung: t(window.WPPWeb ? 'quellenInfoWeb' : 'quellenInfo') });
     k.element.id = 'wppSuchQuellen'; k.element.dataset.keinUe = '';
     for (const [q, text] of [['tresor', t('quellenTresor')], ['netz', t('quellenNetz')]]) {
       const quelle = ue.querySelector(`[data-pro-ue-quelle="${q}"]`); if (!quelle) continue;

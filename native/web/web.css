@@ -1,0 +1,2 @@
+/* Web-Version (nur im Web-Bau, docs/WEB-VERSION.md): das Fähnchen „Update X“ des Kerns steht im Fuß der Bibliothek neben der Version. */
+html[data-wpp-web] .rechtfuss-zeile .update-fahne:not([hidden]) { min-height: 1.75rem; }

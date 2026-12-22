@@ -34,6 +34,11 @@
       'For “Fill in with my details” in Copilot ✦. Stays encrypted on this device and in your backup. Claude never gets the values – only which detail goes into which field; they are filled in here on the device.',
       'Для «Заполнить моими данными» в Copilot ✦. Хранится зашифрованно на этом устройстве и в резервной копии. Claude никогда не получает значения – только какое поле чем заполнить; заполняется здесь, на устройстве.',
       'لـ «املأ ببياناتي» في Copilot ✦. تبقى مشفّرة على هذا الجهاز وفي نسختك الاحتياطية. لا يحصل Claude على القيم أبدًا – فقط أي بيان يذهب في أي حقل؛ الملء يتم هنا على الجهاز.'],
+    // Web-Version (window.WPPWeb): ehrlich, wie sie dort liegen – der Schlüssel zum Entschlüsseln liegt im selben Browser daneben, und die Sicherung des Kerns enthält sie nicht
+    info_web: ['Für „Mit meinen Angaben ausfüllen“ im Copilot ✦. Bleibt im Speicher dieses Browsers auf dem Gerät, verschleiert abgelegt: Wer diesen Browser auf dem Gerät öffnen kann, kann sie auch lesen. In der Sicherung der Web-Version sind sie nicht enthalten. An Claude gehen nie die Werte – nur, welche Angabe in welches Feld gehört; eingesetzt wird hier auf dem Gerät.',
+      'For “Fill in with my details” in Copilot ✦. Stays in this browser’s storage on the device, stored in scrambled form: anyone who can open this browser on the device can also read them. They are not included in the web version’s backup. Claude never gets the values – only which detail goes into which field; they are filled in here on the device.',
+      'Для «Заполнить моими данными» в Copilot ✦. Хранится в памяти этого браузера на устройстве в скрытом виде: кто может открыть этот браузер на устройстве, может их и прочитать. В резервную копию веб-версии они не входят. Claude никогда не получает значения – только какое поле чем заполнить; заполняется здесь, на устройстве.',
+      'لـ «املأ ببياناتي» في Copilot ✦. تبقى في تخزين هذا المتصفح على الجهاز بشكل مموّه: من يستطيع فتح هذا المتصفح على الجهاز يستطيع قراءتها أيضًا. لا تتضمنها النسخة الاحتياطية لنسخة الويب. لا يحصل Claude على القيم أبدًا – فقط أي بيان يذهب في أي حقل؛ الملء يتم هنا على الجهاز.'],
     leer: ['Noch keine Angaben.', 'No details yet.', 'Данных пока нет.', 'لا توجد بيانات بعد.'],
     neu: ['Person hinzufügen', 'Add person', 'Добавить человека', 'إضافة شخص'],
     bearbeiten: ['Bearbeiten', 'Edit', 'Изменить', 'تعديل'], speichern: ['Speichern', 'Save', 'Сохранить', 'حفظ'], abbrechen: ['Abbrechen', 'Cancel', 'Отмена', 'إلغاء'],
@@ -245,7 +250,7 @@
     var nach = document.getElementById('wppTexterkennung') || document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
     if (!nach || document.getElementById('wppAngaben') || !window.ProBedienung) return;
     if (!kasten || (kasten.lang !== spr() && !gescheitert && !laeuft && !nebenbei)) {   // nach einem Sprachwechsel neu
-      kasten = window.ProBedienung.kasten('angaben', T('titel'), { erklaerung: T('info') });
+      kasten = window.ProBedienung.kasten('angaben', T('titel'), { erklaerung: T(window.WPPWeb ? 'info_web' : 'info') });
       kasten = { element: kasten.element, rumpf: kasten.rumpf, lang: spr() }; offen = null; meld = '';
       kasten.element.id = 'wppAngaben'; kasten.element.dataset.keinUe = '';
       kasten.element.addEventListener('click', async function (ev) {
