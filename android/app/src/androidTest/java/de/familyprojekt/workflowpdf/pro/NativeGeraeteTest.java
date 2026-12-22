@@ -130,10 +130,10 @@ public final class NativeGeraeteTest {
     }
     /** Getippt wird erst, wenn die Tastatur steht: auf einem ausgelasteten Rechner geht sie erst nach Sekunden auf. Kommt sie gar nicht, ist das ein Fehler. */
     private void tastaturSichtbar() throws Exception {
-        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); AtomicReference<Boolean> da = new AtomicReference<>(false);
+        long von = System.nanoTime(), ende = von + TimeUnit.SECONDS.toNanos(20); AtomicReference<Boolean> da = new AtomicReference<>(false);
         do {
             instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); da.set(i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())); });
-            if (da.get()) { Thread.sleep(300); return; } Thread.sleep(150);
+            if (da.get()) { Log.i("WFP-Geraete", "TASTATUR offen nach 900 + " + (System.nanoTime() - von) / 1_000_000 + " ms"); Thread.sleep(300); return; } Thread.sleep(150);
         } while (System.nanoTime() < ende);
         fail("Feld angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
     }
@@ -216,7 +216,7 @@ public final class NativeGeraeteTest {
         int[] vorher = rahmen(); Log.i("WFP-Geraete", ort + " · Tastatur zu " + zustand());
         pruefe(ort + ": dunkle Linie schon vorher " + dunkleLinie(), dunkleLinie().isEmpty());
         for (int i = 0; i < 4; i++) {
-            antippen("document.getElementById('cp-feld')"); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", ort + " · Tastatur offen " + offen); bild(ort + "-Tastatur-offen"); }
+            antippen("document.getElementById('cp-feld')"); if (!tastatur) tastaturSichtbar(); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", ort + " · Tastatur offen " + offen); bild(ort + "-Tastatur-offen"); }
             pruefe(ort + " " + i + ": Eingabezeile verdeckt", "true".equals(js("document.getElementById('cp-feld').getBoundingClientRect().bottom<=innerHeight+1")));
             js("document.activeElement.blur();true");
             instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0));
