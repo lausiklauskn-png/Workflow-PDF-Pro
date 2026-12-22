@@ -520,7 +520,7 @@ export async function pruefen(id) {
       const erg = await ablegen(a, seiten, bytes, { kopie: Z.kopie, ordner: Z.ordner, namen: Z.namen }, t => { const e = p.querySelector('[data-ablage-stand]'); if (e) e.textContent = t; });
       const termine = a.briefe.reduce((n, b) => n + b.termine.filter(t => t.an).length, 0);
       p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><p data-ablage-fertig="${erg.ids.length}" role="status">${h(L(`${erg.ids.length} ${erg.ids.length === 1 ? 'Brief' : 'Briefe'} abgelegt`, `${erg.ids.length} letters filed`))}${termine ? h(L(`, ${termine} ${termine === 1 ? 'Termin' : 'Termine'} erkannt`, `, ${termine} dates found`)) : ''}.</p>
-        ${erg.kopien ? `<p class="hinweis" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
+        ${erg.kopieText ? `<p class="hinweis" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
         <ul class="wpp-stapel-liste">${a.briefe.map((b, k) => `<li><span>${h(b.titel)}${b.ordner ? ' · ' + h(b.ordner) : ''}${b.termine.filter(t => t.an).map(t => ' · ' + L('Termin', 'Date') + ' ' + tagText(t.datum)).join('')}</span><button type="button" class="knopf klein" data-oeffnen="${h(erg.ids[k])}">${L('Öffnen', 'Open')}</button></li>`).join('')}</ul>
         <p class="hinweis">${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>
         <div class="pro-knoepfe"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf" data-stapel-zusammen>${L('In den Container', 'To merge box')}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></div></div>`;
@@ -573,7 +573,7 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       d.stapel = { auftrag: a.id, quelle: a.name, brief: k + 1, von: briefe.length, seiten: b.seiten.map(i => i + 1), fassung: FASSUNG };
       if (termine.length) d.termine = termine;
     } });
-    const d = neu && neu[neu.length - 1]; if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
+    const d = neu && neu[neu.length - 1]; if (d && window.WFPPdfRein && window.WPPPdfRein && window.WFPPdfRein.grundVon(pdfs[k])) await window.WPPPdfRein.vermerken(d.id, window.WFPPdfRein.grundVon(pdfs[k])); if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
     ids.push(d.id);
     // Gelesener Text (auch korrigierte Wörter) als Seitentext des Dokuments: die Suche findet ihn ohne zweite Texterkennung
     if (b.seiten.some(i => seiten[i] && seiten[i].ocr)) {
@@ -591,7 +591,9 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       const stich = b.termine.filter(t => t.an).map(t => L('Termin ', 'Date ') + t.datum);
       dateien.push({ name, bytes: await lesbareKopie(pdfs[k], { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()) });
     }
-    if (opt.ordner) {
+    // Lesbare Kopien gehen hinaus: wie beim Teilen fragen, wenn in einem Brief noch etwas stecken kann. Ein Nein lässt nur die Kopien weg.
+    if (window.WPPPdfRein && !await window.WPPPdfRein.fragen(ids)) { dateien.length = 0; kopieText = L('Lesbare Kopien nicht gespeichert.', 'Readable copies not saved.'); }
+    else if (opt.ordner) {
       const belegt = []; try { for await (const n of opt.ordner.keys()) belegt.push(n); } catch (_) {}
       for (const f of dateien) { const n = eindeutigerName(f.name, belegt); belegt.push(n); const fh = await opt.ordner.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); kopien++; }
       kopieText = L(`${kopien} lesbare Kopien im Ordner „${opt.ordner.name}“ (nicht verschlüsselt).`, `${kopien} readable copies in folder “${opt.ordner.name}” (not encrypted).`);
