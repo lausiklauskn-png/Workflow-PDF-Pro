@@ -109,6 +109,8 @@ public final class NativeTastenleisteTest {
         js("document.getElementById('probeKarte').close();document.getElementById('probeKarte').remove();true");
     }
     private void tippen() throws Exception {
+        // „Ausfüllen“ ist ein Umschalter: nur antippen, wenn noch keine Eingabefelder da sind
+        js("document.querySelector('#seiten input')||document.getElementById('mAusfuellen').click();true"); warte("Boolean(document.querySelector('#seiten input'))", 15);
         String p = js("(()=>{const e=document.querySelector('#seiten input');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] o = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(o)); String[] xy = p.split(",");
         sh("input tap " + (o[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (o[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
@@ -118,7 +120,7 @@ public final class NativeTastenleisteTest {
     }
     private void runde(String wie) throws Exception {
         messen(wie + " Dokument");
-        js("document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();true"); Thread.sleep(500); js("document.querySelector('#wppUnter [data-werkzeug=\"ausfuellen\"]')?.click();true"); messen(wie + " Ausfuellen");
+        js("document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();true"); messen(wie + " Ausfuellen");
         tippen(); messen(wie + " Ausfuellen Tastatur"); tastaturZu();
         js("document.querySelector('#wppUnter')?.dataset.gruppe==='ausfuellen'||document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();document.querySelector('#wppUnter [data-werkzeug=\"felder\"]')?.click();true"); messen(wie + " Felder setzen");
         js("document.querySelector('#wppUnter [data-werkzeug=\"felder\"]')?.click();document.querySelector('#wppWzLeiste [data-gruppe=\"markieren\"]').click();true"); messen(wie + " Markieren");
