@@ -28,6 +28,12 @@ jobs:
           node windows/tools/test-update-feed.mjs
           node windows/tools/test-update-ui.mjs
           node windows/tools/test-github-updates.mjs
+      - name: Ohne Service Worker, Wechsel von alt auf neu, samt Gegenprobe
+        run: |
+          npm ci
+          npx playwright-core install chromium-headless-shell chromium
+          node --test windows/tools/test-ohne-worker.mjs
+          GEGENPROBE=1 node --test windows/tools/test-ohne-worker.mjs
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
         with:
           distribution: temurin
@@ -125,7 +131,7 @@ jobs:
           "$h  $name" | Set-Content -NoNewline -Encoding ascii "../auslieferung/$name.sha256"
           "::notice title=Installer::$name $($f.Length) Bytes SHA-256 $h"
       - name: Abnahme im WebView2-Fenster
-        timeout-minutes: 35
+        timeout-minutes: 45
         env:
           WFP_PRUEF_ARBEIT: ${{ runner.temp }}\wfp-arbeit
           WFP_PRUEF_SPEICHERN: ${{ runner.temp }}\wfp-speichern
@@ -158,6 +164,22 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $script:rot += $name }
             Stop-App
           }
+          # Wechsel wie bei Klaus: veröffentlichte 1.0.32 (ihr Service Worker bedient die Seite) → neuer Bau darüber → sechs Folgestarts
+          $altesSetup = Join-Path $env:RUNNER_TEMP 'wpp-1.0.32-setup.exe'
+          Invoke-WebRequest 'https://github.com/lausiklauskn-png/Workflow-PDF-Pro/releases/download/windows-v1.0.32/Workflow-PDF-Pro-Windows-1.0.32-Setup.exe' -OutFile $altesSetup -MaximumRetryCount 4 -RetryIntervalSec 10
+          if ((Get-FileHash $altesSetup -Algorithm SHA256).Hash.ToLower() -ne '2891f7540296b24d70549d9a63fb625f5d84520609489984c3a064c0be11e568') { throw 'Altes Setup: Prüfsumme falsch' }
+          Wait-Run $altesSetup '/S'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'   # nur hier: die alte Auslieferung hat keinen Prüfzugang
+          Phase wechselAlt1
+          Phase wechselAlt2
+          Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+          Wait-Run 'pruef-out/pruefbau-setup.exe' '/S'
+          Phase wechselNeu
+          1..6 | ForEach-Object { Phase "folgestart$_" }
+          # Danach wieder ein unberührter Rechner für die übrigen Phasen
+          Wait-Run (Join-Path $appDir 'uninstall.exe') '/S'
+          Start-Sleep 5
+          foreach ($d in @($env:LOCALAPPDATA, $env:APPDATA)) { $p = Join-Path $d 'de.familyprojekt.workflowpdf.pro'; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
           Wait-Run 'pruef-out/pruefbau-setup.exe' '/S'
           $installedJava = Join-Path $appDir 'pro-tresor/runtime/bin/java.exe'
           $installedJar = Join-Path $appDir 'pro-tresor/workflow-pro-tresor.jar'

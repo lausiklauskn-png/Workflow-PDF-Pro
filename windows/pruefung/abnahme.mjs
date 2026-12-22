@@ -4,6 +4,8 @@
 //   erst        – Einlesen, Ausgaben, Texterkennung, Speichern, Ordner, Tresor anlegen, Öffnen mit, Chrome-Abbruch
 //   neustart    – Daten aus dem Tresor, Sperren, falsches/richtiges Passwort
 //   abgezogen   – Tresorordner fehlt: gesperrt statt leerer Bibliothek
+//   wechselAlt1/2 – veröffentlichte alte Fassung: Dokument anlegen, ihr Service Worker bedient die Seite
+//   wechselNeu, folgestart… – neuer Bau darüber: Worker weg, Hülle da, Dokument noch da
 //   neuinstallation – Daten nach Deinstallation + Neuinstallation
 // Läuft auf einem GitHub-Windows-Rechner, nicht auf Klaus' PC.
 import { chromium } from 'playwright-core';
@@ -70,6 +72,20 @@ async function ready() {
   page = await findPage(isMain);
   await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WFP?.DB && window.WFPNativeVault, null, { timeout: 90000 });
 }
+// Alte veröffentlichte Fassung (ohne Prüfbau): Ausgangslage für den Wechsel. Beim zweiten Start kann ihre Hülle fehlen, darum kein ready().
+if (phase.startsWith('wechselAlt')) {
+  await step('alteFassung', async () => {
+    if (phase === 'wechselAlt1') {
+      await ready(); const pdf = await PDFDocument.create(); pdf.addPage([595, 842]); const b64 = Buffer.from(await pdf.save()).toString('base64');
+      await page.evaluate(async b64 => { await window.__wfpdf.importDateien([new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'Wechselprobe.pdf', { type: 'application/pdf' })], null, {}); localStorage.setItem('wpp_wechsel_probe', 'bleibt'); await (await caches.open('workfloh-pdf-modell-v1')).put('/wechsel-probe', new Response('Modell')); }, b64);
+      await page.waitForFunction(() => window.__wfpdf.S.docs.length === 1, null, { timeout: 60000 });
+      await sleep(3000);
+    }
+    const v = await page.evaluate(async () => { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 20000))]); const l = performance.getEntriesByType('resource').filter(e => e.name.includes('/native/')); return { bedient: !!navigator.serviceWorker.controller, angemeldet: (await navigator.serviceWorker.getRegistrations()).length, vorraete: await caches.keys(), huelle: !!window.WFPNativeVault, nativ: l.length, fehlen: l.filter(e => e.responseStatus !== 200).length }; });
+    expect(v.angemeldet === 1 && (phase === 'wechselAlt1' || v.bedient), 'Ausgangslage fehlt: ' + JSON.stringify(v)); return v;
+  });
+  await sleep(2000); await browser.close(); process.exit(result.rot.length ? 1 : 0);
+}
 await ready();
 const docs = () => page.evaluate(() => window.__wfpdf.S.docs.length);
 const vaultState = () => page.evaluate(() => Capacitor.Plugins.WorkflowVault.state({}));
@@ -112,9 +128,19 @@ await step('umgebung', () => page.evaluate(async () => ({
   adapter: ['WFPNativeFiles', 'WFPNativeImport', 'WFPNativeIncoming', 'WFPNativeVault', 'WFPNativeNavigation'].filter(n => !window[n]),
   chromeTransport: WFP.Uebersetzung?.chromeUebersetzer?.toString().includes('api.begin') ?? false,
   translator: 'Translator' in self ? await Translator.availability({ sourceLanguage: 'de', targetLanguage: 'en' }).catch(e => 'fehler:' + e.message) : 'fehlt',
-  serviceWorker: await Promise.race([navigator.serviceWorker.ready.then(() => 'aktiv'), new Promise(r => setTimeout(() => r('nicht bereit'), 15000))]),
   userAgent: navigator.userAgent
 })).then(v => { expect(v.plattform === 'windows' && v.host === 'windows' && !v.adapter.length, 'Brücke/Adapter fehlen'); return v; }));
+// In der Windows-App darf kein Service Worker laufen, sonst fehlt nach einem Start oft die Hülle (windows/bridge/ohne-worker.js). Jede Phase ist ein eigener Start.
+await step('ohneServiceWorker', async () => {
+  await sleep(1500); const v = await page.evaluate(async () => { const l = performance.getEntriesByType('resource').filter(e => e.name.includes('/native/')); return { bedient: !!navigator.serviceWorker.controller, angemeldet: (await navigator.serviceWorker.getRegistrations()).length, geladen: sessionStorage.getItem('wpp_ohne_worker'), nativ: l.length, ueberWorker: l.filter(e => e.workerStart > 0).length, nichtOk: l.filter(e => e.responseStatus !== 200).map(e => e.name.split('/').pop()), meldung: !!document.querySelector('[data-ohne-huelle]') }; });
+  expect(!v.bedient && v.angemeldet === 0 && v.nativ > 20 && !v.ueberWorker && !v.nichtOk.length && !v.meldung, 'Service Worker oder fehlende Dateien: ' + JSON.stringify(v));
+  expect(v.geladen === (phase === 'wechselNeu' ? '1' : null), 'Neuladen nur beim Wechsel: ' + JSON.stringify(v)); return v;
+});
+if (phase === 'wechselNeu' || phase.startsWith('folgestart')) await step('wechselOhneVerlust', async () => {
+  const v = await page.evaluate(async () => ({ dokumente: __wfpdf.S.docs.map(d => d.name), datei: (await WFP.DB.getFile(__wfpdf.S.docs[0]?.id).catch(() => null)) ? true : false, mark: localStorage.getItem('wpp_wechsel_probe'), vorraete: await caches.keys() }));
+  expect(v.dokumente.length === 1 && /Wechselprobe/.test(v.dokumente[0]) && v.datei && v.mark === 'bleibt', 'Dokument oder Einstellung fehlt: ' + JSON.stringify(v));
+  expect(v.vorraete.includes('workfloh-pdf-modell-v1') && !v.vorraete.some(n => n.startsWith('workfloh-pdf-v')), 'Vorräte: ' + JSON.stringify(v)); return v;
+});
 
 // Diese Phasen prüfen die native Brücke mit erfundenen Daten und einem kanonischen
 // Familienakte-Akteur. Der normale App-Import und zwei installierte Apps sind eigene Proben.
