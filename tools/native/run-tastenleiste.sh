@@ -20,4 +20,12 @@ haupt="$(adb shell dumpsys webviewupdate | sed -nE 's/.*Current WebView package.
 [ "${haupt:-0}" -ge 120 ] && fahren mitgeliefert
 neu="$(python3 -c "import json;print(json.load(open('work/webview-runtime/manifest.json'))['provider']['version'].split('.')[0])")"
 if [ "$neu" != "$haupt" ]; then if python3 tools/native/webview-runtime.py install work/webview-runtime; then fahren neu; else rot=1; fi; fi
+# B1s Probe mit der neuesten WebView: neuer Stand grün, 1.0.31 ohne die Korrektur rot (nur auf API 36 gefragt, billig genug für alle)
+handy(){ timeout 300 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeHandyleisteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/handy-$1.txt" 2>&1
+  mkdir -p "$raus/bilder"; adb exec-out run-as "$app" cat files/handyleiste.png > "$raus/bilder/h.png" 2>/dev/null; convert "$raus/bilder/h.png" -resize 40% -quality 70 "$raus/bilder/h.jpg" 2>/dev/null
+  [ -s "$raus/bilder/h.jpg" ] && { echo "BILD-ANFANG $lauf-handyleiste-$1.jpg"; base64 -w 900 "$raus/bilder/h.jpg" | sed 's/^/BILD /'; echo "BILD-ENDE"; }
+  grep -E 'Seite liegt unter|Unterleiste ganz|Timed out|^OK' "$raus/handy-$1.txt" | head -3; grep -q '^OK (' "$raus/handy-$1.txt"; }
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; sleep 3
+echo "== NativeHandyleisteTest neuer Stand"; if handy neu; then echo "HANDY neu gruen"; else echo "HANDY neu ROT"; rot=1; fi
+if einbauen android/app/build/outputs/apk/alt/app-alt.apk; then echo "== Gegenprobe 1.0.31"; if handy alt; then echo "GEGENPROBE entgangen (1.0.31 gruen)"; rot=1; else echo "GEGENPROBE gefangen (1.0.31 rot)"; fi; else rot=1; fi
 exit $rot

@@ -34,11 +34,19 @@ jobs:
         run: |
           python3 tools/native/speicherseiten-pruefen.py --gegenprobe
           python3 tools/native/speicherseiten-pruefen.py android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Gegenprobe-App, Stand 1.0.31 (main 2904649) ohne die Korrektur
+        run: |
+          mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
+          git fetch -q --unshallow origin
+          git checkout -q 2904649 -- tools/native/prepare-web.mjs capacitor.config.json android/app/src/main native
+          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
+          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-alt.apk; mv /tmp/neu.apk android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tasten-apk
           path: |
             android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/alt/*.apk
             android/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 3
