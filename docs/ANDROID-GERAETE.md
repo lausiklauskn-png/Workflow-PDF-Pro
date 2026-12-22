@@ -91,6 +91,8 @@ Gilt für Familienakte, Privatakte, Datei-Organizer, Familienbüro, Private Brai
 3. **Probe:** `NativeGeraeteTest` kopieren und nur `starte`, die Feldnamen und die Scanner-Vorbereitung ersetzen.
 4. **Messprobe:** `messen()` in `test-geraete-layout.mjs` ist allgemein; `ANSICHTEN` und die Umgebung sind je App.
 5. **Neuzeichnen bei neuer Breite:** Wer Seiten neu aufbaut, muss Lesestelle, Feld und Cursor danach wieder setzen. Muster: `native-fenster.js`.
+   Nie mit festen Fristen: Ein langsames Gerät zeichnete im Versuch erst nach 1,8 s neu. Den eigenen Wecker bei jedem `resize` neu und
+   länger stellen als den des Neuzeichnens, dann stimmt die Reihenfolge. `resize` kommt außerdem vor `scroll`.
 6. **Falz:** Die WebView liefert `viewport.segments` nicht. `Falz.java` und die drei Zeilen in `MainActivity` übernehmen; die Seite bekommt
    `data-wpp-falz`. Flach aufgeklappt, ohne Falz, ohne
    Fensterdienst oder auf älterem Android (ab 8) ändert sich nichts.
