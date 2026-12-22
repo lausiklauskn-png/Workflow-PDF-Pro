@@ -586,7 +586,7 @@
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
       sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
       s.append(sortPfeil, sortChip); z.append(wahlChip, zuletztOrt, s);
-      document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
+      document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && ev.target.isConnected && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
     }
     if (blattSuche) { attr(blattSuche, 'placeholder', t('ordnerSuchen')); attr(blattSuche, 'aria-label', t('ordnerSuchen')); }

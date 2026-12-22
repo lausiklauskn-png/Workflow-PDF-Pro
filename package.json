@@ -24,6 +24,8 @@
     "test:sprachen": "npm run build:web && node --test --test-concurrency=1 tools/native/test-sprachen.mjs",
     "test:sprachen-gegenprobe": "npm run build:web && node tools/native/gegenprobe-sprachen.mjs",
     "test:bibliothek": "npm run build:web && node --test --test-concurrency=1 tools/native/test-bibliothek-neu.mjs",
+    "test:karten": "npm run build:web && node --test --test-concurrency=1 tools/native/test-karten.mjs",
+    "test:karten-gegenprobe": "npm run build:web && node tools/native/gegenprobe-karten.mjs",
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
     "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot.mjs",
     "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",

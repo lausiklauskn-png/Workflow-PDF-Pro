@@ -100,7 +100,7 @@ export async function fuenfzig(page,n=50){
     for(const d of docs){const i=(+/(\d+)$/.exec(d.name)[1])-1,tag=new Date(Date.UTC(2026,11,20-i,10));
       await window.WPPDocAendern(d.id,x=>{x.createdAt=tag.toISOString();x.updatedAt=tag.toISOString();
         x.briefkopf={datum:{wert:new Date(Date.UTC(2026,10,28-i,10)).toISOString().slice(0,10),stufe:'sicher'},absender:{wert:ABSENDER[i%6],stufe:'sicher'},wichtigkeit:{stufe:[0,1,2,3][i%4]}};
-        x.pruefung=i===3||i===20?{stand:'warnung',befunde:[]}:i%9===4?null:{stand:'sauber',befunde:[]};});}
+        x.pruefung=i===3||i===20?{stand:'warnung',funde:[]}:i%9===4?null:{stand:'sauber',funde:[]};});}
     const s=document.querySelector('#ordnerAktionen [data-sort]');s.value='erstellt';s.dispatchEvent(new Event('change'));
   },ABSENDER);
   await page.waitForTimeout(400);

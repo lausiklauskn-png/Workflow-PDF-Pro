@@ -623,7 +623,9 @@
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
   const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };
-  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; neuEinpassen(); }, { capture: true, passive: true });
+  // Erst wenn das Rollen steht (120 ms): bei 50 Dokumenten kostete das Rechnen je Bild ≈ 40 ms, das Rollen ruckelte (gemessen 22.12.2026)
+  let rollUhr = 0;
+  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; clearTimeout(rollUhr); rollUhr = setTimeout(neuEinpassen, 120); }, { capture: true, passive: true });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', neuEinpassen);   // Tastatur
   // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
   document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);

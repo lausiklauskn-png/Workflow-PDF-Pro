@@ -165,7 +165,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.ok(box.offen && box.unter && box.rechts, 'Kasten unter dem Chip: ' + JSON.stringify(box)); assert.equal(box.arten, 6, 'die sechs Arten des Kerns');
     await foto(page, 'sortieren-1280x800');
     await page.selectOption('#ordnerAktionen [data-sort]', 'seiten');
-    await page.waitForFunction(() => /Seitenzahl/.test(document.getElementById('wppSort').textContent));
+    await page.waitForFunction(() => /Sortieren: Seiten/.test(document.getElementById('wppSort').textContent));
     await page.selectOption('#ordnerAktionen [data-sort]', 'name');
     await page.waitForFunction(() => /Name/.test(document.getElementById('wppSort').textContent));
     await page.mouse.click(640, 700); await page.waitForTimeout(200);
@@ -402,7 +402,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     }
   });
 
-  await t.test('L Karten: Handy kompakte Zeilen, Tablet 4 Spalten mit Bild 110 px, Kartenfuß und Prüfstand erst auf „⋯“', async () => {
+  await t.test('L Karten: Handy kompakte Zeilen, Tablet schmale Kacheln so breit wie das Seitenbild (seit 1.0.31, 50 Dokumente: test-karten.mjs), Kartenfuß und Prüfstand erst auf „⋯“', async () => {
     for (const [w, h] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
       await dokumenteEinlesen(page, NAMEN); await page.click('[data-sich-spaeter]').catch(() => {}); await page.waitForTimeout(300);
@@ -414,7 +414,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       assert.equal(x.fuss, 0, w + ': kein Kartenfuß in der Daueransicht'); assert.equal(x.pruef, 0, w + ': „Noch nicht geprüft“ nicht dauerhaft');
       assert.equal(x.mehr, x.n, w + ': ungeprüft = Punkt am „⋯“');
       if (w === 360) { assert.ok(x.h <= 56, 'Handy: Zeilen ≈ 52 px, nicht ' + x.h); assert.equal(x.spalten, 1); }
-      else { assert.equal(x.spalten, 4, '1280: vier Spalten'); assert.ok(Math.abs(x.bild - 110) <= 2, 'Bild ≈ 110 px: ' + x.bild); }
+      else { assert.equal(x.spalten, 8, '1280: alle acht nebeneinander'); assert.ok(x.h <= 230 && x.bild >= 140, 'Kachel ≈ 200 px hoch, Bild hochkant: ' + JSON.stringify(x)); }
       const erste = page.locator('#dokGitter > .dok').first();
       await erste.locator('.wpp-dok-mehr').click();
       assert.ok(await erste.locator('.dok-akt').isVisible() && await erste.locator('.dok-pruefung').first().isVisible(), w + ': „⋯“ zeigt Kartenfuß und Prüfstand');
