@@ -33,7 +33,11 @@ jobs:
       - name: Gegenprobe-App, Stand 1.0.31 (main f7a3d59)
         run: |
           mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
+          # „mitte“ = Sammelstand 1.0.32 ohne die Behebung: nur MainActivity wie in d7a0adb
           git fetch -q --unshallow origin
+          git checkout -q d7a0adb -- android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java
+          (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-mitte.apk
           git checkout -q f7a3d59 -- tools/native/prepare-web.mjs capacitor.config.json android/app/src/main native upstream
           npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
           mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-alt.apk; mv /tmp/neu.apk android/app/build/outputs/apk/debug/app-debug.apk
@@ -75,8 +79,9 @@ jobs:
       max-parallel: 2   # die Rechner teilen sich alle Apps
       matrix:
         include:
-          - { api: '32', abbild: '37.0', quelle: '37' }
-          - { api: '31', abbild: '35', quelle: '35' }
+          - { api: '32', abbild: '37.0', quelle: '37', bauart: tablet, probe: run-freies-fenster.sh }
+          - { api: '31', abbild: '35', quelle: '35', bauart: tablet, probe: run-freies-fenster.sh }
+          - { api: '36', abbild: '37.0', quelle: '37', bauart: handy, probe: run-tastenleiste.sh }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -94,5 +99,5 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           which convert || sudo apt-get install -y imagemagick >/dev/null 2>&1 || true
-          bash tools/native/emulator-starten.sh ${{ matrix.api }} tablet
-          bash tools/native/run-freies-fenster.sh api${{ matrix.api }}
+          bash tools/native/emulator-starten.sh ${{ matrix.api }} ${{ matrix.bauart }}
+          bash tools/native/${{ matrix.probe }} api${{ matrix.api }}

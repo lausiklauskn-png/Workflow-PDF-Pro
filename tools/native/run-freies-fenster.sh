@@ -8,8 +8,8 @@ python3 tools/native/webview-runtime.py install work/webview-runtime || exit 1
 adb shell settings put global enable_freeform_support 1; adb shell settings put global force_resizable_activities 1; adb reboot; sleep 5; timeout 180 adb wait-for-device
 until [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 15; adb shell input keyevent 82   # der Schalter für freie Fenster gilt erst nach einem Neustart
 einbauen "$(ls $a/androidTest/debug/*.apk | head -1)" || exit 1
-for stand in alt neu; do
-  if [ $stand = alt ]; then einbauen $a/alt/app-alt.apk || exit 1; else einbauen $a/debug/app-debug.apk || exit 1; fi
+for stand in alt mitte neu; do
+  if [ $stand != neu ]; then einbauen $a/alt/app-$stand.apk || exit 1; else einbauen $a/debug/app-debug.apk || exit 1; fi
   adb logcat -c; adb shell run-as "$app" rm -rf files/tasten
   timeout 420 adb shell am instrument -w -r -e stand $stand -e class de.familyprojekt.workflowpdf.pro.NativeFreiesFensterTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/$stand.txt" 2>&1
   echo "== Werte $stand"; timeout 30 adb logcat -d -v time WFP-Geraete:I '*:S' | sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p'
