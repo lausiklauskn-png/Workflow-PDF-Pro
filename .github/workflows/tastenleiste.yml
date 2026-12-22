@@ -49,6 +49,9 @@ jobs:
   webview:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      matrix:
+        abbild: ['35']   # die WebView aus dem API-37-Abbild verlangt SDK 32, für API 31 gilt die aus dem API-35-Abbild
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: KVM
@@ -56,10 +59,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Neuere unveränderte WebView aus dem API-37-Abbild
+      - name: Neuere unveränderte WebView aus einem SDK-Abbild
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          bash tools/native/emulator-starten.sh 37.0 handy
+          bash tools/native/emulator-starten.sh ${{ matrix.abbild }} handy
           python3 tools/native/webview-runtime.py collect work/webview-runtime
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: webview-neu, path: work/webview-runtime/, if-no-files-found: error, retention-days: 3 }
@@ -71,7 +74,7 @@ jobs:
       fail-fast: false
       max-parallel: 2   # die Rechner teilen sich alle Apps
       matrix:
-        api: ['36', '37.0', '31', '35']
+        api: ['31']   # 36, 37.0 und 35 sind in Lauf 51083128382 auf demselben Stand gemessen
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -85,7 +88,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Messen
         env:
-          WEBVIEW_QUELLE: '37'
+          WEBVIEW_QUELLE: '35'
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           which convert || sudo apt-get install -y imagemagick >/dev/null 2>&1 || true

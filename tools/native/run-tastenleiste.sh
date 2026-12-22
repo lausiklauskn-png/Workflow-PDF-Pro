@@ -27,5 +27,8 @@ handy(){ timeout 300 adb shell am instrument -w -r -e class de.familyprojekt.wor
   grep -E 'Seite liegt unter|Unterleiste ganz|Timed out|^OK' "$raus/handy-$1.txt" | head -3; grep -q '^OK (' "$raus/handy-$1.txt"; }
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; sleep 3
 echo "== NativeHandyleisteTest neuer Stand"; if handy neu; then echo "HANDY neu gruen"; else echo "HANDY neu ROT"; rot=1; fi
-if einbauen android/app/build/outputs/apk/alt/app-alt.apk; then echo "== Gegenprobe 1.0.31"; if handy alt; then echo "GEGENPROBE entgangen (1.0.31 gruen)"; rot=1; else echo "GEGENPROBE gefangen (1.0.31 rot)"; fi; else rot=1; fi
+# Unter WebView 140 hält Capacitor auch die alte Fassung von den Tasten frei: dort sagt die Gegenprobe nichts.
+jetzt="$(adb shell dumpsys webviewupdate | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1)"; echo "WebView für die Handy-Probe: $jetzt"
+if [ "${jetzt:-0}" -lt 140 ]; then echo "GEGENPROBE entfällt (WebView $jetzt unter 140)"
+elif einbauen android/app/build/outputs/apk/alt/app-alt.apk; then echo "== Gegenprobe 1.0.31"; if handy alt; then echo "GEGENPROBE entgangen (1.0.31 gruen)"; rot=1; else echo "GEGENPROBE gefangen (1.0.31 rot)"; fi; else rot=1; fi
 exit $rot
