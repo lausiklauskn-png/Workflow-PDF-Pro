@@ -22,6 +22,11 @@ if (teil('B')) test('B Capacitor: ohne cover hält Android die Seite selbst übe
   assert.match(j, /v\.setPadding\(\s*systemBarsInsets\.left,\s*systemBarsInsets\.top,\s*systemBarsInsets\.right,\s*keyboardVisible \? imeInsets\.bottom : systemBarsInsets\.bottom\s*\);/);
   const k = JSON.parse(await readFile(join(root, 'capacitor.config.json'), 'utf8')); const sb = k.plugins?.SystemBars || {};
   assert.ok(!sb.insetsHandling || sb.insetsHandling === 'css', 'keine Einstellung, die das abschaltet'); assert.ok(!sb.hidden, 'Leisten bleiben sichtbar');
+  // Freies Fenster (Android 12, DeX): die Fensterleiste steckt im Fenster. Unser Zuhörer sitzt nach dem von Capacitor und rückt nur den Inhalt ein.
+  const m = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'), 'utf8');
+  assert.match(m, /super\.onCreate\(state\);\s*raenderAmInhalt\(\);/, 'nach super.onCreate, sonst gewinnt Capacitor');
+  assert.match(m, /v\.setPadding\(0, 0, 0, 0\); inhalt\.setPadding\(r\.left, r\.top, r\.right, unten\);/); assert.match(m, /setInsets\(leisten, Insets\.NONE\)/, 'genullt weitergereicht');
+  assert.equal((j.match(/setOnApplyWindowInsetsListener\(/g) || []).length, 1, 'Capacitor setzt seinen Zuhörer nur einmal'); assert.match(j, /public void load\(\) \{\s*super\.load\(\);\s*initSystemBars\(\);/);
   // Start ohne Sprung: der Startwert ist schon „ohne cover“
   assert.match(j, /hasViewportCover = "cover"\.equals\(configuredInitialViewportFitValueHint\);/); assert.equal(sb.initialViewportFitValueHint, 'auto');
   // Streifen hinter den Leisten: Grundfarbe der App, dunkle Symbole, auch bei dunklem Android (Capacitor nimmt windowBackground)

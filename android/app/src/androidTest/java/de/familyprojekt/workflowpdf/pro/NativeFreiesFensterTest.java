@@ -80,7 +80,8 @@ public final class NativeFreiesFensterTest {
     private void groesse(int l, int o, int r, int u) throws Exception { sh("am task resize " + app.getTaskId() + " " + l + " " + o + " " + r + " " + u); }
 
     @Test public void kopfUnterDerFensterleisteFrei() throws Exception {
-        if (Build.VERSION.SDK_INT < 30) return;
+        // Nur auf Zuruf (tools: -e stand neu): braucht den Schalter für freie Fenster samt Neustart des Emulators und ändert Fenstermodi.
+        org.junit.Assume.assumeTrue("nur im Messlauf freies Fenster", InstrumentationRegistry.getArguments().getString("stand") != null && Build.VERSION.SDK_INT >= 30);
         android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage(); name = InstrumentationRegistry.getArguments().getString("stand", "neu") + " API" + Build.VERSION.SDK_INT + " WebView" + (p == null ? "?" : p.versionName.split("\\.")[0]);
         sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1");
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
@@ -94,6 +95,7 @@ public final class NativeFreiesFensterTest {
             groesse(0, 60, b / 2, h - 60); messen("3 halb", false); groesse(0, 0, b, h); messen("4 ganz gefuellt", false); groesse(200, 200, 1500, 1300); messen("5 mittel im Betrieb", false);
             sh(start + "1"); Thread.sleep(1500); messen("6 maximiert", false); sh(start + "5"); Thread.sleep(1500); groesse(100, 150, 1300, 1350); messen("7 zurueck im Fenster", false);
             s.recreate(); s.onActivity(a -> app = a); bereit(); messen("8 neu gestartet im Fenster", true);
+            js("location.reload();true"); Thread.sleep(2500); bereit(); messen("9 Seite neu geladen", false);
         }
         assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty());
     }
