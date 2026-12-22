@@ -21,11 +21,13 @@
  *   ÜBER der Stelle, reicht der Platz nicht daneben, nie auf der Markierung; sie geht beim Weiterarbeiten von selbst, und ein Strich, der auf
  *   ihr beginnt, gilt dem Blatt darunter. Notizen sind ein Notizzettel mit Stift links vor der Zeile (≥ 24 px), auch an Markierungen; Maus
  *   darüber zeigt den Text, Tipp öffnet ihn, ✓ „Notiz fertig“ speichert und schließt.
+ * Fassung 5 (Befund Datei-Organizer, 22.12.2026): endet oder beginnt ein Zug im Leeren (neben, über oder unter dem Text), gilt er bis zum Ende
+ *   bzw. ab dem Anfang der Zeile statt nur für das erste Wort.
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 4, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 5, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -66,12 +68,34 @@
     ws.forEach(function (w, i) { var dx = Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), dy = Math.max(w.y - p.y, 0, p.y - (w.y + w.h)), d = dx * dx + dy * dy * 4; if (d < bd) { bd = d; best = i; } });
     return bd < 9 ? best : null; // höchstens ~3 % daneben
   }
+  /* Ein Punkt im Leeren (mehr als ~3 % neben dem nächsten Wort), wie in einem Lesegerät: neben einer Zeile ihr Anfang oder Ende, in einer
+     Lücke das zuletzt überstrichene Wort; darunter das Ende der Zeile darüber, darüber der Anfang der Zeile darunter. Nie eine Zeile, die
+     der Zug nicht erreicht hat. */
+  function imLeeren(z, p, andere) {
+    var mitte = function (l) { return l.y + l.h / 2; }, l = null;
+    z.forEach(function (x) { if (Math.abs(mitte(x) - p.y) <= x.h * 0.9 && (!l || Math.abs(mitte(x) - p.y) < Math.abs(mitte(l) - p.y))) l = x; });
+    if (!l) {
+      var drunter = z.filter(function (x) { return mitte(x) > p.y; }), drueber = z.filter(function (x) { return mitte(x) <= p.y; });
+      if (p.y > andere.y ? drueber.length : !drunter.length) { l = drueber[drueber.length - 1]; return l.ws[l.ws.length - 1]; }
+      return drunter[0].ws[0];
+    }
+    var links = l.ws.filter(function (w) { return w.x + w.w / 2 <= p.x; }), rechts = l.ws.filter(function (w) { return w.x + w.w / 2 > p.x; });
+    if (!links.length) return rechts[0]; if (!rechts.length) return links[links.length - 1];
+    var vorwaerts = Math.abs(andere.y - p.y) > l.h * 0.9 ? andere.y < p.y : andere.x < p.x; // der Zug kommt von vorn: das Wort vor der Lücke
+    return vorwaerts ? links[links.length - 1] : rechts[0];
+  }
+  /* Streift ein Zug, der im Leeren beginnt und endet, überhaupt Text? */
+  function streift(ws, a, b) {
+    for (var i = 0; i <= 100; i++) { var x = a.x + (b.x - a.x) * i / 100, y = a.y + (b.y - a.y) * i / 100; if (ws.some(function (w) { return x >= w.x && x <= w.x + w.w && y >= w.y - w.h * 0.3 && y <= w.y + w.h * 1.3; })) return true; }
+    return false;
+  }
   function auswahl(ws, von, bis) {
     if (!ws.length) return [];
     var z = zeilen(ws), folge = []; z.forEach(function (l) { l.ws.forEach(function (w) { folge.push(w); }); });
     var a = naechstes(folge, von), b = naechstes(folge, bis || von);
-    if (a == null && b == null) return [];
-    if (a == null) a = b; if (b == null) b = a;
+    if (a == null && b == null && !(bis && streift(ws, von, bis))) return [];
+    if (window.__markNurErstesWort) { if (a == null) a = b; if (b == null) b = a; if (a == null) return []; } // nur Gegenprobe: alter Stand
+    if (a == null) a = folge.indexOf(imLeeren(z, von, bis || von)); if (b == null) b = folge.indexOf(imLeeren(z, bis || von, von));
     var lo = Math.min(a, b), hi = Math.max(a, b), gewaehlt = folge.slice(lo, hi + 1);
     return zeilen(gewaehlt).map(function (l) {
       var x0 = Math.min.apply(null, l.ws.map(function (w) { return w.x; })), x1 = Math.max.apply(null, l.ws.map(function (w) { return w.x + w.w; }));
