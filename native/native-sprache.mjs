@@ -307,6 +307,15 @@ function obenHtml(V) {
   if (V.art === 'copilot') return wahl + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + `<div class="wpp-sr-sprechkopf">${L('Modelle auf dem Gerät', 'Models on the device')}</div>` + STUFEN_FOLGE.map((x) => stufeZeile(x, true)).join('') + geraet + ablage + spZeile + sprechen + testKnopf;
   return wahl + sprechen + modellZeile + modelle + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
 }
+/* Je Sprache und Stufe gemessen (22.12.2026, Rechner, dieselben Modelle int8 mit transformers.js 4.3.2): falsche Wörter je 100, je 40 Aufnahmen aus
+   10 erfundenen Sätzen, gesprochen von KÜNSTLICHEN Stimmen (Piper, zwei je Sprache; Arabisch nur eine in zwei Güten), halb mit Rauschen.
+   Echte Stimmen am Gerät sind nicht gemessen. Empfohlen ist die kleinste Stufe mit höchstens 10 falschen Wörtern je 100. */
+const GEMESSEN = { de: { klein: 13, mittel: 7, gross: 2 }, en: { klein: 2, mittel: 2, gross: 2 }, ru: { klein: 21, mittel: 9, gross: 4 }, ar: { klein: 31, mittel: 19, gross: 6 } };
+function empfehlungHtml(k, geladen) {
+  const g = GEMESSEN[k]; if (!g) return '';
+  const gut = STUFEN_FOLGE.find((x) => g[x] <= 10), zuKlein = geladen.length && STUFEN_FOLGE.indexOf(geladen.at(-1)) < STUFEN_FOLGE.indexOf(gut);
+  return `<p class="wpp-sr-hin" data-sr-empfehlung="${gut}"><b>${esc(fuelle(zuKlein ? L('Für {0} besser {1}.', 'For {0} better {1}.') : L('Für {0} empfohlen: {1}.', 'Recommended for {0}: {1}.'), sprachName(k), 'Whisper ' + stufe4(gut)))}</b> ${esc(fuelle(L('Falsche Wörter je 100: {0}. Gemessen mit künstlichen Stimmen und erfundenen Sätzen.', 'Wrong words per 100: {0}. Measured with artificial voices and made-up sentences.'), STUFEN_FOLGE.map((x) => stufe4(x) + ' ' + g[x]).join(' · ')))}</p>`;
+}
 function testKopfHtml() {
   const sp = tSprache(), geladen = STUFEN_FOLGE.filter((x) => da[x]);
   const optionen = SPRACHEN.map(([k, c]) => `<option value="${c}" ${c === sp ? 'selected' : ''}>${esc(sprachName(k))}</option>`).join('');
@@ -316,7 +325,7 @@ function testKopfHtml() {
     <button type="button" class="pro-knopf" aria-pressed="${T.eigen == null}" data-sr="satz" data-w="bsp">${L('Beispiel', 'Example')}</button><button type="button" class="pro-knopf" data-sr="satz" data-w="anders">${L('Anderer Satz', 'Other sentence')}</button><button type="button" class="pro-knopf" aria-pressed="${T.eigen != null}" data-sr="satz" data-w="eigen">${L('Eigener Satz', 'Own sentence')}</button></div>
     ${T.eigen != null ? `<textarea data-sr-feld="eigen" rows="2" dir="auto" aria-label="${esc(L('Eigener Satz', 'Own sentence'))}">${esc(T.eigen)}</textarea>` : `<p class="wpp-sr-satz" dir="auto">„${esc(tSatz())}“</p>`}
     <p class="wpp-sr-hin">${L('Tippe auf einen Knopf und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit den anderen und vergleichen. Nichts läuft gleichzeitig.', 'Tap a button and speak the sentence, then “Done”. Then the same with the others and compare. Nothing runs at the same time.')}</p>
-    <div class="wpp-sr-los">${los}</div>`;
+    <div class="wpp-sr-los">${los}</div>${empfehlungHtml(kuerzel(sp), geladen)}`;
 }
 function kartenHtml() {
   const geladen = STUFEN_FOLGE.filter((x) => da[x]);

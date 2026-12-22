@@ -34,6 +34,8 @@ const faelle = [
   ['Formularfeld ohne Mikrofon', 'native/native-sprache.mjs', "'#sc-ed .feld input, #sc-ed .feld textarea, #eigWert, #eigLabel, textarea.pm-notiztext'", "'textarea.pm-notiztext'"],
   ['Diktat im Feld überschreibt den Rest', 'native/native-sprache.mjs', 'x.value = fm.vor + t + nach;', 'x.value = t;'],
   ['Diktat im Feld wird nicht gespeichert', 'native/native-sprache.mjs', "if (fertig) x.dispatchEvent(new Event('change', { bubbles: true }));", ''],
+  ['Empfehlung für zu kleine Stufe fehlt', 'native/native-sprache.mjs', "fuelle(zuKlein ? L(", "fuelle(false ? L("],
+  ['Messung nicht als künstlich benannt', 'native/native-sprache.mjs', 'Gemessen mit künstlichen Stimmen und erfundenen Sätzen.', 'Gemessen.'],
   ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';", "  if (e.weg !== 'geraet') e.weg = 'google';"],
   ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
 ];

@@ -308,6 +308,12 @@ test('Diktat-Sprache am Mikrofon, zuletzt benutzte oben, Testfeld „Android“,
     await page.waitForFunction(() => window.fix.starts.length === 1); assert.equal(await page.evaluate(() => window.fix.starts[0].art), 'android');
     await page.evaluate(() => window.fix.melde('Für 4 Personen 250 Gramm Mehl', true));
     await page.waitForSelector('#wppSprache .wpp-sr-karte[data-weg="android"] dl');
+    /* Empfehlung je Sprache aus der Messung; es ist nur „Klein“ geladen */
+    const empf = async (sp) => { await page.selectOption('#wppSprache [data-sr-feld="sprache"]', sp); return page.locator('#wppSprache [data-sr-empfehlung]').textContent().catch(() => ''); };
+    assert.match(await empf('ru-RU'), /^Für Russisch besser Whisper Mittel\. Falsche Wörter je 100: Klein 21 · Mittel 9 · Groß 4\. Gemessen mit künstlichen Stimmen/);
+    assert.match(await empf('ar-SA'), /^Für Arabisch besser Whisper Groß\./); assert.match(await empf('en-US'), /^Für Englisch empfohlen: Whisper Klein\./);
+    await page.selectOption('#wppSprache [data-sr-feld="sprache"]', 'tr-TR'); assert.equal(await page.locator('#wppSprache [data-sr-empfehlung]').count(), 0, 'nicht gemessen: keine Empfehlung');
+    await empf('de-DE');
     /* Fehlt Androids Sprachpaket, steht das da – und nichts von Google unter dem Namen „Android“ */
     await page.evaluate(() => { window.fix.starts = []; }); await page.click('#wppSprache [data-sr="los"][data-weg="android"]'); await page.waitForFunction(() => window.fix.starts.length === 1);
     await page.evaluate(() => { const o = window.fix.offen; window.fix.ruf({ id: o.id, kind: 'error', error: 'language-unavailable' }); window.fix.ruf({ id: o.id, kind: 'end' }); });

@@ -42,6 +42,8 @@ window.WPPSpracheTexte = Object.freeze((() => {
     ['nur in der Android-App', 'только в приложении для Android', 'في تطبيق Android فقط'], ['noch nicht gesprochen', 'ещё не произнесено', 'لم يُنطق بعد'],
     ['Für {0} fehlt Androids Sprachpaket auf dem Gerät.', 'Для языка «{0}» на устройстве нет языкового пакета Android.', 'حزمة لغة Android غير موجودة على الجهاز للغة {0}.'],
     ['Spracherkennung: Android', 'Распознавание речи: Android', 'التعرّف على الكلام: Android'], ['Weitere Sprachen', 'Другие языки', 'لغات أخرى'], ['Zuletzt benutzt', 'Недавние', 'المستخدمة مؤخرًا'],
+    ['Für {0} besser {1}.', 'Для языка «{0}» лучше {1}.', 'للغة {0} الأفضل {1}.'], ['Für {0} empfohlen: {1}.', 'Для языка «{0}» рекомендуется: {1}.', 'الموصى به للغة {0}: {1}.'],
+    ['Falsche Wörter je 100: {0}. Gemessen mit künstlichen Stimmen und erfundenen Sätzen.', 'Ошибочных слов на 100: {0}. Измерено на искусственных голосах и вымышленных предложениях.', 'الكلمات الخاطئة من كل 100: {0}. قيس بأصوات اصطناعية وجمل مختلَقة.'],
     ['Hier sprechen statt tippen', 'Говорить вместо ввода', 'تحدّث بدل الكتابة'],
     ['Dauer', 'Время', 'المدة'], ['Trefferquote', 'Точность', 'نسبة الصواب'], ['Kerne', 'Ядра', 'الأنوية'], ['mehr lässt das Gerät nicht zu', 'больше устройство не позволяет', 'لا يسمح الجهاز بأكثر'],
     ['im Vordergrund', 'на переднем плане', 'في الواجهة'], ['Platz', 'Место', 'المساحة'], ['Google nehmen', 'Выбрать Google', 'استخدام Google'], ['Diese Stufe nehmen', 'Выбрать эту модель', 'استخدام هذا النموذج'],
