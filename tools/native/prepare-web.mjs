@@ -21,7 +21,7 @@ export const lesekernFiles = ['lesekern/seite-putzen.js', 'lesekern/paddle-leser
 export const lesekernDaten = ['lesekern/modelle/paddle-det-v4-mobil.onnx', 'lesekern/modelle/paddle-latin-v5-mobil-rec.onnx', 'lesekern/modelle/paddle-latin-dict.txt', 'lesekern/modelle/LICENSE-Apache-2.0.txt',
   'lesekern/onnxruntime/ort.wasm.min.js', 'lesekern/onnxruntime/ort-wasm-simd-threaded.mjs', 'lesekern/onnxruntime/ort-wasm-simd-threaded.wasm', 'lesekern/onnxruntime/LICENSE.txt'];
 // Dokumentansicht nach Klaus' Entwurf (Bausitzung WPP-B2): Leser, schwebende Werkzeugleiste; Markieren/Radieren als eigener Baustein.
-export const dokumentFiles = ['pro-markieren.js', 'pro-markieren.css', 'pro-ziehen.js', 'pro-zusammen.js', 'pro-zusammen.css', 'native-dokument.js', 'native-dokument.css', 'schriften/NotoSansArabic-Regular.ttf', 'schriften/OFL-NotoSansArabic.txt'];
+export const dokumentFiles = ['pro-markieren.js', 'pro-markieren.css', 'pro-ziehen.js', 'pro-zusammen.js', 'pro-zusammen.css', 'pro-pdf-rein.js', 'native-pdf-rein.js', 'native-dokument.js', 'native-dokument.css', 'schriften/NotoSansArabic-Regular.ttf', 'schriften/OFL-NotoSansArabic.txt'];
 export const nativeFiles = ['native-texte.js', ...bedienFiles, ...scannerFiles, ...lesekernFiles, 'native-ocr.js', 'native-angaben.js', 'native-sprache-texte.js', 'pro-copilot.js', 'pro-copilot.css', ...dokumentFiles, ...lesekernDaten, 'native-ohne-web.js', 'native-stapel.css', 'trennblatt.pdf', 'native-ueberall.js', 'native-chefcode.js', 'native-netz.js', 'native-kopf.js', 'native-bibliothek.js', 'native-bibliothek.css', 'native-einstellungen.js', 'native-einstellungen.css', 'native-verbund-karte.js', 'pro-verbund.html', 'native-updates.js', 'native-hintergrund.js', 'native-scan-direkt.js', 'native-sicherung.js', 'native-bootstrap.js', 'native-files.js', 'native-import.js', 'pro-transfer-contract.js', 'pro-transfer-store.js', 'native-durable-import.js', 'native-pro-transfers.js', 'native-pro-verbund.js', 'native-incoming.js', 'native-chrome.js', 'native-speech.js', 'native-translate.js', 'chrome/helper.html', 'chrome/helper.js', ...vaultFiles, 'native.css', 'PRIVATE-BRAIN-LICENSE.txt', 'native-demo.js'];
 // Spracherkennung auf dem Gerät (Nachtsitzung 01.12.2026): Pro-eigene Oberfläche + Sprachkern byte-gleich aus Mein Rezeptbuch
 // (Pin native/sprachkern/HERKUNFT.json). Der Kern liegt im Bündel unter einem Ordner mit Prüfsumme im Namen, damit der Service Worker
@@ -82,6 +82,8 @@ export async function prepareWeb(out = join(root, 'www')) {
   // Pro-App-Verbund (Vorschau): byte-gleiche Kopie aus BookLedgerPro, nie von Hand ändern.
   const verbundPin = JSON.parse(await readFile(join(root, 'native/pro-verbund.herkunft.json'), 'utf8'));
   if (digest(adapters.get('pro-verbund.html')) !== verbundPin.sha256) throw new Error('pro-verbund.html weicht vom Pin native/pro-verbund.herkunft.json ab');
+  // Im Paket ohne viewport-fit=cover wie die App-Seite (siehe unten „Handy-Tasten“); die Quelle bleibt byte-gleich.
+  adapters.set('pro-verbund.html', Buffer.from(replaceOnce(adapters.get('pro-verbund.html').toString('utf8'), ', viewport-fit=cover">', '">')));
   const lesePin = JSON.parse(await readFile(join(root, 'native/lesekern/HERKUNFT.json'), 'utf8'));
   if (digest(adapters.get('lesekern/seite-putzen.js')) !== lesePin.sha256) throw new Error('Lesekern weicht vom Pin native/lesekern/HERKUNFT.json ab (node tools/native/lesekern-pins.mjs)');
   for (const name of [...lesekernFiles, ...lesekernDaten].filter(n => n.startsWith('lesekern/'))) {
@@ -122,6 +124,11 @@ export async function prepareWeb(out = join(root, 'www')) {
   const adapterUrl = name => 'native/' + name + '?v=' + digest(adapters.get(name));
   let html = contents.get('index.html').toString('utf8');
   html = replaceOnce(html, '<title>Workfloh PDF —', '<title>Workflow PDF Pro —');
+  // Handy-Tasten (Klaus' Handy, 1.0.31, 22.12.2026: Unterleiste „Ausfüllen“ lag auf ||| ○ <): verlangt die Seite viewport-fit=cover, reicht
+  // Capacitor (SystemBars, ab WebView 140) die Ränder an die Seite durch, und jedes Teil müsste selbst ausweichen – die meisten tun es nicht.
+  // Ohne cover hält Android die ganze Seite über Tasten, Wischleiste und Aussparung, bei offener Tastatur ohne doppelten Abzug; das ist
+  // genau der Weg, den ältere WebViews heute schon gehen. Im Kern bleibt die Angabe stehen (PWA).
+  html = replaceOnce(html, 'content="width=device-width,initial-scale=1,viewport-fit=cover"', 'content="width=device-width,initial-scale=1"');
   html = replaceOnce(html, 'content="Workfloh PDF"', 'content="Workflow PDF Pro"');
   html = replaceOnce(html, 'Workfloh <b>PDF</b>', 'Workflow <b>PDF Pro</b>');
   // The native adapter already owns this opt-in and its stored preference.
@@ -150,7 +157,7 @@ export async function prepareWeb(out = join(root, 'www')) {
   const appTag = html.match(/<script defer src="assets\/app\.js\?v=\d+"><\/script>/g);
   if (appTag?.length !== 1) throw new Error('Native injection anchor changed: app.js');
   html = replaceOnce(html, appTag[0],
-    ['native-texte.js','pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-ocr.js','pro-markieren.js','pro-ziehen.js','pro-zusammen.js','native-dokument.js','native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-bibliothek.js','native-verbund-karte.js','native-angaben.js','pro-copilot.js','native-einstellungen.js','native-sprache-texte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
+    ['native-texte.js','pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-ocr.js','pro-markieren.js','pro-ziehen.js','pro-zusammen.js','pro-pdf-rein.js','native-pdf-rein.js','native-dokument.js','native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-bibliothek.js','native-verbund-karte.js','native-angaben.js','pro-copilot.js','native-einstellungen.js','native-sprache-texte.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js), empty wfp-version (filled by the app), demo-mode switch (native-demo.js) as first head script'], files: [] };

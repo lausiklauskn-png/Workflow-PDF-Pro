@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css';
+const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css', DOK = 'native-dokument.js';
 const FAELLE = [
   { name: 'Kontrolle R', teil: 'R', gruen: true }, { name: 'Kontrolle W', teil: 'W', gruen: true }, { name: 'Kontrolle U', teil: 'U', gruen: true }, { name: 'Kontrolle N', teil: 'N', gruen: true }, { name: 'Kontrolle K', teil: 'K', gruen: true }, { name: 'Kontrolle A', teil: 'A', gruen: true }, { name: 'Kontrolle G', teil: 'G', gruen: true },
   { name: 'alter Stand: Rückgängig und Speichern ohne Prüfung des Dokuments', teil: 'A', alt: { __markOhnePruefung: true } },
@@ -28,6 +28,36 @@ const FAELLE = [
   { name: 'Strg+Z greift auch im Textfeld', teil: 'U', datei: JS, von: "var z = e.target; if (z && z.closest", zu: 'var z = e.target; if (false && z.closest' },
   { name: 'erster Tipp nach dem Strich verschluckt', teil: 'U', alt: { __markSchwung: true } },
   { name: 'Hinweis verschluckt den Strich', teil: 'U', datei: JS, von: `e.target.closest('[role="status"]')`, zu: 'false' },
+  // Teil VE = die Lücken einzeln (V ist die Drossel-Reihe: sie zeigt, dass es hält, findet einen einzelnen Fehler aber nur manchmal)
+  { name: 'Kontrolle VE', teil: 'VE', gruen: true },
+  { name: 'Strich weg: Seitentext scheitert einmal (alter Stand)', teil: 'VE', alt: { __markTextEinmal: true } },
+  { name: 'Strich weg: Wechsel, bevor der Seitentext da ist (alter Stand)', teil: 'VE', alt: { __markWechselVerliert: true } },
+  { name: 'Strich weg: System nimmt den Finger weg (alter Stand)', teil: 'VE', alt: { __markAbbruchVerwirft: true } },
+  { name: 'Strich weg: kein Notstand, App beendet', teil: 'VE', alt: { __markOhneNotstand: true } },
+  { name: 'Strich weg: Notstand wird nicht nachgetragen', teil: 'VE', datei: DOK, von: 'stricheMitLoeschen(); stricheNachtragen();', zu: 'stricheMitLoeschen();' },
+  { name: 'Strich-Notstand bleibt nach dem Speichern liegen', teil: 'VE', datei: JS, von: 'await vergessen(batch.filter(function (a) { return bleibt.indexOf(a) < 0; }));', zu: '' },
+  { name: 'Strich-Notstand: zweites Fenster trägt die Schritte der laufenden Sitzung nach', teil: 'VE', datei: DOK, von: "&& !da.has('wpp-striche-' + e.sitzung)", zu: '' },
+  { name: 'Strich-Notstand enthält den ganzen Schritt samt Seitentext', teil: 'VE', alt: { __markNotstandVoll: true } },
+  { name: 'Strich-Notstand enthält die markierten Wörter', teil: 'VE', datei: JS, von: 'r = Object.assign({}, r); delete r.text; return r;', zu: 'return r;' },
+  { name: 'Strich-Notstand enthält den Text einer entfernten Markierung', teil: 'VE', datei: JS, von: "if (!nurFinden && m.notiz != null && (m.art === 'Text' || m.notizGesetzt || m.titel !== programm()))", zu: 'if (m.notiz != null)' },
+  { name: 'Strich-Notstand erst nach dem Neulesen leer', teil: 'VE', datei: JS, von: 'await vergessen(batch.filter(function (a) { return bleibt.indexOf(a) < 0; }));', zu: '', auch: [['if (kennung() === k) await marken();', 'if (kennung() === k) await marken(); await vergessen(batch.filter(function (a) { return bleibt.indexOf(a) < 0; }));']] },
+  { name: 'Strich-Notstand bleibt, wenn das Dokument gelöscht wird', teil: 'VE', datei: DOK, von: "if (fach === 'docs' && id) await stricheNotstand.wegVon(id)", zu: "if (false) await stricheNotstand.wegVon(id)" },
+  { name: 'Strich weg: nachgetragen, bevor pdf-lib da ist', teil: 'VE', datei: DOK, von: 'while (!window.PDFLib || !window.pdfjsLib)', zu: 'while (false)' },
+  { name: 'Strich nachgetragen, aber ohne Text der Markierung', teil: 'VE', datei: JS, von: 'await textDazu(e); return', zu: 'return' },
+  { name: 'Strich: „nachgetragen“ behauptet, obwohl das Dokument weg ist', teil: 'VE', datei: DOK, von: 'if (r.eingetragen) meldung(', zu: 'meldung(' },
+  { name: 'Strich weg: gescheiterter Schritt still aus dem Notstand gelöscht', teil: 'VE', alt: { __markFehlerVergisst: true } },
+  { name: 'Strich weg: vorgemerkt, aber nicht gesagt', teil: 'VE', datei: DOK, von: 'if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt);', zu: '' },
+  { name: 'Strich weg: Lesefehler bleibt im Vorrat', teil: 'VE', datei: JS, von: 'if (stueckCache.get(i) === p) stueckCache.delete(i);', zu: '' },
+  { name: 'Strich weg: Zug erst im Notstand, wenn der Text da ist', teil: 'VE', datei: JS, von: 'if (zm && !z.ws) {', zu: 'if (false) {' },
+  { name: 'Strich weg: Lesen scheitert dauerhaft, nur eine Meldung', teil: 'VE', datei: JS, von: 'if (!zm) {', zu: 'if (true) {' },
+  { name: 'Strich weg: Notiztext im Hintergrund nicht gespeichert', teil: 'VE', datei: JS, von: 'if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe();', zu: 'return ruhe();' },
+  { name: 'Strich fremd: zweite Farbe verloren', teil: 'VE', alt: { __markFremdEinmal: true } },
+  { name: 'Strich löschen wartet und verfällt beim Wechsel', teil: 'VE', datei: JS, von: 'blattZu(); radierenM(her.m, her); };', zu: 'blattZu(); da.then(function () { if (kennung() === her.k) radieren(id); }); };' },
+  { name: 'Kontrolle L', teil: 'L', gruen: true },
+  { name: 'Zug ins Leere markiert nur das erste Wort (alter Stand)', teil: 'L', alt: { __markNurErstesWort: true } },
+  { name: 'Zug unter den Absatz nimmt den nächsten Absatz mit', teil: 'L', datei: JS, von: 'if (p.y > andere.y ? drueber.length : !drunter.length)', zu: 'if (!drunter.length)' },
+  { name: 'Lücke in der Zeile: das nicht erreichte Wort zählt mit', teil: 'L', datei: JS, von: 'return vorwaerts ? links[links.length - 1] : rechts[0];', zu: 'return vorwaerts ? rechts[0] : links[links.length - 1];' },
+  { name: 'Zug ganz im Leeren markiert trotzdem', teil: 'L', datei: JS, von: '!(bis && streift(ws, von, bis))', zu: 'false' },
   { name: 'Strich der Notiz läuft durch den Text', teil: 'N', alt: { __markStrichDurch: true } },
   { name: 'Farbe ändern löscht den Notiztext', teil: 'N', datei: JS, von: '{ farbe: f, notiz: tx.value } : { farbe: f }', zu: '{ farbe: f, notiz: tx.value } : { farbe: f, notiz: undefined }' },
   { name: '„1 Markierungen“', teil: 'K', datei: JS, von: "n === 1 ? '1 Markierung entfernt.' :", zu: '' },
@@ -46,7 +76,7 @@ async function kopie(f) {
   let neu = s.replace(f.von, () => f.zu); for (const [von, zu] of f.auch || []) { if (neu.split(von).length !== 2) throw new Error('toter Anker: ' + f.name); neu = neu.replace(von, () => zu); }
   await writeFile(join(ziel, 'native', f.datei), neu); return ziel;
 }
-const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-concurrency=1', join(root, 'tools/native/test-markieren-abnahme.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.on('close', c => r({ c, aus })); });
+const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-markieren-abnahme.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.stderr.on('data', d => { aus += d; }); p.on('close', (c, sig) => r({ c: c ?? sig ?? 1, aus })); });
 
 const nur = process.env.NUR_FALL || '', offen = FAELLE.filter(f => f.name.includes(nur));
 let gefangen = 0, durch = 0, tot = 0;
@@ -55,7 +85,11 @@ async function arbeiter() {
     let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
     const { c, aus } = await fahren({ NUR_TEIL: f.teil, MARK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
     const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
-    if (f.gruen) { console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (c) durch++; }
+    if (f.gruen) {
+      console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (!c) continue; durch++;
+      // Eine rote Kontrolle ist nie erwartet: ganzer Grund (jeder rote Fall mit Meldung und Stelle, sonst das Ende der Ausgabe samt stderr)
+      const teile = aus.split(/^(?=\s*(?:not )?ok \d)/m).filter(x => /^\s*not ok/.test(x)).map(x => x.split('\n').slice(0, 40).join('\n')); console.log((teile.length ? teile.join('\n') : aus.slice(-4000)).replace(/^/gm, '      | ')); console.log('      | Ende mit', c);
+    }
     else if (c) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
     if (ziel) await rm(ziel, { recursive: true, force: true });
   }

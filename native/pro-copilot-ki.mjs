@@ -18,7 +18,7 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { dateiNamen, ebnen, geklebteNamen, istFirma, istPersoenlich, nachSchnitt, nummernFinden, nurHier, nurHierWeg, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { strassenVorab, kettenVerdecken, dateiNamen, ebnen, ganzeNamen, geklebteNamen, istFirma, istPersoenlich, keineAnschrift, kontaktFinden, mitOriginal, nachSchnitt, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -152,6 +152,7 @@ function profilBauen(mitFrei = true) {
     stellen: stellen.filter((s) => istFirma(s, bekannt)),
     nieVerdecken: [],
     werte: ANGABEN_WERTE,
+    dateinamen: docs.map((d) => String(d.name || '')).filter(Boolean),
   };
 }
 /* Straßen ohne übliche Endung im Fließtext (Abnahme 2, HS-WPP 21.12.2026): „Am Alten Markt 7“, „In der Au 14b“. Die gepinnte Maske
@@ -179,17 +180,21 @@ const TOKEN = /⟦[A-Z][A-Z0-9_]*-\d+⟧/g;
  *  wenn es die Nummer schon gibt: der Rückweg setzte dort eine falsche Person ein. */
 export const entschaerfen = (text, map, eigen = false) => String(text).replace(/⟦([^⟦⟧\n]*)⟧|⟦|⟧/g, (m, x) => (eigen && x !== undefined && Object.hasOwn(map || {}, m) ? m : m === '⟦' ? '‹' : m === '⟧' ? '›' : `‹${x}›`)).replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');
 /** Neue Platzhalter in eine Zuordnung schreiben; gleicher Wert = gleicher Platzhalter. */
-const merker = (map) => (wert, art) => { const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === wert); if (da) return da; let n = 1; while (Object.hasOwn(map, `⟦${art}-${n}⟧`)) n++; map[`⟦${art}-${n}⟧`] = wert; return `⟦${art}-${n}⟧`; };
-function torBauen(p, profil) {
+const merker = (map) => (klar, art, wert = klar) => { const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === wert); if (da) return da; let n = 1; while (Object.hasOwn(map, `⟦${art}-${n}⟧`)) n++; map[`⟦${art}-${n}⟧`] = wert; return `⟦${art}-${n}⟧`; };
+function torBauen(p, profil0) {
+  // gesucht wird auf beiden Seiten in derselben Form (suchform): Bindestriche, Ziffern
+  const profil = { ...profil0, personen: profil0.personen.map(suchform), stellen: profil0.stellen.map(suchform), nieVerdecken: (profil0.nieVerdecken || []).map(suchform), werte: (profil0.werte || []).map((x) => ({ ...x, wert: suchform(x.wert) })), dateinamen: (profil0.dateinamen || []).map((x) => suchform(ebnen(x))) };
   const firmen = [...new Set(profil.stellen)], fs = firmenSchuetzen(firmen);
   const basis = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
   return {
-    verdecken(text, map0, ganz = []) {
+    dateinamen: profil.dateinamen,
+    verdecken(text, map0, bleibt = []) {
       const mapA = { ...(map0 || {}) }, merkeA = merker(mapA);
-      // ganze Feldwerte, dann die gespeicherten Angaben (Firmen davor schützen: „Stadtwerke Musterstadt“ bleibt lesbar)
-      let anfang = String(text); for (const g of ganz) if (g.trim()) anfang = anfang.split(`„${g}“`).join(`„${merkeA(nurHier(g), 'ANGABE')}“`);
-      anfang = fs.zurueck(werteVerdecken(fs.schuetzen(anfang), profil.werte || [], merkeA));
-      const vor = strassenVerdecken(anfang, mapA), map = { ...vor.map }, merke = merker(map);
+      // bekannte ganze Namen, gespeicherte Angaben (Firmen davor schützen: „Stadtwerke Musterstadt“ bleibt lesbar), Namen am Anschriftfeld
+      let anfang = fs.schuetzen(String(text)); anfang = ganzeNamen(anfang, basis.personen, merkeA);
+      anfang = fs.zurueck(kettenVerdecken(strassenVorab(werteVerdecken(anfang, profil.werte, merkeA), merkeA), merkeA));
+      anfang = namenAmAnschriftfeld(anfang, merkeA, firmen.map((f) => f.toLocaleLowerCase('de')), (x) => /^⟦(?:ADRESSE|ORT|PLZ)-/.test(x));
+      const vor = strassenVerdecken(anfang, mapA), map = { ...vor.map }, merke = merker(map); vor.lesbar.push(...keineAnschrift(vor.text, basis.personen), ...bleibt);
       const nummern = { text: geklebteNamen(dateiNamen(nummernFinden(vor.text, merke), merke), basis.personen, (m, name) => merke(name, 'PERSON')) };
       const eigene = [], zeichen = nummern.text.replace(TOKEN, (m) => { eigene.push(m); return `⟦m${eigene.length}⟧`; });
       const zurueck = (t, wie) => t.replace(/⟦m(\d+)⟧/g, (m, n) => (eigene[n - 1] ? wie(eigene[n - 1]) : m));
@@ -214,15 +219,22 @@ function torBauen(p, profil) {
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
   };
 }
-/** „darf Claude sehen“ gilt für genau die freigegebene Angabe (wie die Private Akte, mitFreigabe). */
+/** Der ganze Weg eines Textes: Suchform (mitOriginal), Dokumentnamen, ganze Feldwerte, Tabellen, Namen unter „Name:“, Kontakte; dann „darf Claude sehen“
+ *  für genau die freigegebene Angabe (wie die Private Akte) und das Tor. */
 function mitFreigabe(tor, frei) {
-  const liste = frei.map((f) => f.trim()).filter((f) => f.length >= 2).sort((a, b) => b.length - a.length);
+  const liste = frei.map((f) => suchform(f).trim()).filter((f) => f.length >= 2).sort((a, b) => b.length - a.length), istFrei = (w) => liste.some((f) => gleich(f, w));
   const re = liste.length && new RegExp(`(?<![\\p{L}\\p{N}])(${liste.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
   return { ...tor, verdecken(text, map, eigen = false, ganz = []) {
-    const werte = [], rein = (x) => entschaerfen(ebnen(x), map, eigen);
-    let t = rein(text); if (re) t = t.replace(re, (m) => { werte.push(m); return `⟦f${werte.length}⟧`; });
-    const r = tor.verdecken(t, map, ganz.map(rein).filter((g) => !liste.some((f) => gleich(f, g)))), ein = (x) => x.replace(/⟦f(\d+)⟧/g, (_, n) => werte[Number(n) - 1] ?? '');
-    return { ...r, text: ein(r.text), map: Object.fromEntries(Object.entries(r.map).map(([k, w]) => [k, typeof w === 'string' ? ein(w) : w])) };
+    const rein = (x) => entschaerfen(ebnen(x), map, eigen);
+    return mitOriginal(rein(text), map, (such, map0) => {
+      const map1 = { ...map0 }, m1 = merker(map1), merke = (k, art, wert) => (istFrei(k) ? k : m1(k, art, wert)), werte = [], bleibt = [];
+      let t = titelImText(such, tor.dateinamen, merke);
+      for (const g of ganz.map((x) => suchform(rein(x)))) if (g.trim()) t = t.split(`„${g}“`).join(`„${merke(g, 'ANGABE', nurHier(g))}“`);
+      t = kontaktFinden(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke).replace(/\t/g, ' '), merke);
+      if (re) t = t.replace(re, (m) => { werte.push(m); return `⟦f${werte.length}⟧`; });
+      const r = tor.verdecken(t, map1, bleibt.map((x) => x.replace(/\t/g, ' '))), ein = (x) => x.replace(/⟦f(\d+)⟧/g, (_, n) => werte[Number(n) - 1] ?? '');
+      return { ...r, text: ein(r.text), map: Object.fromEntries(Object.entries(r.map).map(([k, w]) => [k, typeof w === 'string' ? ein(w) : w])) };
+    });
   } };
 }
 /** „Meine Angaben“ kennt die Maske auf jedem Weg, auch gleich nach dem Start. */
@@ -388,8 +400,8 @@ function bildMessen() {
 /** Beschriftung auf einer Seite finden (gespeicherte Textstücke des Kerns, Lage in % der Seite) → Platz für ein neues Feld rechts daneben. */
 async function platzNeben(d, seite, text) {
   let r = null; try { r = await DB().get('texte', d.id); } catch { r = null; }
-  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = ebnen(text).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
-  const it = items.find((i) => ebnen(i[0]).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
+  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = suchform(ebnen(text)).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
+  const it = items.find((i) => suchform(ebnen(i[0])).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
   if (!it) return null;
   const x = Math.min(92, (+it[1] || 0) + (+it[3] || 0) + 1), h = Math.max(2.2, +it[4] || 2.2);
   return { x, y: Math.max(0, (+it[2] || 0) - 0.3), w: Math.max(8, Math.min(32, 98 - x)), h };
@@ -410,7 +422,7 @@ async function seitenWoerter(d, seite) {
 }
 /** Textstelle → Rahmen der Wörter (Folge von Wörtern, Groß/Klein und Satzzeichen am Rand egal). */
 async function stelleFinden(d, seite, text) {
-  const norm = (w) => ebnen(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const norm = (w) => suchform(ebnen(w)).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const ziel = String(text).split(/\s+/).map(norm).filter(Boolean); if (!ziel.length) return null;
   const ws = await seitenWoerter(d, seite);
   for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text }));
@@ -476,11 +488,11 @@ function gespraech() {
       return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${l.length} Seiten, Ordner ${ordnerName(d.folderId)})`, text: seitenBlock(l), max: LESE_ZEICHEN }], gesperrt: [] };
     },
     async suchen(e) {
-      const woerter = ebnen(e.frage).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
+      const woerter = suchform(ebnen(e.frage)).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
       if (!woerter.length) return { stuecke: [], gesperrt: [], leer: 'Keine Suchwörter.' };
       const treffer = [];
       for (const d of docs()) {
-        const t = ((await texteVon(d.id)) || []).join('\n'), heu = ebnen(`${d.name}\n${ordnerName(d.folderId)}\n${t}`).toLocaleLowerCase('de');
+        const t = ((await texteVon(d.id)) || []).join('\n'), heu = suchform(ebnen(`${d.name}\n${ordnerName(d.folderId)}\n${t}`)).toLocaleLowerCase('de');
         const zahl = woerter.filter((x) => heu.includes(x)).length; if (!zahl) continue;
         const i = Math.max(0, t.toLocaleLowerCase('de').indexOf(woerter.find((x) => t.toLocaleLowerCase('de').includes(x)) || '\u0000'));
         treffer.push({ d, zahl, aus: t ? t.slice(Math.max(0, i - 520), i + 620) : '', vorne: i > 520, hinten: i + 620 < t.length });
@@ -823,3 +835,4 @@ const api = {
 };
 window.WPPCopilotKI = api;
 export default api;
+export { torBauen, mitFreigabe };   // für die Probe

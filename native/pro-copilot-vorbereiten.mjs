@@ -1,12 +1,13 @@
 // Copilot ✦ · Text für die Maske vorbereiten (WPP-B4, 22.12.2026). Reine Rechnung, kein Netz, kein DOM. WPP-eigen, vor dem gepinnten Maskenkern.
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu;
+const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
 /** Gleiche Zeichen gleich schreiben: zerlegte Umlaute, besondere Leerzeichen, unsichtbare Trenner. */
-export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(LEER, ' ');
+export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(INTERN, '').replace(LEER, ' ');
 /** Namen in Dateinamen („Brief_Frau_Mara_Muster“, „Brief-Herr-Muster.pdf“): nur der Name wird ersetzt, der übrige Text bleibt Zeichen für Zeichen
  *  („KD_2026_15“ und „Kunden_Nr:“ dürfen sich nicht ändern). */
 const DATEINAME = /(?<=(?:^|[^\p{L}])(?:Frau|Herrn?|Familie|Fam|Eheleute)[_-])\p{L}[\p{L}ß]+(?:[_-]\p{Lu}[\p{Ll}ß]+){0,2}/gu;
-export const dateiNamen = (t, merke) => t.replace(DATEINAME, (m) => merke(m, 'NAME'));
+// Gemerkt wird die Fassung mit Leerzeichen: so steht der Name im Brief („Mara Muster“), und so erkennt ihn der ganze Text.
+export const dateiNamen = (t, merke) => t.replace(DATEINAME, (m, ab, ganz) => merke(m, 'NAME', m.split(ganz[ab - 1]).join(' ')));
 /** Bekannte Namen auch zusammengeschrieben („BriefMaraMuster“, „MusterMara“, „mara.muster“ in Dateinamen). */
 export function geklebteNamen(t, namen, merke) {
   for (const n of [...namen].sort((a, b) => b.length - a.length)) {
@@ -38,6 +39,8 @@ export const istAllgemein = (w) => { const k = String(w).replace(/[^\p{L}\p{N}]/
 const NUR_HIER = '\uE010';
 /** Wert für die Zuordnung: ein gewöhnlicher bekommt ein Zeichen, damit ihn niemand sonst im Text sucht; nurHierWeg nimmt es auf dem Rückweg ab. */
 export const nurHier = (w) => (istAllgemein(w) ? NUR_HIER + w + NUR_HIER : w);
+/** Ein Name aus zwei Buchstaben gilt nur an seiner Stelle: „Li“ steckt für die Suche mit Beugung auch in „Lies“. */
+export const nameWert = (w) => (/^\p{L}{1,2}$/u.test(String(w).trim()) ? NUR_HIER + w + NUR_HIER : w);
 export const nurHierWeg = (t) => String(t).replace(/\uE010/g, '');
 /** Werte aus „Meine Angaben“ überall verdecken. werte: [{ wert, art }]. */
 export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
@@ -49,14 +52,14 @@ const KVNR = new RegExp(`${VOR}[A-Za-z]${G}\\d{3}${G}\\d{3}${G}\\d{3}${NACH}`, '
 /** Versicherten- und Kartennummern, die der Maskenkern nicht kennt (Leerzeichen, Punkt, Zeilenumbruch, Kleinbuchstabe; Karten nur mit Prüfziffer). */
 export const nummernFinden = (t, merke) => t.replace(KVNR, (m) => merke(m, 'KVNR')).replace(KARTE, (m) => (luhn(m) ? merke(m, 'KARTE') : m));
 
-const FIRMA = /(?<![\p{L}])(?:gmbh|ggmbh|mbh|ag|kg|kgaa|ohg|ug|eg|gbr|inc|ltd|llc|e\.\s?[vkg]\.?|&\s?co|kundenservice|jobcenter|finanzamt|amtsgericht|landgericht|sparkasse|krankenkasse|hausverwaltung|stadtverwaltung)(?![\p{L}])|^(?:stadt|gemeinde|landkreis|bezirksamt|universität|hochschule|ministerium|agentur|bundesagentur)\s/iu;
+const FIRMA = /(?<![\p{L}])(?:gmbh|ggmbh|mbh|ag|kg|kgaa|ohg|ug|gbr|inc|ltd|llc|e\.\s?[vkg]\.?|&\s?co|kundenservice|jobcenter|finanzamt|amtsgericht|landgericht|sparkasse|krankenkasse|hausverwaltung|stadtverwaltung)(?![\p{L}])|^(?:stadt|gemeinde|landkreis|bezirksamt|universität|hochschule|ministerium|agentur|bundesagentur)\s/iu;
 // Wortenden, die kein Nachname sind. „Sandbank“, „Neumarkt“, „Steinbau“, „Land“, „Post“ sind welche – die gelten nur mit Rechtsform.
 const FIRMA_TEIL = /(?:kasse|kassen|volksbank|raiffeisenbank|commerzbank|postbank|landesbank|versicherung|versicherungen|verwaltung|stadtwerke|gemeindewerke|behörde|gericht|klinik|klinikum|krankenhaus|apotheke|kanzlei|verlag|verband|gesellschaft|genossenschaft|ministerium|kundenservice|stiftung|institut|universität|sozialamt|standesamt|bürgeramt|ordnungsamt|jugendamt|bauamt|landratsamt)$/iu;
 /** Nur erkennbare Firmen und Behörden bleiben lesbar; nie, was einen bekannten Namen enthält. */
 export function istFirma(name, personen = []) {
   const n = ebnen(name).trim(), klein = n.toLocaleLowerCase('de'); if (n.length < 3) return false;
   for (const p of personen) for (const w of ebnen(p).toLocaleLowerCase('de').split(/[\s,-]+/)) if (w.length >= 3 && new RegExp(`(?<![\\p{L}])${R(w)}(?![\\p{L}])`, 'u').test(klein)) return false;
-  return FIRMA.test(n) || n.split(/[\s,·-]+/).some((w) => FIRMA_TEIL.test(w));
+  return FIRMA.test(n) || /(?<!\p{L})eG(?!\p{L})/u.test(n) || n.split(/[\s,·-]+/).some((w) => FIRMA_TEIL.test(w));
 }
 
 const RAND = 400;
@@ -71,3 +74,177 @@ export function nachSchnitt(text, { max = 0, vorne = false, hinten = false } = {
   const auf2 = text.lastIndexOf('⟦', e - 1), zu2 = text.lastIndexOf('⟧', e - 1); if (e < text.length && auf2 > zu2) e = auf2;
   return text.slice(a, Math.max(a, e));
 }
+
+// ── Suchform und Original (1.0.32) ───────────────────────────────────────────────────────────────────────────────────────────
+/* Gesucht wird in einer gleich langen Fassung: besondere Bindestriche und Minuszeichen als „-“, Vollbreite- und arabische Ziffern als 0–9, besondere
+ * Zeilenwechsel als „\n“. Hinaus und in die Zuordnung geht das Original – sonst schriebe ein Vorschlag „Müller-Lüdtke“ anders zurück, als es da steht. */
+export function suchform(t) {
+  return String(t ?? '').replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+    .replace(/[\u2028\u2029\u0085\u000b\u000c]/g, '\n').replace(/[\u2010\u2011\u2012\u2043\ufe58\ufe63]/g, '-')
+    // Halbgeviert-, Geviertstrich und Minus nur mitten im Wort oder zwischen Ziffern („0431 – 123456“); „A – B“ und „−20,00“ bleiben
+    .replace(/[\u2013\u2014\u2015\u2212]/g, (c, i, g) => { const v = g[i - 1] || '', n = g[i + 1] || ''; return (/[\p{L}\p{N}.]/u.test(v) && /[\p{L}\p{N}\n]/u.test(n)) || (/\d ?$/.test(g.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(g.slice(i + 1, i + 3))) ? '-' : c; });
+}
+/** rechne(suchtext, zuordnung) → { text, map, leck } läuft auf der Suchform; danach stehen im Rest des Textes und in neuen Platzhaltern wieder die Originalzeichen. */
+export function mitOriginal(e, map0, rechne) {
+  const alt = map0 || {}, s = suchform(e), r = rechne(s, Object.fromEntries(Object.entries(alt).map(([k, w]) => [k, typeof w === 'string' ? suchform(w) : w]))), map = { ...r.map, ...alt };
+  if (r.leck || (s === e && !s.includes('\t'))) return { ...r, map };
+  const flach = s.replace(/\t/g, ' '), teile = r.text.split(/(⟦[A-Z][A-Z0-9_]*-\d+⟧)/), aus = []; let pos = 0;
+  for (let i = 0; i < teile.length; i++) {
+    const x = teile[i]; if (!x) continue;
+    if (i % 2 === 0 || flach.startsWith(x, pos)) { if (flach.slice(pos, pos + x.length) !== x.replace(/\t/g, ' ')) return { ...r, map }; aus.push(e.slice(pos, pos + x.length)); pos += x.length; continue; }
+    const w = nurHierWeg(r.map[x] ?? '').replace(/\t/g, ' '), nach = (teile[i + 1] || '').replace(/\t/g, ' '); let ende;
+    if (w && flach.startsWith(w, pos) && (!nach || flach.startsWith(nach, pos + w.length))) ende = pos + w.length;
+    else if (nach) ende = flach.indexOf(nach, pos + 1); else if (i >= teile.length - 2) ende = flach.length; else return { ...r, map };
+    if (ende <= pos) return { ...r, map };   // nicht zuzuordnen: die Suchform geht hinaus, verdeckt ist sie
+    if (!Object.hasOwn(alt, x) && flach.slice(pos, ende) === w) map[x] = String(r.map[x]).startsWith(NUR_HIER) ? NUR_HIER + e.slice(pos, ende) + NUR_HIER : e.slice(pos, ende);
+    aus.push(x); pos = ende;
+  }
+  return pos === flach.length ? { ...r, map, text: aus.join('') } : { ...r, map };
+}
+
+// ── Was der Maskenkern nicht kennt (gemessen 22.12.2026) ─────────────────────────────────────────────────────────────────────
+const iban97 = (x) => { const s = x.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase(), z = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55)); let r = 0; for (const c of z) r = (r * 10 + Number(c)) % 97; return r === 1; };
+/** E-Mail als Ganzes (vor den Namen darin), IBAN in Kleinbuchstaben, Telefon mit Punkten. */
+export function kontaktFinden(t, merke) {
+  return t.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'MAIL'))
+    .replace(/(?<![\p{L}\p{N}])[A-Za-z]{2}\d{2}(?:[ .-]?[\dA-Za-z]{4}){2,7}(?:[ .-]?[\dA-Za-z]{1,4})?(?![\p{L}\p{N}])/gu, (m) => (/^de\d{2}(?:[ .-]?\d{4}){4}[ .-]?\d{2}$/i.test(m) || iban97(m) ? merke(m, 'IBAN') : m))
+    .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+|\(?0)[\d ().\/-]{5,22}\d)(?![\p{L}\p{N}])/giu, (m, w, z) => ((z.match(/\d/g) || []).length >= 6 ? w + merke(z, 'TELEFON') : m))
+    .replace(/(?<![\p{L}\p{N}.,/-])0\d{2,4}[./]\d{5,9}(?![\p{L}\p{N}]|[.,]\d)/gu, (m) => merke(m, 'TELEFON'));
+}
+/** Bekannte ganze Namen zuerst, auch „Nachname, Vorname“ und mit kurzem Vornamen („Li Muster“) – sonst bliebe vom Paar ein Teil stehen. */
+export function ganzeNamen(t, namen, merke) {
+  for (const n of [...namen].sort((a, b) => b.length - a.length)) { const w = n.split(/\s+/).filter(Boolean); if (w.length < 2 || w.join('').length < 5) continue;
+    const m = w.map((x) => x.split('-').map(R).join('-\\s*')), vorn = m.slice(0, -1).join('\\s+'), letzt = m[m.length - 1];
+    t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${vorn}\\s+${letzt}|${letzt}\\s*,?\\s+${vorn})(?=(?:['’]?s)?(?![\\p{L}\\p{N}]))`, 'giu'), (x) => merke(x, 'PERSON', x.toLocaleLowerCase('de') === n.toLocaleLowerCase('de') ? n : x)); }
+  return t;
+}
+/** „Stellplatz 20,00 EUR“, „Catering 12.10.2026“: das Wort endet wie eine Straße, dahinter steht aber ein Betrag, Datum oder eine Uhrzeit. → schützen */
+const STRASSEN_ENDE = '(?:platz|ring|weg|hof|berg|gasse|stieg|damm|ufer|park|markt|feld|tor|wall|graben|allee|straße)';
+export const keineAnschrift = (t, personen = []) => { const nie = new Set(personen.flatMap((n) => suchform(ebnen(n)).toLocaleLowerCase('de').split(/[\s,-]+/)));
+  return [...new Set([...t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}-])(\\p{Lu}[\\p{L}-]*${STRASSEN_ENDE}|\\p{Lu}${STRASSEN_ENDE.slice(3, -1).split('|').map((x) => x.slice(1)).join('|\\p{Lu}')})[ ]+(?:\\d{1,3}(?:\\.\\d{3})*(?:,\\d{2}(?!\\d)(?:[ ]?(?:€|EUR|Euro)(?!\\p{L}))?|[ ]?(?:€|EUR|Euro)(?!\\p{L}))|\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})?(?!\\d)|\\d{1,2}:\\d{2}(?!\\d))`, 'gu'))].filter((m) => m[1] && !nie.has(m[1].toLocaleLowerCase('de'))).map((m) => m[0]))]; };
+
+// ── Anschriftfeld ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const KEIN_NAME = /^(?:Rechnung|Bescheid|Mahnung|Angebot|Vertrag|Antrag|Betreff|Datum|Seite|Anlage|Anschrift|Adresse|Absender|Empfänger|Lieferung|Sehr|Mit|Ihre?|Unser|Der|Die|Das|Neue|Alte|Rechnungsanschrift|Lieferanschrift|Postanschrift|Hausanschrift|Filiale|Standort|Büro|Haus|Im|Am|An|In|Zum|Zur|Herrn?|Frau|Familie|Eheleute)$/u;
+/* Namen am Anschriftfeld, auch ohne Herr/Frau: ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in derselben Zeile; dazu die
+ * c/o-Person und ein zweiter Name darüber. Was nach einer Firma oder Behörde heißt (istFirma), bleibt lesbar. Ziffern im Wort sind Verleser („Testfe1d“). */
+const AW = "(?:\\p{Lu}[\\p{Ll}ß01|]+(?:[-'’]\\p{Lu}?[\\p{Ll}ß01|]+)*|\\p{Lu}\\.|\\p{Lu}{2,}(?:-\\p{Lu}{2,})*)", ANREDE = '(?:(?:Herrn?|Frau|Familie|Fam\\.|Eheleute|An)[ \\t]+)*(?:(?:Dr|Prof|Dipl)\\.[ \\t-]*(?:Ing\\.|med\\.|jur\\.)?[ \\t]*)*', PART = '(?:von|van|de|zu|der|den|und|u\\.|&)';
+const ANSCHRIFT_NAME = new RegExp(`^(${ANREDE}(?:c[/.]o\\.?:?[ \\t]*|z\\.[ \\t]?Hd\\.[ \\t]*|bei[ \\t]+)?${ANREDE})(${AW}(?:,?[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,4})[ \\t]*,?[ \\t]*$`, 'u');
+const KEIN_ANSCHRIFTNAME = /^(?:Einschreiben|Persönlich|Vertraulich|Lieferadresse|Rechnungsadresse|Kontakt|Kunde|Kundin|Mieter|Vermieter|Eigentümer|Versicherter?|Patient(?:in)?|Wohnhaft|Name|Vorname|Nachname|Straße|Ort|PLZ|Telefon|Unterschrift|Hinweis|Objekt|Wohnung|Baustelle|Treffpunkt|Zählerstand|Abteilung|Zentrale|Hauptsitz|Postfach|Ladung|Einladung|Kündigung|Erinnerung|Gutschrift|Quittung|Lieferschein|Mietvertrag|Kaufvertrag|Termin|Ihr|Unsere?|Bei|Nach|Von|Vom|Für|Bitte|Wir|Sie|Es|Und|Oder|Auch|Adressat|Zustelladresse)$/iu;
+const STRASSE_Z = "(?:⟦[^⟦⟧\\n]{1,24}⟧|\\p{Lu}[\\p{L}ß.'-]*(?:[ -][\\p{L}ß.'-]+){0,4}[ \\t]+[\\dOIl]{1,4}[ \\t]?[a-zA-Z]?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?)?)", PLZ_Z = '(?:(?:D-)?(?=[\\dOIl]*\\d)[\\dOIl]{5}(?!\\d)|⟦[^⟦⟧\\n]{1,24}⟧)';
+const Z_STRASSE = new RegExp(`^${STRASSE_Z}[ \\t]*,?[ \\t]*$`, 'u'), Z_PLZ = new RegExp(`^${PLZ_Z}(?:[ \\t]+(?:\\p{Lu}|⟦)|[ \\t]*$)`, 'u'), Z_BEIDES = new RegExp(`^${STRASSE_Z}[ \\t]*[·•|,–—-][ \\t]*${PLZ_Z}`, 'u');
+const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧\uE013_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
+/** Führende Anrede- und Formularwörter ab, Rest ist der Name; '' = keiner. */
+function anschriftName(n, fest) {
+  const w = n.split(/[ \t]+/); while (w.length && (KEIN_NAME.test(w[0]) || KEIN_ANSCHRIFTNAME.test(w[0]))) w.shift();
+  const x = w.join(' '); if (!/\p{L}{3}/u.test(x) || w.some((y) => KEIN_NAME.test(y) || KEIN_ANSCHRIFTNAME.test(y)) || istFirma(x) || FIRMA_EIGEN.test(x) || fest.some((f) => f.includes(x.toLocaleLowerCase('de')))) return '';
+  return x;
+}
+const FIRMA_EIGEN = /(?<!\p{L})(?:firma|praxis|schule|verein|team|service|center|zentrum|postfach|abteilung|energie|versicherung|stadtwerke|bank|verwaltung|amt|kasse)(?!\p{L})/iu;
+export function namenAmAnschriftfeld(text0, merker, fest, istAnschrift) {
+  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind; die anderen stehen solange zwischen zwei Zeichen, die ebnen()
+  // vorher aus jedem Text nimmt – sonst machte der Rückweg hier aus einem fremden „⟪NAME-1⟫“ einen echten Platzhalter
+  const text = text0.replace(/⟦([^⟦⟧\n]*)⟧/g, (m, n) => (istAnschrift(m) ? m : `\uE012${n}\uE013`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
+  for (let i = 1; i < z.length; i++) {
+    const hier = z[i].trim(); let k = i + 1; while (k < z.length && k < i + 3 && !z[k].trim()) k++;
+    if (!(Z_BEIDES.test(hier) || (Z_STRASSE.test(hier) && k < z.length && Z_PLZ.test(z[k].trim())))) continue;
+    // bis zu vier Zeilen darüber (Name, c/o, zweiter Name, Zusatz); eine einzelne Leerzeile (Texterkennung) darf dazwischen liegen
+    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/[⟦\uE012]/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
+  }
+  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/\uE012([^\uE012\uE013\n]*)\uE013/g, '⟦$1⟧');
+}
+
+// ── Tabellen: unter einer Kopfzeile spaltenweise ─────────────────────────────────────────────────────────────────────────────
+const PERSON_ART = '(?:mieters?|vermieters?|kindes|kind|patienten|kunden|versicherten|antragstellers?|kontoinhabers?|inhabers?|teilnehmers?|mitglieds|schülers?|fahrers?|eigentümers?|mitarbeiters?|person|eltern|mutter|vaters?)';
+const KOEPFE = [
+  ['sicher', new RegExp(`^(?:(?:vor|nach|zu|familien|geburts|ruf)namen?|vor- ?(?:und|u\\.|&) ?(?:nach|zu)namen?|(?:first|last|family|given|middle|full) ?name|surname|name (?:des|der|vom|von) (?:\\p{L}+ )?${PERSON_ART})$`, 'iu')],
+  ['name', /^(?:name|namen|(?:unter|ver)?mieter(?:\/?in)?|patient(?:\/?in)?|kunde|kundin|kontakt(?:person)?|notfallkontakt|ansprechpartner(?:\/?in)?|(?:sach)?bearbeiter(?:\/?in)?|antragsteller(?:\/?in)?|versicherte[rn]?|mitglied|teilnehmer(?:\/?in)?|schüler(?:\/?in)?|kind|mitarbeiter(?:\/?in)?|fahrer(?:\/?in)?|(?:konto)?inhaber(?:\/?in)?|eigentümer(?:\/?in)?|empfänger(?:\/?in)?|absender(?:\/?in)?|contact|customer)$/iu],
+  ['geb', /^(?:geburtsdatum|geburtstag|geboren(?: am)?|geb\.?(?:[- ]?(?:datum|dat\.?|am|tag))?|date of birth|birth ?da(?:te|y)|dob)$/iu],
+  ['wohn', /^(?:wohnort|geburtsort|anschrift|adresse|stra(?:ß|ss)e(?:[ ,/]*(?:und )?(?:haus)?(?:nr\.?|nummer))?|address|street)$/iu], ['ort', /^(?:ort|plz|postleitzahl|plz ?[/,] ?(?:wohn)?ort|city|zip(?: code)?)$/iu],
+  ['tel', /^(?:tele(?:fon|fax)(?:nummer|-?nr\.?)?|tel\.?|handy(?:nummer|-?nr\.?)?|mobil(?:nummer|-?nr\.?|telefon)?|fax|e-?mail(?:-?adresse)?|phone(?: number)?|mobile)$/iu],
+  ['nr', /^(?:(?:kunden|versicherten|versicherungs|mitglieds|patienten|personal|vertrags|sozialversicherungs|renten(?:versicherungs)?|kranken(?:versicherten|kassen)?|ausweis|konto|steuer|kd|vers)\.?-? ?(?:nummer|nr\.?|id)|iban|konto|steuer-?id|aktenzeichen|kvnr)$/iu],
+  ['ware', /^(?:menge|(?:einzel|gesamt|stück)?preis|artikel(?:nummer|-?nr\.?)?|stück(?:zahl)?|anzahl|einheit|bezeichnung|produkt|marke|größe|gewicht|farbe|ware)$/iu],
+  ['sonst', /^(?:pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
+];
+const SACHE = /^(?:catering|musik|technik|deko(?:ration)?|blumen|getränke|essen|fotograf(?:ie)?|transport|strom|wasser|gas|internet|heizung|hausmeister|garten|garage|keller|küche|bad|material|werkzeug|kuchen|torte|service|personal|sonstiges|diverse[sr]?|summe|gesamt|total|zentrale|notruf|empfang|verwaltung|buchhaltung|vertrieb|einkauf|sommerfest|büro|lager|aula|turnhalle|bühne)$|(?:ung|heit|keit|schaft|tion|tät|kosten|gebühr|gebühren|miete|steuer|service|technik|material|raum|halle|saal|abend|feier|fest|papier|karte|gerät|dienst|haus|reise|kurs|ware|waren)$/iu;
+const zelleRein = (z) => z.trim().replace(/^["'„“”*]+|["'„“”*]+$/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/["'„“”]+$/, '').replace(/[:*]+$/, '').trim();
+const kopfArt = (z) => { const k = zelleRein(z); if (!k || /\d/.test(k)) return ''; const a = KOEPFE.find(([, re]) => re.test(k)); return a ? a[0] : '?'; };
+/** Zellen mit Lage; weich: Leerzeichen als Trenner. */
+function zellen(z, tr) {
+  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?=\s|\p{L}|\d)/gu : tr === ';' ? /;/g : /\|/g;
+  for (const m of z.matchAll(re)) { aus.push([a, m.index]); a = m.index + m[0].length; } aus.push([a, z.length]);
+  let l = aus.map(([x, y]) => { const t = z.slice(x, y), v = t.length - t.trimStart().length; return { a: x + v, t: t.trim() }; });
+  if (tr === '|' || tr === '2' || tr === '1') { if (l.length && !l[0].t) l = l.slice(1); if (l.length && !l[l.length - 1].t) l = l.slice(0, -1); }
+  return l;
+}
+const istNameZelle = (t) => { const w = t.replace(/,/g, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 5 && w.every((x) => /^(?:\p{Lu}[\p{L}'’.-]*|von|van|de|der|den|zu|und|&)$/u.test(x)) && /^\p{Lu}/u.test(w[0]); };
+/** bleibt: sammelt, was der Maskenkern hier fälschlich für einen Namen hielte (Kopfzeile, „Turnhalle“ unter „Ort“, „Catering“ unter „Name“). */
+export function tabellenVerdecken(text, merke, bleibt = []) {
+  const z = text.split('\n');
+  for (let i = 0; i + 1 < z.length; i++) {
+    const kopf = z[i]; if (/\d/.test(kopf) || kopf.trim().length < 6 || !/\p{L}/u.test(kopf)) continue;
+    let k = i + 1; while (k < z.length && (/^[\s|:+=-]+$/.test(z[k]) && z[k].trim())) k++; if (k >= z.length || !z[k].trim()) continue;
+    let tr = '', arten = null;
+    for (const x of ['\t', '|', ';', '2', ',', '1']) {
+      let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => kopfArt(c.t)), weich = x === ',' || x === '1';
+      if (a.includes('') || (weich ? a.includes('?') : a.includes('?') && zellen(z[k], x).length !== l.length) || !a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y))) continue;
+      tr = x; arten = a; break;
+    }
+    if (!arten) continue;
+    const kontext = arten.some((x) => /^(?:sicher|geb|wohn|nr)$/.test(x)), ware = arten.includes('ware') && !kontext; if (!arten.includes('?')) bleibt.push(kopf.trim()); if (ware) continue;
+    for (; k < z.length && z[k].trim(); k++) {
+      if (/^[\s|:+=-]+$/.test(z[k])) continue;
+      let l = zellen(z[k], tr); if (tr !== '1' && l.length < 2) break;
+      if (tr === ',' && l.length === arten.length + 1 && /^\d{2}(?!\d)/.test(l[l.length - 1].t)) l = [...l.slice(0, -2), { a: l[l.length - 2].a, t: z[k].slice(l[l.length - 2].a).trim() }];
+      const weg = [], dazu = (a, t, art) => { if (t && !t.includes('⟦')) weg.push([a, t, art]); };
+      if (l.length === arten.length) l.forEach((c, n) => {
+        const v = /^["'„“”]*/.exec(c.t)[0].length, t = c.t.slice(v).replace(/["'„“”]+$/, ''), a = c.a + v, x = arten[n], ziffern = (t.match(/\d/g) || []).length; if (!t || t.includes('⟦')) return;
+        if (x === 'geb') dazu(a, t, 'GEBURTSDATUM'); else if (x === 'nr') { if (ziffern >= 2) dazu(a, t, 'NUMMER'); } else if (x === 'tel') { if (ziffern >= 4 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); }
+        else if (x === 'wohn' || (x === 'ort' && kontext)) { if (/[\p{L}\d]/u.test(t)) dazu(a, t, 'ADRESSE'); }
+        else if (x === 'sicher') { if (/\p{L}/u.test(t) && t.split(/\s+/).length <= 5) dazu(a, t, 'NAME'); }
+        else if (x === 'name') { if (ziffern >= 6 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); else if (istNameZelle(t) && !istFirma(t) && !t.split(/\s+/).some((y) => SACHE.test(y))) dazu(a, t, 'NAME'); else if (SACHE.test(t)) bleibt.push(t); }
+        else if (x === 'ort' && !/\s/.test(t) && SACHE.test(t)) bleibt.push(t);
+      });
+      else if (tr === '1' || tr === '2') {   // mehr Wörter als Spalten („Lena Maria Kowalzik 03.04.1980 1.890,00“): Wörter vor der ersten Zahl und das Datum
+        if (tr === '1' && !/\d/.test(z[k])) break; const m = /^\s*(\p{Lu}[^\d⟦]*?)\s+(?=\d)/u.exec(z[k]), h = /(\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*){1,3})\s+(?=\d)/u.exec(z[k]); if (m && istNameZelle(m[1]) && arten.some((x) => x === 'sicher' || x === 'name') && !istFirma(m[1])) dazu(z[k].indexOf(m[1]), m[1], 'NAME'); else if (h && arten.includes('sicher') && !istFirma(h[1])) dazu(z[k].indexOf(h[1]), h[1], 'NAME');
+        if (arten.includes('geb')) { const d = /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2}/.exec(z[k]); if (d) dazu(d.index, d[0], 'GEBURTSDATUM'); }
+        if (arten.includes('nr')) for (const d of z[k].matchAll(/(?<![\d.,/-])[A-Z]{0,3}\d{5,}(?![\d.,/-])/g)) dazu(d.index, d[0], 'NUMMER');
+      } else for (const c of l) { if (istNameZelle(c.t) && c.t.split(/\s+/).length >= 2 && !istFirma(c.t)) dazu(c.a, c.t, 'NAME'); else if (arten.includes('geb') && /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(c.t)) dazu(c.a, c.t, 'GEBURTSDATUM'); }
+      for (const [a, t, art] of weg.sort((p, q) => q[0] - p[0])) z[k] = z[k].slice(0, a) + merke(t, art, art === 'NAME' ? nameWert(t) : nurHier(t)) + z[k].slice(a + t.length);
+    }
+    i = k - 1;
+  }
+  return z.join('\n');
+}
+/** Kopfzeile nur mit einfachen Leerzeichen, Überschriften auch aus mehreren Wörtern („First name Last name Date of birth“). */
+function koepfeOhneTrenner(z) { const w = [...z.matchAll(/\S+/g)], aus = []; for (let i = 0; i < w.length;) { let n = Math.min(5, w.length - i); for (; n > 1; n--) { const t = z.slice(w[i].index, w[i + n - 1].index + w[i + n - 1][0].length), a = kopfArt(t); if (a && a !== '?') break; } aus.push({ a: w[i].index, t: z.slice(w[i].index, w[i + n - 1].index + w[i + n - 1][0].length) }); i += n; } return aus; }
+
+/** „Name:“ und darunter Vor- und Nachname, jeder in seiner Zeile. */
+export function nameUnterFeld(text, merke) {
+  const z = text.split('\n'), feld = /^(?:Vor- und (?:Nach|Zu)name|(?:Nachn|N)ame, ?Vorname|Vorname, ?(?:Nachn|N)ame|Name|Vorname|Nachname|Familienname|Antragsteller(?:\/?in)?|Versicherte[rn]?|Patient(?:\/?in)?|(?:Ver)?Mieter(?:\/?in)?|Kontoinhaber(?:\/?in)?|Ansprechpartner(?:\/?in)?)[ \t]*(:?)[ \t]*$/iu;
+  for (let i = 0; i + 1 < z.length; i++) { const f = feld.exec(z[i].trim()); if (!f) continue; let n = 0;
+    for (let k = i + 1; k < z.length && n < 3; k++) { const t = z[k].trim(); if (!t) { if (n) break; continue; } if (/[:⟦]/.test(t) || kopfArt(t) !== '?' || !istNameZelle(t) || t.split(/\s+/).length > 4 || istFirma(t) || (!f[1] && SACHE.test(t))) break; z[k] = z[k].replace(t, () => merke(t, 'NAME', nameWert(t))); n += t.split(/\s+/).length > 1 ? 3 : 1; } }
+  return z.join('\n');
+}
+
+// ── Dateinamen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const TITEL_WORT = /^(?:scan|scans|bild|foto|datei|dokument|dokumente|unterlagen?|seiten?|brief|briefe|post|rechnung|rechnungen|mahnung|bescheid|antrag|formular|vertrag|mietvertrag|kaufvertrag|arbeitsvertrag|kündigung|widerspruch|angebot|auftrag|quittung|beleg|belege|gutschrift|lieferschein|kontoauszug|auszug|police|zeugnis|lebenslauf|bewerbung|anlage|anlagen|anhang|entwurf|kopie|original|final|fertig|neu|alt|version|fassung|muster|vorlage|liste|protokoll|bericht|notiz|notizen|stapel|eingang|ausgang|januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mrz|apr|jun|jul|aug|sep|sept|okt|nov|dez|quartal|jahr|monat|strom|gas|wasser|heizung|miete|nebenkosten|steuer|steuererklärung|kfz|auto|haus|wohnung|garten|schule|kita|arzt|zahnarzt|kranken|kasse|krankenkasse|bank|finanzamt|amt|gericht|und|oder|der|die|das|den|dem|von|vom|für|fuer|mit|ohne|zum|zur|ausgefüllt|unterschrieben|leer|teil|nummer|nr|pdf|jpg|jpeg|png|docx?|xlsx?|txt|zip|tif|tiff|vorgang|akte|info|kopien|img|dsc|screenshot|whatsapp|drei|zwei|eins)$|(?:rechnung|bescheid|vertrag|antrag|schein|brief|schreiben|kosten|gebühr|gebühren|steuer|abrechnung|versicherung|bescheinigung|mitteilung|erklärung|bestätigung|vollmacht|formular|liste|plan|ung|heit|keit|tion|auszug|nachweis|zeugnis|akte|unterlagen)$/iu;
+/** Titelzeilen und Namen bekannter Dokumente im Text (Lage, Übersicht, Umfang). */
+export function titelImText(t, namen, merke) {
+  const sauber = (x) => titelVerdecken(dateiNamen(x, merke), merke);
+  for (const n of [...new Set(namen)].filter((x) => /_|\.\p{L}{3,4}$/u.test(x)).sort((a, b) => b.length - a.length)) if (t.includes(n)) t = t.split(n).join(sauber(n));
+  return t.replace(/^(?:Titel: |[^\n]*Dokument „).*$/gmu, (z) => z.replace(/[^\s„“⟦⟧]*_[^\s„“⟦⟧]*|[^\s„“⟦⟧]+\.(?:pdf|jpe?g|png|docx?|tiff?)(?!\p{L})/giu, sauber));
+}
+/** Name eines Dokuments, der wie ein Dateiname aussieht („Rechnung_Kowalzik.pdf“): ein Wort, das kein übliches ist, könnte ein Name sein – es geht
+ *  verdeckt hinaus, aber nur an dieser Stelle (es kann auch eine Sache sein). */
+export function titelVerdecken(name, merke) {
+  if (!/_|\.\p{L}{3,4}$/u.test(name)) return name;
+  return name.split(/(⟦[^⟦⟧]*⟧)/).map((x, i) => (i % 2 ? x : x.replace(/\p{L}[\p{L}'’]*/gu, (w) => (w.length < 3 || TITEL_WORT.test(w) || istFirma(w) || w.split(/(?<=\p{Ll})(?=\p{Lu})/u).every((y) => TITEL_WORT.test(y)) ? w : merke(w, 'WORT', NUR_HIER + w + NUR_HIER))))).join('');
+}
+
+
+/** Straßen, die der Maskenkern ohne PLZ nicht kennt: „Karl-Marx-Straße 5“, „Berliner Straße 4a“, „Straße des 17. Juni 5“. Kein Betrag, Datum, keine Uhrzeit oder Einheit dahinter. */
+const STR_WORT = '(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|markt|stieg|steig|hof|berg|graben|wall|park)', HAUSNR = '(?!(?:19|20)\\d\\d(?!\\d))(?:Nr\\.?[ ]?)?\\d{1,4}(?:[ ]?[a-z](?![\\p{L}]))?(?:[ ]?[-/][ ]?\\d{1,4}[a-z]?)?(?![\\p{L}\\p{N}]|[.,:]\\d|\\.?[ ]?(?:€|(?:EUR|Euro|Uhr|km|m|qm|m²|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Punkte?|Stück|Personen|Prozent|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)(?!\\p{L})|%))';
+const STRASSE_VOR = new RegExp(`(?<![\\p{L}\\p{N}-])(?:(?=\\p{Lu})(?:[\\p{L}]+\\.?-){1,8}${STR_WORT}|(?=\\p{Lu})\\p{L}{3,}(?:e|er|en|es)[ ](?=\\p{Lu})(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)|(?=\\p{Lu})(?:straße|strasse|platz|allee|weg)[ ](?:des|der|vom)[ ](?:\\d{1,2}\\.[ ])?(?=\\p{Lu})\\p{L}+(?:[ -](?=\\p{Lu})\\p{L}+){0,2})[ ]?${HAUSNR}`, 'giu');
+export const strassenVorab = (t, merke) => t.replace(STRASSE_VOR, (m) => merke(m, 'ADRESSE'));
+/** Lange Bindestrich-Ketten („Ab-Ab-Ab-…“): der Straßen-Ausdruck des gepinnten Kerns rechnet daran exponentiell. Ab zwölf Strichen geht die Kette als Ganzes verdeckt hinaus. */
+export const kettenVerdecken = (t, merke) => t.replace(/\p{Lu}[\p{L}.-]*(?: \p{Lu}[\p{L}.-]*)*/gu, (m) => ((m.match(/-/g) || []).length >= 12 ? merke(m, 'WORT', NUR_HIER + m + NUR_HIER) : m));

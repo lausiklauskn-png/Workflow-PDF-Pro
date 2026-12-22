@@ -78,15 +78,22 @@
     // „Meine Angaben“ (native-angaben.js) im verschlüsselten Kopfstück – Passwort der Sicherung, nicht das Gerätegeheimnis (sonst auf
     // einem neuen Gerät nicht lesbar). Ältere Leser übergehen das Feld.
     await json(A.KOPF, { ordner, docs: docs.length, ...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ...(quittungen.length ? { proQuittungen: { version: 1, rows: quittungen } } : {}) });
-    let mitDatei = 0, ohne = 0, originale = 0;
+    const mitRest = []; let mitDatei = 0, ohne = 0, originale = 0;
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i]; fort(i, docs.length, d.name);
       let b = await alsBytes(await db.getFile(d.id));
       if (!b) { ohne++; continue; }
-      await json(A.DOK, d); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
+      // Gelöschte Seiten sollen auch nicht in der Sicherung stecken (native-pdf-rein.js); hier liest das Tor der Ablage, nicht WFP.DB.getFile
+      const rein = welt.WPPPdfRein, aus = rein ? await rein.ausgabe(d, b) : null; if (aus) b = await alsBytes(aus.bytes);
+      let vb = null; if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null; vb = v && await alsBytes(v.bytes); if (vb && rein) { if (aus.bereinigt || !await rein.vorOcrPasst(d, vb)) vb = null; else { const v2 = await rein.ausgabe({ ...d, pdfRest: undefined }, vb, true); vb = v2.grund ? null : await alsBytes(v2.bytes); } } }   // die Fassung vor der Texterkennung nur, wenn sie selbst sauber ist
+      // Der Vermerk „hier kann noch etwas stecken“ reist mit (d.pdfRest)
+      const raus = d.wppOcr && d.wppOcr.vorOcr && !vb && rein ? { ...d, wppOcr: { ...d.wppOcr, vorOcr: false } } : { ...d }; if (aus && aus.grund && !(raus.pdfRest && raus.pdfRest.grund === aus.grund)) raus.pdfRest = { grund: aus.grund, zeit: jetzt.toISOString() };
+      if (aus && aus.grund) mitRest.push(d.name || ''); await json(A.DOK, raus); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
       const o = db.get ? await db.get('files', d.id + ORIGINAL) : null, ob = o && await alsBytes(o.bytes);
-      if (ob) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
-      if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null, vb = v && await alsBytes(v.bytes); if (vb) await datei(d.id, 'vorOcr', '', vb); }
+      // Eine Datei aus dem Eingang trägt alle Seiten: fehlt inzwischen eine, bleibt sie draußen (ein Foto gehört zu einer Seite, native-dokument.js)
+      const altes = ob && rein && d.quelle !== 'foto' && (aus.bereinigt || await rein.mehrSeiten(d, ob));
+      if (ob && !altes) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
+      if (vb) await datei(d.id, 'vorOcr', '', vb);
       await new Promise(r => setTimeout(r, 0));   // Atempause: die Oberfläche bleibt bedienbar
     }
     for(const meta of payloads) {
@@ -98,7 +105,7 @@
     }
     fort(docs.length, docs.length, '');
     await json(A.SCHLUSS, { docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, stuecke: n + 1, ...(fassung>=3?{ausgaenge:payloads.length}:{}) });
-    return { erstellt: jetzt.toISOString(), docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale };
+    return { erstellt: jetzt.toISOString(), docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, mitRest: mitRest.length };
   }
 
   /* Lesen: `lies(von, bis)` gibt Bytes der Datei (await). Je fertigem Dokument `beiDok({doc, bytes, original})`. */
@@ -175,6 +182,7 @@
     holt: ['Hole Dokument {i} von {n} zurück …', 'Restoring document {i} of {n} …', 'Восстановление документа {i} из {n} …', 'استعادة المستند {i} من {n} …'],
     schluessel: ['Schlüssel wird berechnet …', 'Deriving key …', 'Вычисление ключа …', 'جارٍ حساب المفتاح …'],
     gesichert: ['Gesichert: {d} Dokument(e) in {o} Ordner(n), Datei „{name}“.', 'Backed up: {d} document(s) in {o} folder(s), file “{name}”.', 'Сохранено: документов {d}, папок {o}, файл «{name}».', 'تم النسخ: {d} مستند في {o} مجلد، الملف «{name}».'],
+    mitRest: [' In {n} PDF(s) kann noch etwas Gelöschtes stecken – Datei nicht weitergeben.', ' {n} PDF(s) may still contain deleted content – do not share the file.', ' В PDF ({n}) могло остаться удалённое – не передавайте файл.', ' قد يبقى محتوى محذوف في {n} من ملفات PDF – لا تشارك الملف.'],
     ohneDatei: [' {n} Dokument(e) hatten keine Datei und fehlen darin.', ' {n} document(s) had no file and are missing.', ' У {n} документов нет файла, они не включены.', ' {n} مستند بلا ملف ولم يُضمَّن.'],
     nichtGespeichert: ['Die Datei wurde nicht gespeichert (Speichern abgebrochen).', 'The file was not saved (saving cancelled).', 'Файл не сохранён (сохранение отменено).', 'لم يُحفظ الملف (أُلغي الحفظ).'],
     zurueck: ['{d} Dokument(e) dazu, {s} schon da{o}.', '{d} document(s) added, {s} already present{o}.', 'Добавлено документов: {d}, уже было: {s}{o}.', 'أُضيف {d} مستند، موجود مسبقاً {s}{o}.'],
@@ -249,6 +257,7 @@
       let ort = await files.sicherungsOrt().catch(() => null);
       if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg).catch(err => { e.textContent = meldung(err); return null; }); if (!ort?.gewaehlt) { if (!e.textContent) e.textContent = t('nichtGespeichert'); return; } }
     }
+    if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen((welt.__wfpdf?.S?.docs || []).map(d => d.id), 'sichern')) return;
     const jetzt = new Date(), name = dateiname(jetzt), l = lauf(dlg, e);
     l.text(t('schluessel'));
     let id = null, offset = 0, gespeichert = false;
@@ -269,7 +278,7 @@
       if (gespeichert) {
         try { localStorage.setItem('wfpdf_sicherung_zuletzt', r.erstellt); } catch (_) {}
         const z = dlg.querySelector('[data-sich-zuletzt]'); if (z) z.textContent = 'Letzte Sicherung: ' + jetzt.toLocaleDateString('de-DE') + '.';
-        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : ''));
+        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : '') + (r.mitRest ? t('mitRest', { n: r.mitRest }) : ''));
         void ortZeile(dlg);
         welt.__wfpdf?.dlg?.sicherungErinnerung?.();
       } else l.ende('abgebrochen', t('nichtGespeichert'));

@@ -126,7 +126,9 @@
   window.addEventListener('pageshow',()=>{verlaesst=false;});
   // Gesammelter Arbeitsstand geht vor jedem Sperren/Wechseln, auf „Speichern“, beim Schließen des Dokuments und wenn die App in den
   // Hintergrund geht in den Tresor (Android beendet eine App im Hintergrund ohne Vorwarnung).
-  async function pause(){try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}await gate.pause();}
+  // Zuerst die Markierungen, die noch in ihrer Schlange stehen (höchstens 15 s; danach hält sie ihr Notstand bis zum nächsten Öffnen).
+  const stricheZuerst=()=>gate.blocked||gate.fault||!window.WPPStricheSichern?null:Promise.race([window.WPPStricheSichern().catch(()=>{}),new Promise(r=>setTimeout(r,15000))]);
+  async function pause(){await stricheZuerst();try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}await gate.pause();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')jetztSchreiben();});
   window.addEventListener('pagehide',jetztSchreiben);

@@ -180,6 +180,21 @@ jobs:
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
       - name: Gegenprobe Eingang
         run: npm run test:incoming-gegenprobe
+  handyleiste:
+    # Klaus' Handy (1.0.31): kein Bedienknopf unter Handy-Tasten, Wischleiste oder Aussparung; samt Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Handy-Tasten und Ränder
+        run: npm run test:handyleiste
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
@@ -260,6 +275,22 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Datenbank-Schutz
         run: npm run test:db-schutz-gegenprobe
+  pdf-rein:
+    # Datenschutz: gelöschte Seiten stecken nicht mehr in der Datei (native/pro-pdf-rein.js) – Wort und Bild in den Bytes gesucht; mit Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils  # pdftotext/pdftoppm: das Bild auch in einem anderen Programm vergleichen
+      - name: PDF ohne Reste, mit Gegenprobe
+        run: npm run test:pdf-rein
   einstellungen:
     # Einstellungen im neuen Design (WPP-B5, native/native-einstellungen.js): eine Liste von Abschnitten (Zeile ≤ 52 px, Zustand
     # rot „…?“/grün ✓), nur einer offen und gemerkt, Erklärtexte hinter ⓘ, Knöpfe 28/32 px, Chips 22 px, Handy-Vollbild-Blatt, AR rtl.
