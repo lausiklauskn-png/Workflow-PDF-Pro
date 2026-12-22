@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), DOK = 'native/native-dokument.js';
-const SG = 'native/native-seiten-gerade.js', FAELLE = [
+const SG = 'native/native-seiten-gerade.js';
+const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABC', gruen: true },
   { name: 'Drehung falsch herum', teil: 'A', datei: SG, alt: 'var a = -grad * Math.PI / 180, c', neu: 'var a = grad * Math.PI / 180, c' },
   { name: 'digitale Seiten werden mitgedreht', teil: 'A', schalter: { auchDigitale: true } },
