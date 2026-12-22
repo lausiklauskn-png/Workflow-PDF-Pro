@@ -168,9 +168,10 @@ public final class NativeGeraeteTest {
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {
+        pruefTastatur();   // vor dem Start der App, wie im Alltag
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500);
-            js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600); pruefTastatur();
+            js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
             String feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; antippen(feld); Thread.sleep(600);
             String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht unten auf Seite 2 (oben wäre mit Tastatur noch Seite 1 im Bild), einmal vergrößert
             warte("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom==='" + soll + "'", 5);
@@ -178,18 +179,20 @@ public final class NativeGeraeteTest {
         }
     }
     @Test public void tippenImCopilotUeberstehtJedenUmbau() throws Exception {
+        pruefTastatur();
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
-            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; pruefTastatur(); antippen(feld);
+            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
             reihe(s, "Copilot", feld, soll);
             pruefe("Copilot: am Ende geschlossen", "true".equals(js("WPPCopilot.zustand.auf"))); urteil();
         }
     }
     /** Gegenprobe: verschluckt die Seite absichtlich einen einzigen Buchstaben, muss die Reihe es melden, und zwar nur dort. */
     @Test public void verschluckterBuchstabeFaelltAuf() throws Exception {
+        pruefTastatur();
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
-            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; pruefTastatur(); antippen(feld);
+            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
             verschlucken = true; reihe(s, "Gegenprobe", feld, soll);
             assertEquals("Genau der verschluckte Buchstabe fällt auf: " + maengel, 1, maengel.size()); assertTrue(maengel.get(0), maengel.get(0).contains("Getipptes"));
         }
