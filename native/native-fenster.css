@@ -1,0 +1,6 @@
+/* Falz (native-fenster.js): Copilot und Werkzeugleiste liegen auf EINER Seite des Falzes, nie darüber. Gilt nur, wenn das Gerät zwei
+   Bildschirmteile meldet. Lage und Maße kommen sonst aus pro-copilot.js / native-dokument.js; hier nur die Grenze am Falz. */
+html[data-wpp-falz="senkrecht"] .cp:not(.voll) { left: calc(var(--wpp-falz-rechts) + .5rem) !important; right: .5rem !important; width: auto !important; min-width: 0 !important; transform: none !important; }
+html[data-wpp-falz="senkrecht"] .wpp-wzleiste.unten { left: calc(var(--wpp-falz-rechts) + .5rem) !important; right: auto !important; max-width: calc(100vw - var(--wpp-falz-rechts) - 1rem) !important; }
+html[data-wpp-falz="waagerecht"] .cp:not(.voll) { top: calc(var(--wpp-falz-unten) + .25rem) !important; bottom: .25rem !important; height: auto !important; min-height: 0 !important; transform: none !important; }
+html[data-wpp-falz="waagerecht"] .wpp-wzleiste:not(.unten) { max-height: calc(var(--wpp-falz-oben) - 8rem) !important; }

@@ -599,7 +599,10 @@
       offeneGruppe = id; var gk = leiste.querySelector('[data-gruppe="' + id + '"]'); if (gk) gk.setAttribute('aria-expanded', 'true');
       unter = document.createElement('div'); unter.id = 'wppUnter'; unter.className = 'wpp-unter gast'; unter.setAttribute('role', 'toolbar'); unter.setAttribute('aria-label', wort(id));
       unter.dataset.keinUe = ''; unter.dataset.gruppe = id; unter.dataset.klasse = klasse(); unter.dir = spr() === 3 ? 'rtl' : 'ltr';
-      unter.appendChild(inhalt); document.body.appendChild(unter); unterLage(); werkzeugeZeigen(); return;
+      unter.appendChild(inhalt); document.body.appendChild(unter); unterLage(); werkzeugeZeigen();
+      // wächst die Tafel später (Größe der Datei, Hinweise, schmaleres Fenster), rückt sie nach – sonst lägen ihre letzten Knöpfe unter dem Rand
+      (function (tafel) { var ro = new ResizeObserver(function () { if (unter !== tafel) { ro.disconnect(); return; } if (tafel.offsetHeight !== unterHoch) requestAnimationFrame(unterLage); }); ro.observe(tafel); })(unter);
+      return;
     }
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
@@ -649,7 +652,9 @@
     var fz = unter.querySelector('[data-werkzeug="filter"]'); if (fz) fz.setAttribute('aria-pressed', String(!!$('wppFilter')));
   }
   /* Direkt neben der Gruppe: links der Leiste (rechts angeheftet) bzw. rechts davon; unten angeheftet darüber. Nie aus dem Bild. */
-  function unterLage() {
+  var unterHoch = 0; // die Höhe, mit der die Lage zuletzt gerechnet wurde
+  function unterLage() { unterLageRechnen(); if (unter) unterHoch = unter.offsetHeight; }
+  function unterLageRechnen() {
     if (!unter || !leiste) return;
     var gb = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (!gb) return;
     var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
@@ -685,7 +690,8 @@
     if (gast) gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);   // die Fläche des Gasts rückt zur Seite: das Bild bleibt ganz zu sehen
   }
   // „Markieren“ bleibt beim Arbeiten offen → immer unten (gemessen: auch bei 1024 und 1280 lag sie auf den ersten Zeilen); die anderen schließen beim Tipp
-  function unterUnten() { return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
+  function unterUnten() { if (gast && innerHeight <= 460) return false; // niedriges Fenster: die Tafel steht neben dem Bild, nicht darunter
+    return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
   function unterPlatz(h) { gastSeite('', 0); var ed = wirt(); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px');
     // Hinweise („Markierung entfernt · Rückgängig“) stehen über der Unterleiste, nicht auf ihren Knöpfen
     var t = $('toast'); if (t) t.style.bottom = h && unter && !alt('hinweisAufLeiste') ? Math.round(innerHeight - unter.getBoundingClientRect().top + 8) + 'px' : ''; }

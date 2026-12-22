@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', DOK = 'native/native-dokument.js', DCSS = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHI', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJ', gruen: true },
   { name: 'altes Scan-Fenster', teil: 'B', schalter: { altesFenster: true } },
   { name: 'Fuß des Kerns wieder zu sehen', teil: 'B', datei: CSS, alt: '.wpp-scan > .scan-fuss, .wpp-scan > .scan-leiste,', neu: '.wpp-scan > .scan-leiste,' },
   { name: 'Tafel liegt über dem Bild', teil: 'B', datei: DOK, alt: "if (gast) gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);", neu: '' },
@@ -34,7 +34,13 @@ const FAELLE = [
   { name: 'Bild rückt nicht mit der Leiste', teil: 'H', datei: CSS, alt: 'calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px))', neu: '0px' },
   { name: 'Maus darüber: nichts größer', teil: 'H', datei: DCSS, alt: 'svg { transform: scale(1.2); }', neu: 'svg { }' },
   { name: 'Reihenfolge nicht erreichbar', teil: 'I', datei: CSS, alt: '.wpp-scan.wpp-sa-folge > .scan-leiste { display: flex;', neu: '.wpp-scan.wpp-sa-folge > .scan-leiste {' },
-  { name: 'RU: Tafel deutsch', teil: 'I', datei: JS, alt: "['de', 'en', 'ru', 'ar'].indexOf(String(document", neu: "['de', 'en', 'xx', 'ar'].indexOf(String(document" }
+  { name: 'RU: Tafel deutsch', teil: 'I', datei: JS, alt: "['de', 'en', 'ru', 'ar'].indexOf(String(document", neu: "['de', 'en', 'xx', 'ar'].indexOf(String(document" },
+  { name: 'Pfeile der Reihenfolge zu klein', teil: 'J', datei: CSS, alt: '.wpp-scan .scan-daumen-k button { min-width: 1.75rem; min-height: 1.75rem; }', neu: '' },
+  { name: 'Format-Hinweis fehlt', teil: 'J', datei: JS, alt: 'hinweis.hidden = !ist;', neu: 'hinweis.hidden = true;' },
+  { name: 'niedrig: Leiste mit Wörtern, unten abgeschnitten', teil: 'J', datei: CSS, alt: '@media (max-height: 340px)', neu: '@media (max-height: 34px)' },
+  { name: 'niedrig: Blatt angeschnitten', teil: 'J', datei: JS, alt: 'Math.min(1, (b.clientHeight - 8) / rh)', neu: '1' },
+  { name: 'Reihenfolge unter der Tafel', teil: 'J', datei: CSS, alt: 'calc(var(--wpp-pl-u, 0px) + var(--wpp-unter-u, 0px)) calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px)); min-width: 0; }', neu: 'var(--wpp-pl-u, 0px) var(--wpp-pl-l, 0px); }' },
+  { name: 'Tafel wächst unter den Rand', teil: 'J', datei: DOK, alt: 'if (tafel.offsetHeight !== unterHoch) requestAnimationFrame(unterLage);', neu: '' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-sa-gp-')), echt = [JS, CSS, DOK, DCSS];
