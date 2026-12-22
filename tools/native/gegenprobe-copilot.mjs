@@ -140,7 +140,7 @@ const FAELLE = [
   { name: 'F11: alter Verlauf geht nach strengerer Maske mit', teil: '2', datei: KI, alt: '(verlaufOffen || strenger(verlaufStand, standJetzt))', neu: 'verlaufOffen', grund: /F11/ },
   { name: 'F11: neuer Profileintrag zählt nicht', teil: '2', datei: KI, alt: ' || neu.zu.some((x) => !alt.zu.includes(x))', neu: '', grund: /F11/ },
   { name: 'F12: Gründe im Klartext', teil: '3', datei: LAUF, alt: 'const v = o.tor.verdecken(String(g), map); if (v.leck)', neu: 'if (true) return String(g); const v = { leck: 1 }; if (v.leck)', grund: /3: / },
-  { name: 'N1: Werte aus „Meine Angaben“ nicht in der Maske', teil: '4', datei: KI, alt: 'fs.zurueck(werteVerdecken(anfang, profil.werte, merkeA))', neu: 'fs.zurueck(anfang)', grund: /N1 Text/ },
+  { name: 'N1: Werte aus „Meine Angaben“ nicht in der Maske', teil: '4', datei: KI, alt: 'strassenVorab(werteVerdecken(anfang, profil.werte, merkeA), merkeA)', neu: 'strassenVorab(anfang, merkeA)', grund: /N1 Text/ },
   { name: 'N1: persönliches Feld geht im Klartext', teil: '4', datei: KI, alt: '(istPersoenlich(x.label, x.type) || eigene', neu: '(eigene', grund: /N1 Feld/ },
   { name: 'N1: Wert aus „Meine Angaben“ in fremd beschriftetem Feld', teil: '4', datei: KI, alt: " || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))", neu: ')', grund: /N1 kurz/ },
   { name: 'N1: gewöhnlicher Feldwert verdeckt den übrigen Text', teil: '4', datei: KI, alt: "merke(g, 'ANGABE', nurHier(g))", neu: "merke(g, 'ANGABE')", grund: /übriger Text lesbar/ },
