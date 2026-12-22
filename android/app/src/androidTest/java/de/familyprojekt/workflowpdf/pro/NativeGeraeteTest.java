@@ -54,7 +54,7 @@ public final class NativeGeraeteTest {
 
     @Before public void sauber() throws Exception { zuruecksetzen(); }
     @After public void zuruecksetzen() throws Exception {
-        sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment");
+        sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment"); sh("settings delete global display_features");
         if (sh("cmd device_state print-states").contains("CLOSED")) sh("cmd device_state state reset");
         geraet.setOrientationNatural(); geraet.unfreezeRotation();
     }
@@ -70,8 +70,16 @@ public final class NativeGeraeteTest {
     }
     private String zustand() throws Exception {
         AtomicReference<String> rahmen = new AtomicReference<>("");
-        instr.runOnMainSync(() -> { View d = app.getWindow().getDecorView(); WebView w = app.getBridge().getWebView(); rahmen.set("fenster=" + d.getWidth() + "x" + d.getHeight() + " innenabstand=" + d.getPaddingTop() + "/" + d.getPaddingBottom() + " webview=" + w.getWidth() + "x" + w.getHeight()); });
+        instr.runOnMainSync(() -> { View d = app.getWindow().getDecorView(); WebView w = app.getBridge().getWebView(); rahmen.set("fenster=" + d.getWidth() + "x" + d.getHeight() + " innenabstand=" + d.getPaddingTop() + "/" + d.getPaddingBottom() + " webview=" + w.getWidth() + "x" + w.getHeight() + " y=" + ort(w)); });
         return js("JSON.stringify({css:innerWidth+'x'+innerHeight,seite:document.querySelector('[data-dok-seite]')?.value,zoom:__wfpdf.S.zoom,aktiv:document.activeElement?.id||document.activeElement?.title||document.activeElement?.tagName})").replace("\\\"", "") + " " + rahmen.get();
+    }
+    private String haelfte() throws Exception { Matcher m = Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(sh("wm size")); assertTrue(m.find()); return Integer.parseInt(m.group(1)) / 2 + "x" + m.group(2); }
+    /** Falz wie auf einem halb geklappten Gerät: Androids Fensterdienst meldet ihn jeder App (Jetpack WindowManager, WebView). */
+    private void falzMelden(boolean an) throws Exception {
+        if (!an) { sh("settings delete global display_features"); return; }
+        Matcher m = Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(sh("wm size")); assertTrue(m.find()); int x = Integer.parseInt(m.group(1)) / 2;
+        sh("settings put global display_features fold-[" + x + ",0," + x + "," + m.group(2) + "]-half-opened"); Thread.sleep(700);
+        Log.i("WFP-Geraete", "FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
@@ -79,12 +87,13 @@ public final class NativeGeraeteTest {
         Matcher zu = Pattern.compile("identifier=(\\d+), name='CLOSED'").matcher(zustaende), halb = Pattern.compile("identifier=(\\d+), name='HALF_[A-Z]+'").matcher(zustaende);
         if (zu.find()) {
             Log.i("WFP-Geraete", "WEG Klappzustand des Systems"); String z = zu.group(1);
-            l.add(new Schritt("zuklappen", () -> { sh("cmd device_state state " + z); geraet.wakeUp(); }, () -> sh("cmd device_state state reset")));
-            if (halb.find()) { String h = halb.group(1); l.add(new Schritt("halb geklappt", () -> sh("cmd device_state state " + h), () -> sh("cmd device_state state reset"))); }
+            // Der Emulator ohne Fenster schaltet beim Zuklappen nicht auf den Außenbildschirm um: Zustand UND halbe Breite zusammen setzen.
+            l.add(new Schritt("zuklappen", () -> { sh("cmd device_state state " + z); sh("wm size " + haelfte()); geraet.wakeUp(); }, () -> { sh("cmd device_state state reset"); sh("wm size reset"); }));
+            if (halb.find()) { String h = halb.group(1); l.add(new Schritt("halb geklappt", () -> { sh("cmd device_state state " + h); falzMelden(true); }, () -> { sh("cmd device_state state reset"); falzMelden(false); })); }
         } else Log.i("WFP-Geraete", "WEG Fenstergröße (kein Klappgerät)");
         l.add(new Schritt("Fenster schmal", () -> sh("wm size 1080x1848"), () -> sh("wm size reset")));
         l.add(new Schritt("Fenster fast quadratisch", () -> sh("wm size 1848x1800"), () -> sh("wm size reset")));
-        l.add(new Schritt("quer", geraet::setOrientationLandscape, geraet::setOrientationNatural));
+        l.add(new Schritt("gedreht", geraet::setOrientationLeft, geraet::setOrientationNatural));
         l.add(new Schritt("Systemschrift 1,3", () -> sh("settings put system font_scale 1.3"), () -> sh("settings put system font_scale 1.0")));
         l.add(new Schritt("Anzeigegröße", () -> sh("wm density 520"), () -> sh("wm density reset")));
         l.add(new Schritt("Nachtmodus", () -> sh("cmd uimode night yes"), () -> sh("cmd uimode night no")));
@@ -101,6 +110,7 @@ public final class NativeGeraeteTest {
     }
     /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
     private void antippen(String feld) throws Exception {
+        if (!"true".equals(js("Boolean(" + feld + ")"))) throw new AssertionError("Feld ist weg, Abbruch.\n" + String.join("\n", maengel));
         String p = js("(()=>{const e=" + feld + ";e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] ort = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(ort));
         String[] xy = p.split(","); sh("input tap " + (ort[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (ort[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
@@ -171,9 +181,11 @@ public final class NativeGeraeteTest {
                 instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0));
                 Thread.sleep(1300); int[] zu = rahmen();
                 pruefe("Tastatur " + i + ": Rest im Fensterrahmen " + zustand(), zu[0] == vorher[0] && zu[1] == vorher[1] && zu[2] == vorher[2]);
+                pruefe("Tastatur " + i + ": Fenster verschoben statt verkleinert", auf[3] == vorher[3] && zu[3] == vorher[3]);
             }
             bild("Tastatur-zu"); urteil();
         }
     }
-    private int[] rahmen() { int[] r = new int[3]; instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); r[0] = w.getWidth(); r[1] = w.getHeight(); r[2] = app.getWindow().getDecorView().getPaddingBottom(); }); return r; }
+    private static int ort(View v) { int[] o = new int[2]; v.getLocationInWindow(o); return o[1]; }
+    private int[] rahmen() { int[] r = new int[4]; instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); r[0] = w.getWidth(); r[1] = w.getHeight(); r[2] = app.getWindow().getDecorView().getPaddingBottom(); r[3] = ort(w); }); return r; }
 }
