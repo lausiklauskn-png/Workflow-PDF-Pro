@@ -79,7 +79,9 @@ public final class NativeGeraeteTest {
         if (!an) { sh("settings delete global display_features"); return; }
         Matcher m = Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(sh("wm size")); assertTrue(m.find()); int x = Integer.parseInt(m.group(1)) / 2;
         sh("settings put global display_features fold-[" + x + ",0," + x + "," + m.group(2) + "]-half-opened"); Thread.sleep(700);
-        Log.i("WFP-Geraete", "FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        Log.i("WFP-Geraete", "FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        pruefe("Falz kommt nicht bei der Seite an", bis("document.documentElement.dataset.wppFalz==='senkrecht'", 5));
+        if ("true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
@@ -139,7 +141,8 @@ public final class NativeGeraeteTest {
             starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500);
             js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
             String feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; antippen(feld); Thread.sleep(600);
-            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); Log.i("WFP-Geraete", "Start " + soll + " " + zustand());
+            String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht auf Seite 2, einmal vergrößert
+            warte("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom==='" + soll + "'", 5);
             reihe(s, "Formular", feld, soll); urteil();
         }
     }
@@ -221,7 +224,7 @@ public final class NativeGeraeteTest {
             sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1"); int t = app.getTaskId();
             sh("am start -n " + app.getPackageName() + "/" + MainActivity.class.getName() + " --windowingMode 5"); Thread.sleep(1500);
             sh("am task resize " + t + " 200 150 1500 1250"); Thread.sleep(1500); gleicheActivity(s, "freies Fenster");
-            int[] r = rahmen(); boolean frei = r[0] < geraet.getDisplayWidth() - 50; Log.i("WFP-Geraete", "FREIES FENSTER " + (frei ? "ja " : "NICHT VERFUEGBAR ") + zustand());
+            int[] r = rahmen(); boolean frei = app.isInMultiWindowMode(); Log.i("WFP-Geraete", "FREIES FENSTER " + (frei ? "ja " : "NICHT VERFUEGBAR ") + zustand());
             if (frei) { tastaturReihe("Fenster"); sh("am task resize " + t + " 200 150 1100 1000"); Thread.sleep(1500); tastaturReihe("Fenster klein"); gleicheActivity(s, "freies Fenster klein"); }
             urteil();
         }

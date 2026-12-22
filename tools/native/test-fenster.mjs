@@ -55,7 +55,10 @@ export async function falz(u, alt = null) {
     let w = await kasten('#wppWzLeiste'); assert.ok(w.l >= 500 || w.r <= 480, 'Werkzeugleiste nicht auf dem Falz ' + JSON.stringify(w));
     await stellen('horizontal', 360); c = await kasten('#cp'); assert.ok(c.t >= 380 && c.b <= 739, 'Copilot unter dem Falz ' + JSON.stringify(c));
     w = await kasten('#wppWzLeiste'); assert.ok(w.b <= 360 || w.t >= 380, 'Werkzeugleiste über dem Falz ' + JSON.stringify(w));
-    await stellen(null); assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wpp-falz')), false); assert.deepEqual(await kasten('#cp'), vorher, 'ohne Falz unverändert');
+    // Derselbe Weg, wie Android ihn meldet (Falz.java), ohne viewport.segments
+    await stellen(null); await page.evaluate(() => window.WPPFenster.vonAndroid({ art: 'senkrecht', von: 489, bis: 489 })); c = await kasten('#cp'); assert.ok(c.l >= 489 && c.r <= 979, 'Android-Falz: Copilot rechts ' + JSON.stringify(c));
+    await page.evaluate(() => window.WPPFenster.vonAndroid(null)); await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wpp-falz')), false); assert.deepEqual(await kasten('#cp'), vorher, 'ohne Falz unverändert');
   } finally { await page.close(); }
 }
 /* Stift (S Pen), Maus und Tastatur: derselbe Weg wie mit dem Finger (Finger: test-markieren-abnahme, test-dokument-neu). Chromium, kein echter Stift. */

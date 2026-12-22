@@ -44,6 +44,9 @@ dependencies {
     implementation 'com.google.mlkit:translate:17.0.3'
     // Schreibkanal der gemeinsamen Modell-Ablage (WebMessageListener, Plugin ModellAblage)
     implementation "androidx.webkit:webkit:${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"
+    // Falz halb geklappter Geräte (Falz.java); die WebView meldet ihn nicht selbst
+    implementation 'androidx.window:window:1.5.1'
+    implementation 'androidx.window:window-java:1.5.1'
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"   // echtes org.json für UpdateRegelTest (Android-Stummel werfen in JVM-Proben)
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
