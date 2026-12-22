@@ -29,6 +29,7 @@
     kleiner: ['Kleiner', 'Smaller', 'Меньше', 'أصغر'], groesser: ['Größer', 'Larger', 'Больше', 'أكبر'], ganzeSeite: ['Ganze Seite zeigen', 'Show whole page', 'Вся страница', 'عرض الصفحة كاملة'], scharf: ['wird scharf …', 'sharpening …', 'уточняется …', 'جارٍ التوضيح …'],
     ohne: ['Erst eine Seite aufnehmen', 'Capture a page first', 'Сначала снимите страницу', 'التقط صفحة أولًا'], grenze: ['Das Foto gibt {d} dpi her', 'The photo provides {d} dpi', 'Фото даёт {d} dpi', 'الصورة تعطي {d} dpi'],
     zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], offenT: ['Nicht alle Seiten geprüft', 'Not all pages checked', 'Не все страницы проверены', 'لم يتم التحقق من كل الصفحات'], offenS: ['Bei {n} Seite(n) sind die Ecken unsicher. Trotzdem übernehmen?', 'The corners of {n} page(s) are uncertain. Use them anyway?', 'Углы на страницах ({n}) определены неуверенно. Всё равно продолжить?', 'زوايا {n} صفحة غير مؤكدة. المتابعة رغم ذلك؟'], trotzdem: ['Trotzdem übernehmen', 'Use anyway', 'Продолжить', 'متابعة'], zurueck: ['Zurück und prüfen', 'Back and check', 'Назад и проверить', 'رجوع وتحقق'],
+    verwerfen: ['Scan verwerfen?', 'Discard scan?', 'Удалить скан?', 'هل تريد تجاهل المسح؟'], verwerfenS: ['Diese Seiten sind noch nicht gespeichert.', 'These pages are not saved yet.', 'Эти страницы ещё не сохранены.', 'هذه الصفحات غير محفوظة بعد.'], verwerfenJa: ['Verwerfen', 'Discard', 'Удалить', 'تجاهل'], weiter: ['Weiter scannen', 'Keep scanning', 'Продолжить', 'متابعة المسح'],
     baut: ['PDF wird gebaut', 'Building PDF', 'Создаётся PDF', 'جارٍ إنشاء PDF'], liest: ['Text erkennen · Seite {i} von {n}', 'Recognising text · page {i} of {n}', 'Распознавание · страница {i} из {n}', 'التعرّف على النص · الصفحة {i} من {n}'], rechnet: ['Seite {i} von {n}', 'Page {i} of {n}', 'Страница {i} из {n}', 'الصفحة {i} من {n}'],
     abgelegt: ['{f} · auch in der Bibliothek', '{f} · also in the library', '{f} · также в библиотеке', '{f} · أيضًا في المكتبة'], bilder: ['{n} Bilder als ZIP', '{n} images as ZIP', 'Картинок в ZIP: {n}', '{n} صور في ZIP'],
     istFertig: ['Das PDF ist fertig ({g}).', 'The PDF is ready ({g}).', 'PDF готов ({g}).', 'ملف PDF جاهز ({g}).'], jetztTeilen: ['Jetzt teilen …', 'Share now …', 'Поделиться …', 'مشاركة الآن …']
@@ -56,7 +57,7 @@
   var SB = function () { return window.WFP.ScanBild; };
 
   /* ---------- Gemerkt: Qualität, „Durchsuchbar“ ---------- */
-  var MERK = 'wpp_scan_v1', STUFEN = { 300: 0.85, 200: 0.88, 150: 0.85 };
+  var MERK = 'wpp_scan_v1', STUFEN = { 300: 0.8, 200: 0.85, 150: 0.85 };
   function gemerkt() { try { return JSON.parse(localStorage.getItem(MERK) || '{}') || {}; } catch (_) { return {}; } }
   function merken(x) { try { localStorage.setItem(MERK, JSON.stringify(Object.assign(gemerkt(), x))); } catch (_) {} }
   function dpiWahl() { var d = gemerkt().dpi; return STUFEN[d] ? +d : 300; }   // ab Werk „Scharf“ (gemessen, siehe docs/SCAN-ANSICHT.md)
@@ -72,6 +73,8 @@
     var breit = Math.max(l(e[0], e[1]), l(e[3], e[2])), hoch = Math.max(l(e[0], e[3]), l(e[1], e[2]));
     return Math.max(breit / (m.W / 72), hoch / (m.H / 72)) * (kante || Math.max(s.foto.width, s.foto.height)) / Math.max(s.foto.width, s.foto.height);
   }
+  /* Maße der Originaldatei ohne sie zu behalten: einmal dekodieren, gleich freigeben (nur die Zahl bleibt) */
+  async function kanteMessen(s) { var f = DATEI.get(s); if (!f || KANTE.has(s)) return; KANTE.set(s, 0); try { var b = await lesen(f); KANTE.set(s, Math.max(b.width, b.height)); b.close && b.close(); } catch (_) {} }
   async function lesen(datei) {
     var b = await createImageBitmap(datei, { imageOrientation: 'from-image' }); return b;
   }
@@ -92,6 +95,49 @@
   }
   async function jpeg(c, q) { return new Uint8Array(await (await new Promise(function (r) { c.toBlob(r, 'image/jpeg', q); })).arrayBuffer()); }
 
+  /* ---------- Gleichmäßiger Untergrund ----------
+     Der Filter des Kerns schätzt das Papier auf dem GESCHÄRFTEN Bild: neben Schrift und Linien überschwingt die Schärfe, das Papier gilt dort
+     als heller, und beim Teilen bleiben graue Wolken stehen (Befund HS-WPP an den Fotos des Aufbaus). Hier: Papier am ungeschärften Bild
+     schätzen (Kacheln wie „Seiten putzen“, dunkle Flächen aus der Nachbarschaft), ausgleichen, fast Weißes weiß – Farben bleiben –, dann
+     schärft und rechnet der Kern wie bisher. Kern byte-gleich: nur WFP.ScanBild.filtern bekommt eine Hülle. */
+  function ebnen(img, grau) {
+    var d = img.data, w = img.width, h = img.height, k = Math.max(8, Math.round(w / 52)), nw = Math.ceil(w / k), nh = Math.ceil(h / k), n = nw * nh, i, j, x, y;
+    var m = new Float32Array(n), farbe = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], hist = new Uint32Array(256), schritt = Math.max(1, Math.floor(k / 16));
+    for (j = 0; j < nh; j++) for (i = 0; i < nw; i++) {
+      hist.fill(0); var z = 0, x1 = Math.min(w, (i + 1) * k), y1 = Math.min(h, (j + 1) * k), p, l;
+      for (y = j * k; y < y1; y += schritt) for (x = i * k; x < x1; x += schritt) { p = (y * w + x) * 4; l = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8; hist[l]++; z++; }
+      var oben = 255, s = 0; while (oben > 0 && (s += hist[oben]) < z * 0.1) oben--;
+      var unten = oben * 0.93, sum = [0, 0, 0], za = 0;
+      for (y = j * k; y < y1; y += schritt) for (x = i * k; x < x1; x += schritt) { p = (y * w + x) * 4; l = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8; if (l >= unten) { sum[0] += d[p]; sum[1] += d[p + 1]; sum[2] += d[p + 2]; za++; } }
+      for (p = 0; p < 3; p++) farbe[p][j * nw + i] = sum[p] / za; m[j * nw + i] = (sum[0] * 77 + sum[1] * 150 + sum[2] * 29) / 256 / za;
+    }
+    // Kacheln ohne Papier (Stempelfläche, Bild, dicke Schrift): deutlich dunkler als die hellste in der Nachbarschaft → aus dem Papier ringsum
+    var gut = new Uint8Array(n), R = 4;
+    for (j = 0; j < nh; j++) for (i = 0; i < nw; i++) { var mx = 0; for (y = Math.max(0, j - R); y <= Math.min(nh - 1, j + R); y++) for (x = Math.max(0, i - R); x <= Math.min(nw - 1, i + R); x++) mx = Math.max(mx, m[y * nw + x]); gut[j * nw + i] = m[j * nw + i] >= mx * 0.86 ? 1 : 0; }
+    var glatt = function (a, nur) { var b = new Float32Array(n); for (j = 0; j < nh; j++) for (i = 0; i < nw; i++) { var s = 0, c = 0, r = nur && !gut[j * nw + i] ? R : 1; for (y = Math.max(0, j - r); y <= Math.min(nh - 1, j + r); y++) for (x = Math.max(0, i - r); x <= Math.min(nw - 1, i + r); x++) if (!nur || gut[y * nw + x]) { s += a[y * nw + x]; c++; } b[j * nw + i] = c ? s / c : a[j * nw + i]; } return b; };
+    farbe = farbe.map(function (a) { return glatt(glatt(a, true), false); });
+    // Farbiges Papier (rosa Formular) behält seinen Ton, fast weißes wird neutral
+    var mit = farbe.map(function (a) { var s = 0; for (i = 0; i < n; i++) s += a[i]; return s / n; }), max = Math.max.apply(null, mit), min = Math.min.apply(null, mit), bunt = max > 0 && (max - min) / max > 0.16;
+    for (y = 0; y < h; y++) {
+      var fy = Math.min(nh - 1, Math.max(0, (y + 0.5) / k - 0.5)), y0 = fy | 0, yb = Math.min(nh - 1, y0 + 1), ty = fy - y0;
+      for (x = 0; x < w; x++) {
+        var fx = Math.min(nw - 1, Math.max(0, (x + 0.5) / k - 0.5)), x0 = fx | 0, xb = Math.min(nw - 1, x0 + 1), tx = fx - x0, a = y0 * nw + x0, b = y0 * nw + xb, c = yb * nw + x0, e = yb * nw + xb, q = (y * w + x) * 4;
+        var g0 = (farbe[0][a] * (1 - tx) + farbe[0][b] * tx) * (1 - ty) + (farbe[0][c] * (1 - tx) + farbe[0][e] * tx) * ty, g1 = (farbe[1][a] * (1 - tx) + farbe[1][b] * tx) * (1 - ty) + (farbe[1][c] * (1 - tx) + farbe[1][e] * tx) * ty, g2 = (farbe[2][a] * (1 - tx) + farbe[2][b] * tx) * (1 - ty) + (farbe[2][c] * (1 - tx) + farbe[2][e] * tx) * ty;
+        if (bunt) { var gm = Math.max(g0, g1, g2); g0 = g1 = g2 = gm; }
+        var v0 = d[q] * 255 / Math.max(30, g0), v1 = d[q + 1] * 255 / Math.max(30, g1), v2 = d[q + 2] * 255 / Math.max(30, g2), hoch = Math.max(v0, v1, v2), tief = Math.min(v0, v1, v2), L = (v0 * 77 + v1 * 150 + v2 * 29) / 256 / 255;
+        if (L < 0.9) { var t2 = Math.pow(L / 0.9, 0.3); v0 *= t2; v1 *= t2; v2 *= t2; }   // Schrift etwas kräftiger, wie im Kern
+        else if (!bunt) { var u = Math.min(1, (L - 0.9) / 0.06) * Math.max(0, 1 - Math.max(0, hoch - tief - 16) / 24); v0 += (255 - v0) * u; v1 += (255 - v1) * u; v2 += (255 - v2) * u; }
+        if (grau) v0 = v1 = v2 = (v0 * 77 + v1 * 150 + v2 * 29) / 256;
+        d[q] = v0; d[q + 1] = v1; d[q + 2] = v2;   // Uint8ClampedArray begrenzt selbst
+      }
+    }
+    return img;
+  }
+  function filterAnbinden() {
+    var sb = window.WFP && window.WFP.ScanBild; if (!sb || sb.__wppEben) return; var kern = sb.filtern; sb.__wppEben = true;
+    sb.filtern = function (img, modus, opt) { if (!modus || modus === 'original' || alt('kernFilter')) return kern.call(sb, img, modus, opt); ebnen(img, modus === 'grau'); return kern.call(sb, img, modus === 'farbe' || modus === 'grau' ? 'original' : modus, opt); };
+  }
+
   /* ---------- PDF bauen (Seite für Seite, Zwischenbilder gleich frei) ---------- */
   var ocrPasst = function (s) { return s.ocr && s.ocr.schluessel === JSON.stringify([s.ecken, s.drehung, ST().format]); };
   var zeilenText = function (s, i) { return s.aenderungen && Object.prototype.hasOwnProperty.call(s.aenderungen, i) ? s.aenderungen[i] : s.ocr.zeilen[i].text; };
@@ -100,10 +146,9 @@
     if (!window.fontkit) await new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'vendor/fontkit.umd.min.js'; sc.onload = res; sc.onerror = function () { rej(new Error('Schrift lädt nicht')); }; document.head.appendChild(sc); });
     pdf.registerFontkit(window.fontkit); return pdf.embedFont(new Uint8Array(await (await fetch('vendor/fonts/NotoSans-Regular.ttf')).arrayBuffer()), { subset: false });
   }
-  var OCR_DPI = 300;
   async function pdfBauen(melde) {
     var st = ST(), L = window.PDFLib, seiten = st.seiten.filter(function (s) { return s.ecken; }), n = seiten.length, dpi = dpiWahl(), schritte = [], i, s;
-    for (i = 0; i < n; i++) { s = seiten[i]; if ((st.durchsuchbar || s.ausgabe === 'kopie') && !ocrPasst(s)) { melde(i / n / 2, t('liest', { i: i + 1, n: n })); await ocrLesen(s); } }
+    for (i = 0; i < n; i++) { s = seiten[i]; if ((st.durchsuchbar || s.ausgabe === 'kopie') && !ocrPasst(s)) { melde(i / n / 2, t('liest', { i: i + 1, n: n })); await SC().ocrSeite(s); } }   // 200 dpi: 300 brachte gemessen kaum weniger Zeichenfehler, aber 40 % mehr Zeit
     var pdf = await L.PDFDocument.create(), texte = [];
     seiten.forEach(function (x) { if (st.durchsuchbar && x.ocr && x.ausgabe !== 'kopie') x.ocr.zeilen.forEach(function (_, k) { texte.push(zeilenText(x, k)); }); });
     var font = texte.length ? await schriftFuer(pdf, texte) : null;
@@ -124,12 +169,6 @@
     pdf.setProducer('Workfloh PDF'); pdf.setCreator('Workfloh PDF · Scannen');   // Kennzeichen für BookLedgerPro – nicht ändern
     API.letzte = { seiten: schritte }; return pdf.save();
   }
-  /* Texterkennung aus dem Originalfoto; das Ergebnis (Lage in Anteilen der Seite) gilt für die Seite des Kerns. */
-  async function ocrLesen(s) {
-    var g = await seiteFuer(s, OCR_DPI); await SC().ocrSeite(g.s, g.dpi); if (g.s === s) return;
-    s.ocr = Object.assign({}, g.s.ocr, { schluessel: JSON.stringify([s.ecken, s.drehung, ST().format]) }); s.aenderungen = {}; s.stil = {}; if (g.frei) g.frei();
-  }
-
   /* ---------- Ausgeben ---------- */
   var groesse = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', idx() === 1 ? '.' : ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
   var dateiName = function () { return String(ST().name).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Scan'; };
@@ -138,7 +177,8 @@
     if (laeuft) return null; laeuft = true; var o = ST().opt, fb = o.fortschritt(t('baut'));
     try { return await pdfBauen(function (a, x) { fb.setze(a, x); }); } catch (e) { console.error(e); o.toast('⚠️ ' + (e.message || e)); return null; } finally { fb.zu(); laeuft = false; }
   }
-  async function ablegen(b) { var s = ST(); if (!s.opt.ablegen) return false; try { s.abgelegt = await s.opt.ablegen(b, { name: s.name, id: s.abgelegt || null }); return true; } catch (e) { s.opt.toast('⚠️ ' + (e.message || e)); return false; } }
+  function standJetzt() { var s = ST(); return JSON.stringify([s.name, s.format, s.seiten.map(function (p) { return [p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, p.aenderungen, p.ausgabe]; })]); }
+  async function ablegen(b) { var s = ST(); if (!s.opt.ablegen) return false; try { s.abgelegt = await s.opt.ablegen(b, { name: s.name, id: s.abgelegt || null }); s.wppStand = standJetzt(); return true; } catch (e) { s.opt.toast('⚠️ ' + (e.message || e)); return false; } }
   async function ausgeben(art) {
     var s = ST(); if (!s || !s.seiten.length || !s.seiten.every(function (x) { return x.ecken; })) return; var o = s.opt;
     if (art === 'zip') {
@@ -159,7 +199,8 @@
     }
     // Fertig: erst übergeben, dann schließen – scheitert es, bleibt der Scan offen und nichts ist verloren
     s.el.hidden = true; window.WPPDokument.leisteGast(null);
-    try { await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen(); }
+    // Mehrere Seiten: über opt.ablegen, damit „Stapel prüfen“ den Scan nach dem Schließen kennt (native-stapel.mjs); fertig() ersetzt dann dasselbe Dokument
+    try { if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b); await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen(); }
     catch (e) { console.error(e); if (ST() === s) { s.el.hidden = false; gastSetzen(); } o.toast('⚠️ ' + (e.message || e)); }
   }
 
@@ -197,16 +238,25 @@
       name.querySelector('input').oninput = function () { var v = this.value.trim(); if (v) { s.name = v; var k = kern('[data-name]'); if (k) k.value = v; } };
       var kf = kern('[data-format]'), form = el('label', 'wpp-sa-feld', '<span>' + esc(t('format')) + '</span><select data-scan-format>' + (kf ? kf.innerHTML : '') + '</select>'), fs = form.querySelector('select'); fs.value = s.format; delete form.dataset.keinUe;
       fs.onchange = function () { var k = kern('[data-format]'); k.value = fs.value; k.dispatchEvent(new Event('change')); neuTafel(); };
-      var q = reihe(el('span', 'wpp-sa-wort', esc(t('quali')))); q.setAttribute('role', 'radiogroup');
-      [300, 200, 150].forEach(function (d) { var b = el('button', 'wpp-sa-chip', '<b>' + esc(t('q' + d)) + '</b><small>' + d + ' dpi<span data-scan-groesse="' + d + '"></span></small>'); b.type = 'button'; b.dataset.scanDpi = d; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(dpiWahl() === d)); b.onclick = function () { merken({ dpi: d }); scharfWeg(); neuTafel(); nachZeichnen(); }; q.append(b); });
+      var q = reihe(); q.classList.add('wpp-sa-stufen'); q.setAttribute('aria-label', t('quali')); q.setAttribute('role', 'radiogroup');
+      [300, 200, 150].forEach(function (d) { var b = el('button', 'wpp-sa-chip', '<b>' + esc(t('q' + d)) + '</b><small>' + d + ' dpi</small><small data-scan-groesse="' + d + '">&nbsp;</small>'); b.type = 'button'; b.dataset.scanDpi = d; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(dpiWahl() === d)); b.onclick = function () { merken({ dpi: d }); scharfWeg(); neuTafel(); nachZeichnen(); }; q.append(b); });
       var h = el('label', 'wpp-sa-haken', '<input type="checkbox" data-scan-durch' + (s.durchsuchbar ? ' checked' : '') + '><span>' + esc(t('durch')) + '</span>'); h.querySelector('input').onchange = function () { s.durchsuchbar = this.checked; merken({ durch: this.checked }); var k = kern('[data-durch]'); if (k) k.checked = this.checked; };
       w.append(name, form, q, h, reihe(knopf('fertig', function () { void ausgeben('fertig'); }, { haupt: true, aus: !fertig, wort: fertigWort() }), knopf('teilen', function () { void ausgeben('teilen'); }, { aus: !fertig }), knopf('laden', function () { void ausgeben('laden'); }, { aus: !fertig }), knopf('zip', function () { void ausgeben('zip'); }, { aus: !fertig })));
-      void groessenZeigen(w); return w;
+      w.insertBefore(el('small', 'wpp-sa-grenze'), h); w.querySelector('.wpp-sa-grenze').dataset.scanGrenze = ''; w.querySelector('.wpp-sa-grenze').hidden = true; void groessenZeigen(w); return w;
     }
     return null;
   }
   function fertigWort() { var f = ST().opt.fertigText || ''; return f === 'Seiten anhängen' ? t('anhaengen') : f === 'Übernehmen' ? t('uebernehmen') : /bersetzen/.test(f) ? t('uebersetzen') : t('fertig'); }
-  async function groessenZeigen() { /* folgt */ }
+/* „≈ 0,9 MB“ je Stufe: diese Seite klein (100 dpi) wirklich als JPEG gerechnet, mal gemessene Faktoren, mal Seitenzahl. Grob (± ein Sechstel; „Original“ mit Papierkorn etwas mehr). */
+  var FAKTOR = { 150: 1.85, 200: 2.75, 300: 4.3 }, schaetzung = {};
+  async function groessenZeigen(w) {
+    var s = ST(), p = akt(); if (!p || !p.ecken) return; await kanteMessen(p); await new Promise(function (r) { setTimeout(r, 60); }); if (!w.isConnected || akt() !== p) return;
+    var k = JSON.stringify([p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, s.format]);
+    if (schaetzung.k !== k) { var c = SC().seiteRechnen(p, 100, true).canvas; schaetzung = { k: k, n: (await jpeg(c, 0.85)).length }; }
+    var da = Math.max(72, dpiImFoto(p, KANTE.get(p) || 0));
+    [300, 200, 150].forEach(function (d) { var e = w.querySelector('[data-scan-groesse="' + d + '"]'); if (e) e.textContent = '≈ ' + groesse(Math.round(schaetzung.n * FAKTOR[d] * (p.filter === 'original' ? 1.25 : 1) * s.seiten.length / 1e5) * 1e5 || 1e5); });
+    var g = w.querySelector('[data-scan-grenze]'); if (g && KANTE.get(p) && da < 290 && dpiWahl() > da) { g.hidden = false; g.textContent = t('grenze', { d: Math.floor(da) }); }
+  }
   function zuTafel() { window.WPPDokument.unterZu(); }
   function neuTafel() { var u = document.getElementById('wppUnter'), id = u && u.dataset.gruppe; if (!u || !u.classList.contains('gast')) return; var n = tafel(id); if (n) { u.replaceChildren(n); window.WPPDokument.leisteNeu(); } }
 
@@ -282,6 +332,8 @@
     var s = ST(); if (!s || !window.WPPDokument || !window.WPPDokument.leisteGast || alt('altesFenster')) return;
     s.el.classList.add('wpp-scan'); zoom = 1; letzteSeite = null; scharfWeg(); kopfBauen(s);
     s.el.addEventListener('change', function (e) { if (e.target.matches('[data-in-kamera], [data-in-galerie]')) dateienMerken(e.target.files); }, true);
+    // ×: fragen nur, wenn wirklich etwas verloren ginge (nicht nach Teilen/Herunterladen – das PDF liegt dann in der Bibliothek)
+    s.el.querySelector('[data-schliessen]').onclick = async function () { if (s.seiten.length && s.wppStand !== standJetzt() && !await s.opt.frage(t('verwerfen'), '<p>' + esc(t('verwerfenS')) + '</p>', t('verwerfenJa'), t('weiter'))) return; if (ST() === s) SC().schliessen(); };
     s.durchsuchbar = durchAbWerk(); var k = kern('[data-durch]'); if (k) k.checked = s.durchsuchbar;
     var b = s.el.querySelector('[data-buehne]'); gesten(b); var geplant = 0;
     new MutationObserver(function () { if (!geplant) geplant = requestAnimationFrame(function () { geplant = 0; nachZeichnen(); }); }).observe(b, { childList: true, subtree: true });
@@ -290,10 +342,19 @@
   }
   function anbinden() {
     var sc = SC(); if (!sc) { setTimeout(anbinden, 50); return; } if (sc.__wppAnsicht) return; sc.__wppAnsicht = true;
-    var oeffnen = sc.oeffnen, hinzu = sc.hinzu;
+    filterAnbinden(); var oeffnen = sc.oeffnen, hinzu = sc.hinzu;
     sc.oeffnen = function (opt) { wartend = []; if (opt && opt.dateien) dateienMerken(opt.dateien); var r = oeffnen.call(this, opt); aufbauen(); return r; };
     sc.hinzu = function (d) { dateienMerken(d); return hinzu.apply(this, arguments); };
   }
   var API = window.WPPScanAnsicht = { letzte: null, dpi: dpiWahl, dpiImFoto: dpiImFoto, seiteFuer: seiteFuer, pdfBauen: pdfBauen, ausgeben: ausgeben, get zoom() { return zoom; }, zoomSetzen: zoomSetzen, get scharf() { return scharf; }, tafel: tafel };
   anbinden();
+  /* Androids Zurück im Scanner: erst die offene Tafel, dann wie × (mit Frage) – vorher ging es am Scan vorbei. Dialoge zuerst (native-files.js). */
+  window.addEventListener('load', function () {
+    var nav = window.WFPNativeNavigation; if (!nav || nav.__wppScan) return; nav.__wppScan = true; var davor = nav.back.bind(nav);
+    nav.back = function () {
+      var s = ST(); if (!s || s.el.hidden || !s.el.classList.contains('wpp-scan') || document.querySelector('dialog[open], .native-pdf-view, #modals .dlg-grund')) return davor();
+      if (window.WPPDokument.leisteOffen()) { zuTafel(); return true; } if (s.el.classList.contains('wpp-sa-text')) { s.el.classList.remove('wpp-sa-text'); window.WPPDokument.leisteNeu(); return true; }
+      s.el.querySelector('[data-schliessen]').click(); return true;
+    };
+  });
 })();
