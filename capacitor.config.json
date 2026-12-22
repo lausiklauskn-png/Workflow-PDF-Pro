@@ -9,5 +9,8 @@
     "webContentsDebuggingEnabled": false,
     "resolveServiceWorkerRequests": true
   },
-  "plugins": { "CapacitorHttp": { "enabled": false } }
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "SystemBars": { "initialViewportFitValueHint": "auto", "style": "LIGHT" }
+  }
 }

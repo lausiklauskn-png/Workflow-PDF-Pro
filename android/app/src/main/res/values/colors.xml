@@ -4,4 +4,6 @@
     <color name="colorPrimaryDark">#A11914</color>
     <color name="colorAccent">#E0231B</color>
     <color name="workflow_icon_background">#E0231B</color>
+    <!-- = --grund im Kern (upstream/workflow-pdf/assets/style.css) -->
+    <color name="leisten_grund">#F4F5F8</color>
 </resources>

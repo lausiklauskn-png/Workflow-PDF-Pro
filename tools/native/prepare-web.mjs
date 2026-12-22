@@ -82,6 +82,8 @@ export async function prepareWeb(out = join(root, 'www')) {
   // Pro-App-Verbund (Vorschau): byte-gleiche Kopie aus BookLedgerPro, nie von Hand ändern.
   const verbundPin = JSON.parse(await readFile(join(root, 'native/pro-verbund.herkunft.json'), 'utf8'));
   if (digest(adapters.get('pro-verbund.html')) !== verbundPin.sha256) throw new Error('pro-verbund.html weicht vom Pin native/pro-verbund.herkunft.json ab');
+  // Im Paket ohne viewport-fit=cover wie die App-Seite (siehe unten „Handy-Tasten“); die Quelle bleibt byte-gleich.
+  adapters.set('pro-verbund.html', Buffer.from(replaceOnce(adapters.get('pro-verbund.html').toString('utf8'), ', viewport-fit=cover">', '">')));
   const lesePin = JSON.parse(await readFile(join(root, 'native/lesekern/HERKUNFT.json'), 'utf8'));
   if (digest(adapters.get('lesekern/seite-putzen.js')) !== lesePin.sha256) throw new Error('Lesekern weicht vom Pin native/lesekern/HERKUNFT.json ab (node tools/native/lesekern-pins.mjs)');
   for (const name of [...lesekernFiles, ...lesekernDaten].filter(n => n.startsWith('lesekern/'))) {
