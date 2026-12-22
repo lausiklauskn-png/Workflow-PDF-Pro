@@ -38,7 +38,7 @@ if(teil('C'))test('C · ⚠ auf dem Bild (≥ 24 px, mit Namen) öffnet den Prü
     assert.equal(await page.locator('.wpp-dok-warn').count(),2);const w=page.locator('.wpp-dok-warn').first(),r=await w.boundingBox();assert.ok(r.width>=24&&r.height>=24);
     assert.equal(await w.getAttribute('aria-label'),'Verdächtiger Inhalt – Prüfbericht ansehen');assert.ok(await w.getAttribute('title'));
     assert.ok(!/Verdächtiger Inhalt/.test(await page.locator('#dokGitter').innerText()),'der Satz steht nicht mehr auf der Kachel');
-    if(m[0]===360){const n=await page.evaluate(()=>{const w=document.querySelector('.wpp-dok-warn'),r=document.createRange();r.selectNodeContents(w.parentElement.querySelector('.dok-name'));return Math.max(...[...r.getClientRects()].map(x=>x.right))-w.getBoundingClientRect().left;});assert.ok(n<=0,'Name unter dem Zeichen: '+n);}
+    if(m[0]===360){const n=await page.evaluate(()=>{const w=document.querySelector('.wpp-dok-warn');return w.parentElement.querySelector('.dok-name').getBoundingClientRect().right-w.getBoundingClientRect().left; /* die ganze Namensfläche, nicht nur dieser eine Name */});assert.ok(n<=0,'Name unter dem Zeichen: '+n);}
     await w.click();const d=page.locator('.dlg, dialog[open]').last();await d.waitFor();assert.match(await d.innerText(),/Prüf/);await page.evaluate(()=>document.querySelectorAll('.dlg-grund, .dlg').forEach(e=>e.remove()));}
 });
 const gross='#dokGitter > .dok.wpp-gross',ruhe=page=>page.waitForTimeout(260);   // Wachsen (.14 s) abwarten
@@ -69,7 +69,7 @@ if(teil('D'))test('D · Maus: nach kurzer Ruhe wächst die Kachel an Ort und Ste
     assert.deepEqual(fehler,[]);}
   {const {page}=await hol(...M1000),r=await page.locator(G).nth(9).boundingBox();await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector(gross);await page.mouse.wheel(0,200);await page.waitForFunction(s=>!document.querySelector(s),gross);await page.mouse.move(3,3);await page.evaluate(()=>scrollTo(0,0));}
   // weniger Bewegung gewünscht: ohne Wachs-Bewegung
-  {const {page}=await hol(...M1000);await page.emulateMedia({reducedMotion:'reduce'});const r=await page.locator(G).nth(9).boundingBox();await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector(gross);assert.equal(await page.evaluate(s=>getComputedStyle(document.querySelector(s)).animationName,gross),'none');await page.emulateMedia({reducedMotion:null});await page.mouse.move(3,3);}
+  {const {page}=await hol(...M1000);await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(250);/* das Zurückrollen davor meldet sich unter Last spät und nähme die Uhr weg */const r=await page.locator(G).nth(9).boundingBox();await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector(gross);assert.equal(await page.evaluate(s=>getComputedStyle(document.querySelector(s)).animationName,gross),'none');await page.emulateMedia({reducedMotion:null});await page.mouse.move(3,3);}
 });
 if(teil('K'))test('K · Große Kachel: Klick öffnet, Kreis wählt, Ziehen wählt mehrere, Papierkorb fragt; Tastatur; neu gezeichnet bleibt sie stehen; Tablet mit Finger öffnet wie bisher',async()=>{
   const {page,fehler}=await u.seite({breite:1000,hoehe:900});await fuenfzig(page,12);await wegToast(page);

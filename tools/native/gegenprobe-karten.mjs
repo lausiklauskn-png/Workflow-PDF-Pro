@@ -37,7 +37,7 @@ const FAELLE=[
   { name: '✦ springt in Hinweis oder Text (Kacheln als Hindernis)', teil: 'M', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
   { name: 'letzte Reihe liegt unter ✦', teil: 'M', datei: CSS, alt: 'max-width: 128rem; padding-bottom: 4.5rem; }', neu: 'max-width: 128rem; padding-bottom: 0; } .rechtfuss, .rechtfuss-zeile { display: none; }' },
   { name: 'Handy: keine freie Spalte neben „⋯“', teil: 'N', datei: CSS, alt: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: 1.75rem;', neu: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: .375rem;' },
-  { name: 'Handy: ✦ nicht in der freien Spalte', teil: 'N', datei: CPC, alt: '.cp-stern:not([data-klein="ja"]) { right: calc(.25rem', neu: '.cp-stern:not([data-klein="ja"]) { right: calc(1rem' },
+  { name: 'Handy: ✦ zu breit für die freie Spalte', teil: 'N', datei: CPC, alt: 'width: 2.25rem; padding: .125rem; } }', neu: '} }' },
   { name: 'Handy: ✦ auf „⋯“ gezogen bleibt dort', teil: 'N', datei: CP, alt: 'if (innerWidth > 600 ||', neu: 'if (true ||' },
   { name: '✦ über dem Sortier-Menü', teil: 'M', datei: BJS, alt: "classList.toggle('wpp-menue-offen', !!menue && !menue.hidden)", neu: "classList.remove('wpp-menue-offen')" },
   { name: 'Menü breit wie der alte Kasten', teil: 'G', datei: BJS, alt: 'Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16)', neu: 'Math.min(344, innerWidth - 16)' },
