@@ -13,10 +13,11 @@ import vm from 'node:vm';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 
+const WWW = process.env.WWW || '';   // Gegenprobe: anderes Bündel (gegenprobe-text-aendern.mjs)
 const sha = b => createHash('sha256').update(b).digest('hex');
 async function codec() {
   const ctx = { crypto: webcrypto, TextEncoder, TextDecoder, btoa, atob, setTimeout, Blob, Uint8Array, ArrayBuffer, DataView }; ctx.globalThis = ctx;
-  vm.runInNewContext(await readFile(join(root, 'native/native-sicherung.js'), 'utf8'), ctx); return ctx.WFPSicherung2;
+  vm.runInNewContext(await readFile(join(WWW || root, 'native/native-sicherung.js'), 'utf8'), ctx); return Object.assign({ __welt: ctx }, ctx.WFPSicherung2);
 }
 function speicher(docs, dateien, vor = {}) {
   return { all: async s => s === 'folders' ? [] : docs.map(d => structuredClone(d)), getFile: async id => dateien[id] || null,
@@ -24,6 +25,37 @@ function speicher(docs, dateien, vor = {}) {
 }
 async function sichern(S, db) { const teile = []; await S.verschliessen('geheim-123', db, async b => { teile.push(Uint8Array.from(b)); }); return Buffer.concat(teile); }
 const lies = d => async (a, b) => new Uint8Array(d.subarray(a, b));
+
+async function buehne(t) {
+  const base = WWW || join(root, 'www');
+  const server = createServer(async (req, res) => { try {
+    const path = resolve(base, '.' + new URL(req.url, 'http://localhost').pathname); if (path !== base && !path.startsWith(base + '/')) throw Error();
+    const file = path === base ? join(path, 'index.html') : path;
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
+  } catch { res.statusCode = 404; res.end(); } });
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => server.close());
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const tickets = new Map(), gespeichert = [];
+  async function files(m, a = {}) {
+    if (m === 'begin') { const id = randomUUID(); tickets.set(id, { name: a.name, teile: [] }); return { id }; }
+    if (m === 'append') { tickets.get(a.id).teile.push(Buffer.from(a.data, 'base64')); return {}; }
+    if (m === 'finish') { const x = tickets.get(a.id); x.daten = Buffer.concat(x.teile); return {}; }
+    if (m === 'save') { gespeichert.push(tickets.get(a.id)); return { saved: true }; }
+    if (m === 'appInfo') return { version: '1.0.29' };
+    return {};
+  }
+  async function seite() {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage({ viewport: { width: 1100, height: 900 } }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    await page.exposeFunction('__files', files);
+    await page.addInitScript(alt => { const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink', 'appInfo']) f[m] = a => __files(m, a);
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } }; if (alt) window.__sicherungOhneVorOcr = true; try { localStorage.setItem('wpp_ocr_v1', 'an'); } catch (_) {} }, !!process.env.SICHERUNG_ALT);
+    await page.goto('http://127.0.0.1:' + server.address().port + '/');
+    await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WFPSicherung2 && window.WFPNativeSicherung && window.WPPOcr);
+    return { page, fehler };
+  }
+  return { seite, gespeichert };
+}
 
 test('A · Format: Fassung 4 nur mit Fassung vor der Textschicht, sonst unverändert', async () => {
   const S = await codec();
@@ -45,34 +77,27 @@ test('A2 · Format: Fassung 5 mit der Fassung vor der ersten Textänderung (Text
   assert.deepEqual(zurueck.map(x => [x.doc.id, [...x.vorText], [...x.bytes]]), [['d1', [...vor], [...pdf]]], 'das geänderte PDF bleibt das PDF, das Original kommt daneben');
 });
 
+test('A3 · Format: ohne passendes Original geht auch der Vermerk „wppText“ nicht mit – fehlt es oder trägt es andere Seiten', async () => {
+  const S = await codec(), pdf = new Uint8Array([37, 80, 68, 70, 1, 2, 3]), vor = new Uint8Array([37, 80, 68, 70, 7]), doc = { id: 'd1', name: 'Erfundener Brief', fields: [], pages: [{}], wppText: { am: 'x' } };
+  const hin = async (welt, daten) => { const db = speicher([doc], { d1: pdf }); db.get = async (s, id) => id === 'd1~vorText' && daten ? { id, bytes: daten } : null; if (welt) S.__welt.WPPPdfRein = welt; else delete S.__welt.WPPPdfRein; const b = await sichern(S, db), z = []; await S.oeffnen('geheim-123', lies(b), b.length, async x => z.push(x), { beiAusgang: async () => {} }); return [!!z[0].doc.wppText, !!z[0].vorText]; };
+  assert.deepEqual(await hin(null, null), [false, false], 'fehlt'); assert.deepEqual(await hin({ fuerAusgabe: async (d, b) => b, vorOcrPasst: async () => false }, vor), [false, false], 'andere Seitenzahl'); assert.deepEqual(await hin({ fuerAusgabe: async (d, b) => b, vorOcrPasst: async () => true }, vor), [true, true], 'passt: beides'); assert.ok(doc.wppText, 'das Dokument in der App bleibt unverändert');
+});
+
+test('C · App: Dokument mit „Text ändern“ sichern und zurückholen – mit Original geht „Original zurück“, ohne wird es nicht angeboten', { timeout: 300000 }, async t => {
+  const { seite, gespeichert } = await buehne(t), eins = await seite(), tmp = await mkdtemp(join(tmpdir(), 'wfps-')); t.after(() => rm(tmp, { recursive: true, force: true }));
+  const ids = await eins.page.evaluate(async () => { const aus = []; for (const n of ['Mit-Original', 'Ohne-Original']) { const d = await PDFLib.PDFDocument.create(), f = await d.embedFont('Helvetica'); d.addPage([595, 842]).drawText('Neuer erfundener Satz', { x: 60, y: 700, size: 12, font: f }); const [x] = await __wfpdf.importDateien([new File([await d.save()], n + '.pdf', { type: 'application/pdf' })], null, { still: true });
+      const v = await PDFLib.PDFDocument.create(), g = await v.embedFont('Helvetica'); v.addPage([595, 842]).drawText('Alter erfundener Satz', { x: 60, y: 700, size: 12, font: g }); if (n[0] === 'M') await WFP.DB.put('files', { id: x.id + '~vorText', bytes: await v.save(), texte: null, seiten: 1 }); await WPPDocAendern(x.id, y => { y.wppText = { am: 'x' }; }); aus.push(x.id); } return aus; });
+  await eins.page.evaluate(() => __wfpdf.dlg.sicherungDialog()); await eins.page.fill('#siPw1', 'geheim-123'); await eins.page.fill('#siPw2', 'geheim-123'); await eins.page.click('#siErstellen'); await eins.page.waitForSelector('[data-wfp-sicherung-lauf] [data-pro-fortschritt="fertig"]', { timeout: 120000 }); const pfad = join(tmp, 'sicherung.wfps'); await writeFile(pfad, gespeichert[0].daten);
+  const zwei = await seite(); await zwei.page.evaluate(() => __wfpdf.dlg.sicherungDialog()); await zwei.page.setInputFiles('#siDatei', pfad); await zwei.page.fill('#siPwZ', 'geheim-123'); await zwei.page.click('#siZurueck'); await zwei.page.waitForSelector('[data-wfp-sicherung-lauf] [data-pro-fortschritt="fertig"]', { timeout: 120000 }); await zwei.page.waitForFunction(() => window.__wfpdf && __wfpdf.S.docs.length === 2 && window.WPPText && window.WPPDocAendern, null, { timeout: 30000 }); await zwei.page.keyboard.press('Escape');
+  for (const [i, soll] of [[0, true], [1, false]]) { await zwei.page.evaluate(async id => { await __wfpdf.oeffneDok(id); WPPText.umschalten(); }, ids[i]); await zwei.page.waitForSelector('.wpp-ta-z', { timeout: 20000 }); await zwei.page.waitForTimeout(300);
+    assert.deepEqual(await zwei.page.evaluate(async id => [!!(await WFP.DB.get('docs', id)).wppText, !!document.querySelector('#wppTextLeiste [data-ta="original"]')], ids[i]), [soll, soll], soll ? 'mit Original' : 'ohne Original'); }
+  await zwei.page.evaluate(async id => { await __wfpdf.oeffneDok(id); WPPText.umschalten(); }, ids[0]); await zwei.page.waitForSelector('#wppTextLeiste [data-ta="original"]'); await zwei.page.click('#wppTextLeiste [data-ta="original"]'); await zwei.page.click('dialog [data-ja]'); await zwei.page.waitForFunction(() => /Original ist wieder da/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.match(await zwei.page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: new Uint8Array(await WFP.DB.getFile(id)).slice() }).promise; return (await (await p.getPage(1)).getTextContent()).items.map(x => x.str).join(' '); }, ids[0]), /Alter erfundener Satz/); assert.deepEqual(eins.fehler.concat(zwei.fehler), []);
+});
+
 test('B · App: erfundener Scan mit Textschicht sichern, in frischer App zurückholen – „ohne Textschicht“ geht weiter', { timeout: 300000 }, async t => {
-  const base = join(root, 'www');
-  const server = createServer(async (req, res) => { try {
-    const path = resolve(base, '.' + new URL(req.url, 'http://localhost').pathname); if (path !== base && !path.startsWith(base + '/')) throw Error();
-    const file = path === base ? join(path, 'index.html') : path;
-    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
-  } catch { res.statusCode = 404; res.end(); } });
-  await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => server.close());
-  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
-  const tickets = new Map(), gespeichert = [];
-  async function files(m, a = {}) {
-    if (m === 'begin') { const id = randomUUID(); tickets.set(id, { name: a.name, teile: [] }); return { id }; }
-    if (m === 'append') { tickets.get(a.id).teile.push(Buffer.from(a.data, 'base64')); return {}; }
-    if (m === 'finish') { const x = tickets.get(a.id); x.daten = Buffer.concat(x.teile); return {}; }
-    if (m === 'save') { gespeichert.push(tickets.get(a.id)); return { saved: true }; }
-    if (m === 'appInfo') return { version: '1.0.29' };
-    return {};
-  }
-  async function seite(ctx) {
-    const page = await ctx.newPage({ viewport: { width: 1100, height: 900 } }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
-    await page.exposeFunction('__files', files);
-    await page.addInitScript(alt => { const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink', 'appInfo']) f[m] = a => __files(m, a);
-      window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } }; if (alt) window.__sicherungOhneVorOcr = true; try { localStorage.setItem('wpp_ocr_v1', 'an'); } catch (_) {} }, !!process.env.SICHERUNG_ALT);
-    await page.goto('http://127.0.0.1:' + server.address().port + '/');
-    await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WFPSicherung2 && window.WFPNativeSicherung && window.WPPOcr);
-    return { page, fehler };
-  }
-  const { page, fehler } = await seite(await browser.newContext());
+  const { seite, gespeichert } = await buehne(t);
+  const { page, fehler } = await seite();
   // erfundener Scan → die Texterkennung schreibt die Textschicht und hebt die Fassung davor auf
   const id = await page.evaluate(async () => {
     const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(), c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
@@ -92,7 +117,7 @@ test('B · App: erfundener Scan mit Textschicht sichern, in frischer App zurück
   assert.equal(s.daten.subarray(0, 18).toString(), 'WFPDF-SICHERUNG-4\n', 'Sicherung Fassung 4 (mit Fassung vor der Textschicht)');
   const tmp = await mkdtemp(join(tmpdir(), 'wfps-')); t.after(() => rm(tmp, { recursive: true, force: true })); const pfad = join(tmp, s.name); await writeFile(pfad, s.daten);
   // frische App: zurückholen
-  const { page: p2, fehler: f2 } = await seite(await browser.newContext());
+  const { page: p2, fehler: f2 } = await seite();
   assert.equal(await p2.evaluate(() => __wfpdf.S.docs.length), 0);
   await p2.evaluate(() => __wfpdf.dlg.sicherungDialog());
   await p2.setInputFiles('#siDatei', pfad); await p2.fill('#siPwZ', 'geheim-123'); await p2.click('#siZurueck');
