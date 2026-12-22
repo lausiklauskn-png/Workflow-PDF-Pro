@@ -135,7 +135,9 @@ export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true
   t = t.replace(/^.*(?:Diagnose|ICD).*$/gimu, (z) => z.replace(/(?<![\p{L}\p{N}.])[A-TV-Z]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}]|\.\d)/gu, (m) => merker(m, 'ICD')));
   t = t.replace(GEBURT_RE, (m, w, d) => w + merker(d, 'GEBURTSDATUM'));
   // Telefon ohne Feldwort und mit Gliederung („04321 / 98 76-54“): beginnt mit 0 oder +Land, mindestens acht Ziffern; kein Datum, keine Zahlenreihe
-  t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )(?:(?:\+|00)\d{2}[ ]?(?:\(0\)[ ]?)?|\(?0)\d{1,5}\)?[ ]?[/-]?[ ]?\d(?:[ /-]{0,3}\d){3,11}(?![\p{L}\p{N}]|[.,/-]\d)/gu, (m) => ((m.match(/\d/g) || []).length >= 8 && !/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(m.trim()) && /\d{3}/.test(m) ? merker(m, 'TELEFON') : m));
+  // „0 43 21 98 76 54“: in Zweiergruppen geschrieben
+  t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )0(?:[ ]\d{2}){4,6}(?![\p{L}\p{N}]|[.,/-]\d|[ ]?(?:€|EUR|Euro))/gu, (m) => merker(m, 'TELEFON'));
+  t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )(?<!(?<!\p{L})(?:Beleg|Bon|Artikel|Charge|Zählerstand|Rechnung|Bestellung|Auftrag)(?:s?-?(?:nummer|Nr\.?))?[ ]?:?[ ]?)(?:(?:\+|00)\d{2}[ ]?(?:[([]0[)\]][ ]?)?|\(?0)\d{1,5}\)?[ ]?[/-]?[ ]?\d(?:[ /-]{0,3}\d){3,11}(?![\p{L}\p{N}]|[.,/-]\d)/gu, (m) => ((m.match(/\d/g) || []).length >= 8 && !/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(m.trim()) && /\d{3}/.test(m) ? merker(m, 'TELEFON') : m));
   // Nummern hinter ihrem Feldwort (auch in der nächsten Zeile)
   { let aus = '', pos = 0; NR_FELD.lastIndex = 0; let m;
     while ((m = NR_FELD.exec(t))) { const ab = m.index + m[0].length, bis = nummerNach(t, ab); if (!bis) { NR_FELD.lastIndex = m.index + Math.max(1, m[0].trimEnd().length); continue; }

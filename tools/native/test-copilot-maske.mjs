@@ -297,5 +297,9 @@ teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-H
   da(await maske('Im Quartal 4\n12345 Musterstadt'), ['Im Quartal 4']);   // die Zahl ist keine Hausnummer, auch wenn darunter ein Ort steht
   // Telefonnummern mit Klammern, ohne das Wort „Tel.“ davor und mit Eintrag oder ohne (stand in 1.0.32 lesbar)
   for (const x of ['+49 (0) 4321 987654', '+49 (0)4321 / 98 76 54', '(04321) 987654', '0049 (0) 171 2345678', '+49(0)171-2345678']) for (const l of [[], [{ text: x }]]) { const r = await maske(`Bitte notieren: ${x}, danke.`, l); assert.ok(!/\d{4}/.test(r.text.replace(/⟦[^⟧]*⟧/g, '')), r.text); da(r, ['Bitte notieren', 'danke']); }
+  for (const x of ['Bitte 0 43 21 98 76 54 anrufen', 'Bitte +49 [0] 4321 987654 anrufen', 'Tel. 04321/\n987654', 'Telefon: 04321\n987654']) { const r = await maske(x); assert.ok(!/\d{4}|98 76/.test(r.text.replace(/⟦[^⟧]*⟧/g, '')), r.text); }
+  for (const x of ['Datum 01-12-2026', 'Datum 01/12/2026', 'Miete 01/2026 500,00 EUR', 'Rechnung 2026-001234', 'Beleg 0123456789']) { const r = await maske(x); assert.ok(!r.leck, x); da(r, [x]); }
+  // Name in Großbuchstaben über der Anschrift und noch einmal weiter unten: an beiden Stellen gleich behandelt, nichts gesperrt
+  { const r = await maske('TJARK SANDMOOR\nLindenweg 12\n24103 Kiel\n\nRechnung an TJARK SANDMOOR'), f = await maske('CAFE AM MARKT\nLindenweg 12\n24103 Kiel\n\nBon 12 CAFE AM MARKT'); assert.ok(!r.leck && !f.leck); weg(r, ['SANDMOOR', 'Lindenweg']); da(f, ['Bon 12 CAFE AM MARKT']); weg(f, ['Lindenweg']); }
   for (const x of ['Neuer Markt 2027 startet', 'Neuer Tarif 5 gilt', 'Hoher Betrag 200 Euro', 'Reihenhaus 2 verkauft', 'Haus 4', 'Krankenhaus 3 Tage', 'Alter 45 Jahre']) da(await maske(x), [x]);
 });
