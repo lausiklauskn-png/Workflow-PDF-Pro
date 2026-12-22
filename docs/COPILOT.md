@@ -259,3 +259,21 @@ verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in
 - Proben `test-copilot` 1–7. Grenze: ein Wort über einer Anschrift, das nach keiner Firma aussieht („Musterhausen“), wird als Name verdeckt.
 - **KI-Kern aus Meine-Familienakte ca42808** (2.28.136): er entschärft fremde `⟦…⟧` jetzt selbst und erkennt Namen im Anschriftblock. Er lässt nur Firmen-Merker `⟦F1⟧` stehen; unsere eigenen Zeichen
   `⟦m1⟧` gehen darum als `⟦F1001⟧` ff. hinein (`imKern`, `{ firmen: true }`) und kommen als `⟦m1⟧` zurück. Mehr als 8999 davon in einem Stück: nichts geht hinaus.
+
+## Maske 1.0.32: Schreibweisen, Tabellen, Dateinamen (22.12.2026, WPP-B4)
+
+Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufgerufen in `native/pro-copilot-maske.mjs`), der gepinnte Kern bleibt byte-gleich.
+
+- **Suchform und Original** (`suchform`, `mitOriginal`): gesucht wird in einer gleich langen Fassung – U+2010–2012, 2043, FE58, FE63, FF0D immer als „-“, U+2013, 2014, 2212 nur im Wort oder
+  zwischen Ziffern, Vollbreite- und arabische Ziffern als 0–9, U+2028/2029 als Zeilenwechsel. Text **und** gespeicherte Werte gehen durch dieselbe Form. Hinaus und in die Zuordnung geht das
+  Original: ein Vorschlag schreibt „Müller‑Lüdtke“ zurück, wie es dasteht. Lässt sich ein Stück nicht zuordnen, geht die Suchform hinaus (verdeckt ist es dann auch).
+- **Tabellen** (`tabellenVerdecken`): Kopfzeile ohne Ziffern mit mindestens zwei Überschriften, eine davon persönlich; Trenner Tabulator, `|`, `;`, mehrere Leerzeichen (fremde Überschriften
+  erlaubt), Komma und ein Leerzeichen (alle müssen bekannt sein, sonst träfe es Sätze). Lesbar bleiben Beträge, Kopfzeile, Warenlisten, Sachen unter „Name“, ein Ort neben „Kontakt“, Sätze.
+  **Grenzen:** keine Kopfzeile, Kopf mit Ziffern, Überschriften nur deutsch und englisch; eine Sache, die nicht in der Liste `SACHE` steht, wird unter „Name“ mit verdeckt.
+- **Namen:** bekannte ganze Namen zuerst, auch „Nachname, Vorname“ und „Li …“ (`ganzeNamen`); „Name:“ mit Vor- und Nachname darunter (`nameUnterFeld`); Name über der Anschrift
+  (`namenAmAnschriftfeld`). Ein Name aus zwei Buchstaben gilt nur an seiner Stelle.
+- **Dateinamen** (`titelImText`): in „Rechnung_Kowalzik.pdf“ geht jedes Wort, das kein übliches ist, verdeckt hinaus, aber nur dort – es kann auch eine Sache sein.
+- **Rückweg:** „[NAME-1]“, „<NAME-1>“, „⟦NAME-1“ im Vorschlag wird abgelehnt, nie umgewandelt, außer genau diese Form stand schon im gesendeten Text. Nach „Maske → offen“ zeigen
+  Vorschläge die echten Werte.
+- Proben `test-copilot` 8 und 9, Gegenprobe +17.
+- **Diagnosen:** jede in der Zeile wird verdeckt; die Gruppe, die der Kern dahinter schreibt („[Psyche]“), nimmt die Hülle weg (HS-WPP 22.12.2026).

@@ -17,7 +17,7 @@ import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
+import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -147,7 +147,7 @@ function profilBauen() {
   const eintraege = maskenZeilen(profilStand(), profilAuto()), bekannt = eintraege.flatMap((e) => [e.text, ...e.gelesen]);
   const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => ebnen(x).split(/\n|,|·|•|\|/)[0].trim()))];
   // Lesbar bleiben von selbst nur erkennbare Firmen und Behörden; Privatpersonen als Absender und Ordnernamen hebeln die Maske nicht aus.
-  return { eintraege, stellen: stellen.filter((s) => istFirma(s, bekannt)), nieVerdecken: [], werte: ANGABEN_WERTE };
+  return { eintraege, stellen: stellen.filter((s) => istFirma(s, bekannt)), nieVerdecken: [], werte: ANGABEN_WERTE, dateinamen: docs.map((d) => String(d.name || '')).filter(Boolean) };
 }
 const profilAendern = (tun) => { const neu = tun(profilStand()); schreiben(PROFIL2(), neu); return neu; };
 const zeileVon = (id) => maskenZeilen(profilStand(), profilAuto()).find((z) => z.id === id);
@@ -324,8 +324,8 @@ function bildMessen() {
 /** Beschriftung auf einer Seite finden (gespeicherte Textstücke des Kerns, Lage in % der Seite) → Platz für ein neues Feld rechts daneben. */
 async function platzNeben(d, seite, text) {
   let r = null; try { r = await DB().get('texte', d.id); } catch { r = null; }
-  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = ebnen(text).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
-  const it = items.find((i) => ebnen(i[0]).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
+  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = suchform(ebnen(text)).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
+  const it = items.find((i) => suchform(ebnen(i[0])).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
   if (!it) return null;
   const x = Math.min(92, (+it[1] || 0) + (+it[3] || 0) + 1), h = Math.max(2.2, +it[4] || 2.2);
   return { x, y: Math.max(0, (+it[2] || 0) - 0.3), w: Math.max(8, Math.min(32, 98 - x)), h };
@@ -351,7 +351,7 @@ async function stelleFinden(d, seite, text) {
   return null;
 }
 async function stelleSuchen(d, seite, text) {
-  const norm = (w) => ebnen(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const norm = (w) => suchform(ebnen(w)).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const ziel = String(text).split(/\s+/).map(norm).filter(Boolean); if (!ziel.length) return null;
   const ws = await seitenWoerter(d, seite);
   for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, ...(w.e ? { e: w.e } : {}) }));   // e = Ecken auf schiefen Seiten
@@ -432,11 +432,11 @@ function gespraech() {
       return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${nurSeiten && nurSeiten.docId === d.id ? `Seiten ${nurSeiten.nrs.join(', ')}` : `${l.length} Seiten`}, Ordner ${ordnerName(d.folderId)})`, text: seitenBlock(l), max: LESE_ZEICHEN }], gesperrt: [] };
     },
     async suchen(e) {
-      const woerter = ebnen(e.frage).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
+      const woerter = suchform(ebnen(e.frage)).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
       if (!woerter.length) return { stuecke: [], gesperrt: [], leer: 'Keine Suchwörter.' };
       const treffer = [];
       for (const d of docs()) {
-        const t = ((await texteVon(d.id)) || []).join('\n'), heu = ebnen(`${d.name}\n${ordnerName(d.folderId)}\n${t}`).toLocaleLowerCase('de');
+        const t = ((await texteVon(d.id)) || []).join('\n'), heu = suchform(ebnen(`${d.name}\n${ordnerName(d.folderId)}\n${t}`)).toLocaleLowerCase('de');
         const zahl = woerter.filter((x) => heu.includes(x)).length; if (!zahl) continue;
         const i = Math.max(0, t.toLocaleLowerCase('de').indexOf(woerter.find((x) => t.toLocaleLowerCase('de').includes(x)) || '\u0000'));
         treffer.push({ d, zahl, aus: t ? t.slice(Math.max(0, i - 520), i + 620) : '', vorne: i > 520, hinten: i + 620 < t.length });

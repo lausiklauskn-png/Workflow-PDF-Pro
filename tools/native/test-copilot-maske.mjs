@@ -90,6 +90,8 @@ teil('B', 'Müller-Thurgau in allen vier Kombinationen: ganze Wortgruppe, der l�
 teil('C', 'Drei Ausnahmen, drei Straßen oder drei Platzhalter in einem Stück: der Rest bleibt verdeckt (Befund in 1.0.30)', async () => {
   const REST = ' IBAN DE12 3456 7890 1234 5678 90, Frau Erika Mustermann, Tel. 04321 987654';
   const geheim = ['3456 7890', 'Mustermann', '987654'];
+  // Diagnosen: jede verdeckt, ohne ihre Gruppe („[Psyche]“) dahinter
+  const d = await maske('Diagnose: F32.1 und E11.9, siehe [Notiz].'); assert.equal(d.leck, null); assert.match(d.text, /Diagnose: ⟦ICD-\d+⟧ und ⟦ICD-\d+⟧, siehe \[Notiz\]\./, 'Diagnose ohne Gruppe');
   let r = await maske('Weinhof, Weinhof, Weinhof, Weinhof.' + REST, [{ text: 'Weinhof', an: false }]); assert.equal(r.leck, null); weg(r, geheim); da(r, ['Weinhof, Weinhof, Weinhof, Weinhof.']);
   r = await maske('Am Alten Markt 7 und In der Au 14b und Am Hohen Ufer 3 und Im Winkel 9.' + REST); weg(r, [...geheim, 'Alten Markt', 'Hohen Ufer']);
   r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^‹NAME-1› und ‹NAME-1› und ‹IBAN-1›\./, 'aus Dokument oder Frage sind Platzhalter immer fremd, auch mit bekannter Nummer');
