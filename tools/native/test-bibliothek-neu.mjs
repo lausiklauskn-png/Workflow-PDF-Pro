@@ -148,6 +148,13 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.ok(f.l >= 0 && f.r <= 360 && f.quer === 0, 'Feld im Bild: ' + JSON.stringify(f));
     assert.deepEqual(f.abgeschnitten, [], 'Wörter der Kacheln ganz zu sehen');
     await foto(page, 'bibliothek-feld-360x740');
+    // Klapphandy außen, 280 px (Geräteprobe B6, 22.12.2026): Name und Version nicht unter den Kacheln, OCR und „˄“ bleiben
+    await page.keyboard.press('Escape'); await page.setViewportSize({ width: 280, height: 653 }); await page.waitForTimeout(350);
+    const kl = await page.evaluate(() => { const re = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, l = document.getElementById('wppLeiste').getBoundingClientRect();
+      return { name: re(document.getElementById('wppMarkeName')).right, version: re(document.getElementById('wppKopfVersion')).right, leiste: l.left, mehr: document.getElementById('wppMehr').getBoundingClientRect().right, ids: [...document.querySelectorAll('#wppLeiste > [data-wpp-k]:not([hidden])')].map(e => e.dataset.wppK), quer: document.documentElement.scrollWidth - innerWidth }; });
+    assert.ok(kl.name <= kl.leiste + 1 && kl.version <= kl.leiste + 1, '280 px: Name liegt unter der Kachel: ' + JSON.stringify(kl)); assert.ok(kl.mehr <= 280 && kl.quer === 0 && kl.ids.includes('ocr') && kl.ids.length >= 2, '280 px: ' + JSON.stringify(kl));
+    await foto(page, 'bibliothek-280x653'); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(350);
+    assert.equal((await leisteIds(page)).length, 3, 'zurück bei 360 px wieder drei Kacheln');
     // Foto aus dem Feld antippen: der Scanner des Kerns öffnet mit der Kamera
     assert.deepEqual(fehler, []); await page.close();
   });

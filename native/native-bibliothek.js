@@ -327,7 +327,9 @@
       nimm(kids.filter(k => s.includes(k.dataset.wppK)));
     }
     const kopf = document.querySelector('header.kopf');
-    const zuBreit = () => kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
+    // Sehr schmal (Klapphandy außen, 280 px): auch der Name „Workflow“ darf nicht unter der ersten Kachel liegen – dann tritt eine Kachel ins Feld zurück
+    const nameUnter = () => { const n = $('wppMarkeName'); if (!n || !n.offsetWidth) return false; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect(), b = leiste.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1; };
+    const zuBreit = () => nameUnter() || kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
     for (const k of [...kids].reverse()) {
       if (!zuBreit()) break;
       if (k.hidden || (k.dataset.wppK === 'ocr' && kids.filter(x => !x.hidden).length > 1)) continue;
