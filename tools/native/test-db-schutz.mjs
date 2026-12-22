@@ -207,31 +207,38 @@ test('Datenbank-Schutz', async t => {
     const { page, fehler } = await seite(opt); const anderes = await dokument(page, 'Muster anderes');
     for (const wie of ['ordnen', 'anhaengen', 'rueckgaengig', 'neuOeffnen', 'wechseln']) {
       const id = await dokument(page, 'Muster ' + wie);
-      await page.evaluate(id => window.WFP.DB.aendern ? window.WFP.DB.aendern('docs', id, d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; }) : window.WFP.DB.get('docs', id).then(d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; return window.WFP.DB.put('docs', d); }), id);
+      await page.evaluate(id => window.WPPDocAendern(id, d => { d.fields = [0, 1].map(i => ({ id: 'f' + i, page: 0, type: 'text', label: 'Feld ' + i, x: 20, y: 30 + 10 * i, w: 40, h: 4, value: '', geprueft: true })); }), id);
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea');
-      // alle 4 ms ein Zeichen, solange das Eingabefeld in der Seite steht und zum offenen Dokument gehört: jedes davon muss gespeichert sein.
-      // (Nach S.doc = neues Dokument, aber vor dem Neuzeichnen nimmt der Kern noch Zeichen ins alte Feld an: benannte Lücke des Kerns, oeffneDok.)
+      // Getippt wird wie vom Nutzer: jede Taste landet dort, wo der Fokus steht (Feld oder Brücke .wpp-bruecke), an der Schreibstelle – alle 4 ms, auch
+      // während das alte Feld aus der Seite verschwindet und fünfmal danach. „soll“ zählt jede Taste, auch eine, die ins Leere ginge.
+      // Dazu f1: hierhin schreibt ein Programm ohne Fokus (Diktat, Ankreuzen), solange das alte Feld in der Seite steht; da hilft keine Brücke.
+      // (Beim Wechsel nur, solange S.doc noch dieses Dokument ist: danach nimmt der Kern bis zum Neuzeichnen Zeichen ins alte Feld an, benannte Lücke, oeffneDok.)
       const e = await page.evaluate(async ([wie, id, anderes]) => {
         const P = window.WPPDokument, feld = () => document.querySelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea');
         const anhang = [{ quelle: 0, dreh: 0 }, { qKey: anderes, quelle: 0, dreh: 0 }], weiter = f => window.WPPDocNeuOeffnen ? window.WPPDocNeuOeffnen(f) : window.__wfpdf.oeffneDok(f);
         const zurueck = wie === 'rueckgaengig'; let wieder = null;
         if (zurueck) { await P.seitenMitRueck(anhang, id, 'angehängt', 'zurückgesetzt'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#toast [data-rueckgaengig]').click(); wieder = () => /zurückgesetzt/.test(document.getElementById('toast').textContent); }
-        const el = feld(); el.focus(); let n = 0; const taste = () => { el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); };
+        const el = feld(); el.focus(); let n = 0; let soll = ''; const el1 = document.querySelector('#seiten .feld[data-id="f1"] input, #seiten .feld[data-id="f1"] textarea'); const taste = () => { const c = 'abcdefghij'[n++ % 10], z = document.activeElement; soll += c;
+          if (el1.isConnected) { el1.value += c; el1.dispatchEvent(new Event('input', { bubbles: true })); }
+          if (!z || !(z.classList.contains('wpp-bruecke') || z.closest('#seiten .feld[data-id="f0"]'))) return;   // ins Leere
+          z.setRangeText(c, z.selectionStart, z.selectionEnd, 'end'); z.dispatchEvent(new InputEvent('input', { bubbles: true, data: c, inputType: 'insertText' })); };
         while (n < 12) taste();   // die Mindestzahl gleich, nicht nach der Uhr: unter Last käme der Zeitgeber zu selten
-        const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } taste(); }, 4);
+        const uhr = setInterval(() => { if (window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } taste(); }, 4);
         if (!zurueck) await new Promise(r => setTimeout(r, 60));
         if (wie === 'ordnen') await P.seitenAnwenden([{ quelle: 0, dreh: 90 }], id);
         else if (wie === 'anhaengen') await P.seitenAnwenden(anhang, id);
         else if (zurueck) while (!wieder()) await new Promise(r => setTimeout(r, 5));
         else if (wie === 'neuOeffnen') await weiter(id);
         else await window.__wfpdf.oeffneDok(anderes);
-        clearInterval(uhr); await new Promise(r => setTimeout(r, 700));
-        return { getippt: el.value, zeichen: n, stelle: [document.activeElement.closest?.('.feld')?.dataset.id || null, document.activeElement.selectionStart], sichtbar: wie === 'wechseln' ? el.value : feld().value, offen: window.__wfpdf.S.doc.id };
+        clearInterval(uhr); if (wie !== 'wechseln') for (let i = 0; i < 5; i++) taste();
+        await new Promise(r => setTimeout(r, 700));
+        return { getippt: soll, diktat: el1.value, zeichen: n, stelle: [document.activeElement.closest?.('.feld')?.dataset.id || null, document.activeElement.selectionStart], sichtbar: wie === 'wechseln' ? soll : feld().value, offen: window.__wfpdf.S.doc.id };
       }, [wie, id, anderes]);
       assert.ok(e.zeichen > 10, `${wie}: es wurde getippt (${e.zeichen})`); assert.equal(e.offen, wie === 'wechseln' ? anderes : id);
-      const wert = (await inDb(page, id)).fields.find(f => f.id === 'f0').value;
+      const wert = (await inDb(page, id)).fields.find(f => f.id === 'f0').value, diktat = (await inDb(page, id)).fields.find(f => f.id === 'f1').value;
       assert.equal(wert.length - e.getippt.length, 0, `${ort}, ${wie}: gespeichert ${wert.length} von ${e.getippt.length} getippten Zeichen`); assert.equal(wert, e.getippt); assert.equal(e.sichtbar, e.getippt, `${ort}, ${wie}: auch zu sehen`);
-      if (wie === 'ordnen' || wie === 'neuOeffnen') assert.deepEqual(e.stelle, ['f0', e.getippt.length], `${ort}, ${wie}: der Cursor bleibt im Feld hinter dem letzten Zeichen`);
+      assert.equal(diktat, e.diktat, `${ort}, ${wie}: ohne Fokus geschrieben ${diktat.length} von ${e.diktat.length} Zeichen gespeichert`);
+      if (wie !== 'wechseln') assert.deepEqual(e.stelle, ['f0', e.getippt.length], `${ort}, ${wie}: der Cursor bleibt im Feld hinter dem letzten Zeichen`);
       await zu(page); assert.equal((await inDb(page, id)).fields[0].value, e.getippt, `${ort}, ${wie}: auch nach dem Schließen`);
     }
     assert.deepEqual((await inDb(page, anderes)).fields, [], 'das andere Dokument bleibt unberührt');
