@@ -1,4 +1,9 @@
 /* Native host presentation only. Source editor and PDF geometry are untouched. */
+/* Sichere Ränder (Handy-Tasten, Wischleiste, Aussparung), gleiche Namen in allen Apps. In der Android-App 0, weil Android die Seite selbst
+   frei hält (prepare-web: kein viewport-fit=cover); sie schützen im Browser und eingebettet. „aussen“: der Rahmen darum hält den Abstand schon. */
+:root { --sicher-oben: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); --sicher-unten: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --sicher-links: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)); --sicher-rechts: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px)); }
+:root[data-sicher="aussen"] { --sicher-oben: 0px; --sicher-unten: 0px; --sicher-links: 0px; --sicher-rechts: 0px; }
 html[data-wfp-native] #btnInstall { display: none; }
 html[data-wfp-native] { overscroll-behavior: none; }
 .native-pdf-view { position: fixed; inset: 0; z-index: 10000; background: var(--grund, #f4f5f8); display: flex; flex-direction: column; }

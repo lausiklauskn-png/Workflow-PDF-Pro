@@ -190,7 +190,7 @@
 .wpp-wzleiste.unten.zu .wpp-leiste-klapp { width: 4.75rem; height: 1.5rem; }
 
 /* ---------- 6 Gruppen: Unterleiste direkt neben der Gruppe (28-px-Knöpfe, am Handy nur Symbole) ---------- */
-.wpp-unter { position: fixed; z-index: 31; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
+.wpp-unter { position: fixed; z-index: 31; scroll-padding-bottom: var(--sicher-unten, 0px); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
 .wpp-uk { position: relative; height: 1.75rem; padding: 0 .5rem; border-radius: .5rem; border: 1px solid #dfe2e8; background: #fff; display: inline-flex; align-items: center; gap: 5px; font-family: inherit; font-size: .75rem; color: #16181d; cursor: pointer; white-space: nowrap; }
 .wpp-uk[aria-pressed="true"] { background: #fff8d6; border-color: #e9c46a; }
 .wpp-unter[data-gruppe="markieren"] [data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; border-color: #c62828; }

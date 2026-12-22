@@ -226,6 +226,8 @@ const FAELLE = [
   { name: 'Name auf zwei Zeilen unter „Name:“', teil: '9', datei: MASKE, alt: 'kontaktFinden(nameUnterFeld(', neu: 'kontaktFinden(((x) => x)(', grund: /Name: / },
   { name: 'kurzer Vorname bleibt stehen', teil: '9', datei: MASKE, alt: "t = ganzeNamen(t, [...an.filter((w) => !/\\d/.test(w)), ...profil.personen], merker);", neu: '', grund: /Hallo Jo/ },
   { name: 'Telefon mit Punkt, IBAN klein', teil: '9', datei: MASKE, alt: "t = kontaktFinden(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke).replace(/\\t/g, ' '), merke);", neu: "t = nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke).replace(/\\t/g, ' ');", grund: /Tel 0171/ },
+  { name: 'Straßen: Bindestrich-Straße ohne PLZ lesbar', teil: '9', datei: MASKE, alt: 'kettenVerdecken(strassenVorab(t, merke), merke)', neu: 'kettenVerdecken(t, merke)', grund: /Ossietzky/ },
+  { name: 'Straßen: Uhrzeit und Betrag gelten als Hausnummer', teil: '9', datei: VOR, alt: '(?![\\\\p{L}\\\\p{N}]|[.,:]\\\\d|', neu: '(?![\\\\p{L}\\\\p{N}]|', grund: /18:30|Stellplatz/ },
   { name: 'Name über der Anschrift', teil: '9', datei: MASKE, alt: 'return namenAmAnschriftfeld(', neu: 'return ((x) => x)(', grund: /weg: (?:Kowalzik Lena|Hier wohnt|Jan)/ },
   { name: '„Stellplatz 20,00 EUR“ als Anschrift', teil: '9', datei: MASKE, alt: '...keineAnschrift(t, [...an, ...profil.personen]), ', neu: '', grund: /Stellplatz/ },
   { name: 'Dateiname verrät den Namen', teil: '9', datei: MASKE, alt: 'let t = titelImText(fremde(rein(text)), profil.dateinamen, merke);', neu: 'let t = fremde(rein(text));', grund: /Dateiname/ },
