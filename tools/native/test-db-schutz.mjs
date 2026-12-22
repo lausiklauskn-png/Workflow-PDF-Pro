@@ -215,7 +215,9 @@ test('Datenbank-Schutz', async t => {
         const anhang = [{ quelle: 0, dreh: 0 }, { qKey: anderes, quelle: 0, dreh: 0 }], weiter = f => window.WPPDocNeuOeffnen ? window.WPPDocNeuOeffnen(f) : window.__wfpdf.oeffneDok(f);
         const zurueck = wie === 'rueckgaengig'; let wieder = null;
         if (zurueck) { await P.seitenMitRueck(anhang, id, 'angehängt', 'zurückgesetzt'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#toast [data-rueckgaengig]').click(); wieder = () => /zurückgesetzt/.test(document.getElementById('toast').textContent); }
-        const el = feld(); el.focus(); let n = 0; const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); }, 4);
+        const el = feld(); el.focus(); let n = 0; const taste = () => { el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); };
+        while (n < 12) taste();   // die Mindestzahl gleich, nicht nach der Uhr: unter Last käme der Zeitgeber zu selten
+        const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } taste(); }, 4);
         if (!zurueck) await new Promise(r => setTimeout(r, 60));
         if (wie === 'ordnen') await P.seitenAnwenden([{ quelle: 0, dreh: 90 }], id);
         else if (wie === 'anhaengen') await P.seitenAnwenden(anhang, id);

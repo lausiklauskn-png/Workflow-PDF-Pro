@@ -160,7 +160,7 @@ async function umgebung(t) {
       else window.showDirectoryPicker = undefined;
     }, [names, ocr, ordnerWahl]);
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
-    await page.waitForFunction(() => window.__wfpdf && window.WPPStapel && window.WFPNativeVault && !WFPNativeVault.gate.blocked && document.getElementById('btnStapel'));
+    await page.waitForFunction(() => window.__wfpdf && window.WPPStapel && (window.WFPDemo?.aktiv || (window.WFPNativeVault && !WFPNativeVault.gate.blocked)) && document.getElementById('btnStapel'));
     await page.evaluate(HELFER);
     return { page, fehler };
   }

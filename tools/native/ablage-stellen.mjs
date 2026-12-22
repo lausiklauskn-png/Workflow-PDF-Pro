@@ -4,6 +4,7 @@
 export function ortStellen(ort) {
   if (ort === 'demo') { localStorage.setItem('wpp_demo_v1', '1'); localStorage.setItem('WPP-Demo-v1:wpp_demo_bestand_v1', '1'); return; }
   if (ort !== 'tresor') return;
+  localStorage.setItem('wfp_native_preferences_loaded', 'vault-probe');   // sonst lädt die App beim ersten Start mit dieser Ablage einmal neu, mitten in der Probe
   const auf = new Promise((ja, nein) => { const r = indexedDB.open('ProbeTresor', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
   const tx = async (m, f) => { const db = await auf; return new Promise((ja, nein) => { const t = db.transaction('k', m), q = f(t.objectStore('k')); t.oncomplete = () => ja(q.result); t.onerror = () => nein(t.error); }); };
   const key = a => a.store + '|' + a.id, karten = new Map(); let nr = 0;
@@ -20,5 +21,7 @@ export function ortStellen(ort) {
     abort: async () => ({}), remove: async a => { await tx('readwrite', s => s.delete(key(a))); return { saved: true }; }
   };
   if (!window.Capacitor) { const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.30' }); window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } }; }
-  window.Capacitor.Plugins.WorkflowVault = new Proxy(V, { get: (t, k) => t[k] || (typeof k === 'string' && k !== 'then' ? undefined : undefined) });
+  // Was die Probe selbst an der Ablage stellt (Tresorordner, Fächer), gilt weiter; nur die Datensätze liegen in der gestellten Ablage
+  const eigene = window.Capacitor.Plugins.WorkflowVault || {}, satz = ['state', 'migration', 'recoveryInfo', 'list', 'info', 'read', 'begin', 'append', 'finish', 'abort', 'remove'];
+  window.Capacitor.Plugins.WorkflowVault = new Proxy(V, { get: (t, k) => (k === 'then' ? undefined : satz.includes(k) ? t[k] : eigene[k] || t[k]) });
 }

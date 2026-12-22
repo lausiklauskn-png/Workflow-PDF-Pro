@@ -50,6 +50,8 @@ function waechter(port) {
     }; window.WPPDocAendern.__waechter = true;
   }, 5);
 }
+// Teile, die selbst zwischen Demo und eigenem Bestand umschalten bzw. einen leeren eigenen Bestand voraussetzen: in der Demo nicht fahrbar, wird gesagt
+const OHNE = { demo: { copilot: { NUR: 'ABCDEFGHIJKLMNOPRTUVX', warum: 'S (Angaben: eigener Bestand leer) und Q (schaltet selbst in die Demo)' } } };
 const meldungen = [];
 const server = createServer((req, res) => { try { meldungen.push(JSON.parse(decodeURIComponent(req.url.slice(2)))); } catch { /* fremde Anfrage */ } res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.end(); });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -69,7 +71,8 @@ await writeFile(join(ziel, 'index.html'), html);
 let rot = 0;
 for (const p of PROBEN) {
   meldungen.length = 0;
-  const { status, aus } = await new Promise(ja => { const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, `tools/native/test-${p}.mjs`)], { env: { ...process.env, WWW: ziel, FOTOS: '' } }); let aus = ''; c.stdout.on('data', d => { aus += d; }); c.stderr.on('data', d => { aus += d; }); c.on('close', status => ja({ status, aus })); });
+  const ohne = (OHNE[ORT] || {})[p]; if (ohne && !process.env.NUR) console.log(`       ${ORT} · ${p}: ohne ${ohne.warum}`);
+  const { status, aus } = await new Promise(ja => { const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, `tools/native/test-${p}.mjs`)], { env: { ...process.env, ...(ohne && !process.env.NUR ? { NUR: ohne.NUR } : {}), WWW: ziel, FOTOS: '' } }); let aus = ''; c.stdout.on('data', d => { aus += d; }); c.stderr.on('data', d => { aus += d; }); c.on('close', status => ja({ status, aus })); });
   const abw = meldungen.filter(m => m.ab.length), arten = new Map();
   for (const m of abw) { const k = m.ab.map(x => x.split(':')[0]).join('+') + '  ' + m.wer; if (!arten.has(k)) arten.set(k, { n: 0, m }); arten.get(k).n++; }
   const f = [...aus.matchAll(/^\s*not ok \d+ - ([^\n]*)/gm)].map(x => x[1].slice(0, 110));
