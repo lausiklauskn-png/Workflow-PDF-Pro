@@ -59,6 +59,13 @@ html.wpp-neu .wahl-leiste .knopf { height: 1.75rem; min-height: 0; min-width: 1.
 .wpp-wl-eigen .wpp-wl-zeichen { display: none; }
 [data-wahl-zahl] .wpp-wl-zeichen { margin-inline-end: .25rem; }
 @media (max-width: 860px) { .wahl-leiste .wpp-wl-wort { display: none; } .wpp-wl-eigen .wpp-wl-zeichen { display: inline; } }
+/* Handy: breitere Schrift oder zweistellige Zahlen dürfen nichts aus dem Bild schieben (CI-Schrift: 3 px über). Zeichen-Knöpfe geben zuerst nach, nie unter 28 px. */
+@media (max-width: 600px) {
+  html.wpp-neu .wahl-leiste:not([hidden]) { gap: .1875rem; padding-inline: .375rem; }
+  html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; }
+  html.wpp-neu .wahl-leiste .knopf:has(> .wpp-wl-zeichen):not(.wpp-wl-eigen) { flex: 0 1 2.125rem; padding: 0; }
+  [data-wahl-zahl] .wpp-wl-zeichen { margin-inline-end: 0; }
+}
 
 .wpp-foto-filter { height: 1.75rem; margin: 0 0 .5rem; padding: 0 .75rem; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
 .wpp-foto-filter[hidden] { display: none; }

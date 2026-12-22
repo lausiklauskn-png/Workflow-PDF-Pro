@@ -40,6 +40,10 @@ const faelle = [
   ['Nach der Ordnerwahl geht es nicht weiter', 'native/native-sprache.mjs', 'if (!da[x]) stufeHolen(x); }); }', '}); }'],
   ['Vorgabe nicht „Android“, obwohl auf dem Gerät erkannt wird', 'native/native-sprache.mjs', 'if (r?.geraet) { systemGeraet = true;', 'if (false) { systemGeraet = true;'],
   ['Vorgabe wird als Wahl gespeichert', 'native/native-sprache.mjs', 'JSON.stringify(e.vorgabe ? { ...e, weg: undefined } : e)', 'JSON.stringify(e)'],
+  ['Hinweis bei gespeichertem Google fehlt', 'native/native-sprache.mjs', 'const einmalFaellig = (e) => androidDa &&', 'const einmalFaellig = (e) => false && androidDa &&'],
+  ['Hinweis auch ohne Erkennung auf dem Gerät', 'native/native-sprache.mjs', "androidDa && systemGeraet && e.weg === 'google'", "androidDa && e.weg === 'google'"],
+  ['Hinweis kommt immer wieder', 'native/native-sprache.mjs', " && !e.vorgabe && !e.gefragt;", ' && !e.vorgabe;'],
+  ['Gespeichertes Google wird von selbst umgestellt', 'native/native-sprache.mjs', "if (r?.geraet) { systemGeraet = true;", "if (r?.geraet) { systemGeraet = true; const x = E(); if (x.weg === 'google') { x.weg = 'android'; sichern(x); }"],
   ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android' && e.weg !== 'google') {", "  if (e.weg !== 'geraet' && e.weg !== 'google') {"],
   ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
 ];
