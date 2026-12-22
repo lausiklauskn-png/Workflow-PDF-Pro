@@ -1,0 +1,110 @@
+name: Web-Version (PWA) ausliefern
+# https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ – gebaut aus einer schon VERÖFFENTLICHTEN Fassung (Tag vX.Y.Z), nie bei einem Merge.
+# Angestoßen am Ende von workflow-pdf-release.yml, sonst von Hand („Run workflow“ mit dem Tag). Scheitert sie, bleiben Android und Windows
+# unberührt, und die bisherige Web-Version bleibt stehen. Beschreibung: docs/WEB-VERSION.md.
+# Einmalige Einstellung im Repo: Settings → Pages → Build and deployment → Source = „GitHub Actions“.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Veröffentlichte Fassung, z. B. v1.0.33
+        required: true
+        type: string
+      zurueck:
+        description: "ja = bewusst auf eine ältere Fassung zurück"
+        type: choice
+        options: [nein, ja]
+        default: nein
+permissions:
+  contents: read
+concurrency:
+  group: workflow-pdf-pro-web-version
+  cancel-in-progress: false
+jobs:
+  bauen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Einstellung der Seite und veröffentlichte Fassung verlangen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$GITHUB_REPOSITORY" == 'lausiklauskn-png/Workflow-PDF-Pro' ]] || fail 'Falsches Repository.'
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Tag muss vX.Y.Z lauten.'
+          art=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type // "legacy"') || fail 'Die Einstellung der Seite ließ sich nicht lesen.'
+          [[ "$art" == 'workflow' ]] || fail 'Einmal umstellen: Settings → Pages → Build and deployment → Source = „GitHub Actions“. Danach diesen Ablauf neu starten.'
+          entwurf=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.draft or .prerelease') || fail "$TAG ist nicht veröffentlicht."
+          [[ "$entwurf" == 'false' ]] || fail "$TAG ist nur ein Entwurf."
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+      - name: Stand von main und steigende Version verlangen
+        env:
+          TAG: ${{ inputs.tag }}
+          ZURUECK: ${{ inputs.zurueck }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || fail 'Der Tag liegt nicht auf main.'
+          test "v$(jq -r .version package.json)" = "$TAG" || fail 'Tag passt nicht zu package.json.'
+          test -f tools/native/prepare-pwa.mjs || fail 'Diese Fassung kennt noch keine Web-Version.'
+          da=$(curl -fsS "https://lausiklauskn-png.github.io/Workflow-PDF-Pro/version.json?t=$GITHUB_RUN_ID" 2>/dev/null | jq -r '.version // empty' || true)
+          echo "Ausgeliefert ist: ${da:-noch nichts}"
+          if [[ -n "$da" && "$ZURUECK" != 'ja' ]]; then
+            [[ "$(printf '%s\n%s\n' "$da" "${TAG#v}" | sort -V | tail -1)" == "${TAG#v}" ]] || fail "Ausgeliefert ist schon $da."
+          fi
+          echo "WPP_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Bauen und prüfen (Trennung von Basic, Offline, Update, Bedienung)
+        run: npm run test:web-version
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: www-pwa
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-version-gebaut
+          path: www-pwa
+          if-no-files-found: error
+          retention-days: 3
+  ausliefern:
+    needs: bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - id: seite
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: web-version-gebaut
+          path: gebaut
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Öffentlich ausgelieferte Dateien Stück für Stück mit dem geprüften Bau vergleichen
+        run: node tools/native/web-pruefen.mjs gebaut https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ 900

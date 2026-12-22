@@ -3,7 +3,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, cp, rm, writeFile, mkdtemp } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { webUmgebung, PWA } from './web-umgebung.mjs';
@@ -74,7 +74,7 @@ if (teil('B')) test('B Basic und Nachbar bleiben unberührt, was Pro auch tut �
   const vorher = await abzug(u, k); assert.ok(Object.keys(vorher['db WorkflohPDF1'].docs).length === 2 && vorher['ls wfpdf_einst_v1'].includes('erfunden-basic') && !Object.keys(vorher).some(istPro), 'Ausgangslage');
 
   const p = await u.oeffne(k); await u.bedient(p);
-  assert.deepEqual(await namen(p), [], 'Pro beginnt leer, sieht Basic nicht'); assert.ok(!await p.evaluate(() => JSON.stringify(localStorage).includes('basic')));
+  assert.deepEqual(await namen(p), [], 'Pro beginnt leer, sieht Basic nicht'); assert.deepEqual(await p.evaluate(() => [JSON.stringify(localStorage).includes('basic'), JSON.stringify(window.__wfpdf.EINST).includes('basic'), localStorage.getItem('nachbar_v1'), localStorage.nachbar_v1 ?? null, 'nachbar_v1' in localStorage, Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(n => n === 'nachbar_v1' || localStorage.getItem(n) === null)]), [false, false, null, null, false, []], 'localStorage: nichts Fremdes zu lesen');
   await dokumenteEinlesen(p, ['Pro Muster A', 'Pro Muster B', 'Pro Muster C']);
   await p.evaluate(async () => { const w = window.__wfpdf; w.EINST.sortierung = 'name'; w.einstSpeichern(); await window.WPPDocAendern(w.S.docs[0].id, d => { d.name = 'Pro umbenannt'; }); });
   // Aufräumer des Kerns („alles“) und der Demo: treffen nur Eigenes
@@ -115,7 +115,8 @@ if (teil('D')) test('D Offline-Start; Modelle erst bei Bedarf, geprüft, danach 
   // Verfälschtes Modell: abgelehnt und nicht abgelegt
   const M = 'vendor/tesseract/lang/deu.traineddata', hol = m => p.evaluate(async m => { const r = await fetch(m); return { s: r.status, n: (await r.arrayBuffer()).byteLength }; }, m), echt = await readFile(join(PWA, M));
   u.f.verfaelschen.set(M, Buffer.concat([echt.subarray(1), Buffer.from('x')])); assert.equal((await hol(M)).s, 502, 'falsche Prüfsumme');
-  const liegt = async () => (await abzug(u, k))['vorrat ' + VORSATZ + 'modelle-v1'] || 0; assert.equal(await liegt(), 0); u.f.verfaelschen.clear();
+  const liegt = async () => { const q = await k.newPage(); await q.goto(u.NACH); const n = await q.evaluate(async ([v, m]) => (await (await caches.open(v)).keys()).filter(r => r.url.includes(m)).length, [VORSATZ + 'modelle-v1', M]); await q.close(); return n; };   // nur dieses Modell: die Prüfung beim Öffnen darf ihre eigenen schon geholt haben
+  assert.equal(await liegt(), 0); u.f.verfaelschen.clear();
   assert.deepEqual(await hol(M), { s: 200, n: echt.length }); assert.equal(await liegt(), 1);
   const lesen = () => p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 200); x.fillStyle = '#000'; x.font = '48px Arial'; x.fillText('Musterstadt 2026', 60, 120);
     if (!window.Tesseract) await new Promise((ja, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ja; s.onerror = nein; document.head.append(s); }); const a = q => new URL(q, document.baseURI).href;
@@ -127,17 +128,21 @@ if (teil('D')) test('D Offline-Start; Modelle erst bei Bedarf, geprüft, danach 
 async function spaeter(t, version = '9.9.9', aendern = null) {
   const dort = await mkdtemp(join(tmpdir(), 'wpp-www-')), out = await mkdtemp(join(tmpdir(), 'wpp-pwa-')); t.after(async () => { await rm(dort, { recursive: true, force: true }); await rm(out, { recursive: true, force: true }); });
   await cp(join(root, 'www'), dort, { recursive: true }); await writeFile(join(dort, 'native/native.css'), await readFile(join(dort, 'native/native.css'), 'utf8') + '\n/* später */\n'); if (aendern) await aendern(dort);
-  process.env.WPP_PWA_FREI = '1'; try { await preparePwa({ www: dort, out, version }); } finally { delete process.env.WPP_PWA_FREI; } return out;
+  process.env.WPP_PWA_FREI = '1'; try { await preparePwa({ www: dort, out, version }); } finally { delete process.env.WPP_PWA_FREI; }
+  // Gegenprobe: dieselbe Sabotage auch im Worker der späteren Fassung (Aufräumen und Wiederverwenden laufen dort)
+  if (process.env.SABOTAGE_SW) { const [a, b] = JSON.parse(process.env.SABOTAGE_SW), f = join(out, 'sw.js'); await writeFile(f, (await readFile(f, 'utf8')).replace(a, () => b)); }
+  return out;
 }
 if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; Dokument, Eingabe und Modelle bleiben', async t => {
   const u = await webUmgebung(t), k = await u.profil(), ver = p => p.evaluate(() => document.querySelector('meta[name=wfp-version]').content);
+  u.f.maxAge = 0;   // ohne den Zwischenspeicher des Browsers: jede Datei, die der Worker nicht wiederverwendet, kommt sichtbar vom Server
   let p = await u.oeffne(k); await dokumenteEinlesen(p, ['Update Muster', 'Zweites Muster']); await u.bedient(p); await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.arrayBuffer()).then(() => 1));
   assert.equal(await p.locator('#updateFahne').isVisible(), false, 'aktuell: kein Fähnchen');
   const neu = await spaeter(t);
   // Kaputte Auslieferung: alte Fassung läuft weiter, auch nach Neuladen
-  u.f.pwa = neu; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
+  u.f.pwa = neu; u.f.holen.length = 0; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
   await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
-  assert.equal(await ver(p), VERSION); await p.reload(); await u.fertig(p); assert.equal(await ver(p), VERSION, 'nie halb neu'); u.f.verfaelschen.clear(); u.f.holen.length = 0;
+  assert.equal(await ver(p), VERSION); await p.reload(); await u.fertig(p); assert.equal(await ver(p), VERSION, 'nie halb neu'); u.f.verfaelschen.clear();
   // Fähnchen kommt von selbst (kurz nach dem Start) und führt um
   await p.waitForSelector('#updateFahne:not([hidden])', { timeout: 10000 }); assert.equal((await p.locator('#updateFahne').innerText()).trim(), 'Update 9.9.9');
   const zweit = await u.oeffne(k);
@@ -187,4 +192,11 @@ if (teil('G')) test('G Installierbar; Teilen aus einer anderen App landet in Pro
     const o = document.createElement('form'); o.method = 'POST'; o.enctype = 'multipart/form-data'; o.action = './teilen-empfang'; const i = document.createElement('input'); i.type = 'file'; i.name = 'dateien'; i.files = x.files; o.append(i); document.body.append(o); window.__form = o; });
   await Promise.all([p.waitForNavigation(), p.evaluate(() => window.__form.submit())]); await u.fertig(p); await p.waitForFunction(() => window.__wfpdf.S.docs.some(d => /Geteilt Muster/.test(d.name)), null, { timeout: 20000 });
   assert.deepEqual(Object.keys(await abzug(u, k)).filter(x => !istPro(x)), [], 'nichts außerhalb des eigenen Raums'); await k.close();
+});
+
+if (teil('H')) test('H Vergleich nach dem Ausliefern: byte-gleich grün, eine falsche oder fehlende Datei und eine alte Fassung rot', async t => {
+  const u = await webUmgebung(t), lauf = () => new Promise(r => execFile(process.execPath, [join(root, 'tools/native/web-pruefen.mjs'), PWA, u.PRO], (e, aus, err) => r({ rot: !!e, text: aus + err })));
+  const gut = await lauf(); assert.ok(!gut.rot, gut.text); assert.match(gut.text, /byte-gleich/);
+  u.f.verfaelschen.set('assets/db.js', Buffer.from('anders')); const f = await lauf(); assert.ok(f.rot); assert.match(f.text, /assets\/db\.js: Inhalt anders/); u.f.verfaelschen.clear();
+  u.f.verfaelschen.set('version.json', Buffer.from('{"fassung":"alt"}')); assert.match((await lauf()).text, /ausgeliefert ist „alt“/);
 });

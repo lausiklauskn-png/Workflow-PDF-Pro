@@ -376,7 +376,8 @@
     else if (fragen && !tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
     const ts = tresorStand?.art;
     if (!ts) setzen('ablage', '…', 'neutral');
-    else if (ts === 'ablage') setzen('ablage', window.WPPWeb ? t('webOrt') : t('ablageOffen'), window.WPPWeb ? 'neutral' : 'offen');
+    else if (ts === 'ablage' && window.WPPWeb) setzen('ablage', t('webOrt'), 'neutral');
+    else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');
     else if (ts === 'ohneTresor') setzen('ablage', t('ablageGut'), 'gut');
     else if (ts === 'verbunden') setzen('ablage', t('tresorGut'), 'gut');
     else if (ts === 'gesperrt') setzen('ablage', t('tresorZu'), 'neutral');
