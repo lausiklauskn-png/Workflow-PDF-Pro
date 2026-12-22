@@ -243,3 +243,37 @@ test('F Lage: als Kachel in der Kopfleiste (neue Bibliothek 21.12.2026), 1280 px
     await page.close();
   }
 });
+
+test('G Schiefer Scan (1,5° und −2°): die unsichtbare Textschicht liegt auf der Schrift – Drehung, Lage und Größe je Wort', { timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await page.evaluate(async () => {
+    const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(), W = 1240, H = 1754; window.__soll = [];
+    for (const grad of [0, 1.5, -2]) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-W / 2, -H / 2); x.fillStyle = '#111'; x.font = '24px sans-serif';
+      const a = grad * Math.PI / 180, soll = {};
+      for (let i = 0; i < 14; i++) { let px = 90; for (const w of ['Zeile', 'Nummer' + (i + 11), 'Grundsteuerbescheid', 'Musterstadt', 'Widerspruchsfrist' + (i + 11)]) { x.fillText(w, px, 200 + i * 95); const dx = px - W / 2, dy = 200 + i * 95 - H / 2; if (/\d/.test(w)) soll[w] = { x: (W / 2 + dx * Math.cos(a) - dy * Math.sin(a)) / W, y: (H / 2 + dx * Math.sin(a) + dy * Math.cos(a)) / H, b: x.measureText(w).width / W * 595 }; px += x.measureText(w + ' ').width; } }
+      window.__soll.push({ grad, soll });
+      const jpg = await new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', 0.92)), im = await pdf.embedJpg(jpg); pdf.addPage([595, 842]).drawImage(im, { x: 0, y: 0, width: 595, height: 842 });
+    }
+    await window.__wfpdf.importDateien([new File([await pdf.save()], 'Erfundener-schiefer-Scan.pdf', { type: 'application/pdf' })], null, {});
+  });
+  await offen(page); assert.equal(await laufFertig(page, 3, 150000), 1, 'Textschicht eingefügt');
+  const r = await page.evaluate(async () => {
+    const pdf = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(window.__wfpdf.S.doc.id)).slice(0) }).promise, out = [];
+    for (let n = 1; n <= 3; n++) { const p = await pdf.getPage(n), tc = await p.getTextContent(), { grad, soll } = window.__soll[n - 1];
+      for (const it of tc.items) { const s = soll[it.str.trim()]; if (!s) continue; const [a, b2, c2, d2, e, f] = it.transform; /* c, d = Höhe; a, b trägt die Laufweite */ out.push({ grad, wort: it.str, winkel: -Math.atan2(b2, a) * 180 / Math.PI, dx: e - s.x * 595, dy: (842 - f) - s.y * 842, breite: it.width - s.b, gr: Math.hypot(c2, d2) }); } }
+    return out;
+  });
+  const gerade = r.filter(w => w.grad === 0); assert.ok(gerade.length >= 24, 'gerade Seite: ' + gerade.length); const gr0 = 24 / 1240 * 595; // Schriftgröße des Bilds in Punkt
+  for (const grad of [0, 1.5, -2]) {
+    const da = r.filter(w => w.grad === grad), hoch = k => Math.max(...da.map(w => Math.abs(w[k]))); assert.ok(da.length >= 24, grad + '°: ' + da.length + ' Wörter wiedergefunden');
+    console.log(`  ${grad}°: ${da.length} Wörter, Winkel ${Math.min(...da.map(w => w.winkel)).toFixed(2)}…${Math.max(...da.map(w => w.winkel)).toFixed(2)}, Abstand x ≤ ${hoch('dx').toFixed(1)} pt, y ≤ ${hoch('dy').toFixed(1)} pt, Breite ± ${hoch('breite').toFixed(1)} pt, Größe ${Math.min(...da.map(w => w.gr)).toFixed(1)}–${Math.max(...da.map(w => w.gr)).toFixed(1)} pt`);
+    for (const w of da) {
+      assert.ok(Math.abs(w.winkel - grad) < 0.3, `${grad}° ${w.wort}: Winkel ${w.winkel}`);
+      assert.ok(Math.abs(w.dx) < 2.5 && Math.abs(w.dy) < 2.5, `${grad}° ${w.wort}: Lage ${w.dx} / ${w.dy} pt`);
+      assert.ok(Math.abs(w.breite) < 4 && Math.abs(w.gr - gr0) < gr0 * 0.12, `${grad}° ${w.wort}: Breite ${w.breite}, Größe ${w.gr} statt ${gr0}`);
+    }
+  }
+  assert.deepEqual(fehler, []);
+});
