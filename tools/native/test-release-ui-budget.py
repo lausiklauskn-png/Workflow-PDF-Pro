@@ -43,13 +43,13 @@ fake_adb=r'''#!/usr/bin/env python3
 import json,os,sys
 from pathlib import Path
 p=Path(os.environ['WFP_PROBE_STATE'])
-s=json.loads(p.read_text()) if p.exists() else {'installs':0,'running':False,'dialog':False,'text':'','folder':False}
+s=json.loads(p.read_text()) if p.exists() else {'installs':0,'running':False,'sheet':False,'dialog':False,'text':'','folder':False,'chosen':False}
 a=sys.argv[1:]
 def done(value='',code=0):
  p.write_text(json.dumps(s));print(value);raise SystemExit(code)
 if a[:3]==['shell','pm','list']:done('')
 if a[:1]==['install']:
- s.update(installs=s['installs']+1,running=False,dialog=False,text='',replacementPending=True);done('Success')
+ s.update(installs=s['installs']+1,running=False,sheet=False,dialog=False,chosen=False,text='',replacementPending=True);done('Success')
 if a[:3]==['shell','am','wait-for-broadcast-idle']:
  if os.environ['WFP_PROBE_MODE']=='unconfirmed-barrier':done('Unknown command')
  s['replacementPending']=False;done('All broadcast queues are idle!')
@@ -61,16 +61,18 @@ if a[:2]==['shell','pidof']:done('1234' if s['running'] else '',0 if s['running'
 if a[:2]==['shell','uiautomator']:
  s['running']=not(s.get('launchKilled') or (os.environ['WFP_PROBE_MODE']=='stale-ui' and s['installs']==2));done('UI dumped')
 if a[:2]==['exec-out','cat']:
- nodes='<node text="＋ Ordner" bounds="[0,0][100,50]"/>'
+ nodes='<node text="Ordner: '+('WF-Probe' if s['chosen'] else 'Alle')+' · 0 – Ordner wählen" bounds="[0,0][100,50]"/>'
+ if s['sheet']:nodes+='<node text="＋ Ordner" bounds="[0,50][100,100]"/>'+('<node text="WF-Probe" bounds="[0,150][100,200]"/>' if s['folder'] and os.environ['WFP_PROBE_MODE']!='lost-folder' else '')
  if s['dialog']:nodes+='<node text="Neuer Ordner" bounds="[0,50][100,100]"/><node class="android.widget.EditText" focused="true" text="'+s['text']+'" bounds="[0,100][100,150]"/>'
- if s['folder']:nodes+='<node text="WF-Probe" bounds="[0,150][100,200]"/>'
  done('<hierarchy>'+nodes+'</hierarchy>')
 if a[:3]==['shell','input','tap']:
- s['dialog']=True;done('')
+ if int(a[4])<50:s['sheet']=not s['sheet']
+ elif s['sheet']:s.update(sheet=False,dialog=True)
+ done('')
 if a[:3]==['shell','input','text']:
  s['text']=a[3];done('')
 if a[:3]==['shell','input','keyevent'] and a[3]=='KEYCODE_ENTER':
- s.update(folder=True,dialog=False);done('')
+ s.update(folder=True,chosen=True,dialog=False);done('')
 if a[:3]==['shell','getprop','ro.build.version.sdk']:done('31')
 done('')
 '''
@@ -107,3 +109,10 @@ assert result.returncode!=0 and not proof,'missing-barrier counterprobe must exp
 result,proof=cli_probe(source,'unconfirmed-barrier')
 assert result.returncode!=0 and not proof and 'did not confirm' in result.stderr,'an unsupported or unconfirmed barrier must fail closed'
 print('PASS mock-ADB replacement force-stop counterprobe and unconfirmed-barrier rejection')
+
+# A folder that did not survive the reinstall must fail, although the picker itself is there.
+short=source.replace("def wait_node(predicate,seconds=45):","def wait_node(predicate,seconds=6):")
+assert short!=source,'observation budget anchor missing'
+result,proof=cli_probe(short,'lost-folder')
+assert result.returncode!=0 and not proof,'a lost folder must never produce an installation receipt'
+print('PASS mock-ADB lost folder is rejected')

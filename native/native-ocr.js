@@ -71,17 +71,19 @@
   var stelleVon = function (el) { try { return el.selectionStart == null ? null : [el.selectionStart, el.selectionEnd]; } catch (_) { return null; } };
   var stelleSetzen = function (el, st) { if (st) try { el.setSelectionRange(st[0], st[1]); } catch (_) {} };
   function brueckeAuf(id) {
-    var B = { id: id, n: 1, el: null, fid: null, alt: null, stelle: null, werte: {}, komp: false, uhr: 0, nachlauf: false };
+    var B = { id: id, n: 1, el: null, fid: null, alt: null, werte: {}, komp: false, uhr: 0, nachlauf: false };
     var S = window.__wfpdf.S;
     B.merken = function () { if (!B.el || !B.fid) return; B.werte[B.fid].jetzt = B.el.value; if (!B.nachlauf && B.alt && B.alt.isConnected) B.alt.value = B.el.value; };
     B.auf = function (feld) { // Brücke für dieses Feld (neu oder gewandert)
       B.merken(); var fid = feld.closest('.feld').dataset.id, st = stelleVon(feld), w = B.werte[fid] = B.werte[fid] || { start: feld.value, jetzt: feld.value }, r = feld.getBoundingClientRect();
-      B.fid = fid; B.alt = feld; B.stelle = st; if (window.__ohneBruecke) return;
+      B.fid = fid; B.alt = feld; if (window.__ohneBruecke) return;
       var el = document.createElement(feld.tagName === 'TEXTAREA' ? 'textarea' : 'input'); if (feld.type && el.tagName === 'INPUT') el.type = feld.type;
       ['inputmode', 'enterkeyhint', 'autocapitalize', 'autocomplete', 'autocorrect', 'spellcheck', 'lang', 'dir', 'aria-label'].forEach(function (a) { if (feld.hasAttribute(a)) el.setAttribute(a, feld.getAttribute(a)); });
       el.className = 'wpp-bruecke'; el.tabIndex = -1; el.dataset.keinUe = '';
       el.style.cssText = 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none;z-index:-1;font-size:16px;left:' + Math.max(0, Math.min(innerWidth - 40, r.left)) + 'px;top:' + Math.max(0, Math.min(innerHeight - 30, r.top)) + 'px;width:' + Math.max(40, Math.min(innerWidth, r.width)) + 'px;height:' + Math.max(16, Math.min(200, r.height)) + 'px';
       el.value = w.jetzt; var weg = B.el; B.el = el; B.komp = false; document.body.appendChild(el); el.focus({ preventScroll: true }); stelleSetzen(el, st); if (weg) weg.remove();
+      // schreibt inzwischen jemand anders ins alte Feld (Diktat, Copilot), gilt dessen Stand
+      feld.addEventListener('input', function () { if (bruecke === B && B.alt === feld && B.el === el && feld.value !== el.value) { el.value = feld.value; B.merken(); } });
       el.addEventListener('compositionstart', function () { B.komp = true; });
       el.addEventListener('compositionend', function () { B.komp = false; if (B.nachlauf) setTimeout(B.schluss, 0); });
       el.addEventListener('input', function () { B.merken(); if (B.nachlauf) { B.uebertragen(); B.ruhe(); } });
@@ -101,7 +103,7 @@
     };
     B.schluss = function () {
       if (bruecke !== B) return; clearTimeout(B.uhr); bruecke = null; document.removeEventListener('focusin', B.fokus, true); B.merken();
-      var da = B.el ? document.activeElement === B.el : document.activeElement === document.body || !document.activeElement, st = B.el ? stelleVon(B.el) : B.stelle; B.uebertragen();
+      var da = B.el ? document.activeElement === B.el : document.activeElement === document.body || !document.activeElement, st = B.el ? stelleVon(B.el) : B.alt && stelleVon(B.alt); B.uebertragen();
       var i = da && B.fid && S.doc && S.doc.id === id && document.getElementById('sc-ed').classList.contains('on') ? feldEl(B.fid) : null;
       if (i) { i.focus({ preventScroll: true }); stelleSetzen(i, st); }
       if (B.el) B.el.remove();
@@ -137,14 +139,16 @@
     var w = window.__wfpdf, S = w.S, alt = S.doc && S.doc.id === id ? S.doc : null, push = history.pushState;
     if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
     var cursor = window.WPPCursorMerken(id);
+    // Der Dokumentname im Kopf ebenso: der Kern setzt beim Zeichnen den gelesenen Namen ein, die letzten Zeichen kämen weg
+    var nameEl = document.getElementById('edName'), getippt = null, nameStelle = null, nameTippt = function () { getippt = nameEl.value; nameStelle = stelleVon(nameEl); }; if (nameEl) nameEl.addEventListener('input', nameTippt);
     try {
-    try { await w.oeffneDok(id); } finally { history.pushState = push; }
+    try { await w.oeffneDok(id); } finally { history.pushState = push; if (nameEl) nameEl.removeEventListener('input', nameTippt); }
     var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) return;
-    var spaet = [], name = alt.name !== neu.name;
+    var spaet = [], name = getippt != null && (getippt.trim() || 'Dokument') !== neu.name;
+    if (name) { var ns = stelleVon(nameEl), imNamen = document.activeElement === nameEl; nameEl.value = getippt; if (imNamen) stelleSetzen(nameEl, nameStelle || ns); } // sofort, vor der nächsten Taste
     (alt.fields || []).forEach(function (f) { var n = (neu.fields || []).find(function (y) { return y.id === f.id; }); if (n && n.value !== f.value) spaet.push([n.id, f.value]); });
     if (!spaet.length && !name) return;
-    await window.WPPDocAendern(id, function (x) { if (name) x.name = alt.name; spaet.forEach(function (p) { var n = (x.fields || []).find(function (y) { return y.id === p[0]; }); if (n) n.value = p[1]; }); });
-    if (name && document.getElementById('edName')) document.getElementById('edName').value = alt.name;
+    await window.WPPDocAendern(id, function (x) { if (name) x.name = nameEl.value.trim() || 'Dokument'; spaet.forEach(function (p) { var n = (x.fields || []).find(function (y) { return y.id === p[0]; }); if (n) n.value = p[1]; }); });
     spaet.forEach(function (p) { var i = feldEl(p[0]); if (i && typeof p[1] === 'string') i.value = p[1]; });
     } finally { cursor(); }
   };
