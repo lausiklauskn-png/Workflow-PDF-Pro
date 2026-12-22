@@ -1,0 +1,190 @@
+// Web-Version (WPP-B7, 22.12.2026; docs/WEB-VERSION.md): Bau, Trennung von Workflow PDF Basic auf derselben Adresse, Offline, Modelle bei Bedarf, Update, Bedienung.
+// Basic ist der echte Kern unter /Workflow-PDF/, dazu eine erfundene Nachbar-App. TEIL=AB… wählt Teile, PWA=… misst einen anderen Bau (Gegenprobe).
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir, cp, rm, writeFile, mkdtemp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { webUmgebung, PWA } from './web-umgebung.mjs';
+import { dokumenteEinlesen } from './bibliothek-umgebung.mjs';
+import { warteBis } from './warten.mjs';
+import { root, digest } from './prepare-web.mjs';
+import { preparePwa, VORSATZ, vorratsZahl } from './prepare-pwa.mjs';
+after(() => setTimeout(() => process.exit(), 1500).unref());
+const teil = b => !process.env.TEIL || process.env.TEIL.includes(b);
+const VERSION = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+const liste = async d => (await readdir(d, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort();
+const abdruck = async d => { const o = {}; for (const f of await liste(d)) o[f.slice(d.length + 1)] = digest(await readFile(f)); return o; };
+const swListen = async d => { const s = await readFile(join(d, 'sw.js'), 'utf8'), z = /SCHALE = (\{.*?\}), MODELLE = (\{.*?\});/.exec(s); return { schale: JSON.parse(z[1]), modelle: JSON.parse(z[2]) }; };
+
+/** Roher Blick auf alles, was die Adresse gespeichert hat – von der Nachbar-Seite aus, dort ist nichts umbenannt. */
+async function abzug(u, k, wahl = () => true) {
+  const p = await k.newPage(); await p.goto(u.NACH);
+  const r = await p.evaluate(async () => {
+    const hash = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    const wert = async v => v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? 'bytes ' + await hash(v) : v instanceof Blob ? 'blob ' + await hash(await v.arrayBuffer()) : v instanceof CryptoKey ? 'CryptoKey' : Array.isArray(v) ? Promise.all(v.map(wert)) : v && typeof v === 'object' ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([a, b]) => [a, await wert(b)]))) : v;
+    const o = {};
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise((ja, nein) => { const q = indexedDB.open(name); q.onsuccess = () => ja(q.result); q.onerror = () => nein(q.error); });
+      const inhalt = {}; for (const s of db.objectStoreNames) { const st = db.transaction(s).objectStore(s), hol = m => new Promise(ja => { const q = st[m](); q.onsuccess = () => ja(q.result); }); const [a, b] = await Promise.all([hol('getAllKeys'), hol('getAll')]); inhalt[s] = Object.fromEntries(await Promise.all(a.map(async (x, i) => [JSON.stringify(x), JSON.stringify(await wert(b[i]))]))); }
+      db.close(); o['db ' + name] = inhalt;
+    }
+    for (let i = 0; i < localStorage.length; i++) o['ls ' + localStorage.key(i)] = localStorage.getItem(localStorage.key(i));
+    for (const n of await caches.keys()) o['vorrat ' + n] = (await (await caches.open(n)).keys()).length;
+    for (const r of await navigator.serviceWorker.getRegistrations()) o['dienst ' + new URL(r.scope).pathname] = true;
+    return o;
+  });
+  await p.close(); return Object.fromEntries(Object.entries(r).filter(([n]) => wahl(n)));
+}
+const istPro = n => n.includes(' ' + VORSATZ) || n === 'dienst /Workflow-PDF-Pro/';
+const namen = page => page.evaluate(() => window.__wfpdf.S.docs.map(d => d.name).sort());
+const basicWorker = (page) => page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });   // auf https meldet Basic ihn selbst an
+
+if (teil('A')) test('A Bau: www bleibt byte-gleich, die Web-Version ist vollständig und trennt zuerst', async () => {
+  const www = join(root, 'www'), vorher = await abdruck(www); process.env.WPP_PWA_FREI = '1';
+  const dort = await mkdtemp(join(tmpdir(), 'wpp-pwa-')), r = await preparePwa({ out: dort }); delete process.env.WPP_PWA_FREI;
+  assert.deepEqual(await abdruck(www), vorher, 'www (Android, Windows) unverändert'); await rm(dort, { recursive: true });
+  assert.ok(!Object.keys(vorher).some(p => p.startsWith('native/web/')) && !(await readFile(join(www, 'index.html'), 'utf8')).includes('raum.js'), 'nichts aus native/web in der App');
+  const html = await readFile(join(PWA, 'index.html'), 'utf8'), skripte = [...html.matchAll(/<script[^>]*>/g)].map(m => m[0]);
+  assert.match(skripte[0], /src="native\/web\/raum\.js\?v=/, 'die Trennung ist das erste Skript'); assert.doesNotMatch(skripte[0], /defer|async|module/); assert.match(skripte[1], /native-demo\.js/);
+  assert.match((await readFile(join(PWA, 'sicherheit.html'), 'utf8')).match(/<script[^>]*>/)[0], /raum\.js/, 'auch die Nebenseite mit localStorage');
+  const da = await abdruck(PWA), { schale, modelle } = await swListen(PWA), alle = { ...schale, ...modelle };
+  for (const [p, h] of Object.entries(alle)) assert.equal(da[p], h, 'Prüfsumme in sw.js: ' + p);
+  assert.deepEqual(Object.keys(da).filter(p => !(p in alle)).sort(), ['.nojekyll', 'sw.js', 'version.json'], 'jede Datei steht in einer der Listen');
+  for (const [, a] of html.matchAll(/(?:src|href)="((?!https?:|#|data:)[^"?]+)/g)) if (a !== 'impressum.html') assert.ok(a in schale, 'die Seite braucht es sofort, also in der Schale: ' + a);
+  const groesse = async l => { let n = 0; for (const p of Object.keys(l)) n += (await readFile(join(PWA, p))).length; return n; };
+  assert.ok(await groesse(schale) < 12e6, 'die Schale bleibt klein'); assert.ok(Object.keys(modelle).some(p => p.endsWith('.onnx')) && !Object.keys(schale).some(p => /\.(onnx|traineddata)$/.test(p)), 'Modelle nur bei Bedarf');
+  const summen = Object.entries(modelle).filter(([p]) => /onnx|wasm$/.test(p)).map(([, h]) => h); assert.equal(new Set(summen).size, summen.length, 'kein Modell doppelt');
+  const m = JSON.parse(await readFile(join(PWA, 'manifest.webmanifest'), 'utf8')), b = JSON.parse(await readFile(join(root, 'upstream/workflow-pdf/manifest.webmanifest'), 'utf8'));
+  assert.equal(m.id, '/Workflow-PDF-Pro/'); assert.notEqual(m.id, b.id); assert.notEqual(m.name, b.name); assert.equal(m.start_url, './'); assert.equal(m.scope, './');
+  assert.notEqual(da['icons/icon-512.png'], digest(await readFile(join(root, 'upstream/workflow-pdf/icons/icon-512.png'))), 'eigenes Symbol neben Basic');
+  const v = JSON.parse(await readFile(join(PWA, 'version.json'), 'utf8')); assert.equal(v.version, VERSION); assert.ok(html.includes(`content="${VERSION}" data-cache="${v.cache}"`)); assert.equal(v.cache, 'wpp-web-v' + vorratsZahl(VERSION));
+  assert.ok(vorratsZahl('1.0.33') > vorratsZahl('1.0.32') && vorratsZahl('1.1.0') > vorratsZahl('1.0.999') && r.version === VERSION);
+});
+
+if (teil('B')) test('B Basic und Nachbar bleiben unberührt, was Pro auch tut – und umgekehrt', async t => {
+  const u = await webUmgebung(t), k = await u.profil();
+  const n = await k.newPage(); await n.goto(u.NACH);
+  await n.evaluate(async () => { localStorage.setItem('nachbar_v1', 'bleibt'); await (await caches.open('private-brain-v91')).put('./x', new Response('bleibt')); await (await caches.open('transformers-cache')).put('./modell', new Response('bleibt')); await navigator.serviceWorker.register('sw.js'); await new Promise(r => { const q = indexedDB.open('Nachbar', 1); q.onupgradeneeded = () => q.result.createObjectStore('a').put('bleibt', 1); q.onsuccess = () => { q.result.close(); r(); }; }); });
+  await n.close();
+  const b = await u.oeffne(k, u.BAS); await basicWorker(b); await dokumenteEinlesen(b, ['Basic Muster A', 'Basic Muster B']);
+  await b.waitForFunction(() => window.SbkimStorage || document.querySelector('#siegel-platz')?.firstElementChild, null, { timeout: 20000 }).catch(() => {});
+  await b.evaluate(() => { const w = window.__wfpdf; w.EINST.schluessel = { mistral: 'erfunden-basic' }; w.einstSpeichern(); }); await b.waitForTimeout(1500); await b.close();
+  const vorher = await abzug(u, k); assert.ok(Object.keys(vorher['db WorkflohPDF1'].docs).length === 2 && vorher['ls wfpdf_einst_v1'].includes('erfunden-basic') && !Object.keys(vorher).some(istPro), 'Ausgangslage');
+
+  const p = await u.oeffne(k); await u.bedient(p);
+  assert.deepEqual(await namen(p), [], 'Pro beginnt leer, sieht Basic nicht'); assert.ok(!await p.evaluate(() => JSON.stringify(localStorage).includes('basic')));
+  await dokumenteEinlesen(p, ['Pro Muster A', 'Pro Muster B', 'Pro Muster C']);
+  await p.evaluate(async () => { const w = window.__wfpdf; w.EINST.sortierung = 'name'; w.einstSpeichern(); await window.WPPDocAendern(w.S.docs[0].id, d => { d.name = 'Pro umbenannt'; }); });
+  // Aufräumer des Kerns („alles“) und der Demo: treffen nur Eigenes
+  assert.deepEqual(await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistrations(); return [r.map(x => new URL(x.scope).pathname), (await caches.keys()).filter(n => !n.startsWith('schale-')), (await indexedDB.databases()).filter(d => /Nachbar|:/.test(d.name)).length, await caches.has('private-brain-v91'), await caches.match(new URL('/nachbar/x', location.href)).then(x => x === undefined)]; }), [['/Workflow-PDF-Pro/'], [], 0, false, true]);
+  await p.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const d of ['WorkflohPDFStapel1', 'Nachbar']) await new Promise(r => { const q = indexedDB.deleteDatabase(d); q.onsuccess = q.onerror = q.onblocked = r; }); sessionStorage.clear(); });
+  await Promise.all([p.waitForNavigation(), p.evaluate(() => window.WFPDemo.oeffnen())]); await u.fertig(p); await warteBis(p, () => window.__wfpdf.S.docs.length >= 10, null, { frist: 60000 });
+  await Promise.all([p.waitForNavigation(), p.evaluate(() => window.WFPDemo.verlassen())]); await u.fertig(p);
+  assert.deepEqual((await namen(p)).length, 3); assert.deepEqual(p.__fehler, []); await p.waitForTimeout(800); await p.close();
+  const danach = await abzug(u, k);
+  assert.deepEqual(Object.fromEntries(Object.entries(danach).filter(([x]) => !istPro(x))), vorher, 'Basic und Nachbar: jeder Eintrag wie vorher, nichts dazu');
+  const pro = Object.keys(danach).filter(istPro); for (const x of ['db wpp-web:WorkflohPDF1', 'db wpp-web:WPP-Demo-v1:WorkflohPDF1', 'ls wpp-web:wfpdf_einst_v1']) assert.ok(pro.includes(x), 'liegt im eigenen Raum: ' + x);
+
+  // Umgekehrt: Basic arbeitet, räumt mit ⟳ ALLE Vorräte und Worker der Adresse weg (so ist der Kern) – die Pro-Dokumente bleiben, Pro richtet sich wieder ein.
+  const doks = a => Object.fromEntries(Object.entries(a).filter(([x]) => istPro(x) && /^(db|ls) /.test(x))), proVor = doks(danach);
+  const b2 = await u.oeffne(k, u.BAS); assert.deepEqual(await namen(b2), ['Basic Muster A', 'Basic Muster B']); await dokumenteEinlesen(b2, ['Basic Muster D']);
+  await Promise.all([b2.waitForNavigation(), b2.evaluate(() => document.getElementById('btnNeu').click())]); await u.fertig(b2, false); await b2.close();
+  const nach2 = await abzug(u, k); assert.deepEqual(doks(nach2), proVor, 'Pro-Daten unberührt von Basic');
+  const p2 = await u.oeffne(k); assert.deepEqual((await namen(p2)).length, 3); await u.bedient(p2); u.f.aus = true; await p2.reload(); await u.fertig(p2); assert.equal((await namen(p2)).length, 3, 'nach dem Aufräumen durch Basic wieder offline'); u.f.aus = false; await k.close();
+});
+
+if (teil('C')) test('C Lässt sich der Speicher nicht trennen, startet die App nicht', async t => {
+  const u = await webUmgebung(t);
+  for (const [was, sperre] of [['Datenbank', () => Object.freeze(IDBFactory.prototype)], ['localStorage', () => Object.defineProperty(window, 'localStorage', { value: window.localStorage, configurable: false, writable: false })], ['Vorräte', () => Object.freeze(CacheStorage.prototype)]]) {
+    const k = await u.profil(); await k.addInitScript(sperre); const p = await k.newPage(); await p.goto(u.PRO, { waitUntil: 'commit' }); await p.waitForTimeout(1500);   // die Seite hält das Laden an, „load“ kommt nie
+    assert.match(await p.evaluate(() => document.body.innerText), /nicht sicher von anderen Apps trennen/, was); assert.equal(await p.evaluate(() => typeof window.__wfpdf + typeof window.WFPDemo), 'undefinedundefined', was + ': kein Skript der App läuft');
+    assert.deepEqual(Object.keys(await abzug(u, k)), [], was + ': nichts angelegt'); await k.close();
+  }
+});
+
+if (teil('D')) test('D Offline-Start; Modelle erst bei Bedarf, geprüft, danach ohne Netz', async t => {
+  const u = await webUmgebung(t), k = await u.profil(), { modelle } = await swListen(PWA);
+  const p = await u.oeffne(k); await dokumenteEinlesen(p, ['Offline Muster']); await u.bedient(p);
+  const geholt = () => u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')).filter(x => x in modelle);
+  assert.deepEqual(geholt(), [], 'beim ersten Start kein Modell geladen');
+  u.f.aus = true; await p.reload(); await u.fertig(p); assert.deepEqual(await namen(p), ['Offline Muster']);
+  await p.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await p.waitForSelector('#seiten canvas'); assert.deepEqual(p.__fehler, []);
+  const neu = await u.oeffne(k); assert.equal(await neu.evaluate(() => document.querySelector('meta[name=wfp-version]').content), VERSION, 'auch ein neues Fenster startet ohne Netz'); await neu.close(); u.f.aus = false;
+  // Verfälschtes Modell: abgelehnt und nicht abgelegt
+  const M = 'vendor/tesseract/lang/deu.traineddata', hol = m => p.evaluate(async m => { const r = await fetch(m); return { s: r.status, n: (await r.arrayBuffer()).byteLength }; }, m), echt = await readFile(join(PWA, M));
+  u.f.verfaelschen.set(M, Buffer.concat([echt.subarray(1), Buffer.from('x')])); assert.equal((await hol(M)).s, 502, 'falsche Prüfsumme');
+  const liegt = async () => (await abzug(u, k))['vorrat ' + VORSATZ + 'modelle-v1'] || 0; assert.equal(await liegt(), 0); u.f.verfaelschen.clear();
+  assert.deepEqual(await hol(M), { s: 200, n: echt.length }); assert.equal(await liegt(), 1);
+  const lesen = () => p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 200); x.fillStyle = '#000'; x.font = '48px Arial'; x.fillText('Musterstadt 2026', 60, 120);
+    if (!window.Tesseract) await new Promise((ja, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ja; s.onerror = nein; document.head.append(s); }); const a = q => new URL(q, document.baseURI).href;
+    const w = await Tesseract.createWorker('deu', 1, { workerPath: a('vendor/tesseract/worker.min.js'), corePath: a('vendor/tesseract/'), langPath: a('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }); const r = await w.recognize(c); await w.terminate(); return r.data.text.trim(); });
+  assert.match(await lesen(), /Musterstadt 2026/); u.f.aus = true; await p.reload(); await u.fertig(p); assert.match(await lesen(), /Musterstadt 2026/, 'einmal geladen, danach ohne Netz'); await k.close();
+});
+
+/** Eine spätere Fassung aus dem fertigen Bau: höhere Version, eine geänderte Datei. */
+async function spaeter(t, version = '9.9.9', aendern = null) {
+  const dort = await mkdtemp(join(tmpdir(), 'wpp-www-')), out = await mkdtemp(join(tmpdir(), 'wpp-pwa-')); t.after(async () => { await rm(dort, { recursive: true, force: true }); await rm(out, { recursive: true, force: true }); });
+  await cp(join(root, 'www'), dort, { recursive: true }); await writeFile(join(dort, 'native/native.css'), await readFile(join(dort, 'native/native.css'), 'utf8') + '\n/* später */\n'); if (aendern) await aendern(dort);
+  process.env.WPP_PWA_FREI = '1'; try { await preparePwa({ www: dort, out, version }); } finally { delete process.env.WPP_PWA_FREI; } return out;
+}
+if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; Dokument, Eingabe und Modelle bleiben', async t => {
+  const u = await webUmgebung(t), k = await u.profil(), ver = p => p.evaluate(() => document.querySelector('meta[name=wfp-version]').content);
+  let p = await u.oeffne(k); await dokumenteEinlesen(p, ['Update Muster', 'Zweites Muster']); await u.bedient(p); await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.arrayBuffer()).then(() => 1));
+  assert.equal(await p.locator('#updateFahne').isVisible(), false, 'aktuell: kein Fähnchen');
+  const neu = await spaeter(t);
+  // Kaputte Auslieferung: alte Fassung läuft weiter, auch nach Neuladen
+  u.f.pwa = neu; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
+  await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
+  assert.equal(await ver(p), VERSION); await p.reload(); await u.fertig(p); assert.equal(await ver(p), VERSION, 'nie halb neu'); u.f.verfaelschen.clear(); u.f.holen.length = 0;
+  // Fähnchen kommt von selbst (kurz nach dem Start) und führt um
+  await p.waitForSelector('#updateFahne:not([hidden])', { timeout: 10000 }); assert.equal((await p.locator('#updateFahne').innerText()).trim(), 'Update 9.9.9');
+  const zweit = await u.oeffne(k);
+  await p.evaluate(() => { const w = window.__wfpdf; return w.oeffneDok(w.S.docs.find(d => d.name === 'Update Muster').id); }); await p.waitForSelector('#seiten canvas'); await p.locator('#edName').fill('Update Muster getippt');
+  const weg = p.waitForNavigation({ timeout: 40000 }), weg2 = zweit.waitForNavigation({ timeout: 40000 }); await p.evaluate(() => document.getElementById('updateFahne').click()); await weg; await weg2; await u.fertig(p); await u.fertig(zweit);
+  assert.equal(await ver(p), '9.9.9'); assert.equal(await ver(zweit), '9.9.9', 'das zweite Fenster zieht mit');
+  await p.waitForFunction(() => window.__wfpdf.S.doc?.name === 'Update Muster getippt', null, { timeout: 10000 });
+  assert.deepEqual((await namen(p)), ['Update Muster getippt', 'Zweites Muster']);
+  const geholt = [...new Set(u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')))].sort(); assert.ok(geholt.includes('native/native.css') && !geholt.some(x => /traineddata|app\.js|pdf\.min/.test(x)) && geholt.length < 8, 'nur Geändertes geladen: ' + geholt);
+  u.f.aus = true; await p.reload(); await u.fertig(p); assert.equal(await ver(p), '9.9.9'); assert.equal((await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.status))), 200, 'das Modell liegt noch da'); u.f.aus = false;
+  const a = await abzug(u, k); u.f.aus = true; assert.equal(Object.keys(a).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'alte Schale weg');
+  // ohne Netz: ⟳ sagt es und lässt alles, wie es ist
+  await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent)); await p.waitForTimeout(500); assert.equal(await ver(p), '9.9.9'); assert.deepEqual(p.__fehler, []); await k.close();
+});
+
+if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrliche Texte in vier Sprachen', async t => {
+  const u = await webUmgebung(t);
+  for (const [lang, breite] of [['de', 360], ['de', 1280], ['en', 360], ['ru', 360], ['ar', 360]]) {
+    const k = await u.profil({ breite, hoehe: 740 }), wo = lang + ' ' + breite; const s = await k.newPage(); await s.goto(u.NACH); await s.evaluate(([v, l]) => localStorage.setItem(v + 'wfpdf_sprache_v1', JSON.stringify({ lang: l })), [VORSATZ, lang]); await s.close();
+    const p = await u.oeffne(k); await p.click('#wppMehr'); await p.waitForTimeout(200); let alles = await p.evaluate(() => document.body.innerText + [...document.querySelectorAll('[title],[aria-label]')].filter(e => e.offsetWidth).map(e => ' ' + e.title + ' ' + e.ariaLabel).join('\n')); await p.keyboard.press('Escape');
+    for (const a of await p.evaluate(() => window.WPPEinstellungen.abschnitte())) {
+      await p.evaluate(a => window.WPPEinstellungen.zeigen(a), a); await p.waitForTimeout(150);
+      await p.evaluate(() => document.querySelectorAll('#modals .dlg [data-pro-info][aria-expanded="false"], #modals .dlg .pro-info[aria-expanded="false"]').forEach(b => b.click())); await p.waitForTimeout(60);
+      alles += '\n' + await p.evaluate(() => document.querySelector('#modals .dlg').innerText);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#modals .dlg [data-wpp-zustand="offen"]')].filter(e => e.offsetWidth).map(e => e.innerText)), [], wo + ': kein roter Pflicht-Schritt, den es im Web nicht gibt (' + a + ')');
+    }
+    const funde = alles.match(/.{0,60}(Tresor|[Vv]ault|[Сс]ейф|الخزنة|Android|APK|Workfloh).{0,40}/g); assert.deepEqual([...new Set(funde || [])], [], wo + ': App-Stellen'); assert.match(alles, { de: /im Speicher dieses Browsers/, en: /this browser’s storage/, ru: /памяти этого браузера/, ar: /تخزين هذا المتصفح/ }[lang], wo);
+    if (lang === 'de') { assert.match(alles, /verschleiert abgelegt/); assert.match(alles, /In der Sicherung der Web-Version sind sie nicht enthalten/); assert.match(alles, /Ton geht an den Hersteller des Browsers/); }
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, wo + ': kein Querrollen'); assert.deepEqual(p.__fehler, []); await k.close();
+  }
+  // Kacheln: jede tut etwas; Tresor gibt es nicht; „Installieren“ nennt die richtige App
+  const k = await u.profil({ breite: 1000 }), p = await u.oeffne(k); await p.click('#wppMehr'); const ids = await p.evaluate(() => [...new Set([...document.querySelectorAll('[data-wpp-k]')].map(e => e.dataset.wppK))]);
+  assert.ok(!ids.includes('tresor')); for (const i of ['install', 'neu', 'sichern', 'demo', 'einst', 'stapel', 'scan']) assert.ok(ids.includes(i), i);
+  await p.locator('[data-wpp-k="install"]:visible').first().click(); await p.waitForTimeout(300); const inst = await p.evaluate(() => document.querySelector('#modals .dlg').innerText); assert.match(inst, /Workflow PDF Pro öffnen/); assert.doesNotMatch(inst, /Workfloh/);
+  await k.close();
+  // Copilot: der Schlüssel liegt im Web nirgends
+  const k2 = await u.profil(), q = await u.oeffne(k2); await q.evaluate(() => window.WPPCopilot.auf({ tafel: 'schluessel' })); await q.waitForSelector('[data-tafel="schluessel"]'); await q.click('[data-c="anleitung"]'); assert.match(await q.locator('[data-anleitung]').innerText(), /nirgends abgelegt/);
+  await q.fill('[name="schluessel"]', 'sk-ant-erfunden-0000000000000000000000000000000000000000'); const eu = q.locator('[name="eu"]'); if (await eu.count()) await eu.check(); await q.locator('[data-cform="schluessel"] [type="submit"]').click(); await q.waitForTimeout(600);
+  assert.ok(!JSON.stringify(await abzug(u, k2)).includes('erfunden-0000') && !('ls ' + VORSATZ + 'wpp_ki_schluessel_v1' in await abzug(u, k2)), 'kein Schlüssel im Speicher'); await k2.close();
+});
+
+if (teil('G')) test('G Installierbar; Teilen aus einer anderen App landet in Pro, nicht in Basic', async t => {
+  const u = await webUmgebung(t), k = await u.profil(), p = await u.oeffne(k); await u.bedient(p);
+  const c = await k.newCDPSession(p), m = await c.send('Page.getAppManifest'); assert.deepEqual(m.errors, []); assert.equal(new URL(m.url).pathname, '/Workflow-PDF-Pro/manifest.webmanifest');
+  const f = (await c.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e => e.errorId !== 'in-incognito'); assert.deepEqual(f, [], 'Chromium hält sie für installierbar');
+  await p.evaluate(async () => { await new Promise(r => { const q = () => (window.PDFLib ? r() : setTimeout(q, 50)); q(); }); const d = await PDFLib.PDFDocument.create(); d.addPage([300, 300]); const x = new DataTransfer(); x.items.add(new File([await d.save()], 'Geteilt Muster.pdf', { type: 'application/pdf' }));
+    const o = document.createElement('form'); o.method = 'POST'; o.enctype = 'multipart/form-data'; o.action = './teilen-empfang'; const i = document.createElement('input'); i.type = 'file'; i.name = 'dateien'; i.files = x.files; o.append(i); document.body.append(o); window.__form = o; });
+  await Promise.all([p.waitForNavigation(), p.evaluate(() => window.__form.submit())]); await u.fertig(p); await p.waitForFunction(() => window.__wfpdf.S.docs.some(d => /Geteilt Muster/.test(d.name)), null, { timeout: 20000 });
+  assert.deepEqual(Object.keys(await abzug(u, k)).filter(x => !istPro(x)), [], 'nichts außerhalb des eigenen Raums'); await k.close();
+});
