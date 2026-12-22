@@ -1,8 +1,8 @@
 // Copilot ✦ · Text für die Maske vorbereiten (WPP-B4, 22.12.2026). Reine Rechnung, kein Netz, kein DOM. WPP-eigen, vor dem gepinnten Maskenkern.
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu;
+const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
 /** Gleiche Zeichen gleich schreiben: zerlegte Umlaute, besondere Leerzeichen, unsichtbare Trenner. */
-export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(LEER, ' ');
+export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '').replace(INTERN, '').replace(LEER, ' ').normalize('NFC');   // noch einmal: zwischen „u“ und seinem Punkt stand vielleicht ein entferntes Zeichen
 /** Namen in Dateinamen („Brief_Frau_Mara_Muster“, „Brief-Herr-Muster.pdf“): nur der Name wird ersetzt, der übrige Text bleibt Zeichen für Zeichen
  *  („KD_2026_15“ und „Kunden_Nr:“ dürfen sich nicht ändern). */
 const DATEINAME = /(?<=(?:^|[^\p{L}])(?:Frau|Herrn?|Familie|Fam|Eheleute)[_-])\p{L}[\p{L}ß]+(?:[_-]\p{Lu}[\p{Ll}ß]+){0,2}/gu;
@@ -104,12 +104,13 @@ export function suchform(t) {
   return String(t ?? '').replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
     .replace(/[\u2028\u2029\u0085\u000b\u000c]/g, '\n').replace(/[\u2010\u2011\u2012\u2043\ufe58\ufe63]/g, '-')
     // Halbgeviert-, Geviertstrich und Minus nur mitten im Wort oder zwischen Ziffern („0431 – 123456“); „A – B“ und „−20,00“ bleiben
-    .replace(/[\u2013\u2014\u2212]/g, (c, i, g) => { const v = g[i - 1] || '', n = g[i + 1] || ''; return (/[\p{L}\p{N}.]/u.test(v) && /[\p{L}\p{N}\n]/u.test(n)) || (/\d ?$/.test(g.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(g.slice(i + 1, i + 3))) ? '-' : c; });
+    .replace(/[\u2013\u2014\u2015\u2212]/g, (c, i, g) => { const v = g[i - 1] || '', n = g[i + 1] || ''; return (/[\p{L}\p{N}.]/u.test(v) && /[\p{L}\p{N}\n]/u.test(n)) || (/\d ?$/.test(g.slice(Math.max(0, i - 2), i)) && /^ ?\d/.test(g.slice(i + 1, i + 3))) ? '-' : c; });
 }
 /** rechne(suchtext, zuordnung) → { text, map, leck } läuft auf der Suchform; danach stehen im Rest des Textes und in neuen Platzhaltern wieder die Originalzeichen. */
 export function mitOriginal(e, map0, rechne) {
   const alt = map0 || {}, s = suchform(e), r = rechne(s, Object.fromEntries(Object.entries(alt).map(([k, w]) => [k, typeof w === 'string' ? suchform(w) : w]))), map = { ...r.map, ...alt };
   if (r.leck || (s === e && !s.includes('\t'))) return { ...r, map };
+  const neu = (x, w) => { const art = x.slice(1, x.lastIndexOf('-')); const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === w); if (da) return da; let n = 1; while (Object.hasOwn(map, `⟦${art}-${n}⟧`)) n++; map[`⟦${art}-${n}⟧`] = w; return `⟦${art}-${n}⟧`; }, gesetzt = new Set(Object.keys(alt));
   const flach = s.replace(/\t/g, ' '), teile = r.text.split(/(⟦[A-Z][A-Z0-9_]*-\d+⟧)/), aus = []; let pos = 0;
   for (let i = 0; i < teile.length; i++) {
     const x = teile[i]; if (!x) continue;
@@ -118,8 +119,9 @@ export function mitOriginal(e, map0, rechne) {
     if (w && flach.startsWith(w, pos) && (!nach || flach.startsWith(nach, pos + w.length))) ende = pos + w.length;
     else if (nach) ende = flach.indexOf(nach, pos + 1); else if (i >= teile.length - 2) ende = flach.length; else return { ...r, map };
     if (ende <= pos) return { ...r, map };   // nicht zuzuordnen: die Suchform geht hinaus, verdeckt ist sie
-    if (!Object.hasOwn(alt, x) && flach.slice(pos, ende) === w) map[x] = String(r.map[x]).startsWith(NUR_HIER) ? NUR_HIER + e.slice(pos, ende) + NUR_HIER : e.slice(pos, ende);
-    aus.push(x); pos = ende;
+    // Original merken; steht derselbe Wert in zwei Schreibweisen da („Müller-Haus“, „Müller‑Haus“), bekommt jede ihren Platzhalter – sonst schriebe der Rückweg eine um
+    let tok = x; if (flach.slice(pos, ende) === w) { const o = String(r.map[x]).startsWith(NUR_HIER) ? NUR_HIER + e.slice(pos, ende) + NUR_HIER : e.slice(pos, ende); if (!gesetzt.has(x)) { map[x] = o; gesetzt.add(x); } else if (map[x] !== o) tok = neu(x, o); }
+    aus.push(tok); pos = ende;
   }
   return pos === flach.length ? { ...r, map, text: aus.join('') } : { ...r, map };
 }
@@ -131,7 +133,10 @@ export function kontaktFinden(t, merke) {
   return t.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'MAIL'))
     .replace(/(?<![\p{L}\p{N}])[A-Za-z]{2}\d{2}(?:[ .-]?[\dA-Za-z]{4}){2,7}(?:[ .-]?[\dA-Za-z]{1,4})?(?![\p{L}\p{N}])/gu, (m) => (/^de\d{2}(?:[ .-]?\d{4}){4}[ .-]?\d{2}$/i.test(m) || iban97(m) ? merke(m, 'IBAN') : m))
     .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+|\(?0)[\d ().\/-]{5,22}\d)(?![\p{L}\p{N}])/giu, (m, w, z) => ((z.match(/\d/g) || []).length >= 6 ? w + merke(z, 'TELEFON') : m))
-    .replace(/(?<![\p{L}\p{N}.,/-])0\d{2,4}[./]\d{5,9}(?![\p{L}\p{N}]|[.,]\d)/gu, (m) => merke(m, 'TELEFON'));
+    .replace(/(?<![\p{L}\p{N}.,/-])(?<!(?:Version|Ver|Artikel|Art|Modell|Typ|Teil|Bestell|Serien|Rechnung|Charge|Fassung|Nr|Nummer|Code|Zeichnung)[-. :]{0,3}(?:(?:Nr|Nummer)\.?:?[ ]?)?)0\d{2,4}[./]\d{5,9}(?![\p{L}\p{N}]|[.,]\d)/giu, (m) => merke(m, 'TELEFON'))
+    // Versicherungsnummer der Rente mit Leerzeichen („12 010280 T 123“); „Absender: Muster Mara“ ohne Anrede
+    .replace(/(?<![\p{L}\p{N}])\d{2}[ .-]?\d{6}[ .-]?[A-Z][ .-]?\d{3}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'NUMMER'))
+    .replace(/^([ ]*(?:Absender|Von|Empfänger|An|Ansprechpartner(?:in)?|Bearbeiter(?:in)?|Sachbearbeiter(?:in)?|Kontakt|Unterzeichner(?:in)?|Zeuge|Zeugin)[ ]*:[ ]*)((?:Herrn?[ ]|Frau[ ])?)(\p{Lu}[\p{L}'’-]+,?(?:[ ]\p{Lu}[\p{L}'’.-]*){1,3})(?=[ ]*(?:$|[,;·|]))/gmu, (m, a, b, n) => (istFirma(n) || BRANCHE.test(n) || n.split(/[ ,]+/).some((w) => SACHE.test(w)) ? m : a + b + merke(n, 'NAME')));
 }
 /** Bekannte ganze Namen zuerst, auch „Nachname, Vorname“ und mit kurzem Vornamen („Li Muster“) – sonst bliebe vom Paar ein Teil stehen. */
 export function ganzeNamen(t, namen, merke) {
@@ -145,6 +150,8 @@ const STRASSEN_ENDE = '(?:platz|ring|weg|hof|berg|gasse|stieg|damm|ufer|park|mar
 export const keineAnschrift = (t, personen = []) => { const nie = new Set(personen.flatMap((n) => suchform(ebnen(n)).toLocaleLowerCase('de').split(/[\s,-]+/)));
   return [...new Set([...t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}-])(\\p{Lu}[\\p{L}-]*${STRASSEN_ENDE}|\\p{Lu}${STRASSEN_ENDE.slice(3, -1).split('|').map((x) => x.slice(1)).join('|\\p{Lu}')})[ ]+(?:\\d{1,3}(?:\\.\\d{3})*(?:,\\d{2}(?!\\d)(?:[ ]?(?:€|EUR|Euro)(?!\\p{L}))?|[ ]?(?:€|EUR|Euro)(?!\\p{L}))|\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})?(?!\\d)|\\d{1,2}:\\d{2}(?!\\d))`, 'gu'))].filter((m) => m[1] && !nie.has(m[1].toLocaleLowerCase('de'))).map((m) => m[0]))]; };
 
+/** Wörter, nach denen ein Name ein Betrieb ist, auch ohne Rechtsform („Nordlicht Energie“, „Café Sonne“). */
+const BRANCHE = /(?<!\p{L})(?:energie|energien|elektro|sanitär|heizungsbau|bau|hoch-? ?und tiefbau|immobilien|autohaus|autovermietung|werkstatt|garage|restaurant|gaststätte|gasthof|hotel|pension|café|cafe|bistro|pizzeria|bäckerei|metzgerei|fleischerei|konditorei|friseur|salon|studio|kosmetik|optik|akustik|apotheke|drogerie|buchhandlung|blumen|gärtnerei|baumarkt|möbel|küchen|reisen|reisebüro|touristik|spedition|logistik|transporte|umzüge|taxi|fahrschule|musikschule|tanzschule|sportverein|fitness|medien|druckerei|software|systeme|consulting|beratung|vertrieb|handel|großhandel|versand|shop|markt|telekom|mobilfunk|netz|werke|mobilität|solar|technik|service|dienste?|gruppe|holding|partner|& ?söhne|und söhne|gebrüder|international|deutschland)(?!\p{L})|(?:haus|werke|markt|handel|verlag|dienst|service|technik|zentrum|center|schule|heim|klinik|praxis)$/iu;
 // ── Anschriftfeld ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const KEIN_NAME = /^(?:Rechnung|Bescheid|Mahnung|Angebot|Vertrag|Antrag|Betreff|Datum|Seite|Anlage|Anschrift|Adresse|Absender|Empfänger|Lieferung|Sehr|Mit|Ihre?|Unser|Der|Die|Das|Neue|Alte|Rechnungsanschrift|Lieferanschrift|Postanschrift|Hausanschrift|Filiale|Standort|Büro|Haus|Im|Am|An|In|Zum|Zur|Herrn?|Frau|Familie|Eheleute)$/u;
 /* Namen am Anschriftfeld, auch ohne Herr/Frau: ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in derselben Zeile; dazu die
@@ -154,24 +161,26 @@ const ANSCHRIFT_NAME = new RegExp(`^(${ANREDE}(?:c[/.]o\\.?:?[ \\t]*|z\\.[ \\t]?
 const KEIN_ANSCHRIFTNAME = /^(?:Einschreiben|Persönlich|Vertraulich|Lieferadresse|Rechnungsadresse|Kontakt|Kunde|Kundin|Mieter|Vermieter|Eigentümer|Versicherter?|Patient(?:in)?|Wohnhaft|Name|Vorname|Nachname|Straße|Ort|PLZ|Telefon|Unterschrift|Hinweis|Objekt|Wohnung|Baustelle|Treffpunkt|Zählerstand|Abteilung|Zentrale|Hauptsitz|Postfach|Ladung|Einladung|Kündigung|Erinnerung|Gutschrift|Quittung|Lieferschein|Mietvertrag|Kaufvertrag|Termin|Ihr|Unsere?|Bei|Nach|Von|Vom|Für|Bitte|Wir|Sie|Es|Und|Oder|Auch|Adressat|Zustelladresse)$/iu;
 const STRASSE_Z = "(?:⟦[^⟦⟧\\n]{1,24}⟧|\\p{Lu}[\\p{L}ß.'-]*(?:[ -][\\p{L}ß.'-]+){0,4}[ \\t]+[\\dOIl]{1,4}[ \\t]?[a-zA-Z]?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?)?)", PLZ_Z = '(?:(?:D-)?(?=[\\dOIl]*\\d)[\\dOIl]{5}(?!\\d)|⟦[^⟦⟧\\n]{1,24}⟧)';
 const Z_STRASSE = new RegExp(`^${STRASSE_Z}[ \\t]*,?[ \\t]*$`, 'u'), Z_PLZ = new RegExp(`^${PLZ_Z}(?:[ \\t]+(?:\\p{Lu}|⟦)|[ \\t]*$)`, 'u'), Z_BEIDES = new RegExp(`^${STRASSE_Z}[ \\t]*[·•|,–—-][ \\t]*${PLZ_Z}`, 'u');
-const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧⟫_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
+const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧\uE013_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
 /** Führende Anrede- und Formularwörter ab, Rest ist der Name; '' = keiner. */
 function anschriftName(n, fest) {
   const w = n.split(/[ \t]+/); while (w.length && (KEIN_NAME.test(w[0]) || KEIN_ANSCHRIFTNAME.test(w[0]))) w.shift();
-  const x = w.join(' '); if (!/\p{L}{3}/u.test(x) || w.some((y) => KEIN_NAME.test(y) || KEIN_ANSCHRIFTNAME.test(y)) || istFirma(x) || FIRMA_EIGEN.test(x) || fest.some((f) => f.includes(x.toLocaleLowerCase('de')))) return '';
+  const x = w.join(' '); if (!/\p{L}{3}/u.test(x) || w.some((y) => KEIN_NAME.test(y) || KEIN_ANSCHRIFTNAME.test(y)) || istFirma(x) || FIRMA_EIGEN.test(x) || BRANCHE.test(x) || UEBERSCHRIFT.test(x) || fest.some((f) => f.includes(x.toLocaleLowerCase('de')))) return '';
   return x;
 }
+const UEBERSCHRIFT = /(?:adresse|anschrift|zeiten|standorte?|filialen?|niederlassung|geschäftsstelle|sitz|stelle|eingang|empfang|parkplatz|anfahrt|kontakt|information(?:en)?|angaben|daten|ung|heit|keit|tion|schein|brief|vertrag)$/iu;
 const FIRMA_EIGEN = /(?<!\p{L})(?:firma|praxis|schule|verein|team|service|center|zentrum|postfach|abteilung|energie|versicherung|stadtwerke|bank|verwaltung|amt|kasse)(?!\p{L})/iu;
 export function namenAmAnschriftfeld(text0, merker, fest, istAnschrift) {
-  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind
-  const text = text0.replace(/⟦([^⟦⟧\n]*)⟧/g, (m, n) => (istAnschrift(m) ? m : `⟪${n}⟫`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
+  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind; die anderen stehen solange zwischen zwei Zeichen, die ebnen()
+  // vorher aus jedem Text nimmt – sonst machte der Rückweg hier aus einem fremden „⟪NAME-1⟫“ einen echten Platzhalter
+  const text = text0.replace(/⟦([^⟦⟧\n]*)⟧/g, (m, n) => (istAnschrift(m) ? m : `\uE012${n}\uE013`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
   for (let i = 1; i < z.length; i++) {
     const hier = z[i].trim(); let k = i + 1; while (k < z.length && k < i + 3 && !z[k].trim()) k++;
-    if (!(Z_BEIDES.test(hier) || (Z_STRASSE.test(hier) && k < z.length && Z_PLZ.test(z[k].trim())))) continue;
+    if (!(Z_BEIDES.test(hier) || (/^⟦[^⟦⟧]*⟧$/.test(hier) && istAnschrift(hier) === 'ganz') || (Z_STRASSE.test(hier) && k < z.length && Z_PLZ.test(z[k].trim())))) continue;
     // bis zu vier Zeilen darüber (Name, c/o, zweiter Name, Zusatz); eine einzelne Leerzeile (Texterkennung) darf dazwischen liegen
-    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/[⟦⟪]/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
+    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/[⟦\uE012]/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
   }
-  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/⟪([^⟪⟫\n]*)⟫/g, '⟦$1⟧');
+  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/\uE012([^\uE012\uE013\n]*)\uE013/g, '⟦$1⟧');
 }
 
 // ── Tabellen: unter einer Kopfzeile spaltenweise ─────────────────────────────────────────────────────────────────────────────
@@ -184,14 +193,14 @@ const KOEPFE = [
   ['tel', /^(?:tele(?:fon|fax)(?:nummer|-?nr\.?)?|tel\.?|handy(?:nummer|-?nr\.?)?|mobil(?:nummer|-?nr\.?|telefon)?|fax|e-?mail(?:-?adresse)?|phone(?: number)?|mobile)$/iu],
   ['nr', /^(?:(?:kunden|versicherten|versicherungs|mitglieds|patienten|personal|vertrags|sozialversicherungs|renten(?:versicherungs)?|kranken(?:versicherten|kassen)?|ausweis|konto|steuer|kd|vers)\.?-? ?(?:nummer|nr\.?|id)|iban|konto|steuer-?id|aktenzeichen|kvnr)$/iu],
   ['ware', /^(?:menge|(?:einzel|gesamt|stück)?preis|artikel(?:nummer|-?nr\.?)?|stück(?:zahl)?|anzahl|einheit|bezeichnung|produkt|marke|größe|gewicht|farbe|ware)$/iu],
-  ['sonst', /^(?:pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
+  ['sonst', /^(?:verbrauch|kosten|einheiten|zählerstand|zähler|raum|grund|thema|inhalt|stand|frist|pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
 ];
-const SACHE = /^(?:catering|musik|technik|deko(?:ration)?|blumen|getränke|essen|fotograf(?:ie)?|transport|strom|wasser|gas|internet|heizung|hausmeister|garten|garage|keller|küche|bad|material|werkzeug|kuchen|torte|service|personal|sonstiges|diverse[sr]?|summe|gesamt|total|zentrale|notruf|empfang|verwaltung|buchhaltung|vertrieb|einkauf|sommerfest|büro|lager|aula|turnhalle|bühne)$|(?:ung|heit|keit|schaft|tion|tät|kosten|gebühr|gebühren|miete|steuer|service|technik|material|raum|halle|saal|abend|feier|fest|papier|karte|gerät|dienst|haus|reise|kurs|ware|waren)$/iu;
+const SACHE = /^(?:catering|musik|technik|deko(?:ration)?|blumen|getränke|essen|fotograf(?:ie)?|transport|strom|wasser|gas|internet|heizung|hausmeister|garten|garage|keller|küche|bad|material|werkzeug|kuchen|torte|service|personal|energie|sonstiges|diverse[sr]?|summe|gesamt|total|zentrale|notruf|empfang|verwaltung|buchhaltung|vertrieb|einkauf|sommerfest|büro|lager|aula|turnhalle|bühne)$|(?:ung|heit|keit|schaft|tion|tät|kosten|gebühr|gebühren|miete|steuer|service|technik|material|raum|halle|saal|abend|feier|fest|papier|karte|gerät|dienst|haus|reise|kurs|ware|waren|wasser|strom|energie|geld|zeit|zeiten|zahlung|reinigung|versand)$/iu;
 const zelleRein = (z) => z.trim().replace(/^["'„“”*]+|["'„“”*]+$/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/["'„“”]+$/, '').replace(/[:*]+$/, '').trim();
 const kopfArt = (z) => { const k = zelleRein(z); if (!k || /\d/.test(k)) return ''; const a = KOEPFE.find(([, re]) => re.test(k)); return a ? a[0] : '?'; };
 /** Zellen mit Lage; weich: Leerzeichen als Trenner. */
 function zellen(z, tr) {
-  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?=\s|\p{L}|\d)/gu : tr === ';' ? /;/g : /\|/g;
+  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?!(?<=\d,)\d{2}(?!\d)(?!,\d{2}(?!\d)))/g : tr === ';' ? /;/g : /\|/g;
   for (const m of z.matchAll(re)) { aus.push([a, m.index]); a = m.index + m[0].length; } aus.push([a, z.length]);
   let l = aus.map(([x, y]) => { const t = z.slice(x, y), v = t.length - t.trimStart().length; return { a: x + v, t: t.trim() }; });
   if (tr === '|' || tr === '2' || tr === '1') { if (l.length && !l[0].t) l = l.slice(1); if (l.length && !l[l.length - 1].t) l = l.slice(0, -1); }
@@ -199,6 +208,7 @@ function zellen(z, tr) {
 }
 const istNameZelle = (t) => { const w = t.replace(/,/g, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 5 && w.every((x) => /^(?:\p{Lu}[\p{L}'’.-]*|von|van|de|der|den|zu|und|&)$/u.test(x)) && /^\p{Lu}/u.test(w[0]); };
 /** bleibt: sammelt, was der Maskenkern hier fälschlich für einen Namen hielte (Kopfzeile, „Turnhalle“ unter „Ort“, „Catering“ unter „Name“). */
+const istKopf = (l) => { const a = l.map(kopfArt); return !a.includes('') && a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y)); };
 export function tabellenVerdecken(text, merke, bleibt = []) {
   const z = text.split('\n');
   for (let i = 0; i + 1 < z.length; i++) {
@@ -212,7 +222,8 @@ export function tabellenVerdecken(text, merke, bleibt = []) {
     }
     if (!arten) continue;
     const kontext = arten.some((x) => /^(?:sicher|geb|wohn|nr)$/.test(x)), ware = arten.includes('ware') && !kontext; if (!arten.includes('?')) bleibt.push(kopf.trim()); if (ware) continue;
-    for (; k < z.length && z[k].trim(); k++) {
+    for (; k < z.length; k++) {
+      if (!z[k].trim()) { if (tr !== '1' && tr !== ',' && k + 1 < z.length && zellen(z[k + 1], tr).length === arten.length) continue; break; }   // eine Leerzeile mitten in der Tabelle
       if (/^[\s|:+=-]+$/.test(z[k])) continue;
       let l = zellen(z[k], tr); if (tr !== '1' && l.length < 2) break;
       if (tr === ',' && l.length === arten.length + 1 && /^\d{2}(?!\d)/.test(l[l.length - 1].t)) l = [...l.slice(0, -2), { a: l[l.length - 2].a, t: z[k].slice(l[l.length - 2].a).trim() }];
@@ -248,17 +259,40 @@ export function nameUnterFeld(text, merke) {
 }
 
 // ── Dateinamen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const TITEL_WORT = /^(?:scan|scans|bild|foto|datei|dokument|dokumente|unterlagen?|seiten?|brief|briefe|post|rechnung|rechnungen|mahnung|bescheid|antrag|formular|vertrag|mietvertrag|kaufvertrag|arbeitsvertrag|kündigung|widerspruch|angebot|auftrag|quittung|beleg|belege|gutschrift|lieferschein|kontoauszug|auszug|police|zeugnis|lebenslauf|bewerbung|anlage|anlagen|anhang|entwurf|kopie|original|final|fertig|neu|alt|version|fassung|muster|vorlage|liste|protokoll|bericht|notiz|notizen|stapel|eingang|ausgang|januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mrz|apr|jun|jul|aug|sep|sept|okt|nov|dez|quartal|jahr|monat|strom|gas|wasser|heizung|miete|nebenkosten|steuer|steuererklärung|kfz|auto|haus|wohnung|garten|schule|kita|arzt|zahnarzt|kranken|kasse|krankenkasse|bank|finanzamt|amt|gericht|und|oder|der|die|das|den|dem|von|vom|für|fuer|mit|ohne|zum|zur|ausgefüllt|unterschrieben|leer|teil|nummer|nr|pdf|jpg|jpeg|png|docx?|xlsx?|txt|zip|tif|tiff|vorgang|akte|info|kopien|img|dsc|screenshot|whatsapp|drei|zwei|eins)$|(?:rechnung|bescheid|vertrag|antrag|schein|brief|schreiben|kosten|gebühr|gebühren|steuer|abrechnung|versicherung|bescheinigung|mitteilung|erklärung|bestätigung|vollmacht|formular|liste|plan|ung|heit|keit|tion|auszug|nachweis|zeugnis|akte|unterlagen)$/iu;
+const TITEL_WORT = /^(?:frau|herrn?|familie|scan|scans|bild|foto|datei|dokument|dokumente|unterlagen?|seiten?|brief|briefe|post|rechnung|rechnungen|mahnung|bescheid|antrag|formular|vertrag|mietvertrag|kaufvertrag|arbeitsvertrag|kündigung|widerspruch|angebot|auftrag|quittung|beleg|belege|gutschrift|lieferschein|kontoauszug|auszug|police|zeugnis|lebenslauf|bewerbung|anlage|anlagen|anhang|entwurf|kopie|original|final|fertig|neu|alt|version|fassung|muster|vorlage|liste|protokoll|bericht|notiz|notizen|stapel|eingang|ausgang|januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mrz|apr|jun|jul|aug|sep|sept|okt|nov|dez|quartal|jahr|monat|strom|gas|wasser|heizung|miete|nebenkosten|steuer|steuererklärung|kfz|auto|haus|wohnung|garten|schule|kita|arzt|zahnarzt|kranken|kasse|krankenkasse|bank|finanzamt|amt|gericht|und|oder|der|die|das|den|dem|von|vom|für|fuer|mit|ohne|zum|zur|ausgefüllt|unterschrieben|leer|teil|nummer|nr|pdf|jpg|jpeg|png|docx?|xlsx?|txt|zip|tif|tiff|vorgang|akte|info|kopien|img|dsc|screenshot|whatsapp|eins|zwei|drei|vier|fünf|kunden?|firma|musterhof|test|probe|demo|an|aus|bei|im|in|am|zur|nach|über|ausfüllen|markierungen|leer|gescannt|scannen|stempel|deckblatt|zahlung|überweisung|erinnerung|information|übersicht|abschluss|ablesung|zählerstand|haus|hausverwaltung|vermieter|mieter|behörde|gemeinde|stadt|landkreis|post|paket|urlaub|reise|ticket|tickets|foto|fotos|plan|pläne|umzug|kaution|garantie|gewährleistung|reparatur|wartung|inspektion|tüv|führerschein|ausweis|reisepass|geburtsurkunde|heiratsurkunde|rezept|befund|arztbrief|überweisungsschein|attest|impfung|medikamente|rente|rentenbescheid|gehalt|lohn|gehaltsabrechnung|nicht|noch|offen|bezahlt|erledigt|wichtig|privat|kindergeld|elterngeld|unterhalt)$|(?:rechnung|bescheid|vertrag|antrag|schein|brief|schreiben|kosten|gebühr|gebühren|steuer|abrechnung|versicherung|bescheinigung|mitteilung|erklärung|bestätigung|vollmacht|formular|liste|plan|ung|heit|keit|tion|auszug|nachweis|zeugnis|akte|unterlagen)$/iu;
 /** Titelzeilen und Namen bekannter Dokumente im Text (Lage, Übersicht, Umfang). */
 export function titelImText(t, namen, merke) {
-  const sauber = (x) => titelVerdecken(dateiNamen(x, merke), merke);
-  for (const n of [...new Set(namen)].filter((x) => /_|\.\p{L}{3,4}$/u.test(x)).sort((a, b) => b.length - a.length)) if (t.includes(n)) t = t.split(n).join(sauber(n));
-  return t.replace(/^(?:Titel: |[^\n]*Dokument „).*$/gmu, (z) => z.replace(/[^\s„“⟦⟧]*_[^\s„“⟦⟧]*|[^\s„“⟦⟧]+\.(?:pdf|jpe?g|png|docx?|tiff?)(?!\p{L})/giu, sauber));
+  const sauber = (x) => titelVerdecken(dateiNamen(x, merke), merke), datei = (x) => /_|\.\p{L}{3,4}$/u.test(x);
+  for (const n of [...new Set(namen)].filter(datei).sort((a, b) => b.length - a.length)) if (t.includes(n)) t = t.split(n).join(sauber(n));
+  // Titel ohne Dateiform („Rechnung Kowalzik“): nur dort, wo er als Titel steht – im Text könnte dieselbe Wortgruppe etwas anderes sein
+  const titel = new Set(namen.filter((x) => !datei(x)));
+  t = t.replace(/^(Titel: )(.+)$/gmu, (z, a, n) => (titel.has(n) ? a + sauber(n) : z)).replace(/(Dokument „)([^“\n]+)(“)/gu, (z, a, n, e) => (titel.has(n) ? a + sauber(n) + e : z));
+  // Dateinamen im Fließtext: mit Endung, oder mit „_“ hinter einem üblichen Titelwort („Rechnung_Kowalzik“)
+  return t.replace(/(?<![\p{L}\p{N}_.\/@-])[\p{L}\p{N}_.⟦⟧-]+\.(?:pdf|jpe?g|png|docx?|xlsx?|tiff?)(?!\p{L})|(?<![\p{L}\p{N}_])\p{L}+_[\p{L}\p{N}_⟦⟧-]+/giu, (x) => (/\.\p{L}{3,4}$/u.test(x) || TITEL_WORT.test(x.split('_')[0]) ? sauber(x) : x));
 }
 /** Name eines Dokuments, der wie ein Dateiname aussieht („Rechnung_Kowalzik.pdf“): ein Wort, das kein übliches ist, könnte ein Name sein – es geht
  *  verdeckt hinaus, aber nur an dieser Stelle (es kann auch eine Sache sein). */
 export function titelVerdecken(name, merke) {
-  if (!/_|\.\p{L}{3,4}$/u.test(name)) return name;
-  return name.split(/(⟦[^⟦⟧]*⟧)/).map((x, i) => (i % 2 ? x : x.replace(/\p{L}[\p{L}'’]*/gu, (w) => (w.length < 3 || TITEL_WORT.test(w) || istFirma(w) || w.split(/(?<=\p{Ll})(?=\p{Lu})/u).every((y) => TITEL_WORT.test(y)) ? w : merke(w, 'WORT', NUR_HIER + w + NUR_HIER))))).join('');
+  return name.split(/(⟦[^⟦⟧]*⟧)/).map((x, i) => (i % 2 ? x : x.replace(/\p{L}[\p{L}'’]*/gu, (w) => (w.length < 3 || TITEL_WORT.test(w) || SACHE.test(w) || PERSON_RE.test(w) || istFirma(w) || BRANCHE.test(w) || /^(?:\p{Ll}{1,4}|[A-ZÄÖÜ]{2,4})$/u.test(w) || w.split(/(?<=\p{Ll})(?=\p{Lu})/u).every((y) => TITEL_WORT.test(y)) ? w : merke(w, 'WORT', NUR_HIER + w + NUR_HIER))))).join('');
 }
 
+// ── Seitentext aus Wortstücken ───────────────────────────────────────────────────────────────────────────────────────────────
+/** Stücke [text, x %, y %, breite %, höhe %] → Zeilen. Ein deutlicher Abstand (mehr als eine Schrifthöhe) wird zum Tabulator: nur so sieht die Maske (und
+ *  Claude) Spalten. Unter einer Tabellen-Kopfzeile behalten leere Zellen ihren Platz – sonst rutschte der Rest in die falsche Spalte. */
+export function zeilenAusStuecken(items, hochkant = 1.414) {
+  const st = (Array.isArray(items) ? items : []).filter((i) => Array.isArray(i) && typeof i[0] === 'string').map((i) => ({ t: i[0], x: +i[1] || 0, y: +i[2] || 0, b: +i[3] || 0, h: +i[4] || 1 })).sort((a, b) => a.y - b.y || a.x - b.x);
+  const zeilen = []; for (const s of st) { const z = zeilen[zeilen.length - 1]; if (z && Math.abs(z.y - s.y) < Math.max(0.6, s.h * 0.45)) z.teile.push(s); else zeilen.push({ y: s.y, h: s.h, teile: [s] }); }
+  let kopf = null; const aus = [];
+  for (const z of zeilen) {
+    const l = []; for (const s of z.teile.sort((a, b) => a.x - b.x)) { const t = s.t.replace(/\t| {3,}/g, '\t').replace(/[^\S\t]+/g, ' ').trim(); if (!t) continue; const v = l[l.length - 1]; if (v && s.x - v.e <= Math.max(0.6, s.h * hochkant * 1.1)) { v.t += ' ' + t; v.e = Math.max(v.e, s.x + s.b); } else l.push({ t, a: s.x, e: s.x + s.b }); }
+    if (!l.length) continue;
+    if (l.length >= 2 && !l.some((c) => c.t.includes('\t')) && istKopf(l.map((c) => c.t))) { kopf = { l, y: z.y, h: z.h }; aus.push(l.map((c) => c.t).join('\t')); continue; }
+    if (kopf && z.y - kopf.y < kopf.h * 4 && l.length <= kopf.l.length && (l.length >= 2 || kopf.l.some((k) => Math.abs(k.a - l[0].a) < 1.5))) {
+      const zelle = kopf.l.map(() => ''); let ab = 0;
+      for (const c of l) { let best = -1, wert = 1e9; for (let n = ab; n < kopf.l.length; n++) { const k = kopf.l[n], d = Math.min(Math.abs(k.a - c.a), Math.abs(k.e - c.e), Math.abs((k.a + k.e - c.a - c.e) / 2)); if (d < wert) { wert = d; best = n; } } if (best < 0) best = kopf.l.length - 1; zelle[best] += (zelle[best] ? ' ' : '') + c.t; ab = Math.min(best + 1, kopf.l.length - 1); }
+      kopf.y = z.y; aus.push(zelle.join('\t')); continue;
+    }
+    kopf = null; aus.push(l.map((c) => c.t).join('\t'));
+  }
+  return aus.join('\n');
+}

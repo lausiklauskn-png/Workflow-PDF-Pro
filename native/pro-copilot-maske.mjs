@@ -147,7 +147,7 @@ export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true
       let j = i + 1; while (j < z.length && !z[j].trim()) j++; if (j >= z.length) break;
       z[j] = z[j].replace(/(?<![^\s])[A-Za-zÄÖÜ0-9][A-Za-zÄÖÜ0-9./-]*(?![^\s])(?![ \t]?(?:€|EUR|Euro|%))/gu, (w) => ((w.match(/\d/g) || []).length >= 4 && !DATUM_TEIL.test(w) && !/^(?:19|20)\d{2}$/.test(w) ? merker(w, 'NUMMER') : w)); }
     t = z.join('\n'); }
-  return namenAmAnschriftfeld(t, merker, fest, (x) => { const m = /^⟦m(\d+)⟧$/.exec(x); return Boolean(m) && istAnschrift(Number(m[1])); });
+  return namenAmAnschriftfeld(t, merker, fest, (x) => { const m = /^⟦m(\d+)⟧$/.exec(x); return m ? istAnschrift(Number(m[1])) : false; });
 }
 
 /** Namen in einer Empfängerzeile (aus der Privaten Akte, src/ki.ts empfaengerNamen): „An“, „z. Hd.“, „Empfänger:“ + 2–3 Großwörter. */
@@ -203,7 +203,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
   const anWorte = (docId) => eintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => [e.text, ...e.gelesen]);
   function verdecken(text, map0, docId = null, wie = {}) {
     const e = ocrUmlauteZusammen(ebnen(text)).replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (wie.eigen && Object.hasOwn(map0 || {}, m) ? m : `‹${x}›`));
-    return mitOriginal(e, map0, (such, map1) => inSuchform(such, map1, docId, wie));
+    // Wirft hier etwas, geht nichts hinaus und die Person bekommt die ruhige Meldung
+    try { return mitOriginal(e, map0, (such, map1) => inSuchform(such, map1, docId, wie)); } catch (f) { console.warn('Maske', f && f.message); return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' }; }
   }
   function inSuchform(text, map0, docId, { zeigen = false, eigen = false, ganz = [] }) {
     let map = { ...(map0 || {}) };
@@ -229,7 +230,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
     { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
-    t = eigeneFunde(t, merker, firmen, (n) => /^⟦(?:ADRESSE|ORT|PLZ)-/.test((st[n - 1] || {}).tok || ''));
+    t = eigeneFunde(t, merker, firmen, (n) => { const x = st[n - 1] || {}; return !/^⟦(?:ADRESSE|ORT|PLZ)-/.test(x.tok || '') ? false : /\d.*(?<!\d)\d{5}(?!\d)/s.test(x.klar) ? 'ganz' : true; });
     const str = strassenVerdecken(t, merker); t = str.text;
     const fs = firmenSchuetzen([...firmen, ...str.lesbar, ...keineAnschrift(t, [...an, ...profil.personen]), ...bleibt.map((x) => x.replace(/\t/g, ' '))]);
     const geschuetzt = fs.schuetzen(t);

@@ -253,3 +253,25 @@ teil('J', 'Symbole und Tastatur: Zahnrad wie in der Bibliothek, am Tablet kein F
   assert.ok((await page.evaluate(() => window.__fokus)).includes('blur werttrue'), 'das Feld wird vor dem Umzeichnen abgemeldet'); await foto(page, 'copilot-symbole-1000');
   assert.deepEqual(fehler, []);
 });
+
+teil('K', 'Zweite Prüfung (für 1.0.33): Spalten aus der Lage, Lücken in Tabellen, Titel und Dateinamen, was lesbar bleibt, zwei Schreibweisen, Fehler im Kern', async () => {
+  const V = await import(pathToFileURL(join(ordner, 'pro-copilot-vorbereiten.mjs')).href), z = (y, l) => l.map(([t, x, b]) => [t, x, y, b, 1.2]);
+  // Spalten aus der Lage der Wortstücke; eine leere Zelle verschiebt nichts; Fließtext bekommt keinen Tabulator
+  const text = V.zeilenAusStuecken([...z(10, [['Sehr geehrte Damen', 10, 20], ['und Herren,', 30.4, 12]]), ...z(20, [['Name', 10, 5], ['Vorname', 30, 7], ['Geburtsdatum', 50, 11], ['Betrag', 75, 6]]), ...z(22, [['Kowalzik', 10, 8], ['Lena', 30, 4], ['03.04.1980', 50, 9], ['890,00', 75, 6]]), ...z(24, [['Asbeck', 10, 8], ['01.02.1990', 50, 9], ['20,00', 75, 6]])]);
+  assert.equal(text, 'Sehr geehrte Damen und Herren,\nName\tVorname\tGeburtsdatum\tBetrag\nKowalzik\tLena\t03.04.1980\t890,00\nAsbeck\t\t01.02.1990\t20,00', 'Spalten');
+  let r = await maske(text); assert.equal(r.leck, null); weg(r, ['Kowalzik', 'Lena', '1980', 'Asbeck', '1990']); da(r, ['Vorname\tGeburtsdatum', '890,00', '20,00']);
+  for (const [t, w, b, d] of [
+    ['Name;Vorname;Betrag\nKowalzik;Lena;20,00\n\nAsbeck;Bo;30,00', ['Kowalzik', 'Asbeck'], ['30,00']], ['Name;Vorname;Geburtsdatum\n;Lena;03.04.1980', ['Lena', '1980'], []], ['Name, Vorname, Geburtsdatum\nKowalzik,,03.04.1980', ['Kowalzik', '1980'], []], ['Name,Vorname,Geburtsdatum,Betrag\nKowalzik,Lena,03.04.1980,20,00', ['Kowalzik', 'Lena', '1980'], [',20,00']],
+    ['Nordlicht Energie\nLindenweg 12\n12345 Musterstadt', ['Lindenweg'], ['Nordlicht Energie']], ['Café Sonnenschein\nLindenweg 12\n12345 Musterstadt', ['Lindenweg'], ['Café Sonnenschein']], ['Besucheradresse\nLindenweg 12\n12345 Musterstadt', ['Lindenweg'], ['Besucheradresse']], ['Version 0123.45678 und Artikel 0431.12345, Tel 0431.123456', ['0431.123456'], ['Version 0123.45678', 'Artikel 0431.12345']],
+    ['Name Betrag\nWarmwasser 20,00', [], ['Warmwasser 20,00']], ['Name Verbrauch Kosten\nKüche 120 40,00', [], ['Name Verbrauch Kosten\nKüche 120']], ['Ansicht: Dokument „Vorgang“ · felder_lesen', [], ['felder_lesen'], ['Vorgang']],
+    ['geb. 12-03-1980', ['1980'], []], ['Nummer 12 010280 T 123', ['010280'], []], ['Absender: Testfeld Mara', ['Testfeld', 'Mara'], ['Absender:']], ['Von: Stadtwerke Musterstadt', [], ['Stadtwerke Musterstadt']],
+    ['Siehe Rechnung_Kowalzik, Brief_Kowalzik.pdf, rechnung_2026_final.pdf und KD_2026_15.', ['Kowalzik'], ['Rechnung_', 'rechnung_2026_final.pdf', 'KD_2026_15']], ['Titel: Rechnung Kowalzik\nText', ['Kowalzik'], ['Rechnung'], ['Rechnung Kowalzik']], ['Titel: Drei Seiten\nText', [], ['Drei Seiten'], ['Drei Seiten']],
+  ]) { r = await maske(t, [], { profil: { dateinamen: d || [] } }); assert.equal(r.leck, null, t); weg(r, w); da(r, b); }
+  assert.equal(V.ebnen('Mu\u200b\u0308hlbach'), 'Mühlbach', 'zerlegter Umlaut mit unsichtbarem Zeichen');
+  // fremde Person über der eigenen Anschrift (steht als ein Wert in „Meine Angaben“)
+  r = await maske('Kolja Sandbank\nLindenweg 12, 12345 Musterstadt', [], { profil: { werte: [{ wert: 'Lindenweg 12, 12345 Musterstadt', art: 'ADRESSE' }] } }); weg(r, ['Kolja', 'Sandbank', 'Lindenweg']);
+  // derselbe Name in zwei Schreibweisen: jede kommt zurück, wie sie dasteht
+  const { P, M } = await laden(), T = M.torBauen(P, { ...LEER, eintraege: [M.eintragSauber({ id: 'e', text: 'Mara Müller-Haus' })] }), satz = 'Mara Müller-Haus und Mara Müller\u2011Haus'; r = T.verdecken(satz, {}); weg(r, ['Müller']); assert.equal(T.zurueck(r.text, r.map).text, satz, 'zwei Schreibweisen');
+  // wirft der Kern, geht nichts hinaus – ohne Fehler nach außen
+  const F = M.torBauen(new Proxy(P, { get() { throw new Error('gestellt'); } }), { ...LEER, eintraege: [] }), warn = console.warn; console.warn = () => {}; try { r = F.verdecken('Frau Mara Testfeld', {}); } finally { console.warn = warn; } assert.equal(r.text, ''); assert.equal(r.leck, 'Ein Teil des Textes', 'Fehler im Kern');
+});

@@ -264,7 +264,7 @@ verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in
 
 Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufgerufen in `native/pro-copilot-maske.mjs`), der gepinnte Kern bleibt byte-gleich.
 
-- **Suchform und Original** (`suchform`, `mitOriginal`): gesucht wird in einer gleich langen Fassung – U+2010–2012, 2043, FE58, FE63, FF0D immer als „-“, U+2013, 2014, 2212 nur im Wort oder
+- **Suchform und Original** (`suchform`, `mitOriginal`): gesucht wird in einer gleich langen Fassung – U+2010–2012, 2043, FE58, FE63, FF0D immer als „-“, U+2013, 2014, 2015, 2212 nur im Wort oder
   zwischen Ziffern, Vollbreite- und arabische Ziffern als 0–9, U+2028/2029 als Zeilenwechsel. Text **und** gespeicherte Werte gehen durch dieselbe Form. Hinaus und in die Zuordnung geht das
   Original: ein Vorschlag schreibt „Müller‑Lüdtke“ zurück, wie es dasteht. Lässt sich ein Stück nicht zuordnen, geht die Suchform hinaus (verdeckt ist es dann auch).
 - **Tabellen** (`tabellenVerdecken`): Kopfzeile ohne Ziffern mit mindestens zwei Überschriften, eine davon persönlich; Trenner Tabulator, `|`, `;`, mehrere Leerzeichen (fremde Überschriften
@@ -275,5 +275,5 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 - **Dateinamen** (`titelImText`): in „Rechnung_Kowalzik.pdf“ geht jedes Wort, das kein übliches ist, verdeckt hinaus, aber nur dort – es kann auch eine Sache sein.
 - **Rückweg:** „[NAME-1]“, „<NAME-1>“, „⟦NAME-1“ im Vorschlag wird abgelehnt, nie umgewandelt, außer genau diese Form stand schon im gesendeten Text. Nach „Maske → offen“ zeigen
   Vorschläge die echten Werte.
-- Proben `test-copilot` 8 und 9, Gegenprobe +17.
+- Proben `test-copilot` 8 und 9, Gegenprobe +19.
 - **Diagnosen:** jede in der Zeile wird verdeckt; die Gruppe, die der Kern dahinter schreibt („[Psyche]“), nimmt die Hülle weg (HS-WPP 22.12.2026).

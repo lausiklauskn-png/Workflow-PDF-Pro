@@ -17,7 +17,7 @@ import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
+import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt, zeilenAusStuecken } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -173,14 +173,7 @@ async function tor(ausnahmen = true) { const p = await pseudonymisierer(); if (!
 
 // ── Texte der Dokumente ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Seitentext aus den gespeicherten Textstücken des Kerns ([str, x, y, w, h]) – Zeilen nach Höhe, links nach rechts. */
-export function seiteAusStuecken(items) {
-  if (!Array.isArray(items) || !items.length) return '';
-  const st = items.filter((i) => Array.isArray(i) && typeof i[0] === 'string').map((i) => ({ t: i[0], x: +i[1] || 0, y: +i[2] || 0, h: +i[4] || 1 }));
-  st.sort((a, b) => a.y - b.y || a.x - b.x);
-  const zeilen = [];
-  for (const s of st) { const z = zeilen[zeilen.length - 1]; if (z && Math.abs(z.y - s.y) < Math.max(0.6, s.h * 0.45)) z.teile.push(s); else zeilen.push({ y: s.y, teile: [s] }); }
-  return zeilen.map((z) => z.teile.sort((a, b) => a.x - b.x).map((s) => s.t).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
-}
+export const seiteAusStuecken = (items) => zeilenAusStuecken(items);
 async function texteVon(id) { try { const r = await DB().get('texte', id); return r && Array.isArray(r.seiten) ? r.seiten.map(seiteAusStuecken) : null; } catch { return null; } }
 const ocrAn = () => { try { return localStorage.getItem('wpp_ocr_v1') !== 'aus'; } catch { return true; } };
 let ocrKette = Promise.resolve();
