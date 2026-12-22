@@ -19,8 +19,7 @@ const cases=[
  ['library scope ignored','native-pro-transfers.js',"if(!proof||proof.scope!==ctx.scope)throw Error('PRO_LIBRARY_CHANGED');", "if(!proof)throw Error('PRO_LIBRARY_CHANGED');",'changing library after preparing output cannot assign it to the new scope']
 ];
 const temp=await mkdtemp(join(tmpdir(),'wfp-pro-counter-'));let missed=0;
-const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-function run(bundle,name){return spawnSync(process.execPath,['--test','--test-reporter=spec','--test-name-pattern=^Pro collaboration with durable ordinary library and exact outgoing versions$|^'+escape(name)+'$',resolve(root,'tools/native/test-pro-verbund.mjs')],{env:{...process.env,WFP_TEST_BUNDLE:bundle},encoding:'utf8',timeout:90000});}
+function run(bundle,name){return spawnSync(process.execPath,['--test','--test-reporter=spec',resolve(root,'tools/native/test-pro-verbund.mjs')],{env:{...process.env,WFP_TEST_BUNDLE:bundle,NUR_FALL:name},encoding:'utf8',timeout:90000});}
 try{
   for(const [title,file,anchor,replacement,test] of cases){
     const original=await readFile(join(root,'www/native',file),'utf8');if(original.split(anchor).length!==2)throw Error('Missing/ambiguous anchor: '+title);
@@ -30,7 +29,7 @@ try{
     await writeFile(join(bundle,'native',file),original.replace(anchor,replacement));
     const result=run(bundle,test),output=result.stdout+result.stderr;
     const caught=result.status!==null&&result.status!==0&&output.includes('✖ '+test)&&output.includes('AssertionError');
-    console.log((caught?'PASS caught ':'FAIL missed or wrong reason ')+title);if(!caught){missed++;console.log(output.slice(-7000));}
+    console.log((caught?'PASS caught ':'FAIL missed or wrong reason ')+title);if(!caught){missed++;console.log(result.status===null?'(Zeitgrenze)':'',output.slice(-7000));}
   }
   if(missed)process.exitCode=1;
 }finally{await rm(temp,{recursive:true,force:true});}
