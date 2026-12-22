@@ -72,5 +72,9 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 `npm run test:web-version` (A–H, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
 (26 Sabotagen), beide als CI-Jobs.
 
+Bestehende Proben am Web-Bau (`WWW=www-pwa`): Markieren und „Stapel prüfen“ laufen unverändert. Andere stellen Voreinstellungen ohne Vorsatz in den
+Speicher, bevor die Seite startet; die sieht die Web-Version zu Recht nicht. Mit übersetzten Voreinstellungen sind auch „OCR“, „Seiten gerade“ und der
+Datenbank-Schutz grün, außer dem Fall „Tresor gesperrt“: Er greift vor dem Start in Sperren ein, und einen Tresor gibt es im Web nicht.
+
 **Nicht geprüft:** die echte Adresse auf GitHub, ein echtes Handy oder Tablet, Safari/iPhone und Firefox (gemessen nur in Chromium), Whisper im Web.
 Datenschutzerklärung (`impressum.html`): Sie stammt aus dem Kern und nennt Copilot und Whisper nicht ausdrücklich. Das muss Klaus entscheiden.

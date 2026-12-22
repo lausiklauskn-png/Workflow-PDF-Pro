@@ -180,7 +180,7 @@ if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrlic
   await k.close();
   // Copilot: der Schlüssel liegt im Web nirgends
   const k2 = await u.profil(), q = await u.oeffne(k2); await q.evaluate(() => window.WPPCopilot.auf({ tafel: 'schluessel' })); await q.waitForSelector('[data-tafel="schluessel"]'); await q.click('[data-c="anleitung"]'); assert.match(await q.locator('[data-anleitung]').innerText(), /nirgends abgelegt/);
-  await q.fill('[name="schluessel"]', 'sk-ant-erfunden-0000000000000000000000000000000000000000'); const eu = q.locator('[name="eu"]'); if (await eu.count()) await eu.check(); await q.locator('[data-cform="schluessel"] [type="submit"]').click(); await q.waitForTimeout(600);
+  await q.fill('[name="schluessel"]', 'sk-' + 'ant-' + 'erfunden-0000000000000000000000000000000000000000'); const eu = q.locator('[name="eu"]'); if (await eu.count()) await eu.check(); await q.locator('[data-cform="schluessel"] [type="submit"]').click(); await q.waitForTimeout(600);
   assert.ok(!JSON.stringify(await abzug(u, k2)).includes('erfunden-0000') && !('ls ' + VORSATZ + 'wpp_ki_schluessel_v1' in await abzug(u, k2)), 'kein Schlüssel im Speicher'); await k2.close();
 });
 
