@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', NV = 'native/native-vault.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
+const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', NV = 'native/native-vault.js', N = 'native/vault-notstand.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJK', gruen: true },
   { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
@@ -31,12 +31,14 @@ const FAELLE = [
   { name: 'Tresor: Lesen, das vor dem Sichern anstand, sieht den alten Stand', teil: 'D', datei: V, alt: "nahe = id => offen.get(id) || unterwegs.get(id);", neu: "nahe = id => offen.get(id);", soll: ['liest'] },
   { name: 'Tresor: Sichern wartet nicht auf laufendes Ändern', teil: 'D', datei: V, alt: 'if (wartend) return wartend.then(schreibeJetzt);', neu: '', soll: ['Hintergrund'] },
   { name: 'Tresor: im Hintergrund wird weiter gesammelt', teil: 'K', datei: NV, alt: "sofort:()=>document.visibilityState==='hidden'||verlaesst,", neu: "", soll: ['Hintergrund 0 ms nach dem letzten Zeichen: steht im Tresor'] },
-  { name: 'Tresor: kein Notstand', teil: 'K', datei: NV, alt: "notstand,fehler:", neu: "notstand:null,fehler:", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
+  { name: 'Tresor: kein Notstand', teil: 'K', datei: NV, alt: "notstand,abdruck:WFPVaultMigration.hash,fehler:", neu: "notstand:null,fehler:", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
   { name: 'Tresor: Notstand wird nicht eingespielt', teil: 'K', datei: NV, alt: "await notstandEinspielen(notstand);", neu: "", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
-  { name: 'Tresor: Notstand wird nicht aufgeräumt', teil: 'K', datei: V, alt: "notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))", neu: "null", soll: ['Notstand aufgeräumt'] },
-  { name: 'Tresor: alter Notstand überschreibt den neueren Stand im Tresor', teil: 'K', datei: NV, alt: "jetzt?String(jetzt.updatedAt||'')>String(x.record.updatedAt||''):", neu: "jetzt?false:", soll: ['Regeln beim Einspielen'] },
-  { name: 'Tresor: Notstand legt ein Dokument ohne Datei an', teil: 'K', datei: NV, alt: ":!(await original.get('files',x.id))", neu: ":false", soll: ['Regeln beim Einspielen'] },
-  { name: 'Tresor: Gelöschtes bleibt im Notstand', teil: 'K', datei: V, alt: "if (notstand) void notstand.weg([[id, null]]).catch(() => {});", neu: "", soll: ['Regeln beim Einspielen'] },
+  { name: 'Tresor: Notstand wird nicht aufgeräumt', teil: 'K', datei: V, alt: "notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))", neu: "null", soll: ['nachgetragen und aufgeräumt'] },
+  { name: 'Tresor: Notstand überschreibt einen anderen Stand im Tresor', teil: 'K', datei: NV, alt: "if(basis.includes(wert)){", neu: "if(true){", soll: ['der andere Stand im Tresor bleibt'] },
+  { name: 'Tresor: abweichender Notstand wird verworfen statt Kopie', teil: 'K', datei: NV, alt: "if(!await original.get('docs',id)){", neu: "if(false){", soll: ['der eigene Stand liegt als Kopie daneben'] },
+  { name: 'Tresor: im Tresor Gelöschtes wird wieder angelegt', teil: 'K', datei: NV, alt: ":!basis.includes(null)||!(await original.get('files',x.id));\n      if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht\n      if(basis.includes(wert)){", neu: ":!(await original.get('files',x.id));\n      if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht\n      if(!jetzt||basis.includes(wert)){", soll: ['Gelöschtes kommt nicht wieder'] },
+  { name: 'Tresor: hier Gelöschtes bleibt im Notstand', teil: 'K', datei: V, alt: "if (notstand) void derReihe(() => notstand.weg([[id, null]])).catch(() => {}); }", neu: "}", soll: ['Gelöschtes kommt nicht wieder'] },
+  { name: 'Tresor: Notstand einer anderen Ablage wird eingespielt', teil: 'K', datei: N, alt: "aus(r.result.filter(x => x.vaultId === vaultId));", neu: "aus(r.result);", soll: ['nach dem Entsperren eingespielt'] },
   { name: 'Tresor: jede Speicherung sofort verschlüsselt geschrieben', teil: 'K', datei: NV, alt: "document.visibilityState==='hidden'||verlaesst", neu: "true", soll: ['nichts wird je Taste in den Tresor geschrieben'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */

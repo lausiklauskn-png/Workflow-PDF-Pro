@@ -37,6 +37,8 @@
     recoveryNone:['Noch keine Ersatzschlüssel. Ohne Passwort und ohne Ersatzschlüssel sind die Daten nicht mehr zu öffnen.','No recovery keys yet. Without the password and without recovery keys the data cannot be opened.','Ключей восстановления пока нет. Без пароля и без ключей данные не открыть.','لا توجد مفاتيح استرداد بعد. بدون كلمة المرور ومفاتيح الاسترداد لا يمكن فتح البيانات.'],
     recoveryDone:['Ersatzschlüssel vorhanden (3 von 5), erstellt am ','Recovery keys exist (3 of 5), created on ','Ключи восстановления есть (3 из 5), созданы ','مفاتيح الاسترداد موجودة (3 من 5)، أُنشئت في ']
   };
+  words.kopie=['(nicht gesicherter Stand)','(unsaved version)','(несохранённая версия)','(نسخة غير محفوظة)'];
+  words.kopieHinweis=['inzwischen anderswo geändert. Dein letzter Stand liegt als eigene Kopie daneben.','changed elsewhere in the meantime. Your last version is kept next to it as a copy.','изменено в другом месте. Ваша последняя версия сохранена рядом как копия.','عُدِّل في مكان آخر. حُفظت نسختك الأخيرة بجانبه كنسخة منفصلة.'];
   const t=key=>words[key][Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang))];
   const language=()=>document.documentElement.lang||'de';
   let active=null,needed=null,panel=null,operation=false,banner,gebunden=null;
@@ -91,22 +93,32 @@
     }
     await local.commit(changes);
     const notstand=WFPVaultNotstand.create(state.id);
-    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     await notstandEinspielen(notstand);
     return gebunden;
   }
-  /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest. Ein neuerer Stand im
-     Tresor gewinnt (dieselbe Ablage an einem anderen Gerät); ein Dokument ohne Datei wird nicht wieder angelegt. */
+  /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest; erst hier, also nur
+     bei entsperrter Ablage. Nie etwas Neueres überschreiben: eingespielt wird nur auf den Stand, auf dem der Notstand beruht. Steht im Tresor
+     etwas anderes (zweites Gerät, zurückgeholte Sicherung), bleibt das, und der Notstand wird eine eigene Kopie mit Hinweis. Im Tresor
+     Gelöschtes kommt nicht wieder. */
   async function notstandEinspielen(notstand){
     let da=[];try{da=await notstand.lesen();}catch{return;}
-    const weg=[];let n=0;
+    const hash=WFPVaultMigration.hash,weg=[],kopien=[];let n=0;
     for(const x of da){
-      const jetzt=await original.get('docs',x.id);
-      if(jetzt?String(jetzt.updatedAt||'')>String(x.record.updatedAt||''):!(await original.get('files',x.id))){weg.push([x.id,x.stempel]);continue;}
-      await gebunden.put('docs',x.record);n++;
+      const jetzt=await original.get('docs',x.id),wert=jetzt?await hash(jetzt):null,basis=Array.isArray(x.basis)?x.basis:[];
+      const steht=jetzt?wert===await hash(x.record):!basis.includes(null)||!(await original.get('files',x.id));
+      if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht
+      if(basis.includes(wert)){await gebunden.put('docs',x.record);n++;continue;}
+      const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
+      if(!await original.get('docs',id)){
+        const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
+        delete d.wppOcr;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
+      }
+      kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
     }
+    if(n||kopien.length)await gebunden.schreibeJetzt();
     if(weg.length)await notstand.weg(weg).catch(()=>{});
-    if(n)await gebunden.schreibeJetzt();
+    if(kopien.length){const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
   }
   // Die Seite wird verlassen (Neuladen, Fenster zu): ab jetzt sofort schreiben. Bleibt sie doch (Rückfrage, Rücksprung), sammelt sie weiter.
   let verlaesst=false;
