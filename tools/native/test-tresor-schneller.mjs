@@ -250,11 +250,12 @@ test('Tresor schneller', async t => {
       const id = await einlesen(page); await strich(page, 10, 'Gelb'); await sperren(page);
       await page.evaluate(() => { const V = window.Capacitor.Plugins.WorkflowVault, recht = V.unlock; let n = 0; V.unlock = async a => { if (!n++) throw { code: 'VAULT_PASSWORD', message: 'VAULT_PASSWORD' }; return recht(a); }; window.__falsch = () => n; });
       await page.click('.native-vault-dialog [data-vault="unlock"]'); await page.waitForFunction(() => window.__falsch() === 1); await page.waitForTimeout(400);
+      // Das Rechnen hängt schon VOR dem Strich: sonst war er fertig gerechnet und stand nach dem Entsperren sofort in der Datei – dann gibt es nichts nachzuversiegeln
+      await page.evaluate(() => { const P = PDFLib.PDFDocument, f = P.load; window.__weiter = null; const warten = new Promise(r => { window.__weiter = r; }); P.load = async function (...a) { await warten; return f.apply(P, a); }; });
       await page.evaluate(() => { void window.WPPDokument.marker.markieren(0, [{ x: 10, y: 20, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Blau'); }); await page.waitForSelector('#nativeNurImSpeicher');
       assert.match(await page.textContent('#nativeNurImSpeicher'), /^Noch nicht gesichert: 1 Markierung\(en\)\. Sie stehen nur im Arbeitsspeicher, weil die Ablage zu ist\. Bitte entsperren/);
       await page.waitForTimeout(500); assert.deepEqual((await schritte()).map(x => x.text), [], 'nichts lesbar abgelegt');
-      // Entsperrt, aber das Speichern hängt: jetzt liegt er versiegelt im Notstand
-      await page.evaluate(() => { const P = PDFLib.PDFDocument, f = P.load; window.__weiter = null; const warten = new Promise(r => { window.__weiter = r; }); P.load = async function (...a) { await warten; return f.apply(P, a); }; });
+      // Entsperrt, das Speichern hängt noch: jetzt liegt er versiegelt im Notstand
       await page.click('.native-vault-dialog [data-vault="unlock"]'); await g.bereit(); let l = []; for (let i = 0; i < 60 && !l.length; i++) { await page.waitForTimeout(100); l = await schritte(); } assert.equal(l.length, 1, 'nachversiegelt'); assert.ok(l[0].roh && !l[0].text.includes('Highlight') && !l[0].text.includes('Blau'), 'versiegelt: ' + l[0].text.slice(0, 200));
       await page.evaluate(() => window.__weiter()); for (let i = 0; i < 100 && (await farben(page, id)).length < 2; i++) await page.waitForTimeout(100); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb']); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), []); assert.equal(await page.locator('#nativeNurImSpeicher').count(), 0);
     } finally { await g.ende(); }
