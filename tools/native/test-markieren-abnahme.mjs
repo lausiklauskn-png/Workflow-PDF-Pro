@@ -60,7 +60,7 @@ async function oeffnen(page, id) {
 const gespeichert = (page, id) => page.evaluate(async id => (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).map(m => ({ id: m.id, art: m.art, farbe: m.farbe, y: m.rahmen[0].y, notiz: m.notiz })), id);
 const sha = (page, id) => page.evaluate(async id => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await WFP.DB.getFile(id)))).join(), id);
 const modus = (page, m, farbe) => page.evaluate(([m, f]) => { const k = window.WPPDokument.marker; if (f) k.farbe(f); k.modus(m); }, [m, farbe]);
-const ruhe = async page => { await page.waitForFunction(() => !document.querySelector('.pm-vorschau, [data-geht]'), null, { timeout: 20000 }); await page.waitForTimeout(500); };
+const ruhe = async page => { await page.waitForFunction(() => !document.querySelector('.pm-vorschau, [data-geht]'), null, { timeout: 20000 }); await page.evaluate(() => window.WPPDokument.marker.ruhe()); await page.waitForTimeout(500); };
 /* Bildschirmlage der Textzeilen 1…n auf Seite 1 */
 const zeilen = page => page.evaluate(async () => {
   document.getElementById('edFlaeche').scrollTop = 0;
@@ -137,7 +137,7 @@ for (const g of GROESSEN) {
     assert.deepEqual((await gespeichert(page, F)).map(x => x.notiz), ['fremd 3', 'fremd 4'], 'fremde: die beiden angetippten weg'); await modus(page, null);
     // Sofort sichtbar: die Rechnung steht, der Strich ist schon da
     const S = await dokument(page, 'Erfunden-Sofort'); await oeffnen(page, S); await modus(page, 'markieren', 'Blau'); const zs = await zeilen(page);
-    await page.evaluate(() => window.__bremsen()); await strich(cdp, zs[2]); await page.waitForTimeout(120);
+    await page.evaluate(() => window.__bremsen()); await strich(cdp, zs[2]); await page.waitForFunction(() => document.querySelector('.pm-vorschau[data-offen]'), null, { timeout: 5000 }).catch(() => {}); // das Speichern steht, also zählt nur, DASS er zu sehen ist
     const da = await page.evaluate(() => [...document.querySelectorAll('.pm-vorschau')].map(v => v.dataset.farbe));
     assert.deepEqual(da, ['Blau'], 'Strich sofort zu sehen, obwohl noch nichts gespeichert ist');
     await foto(page, 'markieren-sofort-' + g.join('x'));
@@ -145,13 +145,13 @@ for (const g of GROESSEN) {
     await strich(cdp, zs[4]);
     const Bd = await page.evaluate(async () => { window.__pages = window.__wfpdf.S.docs.find(d => /Schnell-0/.test(d.name)).id; return window.__pages; }), shaB = await sha(page, Bd);
     await page.evaluate(id => window.__wfpdf.oeffneDok(id), Bd); await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id, Bd);
-    await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1500);
+    await page.evaluate(() => window.__weiter()); await page.evaluate(() => window.WPPDokument.marker.ruhe());
     assert.equal(await sha(page, Bd), shaB, 'B byte-gleich'); assert.equal(await page.evaluate(async () => { const S = window.__wfpdf.S, a = await WFP.DB.getFile(S.doc.id); return a.length === S.bytes.length && a.every((x, i) => x === S.bytes[i]); }), true, 'B im Speicher unverändert');
     assert.deepEqual((await gespeichert(page, S)).map(x => x.farbe), ['Blau', 'Blau'], 'beide Striche von A sind in A gelandet');
     // Zurück in die Bibliothek mitten im Schritt
     const L = await dokument(page, 'Erfunden-Bib'); await oeffnen(page, L); await modus(page, 'markieren', 'Rosa'); const zl = await zeilen(page);
     await page.evaluate(() => window.__bremsen()); await strich(cdp, zl[3]); await page.evaluate(() => { document.getElementById('flohKnopf').click(); });
-    await page.waitForFunction(() => window.__wfpdf.S.doc === null); await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1200);
+    await page.waitForFunction(() => window.__wfpdf.S.doc === null); await page.evaluate(() => window.__weiter()); await page.evaluate(() => window.WPPDokument.marker.ruhe());
     assert.deepEqual((await gespeichert(page, L)).map(x => x.farbe), ['Rosa'], 'Strich trotz Zurück in die Bibliothek gespeichert');
     assert.deepEqual(fehler, []);
   });
@@ -181,6 +181,14 @@ for (const g of GROESSEN) {
     assert.ok(unter, 'eine Zeile liegt unter dem Hinweis'); await page.waitForTimeout(200);
     await strich(cdp, { x0: unter.x - 3, x1: unter.x2, y: unter.y }); // beginnt auf dem Hinweis, zieht nach links hinaus
     await page.waitForTimeout(200); await ruhe(page); assert.equal((await gespeichert(page, A)).length, 2, 'Strich unter dem Hinweis kommt an');
+    assert.deepEqual(fehler, []);
+    // Der erste Tipp gleich nach dem Strich, ohne jede Pause und während das Speichern steht: er kommt immer an (Chromium schluckt ihn sonst
+    // als „Schwung angehalten“). Danach ebenso auf „Rückgängig“, sobald es da ist.
+    const T = await dokument(page, 'Erfunden-Tipp'); await oeffnen(page, T); await modus(page, 'markieren', 'Gelb'); const zt = await zeilen(page);
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'probeKnopf'; b.style.cssText = 'position:fixed;left:8px;top:40%;width:48px;height:48px;z-index:99999'; b.onclick = () => { window.__tipps = (window.__tipps || 0) + 1; }; document.body.appendChild(b); window.__bremsen(); });
+    const pk = await mitte(page, '#probeKnopf');
+    for (let n = 1; n <= 6; n++) { await strich(cdp, zt[n]); await tipp(cdp, pk.x, pk.y); await page.waitForFunction(n => window.__tipps >= n, n, { timeout: 1500 }).catch(() => {}); assert.equal(await page.evaluate(() => window.__tipps || 0), n, 'Tipp ' + n + ' gleich nach dem Strich kommt an'); }
+    await page.evaluate(() => { document.getElementById('probeKnopf').remove(); window.__weiter(); }); await ruhe(page); assert.equal((await gespeichert(page, T)).length, 6, 'und alle sechs Striche');
     assert.deepEqual(fehler, []);
   });
 
@@ -268,7 +276,8 @@ test('G Geschlossenes Dokument: der Strich kommt auf den zuletzt gespeicherten S
     const vorher = wie === 'weg' ? null : await sha(page, A); await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1500);
     const saetze = (await page.evaluate(() => window.__saetze)).join(' | ');
     if (wie === 'dazu') assert.deepEqual((await gespeichert(page, A)).map(m => m.art + ':' + m.farbe).sort(), ['Highlight:Grün', 'Highlight:Rosa', 'Underline:Blau'], 'die inzwischen gespeicherte Änderung bleibt, der Strich kommt dazu');
-    if (wie === 'tausch') { assert.equal(await sha(page, A), vorher, 'Seiten vertauscht: A byte-gleich'); assert.match(saetze, /Vorheriges Dokument: Die Seiten wurden inzwischen geändert/); }
+    if (wie === 'tausch') { assert.equal(await sha(page, A), vorher, 'Seiten vertauscht: A byte-gleich'); const box = page.locator('#wppGeblieben'); assert.match(await box.innerText(), /Erfunden-Zu-tausch[\s\S]*Seite 1[\s\S]*Die Seiten wurden inzwischen geändert/, 'Dokument und Seite genannt');
+      assert.equal(await notstand(page), 1, 'bleibt vorgemerkt'); await box.locator('[data-gb-nochmal]').click(); await box.waitFor(); assert.equal(await sha(page, A), vorher, 'passt auch beim zweiten Mal nicht'); assert.equal(await notstand(page), 1); await box.locator('[data-gb-weg]').click(); await page.waitForTimeout(300); assert.equal(await notstand(page), 0, 'erst nach „Verwerfen“ weg'); }
     if (wie === 'weg') { assert.deepEqual(await page.evaluate(async id => [await WFP.DB.getFile(id), await WFP.DB.get('docs', id) || null], A), [null, null], 'gelöscht bleibt gelöscht'); assert.match(saetze, /nicht mehr da/); }
     await modus(page, null);
   }
@@ -420,6 +429,74 @@ test('V3 App beendet, bevor gespeichert ist: Striche, Umfärben, Radieren und No
     const h = await sha(page, A); await page.reload(); await page.waitForFunction(() => window.WPPDokument?.marker, null, { timeout: 60000 }); await page.waitForTimeout(1500); assert.equal(await sha(page, A), h, 'beim nächsten Start nicht noch einmal'); assert.equal((await gespeichert(page, B)).length, 0);
     assert.deepEqual(fehler, []); await ctx.close();
   }
+});
+test('V4 Notstand: nie Seitentext, nur der Schritt; sofort nach dem Speichern leer, auch nach Fehler; Dokument gelöscht – Schritte mit weg', teil('VE'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of GROESSEN) {
+    const { page, cdp, fehler, ctx } = await app(b, url, g), bereit = () => page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument?.marker, null, { timeout: 60000 }), bis = async (n, was) => { for (let i = 0; i < 80 && await notstand(page) !== n; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), n, was); };
+    const A = await dokument(page, 'Erfunden-Inhalt'), F = await dokument(page, 'Erfunden-Fremd', 2); await oeffnen(page, A); await modus(page, 'markieren', 'Gelb'); const z = await zeilen(page);
+    // 1 Sofort leer: die Datei ist geschrieben, das Neulesen der Markierungen dauert noch
+    await page.evaluate(() => { const L = PDFLib.PDFDocument, load = L.load, mit = window.WPPDateiMitText; window.WPPDateiMitText = async function () { const r = await mit.apply(this, arguments); L.load = async function () { await new Promise(r => setTimeout(r, 2500)); return load.apply(L, arguments); }; window.__geschrieben = true; return r; }; window.__normal = () => { L.load = load; window.WPPDateiMitText = mit; }; });
+    await strich(cdp, z[1]); await page.waitForFunction(() => window.__geschrieben); await page.waitForTimeout(700); assert.equal(await notstand(page), 0, 'gleich nach dem Schreiben leer'); await page.evaluate(() => window.__normal()); await ruhe(page);
+    // 2 Speichern scheitert: vorgemerkt und gesagt (Dokument, Seite); „Später“ lässt es liegen, „Noch einmal“ speichert, danach leer
+    await page.evaluate(() => { const L = PDFLib.PDFDocument, load = L.load; L.load = () => Promise.reject(new Error('erfundener Fehler')); window.__normal = () => { L.load = load; }; }); await strich(cdp, z[2]); await page.evaluate(() => window.WPPDokument.marker.ruhe());
+    const box = page.locator('#wppGeblieben'); await box.waitFor(); assert.match(await box.innerText(), /Erfunden-Inhalt[\s\S]*Seite 1/); const q = await box.boundingBox(); assert.ok(q.x >= 0 && q.x + q.width <= g[0] && q.y >= 0 && q.y + q.height <= g[1], JSON.stringify(q)); assert.equal(await notstand(page), 1, 'nach einem Fehler vorgemerkt');
+    if (process.env.FOTOS) await page.screenshot({ path: `docs/vorschau/1.0.31/markierung-nicht-gespeichert-${g[0]}.png` });
+    await page.evaluate(() => window.__normal()); await box.locator('[data-gb-nochmal]').click(); await bis(0, 'nach „Noch einmal“ leer'); await page.evaluate(() => window.WPPDokument.marker.ruhe()); assert.equal((await gespeichert(page, A)).length, 2, 'beide Striche gespeichert'); assert.equal(await box.count(), 0);
+    fehler.splice(0, fehler.length, ...fehler.filter(x => !/erfundener Fehler/.test(x)));
+    // 3 Inhalt: Strich, Umfärben, Radieren, Rückgängig davon, neue Notiz – kein Wort der Seite, nur die eigene Seite, kleiner als 4 KB
+    await page.evaluate(() => { window.WPPDokument.marker.neu(); window.__schritte = []; const add = IDBObjectStore.prototype.add, put = IDBObjectStore.prototype.put; for (const [n, f] of [['add', add], ['put', put]]) IDBObjectStore.prototype[n] = function (v) { if (this.name === 'schritte') window.__schritte.push(JSON.stringify(v)); return f.apply(this, arguments); }; }); await page.waitForTimeout(300);
+    await strich(cdp, z[3]); await ruhe(page); const id = (await gespeichert(page, A))[0].id;
+    await page.evaluate(async id => { const m = window.WPPDokument.marker; await m.aendern(id, { farbe: 'Blau' }); await m.radieren(id); await m.rueckgaengig(); await m.ruhe(); }, id); await modus(page, 'notiz'); await tipp(cdp, (z[6].x0 + z[6].x1) / 2, z[6].y); await page.waitForTimeout(200); await page.evaluate(() => window.WPPDokument.marker.ruhe());
+    const woerter = await page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, w = new Set(); for (let i = 1; i <= p.numPages; i++) (await (await p.getPage(i)).getTextContent()).items.forEach(x => x.str.split(/\s+/).forEach(y => y.length > 3 && w.add(y))); return [...w]; }, A), l = await page.evaluate(() => window.__schritte);
+    assert.ok(woerter.length > 5 && l.length >= 5, woerter.length + ' Wörter, ' + l.length + ' Einträge');
+    for (const e of l) { const x = JSON.parse(e); assert.deepEqual(woerter.filter(w => e.includes(w) && !/^(Erfunden|Workflow|Highlight|Text)/.test(w)), [], 'Seitentext im Notstand: ' + e.slice(0, 300)); assert.ok(e.length < 4000, 'zu groß: ' + e.length); assert.ok(!/"(text|woerter)":/.test(e), e.slice(0, 300)); assert.deepEqual(x.seiten.map((p, i) => p ? i : -1).filter(i => i >= 0), x.wo); }
+    assert.equal(await notstand(page), 0);
+    // 4 App beendet: nachgetragen steht der markierte Text wieder in der Markierung
+    await modus(page, 'markieren', 'Rosa'); const halt = () => page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); }); const zt = await zeilen(page); await halt(); await strich(cdp, zt[5]); await bis(1, 'Strich liegt im Notstand');
+    await page.addInitScript(() => { if (!sessionStorage.__spaet) return; delete sessionStorage.__spaet; Object.defineProperty(window, 'PDFLib', { configurable: true, get: () => undefined, set: v => { setTimeout(() => Object.defineProperty(window, 'PDFLib', { configurable: true, writable: true, value: v }), 2500); } }); }); await page.evaluate(() => { sessionStorage.__spaet = 1; }); // pdf-lib lädt spät
+    await page.reload(); await bereit(); await bis(0, 'nachgetragen, leer'); await page.evaluate(() => window.WPPDokument.marker.ruhe());
+    const rosa = (await gespeichert(page, A)).find(m => m.farbe === 'Rosa'), text = await page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, a = (await (await p.getPage(1)).getAnnotations()); return a.filter(x => x.color && x.color[1] < 200 && x.color[0] > 220).map(x => x.contentsObj?.str || x.contents || ''); }, A); assert.ok(rosa); assert.equal(text.length, 1, 'genau die rosa Markierung'); assert.ok(text.some(x => x.split(' ').filter(w => woerter.includes(w)).length >= 2), 'Text der Markierung wieder da: ' + JSON.stringify(text));
+    // 5 Gelöscht: Schritte einer beendeten Sitzung gehen mit; war das Dokument beim Start schon weg, bleibt nichts und es wird nichts behauptet
+    const beenden = async id => { await oeffnen(page, id); await modus(page, 'markieren', 'Gelb'); const y = await zeilen(page); await halt(); await strich(cdp, y[4]); await bis(1, 'liegt'); };
+    await beenden(A); await page.evaluate(async id => { await WFP.DB.del('docs', id); await WFP.DB.del('files', id); }, A); assert.equal(await notstand(page), 0, 'mit dem Dokument gelöscht');
+    await page.reload(); await bereit(); await beenden(F); await page.evaluate(id => new Promise(ja => { const o = indexedDB.open('WorkflohPDF1'); o.onsuccess = () => { const t = o.result.transaction(['docs', 'files'], 'readwrite'); t.objectStore('docs').delete(id); t.objectStore('files').delete(id); t.oncomplete = () => { o.result.close(); ja(); }; }; }), F);
+    await page.addInitScript(() => { window.__saetze = []; document.addEventListener('DOMContentLoaded', () => new MutationObserver(l => l.forEach(x => window.__saetze.push(x.target.textContent))).observe(document.body, { childList: true, characterData: true, subtree: true })); });
+    await page.reload(); await bereit(); await bis(0, 'Dokument weg, Notstand leer'); await page.waitForTimeout(400); assert.ok(!(await page.evaluate(() => window.__saetze.some(x => /nachgetragen/.test(x)))), 'nichts nachgetragen, nichts behauptet');
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
+test('V5 Seitentext lässt sich gar nicht lesen oder lädt beim Beenden noch: der Strich bleibt vorgemerkt; Lesefehler wird nicht gemerkt und heißt nie „kein Text“; passt die Seite beim Nachtragen nicht, bleibt er und wird genannt', teil('VE'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of GROESSEN) {
+    const { page, cdp, fehler, ctx } = await app(b, url, g), bereit = () => page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument?.marker, null, { timeout: 60000 }), bis = async (n, was) => { for (let i = 0; i < 100 && await notstand(page) !== n; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), n, was); };
+    const lesen = (id, wie) => page.evaluate(([id, wie]) => { const D = WFP.DB, get = D.get; D.get = function (f, k) { if (f === 'texte' && k === id) return wie === 'fehler' ? Promise.reject(new Error('erfunden')) : new Promise(() => {}); return get.apply(D, arguments); }; window.__dbZurueck = () => { D.get = get; }; window.__saetze = []; const el = document.getElementById('toast'); new MutationObserver(() => window.__saetze.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); window.WPPDokument.marker.neu(); }, [id, wie]);
+    const box = page.locator('#wppGeblieben'), B = await dokument(page, 'Erfunden-Anderes'), auf = async name => { const id = await dokument(page, name); await oeffnen(page, id); const z = await zeilen(page); await page.waitForTimeout(400); return [id, z]; };
+    // 1 Lesen scheitert dauerhaft (Text noch nie geladen), gleich gewechselt: vorgemerkt, genannt; „Noch einmal“ holt ihn; der nächste Strich geht ohne Neustart
+    let [A, z] = await auf('Erfunden-Unlesbar'); await lesen(A, 'fehler'); await modus(page, 'markieren', 'Gelb'); await strich(cdp, z[2]); await page.evaluate(id => { window.__wfpdf.oeffneDok(id); }, B); await box.waitFor({ timeout: 15000 });
+    assert.match(await box.innerText(), /Erfunden-Unlesbar[\s\S]*Seite 1[\s\S]*nicht lesen/); assert.equal(await notstand(page), 1); assert.ok(!(await page.evaluate(() => window.__saetze.some(x => /noch kein Text/.test(x)))), 'nicht „kein Text“');
+    await page.evaluate(() => window.__dbZurueck()); await box.locator('[data-gb-nochmal]').click(); await bis(0, 'nachgeholt'); assert.deepEqual(await farbenIn(page, A), ['Gelb']); assert.equal((await gespeichert(page, B)).length, 0);
+    [A, z] = await auf('Erfunden-Danach'); await lesen(A, 'fehler'); await modus(page, 'markieren', 'Gelb'); await strich(cdp, z[2]); await box.waitFor({ timeout: 15000 }); await page.evaluate(() => window.__dbZurueck()); await box.locator('[data-gb-spaeter]').click();
+    await touch(cdp, 'touchStart', z[5].x0 + 3, z[5].y); await touch(cdp, 'touchMove', z[5].x0 + 60, z[5].y); await page.waitForTimeout(400); await touch(cdp, 'touchMove', z[5].x1 - 3, z[5].y); await page.waitForTimeout(200); assert.ok(await page.locator('.pm-vorschau:not([data-offen])').count(), 'Vorschau wieder da: der Lesefehler liegt nicht im Vorrat'); await touch(cdp, 'touchEnd'); assert.deepEqual(await abwarten(page, A, 1, 15000), ['Gelb'], 'Lesefehler bleibt nicht gemerkt'); await bis(1, '„Später“ lässt ihn liegen');
+    await page.reload(); await bereit(); await bis(0, 'beim nächsten Start nachgetragen'); assert.deepEqual(await farbenIn(page, A), ['Gelb', 'Gelb']);
+    // 2 Der Text lädt noch, die App endet
+    [A, z] = await auf('Erfunden-Laedt'); await lesen(A, 'haengt'); await modus(page, 'markieren', 'Rosa'); await strich(cdp, z[3]); await bis(1, 'Zug liegt schon im Notstand'); await page.reload(); await bereit(); await bis(0, 'nachgetragen'); assert.deepEqual(await farbenIn(page, A), ['Rosa']);
+    // 3 Beim Nachtragen passt die Seite nicht mehr: nichts geschrieben, vorgemerkt und genannt, nichts Falsches behauptet
+    await oeffnen(page, A); await modus(page, 'markieren', 'Blau'); z = await zeilen(page); await page.waitForTimeout(300); await page.evaluate(() => { window.WPPDateiMitText = () => new Promise(() => {}); }); await strich(cdp, z[6]); await bis(1, 'liegt'); await page.waitForTimeout(600);
+    await page.evaluate(async id => { const L = PDFLib, d = await L.PDFDocument.load(await WFP.DB.getFile(id)), k = await d.copyPages(d, [1, 0]); d.removePage(1); d.removePage(0); k.forEach(p => d.addPage(p)); await WFP.DB.putFile(id, await d.save({ useObjectStreams: false })); }, A); const vorher = await sha(page, A);
+    await page.reload(); await bereit(); await box.waitFor({ timeout: 15000 }); assert.match(await box.innerText(), /Erfunden-Laedt[\s\S]*Seite 1[\s\S]*Seiten wurden inzwischen geändert/); assert.equal(await sha(page, A), vorher); assert.equal(await notstand(page), 1, 'bleibt vorgemerkt'); assert.ok(!/nachgetragen/.test(await toast(page)));
+    await box.locator('[data-gb-weg]').click(); await bis(0, 'verworfen');
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
+test('V6 Notiz entfernt, App beendet, nachgetragen: ihr Text steht weder im Notstand noch irgendwo in der Datei; die andere Markierung bleibt', teil('VE'), async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await app(b, url, [1280, 800]), A = await dokument(page, 'Erfunden-Rest'); await oeffnen(page, A);
+  const reste = () => page.evaluate(async id => { const L = PDFLib, d = await L.PDFDocument.load(await WFP.DB.getFile(id)), aus = []; for (const [, o] of d.context.enumerateIndirectObjects()) if (o instanceof L.PDFDict) for (const [, v] of o.entries()) if (v && v.decodeText) try { aus.push(v.decodeText()); } catch (_) {} return aus.filter(x => /Geheimwort/.test(x)).length; }, A);
+  const id = await page.evaluate(async () => { const m = window.WPPDokument.marker, a = await m.markieren(0, [{ x: 10, y: 10, w: 30, h: 2 }], 'Highlight', 'Gelb'); await m.markieren(0, [{ x: 10, y: 20, w: 30, h: 2 }], 'Highlight', 'Rosa'); await m.aendern(a, { notiz: 'Geheimwort erfunden' }); await m.ruhe(); return a; });
+  assert.ok(await reste() > 0, 'vorher steht sie darin'); await page.evaluate(id => { window.__schritte = []; const add = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function (v) { if (this.name === 'schritte') window.__schritte.push(JSON.stringify(v)); return add.apply(this, arguments); }; window.WPPDateiMitText = () => new Promise(() => {}); void window.WPPDokument.marker.radieren(id); }, id);
+  for (let i = 0; i < 60 && await notstand(page) < 1; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), 1); assert.ok(!(await page.evaluate(() => window.__schritte.join())).includes('Geheimwort'), 'nicht im Notstand');
+  await page.reload(); await page.waitForFunction(() => window.WPPDokument?.marker && window.PDFLib, null, { timeout: 60000 }); for (let i = 0; i < 100 && await notstand(page); i++) await page.waitForTimeout(100);
+  assert.equal(await notstand(page), 0); assert.deepEqual(await farbenIn(page, A), ['Rosa']); assert.equal(await reste(), 0, 'Notiztext aus der Datei weg'); assert.deepEqual(fehler, []);
 });
 /* Anmerkungen zählen, auch wenn PDFLib gebremst ist (pdf.js liest) */
 async function gespeichert2(page, id) { return page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, n = (await (await p.getPage(1)).getAnnotations()).length; p.destroy(); return n; }, id); }
