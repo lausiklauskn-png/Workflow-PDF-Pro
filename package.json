@@ -24,6 +24,7 @@
     "test:dokument-neu-gegenprobe": "npm run build:web && node tools/native/gegenprobe-dokument-neu.mjs",
     "test:sprachen": "npm run build:web && node --test --test-concurrency=1 tools/native/test-sprachen.mjs",
     "test:sprachen-gegenprobe": "npm run build:web && node tools/native/gegenprobe-sprachen.mjs",
+    "test:schnelltipp": "npm run build:web && node --test tools/native/test-schnelltipp.mjs && GEGENPROBE=1 node --test tools/native/test-schnelltipp.mjs",
     "test:handyleiste": "npm run build:web && node --test tools/native/test-handyleiste.mjs && node tools/native/gegenprobe-handyleiste.mjs",
     "test:bibliothek": "npm run build:web && node --test --test-concurrency=1 tools/native/test-bibliothek-neu.mjs",
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
