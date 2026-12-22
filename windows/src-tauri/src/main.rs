@@ -17,6 +17,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 
 const BRIDGE: &str = include_str!("../../bridge/capacitor-tauri.js");
+/// Läuft vor allem anderen: meldet einen Service Worker älterer Fassungen ab (sonst fehlt nach einem Start oft die Hülle).
+const OHNE_WORKER: &str = include_str!("../../bridge/ohne-worker.js");
 
 #[tauri::command]
 async fn wfp_update(window: WebviewWindow, app: tauri::AppHandle, updates: tauri::State<'_, updates::Updates>, operation: String, version: Option<String>, language: Option<String>) -> Result<Value, String> {
@@ -129,6 +131,7 @@ fn main() {
                 // Der Kern hat eigenes Ziehen und Ablegen von Dateien.
                 .disable_drag_drop_handler()
                 .additional_browser_args(host::BROWSER_ARGS)
+                .initialization_script(OHNE_WORKER)
                 .initialization_script(BRIDGE)
                 // Eine fremde Seite darf die App nie ersetzen.
                 .on_navigation(|url| url.scheme() == "https" && url.host_str() == Some("tauri.localhost"))

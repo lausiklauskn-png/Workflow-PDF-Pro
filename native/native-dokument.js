@@ -66,7 +66,6 @@
       '<label class="wpp-dok-seite" data-dok-seitenfeld><span class="wpp-dok-wort">Seite</span> <input inputmode="numeric" data-dok-seite aria-label="Zu Seite springen" value="1"> <span class="wpp-dok-wort">von</span> <span data-dok-n>1</span></label>' +
       '<span class="wpp-dok-such-platz"></span>' +
       '<button type="button" class="wpp-rund wpp-nur-schmal" data-dok-such-auf aria-label="Im Dokument suchen" aria-expanded="false">' + svg(P.lupe, null, 16) + '</button>' +
-      '<button type="button" class="wpp-rund wpp-copilot-platz" data-copilot-platz aria-label="Copilot (kommt in einer späteren Stufe)" hidden>✦</button>' +
       /* rechts NUR Symbole (Klaus): Speichern · Teilen · PDF ausgeben – mit aria-label/title; die Leiste des Kerns ist nie mehr zu sehen */
       '<span class="wpp-dok-symbole" role="group" aria-label="Speichern und ausgeben">' +
       '<button type="button" class="wpp-rund" data-dok-speichern aria-label="Speichern" title="Speichern">' + svg(P.speichern, null, 16) + '</button>' +
@@ -99,7 +98,7 @@
     feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var k = parseInt(feld.value, 10); if (k >= 1) zuSeite(k - 1); feld.blur(); } });
     feld.addEventListener('blur', function () { feld.value = String(jetzt + 1); });
     kopf.querySelector('[data-dok-speichern]').onclick = function () { if (!alt('symboleTot')) klick('edSpeichern'); };
-    kopf.querySelector('[data-dok-teilen]').onclick = function () { if (!alt('symboleTot')) weitergeben('teilen'); };
+    kopf.querySelector('[data-dok-teilen]').onclick = function () { if (!alt('symboleTot')) teilenImKopf(this); };
     kopf.querySelector('[data-dok-pdf]').onclick = function () { if (!alt('symboleTot')) klick('edExport'); };
     kopf.querySelector('[data-dok-pfad-bib]').onclick = function () { $('edZurueck').click(); };
     kopf.querySelector('[data-dok-pfad-ordner]').onclick = function () { var s = S(); if (s && s.doc && s.doc.folderId) s.aktOrdner = s.doc.folderId; $('edZurueck').click(); };
@@ -678,7 +677,8 @@
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
     if (id === 'ocr' || id === 'textaendern') { werkzeug(id); return; }
     if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
-    if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
+    // wie Scan-Ansicht und Bibliothek; im Rahmen einer anderen App gibt es keinen Copilot (pro-copilot.js)
+    if (id === 'ki') { if (alt('kiTot')) return; if (window.WPPCopilot) window.WPPCopilot.auf({}); else meldung('Der Copilot ist hier nicht verfügbar.'); return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
     /* „Ausfüllen“ beginnt mit „Eintragen“ (oder „Ändern“, wenn das zuletzt gewählt war): im Modus „Ändern“ verschöbe ein Tipp mit Ziehen das Feld.
        Ohne Felder, beim Setzen oder mit gewähltem Feld bleibt alles, wie es ist. */
@@ -1503,7 +1503,7 @@
       onAblegen: zfAblegen, onVerschieben: function (id, vor) { zfAblegen({ art: 'eintrag', id: id }, vor); },
       onEntfernen: function (id) { if (alt('zfEntfernenTot')) return; zf.liste = window.WFPZusammen.zfEntfernen(zf.liste, id); zfMerken(); zfZeichnen(); },
       onAnsehen: zfAnsehen, onZusammenfuehren: function () { zfZusammenfuehren(); }, onSchliessen: function () { zusammenUmschalten(false); },
-      onTeilen: function () { if (zf.ergebnisId) K().dlg.teilenDocs([zf.ergebnisId]); }, onOeffnen: function () { if (zf.ergebnisId) K().oeffneDok(zf.ergebnisId); },
+      onTeilen: function () { if (zf.ergebnisId) teilenFragen([zf.ergebnisId], document.activeElement); }, onOeffnen: function () { if (zf.ergebnisId) K().oeffneDok(zf.ergebnisId); },
       onPdfWaehlen: function () { zfBibliothek(); }, arbeit: zf.arbeit, ergebnis: zf.ergebnis,
       zu: zf.zu && klasse() === 'schmal', onKlappen: klasse() === 'schmal' ? function () { zf.zu = !zf.zu; zfMerken(); zfZeichnen(); } : null
     });
@@ -1567,7 +1567,7 @@
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
-    kopfBauen(); leisteBauen(); markBinden(); fundeBeobachten(); stricheMitLoeschen(); stricheNachtragen();
+    kopfBauen(); leisteBauen(); markBinden(); exportAnschliessen(); fundeBeobachten(); stricheMitLoeschen(); stricheNachtragen();
     new MutationObserver(function () { if (!alt('wechselSpaet')) wechselPruefen(); spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) { if (!alt('wechselSpaet')) wechselPruefen(); spaeter(nachZeichnen); } else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); niedrigPruefen(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag
@@ -1668,6 +1668,21 @@
     });
     return pdf.save({ updateFieldAppearances: false });
   }
+  /* Der Exporter des Kerns lässt leere Unterschriften weg und meldete trotzdem Erfolg (Klaus' Liste, 22.12.2026). Darum hier, an der einen Stelle,
+     durch die JEDE Ausgabe geht: „PDF ausgeben“ (Ausfüllbar, Leere Vorlage), Ordner als ZIP oder Teilen, Weitergeben, „Als Bilder ausgeben“.
+     In der leeren Vorlage bleibt auch ein schon unterschriebenes Feld ein leeres Unterschriftsfeld. */
+  var sigLage = null;
+  function exportAnschliessen() {
+    var E = window.WFP && window.WFP.Export; if (!E || !E.exportieren || E.exportieren.__wppSig || alt('sigNurTeilen')) return;
+    var kern = E.exportieren;
+    E.exportieren = async function (d, bytes, modus) {
+      var r = await kern.apply(this, arguments); if ((modus !== 'ausfuellbar' && modus !== 'vorlage') || !(d.fields || []).length) return r;
+      try { r.bytes = await sigFelder(r.bytes, modus === 'vorlage' ? Object.assign({}, d, { fields: d.fields.map(function (f) { return f.type === 'unterschrift' ? Object.assign({}, f, { value: '' }) : f; }) }) : d, sigLage); }
+      catch (e) { console.error('Unterschriftsfeld', e); if (d.fields.some(function (f) { return f.type === 'unterschrift' && (!f.value || modus === 'vorlage'); })) r.hinweise = (r.hinweise || []).concat('Das leere Unterschriftsfeld ließ sich nicht einsetzen.'); }
+      return r;
+    };
+    E.exportieren.__wppSig = true;
+  }
   /* Schrift für Einträge außerhalb der PDF-Standardschrift (HS-WPP: die App ist auch russisch/arabisch):
      kyrillisch/griechisch → Noto Sans des Kerns (WFP.Uebersetzung.schriftLaden, lädt auch fontkit), arabisch → Noto Sans Arabic der Hülle
      (native/schriften, OFL). Der Exporter des Kerns nimmt EINE zusätzliche Schrift: Arabisch hat Vorrang (benannte Grenze: ein Dokument mit
@@ -1689,52 +1704,117 @@
   }
   /* „Als Bilder ausgeben“: gebaut vom Kern, Seiten neu als Bild (nachweislich saubere bleiben). Danach stehen gedrehte Seiten aufrecht,
      darum Maße und Lage der Unterschriftsfelder neu aus der fertigen Datei. Arabisch kann der Kern nicht schreiben: dort das schon ausgefüllte PDF zu Bildern. */
-  async function alsBilder(d, bytes, fertig, bedarf) {
-    var W = window.WFP, r;
-    if (bedarf === 'arabisch' && ausgabe.form === 'fest') r = await W.ausgabeAlsBilder(Object.assign({}, d, { fields: [] }), fertig, 'original');
-    else if (ausgabe.form === 'ausfuellbar') {
-      r = await W.ausgabeAlsBilder(d, bytes, 'ausfuellbar'); var pdf = await window.pdfjsLib.getDocument({ data: r.bytes.slice(0) }).promise, maße = [];
-      try { for (var n = 1; n <= pdf.numPages; n++) { var v = (await pdf.getPage(n)).getViewport({ scale: 1 }); maße.push({ w: v.width, h: v.height, t: v.transform.slice() }); } } finally { pdf.destroy(); }
-      return sigFelder(r.bytes, d, alt('sigAlteLage') ? null : maße);
-    } else r = await W.ausgabeAlsBilder(d, bytes, 'fest');
-    return r.bytes;
+  async function alsBilder(d, bytes, fertig, bedarf, form) {
+    var W = window.WFP;
+    if (bedarf === 'arabisch' && form === 'fest') return (await W.ausgabeAlsBilder(Object.assign({}, d, { fields: [] }), fertig, 'original')).bytes;
+    // Gedrehte Seiten stehen danach aufrecht; der Kern gibt dem Exporter die neuen Maße mit, die Unterschriftsfelder sitzen damit richtig
+    sigLage = alt('sigAlteLage') ? d.pages : null;
+    try { return (await W.ausgabeAlsBilder(d, bytes, form === 'ausfuellbar' ? 'ausfuellbar' : 'fest')).bytes; } finally { sigLage = null; }
   }
-  async function weitergeben(wie) {
+  /* Baut die Datei eines Dokuments: ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
+  async function dateiBauen(d, bytes, form, ohne) {
+    var W = window.WFP, bedarf = schriftBedarf(d), werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; });
+    if (form === 'ausfuellbar' && ohne && W.ausgabeOhneOriginal) {
+      if (bedarf === 'arabisch') throw new Error('Ohne den verdeckten Text geht es mit arabischen Einträgen nicht.');
+      return (await W.ausgabeOhneOriginal(d, bytes, 'ausfuellbar')).bytes;
+    }
+    var opt = { schrift: await schriftFuer(bedarf), unicodeFelder: false }, fk = window.fontkit, create = fk && fk.create;
+    /* Arabisch: Noto zerlegt Buchstaben mit Punkten über „ccmp“ in Grundform + Punkte und setzt die Punkte per GPOS – pdf-lib zeichnet ohne
+       GPOS, die Punkte stünden daneben. Ohne „ccmp“ bleiben die fertigen Buchstaben mit Punkten (Formung init/medi/fina bleibt). */
+    if (bedarf === 'arabisch' && create && !alt('mitCcmp')) fk.create = function () { var f = create.apply(fk, arguments), lay = f.layout; f.layout = function (t, feat) { var m = Array.isArray(feat) ? feat.reduce(function (o, k) { o[k] = true; return o; }, {}) : Object.assign({}, feat || {}); m.ccmp = false; return lay.call(f, t, m); }; return f; };
+    try {
+      if (form === 'ausfuellbar' && !alt('ausfuellbarFest')) { var r = (await W.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes; return W.Export.exportieren.__wppSig ? r : sigFelder(r, d); }
+      return werte ? (await W.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
+    } finally { if (create) fk.create = create; }
+  }
+  /* Teilen mit einem frischen Tipp; hat das Bauen ihn verbraucht (Browser), teilt ein neuer die fertigen Dateien. → true = geteilt oder abgegeben */
+  async function dateienTeilen(files, titel, spaeter) {
+    var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: files })); } catch (_) {}
+    if (!teilbar) { files.forEach(function (file) { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }); return true; }
+    var teilen = function () { return navigator.share({ files: files, title: titel }); };
+    try { await teilen(); return true; } catch (e) { if (!e || e.name !== 'NotAllowedError') throw e; K().dlg.toast(spaeter, { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); return false; }
+  }
+  var dateiName = function (d) { return String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_'); };
+  var verdeckt = function (d) { return window.WFP.verdeckterText ? window.WFP.verdeckterText(d, 'ausfuellbar') : ''; };
+  function weitergebenFehler(e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
+  async function weitergeben(wie, wahl) {
     var s = S(), d = s && s.doc; if (!d || !s.bytes) return;
     herkunftAnschliessen();
     if (ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
-    var bedarf = schriftBedarf(d);
+    // Die Wahl im Kopf gilt für diesen Tipp; „Text durchsuchbar“ gehört zur Zeile in der Werkzeugleiste
+    var form = wahl ? wahl.form : ausgabe.form, mitText = wahl ? true : ausgabe.text, bedarf = schriftBedarf(d);
     // Der Kern kann kyrillisch (Noto Sans), aber nicht arabisch – arabische Einträge gehen immer über die Hülle
-    if (ausgabe.form === 'fest' && ausgabe.text && bedarf !== 'arabisch' && !alt('immerHuelle')) { klick('edTeilen'); return; }
+    if (form === 'fest' && mitText && bedarf !== 'arabisch' && !alt('immerHuelle')) { klick('edTeilen'); return; }
     try {
       var bytes = s.bytes;
-      if (!ausgabe.text) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
-      var werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; }), r;
-      var opt = { schrift: await schriftFuer(bedarf), unicodeFelder: false }, fk = window.fontkit, create = fk && fk.create;
-      /* Arabisch: Noto zerlegt Buchstaben mit Punkten über „ccmp“ in Grundform + Punkte und setzt die Punkte per GPOS – pdf-lib zeichnet ohne
-         GPOS, die Punkte stünden daneben. Ohne „ccmp“ bleiben die fertigen Buchstaben mit Punkten (Formung init/medi/fina bleibt). */
-      if (bedarf === 'arabisch' && create && !alt('mitCcmp')) fk.create = function () { var f = create.apply(fk, arguments), lay = f.layout; f.layout = function (t, feat) { var m = Array.isArray(feat) ? feat.reduce(function (o, k) { o[k] = true; return o; }, {}) : Object.assign({}, feat || {}); m.ccmp = false; return lay.call(f, t, m); }; return f; };
-      try {
-        if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes, d);
-        else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
-      } finally { if (create) fk.create = create; }
-      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf', rein = window.WPPPdfRein, bilder = false;
+      if (!mitText) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
+      var v = form === 'ausfuellbar' ? verdeckt(d) : '', ohne = !!v && (wahl && wahl.ohne != null ? wahl.ohne : d.verdecktWahl === 'ohne');
+      var r = await dateiBauen(d, bytes, form, ohne), name = dateiName(d) + '.pdf', rein = window.WPPPdfRein, bilder = false;
       if (rein && !alt('ohneRestFrage')) {
-        var wahl = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!wahl) return;
-        if (wahl === 'bilder') { r = await alsBilder(d, bytes, r, bedarf); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
+        var frage = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!frage) return;
+        if (frage === 'bilder') { r = await alsBilder(d, bytes, r, bedarf, form); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
       }
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
-      letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
-      var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (_) {}
-      if (teilbar) {
-        var teilen = function () { return navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); };
-        // Bilder bauen dauert: im Browser ist der Tipp dann verbraucht, ein neuer teilt die fertige Datei
-        try { await teilen(); } catch (e) { if (!bilder || !e || e.name !== 'NotAllowedError') throw e; K().dlg.toast('Fertig als Bilder.', { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); }
-        return;
-      }
-      var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-    } catch (e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
+      letzteAusgabe = { wie: wie, form: form, text: mitText, name: name, bytes: r };
+      if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.') && v && !ohne) meldung(window.WFP.verdecktSatz(v));
+    } catch (e) { weitergebenFehler(e); }
   }
+  /* ---------- Teilen fragt bei Dokumenten mit Feldern: „Fest · Ausfüllbar“ (Klaus: „ausfüllbar weitergeleitet geht nicht“, 22.12.2026) ----------
+     Im Kopf, an der Karte und bei gewählten Karten. Vorher ging still „Fest“ hinaus. Ohne Felder keine Frage. */
+  var formWahl = null;
+  function formWahlZu() { if (!formWahl) return; var f = formWahl; formWahl = null; f.el.remove(); document.removeEventListener('pointerdown', f.daneben, true); document.removeEventListener('keydown', f.taste, true); window.removeEventListener('resize', formWahlZu); if (f.anker && f.anker.isConnected && f.anker.focus) f.anker.focus({ preventScroll: true }); }
+  function formFragen(anker, docs, fertig) {
+    var war = formWahl && formWahl.anker === anker; formWahlZu(); if (war) return; // zweiter Tipp schließt
+    var arten = docs.map(verdeckt).filter(Boolean), el = document.createElement('div'), n = docs.filter(function (d) { return (d.fields || []).length; }).length;
+    el.id = 'wppFormWahl'; el.className = 'wpp-form-wahl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T('So weitergeben')); el.dataset.keinUe = ''; el.dir = spr() === 3 ? 'rtl' : 'ltr';
+    var kn = function (form, w, satz) { return '<button type="button" data-form="' + form + '"><b>' + esc(T(w)) + '</b><span>' + esc(T(satz)) + '</span></button>'; };
+    el.innerHTML = kn('fest', 'Fest', 'Einträge stehen fest auf der Seite.') + kn('ausfuellbar', 'Ausfüllbar', 'Andere können die Felder weiter ausfüllen.') +
+      (docs.length > 1 && n < docs.length ? '<small>' + esc(T('Dokumente ohne Felder gehen unverändert mit.')) + '</small>' : '') +
+      (arten.length ? '<label><input type="checkbox" data-ohne' + (docs.every(function (d) { return !verdeckt(d) || d.verdecktWahl === 'ohne'; }) ? ' checked' : '') + '> ' + esc(T('Ausfüllbar ohne den verdeckten Text')) + '</label><small>' + esc(T(window.WFP.verdecktSatz(arten[0]))) + '</small>' : '');
+    document.body.appendChild(el);
+    // Ein verborgener Knopf (Karten-Menü schon zu) hat keine Lage: dann an der Karte
+    var ort = anker && anker.getClientRects && !anker.getClientRects().length && anker.closest ? anker.closest('.dok') : anker, a = ort && ort.getBoundingClientRect ? ort.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2 }, w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = clamp(a.right - w, 8, Math.max(8, innerWidth - w - 8)) + 'px'; el.style.top = clamp(a.bottom + 6 + h <= innerHeight - 8 ? a.bottom + 6 : a.top - h - 6, 8, Math.max(8, innerHeight - h - 8)) + 'px';
+    var f = formWahl = { el: el, anker: anker, daneben: function (e) { if (!el.contains(e.target) && !(anker && anker.contains && anker.contains(e.target))) formWahlZu(); }, taste: function (e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); formWahlZu(); } } };
+    document.addEventListener('pointerdown', f.daneben, true); document.addEventListener('keydown', f.taste, true); window.addEventListener('resize', formWahlZu);
+    // Ohne await davor: das Teilen braucht genau diesen Tipp
+    el.querySelectorAll('[data-form]').forEach(function (b) { b.onclick = function () { var c = el.querySelector('[data-ohne]'), wahl = { form: b.dataset.form, ohne: c ? c.checked : null }; formWahlZu();
+      if (c && wahl.form === 'ausfuellbar' && window.WFP.verdecktMerken) window.WFP.verdecktMerken(docs.filter(verdeckt).map(function (d) { return d.id; }), wahl.ohne ? 'ohne' : 'mit'); fertig(wahl); }; });
+    el.querySelector('[data-form]').focus({ preventScroll: true });
+  }
+  function teilenImKopf(anker) { var d = S() && S().doc; if (!d) return; if (!(d.fields || []).length || alt('kopfOhneFrage')) { weitergeben('teilen'); return; } formFragen(anker, [d], function (wahl) { weitergeben('teilen', wahl); }); }
+  function docsZu(ids) { var s = S(), l = s && s.docs || []; return ids.map(function (id) { return s.doc && s.doc.id === id ? s.doc : l.find(function (d) { return d.id === id; }); }).filter(Boolean); }
+  /* true = gefragt; false = nichts zu fragen, der Weg des Kerns gilt */
+  function formNoetig(ids) { return !alt('bibOhneFrage') && docsZu(ids).some(function (d) { return (d.fields || []).length; }); }
+  function teilenFragen(ids, anker) { if (!formNoetig(ids)) { K().dlg.teilenDocs(ids); return; } formFragen(anker, docsZu(ids), function (wahl) { if (wahl.form === 'fest') K().dlg.teilenDocs(ids); else ausfuellbarTeilen(ids, wahl.ohne); }); }
+  async function ausfuellbarTeilen(ids, ohneWahl) {
+    herkunftAnschliessen();
+    try {
+      var s = S(), liste = [], fehlt = [], namen = new Set(), rein = window.WPPPdfRein, satz = '';
+      for (var d of docsZu(ids)) {
+        var bytes = s.doc === d ? s.bytes : await window.WFP.DB.getFile(d.id); if (!bytes) { fehlt.push('„' + d.name + '“'); continue; }
+        var v = verdeckt(d), ohne = !!v && (ohneWahl != null ? ohneWahl : d.verdecktWahl === 'ohne'), felder = !!(d.fields || []).length, r = felder ? await dateiBauen(d, bytes, 'ausfuellbar', ohne) : bytes;
+        if (v && !ohne) satz = window.WFP.verdecktSatz(v);
+        var name = dateiName(d), basis = name, k = 2; while (namen.has(name.toLowerCase())) name = basis + ' (' + (k++) + ')'; namen.add(name.toLowerCase());
+        liste.push({ id: d.id, doc: d, name: d.name, datei: name + '.pdf', roh: bytes, bytes: r, felder: felder, m: 'original', neu: r !== bytes });
+      }
+      if (!liste.length) { meldung('⚠️ ' + (fehlt.length ? fehlt.join(', ') + ' hat keine Datei mehr.' : 'Nichts zu teilen.')); return; }
+      if (rein && !alt('ohneRestFrage')) {
+        var frage = await rein.frageAusgabe(liste); if (!frage) return;
+        if (frage === 'bilder') for (var e of rein.verdaechtig(liste)) { e.bytes = e.felder ? await alsBilder(e.doc, e.roh, e.bytes, schriftBedarf(e.doc), 'ausfuellbar') : (await window.WFP.ausgabeAlsBilder(e.doc, e.roh, 'original')).bytes; if (rein.verdaechtig([{ id: null, bytes: e.bytes, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
+      }
+      var files = liste.map(function (e) { var f = new File([e.bytes], e.datei, { type: 'application/pdf' }); herkunft.set(f, [e.id]); return f; });
+      letzteAusgabe = { wie: 'bibliothek', form: 'ausfuellbar', text: true, name: liste[0].datei, bytes: liste[0].bytes, dateien: liste.map(function (e) { return { id: e.id, name: e.datei, bytes: e.bytes }; }) };
+      var ok = await dateienTeilen(files, files.length === 1 ? files[0].name.replace(/\.pdf$/, '') : files.length + ' PDFs', 'Fertig.');
+      if (ok && (fehlt.length || satz)) meldung(fehlt.length ? '⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.' : satz);
+    } catch (e) { weitergebenFehler(e); }
+  }
+  // Teilen an der Karte und bei gewählten Karten gehört dem Kern: vor ihm fragen, „Fest“ geht danach seinen Weg
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('#dokGitter .dok [data-teilen], [data-wahl-teilen]'); if (!b || b.disabled) return;
+    var ids = b.hasAttribute('data-wahl-teilen') ? wahlIds() : [b.closest('.dok').dataset.id]; if (!formNoetig(ids)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); teilenFragen(ids, b);
+  }, true);
 
   /* ---------- Zusammenführen aus der Bibliothek (Klaus über HS-WPP): Kachel im Feld und Karten in den Container ziehen ----------
      Die Karten zieht der Kern selbst (langer Druck / Mauszug, sammelt weitere Karten ein, Ziel sind die Ordner-Pillen). Solange er

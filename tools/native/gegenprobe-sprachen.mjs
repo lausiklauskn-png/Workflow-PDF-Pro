@@ -31,7 +31,7 @@ const nur = process.env.NUR_FALL || ''; let gefangen = 0, schlecht = 0;
 for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
   let k; try { k = await kopie(f); } catch (e) { console.log('TOT  ', f.name, '—', e.message); schlecht++; continue; }
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-sprachen.mjs')], { env: { ...process.env, WWW: k.www, FOTOS: '', NUR_SPRACHE: f.gruen ? '' : 'ru', NUR_BREITE: f.gruen ? '' : '360' }, encoding: 'utf8', timeout: 600000 });
-  const rot = r.status !== 0, aus = String(r.stdout), richtig = rot && aus.includes(f.grund || '');
+  const rot = r.status !== 0, aus = String(r.stdout).replace(/\u00ad/g, ''), richtig = rot && aus.includes(f.grund || '');
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name); if (rot) schlecht++; }
   else if (richtig) { gefangen++; console.log('ROT  ', f.name, '— gefangen'); }
   else { schlecht++; console.log(rot ? 'FALSCHER GRUND' : 'GRÜN  DURCHGERUTSCHT', f.name, (aus.match(/deutscher Resttext[^\n]*/) || [''])[0].slice(0, 300)); }

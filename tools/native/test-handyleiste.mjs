@@ -29,6 +29,10 @@ if (teil('B')) test('B Android: FensterRaender hält die Seite über Tasten und 
   assert.match(j, /hasViewportCover = "cover"\.equals\(configuredInitialViewportFitValueHint\);/); assert.equal(sb.initialViewportFitValueHint, 'auto');
   // Streifen hinter den Leisten: Grundfarbe der App, dunkle Symbole, auch bei dunklem Android (Capacitor nimmt windowBackground)
   assert.match(j, /getDecorView\(\)\.setBackgroundColor\(getThemeColor\(getContext\(\), android\.R\.attr\.windowBackground\)\)/); assert.equal(sb.style, 'LIGHT');
+  // Android 15 überhört die App und färbt die Tasten nach dem Systemthema (Emulator: hell auf hell, 1,6:1): dort dunkler Streifen, beim Start und beim Umschalten
+  const ts = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/fenster/TastenStreifen.java'), 'utf8');
+  assert.match(m, /FensterRaender\.anInhalt\(this\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/); assert.match(m, /super\.onConfigurationChanged\(neu\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/);
+  assert.match(ts, /return android == 35 && systemDunkel;/); assert.match(ts, /Type\.tappableElement\(\)/, 'nicht bei Wischgesten');
   const stile = await readFile(join(root, 'android/app/src/main/res/values/styles.xml'), 'utf8'), farben = await readFile(join(root, 'android/app/src/main/res/values/colors.xml'), 'utf8');
   // „--“ im Kommentar ist kein gültiges XML: der Android-Bau bräche ab, hier fiele es sonst nicht auf
   for (const x of [stile, farben]) for (const k of x.match(/<!--[\s\S]*?-->/g) || []) assert.ok(!k.slice(4, -3).includes('--'), 'ungültiger XML-Kommentar: ' + k);
