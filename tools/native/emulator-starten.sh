@@ -6,7 +6,12 @@
 set -euo pipefail
 api="$1"; bauart="$2"; abbild="${3:-google_apis}"
 werkzeug="$ANDROID_HOME/cmdline-tools/latest/bin"; paket="system-images;android-$api;$abbild;x86_64"
-{ yes || true; } | "$werkzeug/sdkmanager" --licenses >/dev/null 2>&1 || true
+# Ältere SDK-Werkzeuge (cmdline-tools < 20) legen Geräte ab API 37 ohne Fehlermeldung falsch an (target=android-0); danach stürzt der
+# Systemdienst dauernd ab (gemessen 22.12.2026: „DEAD_OBJECT“, „Broken pipe“). Darum zuerst die aktuellen holen.
+{ yes 2>/dev/null || true; } | "$werkzeug/sdkmanager" --licenses >/dev/null 2>&1 || true
+"$werkzeug/sdkmanager" --install "cmdline-tools;latest" >/dev/null
+for d in "$ANDROID_HOME"/cmdline-tools/latest*; do if [ -x "$d/bin/avdmanager" ]; then echo "$(sed -n 's/^Pkg.Revision *= *//p' "$d/source.properties") $d/bin"; fi; done | sort -V > /tmp/werkzeuge.txt
+werkzeug="$(tail -1 /tmp/werkzeuge.txt | cut -d' ' -f2-)"; echo "SDK-Werkzeuge: $(tail -1 /tmp/werkzeuge.txt)"
 "$werkzeug/sdkmanager" --install platform-tools emulator "$paket" >/dev/null
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"; mkdir -p "$ANDROID_AVD_HOME"
 name="probe-$bauart"; echo no | "$werkzeug/avdmanager" create avd --force --name "$name" --package "$paket" --device pixel_2 >/dev/null
@@ -18,6 +23,7 @@ case "$bauart" in
   tablet) breite=2560; hoehe=1600; dpi=320;;
   *) echo "Unbekannte Bauart: $bauart" >&2; exit 2;;
 esac
+if grep -rqs 'target=android-0$' "$ANDROID_AVD_HOME/$name.ini"; then echo "Gerät falsch angelegt (target=android-0): SDK-Werkzeuge zu alt" >&2; exit 1; fi
 sed -i '/^skin\./d;/^hw\.device\./d' "$ini"
 setze hw.lcd.width $breite; setze hw.lcd.height $hoehe; setze hw.lcd.density $dpi; setze skin.name "${breite}x${hoehe}"
 setze hw.ramSize 4096; setze hw.cpu.ncore 4; setze hw.keyboard yes; setze disk.dataPartition.size 6G; setze hw.camera.back emulated
@@ -36,6 +42,11 @@ timeout 120 "$adb" wait-for-device || { tail -40 "$protokoll"; exit 1; }
 ende=$((SECONDS+420))
 until [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
   if [ $SECONDS -ge $ende ]; then echo "Emulator startet nicht (API $api, $bauart)"; tail -40 "$protokoll"; exit 1; fi; sleep 3
+done
+# „boot_completed“ heißt noch nicht ruhig: erst wenn der Systemdienst 20 s derselbe Prozess bleibt, ist das Gerät benutzbar.
+vor=; ruhig=0; while [ $ruhig -lt 4 ]; do
+  if [ $SECONDS -ge $ende ]; then echo "Systemdienst kommt nicht zur Ruhe (API $api, $bauart)"; timeout 20 "$adb" logcat -b crash -d | tail -60; exit 1; fi
+  jetzt="$(timeout 10 "$adb" shell pidof system_server 2>/dev/null | tr -d '\r' || true)"; if [ -n "$jetzt" ] && [ "$jetzt" = "$vor" ]; then ruhig=$((ruhig+1)); else ruhig=0; fi; vor="$jetzt"; sleep 5
 done
 for w in window_animation_scale transition_animation_scale animator_duration_scale; do "$adb" shell settings put global $w 0; done
 "$adb" shell input keyevent 82 || true
