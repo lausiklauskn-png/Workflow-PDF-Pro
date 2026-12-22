@@ -34,7 +34,7 @@ const FAELLE = [
   { name: 'Vermerk geht beim nächsten Speichern verloren', teil: 'N', datei: HUELLE, alt: "await vermerken(id, r.grund && r.verdacht ? r.grund : '');", neu: "await vermerken(id, '');" },
   { name: 'zwei Meldungen statt einer', teil: 'N', datei: DOK, alt: "P.still++; return Promise", neu: 'P.still += 0; return Promise' },
   { name: 'Warnung fehlt in der Meldung', teil: 'N', datei: DOK, alt: "return g ? text + ' ' + P.satz(g, id) : text;", neu: 'return text;' },
-  { name: 'Rückgängig lässt den Vermerk stehen', teil: 'N', datei: DOK, alt: 'window.WPPPdfRein.restVon(d.id) !== st.pdfRest', neu: 'false' },
+  { name: 'Rückgängig lässt den Vermerk stehen', teil: 'N', datei: DOK, alt: 'window.WPPPdfRein.restVon(d.id) !== st.pdfRest', neu: 'false', /* neuLesen räumt den Vermerk beim Neuöffnen ebenfalls weg: beide Wege aus */ mehr: [{ datei: HUELLE, alt: 'var frei = !r.grund && d && d.pdfRest ?', neu: 'var frei = false ?' }] },
   { name: 'Teilen ohne Frage', teil: 'N', datei: HUELLE, alt: "if (!await fragen(ids)) throw", neu: 'if (false) throw' },
   { name: 'Herunterladen ohne Frage', teil: 'N', datei: HUELLE, alt: "document.addEventListener('click', wacheKnopf, true);", neu: '' },
   { name: 'Sichern ohne Frage', teil: 'O', datei: SICH, alt: "if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen(", neu: 'if (false && !await welt.WPPPdfRein.fragen(' },
@@ -120,7 +120,7 @@ for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-rein-gp-'));
   for (const e of await readdir(WWW)) if (e !== 'native') await symlink(join(WWW, e), join(ziel, e)); await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
-  let lebt = true; for (const rel of echt) { let s = await readFile(join(WWW, rel), 'utf8'); if (f.datei === rel) { const v = s; s = s.replace(f.alt, () => f.neu); lebt = s !== v; } await writeFile(join(ziel, rel), s); }
+  let lebt = true; for (const rel of echt) { let s = await readFile(join(WWW, rel), 'utf8'); for (const x of [f, ...(f.mehr || [])]) if (x.datei === rel) { const v = s; s = s.replace(x.alt, () => x.neu); lebt = lebt && s !== v; } await writeFile(join(ziel, rel), s); }
   if (!lebt) { console.log('TOT  ', f.name); tot++; continue; }
   const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-pdf-rein.mjs')], { env: { ...process.env, WWW: ziel, TEIL: f.teil || '' }, encoding: 'utf8', timeout: 300000 }), rot = r.status !== 0, grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund.slice(0, 140)); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
