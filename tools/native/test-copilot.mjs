@@ -72,6 +72,7 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, o = {}) {
   const ctx = await b.newContext({ viewport: { width: breite, height: hoehe }, locale: 'de-DE' });
   try { await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }); } catch { /* ohne Zwischenablage */ }
   const page = await ctx.newPage(); const fehler = [], konsole = [];
+  if (+process.env.DROSSEL > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.DROSSEL });   // DROSSEL=4: langsamer Rechner, für wackelnde Teile
   page.on('pageerror', e => fehler.push(e.message)); page.on('console', m => konsole.push(m.text()));
   await page.addInitScript((o) => {
     const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
@@ -684,7 +685,7 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
     return [...document.querySelectorAll('button, a[href], input, select')].filter(e => !e.closest('#cp, #cp-stern') && e.closest('dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #nativeIncoming, #wppStapelLeiste, #toast'))
       .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && sicht(e) && r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right; })
       .map(e => (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30)); });
-  const ruhig = (page) => page.waitForTimeout(350);
+  const ruhig = stehtStill;
   for (const [w, h] of [[360, 740], [1280, 800]]) {
     const { page, fehler } = await appSeite(b, url, w, h);
     await page.setViewportSize({ width: w, height: h }); await ruhig(page);
@@ -933,7 +934,8 @@ teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort 
 });
 
 /** Bedienelemente, die ✦ überdeckt (unabhängig von der Liste im Code: alles Antippbare, sichtbar, außer dem Copilot). */
-const unterStern = (page) => page.evaluate(() => {
+/** Was liegt unter ✦? Läuft in der Seite. */
+const UNTER_STERN = () => {
   const b = document.getElementById('cp-stern'); if (!b || b.hidden) return [];
   const k = b.getBoundingClientRect(), sicht = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; } return true; };
   return [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=checkbox], [role=switch]')]
@@ -942,35 +944,51 @@ const unterStern = (page) => page.evaluate(() => {
     .filter((e) => { const r = e.getBoundingClientRect(), x0 = Math.max(r.left, k.left), x1 = Math.min(r.right, k.right), y0 = Math.max(r.top, k.top), y1 = Math.min(r.bottom, k.bottom);
       for (const [x, y] of [[(x0 + x1) / 2, (y0 + y1) / 2], [x0 + 1, y0 + 1], [x1 - 1, y1 - 1]]) { const o = document.elementsFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1)).find((n) => !n.closest('#cp, #cp-stern')); if (o && (o === e || e.contains(o) || o.contains(e))) return true; } return false; })
     .map((e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30));
-});
-/** Warten, bis nichts mehr rollt oder sich bewegt (sanftes Rollen beim Aufklappen), dann noch zwei Bilder für ✦. */
-const ruhig = async (page) => { let vor = ''; for (let i = 0; i < 30; i++) { const jetzt = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('.dlg, .wpp-es-liste, #edFlaeche, #cp-stern')].map((e) => [e.scrollTop, Math.round(e.getBoundingClientRect().top)]))); if (jetzt === vor) break; vor = jetzt; await page.waitForTimeout(120); } await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
-const sternImBild = (page) => page.evaluate(() => { const k = document.getElementById('cp-stern').getBoundingClientRect(); return k.left >= 0 && k.top >= 0 && k.right <= innerWidth && k.bottom <= innerHeight; });
+};
+/** Warten, bis die Seite steht: Lage aller Bedienelemente, Leisten und des ✦, Rollstellen, Schriften und die Deckkraft des Toasts
+ *  mindestens 300 ms UND 10 Bilder lang unverändert. Kommt sie in 20 s nicht zur Ruhe, ist das ein Fehler. Gibt im SELBEN
+ *  Augenblick zurück, was unter ✦ liegt – Befund CI #133/Drosselung: nach festen 500 ms las die Probe manchmal genau in das eine
+ *  Bild, in dem die Werkzeugleiste schon neu stand und ✦ noch nicht (nach < 0,1 s frei). Bleibt ✦ liegen, wird es weiter rot. */
+const stehtStill = (page) => page.evaluate(async (unter) => {
+  const bild = () => new Promise((r) => requestAnimationFrame(r));
+  const lage = () => JSON.stringify([...document.querySelectorAll('button, a[href], input, select, textarea, summary, .dlg, dialog, .wpp-es-liste, #edFlaeche, .seite, #wppWzLeiste, #wppUnter, #wppDokKopf, #nativeIncoming, #wppStapelLeiste, #toast, #cp-stern')].map((e) => {
+    const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), e.scrollTop, e.id === 'toast' ? getComputedStyle(e).opacity : 0]; }));
+  await document.fonts.ready;
+  const start = performance.now(); let vor = '', seit = start, bilder = 0;
+  for (;;) {
+    await bild(); const jetzt = lage(), t = performance.now();
+    if (jetzt !== vor) { vor = jetzt; seit = t; bilder = 0; } else bilder++;
+    if (bilder >= 10 && t - seit >= 300) return (0, eval)('(' + unter + ')')();
+    if (t - start > 20000) throw new Error('Seite kommt nicht zur Ruhe');
+  }
+}, UNTER_STERN.toString());
+const sternImBild = (page) => page.evaluate(() => { const k = document.getElementById('cp-stern').getBoundingClientRect(); return k.width >= 24 && k.left >= 0 && k.top >= 0 && k.right <= innerWidth && k.bottom <= innerHeight; });
 
 teil('W', 'Abnahme 2: ✦ nie über Bedienelementen (niedrige Höhe, Kopf, Einstellungen, Bibliothek), Straßen im Fließtext verdeckt, Begrüßung nach der echten Werkzeugliste, 360 nichts abgeschnitten, abgebrochenes Zeichnen still', async (t) => {
   const url = await server(t), b = await browser(t);
   // 1) ✦ – Bibliothek, Dokument, Einstellungen in vielen Größen
   for (const [w, h] of [[740, 360], [800, 400], [360, 407], [1280, 440], [360, 740], [700, 800]]) {
     const { page, fehler } = await appSeite(b, url, w, h);
-    await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib; for (const n of ['Brief Probe A', 'Brief Probe B']) { const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica); pdf.addPage([595, 842]).drawText('Erfundener Brief ' + n, { x: 60, y: 760, size: 12, font }); await window.__wfpdf.importDateien([new File([await pdf.save()], n + '.pdf', { type: 'application/pdf' })], null, {}); } });
-    await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2); await page.waitForTimeout(500);
-    assert.deepEqual(await unterStern(page), [], `${w}×${h} Bibliothek: ✦ überdeckt nichts`); assert.ok(await sternImBild(page));
+    await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib; for (const n of ['Brief Probe A', 'Brief Probe B']) { const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica); pdf.addPage([595, 842]).drawText('Erfundener Brief ' + n, { x: 60, y: 760, size: 12, font }); await window.__wfpdf.importDateien([new File([await pdf.save()], n + '.pdf', { type: 'application/pdf' })], null, { still: true }); } });
+    await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2 && document.querySelectorAll('.dok').length === 2);
+    assert.ok(!(await page.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))), 'Bibliothek, nicht der Editor');
+    assert.deepEqual(await stehtStill(page), [], `${w}×${h} Bibliothek: ✦ überdeckt nichts`); assert.ok(await sternImBild(page));
     const id = await page.evaluate(() => window.__wfpdf.S.docs[0].id);
-    await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .seite'); await page.waitForTimeout(500);
-    assert.deepEqual(await unterStern(page), [], `${w}×${h} Dokument: ✦ überdeckt nichts (Kopf: PDF ausgeben, Teilen …)`); assert.ok(await sternImBild(page));
+    await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])');
+    assert.deepEqual(await stehtStill(page), [], `${w}×${h} Dokument: ✦ überdeckt nichts (Kopf: PDF ausgeben, Teilen …)`); assert.ok(await sternImBild(page));
     if (w === 360 || w === 740) {
-      await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForFunction(() => window.WPPEinstellungen && window.WPPEinstellungen.abschnitte); await page.waitForTimeout(300);
+      await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForFunction(() => window.WPPEinstellungen && window.WPPEinstellungen.abschnitte); await stehtStill(page);
       for (const k of await page.evaluate(() => window.WPPEinstellungen.abschnitte())) {
-        await page.evaluate((k) => window.WPPEinstellungen.oeffnen(k), k); await ruhig(page);
-        const u = await unterStern(page);
+        await page.evaluate((k) => window.WPPEinstellungen.oeffnen(k), k);
+        const u = await stehtStill(page);
         assert.deepEqual(u, [], `${w}×${h} Einstellungen „${k}“: ✦ überdeckt nichts`); assert.ok(await sternImBild(page));
       }
       // Rollen allein (ohne Änderung im DOM) schiebt Zeilen unter ✦ – es muss neu rechnen
-      await page.evaluate(() => window.WPPEinstellungen.oeffnen(null)); await ruhig(page);
+      await page.evaluate(() => window.WPPEinstellungen.oeffnen(null)); await stehtStill(page);
       const hoehe = await page.evaluate(() => { const l = document.querySelector('.wpp-es-liste'); return l ? l.scrollHeight - l.clientHeight : 0; });
       for (let t = 0; t <= hoehe; t += 37) {
-        await page.evaluate((t) => { document.querySelector('.wpp-es-liste').scrollTop = t; }, t); await ruhig(page);
-        assert.deepEqual(await unterStern(page), [], `${w}×${h} Einstellungen gerollt auf ${t}: ✦ überdeckt nichts`);
+        await page.evaluate((t) => { document.querySelector('.wpp-es-liste').scrollTop = t; }, t);
+        assert.deepEqual(await stehtStill(page), [], `${w}×${h} Einstellungen gerollt auf ${t}: ✦ überdeckt nichts`);
       }
       if (FOTOS && w === 360 && h === 740) await page.screenshot({ path: join(FOTOS, 'copilot-knopf-frei-360x740.png') });
     }
