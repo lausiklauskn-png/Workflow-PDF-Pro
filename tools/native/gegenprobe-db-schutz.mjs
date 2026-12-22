@@ -10,6 +10,9 @@ const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJKL', gruen: true },
   { name: 'Kontrolle M: unverändert grün', teil: 'M', gruen: true },
+  { name: 'Kontrolle N: unverändert grün', teil: 'N', gruen: true },
+  { name: 'Striche: Notiz-Entwurf bleibt nach Speichern und Sperren im App-Speicher', teil: 'N', datei: 'native/pro-markieren.js', alt: '.then(function () { return vergessen([alt]); });', neu: ';', soll: ['nach dem Speichern weg'] },
+  { name: 'Striche: Sperren wartet nicht auf das Entfernen des Entwurfs', teil: 'N', datei: 'native/pro-markieren.js', alt: 'aendernUI(id, { notiz: vorher }, her); } entWeg(); };', neu: 'aendernUI(id, { notiz: vorher }, her); } };', soll: ['beim Sperren weg'] },
   { name: 'Sperren wartet nicht auf die Striche', teil: 'M', datei: 'native/native-vault.js', alt: 'async function pause(){await stricheZuerst();', neu: 'async function pause(){', soll: ['vor dem Sperren in der Datei'] },
   { name: 'Striche: Ablage verbindet sich beim Nachtragen neu, Kennung leer', teil: 'M', datei: 'native/native-dokument.js', alt: 'while (zu()) await new Promise(function (r) { setTimeout(r, 200); }); var hier = ablage();', neu: "var vv = window.WFPNativeVault, aa = vv && vv.aktiv && vv.aktiv(), hier = aa ? aa.id : '';", soll: ['die fremde Ablage bleibt liegen'] },
   // „ohne auf die offene Ablage zu warten“ entfällt: lesen() wartet seit dem Neuverbinden-Fund selbst darauf (Fall darüber)

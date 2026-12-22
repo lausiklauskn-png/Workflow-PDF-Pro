@@ -764,6 +764,8 @@
     return {
       merken: function (e) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung }, e)); r.onsuccess = function () { aus(r.result); }; }); },
       druck: function (nr, d) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, { druck: d })); }; }); },
+      // Entwurf überschreiben; ist er schon weg, bleibt er weg
+      ersetzen: function (nr, e) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, e)); }; }); },
       weg: function (nr) { return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
       // Dokument gelöscht: seine Schritte gleich mit
       wegVon: function (k) { return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
