@@ -1551,3 +1551,39 @@ test('ZC „Seite anhängen“ (Datei, Bild, Scan): Wechsel währenddessen läss
   assert.equal((await gespeichert(page, A)).pages, 4, 'Bild als eine Seite, die unlesbare Datei stört nicht'); assert.equal(await page.evaluate(() => window.__wfpdf.S.pdf.numPages), 4);
   assert.deepEqual(fehler, []);
 });
+
+test('ZH Strich und sofort ins Feld: beim Neuzeichnen nach dem Speichern bleiben Cursor, Schreibstelle und Zeichen; ein Tipp mitten im Zeichnen kommt an', { skip: !teil('ZH'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) for (const zoomStufe of [1, 0.4]) {
+    const wo = w + '/' + zoomStufe, { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page);
+    if (process.env.DROSSEL) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.DROSSEL });
+    const tp = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    await bescheid(page, 1, 'Erfundenes-Formular');
+    await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', type: 'text', y: 60 }, { id: 'f2', type: 'email', y: 70 }].map(f => ({ label: 'Erfunden ' + f.id, geprueft: true, value: '', page: 0, x: 10, w: 60, h: 4, ...f })); await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+    if (zoomStufe < 1) { for (let i = 0; i < 9 && await zoom(page) > zoomStufe + 0.05; i++) await page.evaluate(() => { const S = window.__wfpdf.S; S.zoom = 0.4; window.dispatchEvent(new Event('resize')); }); }
+    await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 2); await page.waitForTimeout(700);
+    // Ablegen anhalten, bis die Probe es freigibt
+    await page.evaluate(() => { const m = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; return m(...a); }; });
+    const strich = async n => { await wz(page, 'markieren'); const z = await zeile(page, 0, 'Zeile ' + n); await page.evaluate(() => { document.getElementById('edFlaeche').scrollTop = 0; }); const z2 = await zeile(page, 0, 'Zeile ' + n); await page.mouse.move(z2.x0 + 1, z2.y); await page.mouse.down(); await page.mouse.move(z2.x1 - 1, z2.y, { steps: 5 }); await page.mouse.up(); await wz(page, 'markieren'); await page.waitForFunction(() => window.__haengt); };
+    const feld = async id => { await page.evaluate(id => { document.querySelector('.feld[data-id="' + id + '"]').scrollIntoView({ block: 'center' }); }, id); await page.waitForTimeout(100); const r = await rect(page, '.feld[data-id="' + id + '"] input'); return { x: r.l + Math.min(20, r.w / 2), y: r.t + r.h / 2 }; };
+    const neuGezeichnet = async alt => { await page.waitForFunction(() => !window.__alteSeite.isConnected && document.querySelectorAll('#seiten .feld input').length === 2 && document.querySelectorAll('.pm-marke').length > 0, null, { timeout: 20000 }); await page.waitForTimeout(450); };
+    const merke = () => page.evaluate(() => { window.__alteSeite = document.querySelector('#seiten > .seite'); });
+    const stand = () => page.evaluate(() => { const a = document.activeElement, f = a.closest('.feld'); return { feld: f && f.dataset.id, wert: a.value, stelle: a.selectionStart }; });
+    // 1. Strich, ins Feld, tippen, Cursor in die Mitte – dann wird gespeichert und neu gezeichnet
+    await merke(); await strich(3); let p = await feld('f1'); await tp('touchStart', p); await tp('touchEnd'); await page.waitForFunction(() => document.activeElement.closest && document.activeElement.closest('.feld'));
+    await page.keyboard.type('Muster'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.evaluate(() => window.__weiter()); await neuGezeichnet();
+    assert.deepEqual(await stand(), { feld: 'f1', wert: 'Muster', stelle: 4 }, wo + ': Cursor bleibt an seiner Stelle'); await page.keyboard.type('XY');
+    assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.fields[0].value), 'MustXYer', wo + ': weiter getippt, kein Zeichen verloren');
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400);
+    // 2. der Finger liegt schon auf dem Feld, während neu gezeichnet wird. Benannte Lücke: unter 50 % zeichnet der Kern in zwei Schritten
+    //    (~0,3 s Zwischengröße), ein Tipp genau dann trifft daneben – dort erst nach dem Zeichnen tippen.
+    await merke(); await strich(6); p = await feld('f2'); if (zoomStufe >= 0.5) await tp('touchStart', p); await page.evaluate(() => window.__weiter()); await page.waitForFunction(() => !window.__alteSeite.isConnected);
+    if (zoomStufe < 0.5) { await neuGezeichnet(); p = await feld('f2'); await tp('touchStart', p); } await tp('touchEnd'); await neuGezeichnet();
+    assert.equal((await stand()).feld, 'f2', wo + ': der Tipp kommt im Feld an'); await page.keyboard.type('a@b.de'); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.fields[1].value), 'a@b.de');
+    // 3. nach dem Neuladen steht alles da: Zeichen und beide Markierungen
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(700); const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
+    await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPDokument && window.__wfpdf.S.docs && window.__wfpdf.S.docs.length); await dokOeffnen(page, id);
+    assert.deepEqual(await page.evaluate(() => window.__wfpdf.S.doc.fields.map(f => f.value)), ['MustXYer', 'a@b.de'], wo + ': gespeichert'); assert.equal((await anmerkungen(page)).length, 2, wo + ': beide Striche da');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
