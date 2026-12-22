@@ -11,6 +11,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+import { warteBis } from './warten.mjs';
 
 const WWW = resolve(process.env.WWW || join(root, 'www'));
 const ALT = process.env.DOK_ALT ? JSON.parse(process.env.DOK_ALT) : null;
@@ -1661,13 +1662,16 @@ test('ZH Strich und sofort ins Feld: beim Neuzeichnen nach dem Speichern bleiben
 });
 
 /* Weitertippen, während die Seiten neu entstehen: echte Tasten, Takt je Zeichen. was = anhaengen · ordnen · rueck · strich; gibt Anzeige, Speicher und Datenbank */
-async function weitertippen(page, was, text, takt) {
+async function weitertippen(page, was, text, takt, frist = 15000) {
   await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', y: 20 }, { id: 'f2', y: 30 }].map(f => ({ label: 'Erfunden ' + f.id, type: 'text', geprueft: true, value: '', page: 0, x: 10, w: 70, h: 4, ...f })); await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
   await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 2); await page.waitForTimeout(400);
   const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
   if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
   const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
-  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
+  await page.evaluate(() => { if (typeof window.__ohneKernFokus === 'function') { HTMLElement.prototype.focus = window.__ohneKernFokus; window.__ohneKernFokus = true; } });
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false;
+    // Nur Gegenprobe: auch der Kern (1.2.8, tippZurueck) darf den Cursor nicht mehr zurücksetzen, sonst deckt er die fehlende Brücke zu
+    if (window.__ohneKernFokus === true) { const f = HTMLElement.prototype.focus; window.__ohneKernFokus = f; HTMLElement.prototype.focus = function (o) { if (this.closest('#seiten .feld')) return; return f.call(this, o); }; } });
   // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
   let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
   if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });
@@ -1676,9 +1680,26 @@ async function weitertippen(page, was, text, takt) {
     if (was === 'rueck') { document.querySelector('#toast [data-rueckgaengig]').onclick(); }
     if (was === 'strich') W.marker.markieren(0, [{ x: 10, y: 60, w: 30, h: 2 }]).then(fertig); }, { was, id, n });
   await (tippen || page.keyboard.type(text, { delay: takt }));
-  await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 }); await page.waitForTimeout(1100);
+  await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 });
+  // Nicht nach der Uhr messen: unter Last läuft das Speichern nach 1,1 s noch (Befund B3, 1 von 38). Bis zum Zielstand warten, höchstens die Frist;
+  // danach wird unten trotzdem genau verglichen, und 0,5 s später noch einmal gelesen, falls ein später Schreiber etwas zurücknimmt.
+  await warteBis(page, async ({ id, text }) => { const w = f => f.find(x => x.id === 'f1').value; return document.querySelector('.feld[data-id="f1"] input').value === text && w(window.__wfpdf.S.doc.fields) === text && w((await WFP.DB.get('docs', id)).fields) === text && !document.querySelector('.wpp-bruecke'); }, { id, text }, { frist }).catch(() => {});
+  await page.waitForTimeout(500);
   return page.evaluate(async id => { const w = f => f.find(x => x.id === 'f1').value, a = document.activeElement; return { anzeige: document.querySelector('.feld[data-id="f1"] input').value, speicher: w(window.__wfpdf.S.doc.fields), datenbank: w((await WFP.DB.get('docs', id)).fields), imFeld: !!a.closest('.feld') && a.closest('.feld').dataset.id, stelle: a.selectionStart, bruecke: !!document.querySelector('.wpp-bruecke') }; }, id);
 }
+/* Zusage: Getipptes ist nach etwa einer Sekunde Ruhe gesichert (der Kern speichert 0,35 s nach der letzten Taste). Ohne Drossel gemessen;
+   unter Drossel misst ZI nur, DASS alles ankommt. */
+test('ZIa Ohne Last: 1,1 s nach der letzten Taste steht der ganze Text in der Datenbank', { skip: !teil('ZIa') }, async t => {
+  const url = await server(t), b = await browser(t), T = 'Mara Testfeld';
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }); await bescheid(page, 1, 'Erfundenes-Tempo');
+    await page.evaluate(() => { if (!window.__speichernSpaet) return; const st = window.setTimeout; window.setTimeout = (f, ms, ...x) => st(f, ms === 350 ? 2000 : ms, ...x); }); // nur Gegenprobe
+    await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', label: 'Erfunden', type: 'text', geprueft: true, value: '', page: 0, x: 10, y: 20, w: 70, h: 4 }]; await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
+    await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 1); await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('.feld[data-id="f1"] input').focus(); });
+    await page.keyboard.type(T, { delay: 40 }); const ms = await page.evaluate(async T => { const ab = performance.now(), id = window.__wfpdf.S.doc.id; while (performance.now() - ab < 5000) { if ((await WFP.DB.get('docs', id)).fields[0].value === T) return performance.now() - ab; await new Promise(r => setTimeout(r, 20)); } return null; }, T);
+    assert.ok(ms != null && ms <= 1100, w + ': gesichert nach ' + ms + ' ms'); assert.deepEqual(fehler, []); await page.close();
+  }
+});
 test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und nach einem Strich: kein Zeichen fehlt, weder angezeigt noch gespeichert', { skip: !teil('ZI'), timeout: 3000000 }, async t => {
   const url = await server(t), b = await browser(t), T = 'Mara Testfeld wohnt in der Musterstrasse 12', schlecht = [];
   const drosseln = process.env.DROSSEL ? process.env.DROSSEL.split(',').map(Number) : [1, 4], takte = process.env.TAKT ? process.env.TAKT.split(',').map(Number) : [40, 90];
@@ -1686,7 +1707,7 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
   for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
     const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page); await bescheid(page, 3, 'Erfundenes-Formular');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
-    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
+    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt, schlecht.length ? 2000 : 15000); laeufe++; // schon rot: nicht jedes Mal die ganze Frist
       const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
     // Fest, nicht nach der Uhr: „Rückgängig“ ist getippt, die Datei wird noch geschrieben, da kommt der erste Buchstabe. (Auf langsamen Rechnern
     // traf der Takt oben diese Lücke nicht immer, dann blieb die Gegenprobe grün.)
@@ -1698,7 +1719,8 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
         const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); document.querySelector('#toast [data-rueckgaengig]').onclick(); });
       await page.waitForFunction(() => window.__haengt); await page.keyboard.type('M'); await page.evaluate(() => window.__weiter());
       // Die nächste Taste erst nach dem Umbau: kommt sie währenddessen, rettet die Brücke den ganzen Text, und der Fehler bliebe unsichtbar
-      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(300); await page.keyboard.type('ara', { delay: 60 }); await page.waitForTimeout(1100);
+      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(300); await page.keyboard.type('ara', { delay: 60 });
+      await warteBis(page, async () => { const S = window.__wfpdf.S; return document.querySelector('.feld[data-id="f1"] input').value === 'Mara' && (await WFP.DB.get('docs', S.doc.id)).fields[0].value === 'Mara'; }, null, { frist: schlecht.length ? 2000 : 15000 }).catch(() => {}); await page.waitForTimeout(500);
       const r = await page.evaluate(async () => { const S = window.__wfpdf.S; return [document.querySelector('.feld[data-id="f1"] input').value, S.doc.fields[0].value, (await WFP.DB.get('docs', S.doc.id)).fields[0].value]; });
       if (r.some(x => x !== 'Mara')) schlecht.push([w, 'rueck, Buchstabe während des Schreibens', JSON.stringify(r)].join(' · ')); laeufe++;
     }

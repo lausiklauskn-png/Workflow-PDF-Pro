@@ -3,6 +3,7 @@
    The UI owns unlock/retry and must call resume only after successful recovery. */
 ((g) => {
   'use strict';
+  const MARKEN = g.__wfpVaultMarken = new WeakMap();   // Bytes → Prüfwert ihres Datensatzes (vault-db.js trägt gelesene ein)
   const METHODS = ['all','keys','get','put','del','vektorenWeg','putFile','getFile','persist'];
   class Gate {
     constructor(onError = () => {}) {
@@ -20,18 +21,27 @@
         let wurf = null;
         const sicher = d => { try { return fn(d); } catch (error) { wurf = { error }; return false; } };
         return this.run('aendern', [store, id, sicher]).then(r => { if (wurf) throw wurf.error; return r; });
+      }], ['dateiMitText', (id, bytes, text) => {
+        /* Datei und Seitentext in einem Zug (vault-db.js). Danach ist bekannt, welcher Stand diese Bytes sind: istStand spart das Lesen der ganzen Datei. */
+        return this.run('dateiMitText', [id, structuredClone(bytes), structuredClone(text)]).then(stand => { if (stand) MARKEN.set(bytes, stand); });
+      }], ['istStand', async (id, bytes) => {
+        // true = diese Bytes sind der jetzige Stand; false = unbekannt, dann muss der Aufrufer selbst vergleichen
+        if (!bytes || !MARKEN.has(bytes)) return false; const stand = MARKEN.get(bytes); return stand === await this.run('standVon', [id]);
       }]])));
     }
     async run(method, args) {
       if (this.fault) throw new Error('VAULT_RECOVERY_REQUIRED');
       const generation = this.generation;
       while (this.blocked) await new Promise(resolve => this.waiters.push(resolve));
-      if (generation !== this.generation && ['put','aendern','del','putFile','vektorenWeg'].includes(method))
+      if (generation !== this.generation && ['put','aendern','del','putFile','vektorenWeg','dateiMitText'].includes(method))
         throw new Error('VAULT_RECOVERY_REQUIRED');
       const target = this.target; this.active++;
       try {
         // Ein Ziel ohne aendern: wie WFP.dbAendern mit get und put
         if (method === 'aendern' && typeof target.aendern !== 'function') { const d = await target.get(args[0], args[1]); if (!d || args[2](d) === false) return null; await target.put(args[0], d); return d; }
+        // Ziel ohne Tresor (Browser-Datenbank): Datei, Text und Vektoren nacheinander wie bisher; Stand unbekannt
+        if (method === 'standVon' && typeof target.standVon !== 'function') return '';
+        if (method === 'dateiMitText' && typeof target.dateiMitText !== 'function') { const [id, bytes, text] = args; if (!text) { await target.putFile(id, bytes); return ''; } await target.put('files', { id, bytes }); await target.put('texte', text); await target.vektorenWeg(id); return ''; }
         return await target[method](...args);
       }
       catch (error) {
