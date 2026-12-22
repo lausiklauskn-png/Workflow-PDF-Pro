@@ -1551,3 +1551,20 @@ teil('9', 'Maske 1.0.32: Tabellen, Name unter „Name:“, kurze Vornamen, Konta
   await tk(['Sehr geehrte Frau Sabine Kowalzik,']); await maskeOffen(page); await vorschlag(`Sehr geehrte Frau ⟦${art}-1⟧`); assert.ok((await imDok()).includes('Sehr geehrte Frau Sabine Kowalzik'), 'offen: zurückgeführt: ' + await imDok());
   assert.deepEqual(fehler, []);
 });
+
+teil('f', 'Fremdsprachige Briefe im Copilot: russisch, englisch, arabisch, gemischt – Umfang, Frage, Werkzeuge, Verlauf und Kopier-Weg ohne Klartext; die Antwort kommt mit den richtigen Namen zurück', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); let plan = []; const anfragen = await claudeStellen(page, () => { const x = plan.shift(); return typeof x === 'function' ? x() : x || textAntwort('Gut.'); });
+  const RU = ['Соколова Мария Ивановна', 'ул. Ленина, д. 5, кв. 12', 'Уважаемая Мария Ивановна Соколова!', 'Ваш паспорт 4510 123456 и телефон +7 912 345-67-89 записаны.', 'Просим оплатить 1500 рублей до 15.01.2027.'], EN = ['James Mockford', '221 Baker Street', 'London NW1 6XE', 'Dear Mr Mockford,', 'your account number 87654321 is overdue. Please pay £84.20 by 15 January 2027.'], AR = ['عزيزي السيد أحمد منصور،', 'نرجو منكم دفع مبلغ 1500 جنيه قبل 15.01.2027.', 'رقم الحساب: 1234567890، الهاتف: +20 100 123 4567'];
+  const BRIEFE = { russisch: [RU, 'Напиши Марии Соколовой ответ', /Соколов|Мари[яи]|Ивановн|Ленина|4510 ?123456|912 345/], englisch: [EN, 'Antworte Mockford freundlich', /James|Mockford|Baker|NW1|87654321/], arabisch: [AR, 'اكتب رسالة لأحمد منصور', /أحمد|منصور|1234567890|100 123/], gemischt: [['Sehr geehrte Frau Testfeld,', 'bitte zahlen Sie den Betrag, siehe unten.', ...EN, ...RU, ...AR], 'Fasse für Mockford, Соколова und Testfeld zusammen', /Testfeld|Mockford|Baker|87654321|Соколов|Ленина|4510 ?123456|أحمد|منصور|1234567890/] };
+  let erster = true;
+  for (const [name, [zeilen, frage, geheim]] of Object.entries(BRIEFE)) {
+    const id = await briefOeffnen(page, ['Brief ' + name], 'Brief ' + name); await seitentext(page, id, zeilen); if (erster) { await oeffnen(page); await schluesselEintragen(page); erster = false; } else { if (await page.$('#cp[hidden]')) await oeffnen(page); await page.click('[data-c="neu"]'); }
+    const dicht = (von, was) => { assert.ok(anfragen.length > von, `${name} · ${was}: Anfrage gesendet`); const roh = JSON.stringify(anfragen.slice(von).map((a) => a.body.messages)); assert.ok(!geheim.test(roh), `${name} · ${was}: ${(roh.match(new RegExp('.{0,60}(?:' + geheim.source + ').{0,20}')) || [''])[0]}`); return roh; };
+    await umfang(page, 'dokument'); let von = anfragen.length; await fragen(page, frage); const roh = dicht(von, 'Umfang und Frage'); assert.match(roh, /1500|84\.20/, name + ': Betrag bleibt lesbar'); const tok = (roh.match(/⟦NAME-\d+⟧/g) || [])[0]; assert.ok(tok, name + ': Name als Platzhalter');
+    von = anfragen.length; plan = [werkzeugAntwort('seite_lesen', { seite: 1 }), werkzeugAntwort('dokument_lesen', { kennung: 'D1' }), werkzeugAntwort('suchen', { frage: 'Brief' }), textAntwort('Antwort an ' + tok)]; await page.fill('#cp-feld', frage); await page.click('#cp-senden'); await page.waitForTimeout(150); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 60000 }); dicht(von, 'Werkzeuge und Verlauf');
+    assert.doesNotMatch(await page.evaluate(() => [...document.querySelectorAll('#cp .cp-antwort, #cp [data-antwort]')].at(-1)?.textContent || document.getElementById('cp').textContent), /Antwort an ⟦/, name + ': zurückübersetzt');
+    await seitentext(page, id, zeilen); await wegKopie(page); await umfang(page, 'dokument'); await page.fill('#cp-feld', frage); await page.click('#cp-senden'); await page.waitForSelector('[data-kopie-text]'); const k = await page.textContent('[data-kopie-text]'); assert.match(k, /1500|84\.20/, 'Brief ist dabei'); assert.ok(!geheim.test(k), `${name} · Kopie: ${(k.match(geheim) || [''])[0]}`); await page.click('[data-c="kopie-neu"]'); await page.click('[data-c="weg-um"]');
+  }
+  assert.deepEqual(fehler, []);
+});
+

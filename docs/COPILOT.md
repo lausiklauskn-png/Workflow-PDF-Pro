@@ -316,3 +316,6 @@ Grenzen: Ein Name ganz ohne Kennzeichen (keine Anrede, keine Beschriftung, nicht
 russischen und englischen Regeln noch nicht. „Mit KI erkennen“ schickt ein Bild der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, nicht am Gerät.
 
 **Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-ki-uebersetzen.mjs` (A–K), `test-copilot` H, b, c, d, e.
+
+**Fremdsprachige Briefe im Gespräch (Befund WPP-B3, 22.12.2026, 1.0.33):** russischer, englischer und arabischer Text ging im Copilot fast unverdeckt hinaus. Das Tor (`torBauen`, `fremdVerdecken`) nimmt jetzt für jedes Stück die Funde aus `pro-copilot-fremd.mjs` (`fremdeFunde(text, 'auto')`: englische Teile findet es selbst), dazu alle Namen, die ein früheres Stück verraten hat, in jeder Form (`namensFormen`: russisch gebeugt, arabisch mit „و“, „ل“ …). Das gilt für Frage, Umfang, Werkzeug-Ergebnisse, Verlauf, Vorschau und Kopier-Weg. Gegenkontrolle: steht nach dem Verdecken noch ein Fund da, geht nichts hinaus. Der Kopier-Weg verdeckt jetzt in zwei Durchgängen wie das Gespräch. 60.000 Zeichen brauchen unter 0,5 s, deutsche Briefe ändern sich nicht. Grenze: ein Name ohne jedes Kennzeichen, den kein Brief verrät, bleibt lesbar. Proben `test-copilot-maske` N, `test-copilot` f, Gegenprobe +9.
+

@@ -688,8 +688,10 @@ const kopie = {
     for (const u of o.umfang || []) {
       if (beideFassungen(anweisung, `Titel: ${u.titel}\n${u.text}`).length) { zurueckgehalten.push(u.titel); continue; }
       const r = teil(u.text, u.docId, u.max); if (r.leck) { zurueckgehalten.push(u.titel); continue; }
-      teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef });
+      teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef, docId: u.docId });
     }
+    // Zweiter Durchgang wie im Gespräch: was erst eine spätere Unterlage als Namen verrät, steht in der Frage sonst noch lesbar
+    if (mitMaske) for (const x of [w, ...teile]) { if (!x.text) continue; const v = t.verdecken(x.text, map, x.docId || hier, { eigen: true }); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` }; x.text = v.text; x.pruef = v.pruef; map = v.map; }
     const heute = new Date().toISOString().slice(0, 10), id = `K${Date.now().toString(36).toUpperCase()}`;
     const rahmen = (feld) => [`Auftrag ${id} (${heute})`, 'Bearbeite die Unterlagen nach meinem Wunsch und antworte mit dem fertigen Text.', '',
       'Mein Wunsch:', w[feld] || '[Hier meinen Wunsch einfügen]', '',
