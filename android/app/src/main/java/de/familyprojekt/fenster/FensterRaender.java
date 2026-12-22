@@ -23,9 +23,10 @@ public final class FensterRaender {
 
     static final int LEISTEN = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
 
-    /** Bei offener Tastatur zählt unten nur sie: ihr Maß enthält die Handy-Tasten schon. */
+    /** Offene Tastatur: ihr Maß enthält die Handy-Tasten schon, darum das größere, nie die Summe. Eine schwebende oder geteilte Tastatur
+     *  (Samsung-Tablet, DeX) kann „sichtbar“ mit 0 melden; dann zählen unten weiter die Tasten. */
     static Insets abstand(Insets leisten, Insets tastatur, boolean tastaturOffen) {
-        return Insets.of(leisten.left, leisten.top, leisten.right, tastaturOffen ? tastatur.bottom : leisten.bottom);
+        return Insets.of(leisten.left, leisten.top, leisten.right, tastaturOffen ? Math.max(tastatur.bottom, leisten.bottom) : leisten.bottom);
     }
 
     public static void anInhalt(Activity activity) {
