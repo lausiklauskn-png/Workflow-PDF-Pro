@@ -61,6 +61,7 @@
   }
   function kachel(k, d) {
     const info = k.querySelector('.dok-info'), name = k.querySelector('.dok-name'); if (!info || !name) return;
+    attr(name, 'lang', 'de');   // Silbentrennung: die Namen sind deutsch, auch wenn die App eine andere Sprache hat
     let z = info.querySelector(':scope > .wpp-dok-zeile');
     if (!z) { z = el('div', 'dok-meta wpp-dok-zeile'); z.dataset.keinUe = ''; name.after(z); }
     textSetzen(z, zeileText(k, d)); const dt = datumVon(d); attr(z, 'title', dt ? t(dt[0], { d: langDatum(dt[1]) }) : '');

@@ -60,7 +60,8 @@ body.scan-offen #cp-stern { display: none !important; }
 .wpp-sa-stufen .wpp-sa-chip { border-radius: .625rem; padding: .25rem; text-align: center; line-height: 1.25; }
 .wpp-sa-grenze { color: #9a5a00; }
 .wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-reihe:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k { height: auto; min-height: 1.75rem; justify-content: center; }
+.wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k { height: auto; min-height: 1.75rem; min-width: 0; justify-content: center; white-space: normal; text-align: center; line-height: 1.15; }   /* schmal oder breite Schrift: umbrechen statt unter den Nachbarn laufen */
+.wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k svg { flex: none; } .wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k span { min-width: 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k.haupt { min-height: 2rem; }
 @media (min-width: 901px) { .wpp-unter.gast { width: 22rem; box-sizing: border-box; } }
 .wpp-sa-ist { color: #555b66; margin-top: -.25rem; }

@@ -7,7 +7,7 @@ html.wpp-neu #dokGitter:has(.dok-fund) { grid-template-columns: repeat(auto-fill
 html.wpp-neu #dokGitter > .dok { position: relative; min-width: 0; box-shadow: 0 1px 2px rgba(20,24,33,.06); }
 html.wpp-neu #dokGitter .dok-bild { width: 100%; height: auto; aspect-ratio: 210 / 260; background-color: #fff; border-bottom: 1px solid var(--linie, #dfe2e8); border-radius: calc(var(--r, 12px) - 1px) calc(var(--r, 12px) - 1px) 0 0; background-size: contain; }
 html.wpp-neu #dokGitter .dok-info { padding: .25rem .375rem .3125rem; cursor: pointer; flex: none; }
-html.wpp-neu #dokGitter .dok-name { font-size: .75rem; line-height: 1.3; font-weight: 600; }
+html.wpp-neu #dokGitter .dok-name { -webkit-hyphens: auto; hyphens: auto; font-size: .75rem; line-height: 1.3; font-weight: 600; }
 html.wpp-neu #dokGitter .dok-info > .dok-meta { font-size: .6875rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 html.wpp-neu #dokGitter .dok-info > .wpp-dok-zeile { padding-inline-end: 2.375rem; }
 html.wpp-neu #dokGitter .dok-info > .wpp-dok-brief[data-frist] { color: #9b1313; }
@@ -59,11 +59,13 @@ html.wpp-neu .wahl-leiste .knopf { height: 1.75rem; min-height: 0; min-width: 1.
 .wpp-wl-eigen .wpp-wl-zeichen { display: none; }
 [data-wahl-zahl] .wpp-wl-zeichen { margin-inline-end: .25rem; }
 @media (max-width: 860px) { .wahl-leiste .wpp-wl-wort { display: none; } .wpp-wl-eigen .wpp-wl-zeichen { display: inline; } }
-/* Handy: breitere Schrift oder zweistellige Zahlen dürfen nichts aus dem Bild schieben (CI-Schrift: 3 px über). Zeichen-Knöpfe geben zuerst nach, nie unter 28 px. */
+/* Handy: breitere Schrift oder zweistellige Zahlen dürfen nichts aus dem Bild schieben (CI-Schrift: 3 px über). Zeichen-Knöpfe geben zuerst nach, nie unter 24 px. */
 @media (max-width: 600px) {
-  html.wpp-neu .wahl-leiste:not([hidden]) { gap: .1875rem; padding-inline: .375rem; }
-  html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; }
-  html.wpp-neu .wahl-leiste .knopf:has(> .wpp-wl-zeichen):not(.wpp-wl-eigen) { flex: 0 1 2.125rem; padding: 0; }
+  html.wpp-neu .wahl-leiste:not([hidden]) { gap: .125rem; padding-inline: .25rem; font-size: .75rem; }
+  html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; font-size: .75rem; }
+  html.wpp-neu .wahl-leiste .wpp-wl-eigen { padding: 0 .125rem; } html.wpp-neu .wahl-leiste .wpp-wl-eigen .wpp-wl-zeichen { white-space: nowrap; }
+  html.wpp-neu .wahl-leiste .knopf:has(> .wpp-wl-zeichen):not(.wpp-wl-eigen) { flex: 0 1 2.125rem; min-width: 1.5rem; padding: 0; }
+  html.wpp-neu .wahl-leiste .wpp-wl-info { flex: 0 1 1.75rem; min-width: 1.5rem; }
   [data-wahl-zahl] .wpp-wl-zeichen { margin-inline-end: 0; }
 }
 
@@ -75,19 +77,21 @@ html.wpp-neu .wahl-leiste .knopf { height: 1.75rem; min-height: 0; min-width: 1.
 @media (max-width: 600px) {
   html.wpp-neu #dokGitter, html.wpp-neu #dokGitter:has(.dok-fund) { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   html.wpp-neu #dokGitter > .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }
-  html.wpp-neu #dokGitter .dok-bild { width: 2.25rem; height: 3rem; aspect-ratio: auto; flex: none; margin: .125rem 0 .125rem .5rem; border-radius: 3px; background-size: cover; }
+  html.wpp-neu #dokGitter .dok-bild { width: 2.25rem; height: 3rem; aspect-ratio: auto; flex: none; margin: .125rem 0 .125rem .5rem; border-radius: 3px; background-size: contain; }
   html.wpp-neu #dokGitter .dok-bild .marken { display: none; }
-  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem 5.75rem .125rem .625rem; }
-  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 7.5rem; }
-  html.wpp-neu #dokGitter .dok-name { font-size: .875rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
+  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem; padding-inline: .625rem 4rem; }
+  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-inline-end: 5.875rem; }
+  html.wpp-neu #dokGitter .dok-name { font-size: .875rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; word-break: normal; -webkit-hyphens: auto; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
   html.wpp-neu #dokGitter .dok:has(.wpp-dok-brief:not([hidden])) .dok-name { -webkit-line-clamp: 1; }   /* mit Absender-Zeile bleibt die Reihe ≤ 56 px */
   html.wpp-neu #dokGitter .dok-info > .wpp-dok-zeile { padding: 0; }
   /* Knöpfe rechts hängen an der Zeile (3.25 rem), nicht an der aufgeklappten Karte */
-  .wpp-dok-mehr { top: .75rem; bottom: auto; right: 1.75rem; height: 1.75rem; font-size: 1.25rem; }   /* rechts daneben bleibt eine Spalte für ✦ frei (pro-copilot.css): „⋯“ liegt an keiner Rollstelle darunter */
-  .wpp-dok-warn { left: auto; right: 5.625rem; top: .8125rem; }
-  html.wpp-neu #dokGitter .dok-haken { top: .8125rem; right: 3.75rem; }
+  /* ⚠, Kreis und „⋯“ ganz am Rand der Zeile (Klaus), der Platz gehört dem Namen. ✦ steht in Ruhe in der Lücke zwischen zwei „⋯“ (pro-copilot.js, inDieLuecke) */
+  .wpp-dok-mehr { top: .75rem; bottom: auto; right: auto; inset-inline-end: .125rem; height: 1.75rem; font-size: 1.25rem; }
+  .wpp-dok-warn { left: auto; inset-inline: auto 3.875rem; top: .8125rem; }
+  html.wpp-neu #dokGitter .dok-haken { top: .8125rem; right: auto; inset-inline-end: 2rem; }
   .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }   /* über dem „⋯“: links daneben sitzt am Handy der Auswahl-Kreis (dort immer zu sehen) */
-  html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: .25rem; right: 5.75rem; }
+  html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: .25rem; right: auto; inset-inline-end: 4rem; }
+  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .treffer-zahl.dok-treffer { inset-inline-end: 5.875rem; }
   html.wpp-neu #dokGitter .dok-hoch { display: none; }
   .dok.wpp-auf > .wpp-dok-blatt { flex-basis: 100%; padding: .375rem .625rem .5rem; }
 }
