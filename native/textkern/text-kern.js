@@ -338,7 +338,7 @@
     if (zeile.unklar) throw unsicher('Zeichen ohne lesbare Zuordnung');
     const alle = opt.alle || zeilen(A), gr = grenzen(A, zeile, alle), alt = zeile.zeichen;
     // unveränderter Anfang bleibt, wie er ist (nur linksbündig – sonst wandert der ganze Text)
-    let v = 0, t = ''; if (gr.lage === 'links') while (v < alt.length && neu.startsWith(t + alt[v].u)) { t += alt[v].u; v++; }
+    let v = 0, t = ''; if (gr.lage === 'links' && !opt.ganz) while (v < alt.length && neu.startsWith(t + alt[v].u)) { t += alt[v].u; v++; }
     while (v > 0 && !alt[v - 1].g) { v--; t = t.slice(0, -alt[v].u.length); }
     if (v === alt.length && t === neu) return { gleich: true };
     let nh = 0, th = ''; while (nh < alt.length - v && (neu.slice(t.length)).endsWith(alt[alt.length - 1 - nh].u + th)) { th = alt[alt.length - 1 - nh].u + th; nh++; }
@@ -370,6 +370,8 @@
     const breiteVon = (a) => { let w = 0; for (const u of a.text) { const lw = u === ' ' ? Math.max(leer || (a.hat(' ') ? a.w(' ') : 0.26), 0) : a.w(u); w += (lw * a.tfs + (u === ' ' ? 0 : a.tc)) * a.th; } return w; };
     const p0 = weg.length ? basis.p : basis.p2; let W0 = abschnitte.reduce((s, a) => s + breiteVon(a), 0) * ex, platz = gr.lage === 'links' ? gr.rechts - p0 : gr.lage === 'rechts' ? zeile.p2 - gr.links : 2 * Math.min((zeile.p1 + zeile.p2) / 2 - gr.links, gr.rechts - (zeile.p1 + zeile.p2) / 2);
     platz = Math.max(platz, (gr.lage === 'links' ? zeile.p2 - p0 : zeile.p2 - zeile.p1)); let eng = 1, klein = 1;
+    // reicht der Platz nicht, wird die ganze Zeile gleichmäßig enger – nicht nur das neue Stück am Ende
+    if (W0 > platz + 0.05 && v > 0 && !opt.ganz) return aendern(A, zeile, neu, schriftBytes, { ...opt, ganz: true });
     if (W0 > platz + 0.05 && W0 > 0) { const f = platz / W0; eng = Math.max(0.8, f); klein = f / eng; if (klein < 0.75 || (f < 0.97 && !opt.eng)) throw zuLang(eng, klein); abschnitte.forEach((a) => { a.th *= eng; a.tfs *= klein; a.tc *= klein; }); W0 = platz; }
     info.eng = eng; info.klein = klein; info.lage = gr.lage;
     if (gr.lage !== 'links' && weg.length) { const ziel = gr.lage === 'rechts' ? zeile.p2 - W0 : (zeile.p1 + zeile.p2) / 2 - W0 / 2; tm0 = mal([1, 0, 0, 1, (ziel - p0) / ex, 0], tm0); }

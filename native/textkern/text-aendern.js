@@ -186,7 +186,7 @@
       await K().aufScan(A, Object.assign({}, z, bereich), new Map(), { text, x: p1 * z.ux - z.q * z.uy, y: p1 * z.uy + z.q * z.ux, ux: z.ux, uy: z.uy, groesse, th: Math.max(0.1, Math.min(3, (p2 - p1) / w)), farbe: [0, 0, 0], stil: { familie: 'sans' }, unsichtbar: true }, U.schrift);
       bytes = await A.dok.save(); if (U.zeichnen && !alt('ohnePruefung')) await pruefen(U, Object.assign({}, a, { ganz: true }), bytes, '', Object.assign({}, z, { text: '' }), p1, p1);
     }
-    const s = a.seite, items = a.gelesen ? a.woerter.filter((it) => !weg.some((x) => x.roh === it)) : a.woerter.slice();
+    const s = a.seite, items = a.gelesen ? a.woerter.filter((it) => !weg.some((x) => x.roh && String(x.roh) === String(it))) : a.woerter.slice();
     if (a.gelesen && text) { const q = K().punkt(s.t, p1 * z.ux - z.q * z.uy, p1 * z.uy + z.q * z.ux), h = z.hoehe / s.h * 100, b = (p2 - p1) / s.w * 100; let x = q[0] / s.w * 100; for (const wort of text.split(' ')) { items.push([wort, runden(x), runden(q[1] / s.h * 100 - h * 0.82), runden(b * wort.length / text.length), runden(h)]); x += b * (wort.length + 1) / text.length; } }
     return ergebnis(a, bytes, 'textschicht', { woerter: a.gelesen ? items : U.zeichnen && geschichtet ? textStuecke(await U.zeichnen(bytes, a.i, 0)) : a.woerter, geschichtet });
   }

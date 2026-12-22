@@ -129,16 +129,16 @@
       "bytes": 5756
     },
     "text-aendern.js": {
-      "sha256": "fa93409dc84bc85474e1ac80f78a58e2e7086d4de2b918f4a85d8ee3c9a02012",
-      "bytes": 32997
+      "sha256": "d91fdf46392ca8c5203088bce574ab905427172c2fd9d8a79baf4b0497693bbc",
+      "bytes": 33022
     },
     "text-bild.js": {
       "sha256": "45f08713146da2bbd64378c97e8969a9321e716f612af58d9b2a8e16507ca0c6",
       "bytes": 25351
     },
     "text-kern.js": {
-      "sha256": "d6d5815cc0e97b3bf68443cb3867d12f61a3a0ccba4db95a3f425645edc7d59f",
-      "bytes": 57304
+      "sha256": "caa53c3fab7b7fcbd8b93bc5bd1f9ddc55a192737221e7005ecc622ee9038f57",
+      "bytes": 57545
     },
     "text-umgebung.js": {
       "sha256": "1f743fea8d593c4320ff745a5d6d374cc986300de3daa2e076f934fb98327008",
