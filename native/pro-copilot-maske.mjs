@@ -11,7 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, keineAnschrift, kontaktFinden, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -229,6 +229,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     t = dateiNamen(t, merker);
     // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
     { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
+    // Straßen, die der Kern ohne PLZ nicht kennt, und lange Bindestrich-Ketten (dort rechnet er exponentiell)
+    t = kettenVerdecken(strassenVorab(t, merke), merke);
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
     t = eigeneFunde(t, merker, firmen, (n) => { const x = st[n - 1] || {}; return !/^⟦(?:ADRESSE|ORT|PLZ)-/.test(x.tok || '') ? false : /\d.*(?<!\d)\d{5}(?!\d)/s.test(x.klar) ? 'ganz' : true; });
     const str = strassenVerdecken(t, merker); t = str.text;

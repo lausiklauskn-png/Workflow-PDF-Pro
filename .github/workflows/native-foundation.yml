@@ -95,6 +95,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
+      - run: python3 -c "import yaml" || sudo apt-get install -y python3-yaml  # für test-prueflaeufe.mjs
       - name: Vollständige gebündelte App, native Adapter und Gegenproben
         run: npm run test:native-web
   native-gegenproben:
@@ -113,6 +114,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
+      - run: python3 -c "import yaml" || sudo apt-get install -y python3-yaml  # für test-prueflaeufe.mjs
       - name: Netz-Probe und Gegenproben der nativen Adapter
         run: npm run test:native-gegenproben
   lesekern:
@@ -180,6 +182,38 @@ jobs:
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
       - name: Gegenprobe Eingang
         run: npm run test:incoming-gegenprobe
+  leiste-werkzeuge:
+    # 1.0.33: Werkzeuge in der schwebenden Leiste, zweite Spalte am Tablet; samt Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Werkzeuge in der Leiste
+        run: npm run test:leiste-werkzeuge
+  handyleiste:
+    # Klaus' Handy (1.0.31): kein Bedienknopf unter Handy-Tasten, Wischleiste oder Aussparung; samt Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Handy-Tasten und Ränder
+        run: npm run test:handyleiste
+      - name: Start ohne alte Oberfläche
+        run: npm run test:start
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
@@ -422,14 +456,9 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Dokumentansicht
         run: npm run test:dokument-neu-gegenprobe
-<<<<<<< HEAD
   text-aendern:
     # „Text ändern“ (native/pro-text-*.js): alter Text aus der ausgegebenen Datei heraus, neuer an der Stelle, Rest pixelgleich; Scans, Notweg,
     # Zustand der Texterkennung, 360/1280 px. Die Gegenprobe läuft als eigener Job.
-=======
-  dokument-131-gegenprobe:
-    # Gerätetest 1.0.30 (Farbleiste an der Stelle, Notizzettel, Rückweg aus dem Seitenraster, Feld-Editor): jede Sabotage muss rot sein.
->>>>>>> origin/claude/wpp-1.0.31
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -441,7 +470,6 @@ jobs:
       - run: npm ci
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
-<<<<<<< HEAD
       - name: Text ändern im gebündelten App-Stand
         run: npm run test:text-aendern
   text-aendern-gegenprobe:
@@ -458,10 +486,21 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Text ändern
         run: npm run test:text-aendern-gegenprobe
-=======
+  dokument-131-gegenprobe:
+    # Gerätetest 1.0.30 (Farbleiste an der Stelle, Notizzettel, Rückweg aus dem Seitenraster, Feld-Editor): jede Sabotage muss rot sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Dokumentansicht
         run: npm run test:dokument-131-gegenprobe
->>>>>>> origin/claude/wpp-1.0.31
   copilot:
     # Copilot ✦ (native/pro-copilot.*, KI-Kern gepinnt aus Familienakte/Private Akte): gestellter Claude-Server – Maske vor dem Senden,
     # Rückübersetzung, Schleuse, Kopier-Weg, Schlüssel nie im DOM/Speicher/Protokoll, Fenstergrößen per Symbol, überall erreichbar, 360/1280 px,

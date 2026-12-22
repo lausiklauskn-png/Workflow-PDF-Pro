@@ -5,9 +5,13 @@
   "loggingBehavior": "none",
   "server": { "androidScheme": "https" },
   "android": {
+    "backgroundColor": "#F4F5F8",
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false,
     "resolveServiceWorkerRequests": true
   },
-  "plugins": { "CapacitorHttp": { "enabled": false } }
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "SystemBars": { "insetsHandling": "disable", "initialViewportFitValueHint": "auto", "style": "LIGHT" }
+  }
 }

@@ -145,7 +145,7 @@
 /* Handy: Vollbild-Blatt mit Kopfzeile, ‹ Zurück schließt erst den offenen Abschnitt, dann das Blatt */
 @media (max-width: 600px) {
   .wpp-einst-grund { padding: 0; align-items: stretch; }
-  .dlg.wpp-einst { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
+  .dlg.wpp-einst { max-width: none; width: 100%; height: 100%; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
     padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .wpp-es-zurueck { display: inline-flex; }
   .wpp-es-kopf { padding-inline: .5rem; }
@@ -192,9 +192,9 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
 .dlg.wpp-ub[data-wpp-ub="sicherung"] > .zeile:last-child:has(> [data-x]:only-child), .dlg.wpp-ub[data-wpp-ub="sprache"] > .zeile:has(> [data-x]:only-child) { display: none; }
 @media (max-width: 600px) {
   .wpp-ub-grund { padding: 0; align-items: stretch; }
-  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
+  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
     padding-top: env(safe-area-inset-top, 0px); }
-  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .wpp-ub-zurueck { display: inline-flex; }
 }
 .wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }   /* aus den Einstellungen: ‹ auch am breiten Schirm, denn × schließt alles */

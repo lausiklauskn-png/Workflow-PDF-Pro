@@ -726,6 +726,8 @@
           });
           if (!geschrieben) continue; // währenddessen gespeichert, gelöscht oder wieder geöffnet: von vorn
           var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
+        // Entfernte oder geänderte Notizen stecken sonst weiter in aufgehobenen Fassungen (App: kopienNachziehen in native-dokument.js)
+        if (o.abgelegt) try { await o.abgelegt(k, quelle, by, liste.map(function (a) { return a.op; })); } catch (e) { console.error('Markieren: aufgehobene Fassung', e); }
         return erg;
       }
       throw satz('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');

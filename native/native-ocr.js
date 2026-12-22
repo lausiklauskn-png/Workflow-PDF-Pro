@@ -406,7 +406,11 @@
     alle: ['Text erkannt ✓ (alle {0} Seiten)', 'Text recognised ✓ (all {0} pages)', 'Текст распознан ✓ (все страницы: {0})', 'تم التعرّف على النص ✓ (كل الصفحات: {0})'], eine: ['Text erkannt ✓', 'Text recognised ✓', 'Текст распознан ✓', 'تم التعرّف على النص ✓'],
     teils: ['Text erkannt ✓ ({0} gelesen, Rest enthalten)', 'Text recognised ✓ ({0} read, rest included)', 'Текст распознан ✓ ({0} прочитано, остальное есть)', 'تم التعرّف ✓ ({0} مقروءة والباقي موجود)'],
     da: ['Text schon enthalten', 'Text already included', 'Текст уже есть', 'النص موجود بالفعل'], nicht: ['Noch nicht gelesen – jetzt lesen', 'Not read yet – read now', 'Не прочитано – прочитать', 'لم يُقرأ النص بعد – اقرأ الآن'],
-    fehlt: ['{0} von {1} nicht gelesen – jetzt lesen', '{0} of {1} not read – read now', 'Не прочитано: {0} из {1} – прочитать', '{0} من {1} صفحات لم تُقرأ – اقرأ الآن'], leer: ['Kein Text gefunden', 'No text found', 'Текст не найден', 'لم يُعثر على نص']
+    fehlt: ['{0} von {1} nicht gelesen – jetzt lesen', '{0} of {1} not read – read now', 'Не прочитано: {0} из {1} – прочитать', '{0} من {1} صفحات لم تُقرأ – اقرأ الآن'], leer: ['Kein Text gefunden', 'No text found', 'Текст не найден', 'لم يُعثر على نص'],
+    // Tipp auf den Zustand: kurz, was er heißt
+    wasGelesen: ['Du kannst im Text suchen, markieren und kopieren.', 'You can search, mark and copy the text.', 'Текст можно искать, выделять и копировать.', 'يمكنك البحث في النص وتمييزه ونسخه.'],
+    wasEnthalten: ['Die PDF bringt ihren Text mit. Du kannst darin suchen, markieren und kopieren.', 'This PDF comes with its text. You can search, mark and copy it.', 'В этом PDF уже есть текст. Его можно искать, выделять и копировать.', 'يحتوي ملف PDF هذا على نصه. يمكنك البحث فيه وتمييزه ونسخه.'],
+    wasLeer: ['Auf den Seiten steht nichts Lesbares. Suchen und Kopieren gehen hier nicht.', 'There is nothing readable on the pages. Search and copy do not work here.', 'На страницах нет читаемого текста. Поиск и копирование здесь недоступны.', 'لا يوجد نص مقروء في الصفحات. البحث والنسخ غير متاحين هنا.']
   };
   function W4(k) { var i = { de: 0, en: 1, ru: 2, ar: 3 }[String(document.documentElement.lang || 'de').slice(0, 2)], a = arguments; return W4T[k][i == null ? 1 : i].replace(/\{(\d)\}/g, function (m, n) { return a[+n + 1]; }); }
   /* seiten: [{ zeichen, erkannt }] → { art: gelesen|enthalten|offen|leer, text } */
@@ -431,6 +435,7 @@
     if (alt && alt.tagName === tag && alt.dataset.stand === st.art && alt.textContent === st.text) return;
     var el = document.createElement(tag); el.className = 'wpp-text-stand'; el.dataset.stand = st.art; el.dataset.dok = d.id; el.dataset.keinUe = ''; el.textContent = st.text; el.title = st.text; el.dataset.kurz = W4(st.art === 'offen' ? 'kurzOffen' : st.art === 'leer' ? 'kurzLeer' : 'kurzDa');
     if (tag === 'BUTTON') { el.type = 'button'; el.onclick = function () { if (!an()) { setzen(true); beschriften(); } void nachtraeglich(); }; }
+    else { el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () { var k = window.__wfpdf; if (k && k.dlg && k.dlg.toast) k.dlg.toast(el.textContent.replace(/ ✓/, '') + '. ' + W4(st.art === 'leer' ? 'wasLeer' : st.art === 'enthalten' ? 'wasEnthalten' : 'wasGelesen')); }; el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }; }
     if (alt) alt.replaceWith(el); else { var u = titel.querySelector(':scope > .wpp-dok-unter'); if (u) u.after(el); else titel.appendChild(el); }
   }
 

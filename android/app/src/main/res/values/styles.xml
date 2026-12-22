@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
@@ -13,6 +13,16 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Handy-Tasten (22.12.2026): Android hält die Seite über Tasten und Statusleiste. Der Streifen dahinter trägt die
+             Grundfarbe der App; die App hat kein dunkles Aussehen, darum hell in beiden (Symbole dunkel: SystemBars.style LIGHT). -->
+        <item name="android:windowBackground">@color/leisten_grund</item>
+        <item name="android:statusBarColor">@color/leisten_grund</item>
+        <item name="android:navigationBarColor">@color/leisten_grund</item>
+        <!-- Android 15, dunkles System: die drei Tasten waren blass (1,6:1). Dunkle Symbole schon im Thema verlangen, kein eigener
+             Schleier des Systems darüber. aapt legt die neueren Angaben selbst in values-v27/-v29 ab. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
     </style>
 
 

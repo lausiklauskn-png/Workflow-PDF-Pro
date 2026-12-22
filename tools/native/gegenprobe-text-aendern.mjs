@@ -5,7 +5,7 @@ import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const KERN = 'native/textkern/text-kern.js', BILD = 'native/textkern/text-bild.js', TA = 'native/textkern/text-aendern.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css';
+const KERN = 'native/textkern/text-kern.js', BILD = 'native/textkern/text-bild.js', TA = 'native/textkern/text-aendern.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css', SICH = 'native/native-sicherung.js', MARK = 'native/pro-markieren.js', REIN = 'native/native-pdf-rein.js';
 const FAELLE = [
   { name: 'Kontrolle', teil: '', gruen: true },
   { name: 'alter Weg: Kasten über dem alten Text', teil: 'B', schalter: { nurDecken: true } },
@@ -55,13 +55,31 @@ const FAELLE = [
   { name: 'fremde Textschicht: Rest der alten Schrift bleibt', teil: 'O', schalter: { ohneSchriftbreite: true }, grund: /alten Schrift/ },
   { name: 'Neuzeichnen verschluckt die Eingabe', teil: 'P', datei: UI, alt: 'seitenBeobachten(); wiederAuf(); }', neu: 'seitenBeobachten(); }' },
   { name: 'Werkzeug bleibt nach dem Wechsel noch an', teil: 'P', datei: UI, alt: 'get an() { wechsel(); return an; }', neu: 'get an() { return an; }', grund: /sofort aus/ },
+  // Zusammenspiel mit „PDF ohne Reste“
+  { name: 'Seite gelöscht: aufgehobenes Original bleibt', teil: 'Q', datei: DOK, alt: 'if (vorTextWeg) delete d.wppText;', neu: 'vorTextWeg = false;', grund: /gelöscht: aufgehobenes Original/ },
+  { name: 'nur Löschen erkannt, Umordnen und Drehen nicht', teil: 'Q', datei: DOK, alt: 'var vorTextWeg = !d.pages.every(function (_, k) { return plan[k] && eigen(plan[k]) && plan[k].quelle === k && !plan[k].dreh && !plan[k].fein; });', neu: 'var vorTextWeg = plan.length < d.pages.length;', grund: /umgeordnet/ },
+  { name: 'Rückgängig der Seiten bringt das Original nicht zurück', teil: 'Q', datei: DOK, alt: "if (st.vorText) { await DB.put('files', st.vorText);", neu: 'if (st.vorText) {', grund: /Rückgängig legt es zurück/ },
+  { name: 'Vermerk am Dokument bleibt beim Löschen stehen', teil: 'Q', datei: DOK, alt: 'if (textAm) x.wppText = k(textAm); else delete x.wppText;', neu: '', grund: /Vermerk weg/ },
+  { name: 'Notiz entfernt: bleibt im aufgehobenen Original', teil: 'R', datei: MARK, alt: 'if (o.abgelegt) try', neu: 'if (false) try', grund: /entfernt: aufgehobenes Original/ },
+  { name: 'Rückgängig legt die Notiz dort nicht zurück', teil: 'R', datei: DOK, alt: 'var rein = neu.filter(function (x) { return merk.some(selbe(x)); });', neu: 'var rein = [];', grund: /Rückgängig: aufgehobenes Original/ },
+  { name: 'neuer Strich wandert ins Original', teil: 'R', datei: DOK, alt: 'var rein = neu.filter(function (x) { return merk.some(selbe(x)); });', neu: 'var rein = neu;', grund: /nicht im Original/ },
+  { name: 'schon betroffene Ablage: Original behält die gelöschte Seite', teil: 'U', datei: REIN, alt: 'if (rv.geaendert) await DB.put', neu: 'if (false) await DB.put', grund: /auch das Original/ },
+  { name: 'Fassung vor der Texterkennung behält die Notiz', teil: 'R', datei: DOK, alt: 'if (weg && d.wppOcr && d.wppOcr.vorOcr) {', neu: 'if (false) {', grund: /vor der Texterkennung/ },
+  { name: 'geteilt: zuerst geschriebener Titel bleibt', teil: 'S', datei: TA, alt: 'function neben(dok, a, n) {', neu: 'function neben(dok, a, n) { return [];', grund: /einmal geändert/ },
+  { name: 'geteilt: alter Seiteninhalt steckt als Rest darin', teil: 'S', schalter: { nurDecken: true }, grund: /einmal geändert/ },
+  { name: 'Tipp auf „T✓“ sagt nichts', teil: 'T', datei: OCR, alt: "el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () {", neu: "el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () { return;" },
+  { name: 'Tippfläche von „T✓“ zu klein', teil: 'T', datei: CSS, alt: 'padding: 0 .25rem .9rem; margin: 0 -.25rem -.9rem;', neu: 'padding: 0;', grund: /360: / },
+  { name: 'Sicherung: Vermerk ohne Original geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (!vt) delete raus.wppText;', neu: '', grund: /fehlt/ },
+  { name: 'Sicherung: Original mit anderer Seitenzahl geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (aus.bereinigt || !await rein.vorOcrPasst(d, vt)) vt = null; else { const v3', neu: '{ const v3', grund: /andere Seitenzahl/ },
+  { name: 'Sicherung: Original geht nicht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: "if (vt) await datei(d.id, 'vorText', '', vt);", neu: '' },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
   let ziel = join(root, 'www');
   if (f.datei) { const t = await readFile(join(ziel, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name + ' (' + (t.split(f.alt).length - 1) + '×)'); tot++; continue; } if (process.env.NUR_ANKER) continue; const o = await mkdtemp(join(tmpdir(), 'wpp-ta-')); await cp(ziel, o, { recursive: true }); await writeFile(join(o, f.datei), t.replace(f.alt, () => f.neu)); ziel = o; } else if (process.env.NUR_ANKER) continue;
-  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
   const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = ((e && (e[1] || e[2])) || 'ohne Meldung').replace(/\s+/g, ' ').trim().slice(0, 150);
+  if (/browserType.launch/.test(grund)) { console.log('KEIN BROWSER – Lauf ungültig (WFP_CHROMIUM setzen)'); process.exit(1); }
   if (f.gruen) { console.log((rot ? 'ROT   ' : 'GRÜN  ') + f.name + (rot ? ' — ' + grund : '')); if (rot) durch++; } else if (rot && f.grund && !f.grund.test(e ? e[0] : '')) { durch++; console.log('FALSCHER GRUND ' + f.name + ' — ' + grund); } else if (rot) { gefangen++; console.log(`gefangen ${f.name} — ${f.teil}: ${grund} (${Math.round((Date.now() - t0) / 1000)} s)`); } else { durch++; console.log('DURCHGERUTSCHT ' + f.name); }
   if (ziel !== join(root, 'www')) await rm(ziel, { recursive: true, force: true });
 }

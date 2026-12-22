@@ -79,7 +79,7 @@ const FAELLE = [
   ['Abnahme: zwei Schreiber zugleich', 'ZA', { __dateiOhneFolge: true }],
   ['Abnahme: Vermerk der Textschicht bleibt auf alten Seitennummern', 'ZA', { ocrVermerkBleibt: true }],
   ['Abnahme: beim Ziehen rollt am Rand nichts', 'ZB', { __ziehenOhneRollen: true }],
-  ['Abnahme: Unterleiste „Markieren“ auf den ersten Zeilen', 'X', { unterVerdeckt: true }],
+  ['Abnahme: Werkzeuge „Markieren“ auf dem Dokument', 'X', { unterVerdeckt: true }],
   ['Abnahme 2: Unterleiste überlebt den Dokumentwechsel', 'ZG', { unterleisteBleibt: true }],
   ['Getipptes erst nach 2 s gesichert', 'ZIa', { __speichernSpaet: true }],
   ['Weitertippen ohne Brücke: Zeichen gehen verloren', 'ZI', { __ohneBruecke: true, __ohneKernFokus: true }],
