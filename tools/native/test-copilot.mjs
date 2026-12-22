@@ -1314,3 +1314,53 @@ teil('4', 'Zweite Abnahme N1–N6: Werte aus „Meine Angaben“, persönliche F
   for (const name of ['Testfeld2026.pdf', '2026Testfeld.pdf', 'MTestfeld.pdf']) { await page.click('[data-c="neu"]'); await seitentext(page, id, ['Datei ' + name + ' und die Testfelder am Rand']); n = anfragen.length; await lauf(page, 'Lies'); assert.ok(!seit(n).includes(name), 'N6 ' + name); assert.match(seit(n), /die Testfelder am Rand/, 'N6: normales Wort'); }
   assert.deepEqual(fehler, []);
 });
+
+teil('5', 'Dritte Abnahme M1–M3, A, L1–L3: Freigabe öffnet kein ganzes Feld, Name aus dem Dateinamen, Beschriftungen, Anschriftblock ohne Anrede, was lesbar bleibt', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await page.evaluate(() => window.WPPAngaben.schreiben({ v: 1, personen: [{ id: 'p1', rolle: 'ich', vorname: 'Ilka', name: 'Wolkenstein', geburtsdatum: '1980-01-01', plz: '54321', ort: 'Probehausen' }] }));
+  let plan = []; const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.')), seit = (n) => anfragen.slice(n).map((a) => a.roh).join('\n');
+  const id = await briefOeffnen(page, ['Bescheid', 'Inhalt'], 'Vorgang'); await oeffnen(page); await schluesselEintragen(page);
+  const felder = (l) => page.evaluate(async ({ id, l }) => { await window.WPPDocAendern(id, (x) => { x.fields = l.map(([label, value, type], i) => ({ id: 'f' + i, page: 0, type: type || 'text', label, x: 5, y: 8 + i * 5, w: 50, h: 4, value: value || '' })); }); await window.WPPDocNeuOeffnen(id); }, { id, l });
+  const lesen = async (frage) => { plan = [werkzeugAntwort('felder_lesen', {})]; const n = anfragen.length; await lauf(page, frage); return JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); };
+  const text = async (zeilen) => { await page.click('[data-c="neu"]'); await seitentext(page, id, zeilen); const n = anfragen.length; await lauf(page, 'Lies'); return seit(n); };
+  // M1: „Mara“ freigegeben öffnet nicht das ganze Feld; genau dieser Wert bleibt lesbar
+  await page.evaluate(() => window.WPPCopilot.ki.maske.neu('Mara', null, false)); await felder([['Name', 'Mara Testfeld'], ['Vorname', 'Mara']]); let r = await lesen('Lies die Felder'); assert.doesNotMatch(r, /Testfeld|„Name“ = „[^“]*Mara/, 'M1 ganzes Feld'); assert.match(r, /„Vorname“ = „Mara“/, 'M1: freigegebener Wert lesbar');
+  // M3: Beschriftungen, Geburtsdatum ohne Beschriftung; L3: Sachen bleiben lesbar
+  await felder([['Vermieter', 'Xaver Quendel'], ['Mieter/in', 'Ortrun Quast'], ['Ansprechpartner', 'Wendolin'], ['Unterzeichner', 'Yorick Zander'], ['Kind 1', 'Pepe'], ['', '3.4.71'], ['Feld 7', '1971-04-03', 'datum'], ['Name des Produkts', 'Heizkessel Nord'], ['Ort der Veranstaltung', 'Turnhalle'], ['Name des Kindes', 'Lumi'], ['', '15.01.2027']]); r = await lesen('Lies noch einmal');
+  for (const w of ['Quendel', 'Quast', 'Wendolin', 'Zander', 'Pepe', '3.4.71', '1971', 'Lumi']) assert.ok(!r.includes(w), 'M3 ' + w + ': ' + r); for (const w of ['Heizkessel Nord', 'Turnhalle', '15.01.2027']) assert.ok(r.includes(w), 'L3 Feld lesbar: ' + w); await felder([]);
+  // M2: der Name aus dem Dateinamen gilt auch im Text
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.name = 'Brief_Frau_Jana_Distelkamp.pdf'; }); await window.WPPDocNeuOeffnen(id); }, id); await umfang(page, 'dokument'); r = await text(['Heute kam Jana Distelkamp vorbei.']); assert.doesNotMatch(r, /Distelkamp/, 'M2 im Text');
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.name = 'Vorgang'; }); await window.WPPDocNeuOeffnen(id); }, id);
+  // A: Anschriftblock ohne Herr/Frau
+  for (const [zeilen, weg, bleibt] of [
+    [['Kolja Sandbank', 'Lindenweg 12', '12345 Musterstadt'], /Kolja|Sandbank/], [['Sandbank', 'Lindenweg 12', '12345 Musterstadt'], /Sandbank/], [['Jan Beispielmann', 'Kolja Sandbank', 'Lindenweg 12, 12345 Musterstadt'], /Beispielmann|Sandbank/],
+    [['Kolja Sandbank', 'c/o Jan Beispielmann', 'Lindenweg 12', '12345 Musterstadt'], /Beispielmann|Sandbank/], [['Hier wohnt Kolja Sandbank, Lindenweg 12, 12345 Musterstadt.'], /Kolja|Sandbank/, /Hier wohnt/], [['Kolja Sandb4nk', 'Lindenweg l2', 'l2345 Musterstadt'].map((x) => x.replace('b4', 'b0')), /Kolja|Sandb0nk/], [['Sandbank, Kolja', 'Lindenweg 12', '12345 Musterstadt'], /Kolja|Sandbank/],
+    [['Stadtwerke Musterstadt', 'Lindenweg 12', '12345 Musterstadt'], /Lindenweg/, /Stadtwerke Musterstadt/], [['Nordlicht GmbH', 'Kolja Sandbank', 'Lindenweg 12', '12345 Musterstadt'], /Sandbank/, /Nordlicht GmbH/], [['Rechnung', 'Lindenweg 12', '12345 Musterstadt'], /Lindenweg/, /Rechnung/],
+  ]) { r = await text(zeilen); assert.doesNotMatch(r, weg, 'A ' + zeilen.join(' / ')); if (bleibt) assert.match(r, bleibt, 'A bleibt lesbar ' + zeilen.join(' / ')); }
+  // L2 Schreibweisen des Datums; L3 Behörde mit eigenem Ort, Betrag gleich der eigenen PLZ
+  r = await text(['Stichtag 01. Jan. 1980, auch 01011980.', 'Finanzamt Probehausen, Treffpunkt in Probehausen.', 'Betrag 54321 Euro, Anschrift 54321 Probehausen.']); assert.doesNotMatch(r, /1980/, 'L2'); assert.match(r, /Finanzamt Probehausen/, 'L3 Behörde'); assert.doesNotMatch(r, /in Probehausen|Anschrift 54321/, 'L3: Ort und PLZ sonst verdeckt'); assert.match(r, /Betrag 54321 Euro/, 'L3 Betrag');
+  // L1: „Wer ist wer?“ zeigt den Wert ohne innere Marke
+  await felder([['Hausnummer', '3']]); r = await lesen('Und die Felder'); const tok = (r.match(/„Hausnummer“ = „(⟦ANGABE-\d+⟧)“/) || [])[1]; assert.ok(tok, r); await page.click('[data-c="einst"]').catch(() => {}); await page.click('[data-c="t-gesehen"]'); await page.waitForSelector('[data-vorschau]'); assert.equal(await page.evaluate((tok) => { const e = [...document.querySelectorAll('mark[data-c="hinter"]')].find((x) => x.dataset.token === tok); e.click(); return e.textContent; }, tok), `${tok} = 3`, 'L1: Wert ohne innere Marke');
+  assert.deepEqual(fehler, []);
+});
+
+teil('6', 'Langes Gespräch: alte Texte gehen nur dann noch einmal durch die Maske, wenn ein neuer Name in ihnen stehen könnte', async (t) => {
+  const url = await server(t), b = await browser(t), { page } = await appSeite(b, url); await oeffnen(page); const ki = await page.evaluate(() => new URL(document.querySelector('meta[name="wpp-copilot-ki"]').content, document.baseURI).href);
+  const r = await page.evaluate(async (ki) => { const { auftragFahren } = await import(new URL('pro-copilot-lauf.mjs', ki).href), { aktiveWerkzeuge } = await import(new URL('pro-copilot-werkzeuge.mjs', ki).href), { koennteStehen, textVerzeichnis } = await import(new URL('pro-copilot-maske.mjs', ki).href);
+    let rufe = 0, namen = []; const tor = { bekannt: () => namen, verdecken: (x, m) => { rufe += x.length; let y = x; const n = { ...m }; namen.forEach((w, i) => { if (y.includes(w)) { y = y.split(w).join(`⟦NAME-${i + 1}⟧`); n[`⟦NAME-${i + 1}⟧`] = w; } }); return { text: y, map: n, leck: null }; }, zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] };
+    let verlauf = [], map = {}; const verlaufMerk = new Map(), je = [], lang = 'Das ist eine ganz normale Zeile. '.repeat(1200), gesendet = [];
+    for (let k = 0; k < 30; k++) { if (k === 20) namen = ['Tjark Wolkenstein']; if (k === 25) namen = ['Tjark Wolkenstein', 'Jana Distelkamp']; rufe = 0; const x = await auftragFahren({ bote: { async sende(q) { gesendet.push(JSON.stringify(q.messages)); return { content: [{ type: 'text', text: 'Gut.' }], stop_reason: 'end_turn', usage: {} }; } }, modell: 'claude-opus-5-5', modus: 'maske', verlauf, verlaufMerk, map, frage: 'Lies ' + k, lage: 'x', tor, anweisung: () => [], grenzeAuftragEur: 9, tagRestEur: 9, zuschnitt: { werkzeuge: aktiveWerkzeuge(null) }, umfang: [{ kennung: 'D1', titel: 'x', text: (k === 3 ? 'Jana Distelkamp war hier. ' : '') + k + lang }] }); verlauf = x.verlauf; map = x.map; je.push(rufe); }
+    const v = textVerzeichnis('Heute kam Jana Diste1kamps Brief, Konto DE89 3704 0044'); return { je, offen: /Jana Distelkamp/.test(gesendet[24]), zu: !/Distelkamp/.test(gesendet[25]), faelle: [koennteStehen(v, ['Distelkamp']), koennteStehen(v, ['DE8937040044']), koennteStehen(v, ['1980-02-01']), koennteStehen(v, ['Wolkenstein'])] };
+  }, ki);
+  assert.ok(r.offen && r.zu, 'ein später bekannter Name verschwindet auch aus alten Texten'); assert.deepEqual(r.faelle, [true, true, true, false], 'im Zweifel prüfen'); assert.ok(r.je[19] < r.je[1] * 1.6, 'die 20. Frage prüft nicht alles noch einmal: ' + r.je); assert.ok(r.je[20] < r.je[1] * 1.6, 'ein neuer Name, der nirgends steht, prüft nichts noch einmal: ' + r.je);
+});
+
+teil('7', 'Tipp geht nicht verloren, wenn sich das Fenster mitten im Drücken neu zeichnet; langes Halten hält es nicht auf', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
+  const mitte = async (sel) => { const r = await (await page.waitForSelector(sel)).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; }, neu = () => page.evaluate(() => { const k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); return k.isConnected; });
+  let p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); assert.equal(await neu(), true, 'Knopf bleibt unter dem Finger'); await page.mouse.up(); await page.waitForSelector('[data-tafel="einst"]', { timeout: 3000 });
+  // Loslassen daneben: kein Klick, das aufgeschobene Zeichnen kommt trotzdem
+  p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); await page.evaluate(() => { window.__k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); }); await page.mouse.move(p[0], 5); await page.mouse.up(); await page.waitForFunction(() => !window.__k.isConnected, null, { timeout: 2000 });
+  // langes Halten: nach der Obergrenze wird gezeichnet
+  p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); await page.evaluate(() => { window.__k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); }); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => window.__k.isConnected), true); await page.waitForFunction(() => !window.__k.isConnected, null, { timeout: 3000 }); await page.mouse.up(); assert.deepEqual(fehler, []);
+});

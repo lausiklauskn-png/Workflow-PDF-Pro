@@ -6,7 +6,8 @@ export const ebnen = (t) => String(t ?? '').normalize('NFC').replace(NICHTS, '')
 /** Namen in Dateinamen („Brief_Frau_Mara_Muster“, „Brief-Herr-Muster.pdf“): nur der Name wird ersetzt, der übrige Text bleibt Zeichen für Zeichen
  *  („KD_2026_15“ und „Kunden_Nr:“ dürfen sich nicht ändern). */
 const DATEINAME = /(?<=(?:^|[^\p{L}])(?:Frau|Herrn?|Familie|Fam|Eheleute)[_-])\p{L}[\p{L}ß]+(?:[_-]\p{Lu}[\p{Ll}ß]+){0,2}/gu;
-export const dateiNamen = (t, merke) => t.replace(DATEINAME, (m) => merke(m, 'NAME'));
+// Gemerkt wird die Fassung mit Leerzeichen: so steht der Name im Brief („Mara Muster“), und so erkennt ihn der ganze Text.
+export const dateiNamen = (t, merke) => t.replace(DATEINAME, (m, ab, ganz) => merke(m, 'NAME', m.split(ganz[ab - 1]).join(' ')));
 /** Bekannte Namen auch zusammengeschrieben („BriefMaraMuster“, „MusterMara“, „mara.muster“ in Dateinamen). */
 export function geklebteNamen(t, namen, merke) {
   for (const n of [...namen].sort((a, b) => b.length - a.length)) {
@@ -20,13 +21,15 @@ export function geklebteNamen(t, namen, merke) {
   return t;
 }
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const MONAT_KURZ = ['Jan', 'Feb', '(?:Mär|Mrz)', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sept?', 'Okt', 'Nov', 'Dez'], zwei = (n) => String(n).padStart(2, '0');
 const LUECKE = '[ .,/\\n-]{0,3}';
 /** Muster eines gespeicherten Werts: Datum in allen Schreibweisen, Nummern mit beliebiger Gliederung, Wörter mit beliebigem Zwischenraum. */
 export function wertRe(wert) {
   const w = ebnen(wert).trim(), d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w) || (/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(w) || []).slice().reverse();
   const dat = d.length === 4 && (/^\d{4}$/.test(d[1]) ? [d[1], d[2], d[3]] : [d[0], d[1], d[2]]);
-  if (dat) { const [j, m, t] = [dat[0], +dat[1], +dat[2]], T = `0?${t}`, M = `0?${m}`, J = `(?:${j}|${j.slice(2)})`; return new RegExp(`(?<!\\d)(?:${T}[ ]?[./-][ ]?${M}[ ]?[./-][ ]?${J}|${T}\\.?[ ]*${MONATE[m - 1] || 'x'}[ ]*${j}|${j}-${String(m).padStart(2, '0')}-${String(t).padStart(2, '0')})(?!\\d)`, 'giu'); }
+  if (dat) { const [j, m, t] = [dat[0], +dat[1], +dat[2]], T = `0?${t}`, M = `0?${m}`, J = `(?:${j}|${j.slice(2)})`; return new RegExp(`(?<!\\d)(?:${T}[ ]?[./-][ ]?${M}[ ]?[./-][ ]?${J}|${T}\\.?[ ]*(?:${MONATE[m - 1] || 'x'}|${MONAT_KURZ[m - 1] || 'x'})\\.?[ ]*${j}|${zwei(t)}${zwei(m)}${j}|${j}${zwei(m)}${zwei(t)}|${j}-${String(m).padStart(2, '0')}-${String(t).padStart(2, '0')})(?!\\d)`, 'giu'); }
   const ziffern = (w.match(/\d/g) || []).length;
+  if (/^\d{5}$/.test(w)) return new RegExp(`(?<![\\p{L}\\p{N}]|\\d[.,])${w}(?![\\p{L}\\p{N}]|[.,]\\d)`, 'gu');   // PLZ: nie zerlegt
   if (ziffern >= 4 && !/\p{L}{4,}/u.test(w)) return new RegExp(`(?<![\\p{L}\\p{N}])${[...w.replace(/[^\p{L}\p{N}+]/gu, '')].map(R).join(LUECKE)}(?![\\p{L}\\p{N}])`, 'giu');
   if (w.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return null;   // zu kurz für den Fließtext; in Feldern gilt der ganze Wert
   return new RegExp(`(?<![\\p{L}\\p{N}])${w.split(/[\s,]+/).map(R).join('[\\s,]+')}(?![\\p{L}\\p{N}])`, 'giu');
@@ -40,9 +43,29 @@ const NUR_HIER = '\uE010';
 export const nurHier = (w) => (istAllgemein(w) ? NUR_HIER + w + NUR_HIER : w);
 export const nurHierWeg = (t) => String(t).replace(/\uE010/g, '');
 /** Werte aus „Meine Angaben“ überall verdecken. werte: [{ wert, art }]. */
+/** Was trotz „Meine Angaben“ lesbar bleibt: der eigene Ort im Namen einer Behörde oder Firma („Finanzamt Musterstadt“), ein Betrag, der wie die eigene
+ *  PLZ aussieht („54321 Euro“). → Wortgruppen, die der Aufrufer schützt. */
+export function werteLesbar(t, werte) {
+  const aus = new Set();
+  for (const x of werte) { if (x.art !== 'ORT') continue; const w = ebnen(x.wert).trim();
+    if (/^\d{5}$/.test(w)) for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}.,])${w}(?:[ ]?(?:€|EUR|Euro|Cent|kWh|km|Stück|Punkte)(?!\\p{L}))`, 'gu'))) aus.add(m[0]);
+    else if (w.length >= 3) for (const m of t.matchAll(new RegExp(`(\\p{Lu}[\\p{L}-]+)[ ]${w.split(/\s+/).map(R).join('[ ]')}(?!\\p{L})`, 'gu'))) if (istFirma(m[1]) || /^(?:Stadt|Gemeinde|Landkreis|Kreis|Bezirksamt|Stadtwerke|Universität|Hochschule|Rathaus|Bürgerbüro|Polizei)$/.test(m[1])) aus.add(m[0]); }
+  return [...aus];
+}
 export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
-/** Sagt die Beschriftung oder die Feldart, dass hier etwas Persönliches steht? Dann geht der Wert nur ganz verdeckt hinaus. */
-export const istPersoenlich = (label, typ = '') => /^(?:email|tel|kdnr)$/.test(typ) || /(?:name|vorname|nachname|antragsteller|versicherte|patient|kontoinhaber|inhaber|geb(?:oren|urt|\.)|geschlecht|familienstand|staatsangeh|konfession|religion|anschrift|adresse|stra(?:ß|ss)e|hausnr|hausnummer|wohn|plz|postleitzahl|(?<!\p{L})ort(?!\p{L})|iban|(?<!\p{L})bic(?!\p{L})|konto|bankverb|steuer|idnr|(?<!\p{L})id(?!\p{L})|sozialvers|rentenvers|krankenvers|versicherung|versicherten|kunden|mitglied|vertrag|aktenzeichen|(?<!\p{L})az(?!\p{L})|ausweis|pass|telefon|(?<!\p{L})tel(?!\p{L})|handy|mobil|(?<!\p{L})fax(?!\p{L})|e-?mail|name|фамилия|имя|адрес|телефон|рожд|الاسم|العنوان|الهاتف|الميلاد|address|birth|phone|street|city|surname)/iu.test(String(label || ''));
+/* Wörter, die eine Person bezeichnen – als Beschriftung („Vermieter“, „Kind 1“) oder nach „Name des/der …“. */
+const PERSON_WORT = '(?:antragsteller|mieter|vermieter|untermieter|ansprechpartner|unterzeichner|unterzeichnende|kontoinhaber|karteninhaber|inhaber|versicherte|patient|kind|kinde|kinder|ehegatt|ehefrau|ehemann|ehepartner|lebenspartner|partner|mutter|vater|eltern|sohn|tochter|person|kunde|kundin|käufer|verkäufer|halter|fahrer|eigentümer|bevollmächtigt|betreuer|erziehungsberechtigt|sorgeberechtigt|zahler|zahlungspflichtig|empfänger|absender|mitglied|schüler|teilnehmer|arbeitnehmer|beschäftigt|erblasser|zeuge|bewohner|auftraggeber|besteller|gast|anmelder|geschädigt|schuldner|gläubiger|begünstigt|beschenkt|vertreter)';
+const PERSON_RE = new RegExp(`(?<!\\p{L})${PERSON_WORT}(?:in|innen|en|er|e|n|s|es)?(?:[/*:-]?in(?:nen)?)?(?!\\p{L})`, 'iu');
+const PERSOENLICH = /(?:(?<!\p{L})(?:vor|nach|zu|familien|geburts|ehe|ruf|benutzer|anmelde)?-?namen?(?!\p{L})|unterschrift|geb(?:oren|urts|\.)|geschlecht|familienstand|staatsangeh|konfession|religion|anschrift|adresse|stra(?:ß|ss)e|haus-?(?:nr|nummer)|wohn(?:ort|haft|sitz)|plz|postleitzahl|(?<!\p{L})ort(?!\p{L})|iban|(?<!\p{L})bic(?!\p{L})|konto(?!stand|auszug|art|führ)|bankverb|steuer-?\s?(?:id|nr|nummer|ident)|idnr|(?<!\p{L})id(?!\p{L})|(?:sozial|renten|kranken|pflege)-?vers|versich\p{L}*-?\s?(?:nr|nummer|schein)|kunden-?\s?(?:nr|nummer|konto|kennung)|kd\.?-?\s?nr|mitglieds?-?\s?(?:nr|nummer)|vertrags?-?\s?(?:nr|nummer|konto)|aktenzeichen|(?<!\p{L})az(?!\p{L})|ausweis|(?<!\p{L})(?:reise)?pass(?:nummer|-?nr\.?)?(?!\p{L})|telefon|(?<!\p{L})tel(?!\p{L})|handy|mobil(?:nummer|-?nr|telefon)?(?!\p{L})|(?<!\p{L})fax(?!\p{L})|e-?mail|фамилия|имя|адрес|телефон|рожд|الاسم|العنوان|الهاتف|الميلاد|(?<!\p{L})(?:sur|first|last|full)?name(?!\p{L})|address|birth|phone|(?<!\p{L})(?:street|city)(?!\p{L}))/iu;
+const VON_WEM = /(?<!\p{L})(?:name|namen|ort|ortes|anschrift|adresse|telefon|telefonnummer|bezeichnung)\s+(?:des|der|dem|den|vom|von|einer|eines|für)\s+(?:die\s+|das\s+|den\s+|der\s+)?(\p{L}+(?:[-/]\p{L}+)?)/iu;
+/** Sagt die Beschriftung oder die Feldart, dass hier etwas Persönliches steht? Dann geht der Wert nur ganz verdeckt hinaus. „Name des Produkts“ und
+ *  „Ort der Veranstaltung“ sagen es nicht, „Name des Kindes“ schon. Ein altes Datum ohne Beschriftung gilt als Geburtsdatum. */
+export function istPersoenlich(label, typ = '', wert = '', heute = new Date()) {
+  const l = ebnen(label || '').trim(); if (/^(?:email|tel|kdnr)$/.test(typ)) return true;
+  if (!l || /^(?:feld|text|textfeld|datum|datumsfeld|field)?[\s_-]*\d*$/iu.test(l)) { const d = /^(?:(\d{1,2})[./-]\s?(\d{1,2})[./-]\s?(\d{4}|\d{2})|(\d{4})-\d{2}-\d{2})$/.exec(ebnen(wert).trim()); if (!d) return false; let j = Number(d[4] || d[3]); if (j < 100) j += j > heute.getFullYear() % 100 ? 1900 : 2000; return heute.getFullYear() - j > 1; }
+  const v = VON_WEM.exec(l); if (v && !PERSON_RE.test(v[1])) return false;
+  return PERSOENLICH.test(l) || PERSON_RE.test(l);
+}
 const luhn = (s) => { let n = 0; [...s.replace(/\D/g, '')].reverse().forEach((z, i) => { let d = +z; if (i % 2) { d *= 2; if (d > 9) d -= 9; } n += d; }); return n % 10 === 0; };
 const G = '[ .\\n-]{0,2}', VOR = '(?<![\\p{L}\\p{N}])', NACH = '(?![\\p{L}\\p{N}]|[.,]\\d)';
 const KVNR = new RegExp(`${VOR}[A-Za-z]${G}\\d{3}${G}\\d{3}${G}\\d{3}${NACH}`, 'gu'), KARTE = new RegExp(`(?<![\\p{L}\\p{N}]|\\d[.,/-])(?:\\d{4}${G}\\d{4}${G}\\d{4}${G}\\d{4}(?:${G}\\d{1,3})?|\\d{4}${G}\\d{6}${G}\\d{5})${NACH}`, 'gu');

@@ -11,6 +11,7 @@
 // statt einer festen Kette der Akte; Platzhalter werden in jedem Eingabefeld „frage“ vor dem Suchen zurückgeführt. Rechnung,
 // Grenzen, Bilder, Ablehnung, Ausweichen (fallback) und Runden wie dort. Kein Netz, kein DOM.
 import { KEINE_KOSTEN, PREISE, eurVon, kostenAusAntwort, kostenPlus } from './ki-kern/claudekern/kosten.mjs';
+import { koennteStehen, textVerzeichnis } from './pro-copilot-maske.mjs';
 import { ebnen, nachSchnitt, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { NUR_AUF_ANWEISUNG, VORSCHLAG_BAU, aktiveWerkzeuge, eingabePruefen, istLesend, istVorschlag, istWerkzeug, verlangtLoeschen } from './pro-copilot-werkzeuge.mjs';
 
@@ -69,7 +70,15 @@ export const beideFassungen = (anweisung, text) => { const f = anweisung(text), 
  *  Gedanken-Blöcke früherer Antworten fallen dabei weg, wenn sich etwas geändert hat. → { verlauf, map } oder { leck } */
 function verlaufNeu(o, verlauf, map) {
   let leck = null, anders = false;
-  const t = (x) => { if (leck || typeof x !== 'string' || !x) return x; const v = o.tor.verdecken(x, map, null, true); if (v.leck) { leck = v.leck; return x; } map = v.map; if (v.text !== x) anders = true; return v.text; };
+  // Merker des Gesprächs: Text → wie viele bekannte Werte er schon gesehen hat. Nur was seither dazukam, kann in ihm noch lesbar stehen.
+  const merk = o.verlaufMerk || new Map(), werte = merk.werte || (merk.werte = []), da = merk.da || (merk.da = new Set());
+  for (const w of [...Object.values(map), ...(o.tor.bekannt ? o.tor.bekannt() : [])]) if (typeof w === 'string' && !da.has(w)) { da.add(w); werte.push(w); }
+  const t = (x) => {
+    if (leck || typeof x !== 'string' || !x) return x;
+    const m = merk.get(x); if (m && !koennteStehen(m.v, werte.slice(m.bis))) { m.bis = werte.length; return x; }
+    const v = o.tor.verdecken(x, map, null, true); if (v.leck) { leck = v.leck; return x; }
+    map = v.map; if (v.text !== x) { anders = true; merk.delete(x); } merk.set(v.text, { bis: werte.length, v: (v.text === x && m && m.v) || textVerzeichnis(v.text) }); return v.text;
+  };
   const tief = (x) => (typeof x === 'string' ? t(x) : Array.isArray(x) ? x.map(tief) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, w]) => [k, tief(w)])) : x);
   const block = (b) => (b.type === 'text' ? { ...b, text: t(b.text) } : b.type === 'tool_result' ? { ...b, content: typeof b.content === 'string' ? t(b.content) : Array.isArray(b.content) ? b.content.map(block) : b.content } : b.type === 'tool_use' ? { ...b, input: tief(b.input) } : b);
   let neu = verlauf.map((m) => ({ ...m, content: typeof m.content === 'string' ? t(m.content) : m.content.map(block) }));

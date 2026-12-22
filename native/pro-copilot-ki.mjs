@@ -380,7 +380,7 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null, verlaufOffen = false, verlaufStand = null, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
+  let startDoc = null, verlaufOffen = false, verlaufStand = null, verlaufMerk = new Map(), nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
   /** Was die Maske laut Person kennt und freigibt (Haken weg = Freigabe, auch nur für ein Dokument). Kommt etwas zum Verdecken dazu oder fällt eine
    *  Freigabe weg, beginnt der Verlauf neu. Von selbst übernommene Empfänger zählen nicht: sie verdeckt der Durchgang über den ganzen Verlauf (verlaufNeu). */
   const maskenStand = () => { const l = profilStand().eintraege; return { zu: [...l.flatMap((e) => [e.text, ...e.gelesen]), ...ANGABEN_MASKE.map(ebnen), ...ANGABEN_WERTE.map((x) => x.wert)], frei: l.flatMap((e) => (e.an === false ? [e.text] : (e.dok || []).map((d) => `${e.text}|${d}`))) }; };
@@ -453,7 +453,7 @@ function gespraech() {
     async felder_lesen() {
       const d = W() && W().S && W().S.doc; if (!d) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Dokument offen.' };
       // Persönliches Feld (Beschriftung, Art) oder Wert aus „Meine Angaben“: der ganze Wert geht verdeckt hinaus, nicht nur, was die Maske darin erkennt
-      const eigene = new Set(ANGABEN_WERTE.map((x) => x.wert.toLocaleLowerCase('de'))), ganz = (d.fields || []).filter((x) => x.type !== 'check' && x.type !== 'unterschrift' && String(x.value ?? '').trim() && (istPersoenlich(x.label, x.type) || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))).map((x) => String(x.value).replace(/\r\n?/g, '\n'));
+      const eigene = new Set(ANGABEN_WERTE.map((x) => x.wert.toLocaleLowerCase('de'))), ganz = (d.fields || []).filter((x) => x.type !== 'check' && x.type !== 'unterschrift' && String(x.value ?? '').trim() && (istPersoenlich(x.label, x.type, x.value) || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))).map((x) => String(x.value).replace(/\r\n?/g, '\n'));
       const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : `„${String(x.value ?? '').replace(/\r\n?/g, '\n')}“`}`).filter((x, i) => erlaubt(d.id, ((d.fields[i] || {}).page || 0) + 1));
       return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.', ganz }], gesperrt: [] };
     },
@@ -667,13 +667,13 @@ function gespraech() {
       const anweisung = anweisungPruefer(await pruefliste());
       // Klartext aus dem alten Verlauf geht nicht noch einmal mit: nach „offen“ und wenn die Person mehr verdeckt als vorher
       const standJetzt = maskenStand(), neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || strenger(verlaufStand, standJetzt));
-      if (neuAnfang) { verlauf = []; verlaufOffen = false; }
+      if (neuAnfang) { verlauf = []; verlaufOffen = false; } if (!verlauf.length) verlaufMerk = new Map();
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
       const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
-      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
+      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
       verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; if (r.ende === 'fertig') verlaufStand = standJetzt; vorschlagZahl += r.vorschlaege.length;
@@ -701,7 +701,7 @@ function gespraech() {
     },
     werIstWer: () => Object.entries(map).map(([token, w]) => [token, nurHierWeg(w)]).map(([token, wert]) => ({ token, wert, frei: !maskenProfil.istAn(wert, offenesDok() ? offenesDok().id : null) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
-    hinter: (token) => map[token] || '',
+    hinter: (token) => nurHierWeg(map[token] || ''),
     /** Für die Probe: die Zuordnung bleibt auf dem Gerät, die Probe prüft nur, dass sie existiert. */
     get platzhalter() { return Object.keys(map).length; },
   };
