@@ -32,9 +32,9 @@ export function stuecke(text, max = STUECK) {
 const nummer = (w) => w.replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase('de');
 
 /** Was die Maske in diesen Texten verdeckt, als Wissen für den zweiten Durchgang. → { personen, werte } oder { leck } */
-export async function lernen(p, profil, texte, docId, atem = async () => {}, bekannt = [], frei = () => false) {
+export async function lernen(p, profil, texte, docId, atem = async () => {}, bekannt = [], frei = () => false, von = '') {
   const tor = torBauen(p, profil), personen = new Map(), werte = new Map();
-  for (const t of texte) { const e = ebnen(t); for (const x of [...fremdeFunde(e), ...bekannteFunde(e, bekannt)]) if (!frei(x.wert, docId)) werte.set(x.wert, x.art); }
+  for (const t of texte) { const e = ebnen(t); for (const x of [...fremdeFunde(e, von), ...bekannteFunde(e, bekannt)]) if (!frei(x.wert, docId)) werte.set(x.wert, x.art); }
   for (const t of texte) for (const s of stuecke(t)) {
     const v = tor.verdecken(s, {}, docId); if (v.leck) return { leck: true };
     for (const [k, roh] of Object.entries(v.map)) {
@@ -57,16 +57,16 @@ export function uebrig(texte, g) {
 /** umgebung: { pseudonym() → Kern der Maske, profil() → Profil des Tors, dokText(id) → Seitentexte, frei(wert, docId) → ohne Haken, fragen(satz) → true nur nach einem Ja der Person, sprache(), atem() } */
 export function maskeBauen(umgebung) {
   const erlaubt = new Set(), gelernt = new Map();                                                    // Kennung → { stand, personen, werte }; nur im Speicher
-  async function wissen(p, profil, texte, docId) {
-    const bekannt = [...(profil.eintraege || []).filter((e) => !umgebung.frei(e.text, docId)).flatMap((e) => [e.text, ...(e.gelesen || [])]).map((wert) => ({ wert, art: 'NAME' })), ...(profil.werte || [])], stand = JSON.stringify([profil.eintraege, profil.werte, profil.stellen]);
+  async function wissen(p, profil, texte, docId, von) {
+    const bekannt = [...(profil.eintraege || []).filter((e) => !umgebung.frei(e.text, docId)).flatMap((e) => [e.text, ...(e.gelesen || [])]).map((wert) => ({ wert, art: 'NAME' })), ...(profil.werte || [])], stand = JSON.stringify([von, profil.eintraege, profil.werte, profil.stellen]);
     let g = docId && gelernt.get(docId);
     if (!g || g.stand !== stand) {
       const ganz = docId ? await umgebung.dokText(docId) : null;
-      const l = await lernen(p, profil, ganz && ganz.length ? [ganz.join('\n')] : [], docId, umgebung.atem, bekannt, umgebung.frei); if (l.leck) return l;
+      const l = await lernen(p, profil, ganz && ganz.length ? [ganz.join('\n')] : [], docId, umgebung.atem, bekannt, umgebung.frei, von); if (l.leck) return l;
       g = { stand, ...l }; if (docId) { gelernt.set(docId, g); if (gelernt.size > 20) gelernt.delete(gelernt.keys().next().value); }
     }
     // die Seite selbst: ihr Text kann anders gelesen sein (Texterkennung) als der gespeicherte
-    const hier = await lernen(p, profil, [texte.join('\n')], docId, umgebung.atem, [...bekannt, ...(g.personen || []).map((wert) => ({ wert, art: 'NAME' })), ...g.werte], umgebung.frei); if (hier.leck) return hier;
+    const hier = await lernen(p, profil, [texte.join('\n')], docId, umgebung.atem, [...bekannt, ...(g.personen || []).map((wert) => ({ wert, art: 'NAME' })), ...g.werte], umgebung.frei, von); if (hier.leck) return hier;
     g.personen = [...new Set([...g.personen, ...hier.personen])]; const da = new Set(g.werte.map((x) => x.wert)); g.werte = [...g.werte, ...hier.werte.filter((x) => !da.has(x.wert))];
     return g;
   }
@@ -78,7 +78,7 @@ export function maskeBauen(umgebung) {
       // Sprache ohne Regeln: Namen und Anschriften blieben lesbar. Vorher fragen, je Dokument einmal; ohne Ja geht nichts hinaus
       const ohne = spracheOhneRegeln(ein.join('\n')); if (ohne && !erlaubt.has(docId || '')) { if (!umgebung.fragen || await umgebung.fragen(satz('frage', umgebung.sprache())) !== true) return zu('sprache'); if (docId) erlaubt.add(docId); }
       const p = await umgebung.pseudonym(); if (!p) return zu('maske');
-      const profil = await umgebung.profil(), g = await wissen(p, profil, ein, docId); if (g.leck) return zu('leck');
+      const profil = await umgebung.profil(), g = await wissen(p, profil, ein, docId, info.von === 'de' || !info.von ? 'auto' : info.von)   /* „von: Deutsch“ ist die Vorgabe des Dialogs, auch wenn die Vorlage fremd ist */; if (g.leck) return zu('leck');
       const tor = torBauen(p, { ...profil, personen: [...new Set([...(profil.personen || []), ...g.personen])], werte: [...(profil.werte || []), ...g.werte] });
       const eigene = new Set((profil.werte || []).map((x) => x.wert.toLocaleLowerCase('de')));
       let map = {}, feldNr = 0; const aus = [], feste = {};

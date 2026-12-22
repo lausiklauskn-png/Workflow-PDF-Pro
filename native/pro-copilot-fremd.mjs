@@ -2,7 +2,7 @@
 // andere Apps übernehmen die Datei byte-gleich. Reine Rechnung: kein Netz, kein DOM, keine Ablage, keine weiteren Dateien.
 // Eine Maske, die nur deutsche Briefe kennt, ließe „Мария Ивановна Соколова“, „221 Baker Street“ oder „né le 3 avril 1980“ lesbar hinausgehen. Hier werden solche Stellen
 // GEFUNDEN; verdecken muss sie der Aufrufer. Lieber eine Stelle zu viel als eine zu wenig: eine verdeckte Stelle kommt unverändert zurück.
-//   fremdeFunde(text)               → [{ wert, art }]  Namen, Anschriften, Orte, Geburtsdaten, Nummern, Telefon – en, ru, uk, pl, tr, fr, es, it; Arabisch nur
+//   fremdeFunde(text, von)          → [{ wert, art }]  Namen, Anschriften, Orte, Geburtsdaten, Nummern, Telefon – en, ru, uk, pl, tr, fr, es, it; Arabisch nur
 //                                     nach Anrede oder Beschriftung; sonst Nummern, Telefon, Geburtsdatum. Schon Verdecktes (⟦…⟧) ist nie ein Fund. In deutschem Text greifen nur Regeln mit eindeutig fremdem Kennwort.
 //   bekannteFunde(text, bekannte)   → [{ wert, art }]  schon bekannte Personen in anderer Form: Beugung, GROSS, lateinische Schreibweise, andere Vorwahl. bekannte = [{ wert, art }]
 //   spracheOhneRegeln(text)         → '' oder eine Kennung ('ar', 'schrift', 'nl', …): Namen und Anschriften werden dort nicht erkannt – vor dem Senden fragen
@@ -35,6 +35,8 @@ const KEIN_NAME = new Set(`sir madam madame monsieur customer client cliente cli
   invoice receipt total amount due subtotal payment terms bank transfer shipping handling office supplies train ticket monthly subscription account number order date tax vat net gross balance service services fee price quantity description item page box street road
   please thank yours kind best regards the this that your our we you it if when and or no yes new from to for in on at by phone email fax tel address passport reference ref re subject
   facture total montant client numéro votre notre nous vous merci le la les un une date page objet factura importe total su nuestra nuestro gracias fecha fattura importo totale vostra nostra grazie data oggetto
+  уважаемая уважаемый уважаемые уважаемой уважаемому шановна шановний шановні дорогая дорогой дорогие господин госпожа господину госпоже гражданин гражданка пан пані товар услуги оплатить
+  просим напоминаем сообщаем уведомляем информируем пожалуйста вы мы ваш ваша ваши вам вас наш наша в с до для и на по за от об о к из не если это договор счёт счет сумма срок дата адрес телефон паспорт квартира оплата директор менеджер просимо повідомляємо нагадуємо будь ваш ваша ми ви рахунок договір сума дата адреса
   terms conditions agreement contract notice statement summary details information general rental lease application form report certificate schedule appendix section chapter part table contents overview introduction privacy important confirmation reminder final first second third annual monthly weekly daily main building floor room copy original draft welcome opening hours working annex amendment power attorney court case legal data protection cancellation termination rechnung angebot vertrag kunde
   faktura kwota razem suma nasz nasza dziękujemy data strona fatura tutar toplam tarih sayfa konu`.split(/\s+/));
 const FIRMA = re(`(?<!\\p{L})(?:(?:ltd|limited|llc|inc|plc|corp|corporation|company|co\\.|bank|banque|banco|banca|ag|kg|gmbh|sarl|sas|sa|sl|srl|spa|s\\.[ ]?a\\.|s\\.[ ]?l\\.|s\\.[ ]?r\\.[ ]?l\\.|s\\.[ ]?p\\.[ ]?a\\.|sp\\.[ ]z[ ]o\\.o\\.|a\\.ş\\.|urząd|mairie|comune|ооо|оао|зао|пао|ао|ип|тов|прат|банк)(?!\\p{L})|(?:council|insurance|department|office|agency|authority|university|hospital|clinic|school|service|energy|group|belediye|müdürlü|bankası|üniversite|ministère|préfecture|ministerio|ayuntamiento|ministero|компани|управлени|департамент|министерств|міністерств|администраци|адміністраці|инспекци|інспекці|служб|полици|поліці|университет|університет|больниц|лікарн|школ))`, 'iu');
@@ -174,24 +176,32 @@ export function namensFormen(text, name) {
   }
   return [...new Set(aus)];
 }
-/** Der Teil des Textes, der nicht deutsch ist: ganz, oder in einem deutschen Text die fremden Zeilen mit je sechs Zeilen Umgebung („Dear …“ samt Anschrift und Gruß). */
-const FREMDE_ZEILE = re(`(?:${VOR}(?:${GRUSS}|Yours|Regards|Sincerely)(?!\\p{L})|^[ ]*(?:${SCHLUSS})[ ]*[,.!]?[ ]*$)`, 'iu');
-function fremderTeil(t) {
-  if (!istDeutsch(t)) return t;
-  const z = t.split('\n'), art = z.map((x) => { const { n } = zaehlen(x), f = Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([, y]) => y)); return n.de >= 2 && n.de >= f ? 'de' : f >= 2 && f > n.de || (n.de < 2 && FREMDE_ZEILE.test(x)) ? 'fremd' : ''; });
-  return art.includes('fremd') ? z.filter((x, i) => art[i] !== 'de' && art.slice(Math.max(0, i - 6), i + 7).includes('fremd')).join('\n') : '';
+/** Der Teil des Textes, der nicht deutsch ist. genau = false: alles, was nicht klar deutsch ist (die Vorlage ist fremdsprachig). genau = true ('auto'): nur Zeilen mit einem
+ *  fremden Kennzeichen und je sechs Zeilen Umgebung („Dear …“ samt Anschrift und Gruß) – kurze deutsche Texte und Fragen bleiben unberührt. */
+const FREMDE_ZEILE = re(`(?:${VOR}(?:${GRUSS}|Yours|Regards|Sincerely|${oder("bill to|ship to|sold to|phone|date of birth|passport no|customer number|account number|nabywca|klienta|urodzenia|dowodu|umowa|alıcı|doğum|müşteri|sözleşme|lütfen|téléphone|naissance|passeport|numéro|teléfono|nacimiento|pasaporte|número|telefono|nascita|passaporto|codice fiscale")})(?!\\p{L})|^[ ]*(?:${SCHLUSS})[ ]*[,.!]?[ ]*$)`, 'iu');
+const passt = (r, x) => { r.lastIndex = 0; const da = r.test(x); r.lastIndex = 0; return da; };
+/** Fremde Anrede, Beschriftung, Grußformel oder Anschrift in dieser Zeile? */
+const kennzeichen = (x) => FREMDE_ZEILE.test(x) || ADRESSEN.some((r) => passt(r, x)) || passt(IMMER[0][1], x);
+function fremderTeil(t, genau) {
+  if (!genau && !istDeutsch(t)) return t;
+  const z = t.split('\n'), art = z.map((x) => { if (kyrillisch(x) || arabisch(x)) return 'schrift'; const { n } = zaehlen(x), f = Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([k, y]) => (MIT_REGELN.has(k) ? y : y - 2))); return n.de >= 2 && n.de >= f ? 'de' : f >= 2 && f > n.de || (n.de < 2 && kennzeichen(x)) ? 'fremd' : ''; });
+  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const { n } = zaehlen(t); if (Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([, y]) => y)) > Math.max(1, n.de * 1.5)) return t; }
+  const nah = (i, w) => art.slice(Math.max(0, i - 6), i + 7).some((a) => w.includes(a));
+  // Zeile mit fremder Schrift in deutschem Umfeld: ihre lateinischen Wörter klein, dann hält sie keine Regel für einen Namen
+  return z.map((x, i) => (art[i] === 'schrift' ? (nah(i, ['fremd']) && !istDeutsch(x) ? x : x.replace(/(?<![\p{L}\p{N}-])\p{Script=Latin}+(?![\p{N}-])/gu, (w) => (w.length > 2 ? w.toLocaleLowerCase('de') : w))) : art[i] !== 'de' && nah(i, ['fremd']) ? x : art[i] === '' && nah(i, ['schrift']) && !/\p{L}{3}/u.test(x) ? x : null)).filter((x) => x !== null).join('\n');
 }
 /* Gilt überall, auch mitten in einem deutschen Satz: eindeutig fremde Anrede, Bitte um einen Brief, britische Postleitzahl */
 const IMMER = [['NAME', re(`${VOR}(?:Mr\\.?|Mrs\\.?|Ms\\.?|Mx\\.?|Monsieur|Madame|Mme|Señor|Señora|Signor|Signora|Sayın|Dear)[ ]+(?:(?:${ANREDE})[ ]+)?(${NAME})`)], ['NAME', re(`${VOR}(?:[Ww]rite|[Ll]etter|[Rr]eply|[Mm]essage|[Ss]end)[^.\\n]{0,24}[ ](?:to|for|from)[ ]+(${W1}(?:[ ]${W1}){1,2})`)], ['ORT', ORTE[0]], ['ORT', ORTE[1]]];
 /** Alltagswörter und Überschriften aus einem gefundenen Namen nehmen; '' = kein Name. */
 function nameSauber(roh) {
-  let w = roh.replace(/\s+/g, ' ').trim().split(' '); const nie = (x) => KEIN_NAME.has(x.toLocaleLowerCase('de').replace(/[^\p{L}]/gu, ''));
+  let w = roh.replace(/\s+/g, ' ').trim().split(' '); const nie = (x) => !/^\p{Lu}\.$/u.test(x) && KEIN_NAME.has(x.toLocaleLowerCase('de').replace(/[^\p{L}]/gu, ''));
   while (w.length && nie(w[0])) w.shift(); const i = w.findIndex(nie); if (i > 0) w = w.slice(0, i);
   const n = w.join(' ').replace(/[,;:]+$/, '').replace(/(\p{L}{3,})['’]s$/u, '$1'); return (n.match(/\p{L}/gu) || []).length < 2 || FIRMA.test(n) ? '' : n;
 }
-export function fremdeFunde(text) {
+/** von: 'auto' = gemischter oder unbekannter Text (Gespräch, deutsche Vorlage): nur Stellen mit fremdem Kennzeichen; sonst gilt der Text als fremdsprachig, außer er ist klar deutsch. */
+export function fremdeFunde(text, von = '') {
   const ganz = String(text).replace(/⟦[^⟦⟧\n]*⟧/g, '⟦·⟧'), aus = new Map();   // schon Verdecktes ist kein Fund mehr
-  const t = kyrillisch(ganz) || arabisch(ganz) ? ganz : fremderTeil(ganz), deutsch = !t;
+  const t = fremderTeil(ganz, von === 'auto'), deutsch = !t;
   const dazu = (w, art) => { for (const z of String(w).split('\n')) { const x = z.replace(/[ \t]+/g, ' ').trim().replace(/[,;:،]+$/, '').replace(/(?<=[\p{L}\p{N}]{3})\.$/u, ''); if (!/[⟦⟧]/.test(x) && (x.match(/[\p{L}\p{N}]/gu) || []).length >= 2 && !aus.has(x)) aus.set(x, art); } };
   const name = (w) => { const n = nameSauber(arabisch(w) ? arName(w) : w); if (n) dazu(n, 'NAME'); }, ort = (w) => { const n = nameSauber(w); if (n && n.length >= 3) dazu(n, 'ORT'); };
   // In deutschem Text: was an einem fremden Kennwort hängt. Telefon und Nummern nur im fremden Teil – im deutschen gelten die Regeln der Maske selbst
@@ -203,9 +213,7 @@ export function fremdeFunde(text) {
   for (const r of TELEFON) for (const m of t.matchAll(r)) if (ziffern(m[1]) >= 6 && !datum.test(m[1].trim())) dazu(m[1], 'TELEFON');
   for (const r of NUMMERN) for (const m of t.matchAll(r)) if (ziffern(m[1]) >= 4 && !datum.test(m[1].trim())) { dazu(m[1], 'NUMMER'); for (const x of m[1].split(/[ №]+/)) if (ziffern(x) >= 4) dazu(x, 'NUMMER'); }
   if (arabisch(t)) for (const [art, r] of AR) for (const m of t.matchAll(r)) { if (art === 'NUMMER' && ziffern(m[1]) < 4) continue; if (art === 'NAME') name(m[1]); else dazu(m[1], art); }
-  // Ein deutscher Brief mit einem kyrillischen oder arabischen Namen: die Regeln für lateinische Namen bleiben im fremden Teil
-  const l = t === ganz ? fremderTeil(ganz) : t, beide = l === t ? [t] : [t.split('\n').filter((x) => kyrillisch(x)).join('\n'), l];
-  for (const b of new Set(beide)) if (b) namenUndOrte(b, aus, dazu, name, ort);
+  namenUndOrte(t, aus, dazu, name, ort);
   return fertig(aus, ganz);
 }
 function namenUndOrte(t, aus, dazu, name, ort) {
@@ -225,7 +233,7 @@ function namenUndOrte(t, aus, dazu, name, ort) {
   for (const m of t.matchAll(re(`(?<!\\p{L})(?:${oder('live in|lives in|living in|resident in|residing in|born in|moved to|habite à|habitant à|domicilié à|domiciliée à|demeurant à|né à|née à|residente en|domiciliado en|domiciliada en|vivo en|vive en|natural de|residente a|abito a|abita a|nato a|nata a|zam.|zamieszkały w|zamieszkała w|zamieszkali w|mieszka w|mieszkam w|ur. w|живу в|живёт в|живет в|проживает в|проживающий в|проживающая в|проживаю в|мешкаю в|мешкає в|проживає в')})[ ]+(${KSTADT}|${STADT})`, 'gu'))) ort(m[1]);
   for (const m of t.matchAll(re(`${VOR}(${W1})[ ]\\d{5}(?!\\d|[.,]\\d)${GELDWORT}`))) if (nameSauber(m[1])) dazu(m[0], 'ORT');
   // Mitten im Satz schreibt keine dieser Sprachen Hauptwörter groß: zwei große Wörter hintereinander sind dort ein Name
-  for (const m of t.matchAll(re(`(?<=\\p{Ll}{2,}[,]?[ ]|[(„“"«][ ]?)(${KW}(?:[ ]${KW}){1,2}|${W1}(?:[ ](?:${ZU}[ ])?${W1}){1,2})${NACH}`))) name(m[1]);
+  for (const m of t.matchAll(re(`(?<=\\p{Ll}{2,}[,]?[ ]|[(„“"«][ ]?)(${KW}(?:[ ]${KW}){1,2}|${W1}(?:[ ](?:${ZU}[ ])?${W1}){1,2})${NACH}(?![ ](?:\\p{Lu}\\p{L}*[ ])?(?:GmbH|AG|KG|Ltd|Inc|LLC|PLC|S\\.A|SA|SARL|Sp\\.|S\\.r)(?!\\p{L}))`))) name(m[1]);
 }
 function fertig(aus, t) {
   // Teile der Namen auch allein („Соколова“, „Whitcombe“); im Kyrillischen in jeder Beugung
