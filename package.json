@@ -1,6 +1,6 @@
 {
   "name": "workflow-pdf-pro",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "private": true,
   "type": "module",
   "description": "Workflow PDF Pro — lokal gebündelter unveränderter Workflow-PDF-Kern mit nativen Geräteadaptern",
@@ -30,7 +30,7 @@
     "test:karten": "npm run build:web && node --test --test-concurrency=1 tools/native/test-karten.mjs",
     "test:karten-gegenprobe": "npm run build:web && node tools/native/gegenprobe-karten.mjs",
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
-    "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot.mjs",
+    "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot-maske.mjs tools/native/test-copilot.mjs",
     "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",
     "test:speichern-still": "npm run build:web && node --test --test-concurrency=1 tools/native/test-speichern-still.mjs",
     "test:speichern-still-gegenprobe": "npm run build:web && node tools/native/gegenprobe-speichern-still.mjs",

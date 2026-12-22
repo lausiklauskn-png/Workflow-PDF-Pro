@@ -182,5 +182,37 @@
 .cp-stern[data-klein="ja"] { width: 1.5rem; height: 1.5rem; padding: 0; }   /* Tippfläche 24 px (WCAG-Minimum) */
 .cp-stern[data-klein="ja"] > span { width: 1.5rem; height: 1.5rem; font-size: .875rem; }
 
+/* Maske · Profil, Auge, Seiten-Umfang (Klaus 22.12.2026): Zeilen 28 px, jede gleich – Haken = wird verdeckt, Text im Feld, ✕ */
+.cp-umfang-chip > span[aria-hidden] { color: inherit; font-size: .75rem; }
+.cp-eing[hidden] { display: none; }
+.cp-tafel[data-tafel="profil"], .cp-tafel[data-tafel="einst"], .cp-tafel[data-tafel="wer"] { gap: .25rem; }
+.cp-tafel[data-tafel="einst"] .cp-ez, .cp-tafel[data-tafel="laut"] .cp-ez { min-height: var(--cp-zeile); }
+.cp-tafel[data-tafel="laut"], .cp-tafel[data-tafel="sprache"] { gap: .25rem; }
+.cp-vs { background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .375rem .5rem; }
+.cp-vs-kopf { display: flex; align-items: center; gap: .375rem; font-size: .8125rem; }
+.cp-vs ul { list-style: none; margin: .25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .125rem .75rem; font-size: .8125rem; }
+.cp-vs li > span { color: #2e7d32; font-weight: 700; }
+.cp-mz { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; min-height: var(--cp-k); }
+.cp-mz input[type="checkbox"] { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: .125rem; accent-color: #2e7d32; }
+.cp-tafel .cp-mz input[type="text"] { flex: 1 1 6rem; min-width: 0; min-height: var(--cp-k); height: var(--cp-k); font-size: .875rem; padding: 0 .5rem; }
+.cp-mz .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; flex: 0 0 auto; }
+.cp-mz[data-an="false"] input[type="text"] { border-color: #b45309; }
+.cp-mz small { flex: 1 0 100%; padding-inline-start: 1.875rem; font-size: .75rem; color: var(--ink2, #555b66); }
+.cp-mz .cp-auch button { min-width: var(--cp-min); height: var(--cp-min); border: 0; background: transparent; cursor: pointer; color: inherit; padding: 0; }
+.cp-tafel .cp-offen { color: #8a3b00; font-weight: 600; }
+.cp-wo { border-style: dashed !important; }
+.cp-gesehen mark.offen { background: transparent; color: #8a3b00; font-weight: 600; outline: 1.5px dashed #b45309; }
+.cp-fund { position: sticky; bottom: 0; background: var(--flaeche, #fff); padding: .25rem 0; font-size: .875rem; }
+.cp-fund > span { flex: 1 1 100%; overflow-wrap: anywhere; }
+.cp-dokwahl { flex: 1 1 100%; box-sizing: border-box; }
+.cp-dokwahl label { min-height: var(--cp-k); }
+.cp-dokwahl label > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-dokwahl label > small { flex: 0 0 auto; color: var(--ink2, #555b66); font-size: .75rem; }
+.cp-seitenwahl { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.cp-seitenwahl input { min-height: var(--cp-k); border: 1px solid var(--linie, #dfe2e8); border-radius: .5rem; padding: 0 .5rem; font-size: .875rem; }
+.cp-sb-reihe { display: flex; gap: .25rem; overflow-x: auto; padding-bottom: .25rem; }
+.cp-umfang .cp-sb { flex: 0 0 auto; width: 2.75rem; min-height: 0; padding: .125rem; border-radius: .375rem; display: flex; flex-direction: column; align-items: center; gap: .125rem; font-size: .75rem; }
+.cp-sb img { width: 2.375rem; height: 3.25rem; object-fit: contain; background: #fff; border: 1px solid var(--linie, #dfe2e8); }
+.cp-tafel p { margin: 0; }
 /* Große Kachel, offenes „⋯“ oder Sortier-Menü in der Bibliothek (native-karten.js, native-bibliothek.js): ✦ tritt solange zurück */
 html:is(.wpp-karte-offen, .wpp-menue-offen) #cp-stern { visibility: hidden; }

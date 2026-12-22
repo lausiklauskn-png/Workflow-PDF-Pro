@@ -319,9 +319,9 @@
     if(backup&&!document.getElementById('stNativeVault')){
       const b=document.createElement('button');b.id='stNativeVault';b.className='knopf';b.dataset.keinUe='';b.textContent=t('title');b.onclick=()=>void manage();backup.parentElement.append(b);
     }
-    // „Speicher“ in den Einstellungen: nie der Browser-Satz des Kerns (Leitfaden § 4), sondern wo die App ablegt.
+    // „Speicher“ in den Einstellungen: nie der Browser-Satz des Kerns (Leitfaden § 4), sondern wo die App ablegt; ohne Ordner schreibt native-einstellungen.js (speicherSatz).
     const storage=document.getElementById('stSpeicher');
-    if(storage){const text=active?t('folder')+ablagePfad(active.state):t('internal');if(storage.textContent!==text){storage.dataset.keinUe='';storage.textContent=text;}}
+    if(storage){const text=active?t('folder')+ablagePfad(active.state):'';if(text&&storage.textContent!==text){storage.dataset.keinUe='';storage.textContent=text;}}
     for(const dialog of document.querySelectorAll('.dlg')){
       if(!dialog.querySelector('h2')?.textContent.startsWith('💾')||!dialog.querySelector('[data-dl]'))continue;
       const paragraphs=dialog.querySelectorAll(':scope > p');if(paragraphs.length<2)continue;

@@ -12,6 +12,7 @@ nicht am echten Klapphandy, nicht im Samsung-DeX.
 | Klappen oder Ziehen auf eine andere Breite: Dokument springt auf Seite 1 | Browser, `test-fenster.mjs` | `native/native-fenster.js` merkt Seite und Stelle |
 | Kurz nach dem Öffnen (0,3 bis 0,4 s) nimmt die Werkzeugleiste Platz, das Dokument zeichnet sich neu: wer schon rollte, landete oben | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
 | Fenster wird niedriger: das Feld, in das man tippt, rutscht aus dem Bild | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
+| Handy quer beim Tippen: mit Tastatur bleiben etwa 150 px, die Kopfzeilen verdeckten das Feld | Emulator API 37 Handy, `test-fenster.mjs` | `native/native-fenster.css`: Kopfzeilen treten beim Tippen zurück |
 | Copilot läge auf dem Falz; die WebView meldet den Falz nicht an die Seite (133 und 145 gemessen) | Emulator API 36/37, Browser mit gestelltem Falz | `Falz.java` (Jetpack WindowManager 1.5.1) meldet ihn, `native/native-fenster.css` weicht aus |
 | Fenster bei Tastatur: Android durfte zwischen „verkleinern“ und „verschieben“ wählen | gelesen, nicht nachgestellt | `windowSoftInputMode="adjustResize"` |
 
@@ -61,7 +62,7 @@ Kontakte, `scheduleAtFixedRate`, Klartext-Verkehr (abgeschaltet), Keystore-Grenz
 
 | Probe | Was | Wo |
 |---|---|---|
-| `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB |
+| `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB. Einzelne Geräte: Eingabe `geraete` in `android-geraete.yml` |
 | `tools/native/test-fenster.mjs` | Lesestelle, Tippen, Falz im Browser | jeder Zweig, Job `fenster` |
 | `tools/native/test-geraete-layout.mjs` | 22 Fenstergrößen × 7 Ansichten, unter 1 Minute | jeder Zweig, Job `fenster` |
 | (Gerätelauf für einen Zweig) | „Vollständige native Android-Freigabeprüfung“ von Hand auf dem Zweig starten | GitHub Actions |
