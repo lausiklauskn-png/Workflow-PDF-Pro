@@ -4,7 +4,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 
 | Datei | Ohne WPP-Bezug nutzbar? | Braucht |
 |---|---|---|
-| `native/pro-markieren.js` + `.css` (Fassung 5) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
+| `native/pro-markieren.js` + `.css` (Fassung 6) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
 | `native/pro-ziehen.js` | ja | nichts |
 | `native/pro-zusammen.js` + `.css` | ja; die Rechnung stammt aus der Familienakte, dort ist die Quelle | `pro-ziehen.js`, pdf-lib |
 | `native/native-dokument.js` + `.css` (Leiste, Kopf, Seitenraster, Feld-Editor) | **nein**, hängt am Kern (`window.__wfpdf`, seine Kennungen) | Verhalten nachbauen, nicht kopieren |
@@ -16,7 +16,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 - `kennung()` → Kennung des offenen Dokuments oder `null`. Fehlt sie, sucht der Baustein `window.__wfpdf`.
 - `bytes()` → die PDF des offenen Dokuments, `Uint8Array`. Bei jedem neuen Stand ein **neues** Objekt; daran erkennt der Baustein die Änderung.
 - `seitenInfo()` → `[{ w, h, t }]` je Seite: Größe und Matrix des pdf.js-Viewports bei Maßstab 1.
-- `stuecke(i)` → Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung).
+- `stuecke(i)` → Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung). Auf schiefen Seiten zusätzlich ein sechstes Feld mit den vier Ecken der Schrift, ebenfalls in Prozent: `[x0,y0, x1,y1, x2,y2, x3,y3]` = oben links, oben rechts, unten rechts, unten links (aus `schrift.ecken` des Lesekerns ab Fassung 3, geteilt durch Breite und Höhe des Bilds). Ohne das Feld bleibt der Kasten gerade.
 
 **Name der App**
 - `programm` → Text oder Funktion; steht als Verfasser (`/T`) an jeder Anmerkung. Ohne Angabe „Workflow PDF Pro“.

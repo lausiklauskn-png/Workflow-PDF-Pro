@@ -698,7 +698,10 @@
   function stueckeVon(i) {
     var s = S(), d = s.doc, pdf = s.pdf;
     return window.WFP.DB.get('texte', d.id).then(function (rec) {
-      if (rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length) return rec.seiten[i];
+      var da = rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length ? rec.seiten[i] : null;
+      // Der Kern hebt zu PDF-Text keinen Winkel auf (z. B. ein in Pro erkannter, schiefer Scan aus einem anderen Gerät): dann aus der Textschicht
+      if (da && (da.some(function (it) { return it[5]; }) || !pdf || (rec.ocr && (rec.ocr.erkannt || []).indexOf(i) >= 0))) return da;
+      if (da) return seitenStuecke(pdf, i).then(function (st) { return st.some(function (it) { return it[5]; }) ? st : da; }, function () { return da; });
       // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
       return seitenStuecke(pdf, i);
     });
@@ -709,11 +712,29 @@
         var r2 = function (v) { return Math.round(v * 100) / 100; };
         return tc.items.filter(function (t) { return t.str && t.str.trim(); }).map(function (t) {
           var tr = window.pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(tr[2], tr[3]) || Math.abs(t.height) || 8;
-          return [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
+          var it = [t.str, r2(tr[4] / vp.width * 100), r2((tr[5] - fh) / vp.height * 100), r2(Math.max(0.3, t.width * vp.scale / vp.width * 100)), r2(fh * 1.2 / vp.height * 100)];
+          var a = Math.atan2(tr[1], tr[0]), b = t.width * vp.scale, c = Math.cos(a), s = Math.sin(a), auf = function (u, v) { return [r2((tr[4] + u * c - v * s) / vp.width * 100), r2((tr[5] + u * s + v * c) / vp.height * 100)]; };
+          if (Math.abs(a) > 0.0008 && Math.abs(a) < 0.7) it.push(auf(0, -fh).concat(auf(b, -fh), auf(b, fh * 0.2), auf(0, fh * 0.2))); // schiefe Zeile: Ecken der Schrift
+          return it;
         });
       });
     });
   }
+  /* Suchtreffer auf schiefen Zeilen: der Kern zeichnet den achsenparallelen Kasten; liegt dort Schrift mit Ecken, folgt der Rahmen ihr. */
+  var fundStuecke = { k: null, seiten: new Map() };
+  function fundRichten(el) {
+    var s = S(), se = el.closest('.seite'), m = s && s.doc && (s.funde || []).find(function (x) { return x.id === el.dataset.fund; }), M = window.WFPMarkieren;
+    if (!m || !se || m.art === 'feld' || !M || alt('fundGerade')) return;
+    var schluessel = s.doc.id + ':' + (s.bytes && s.bytes.length); if (fundStuecke.k !== schluessel) fundStuecke = { k: schluessel, seiten: new Map() };
+    if (!fundStuecke.seiten.has(m.page)) fundStuecke.seiten.set(m.page, stueckeVon(m.page).catch(function () { return []; }));
+    fundStuecke.seiten.get(m.page).then(function (st) {
+      if (!el.isConnected || !st.some(function (it) { return it[5]; })) return;
+      var in1 = function (a, b) { return a.x >= b.x - 0.03 && a.y >= b.y - 0.03 && a.x + a.w <= b.x + b.w + 0.03 && a.y + a.h <= b.y + b.h + 0.03; }, k = function (it) { return { x: it[1], y: it[2], w: it[3], h: it[4] }; };
+      var da = st.filter(function (it) { return it[5] && in1(k(it), m); }); if (!da.length) return;
+      var info = s.doc.pages[m.page], v = info.h / info.w, akt = el.classList.contains('akt'); el.style.cssText += ';' + M.lageCss(M.umschliessen(M.woerter(da), v), v, 0.4, 0.3); el.classList.toggle('akt', akt);
+    });
+  }
+  function fundeBeobachten() { new MutationObserver(function (l) { l.forEach(function (x) { x.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.classList.contains('fund')) fundRichten(n); else n.querySelectorAll && n.querySelectorAll('.fund').forEach(fundRichten); }); }); }).observe($('seiten'), { childList: true, subtree: true }); }
   /* Neue Bytes dauerhaft ablegen: Datei ersetzen (der Speicher wirft dabei den Seitentext weg – gleich wieder einsetzen, wie
      native-ocr.js), S.bytes und die offene PDF nachziehen, Seiten an derselben Stelle neu zeichnen. */
   function gleicheBytes(a, b) {
@@ -806,6 +827,8 @@
   }
 
   /* ---------- Seiten drehen, löschen, umsortieren (Originalseiten, pdf-lib) ---------- */
+  // Ecken der Schrift mitdrehen (um 180°: oben links wird unten rechts); quer liegende Schrift braucht sie nicht
+  function eckenGedreht(f, grad) { return grad % 360 ? [4, 5, 6, 7, 0, 1, 2, 3].map(function (k) { return Math.round((100 - f[k]) * 100) / 100; }) : f; }
   function gedreht(r, grad) { // wie gedreht() im PDF-Leser der Familienakte, Rahmen in %
     var d = ((grad % 360) + 360) % 360;
     if (d === 90) return { x: 100 - r.y - r.h, y: r.x, w: r.h, h: r.w };
@@ -912,7 +935,7 @@
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
     if (!rec && fremd.size && !teile) rec = { id: d.id, v: 1, seiten: [] };
     if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
-    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
+    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it[5] && p.dreh % 180 === 0 ? [eckenGedreht(it[5], p.dreh)] : []); }); });
     // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
     if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
@@ -1236,7 +1259,7 @@
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
-    kopfBauen(); leisteBauen(); markBinden();
+    kopfBauen(); leisteBauen(); markBinden(); fundeBeobachten();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); niedrigPruefen(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag

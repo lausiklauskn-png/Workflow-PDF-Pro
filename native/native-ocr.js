@@ -340,7 +340,9 @@
       schrift = schrift || await dok.embedFont(Lib.StandardFonts.Helvetica);
       for (var j = 0; j < items.length; j++) {
         var text = winAnsi(items[j][0]).trim(); if (!text) continue;
-        var lage = wortLage(items[j], info, ecken && ecken.get(items[j].slice(0, 5).join('|'))); if (!lage || !(lage.breite > 0)) continue;
+        var ek = ecken && ecken.get(items[j].slice(0, 5).join('|')), lage = wortLage(items[j], info, ek);
+        // Die Ecken bleiben im Seitentext (sechstes Feld, nur auf schiefen Seiten): Markieren und Suchtreffer sitzen damit auf der Zeile
+        if (ek && !window.__texteOhneEcken) items[j] = items[j].slice(0, 5).concat([[].concat.apply([], ek).map(r2)]); if (!lage || !(lage.breite > 0)) continue;
         var b1 = schrift.widthOfTextAtSize(text, 1) || 1;
         // Größe aus der Breite, in den Grenzen der gemessenen Höhe (ohne Unterlängen ist der Kasten nur ~0,7 Schriftgrößen hoch: die Höhe allein
         // machte das Wort zu klein und zu kurz); den Rest gleicht die Laufweite aus – Anfang und Ende liegen genau auf dem Wort.
