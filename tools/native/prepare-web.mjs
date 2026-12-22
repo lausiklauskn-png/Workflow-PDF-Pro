@@ -1,8 +1,8 @@
 import { textkernPruefen } from './textkern-pins.mjs';
-import { readFile, writeFile, mkdir, rm, cp, lstat } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { readFile, writeFile, mkdir, readdir, rename, rm, lstat } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { resolve, dirname, join, relative } from 'node:path';
+import { basename, resolve, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pruefen as stapelKernPruefen } from './stapel-kern-nachziehen.mjs';
 import { pruefen as kiKernPruefen, ZIELE as kiKernZiele } from './ki-kern-nachziehen.mjs';
@@ -44,6 +44,32 @@ function replaceOnce(html, before, after) {
 }
 /** Absätze zwischen <!--KI-MASKE--> nur, wenn der Kern WFP.kiMaske benutzt: die Seite sagt nichts zu, was der Code nicht tut. */
 export function datenschutzText(text, kern) { return /kiMaske/.test(kern.get('assets/app.js').toString('utf8')) ? text : text.replace(/<!--KI-MASKE-->[\s\S]*?<!--\/KI-MASKE-->\n?/g, ''); }
+/* www/ nie halb: mehrere Reihen bauen es nebeneinander (jede npm-Probe baut vorher). Früher wurde es geleert und neu gefüllt; lud in dem Moment eine
+   andere Probe die App, fehlten ihr Dateien, sie wurde nie bereit und lief in ihre Zeitgrenze (test-tresor-schneller A, 22.12.2026).
+   Steht schon genau dasselbe da, bleibt es unberührt; sonst wird daneben gebaut und der Ordner getauscht. */
+async function schonDa(inhalt, out) {
+  try {
+    const da = (await readdir(out, { recursive: true, withFileTypes: true })).filter(e => !e.isDirectory()).map(e => relative(out, join(e.parentPath ?? e.path, e.name)).split(sep).join('/'));
+    if (da.length !== inhalt.size) return false;
+    for (const p of da) { const soll = inhalt.get(p); if (!soll || !soll.equals(await readFile(join(out, p)))) return false; }
+    return true;
+  } catch { return false; }
+}
+export async function buendelAblegen(inhalt, out) {
+  if (await schonDa(inhalt, out)) return false;
+  const marke = randomUUID(), bau = out + '-bau-' + marke, alt = out + '-alt-' + marke;
+  try {
+    for (const [p, bytes] of inhalt) { await mkdir(dirname(join(bau, p)), { recursive: true }); await writeFile(join(bau, p), bytes); }
+    for (let n = 0; ; n++) {   // zwei Bauten zugleich: wer beim Tausch dazwischenkommt, versucht es noch einmal
+      await rename(out, alt + n).catch(e => { if (e.code !== 'ENOENT') throw e; });
+      try { await rename(bau, out); break; } catch (e) { if (n >= 40) throw e; await new Promise(r => setTimeout(r, 50)); }
+    }
+  } finally {
+    await rm(bau, { recursive: true, force: true });
+    for (const e of await readdir(dirname(out))) if (e.startsWith(basename(alt))) await rm(join(dirname(out), e), { recursive: true, force: true });
+  }
+  return true;
+}
 export async function prepareWeb(out = join(root, 'www')) {
   out = resolve(out);
   if (out !== join(root, 'www')) throw new Error('Bundle output must be the dedicated www directory.');
@@ -172,21 +198,17 @@ export async function prepareWeb(out = join(root, 'www')) {
   let impressum = contents.get('impressum.html').toString('utf8');
   impressum = replaceOnce(impressum, '<h3>5. API-Schlüssel</h3>', '<p>Was für Workflow PDF Pro zusätzlich oder anders gilt, steht unten unter <a href="#pro">Workflow PDF Pro</a>.</p>\n<h3>5. API-Schlüssel</h3>');
   impressum = replaceOnce(impressum, '</main>', datenschutzText((await readFile(join(root, 'native/datenschutz-app.html'), 'utf8')), contents) + '</main>\n<script defer src="' + adapterUrl('native-datenschutz.js') + '"></script>');
-  await rm(out, { recursive: true, force: true });
-  await mkdir(out, { recursive: true });
   const receipt = { sourceCommit: manifest.commit, coreByteIdenticalExcept: ['index.html: native branding, adapter tags, native network controller instead of web network script tag, native Lesekern/Stapel adapters instead of the core tags (lesekern-anschluss.js, stapel.js, pro-pdf-rein.js), empty wfp-version (filled by the app), demo-mode switch (native-demo.js) as first head script', 'impressum.html: additional section for the app (native/datenschutz-app.html) and one script, core text unchanged'], files: [] };
+  const inhalt = new Map();
   for (const file of selected) {
-    await mkdir(dirname(join(out, file.path)), { recursive: true });
     const bytes = file.path === 'index.html' ? Buffer.from(html) : file.path === 'impressum.html' ? Buffer.from(impressum) : contents.get(file.path);
-    await writeFile(join(out, file.path), bytes);
+    inhalt.set(file.path, bytes);
     receipt.files.push({ path: file.path, sha256: digest(bytes), sourceSha256: file.sha256 });
   }
-  for (const [name, bytes] of adapters) {
-    await mkdir(dirname(join(out, 'native', name)), { recursive: true });
-    await writeFile(join(out, 'native', name), bytes);
-  }
-  await cp(join(root, 'node_modules/@capacitor/core/LICENSE'), join(out, 'CAPACITOR-LICENSE'));
-  await writeFile(join(out, 'native-bundle.json'), JSON.stringify(receipt, null, 2) + '\n');
+  for (const [name, bytes] of adapters) inhalt.set('native/' + name, bytes);
+  inhalt.set('CAPACITOR-LICENSE', await readFile(join(root, 'node_modules/@capacitor/core/LICENSE')));
+  inhalt.set('native-bundle.json', Buffer.from(JSON.stringify(receipt, null, 2) + '\n'));
+  await buendelAblegen(inhalt, out);
   console.log('Local native bundle: ' + selected.length + ' public source files; source ' + manifest.commit);
   return receipt;
 }
