@@ -63,6 +63,7 @@ Kontakte, `scheduleAtFixedRate`, Klartext-Verkehr (abgeschaltet), Keystore-Grenz
 | `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB |
 | `tools/native/test-fenster.mjs` | Lesestelle, Tippen, Falz im Browser | jeder Zweig, Job `fenster` |
 | `tools/native/test-geraete-layout.mjs` | 22 Fenstergrößen × 7 Ansichten, unter 1 Minute | jeder Zweig, Job `fenster` |
+| (Gerätelauf für einen Zweig) | „Vollständige native Android-Freigabeprüfung“ von Hand auf dem Zweig starten | GitHub Actions |
 | `tools/native/speicherseiten-pruefen.py <APK>` | 16-KB-Ausrichtung jeder Bibliothek | Freigabeprüfung |
 
 Jede hat eine Gegenprobe (`npm run test:fenster-gegenprobe`, `--gegenprobe`). `NativeGeraeteTest` war auf dem alten Stand rot.
@@ -90,7 +91,8 @@ Gilt für Familienakte, Privatakte, Datei-Organizer, Familienbüro, Private Brai
 4. **Messprobe:** `messen()` in `test-geraete-layout.mjs` ist allgemein; `ANSICHTEN` und die Umgebung sind je App.
 5. **Neuzeichnen bei neuer Breite:** Wer Seiten neu aufbaut, muss Lesestelle, Feld und Cursor danach wieder setzen. Muster: `native-fenster.js`.
 6. **Falz:** Die WebView liefert `viewport.segments` nicht. `Falz.java` und die drei Zeilen in `MainActivity` übernehmen; die Seite bekommt
-   `data-wpp-falz`. Flach aufgeklappt oder ohne Falz ändert sich nichts.
+   `data-wpp-falz`. Flach aufgeklappt, ohne Falz, ohne
+   Fensterdienst oder auf älterem Android (ab 8) ändert sich nichts.
 7. **Nie den Fokus bei `resize` wegnehmen:** Klappen, Tastatur und Fensterziehen lösen es alle aus.
 8. **CI ab API 37:** Mit alten SDK-Werkzeugen stürzte der Systemdienst dauernd ab („Broken pipe“). `emulator-starten.sh` holt die aktuellen und
    wartet, bis der Systemdienst ruhig ist; seitdem laufen die Geräte.
