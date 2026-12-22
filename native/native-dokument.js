@@ -944,10 +944,14 @@
   }
   /* Vollständiger Stand vor einer Seitenänderung: Datei, Seiten, Felder, Vorschaubild, Seitentext – bis zum Dokumentwechsel im Speicher. */
   var letzterStand = null;
+  /* Das Foto, aus dem eine Seite entstand, bewahrt der Kern als „‹id›~original“ bis zur Prüfung auf. Es gehört zu Seite 1 des Fotos;
+     d.originalSeite sagt, wo diese Seite nach dem Umordnen steht. Geht die Seite, geht das Foto mit. */
+  function originalMoeglich(d) { return d.quelle === 'foto'; } // auch nach der Prüfung: lief sie, während das Foto gerade fehlte, räumt der Kern es nicht mehr weg
   async function standSichern() {
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
     var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr) };
     if (d.wppOcr && d.wppOcr.vorOcr) try { var vo = await window.WFP.DB.get('files', d.id + '~vorOcr'); st.vorOcr = vo && vo.bytes; } catch (_) {}
+    if (originalMoeglich(d)) try { st.original = await window.WFP.DB.get('files', d.id + '~original'); st.originalSeite = d.originalSeite; } catch (_) {}
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
   function standZurueck(st) {
@@ -956,6 +960,7 @@
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
       await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr); if (st.vorOcr) await DB.put('files', { id: d.id + '~vorOcr', bytes: st.vorOcr });
+      if ('originalSeite' in st) d.originalSeite = st.originalSeite; if (st.original && !d.pruefung) await DB.put('files', st.original); // inzwischen geprüft: dann hat der Kern es ohnehin weggeräumt
       await seitenAblegen(s, d, k(st.pages), function (da) { return k(st.fields).map(function (n) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
         var f = da.find(function (y) { return y.id === n.id; }); if (!f) return n; var getippt = JSON.stringify(f.value) !== beimTipp[f.id] && !alt('rueckOhneGetipptes') ? { value: f.value } : null; Object.keys(f).forEach(function (q) { delete f[q]; }); return Object.assign(f, n, getippt); }); }, st.thumb);
     });
@@ -979,13 +984,13 @@
   async function seitenAblegen(s, d, pages, umlegen, thumb) {
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
-    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr;
+    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite;
     // ab hier sind die Eingabefelder auf der Seite veraltet (neue Feld-Objekte, dann neue Seiten): Getipptes nimmt die Brücke auf
     var cursor = window.WPPCursorMerken(d.id); try {
     if (offen) offen.fields = umlegen(offen.fields || []);
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
-      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr);
+      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
     });
     if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
@@ -1030,10 +1035,11 @@
     if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
     // Die aufgehobene Fassung vor der Textschicht trüge gelöschte Seiten weiter (auch in die Sicherung)
     if (d.wppOcr && d.wppOcr.vorOcr && d.pages.some(function (_, k) { return neuVon[k] === undefined; })) { d.wppOcr = Object.assign({}, d.wppOcr, { vorOcr: false }); try { await DB.del('files', d.id + '~vorOcr'); } catch (_) {} }
+    var fotoWeg = false; if (originalMoeglich(d)) { var os = neuVon[d.originalSeite || 0]; if (os === undefined) fotoWeg = true; else d.originalSeite = os; }
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
-    await window.WPPDateiMitText(DB, d.id, bytes, rec);
+    await window.WPPDateiMitText(DB, d.id, bytes, rec); if (fotoWeg && !alt('fotoBleibt')) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
     await seitenAblegen(s, d, pages, umlegen, thumb);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------

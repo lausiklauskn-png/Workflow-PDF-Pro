@@ -339,6 +339,7 @@ jobs:
       - run: npm ci
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils  # pdftotext/pdftoppm: das Bild auch in einem anderen Programm vergleichen
       - name: PDF ohne Reste, mit Gegenprobe
         run: npm run test:pdf-rein
   einstellungen:

@@ -30,11 +30,12 @@
  *   Wechsel, Zurück oder ein Neuzeichnen mitten darin nehmen ihn nicht mehr mit. Scheitert das Lesen des Seitentexts (die PDF wurde gerade
  *   ersetzt), wird es wiederholt statt „kein Text“ zu melden. Bricht das System den Finger ab, gilt der gezogene Strich. Wartende Schritte
  *   liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen.
+ * Fassung 8 (Bausitzung WPP-B3, 22.12.2026): ein entferntes Zeichen geht samt Notiztext und Notizfenster aus der Datei.
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 7, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 8, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -294,14 +295,18 @@
   async function mehrereEntfernen(bytes, seiten, ids) {
     var vorher = await lesen(bytes, seiten), weg = vorher.filter(function (x) { return ids.indexOf(x.id) >= 0; });
     if (window.__markRadierenTot || !weg.length) return { bytes: bytes, entfernt: [] }; // Schalter nur Gegenprobe
-    var L = window.PDFLib, doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    var L = window.PDFLib, doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }), toteRefs = [];
     doc.getPages().forEach(function (page, s) {
       var annots = page.node.Annots(); if (!annots) return;
       for (var i = annots.size() - 1; i >= 0; i--) {
         var d = annots.lookup(i); if (!d || typeof d.lookup !== 'function' || MARKEN.indexOf(subtyp(L, d)) < 0) continue;
-        if (ids.indexOf(nmVon(L, d) || ('p' + s + '-' + i)) >= 0) annots.remove(i);
+        if (ids.indexOf(nmVon(L, d) || ('p' + s + '-' + i)) >= 0) { toteRefs.push(annots.get(i), d.get(L.PDFName.of('Popup'))); annots.remove(i); }
       }
     });
+    // Auch das Objekt selbst muss weg: pdf-lib schriebe es samt Notiztext weiter in die Datei. Mit ihm sein Notizfenster; Antworten bleiben eigene Notizen.
+    var weg0 = new Set(toteRefs.filter(function (x) { return x instanceof L.PDFRef; }));
+    doc.getPages().forEach(function (page) { var an = page.node.Annots(); if (!an) return; for (var i = an.size() - 1; i >= 0; i--) { if (weg0.has(an.get(i))) { an.remove(i); continue; } var d = an.lookup(i); if (d && typeof d.get === 'function' && weg0.has(d.get(L.PDFName.of('IRT')))) { d.delete(L.PDFName.of('IRT')); d.delete(L.PDFName.of('RT')); } } });
+    weg0.forEach(function (x) { doc.context.delete(x); });
     return { bytes: await doc.save({ useObjectStreams: false }), entfernt: weg };
   }
   /* Ändern = alte Anmerkung weg, dieselbe mit neuer Farbe/Art/Notiz wieder ein (gleiche Kennung bei eigenen; fremde bekommen eine eigene). */
