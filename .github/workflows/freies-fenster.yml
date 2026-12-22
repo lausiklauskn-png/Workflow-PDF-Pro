@@ -33,10 +33,10 @@ jobs:
       - name: Gegenprobe-App, Stand 1.0.31 (main f7a3d59)
         run: |
           mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
-          # „mitte“ = Sammelstand 1.0.32 ohne die Behebung: nur MainActivity wie in d7a0adb
+          # „mitte“ = Sammelstand 1.0.32 ohne die Behebung: nur MainActivity und Capacitor-Einstellung wie in d7a0adb
           git fetch -q --unshallow origin
-          git checkout -q d7a0adb -- android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java
-          (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
+          git checkout -q d7a0adb -- android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java capacitor.config.json
+          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
           cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-mitte.apk
           git checkout -q f7a3d59 -- tools/native/prepare-web.mjs capacitor.config.json android/app/src/main native upstream
           npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
