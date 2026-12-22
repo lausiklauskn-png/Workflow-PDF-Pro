@@ -1,0 +1,44 @@
+# Dokumentansicht: was andere Pro-Apps wiederverwenden können (WPP-B2, 22.12.2026)
+
+Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, übernommen wird byte-gleich mit Pin.
+
+| Datei | Ohne WPP-Bezug nutzbar? | Braucht |
+|---|---|---|
+| `native/pro-markieren.js` + `.css` (Fassung 4) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
+| `native/pro-ziehen.js` | ja | nichts |
+| `native/pro-zusammen.js` + `.css` | ja; die Rechnung stammt aus der Familienakte, dort ist die Quelle | `pro-ziehen.js`, pdf-lib |
+| `native/native-dokument.js` + `.css` (Leiste, Kopf, Seitenraster, Feld-Editor) | **nein**, hängt am Kern (`window.__wfpdf`, seine Kennungen) | Verhalten nachbauen, nicht kopieren |
+| `native/native-ocr.js`: `WPPDateiFolge`, `WPPDocAendern`, `WPPCursorMerken` | nein, Muster übernehmen | – |
+
+## Schnittstelle `WFPMarkieren.binden({ … })`
+
+**Dokument**
+- `kennung()` → Kennung des offenen Dokuments oder `null`. Fehlt sie, sucht der Baustein `window.__wfpdf`.
+- `bytes()` → die PDF des offenen Dokuments, `Uint8Array`. Bei jedem neuen Stand ein **neues** Objekt; daran erkennt der Baustein die Änderung.
+- `seitenInfo()` → `[{ w, h, t }]` je Seite: Größe und Matrix des pdf.js-Viewports bei Maßstab 1.
+- `stuecke(i)` → Promise mit `[[text, x, y, w, h], …]` in Prozent der Seite (Textschicht oder Texterkennung).
+
+**Anzeige**
+- `seitenElemente()` → Seitenelemente mit `data-i` (ab 0), `position: relative`, ohne Rahmen und Innenabstand.
+- `seitenWurzel` → Selektor des Elements, dessen direkte Kinder die Seiten sind (ab Werk `#seiten`); sein Elternelement ist die rollende Fläche.
+- `neuZeichnen()`, `zuSeite(i, yProzent)`, `pdf()` (pdf.js-Dokument) – für den Filter und das Springen. `wahlGeaendert()` – Farbe oder Art wurde an der Stelle gewählt.
+
+**Speichern**
+- `speichern(bytes, was, ausgangsBytes)` → Promise. Muss mit einem Fehler **abweisen**, wenn `ausgangsBytes` nicht mehr zum offenen Dokument gehören; der Baustein rechnet dann neu. Nach dem Speichern liefert `bytes()` den neuen Stand, die Seiten werden neu gezeichnet und `neu()` wird gerufen.
+- `geschlossen: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes), folge(k, tun) }` → für ein Dokument, das inzwischen nicht mehr offen ist. `folge` lässt je Dokument nur einen zur Zeit schreiben. Ohne Angabe gilt der Weg von Workflow PDF Pro (`WFP.DB`).
+- In den Akten bleibt das Original unverändert: dort legt `speichern` eine neue, verknüpfte Fassung an, und `kennung()` meint diese Fassung.
+
+**Rückgängig**
+- `meldung(text, rueck?)` → Hinweis; mit `rueck` ein Knopf „Rückgängig“, der `rueck()` ruft. Dokument und Seiten prüft der Baustein selbst, Strg+Z auch. Der Hinweis trägt `role="status"`.
+
+**Zurück kommt** `modus('markieren' | 'radieren' | 'kopieren' | 'notiz' | null)`, `farbe`, `unterstreichen`, `neu`, `ruhe` (wartet, bis alles gespeichert ist – vor dem Ordnen von Seiten), `rueckgaengig`, `filter`, `zaehlen`, `springen`, `farbeLoeschen`, `alleLoeschen`, `marken`.
+
+Die sichtbaren Texte sind deutsch; WPP übersetzt sie über `native-texte.js`.
+
+## Muster, die mitgehören
+- „Rückgängig“ gilt nur für das Dokument und den Stand, zu dem es gehört.
+- Nach jedem Warten vor dem Schreiben prüfen: noch dasselbe Dokument, noch dieselben Bytes?
+- Seitenraster: zweiter Tipp auf „Seiten“, Zurück und Doppeltipp auf eine Seite übernehmen wie „Fertig“; nur × und Esc verwerfen.
+- Nur eine Leiste am unteren Rand zugleich.
+
+Proben: `test-markieren-abnahme.mjs` (A, G: eine App, die abweist), `test-dokument-neu.mjs`, `test-dokument-131.mjs`.
