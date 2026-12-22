@@ -60,7 +60,7 @@ async function oeffnen(page, id) {
 const gespeichert = (page, id) => page.evaluate(async id => (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).map(m => ({ id: m.id, art: m.art, farbe: m.farbe, y: m.rahmen[0].y, notiz: m.notiz })), id);
 const sha = (page, id) => page.evaluate(async id => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await WFP.DB.getFile(id)))).join(), id);
 const modus = (page, m, farbe) => page.evaluate(([m, f]) => { const k = window.WPPDokument.marker; if (f) k.farbe(f); k.modus(m); }, [m, farbe]);
-const ruhe = async page => { await page.waitForFunction(() => !document.querySelector('.pm-vorschau, [data-geht]'), null, { timeout: 20000 }); await page.waitForTimeout(500); };
+const ruhe = async page => { await page.waitForFunction(() => !document.querySelector('.pm-vorschau, [data-geht]'), null, { timeout: 20000 }); await page.evaluate(() => window.WPPDokument.marker.ruhe()); await page.waitForTimeout(500); };
 /* Bildschirmlage der Textzeilen 1…n auf Seite 1 */
 const zeilen = page => page.evaluate(async () => {
   document.getElementById('edFlaeche').scrollTop = 0;
@@ -136,7 +136,7 @@ for (const g of GROESSEN) {
     assert.deepEqual((await gespeichert(page, F)).map(x => x.notiz), ['fremd 3', 'fremd 4'], 'fremde: die beiden angetippten weg'); await modus(page, null);
     // Sofort sichtbar: die Rechnung steht, der Strich ist schon da
     const S = await dokument(page, 'Erfunden-Sofort'); await oeffnen(page, S); await modus(page, 'markieren', 'Blau'); const zs = await zeilen(page);
-    await page.evaluate(() => window.__bremsen()); await strich(cdp, zs[2]); await page.waitForTimeout(120);
+    await page.evaluate(() => window.__bremsen()); await strich(cdp, zs[2]); await page.waitForFunction(() => document.querySelector('.pm-vorschau[data-offen]'), null, { timeout: 5000 }).catch(() => {}); // das Speichern steht, also zählt nur, DASS er zu sehen ist
     const da = await page.evaluate(() => [...document.querySelectorAll('.pm-vorschau')].map(v => v.dataset.farbe));
     assert.deepEqual(da, ['Blau'], 'Strich sofort zu sehen, obwohl noch nichts gespeichert ist');
     await foto(page, 'markieren-sofort-' + g.join('x'));
@@ -144,13 +144,13 @@ for (const g of GROESSEN) {
     await strich(cdp, zs[4]);
     const Bd = await page.evaluate(async () => { window.__pages = window.__wfpdf.S.docs.find(d => /Schnell-0/.test(d.name)).id; return window.__pages; }), shaB = await sha(page, Bd);
     await page.evaluate(id => window.__wfpdf.oeffneDok(id), Bd); await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id, Bd);
-    await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1500);
+    await page.evaluate(() => window.__weiter()); await page.evaluate(() => window.WPPDokument.marker.ruhe());
     assert.equal(await sha(page, Bd), shaB, 'B byte-gleich'); assert.equal(await page.evaluate(async () => { const S = window.__wfpdf.S, a = await WFP.DB.getFile(S.doc.id); return a.length === S.bytes.length && a.every((x, i) => x === S.bytes[i]); }), true, 'B im Speicher unverändert');
     assert.deepEqual((await gespeichert(page, S)).map(x => x.farbe), ['Blau', 'Blau'], 'beide Striche von A sind in A gelandet');
     // Zurück in die Bibliothek mitten im Schritt
     const L = await dokument(page, 'Erfunden-Bib'); await oeffnen(page, L); await modus(page, 'markieren', 'Rosa'); const zl = await zeilen(page);
     await page.evaluate(() => window.__bremsen()); await strich(cdp, zl[3]); await page.evaluate(() => { document.getElementById('flohKnopf').click(); });
-    await page.waitForFunction(() => window.__wfpdf.S.doc === null); await page.evaluate(() => window.__weiter()); await page.waitForTimeout(1200);
+    await page.waitForFunction(() => window.__wfpdf.S.doc === null); await page.evaluate(() => window.__weiter()); await page.evaluate(() => window.WPPDokument.marker.ruhe());
     assert.deepEqual((await gespeichert(page, L)).map(x => x.farbe), ['Rosa'], 'Strich trotz Zurück in die Bibliothek gespeichert');
     assert.deepEqual(fehler, []);
   });
@@ -180,6 +180,14 @@ for (const g of GROESSEN) {
     assert.ok(unter, 'eine Zeile liegt unter dem Hinweis'); await page.waitForTimeout(200);
     await strich(cdp, { x0: unter.x - 3, x1: unter.x2, y: unter.y }); // beginnt auf dem Hinweis, zieht nach links hinaus
     await page.waitForTimeout(200); await ruhe(page); assert.equal((await gespeichert(page, A)).length, 2, 'Strich unter dem Hinweis kommt an');
+    assert.deepEqual(fehler, []);
+    // Der erste Tipp gleich nach dem Strich, ohne jede Pause und während das Speichern steht: er kommt immer an (Chromium schluckt ihn sonst
+    // als „Schwung angehalten“). Danach ebenso auf „Rückgängig“, sobald es da ist.
+    const T = await dokument(page, 'Erfunden-Tipp'); await oeffnen(page, T); await modus(page, 'markieren', 'Gelb'); const zt = await zeilen(page);
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'probeKnopf'; b.style.cssText = 'position:fixed;left:8px;top:40%;width:48px;height:48px;z-index:99999'; b.onclick = () => { window.__tipps = (window.__tipps || 0) + 1; }; document.body.appendChild(b); window.__bremsen(); });
+    const pk = await mitte(page, '#probeKnopf');
+    for (let n = 1; n <= 6; n++) { await strich(cdp, zt[n]); await tipp(cdp, pk.x, pk.y); await page.waitForFunction(n => window.__tipps >= n, n, { timeout: 1500 }).catch(() => {}); assert.equal(await page.evaluate(() => window.__tipps || 0), n, 'Tipp ' + n + ' gleich nach dem Strich kommt an'); }
+    await page.evaluate(() => { document.getElementById('probeKnopf').remove(); window.__weiter(); }); await ruhe(page); assert.equal((await gespeichert(page, T)).length, 6, 'und alle sechs Striche');
     assert.deepEqual(fehler, []);
   });
 

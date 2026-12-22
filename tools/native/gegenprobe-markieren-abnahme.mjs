@@ -76,7 +76,7 @@ async function kopie(f) {
   let neu = s.replace(f.von, () => f.zu); for (const [von, zu] of f.auch || []) { if (neu.split(von).length !== 2) throw new Error('toter Anker: ' + f.name); neu = neu.replace(von, () => zu); }
   await writeFile(join(ziel, 'native', f.datei), neu); return ziel;
 }
-const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-concurrency=1', join(root, 'tools/native/test-markieren-abnahme.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.on('close', c => r({ c, aus })); });
+const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-markieren-abnahme.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.stderr.on('data', d => { aus += d; }); p.on('close', (c, sig) => r({ c: c ?? sig ?? 1, aus })); });
 
 const nur = process.env.NUR_FALL || '', offen = FAELLE.filter(f => f.name.includes(nur));
 let gefangen = 0, durch = 0, tot = 0;
@@ -85,7 +85,11 @@ async function arbeiter() {
     let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
     const { c, aus } = await fahren({ NUR_TEIL: f.teil, MARK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
     const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
-    if (f.gruen) { console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (c) durch++; }
+    if (f.gruen) {
+      console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (!c) continue; durch++;
+      // Eine rote Kontrolle ist nie erwartet: ganzer Grund (jeder rote Fall mit Meldung und Stelle, sonst das Ende der Ausgabe samt stderr)
+      const teile = aus.split(/^(?=\s*(?:not )?ok \d)/m).filter(x => /^\s*not ok/.test(x)).map(x => x.split('\n').slice(0, 40).join('\n')); console.log((teile.length ? teile.join('\n') : aus.slice(-4000)).replace(/^/gm, '      | ')); console.log('      | Ende mit', c);
+    }
     else if (c) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
     if (ziel) await rm(ziel, { recursive: true, force: true });
   }
