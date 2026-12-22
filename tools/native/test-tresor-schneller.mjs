@@ -14,6 +14,8 @@ import { ortStellen } from './ablage-stellen.mjs';
 
 /* Jedes Schreiben in die Ablage dauert: zwei Fenster kommen sich beim Einspielen sicher in die Quere */
 const LANGSAM = () => { const V = window.Capacitor.Plugins.WorkflowVault, f = V.begin; V.begin = async a => { await new Promise(r => setTimeout(r, 400)); return f(a); }; };
+// DROSSEL=<n> rechnet n-mal langsamer (Suche nach Fehlern unter Last), MAL=<n> fährt Teil A mehrmals; in der CI nie gesetzt
+const DROSSEL = +(process.env.DROSSEL || 1), MAL = +(process.env.MAL || 1);
 const TEIL = process.env.TEIL || '', GEHEIM = 'Zwetschgenknoedel';
 test('Tresor schneller', async t => {
   const u = await umgebung(t), sub = t.test.bind(t);
@@ -21,9 +23,13 @@ test('Tresor schneller', async t => {
   /* Ein eigener Browser mit bleibendem Profil: toeten() beendet ihn mit SIGKILL, starten() öffnet dasselbe Profil wieder */
   async function geraet({ frei: freiAnfang = 4e10 } = {}) {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-schnell-')); let ctx = null, page = null; const fehler = [];
-    const starten = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false, still = false, langsam = false } = {}) => {
+    // Kommt die App nicht hoch, geht der Browser gleich zu (sonst hinge der ganze Lauf an ihm) und der Fehler nennt, was fehlte
+    const starten = async opt => { try { return await hoch(opt); } catch (e) { const wo = await stand(); await ende(); throw new Error('Start gescheitert: ' + e.message.split('\n')[0] + wo); } };
+    let fehlt = []; const stand = () => Promise.race([page ? page.evaluate(() => JSON.stringify({ kern: !!window.__wfpdf, pdflib: !!window.PDFLib, ablage: !!window.WFPNativeVault?.aktiv(), zu: window.WFPNativeVault?.gate.blocked })).catch(() => '') : '', new Promise(r => setTimeout(r, 5000, 'antwortet nicht'))]).then(s => ' · ' + s + ' · nicht geladen: ' + (fehlt.slice(0, 6).join(', ') || 'nichts') + ' · Seitenfehler: ' + (fehler.join(' | ') || 'keine'));
+    const hoch = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false, still = false, langsam = false } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
-      page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.setDefaultTimeout(30000);
+      page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.setDefaultTimeout(30000 * Math.max(1, DROSSEL / 4)); fehlt = []; page.on('response', r => { if (r.status() >= 400) fehlt.push(r.status() + ' ' + new URL(r.url()).pathname); });
+      if (DROSSEL > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: DROSSEL });
       if (namen) await page.addInitScript(n => { window.WPPSpeicherNamen = n; }, namen);
       await page.addInitScript(ortStellen, 'tresor');
       if (still) await page.addInitScript(() => { let P; Object.defineProperty(window, 'WFPMarkieren', { configurable: true, get: () => P, set: v => { const b = v.binden; P = { ...v, binden: o => ({ ...b(o), nachtragen: async () => ({ eingetragen: 0, abgelehnt: [] }) }) }; } }); });   // nichts von selbst nachtragen
@@ -57,16 +63,21 @@ test('Tresor schneller', async t => {
         const x = await window.WFPVaultCodec.decode(new Blob([(await hol()).data])), p = await PDFLib.PDFDocument.load(x.bytes); p.setTitle('Vom anderen Geraet'); const data = new Uint8Array(await window.WFPVaultCodec.encode({ id, bytes: await p.save() }).arrayBuffer()), hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
         const t = db.transaction('k', 'readwrite'); t.objectStore('k').put({ data, hash }, 'files|' + id); t.oncomplete = () => { db.close(); ja(); }; }; }), id);
 
-  await t.test('A Ein Strich: sofort verschlüsselt zwischengelegt, kein Lesen und kein Schreiben der Datei im Tresor; nach 10 s Ruhe in einem Zug hinein, Platz leer', async () => {
+  for (let mal = 0; mal < MAL; mal++) await t.test('A Ein Strich: sofort verschlüsselt zwischengelegt, kein Lesen und kein Schreiben der Datei im Tresor; nach 10 s Ruhe in einem Zug hinein, Platz leer', async () => {
     const g = await geraet(), page = await g.starten(); try {
       const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page);
-      await page.evaluate(() => { window.__ablage.ruf = []; }); await strich(page, 20, 'Rosa');
+      await page.evaluate(() => { window.__ablage.ruf = []; window.__strichAb = performance.now(); }); await strich(page, 20, 'Rosa');
       assert.deepEqual(await page.evaluate(() => window.__ablage.ruf), [], 'während des Strichs kein einziger Ruf an die Ablage');
       assert.deepEqual(await farben(page, id), ['Gelb', 'Rosa'], 'die App liest den neuen Stand'); assert.deepEqual(await imTresor(page, id), ['Gelb'], 'der Tresor hat ihn noch nicht');
       const [e, ...rest] = await platz(page); assert.equal(rest.length, 0); assert.equal(e.id, id); const roh = Buffer.from(e.roh).toString('latin1');
       for (const x of ['%PDF', 'wpp-mark', GEHEIM, 'Erfundenes']) assert.ok(!roh.includes(x) && !e.text.includes(x), 'nicht lesbar: ' + x);
-      await page.evaluate(() => { window.__ablage.ruf = []; }); await page.waitForTimeout(11500);
-      assert.deepEqual(await imTresor(page, id), ['Gelb', 'Rosa'], 'nach der Ruhe im Tresor'); await beiLeer(page);
+      // Nach der Ruhe geht er von selbst hinein. Gemessen wird in der Seite, wann das Schreiben beginnt; wie lange es dauert, hängt vom Rechner ab.
+      // In jedem Augenblick bis dahin liegt der Strich an wenigstens einer Stelle sicher: im Zwischenplatz oder bestätigt im Tresor.
+      await page.evaluate(() => { const P = window.__ablage; let n = 0; P.ruf = []; P.ruf.push = function (x) { if (!n++) P.ab = performance.now() - window.__strichAb; return Array.prototype.push.call(this, x); }; });
+      let lange = 0; for (;; lange++) { const l = (await platz(page)).map(x => x.id), da = await imTresor(page, id); if (da.length === 2 && !l.length) break;
+        assert.ok(l.includes(id) || da.includes('Rosa'), 'Strich an keiner Stelle gesichert: ' + JSON.stringify([l, da])); if (lange > 600) assert.fail('nach der Ruhe nicht im Tresor: ' + JSON.stringify([l, da, await page.evaluate(() => [window.__ablage.ab, window.__ablage.ruf, window.WFPNativeVault.gate.fault])])); await page.waitForTimeout(100); }
+      assert.deepEqual(await imTresor(page, id), ['Gelb', 'Rosa'], 'nach der Ruhe im Tresor'); const ab = await page.evaluate(() => window.__ablage.ab); assert.ok(ab >= 9900 && ab < 30000 * Math.max(1, DROSSEL / 4), 'Schreiben beginnt nach 10 s Ruhe von selbst (unter Last etwas später, gemessen 12,3 s): ' + Math.round(ab) + ' ms');
+      await page.waitForFunction(() => window.__ablage.ruf.filter(x => x === 'finish:settings').length >= 2);
       const ruf = await page.evaluate(() => window.__ablage.ruf); assert.equal(ruf.filter(x => x === 'finish:settings').length, 2, 'EIN Journal-Eintrag (Anfang und Ende): ' + ruf); assert.equal(ruf.filter(x => x === 'finish:files').length, 1); assert.equal(ruf.filter(x => x.startsWith('read:')).length, 0);
       assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
