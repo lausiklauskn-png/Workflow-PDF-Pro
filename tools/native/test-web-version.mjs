@@ -87,12 +87,19 @@ if (teil('B')) test('B Basic und Nachbar bleiben unberührt, was Pro auch tut �
   assert.deepEqual(Object.fromEntries(Object.entries(danach).filter(([x]) => !istPro(x))), vorher, 'Basic und Nachbar: jeder Eintrag wie vorher, nichts dazu');
   const pro = Object.keys(danach).filter(istPro); for (const x of ['db wpp-web:WorkflohPDF1', 'db wpp-web:WPP-Demo-v1:WorkflohPDF1', 'ls wpp-web:wfpdf_einst_v1']) assert.ok(pro.includes(x), 'liegt im eigenen Raum: ' + x);
 
-  // Umgekehrt: Basic arbeitet, räumt mit ⟳ ALLE Vorräte und Worker der Adresse weg (so ist der Kern) – die Pro-Dokumente bleiben, Pro richtet sich wieder ein.
+  // Umgekehrt: Basic arbeitet und lädt sich mit ⟳ neu. Seit Kern 1.2.14 räumt es dabei nur Eigenes weg (vorher alle Vorräte und Worker der Adresse).
+  const vorratPro = await k.newPage(); await vorratPro.goto(u.PRO); await u.fertig(vorratPro); await u.bedient(vorratPro); await vorratPro.close();
   const doks = a => Object.fromEntries(Object.entries(a).filter(([x]) => istPro(x) && /^(db|ls) /.test(x))), proVor = doks(danach);
   const b2 = await u.oeffne(k, u.BAS); assert.deepEqual(await namen(b2), ['Basic Muster A', 'Basic Muster B']); await dokumenteEinlesen(b2, ['Basic Muster D']);
   await Promise.all([b2.waitForNavigation(), b2.evaluate(() => document.getElementById('btnNeu').click())]); await u.fertig(b2, false); await b2.close();
   const nach2 = await abzug(u, k); assert.deepEqual(doks(nach2), proVor, 'Pro-Daten unberührt von Basic');
-  const p2 = await u.oeffne(k); assert.deepEqual((await namen(p2)).length, 3); await u.bedient(p2); u.f.aus = true; await p2.reload(); await u.fertig(p2); assert.equal((await namen(p2)).length, 3, 'nach dem Aufräumen durch Basic wieder offline'); u.f.aus = false; await k.close();
+  const dienste = a => Object.keys(a).filter(x => /^(vorrat|dienst) /.test(x) && !/workfloh-pdf-v|\/Workflow-PDF\/$/.test(x)).sort(), erwartet = ['dienst /Workflow-PDF-Pro/', 'dienst /nachbar/', 'vorrat private-brain-v91', 'vorrat transformers-cache'];
+  assert.deepEqual(dienste(nach2).filter(x => !x.startsWith('vorrat ' + VORSATZ)), erwartet, '⟳ von Basic lässt Worker und Vorräte von Pro und Nachbar stehen'); assert.equal(dienste(nach2).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'die Schale von Pro liegt noch da');
+  { u.f.aus = true; const q = await u.oeffne(k); assert.equal((await namen(q)).length, 3, 'Pro startet gleich danach ohne Netz'); await q.close(); u.f.aus = false; }
+  // Ein fremder Aufräumer (so war Basic bis 1.2.13): alle Vorräte und Worker der Adresse weg – die Dokumente bleiben, Pro füllt sich wieder.
+  { const q = await k.newPage(); await q.goto(u.NACH); await q.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); }); await q.close(); }
+  assert.deepEqual(doks(await abzug(u, k)), proVor, 'auch dann bleiben die Pro-Daten');
+  const p2 = await u.oeffne(k); assert.deepEqual((await namen(p2)).length, 3); await u.bedient(p2); u.f.aus = true; await p2.reload(); await u.fertig(p2); assert.equal((await namen(p2)).length, 3, 'nach einem fremden Aufräumer wieder offline'); u.f.aus = false; await k.close();
 });
 
 if (teil('C')) test('C Lässt sich der Speicher nicht trennen, startet die App nicht', async t => {
