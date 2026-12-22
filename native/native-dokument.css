@@ -79,6 +79,8 @@
 .wpp-werkzeug { position: relative; width: 5.125rem; height: 3rem; border: 0; border-radius: .625rem; background: var(--wz-bg, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: inherit; color: #16181d; padding: 0; flex: none; }
 
 .wpp-werkzeug:hover { background: #f4f5f8; }
+/* Mit der Maus darüber etwas größer (Klaus): nur das Zeichen, darum rückt nichts und kein Nachbar wird verdeckt */
+@media (hover: hover) { .wpp-wzleiste .wpp-werkzeug svg { transition: transform .12s; } .wpp-wzleiste .wpp-werkzeug:hover svg { transform: scale(1.2); } }
 .wpp-werkzeug[aria-pressed="true"] { background: #fff3a6; box-shadow: inset 0 0 0 2px #d4a000; }
 .wpp-werkzeug[data-werkzeug="radieren"][aria-pressed="true"] { background: #fde2e2; box-shadow: inset 0 0 0 2px #c62828; }
 .wpp-werkzeug[data-gruppe="ocr"][aria-pressed] { background: transparent; box-shadow: none; }
