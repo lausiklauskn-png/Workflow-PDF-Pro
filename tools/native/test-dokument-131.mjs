@@ -220,3 +220,36 @@ test('5 Name der App in der PDF: ein anderer Name steht so in Zusammengeführtem
     assert.deepEqual(info, [soll, soll + ' · zusammengeführt']); assert.deepEqual(fehler, []); await ctx.close();
   }
 });
+
+test('6 Niedriges Fenster (unter 420 px): eine schmale Kopfzeile, App-Kopf auf Tipp, Werkzeugleiste ganz im Bild; beim Tippen springt nichts', teil('6'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const lage of [[653, 280, 'finger'], [740, 360, 'finger'], [1000, 300, 'maus']]) {
+    const { page, fehler, zeiger, ctx, was, name } = await app(b, url, lage); await bescheid(page);
+    const mass = () => page.evaluate(() => { const r = s => { const q = document.querySelector(s).getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, h: q.height }; }; const L = document.getElementById('wppWzLeiste');
+      return { app: r('header.kopf').h, dok: r('#wppDokKopf'), fl: r('#edFlaeche'), leiste: r('#wppWzLeiste'), rollt: L.scrollHeight > L.clientHeight + 1, seite: document.documentElement.scrollHeight - innerHeight,
+        gruppen: [...L.querySelectorAll('[data-gruppe]')].map(g => { const q = g.getBoundingClientRect(); return { id: g.dataset.gruppe, name: g.getAttribute('aria-label') || g.textContent.trim(), min: Math.min(q.width, q.height), t: q.top, b: q.bottom }; }),
+        kopfKnoepfe: [...document.querySelectorAll('#wppDokKopf button')].filter(x => x.offsetWidth).map(x => { const q = x.getBoundingClientRect(); return { l: q.left, r: q.right, w: q.width, h: q.height }; }) }; });
+    let m = await mass();
+    assert.ok(m.app === 0 && m.dok.t === 0 && m.dok.h <= 38, was + ': nur eine schmale Zeile (' + m.app + ' + ' + m.dok.h + ')'); assert.ok(Math.abs(m.fl.t - m.dok.b) <= 1 && Math.abs(m.fl.b - lage[1]) <= 1 && m.seite <= 0, was + ': das Dokument füllt den Rest');
+    assert.ok(m.leiste.t >= m.dok.b && m.leiste.b <= lage[1] && !m.rollt, was + ': Leiste ganz im Bild ' + JSON.stringify(m.leiste)); assert.equal(m.gruppen.length, 6); assert.ok(m.gruppen.every(g => g.min >= 24 && g.name && g.b <= m.leiste.b), was + ': 6 Werkzeuge ≥ 24 px, mit Namen');
+    assert.ok(m.kopfKnoepfe.every((k, i) => k.l >= 0 && k.r <= lage[0] && k.h >= 23.9 && (!i || k.l >= m.kopfKnoepfe[i - 1].r - 0.5)), was + ': Kopf-Knöpfe im Bild, ohne Überdeckung');
+    await page.waitForFunction(() => !document.getElementById('toast').classList.contains('an'), null, { timeout: 10000 }).catch(() => {}); await foto(page, 'niedrig-' + name);
+    // App-Kopf holen: er liegt darüber, das Dokument rutscht nicht; sein Feld geht auf; ein Tipp ins Dokument klappt ihn weg
+    await zeiger.auf('[data-dok-appkopf]'); await page.waitForTimeout(200); let n = await mass(); assert.ok(n.app >= 40 && n.fl.t === m.fl.t, was + ': App-Kopf da, Dokument an seiner Stelle'); await foto(page, 'niedrig-app-kopf-' + name);
+    await zeiger.auf('#wppMehr'); await page.waitForTimeout(300); const feld = await rect(page, '#wppFeld'); assert.ok(feld && feld.t < lage[1] && (await page.evaluate(() => { const f = document.querySelector('#wppFeld [data-wpp-k]'), q = f.getBoundingClientRect(); return !!document.elementFromPoint(q.left + q.width / 2, q.top + 8)?.closest('#wppFeld'); })), was + ': Feld des App-Kopfs geht auf');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150); await zeiger.tipp(m.fl.l + 30, lage[1] - 12); await page.waitForTimeout(200); assert.equal((await mass()).app, 0, was + ': Tipp ins Dokument klappt ihn weg');
+    // Werkzeuge bleiben benutzbar: Markieren mit Unterleiste, genug Dokument übrig
+    await markierenAn(page, zeiger); n = await mass(); const u = await rect(page, '#wppUnter'); assert.ok(u.b <= lage[1] && u.t >= n.fl.b - 1 && n.fl.b - n.fl.t >= lage[1] * 0.55, was + ': Unterleiste und mindestens die halbe Höhe Dokument'); await foto(page, 'niedrig-markieren-' + name);
+    // Hoch genug: alles wie sonst; der App-Kopf ist wieder da
+    await page.setViewportSize({ width: lage[0], height: 800 }); await page.waitForTimeout(500); n = await mass(); assert.ok(n.app >= 50 && n.dok.t >= 50 && n.dok.h >= 50, was + ': hohes Fenster wie gewohnt');
+    // In der Bibliothek bleibt der App-Kopf auch niedrig
+    await page.setViewportSize({ width: lage[0], height: lage[1] }); await page.waitForTimeout(400); assert.equal((await mass()).app, 0); await zeiger.auf('[data-dok-zurueck]'); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => document.querySelector('header.kopf').getBoundingClientRect().height >= 40), was + ': Bibliothek mit App-Kopf');
+    assert.deepEqual(fehler, [], was); await ctx.close();
+  }
+  // Bildschirmtastatur macht das Handy niedrig: solange getippt wird, bleibt der Kopf, wie er ist
+  const { page, fehler } = await app(b, url, [360, 740, 'finger']); await bescheid(page);
+  await page.focus('#edName'); await page.setViewportSize({ width: 360, height: 330 }); await page.waitForTimeout(500);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.documentElement.classList.contains('wpp-niedrig'), document.querySelector('header.kopf').offsetHeight > 0]), ['edName', false, true], 'beim Tippen springt nichts');
+  await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('wpp-niedrig')), true, 'danach die schmale Form');
+  assert.deepEqual(fehler, []);
+});

@@ -4,7 +4,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 
 | Datei | Ohne WPP-Bezug nutzbar? | Braucht |
 |---|---|---|
-| `native/pro-markieren.js` + `.css` (Fassung 4) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
+| `native/pro-markieren.js` + `.css` (Fassung 5) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
 | `native/pro-ziehen.js` | ja | nichts |
 | `native/pro-zusammen.js` + `.css` | ja; die Rechnung stammt aus der Familienakte, dort ist die Quelle | `pro-ziehen.js`, pdf-lib |
 | `native/native-dokument.js` + `.css` (Leiste, Kopf, Seitenraster, Feld-Editor) | **nein**, hängt am Kern (`window.__wfpdf`, seine Kennungen) | Verhalten nachbauen, nicht kopieren |

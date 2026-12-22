@@ -71,7 +71,8 @@
       '<span class="wpp-dok-symbole" role="group" aria-label="Speichern und ausgeben">' +
       '<button type="button" class="wpp-rund" data-dok-speichern aria-label="Speichern" title="Speichern">' + svg(P.speichern, null, 16) + '</button>' +
       '<button type="button" class="wpp-rund" data-dok-teilen aria-label="Teilen" title="Teilen">' + svg(P.teilenAndroid, null, 16) + '</button>' +
-      '<button type="button" class="wpp-rund" data-dok-pdf aria-label="PDF ausgeben" title="PDF ausgeben">' + svg(P.ablage, null, 16) + '</button></span>';
+      '<button type="button" class="wpp-rund" data-dok-pdf aria-label="PDF ausgeben" title="PDF ausgeben">' + svg(P.ablage, null, 16) + '</button></span>' +
+      '<button type="button" class="wpp-rund wpp-appkopf" data-dok-appkopf aria-label="App-Leiste zeigen" title="App-Leiste zeigen" aria-expanded="false">' + svg(P.runter, null, 16) + '</button>';
     ed.insertBefore(kopf, ed.firstChild);
     // Knoten des Kerns hineinholen (gleiche Kennungen, gleiche Handler): Name, Prüfbericht, Briefkopf, Suche.
     var name = $('edName'); if (name) kopf.querySelector('.wpp-dok-name').appendChild(name);
@@ -88,6 +89,7 @@
       $('edSuche').after(zahl);
       var z = $('edSuchZahl'); if (z) new MutationObserver(trefferZeigen).observe(z, { childList: true, characterData: true, subtree: true });
     }
+    kopf.querySelector('[data-dok-appkopf]').onclick = function () { appKopf(true); };
     kopf.querySelector('[data-dok-zurueck]').onclick = function () { $('edZurueck').click(); };
     kopf.querySelector('[data-dok-kleiner]').onclick = function () { zoomSetzen(aktZoom() / 1.25); };
     kopf.querySelector('[data-dok-groesser]').onclick = function () { zoomSetzen(aktZoom() * 1.25); };
@@ -115,6 +117,20 @@
     new MutationObserver(function () { var z = $('wppOcrZeile'), t = kopf.querySelector('.wpp-dok-titel'); if (!z) return; if (alt('ocrZeile')) { if (z.parentElement !== ed) kopf.after(z); } else if (z.parentElement !== t) t.appendChild(z); }).observe(ed, { childList: true, subtree: true });
     anordnen();
   }
+  /* Sehr niedriges Fenster (Handy quer, geteilter Bildschirm; HS-WPP 22.12.2026): beim Lesen klappt der App-Kopf weg, der Dokumentkopf wird eine
+     schmale Zeile, die Werkzeugleiste zeigt nur Symbole. „˅“ rechts holt den App-Kopf zurück (über dem Dokumentkopf, nichts rutscht); ein Tipp
+     ins Dokument klappt ihn wieder weg. Solange jemand tippt, bleibt die Form, wie sie ist – die Bildschirmtastatur macht das Fenster nur
+     vorübergehend niedrig, und ein springender Kopf nähme dem Feld die Stelle. */
+  var NIEDRIG = 420;
+  function niedrigPruefen() {
+    var h = document.documentElement, ed = $('sc-ed'), a = document.activeElement, offen = !!ed && ed.classList.contains('on');
+    if (offen && a && a.matches && a.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, [contenteditable="true"]') && !alt('niedrigBeimTippen')) return;
+    var an = offen && window.innerHeight < NIEDRIG && !alt('nieNiedrig'); if (h.classList.contains('wpp-niedrig') === an) return;
+    h.classList.toggle('wpp-niedrig', an); if (!an) appKopf(false); leisteBauen(); spaeter(lageMessen);
+  }
+  function appKopf(auf) { document.documentElement.classList.toggle('wpp-appkopf-auf', auf); var b = kopf && kopf.querySelector('[data-dok-appkopf]'); if (b) b.setAttribute('aria-expanded', String(auf)); }
+  document.addEventListener('focusout', function () { setTimeout(niedrigPruefen, 60); });
+  document.addEventListener('pointerdown', function (e) { if (document.documentElement.classList.contains('wpp-appkopf-auf') && e.target.closest('#sc-ed, #wppWzLeiste')) appKopf(false); }, true);
   /* Handy: Seitenfeld und Zoom stehen in der zweiten Zeile des Titels (Entwurf „Seite 1 von 2 · 100 %“). */
   var angeordnet = null;
   function anordnen() {
@@ -426,7 +442,7 @@
   var WERK_AB = { breit: { seite: 'r', oben: null, stufe: 'schmal' }, schmal: { seite: 'r', oben: null, stufe: 'schmal' } };
   /* Stufe: 'zu' (nur Griff) · 'schmal' (Symbol + Wort) · 'breit' (Symbol + Wort + eine kurze Beschreibung). Ältere Stände (zu: true) lesen sich weiter. */
   var pos = (function () { try { var p = JSON.parse(localStorage.getItem(LEISTE_KEY) || 'null'); if (p && p.breit && p.schmal) { ['breit', 'schmal'].forEach(function (k) { if (!p[k].stufe) p[k].stufe = p[k].zu ? 'zu' : 'schmal'; delete p[k].zu; }); return p; } } catch (_) {} return JSON.parse(JSON.stringify(WERK_AB)); })();
-  function stufe() { var st = posJetzt().stufe; return st === 'zu' || st === 'breit' ? st : 'schmal'; }
+  function stufe() { var st = posJetzt().stufe; if (st === 'breit' && document.documentElement.classList.contains('wpp-niedrig')) return 'schmal'; return st === 'zu' || st === 'breit' ? st : 'schmal'; }
   function stufeSetzen(st) { posJetzt().stufe = st; posMerken(); leisteZeichnen(); }
   function posJetzt() { return pos[klasse()]; }
   function posMerken() { if (alt('nichtMerken')) return; try { localStorage.setItem(LEISTE_KEY, JSON.stringify(pos)); } catch (_) {} }
@@ -437,7 +453,7 @@
       svg(w.d, w.c, kurzname && !mitText ? 18 : 20) + '<span class="wpp-wz-text"><span class="wpp-wz-wort">' + esc(wo) + '</span>' + (mitText && be ? '<small class="wpp-wz-beschr" data-wz-beschr>' + esc(be) + '</small>' : '') + '</span>' + (w.id === 'ocr' ? '<i class="wpp-wz-lampe" aria-hidden="true"></i>' : '') + '</button>';
   }
   function leisteBauen() {
-    var k = klasse(), key = k + ':' + spr(); if (leiste && leisteKlasse === key) return; leisteKlasse = key;
+    var k = klasse(), key = k + ':' + spr() + (document.documentElement.classList.contains('wpp-niedrig') ? ':n' : ''); if (leiste && leisteKlasse === key) return; leisteKlasse = key;
     if (!leiste) { leiste = document.createElement('aside'); leiste.id = 'wppWzLeiste'; leiste.className = 'wpp-wzleiste'; leiste.dataset.keinUe = ''; document.body.appendChild(leiste); leisteZiehen(); }
     leisteZeichnen();
   }
@@ -1244,21 +1260,21 @@
   function nachZeichnen() {
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
-    titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
+    niedrigPruefen(); titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu().then(function () { var fz = $('wppFilter'); if (fz && fz.malen) fz.malen(); });
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); niedrigPruefen(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag
        „Dokument“ im Verlauf wird gleich wieder angelegt. */
     window.addEventListener('popstate', function (e) {
       var ra = $('wppSeiten'); if (!ra || location.hash === '#dok' || !$('sc-ed').classList.contains('on') || alt('rasterNurFertig')) return;
       e.stopImmediatePropagation(); history.pushState({ ed: 1 }, '', '#dok'); ra.fertig();
     }, true);
-    window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
+    window.addEventListener('resize', function () { niedrigPruefen(); leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
     new MutationObserver(function () { leisteBauen(); titelZeigen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
