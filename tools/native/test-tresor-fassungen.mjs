@@ -25,7 +25,7 @@ async function altesBuendel() {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' };
 
 test('Fassungswechsel 1.0.32 und neu', async t => {
-  const alt = await altesBuendel(), ordnerVon = { alt: join(alt, 'www'), neu: process.env.WWW || join(root, 'www') }; let jetzt = ordnerVon.alt;
+  const alt = await altesBuendel(), ordnerVon = { alt: join(alt, 'www'), neu: resolve(process.env.WWW || join(root, 'www')) }; let jetzt = ordnerVon.alt;
   const server = createServer(async (req, res) => { try { let f = resolve(jetzt, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (f !== jetzt && !f.startsWith(jetzt + '/')) throw 0; if (f === jetzt) f = join(f, 'index.html'); const b = await readFile(f); res.setHeader('Content-Type', MIME[extname(f)] || 'application/octet-stream'); res.setHeader('Cache-Control', 'no-store'); res.end(b); } catch { res.statusCode = 404; res.end(); } });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
   t.after(async () => { server.closeAllConnections(); server.close(); await rm(alt, { recursive: true, force: true }); });
