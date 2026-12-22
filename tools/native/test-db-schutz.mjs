@@ -46,8 +46,8 @@ async function zu(page) { await page.evaluate(() => document.getElementById('edZ
 test('A Bündel: Kern mit DB.aendern, Hülle schreibt nirgends einen ganzen Dokument-Datensatz', { skip: !!process.env.TEIL && !process.env.TEIL.includes('A') }, async () => {
   assert.match(await readFile(join(WWW, 'assets/db.js'), 'utf8'), /window\.WFP\.dbAendern = dbAendern/, 'Kern ab 1.2.5');
   for (const f of (await readdir(join(root, 'native'))).filter(f => /\.m?js$/.test(f) && f !== 'vault-db.js')) {
-    // Einzige Ausnahme: native-vault.js spielt den Notstand ein, bevor irgendjemand liest – dort IST der ganze Datensatz gemeint
-    const q = (await readFile(join(root, 'native', f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace("gebunden.put('docs',x.record)", '');
+    // Einzige Ausnahme: native-vault.js spielt den Notstand ein, bevor irgendjemand liest – dort IST der ganze Datensatz gemeint (eingespielt bzw. neue Kopie)
+    const q = (await readFile(join(root, 'native', f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace("gebunden.put('docs',x.record)", '').replace("gebunden.put('docs',d)", '');
     assert.equal(/\bput\(\s*'docs'/.test(q), false, f + ": DB.put('docs', …) schriebe den ganzen Datensatz – WPPDocAendern nehmen");
   }
 });
@@ -317,11 +317,37 @@ test('Datenbank-Schutz', async t => {
     text = await tippen(20, 0, ''); await page.fill('#edName', 'Absturz benannt'); await page.evaluate(id => window.WPPDocAendern(id, d => { d.folderId = 'ordnerProbe'; }), anderes); await page.waitForTimeout(600);
     assert.equal(u.fx.gefragt.begin, schreiben, 'sichtbar: gesammelt, nichts wird je Taste in den Tresor geschrieben'); assert.equal((await imTresor(id))[1], '', 'noch nicht im Tresor');
     await ende(true); assert.deepEqual([await stand(id), (await stand(anderes))[2]], [['Absturz benannt', text, null], 'ordnerProbe'], 'Absturz in der sichtbaren App'); assert.deepEqual([(await imTresor(id))[1], await notstand()], [text, []], 'nachgetragen und aufgeräumt');
-    // Regeln beim Einspielen: neuerer Stand im Tresor gewinnt, Gelöschtes kommt nicht wieder, eine andere Ablage bleibt unberührt
-    await page.evaluate(async id => { const N = window.WFPVaultNotstand, hier = N.create('vault-probe'), d = JSON.parse(JSON.stringify(await window.WFP.DB.get('docs', id)));
-      await hier.merken({ ...d, name: 'Alter Stand', updatedAt: '2020-01-01T00:00:00.000Z' }, 'x'); await hier.merken({ ...d, id: 'ohneDatei' }, 'y'); await N.create('andere-ablage').merken({ ...d, id: 'fremd' }, 'z'); }, id);
-    const weg = await dokument(page, 'Muster weg'); await page.evaluate(async id => { await window.WPPDocAendern(id, d => { d.name = 'Gleich weg'; }); await window.WFP.DB.del('docs', id); }, weg);   // der Kern löscht erst den Datensatz, dann die Datei: das Ende kommt dazwischen
-    await ende(true); assert.deepEqual([(await stand(id))[0], await stand('ohneDatei'), await stand('fremd'), await stand(weg)], ['Absturz benannt', null, null, null], 'Regeln beim Einspielen'); assert.deepEqual(await notstand(), ['fremd'], 'nur der Eintrag der anderen Ablage bleibt');
+    // Bedingungen von HS-WPP. imTresorAendern: ein zweites Gerät bzw. eine zurückgeholte Sicherung schreibt in dieselbe Ablage, an der App vorbei
+    const imTresorAendern = (id, neu) => page.evaluate(async ([id, neu]) => { const r = new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; await r.save('probe', 'docs', { ...d, ...neu }); }, [id, neu]);
+    const ausTresorLoeschen = (id, fach) => page.evaluate(([id, fach]) => window.Capacitor.Plugins.WorkflowVault.remove({ location: 'probe', store: fach, id }), [id, fach]);
+    const benennen = (id, name) => page.evaluate(([id, name]) => window.WPPDocAendern(id, d => { d.name = name; }), [id, name]);
+    // 1 Im Tresor steht inzwischen etwas anderes: es bleibt, der eigene Stand wird eine Kopie mit Hinweis (auch wenn das andere älter ist)
+    id = await auf('Muster zwei Geräte'); text = await tippen(12, 0, ''); await page.waitForTimeout(600); await imTresorAendern(id, { name: 'Vom zweiten Gerät', updatedAt: '2020-01-01T00:00:00.000Z' });
+    const datei = await page.evaluate(async id => (await window.WFP.DB.getFile(id)).length, id); await ende(true);
+    assert.deepEqual(await stand(id), ['Vom zweiten Gerät', '', null], 'der andere Stand im Tresor bleibt');
+    const kopie = await page.evaluate(async id => { const d = (await window.WFP.DB.all('docs')).filter(x => x.id !== id && x.id.startsWith(id)); return { n: d.length, id: d[0]?.id, name: d[0]?.name, wert: d[0]?.fields[0].value, datei: d[0] && (await window.WFP.DB.getFile(d[0].id)).length }; }, id);
+    assert.deepEqual({ ...kopie, id: 0 }, { n: 1, id: 0, name: 'Muster zwei Geräte (nicht gesicherter Stand)', wert: text, datei }, 'der eigene Stand liegt als Kopie daneben'); assert.equal((await imTresor(kopie.id))[1], text, 'die Kopie steht im Tresor');
+    await page.waitForFunction(() => /„Vom zweiten Gerät“: inzwischen anderswo geändert/.test(document.getElementById('toast')?.textContent || ''), null, { timeout: 5000 }); assert.deepEqual(await notstand(), [], 'Kopie: aufgeräumt');
+    // 2 Im Tresor gelöscht (die Datei ist noch da oder auch weg) und hier gelöscht: kommt nicht wieder
+    const weg = 'ganzNeu'; await page.evaluate(async ([id, von]) => { const D = window.WFP.DB, d = JSON.parse(JSON.stringify(await D.get('docs', von))); await D.putFile(id, await D.getFile(von)); await D.put('docs', { ...d, id, name: 'Gleich weg' }); await D.del('docs', id); }, [weg, id]);   // der Kern löscht erst den Datensatz, dann die Datei: das Ende kommt dazwischen
+    const fern = await dokument(page, 'Muster fern'), fern2 = await dokument(page, 'Muster fern2'); await sichern(); await benennen(fern, 'x'); await benennen(fern2, 'x'); await ausTresorLoeschen(fern, 'docs'); await ausTresorLoeschen(fern2, 'docs'); await ausTresorLoeschen(fern2, 'files');
+    await ende(true); assert.deepEqual([await stand(fern), await stand(fern2), await stand(weg), await notstand()], [null, null, null, []], 'Gelöschtes kommt nicht wieder');
+    // … ein ganz neues Dokument dagegen schon: seine Datei ist da, sein Datensatz war nur gesammelt
+    const frisch = await dokument(page, 'Muster frisch'); await ende(true); assert.equal((await stand(frisch))[0], 'Muster frisch', 'neues Dokument');
+    // 3 Eine andere Ablage und die Demo spielen nichts ein und lassen den Eintrag liegen
+    await page.evaluate(async id => { const d = JSON.parse(JSON.stringify(await window.WFP.DB.get('docs', id))); await window.WFPVaultNotstand.create('andere-ablage').merken({ ...d, name: 'fremd' }, 'z', [null]); }, frisch);
+    await benennen(frisch, 'Vor der Demo'); await page.evaluate(() => { localStorage.setItem('wpp_demo_v1', '1'); localStorage.setItem('WPP-Demo-v1:wpp_demo_bestand_v1', '1'); }); await ende(true);
+    assert.deepEqual([await page.evaluate(() => window.WFPDemo.aktiv), await stand(frisch), (await notstand()).length], [true, null, 2], 'Demo: nichts eingespielt, beides liegt noch');
+    // 4 Gesperrte Ablage: nichts eingespielt, nichts gelöscht; erst nach dem Entsperren
+    await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '0')); u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; await page.reload(); await page.waitForFunction(() => window.WFPNativeVault && document.documentElement.dataset.wfpVaultLocked !== undefined); await page.waitForTimeout(800);
+    assert.equal((await notstand()).length, 2, 'gesperrt: liegt noch'); u.fx.ueber = { state: () => TRESOR }; await page.evaluate(() => window.WFPNativeVault.boot()); await bereit(page);
+    assert.deepEqual([(await stand(frisch))[0], (await imTresor(frisch))[0], await notstand(), await page.evaluate(async () => (await window.WFP.DB.all('docs')).filter(d => /fremd/.test(d.name)).length)], ['Vor der Demo', 'Vor der Demo', [frisch], 0], 'nach dem Entsperren eingespielt, nur der Eintrag der anderen Ablage bleibt');
+    // 5 Sperren schreibt vorher alles und leert den Notstand
+    await benennen(frisch, 'Vor dem Sperren'); assert.equal((await notstand()).length, 2); u.fx.ueber = { state: () => TRESOR, lock: () => { u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; return {}; } };
+    await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined); assert.equal((await notstand()).length, 1, 'gesperrt: Notstand dieser Ablage leer');
+    // Beleg: der Arbeitsindex des Kerns hält dieselben Angaben unverschlüsselt, auch gesperrt. Wird das je anders, muss der Notstand genauso behandelt werden.
+    const index = await page.evaluate(id => new Promise(ja => { const o = indexedDB.open('WorkflohPDF1'); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').get(id); r.onsuccess = () => { o.result.close(); ja(r.result && r.result.name); }; }; }), frisch); assert.equal(index, 'Vor dem Sperren', 'Arbeitsindex: unverschlüsselt, auch gesperrt');
+    u.fx.ueber = { state: () => TRESOR }; assert.equal((await imTresor(frisch))[0], 'Vor dem Sperren', 'vor dem Sperren geschrieben');
     assert.deepEqual(fehler, []); await page.close();
   });
 
