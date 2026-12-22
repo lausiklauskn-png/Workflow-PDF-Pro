@@ -4,6 +4,8 @@ Klaus hat am 22.12.2026 freigegeben, die Änderungen aus Workflow PDF Pro (WPP) 
 Leitung in den Apps: HS5. Rückfragen zum Muster: HS-WPP. Antwortet niemand in 15 Minuten, entscheidet die Bausitzung selbst.
 
 ## Grundsätze
+- **Workflow PDF Pro ist die maßgebliche Fassung** (Klaus, 22.12.2026): Die fertige Fassung wird in die anderen Programme eingebaut, spätere Änderungen an ihr werden dort nachgezogen.
+- **Texterkennung überall korrigierbar:** in jeder App mit OCR den Text direkt an seiner Stelle ändern, ohne zusätzliches Textfeld. Familienbüro zuerst nachstellen und prüfen. Schriften: vorhandene nutzen, fehlende nur mit freier Lizenz (Lizenztext im Paket, kein Nachladen).
 - Übernommen wird **Bedienung und Verhalten**, nicht das Aussehen: jede App behält ihr Design und ihre Farben. Im eingebauten Workflow PDF: Workflow-Maskottchen.
 - Gemeinsame Bausteine byte-gleich mit Pin (Quelle, Commit, Prüfsumme), geändert wird nur an der Quelle.
 - Original-Dokumente in den Akten bleiben unverändert; Änderungen sind eine neue, verknüpfte Fassung.
@@ -26,6 +28,7 @@ Leitung in den Apps: HS5. Rückfragen zum Muster: HS-WPP. Antwortet niemand in 1
 | Vorlesen über Android, Diktat in mehreren Sprachen | B5 | nach Fertigmeldung |
 | Prüfkern ohne Fehlalarm bei senkrechten Nummern | Auslieferung-Pruefer (K1) | nach Fertigmeldung |
 | Neueste Android-Fassungen und Klappgeräte | `docs/ANDROID-GERAETE.md` (B6) | nach Fertigmeldung |
+| Kern 1.2.6: Arbeit im Hintergrund überschreibt keine Eingaben | Workflow-PDF main 39dc2de | jetzt (Klaus' Ja, 22.12.2026) |
 
 ## Nicht übernehmen
 - Alles, was eine App schon besser löst (Copilot und Spracherkennung in Familienakte und Privatakte sind das Vorbild für WPP, nicht umgekehrt).

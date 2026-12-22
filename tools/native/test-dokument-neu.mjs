@@ -861,6 +861,7 @@ test('M Markierungen jederzeit änderbar: fremde und eigene, nach Ausgeben + neu
   const gr = await rect(page, '.pm-marke[data-mark-id="' + gruen + '"]');
   await page.mouse.click(gr.l + gr.w / 2, gr.t + gr.h / 2);
   await page.waitForSelector('#pmBlatt');
+  await page.click('#pmBlatt [data-pm-notiz-auf]'); // kurze Leiste an der Stelle → Notiz dazu (1.0.31)
   await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene Bemerkung'); await page.click('#pmBlatt [data-pm-farbe="Blau"]');
   await page.waitForFunction(() => window.WPPDokument.marker.marken.some(m => m.farbe === 'Blau' && m.notiz === 'Erfundene Bemerkung'), null, { timeout: 15000 });
   let a = await anmerkungen(page);
