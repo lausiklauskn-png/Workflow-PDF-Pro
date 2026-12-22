@@ -70,12 +70,12 @@ jobs:
   tasten:
     needs: [bau, webview]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 2   # die Rechner teilen sich alle Apps
       matrix:
-        api: ['36', '31', '35', '37.0']
+        api: ['36', '37.0', '31', '35']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

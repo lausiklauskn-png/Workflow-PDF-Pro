@@ -10,7 +10,7 @@ einbauen "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
 einbauen "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
 fahren(){
   adb logcat -c; adb shell run-as "$app" rm -rf files/tasten
-  timeout 900 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeTastenleisteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/$1.txt" 2>&1
+  timeout 1100 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeTastenleisteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/$1.txt" 2>&1
   timeout 30 adb logcat -d -v time WFP-Geraete:I '*:S' | sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' > "$raus/$1-werte.txt"; echo "== Werte $1"; cat "$raus/$1-werte.txt"
   grep -q '^OK (' "$raus/$1.txt" || { rot=1; echo "== rot $1"; sed -n '/^There w/,$p' "$raus/$1.txt" | head -40; }
   mkdir -p "$raus/$1"; for b in $(adb shell run-as "$app" ls files/tasten 2>/dev/null | tr -d '\r'); do adb exec-out run-as "$app" cat "files/tasten/$b" > "$raus/$1/$b"; convert "$raus/$1/$b" -quality 60 "$raus/$1/${b%.png}.jpg" 2>/dev/null || cp "$raus/$1/$b" "$raus/$1/${b%.png}.jpg"

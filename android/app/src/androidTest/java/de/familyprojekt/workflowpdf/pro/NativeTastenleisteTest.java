@@ -41,7 +41,7 @@ public final class NativeTastenleisteTest {
         assertTrue("WebView antwortet nicht", f.await(15, TimeUnit.SECONDS)); return w.get();
     }
     private void warte(String code, int sek) throws Exception { long e = System.nanoTime() + TimeUnit.SECONDS.toNanos(sek); while (!"true".equals(js(code))) { if (System.nanoTime() > e) fail("Zeit abgelaufen: " + code); Thread.sleep(150); } }
-    @After public void zurueck() throws Exception { sh("cmd overlay disable com.android.internal.display.cutout.emulation.tall"); geraet.setOrientationNatural(); geraet.unfreezeRotation(); }
+    @After public void zurueck() throws Exception { sh("cmd uimode night no"); sh("settings delete global enable_freeform_support"); sh("settings delete global force_resizable_activities"); sh("cmd overlay disable com.android.internal.display.cutout.emulation.tall"); geraet.setOrientationNatural(); geraet.unfreezeRotation(); }
 
     /** Rand der Seite, der unter Tasten oder Tastatur liegt, je Seite in CSS-Pixeln: unten, links, rechts. */
     private int[] verdeckt(StringBuilder text) {
@@ -85,12 +85,14 @@ public final class NativeTastenleisteTest {
     }
     /** Start: die Lage der Seite im Fenster je Bild; nach dem ersten Bild darf sie sich nicht mehr ändern. */
     private void start(String wie) throws Exception {
-        List<String> folge = new ArrayList<>();
+        List<String> folge = new ArrayList<>(); boolean foto = false;
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             s.onActivity(a -> app = a); long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(7);
             while (System.nanoTime() < ende) { AtomicReference<String> l = new AtomicReference<>("");
                 instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); int[] o = new int[2]; w.getLocationInWindow(o); if (w.getHeight() > 0 && app.getWindow().getDecorView().getRootWindowInsets() != null) l.set(o[0] + "," + o[1] + " " + w.getWidth() + "x" + w.getHeight()); });
-                if (!l.get().isEmpty() && (folge.isEmpty() || !folge.get(folge.size() - 1).equals(l.get()))) folge.add(l.get()); Thread.sleep(12); }
+                if (!l.get().isEmpty() && (folge.isEmpty() || !folge.get(folge.size() - 1).equals(l.get()))) folge.add(l.get());
+                if (!foto && System.nanoTime() > ende - TimeUnit.MILLISECONDS.toNanos(6200)) { foto = true; File o = new File(app.getFilesDir(), "tasten"); o.mkdirs(); geraet.takeScreenshot(new File(o, (webview + "-Start-" + wie).replaceAll("[^A-Za-z0-9]+", "-") + ".png"), 0.3f, 80); }
+                Thread.sleep(12); }
         }
         Log.i("WFP-Geraete", "START " + webview + " · " + wie + " · Lagen " + folge); if (folge.size() > 1) mangel("Start " + wie + ": Seite springt " + folge);
     }
@@ -142,6 +144,21 @@ public final class NativeTastenleisteTest {
                 messen(m[0] + " hoch Dokument"); js("document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();true"); messen(m[0] + " hoch Ausfuellen"); tippen(); messen(m[0] + " hoch Tastatur"); tastaturZu();
                 geraet.setOrientationLeft(); Thread.sleep(2000); messen(m[0] + " quer"); geraet.setOrientationNatural(); Thread.sleep(1500);
             }
+        }
+        // Dunkelmodus des Handys, im Betrieb umgeschaltet und beim Start; danach freies Fenster mit Leiste oben (DeX-ähnlich)
+        modus(TASTEN, null);
+        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+            s.onActivity(a -> app = a); bereit(); dokument(); sh("cmd uimode night yes"); Thread.sleep(2000); messen("dunkel im Betrieb hoch");
+            js("document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();true"); tippen(); messen("dunkel Tastatur"); tastaturZu(); geraet.setOrientationLeft(); Thread.sleep(2000); messen("dunkel quer"); geraet.setOrientationNatural(); Thread.sleep(1500);
+        }
+        start("dunkel");
+        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) { s.onActivity(a -> app = a); bereit(); messen("dunkel Start Bibliothek"); }
+        sh("cmd uimode night no"); Thread.sleep(1500); sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1");
+        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+            s.onActivity(a -> app = a); bereit(); dokument(); int t = app.getTaskId();
+            sh("am start -n " + app.getPackageName() + "/" + MainActivity.class.getName() + " --windowingMode 5"); Thread.sleep(1500); sh("am task resize " + t + " 60 300 1000 1900"); Thread.sleep(2000);
+            Log.i("WFP-Geraete", "FREIES FENSTER " + webview + " " + (app.isInMultiWindowMode() ? "ja" : "NICHT VERFUEGBAR"));
+            if (app.isInMultiWindowMode()) { messen("Fenster Dokument"); js("document.querySelector('#wppWzLeiste [data-gruppe=\"ausfuellen\"]').click();true"); messen("Fenster Ausfuellen"); tippen(); messen("Fenster Tastatur"); tastaturZu(); }
         }
         assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty());
     }
