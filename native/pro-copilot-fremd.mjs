@@ -62,7 +62,7 @@ const NAMEN = [
   re(`${VOR}((?:${KW}[ ]){0,2}${KG}(?:${KK}*(?:ович|евич|йович|ьич|овн|евн|ичн|івн|ївн)${KK}{0,3}|${KG}*(?:ОВИЧ|ЕВИЧ|ЙОВИЧ|ЬИЧ|ОВН|ЕВН|ИЧН|ІВН|ЇВН)${KG}{0,3})(?:[ ]${KW})?)${NACH}`),
   re(`${VOR}(${W1}(?:[ ]${W1}){1,2})['’](?:n?[dt][ae]n|y?[ae]|n?[ıiuü]n|y?[ıiuü])${NACH}`), re(`${VOR}(${W1}(?:[ ]${W1})?)[ ](?:Bey|Hanım|Hanıma|Beye)${NACH}`),
 ];
-const EN_TYP = 'Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Court|Ct|Close|Way|Square|Sq|Boulevard|Blvd|Place|Pl|Terrace|Gardens|Crescent|Grove|Hill|Row|Mews|Highway|Hwy|Parkway|Pkwy|Trail|Circle';
+const EN_TYP = 'Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr(?!\\.?[ ]+[\\p{Lu}⟦])|Court|Ct|Close|Way|Square|Sq|Boulevard|Blvd|Place|Pl|Terrace|Gardens|Crescent|Grove|Hill|Row|Mews|Highway|Hwy|Parkway|Pkwy|Trail|Circle';
 const RU_TYP = '(?:ул(?:иц[аеуы])?|вул(?:иц[яію])?|пр(?:-т|осп(?:ект[а-яіу]?)?|ов(?:улок|улку)?)?|пер(?:еул[а-я]+)?|ш(?:оссе)?|шосе|наб(?:ережн[а-яії]+)?|бул(?:ьвар[а-яіу]?)?|б-р|пл(?:ощ[а-яі]+)?|проезд[а-я]?|проїзд[а-яу]?|мкр|микрорайон|тупик|аллея|алея)', RU_HAUS = '(?:,?[ ]*(?:д(?:ом)?|буд(?:инок)?|корп(?:ус)?|к|стр(?:оение)?|кв(?:артира)?|оф(?:ис)?|под(?:ъезд)?)\\.?[ ]*\\d+[а-яіА-ЯІ]?(?:/\\d+)?|,?[ ]*\\d{1,4}[а-яіА-ЯІ]?(?:[/-]\\d+)?(?!\\d|\\.\\d|[ ]?[\\p{L}%€$₽]))';
 const ADRESSEN = [
   re(`${VOR}((?:(?:Flat|Apt\\.?|Apartment|Unit|Suite)[ ]*\\w{1,5},?[ ]+)?\\d{1,5}[A-Za-z]?,?[ ]+(?:[\\p{Lu}\\d][\\p{L}\\d'’.-]*[ ]+){1,4}(?:${EN_TYP})(?!\\p{L})\\.?(?:,?[ ]+(?:Flat|Apt\\.?|Apartment|Unit|Suite|#)[ ]*\\w{1,5})?)`, 'giu'),

@@ -368,6 +368,17 @@ teil('R', 'Abnahme 1.0.33: Adelsname und GROSS nach der Anrede, weitere Beschrif
   for (const x of ['Tochter: heute krank', 'Eltern: getrennt lebend', 'Mieter: beide Parteien', 'Absender Rückseite', 'Kind Krank', 'Vater Staat', 'FRAU UND HERR', '25813 EUR', 'Der Bergpfad 3 % steiler', 'Vorname:\nGeburtsdatum:\nGeburtsort:\nMitgliedsnummer:\nUnterschrift:', 'Vorname:\nBeruf der Eltern:', 'Erbe: noch offen']) assert.equal(v(x).text, x, 'Alltag verdeckt: ' + x);
 });
 
+teil('S', 'Zufallsvergleich mit 1.0.32: in 4000 erfundenen Texten ist nichts neu lesbar; die Meldungen aus der Prüfung der BookLedger-Maske', async () => {
+  const { P, M } = await laden(), v = (x) => M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x), { korpus, lesbar } = await import('./maske-vergleich/korpus.mjs'), alt = JSON.parse(await readFile(join(root, 'tools/native/maske-vergleich/lesbar-1.0.32.json'), 'utf8')).lesbar, l = korpus();
+  assert.equal(l.length, alt.length); let a = 0, n = 0, gesperrt = 0; const neu = [];
+  l.forEach((x, i) => { const r = v(x.text), da = lesbar(r, x.geheim); if (r.leck) gesperrt++; x.geheim.forEach((g, k) => { const war = Math.floor(alt[i] / 2 ** k) % 2 === 1; a += war; if (da.includes(g)) { n++; if (!war) neu.push(`${g}: ${JSON.stringify(x.text)} → ${JSON.stringify(r.text)}`); } }); });
+  assert.deepEqual(neu.slice(0, 5), [], 'neu lesbar gegenüber 1.0.32'); assert.ok(n < a * 0.2, `insgesamt lesbar: ${n} statt ${a}`); assert.ok(gesperrt < 5, 'gesperrt: ' + gesperrt);
+  for (const x of ['Name: Jorin\nMooskamp', 'Kontoinhaber: Henrike\nSandkuhl', 'Name: Jorin  MOOSKAMP', 'Kind: Mooskamp , Jorin', 'Versicherte: Jorin (Tjark) Mooskamp', 'Versicherte Person: Mooskamp', `Name: Jorin Mooskamp${' '.repeat(200)}\t03.04.1980`, 'Mooskamp , Jorin\nHauptstr. 12a\n25813 HUSUM', 'Fahrer | T. Mooskamp, Kunde:Sandkuhl', 'GEMA 120,00 EUR\tDr. Henrike (Tjark) Mooskamp zahlt.']) { const r = v(x); assert.ok(!r.leck && !/Jorin|Mooskamp|MOOSKAMP|Henrike|Sandkuhl|Tjark/.test(r.text), 'Name geht weiter: ' + JSON.stringify(r.text)); assert.equal(M.torBauen(P, { ...LEER, eintraege: [] }).zurueck(r.text, r.map).text.replace(/\t/g, ' '), x.replace(/\t/g, ' '), 'Rückweg ' + x); }
+  for (const x of ['Empfänger: GEMA 120,00 EUR', 'Absender: Agentur für Arbeit', 'Empfänger: ADAC', 'Name: k. A.', 'Name des Artikels: Bohrhammer', 'Kunde: Agentur für Arbeit', '84,20 Euro, Dr. med. dent.']) assert.equal(v(x).text, x, 'bleibt lesbar: ' + v(x).text);
+  // „00 EUR Dr.“ sah aus wie „12 Main Dr.“ (Drive) und verdeckte die Anrede, an der der Name dahinter hängt
+  const F = await import(pathToFileURL(join(ordner, 'pro-copilot-fremd.mjs')).href); assert.deepEqual(F.fremdeFunde('GEMA 120,00 EUR Dr. Oke Wolf', 'auto').filter((x) => x.art === 'ADRESSE'), [], 'bleibt lesbar: Betrag vor „Dr.“'); assert.ok(F.fremdeFunde('Dear Mr Mockford,\nplease write to 12 Main Dr, Springfield and pay', 'auto').some((x) => x.art === 'ADRESSE'), 'Drive bleibt eine Anschrift');
+});
+
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
