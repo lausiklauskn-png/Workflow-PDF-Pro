@@ -1,0 +1,86 @@
+{
+ "version": "1.0.30",
+ "build": 31,
+ "source": {
+  "android": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
+  "windows": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
+  "pwa": "bfded5a7a54859f1b7655bb9307e4de179ba9b67"
+ },
+ "pullRequest": [
+  116,
+  117,
+  118,
+  121,
+  122,
+  123,
+  124,
+  126,
+  127,
+  133,
+  136,
+  137
+ ],
+ "recordedUtc": "2026-12-22T06:16:00Z",
+ "freigabe": "Klaus, 21.12.2026: Workflow PDF Pro aktualisieren, neue Versionsnummer und herausgeben; ausgelöst von HS-WPP.",
+ "inhalt": "Neue Oberfläche (Bibliothek, Dokument, Einstellungen), schwebende Werkzeugleiste, Copilot, Markieren mit Filter und Notizen, Zusammenführen, Demo-Modus, Meine Angaben, ausfüllbar teilen; Schutz gegen Verlust von Getipptem (Tresor-Notstand, Tipp-Brücke). Kern Workflow PDF Basic 1.2.5 (82efe68).",
+ "releases": [
+  {
+   "tag": "v1.0.30",
+   "run": 50984954277,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.30.apk",
+     "bytes": 115287505,
+     "sha256": "58409e4bea1faeac848f4bc2d23770247285401f52a038053567c6b193991a21",
+     "versionCode": 31,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.30",
+   "run": 50984957539,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.30-Setup.exe",
+     "bytes": 41938829,
+     "sha256": "63a5f4023c73ac8430fb817d5e07541f2fcfa0e0c7df6b6cee9223857d41da42",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "pwa (GitHub Pages)",
+   "run": 50982623261,
+   "attempt": 1,
+   "conclusion": "success",
+   "note": "pages build and deployment aus bfded5a; die Seite selbst ist aus dieser Sitzung nicht abrufbar (Netzregel), nur der Lauf geprüft."
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 50982627052,
+  "windowsApp": 50982627055,
+  "unabhaengigeAbnahmen": "drei (Stände 447d1cf, 3f36574, c5e775f), jeweils mit Befunden, die danach behoben wurden; der veröffentlichte Stand selbst ging nicht noch einmal ganz durch eine unabhängige Abnahme."
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Android-Tastatur mit Wortvorschlägen",
+  "PWA-Seite im Browser",
+  "RU/AR nicht von Muttersprachlern gegengelesen"
+ ],
+ "bekannteLuecken": [
+  "Neuladen genau zwischen Datei und Datensatz beim Anhängen (1 von 14 in der zweiten Abnahme)",
+  "unter 50 % Zoom kann ein Tipp ins Feld direkt nach dem Markieren danebengehen, nichts geht verloren",
+  "Stapel prüfen in RU/AR nach dem Start größtenteils englisch",
+  "Tresor: das zweite Sichern meldet zu früh fertig (Behebung für 1.0.31 gebaut)",
+  "Tresor: Arbeitsindex (Namen, Feldwerte) liegt unverschlüsselt im App-Speicher, auch nach „Ablage sperren“ (Altbestand)"
+ ],
+ "naechsteFreieFassung": "1.0.31"
+}
