@@ -306,6 +306,8 @@ const FAELLE = [
   { name: 'Fremdsprachig: Name aus dem Brief in der nächsten Frage lesbar', teil: 'N', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "gelernt.set(nurHierWeg(w), 'NAME');", neu: ';', grund: /Frage: / },
   { name: 'Sprache ohne Regeln: still gesendet', teil: 'h', datei: KI, alt: 'const k = spracheOhneRegeln(ebnen(String(x || \'\')));', neu: 'const k = \'\';', grund: /wpp-ki-sprache/ },
   { name: 'Sprache ohne Regeln: Werkzeug liest ohne Frage', teil: 'h', datei: KI, alt: "modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer", neu: 'ausfuehrer', grund: /wpp-ki-sprache/ },
+  { name: 'Name hinter einer Beschriftung lesbar', teil: 'O', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'namenAusBeschriftung(nameUnterFeld(', neu: '((x) => x)(nameUnterFeld(', grund: /Beschriftung "/ },
+  { name: 'Beschriftung: Firma gilt als Name', teil: 'O', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '|| istFirma(n) || FIRMA_EIGEN.test(n) || BRANCHE.test(n)) return m;', neu: ') return m;', grund: /bleibt: / },
   { name: 'Kopier-Weg: kein zweiter Durchgang', teil: 'f', datei: KI, alt: 'if (mitMaske) for (const x of [w, ...teile]) {', neu: 'if (false) for (const x of [w, ...teile]) {', grund: /Kopie: / },
   { name: 'Russisch: gebeugter Name lesbar', teil: 'M', probe: 'test-maske-fremd.mjs', datei: FREMD, alt: 'if (kyrillisch(x)) aus.push(...formen(t, x));', neu: 'if (kyrillisch(x)) aus.push(x);', grund: /Соколов/ },
   { name: 'Arabisch: Regeln fehlen', teil: 'N', probe: 'test-copilot-maske.mjs', datei: FREMD, alt: 'if (arabisch(t)) for', neu: 'if (false) for', grund: /ar(?: lesbar|: gesperrt)/ },

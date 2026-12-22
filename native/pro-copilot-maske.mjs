@@ -12,7 +12,7 @@
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken, wertRe } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken, wertRe } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -248,7 +248,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     t = titelImText(riesenWorte(werteVerdecken(t, (profil.werte || []).filter((x) => x.wert.length > LANG), merker), merker), profil.dateinamen, merke);
     // ganz: Feldwerte, die nur ganz verdeckt hinausgehen – außer genau diesen Wert hat die Person freigegeben
     for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
-    t = kontaktFinden(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke).replace(/\t/g, ' '), merke);
+    t = kontaktFinden(namenAusBeschriftung(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke), merke).replace(/\t/g, ' '), merke);
     const muster = eintraegeMuster(eintraege, docId);
     const mitMuster = (s, tun) => (muster ? s.replace(muster.re, (...a) => { const m = { 0: a[0], groups: a[a.length - 1] }, x = muster.treffer(m); return x && muster.gilt(x, a[0]) ? tun(x, a[0]) : a[0]; }) : s);
     t = mitMuster(t, (x, s) => (!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s));
