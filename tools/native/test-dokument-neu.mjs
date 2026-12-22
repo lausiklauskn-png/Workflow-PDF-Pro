@@ -194,9 +194,12 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   assert.ok(Math.abs(await seiteBreite(page) - (fl - 24)) < 3, 'Breite: Seite füllt die Fläche');
   const breite = await zoom(page);
   const mitte = await rect(page, '#edFlaeche');
-  await page.mouse.dblclick(mitte.l + mitte.w / 2, mitte.t + mitte.h / 2); await page.waitForTimeout(200);
+  // Seit „Text direkt ändern“ sieht die App erst nach, ob dort eine Zeile steht; auf einem belasteten Rechner dauert das länger als 0,2 s.
+  // Getippt wird im leeren rechten Rand: in der Mitte steht je nach Rollstelle eine Zeile, und die ginge zum Ändern auf
+  const zoomBis = async (z) => { for (let k = 0; k < 50 && Math.abs(await zoom(page) - z) >= 0.02; k++) await page.waitForTimeout(100); await page.waitForTimeout(200); };
+  await page.mouse.dblclick(mitte.l + mitte.w * 0.93, mitte.t + mitte.h / 2); await zoomBis(Math.min(3, breite * 2));
   assert.ok(Math.abs(await zoom(page) - Math.min(3, breite * 2)) < 0.02, 'Doppeltipp: doppelt so groß');
-  await page.mouse.dblclick(mitte.l + mitte.w / 2, mitte.t + mitte.h / 2); await page.waitForTimeout(200);
+  await page.mouse.dblclick(mitte.l + mitte.w * 0.93, mitte.t + mitte.h / 2); await zoomBis(breite);
   assert.ok(Math.abs(await zoom(page) - breite) < 0.02, 'zweiter Doppeltipp: zurück auf Breite');
   await page.click('[data-dok-kleiner]'); await page.click('[data-dok-kleiner]'); await page.waitForTimeout(200);
   // Seitensprung

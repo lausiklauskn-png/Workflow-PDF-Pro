@@ -365,7 +365,7 @@ teil('R', 'Abnahme 1.0.33: Adelsname und GROSS nach der Anrede, weitere Beschrif
   zu('Weg', [['Birkenstieg 4', /Birken/], ['Sie wohnt Am Hang, Birkenkamp 12b', /Birken/]]); zu('Kennwort', [['Passwort: geheim99', /geheim99/], ['PIN 4711', /4711/]]); zu('Ausweis', [['PESEL 44051401359', /4405/], ['T.C. Kimlik No: 12345678901', /1234/]]);
   zu('Klein', [['Kinder: berit und oke osterloh', /berit|oke|osterloh/]]); zu('Geboren', [['Berit Osterloh, geboren 03.04.1980', /Berit|Osterloh/]]);
   zu('Ordner', [['Ordner „Berit Osterloh“, Ordner „Osterloh Steuer 2026“', /Berit|Osterloh/]]); assert.match(v('Ordner „Osterloh Steuer 2026“, Ordner „Strom“').text, /^Ordner „⟦[^⟧]+⟧ Steuer 2026“, Ordner „Strom“$/);
-  for (const x of ['Tochter: heute krank', 'Eltern: getrennt lebend', 'Mieter: beide Parteien', 'Absender Rückseite', 'Kind Krank', 'Vater Staat', 'FRAU UND HERR', '25813 EUR', 'Der Bergpfad 3 % steiler', 'Erbe: noch offen']) assert.equal(v(x).text, x, 'Alltag verdeckt: ' + x);
+  for (const x of ['Tochter: heute krank', 'Eltern: getrennt lebend', 'Mieter: beide Parteien', 'Absender Rückseite', 'Kind Krank', 'Vater Staat', 'FRAU UND HERR', '25813 EUR', 'Der Bergpfad 3 % steiler', 'Vorname:\nGeburtsdatum:\nGeburtsort:\nMitgliedsnummer:\nUnterschrift:', 'Vorname:\nBeruf der Eltern:', 'Erbe: noch offen']) assert.equal(v(x).text, x, 'Alltag verdeckt: ' + x);
 });
 
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {

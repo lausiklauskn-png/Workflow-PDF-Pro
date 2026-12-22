@@ -303,6 +303,8 @@ export function namenAusBeschriftung(text, merke) {
   return text.replace(LABEL_RE, (m, vor, label, trenn, roh, nach, ab, ganz) => {
     if (!/^\p{Lu}/u.test(roh)) return m;                                            // das i-Flag gilt den Beschriftungen, nicht dem Namen
     const w = []; for (const t of roh.split(/(,?[ ]+|,)/)) w.push(t); while (w.length && !/^\p{Lu}/u.test(w[w.length - 1])) w.pop();
+    // Leeres Formular („Vorname:“ und darunter „Geburtsdatum:“): was selbst vor einem Doppelpunkt steht, ist die nächste Beschriftung
+    if (/^[ \t]*:/.test(ganz.slice(ab + m.length, ab + m.length + 40))) { w.pop(); while (w.length && !/^\p{Lu}/u.test(w[w.length - 1])) w.pop(); if (!w.length || /\n/.test(trenn)) return m; }
     let n = w.join(''); const knapp = /^[ ]$/.test(trenn), worte = () => n.split(/[ ,]+/).filter((x) => /^\p{Lu}/u.test(x));
     // Name endet vor dem ersten Wort, das keiner ist („Jorin Mooskamp Datum“), oder vor einer weiteren Beschriftung („Jorin Mooskamp, Ort“)
     for (;;) { const l = n.split(/(,?[ ]+|,)/), i = l.findIndex((x, k) => k % 2 === 0 && x && !LABEL_KLEIN.test(x) && !LABEL_U.test(x) && (kein(x.replace(/[.]$/, '')) || !/^\p{Lu}/u.test(x))); if (i < 0) break; n = l.slice(0, i).join('').replace(/[ ,]+$/, ''); if (!n) return m; }
@@ -342,8 +344,8 @@ export function anredeNamen(text, merker) {
 const NAME_GEBOREN = new RegExp(`(?<![\\p{L}\\p{N}-])(${A_WORT}(?:[ ]${A_WORT}){1,2})(?=,?[ ]\\(?(?:geb\\.|geboren|\\*)[ ]?(?:am[ ])?\\d)`, 'gu');
 const UMBRUCH_NIE = /^(?:Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Wir|Ich|Es|Er|Bitte|Am|Im|In|An|Auf|Mit|Für|Von|Vom|Zum|Zur|Bei|Nach|Wenn|Da|Hier|Hiermit|Diese[rs]?|Dieses|Guten|Hallo|Liebe[r]?|Danke|Vielen|Straße|Telefon|Tel|Geburtsdatum|Kundennummer|Vertragsnummer|Aktenzeichen|Zahlung|Miete|Strom|Euro|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Herrn?|Frau|Familie)$/u;
 
-/** Feste Ausdrücke, die der gepinnte Kern für einen Namen hielte („Kind Krank“). */
-export const festeAusdruecke = (t) => t.match(/(?<![\p{L}⟧])(?:Kind|Vater) (?:Krank|Staat|Freibetrag|Zuschlag)(?![\p{L}-])/gu) || [];
+/** Feste Ausdrücke, die der gepinnte Kern für einen Namen hielte („Kind Krank“, „Mitgliedsnummer:“ im leeren Formular). */
+export const festeAusdruecke = (t) => t.match(/(?<![\p{L}⟧])(?:Kind|Vater) (?:Krank|Staat|Freibetrag|Zuschlag)(?![\p{L}-])|(?<=^|\n)(?:\p{Lu}\p{Ll}+(?:nummer|datum)|(?:Vor|Nach|Zu|Familien|Geburts)name|(?:Geburts|Wohn)ort)(?=[ \t]*:)/gu) || [];
 /** „Name:“ und darunter Vor- und Nachname, jeder in seiner Zeile. */
 export function nameUnterFeld(text, merke) {
   const z = text.split('\n'), feld = /^(?:Vor- und (?:Nach|Zu)name|(?:Nachn|N)ame, ?Vorname|Vorname, ?(?:Nachn|N)ame|Name|Vorname|Nachname|Familienname|Antragsteller(?:\/?in)?|Versicherte[rn]?|Patient(?:\/?in)?|(?:Ver)?Mieter(?:\/?in)?|Kontoinhaber(?:\/?in)?|Ansprechpartner(?:\/?in)?)[ \t]*(:?)[ \t]*$/iu;

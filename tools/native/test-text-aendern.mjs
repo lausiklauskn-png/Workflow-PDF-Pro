@@ -366,7 +366,7 @@ teil('U', 'Schon betroffene Ablage: steckt eine gelöschte Seite noch in Datei u
 });
 
 /* ---------- Direkt beim Lesen: Doppeltipp auf eine Zeile (Klaus über HS-WPP, 22.12.2026, 1.0.33) ---------- */
-const doppelt = async (page, [x, y], mal = 2) => { const c = await page.context().newCDPSession(page); for (let i = 0; i < mal; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(80); } await c.detach(); };
+const doppelt = async (page, [x, y], mal = 2) => { const c = await page.context().newCDPSession(page); /* ohne auf jede Antwort zu warten: auf einem belasteten Rechner lägen die Tipps sonst weiter als 0,32 s auseinander */ const l = []; for (let i = 0; i < mal; i++) { l.push(c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })); await new Promise((w) => setTimeout(w, 60)); } await Promise.all(l); await c.detach(); };
 /** Mitte eines Worts aus dem Seitentext auf dem Bildschirm */
 const wortBei = (page, wort, i = 0, von = 0.5) => page.evaluate(async ({ wort, i, von }) => { const r = await WFP.DB.get('texte', __wfpdf.S.doc.id), w = r.seiten[i].find((x) => x[0].includes(wort)), e = document.querySelector(`#seiten > .seite[data-i="${i}"]`).getBoundingClientRect(); return [e.left + e.width * (w[1] + w[3] * von) / 100, e.top + e.height * (w[2] + w[4] / 2) / 100]; }, { wort, i, von });
 /** Stelle auf der ungelesenen Seite (Anteile); die Datumszeile des erfundenen Scans liegt bei 78 % / 11,7 % */

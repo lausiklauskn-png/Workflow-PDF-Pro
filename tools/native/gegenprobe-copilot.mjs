@@ -212,7 +212,7 @@ const FAELLE = [
     { name: 'Müller-Thurgau: kürzester Eintrag gewinnt', teil: 'B', datei: MASKE, alt: "l.sort((a, b) => b.w.replace(/[\\s-]/g, '').length - a.w.replace(/[\\s-]/g, '').length", neu: "l.sort((a, b) => a.w.replace(/[\\s-]/g, '').length - b.w.replace(/[\\s-]/g, '').length" },
     { name: 'Müller-Thurgau: Trennung am Zeilenende übersehen', teil: 'B', datei: MASKE, alt: "join('(?:[ \\\\t]*-\\\\s*|\\\\s+)')", neu: "join('(?:-|[ ])')" },
     { name: 'Müller-Thurgau: Ausnahme wirkt nicht', teil: 'B', datei: MASKE, alt: '!x.an ? zeichen({ klar: s, offen: true })', neu: 'false ? zeichen({ klar: s, offen: true })' },
-    { name: 'Doppelname nur halb verdeckt', teil: 'B', datei: MASKE, alt: "t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));", neu: '' },
+    { name: 'Doppelname nur halb verdeckt', teil: 'B', datei: MASKE, alt: "t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'))", neu: 't' },
     { name: 'Korrektur vergisst den Verleser', teil: 'D', datei: MASKE, alt: 'gelesen: aehnlich ? [...z.gelesen, z.text] : z.gelesen', neu: 'gelesen: z.gelesen' },
     { name: 'ähnliche Schreibweisen bleiben offen', teil: 'D', datei: MASKE, alt: 't = aehnlicheVerdecken(t, eintraege, docId, merker);', neu: '' },
     { name: 'Entferntes kommt von selbst wieder', teil: 'D', datei: MASKE, alt: '|| p.weg.some((x) => gleichWort(x, w));', neu: ';' },
@@ -269,7 +269,7 @@ const FAELLE = [
   { name: 'Striche: U+2015 fehlt', teil: '8', datei: VOR, alt: '[\\u2013\\u2014\\u2015\\u2212]', neu: '[\\u2013\\u2014\\u2212]', grund: /U\+2015/ },
   { name: 'fremde ⟪…⟫ werden zum Platzhalter', teil: '9', datei: VOR, alt: "merker(x, 'NAME')) : m; }).replace(", neu: "merker(x, 'NAME')) : m; }).replace(/⟪([^⟪⟫\\n]*)⟫/g, '⟦$1⟧').replace(", grund: /fremde Klammern/ },
   { name: 'Tabellen nicht spaltenweise', teil: '9', datei: MASKE, alt: 'tabellenVerdecken(t, merke, bleibt)', neu: 't', grund: /Tabelle mit/ },
-  { name: 'Tabellen: Sache unter „Name“ und Ort verdeckt', teil: '9', datei: MASKE, alt: ", ...bleibt.map((x) => x.replace(/\\t/g, ' '))]", neu: ']', grund: /bleibt: / },
+  { name: 'Tabellen: Sache unter „Name“ und Ort verdeckt', teil: '9', datei: MASKE, alt: ", ...bleibt.map((x) => x.replace(/\\t/g, ' '))", neu: '', grund: /bleibt: / },
   { name: 'Tabellen: Warenliste gilt als Personen', teil: '9', datei: VOR, alt: 'if (ware) continue;', neu: 'if (ware) arten[arten.indexOf("name")] = "sicher";', grund: /Druckerpapier/ },
   { name: 'Name auf zwei Zeilen unter „Name:“', teil: '9', datei: MASKE, alt: 'namenAusBeschriftung(nameUnterFeld(', neu: 'namenAusBeschriftung(((x) => x)(', grund: /Name: / },
   { name: 'kurzer Vorname bleibt stehen', teil: '9', datei: MASKE, alt: "t = ganzeNamen(t, [...an.filter((w) => !/\\d/.test(w)), ...profil.personen], merker);", neu: '', grund: /Hallo Jo/ },
@@ -311,12 +311,14 @@ const FAELLE = [
   { name: 'Sprache ohne Regeln: Werkzeug liest ohne Frage', teil: 'h', datei: KI, alt: "modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer", neu: 'ausfuehrer', grund: /wpp-ki-sprache/ },
   { name: 'Name hinter einer Beschriftung lesbar', teil: 'O', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'namenAusBeschriftung(nameUnterFeld(', neu: '((x) => x)(nameUnterFeld(', grund: /Beschriftung "/ },
   { name: 'Beschriftung: zweiter Name hinter „und“ lesbar', teil: 'O', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "LABEL_UND = '(?:und|", neu: "LABEL_UND = '(?:§§|", grund: /mehrere oder klein/ },
-  { name: 'Klein geschriebener Name lesbar', teil: 'O', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '(n.split(\' \').some((x) => LABEL_ALLTAG', neu: '(true || n.split(\' \').some((x) => LABEL_ALLTAG', grund: /mehrere oder klein/ },
+  { name: 'Klein geschriebener Name lesbar', teil: 'O', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '=> (n.split(\' \').filter((x) => !LABEL_U.test(x)).some((x) => LABEL_ALLTAG', neu: '=> (true || n.split(\' \').filter((x) => !LABEL_U.test(x)).some((x) => LABEL_ALLTAG', grund: /mehrere oder klein/ },
   { name: "Schnitt: kein zweiter, versetzter Durchgang", teil: 'Q', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "if (st.some((x) => x.schnitt)) { map = r.map;", neu: "if (false) { map = r.map;", grund: /Schnitt bei/ },
   { name: "Schnitt: halber Name bleibt am Schnitt stehen", teil: 'Q', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "versetztTeilen(amSchnittOffen(r.text)", neu: "versetztTeilen(((x) => x)(r.text)", grund: /Schnitt bei/ },
   { name: "Anrede: Adelswort", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: ".replace(ANREDE_ADEL, (m, a, n) => a + merker(n, 'NAME'))", neu: "", grund: /Adel lesbar/ },
   { name: "Anrede: GROSS", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "return v ? a + merker(v, 'NAME') + n.slice(v.length) : m; })", neu: "return m; })", grund: /Gross lesbar/ },
   { name: "PLZ und Ort in GROSS", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "? m : v + merker(plz + ort, 'ORT')", neu: "? m : m", grund: /Ort gross lesbar/ },
+  { name: 'Leeres Formular: die nächste Beschriftung gilt als Name', teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: 'if (/^[ \\t]*:/.test(ganz.slice(', neu: 'if (false && /^[ \\t]*:/.test(ganz.slice(', grund: /Alltag verdeckt/ },
+  { name: 'Beschriftungen vor Gericht', teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '|kläger${IN}|', neu: '|', grund: /Beschriftung Kläger/ },
   { name: "Name über den Zeilenumbruch", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: ".replace(ANREDE_UMBRUCH,", neu: ".replace(/(?!)/g,", grund: /Umbruch lesbar/ },
   { name: "Name mit Trennstrich am Zeilenende", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "text.replace(SILBE, (m, a, n) => a + merker(n, 'NAME'))", neu: "text", grund: /Umbruch lesbar/ },
   { name: "Weg ohne übliche Endung", teil: 'R', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "(?:stieg|steig|steg|kamp|redder|twiete|brook|koppel|horst|pfad)[ ]", neu: "(?:xxxx)[ ]", grund: /Weg lesbar/ },
@@ -396,7 +398,7 @@ function roteTeile(out = '') {
   });
 }
 let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
-for (const fall of FAELLE.filter(f => (!nur || f.name.includes(nur)) && (!process.env.NUR_PROBE || f.probe))) {
+for (const fall of FAELLE.filter(f => (!nur || nur.split('|').some(n => f.name.includes(n))) && (!process.env.NUR_PROBE || f.probe))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
