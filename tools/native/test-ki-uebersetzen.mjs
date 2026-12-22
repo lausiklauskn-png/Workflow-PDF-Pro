@@ -77,6 +77,8 @@ test('K Englische Vorlage: ebenso', async () => {
   const r = await bauen({ text: [EN.join('\n')] }).verdecken(EN, { zweck: 'seite', dok: 'en', von: 'en', nach: 'de' }); assert.equal(r.sperre, '');
   nichts(r.texte, ['Olivia', 'Sampleton', 'Baker', 'NW1', '1984', '4711', '7946', 'Mockford']); const t = r.texte.join('\n');
   for (const x of ['3 September 2026', '£48.20', '15 October 2026', 'Sample Energy Ltd']) assert.ok(t.includes(x), 'bleibt lesbar: ' + x + '\n' + t); assert.deepEqual(await r.zurueck(r.texte), EN);
+  // „von: Englisch“ gewählt: auch eine Seite ohne jedes Kennzeichen gilt als englisch (im Gespräch täte sie das nicht)
+  const kurz = ['Eleanor Whitcombe', 'Whitcombe'], k = await bauen({ text: [kurz.join('\n')] }).verdecken(kurz, { zweck: 'seite', dok: 'kurz', von: 'en', nach: 'de' }); assert.equal(k.sperre, ''); nichts(k.texte, ['Eleanor', 'Whitcombe']);
 });
 const OHNE = { ar: ['السيدة المحترمة فاطمة حسن', 'شارع النيل 5، القاهرة', 'يرجى الدفع حتى 3 أكتوبر', 'رقم العقد 471122'], nl: ['Geachte mevrouw Van Fictief,', 'wij danken u voor uw betaling van het bedrag aan de gemeente.'] };
 const MIT = { uk: ['Шановна пані Олено Петрівно Коваленко!', 'вул. Шевченка, буд. 5, 01001 Київ', 'Просимо сплатити рахунок до 3 жовтня.'], pl: ['Szanowna Pani Anno Kowalska,', 'ul. Lipowa 5, 00-950 Warszawa', 'prosimy o wpłatę do 3 października'], tr: ['Sayın Ayşe Yılmaz,', 'Atatürk Caddesi No: 5, 34000 İstanbul', 'Lütfen faturanızı ödeyiniz.'], fr: ['Chère Madame Claire Dupont,', '12 rue des Lilas, 75011 Paris', 'nous vous prions de régler la facture.'] };
