@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
@@ -23,7 +24,7 @@ function server(t) {
   t.after(() => s.close()); return new Promise((r) => s.listen(0, '127.0.0.1', () => r('http://127.0.0.1:' + s.address().port + '/')));
 }
 async function app(t, breite = 1280, hoehe = 800, o = {}) {
-  const url = await server(t), b = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => b.close());
+  const url = await server(t), b = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), ...(o.env ? { env: { ...process.env, ...o.env } } : {}) }); t.after(() => b.close());
   const page = await b.newPage({ viewport: { width: breite, height: hoehe }, hasTouch: !!o.touch, deviceScaleFactor: FOTOS ? 2 : 1 }), fehler = []; page.on('pageerror', (e) => fehler.push(e.message));
   await page.addInitScript(({ alt, ocr, lang }) => {
     const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.31' });
@@ -324,9 +325,19 @@ teil('T', 'Zustand im Titel erklärt sich auf Tipp: „T✓“ am Handy, Tippfl�
   for (const [breite, hoehe] of [[360, 740], [1280, 800]]) {
     const { page, fehler } = await app(t, breite, hoehe, { touch: breite < 600 }); await einlesen(page, 'word'); const s = page.locator('.wpp-text-stand');
     const f = await page.evaluate(() => { const e = document.querySelector('.wpp-text-stand'), r = e.getBoundingClientRect(), x = r.left + r.width / 2; let o = 0; const wer = [r.top - 1, r.top + 1, r.bottom - 1].map((y) => { const q = document.elementFromPoint(x, y); return q.id || q.className; }).concat(r.height); for (let y = r.top - 4; y < r.bottom + 4; y += 0.5) if (document.elementFromPoint(x, y) === e) o += 0.5; const n = document.getElementById('edName').getBoundingClientRect(); return { h: o, w: r.width, wer, name: document.elementFromPoint(n.left + 6, n.top + n.height / 2).closest('#edName') !== null }; }); assert.ok(f.h >= 23.5 && f.w >= 24 && f.name, breite + ': ' + JSON.stringify(f));
+    if (breite < 600) { const st = await page.addStyleTag({ content: '.wpp-text-stand::before { letter-spacing: -.12em; }' }); assert.ok(await s.evaluate((e) => e.getBoundingClientRect().width) >= 24, 'auch mit schmaler Schrift ≥ 24 px'); await st.evaluate((e) => e.remove()); }
     await (breite < 600 ? s.tap() : s.click()); await page.waitForFunction(() => /bringt ihren Text mit.*suchen, markieren und kopieren/.test(document.getElementById('toast').textContent)); assert.equal(await s.getAttribute('role'), 'button');
     if (breite > 600) { const texte = new Set(); for (const k of ['de', 'en', 'ru', 'ar']) { await page.evaluate((k) => { document.documentElement.lang = k; document.getElementById('toast').textContent = ''; document.querySelector('.wpp-text-stand').focus(); }, k); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.getElementById('toast').textContent.length > 20); texte.add((await page.textContent('#toast')).replace(/^[^.]*\. /, '')); } assert.equal(texte.size, 4); }
     assert.deepEqual(fehler, []); }
+});
+
+teil('AA', 'Scan auf einem Gerät, das kleine Schrift ins Pixelraster rückt: dieselbe Schrift erkannt', async (t) => {
+  const o = await mkdtemp(join(tmpdir(), 'wpp-raster-')); t.after(() => rm(o, { recursive: true, force: true }));
+  await writeFile(join(o, 'fonts.conf'), `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>/usr/share/fonts</dir><cachedir>${o}/cache</cachedir>${['font', 'pattern'].map((z) => `<match target="${z}"><edit name="hinting" mode="assign"><bool>true</bool></edit><edit name="autohint" mode="assign"><bool>false</bool></edit><edit name="hintstyle" mode="assign"><const>hintfull</const></edit></match>`).join('')}</fontconfig>`);
+  const { page, fehler } = await app(t, 1280, 900, { ocr: 'an', env: { FONTCONFIG_FILE: join(o, 'fonts.conf') } });
+  for (const [datei, alt, neu, soll] of [['schief', 'Rechnung Nr. 4711 vom Musterbetrieb', 'Angebot Nr. 4712 vom Musterbetrieb', 'LiberationSerif-Bold'], ['scan-schief', 'ab Februar beträgt Ihr monatlicher Abschlag für Strom 64,00 Euro.', 'ab Februar beträgt Ihr neuer monatlicher Abschlag für Strom 64,00 Euro.', 'LiberationSans-Regular']]) {
+    const id = await einlesen(page, datei); await gelesen(page, id); await page.waitForTimeout(500); await werkzeug(page); await aendern(page, alt, neu); assert.equal(await page.evaluate(() => window.WPPText.letzterScan.schrift), soll, 'Schrift im Pixelraster'); }
+  assert.deepEqual(fehler, []);
 });
 
 teil('U', 'Schon betroffene Ablage: steckt eine gelöschte Seite noch in Datei und aufgehobenem Original, räumt das erste Lesen beide auf', async (t) => {

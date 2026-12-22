@@ -24,6 +24,8 @@ const FAELLE = [
   { name: 'JPEG wird neu komprimiert', teil: 'A', datei: BILD, alt: 'fertig: () => jpegPacken(J) };', neu: 'fertig: () => { J.komp.forEach((c) => { for (let i = 0; i < c.k.length; i += 64) if (i % 640 === 0) c.k[i] += 1; }); return jpegPacken(J); } };' },
   { name: 'Scan: Bild behält die alte Schrift', teil: 'F', schalter: { scanNurDecken: true } },
   { name: 'Scan: i-Punkte bleiben stehen', teil: 'F', schalter: { scanZuFlach: true } },
+  { name: 'Scan: Kandidaten in kleiner Größe gesetzt (Pixelraster entscheidet)', teil: 'AA', schalter: { kleinSetzen: true }, grund: /Pixelraster/ },
+  { name: 'Handy: Tippfläche des Zustands hängt an der Schrift', teil: 'T', datei: CSS, alt: 'align-self: center; min-width: 1.25rem; }', neu: 'align-self: center; }', grund: /schmaler Schrift/ },
   { name: 'Scan: Neigung nicht beachtet', teil: 'F', datei: TA, alt: 'return wert > null0 * 1.06 ? best : 0;', neu: 'return 0;' },
   { name: 'Scan: Linien werden mit entfernt', teil: 'F', datei: BILD, alt: 'if (c - luecke - s >= lang && ', neu: 'if (false && ' },
   { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: TA, alt: 'aw = z.woerter; let v = 0, hi = 0; while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: 'aw = z.woerter; let v = 0, hi = 0;' },
