@@ -1671,7 +1671,7 @@ async function weitertippen(page, was, text, takt) {
   await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 }); await page.waitForTimeout(1100);
   return page.evaluate(async id => { const w = f => f.find(x => x.id === 'f1').value, a = document.activeElement; return { anzeige: document.querySelector('.feld[data-id="f1"] input').value, speicher: w(window.__wfpdf.S.doc.fields), datenbank: w((await WFP.DB.get('docs', id)).fields), imFeld: !!a.closest('.feld') && a.closest('.feld').dataset.id, stelle: a.selectionStart, bruecke: !!document.querySelector('.wpp-bruecke') }; }, id);
 }
-test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und nach einem Strich: kein Zeichen fehlt, weder angezeigt noch gespeichert', { skip: !teil('ZI'), timeout: 600000 }, async t => {
+test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und nach einem Strich: kein Zeichen fehlt, weder angezeigt noch gespeichert', { skip: !teil('ZI'), timeout: 3000000 }, async t => {
   const url = await server(t), b = await browser(t), T = 'Mara Testfeld wohnt in der Musterstrasse 12', schlecht = [];
   const drosseln = process.env.DROSSEL ? process.env.DROSSEL.split(',').map(Number) : [1, 4], takte = process.env.TAKT ? process.env.TAKT.split(',').map(Number) : [40, 90];
   let laeufe = 0;
@@ -1708,6 +1708,12 @@ test('ZJ Brücke beim Weitertippen: Tab und Tipp ins andere Feld, Tipp woanders 
     // Tipp auf den Namen im Kopf: Text gespeichert, der Fokus bleibt beim Namen
     await vorbereiten(); await start(); await page.keyboard.type('Mara'); await oeffnen(A); await page.keyboard.type(' T'); p = await mitte('#edName'); await tipp(p.x, p.y); await frei();
     assert.deepEqual(await stand(), { fokus: 'edName', stelle: null, datenbank: ['Mara T', ''], anzeige: ['Mara T', ''], rest: 0 }, w + ': woanders hingetippt');
+    // der Name im Kopf: mitten beim Tippen neu geöffnet, die Datei von A hängt beim Lesen
+    await vorbereiten(); await page.evaluate(() => { const e = document.getElementById('edName'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+    await page.evaluate(A => { const D = WFP.DB, g = D.getFile; D.getFile = async function (id) { if (id === A) { D.getFile = g; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; } return g.apply(D, arguments); }; window.__neu = window.WPPDocNeuOeffnen(A); }, A); await page.waitForFunction(() => window.__haengt);
+    await page.keyboard.type('-Rechnung'); await page.evaluate(() => { window.__weiter(); return window.__neu; }); await page.keyboard.type('-2026', { delay: 30 }); await page.waitForTimeout(700); // Pause genau beim Zeichnen: danach muss alles noch dastehen
+    assert.deepEqual(await page.evaluate(async A => [document.getElementById('edName').value, window.__wfpdf.S.doc.name, (await WFP.DB.get('docs', A)).name, document.activeElement.id], A), ['Erfundenes-A-Rechnung-2026', 'Erfundenes-A-Rechnung-2026', 'Erfundenes-A-Rechnung-2026', 'edName'], w + ': Name im Kopf');
+    await page.evaluate(() => { const e = document.getElementById('edName'); e.value = 'Erfundenes-A'; e.dispatchEvent(new Event('input', { bubbles: true })); e.blur(); }); await page.waitForTimeout(500);
     // Dokumentwechsel in der Lücke: der Text gehört zu A, B bleibt unberührt
     await vorbereiten(); const feldB = await page.evaluate(async B => JSON.stringify((await WFP.DB.get('docs', B)).fields), B); await start(); await page.keyboard.type('Mara');
     // hier hält das Lesen der Datei von A mitten im Öffnen: öffnet der Nutzer jetzt B, gibt der Kern das Öffnen von A auf

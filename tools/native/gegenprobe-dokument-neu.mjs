@@ -81,6 +81,7 @@ const FAELLE = [
   ['Abnahme: Unterleiste „Markieren“ auf den ersten Zeilen', 'X', { unterVerdeckt: true }],
   ['Abnahme 2: Unterleiste überlebt den Dokumentwechsel', 'ZG', { unterleisteBleibt: true }],
   ['Weitertippen ohne Brücke: Zeichen gehen verloren', 'ZI', { __ohneBruecke: true }],
+  ['Name im Kopf beim Neuöffnen nicht nachgetragen', 'ZJ', { __nichtNachtragen: true }],
   ['Weitertippen: Zeichnen ohne Wache nimmt den Cursor (Zoom 40 %)', 'ZJ', { __ohneWache: true }],
   ['Neuzeichnen nach dem Strich nimmt den Cursor', 'ZH', { zeichnenOhneCursor: true, __ohneWache: true }],
   ['Abnahme: Hinweis liegt auf der Unterleiste', 'X', { hinweisAufLeiste: true }],
