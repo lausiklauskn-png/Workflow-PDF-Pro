@@ -62,6 +62,7 @@ const FAELLE = [
   { name: 'Eintrag eines anderen Fensters wird ersetzt', teil: '3', datei: Z, alt: 'if (r.result && r.result.sitzung !== SITZUNG) satz.key = daneben; else s.delete(daneben);', neu: '', soll: ['nichts still verloren'] },
   { name: 'Zwei Einträge: der spätere überschreibt den früheren', teil: '3', datei: NV, alt: 'if(gesehen.has(x.id))await gebunden.schreibeJetzt();', neu: '', soll: ['nichts still verloren'] },
   { name: 'Zwei Fenster spielen zugleich ein', teil: '4', datei: NV, alt: 'if(platz)await platz.einspielen(alles);else await alles();', neu: 'await alles();', soll: ['keine Kopie'] },
+  { name: 'Zwischenplatz wirft gleich: unbehandelter Seitenfehler', teil: 'H', datei: Z, alt: 'catch (error) { ab(error); }', neu: 'finally { /* nicht gefangen */ }', soll: ['kein unbehandelter Seitenfehler'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {
