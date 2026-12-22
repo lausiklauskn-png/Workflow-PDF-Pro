@@ -277,3 +277,62 @@ test('G Schiefer Scan (1,5° und −2°): die unsichtbare Textschicht liegt auf 
   }
   assert.deepEqual(fehler, []);
 });
+
+test('H Schiefer Scan: Markierung und Suchtreffer sitzen auf der Zeile (1,5° und −2°), im PDF und auf der Seite; alte Einträge ohne Ecken gelten weiter', { timeout: 400000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await page.evaluate(async () => {
+    const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(), W = 1240, H = 1754; window.__soll = [];
+    for (const grad of [1.5, -2]) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-W / 2, -H / 2); x.fillStyle = '#111'; x.font = '24px sans-serif';
+      const a = grad * Math.PI / 180, auf = (px, py) => [(W / 2 + (px - W / 2) * Math.cos(a) - (py - H / 2) * Math.sin(a)) / W * 100, (H / 2 + (px - W / 2) * Math.sin(a) + (py - H / 2) * Math.cos(a)) / H * 100], soll = [];
+      // enge Zeilen (45 px): auf der schiefen Seite überlappen sich die achsenparallelen Kästen mehrerer Zeilen
+      for (let i = 0; i < 24; i++) { const txt = 'Zeile ' + (i + 11) + ' Gegen diesen erfundenen Bescheid ist der Widerspruch innerhalb eines Monats zulaessig', y = 200 + i * 45, br = x.measureText(txt).width; x.fillText(txt, 100, y); const v = x.measureText(txt.slice(0, txt.indexOf('Widerspruch'))).width; soll.push({ txt, l: auf(100, y - 9), r: auf(100 + br, y - 9), wort: auf(100 + v + x.measureText('Widerspruch').width / 2, y - 9) }); }
+      window.__soll.push({ grad, soll });
+      const jpg = await new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', 0.92)), im = await pdf.embedJpg(jpg); pdf.addPage([595, 842]).drawImage(im, { x: 0, y: 0, width: 595, height: 842 });
+    }
+    await window.__wfpdf.importDateien([new File([await pdf.save()], 'Erfundener-schiefer-Bescheid.pdf', { type: 'application/pdf' })], null, {});
+  });
+  await offen(page); assert.equal(await laufFertig(page, 2, 150000), 1, 'Textschicht eingefügt'); await page.waitForTimeout(800);
+  const rec = await page.evaluate(async () => { const r = await WFP.DB.get('texte', window.__wfpdf.S.doc.id); return r.seiten.map(s => [s.length, s.filter(i => Array.isArray(i[5]) && i[5].length === 8).length, s.every(i => typeof i[0] === 'string' && i.slice(1, 5).every(isFinite))]); });
+  assert.ok(rec.every(r => r[0] > 200 && r[1] >= r[0] * 0.95 && r[2]), 'Ecken im Seitentext, bisherige Felder wie sie waren: ' + JSON.stringify(rec));
+  /* Zug über ganze Zeilen; zurück: Rahmen der neuesten Anmerkung in der gespeicherten Datei als Winkel, Höhe und Mitte in pt */
+  const punkt = (seite, p) => page.evaluate(([seite, p]) => { const el = document.querySelector('#seiten > .seite[data-i="' + seite + '"]'), fl = document.getElementById('edFlaeche'); let r = el.getBoundingClientRect(); const f = fl.getBoundingClientRect(); fl.scrollTop += r.top + p[1] / 100 * r.height - (f.top + f.height / 2); r = el.getBoundingClientRect(); return [r.left + p[0] / 100 * r.width, r.top + p[1] / 100 * r.height]; }, [seite, p]);
+  const soll = await page.evaluate(() => window.__soll);
+  const strich = async (seite, von, bis) => {
+    await page.evaluate(() => window.WPPDokument.marker.modus('markieren')); const a = await punkt(seite, von); await page.waitForTimeout(150); const z = await page.evaluate(([s, p]) => { const r = document.querySelector('#seiten > .seite[data-i="' + s + '"]').getBoundingClientRect(); return [r.left + p[0] / 100 * r.width, r.top + p[1] / 100 * r.height]; }, [seite, bis]);
+    const alte = await page.evaluate(() => window.WPPDokument.marker.marken.map(m => m.id)), vor = alte.length; await page.mouse.move(a[0], a[1]); await page.mouse.down(); await page.mouse.move(z[0], z[1], { steps: 6 });
+    const vorschau = await page.evaluate(() => [...document.querySelectorAll('.pm-vorschau')].map(v => v.style.transform)); await page.mouse.up(); await page.evaluate(() => window.WPPDokument.marker.ruhe());
+    await page.waitForFunction(n => window.WPPDokument.marker.marken.length === n + 1, vor, { timeout: 15000 }); await page.waitForTimeout(300);
+    return page.evaluate(async ([vorschau, alte]) => { const d = window.__wfpdf.S.doc, m = (await WFPMarkieren.lesen(await WFP.DB.getFile(d.id), d.pages)).find(x => !alte.includes(x.id));
+      const doc = await PDFLib.PDFDocument.load(await WFP.DB.getFile(d.id)), an = doc.getPage(m.seite).node.Annots(), neu = Array.from({ length: an.size() }, (_, k) => an.lookup(k)).find(a => a.lookup(PDFLib.PDFName.of('NM'))?.decodeText() === m.id), q = neu.lookup(PDFLib.PDFName.of('QuadPoints')).asArray().map(x => x.asNumber()), rahmen = [];
+      for (let k = 0; k < q.length; k += 8) { const [x0, y0, x1, y1, x2, y2, x3, y3] = q.slice(k, k + 8); rahmen.push({ winkel: -Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI, hoehe: Math.hypot(x2 - x0, y2 - y0), breite: Math.hypot(x1 - x0, y1 - y0), mx: (x0 + x1 + x2 + x3) / 4 / 595 * 100, my: (842 - (y0 + y1 + y2 + y3) / 4) / 842 * 100 }); }
+      const knopf = [...document.querySelectorAll('.pm-marke[data-mark-id="' + m.id + '"]')].map(x => x.style.transform); return { rahmen, text: m.notiz, knopf, vorschau }; }, [vorschau, alte]);
+  };
+  for (const [seite, s] of soll.entries()) {
+    const grad = s.grad, z = s.soll[9], r = await strich(seite, [z.l[0] + 0.5, z.l[1]], [z.r[0] - 0.5, z.r[1]]), was = grad + '°: ';
+    assert.equal(r.rahmen.length, 1, was + 'eine Zeile = ein Rahmen'); assert.ok(/^Zeile 20 Gegen .* zulaessig$/.test(r.text), was + 'nur diese Zeile: ' + r.text);
+    const q = r.rahmen[0], dy = (q.my - (z.l[1] + z.r[1]) / 2) * 8.42, br = Math.hypot((z.r[0] - z.l[0]) * 5.95, (z.r[1] - z.l[1]) * 8.42);
+    console.log(`  ${grad}°: Winkel ${q.winkel.toFixed(2)}, Höhe ${q.hoehe.toFixed(1)} pt (Schrift 11,5), Mitte ${dy.toFixed(1)} pt daneben, Breite ${(q.breite - br).toFixed(1)} pt`);
+    assert.ok(Math.abs(q.winkel - grad) < 0.15 && q.hoehe < 15 && Math.abs(dy) < 2 && Math.abs(q.breite - br) < 4, was + JSON.stringify(q));
+    assert.ok(r.vorschau.every(v => /rotate/.test(v)) && r.vorschau.length === 1 && r.knopf.every(v => /rotate/.test(v)), was + 'Vorschau und Tippfläche gedreht: ' + JSON.stringify([r.vorschau, r.knopf]));
+    // Drei Zeilen am Stück, bis ins Leere rechts daneben
+    const m = await strich(seite, [s.soll[14].l[0] + 0.5, s.soll[14].l[1]], [98, s.soll[16].r[1] + (98 - s.soll[16].r[0]) * Math.tan(grad * Math.PI / 180) / 1.415]); assert.equal(m.rahmen.length, 3, was + 'drei Zeilen'); assert.ok(m.rahmen.every(x => Math.abs(x.winkel - grad) < 0.15 && x.hoehe < 15), was + 'jede auf ihrer Zeile');
+  }
+  await foto(page, 'schief-markiert');
+  // Suchtreffer: gedreht, auf dem Wort, nicht höher als die Schrift
+  await page.evaluate(() => window.WPPDokument.marker.modus(null)); await page.fill('#edSuche', 'Widerspruch'); await page.press('#edSuche', 'Enter'); await page.waitForFunction(() => document.querySelectorAll('#seiten .fund').length >= 40, null, { timeout: 15000 }); await page.waitForTimeout(500);
+  const fund = await page.evaluate(() => [...document.querySelectorAll('#seiten .fund')].map(el => { const s = el.closest('.seite'), r = el.getBoundingClientRect(), q = s.getBoundingClientRect(); return { seite: +s.dataset.i, w: parseFloat((/rotate\(([-\d.]+)deg/.exec(el.style.transform) || [])[1]), h: parseFloat(el.style.height) * 8.42, x: (r.left + r.width / 2 - q.left) / q.width * 100, y: (r.top + r.height / 2 - q.top) / q.height * 100 }; }));
+  for (const f of fund) { const s = soll[f.seite], n = Math.min(...s.soll.map(z => Math.hypot((z.wort[0] - f.x) * 5.95, (z.wort[1] - f.y) * 8.42))); assert.ok(Math.abs(f.w - s.grad) < 0.3 && f.h < 19 && n < 4, 'Treffer auf dem Wort: ' + JSON.stringify([f, n])); }
+  // Ohne gemerkten Seitentext (z. B. auf einem anderen Gerät eingelesen): die Textschicht im PDF bringt den Winkel mit
+  await page.evaluate(async () => { const id = window.__wfpdf.S.doc.id, r = await WFP.DB.get('texte', id); window.__rec = r; await WFP.DB.del('texte', id); window.WPPDokument.marker.neu(); });
+  let r = await strich(0, [soll[0].soll[20].l[0] + 0.5, soll[0].soll[20].l[1]], [soll[0].soll[20].r[0] - 0.5, soll[0].soll[20].r[1]]); assert.ok(r.rahmen.length === 1 && Math.abs(r.rahmen[0].winkel - 1.5) < 0.3, 'aus der Textschicht: ' + JSON.stringify(r.rahmen));
+  // Alter Eintrag ohne Ecken: gilt weiter, markiert wie bisher (gerade Kästen)
+  await page.evaluate(async () => { const r = window.__rec; r.seiten = r.seiten.map(s => s.map(i => i.slice(0, 5))); await WFP.DB.put('texte', r); window.WPPDokument.marker.neu(); }); const w0 = soll[0].soll[2].wort;
+  r = await strich(0, [w0[0] - 1, w0[1]], [w0[0] + 1, w0[1]]); assert.ok(r.rahmen.length === 1 && Math.abs(r.rahmen[0].winkel) < 0.01 && /Widerspruch/.test(r.text), 'alter Eintrag: ' + JSON.stringify(r));
+  // Seite um 180° drehen: die Ecken drehen mit und umschließen weiter genau den Kasten des Worts; um 90° fallen sie weg
+  await page.evaluate(async () => { const id = window.__wfpdf.S.doc.id, r = await WFP.DB.get('texte', id); r.seiten = r.seiten.map(s => s.map(i => { const x = i[1], y = i[2], w = i[3], h = i[4], d = 0.5; return [i[0], x, y, w, h, [x, y, x + w, y + d, x + w, y + h, x, y + h - d]]; })); await WFP.DB.put('texte', r); await window.WPPDokument.seitenAnwenden([{ quelle: 0, dreh: 180 }, { quelle: 1, dreh: 90 }], id); });
+  const ged = await page.evaluate(async () => { const r = await WFP.DB.get('texte', window.__wfpdf.S.doc.id); return [r.seiten[0].every(i => { const e = i[5], k = e && WFPMarkieren.kastenUm([[e[0], e[1]], [e[2], e[3]], [e[4], e[5]], [e[6], e[7]]]); return k && Math.abs(k.x - i[1]) < 0.05 && Math.abs(k.y - i[2]) < 0.05 && e[0] < e[2] && e[1] < e[7]; }), r.seiten[1].every(i => i.length === 5)]; });
+  assert.deepEqual(ged, [true, true], 'Ecken drehen mit der Seite');
+  assert.deepEqual(fehler, []);
+});
