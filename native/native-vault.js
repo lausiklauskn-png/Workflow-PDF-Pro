@@ -5,8 +5,7 @@
   if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
   if(!window.Capacitor?.isNativePlatform?.())return;
   const api=Capacitor.Plugins.WorkflowVault;if(!api)return;
-  // Innen ohne den Schreibschutz (Umzug und Abgleich lesen roh); nach außen bekommt app.js die geschützte Fassung (native-db-schutz.js)
-  const original=window.WFPDbSchutz?.innen||WFP.DB, records=new WFPVaultRecords(api);
+  const original=WFP.DB, records=new WFPVaultRecords(api);
   const words={
     // Leitfaden § 2 (Klaus 2026-10-28): nur EIN Ding heißt „Tresor“; der Kasten trägt Ablage und Tresor untereinander.
     title:['Tresor & Ablage','Vault & storage','Сейф и хранилище','الخزنة والتخزين'],
@@ -56,7 +55,7 @@
   }
   window.__wppVaultStatus=status;   // Probe
   const gate=new WFPVaultGate(error=>{status('error');void manage(true,error);});
-  WFP.DB=window.WFPDbSchutz?WFPDbSchutz.umhuellen(gate.db):gate.db;
+  WFP.DB={...gate.db};   // veränderbar wie im Browser: das Tor ist eingefroren, native-ocr.js hängt sich an del
   const localReady=WFPVaultDB.localIndex(original);
   async function usable(location){
     const state=await api.state(location?{location}:{});

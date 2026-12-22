@@ -1438,7 +1438,7 @@ const pruefsumme = (page, id) => page.evaluate(async id => { const h = async b =
 
 test('ZA Wechsel während des Ablegens: B bleibt byte-gleich, A bekommt seine Änderung; Textschicht und Markieren schreiben nacheinander', { skip: !teil('ZA'), timeout: 300000 }, async t => {
   const url = await server(t), b = await browser(t);
-  // Das Ablegen an drei Stellen künstlich verzögern: Datei schreiben · Eintrag schreiben · neue PDF laden
+  // Das Ablegen an drei Stellen künstlich verzögern: Datei schreiben · Eintrag schreiben (DB.put oder DB.aendern) · neue PDF laden
   for (const stelle of ['datei', 'eintrag', 'pdf']) for (const was of ['markieren', 'seiten']) {
     const { page, fehler } = await appSeite(b, url), wo = stelle + '/' + was;
     await bescheid(page, 5, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id), vorB = await pruefsumme(page, B), textB = await gespeichert(page, B);
@@ -1447,7 +1447,7 @@ test('ZA Wechsel während des Ablegens: B bleibt byte-gleich, A bekommt seine Ä
     await page.evaluate(({ stelle, A }) => {
       const warte = () => { window.__haengt = true; return new Promise(r => { window.__weiter = r; }); }; let einmal = true;
       if (stelle === 'datei') { const f = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { if (einmal && a[1] === A) { einmal = false; await warte(); } return f(...a); }; }
-      if (stelle === 'eintrag') { const f = WFP.DB.put; let scharf = false; const m = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { const r = await m(...a); scharf = a[1] === A; return r; }; WFP.DB.put = async function (st, o) { if (einmal && scharf && st === 'docs' && o.id === A) { einmal = false; await warte(); } return f.apply(this, arguments); }; }
+      if (stelle === 'eintrag') { const f = WFP.DB.put; let scharf = false; const m = window.WPPDateiMitText; window.WPPDateiMitText = async (...a) => { const r = await m(...a); scharf = a[1] === A; return r; }; WFP.DB.put = async function (st, o) { if (einmal && scharf && st === 'docs' && o.id === A) { einmal = false; await warte(); } return f.apply(this, arguments); }; const ae = WFP.DB.aendern; WFP.DB.aendern = async function (st, id) { if (einmal && scharf && st === 'docs' && id === A) { einmal = false; await warte(); } return ae.apply(this, arguments); }; }
       if (stelle === 'pdf') { const m = window.WPPDateiMitText, g = pdfjsLib.getDocument; let scharf = false; window.WPPDateiMitText = async (...a) => { const r = await m(...a); scharf = a[1] === A; return r; };
         const neu = function (...a) { const x = g.apply(pdfjsLib, a); if (!einmal || !scharf) return x; einmal = false; return { promise: warte().then(() => x.promise) }; };
         try { pdfjsLib.getDocument = neu; } catch (_) {} if (pdfjsLib.getDocument !== neu) window.pdfjsLib = new Proxy(pdfjsLib, { get: (o, k) => k === 'getDocument' ? neu : o[k] }); }

@@ -10,21 +10,30 @@
       this.fault = false; this.generation = 0;
       this.leases = 0; this.leaseWaiters = []; this.pausing = false;
       this.waiters = []; this.drainers = []; this.blocked = true;
-      // putDocs(neu, basis): Schreiben mit Dreiwege-Vergleich (native-db-schutz.js); ein Ziel ohne diese Methode schreibt ganz wie bisher.
-      this.db = Object.freeze(Object.fromEntries([...METHODS, 'putDocs'].map(method => [method, (...args) => {
+      this.db = Object.freeze(Object.fromEntries(METHODS.map(method => [method, (...args) => {
         // Preserve arguments at invocation, even if unlock takes several minutes.
         const copy = structuredClone(args);
         return this.run(method, copy);
-      }])));
+      }]).concat([['aendern', (store, id, fn) => {
+        // DB.aendern (Kern 1.2.5): Lesen, Ändern und Schreiben in einem Zug. fn ist eine Funktion und geht NICHT durch structuredClone; sie läuft
+        // innen auf einer Kopie. Wirft sie, ist das ein Fehler des Aufrufers: nichts wird geschrieben, und das Tor sperrt deshalb nicht.
+        let wurf = null;
+        const sicher = d => { try { return fn(d); } catch (error) { wurf = { error }; return false; } };
+        return this.run('aendern', [store, id, sicher]).then(r => { if (wurf) throw wurf.error; return r; });
+      }]])));
     }
     async run(method, args) {
       if (this.fault) throw new Error('VAULT_RECOVERY_REQUIRED');
       const generation = this.generation;
       while (this.blocked) await new Promise(resolve => this.waiters.push(resolve));
-      if (generation !== this.generation && ['put','putDocs','del','putFile','vektorenWeg'].includes(method))
+      if (generation !== this.generation && ['put','aendern','del','putFile','vektorenWeg'].includes(method))
         throw new Error('VAULT_RECOVERY_REQUIRED');
       const target = this.target; this.active++;
-      try { return await (method === 'putDocs' && typeof target.putDocs !== 'function' ? target.put('docs', args[0]) : target[method](...args)); }
+      try {
+        // Ein Ziel ohne aendern: wie WFP.dbAendern mit get und put
+        if (method === 'aendern' && typeof target.aendern !== 'function') { const d = await target.get(args[0], args[1]); if (!d || args[2](d) === false) return null; await target.put(args[0], d); return d; }
+        return await target[method](...args);
+      }
       catch (error) {
         this.blocked = true; this.fault = true; this.generation++;
         // A UI callback must not hide the underlying storage failure.

@@ -394,6 +394,8 @@
       a.wo = a.wo || []; a.druck = a.druck || abdruckVon(o.bytes());
       return new Promise(function (r) { a.fertig = r; S.schlange.push(a); zeichnen(); laufen(); });
     }
+    /* Wartet, bis alle angenommenen Striche gespeichert sind (Seiten ordnen: sonst fehlten sie dem „Rückgängig“) */
+    async function ruhe() { for (;;) { await endeKette; await ohneZug(); var l = S.schlange.concat(S.laufend || []); if (!l.length && !S.laeuft) return; await new Promise(function (r) { setTimeout(r, 20); }); } }
     function ohneZug() { return zug && zug.id != null ? new Promise(function (r) { zugEnde.push(r); }) : Promise.resolve(); }
     async function laufen() {
       if (S.laeuft) return; S.laeuft = true;
@@ -422,7 +424,7 @@
       schreiben: async function (k, bytes) {
         var DB = window.WFP.DB, rec = await DB.get('texte', k).catch(function () { return null; });
         if (window.WPPDateiMitText) await window.WPPDateiMitText(DB, k, bytes, rec); else { await DB.putFile(k, bytes); if (rec) await DB.put('texte', rec); }
-        var d = await DB.get('docs', k); if (d && kennung() !== k) { d.updatedAt = new Date().toISOString(); await DB.put('docs', d); }
+        var wann = new Date().toISOString(); if (kennung() !== k) await window.WPPDocAendern(k, function (x) { x.updatedAt = wann; });
       },
       // je Dokument schreibt nur einer zur Zeit (native-ocr.js); darin nie o.speichern aufrufen
       folge: function (k, tun) { return window.WPPDateiFolge ? window.WPPDateiFolge(k, tun) : tun(); }
@@ -625,7 +627,7 @@
       unterstreichen: function (j) { if (typeof j === 'boolean') S.unter = j; return S.unter; },
       neu: function () { stueckCache.clear(); textZeilen.clear(); return marken(); },
       zeichnen: zeichnen, markieren: markieren, radieren: radieren, rueckgaengig: rueckgaengig, aendern: aendernUI, bearbeiten: bearbeiten,
-      filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
+      ruhe: ruhe, filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
       farbeLoeschen: function (kat) { return loeschenWo(function (m) { return kategorie(m) === kat; }); },
       alleLoeschen: function () { return loeschenWo(function () { return true; }, true); },
       kopieren: kopieren, get marken() { return S.marken; }, get aktiv() { return S.modus; }, stand: S.stand

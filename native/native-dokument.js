@@ -278,7 +278,8 @@
       es.forEach(function (e) {
         if (!e.isIntersecting || e.target.dataset.gezeichnet) return; e.target.dataset.gezeichnet = '1';
         var i = +e.target.dataset.dokMini, c = e.target.querySelector('canvas');
-        pdf.getPage(i + 1).then(function (p) {
+        // inzwischen neu geöffnet oder die Datei ersetzt: getPage eines geschlossenen PDFs wirft sofort, nicht erst im Promise
+        Promise.resolve().then(function () { return pdf.getPage(i + 1); }).then(function (p) {
           var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 136 / v1.width }); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
           return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         }).catch(function () { delete e.target.dataset.gezeichnet; });
@@ -696,8 +697,7 @@
       var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
       await window.WPPDateiMitText(DB, d.id, bytes, rec);
       if (offen()) s.bytes = bytes;
-      var ziel = offen() ? s.doc : (await DB.get('docs', d.id)) || d;
-      ziel.updatedAt = new Date().toISOString(); await DB.put('docs', ziel);
+      var wann = new Date().toISOString(); await window.WPPDocAendern(offen() ? s.doc.id : d.id, function (x) { x.updatedAt = wann; });
       if (!offen()) return;
       var neu = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
       if (!offen()) { try { neu.destroy(); } catch (_) {} return; }
@@ -789,7 +789,16 @@
     var d = s.doc; seitenArbeit = true;
     try { return await window.WPPDateiFolge(d.id, function () { if (s.doc !== d && !alt('ohneKennung')) throw new Error(GEWECHSELT); return tun(s, d); }); } finally { seitenArbeit = false; }
   }
-  function seitenAnwenden(plan, id) { return seitenSperre(id, function (s, d) { return seitenRechnen(plan, s, d); }); }
+  function seitenAnwenden(plan, id) { return seitenMitStand(plan, id); }
+  /* Seiten ändern und den Stand davor liefern: { vor, danach } für „Rückgängig“. Erst sind alle angenommenen Striche gespeichert, dann wird der
+     Stand IN der Dateifolge festgehalten – vorher fehlte ihm der letzte Strich, und „Rückgängig“ nahm ihn mit weg (Befund Abnahme 21.12.2026). */
+  async function seitenMitStand(plan, id) {
+    if (marker && marker.ruhe && S().doc && S().doc.id === id && !alt('standVorDerFolge')) await marker.ruhe();
+    return seitenSperre(id, async function (s, d) {
+      var vor = await standSichern(); await seitenRechnen(plan, s, d);
+      return { vor: vor, danach: s.doc && s.doc.id === id ? standJetzt() : null };
+    });
+  }
   /* Vollständiger Stand vor einer Seitenänderung: Datei, Seiten, Felder, Vorschaubild, Seitentext – bis zum Dokumentwechsel im Speicher. */
   var letzterStand = null;
   async function standSichern() {
@@ -801,15 +810,16 @@
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
       await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr);
-      await seitenAblegen(s, d, k(st.pages), k(st.fields), st.thumb);
+      await seitenAblegen(s, d, k(st.pages), function (da) { return k(st.fields).map(function (n) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
+        var f = da.find(function (y) { return y.id === n.id; }); if (!f) return n; Object.keys(f).forEach(function (q) { delete f[q]; }); return Object.assign(f, n); }); }, st.thumb);
     });
   }
   /* Seiten ändern und „Rückgängig“ anbieten: der Hinweis (7 s) und danach der Knopf im Seitenraster setzen genau den Stand davor zurück. */
   async function seitenMitRueck(plan, id, text, zurueckText) {
     var s = S(); if (!s.doc || s.doc.id !== id) throw new Error(GEWECHSELT);
-    var vor = await standSichern(); await seitenAnwenden(plan, id);
-    if (!S().doc || S().doc.id !== id) return;
-    letzterStand = { vor: vor, danach: standJetzt(), text: zurueckText };
+    var vorher = alt('standVorDerFolge') ? await standSichern() : null, st = await seitenMitStand(plan, id);
+    if (!st.danach || !S().doc || S().doc.id !== id) return;
+    letzterStand = { vor: vorher || st.vor, danach: st.danach, text: zurueckText };
     meldung(text, alt('ohneRueckFertig') && zurueckText === 'Seiten zurückgesetzt.' ? undefined : seitenRueck);
   }
   function seitenRueck() {
@@ -817,16 +827,23 @@
     if (!standPasst(l.danach)) { meldung(GEWECHSELT); return Promise.resolve(); }
     return standZurueck(l.vor).then(function () { meldung(l.text); }, function (e) { console.error(e); meldung('⚠️ ' + (e.message || e)); });
   }
-  async function seitenAblegen(s, d, pages, fields, thumb) {
-    var DB = window.WFP.DB;
+  /* umlegen(felder) rechnet Seite und Lage der Felder um – erst hier, unmittelbar beim Schreiben, auf dem Stand von JETZT: vorher wurden die
+     Felder vor dem langen Rechnen kopiert, und was inzwischen getippt war, fehlte. Geschrieben werden nur Seiten, Felder, Vorschaubild und
+     der Vermerk der Textschicht. */
+  async function seitenAblegen(s, d, pages, umlegen, thumb) {
+    var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
-    d.pages = pages; d.fields = fields; d.thumb = thumb; d.updatedAt = new Date().toISOString(); await DB.put('docs', d);
-    var e = (s.docs || []).find(function (x) { return x.id === d.id; }); if (e && e !== d) Object.assign(e, { pages: d.pages, fields: d.fields, thumb: d.thumb, updatedAt: d.updatedAt });
+    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr;
+    if (offen) offen.fields = umlegen(offen.fields || []);
+    var r = await window.WPPDocAendern(d.id, function (x) {
+      if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
+      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr);
+    });
+    if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
     if (!s.doc || s.doc.id !== d.id) return; // inzwischen gewechselt: abgelegt ist es, das andere Dokument bleibt offen
     // Neu öffnen wie native-ocr.js: ohne neuen Eintrag im Verlauf
-    var push = history.pushState; if (location.hash === '#dok') history.pushState = function (a, b, c) { return history.replaceState(a, b, c); };
-    try { await K().oeffneDok(d.id); } finally { history.pushState = push; }
+    await window.WPPDocNeuOeffnen(d.id);
     miniSchluessel = '';
   }
   async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
@@ -850,9 +867,9 @@
     for (var n = 1; n <= pdf.numPages; n++) { var pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }); info.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: pg.rotate || 0 }); }
     var neuVon = {}; plan.forEach(function (p, k) { if (eigen(p)) neuVon[p.quelle] = k; });
     var pages = info.map(function (pi, k) { var pk = plan[k], a = (eigen(pk) ? d.pages[pk.quelle] : ((fremd.get(pk.qKey).d || {}).pages || [])[pk.quelle]) || {}; return Object.assign({}, pi, a.text !== undefined ? { text: a.text } : {}); });
-    var fields = d.fields.filter(function (f) { return neuVon[f.page] !== undefined; }).map(function (f) {
-      var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign({}, f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
-    });
+    var umlegen = function (felder) { return felder.filter(function (f) { return neuVon[f.page] !== undefined; }).map(function (f) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
+      var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign(f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
+    }); };
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
     if (!rec && fremd.size && !teile) rec = { id: d.id, v: 1, seiten: [] };
     if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
@@ -863,7 +880,7 @@
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
     await window.WPPDateiMitText(DB, d.id, bytes, rec);
-    await seitenAblegen(s, d, pages, fields, thumb);
+    await seitenAblegen(s, d, pages, umlegen, thumb);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
      Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,

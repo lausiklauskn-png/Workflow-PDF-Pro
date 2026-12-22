@@ -270,17 +270,18 @@ const offenesDok = () => { const w = W(); return w && w.S && w.S.doc && document
 const uid = () => `cp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 /** Dasselbe Dokument an derselben Stelle neu öffnen (wie der Knopf „OCR“): die Ansicht zeigt danach den gespeicherten Stand. */
 async function neuOeffnen(id) {
-  const roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0, push = history.pushState;
-  if (location.hash === '#dok') history.pushState = function (st, t, u) { return history.replaceState(st, t, u); };
-  try { await W().oeffneDok(id); } finally { history.pushState = push; }
+  const roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
+  await window.WPPDocNeuOeffnen(id);
   if (document.scrollingElement) document.scrollingElement.scrollTop = roll;
 }
-async function dokSpeichern(d) {
-  d.updatedAt = new Date().toISOString();
-  await DB().put('docs', d);
-  const w = W(), i = w.S.docs.findIndex((x) => x.id === d.id); if (i >= 0 && w.S.docs[i] !== d) w.S.docs[i] = Object.assign(w.S.docs[i], d);
+/** Speichert NUR die genannten Angaben von d (native-ocr.js WPPDocAendern): d kann der Eintrag der Liste sein und ältere Feldwerte tragen als das
+ *  offene Dokument; ganz geschrieben, nähme „Einordnen“ das gerade Ausgefüllte zurück. */
+async function dokSpeichern(d, angaben) {
+  const wann = new Date().toISOString(), werte = Object.fromEntries(angaben.map((k) => [k, klon(d[k])]));
+  const r = await window.WPPDocAendern(d.id, (x) => { for (const k of angaben) if (x !== d) { if (werte[k] === undefined) delete x[k]; else x[k] = klon(werte[k]); } x.updatedAt = wann; });
+  if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
   if (offenesDok() && offenesDok().id === d.id) await neuOeffnen(d.id);
-  else { try { w.suche.zeichneBibliothek(); } catch { /* Bibliothek zeichnet beim nächsten Öffnen */ } }
+  else { try { W().suche.zeichneBibliothek(); } catch { /* Bibliothek zeichnet beim nächsten Öffnen */ } }
 }
 const klon = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const SPERR_FELD = new Set(['unterschrift', 'qr', 'check']);
@@ -382,11 +383,6 @@ async function stelleFinden(d, seite, text) {
   for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text }));
   return null;
 }
-/** Stand eines Dokuments vor einer Seiten-Änderung: Datei, Seitentext, Seiten und Felder – für „Rückgängig“. */
-async function dokStand(d) {
-  const S = W().S; let rec = null; try { rec = await DB().get('texte', d.id); } catch { rec = null; }
-  return { id: d.id, bytes: S.bytes ? S.bytes.slice(0) : await DB().getFile(d.id), rec: rec ? JSON.parse(JSON.stringify(rec)) : null, pages: JSON.parse(JSON.stringify(d.pages || [])), fields: JSON.parse(JSON.stringify(d.fields || [])), thumb: d.thumb };
-}
 const gleicheBytes = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 /** Rückgängig der Seiten: nur, wenn die Datei seit der Änderung unverändert ist (sonst wäre auf altem Stand gerechnet), und in der
  *  Dateifolge der Dokumentansicht (WPPDateiFolge), damit kein anderes Schreiben dazwischen kommt. */
@@ -395,11 +391,12 @@ async function dokStandZurueck(st, nachher) {
   const tun = async () => {
     if (nachher && !gleicheBytes(await DB().getFile(st.id), nachher)) throw new Error('Das Dokument wurde inzwischen geändert. Es wurde nichts zurückgenommen.');
     await window.WPPDateiMitText(DB(), st.id, st.bytes, st.rec);
+    const wann = new Date().toISOString();   // in derselben Folge: Datei und Dokument gehören zusammen
+    if (!await window.WPPDocAendern(st.id, (x) => { x.pages = klon(st.pages); x.fields = klon(st.fields); x.thumb = st.thumb; x.updatedAt = wann; if (st.wppOcr) x.wppOcr = klon(st.wppOcr); else delete x.wppOcr; })) throw new Error('Das Dokument gibt es nicht mehr.');
   };
   if (typeof window.WPPDateiFolge === 'function') await window.WPPDateiFolge(st.id, tun); else await tun();
   if (w.suche && w.suche.TEXTE) w.suche.TEXTE.delete(st.id);
-  Object.assign(d, { pages: st.pages, fields: st.fields, thumb: st.thumb, updatedAt: new Date().toISOString() }); await DB().put('docs', d);
-  if (w.S.doc && w.S.doc.id === st.id) { const push = history.pushState; if (location.hash === '#dok') history.pushState = (a, b, c) => history.replaceState(a, b, c); try { await w.oeffneDok(st.id); } finally { history.pushState = push; } }
+  if (w.S.doc && w.S.doc.id === st.id) await window.WPPDocNeuOeffnen(st.id);
 }
 
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -582,8 +579,8 @@ function gespraech() {
       if (v.art === 'textfeld') {
         const d = dokZu(v.kennung);
         const f = { id: uid(), page: v.seite - 1, type: 'text', label: 'Copilot', ...v.rahmen, value: v.text, herkunft: 'copilot', geprueft: true, mehrzeilig: true };
-        d.fields = [...(d.fields || []), f]; await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
-        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d, ['fields']); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x, ['fields']); };
       } else if (v.art === 'pdf') {
         const quelle = offenesDok(), ordner = quelle && ((W().S.ordner || []).find((o) => o.id === quelle.folderId) || {}).name;
         const bytes = await textPdf(v.titel, v.text), name = v.titel.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Entwurf';
@@ -594,8 +591,8 @@ function gespraech() {
       } else if (v.art === 'felder') {
         const d = offenesDok(), alt = v.werte.map((w) => { const f = d.fields[+w.feld.slice(1) - 1]; return { id: f.id, value: f.value, type: f.type }; });
         for (const w of v.werte) { const f = d.fields[+w.feld.slice(1) - 1]; f.value = w.wert; if (w.typ) f.type = w.typ; f.geprueft = true; }
-        await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
-        e.zurueck = async () => { const x = dokObjekt(d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+        await dokSpeichern(d, ['fields']); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; for (const a of alt) { const f = (x.fields || []).find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x, ['fields']); };
       } else if (v.art === 'markieren') {
         // Über den Markier-Baustein der Dokumentansicht (#117): echte /Highlight- bzw. /Underline-Anmerkung, gespeichert wie von Hand.
         const m = window.WPPDokument.marker, id = await m.markieren(v.seite - 1, v.rahmen, v.unter ? 'Underline' : 'Highlight', v.farbe);
@@ -604,11 +601,12 @@ function gespraech() {
           if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Markierung ließ sich nicht entfernen.'); };
       } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
         // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
-        const d = offenesDok(), n = d.pages.length, stand = await dokStand(d);
+        const d = offenesDok(), n = d.pages.length;
         let plan;
         if (v.art === 'seiten') { const dreh = new Map(v.drehen.map((x) => [x.seite, x.grad])); plan = (v.reihenfolge || [...Array(n).keys()].map((i) => i + 1)).map((q) => ({ quelle: q - 1, dreh: dreh.get(q) || 0 })); }
         else { const weg = new Set(v.seiten); plan = [...Array(n).keys()].filter((i) => !weg.has(i + 1)).map((i) => ({ quelle: i, dreh: 0 })); }
-        await window.WPPDokument.seitenAnwenden(plan, d.id);   // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument
+        // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument; liefert den Stand davor, festgehalten in der Dateifolge
+        const { vor: stand } = await window.WPPDokument.seitenAnwenden(plan, d.id);
         const nachher = await DB().getFile(d.id);                // Stand danach: Rückgängig nur, solange er gilt
         e.nach = { id: d.id, stand: await standVon(d.id) };
         e.zurueck = async () => { await dokStandZurueck(stand, nachher); };
@@ -620,12 +618,12 @@ function gespraech() {
         const d = offenesDok(), alt = (d.fields || []).map((f) => ({ id: f.id, value: f.value, type: f.type })), neuIds = [];
         for (const z of v.zuordnung) { const f = d.fields[+z.feld.slice(1) - 1]; f.value = angabeWert(z.angabe); const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t; f.geprueft = true; }
         for (const z of v.neu) { const r = z.rahmen || await platzNeben(d, z.seite, z.beiText); const f = { id: uid(), page: z.seite - 1, type: z.typ || (angabeDatum(z.angabe) ? 'datum' : 'text'), label: z.beiText.replace(/[:\s]+$/, ''), ...r, value: angabeWert(z.angabe), herkunft: 'copilot', geprueft: true, mehrzeilig: false }; d.fields = [...(d.fields || []), f]; neuIds.push(f.id); }
-        await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
-        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => !neuIds.includes(y.id)); for (const a of alt) { const f = x.fields.find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x); };
+        await dokSpeichern(d, ['fields']); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => !neuIds.includes(y.id)); for (const a of alt) { const f = x.fields.find((y) => y.id === a.id); if (f) { f.value = a.value; f.type = a.type; } } await dokSpeichern(x, ['fields']); };
       } else if (v.art === 'feld_neu') {
         const d = offenesDok(), f = { id: uid(), page: v.seite - 1, type: v.typ, label: v.name || v.beiText.replace(/[:\s]+$/, ''), ...v.rahmen, value: v.wert, herkunft: 'copilot', geprueft: true, mehrzeilig: false };
-        d.fields = [...(d.fields || []), f]; await dokSpeichern(d); e.nach = { id: d.id, stand: await standVon(d.id) };
-        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x); };
+        d.fields = [...(d.fields || []), f]; await dokSpeichern(d, ['fields']); e.nach = { id: d.id, stand: await standVon(d.id) };
+        e.zurueck = async () => { const x = dokObjekt(d.id) || d; x.fields = (x.fields || []).filter((y) => y.id !== f.id); await dokSpeichern(x, ['fields']); };
       } else if (v.art === 'bild') {
         // Die Vorschau zeigt die Einstellungen schon; „Übernehmen“ behält sie. Rückgängig = Stand von vorher.
         const z = scanner(); if (!e.scanVorher) { e.scanVorher = scanStand(z.s); scanSetzen(z, v.einst); }
@@ -637,12 +635,12 @@ function gespraech() {
         if (v.titel) d.name = v.titel.replace(/[\\/:*?"<>|]+/g, ' ').trim();
         if (v.datum || v.absender) d.briefkopf = Object.assign({}, d.briefkopf || { v: 1 }, { hand: true, am: new Date().toISOString(), ...(v.datum ? { datum: mit((d.briefkopf || {}).datum, v.datum) } : {}), ...(v.absender ? { absender: mit((d.briefkopf || {}).absender, v.absender) } : {}) });
         if (v.ordner) d.folderId = ordnerFinden(v.ordner).id;
-        await dokSpeichern(d);
-        e.zurueck = async () => { d.name = alt.name; d.briefkopf = alt.briefkopf; d.folderId = alt.folderId; await dokSpeichern(d); };
+        await dokSpeichern(d, ['name', 'briefkopf', 'folderId']);
+        e.zurueck = async () => { d.name = alt.name; d.briefkopf = alt.briefkopf; d.folderId = alt.folderId; await dokSpeichern(d, ['name', 'briefkopf', 'folderId']); };
       } else if (v.art === 'termin') {
         const d = dokVon(v.kennung), t = { datum: v.datum, titel: v.titel, stand: 'bestaetigt', aus: 'copilot', id: uid() };
-        d.termine = [...(d.termine || []), t]; await dokSpeichern(d);
-        e.zurueck = async () => { d.termine = (d.termine || []).filter((x) => x.id !== t.id); if (!d.termine.length) delete d.termine; await dokSpeichern(d); };
+        d.termine = [...(d.termine || []), t]; await dokSpeichern(d, ['termine']);
+        e.zurueck = async () => { d.termine = (d.termine || []).filter((x) => x.id !== t.id); if (!d.termine.length) delete d.termine; await dokSpeichern(d, ['termine']); };
       } else if (v.art === 'uebersetzung') {
         await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false);
       } else if (v.art === 'trennstelle') {
