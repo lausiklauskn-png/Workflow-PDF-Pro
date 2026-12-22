@@ -302,7 +302,7 @@ teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-H
   // Zahl oder Punkt direkt vor der Nummer (Befund Familienbüro, 22.12.2026), auch wenn sie in „Meine Angaben“ steht
   const nackt = (r) => r.text.replace(/⟦[^⟧]*⟧/g, '');
   for (const vor of ['Lindenweg 12 ', 'Zimmer 5 ', '12.03.2027 ', '10:30 ', 'am 01-12-2026 ', 'Fon.', 'Nr.']) for (const x of ['(04321) 987654', '+49 (0) 4321 987654', '04321 987654', '0049 4321 987654', '(0 43 21) 98 76 54', '0 43 21 / 98 76 54']) for (const werte of [[], [{ wert: x, art: 'TELEFON' }]]) {
-    const r = await maske(`Bitte ${vor}${x} notieren`, [], { werte }); assert.ok(!r.leck && !/4321|43 21|98 ?76/.test(nackt(r)), `vor der Nummer „${vor}“: ${r.text}`); da(r, ['notieren', ...(/Linden/.test(vor) ? [] : [vor.trim()])]); }
+    const r = await maske(`Bitte ${vor}${x} notieren`, [], { profil: { werte } }); assert.ok(!r.leck && !/4321|43 21|98 ?76/.test(nackt(r)), `vor der Nummer „${vor}“: ${r.text}`); da(r, ['notieren', ...(/Linden/.test(vor) ? [] : [vor.trim()])]); }
   for (const x of ['Bitte (0 43 21) 98 76 54 anrufen', '(0 43 21) 98 76 54']) assert.ok(!/43 21|98 76/.test(nackt(await maske(x))), `Zweiergruppen: ${x}`);
   for (const x of ['am 01-12-2026', '01/2026 02/2026', 'Miete 01/2026 02/2026 500,00 EUR', '01-2026 02-2026 03-2026', '01 12 2026', 'Pos. 01 02 03 04 05 06', '1.234,56 EUR', '12 500 EUR', '0 12 34 56 78 EUR', 'von 08:00 bis 16:30 Uhr', '08:00 08:30 09:00', '01.12.2026 - 31.12.2026']) { const r = await maske(x); assert.equal(r.text, x, `Datum, Betrag, Uhrzeit bleibt: ${x} → ${r.text}`); }
   // Name in Großbuchstaben über der Anschrift und noch einmal weiter unten: an beiden Stellen gleich behandelt, nichts gesperrt
