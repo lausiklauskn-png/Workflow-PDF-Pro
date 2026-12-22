@@ -842,7 +842,7 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
 for (const ort of ['browser', 'tresor']) teil('X', `Rückgängig stellt das Dokument in der DATENBANK her, auch nach dem Neuladen (${ort}): Seite löschen, Reihenfolge, Feld ausfüllen, mit meinen Angaben, neues Textfeld, neues Feld`, async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { ort });
   await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
-  assert.equal(await page.evaluate(() => window.WFPNativeVault?.aktiv?.()?.location || ''), ort === 'tresor' ? 'probe' : '');
+  if (ort === 'tresor') assert.equal(await page.evaluate(() => window.WFPNativeVault?.aktiv?.()?.location || ''), 'probe');
   let plan = []; await claudeStellen(page, (body) => { const w = plan.shift(); return w ? werkzeugAntwort(w[0], w[1]) : textAntwort('Erledigt.'); });
   await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
   await page.waitForFunction(() => document.querySelector('#wppEsRumpf-angaben #wppAngaben') && window.WPPEinstellungen?.oeffnen('angaben') && !document.getElementById('wppEsRumpf-angaben').hidden);

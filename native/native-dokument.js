@@ -216,9 +216,9 @@
   /* Seiten neu zeichnen (nach Markieren/Radieren), ohne die Stelle zu verlieren. */
   function neuZeichnen() {
     var s = S(); if (!s || !s.doc) return Promise.resolve();
-    var z = aktZoom(), l = lageMerken();
-    if (z >= 0.5) { s.zoom = z * 1.2; $('zMinus').click(); s.zoom = z; lageHolen(l); return Promise.resolve(); }
-    s.zoom = 0.6; $('zMinus').click(); return zoomSetzen(z, true).then(function () { lageHolen(l); });
+    var z = aktZoom(), l = lageMerken(), cursor = alt('zeichnenOhneCursor') ? function () {} : window.WPPCursorMerken(s.doc.id);
+    if (z >= 0.5) { s.zoom = z * 1.2; $('zMinus').click(); s.zoom = z; cursor(); lageHolen(l); return Promise.resolve(); }
+    s.zoom = 0.6; $('zMinus').click(); cursor(); return zoomSetzen(z, true).then(function () { cursor(); lageHolen(l); });
   }
   /* Doppeltipp wie im PDF-Leser: vergrößert auf das Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. */
   function doppel() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }

@@ -56,18 +56,24 @@
     var e2 = eintrag(); if (r && e2 && e2 !== e && e2 !== S.doc) fn(e2);   // die Liste wurde inzwischen neu geladen
     return r;
   };
+  function feldEl(fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; }
+  /* Wer gerade in ein Feld tippt, behält Feld und Schreibstelle, auch wenn die Seiten dabei neu entstehen (neu öffnen, neu zeichnen nach
+     einem Strich). Vor dem Zeichnen aufrufen; das Ergebnis danach. Hat der Nutzer inzwischen woanders hingetippt, bleibt es dabei. */
+  window.WPPCursorMerken = function (id) {
+    var S = window.__wfpdf.S, tippt = document.activeElement, da = S.doc && S.doc.id === id;
+    var tippFeld = da && tippt && tippt.closest && tippt.closest('#seiten .feld') && 'value' in tippt ? tippt.closest('.feld').dataset.id : null;
+    return function () {
+      var i = tippFeld && S.doc && S.doc.id === id && (document.activeElement === document.body || !document.activeElement) ? feldEl(tippFeld) : null; if (!i || !document.getElementById('sc-ed').classList.contains('on')) return;
+      try { i.focus({ preventScroll: true }); if (tippt.selectionStart != null) i.setSelectionRange(tippt.selectionStart, tippt.selectionEnd); } catch (_) {}
+    };
+  };
   /* Dasselbe Dokument an derselben Stelle neu öffnen, ohne Eintrag im Verlauf. Wer dabei weitertippt, schreibt noch in das alte Objekt: was
      zwischen dem Lesen und dem Neuzeichnen dazukam (die letzten Zeichen), wird nachgetragen (Befund Abnahme 21.12.2026: „Mara Te“ → „Mara“). */
   window.WPPDocNeuOeffnen = async function (id) {
     var w = window.__wfpdf, S = w.S, alt = S.doc && S.doc.id === id ? S.doc : null, push = history.pushState;
     if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
-    var tippt = document.activeElement, tippFeld = alt && tippt && tippt.closest && tippt.closest('#seiten .feld') && 'value' in tippt ? tippt.closest('.feld').dataset.id : null;
+    var cursor = window.WPPCursorMerken(id);
     try { await w.oeffneDok(id); } finally { history.pushState = push; }
-    var feldEl = function (fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; };
-    var cursor = function () { // wer gerade tippt, behält Feld und Schreibstelle
-      var i = tippFeld && S.doc && S.doc.id === id && (document.activeElement === document.body || !document.activeElement) ? feldEl(tippFeld) : null; if (!i || !document.getElementById('sc-ed').classList.contains('on')) return;
-      try { i.focus({ preventScroll: true }); if (tippt.selectionStart != null) i.setSelectionRange(tippt.selectionStart, tippt.selectionEnd); } catch (_) {}
-    };
     var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) { cursor(); return; }
     var spaet = [], name = alt.name !== neu.name;
     (alt.fields || []).forEach(function (f) { var n = (neu.fields || []).find(function (y) { return y.id === f.id; }); if (n && n.value !== f.value) spaet.push([n.id, f.value]); });

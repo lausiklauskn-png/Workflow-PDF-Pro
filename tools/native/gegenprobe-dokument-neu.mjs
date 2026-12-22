@@ -80,6 +80,7 @@ const FAELLE = [
   ['Abnahme: beim Ziehen rollt am Rand nichts', 'ZB', { __ziehenOhneRollen: true }],
   ['Abnahme: Unterleiste „Markieren“ auf den ersten Zeilen', 'X', { unterVerdeckt: true }],
   ['Abnahme 2: Unterleiste überlebt den Dokumentwechsel', 'ZG', { unterleisteBleibt: true }],
+  ['Neuzeichnen nach dem Strich nimmt den Cursor', 'ZH', { zeichnenOhneCursor: true }],
   ['Abnahme: Hinweis liegt auf der Unterleiste', 'X', { hinweisAufLeiste: true }],
   ['Abnahme: „Markieren“ dauernd gelb unterlegt', 'Z', { immerGelb: true }],
   ['Abnahme: unten ohne breite Stufe', 'Z', { untenOhneBreit: true }]

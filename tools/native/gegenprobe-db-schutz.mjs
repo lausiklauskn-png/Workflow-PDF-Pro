@@ -28,6 +28,7 @@ const FAELLE = [
   { name: 'Tresor: ein Wurf in fn sperrt die Ablage', teil: 'D', datei: G, alt: "try { return fn(d); } catch (error) { wurf = { error }; return false; }", neu: "return fn(d);", soll: ['VAULT_RECOVERY_REQUIRED'] },
   { name: 'Tresor: gelöschtes Dokument wird wieder angelegt', teil: 'BD', datei: V, alt: "if (!jetzt) return null; const d = structuredClone(jetzt);", neu: "const d = structuredClone(jetzt || { id });", soll: ['Tresor: verloren gegangen: loeschen'] },
   { name: 'Tresor: was während des Lesens dazukommt, wird übersehen', teil: 'D', datei: V, alt: "if (offen.has(id)) return eintragen(offen.get(id));\n            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));\n            if (zaehler.get(id) === n) return eintragen(jetzt);", neu: "const jetzt = await journal.read(() => local.get('docs', id)); return eintragen(jetzt);", soll: ['mitten'] },
+  { name: 'Tresor: Lesen, das vor dem Sichern anstand, sieht den alten Stand', teil: 'D', datei: V, alt: "nahe = id => offen.get(id) || unterwegs.get(id);", neu: "nahe = id => offen.get(id);", soll: ['liest'] },
   { name: 'Tresor: Sichern wartet nicht auf laufendes Ändern', teil: 'D', datei: V, alt: 'if (wartend) return wartend.then(schreibeJetzt);', neu: '', soll: ['Hintergrund'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */

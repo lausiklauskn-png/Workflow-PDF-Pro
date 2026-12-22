@@ -9,6 +9,9 @@
   function create({ journal, local, records, sammeln = null }) {
     const put = (store, record) => ({ kind: 'put', store, id: record.id, record });
     let offen = new Map(), uhr = null;
+    // Was gerade in den Tresor geht: ein Lesen, das schon VOR diesem Schreiben anstand, sah sonst weder den gesammelten noch den neuen Stand,
+    // sondern noch einmal den alten (Befund Wächter 22.12.2026, seit dem Sammeln in 1.0.9)
+    const unterwegs = new Map(), nahe = id => offen.get(id) || unterwegs.get(id);
     // Für aendern: je Kennung ein Zähler für jede Änderung am gesammelten Stand; wartend = ein aendern liest gerade
     const zaehler = new Map(); let wartend = null;
     const zaehlen = id => zaehler.set(id, (zaehler.get(id) || 0) + 1);
@@ -19,12 +22,14 @@
       clearTimeout(uhr); uhr = null;
       if (!offen.size) return Promise.resolve();
       const gehen = [...offen.values()], changes = gehen.map(r => put('docs', r)); offen = new Map();
-      const r = journal.mutate(() => changes);
+      for (const x of gehen) unterwegs.set(x.id, x);
+      const r = journal.mutate(() => changes), da = () => { for (const x of gehen) if (unterwegs.get(x.id) === x) unterwegs.delete(x.id); };
+      r.then(da, da);
       r.catch(error => { try { melden(error); } catch { /* Fehler bleibt im Journal */ } });
       return r;
     }
     const vorher = () => { if (offen.size) void schreibeJetzt().catch(() => {}); };
-    const mitOffen = (store, id, record) => store === 'docs' && offen.has(id) ? structuredClone(offen.get(id)) : record;
+    const mitOffen = (store, id, record) => store === 'docs' && nahe(id) ? structuredClone(nahe(id)) : record;
     const del = (store, id) => ({ kind: 'delete', store, id });
     async function materialize(record) {
       if (!record?.__wfpVault) return record;
@@ -40,19 +45,19 @@
     const db = {
       all: store => journal.read(async () => {
         const list = await local.all(store);
-        if (store === 'docs' && offen.size) {
+        if (store === 'docs' && (offen.size || unterwegs.size)) {
           const ids = new Set(list.map(r => r.id));
-          return [...list.map(r => mitOffen(store, r.id, r)), ...[...offen.values()].filter(r => !ids.has(r.id)).map(r => structuredClone(r))];
+          return [...list.map(r => mitOffen(store, r.id, r)), ...[...new Map([...unterwegs, ...offen]).values()].filter(r => !ids.has(r.id)).map(r => structuredClone(r))];
         }
         return store === 'files' ? Promise.all(list.map(materialize)) : list;
       }),
       keys: store => journal.read(async () => {
         const keys = await local.keys(store);
-        return store === 'docs' && offen.size ? [...new Set([...keys, ...offen.keys()])] : keys;
+        return store === 'docs' && (offen.size || unterwegs.size) ? [...new Set([...keys, ...unterwegs.keys(), ...offen.keys()])] : keys;
       }),
       get: (store, id) => journal.read(async () => {
         const record = await local.get(store, id);
-        if (store === 'docs' && offen.has(id)) return mitOffen(store, id, record);
+        if (store === 'docs' && nahe(id)) return mitOffen(store, id, record);
         return store === 'files' ? materialize(record) : record;
       }),
       put(store, record) {
@@ -89,7 +94,7 @@
         const ruhig = lauf.catch(() => {}).then(() => { if (wartend === ruhig) wartend = null; }); wartend = ruhig;
         return lauf;
       },
-      del: (store, id) => { if (store === 'docs') { zaehlen(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
+      del: (store, id) => { if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
       vektorenWeg: id => { vorher(); return journal.mutate(() => vectors(id)); },
