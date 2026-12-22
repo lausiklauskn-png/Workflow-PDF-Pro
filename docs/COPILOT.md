@@ -322,7 +322,9 @@ noch etwas Gelerntes lesbar da, geht nichts hinaus.
 | Arabisch | nur nach Anrede, Beschriftung, Gruß oder mit „بن“/„عبد“ | nur „شارع …“ und nach „العنوان“ | ja | ja | ja |
 | andere Sprachen und Schriften (Niederländisch, Portugiesisch, Rumänisch, Griechisch, Chinesisch …) | nein | nein | nach bekannter Beschriftung | ab neun Ziffern | meist |
 
-Beim Übersetzen fragt die App bei Arabisch und den Sprachen der letzten Zeile je Dokument einmal, bevor etwas hinausgeht („Nicht senden“ ist vorgewählt). Lesbar bleiben Beträge, Fristen,
+Bei Arabisch und den Sprachen der letzten Zeile fragt die App, bevor etwas hinausgeht („Nicht senden“ ist vorgewählt): beim Übersetzen je Dokument einmal, im Gespräch je Sprache.
+Ob gefragt wird, sagt `pro-copilot-sprache.mjs`: `fremdsprachig` (Familienakte `lib/fremdsprache.ts`, gepinnt unter `ki-kern/`) merkt fremden Text, auch mitten in deutschem; gefragt wird, wenn
+der Baustein die Sprache nicht sicher als eine der acht erkennt. Der Pin nennt den Commit des Zweigs 3fe3cba; nach dem Zusammenführen dort auf den main-Commit umstellen (`--datei fremdsprache.mjs`). Lesbar bleiben Beträge, Fristen,
 Rechnungsnummer und -datum, Firmen. `bekannteFunde` findet schon bekannte Personen auch gebeugt, in GROSS, in lateinischer Schreibweise und mit anderer Vorwahl.
 
 Grenzen: Die Sprache wird an häufigen Wörtern geschätzt; ein einzelner kurzer Satz in einer Sprache ohne Regeln kann durchfallen. Ein Name ganz ohne Kennzeichen (nur ein Wort, nicht in „Meine
