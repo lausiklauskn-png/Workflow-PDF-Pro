@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), JS = 'native/native-dokument.js', CSS = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEF', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFG', gruen: true },
   { name: 'Handy: Werkzeuge wieder neben der Leiste (Unterleiste)', teil: 'A', datei: JS, alt: "function drin() { return !!unter && !gast && klasse() === 'schmal'; }", neu: 'function drin() { return false; }' },
   { name: 'Handy: Leiste wird breiter', teil: 'A', datei: CSS, alt: '.wpp-wzleiste.drin { overflow: hidden; }', neu: '.wpp-wzleiste.drin { overflow: hidden; width: 7rem !important; }' },
   { name: 'Handy: Gruppen bleiben darüber stehen', teil: 'A', datei: CSS, alt: '.wpp-wzleiste.drin > .wpp-leiste-werkzeuge, ', neu: '' },
@@ -22,6 +22,9 @@ const FAELLE = [
   { name: 'Arabisch: Pfeil nicht gespiegelt', teil: 'E', datei: CSS, alt: '[dir="rtl"] > .wpp-unter-zurueck svg { transform: scaleX(-1); }', neu: '' },
   { name: 'Kurzwörter nur Deutsch', teil: 'E', datei: JS, alt: 'KURZ[id][spr()]', neu: 'KURZ[id][0]' },
   { name: 'Tastatur: Leiste unter dem Fensterrand', teil: 'F', datei: JS, alt: "leiste.style.top = Math.round(oben) + 'px';", neu: "leiste.style.top = Math.round(oben + 200) + 'px';" },
+  { name: '„Ändern“ vorgewählt', teil: 'G', datei: JS, alt: "!felderAn && !alt('aendernVorgewaehlt')) klick('mAusfuellen');", neu: '!felderAn) {}' },
+  { name: 'kein weicher Rand', teil: 'G', datei: JS, alt: "da > 4 && !alt('ohneWeicherRand')", neu: 'false' },
+  { name: '✦ springt nach oben auf „Seite 1 / 1“', teil: 'G', datei: 'native/pro-copilot.js', alt: 'zeile.height > 0 && ', neu: '' },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {

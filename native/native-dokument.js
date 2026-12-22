@@ -429,10 +429,13 @@
   };
   /* Kurzes Wort in der schmalen Leiste (54 px); der volle Name steht in aria-label und title. \u00ad = hier darf getrennt werden. */
   var KURZ = {
-    unterstreichen: ['Strich', 'Line', 'Черта', 'خط'], kopieren: ['Kopieren', 'Copy', 'Копия', 'نسخ'], bearbeiten: ['Ändern', 'Edit', 'Правка', 'تحرير'], ausfuellen: ['Aus\u00adfüllen', 'Fill in', 'Ввод', 'تعبئة'],
+    unterstreichen: ['Strich', 'Line', 'Черта', 'خط'], kopieren: ['Kopieren', 'Copy', 'Копия', 'نسخ'], bearbeiten: ['Ändern', 'Edit', 'Правка', 'تحرير'], ausfuellen: ['Ein\u00adtragen', 'Enter', 'Ввод', 'إدخال'],
     felder: ['Feld', 'Field', 'Поле', 'حقل'], erkennen: ['Erkennen', 'Detect', 'Найти', 'اكتشاف'], unterschrift: ['Unter\u00adschrift', 'Sign', 'Подпись', 'توقيع'], teilen: ['Teilen', 'Share', 'Отпра\u00adвить', 'مشاركة'],
     weiterleiten: ['Weiter\u00adleiten', 'Forward', 'Пере\u00adслать', 'تمرير'], pdf: ['PDF', 'PDF', 'PDF', 'PDF']
   };
+  /* Das Werkzeug heißt anders als seine Gruppe „Ausfüllen“ (HS-WPP 22.12.2026: sonst weiß man nicht, wo man ist). */
+  var EINTRAGEN = [['Eintragen', 'Felder antippen und ausfüllen'], ['Enter', 'Tap fields and fill them in'], ['Ввод', 'Нажать поле и заполнить'], ['إدخال', 'انقر على الحقول واملأها']];
+  function werkwort(id) { return id === 'ausfuellen' ? EINTRAGEN[spr()] : [wort(id), beschr(id)]; }
   function kurzwort(id) { return KURZ[id] ? KURZ[id][spr()] : wort(id); }
   var SATZ = {
     zurueck: ['Zurück zu den Gruppen', 'Back to the groups', 'Назад к группам', 'رجوع إلى المجموعات'],
@@ -509,7 +512,7 @@
   }
   function tabMalen() {
     var k = leiste && leiste.querySelector('[data-leiste-klapp]'); if (!k) return; var z = k.querySelector('.wpp-tab-zeichen'); if (z) z.remove();
-    var w = stufe() === 'zu' && !alt('tabOhneWerkzeug') ? gewaehlt() : null, t = satz(stufe() === 'zu' ? 'aufklappen' : 'zuklappen') + (w ? ' – ' + wort(w.id) : ''); k.setAttribute('aria-label', t); k.title = t;
+    var w = stufe() === 'zu' && !alt('tabOhneWerkzeug') ? gewaehlt() : null, t = satz(stufe() === 'zu' ? 'aufklappen' : 'zuklappen') + (w ? ' – ' + werkwort(w.id)[0] : ''); k.setAttribute('aria-label', t); k.title = t;
     if (w) k.insertAdjacentHTML('beforeend', '<span class="wpp-tab-zeichen" data-tab-werkzeug="' + w.id + '"' + (w.bg ? ' style="background:' + w.bg + '"' : '') + '>' + svg(w.d, w.c, 14) + '</span>');
   }
   function leisteLage() {
@@ -620,7 +623,7 @@
       case 'notiz': markModus(marker && marker.aktiv === 'notiz' ? null : 'notiz'); if (marker.aktiv === 'notiz') meldung('Auf die Stelle tippen – die Notiz kommt an den Rand.'); break;
       case 'filter': filterZeigen(); return;
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
-      case 'ausfuellen': felderAn = false; klick(s.modus === 'ausfuellen' ? 'mBearbeiten' : 'mAusfuellen'); break;
+      case 'ausfuellen': felderAn = false; ausfuellenWahl = 'ausfuellen'; if (s.modus !== 'ausfuellen') klick('mAusfuellen'); break; // schon an: bleibt an (es ist vorgewählt), zurück führt „Ändern“
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
       case 'zusammen': zusammenUmschalten(); break;
@@ -633,7 +636,7 @@
       case 'speichern': klick('edSpeichern'); break;
       case 'felder': if (felderAn && s.modus === 'bearbeiten') felderAn = false; else { klick('mBearbeiten'); felderAn = true; } break;
       // Felder bearbeiten (Modus des Kerns): Felder antippen, verschieben, ändern – die Feld-Zeile erscheint erst mit einem gewählten Feld
-      case 'bearbeiten': klick('mBearbeiten'); felderAn = false; break;
+      case 'bearbeiten': klick('mBearbeiten'); felderAn = false; ausfuellenWahl = 'bearbeiten'; break;
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
@@ -642,7 +645,7 @@
     werkzeugeZeigen();
   }
   /* ---------- Gruppen und Unterleiste ---------- */
-  var unter = null, offeneGruppe = null;
+  var unter = null, offeneGruppe = null, ausfuellenWahl = 'ausfuellen';
   function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; if (leiste) { leiste.classList.remove('drin'); spaeter(leisteLage); } } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); if (offeneGruppe) spaeter(felderZeigen); offeneGruppe = null; }
   function gruppe(id) {
     if (gast) {
@@ -665,10 +668,13 @@
     if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
+    /* „Ausfüllen“ beginnt mit „Eintragen“ (oder „Ändern“, wenn das zuletzt gewählt war): im Modus „Ändern“ verschöbe ein Tipp mit Ziehen das Feld.
+       Ohne Felder, beim Setzen oder mit gewähltem Feld bleibt alles, wie es ist. */
+    if (id === 'ausfuellen' && s.modus === 'bearbeiten' && ausfuellenWahl !== 'bearbeiten' && (s.doc.fields || []).length && !s.sel && !s.platzieren && !felderAn && !alt('aendernVorgewaehlt')) klick('mAusfuellen');
     unterZeigen(id);
   }
   function unterKnopf(id, an, extra) {
-    var wo = wort(id), be = beschr(id);
+    var wo = werkwort(id)[0], be = werkwort(id)[1];
     return '<button type="button" class="wpp-uk" data-werkzeug="' + id + '" aria-label="' + esc(wo) + '" title="' + esc(be ? wo + ' – ' + be : wo) + '"' + (an != null ? ' aria-pressed="' + !!an + '"' : '') + (extra || '') + '>' + svg(P[id] || P.mehr, null, 18) + '<span>' + esc(kurzwort(id)) + '</span></button>';
   }
   function unterZeigen(id) {
@@ -683,7 +689,7 @@
     }
     h += g.unter.map(function (u) { return unterKnopf(u, ['radieren', 'kopieren', 'notiz', 'filter'].indexOf(u) >= 0 ? false : null); }).join('');
     if (id === 'ausgabe') h += ausgabeZeileHtml();
-    unter.innerHTML = h; unterEinsetzen();
+    unter.innerHTML = h; unterEinsetzen(); unter.addEventListener('scroll', weiter, { passive: true });
     unter.querySelector('[data-unter-zurueck]').addEventListener('click', function () { gruppe(id); var g2 = leiste.querySelector('[data-gruppe="' + id + '"]'); if (g2) g2.focus({ preventScroll: true }); });
     if (id === 'ausgabe') ausgabeZeileBinden(unter);
     unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
@@ -708,7 +714,12 @@
   }
   /* Am Handy steht sie in der Leiste (nichts zu rechnen), am Tablet als Spalte auf der Dokumentseite, unten angedockt als Reihe darüber. Tafel des Scanners: wie bisher. */
   var unterHoch = 0; // die Höhe, mit der die Lage zuletzt gerechnet wurde
-  function unterLage() { if (gast) unterLageRechnen(); else werkzeugLage(); if (unter) unterHoch = unter.offsetHeight; }
+  function unterLage() { if (gast) unterLageRechnen(); else { werkzeugLage(); weiter(); } if (unter) unterHoch = unter.offsetHeight; }
+  /* Weicher Rand dort, wo es in den Werkzeugen weitergeht (HS-WPP: „Unt…“ sah abgeschnitten aus) */
+  function weiter() {
+    if (!unter || gast) return; var q = unter.classList.contains('reihe'), da = q ? unter.scrollWidth - unter.clientWidth - Math.abs(unter.scrollLeft) : unter.scrollHeight - unter.clientHeight - unter.scrollTop;
+    unter.dataset.weiter = da > 4 && !alt('ohneWeicherRand') ? q ? 'quer' : 'hoch' : '';
+  }
   function werkzeugLage() {
     if (!unter || !leiste) return; unterPlatz(0); if (unter.hidden || drin()) return;
     var L = leiste.getBoundingClientRect(), unten = leiste.classList.contains('unten'), st = unter.style; st.maxHeight = st.maxWidth = '';
