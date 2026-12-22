@@ -57,7 +57,7 @@
       /* Pfad als Brotkrumen (Klaus über HS-WPP): Bibliothek / Ordner / Titel – der Titel ist das Namensfeld des Kerns (antippen = umbenennen) */
       '<div class="wpp-dok-titel"><nav class="wpp-dok-pfad" aria-label="Pfad"><button type="button" class="wpp-dok-krume" data-dok-pfad-bib>Bibliothek</button><span class="wpp-dok-sep" aria-hidden="true">/</span>' +
       '<button type="button" class="wpp-dok-krume" data-dok-pfad-ordner hidden></button><span class="wpp-dok-sep" data-dok-pfad-sep hidden aria-hidden="true">/</span><span class="wpp-dok-name"></span></nav>' +
-      '<span class="wpp-dok-unter" data-dok-unter></span></div>' +
+      '<span class="wpp-dok-zeile2"><span class="wpp-dok-unter" data-dok-unter></span><span class="wpp-dok-speicher" data-dok-speicher data-kein-ue></span></span></div>' +
       '<button type="button" class="wpp-dok-zustand" data-dok-zustand aria-expanded="false" aria-label="Zustand: Prüfbericht und Briefkopf zeigen"><i class="wpp-zp" aria-hidden="true"></i><span aria-hidden="true">˅</span></button>' +
       '<span class="wpp-dok-chips" data-dok-chips></span><span class="wpp-dok-luecke"></span>' +
       '<div class="wpp-dok-zoom" role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen">Breite</button></div>' +
@@ -156,6 +156,15 @@
     }
     zoomZeigen();
   }
+  /* Speichern im Tresor (native-vault.js, wpp:speichern): nur eine kleine Schrift neben „5 Seiten · 100 %“, auf festem Platz – nichts rückt und
+     nichts wird verdeckt (Klaus 22.12.2026: der gelbe Balken lag auf der Farbleiste). */
+  var SPEICHER = { laeuft: ['speichert …', 'saving …', 'сохранение …', 'يُحفظ …'], fertig: ['gespeichert ✓', 'saved ✓', 'сохранено ✓', 'حُفظ ✓'], fehler: ['nicht gespeichert', 'not saved', 'не сохранено', 'لم يُحفظ'] };
+  function speicherZeigen() {
+    var b = kopf && kopf.querySelector('[data-dok-speicher]'), st = window.WPPSpeicherStand || ''; if (!b) return;
+    var w = SPEICHER[st]; b.dataset.stand = st; var wort = w ? w[Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(document.documentElement.lang))] : '';
+    b.textContent = wort; b.title = wort; if (wort && b.scrollWidth > b.clientWidth) { b.textContent = { laeuft: '…', fertig: '✓', fehler: '⚠' }[st]; b.setAttribute('aria-label', wort); } else b.removeAttribute('aria-label');
+  }
+  window.addEventListener('wpp:speichern', speicherZeigen);
   function zustandZeigen() {
     if (!kopf) return; var b = kopf.querySelector('[data-dok-zustand]'), m = kopf.querySelector('#edPruefung [data-pruefung]');
     var st = m ? m.dataset.pruefung : '', sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });

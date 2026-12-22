@@ -294,7 +294,12 @@
 .wpp-dok-symbole { display: inline-flex; gap: .25rem; align-items: center; }
 /* Texterkennung läuft: statt der Unterzeile, keine eigene Zeile */
 .wpp-dok-titel .wpp-ocr-zeile { margin: 0; min-height: 0; font-size: .6875rem; font-weight: 500; gap: 4px; white-space: nowrap; overflow: hidden; }
-.wpp-dok-titel:has(> .wpp-ocr-zeile:not([hidden])) > .wpp-dok-unter { display: none; }
+.wpp-dok-titel:has(> .wpp-ocr-zeile:not([hidden])) > .wpp-dok-zeile2 { display: none; }
+/* „speichert …“ / „gespeichert ✓“ (Tresor): der freie Rest hinter der Unterzeile, keine Fläche, nichts rückt; zu eng (360 px) → nur „…“ / „✓“ */
+.wpp-dok-zeile2 { display: flex; align-items: center; min-width: 0; }
+.wpp-dok-zeile2 > .wpp-dok-unter { flex: 0 1 auto; min-width: 0; }
+.wpp-dok-speicher { flex: 1 1 1.5rem; min-width: 1.5rem; box-sizing: border-box; height: .875rem; padding-inline-start: .5rem; font-size: .6875rem; line-height: .875rem; color: #555b66; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.wpp-dok-speicher[data-stand="fehler"] { color: #9a1b1b; font-weight: 600; }
 @media (max-width: 600px) {
   .wpp-dok-pfad > .wpp-dok-krume, .wpp-dok-pfad > .wpp-dok-sep { display: none; }
   .wpp-dok-kopf .wpp-dok-zoom { display: none; }
