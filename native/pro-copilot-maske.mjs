@@ -215,7 +215,7 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const basis = { personen, stellen: firmen, nieVerdecken: [...new Set([...(profil.nieVerdecken || []), ...firmen])].filter((w) => !istAn(w)) };
     const personWoerter = new Set(personen.flatMap((n) => n.toLocaleLowerCase('de').split(/\s+/)).filter((x) => x.length >= 3));
     let r = maskieren(p, geschuetzt, basis, map);
-    if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: '⟦…⟧', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
+    if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
     const lesbar = r.unsicher.filter((u) => !u.toLocaleLowerCase('de').split(/\s+/).some((x) => personWoerter.has(x)));
     if (lesbar.length) r = maskieren(p, geschuetzt, { ...basis, nieVerdecken: [...basis.nieVerdecken, ...lesbar] }, map);
     const roh = fs.zurueck(ohneMarke(r.text));

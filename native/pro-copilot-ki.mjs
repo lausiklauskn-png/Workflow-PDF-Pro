@@ -371,7 +371,7 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
+  let startDoc = null, verlaufOffen = false, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const erlaubt = (docId, nr) => !nurSeiten || nurSeiten.docId !== docId || nurSeiten.nrs.includes(nr);
@@ -648,6 +648,7 @@ function gespraech() {
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
       const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
+      if (modus === 'maske' && verlaufOffen) { verlauf = []; verlaufOffen = false; }   // Klartext aus „offen“ geht nach dem Umschalten nicht noch einmal mit
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text }));
@@ -656,7 +657,7 @@ function gespraech() {
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
-      verlauf = r.verlauf; map = r.map; vorschlagZahl += r.vorschlaege.length;
+      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);

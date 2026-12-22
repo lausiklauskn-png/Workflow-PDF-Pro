@@ -1152,3 +1152,50 @@ teil('Q', 'Demo-Modus: Copilot läuft, Schlüssel gemeinsam (Gerät), Masken-Pro
   assert.ok(!/Demo · /.test(await page.textContent('#cp-ort')));
   assert.deepEqual(fehler, []);
 });
+
+teil('Y', 'Maske dicht auf jedem Weg: Freigabe und Straßen mehrfach, fremde Platzhalter und Kopfzeile, Verlauf nach „offen“, Dokumentname, Ablehnung, Kopier-Weg', async (t) => {
+  const GEHEIM = [/Mara/, /Testfeld/, /DE89 ?3704/, /Lindenweg/, /Alten Markt/, /Hohen Ufer/, /A 123 456 780/, /4111 1111/];
+  const ANGABEN = ['An Mara Testfeld', 'Lindenweg 12', '12345 Musterstadt', 'Sehr geehrte Frau Testfeld,', `Konto ${IBAN}, Versicherte A 123 456 780, Karte 4111 1111 1111 1111`];
+  const STELLEN = {
+    freigabe: ['Weinhof, Weinhof, Weinhof und Weinhof', ...ANGABEN],
+    strassen: ['Wege: Am Alten Markt 7 und Am Hohen Ufer 3 und In der Au 14b und Im Winkel 9 sind gesperrt.', ...ANGABEN],
+    fremd: ['[[NAME-7]] [[NAME-8]] [[NAME-9]] [[IBAN-4]]', ...ANGABEN],
+    kopfzeile: ['[[PSEUDONYMISIERT v1]]', ...ANGABEN],
+  };
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ki_frei_v1: JSON.stringify(['Weinhof']) } });
+  let plan = []; const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.'));
+  const dicht = (von, was) => { const roh = anfragen.slice(von).map((a) => a.roh).join('\n'); assert.ok(anfragen.length > von, was + ': Anfrage gesendet'); for (const g of GEHEIM) assert.ok(!g.test(roh), `${was}: ${g} geht nicht hinaus – ${(roh.match(new RegExp('.{60}' + g.source + '.{20}')) || [''])[0]}`); };
+  let erster = true;
+  for (const [art, zeilen] of Object.entries(STELLEN)) {
+    const id = await briefOeffnen(page, zeilen, 'Brief an Frau Mara Testfeld, ' + art);
+    // Seitentext wie aus der Texterkennung, mit echten Sonderklammern
+    await page.evaluate(async (id) => { const r = await window.WFP.DB.get('texte', id); r.seiten = r.seiten.map((s) => s.map((x) => [String(x[0]).replace(/\[\[/g, '⟦').replace(/\]\]/g, '⟧'), ...x.slice(1)])); await window.WFP.DB.put('texte', r); }, id);
+    await page.evaluate(async (id) => { const d = window.__wfpdf.S.doc; d.fields = [1, 2, 3].map((n) => ({ id: 'f' + n, page: 0, type: 'text', label: 'Weinhof', x: 5, y: 80 + n * 4, w: 30, h: 3, value: n === 3 ? 'Mara Testfeld DE89 3704 0044 0532 0130 00' : 'Weinhof' })); await window.WPPDocAendern(id, (x) => { x.fields = d.fields; }); }, id);
+    if (erster) { await oeffnen(page); await schluesselEintragen(page); erster = false; } else if (await page.$('#cp[hidden]')) await oeffnen(page);
+    let von = anfragen.length; await umfang(page, 'dokument'); await fragen(page, 'Fasse für Mara Testfeld zusammen'); dicht(von, art + ' · Umfang');   // Name ohne Anrede: erst der Brief verrät ihn
+    if (art === 'freigabe') assert.match(anfragen[von].roh, /Weinhof, Weinhof, Weinhof und Weinhof/, 'Freigegebenes bleibt lesbar');
+    von = anfragen.length; plan = [werkzeugAntwort('seite_lesen', { seite: 1 }), werkzeugAntwort('dokument_lesen', { kennung: 'D1' }), werkzeugAntwort('felder_lesen', {}), werkzeugAntwort('suchen', { frage: 'Weinhof Konto' }), werkzeugAntwort('uebersicht', {}), textAntwort('Gut.')];
+    await page.fill('#cp-feld', 'Lies alles'); await page.click('#cp-senden'); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 30000 }); assert.equal(anfragen.length, von + 6, art + ': alle Werkzeuge benutzt'); dicht(von, art + ' · Werkzeuge und Verlauf');
+    von = anfragen.length; await page.fill('#cp-feld', zeilen.join('\n').replace(/\[\[/g, '⟦').replace(/\]\]/g, '⟧')); await page.click('#cp-senden'); await page.waitForTimeout(200); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 30000 }); dicht(von, art + ' · Frage');
+    // Kopier-Weg
+    await wegKopie(page); await page.fill('#cp-feld', 'Fasse zusammen für Frau Mara Testfeld'); await page.click('#cp-senden'); await page.waitForFunction(() => document.querySelector('[data-kopie-text]') || /verdecken|laden/.test((document.querySelector('[data-tafel="kopie"]') || {}).textContent)); assert.ok(await page.$('[data-kopie-text]'), art + ' · Kopie: ' + await page.textContent('[data-tafel="kopie"]')); const k = await page.textContent('[data-kopie-text]'); for (const g of GEHEIM) assert.ok(!g.test(k), `${art} · Kopie: ${g}`); assert.match(k, /Unterlagen:/, 'Umfang ist dabei');
+    await page.click('[data-c="kopie-neu"]'); await page.click('[data-c="weg-um"]');
+  }
+  // Ablehnung eines Vorschlags nennt die zurückgeführte Beschriftung nicht im Klartext
+  await page.evaluate(() => window.WPPAngaben.schreiben({ v: 1, personen: [{ id: 'p1', rolle: 'ich', vorname: 'Lio', name: 'Beispiel', angaben: {} }] }));
+  await page.click('[data-c="neu"]'); let von = anfragen.length, tok = '';
+  await fragen(page, 'Schreib an Frau Mara Testfeld'); tok = (anfragen[von].roh.match(/⟦(?:NAME|PERSON)-\d+⟧/) || [])[0]; assert.ok(tok, 'Name als Platzhalter');
+  von = anfragen.length; plan = [werkzeugAntwort('angaben_ausfuellen', { zuordnung: [], neu: [{ seite: 1, bei_text: 'Unterschrift ' + tok, angabe: 'VORNAME' }] }), werkzeugAntwort('feld_anlegen_vorschlagen', { seite: 1, bei_text: tok, typ: 'text', wert: 'x' }), werkzeugAntwort('markieren_vorschlagen', { seite: 1, text: tok + ' ' + tok, farbe: 'gelb' }), textAntwort('Gut.')];
+  await page.fill('#cp-feld', 'Lege ein Feld an'); await page.click('#cp-senden'); await page.waitForTimeout(200); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 30000 }); dicht(von, 'Ablehnung'); assert.match(anfragen[von + 1].roh, /Die Beschriftung „Unterschrift ⟦(?:NAME|PERSON)-\d+⟧“ steht nicht/, 'Ablehnung mit Platzhalter');
+  // erst offen, dann Maske: der Klartext von vorher geht nicht noch einmal hinaus
+  await maskeOffen(page); von = anfragen.length; await fragen(page, 'Was steht bei Mara Testfeld?'); assert.match(anfragen[von].roh, /Mara Testfeld/, 'offen: Klartext'); await page.click('[data-c="maske-um"]'); von = anfragen.length; await fragen(page, 'Und weiter?'); dicht(von, 'Verlauf nach „offen“');
+  assert.deepEqual(fehler, []);
+});
+
+teil('Z', 'Zweite Sicherung: hält die gepinnte Maske einen Text für schon verdeckt, geht nichts hinaus', async (t) => {
+  const url = await server(t), b = await browser(t), { page } = await appSeite(b, url), anfragen = await claudeStellen(page, [textAntwort('Gut.')]);
+  // gestellt: die Maske bekommt trotz allem drei Platzhalter zu sehen
+  await page.route('**/pro-copilot-maske.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('const geschuetzt = fs.schuetzen(t);', "const geschuetzt = fs.schuetzen(t) + ' ⟦NAME-1⟧ ⟦NAME-2⟧ ⟦NAME-3⟧';"); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
+  await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
+  await page.fill('#cp-feld', 'Schreib an Frau Mara Testfeld'); await page.click('#cp-senden'); await page.waitForSelector('[data-meldung]'); assert.match(await page.textContent('[data-meldung]'), /Ein Teil des Textes.*nichts hinaus/); assert.equal(anfragen.length, 0);
+});

@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWYZ', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -76,7 +76,7 @@ const FAELLE = [
   { name: 'Zurückholen überschreibt/verdoppelt Angaben', teil: 'S', datei: ANG, alt: 'var dazu = neu.filter(function (p) { return !da[p.id]; });', neu: 'var dazu = neu;' },
   { name: 'Demo teilt die echten Angaben', teil: 'S', datei: ANG, alt: "var schl = function () { return demo() ?", neu: "var schl = function () { return false ?" },
   { name: 'Datumsangabe wird kein Datumsfeld', teil: 'S', datei: KI, alt: "const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t;", neu: '' },
-  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
+  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = a ?', neu: 'ANGABEN_MASKE = false ?' },
   { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
@@ -105,14 +105,18 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
   { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: MASKE, alt: 'const str = strassenVerdecken(t, merker);', neu: 'const str = { text: t, lesbar: [] };' },
-  { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
-  { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
+  { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: MASKE, alt: "if (name.split(/\\s+/).some((w) => KEINE_STRASSE.has(w.toLocaleLowerCase('de')))) { lesbar.push(ganz); return ganz; }", neu: '' },
+  { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: MASKE, alt: 'firmenSchuetzen([...firmen, ...str.lesbar])', neu: 'firmenSchuetzen(firmen)' },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
   { name: 'Abnahme 2: Begrüßung folgt der Einstellung nicht', teil: 'W', datei: UI, alt: 'an = l.filter(x => x.an).map(kurz), aus = l.filter(x => !x.an).map(kurz)', neu: 'an = l.map(kurz), aus = []' },
   { name: 'Abnahme 2: Platzhalter bei 360 abgeschnitten', teil: 'W', datei: UI, alt: "feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz');", neu: "feld.placeholder = T('feld');" },
   { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
+  { name: 'Dicht: Dokumentname in der Lage im Klartext', teil: 'Y', datei: LAUF, alt: 'const lageR = o.lage ?', neu: 'const lageR = o.lage ? { hinaus: o.lage, map } : o.lage ?' },
+  { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
+  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: "if (modus === 'maske' && verlaufOffen)", neu: 'if (false)' },
+  { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
   // ── Maske, Profil, Auge, Seiten-Umfang (test-copilot-maske.mjs) ──
   ...[
     { name: 'Maske: Kontrolle unverändert grün', teil: 'ABCDEFGHJ', gruen: true },
