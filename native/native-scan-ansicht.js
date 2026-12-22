@@ -78,15 +78,15 @@
   async function lesen(datei) {
     var b = await createImageBitmap(datei, { imageOrientation: 'from-image' }); return b;
   }
-  var KANTE = new WeakMap();
+  var KANTE = new WeakMap(), hoechstens = function (dpi, da) { return alt('hochrechnen') ? dpi : Math.max(72, Math.floor(Math.min(dpi, da))); };   // nie hochrechnen
   /* Seite zum Ausgeben: { s, dpi } – s ist eine Kopie mit dem Foto in der nötigen Auflösung (nie größer als das Original), dpi die wirkliche. */
   async function seiteFuer(s, dpi) {
     var da = dpiImFoto(s), klein = Math.max(s.foto.width, s.foto.height), datei = DATEI.get(s);
-    if (dpi <= da || !datei || s.kiBild || alt('ohneOriginal')) return { s: s, dpi: Math.max(72, Math.floor(Math.min(dpi, alt('hochrechnen') ? dpi : da))) };
-    var b; try { b = await lesen(datei); } catch (_) { return { s: s, dpi: Math.max(72, Math.floor(Math.min(dpi, da))) }; }
+    if (dpi <= da || !datei || s.kiBild || alt('ohneOriginal')) return { s: s, dpi: hoechstens(dpi, da) };
+    var b; try { b = await lesen(datei); } catch (_) { return { s: s, dpi: hoechstens(dpi, da) }; }
     var gross = Math.max(b.width, b.height); KANTE.set(s, gross);
     // gleiche Lage wie das kleine Foto? sonst passen die Ecken nicht
-    if (gross <= klein || Math.abs(b.width / b.height - s.foto.width / s.foto.height) > 0.01) { b.close && b.close(); return { s: s, dpi: Math.max(72, Math.floor(Math.min(dpi, da))) }; }
+    if (gross <= klein || Math.abs(b.width / b.height - s.foto.width / s.foto.height) > 0.01) { b.close && b.close(); return { s: s, dpi: hoechstens(dpi, da) }; }
     var ziel = Math.min(gross, Math.ceil(klein * dpi / da)), f = ziel / gross, c = document.createElement('canvas');
     c.width = Math.round(b.width * f); c.height = Math.round(b.height * f);
     var x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); b.close && b.close();
@@ -171,6 +171,7 @@
   }
   /* ---------- Ausgeben ---------- */
   var groesse = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', idx() === 1 ? '.' : ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+  var groesseRund = function (n) { return n >= 943718 ? groesse(n) : Math.max(10, Math.round(n / 10240) * 10) + ' KB'; };
   var dateiName = function () { return String(ST().name).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Scan'; };
   var laeuft = false;
   async function bauen() {
@@ -254,7 +255,7 @@
     var k = JSON.stringify([p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, s.format]);
     if (schaetzung.k !== k) { var c = SC().seiteRechnen(p, 100, true).canvas; schaetzung = { k: k, n: (await jpeg(c, 0.85)).length }; }
     var da = Math.max(72, dpiImFoto(p, KANTE.get(p) || 0));
-    [300, 200, 150].forEach(function (d) { var e = w.querySelector('[data-scan-groesse="' + d + '"]'); if (e) e.textContent = '≈ ' + groesse(Math.round(schaetzung.n * FAKTOR[d] * (p.filter === 'original' ? 1.25 : 1) * s.seiten.length / 1e5) * 1e5 || 1e5); });
+    [300, 200, 150].forEach(function (d) { var e = w.querySelector('[data-scan-groesse="' + d + '"]'); if (e) e.textContent = '≈ ' + groesseRund(schaetzung.n * FAKTOR[d] * (p.filter === 'original' ? 1.25 : 1) * s.seiten.length); });
     var g = w.querySelector('[data-scan-grenze]'); if (g && KANTE.get(p) && da < 290 && dpiWahl() > da) { g.hidden = false; g.textContent = t('grenze', { d: Math.floor(da) }); }
   }
   function zuTafel() { window.WPPDokument.unterZu(); }

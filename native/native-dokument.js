@@ -167,6 +167,7 @@
      setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
   var felderAn = false, feldGrund = '||';
   function felderZeigen() {
+    if (gast) return;   // Scan-Ansicht: der Editor dahinter bleibt, wie er ist
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
@@ -644,7 +645,7 @@
     // neben dem Container bleibt am geteilten Bildschirm wenig Breite: dann nur Symbole (Name in title/aria-label)
     unter.dataset.klasse = klasse() === 'schmal' || (offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && fr.width < 420) ? 'schmal' : 'breit';
     /* Am geteilten Bildschirm nur EINE Zeile (Klaus' Gerätetest, 1000 px): bricht sie um, zeigen die Knöpfe nur ihr Symbol. */
-    if (unter.dataset.klasse === 'breit' && offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && !alt('unterZweizeilig')) {
+    if (!gast && unter.dataset.klasse === 'breit' && offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && !alt('unterZweizeilig')) {
       unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; var kn = unter.querySelectorAll('button');
       if (kn.length && kn[kn.length - 1].getBoundingClientRect().top > kn[0].getBoundingClientRect().bottom) unter.dataset.klasse = 'schmal';
     }

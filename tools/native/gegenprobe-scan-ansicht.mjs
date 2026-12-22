@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', DOK = 'native/native-dokument.js';
+const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', DOK = 'native/native-dokument.js', DCSS = 'native/native-dokument.css';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHI', gruen: true },
   { name: 'altes Scan-Fenster', teil: 'B', schalter: { altesFenster: true } },
@@ -32,11 +32,12 @@ const FAELLE = [
   { name: 'zweimal Laden legt doppelt ab', teil: 'G', datei: JS, alt: "s.opt.ablegen(b, { name: s.name, id: s.abgelegt || null }); s.wppStand", neu: "s.opt.ablegen(b, { name: s.name, id: null }); s.wppStand" },
   { name: 'Zurück geht am Scan vorbei', teil: 'G', datei: JS, alt: 'nav.__wppScan = true;', neu: 'return;' },
   { name: 'Bild rückt nicht mit der Leiste', teil: 'H', datei: CSS, alt: 'calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px))', neu: '0px' },
+  { name: 'Maus darüber: nichts größer', teil: 'H', datei: DCSS, alt: 'svg { transform: scale(1.2); }', neu: 'svg { }' },
   { name: 'Reihenfolge nicht erreichbar', teil: 'I', datei: CSS, alt: '.wpp-scan.wpp-sa-folge > .scan-leiste { display: flex;', neu: '.wpp-scan.wpp-sa-folge > .scan-leiste {' },
   { name: 'RU: Tafel deutsch', teil: 'I', datei: JS, alt: "['de', 'en', 'ru', 'ar'].indexOf(String(document", neu: "['de', 'en', 'xx', 'ar'].indexOf(String(document" }
 ];
 async function kopie(f) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-sa-gp-')), echt = [JS, CSS, DOK];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-sa-gp-')), echt = [JS, CSS, DOK, DCSS];
   for (const e of await readdir(WWW)) if (e !== 'native') await symlink(join(WWW, e), join(ziel, e)); await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   for (const rel of echt) { let s = await readFile(join(WWW, rel), 'utf8'); if (f.datei === rel) { const v = s; s = s.replace(f.alt, f.neu); if (s === v) throw new Error('toter Anker: ' + f.name); } await writeFile(join(ziel, rel), s); }
