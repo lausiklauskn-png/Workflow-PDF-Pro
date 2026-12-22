@@ -13,6 +13,11 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Handy-Tasten (22.12.2026): Android hält die Seite über Tasten und Statusleiste. Der Streifen dahinter trägt die
+             Grundfarbe der App; die App hat kein dunkles Aussehen, darum hell in beiden (Symbole dunkel: SystemBars.style LIGHT). -->
+        <item name="android:windowBackground">@color/leisten_grund</item>
+        <item name="android:statusBarColor">@color/leisten_grund</item>
+        <item name="android:navigationBarColor">@color/leisten_grund</item>
     </style>
 
 

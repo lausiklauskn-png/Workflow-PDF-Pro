@@ -203,11 +203,12 @@
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
     var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
     var fuellen = s && s.modus === 'ausfuellen';
-    /* Unterleiste ODER Feld-Editor, nie beide (Klaus' Gerätetest 1.0.30: zusammen der halbe Bildschirm). Was zuletzt gewählt wurde, gilt:
-       ein neu gewähltes Feld oder „Feld setzen“ schließt die Unterleiste; eine geöffnete Unterleiste blendet den Editor aus, bis sie zu ist. */
+    /* Unten steht höchstens der Feld-Editor (Klaus' Gerätetest 1.0.30: mit der Unterleiste zusammen der halbe Bildschirm); die Werkzeuge stehen
+       seit 1.0.33 in der Leiste und bleiben. Markieren ODER Feld, was zuletzt gewählt wurde, gilt: ein neu gewähltes Feld oder „Feld setzen“
+       beendet das Markieren; wird markiert, ist der Editor weg. */
     var grund = s && s.doc ? [felderAn && !fuellen ? 1 : '', s.platzieren || '', gew && (!fuellen || gew.type === 'qr') ? gew.id : ''].join('|') : '||', neu = grund !== feldGrund && grund.split('|').some(function (x, i) { return x && x !== feldGrund.split('|')[i]; });
     feldGrund = grund;
-    if (unter && !alt('beideLeisten')) { if (neu) { if (marker && marker.aktiv) { marker.modus(null); } unterZu(); } else if (grund !== '||') { ed.classList.remove('wpp-felder-an'); if (vorher) { zfLage(); spaeter(leisteLage); } return; } }
+    if (unter && marker && marker.aktiv && !alt('beideLeisten')) { if (neu) { marker.modus(null); unterMalen(); tabMalen(); } else if (grund !== '||') { ed.classList.remove('wpp-felder-an'); if (vorher) { zfLage(); spaeter(leisteLage); } return; } }
     ed.classList.toggle('wpp-feld-allein', !!gew && !felderAn && !(s && s.platzieren) && !alt('feldZeileDazu'));
     ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!((felderAn && !fuellen) || (s && s.platzieren) || (gew && (!fuellen || gew.type === 'qr'))));
     if (vorher !== ed.classList.contains('wpp-felder-an')) { zfLage(); spaeter(leisteLage); }
@@ -427,7 +428,18 @@
     uebersetzen: [['Übersetzen', ''], ['Translate', ''], ['Перевести', ''], ['ترجمة', '']],
     anhaengen: [['Seite anhängen', ''], ['Add page', ''], ['Добавить страницу', ''], ['إضافة صفحة', '']]
   };
+  /* Kurzes Wort in der schmalen Leiste (54 px); der volle Name steht in aria-label und title. \u00ad = hier darf getrennt werden. */
+  var KURZ = {
+    unterstreichen: ['Strich', 'Line', 'Черта', 'خط'], kopieren: ['Kopieren', 'Copy', 'Копия', 'نسخ'], bearbeiten: ['Ändern', 'Edit', 'Правка', 'تحرير'], ausfuellen: ['Ein\u00adtragen', 'Enter', 'Ввод', 'إدخال'],
+    felder: ['Feld', 'Field', 'Поле', 'حقل'], erkennen: ['Erkennen', 'Detect', 'Найти', 'اكتشاف'], unterschrift: ['Unter\u00adschrift', 'Sign', 'Подпись', 'توقيع'], teilen: ['Teilen', 'Share', 'Отпра\u00adвить', 'مشاركة'],
+    weiterleiten: ['Weiter\u00adleiten', 'Forward', 'Пере\u00adслать', 'تمرير'], pdf: ['PDF', 'PDF', 'PDF', 'PDF']
+  };
+  /* Das Werkzeug heißt anders als seine Gruppe „Ausfüllen“ (HS-WPP 22.12.2026: sonst weiß man nicht, wo man ist). */
+  var EINTRAGEN = [['Eintragen', 'Felder antippen und ausfüllen'], ['Enter', 'Tap fields and fill them in'], ['Ввод', 'Нажать поле и заполнить'], ['إدخال', 'انقر على الحقول واملأها']];
+  function werkwort(id) { return id === 'ausfuellen' ? EINTRAGEN[spr()] : [wort(id), beschr(id)]; }
+  function kurzwort(id) { return KURZ[id] ? KURZ[id][spr()] : wort(id); }
   var SATZ = {
+    zurueck: ['Zurück zu den Gruppen', 'Back to the groups', 'Назад к группам', 'رجوع إلى المجموعات'],
     zuklappen: ['Werkzeugleiste einklappen', 'Collapse toolbar', 'Свернуть панель', 'طي شريط الأدوات'],
     aufklappen: ['Werkzeugleiste aufklappen', 'Expand toolbar', 'Развернуть панель', 'توسيع شريط الأدوات'],
     breiter: ['Werkzeuge mit Beschreibung zeigen', 'Show tools with descriptions', 'Показать описания', 'إظهار الأدوات مع الوصف'],
@@ -464,6 +476,7 @@
     leiste.dataset.klasse = k; leiste.dataset.stufe = st; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
     // Kopf: Griff ⠿ (ziehen: Seite und Höhe) + offenes Dreieck zum Einklappen (Klaus: ◁/▷ nur Umriss, ersetzt › und »).
     // Eingeklappt bleibt nur ein schmaler Tab am Rand (wie der Griff der Seitenleiste der Private Akte, 18 × 76) mit dem Dreieck.
+    if (unter && leiste.contains(unter)) unter.remove(); // kommt unten in unterEinsetzen wieder hinein
     leiste.innerHTML = '<div class="wpp-leiste-kopf"><button type="button" class="wpp-leiste-griff" data-leiste-griff aria-label="' + esc(satz('griff')) + '" title="' + esc(satz('griff')) + '"><svg width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" data-kein-strich><g fill="#9aa0aa"><circle cx="8" cy="3" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="20" cy="3" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="14" cy="8" r="1.6"/><circle cx="20" cy="8" r="1.6"/></g></svg></button>' +
       '<button type="button" class="wpp-leiste-klapp" data-leiste-klapp></button></div>' +
       '<div class="wpp-leiste-werkzeuge" role="toolbar" aria-label="' + esc(satz('werkzeuge')) + '">' + liste.map(function (w) { return knopf(w, k === 'schmal', breit).replace('data-werkzeug=', 'data-gruppe=').replace('<button ', '<button aria-expanded="false" '); }).join('') + '</div>' +
@@ -477,7 +490,7 @@
     // Aufklappen bringt die Stufe von vorher zurück (schmal oder breit)
     leiste.querySelector('[data-leiste-klapp]').addEventListener('click', function () { var p = posJetzt(); if (stufe() === 'zu') stufeSetzen(p.vorZu === 'breit' && !alt('aufklappenSchmal') ? 'breit' : 'schmal'); else { p.vorZu = stufe(); stufeSetzen('zu'); } });
     leiste.querySelector('[data-leiste-breiter]').addEventListener('click', function () { stufeSetzen(stufe() === 'breit' ? 'schmal' : 'breit'); });
-    werkzeugeZeigen(); leisteLage();
+    unterEinsetzen(); werkzeugeZeigen(); leisteLage();
   }
   function werkzeugeZeigen() {
     if (!leiste) return;
@@ -487,14 +500,27 @@
     setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', T(an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten')); }
-    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen') || (window.WPPText && window.WPPText.an));
-    unterMalen(); felderZeigen();
+    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
+    unterMalen(); tabMalen(); felderZeigen();
+  }
+  /* Eingeklappt bleibt das gewählte Werkzeug aktiv – der Tab zeigt sein Zeichen (Klaus über HS-WPP, 1.0.33). */
+  function gewaehlt() {
+    var s = S(); if (gast || !s || !s.doc) return null; var m = marker && marker.aktiv;
+    if (m === 'markieren') { var f = window.WFPMarkieren.FARBEN.find(function (x) { return x.name === marker.farbe(); }); return marker.unterstreichen() ? { id: 'unterstreichen', d: P.unterstreichen, c: '#1d4ed8' } : { id: 'markieren', d: P.markieren, c: '#16181d', bg: f && f.css }; }
+    if (m) return { id: m, d: P[m], c: m === 'radieren' ? '#c62828' : '#16181d' };
+    var id = s.platzieren === 'unterschrift' ? 'unterschrift' : s.platzieren === 'text' ? 'text' : s.platzieren || felderAn ? 'felder' : s.modus === 'ausfuellen' ? 'ausfuellen' : null;
+    return id ? { id: id, d: P[id], c: '#1d4ed8' } : null;
+  }
+  function tabMalen() {
+    var k = leiste && leiste.querySelector('[data-leiste-klapp]'); if (!k) return; var z = k.querySelector('.wpp-tab-zeichen'); if (z) z.remove();
+    var w = stufe() === 'zu' && !alt('tabOhneWerkzeug') ? gewaehlt() : null, t = satz(stufe() === 'zu' ? 'aufklappen' : 'zuklappen') + (w ? ' – ' + werkwort(w.id)[0] : ''); k.setAttribute('aria-label', t); k.title = t;
+    if (w) k.insertAdjacentHTML('beforeend', '<span class="wpp-tab-zeichen" data-tab-werkzeug="' + w.id + '"' + (w.bg ? ' style="background:' + w.bg + '"' : '') + '>' + svg(w.d, w.c, 14) + '</span>');
   }
   function leisteLage() {
     var ed = wirt(); if (!leiste || !ed) return;
     var offen = (gast || ed.classList.contains('on')) && !alt('leisteWeg');
     leiste.hidden = !offen; document.body.classList.toggle('wpp-dok-on', offen);
-    if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
+    if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); if (!gast) unterPlatz(0); return; }
     var p = posJetzt(), fl = wirtFlaeche(), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && (klasse() === 'breit' || !alt('ohneUntenSchmal'));
     leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); var st = stufe(); if (u && st === 'breit' && alt('untenOhneBreit')) st = 'schmal'; var zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
     leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt); leiste.classList.toggle('unten', u && !blatt); // Handy unten + breit: das Blatt steht hochkant über dem unteren Rand
@@ -503,8 +529,9 @@
     // Offenes Dreieck: zu → zeigt in den Bildschirm (aufklappen), offen → zum Rand (einklappen); links gespiegelt. Unten: nach unten/oben.
     var nachLinks = u ? null : (zu ? !links : links), d3 = u ? (zu ? 'M6 15l6-6 6 6z' : 'M6 9l6 6 6-6z') : nachLinks ? 'M15 5l-8 7 8 7z' : 'M9 5l8 7-8 7z';
     if (klapp) { klapp.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" data-kein-strich><path d="' + d3 + '"/></svg>'; klapp.dataset.richtung = u ? (zu ? 'hoch' : 'runter') : nachLinks ? 'links' : 'rechts';
-      klapp.setAttribute('aria-label', satz(zu ? 'aufklappen' : 'zuklappen')); klapp.title = satz(zu ? 'aufklappen' : 'zuklappen'); klapp.setAttribute('aria-expanded', String(!zu)); }
+      klapp.setAttribute('aria-expanded', String(!zu)); tabMalen(); }
     if (breiter) { breiter.hidden = zu || (u && alt('untenOhneBreit')); breiter.setAttribute('aria-label', satz(st === 'breit' ? 'schmaler' : 'breiter')); breiter.title = satz(st === 'breit' ? 'schmaler' : 'breiter'); breiter.setAttribute('aria-pressed', String(st === 'breit')); }
+    unterEinsetzen();
     var mini = ed.classList.contains('wpp-minis-an') ? minis.offsetWidth : 0;
     leiste.style.left = leiste.style.right = leiste.style.top = leiste.style.bottom = ''; leiste.style.transform = '';
     var rand = zu ? 0 : schmal() ? 4 : 8;
@@ -512,13 +539,13 @@
     if (u) {
       /* Unten (Klaus: alle drei Ränder, auch am Handy): waagerecht, über der Systemleiste (safe-area), am Handy über dem Container. */
       var drunter = 0; if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('untenUnterContainer')) drunter = Math.max(0, innerHeight - zfEl.getBoundingClientRect().top);
-      leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + env(safe-area-inset-bottom, 0px))';
+      leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + var(--sicher-unten, 0px))';
       var lw = leiste.offsetWidth, mitte = clamp(p.oben == null ? 50 : p.oben, 8, 92) / 100 * innerWidth;
       leiste.style.left = Math.round(clamp(mitte - lw / 2, 4, Math.max(4, innerWidth - lw - 4))) + 'px';
     } else {
       /* Höhe: ab Werk oben bündig 8 px unter dem Dokumentkopf; sonst die gemerkte Höhe (8–92 %). Nie über Container (Handy unten),
          „Feld setzen“-Zeile oder Tastatur: was unten belegt ist, schiebt die Leiste nach oben; reicht es nicht, rollt sie (max. freier Platz). */
-      var vv = window.visualViewport, sichtUnten = vv ? vv.offsetTop + vv.height : innerHeight, unten = sichtUnten;
+      var vv = window.visualViewport, sichtUnten = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, innerHeight - (parseFloat(getComputedStyle(leiste).scrollPaddingBottom) || 0)), unten = sichtUnten;
       var fuss = gast ? null : $('edFuss'); if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) unten = Math.min(unten, fuss.getBoundingClientRect().top);
       if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('leisteUeberContainer')) unten = Math.min(unten, zfEl.getBoundingClientRect().top);
       unten -= 6;
@@ -527,16 +554,27 @@
       oben = Math.max(ganzOben, Math.min(oben, unten - hoehe));
       leiste.style.top = Math.round(oben) + 'px';
       if (p.seite === 'l') leiste.style.left = (fr.left - (parseFloat(getComputedStyle(fl).marginLeft) || 0) + mini + rand) + 'px'; else leiste.style.right = rand + 'px';
-      leiste.style.maxHeight = Math.max(76, Math.round(unten - oben)) + 'px';
+      leiste.style.maxHeight = Math.max(76, Math.round(unten - oben)) + 'px'; raum = { oben: ganzOben, unten: unten };
     }
     // Angeheftet rückt die Seite zur Seite: die Leiste verdeckt keinen Text (Klaus' Regel für alle Leisten).
-    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2), h = (blatt ? Math.round(schmalBreite() * 0.8) : leiste.offsetHeight) + rand * 2, frei = alt('ueberdeckt');
+    var b = (blatt ? schmalBreite() : leiste.offsetWidth) + (zu ? 2 : rand * 2) + (spalte() && !alt('unterVerdeckt') ? unter.offsetWidth + 4 : 0), h = (blatt ? Math.round(schmalBreite() * 0.8) : leiste.offsetHeight) + rand * 2, frei = alt('ueberdeckt');
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-raster-l', !u && p.seite === 'l' ? (b + mini) + 'px' : '0px'); // links steht die Leiste hinter den Seitenbildern
-    ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + env(safe-area-inset-bottom, 0px))' : '0px');
+    ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + var(--sicher-unten, 0px))' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
-    if (unter) { if (zu) unterZu(); else unterLage(); }
+    if (unter) { if (zu && (gast || alt('einklappenBeendet'))) { unterZu(); if (marker && marker.aktiv && !gast) markModus(null); } else unterLage(); } else if (!gast) unterPlatz(0);
+  }
+  var raum = { oben: 0, unten: 0 }; // freier Platz neben dem Dokument, für die zweite Spalte
+  /* Die Werkzeuge einer Gruppe gehören zur Leiste (Klaus über HS-WPP, 1.0.33): am Handy stehen sie IN ihr an Stelle der Gruppen, am Tablet
+     als zweite schmale Spalte daneben (unten angedockt: als Reihe darüber). Der Scanner behält seine Tafel mit Reglern (gast). */
+  function drin() { return !!unter && !gast && klasse() === 'schmal'; }
+  function spalte() { return !!unter && !gast && !unter.hidden && !drin() && !leiste.classList.contains('unten'); }
+  function unterEinsetzen() {
+    var in1 = drin(), zu = stufe() === 'zu'; leiste.classList.toggle('drin', in1 && !zu); if (!unter || gast) return;
+    unter.hidden = zu; unter.classList.toggle('drin', in1); unter.dataset.klasse = klasse(); unter.classList.toggle('spalte', !in1 && !leiste.classList.contains('unten') && !alt('spalteBreit')); unter.classList.toggle('reihe', leiste.classList.contains('unten'));
+    if (in1) { if (unter.parentElement !== leiste) { unter.style.cssText = ''; leiste.insertBefore(unter, leiste.querySelector('.wpp-leiste-fuss')); } } else if (unter.parentElement !== document.body) document.body.appendChild(unter);
+    var g = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (g) g.setAttribute('aria-expanded', 'true');
   }
   function schmalBreite() { return Math.round(3.75 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)); }
   /* Ziehen am Griff: Schwelle 6 px (fliegend.tsx), angeheftet wird beim Loslassen – links/rechts nach der Hälfte, unten im untersten
@@ -554,6 +592,7 @@
       zug.weit = true; leiste.classList.add('zieht');
       leiste.style.right = leiste.style.bottom = ''; leiste.style.transform = '';
       leiste.style.left = clamp(zug.r.left + dx, 0, innerWidth - zug.r.width) + 'px'; leiste.style.top = clamp(zug.r.top + dy, 0, innerHeight - 40) + 'px';
+      if (unter && !drin() && !alt('spalteBleibt')) unterLage(); // die zweite Spalte geht mit
     });
     var ende = function (e) {
       if (!zug || zug.id !== e.pointerId) return; var z = zug; zug = null; leiste.classList.remove('zieht');
@@ -587,7 +626,7 @@
       case 'filter': filterZeigen(); return;
       case 'textaendern': felderAn = false; window.WPPText.umschalten(); break; // Zeile antippen und schreiben (pro-text-aendern.js)
       case 'text': bearbeiten(); K().dlg.platzierenStart('text'); break;
-      case 'ausfuellen': felderAn = false; klick(s.modus === 'ausfuellen' ? 'mBearbeiten' : 'mAusfuellen'); break;
+      case 'ausfuellen': felderAn = false; ausfuellenWahl = 'ausfuellen'; if (s.modus !== 'ausfuellen') klick('mAusfuellen'); break; // schon an: bleibt an (es ist vorgewählt), zurück führt „Ändern“
       case 'unterschrift': bearbeiten(); K().dlg.platzierenStart('unterschrift'); break;
       case 'seiten': seitenDialog(); break;
       case 'zusammen': zusammenUmschalten(); break;
@@ -600,7 +639,7 @@
       case 'speichern': klick('edSpeichern'); break;
       case 'felder': if (felderAn && s.modus === 'bearbeiten') felderAn = false; else { klick('mBearbeiten'); felderAn = true; } break;
       // Felder bearbeiten (Modus des Kerns): Felder antippen, verschieben, ändern – die Feld-Zeile erscheint erst mit einem gewählten Feld
-      case 'bearbeiten': klick('mBearbeiten'); felderAn = false; break;
+      case 'bearbeiten': klick('mBearbeiten'); felderAn = false; ausfuellenWahl = 'bearbeiten'; break;
       case 'erkennen': klick('edErkennen'); break;
       case 'zuschneiden': klick('edZuschneiden'); break;
       case 'uebersetzen': K().dlg.uebersetzenDialog([s.doc.id]); break;
@@ -609,8 +648,8 @@
     werkzeugeZeigen();
   }
   /* ---------- Gruppen und Unterleiste ---------- */
-  var unter = null, offeneGruppe = null;
-  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); if (offeneGruppe) spaeter(felderZeigen); offeneGruppe = null; }
+  var unter = null, offeneGruppe = null, ausfuellenWahl = 'ausfuellen';
+  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; if (leiste) { leiste.classList.remove('drin'); spaeter(leisteLage); } } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); if (offeneGruppe) spaeter(felderZeigen); offeneGruppe = null; }
   function gruppe(id) {
     if (gast) {
       var warG = offeneGruppe === id; unterZu(); if (warG) { werkzeugeZeigen(); return; }
@@ -633,47 +672,69 @@
     if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
+    /* „Ausfüllen“ beginnt mit „Eintragen“ (oder „Ändern“, wenn das zuletzt gewählt war): im Modus „Ändern“ verschöbe ein Tipp mit Ziehen das Feld.
+       Ohne Felder, beim Setzen oder mit gewähltem Feld bleibt alles, wie es ist. */
+    if (id === 'ausfuellen' && s.modus === 'bearbeiten' && ausfuellenWahl !== 'bearbeiten' && (s.doc.fields || []).length && !s.sel && !s.platzieren && !felderAn && !alt('aendernVorgewaehlt')) klick('mAusfuellen');
     unterZeigen(id);
   }
   function unterKnopf(id, an, extra) {
-    var wo = wort(id), be = beschr(id);
-    return '<button type="button" class="wpp-uk" data-werkzeug="' + id + '" aria-label="' + esc(wo) + '" title="' + esc(be ? wo + ' – ' + be : wo) + '"' + (an != null ? ' aria-pressed="' + !!an + '"' : '') + (extra || '') + '>' + svg(P[id] || P.mehr, null, 16) + '<span>' + esc(wo) + '</span></button>';
+    var wo = werkwort(id)[0], be = werkwort(id)[1];
+    return '<button type="button" class="wpp-uk" data-werkzeug="' + id + '" aria-label="' + esc(wo) + '" title="' + esc(be ? wo + ' – ' + be : wo) + '"' + (an != null ? ' aria-pressed="' + !!an + '"' : '') + (extra || '') + '>' + svg(P[id] || P.mehr, null, 18) + '<span>' + esc(kurzwort(id)) + '</span></button>';
   }
   function unterZeigen(id) {
     var g = GRUPPEN.find(function (x) { return x.id === id; }); if (!g || !g.unter) return;
     offeneGruppe = id; var gb = leiste.querySelector('[data-gruppe="' + id + '"]'); if (gb) gb.setAttribute('aria-expanded', 'true');
     unter = document.createElement('div'); unter.id = 'wppUnter'; unter.className = 'wpp-unter'; unter.setAttribute('role', 'toolbar'); unter.setAttribute('aria-label', wort(id));
     unter.dataset.keinUe = ''; unter.dataset.gruppe = id; unter.dataset.klasse = klasse(); unter.dir = spr() === 3 ? 'rtl' : 'ltr';
-    var h = '';
+    var h = '<button type="button" class="wpp-unter-zurueck" data-unter-zurueck aria-label="' + esc(satz('zurueck')) + ' – ' + esc(wort(id)) + '" title="' + esc(satz('zurueck')) + '">' + svg(P.zurueck, null, 14) + '<span>' + esc(wort(id, true)).replace(/^(Mar|Aus|Запол)(kieren|füllen|нить)$/, '$1\u00ad$2') + '</span></button>';
     if (id === 'markieren') {
-      h += window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + esc(T(f.name)) + '" title="' + esc(T(f.name)) + '" style="background:' + f.css + '"></button>'; }).join('');
-      h += '<i class="wpp-unter-strich"></i>' + unterKnopf('unterstreichen', false, ' data-unterstreichen');
+      h += '<span class="wpp-unter-farben">' + window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + esc(T(f.name)) + '" title="' + esc(T(f.name)) + '" style="background:' + f.css + '"></button>'; }).join('') + '</span>';
+      h += unterKnopf('unterstreichen', false, ' data-unterstreichen');
     }
     h += g.unter.map(function (u) { return unterKnopf(u, ['radieren', 'kopieren', 'notiz', 'filter'].indexOf(u) >= 0 ? false : null); }).join('');
     if (id === 'ausgabe') h += ausgabeZeileHtml();
-    unter.innerHTML = h; document.body.appendChild(unter);
+    unter.innerHTML = h; unterEinsetzen(); unter.addEventListener('scroll', weiter, { passive: true });
+    unter.querySelector('[data-unter-zurueck]').addEventListener('click', function () { gruppe(id); var g2 = leiste.querySelector('[data-gruppe="' + id + '"]'); if (g2) g2.focus({ preventScroll: true }); });
     if (id === 'ausgabe') ausgabeZeileBinden(unter);
     unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { b.addEventListener('click', function () {
       var w = b.dataset.werkzeug; if (w === 'unterstreichen') return;
       werkzeug(w, b);
-      if (id !== 'markieren' && w !== 'mehr') unterZu(); else unterMalen();
+      // „Ausgabe“ öffnet einen Dialog und ist damit fertig; „Markieren“ und „Ausfüllen“ bleiben zum Weiterarbeiten offen
+      if (id === 'ausgabe' && w !== 'mehr') unterZu(); else unterMalen();
     }); });
     if (id === 'markieren') {
       unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); marker.unterstreichen(false); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); }; });
       unter.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); };
     }
-    unterMalen(); felderZeigen(); unterLage(); // erst den Editor ausblenden, dann die Lage rechnen – sonst rutschte die Leiste nach
+    unterMalen(); felderZeigen(); leisteLage(); if (drin()) unter.querySelector('[data-unter-zurueck]').focus({ preventScroll: true }); // erst den Editor ausblenden, dann die Lage rechnen – sonst rutschte die Leiste nach
   }
   function unterMalen() {
     if (!unter) return;
     unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && !marker.unterstreichen() && b.dataset.farbe === marker.farbe())); });
     var u = unter.querySelector('[data-unterstreichen]'); if (u) u.setAttribute('aria-pressed', String(!!marker && marker.aktiv === 'markieren' && marker.unterstreichen()));
+    if (offeneGruppe === 'ausfuellen') { var g = gewaehlt(), s = S(); unter.querySelectorAll('[data-werkzeug]').forEach(function (b) { if (b.dataset.werkzeug !== 'erkennen') b.setAttribute('aria-pressed', String(b.dataset.werkzeug === (g ? g.id : s && s.modus === 'bearbeiten' ? 'bearbeiten' : ''))); }); }
     ['radieren', 'kopieren', 'notiz'].forEach(function (w) { var r = unter.querySelector('[data-werkzeug="' + w + '"]'); if (r) r.setAttribute('aria-pressed', String(!!marker && marker.aktiv === w)); });
     var fz = unter.querySelector('[data-werkzeug="filter"]'); if (fz) fz.setAttribute('aria-pressed', String(!!$('wppFilter')));
   }
-  /* Direkt neben der Gruppe: links der Leiste (rechts angeheftet) bzw. rechts davon; unten angeheftet darüber. Nie aus dem Bild. */
+  /* Am Handy steht sie in der Leiste (nichts zu rechnen), am Tablet als Spalte auf der Dokumentseite, unten angedockt als Reihe darüber. Tafel des Scanners: wie bisher. */
   var unterHoch = 0; // die Höhe, mit der die Lage zuletzt gerechnet wurde
-  function unterLage() { unterLageRechnen(); if (unter) unterHoch = unter.offsetHeight; }
+  function unterLage() { if (gast) unterLageRechnen(); else { werkzeugLage(); weiter(); } if (unter) unterHoch = unter.offsetHeight; }
+  /* Weicher Rand dort, wo es in den Werkzeugen weitergeht (HS-WPP: „Unt…“ sah abgeschnitten aus) */
+  function weiter() {
+    if (!unter || gast) return; var q = unter.classList.contains('reihe'), da = q ? unter.scrollWidth - unter.clientWidth - Math.abs(unter.scrollLeft) : unter.scrollHeight - unter.clientHeight - unter.scrollTop;
+    unter.dataset.weiter = da > 4 && !alt('ohneWeicherRand') ? q ? 'quer' : 'hoch' : '';
+  }
+  function werkzeugLage() {
+    if (!unter || !leiste) return; unterPlatz(0); if (unter.hidden || drin()) return;
+    var L = leiste.getBoundingClientRect(), unten = leiste.classList.contains('unten'), st = unter.style; st.maxHeight = st.maxWidth = '';
+    if (unten) {
+      var fr = wirtFlaeche().getBoundingClientRect(), voll = !alt('unterVerdeckt'); st.maxWidth = Math.round(fr.width - 8) + 'px'; var uw = unter.offsetWidth, uh = unter.offsetHeight;
+      st.left = Math.round(clamp(L.left + L.width / 2 - uw / 2, fr.left + 4, Math.max(fr.left + 4, fr.right - uw - 4))) + 'px'; st.top = Math.round(L.top - uh - 4) + 'px'; unterPlatz(voll ? uh + 4 : 0); return;
+    }
+    st.left = Math.round(posJetzt().seite === 'l' ? L.right + 4 : L.left - unter.offsetWidth - 4) + 'px';
+    var h = unter.offsetHeight, o = leiste.classList.contains('zieht') ? L.top : Math.max(raum.oben, Math.min(L.top, raum.unten - h));
+    st.top = Math.round(o) + 'px'; st.maxHeight = Math.max(76, Math.round((leiste.classList.contains('zieht') ? innerHeight : raum.unten) - o)) + 'px';
+  }
   function unterLageRechnen() {
     if (!unter || !leiste) return;
     var gb = leiste.querySelector('[data-gruppe="' + offeneGruppe + '"]'); if (!gb) return;
@@ -681,40 +742,35 @@
     // höchstens ~26 rem breit (bricht in zwei Reihen um) – sie soll möglichst wenig vom Dokument verdecken
     unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (leiste.classList.contains('unten') ? innerWidth - 4 : p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
     var unten = leiste.classList.contains('unten'), fl = wirtFlaeche(), fr = fl.getBoundingClientRect();
-    // neben dem Container bleibt am geteilten Bildschirm wenig Breite: dann nur Symbole (Name in title/aria-label)
-    unter.dataset.klasse = klasse() === 'schmal' || (offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && fr.width < 420) ? 'schmal' : 'breit';
-    /* Am geteilten Bildschirm nur EINE Zeile (Klaus' Gerätetest, 1000 px): bricht sie um, zeigen die Knöpfe nur ihr Symbol. */
-    if (!gast && unter.dataset.klasse === 'breit' && offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && !alt('unterZweizeilig')) {
-      unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; var kn = unter.querySelectorAll('button');
-      if (kn.length && kn[kn.length - 1].getBoundingClientRect().top > kn[0].getBoundingClientRect().bottom) unter.dataset.klasse = 'schmal';
-    }
+    unter.dataset.klasse = klasse() === 'schmal' ? 'schmal' : 'breit';
     if (!unten && unterUnten()) {
       /* Neben der Leiste läge sie auf den ersten Zeilen, die man dann nicht markieren kann.
          Darum an den unteren Rand (über Container, „Feld setzen“ und Tastatur), und das Dokument endet darüber. */
-      var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight, fuss = gast ? null : $('edFuss');
-      if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) boden = Math.min(boden, fuss.getBoundingClientRect().top);
-      if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal') boden = Math.min(boden, zfEl.getBoundingClientRect().top);
+      var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight;
+      // Handy-Tasten: --sicher-unten (native.css) als Pixel über scroll-padding gelesen; bei offener Tastatur zählt nur der höhere Rand
+      var frei = boden; boden = Math.min(boden, innerHeight - (parseFloat(getComputedStyle(unter).scrollPaddingBottom) || 0)); frei -= boden;
       unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
       unter.style.left = Math.round(fr.left + (fr.width - uw) / 2) + 'px'; unter.style.top = Math.round(boden - uh - 4) + 'px';
-      unterPlatz(uh + 8); return;
+      unterPlatz(uh + 8 + Math.round(frei)); return;
     }
     if (unten) {
-      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, neu = !alt('unterVerdeckt'), x0 = neu ? fr.left : 0, x1 = neu ? fr.right : innerWidth;
-      unter.style.maxWidth = Math.round(Math.min(neu ? 48 * rem : 26 * rem, x1 - x0 - 8)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, x0 = fr.left, x1 = fr.right;
+      unter.style.maxWidth = Math.round(Math.min(48 * rem, x1 - x0 - 8)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
       unter.style.left = clamp(r.left + r.width / 2 - uw / 2, x0 + 4, Math.max(x0 + 4, x1 - uw - 4)) + 'px'; unter.style.top = (L.top - uh - 6) + 'px';
-      unterPlatz(neu ? uh + 6 : 0); return;
+      unterPlatz(uh + 6); return;
     }
     unterPlatz(0); uw = unter.offsetWidth; uh = unter.offsetHeight;
     unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
     unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
-    if (gast) gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);   // die Fläche des Gasts rückt zur Seite: das Bild bleibt ganz zu sehen
+    gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);   // die Fläche des Gasts rückt zur Seite: das Bild bleibt ganz zu sehen
   }
-  // „Markieren“ bleibt beim Arbeiten offen → immer unten (gemessen: auch bei 1024 und 1280 lag sie auf den ersten Zeilen); die anderen schließen beim Tipp
-  function unterUnten() { if (gast && innerHeight <= 460) return false; // niedriges Fenster: die Tafel steht neben dem Bild, nicht darunter
-    return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
+  // Tafel des Scanners im schmalen Fenster: unter dem Bild
+  function unterUnten() { if (innerHeight <= 460) return false; // niedriges Fenster: die Tafel steht neben dem Bild, nicht darunter
+    return kopfKlasse() === 'schmal'; }
   function unterPlatz(h) { gastSeite('', 0); var ed = wirt(); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px');
-    // Hinweise („Markierung entfernt · Rückgängig“) stehen über der Unterleiste, nicht auf ihren Knöpfen
-    var t = $('toast'); if (t) t.style.bottom = h && unter && !alt('hinweisAufLeiste') ? Math.round(innerHeight - unter.getBoundingClientRect().top + 8) + 'px' : ''; }
+    // Hinweise („Markierung entfernt · Rückgängig“) stehen über der unten angedockten Leiste und ihren Werkzeugen, nicht auf den Knöpfen
+    var t = $('toast'), reihe = unter && !unter.hidden && (gast ? h : !drin() && leiste.classList.contains('unten')), oben = reihe ? unter.getBoundingClientRect().top : !gast && leiste && !leiste.hidden && leiste.classList.contains('unten') ? leiste.getBoundingClientRect().top : null;
+    if (t) t.style.bottom = oben != null && !alt('hinweisAufLeiste') ? Math.round(innerHeight - oben + 8) + 'px' : ''; }
   var menue = null;
   function menueZu() { if (menue) { menue.remove(); menue = null; var m = document.querySelector('#wppUnter [data-werkzeug="mehr"]'); if (m) m.setAttribute('aria-expanded', 'false'); } }
   function mehrMenue(b) {
@@ -927,9 +983,11 @@
         zeile.querySelector('[data-filter-weg]').onclick = function () { marker.farbeLoeschen(k).then(malen); };
       });
       f.querySelector('[data-filter-alle]').onclick = function () { marker.alleLoeschen().then(malen); };
-      var u = $('wppUnter'), L = leiste.getBoundingClientRect(), r = u ? u.getBoundingClientRect() : L;
-      f.style.top = (u && r.top > innerHeight / 2 ? Math.max(4, r.top - f.offsetHeight - 6) : clamp(r.bottom + 6, 4, innerHeight - f.offsetHeight - 4)) + 'px';
-      f.style.left = clamp(posJetzt().seite === 'l' ? L.right + 6 : L.left - f.offsetWidth - 6, 4, innerWidth - f.offsetWidth - 4) + 'px';
+      // auf der Dokumentseite neben Leiste und zweiter Spalte, unten angedockt darüber; schmaler, wenn dort weniger Platz ist
+      var u = $('wppUnter'), L = leiste.getBoundingClientRect(), r = u && !u.hidden ? u.getBoundingClientRect() : L, li = Math.min(L.left, r.left), re = Math.max(L.right, r.right), un = leiste.classList.contains('unten'), l = posJetzt().seite === 'l';
+      f.style.width = un ? '' : Math.min(f.offsetWidth || 304, (l ? innerWidth - re : li) - 10) + 'px';
+      f.style.top = (un ? Math.max(4, Math.min(L.top, r.top) - f.offsetHeight - 6) : clamp(r.top, 4, Math.max(4, innerHeight - f.offsetHeight - 4))) + 'px';
+      f.style.left = (un ? clamp(L.left, 4, innerWidth - f.offsetWidth - 4) : l ? re + 6 : Math.max(4, li - f.offsetWidth - 6)) + 'px';
     };
     malen(); f.malen = malen; unterMalen();
   }
@@ -1452,8 +1510,8 @@
   function ausgabeZeileHtml() {
     var s = S(), d = s && s.doc; if (d && ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
     return '<div class="wpp-ausgabe-wahl" role="group" aria-label="' + esc(T('So weitergeben')) + '" data-ausgabe-wahl>' +
-      '<span class="wpp-aw-segment" role="radiogroup" aria-label="' + esc(T('Form')) + '"><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="fest">' + esc(T('Fest')) + '</button><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="ausfuellbar">' + esc(T('Ausfüllbar')) + '</button></span>' +
-      '<label class="wpp-aw-text"><input type="checkbox" data-ausgabe-text> ' + esc(T('Text durchsuchbar')) + '</label>' +
+      '<span class="wpp-aw-segment" role="radiogroup" aria-label="' + esc(T('Form')) + '"><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="fest">' + esc(T('Fest')) + '</button><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="ausfuellbar">' + esc(T('Ausfüllbar')).replace('Ausfüllbar', 'Ausfüll\u00adbar') + '</button></span>' +
+      '<label class="wpp-aw-text"><input type="checkbox" data-ausgabe-text> ' + esc(T('Text durchsuchbar')).replace('durchsuchbar', 'durch\u00adsuchbar') + '</label>' +
       '<button type="button" class="wpp-aw-info" data-ausgabe-info aria-label="' + esc(T('Erklärung')) + '" title="' + esc(T('Fest: Einträge stehen fest auf der Seite. Ausfüllbar: echte Formularfelder (auch ein leeres Unterschriftsfeld), die andere weiter ausfüllen können. Text durchsuchbar: die unsichtbare Textschicht der Texterkennung geht mit.')) + '">ⓘ</button></div>';
   }
   function ausgabeZeileMalen(z) {

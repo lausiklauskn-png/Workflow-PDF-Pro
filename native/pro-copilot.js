@@ -721,7 +721,7 @@
       if (e.closest('#cp, #cp-stern')) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
       if (!sichtbar(e)) continue;
-      const zeile = e.parentElement && e.parentElement.getBoundingClientRect(), t = zeile && zeile.height <= 120 && zeile.top <= r.top ? zeile.top : r.top;
+      const zeile = e.parentElement && e.parentElement.getBoundingClientRect(), t = zeile && zeile.height > 0 && zeile.height <= 120 && /* 0 = display: contents (Kopf der Leiste unten): ✦ sprang ganz nach oben */ zeile.top <= r.top ? zeile.top : r.top;
       oben = oben == null ? t : Math.min(oben, t);
     }
     // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns
