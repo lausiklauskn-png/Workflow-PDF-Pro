@@ -1502,7 +1502,7 @@ teil('9', 'Maske 1.0.32: Tabellen, Name unter „Name:“, kurze Vornamen, Konta
   assert.deepEqual(fehler, []);
 });
 
-teil('a', 'Gedruckten Text ändern und Notiz anlegen (Klaus über HS-WPP, 1.0.33): nur Platzhalter hinaus, Vorschau im Dokument, erst „Übernehmen“ ändert die Datei, Rückgängig stellt sie her; unklare Stellen abgewiesen; angehakt selbst', async (t) => {
+teil('g', 'Gedruckten Text ändern und Notiz anlegen (Klaus über HS-WPP, 1.0.33): nur Platzhalter hinaus, Vorschau im Dokument, erst „Übernehmen“ ändert die Datei, Rückgängig stellt sie her; unklare Stellen abgewiesen; angehakt selbst', async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
   const id = await briefOeffnen(page, ['An Mara Testfeld', 'Lindenweg 12', '12345 Musterstadt', 'Sehr geehrte Frau Testfeld,', 'der Betrag ist offen.', 'Bitte zahlen Sie den Betrag bis zum 15. Januar.', 'Mit freundlichen Grüßen']);
   const datei = () => page.evaluate(async (id) => { const b = await window.WFP.DB.getFile(id); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b[i]) | 0; return `${b.length}:${h}`; }, id);
