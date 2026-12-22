@@ -16,17 +16,15 @@ if (teil('A')) test('A App-Seiten verlangen kein viewport-fit=cover (sonst liegt
   for (const s of ['index.html', 'impressum.html', 'sicherheit.html', 'native/pro-verbund.html']) { const v = viewport(await readFile(join(WWW, s), 'utf8')); assert.match(v, /width=device-width/, s); assert.doesNotMatch(v, /viewport-fit/, s); }
   assert.match(viewport(await readFile(join(root, 'upstream/workflow-pdf/index.html'), 'utf8')), /viewport-fit=cover/, 'Kern unverändert');
 });
-if (teil('B')) test('B Capacitor: ohne cover hält Android die Seite selbst über Tasten und Tastatur (Annahme am installierten Paket geprüft)', async () => {
+if (teil('B')) test('B Android: FensterRaender hält die Seite über Tasten und Tastatur, Capacitors eigener Weg ist aus (am installierten Paket geprüft)', async () => {
   const j = await readFile(join(root, 'node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java'), 'utf8');
-  assert.match(j, /shouldPassthroughInsets = getWebViewMajorVersion\(\) >= WEBVIEW_VERSION_WITH_SAFE_AREA_FIX && hasViewportCover;/);
-  assert.match(j, /v\.setPadding\(\s*systemBarsInsets\.left,\s*systemBarsInsets\.top,\s*systemBarsInsets\.right,\s*keyboardVisible \? imeInsets\.bottom : systemBarsInsets\.bottom\s*\);/);
+  // Capacitor setzt den Abstand am ganzen Fenster; im freien Fenster (Android 12, DeX) rutscht die Fensterleiste mit. Darum „disable“ und eigener Weg am Inhalt.
+  assert.match(j, /private void initWindowInsetsListener\(\) \{\s*if \(INSETS_HANDLING_DISABLE\.equals\(insetsHandling\)\) \{\s*return;/, '„disable“ schaltet Capacitors Abstand ganz ab');
+  assert.match(j, /initWindowInsetsListener\(\);\s*getBridge\(\)\.executeOnMainThread\(\(\) -> \{\s*setStyle\(style, ""\);/, 'der Stil der Leisten wird trotzdem gesetzt');
+  const m = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'), 'utf8'), f = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java'), 'utf8');
+  assert.match(m, /super\.onCreate\(state\);\s*de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/); assert.match(f, /inhalt\.setPadding\(a\.left, a\.top, a\.right, a\.bottom\);/); assert.doesNotMatch(f, /(fenster|v)\.setPadding/, 'nie am ganzen Fenster'); assert.match(f, /setInsets\(LEISTEN, Insets\.NONE\)/, 'genullt weitergereicht');
   const k = JSON.parse(await readFile(join(root, 'capacitor.config.json'), 'utf8')); const sb = k.plugins?.SystemBars || {};
-  assert.ok(!sb.insetsHandling || sb.insetsHandling === 'css', 'keine Einstellung, die das abschaltet'); assert.ok(!sb.hidden, 'Leisten bleiben sichtbar');
-  // Freies Fenster (Android 12, DeX): die Fensterleiste steckt im Fenster. Unser Zuhörer sitzt nach dem von Capacitor und rückt nur den Inhalt ein.
-  const m = await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/MainActivity.java'), 'utf8');
-  assert.match(m, /super\.onCreate\(state\);\s*raenderAmInhalt\(\);/, 'nach super.onCreate, sonst gewinnt Capacitor');
-  assert.match(m, /v\.setPadding\(0, 0, 0, 0\); inhalt\.setPadding\(r\.left, r\.top, r\.right, unten\);/); assert.match(m, /setInsets\(leisten, Insets\.NONE\)/, 'genullt weitergereicht');
-  assert.equal((j.match(/setOnApplyWindowInsetsListener\(/g) || []).length, 1, 'Capacitor setzt seinen Zuhörer nur einmal'); assert.match(j, /public void load\(\) \{\s*super\.load\(\);\s*initSystemBars\(\);/);
+  assert.equal(sb.insetsHandling, 'disable', 'nur ein Weg setzt den Abstand'); assert.ok(!sb.hidden, 'Leisten bleiben sichtbar');
   // Start ohne Sprung: der Startwert ist schon „ohne cover“
   assert.match(j, /hasViewportCover = "cover"\.equals\(configuredInitialViewportFitValueHint\);/); assert.equal(sb.initialViewportFitValueHint, 'auto');
   // Streifen hinter den Leisten: Grundfarbe der App, dunkle Symbole, auch bei dunklem Android (Capacitor nimmt windowBackground)

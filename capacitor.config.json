@@ -11,6 +11,6 @@
   },
   "plugins": {
     "CapacitorHttp": { "enabled": false },
-    "SystemBars": { "initialViewportFitValueHint": "auto", "style": "LIGHT" }
+    "SystemBars": { "insetsHandling": "disable", "initialViewportFitValueHint": "auto", "style": "LIGHT" }
   }
 }
