@@ -1,0 +1,252 @@
+// Maske des Copiloten (WPP-B4, 22.12.2026): was von selbst verdeckt wird, Profil (Haken = verdeckt, Ausnahmen je Dokument), Auge, Umfang „Seiten …“.
+// A–E reine Rechnung (native/pro-copilot-maske.mjs vor der gepinnten Maske), F–J im Browser mit GESTELLTEM Claude-Server. Nur erfundene Briefe und Nummern.
+// Gegenprobe: tools/native/gegenprobe-copilot-maske.mjs. WWW=<Ordner>, NUR=<Buchstaben>, FOTOS=1 → docs/vorschau/1.0.31/.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { createServer } from 'node:http';
+import { readFile, readdir, mkdir } from 'node:fs/promises';
+import { resolve, join, extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+import { root } from './prepare-web.mjs';
+
+const WWW = resolve(process.env.WWW || join(root, 'www')), NUR = process.env.NUR || '';
+const teil = (k, name, fn) => test(`${k} ${name}`, { skip: NUR && !NUR.includes(k) ? 'NUR=' + NUR : false }, fn);
+const FOTOS = process.env.FOTOS === '1' ? join(root, 'docs/vorschau/1.0.31') : null;
+
+// ── Rechnung: das Modul aus dem Bündel (damit die Gegenprobe dieselbe Datei verändert) ──
+const ordner = join(WWW, 'native', (await readdir(join(WWW, 'native'))).find((n) => /^copilot-[0-9a-f]{12}$/.test(n)));
+const laden = (() => { let p; return () => p || (p = (async () => { globalThis.window = globalThis; const log = console.log; console.log = () => {}; vm.runInThisContext(await readFile(join(ordner, 'ki-kern/25_pseudonym.js'), 'utf8')); console.log = log; return { P: globalThis.SbkimPseudonym, M: await import(pathToFileURL(join(ordner, 'pro-copilot-maske.mjs')).href) }; })()); })();
+const LEER = { eintraege: [], stellen: [], nieVerdecken: [] };
+async function maske(text, eintraege = [], o = {}) { const { P, M } = await laden(); const l = eintraege.map((e, i) => M.eintragSauber({ id: 'e' + i, ...e })); return M.torBauen(P, { ...LEER, ...(o.profil || {}), eintraege: l }, o.wie || {}).verdecken(text, o.map || {}, o.dok || null, { eigen: !!o.eigen }); }
+const weg = (r, l) => { for (const x of l) assert.ok(!r.text.includes(x), `verdeckt: ${x}\n${r.text}`); };
+const da = (r, l) => { for (const x of l) assert.ok(r.text.includes(x), `lesbar: ${x}\n${r.text}`); };
+
+const KASSE = `Musterkasse Gesundheit · Postfach 1 · 24999 Beispielhausen
+Frau
+Erika Mustermann
+Lerchenkoppel 3a
+24999 Beispielhausen
+
+Versichertennummer: X 123 456 789
+KV-Nr. A123456780   Unser Zeichen: 24-0815-AB/77
+Pflegefall-Nr. 26/00815, Fallnummer 2026/00123, Patientennummer 445566
+Geburtsdatum 03/04/1961 · geb. 1961-04-03
+Sehr geehrte Frau Mustermann,
+Ihr Beitrag beträgt ab 01.01.2027 monatlich 214,75 EUR (14,6 %). Bitte antworten Sie bis zum 15.01.2027.
+Rückfragen: 04321 / 98 76-54 oder erika.mustermann (at) example.de
+Mit freundlichen Grüßen
+Tjark Sandmoor`;
+const BANK = `Nordlicht Bank eG
+Kontoauszug 12/2026 · Blatt 3
+Kontonummer 1234567890, BLZ 200 505 50
+IBAN: DE12 3456 7890 1234 5678 90
+Karte 4111 1111 1111 1111 · Kreditkartennummer: 5500-0000-0000-0004
+EC-Karte **** **** **** 4711
+Depotnummer 123 456 7890, Darlehensnummer: 600-123456-7
+02.12. Miete 650,00- Alter Kontostand 1.200,00
+Mandatsreferenz MR-2026-00815`;
+const AMT = `Finanzamt Beispielhausen
+Steuernummer 12 / 345 / 67890, St.-Nr.: 123 456 7890 1
+Identifikationsnummer 12 345 678 901
+Az.: 12-345/2026-K
+Bescheid für 2025 über Einkommensteuer
+Festgesetzt werden 1.234,00 €. Fällig am 15.01.2027. § 37 Abs. 2 EStG, Seite 3 von 5.
+Kundennummer  Vertragsnummer  Datum  Betrag
+44556677  99123456  03.12.2026  45,00 €`;
+
+teil('A', 'Von selbst: Krankenkassen-, Bank- und Finanzamt-Brief – Nummern, Anschrift, Namen weg, Beträge und Fristen lesbar', async () => {
+  let r = await maske(KASSE); assert.equal(r.leck, null);
+  weg(r, ['Mustermann', 'Erika', 'Lerchenkoppel', '24999', '123 456 789', 'A123456780', '24-0815', '26/00815', '00123', '445566', '03/04/1961', '1961-04-03', '98 76', 'example.de', 'Sandmoor']);
+  da(r, ['Musterkasse Gesundheit', '214,75 EUR', '14,6 %', '15.01.2027', '01.01.2027', 'Versichertennummer:', 'Fallnummer']);
+  r = await maske(BANK); assert.equal(r.leck, null);
+  weg(r, ['1234567890', '200 505 50', 'DE12', '4111', '5500', '4711', '123 456 7890', '600-123456', 'MR-2026']);
+  da(r, ['Nordlicht Bank eG', 'Kontoauszug 12/2026', 'Blatt 3', '650,00', '1.200,00', '02.12.']);
+  r = await maske(AMT); assert.equal(r.leck, null);
+  weg(r, ['67890', '123 456 7890', '12 345 678 901', '12-345/2026', '44556677', '99123456']);
+  da(r, ['Finanzamt Beispielhausen', 'Bescheid für 2025', '1.234,00 €', '15.01.2027', '§ 37 Abs. 2', 'Seite 3 von 5', '03.12.2026', '45,00 €']);
+  // Name im Anschriftfeld ohne „An“ und ohne „Frau“, auch einzeilig; die Firma darüber bleibt lesbar
+  r = await maske('Nordlicht Energie GmbH\nDeichweg 3\n24999 Beispielhausen\n\nKlara Kiesel\nLindenweg 12\n24999 Beispielhausen\n\nIlka Wolkenstein · Lindenweg 14 · 24999 Beispielhausen'); weg(r, ['Kiesel', 'Wolkenstein', 'Lindenweg']); da(r, ['Nordlicht Energie GmbH']);
+  // Karten nur mit stimmender Prüfziffer oder Karten-Wort; Seiten- und Hausnummern, Jahre und Uhrzeiten bleiben
+  r = await maske('Anlage 3, Nr. 5, Zimmer 214, 10:30 Uhr, Artikel 4711, im Jahr 2026, Rechnung über 12 345,00 € vom 03.12.2026'); da(r, ['Anlage 3', 'Nr. 5', 'Zimmer 214', '10:30 Uhr', 'Artikel 4711', '2026', '12 345,00 €', '03.12.2026']);
+});
+
+const MT = 'Frau Müller-Thurgau bestellt Müller-Thurgau. Frau Müller mag Müllers Garten, MÜLLER-THURGAU, Müller Thurgau und Müller-\nThurgau im Kanton Thurgau.';
+teil('B', 'Müller-Thurgau in allen vier Kombinationen: ganze Wortgruppe, der längste Eintrag gewinnt', async () => {
+  const ohneToken = (r) => r.text.replace(/⟦[^⟧]*⟧/g, '⟦⟧');
+  const lauf = (a, b) => maske(MT, [{ text: 'Müller-Thurgau', an: a }, { text: 'Müller', an: b }]);
+  let r = await lauf(true, true); assert.equal(r.leck, null); assert.doesNotMatch(ohneToken(r), /Müller/i); assert.match(r.text, /Kanton Thurgau/);
+  r = await lauf(true, false); assert.equal(r.leck, null); assert.doesNotMatch(ohneToken(r), /Müller[- \n]+Thurgau/i); da(r, ['Frau Müller mag Müllers Garten']);
+  assert.equal(new Set(r.text.match(/⟦[^⟧]*⟧/g)).size, 1, 'alle Schreibweisen derselbe Platzhalter');
+  r = await lauf(false, true); assert.equal(r.leck, null, 'kein Fehlalarm'); da(r, ['Frau Müller-Thurgau bestellt Müller-Thurgau.', 'MÜLLER-THURGAU', 'Müller Thurgau', 'Müller-\nThurgau']); assert.doesNotMatch(ohneToken(r), /Frau Müller mag|Müllers/);
+  r = await lauf(false, false); assert.equal(r.leck, null); assert.equal(r.text, MT, 'alles lesbar');
+  // ohne Eintrag: die Person verdeckt, der Wein lesbar
+  r = await maske('Frau Müller-Thurgau trinkt einen Müller-Thurgau.'); assert.match(r.text, /^Frau ⟦[^⟧]+⟧ trinkt einen Müller-Thurgau\.$/);
+  // „Müller“ ohne Haken öffnet nur „Müller“, nicht „Frau Müller-Lüdenscheidt“ und nicht „Erika Müller“ mit Haken
+  r = await maske('Frau Müller, Frau Müller-Lüdenscheidt, Erika Müller', [{ text: 'Müller', an: false }, { text: 'Erika Müller', an: true }]); da(r, ['Frau Müller,']); weg(r, ['Lüdenscheidt', 'Erika']);
+});
+
+teil('C', 'Drei Ausnahmen, drei Straßen oder drei Platzhalter in einem Stück: der Rest bleibt verdeckt (Befund in 1.0.30)', async () => {
+  const REST = ' IBAN DE12 3456 7890 1234 5678 90, Frau Erika Mustermann, Tel. 04321 987654';
+  const geheim = ['3456 7890', 'Mustermann', '987654'];
+  let r = await maske('Weinhof, Weinhof, Weinhof, Weinhof.' + REST, [{ text: 'Weinhof', an: false }]); assert.equal(r.leck, null); weg(r, geheim); da(r, ['Weinhof, Weinhof, Weinhof, Weinhof.']);
+  r = await maske('Am Alten Markt 7 und In der Au 14b und Am Hohen Ufer 3 und Im Winkel 9.' + REST); weg(r, [...geheim, 'Alten Markt', 'Hohen Ufer']);
+  r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^‹NAME-1› und ‹NAME-1› und ‹IBAN-1›\./, 'aus Dokument oder Frage sind Platzhalter immer fremd, auch mit bekannter Nummer');
+  r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { eigen: true, map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧\./, 'im zweiten Durchgang bleiben die eigenen');
+  r = await maske('⟦PSEUDONYMISIERT v1⟧\n⟦NAME-7⟧ ⟦NAME-8⟧ ⟦NAME-9⟧' + REST); weg(r, geheim); assert.doesNotMatch(r.text, /⟦NAME-[789]⟧|⟦PSEUDO/, 'fremde Platzhalter im Dokument sind entschärft');
+});
+
+teil('D', 'Verleser und richtige Schreibweise: beide verdeckt, ein Platzhalter, zurück kommt die richtige; ähnliche mit', async () => {
+  const { M } = await laden();
+  let p = { v: 2, eintraege: [], weg: [] };
+  const auto = [{ text: 'Erlka Mustcrmann', quelle: 'empfaenger' }], z = () => M.zeilen(p, auto);
+  assert.deepEqual(z().map((e) => [e.text, e.auto]), [['Erlka Mustcrmann', true]]);
+  p = M.aendern.text(p, z()[0], 'Erika Mustermann');
+  assert.deepEqual(z().map((e) => [e.text, e.gelesen, e.an]), [['Erika Mustermann', ['Erlka Mustcrmann'], true]], 'übernommene Zeile ersetzt, Verleser gemerkt');
+  const r = await maske('Erlka Mustcrmann, Erika Mustermann, ERIKA MUSTERMANN, Erika Mustermarn, Erika Muster-\nmann', z()); assert.equal(r.leck, null);
+  assert.equal(r.text, '⟦PERSON-1⟧, ⟦PERSON-1⟧, ⟦PERSON-1⟧, ⟦PERSON-1⟧, ⟦PERSON-1⟧'); assert.equal(r.map['⟦PERSON-1⟧'], 'Erika Mustermann');
+  p = M.aendern.weg(p, z()[0]); assert.deepEqual(z(), [], 'entfernt kommt nicht von selbst wieder (weder richtig noch verlesen)');
+  p = M.aendern.neu(p, 'Erika Mustermann'); assert.equal(z().length, 1, 'von Hand wieder eingetragen geht');
+  // Übernahme aus Briefköpfen: kein Unsinn, keine Vorsilben
+  for (const x of ['Kontakt www.beispiel.example', 'Tel 04321 987', 'Beispiel GmbH', 'info@example.de']) assert.equal(M.empfaengerSauber(x), '', x);
+  assert.equal(M.empfaengerSauber('PLZ/Ort: 24999 Beispielhausen'), '24999 Beispielhausen'); assert.equal(M.empfaengerSauber('An Frau Erika Mustermann, Weg 1'), 'Erika Mustermann');
+});
+
+teil('E', 'Haken und Ausnahmen: nur in diesem Dokument, immer, alte Einstellungen umgerechnet ohne etwas freizugeben; Leck-Prüfung', async () => {
+  const { M } = await laden();
+  let p = M.umrechnen(['Erika Mustermann', 'Klara Kiesel'], ['Klara Kiesel', 'Weinhof']);
+  assert.deepEqual(p.eintraege.map((e) => [e.text, e.an]), [['Erika Mustermann', true], ['Klara Kiesel', false], ['Weinhof', false]], 'lesbar bleibt nur, was angehakt war');
+  assert.deepEqual(M.profilLesen({ v: 2, eintraege: [{ text: 'Tjark Sandmoor' }, { text: 'Ilka Wolke', an: 'x' }, null] }, {}).eintraege.map((e) => e.an), [true, true], 'unklare Angabe = verdeckt');
+  assert.deepEqual(M.profilLesen({ kaputt: 1 }, { profil: ['Erika Mustermann'], frei: [] }).eintraege.map((e) => e.text), ['Erika Mustermann'], 'kaputte Ablage: alte Liste gilt');
+  const z = p.eintraege[0]; p = M.aendern.haken(p, z, false, 'dokA'); const e = p.eintraege[0];
+  const T = 'Erika Mustermann, IBAN DE12 3456 7890 1234 5678 90';
+  let r = await maske(T, [e], { dok: 'dokA' }); assert.match(r.text, /^Erika Mustermann, IBAN ⟦/); assert.equal(r.leck, null);
+  r = await maske(T, [e], { dok: 'dokB' }); weg(r, ['Mustermann']);
+  r = await maske(T, [e]); weg(r, ['Mustermann']);
+  r = await maske(T, [e], { dok: 'dokA', wie: { ausnahmen: false } }); weg(r, ['Mustermann']);
+  // in einem anderen Dokument schon verdeckt, hier Ausnahme: kein Fehlalarm
+  r = await maske(T, [e], { dok: 'dokA', map: { '⟦PERSON-1⟧': 'Erika Mustermann' } }); assert.equal(r.leck, null); da(r, ['Erika Mustermann']);
+  r = await maske(T, [{ text: 'DE12 3456 7890 1234 5678 90', an: false }]); da(r, ['DE12 3456 7890 1234 5678 90']); r = await maske('DE12345678901234567890 und DE99 1111 2222 3333 4444 55', [{ text: 'DE12 3456 7890 1234 5678 90', an: false }]); da(r, ['DE12345678901234567890']); weg(r, ['1111 2222']);
+  p = M.aendern.immer(p, p.eintraege[0], true, 'dokA'); assert.equal(p.eintraege[0].an, false); p = M.aendern.haken(p, p.eintraege[0], true, 'dokA'); assert.ok(M.eintragAn(p.eintraege[0], 'dokA') && M.eintragAn(p.eintraege[0], 'dokB'));
+  // Firma oder Ordner gleichen Namens macht einen angehakten Eintrag nicht lesbar
+  r = await maske('Kieselhof Nord schreibt', [{ text: 'Kieselhof Nord' }], { profil: { stellen: ['Kieselhof Nord'], nieVerdecken: ['Kieselhof Nord'] } }); weg(r, ['Kieselhof']);
+});
+
+// ── Browser ──
+function server(t) {
+  const s = createServer(async (req, res) => { try {
+    const path = resolve(WWW, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== WWW && !path.startsWith(WWW + '/')) throw Error();
+    const file = path === WWW ? join(path, 'index.html') : path;
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' })[extname(file)] || 'application/octet-stream'); res.end(await readFile(file));
+  } catch { res.statusCode = 404; res.end(); } });
+  t.after(() => s.close()); return new Promise(r => s.listen(0, '127.0.0.1', () => r('http://127.0.0.1:' + s.address().port + '/')));
+}
+const antwort = (content, stop = 'end_turn') => ({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content, stop_reason: stop, usage: { input_tokens: 100, output_tokens: 20 } });
+const text = (x) => antwort([{ type: 'text', text: x }]), werkzeug = (name, input) => antwort([{ type: 'tool_use', id: 'w' + Math.random().toString(36).slice(2), name, input }], 'tool_use');
+async function app(t, { breite = 1000, hoehe = 800, vorher = {}, antworten = () => text('Gut.'), agent } = {}) {
+  const url = await server(t), b = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => b.close());
+  const ctx = await b.newContext({ viewport: { width: breite, height: hoehe }, locale: 'de-DE', deviceScaleFactor: FOTOS ? 2 : 1, ...(agent ? { userAgent: agent } : {}) }), page = await ctx.newPage(), fehler = [], anfragen = [];
+  page.on('pageerror', e => fehler.push(e.message));
+  await page.route('https://api.anthropic.com/**', async (route) => { const body = JSON.parse(route.request().postData() || '{}'); anfragen.push(body); await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(antworten(body, anfragen.length)) }); });
+  await page.addInitScript((v) => { window.Capacitor = { isNativePlatform: () => false, getPlatform: () => 'web', Plugins: {} }; if (!sessionStorage.getItem('p')) { for (const [k, w] of Object.entries(v)) localStorage.setItem(k, JSON.stringify(w)); sessionStorage.setItem('p', '1'); } }, vorher);
+  await page.goto(url); await page.waitForFunction(() => window.__wfpdf && window.WPPCopilot && window.PDFLib && document.getElementById('cp-stern'), null, { timeout: 60000 });
+  return { page, fehler, anfragen };
+}
+/** Erfundenes PDF: je Eintrag eine Seite. */
+async function einlesen(page, name, seiten) {
+  const id = await page.evaluate(async ({ seiten, name }) => { const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+    for (const z of seiten) { const p = pdf.addPage([595, 842]); z.forEach((x, i) => p.drawText(x, { x: 60, y: 780 - i * 20, size: 11, font })); }
+    const neu = await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {}); return neu[neu.length - 1].id; }, { seiten, name });
+  for (let i = 0; i < 150 && !(await page.evaluate(async (id) => { const r = await window.WFP.DB.get('texte', id); return !!(r && r.seiten && r.seiten.length); }, id)); i++) await page.waitForTimeout(200);
+  return id;
+}
+async function oeffnen(page, id) { await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction((id) => document.getElementById('sc-ed').classList.contains('on') && window.__wfpdf.S.doc.id === id && document.querySelector('#seiten .seite'), id, { timeout: 30000 }); await page.waitForTimeout(300); }
+async function copilot(page) { await page.evaluate(() => window.WPPCopilot.auf()); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen); await page.waitForTimeout(100); if (await page.$('[data-tafel="schluessel"]')) {
+  await page.fill('[data-cform="schluessel"] input[name="schluessel"]', ['sk', 'ant', 'probe'].join('-') + '-' + 'Erfunden0Nur0Fuer0Die0Probe0'.repeat(2) + 'Zz9'); await page.check('[data-cform="schluessel"] input[name="eu"]'); await page.click('[data-cform="schluessel"] button[type="submit"]'); await page.waitForFunction(() => !document.querySelector('[data-tafel="schluessel"]')); } }
+async function fragen(page, x) { const n = await page.$$eval('[data-antwort], [data-meldung]', (l) => l.length); await page.fill('#cp-feld', x); await page.click('#cp-senden'); await page.waitForFunction((n) => !window.WPPCopilot.zustand.rechnet && document.querySelectorAll('[data-antwort], [data-meldung]').length > n, n, { timeout: 30000 }); }
+async function umfang(page, u) { if (!(await page.$('[data-umfang-menue]'))) await page.click('[data-c="umfang-menue"]'); await page.click(`[data-umfang-menue] [data-c="u-${u}"]`); }
+const letzte = (l) => JSON.stringify(l[l.length - 1].messages.filter((m) => m.role === 'user').pop().content);
+const foto = async (page, name) => { if (!FOTOS) return; await mkdir(FOTOS, { recursive: true }); await page.waitForTimeout(250); await page.screenshot({ path: join(FOTOS, name + '.png') }); };
+const BRIEF = ['An Erika Mustermann', 'Lerchenkoppel 3a', '24999 Beispielhausen', '', 'Sehr geehrte Frau Mustermann,', 'der Weinhof liefert Müller-Thurgau. IBAN DE12 3456 7890 1234 5678 90', 'Klara Kiesel und Tjark Wolkenstein kommen am 15.01.2027.'];
+
+for (const breite of [360, 1000]) teil('F', `Profil ${breite}: jede Zeile gleich, Haken = verdeckt, „nur hier“/„immer“, ändern, entfernen, kompakt`, async (t) => {
+  const { page, fehler, anfragen } = await app(t, { breite, hoehe: breite === 360 ? 740 : 800, vorher: { wpp_ki_profil_v1: ['Klara Kiesel', 'Tjark Wolkenstein'], wpp_ki_frei_v1: ['Tjark Wolkenstein'] } });
+  const a = await einlesen(page, 'Brief A', [BRIEF]), b = await einlesen(page, 'Brief B', [BRIEF]);
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (d) => { d.briefkopf = { v: 1, empfaenger: { wert: 'An Erlka Mustermann' } }; }); await window.WPPDocAendern(window.__wfpdf.S.docs.find((d) => d.id !== id).id, (d) => { d.briefkopf = { v: 1, empfaenger: { wert: 'Kontakt www.beispiel.example' } }; }); }, a);
+  await oeffnen(page, a); await copilot(page);
+  await page.click('[data-c="t-einst"]'); await page.waitForSelector('[data-tafel="einst"]'); assert.equal(await page.isVisible('#cp .cp-eing'), false, 'keine Eingabezeile in den Einstellungen'); await foto(page, `copilot-einstellungen-${breite}`);
+  await page.click('[data-c="t-profil"]'); await page.waitForSelector('[data-tafel="profil"]');
+  const zeilen = () => page.$$eval('[data-zeile]', (l) => l.map((z) => [z.querySelector('[data-cmaske="text"]').value, z.querySelector('[data-cmaske="haken"]').checked, (z.querySelector('.cp-wo') || {}).textContent || '', !!z.querySelector('[data-c="m-weg"]')]));
+  assert.deepEqual(await zeilen(), [['Klara Kiesel', true, '', true], ['Tjark Wolkenstein', false, 'immer', true], ['Erlka Mustermann', true, '', true]], 'umgerechnet; übernommene Zeile gleich gebaut; „Kontakt www“ nicht übernommen');
+  assert.equal(await page.$$eval('[data-von-selbst] li', (l) => l.length), 9);
+  const hoch = await page.$$eval('[data-zeile] > input, [data-zeile] > button', (l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.width), r.right <= innerWidth && r.left >= 0]; }));
+  for (const [h, w, im] of hoch) assert.ok(h >= 20 && h <= 32 && w >= 20 && im, 'Zeile 28 px, im Bild: ' + [h, w, im]);
+  await foto(page, `copilot-profil-${breite}`);
+  // direkt im Feld ändern: der Verleser bleibt mit verdeckt
+  await page.fill('[data-zeile] >> nth=2 >> [data-cmaske="text"]', 'Erika Mustermann'); await page.press('[data-zeile] >> nth=2 >> [data-cmaske="text"]', 'Tab'); await page.waitForSelector('.cp-auch'); assert.match(await page.textContent('.cp-auch'), /Erlka Mustermann/);
+  // Haken weg: nur hier
+  await page.uncheck('[data-zeile] >> nth=0 >> [data-cmaske="haken"]'); assert.deepEqual((await zeilen())[0], ['Klara Kiesel', false, 'nur hier', true]);
+  const klickFertig = async () => { while (await page.$('[data-tafel="profil"], [data-tafel="einst"]')) await page.click('[data-c="tafel-zu"]'); };
+  await foto(page, `copilot-profil-ausnahme-${breite}`); await klickFertig();
+  await umfang(page, 'dokument'); await fragen(page, 'Fasse zusammen');
+  let h = letzte(anfragen); assert.ok(h.includes('Klara Kiesel') && h.includes('Tjark Wolkenstein') && h.includes('Müller-Thurgau'), h); assert.ok(!/Mustermann|DE12|Lerchenkoppel/.test(h), h);
+  await oeffnen(page, b); await page.click('[data-c="neu"]'); await fragen(page, 'Fasse zusammen'); h = letzte(anfragen); assert.ok(!h.includes('Klara Kiesel') && h.includes('Tjark Wolkenstein'), 'die Ausnahme gilt nur im ersten Dokument: ' + h);
+  // immer; dann entfernen – kommt nach dem Neuladen nicht wieder
+  await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-profil"]'); await page.uncheck('[data-zeile] >> nth=0 >> [data-cmaske="haken"]'); await page.click('[data-zeile] >> nth=0 >> [data-c="m-wo"]'); assert.equal((await zeilen())[0][2], 'immer');
+  await page.click('[data-zeile] >> nth=2 >> [data-c="m-weg"]'); assert.equal((await zeilen()).length, 2);
+  // Hinzufügen behält das Feld im Fokus (Tastatur bleibt, das Fenster springt nicht)
+  await page.fill('[data-cform="profil"] input', 'Ilka Sandmoor'); await page.press('[data-cform="profil"] input', 'Enter'); await page.waitForFunction(() => document.querySelectorAll('[data-zeile]').length === 3); assert.equal(await page.evaluate(() => document.activeElement.name), 'wert');
+  await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.__wfpdf.S.docs.length === 2 && window.WPPCopilot); await copilot(page); await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-profil"]');
+  assert.deepEqual((await zeilen()).map((z) => z[0]), ['Klara Kiesel', 'Tjark Wolkenstein', 'Ilka Sandmoor'], 'Entferntes kommt nicht wieder');
+  assert.deepEqual(fehler, []);
+});
+
+for (const breite of [360, 1000]) teil('G', `Auge ${breite}: zeigt, was jetzt hinausginge; Stelle lesbar lassen, wieder verdecken, markierten Text verdecken`, async (t) => {
+  const { page, fehler, anfragen } = await app(t, { breite, hoehe: breite === 360 ? 740 : 800 });
+  const a = await einlesen(page, 'Brief A', [BRIEF]); await oeffnen(page, a); await copilot(page); await umfang(page, 'dokument');
+  await page.click('[data-c="t-gesehen"]'); await page.waitForSelector('[data-vorschau]'); assert.equal(anfragen.length, 0, 'nichts gesendet');
+  const vor = () => page.textContent('[data-vorschau]'); assert.ok(!/DE12|Mustermann/.test(await vor())); assert.match(await vor(), /Klara Kiesel/);
+  const iban = '[data-vorschau] mark[data-token^="⟦IBAN"]'; await page.click(iban); assert.match(await page.textContent('[data-fund]'), /DE12 3456/); await foto(page, `copilot-auge-${breite}`);
+  await page.click('[data-c="fund-lesbar"]'); await page.waitForSelector('mark.offen'); assert.match(await vor(), /DE12 3456 7890/); assert.match(await page.textContent('[data-fund]'), /geht offen hinaus/); assert.equal((await page.textContent('[data-c="fund-wo"]')).trim(), 'nur hier'); await foto(page, `copilot-auge-offen-${breite}`);
+  // markierter Text wird verdeckt
+  await page.evaluate(() => { const e = document.querySelector('[data-vorschau]'), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('Klara Kiesel'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 12); getSelection().removeAllRanges(); getSelection().addRange(r); return; } } });
+  await page.click('[data-c="fund-auswahl"]'); await page.waitForFunction(() => !/Klara Kiesel/.test(document.querySelector('[data-vorschau]').textContent));
+  await page.click('[data-c="tafel-zu"]'); await fragen(page, 'Fasse zusammen'); let h = letzte(anfragen); assert.ok(h.includes('DE12 3456 7890 1234 5678 90') && !/Klara|Mustermann/.test(h), h);
+  await page.click('[data-c="t-gesehen"]'); await page.waitForSelector('mark.offen'); await page.click('mark.offen'); await page.click('[data-c="fund-verdecken"]'); await page.waitForFunction(() => !document.querySelector('mark.offen')); await page.click('[data-c="tafel-zu"]');
+  await page.click('[data-c="neu"]'); await fragen(page, 'Noch einmal'); h = letzte(anfragen); assert.ok(!h.includes('DE12'), h);
+  assert.deepEqual(fehler, []);
+});
+
+teil('H', 'Umfang „Seiten …“: nur diese Seiten lesen und ändern, EIN Rückgängig; Dokumentliste mit Datum und Seitenzahl', async (t) => {
+  let plan = [];
+  const { page, fehler, anfragen } = await app(t, { breite: 360, hoehe: 740, antworten: (body) => { const z = plan.shift(); return typeof z === 'function' ? z(body) : z || text('Fertig.'); } });
+  const id = await einlesen(page, 'Vertrag', [['Erste Seite Apfel'], ['Zweite Seite Birne'], ['Dritte Seite Kirsche'], ['Vierte Seite Dattel']]); await einlesen(page, 'Vertrag', [['Anderer Vertrag']]);
+  await page.evaluate((id) => window.WPPDocAendern(id, (d) => { d.fields = [0, 1, 2, 3].map((i) => ({ id: 'f' + i, page: i, type: 'text', label: 'Ort', x: 10, y: 40, w: 30, h: 4, value: '' })); }), id);
+  await oeffnen(page, id); await copilot(page); await umfang(page, 'seiten');
+  assert.deepEqual(await page.$$eval('[data-umfang-menue] > button', (l) => l.map((b) => b.textContent.trim())), ['Seite', 'Seiten …', 'Auswahl', 'Dokument', 'Dokumente …', '+ Seite als Bild']);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-sb]')].filter((i) => i.src).length === 4); await foto(page, 'copilot-seiten-360');
+  await page.click('[data-c="s-um"][data-nr="3"]'); assert.equal(await page.inputValue('#cp-seiten-text'), '1, 3'); assert.match(await page.textContent('.cp-umfang-chip'), /S\. 1, 3/);
+  await page.fill('#cp-seiten-text', '1-2, 4'); await page.press('#cp-seiten-text', 'Enter'); await page.waitForFunction(() => document.getElementById('cp-seiten-text').value === '1–2, 4'); await page.fill('#cp-seiten-text', '1,3'); await page.press('#cp-seiten-text', 'Tab');
+  assert.deepEqual(await page.$$eval('[data-c="s-um"][aria-pressed="true"]', (l) => l.map((b) => b.dataset.nr)), ['1', '3']);
+  plan = [werkzeug('seite_lesen', { seite: 2 }), werkzeug('dokument_lesen', { kennung: 'D1' }), werkzeug('felder_lesen', {}), werkzeug('felder_vorschlagen', { werte: [{ feld: 'F2', wert: 'falsch' }] }),
+    werkzeug('felder_vorschlagen', { werte: [{ feld: 'F1', wert: 'Eins' }] }), werkzeug('felder_vorschlagen', { werte: [{ feld: 'F3', wert: 'Drei' }] }), text('Fertig.')];
+  await page.click('[data-c="umfang-menue"]'); await fragen(page, 'Fülle aus');
+  const alles = JSON.stringify(anfragen.map((x) => x.messages)); assert.ok(alles.includes('Apfel') && alles.includes('Kirsche'), alles.slice(0, 2000)); assert.ok(!/Birne|Dattel/.test(alles), 'andere Seiten gehen nicht hinaus');
+  assert.match(alles, /auf die Seiten 1, 3 begrenzt/); assert.ok(!/F2 ·|F4 ·/.test(alles), 'Felder anderer Seiten nicht genannt');
+  const werte = () => page.evaluate(async (id) => (await window.WFP.DB.get('docs', id)).fields.map((f) => f.value), id); assert.deepEqual(await werte(), ['Eins', '', 'Drei', '']);
+  assert.equal(await page.$$eval('[data-c="alle-zurueck"]', (l) => l.length), 1); await page.click('[data-c="alle-zurueck"]'); await page.waitForFunction(() => !document.querySelector('[data-c="alle-zurueck"]')); assert.deepEqual(await werte(), ['', '', '', ''], 'ein Rückgängig für alle Seiten');
+  await umfang(page, 'mehrere'); const l = await page.$$eval('[data-dokwahl] label', (l) => l.map((x) => [x.querySelector('span').textContent, x.querySelector('small').textContent, Math.round(x.getBoundingClientRect().height)]));
+  assert.equal(new Set(l.map((x) => x[0] + x[1])).size, 2, JSON.stringify(l)); for (const x of l) { assert.match(x[1], /\d\d\.\d\d\.\d{4} · \d S\./); assert.ok(x[2] <= 30); } await foto(page, 'copilot-dokumente-360');
+  assert.deepEqual(fehler, []);
+});
+
+teil('J', 'Symbole und Tastatur: Zahnrad wie in der Bibliothek, am Tablet kein Fokus von selbst, umgezeichnetes Feld wird abgemeldet', async (t) => {
+  const { page, fehler } = await app(t, { agent: 'Mozilla/5.0 (Linux; Android 13; SM-T860) AppleWebKit/537.36 Chrome/131.0 Safari/537.36' });
+  await page.evaluate(() => { window.__fokus = []; document.addEventListener('focusin', (e) => window.__fokus.push('+' + (e.target.id || e.target.name || e.target.tagName)), true); document.addEventListener('focusout', (e) => window.__fokus.push('-' + (e.target.id || e.target.name || e.target.tagName)), true); });
+  await copilot(page); await page.click('[data-c="zu"]'); await page.evaluate(() => { window.__fokus = []; window.WPPCopilot.auf(); }); await page.waitForTimeout(200); assert.ok(!(await page.evaluate(() => window.__fokus)).includes('+cp-feld'), 'Öffnen holt die Tastatur nicht');
+  const d = await page.getAttribute('[data-c="t-einst"] path', 'd'); assert.ok(d.length > 40); assert.equal(d, await page.evaluate(() => window.WPPBibliothek.symbol('einst')), 'dasselbe Zahnrad wie im Feld der Bibliothek');
+  await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-profil"]'); await page.focus('[data-cform="profil"] input'); await page.evaluate(() => { window.__fokus = []; const b = HTMLElement.prototype.blur; HTMLElement.prototype.blur = function () { window.__fokus.push('blur ' + this.name + this.isConnected); return b.call(this); }; document.querySelector('[data-tafel="profil"] [data-c="tafel-zu"]').click(); }); await page.waitForSelector('[data-tafel="einst"]');
+  assert.ok((await page.evaluate(() => window.__fokus)).includes('blur werttrue'), 'das Feld wird vor dem Umzeichnen abgemeldet'); await foto(page, 'copilot-symbole-1000');
+  assert.deepEqual(fehler, []);
+});

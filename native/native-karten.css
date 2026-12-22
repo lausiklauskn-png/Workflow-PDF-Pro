@@ -70,17 +70,17 @@ html.wpp-neu .wahl-leiste .knopf { height: 1.75rem; min-height: 0; min-width: 1.
   html.wpp-neu #dokGitter > .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }
   html.wpp-neu #dokGitter .dok-bild { width: 2.25rem; height: 3rem; aspect-ratio: auto; flex: none; margin: .125rem 0 .125rem .5rem; border-radius: 3px; background-size: cover; }
   html.wpp-neu #dokGitter .dok-bild .marken { display: none; }
-  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem 4.5rem .125rem .625rem; }
-  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 6.25rem; }
+  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem 5.75rem .125rem .625rem; }
+  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 7.5rem; }
   html.wpp-neu #dokGitter .dok-name { font-size: .875rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
   html.wpp-neu #dokGitter .dok:has(.wpp-dok-brief:not([hidden])) .dok-name { -webkit-line-clamp: 1; }   /* mit Absender-Zeile bleibt die Reihe ≤ 56 px */
   html.wpp-neu #dokGitter .dok-info > .wpp-dok-zeile { padding: 0; }
   /* Knöpfe rechts hängen an der Zeile (3.25 rem), nicht an der aufgeklappten Karte */
-  .wpp-dok-mehr { top: .75rem; bottom: auto; right: .375rem; height: 1.75rem; font-size: 1.25rem; }
-  .wpp-dok-warn { left: auto; right: 4.375rem; top: .8125rem; }
-  html.wpp-neu #dokGitter .dok-haken { top: .8125rem; right: 2.5rem; }
+  .wpp-dok-mehr { top: .75rem; bottom: auto; right: 1.75rem; height: 1.75rem; font-size: 1.25rem; }   /* rechts daneben bleibt eine Spalte für ✦ frei (pro-copilot.css): „⋯“ liegt an keiner Rollstelle darunter */
+  .wpp-dok-warn { left: auto; right: 5.625rem; top: .8125rem; }
+  html.wpp-neu #dokGitter .dok-haken { top: .8125rem; right: 3.75rem; }
   .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }   /* über dem „⋯“: links daneben sitzt am Handy der Auswahl-Kreis (dort immer zu sehen) */
-  html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: .25rem; right: 4.5rem; }
+  html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: .25rem; right: 5.75rem; }
   html.wpp-neu #dokGitter .dok-hoch { display: none; }
   .dok.wpp-auf > .wpp-dok-blatt { flex-basis: 100%; padding: .375rem .625rem .5rem; }
 }

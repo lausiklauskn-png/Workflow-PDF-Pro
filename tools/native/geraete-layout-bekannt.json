@@ -1,9 +1,6 @@
 {
  "hinweis": "Offene, gemeldete Mängel (Fenstergrößen in CSS-Pixeln). Behoben? Eintrag streichen.",
  "offen": {
-  "dokument | text verdeckt | span.wpp-rot": [
-   "280x653"
-  ],
   "dokument+copilot | klein | a[data-schluessel-seite]": [
    "280x653",
    "344x882",
@@ -28,9 +25,6 @@
    "820x800",
    "1024x768"
   ],
-  "dokument+copilot | text verdeckt | span.wpp-rot": [
-   "280x653"
-  ],
   "copilot | klein | a[data-schluessel-seite]": [
    "280x653",
    "344x882",
@@ -54,12 +48,6 @@
    "700x700",
    "820x800",
    "1024x768"
-  ],
-  "copilot | text verdeckt | span.wpp-rot": [
-   "280x653"
-  ],
-  "bibliothek | text verdeckt | span.wpp-rot": [
-   "280x653"
   ]
  }
 }

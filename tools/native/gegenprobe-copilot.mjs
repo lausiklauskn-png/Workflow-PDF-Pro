@@ -8,15 +8,15 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWXYZ', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
-  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
+  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
-  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
+  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: MASKE, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
-  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      // Klartext', neu: 'const anweisung = () => [];\n      // Klartext' },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
   { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
@@ -41,19 +41,28 @@ const FAELLE = [
   { name: 'neues PDF lässt sich nicht zurücknehmen', teil: 'L', datei: KI, alt: "e.zurueck = async () => { for (const st of ['docs', 'files', 'texte'])", neu: "e.zurueckX = async () => { for (const st of ['docs', 'files', 'texte'])" },
   { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },
   { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
-  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: UI, alt: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
-  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: UI, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
+  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: VORL, alt: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
+  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: VORL, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
   { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },
   { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
-  // Einstellungen im neuen Design: die Zeile führt über WPPEinstellungen.oeffnen('spracherk') hin (der alte Weg über #wppSprache scrollt nur noch)
-  { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ }", neu: "" },
-  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "w === 'android' ? 'sr_android'", neu: "w === 'android' ? 'sr_google'" },
+  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "l = ' · ' + e.sprech.toUpperCase();", neu: "l = '';" },
   { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
   { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },
   { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
   { name: 'Schnellaufträge brechen um', teil: 'I', datei: CSS, alt: '.cp-wege { flex-wrap: nowrap; }', neu: '.cp-wege { flex-wrap: wrap; }' },
-  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
+  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: ": `<p class=\"cp-spur rot\" data-keine-stimme>${esc(keineStimme())}</p>`}", neu: ": ''}" },
+  // Klaus 22.12.2026: Vorlesen über Androids Sprachausgabe, Spracherkennung direkt im Copilot, einfache Worte
+  { name: 'Android liest nicht über das eigene Plugin', teil: 'X', datei: VORL, alt: "const plugin = () => (window.Capacitor?.isNativePlatform?.()", neu: "const plugin = () => (false && window.Capacitor?.isNativePlatform?.()" },
+  { name: 'Netz-Stimme angeboten (Text ginge an den Anbieter)', teil: 'X', datei: VORL, alt: '!v.netz && !v.fehlt', neu: '!v.fehlt' },
+  { name: 'nicht geladene Stimme angeboten', teil: 'X', datei: VORL, alt: '!v.netz && !v.fehlt', neu: '!v.netz' },
+  { name: 'neue Stimme erst nach Neustart', teil: 'X', datei: VORL, alt: "geladen = null; laden(); } });", neu: "} });" },
+  { name: 'Anhalten hält nicht an', teil: 'X', datei: VORL, alt: "Promise.resolve(p.stopp({})).catch(() => {});", neu: '' },
+  { name: 'gescheitertes Vorlesen bleibt still', teil: 'X', datei: UI, alt: "V.lesen(text, i, () => toast(T('lesefehler')))", neu: 'V.lesen(text, i, () => {})' },
+  { name: 'Spracherkennung fehlt im Copilot', teil: 'N', datei: UI, alt: 'window.WPPSprache?.zeigeIn?.(p)', neu: 'false' },
+  { name: 'Modelle im Copilot hinter einem Fenster', teil: 'N', datei: SPM, alt: "if (V.art === 'copilot') return wahl", neu: "if (false) return wahl" },
+  { name: 'Testfeld liegt als Fenster über dem Copilot', teil: 'N', datei: SPM, alt: "#wppSprache .wpp-sr-test:not([hidden]),", neu: "#wppSpracheKi .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-test:not([hidden])," },
+  { name: 'Maske aus, aber „verdeckt Namen“ versprochen', teil: 'N', datei: UI, alt: "K.modus.lesen() === 'maske' ? 'k_leer' : 'k_leer_offen'", neu: "'k_leer'" },
   // Vorschau statt Tabellenkarten, Werkzeuge je Ansicht, Scanner (HS-WPP 21.12.2026)
   { name: 'Vorschau erscheint nicht im Dokument', teil: 'J', datei: UI, alt: "const el = seiten[r.seite]; if (!el) continue;", neu: 'continue;' },
   { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "if (!k || (k.stand !== 'offen' && !hell) || !k.vorschau) continue;", neu: "if (!k || !k.vorschau) continue;" },
@@ -76,7 +85,7 @@ const FAELLE = [
   { name: 'Zurückholen überschreibt/verdoppelt Angaben', teil: 'S', datei: ANG, alt: 'var dazu = neu.filter(function (p) { return !da[p.id]; });', neu: 'var dazu = neu;' },
   { name: 'Demo teilt die echten Angaben', teil: 'S', datei: ANG, alt: "var schl = function () { return demo() ?", neu: "var schl = function () { return false ?" },
   { name: 'Datumsangabe wird kein Datumsfeld', teil: 'S', datei: KI, alt: "const t = z.typ || (angabeDatum(z.angabe) ? 'datum' : ''); if (t) f.type = t;", neu: '' },
-  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = angaben ?', neu: 'ANGABEN_MASKE = false ?' },
+  { name: 'Namen aus „Meine Angaben“ nicht in der Maske', teil: 'S', datei: KI, alt: 'ANGABEN_MASKE = a ?', neu: 'ANGABEN_MASKE = false ?' },
   { name: 'Person aus dem Auftrag („für Lio“) übergangen', teil: 'S', datei: ANG, alt: 'if (imText.length === 1) return imText[0];', neu: '' },
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
@@ -104,15 +113,100 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
   { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
-  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), map = vor.map;', neu: 'const vor = { text, map: map0, lesbar: [] }, map = vor.map;' },
-  { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
-  { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
+  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: MASKE, alt: 'const str = strassenVerdecken(t, merker);', neu: 'const str = { text: t, lesbar: [] };' },
+  { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: MASKE, alt: "if (name.split(/\\s+/).some((w) => KEINE_STRASSE.has(w.toLocaleLowerCase('de')))) { lesbar.push(ganz); return ganz; }", neu: '' },
+  { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: MASKE, alt: 'firmenSchuetzen([...firmen, ...str.lesbar])', neu: 'firmenSchuetzen(firmen)' },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
   { name: 'Abnahme 2: Begrüßung folgt der Einstellung nicht', teil: 'W', datei: UI, alt: 'an = l.filter(x => x.an).map(kurz), aus = l.filter(x => !x.an).map(kurz)', neu: 'an = l.map(kurz), aus = []' },
   { name: 'Abnahme 2: Platzhalter bei 360 abgeschnitten', teil: 'W', datei: UI, alt: "feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz');", neu: "feld.placeholder = T('feld');" },
   { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
+  { name: 'Dicht: Dokumentname in der Lage im Klartext', teil: 'Y', datei: LAUF, alt: 'const lageR = o.lage ?', neu: 'const lageR = o.lage ? { hinaus: o.lage, map } : o.lage ?' },
+  { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
+  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: '(verlaufOffen || strenger(', neu: '(strenger(' },
+  { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
+  { name: 'F1: Feldwerte wieder als JSON', teil: '1', datei: KI, alt: "`„${String(x.value ?? '').replace(/\\r\\n?/g, '\\n')}“`", neu: "JSON.stringify(String(x.value ?? ''))", grund: /F1/ },
+  { name: 'F2: jeder Absender bleibt lesbar', teil: '1', datei: KI, alt: 'stellen: stellen.filter((s) => istFirma(s, bekannt)),', neu: 'stellen,', grund: /F2/ },
+  { name: 'F3: Ort der Verbesserung im Klartext', teil: '2', datei: KI, alt: "ort = o.leck ? 'Ansicht' : o.text;", neu: 'ort = x.ort;', grund: /F3/ },
+  { name: 'F4/F7: Zeichen nicht vereinheitlicht', teil: '1', datei: MASKE, alt: 'ocrUmlauteZusammen(ebnen(x))', neu: 'ocrUmlauteZusammen(String(x))', grund: /F4|F7/ },
+  { name: 'F5: Meine Angaben erst nach der ersten Frage bekannt', teil: '2', datei: KI, alt: 'if (!p) return null; await angabenLaden();', neu: 'if (!p) return null;', grund: /F5/ },
+  { name: 'F6: Umfang vor der Maske geschnitten', teil: '1', datei: VOR, alt: 'grenze = max + 4000;', neu: 'grenze = max;', auch: [['const RAND = 400;', 'const RAND = 0;'], ['t.slice(0, i > max ? i : grenze)', 't.slice(0, grenze)']], grund: /F6/ },
+  { name: 'F6: halber Platzhalter am Schnitt', teil: '1', datei: VOR, alt: 'if (e < text.length && auf2 > zu2) e = auf2;', neu: '', grund: /F6/ },
+  { name: 'F6: Suche vor der Maske geschnitten', teil: '1', datei: KI, alt: 't.slice(Math.max(0, i - 520), i + 620)', neu: 't.slice(Math.max(0, i - 120), i + 220)', auch: [['vorne: i > 520, hinten: i + 620 < t.length', 'vorne: false, hinten: false']], grund: /F6/ },
+  { name: 'F6: Stapel vor der Maske geschnitten', teil: '2', datei: KI, alt: ".map((z) => z.text).join('\\n')}`, max: 1500", neu: ".map((z) => z.text).join('\\n').slice(0, 1500)}`, max: 0", grund: /Stapel/ },
+  { name: 'F7: Nummern nur mit einfachem Leerzeichen', teil: '1', datei: VOR, alt: "const G = '[ .\\\\n-]{0,2}'", neu: "const G = '[ ]?'", grund: /F7/ },
+  { name: 'F8: Dateinamen nicht getrennt', teil: '1', datei: MASKE, alt: 't = dateiNamen(t, merker);', neu: '', grund: /F8/ },
+  { name: 'F8: zusammengeschriebene Namen offen', teil: '1', datei: MASKE, alt: 't = geklebteNamen(t, [...an', neu: 'void ((x) => x)(t, [...an', auch: [['(m, name) => merker(m, \'PERSON\', name)); const', '() => 0); const']], grund: /F7|F8/ },
+  { name: 'F9: fremder Platzhalter mit bekannter Nummer bleibt', teil: '1', datei: MASKE, alt: '(eigen && Object.hasOwn(map, m)', neu: '(Object.hasOwn(map, m)', grund: /F9/ },
+  { name: 'F10: eigene Zeichen aus der Antwort kommen ins Dokument', teil: '1', datei: MASKE, alt: 'offen: [...r.offen, ...fremd]', neu: 'offen: r.offen', grund: /F10/ },
+  // ── Maske, Profil, Auge, Seiten-Umfang (test-copilot-maske.mjs) ──
+  ...[
+    { name: 'Maske: Kontrolle unverändert grün', teil: 'ABCDEFGHJ', gruen: true },
+    { name: 'Maske: eigene Zeichen zählen als „schon verdeckt“ (Befund in 1.0.30)', teil: 'C', datei: MASKE, alt: 'return `⟦m${st.length}⟧`; };', neu: 'return `⟦FREI-${st.length}⟧`; };', auch: [['const klarVon = (s) => s.replace(/⟦m(\\d+)⟧/g', 'const klarVon = (s) => s.replace(/⟦FREI-(\\d+)⟧/g'], ['const ein = (s, wie) => s.replace(/⟦m(\\d+)⟧/g', 'const ein = (s, wie) => s.replace(/⟦FREI-(\\d+)⟧/g'], ['.replace(/⟦(?!m\\d+⟧)/g', '.replace(/⟦(?!FREI-\\d+⟧)/g'], ['(?<!⟦m\\d+)⟧', '(?<!⟦FREI-\\d+)⟧'], ["if (r.schonPseudonymisiert) return { text: ''", "if (false) return { text: ''"]] },
+    { name: 'Maske: fremde ⟦…⟧ im Dokument nicht entschärft', teil: 'C', datei: MASKE, alt: ': `‹${x}›`)', neu: ': m)', auch: [[".replace(/⟦(?!m\\d+⟧)/g, '‹')", ''], [".replace(/(?<!⟦m\\d+)⟧/g, '›')", ''], ["if (r.schonPseudonymisiert) return { text: ''", "if (false) return { text: ''"]] },
+    { name: 'Maske: keine eigenen Funde (Versichertennummer, Karten, Nummern)', teil: 'A', datei: MASKE, alt: 't = eigeneFunde(t, merker, firmen, ', neu: 't = ((x) => x)(t, merker, firmen, ' },
+    { name: 'Maske: Beträge werden mit verdeckt', teil: 'A', datei: MASKE, alt: "if (n > 0 && (DATUM_TEIL.test(m[2])", neu: "if (false && (DATUM_TEIL.test(m[2])", auch: [["((w.match(/\\d/g) || []).length >= 4 && !DATUM_TEIL.test(w)", "((w.match(/\\d/g) || []).length >= 3"]] },
+    { name: 'Maske: Tabellenkopf übersehen', teil: 'A', datei: MASKE, alt: "|| !(z[i].match(NR_KOPF) || []).length) continue;", neu: '|| true) continue;' },
+    { name: 'Maske: Name im Anschriftfeld übersehen', teil: 'A', datei: MASKE, alt: 'return namenAmAnschriftfeld(t, merker, fest, istAnschrift);', neu: 'return t;' },
+    { name: 'Müller-Thurgau: kürzester Eintrag gewinnt', teil: 'B', datei: MASKE, alt: "l.sort((a, b) => b.w.replace(/[\\s-]/g, '').length - a.w.replace(/[\\s-]/g, '').length", neu: "l.sort((a, b) => a.w.replace(/[\\s-]/g, '').length - b.w.replace(/[\\s-]/g, '').length" },
+    { name: 'Müller-Thurgau: Trennung am Zeilenende übersehen', teil: 'B', datei: MASKE, alt: "join('(?:[ \\\\t]*-\\\\s*|\\\\s+)')", neu: "join('(?:-|[ ])')" },
+    { name: 'Müller-Thurgau: Ausnahme wirkt nicht', teil: 'B', datei: MASKE, alt: '!x.an ? zeichen({ klar: s, offen: true })', neu: 'false ? zeichen({ klar: s, offen: true })' },
+    { name: 'Doppelname nur halb verdeckt', teil: 'B', datei: MASKE, alt: "t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));", neu: '' },
+    { name: 'Korrektur vergisst den Verleser', teil: 'D', datei: MASKE, alt: 'gelesen: aehnlich ? [...z.gelesen, z.text] : z.gelesen', neu: 'gelesen: z.gelesen' },
+    { name: 'ähnliche Schreibweisen bleiben offen', teil: 'D', datei: MASKE, alt: 't = aehnlicheVerdecken(t, eintraege, docId, merker);', neu: '' },
+    { name: 'Entferntes kommt von selbst wieder', teil: 'D', datei: MASKE, alt: '|| p.weg.some((x) => gleichWort(x, w));', neu: ';' },
+    { name: '„Kontakt www.…“ wird übernommen', teil: 'D', datei: MASKE, alt: "if (/www\\.|https?:|@|", neu: 'if (/§§§|', auch: [['/^(?:Kontakt|Telefon', '/^(?:Telefon']] },
+    { name: 'Umrechnen gibt alles frei', teil: 'E', datei: MASKE, alt: "text: w, an: true, quelle: 'selbst' }); if (e && !da", neu: "text: w, an: false, quelle: 'selbst' }); if (e && !da" },
+    { name: 'unklare Angabe gilt als lesbar', teil: 'E', datei: MASKE, alt: 'an: e.an !== false, dok', neu: 'an: e.an === true, dok' },
+    { name: 'Ausnahme gilt in jedem Dokument', teil: 'E', datei: MASKE, alt: 'e.an !== false && !(docId && e.dok.includes(docId))', neu: 'e.an !== false && !e.dok.length' },
+    { name: 'Leck-Prüfung kennt Ausnahmen nicht (Fehlalarm)', teil: 'E', datei: MASKE, alt: "const pruef = ein(roh, () => '⟦·⟧');", neu: 'const pruef = ein(roh, (x) => x.klar);' },
+    { name: 'Ordner gleichen Namens macht lesbar', teil: 'E', datei: MASKE, alt: '...(profil.stellen || []).filter((s) => !istAn(s)),', neu: '...(profil.stellen || []),', auch: [['...firmen])].filter((w) => !istAn(w)) };', '...firmen])] };'], ["!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s", "!x.an ? zeichen({ klar: s, offen: true }) : s"], ['t = aehnlicheVerdecken(t, eintraege, docId, merker);', '']] },
+    { name: 'Dokument der Ausnahme kommt nicht im Lauf an', teil: 'F', datei: KI, alt: 'k ? zurueckKenn.get(k) || null : startDoc', neu: 'null' },
+    { name: 'Haken umgekehrt', teil: 'F', datei: UI, alt: "K.maske.haken(e.closest('[data-zeile]').dataset.zeile, e.checked,", neu: "K.maske.haken(e.closest('[data-zeile]').dataset.zeile, !e.checked," },
+    { name: 'übernommene Zeile ohne ✕', teil: 'F', datei: UI, alt: '<button type="button" class="cp-kb cp-chip" data-c="m-weg"', neu: '<button type="button" ${z.quelle === \'empfaenger\' ? \'data-x\' : \'data-c\'}="m-weg" class="cp-kb cp-chip"' },
+    { name: 'Eingabezeile bleibt in den Einstellungen', teil: 'F', datei: UI, alt: 'e.hidden = weg;', neu: '' },
+    { name: 'Hinzufügen verliert den Fokus (Tastatur springt)', teil: 'F', datei: UI, alt: 'if (n) { n.focus({ preventScroll: true });', neu: 'if (false) {' },
+    { name: 'Auge: Freigabe wirkt nur in der Anzeige', teil: 'G', datei: UI, alt: 'K.maske.fund(f.wert, f.an, f.docId); return vorschauRechnen();', neu: "f.nur = 1; if (!f.an) { const i = Z.vor.stuecke[0]; i.text = i.text.replace(/⟦IBAN-1⟧/, '\\uE000' + f.wert + '\\uE001'); } return zeichnen();" },
+    { name: 'Auge: offene Stelle nicht gekennzeichnet', teil: 'G', datei: MASKE, alt: '(zeigen ? `\\uE000${x.klar}\\uE001` : x.klar)', neu: 'x.klar' },
+    { name: 'Umfang Seiten: andere Seiten lesbar', teil: 'H', datei: KI, alt: 'const erlaubt = (docId, nr) => !nurSeiten', neu: 'const erlaubt = (docId, nr) => true || !nurSeiten' },
+    { name: 'Umfang Seiten: ganzes Dokument geht mit', teil: 'H', datei: UI, alt: "u === 'seite' ? [o.seite] : nrs);", neu: "u === 'seite' ? [o.seite] : null);" },
+    { name: 'Umfang Seiten: Ändern außerhalb erlaubt', teil: 'H', datei: KI, alt: 'if (ausserhalb(v)) return', neu: 'if (false) return' },
+    { name: 'Dokumentliste: gleiche Namen nicht zu unterscheiden', teil: 'H', datei: UI, alt: '<small>${esc(dokZusatz(d))}</small>', neu: '<small></small>' },
+    { name: 'eigenes Zahnrad (Sonne)', teil: 'J', datei: UI, alt: "get rad() { return svgVon('einst'); }", neu: "rad: '<svg viewBox=\"0 0 24 24\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1\"/></svg>'" },
+    { name: 'Tablet: Öffnen holt die Tastatur', teil: 'J', datei: UI, alt: "&& matchMedia('(pointer:fine)').matches && !/Android/i.test(navigator.userAgent)", neu: '' },
+    { name: 'Feld verschwindet ohne Abmelden', teil: 'J', datei: UI, alt: ' alt.blur();', neu: ' window.__nichts = 1;' },
+  ].map((f) => ({ ...f, probe: 'test-copilot-maske.mjs' })),
+  { name: 'F11: alter Verlauf geht nach strengerer Maske mit', teil: '2', datei: KI, alt: '(verlaufOffen || strenger(verlaufStand, standJetzt))', neu: 'verlaufOffen', grund: /F11/ },
+  { name: 'F11: neuer Profileintrag zählt nicht', teil: '2', datei: KI, alt: " || neu.zu.some((x) => !alt.zu.includes(x) && !neu.frei.some((f) => f.split('|')[0] === x))", neu: '', grund: /F11/ },
+  { name: 'F12: Gründe im Klartext', teil: '3', datei: LAUF, alt: 'const v = o.tor.verdecken(String(g), map); if (v.leck)', neu: 'if (true) return String(g); const v = { leck: 1 }; if (v.leck)', grund: /3: / },
+  { name: 'N1: Werte aus „Meine Angaben“ nicht in der Maske', teil: '4', datei: MASKE, alt: 'f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker))', neu: 't', grund: /N1 Text/ },
+  { name: 'N1: persönliches Feld geht im Klartext', teil: '4', datei: KI, alt: '(istPersoenlich(x.label, x.type, x.value) || eigene', neu: '(eigene', grund: /N1 Feld/ },
+  { name: 'N1: Wert aus „Meine Angaben“ in fremd beschriftetem Feld', teil: '4', datei: KI, alt: " || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))", neu: ')', grund: /N1 kurz/ },
+  { name: 'N1: gewöhnlicher Feldwert verdeckt den übrigen Text', teil: '4', datei: MASKE, alt: "merker(g, 'ANGABE', nurHier(klarVon(g)))", neu: "merker(g, 'ANGABE')", grund: /übriger Text lesbar/ },
+  { name: 'N1: Zeichen am gewöhnlichen Wert bleibt auf dem Rückweg', teil: '4', datei: MASKE, alt: 'ohneMarke(nurHierWeg(r.text))', neu: 'ohneMarke(r.text)', grund: /Rückweg/ },
+  { name: 'M1: Freigabe öffnet das ganze Feld', teil: '5', datei: MASKE, alt: "for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x)))))", neu: "for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && x.includes(e.text))))", grund: /M1/ },
+  { name: 'M2: Name nur mit Unterstrich gemerkt', teil: '5', datei: VOR, alt: "merke(m, 'NAME', m.split(ganz[ab - 1]).join(' '))", neu: "merke(m, 'NAME')", grund: /M2/ },
+  { name: 'M3: Vermieter, Mieter, Kind nicht persönlich', teil: '5', datei: VOR, alt: 'return PERSOENLICH.test(l) || PERSON_RE.test(l);', neu: 'return PERSOENLICH.test(l);', grund: /M3 Quendel/ },
+  { name: 'M3: Datum ohne Beschriftung lesbar', teil: '5', datei: VOR, alt: 'return heute.getFullYear() - j > 1; }', neu: 'return false; }', grund: /M3 3/ },
+  { name: 'L3: „Name des Produkts“ gilt als persönlich', teil: '5', datei: VOR, alt: 'if (v && !PERSON_RE.test(v[1])) return false;', neu: '', grund: /L3 Feld/ },
+  { name: 'A: Name über der Anschrift übersehen', teil: '5', datei: MASKE, alt: 'return namenAmAnschriftfeld(t, merker, fest, istAnschrift);', neu: 'return t;', grund: /'A / },
+  { name: 'A: Name vor der Anschrift in einer Zeile übersehen', teil: '5', datei: MASKE, alt: 'return x ? co + n.replace(x,', neu: 'return false ? co + n.replace(x,', grund: /A Hier wohnt/ },
+  { name: 'A: Firma über der Anschrift verdeckt', teil: '5', datei: MASKE, alt: "|| istFirma(x) || FIRMA_EIGEN.test(x) ||", neu: '||', grund: /A bleibt lesbar/ },
+  { name: 'L2: Datum mit Monatskürzel', teil: '5', datei: VOR, alt: "|${MONAT_KURZ[m - 1] || 'x'}", neu: '', grund: /L2/ },
+  { name: 'L3: eigener Ort im Behördennamen verdeckt', teil: '5', datei: MASKE, alt: ', ...werteLesbar(t, profil.werte || [])', neu: '', grund: /L3 Behörde/ },
+  { name: 'Tempo: jede Frage prüft den ganzen Verlauf', teil: '6', datei: LAUF, alt: 'if (m && !koennteStehen(m.v, werte.slice(m.bis)))', neu: 'if (false)', grund: /noch einmal/ },
+  { name: 'Tempo: neuer Name wird im alten Text übersehen', teil: '6', datei: LAUF, alt: 'if (m && !koennteStehen(m.v, werte.slice(m.bis)))', neu: 'if (m)', grund: /später bekannter/ },
+  { name: 'Tipp: Neuzeichnen nimmt den Knopf unter dem Finger weg', teil: '7', datei: UI, alt: 'if (druck) { druck.offen = true; return; }', neu: '', grund: /unter dem Finger/ },
+  { name: 'Tipp: langes Halten blockiert das Zeichnen', teil: '7', datei: UI, alt: 'const DRUCK_MS = 1500;', neu: 'const DRUCK_MS = 1e6;' },
+  { name: 'Tipp: aufgeschobenes Zeichnen fällt aus', teil: '7', datei: UI, alt: 'if (d.offen) zeichnen(); }', neu: '}' },
+  { name: 'L1: innere Marke in „Wer ist wer?“', teil: '5', datei: KI, alt: "nurHierWeg(map[token] || '')", neu: "map[token] || ''", grund: /L1/ },
+  { name: 'N2: Verlauf nicht noch einmal verdeckt', teil: '4', datei: LAUF, alt: "if (o.modus === 'maske' && verlauf.length) {", neu: 'if (false) {', grund: /N2/ },
+  { name: 'N3: Unterstriche überall getrennt', teil: '4', datei: MASKE, alt: 'ocrUmlauteZusammen(ebnen(x))', neu: "ocrUmlauteZusammen(ebnen(x).replace(/_/g, ' '))", grund: /N3/ },
+  { name: 'N4: Nachnamen mit Firmenendung geschützt', teil: '4', datei: VOR, alt: 'const FIRMA_TEIL = /(?:kasse|', neu: 'const FIRMA_TEIL = /(?:bank|markt|bau|land|kreis|post|kasse|', grund: /N4/ },
+  { name: 'N5: Schleuse sieht nur den rohen Text', teil: '4', datei: LAUF, alt: 'const f = anweisung(text), e = ebnen(text);', neu: 'const f = anweisung(text), e = text;', grund: /N5/ },
+  { name: 'N6: Name an Ziffern geklebt', teil: '4', datei: VOR, alt: '(?<=\\\\p{Ll}|\\\\d|(?<!\\\\p{L})\\\\p{Lu})', neu: '(?<=\\\\p{Ll})', grund: /N6/ },
+  { name: 'N1: Ort in einem Firmennamen sperrt das Dokument', teil: '4', datei: MASKE, alt: 'leckSuchen(firmenSchuetzen(firmen).schuetzen(pruef), aus)', neu: 'leckSuchen(pruef, aus)', grund: /Firma mit Ort/ },
 ];
 
 async function kopie(fall) {
@@ -129,6 +223,7 @@ async function kopie(fall) {
     if (s === vorher) throw new Error('toter Anker: ' + fall.name);
     // auch: weitere Stellen derselben Datei, wenn zwei Riegel einander decken (ein Fall nimmt beide weg)
     for (const [a, n] of fall.auch || []) { const t = s.replace(a, n); if (t === s) throw new Error('toter Anker: ' + fall.name + ' (auch)'); s = t; }
+    await rm(join(ziel, rel), { force: true });   // sonst schriebe der Fall durch den Verweis in das echte Bündel (Befund 22.12.2026)
     await writeFile(join(ziel, rel), s);
   }
   return ziel;
@@ -142,7 +237,7 @@ const nur = process.env.NUR_FALL || '';
 const SPEICHER_GRENZE_MB = 1500;
 function fallFahren(fall, ziel) {
   return new Promise((fertig) => {
-    const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native', fall.probe || 'test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     const gruppeWeg = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* schon weg */ } };
     const frist = setTimeout(gruppeWeg, 900000);
@@ -158,19 +253,20 @@ function fallFahren(fall, ziel) {
  *  sonst „spec“, dann fehlte der Grund (CI #133: Kontrolle rot, Protokoll leer). */
 function roteTeile(out = '') {
   return [...out.matchAll(/^not ok \d+ - (.*)\n  ---\n([\s\S]*?)\n  \.\.\./gm)].map(([, name, y]) => {
-    const f = y.match(/^  error: (?:\|-?\n((?:    .*\n?|\n)+)|(.*))/m), ort = y.slice(Math.max(0, y.indexOf('  stack:'))).match(/test-copilot\.mjs:\d+/);
+    const f = y.match(/^  error: (?:\|-?\n((?:    .*\n?|\n)+)|(.*))/m), ort = y.slice(Math.max(0, y.indexOf('  stack:'))).match(/test-copilot(?:-maske)?\.mjs:\d+/);
     const mehr = ['expected', 'actual'].map((k) => (y.match(new RegExp(`^  ${k}: .*(?:\\n    .*)*`, 'm')) || [''])[0].trim()).filter(Boolean).join(' · ');
     return { name, meldung: [((f && (f[1] || f[2])) || '').trim(), mehr, ort && ort[0]].filter(Boolean).join('\n').slice(0, 2000) };
   });
 }
 let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
-for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+for (const fall of FAELLE.filter(f => (!nur || f.name.includes(nur)) && (!process.env.NUR_PROBE || f.probe))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
   const r = await fallFahren(fall, ziel);
-  const rot = r.status !== 0;
+  const rot0 = r.status !== 0;
   const rote = roteTeile(r.stdout), grund = rote.length ? `${rote[0].name.slice(0, 1)}: ${rote[0].meldung.replace(/\s+/g, ' ')}` : `ohne Meldung (Status ${r.status})`;
+  const rot = rot0 && (!fall.grund || fall.grund.test(grund)); if (rot0 && !rot) console.log('      falscher Grund:', grund.slice(0, 200));   // rot zählt nur beim erwarteten Fund
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) { durch++; for (const x of rote) console.log(`      durchgefallen: ${x.name}\n${x.meldung.replace(/^/gm, '        ')}`); if (!rote.length) console.log((r.stdout || '').slice(-3000)); } }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
