@@ -143,3 +143,44 @@ test('ANSCHLUSS ohne WPPDateiFolge: mit und ohne { zurueckschreiben: false } ber
     for (const hinweis of [true, false]) { const m = [], s = seite({ zurueckschreiben: false, hinweis, melden: (g, id) => m.push(g + ' ' + id) }); s.dateien.set('a', kaputt); s.dateien.set('b', kaputt); for (const id of ['a', 'a', 'b']) await s.fenster.WFP.DB.getFile(id); await new Promise(f => setTimeout(f, 20)); assert.deepEqual(m, ['gegenpruefung a', 'gegenpruefung a', 'gegenpruefung b']); assert.equal(s.hinweise.length, hinweis ? 2 : 0, 'Hinweis einmal je Dokument'); }
   } finally { R.melden = R.beiFehler = null; }
 });
+
+/* ---------- Dritte Abnahme (HS-WPP, 22.12.2026), Fassung 6 ---------- */
+const gruppe = (d, wert = G, mitP = true) => { const X = d.context, eltern = X.nextRef(), k = (n, w, s) => { const r = reg(d, { Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: S(n), V: S(w), Rect: [60, 60, 200, 80], Parent: eltern, ...(mitP && s < 9 ? { P: d.getPage(s).ref } : {}) }); if (s < 9) annot(d, s, r); return r; }; X.assign(eltern, X.obj({ T: S('gruppe'), Kids: [k('a', 'WERTA', 0), k('b', wert, 1), ...(mitP ? [k('c', 'WERTUNSICHTBAR', 9)] : [])] })); d.catalog.set(N('AcroForm'), X.obj({ Fields: [eltern] })); return d; };
+const melder = async f => { const l = []; R.melden = g => l.push(g); try { return [await f(), l]; } finally { R.melden = null; } };
+test('FELDWERTE über gemeinsame Eltern: Seite eingefügt, verdoppelt, Altbestand; ohne Löschung bleibt das Verzeichnis ganz', async t => {
+  await t.test('in ein Dokument mit eigenen Feldern eingefügt', async () => {
+    for (const mitP of [true, false]) { const q = await wieder(gruppe(await bau(), G, mitP)), z = await bau(1); const f = feld(z, 'EIGENES', 'WERTEIGEN'); annot(z, 0, f); z.catalog.set(N('AcroForm'), z.context.obj({ Fields: [f] }));
+    z.addPage((await z.copyPages(q, [0]))[0]); const b = await z.save({ useObjectStreams: false }); assert.equal(hat(b, G), false); assert.ok(hat(b, 'WERTA') && hat(b, 'WERTEIGEN'));
+    const alt = await bau(1), g = feld(alt, 'EIGENES', 'WERTEIGEN'); annot(alt, 0, g); alt.catalog.set(N('AcroForm'), alt.context.obj({ Fields: [g] })); alt.addPage((await alt.copyPages(q, [0]))[0]); const a = await kern(alt), r = await R.bytes(a, L); assert.ok(hat(a, G), 'Altbestand betroffen'); assert.equal(r.geaendert, true, r.grund); assert.equal(hat(r.bytes, G), false); assert.ok(hat(r.bytes, 'WERTA') && hat(r.bytes, 'WERTEIGEN')); }
+  });
+  await t.test('Seite verdoppelt, dann die andere gelöscht', async () => {
+    for (const mitP of [true, false]) { const d = await wieder(gruppe(await bau(), G, mitP)); d.addPage((await d.copyPages(d, [0]))[0]); d.removePage(1); const b = await d.save({ useObjectStreams: false }); assert.equal(hat(b, G), false); assert.ok(hat(b, 'WERTA')); assert.equal((await lies(b)).getPageCount(), 3); }
+  });
+  await t.test('unverändert: beide Felder bleiben', async () => { const b = await (await wieder(gruppe(await bau()))).save(); assert.ok(hat(b, G) && hat(b, 'WERTA') && hat(b, 'WERTUNSICHTBAR')); });
+});
+/* zwei Seiten teilen sich /Resources; der Inhalt von Seite 1 nennt eins, Seite 2 das andere */
+const geteilt = async (res, eins, zwei) => { const d = await bau(2), r = reg(d, res(d.context)); [eins, zwei].forEach((c, i) => { d.getPage(i).node.set(N('Resources'), r); d.getPage(i).node.set(N('Contents'), d.context.register(d.context.flateStream(c))); }); d.removePage(1); return (await melder(() => d.save({ useObjectStreams: false })))[1]; };
+const bild = (X, n) => X.register(X.stream(n, { Subtype: 'Image', Width: 1, Height: 1 })), form = (X, c, res) => X.register(X.flateStream(c, { Subtype: 'Form', BBox: [0, 0, 9, 9], ...(res ? { Resources: res } : {}) }));
+test('GEMEINSAME Muster, Type3-Schriften, weiche Masken, Ebenennamen: gemeldet; was die behaltene Seite benutzt: still', async () => {
+  const kachel = (X, n) => X.register(X.flateStream('/B Do', { PatternType: 1, Resources: { XObject: { B: bild(X, n) } } })), t3 = (X, n) => X.register(X.obj({ Type: 'Font', Subtype: 'Type3', CharProcs: { a: X.register(X.flateStream('/B Do')) }, Resources: { XObject: { B: bild(X, n) } } })), maske = (X, n) => X.obj({ SMask: { S: 'Alpha', G: form(X, '/B Do', { XObject: { B: bild(X, n) } }) } }), ebene = (X, n) => X.register(X.obj({ Type: 'OCG', Name: S(n) }));
+  const faelle = { Pattern: [kachel, n => `/Pattern cs /${n} scn`], Font: [t3, n => `BT /${n} 9 Tf (a) Tj ET`], ExtGState: [maske, n => `/${n} gs`], Properties: [ebene, n => `/OC /${n} BDC EMC`] };
+  for (const [fach, [bauen, ruf]] of Object.entries(faelle)) { const res = X => ({ [fach]: { E1: bauen(X, 'eins'), E2: bauen(X, 'zwei') } }); assert.deepEqual([fach, await geteilt(res, ruf('E1'), ruf('E2'))], [fach, ['gemeinsam']]); assert.deepEqual([fach, await geteilt(res, ruf('E1') + ' ' + ruf('E2'), '')], [fach, []], 'beide benutzt'); }
+  const d = await bau(2), X = d.context, o = [0, 1].map(i => ebene(X, 'EBENE' + i)); o.forEach((x, i) => d.getPage(i).node.Resources().set(N('Properties'), X.obj({ E: x }))); [0, 1].forEach(i => d.getPage(i).node.set(N('Contents'), X.register(X.flateStream('/OC /E BDC EMC')))); d.catalog.set(N('OCProperties'), X.obj({ OCGs: o, D: { Order: o } })); d.removePage(1); assert.deepEqual((await melder(() => d.save()))[1], ['gemeinsam'], 'Ebenenname nur noch im Dokument');
+  // Zwei behaltene Seiten benutzen je ein Bild des gemeinsamen Verzeichnisses: kein Alarm
+  const e = await bau(3), Y = e.context, r = reg(e, { XObject: { A: bild(Y, 'a'), B: bild(Y, 'b') } }); ['/A Do', '/#42 Do'].forEach((c, i) => { e.getPage(i * 2).node.set(N('Resources'), r); e.getPage(i * 2).node.set(N('Contents'), Y.register(Y.flateStream(c))); }); e.removePage(1); assert.deepEqual((await melder(() => e.save()))[1], [], 'jede behaltene Seite zählt');
+});
+test('Verlaufsmuster (PatternType 2 ist ein Wörterbuch, kein Strom): kein Fehlalarm', async () => {
+  assert.deepEqual(await geteilt(X => ({ Pattern: { V: X.register(X.obj({ PatternType: 2, Shading: { ShadingType: 2, ColorSpace: 'DeviceGray', Coords: [0, 0, 1, 1] } })) } }), '/Pattern cs /V scn', ''), []);
+});
+test('ANGEHÄNGT, auch gepackt, verschlüsselt und unlesbar: Früheres gemeldet, gleiche Werte nicht', async () => {
+  const datei = (alt, neu, extra = '') => { const X = L.PDFContext.create(), strom = (nr, t, wert) => { const text = `<< /Type /Annot /Subtype /Text /Contents (${wert}) >>`, kopf = `${nr} 0 `, s = X.flateStream(kopf + text, { Type: 'ObjStm', N: 1, First: kopf.length }), z = Buffer.from(s.getContents()).toString('latin1'); return `${t} 0 obj\n<< /Type /ObjStm /N 1 /First ${kopf.length} /Filter /FlateDecode /Length ${z.length} >>\nstream\n${z}\nendstream\nendobj\n`; };
+    let s = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n99 0 obj\n<< /Filter /Standard >>\nendobj\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] /Annots [7 0 R] >>\nendobj\n' + strom(7, 8, alt); const a = s.length; s += `xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 20 /Root 1 0 R ${extra} >>\nstartxref\n${a}\n%%EOF\n` + strom(7, 9, neu); const c = s.length; return new Uint8Array(Buffer.from(s + `xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 20 /Root 1 0 R /Prev ${a} ${extra} >>\nstartxref\n${c}\n%%EOF`, 'latin1')); };
+  const p = async b => { const r = await R.bytes(b, L); assert.equal(r.bytes, b); return [r.grund, r.verdacht]; };
+  assert.deepEqual(await p(datei(G, 'NEUERTEXT')), ['angehaengt', true]); assert.deepEqual(await p(datei(G, G)), ['', false], 'gleicher Inhalt noch einmal');
+  assert.deepEqual(await p(datei(G, 'NEUERTEXT', '/Encrypt 99 0 R')), ['verschluesselt', true]); assert.deepEqual(await p(datei(G, G, '/Encrypt 99 0 R')), ['verschluesselt', false]);
+  const kaputt = Buffer.from(datei(G, 'NEUERTEXT')).toString('latin1').replace('%PDF-1.7', '%PDF-x.y'); assert.deepEqual(await p(new Uint8Array(Buffer.from(kaputt, 'latin1'))), ['unlesbar', true]);
+});
+test('grundVon und vorher: der Grund gehört zu genau diesen Bytes und wird später wieder gesucht', async () => {
+  const d = await bau(2), X = d.context, r = reg(d, { XObject: { A: bild(X, 'BILD1'), B: bild(X, 'BILD2') } }); ['/A Do', '/B Do'].forEach((c, i) => { d.getPage(i).node.set(N('Resources'), r); d.getPage(i).node.set(N('Contents'), X.register(X.flateStream(c))); }); d.removePage(1);
+  const [b] = await melder(() => d.save()); assert.equal(R.grundVon(b), 'gemeinsam'); assert.equal(R.grundVon(new Uint8Array(b)), undefined); const e = await lies(b), c = await e.save(); assert.equal(R.grundVon(c), '', 'das zweite Speichern allein sieht es nicht'); assert.deepEqual([(await R.bytes(c, L)).grund, (await R.bytes(c, L, { vorher: 'gemeinsam' })).grund], ['', 'gemeinsam']);
+});
