@@ -129,7 +129,10 @@ test('Tresor schneller', async t => {
       assert.equal(await page.evaluate(() => window.Capacitor.Plugins.WorkflowVault.state({}).then(s => s.unlocked)), false, 'Sperren wird nie verweigert');
       const [e] = await platz(page), roh = Buffer.from(e.roh).toString('latin1'); for (const x of ['%PDF', GEHEIM, 'Erfundenes']) assert.ok(!roh.includes(x) && !e.text.includes(x), 'nur Verschlüsseltes: ' + x);
       assert.equal(await page.evaluate(() => window.Capacitor.Plugins.WorkflowVault.zwischenSchluessel({}).then(() => 'offen', f => f.code)), 'VAULT_LOCKED', 'gesperrt gibt es keinen Schlüssel');
-      await page.evaluate(() => { window.__ablage.fehler = ''; }); await entsperren(); assert.deepEqual(await farben(page, id), ['Gelb', 'Rosa'], 'nachgetragen'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Gelb', 'Rosa']); await beiLeer(page);
+      // Falsches Passwort (die Hülle weist ab, auch zweimal): die Ablage bleibt zu, der wartende Stand unberührt
+      await page.evaluate(() => { window.__ablage.fehler = ''; const V = window.Capacitor.Plugins.WorkflowVault, recht = V.unlock; let n = 0; window.__falsch = () => n; V.unlock = async a => { if (++n <= 2) throw { code: 'VAULT_PASSWORD', message: 'VAULT_PASSWORD' }; return recht(a); }; });
+      for (const n of [1, 2]) { await page.click('.native-vault-dialog [data-vault="unlock"]'); await page.waitForFunction(n => window.__falsch() === n, n); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => window.WFPNativeVault.gate.blocked), true, 'bleibt zu'); assert.deepEqual((await platz(page)).map(x => Buffer.from(x.roh).toString('latin1')), [roh], 'falsches Passwort: nichts angerührt'); }
+      await entsperren(); assert.deepEqual(await farben(page, id), ['Gelb', 'Rosa'], 'nachgetragen'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Gelb', 'Rosa']); await beiLeer(page);
     } finally { await g.ende(); }
   });
 

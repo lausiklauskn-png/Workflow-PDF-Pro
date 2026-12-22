@@ -37,7 +37,8 @@ const FAELLE = [
   { name: 'Strich wartet auf den Tresor', teil: 'O', datei: DB, alt: 'standVon: id => !fremd && dNahe(id) ?', neu: 'standVon: id => false ?', soll: ['obwohl der Tresor noch am ersten schreibt'] },
   { name: 'Lesen überholt ein anderes Schreiben', teil: 'O', datei: DB, alt: 'fremd++; const r = journal.mutate(build), da = () => { fremd--; };', neu: 'const r = journal.mutate(build), da = () => {};', soll: ['gilt dessen Stand'] },
   { name: 'Schlüssel weg: Strich still gelöscht', teil: 'P', datei: D, alt: 'concat(stricheNotstand && stricheNotstand.unlesbar || [])', neu: 'concat([])', soll: ['wppGeblieben'] },
-  { name: 'Versiegelte Striche überleben ihr Dokument', teil: 'P', datei: D, alt: 'sitzung: sitzung, k: e.k }, x)', neu: 'sitzung: sitzung }, x)', soll: ['Musterbrief'] },
+  { name: 'Versiegelte Striche überleben ihr Dokument', teil: 'P', datei: D, alt: 'if (c.value.k === k) c.delete();', neu: '', soll: ['mit dem Dokument weg'] },
+  { name: 'Falsches Passwort: Wartendes gelöscht', teil: 'F', datei: NV, alt: 'const answer=await api.unlock({location:wanted.location,language:language()});', neu: 'const answer=await api.unlock({location:wanted.location,language:language()}).catch(async e=>{if(platz)await platz.weg((await platz.wartend()).map(x=>[x.id,null]));throw e;});', soll: ['falsches Passwort: nichts angerührt'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {
