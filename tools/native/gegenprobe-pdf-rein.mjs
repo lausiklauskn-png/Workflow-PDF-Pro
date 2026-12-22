@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', MARK = 'native/pro-markieren.js', SICH = 'native/native-sicherung.js', echt = [REIN, HUELLE, DOK, MARK, SICH];
+const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', MARK = 'native/pro-markieren.js', SICH = 'native/native-sicherung.js', STAPEL = 'native/native-stapel.mjs', echt = [REIN, HUELLE, DOK, MARK, SICH, STAPEL];
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', gruen: true },
   { name: 'Speichern räumt nicht auf (Stand 1.0.30)', teil: 'A', datei: REIN, alt: 'API.letzter = reinigen(this, L);', neu: '{};' },
@@ -40,6 +40,9 @@ const FAELLE = [
   { name: 'Sichern ohne Frage', teil: 'O', datei: SICH, alt: "if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen(", neu: 'if (false && !await welt.WPPPdfRein.fragen(' },
   { name: 'Vermerk reist nicht mit der Sicherung', teil: 'N', datei: SICH, alt: ': { ...d }; if (aus && aus.grund &&', neu: ': { ...d, pdfRest: undefined }; if (false && aus.grund &&' },
   { name: 'Kern führt den Vermerk, die App schreibt daneben', teil: 'N', datei: HUELLE, alt: 'if (kernFragt()) { await window.WFP.pdfRestMerken(id, grund); return; }', neu: '' },
+  { name: 'getrennter Brief ohne Vermerk', teil: 'S', datei: STAPEL, alt: 'if (d && window.WFPPdfRein && window.WPPPdfRein &&', neu: 'if (false &&' },
+  { name: 'lesbare Kopien ohne Frage', teil: 'S', datei: STAPEL, alt: 'if (window.WPPPdfRein && !await window.WPPPdfRein.fragen(ids))', neu: 'if (false)' },
+  { name: 'Vermerk der Kopie geht beim Lesen verloren', teil: 'T', datei: HUELLE, alt: 'vorher: d && d.pdfRest && d.pdfRest.grund || geerbt(d) || undefined', neu: 'vorher: undefined' },
   { name: 'Übersetzung erbt den Vermerk nicht', teil: 'R', datei: HUELLE, alt: '|| geerbt(d) ||', neu: '||' },
   { name: 'entfernte Notiz bleibt als Objekt in der Datei', teil: 'L', datei: MARK, alt: 'weg0.forEach(function (x) { doc.context.delete(x); });', neu: '' }
 ];

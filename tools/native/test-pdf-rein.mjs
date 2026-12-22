@@ -200,4 +200,21 @@ test('PDF ohne Reste', async t => {
     const g = await page.evaluate(async ([id, frei]) => { const aus = []; for (const q of [id, frei]) for (const art of ['uebersetzung', 'teilVon', 'ausgefuellt']) { const d = JSON.parse(JSON.stringify(await WFP.DB.get('docs', q))); d.id = 'erbe-' + q + art; delete d.pdfRest; d[art] = { quelle: q }; const b = await (await PDFLib.PDFDocument.load(await WFP.DB.getFile(q))).save(); await WFP.DB.putFile(d.id, b); await WFP.DB.put('docs', d); __wfpdf.S.docs.push(d); localStorage.removeItem('wpp_rein_v9'); await WFP.DB.getFile(d.id); await new Promise(r => setTimeout(r, 200)); aus.push((await WFP.DB.get('docs', d.id)).pdfRest?.grund || ''); } return aus; }, [id, frei]);
     assert.deepEqual(g, ['gemeinsam', 'gemeinsam', 'gemeinsam', '', '', '']); assert.deepEqual(fehler, []); await page.close();
   });
+
+  await t.test('S Getrennte Briefe tragen den Vermerk; lesbare Kopien fragen vorher: Nein lässt nur die Kopien weg, Ja legt sie ab', async () => {
+    const { page, fehler } = await start(u); const id = await teiltNeu(page, 'Stapelquelle'); await page.waitForFunction(() => window.WPPStapel); await page.evaluate(() => { window.__wppStapelProbe = true; HTMLAnchorElement.prototype.click = function () {}; });
+    const los = kopie => page.evaluate(([id, kopie]) => { window.__erg = null; void (async () => { const b = await WFP.DB.getFile(id), brief = (seiten, titel) => ({ seiten, titel, bestaetigt: true, termine: [], ordner: null }); window.__erg = await WPPStapel.ablegen({ id: 'probe-' + Math.random(), name: 'Stapel.pdf', angelegt: new Date().toISOString(), briefe: [brief([0], 'Erster Brief'), brief([1, 2], 'Zweiter Brief')] }, [], b, { kopie }); })().catch(e => { window.__erg = { fehler: e.message }; }); }, [id, kopie]);
+    const fertig = async () => { await page.waitForFunction(() => window.__erg); const e = await page.evaluate(() => window.__erg); assert.equal(e.fehler, undefined); return e; };
+    await los(true); await page.waitForSelector('.wpp-rest-frage'); await page.click('.wpp-rest-frage [data-n]'); const nein = await fertig(); assert.equal(nein.ids.length, 2, 'die Briefe sind trotzdem abgelegt'); assert.equal(nein.kopien, 0); assert.match(nein.kopieText, /nicht gespeichert/); assert.equal(await page.evaluate(() => window.__wppStapelZip), undefined, 'keine Kopie hinausgegeben');
+    // Brief 1 (Seite 1) trägt noch das Bild von Seite 2; Brief 2 benutzt beide Bilder
+    assert.deepEqual([(await rest(page, nein.ids[0])).slice(0, 2), (await rest(page, nein.ids[1])).slice(0, 2)], [['gemeinsam', 'gemeinsam'], ['', '']]);
+    await los(true); await page.waitForSelector('.wpp-rest-frage'); await page.click('.wpp-rest-frage [data-rest-ja]'); const ja = await fertig(); assert.equal(ja.kopien, 2); assert.equal(await page.evaluate(() => window.__wppStapelZip.dateien.length), 2); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('T ⧉ Kopie: der Vermerk geht mit, bleibt nach dem Lesen, und vor dem Teilen wird gefragt', async () => {
+    const { page, fehler } = await start(u); const id = await teiltNeu(page, 'Vorlage'); await page.evaluate(id => WPPDokument.seitenAnwenden([0, 2].map(q => ({ quelle: q, dreh: 0 })), id), id); await page.waitForTimeout(300); assert.equal((await rest(page, id))[0], 'gemeinsam');
+    await page.evaluate(() => { document.getElementById('flohKnopf').click(); }); await page.waitForFunction(() => __wfpdf.S.doc === null); await page.waitForSelector('[data-kopie]', { state: 'attached' }); await page.evaluate(() => document.querySelector('[data-kopie]').click()); await page.waitForFunction(() => __wfpdf.S.docs.some(d => /\(Kopie\)/.test(d.name)));
+    const k = await page.evaluate(() => __wfpdf.S.docs.find(d => /\(Kopie\)/.test(d.name)).id); assert.notEqual(k, id); await page.evaluate(k => WFP.DB.getFile(k), k); await page.waitForTimeout(300); assert.deepEqual((await rest(page, k)).slice(0, 2), ['gemeinsam', 'gemeinsam']);
+    await page.evaluate(k => { WPPPdfRein.wacheTeilen(); window.__raus = []; void __wfpdf.dlg.teilenDocs([k]); }, k); await page.waitForSelector('.wpp-rest-frage'); await page.click('.wpp-rest-frage [data-n]'); await page.waitForTimeout(200); assert.equal(await page.evaluate(() => window.__raus.length), 0); assert.deepEqual(fehler, []); await page.close();
+  });
 });
