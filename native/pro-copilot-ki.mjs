@@ -379,7 +379,7 @@ function gespraech() {
   const maskenStand = () => { const l = profilStand().eintraege; return { zu: [...l.flatMap((e) => [e.text, ...e.gelesen]), ...ANGABEN_MASKE.map(ebnen), ...ANGABEN_WERTE.map((x) => x.wert)], frei: l.flatMap((e) => (e.an === false ? [e.text] : (e.dok || []).map((d) => `${e.text}|${d}`))) }; };
   const strenger = (alt, neu) => Boolean(alt) && (alt.frei.some((x) => !neu.frei.includes(x) && !neu.frei.includes(x.split('|')[0])) || neu.zu.some((x) => !alt.zu.includes(x) && !neu.frei.some((f) => f.split('|')[0] === x)));
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
-  const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
+  const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'drucktext', 'notiz', 'seiten', 'seiten_weg']);
   const erlaubt = (docId, nr) => !nurSeiten || nurSeiten.docId !== docId || nurSeiten.nrs.includes(nr);
   const SEITEN_GRUND = () => `Der Umfang ist auf die Seiten ${nurSeiten.nrs.join(', ')} begrenzt. Andere Seiten liest und ändert die App nicht.`;
   /** Berührt der Vorschlag nur Seiten aus dem gewählten Umfang? */
@@ -391,7 +391,7 @@ function gespraech() {
     if (v.art === 'angaben') return v.zuordnung.some((z) => !erlaubt(d.id, feldSeite(z.feld) + 1)) || v.neu.some((z) => !erlaubt(d.id, z.seite));
     if (v.art === 'seiten') return v.drehen.some((x) => !erlaubt(d.id, x.seite)) || (v.reihenfolge || []).some((q, i) => q !== i + 1 && !(erlaubt(d.id, q) && erlaubt(d.id, i + 1)));
     if (v.art === 'seiten_weg') return v.seiten.some((q) => !erlaubt(d.id, q));
-    return ['textfeld', 'markieren', 'feld_neu'].includes(v.art) && !erlaubt(d.id, v.seite || (v.seite = nurSeiten.nrs[0]));
+    return ['textfeld', 'markieren', 'drucktext', 'notiz', 'feld_neu'].includes(v.art) && !erlaubt(d.id, v.seite || (v.seite = nurSeiten.nrs[0]));
   }
   const anDok = (v) => DOK_ARTEN.has(v.art) && !(v.art === 'textfeld' && v.kennung);
   // Das offene Dokument zuerst: nach dem Öffnen ist S.doc beim Kern ein anderes Objekt als der Eintrag in S.docs (der kennt neue Felder noch nicht).
@@ -483,6 +483,11 @@ function gespraech() {
     else if (v.art === 'markieren') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.marker) return { ok: false, grund: 'Markieren ist in dieser Ansicht nicht bereit.' };
       const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
       if (!(await stelleFinden(d, v.seite, v.text))) return { ok: false, grund: 'Diese Textstelle steht so nicht auf der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'drucktext') { const d = offenesDok(), n = (d.pages && d.pages.length) || 1; if (!window.WPPText || !window.WPPText.probieren) return { ok: false, grund: 'Text ändern ist in dieser Ansicht nicht bereit.' }; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
+      // Steht im Dokument ein Verleser, nennt Claude die richtige Schreibweise (Profil der Maske): beide versuchen
+      let r = null; for (const t of [v.alt, ...maskenProfil.gelesene(String(v.alt))]) { r = await window.WPPText.probieren(v.seite - 1, t, v.neu); if (r.ok) { v.alt = t; break; } } if (!r.ok) return r; v.probe = r; }
+    else if (v.art === 'notiz') { const d = offenesDok(), n = (d.pages && d.pages.length) || 1; if (!window.WPPDokument || !window.WPPDokument.marker || !window.WPPDokument.marker.notieren) return { ok: false, grund: 'Notizen sind in dieser Ansicht nicht bereit.' }; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; if (!v.text.trim()) return { ok: false, grund: 'Der Text der Notiz ist leer.' };
+      if (!(await stelleFinden(d, v.seite, v.beiText))) return { ok: false, grund: 'Diese Textstelle steht so nicht auf der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
     else if (v.art === 'seiten' || v.art === 'seiten_weg') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.seitenAnwenden) return { ok: false, grund: 'Seiten lassen sich in dieser Ansicht nicht ändern.' };
       const n = (d.pages && d.pages.length) || 1;
       if (v.art === 'seiten') { if (!v.reihenfolge && !v.drehen.length) return { ok: false, grund: 'Es ist nichts angegeben.' };
@@ -518,6 +523,10 @@ function gespraech() {
     else if (v.art === 'markieren') { const dd = (docFuer(v) || offenesDok()); v.rahmen = await stelleFinden(dd, v.seite, v.text) || [];
       k.zeile = `Markieren (${v.unter ? 'unterstrichen' : v.farbe}) auf S. ${v.seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`;
       k.vorschau = { docId: dd.id, rechtecke: v.rahmen.map((x) => ({ seite: v.seite - 1, x: x.x, y: x.y, w: x.w, h: x.h, text: '', typ: 'mark' })) }; }
+    else if (v.art === 'drucktext') { const kz = (t) => `„${t.replace(/\s+/g, ' ').slice(0, 40)}${t.length > 40 ? '…' : ''}“`, l = v.probe.lage;
+      k.zeile = v.neu.trim() ? `Text auf S. ${v.seite}: ${kz(v.alt)} → ${kz(v.neu)}` : `Text auf S. ${v.seite} entfernen: ${kz(v.alt)}`; k.vorschau = { docId: (docFuer(v) || offenesDok()).id, rechtecke: [{ seite: v.seite - 1, x: l.x, y: l.y, w: l.b, h: l.h, winkel: l.winkel || 0, text: v.probe.neu, typ: 'druck' }] }; }
+    else if (v.art === 'notiz') { const dd = (docFuer(v) || offenesDok()), f = await stelleFinden(dd, v.seite, v.beiText) || []; v.rahmen = f;
+      k.zeile = `Notiz auf S. ${v.seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`; k.vorschau = { docId: dd.id, rechtecke: [...f.map((x) => ({ seite: v.seite - 1, x: x.x, y: x.y, w: x.w, h: x.h, text: '', typ: 'mark' })), ...(f.length ? [{ seite: v.seite - 1, x: Math.min(f[0].x, 58), y: Math.min(94, f[0].y + f[0].h + 0.4), w: 40, h: Math.min(20, 2 * Math.ceil(v.text.length / 45) + 1), text: v.text, typ: 'notiz' }] : [])] }; }
     else if (v.art === 'seiten') { const dd = (docFuer(v) || offenesDok()), n = dd.pages.length, je = new Map(), dazu = (q, t) => je.set(q, [...(je.get(q) || []), t]);
       if (v.reihenfolge) v.reihenfolge.forEach((q, i) => { if (q !== i + 1) dazu(q, `→ Stelle ${i + 1}`); });
       v.drehen.forEach((x) => dazu(x.seite, `↻ ${x.grad}°`));
@@ -589,6 +598,14 @@ function gespraech() {
         if (!id) throw new Error('Die Markierung ließ sich nicht setzen.');
         e.zurueck = async () => { const mk = window.WPPDokument.marker; await mk.radieren(id);
           if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Markierung ließ sich nicht entfernen.'); };
+      } else if (v.art === 'drucktext') {
+        // Derselbe Weg wie „Text ändern“ von Hand: alter Text aus der Datei heraus, Original aufgehoben („Original zurück“).
+        const schritt = await window.WPPText.ersetzen(v.seite - 1, v.alt, v.neu);
+        e.zurueck = async () => { if (!(await window.WPPText.rueckgaengig(schritt, true))) throw new Error(NICHT_ZURUECK); };
+      } else if (v.art === 'notiz') {
+        const m = window.WPPDokument.marker, f = v.rahmen && v.rahmen[0] || (await stelleFinden(offenesDok(), v.seite, v.beiText))[0], id = await m.notieren(v.seite - 1, { x: f.x + 0.3, y: f.y + f.h / 2 }, v.text);
+        if (!id) throw new Error('Die Notiz ließ sich nicht setzen.');
+        e.zurueck = async () => { const mk = window.WPPDokument.marker; await mk.radieren(id); if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Notiz ließ sich nicht entfernen.'); };
       } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
         // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
         const d = offenesDok(), n = d.pages.length;
