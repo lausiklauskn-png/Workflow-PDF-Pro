@@ -149,7 +149,7 @@
     if (!offen(a.id) || s.bytes !== a.bytes) throw new Error('gewechselt');
     const vorher = await DB().get('files', a.id + VOR).catch(() => null); if (!vorher && !alt('ohneOriginal')) { window.WPPOcr.loeschenMit(DB()); await DB().put('files', { id: a.id + VOR, bytes: a.bytes, texte: rec && rec.seiten ? rec.seiten : null, seiten: s.doc.pages.length }); }
     const thumb = a.i === 0 ? await vorschau(e.bytes) : null, altThumb = s.doc.thumb; // die Eingabe bleibt stehen, bis abgelegt und neu gezeichnet ist – sonst blitzt der alte Text auf
-    await D().bytesAblegen(e.bytes, 'Text', a.bytes, recNeu); await window.WPPDocAendern(a.id, (x) => { x.wppText = { am: new Date().toISOString() }; if (thumb) x.thumb = thumb; });
+    try { await D().bytesAblegen(e.bytes, 'Text', a.bytes, recNeu); } catch (x) { if (!vorher) await DB().del('files', a.id + VOR); throw x; } await window.WPPDocAendern(a.id, (x) => { x.wppText = { am: new Date().toISOString() }; if (thumb) x.thumb = thumb; });
     schritte.push({ id: a.id, vor: a.bytes, nach: e.bytes, rec, thumb: thumb ? altThumb : null, erst: !vorher }); while (schritte.length > 20) schritte.shift(); if (akt === a) schliessen(); speicher = { bytes: null, seiten: new Map() };
     window.WPPText.letzte = { art: e.art, info: e.info || null }; if (offen(a.id)) { meldung((e.art === 'textschicht' ? T('berichtigt') : neu ? T('geaendert') : T('geloescht')) + (e.hinweise && e.hinweise.length ? ' ' + e.hinweise.map((h) => T('h_' + h)).join(' ') : ''), rueckgaengig); if (an) { seitenBeobachten(); leisteBauen(); } }
   }

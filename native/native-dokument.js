@@ -924,6 +924,29 @@
       miniSchluessel = ''; await neuZeichnen(); minisBauen();
     });
   }
+  /* Eine Notiz oder Markierung, die entfernt oder geändert wird, soll auch nicht in den aufgehobenen Fassungen weiterleben (HS-WPP, 22.12.2026).
+     „‹id›~vorText“ (Original vor „Text ändern“) verliert dieselbe Anmerkung, „Rückgängig“ legt sie auch dort zurück. „‹id›~vorOcr“ gilt nach
+     jeder Änderung ohnehin nicht mehr (Prüfsumme) und geht weg. Ein neuer Strich allein kostet hier nichts. Klappt es nicht: Fassung weg. */
+  var kopieWeg = new Map();
+  function kopienNachziehen(id, vorher, nachher, ops) {
+    var weg = ops.some(function (x) { return !x || x.weg || x.alles || x.aendern; }), M = window.WFPMarkieren, DB = window.WFP.DB;
+    if (!weg && !kopieWeg.has(id)) return Promise.resolve();
+    return window.WPPDateiFolge(id, async function () {
+      var d = await DB.get('docs', id); if (!d) return;
+      if (weg && d.wppOcr && d.wppOcr.vorOcr) { await DB.del('files', id + '~vorOcr'); await window.WPPDocAendern(id, function (x) { if (x.wppOcr) x.wppOcr = Object.assign({}, x.wppOcr, { vorOcr: false }); }); }
+      var v = await DB.get('files', id + '~vorText'); if (!v || !v.bytes) return;
+      try {
+        var wert = function (m) { return JSON.stringify([m.seite, m.art, m.farbe, m.notiz || '', m.rahmen]); }, ohne = function (a, b) { var s = new Set(b.map(wert)); return a.filter(function (m) { return !s.has(wert(m)); }); };
+        var b0 = new Uint8Array(v.bytes), a = await M.lesen(vorher, d.pages), b = await M.lesen(nachher, d.pages), fort = new Set(ohne(a, b).map(wert)), neu = ohne(b, a), merk = kopieWeg.get(id) || [];
+        var ids = (await M.lesen(b0, d.pages)).filter(function (m) { return fort.has(wert(m)); }).map(function (m) { return m.id; }), by = b0;
+        if (ids.length) { var r = await M.mehrereEntfernen(by, d.pages, ids); by = r.bytes; merk = merk.concat(r.entfernt); }
+        var selbe = function (x) { return function (m) { return m.seite === x.seite && (m.id === x.id || JSON.stringify(m.rahmen) === JSON.stringify(x.rahmen)); }; };
+        var rein = neu.filter(function (x) { return merk.some(selbe(x)); }); if (rein.length) { by = (await M.mehrereEinfuegen(by, d.pages, rein)).bytes; rein.forEach(function (x) { var i = merk.findIndex(selbe(x)); if (i >= 0) merk.splice(i, 1); }); }
+        if (merk.length) kopieWeg.set(id, merk); else kopieWeg.delete(id);
+        if (by !== b0) await DB.put('files', Object.assign({}, v, { bytes: by }));
+      } catch (e) { console.error('Aufgehobene Fassung', e); await DB.del('files', id + '~vorText'); await window.WPPDocAendern(id, function (x) { delete x.wppText; }); }
+    });
+  }
   /* Stand des offenen Dokuments: Kennung, Datei (jede Änderung am PDF setzt neue Bytes) und Felder. `updatedAt` taugt nicht: Prüfung und
      Einordnen im Hintergrund schreiben es, ohne dass sich etwas geändert hat. */
   function standJetzt() { var s = S(), d = s && s.doc; return d ? { id: d.id, bytes: s.bytes, felder: JSON.stringify(d.fields || []) } : null; }
@@ -946,7 +969,7 @@
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
-      stuecke: stueckeVon, notstand: stricheNotstand, geblieben: gebliebenZeigen, speichern: bytesAblegen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
+      stuecke: stueckeVon, notstand: stricheNotstand, geblieben: gebliebenZeigen, speichern: bytesAblegen, abgelegt: kopienNachziehen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
@@ -1035,6 +1058,7 @@
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
     var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr), pdfRest: window.WPPPdfRein ? window.WPPPdfRein.restVon(d.id) : '' };
     if (d.wppOcr && d.wppOcr.vorOcr) try { var vo = await window.WFP.DB.get('files', d.id + '~vorOcr'); st.vorOcr = vo && vo.bytes; } catch (_) {}
+    try { st.vorText = await window.WFP.DB.get('files', d.id + '~vorText'); st.wppText = k(d.wppText); } catch (_) {}
     try { st.original = await window.WFP.DB.get('files', d.id + '~original'); st.originalSeite = d.originalSeite; } catch (_) {}
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
@@ -1044,6 +1068,7 @@
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
       await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (window.WPPPdfRein && window.WPPPdfRein.restVon(d.id) !== st.pdfRest) await window.WPPPdfRein.vermerken(d.id, st.pdfRest); if (st.wppOcr) d.wppOcr = k(st.wppOcr); if (st.vorOcr) await DB.put('files', { id: d.id + '~vorOcr', bytes: st.vorOcr });
+      if (st.vorText) { await DB.put('files', st.vorText); d.wppText = k(st.wppText || {}); }
       if ('originalSeite' in st) d.originalSeite = st.originalSeite; if (st.original && !d.pruefung) await DB.put('files', st.original); // inzwischen geprüft: dann hat der Kern es ohnehin weggeräumt
       await seitenAblegen(s, d, k(st.pages), function (da) { return k(st.fields).map(function (n) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
         var f = da.find(function (y) { return y.id === n.id; }); if (!f) return n; var getippt = JSON.stringify(f.value) !== beimTipp[f.id] && !alt('rueckOhneGetipptes') ? { value: f.value } : null; Object.keys(f).forEach(function (q) { delete f[q]; }); return Object.assign(f, n, getippt); }); }, st.thumb);
@@ -1072,13 +1097,13 @@
   async function seitenAblegen(s, d, pages, umlegen, thumb) {
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
-    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite;
+    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite, textAm = d.wppText;
     // ab hier sind die Eingabefelder auf der Seite veraltet (neue Feld-Objekte, dann neue Seiten): Getipptes nimmt die Brücke auf
     var cursor = window.WPPCursorMerken(d.id); try {
     if (offen) offen.fields = umlegen(offen.fields || []);
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
-      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
+      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (textAm) x.wppText = k(textAm); else delete x.wppText; if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
     });
     if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
@@ -1125,10 +1150,13 @@
     var vorOcrWeg = false;
     if (d.wppOcr && d.wppOcr.vorOcr && d.pages.some(function (_, k) { return neuVon[k] === undefined; })) { d.wppOcr = Object.assign({}, d.wppOcr, { vorOcr: false }); vorOcrWeg = true; }
     var originalWeg = originalGeht(d, neuVon);
+    // Ebenso das Original vor „Text ändern“; auch umgeordnet, gedreht oder geradegezogen passt es nicht mehr („Rückgängig“ legt es zurück). Nur angehängt: bleibt.
+    var vorTextWeg = !d.pages.every(function (_, k) { var p = plan[k]; return p && eigen(p) && p.quelle === k && !p.dreh && !p.fein; }) && !!await DB.get('files', d.id + '~vorText'); if (vorTextWeg) delete d.wppText;
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
     await window.WPPDateiMitText(DB, d.id, bytes, rec); if (originalWeg) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
+    if (vorTextWeg) try { await DB.del('files', d.id + '~vorText'); } catch (e) { console.error(e); }
     if (vorOcrWeg) try { await DB.del('files', d.id + '~vorOcr'); } catch (e) { console.error(e); }
     await seitenAblegen(s, d, pages, umlegen, thumb);
   }

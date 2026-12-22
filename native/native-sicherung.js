@@ -90,15 +90,18 @@
       // Gelöschte Seiten sollen auch nicht in der Sicherung stecken (native-pdf-rein.js); hier liest das Tor der Ablage, nicht WFP.DB.getFile
       const rein = welt.WPPPdfRein, aus = rein ? await rein.ausgabe(d, b) : null; if (aus) b = await alsBytes(aus.bytes);
       let vb = null; if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null; vb = v && await alsBytes(v.bytes); if (vb && rein) { if (aus.bereinigt || !await rein.vorOcrPasst(d, vb)) vb = null; else { const v2 = await rein.ausgabe({ ...d, pdfRest: undefined }, vb, true); vb = v2.grund ? null : await alsBytes(v2.bytes); } } }   // die Fassung vor der Texterkennung nur, wenn sie selbst sauber ist
+      // Original vor „Text ändern“ nach derselben Regel; ohne passendes Original geht auch der Vermerk nicht mit
+      let vt = null; if (mitVorText && d.wppText) { const v = db.get ? await db.get('files', d.id + VOR_TEXT) : null; vt = v && await alsBytes(v.bytes); if (vt && rein) { if (!await rein.vorOcrPasst(d, vt)) vt = null; else { const v3 = await rein.ausgabe({ ...d, pdfRest: undefined }, vt, true); vt = v3.grund ? null : await alsBytes(v3.bytes); } } }
       // Der Vermerk „hier kann noch etwas stecken“ reist mit (d.pdfRest)
       const raus = d.wppOcr && d.wppOcr.vorOcr && !vb && rein ? { ...d, wppOcr: { ...d.wppOcr, vorOcr: false } } : { ...d }; if (aus && aus.grund && !(raus.pdfRest && raus.pdfRest.grund === aus.grund)) raus.pdfRest = { grund: aus.grund, zeit: jetzt.toISOString() };
+      if (!vt) delete raus.wppText;
       if (aus && aus.grund) mitRest.push(d.name || ''); await json(A.DOK, raus); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
       const o = db.get ? await db.get('files', d.id + ORIGINAL) : null, ob = o && await alsBytes(o.bytes);
       // Eine Datei aus dem Eingang trägt alle Seiten: fehlt inzwischen eine, bleibt sie draußen (ein Foto gehört zu einer Seite, native-dokument.js)
       const altes = ob && rein && d.quelle !== 'foto' && (aus.bereinigt || await rein.mehrSeiten(d, ob));
       if (ob && !altes) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
       if (vb) await datei(d.id, 'vorOcr', '', vb);
-      if (mitVorText && d.wppText) { const v = db.get ? await db.get('files', d.id + VOR_TEXT) : null, vt = v && await alsBytes(v.bytes); if (vt && (!rein || await rein.vorOcrPasst(d, vt))) await datei(d.id, 'vorText', '', vt); }   // wie ~vorOcr: nie mit herausgenommenen Seiten
+      if (vt) await datei(d.id, 'vorText', '', vt);
       await new Promise(r => setTimeout(r, 0));   // Atempause: die Oberfläche bleibt bedienbar
     }
     for(const meta of payloads) {
@@ -308,6 +311,7 @@
         try {
           const restored=await oeffnen(pw, lies, f.size, async ({ doc, bytes, original, vorOcr, vorText }) => {
             if (!bytes) return;
+            if (!vorText) delete doc.wppText;   // Vermerk ohne Original (ältere Sicherung): „Original zurück“ gibt es dann nicht
             const r = await SI.zusammenfuehren(ctx.db, { ordner: erst ? ordner : [], docs: [doc], dateien: new Map([[doc.id, bytes]]), originale: new Map(original ? [[doc.id, original]] : []) });
             // Fassung vor der Textschicht nur zu einem neu dazugekommenen Dokument (gleiche Kennung = derselbe Eintrag, nichts überschreiben)
             if (vorOcr && r.dazu) await ctx.db.put('files', { id: doc.id + VOR_OCR, bytes: vorOcr });
