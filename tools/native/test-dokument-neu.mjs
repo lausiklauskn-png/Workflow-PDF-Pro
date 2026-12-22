@@ -49,6 +49,9 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, opt = {}) {
     window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
     window.__geoeffnet = 0; window.open = () => { window.__geoeffnet++; return {}; };
     try { if (!sessionStorage.getItem('probe-start')) { sessionStorage.setItem('probe-start', '1'); localStorage.setItem('wpp_ocr_v1', 'aus'); for (const [k, v] of Object.entries(vorher || {})) localStorage.setItem(k, v); } } catch (_) {}
+    // Nur Gegenprobe: der Kern merkt sich seit 1.2.8 selbst Feld und Schreibstelle (tippStelle) und deckte damit fehlende Riegel der Hülle zu.
+    // Hier findet er nichts: document.activeElement ist für genau diese Funktion leer.
+    if (alt && alt.__ohneKern) { const g = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement').get; window.__kernGefragt = 0; Object.defineProperty(document, 'activeElement', { configurable: true, get() { if (/\btippStelle\b/.test(new Error().stack || '')) { window.__kernGefragt++; return null; } return g.call(document); } }); }
     if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, { alt: ALT, vorher: opt.vorher || null });
   await page.goto(url);
@@ -75,9 +78,9 @@ const rect = (page, sel) => page.evaluate(s => { const e = document.querySelecto
 const zoom = page => page.evaluate(() => window.__wfpdf.S.zoom);
 const seiteBreite = page => page.evaluate(() => document.querySelector('#seiten > .seite').getBoundingClientRect().width);
 const schneiden = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
-async function foto(page, name) {
+async function foto(page, name, fassung = '1.0.30') {
   if (!process.env.FOTOS) return;
-  const ziel = join(root, 'docs/vorschau/1.0.30'); await mkdir(ziel, { recursive: true });
+  const ziel = join(root, 'docs/vorschau', fassung); await mkdir(ziel, { recursive: true });
   await page.screenshot({ path: join(ziel, name + '.png') });
 }
 
@@ -129,7 +132,7 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
       mehr: !!k.querySelector('[data-dok-mehr]'), zustand: getComputedStyle(k.querySelector('[data-dok-zustand]')).display !== 'none', chips: getComputedStyle(k.querySelector('[data-dok-chips]')).display,
       hoehe: Math.round(k.getBoundingClientRect().height), knopf: Math.round(k.querySelector('[data-dok-speichern]').getBoundingClientRect().height), k28: Math.round(k.querySelector('[data-dok-groesser]').getBoundingClientRect().height) };
   });
-  assert.deepEqual([kopf.kopfErst, kopf.name, kopf.suche, kopf.pruef, kopf.copilot, kopf.n], [true, true, true, true, true, '3'], 'Kopf: Titel im Pfad, Prüfbericht, Suche des Kerns, Platz für den Copilot, „von 3“');
+  assert.deepEqual([kopf.kopfErst, kopf.name, kopf.suche, kopf.pruef, kopf.copilot, kopf.n], [true, true, true, true, false, '3'], 'Kopf: Titel im Pfad, Prüfbericht, Suche des Kerns, kein toter ✦ (KI steht in der Werkzeugleiste), „von 3“');
   assert.equal(kopf.pfad, 'Bibliothek / Erfundener-Bescheid', 'Pfad: Bibliothek / Titel (ohne Ordner)');
   assert.equal(kopf.altSichtbar, false, 'keine Knopfreihe des Kerns'); assert.equal(kopf.mehr, false, 'kein „Mehr ▾“ für die Kern-Leiste');
   assert.deepEqual(kopf.sym.map(x => x[0]), ['Speichern', 'Teilen', 'PDF ausgeben'], 'rechts drei Symbole');
@@ -1668,10 +1671,7 @@ async function weitertippen(page, was, text, takt, frist = 15000) {
   const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
   if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
   const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
-  await page.evaluate(() => { if (typeof window.__ohneKernFokus === 'function') { HTMLElement.prototype.focus = window.__ohneKernFokus; window.__ohneKernFokus = true; } });
-  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false;
-    // Nur Gegenprobe: auch der Kern (1.2.8, tippZurueck) darf den Cursor nicht mehr zurücksetzen, sonst deckt er die fehlende Brücke zu
-    if (window.__ohneKernFokus === true) { const f = HTMLElement.prototype.focus; window.__ohneKernFokus = f; HTMLElement.prototype.focus = function (o) { if (this.closest('#seiten .feld')) return; return f.call(this, o); }; } });
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
   // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
   let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
   if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });
@@ -1794,4 +1794,83 @@ test('ZZ Langsames Gerät: Markieren gleich nach dem Öffnen angetippt – das W
   await wz(page, 'markieren'); await page.waitForTimeout(1800); assert.equal(await page.evaluate(() => window.WPPDokument.marker.aktiv), 'markieren', 'Werkzeug bleibt an');
   const z = await zeile(page, 0, 'Zeile 4'); await page.mouse.move(z.x0 + 3, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 3, z.y, { steps: 6 }); await page.mouse.up(); await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert === 1, null, { timeout: 15000 });
   assert.deepEqual(fehler, []); await page.close();
+});
+
+/* ---------- 1.0.33: drei Lücken aus dem Abgleich aller Wünsche (HS-WPP für Klaus, 22.12.2026) ---------- */
+const HANDY_TABLET = [[360, 740, 1], [1333, 745, 1.5]]; // 1333 × 745 mit Faktor 1,5 = Klaus' Tablet
+async function restSeite(b, url, [w, h, dpr]) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true }), { page, fehler } = await appSeite({ newPage: () => ctx.newPage() }, url, w, h, { touch: true });
+  // Was hinausgeht, samt Herkunft; Bytes werden hier mit pdf-lib gelesen
+  await page.evaluate(() => { window.__raus = []; const o = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { const l = []; for (const f of d.files) l.push({ name: f.name, hk: window.__wfpdf.ausgabeHerkunft(f), bytes: new Uint8Array(await f.arrayBuffer()) }); window.__raus.push(l); return o.call(navigator, d); } }); });
+  return { page, fehler, ctx };
+}
+const letztes = (page, n) => page.waitForFunction(n => window.__raus.length >= n, n, { timeout: 30000 }).then(() => page.evaluate(async () => { const L = PDFLib, aus = []; for (const f of window.__raus[window.__raus.length - 1]) { const p = await L.PDFDocument.load(f.bytes), felder = p.getForm().getFields(); aus.push({ name: f.name, hk: f.hk, felder: felder.map(x => (x instanceof L.PDFSignature ? 'sig' : x instanceof L.PDFTextField ? 'text' : '?') + ':' + x.getName()).sort(), wert: felder.filter(x => x instanceof L.PDFTextField).map(x => x.getText() || '').join('|'), lage: felder.filter(x => x instanceof L.PDFSignature).map(x => { const r = x.acroField.getWidgets()[0].getRectangle(); return [r.x, r.y, r.width, r.height].map(Math.round); }) }); } return aus; }));
+const felderDazu = (page, unterschrift = '') => page.evaluate(async unterschrift => { const S = window.__wfpdf.S, id = S.doc.id, f = [{ id: 'n1', label: 'Name', type: 'text', geprueft: true, value: 'Erika Musterfrau', page: 0, x: 10, y: 80, w: 35, h: 3 }, { id: 'u1', label: 'Unterschrift', type: 'unterschrift', geprueft: true, value: unterschrift, page: 0, x: 55, y: 88, w: 35, h: 6 }]; await window.WPPDocAendern(id, d => { d.fields = JSON.parse(JSON.stringify(f)); }); await window.WPPDocNeuOeffnen(id); return id; }, unterschrift);
+const zurBibliothek = async page => { await page.click('[data-dok-zurueck]'); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); await page.waitForTimeout(400); };
+
+test('WA „KI ✦“ in der Werkzeugleiste öffnet den Copilot; kein „kommt bald“, kein zweiter ✦ im Kopf', { skip: !teil('WA'), timeout: 120000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of HANDY_TABLET) {
+    const { page, fehler, ctx } = await restSeite(b, url, g); await bescheid(page, 1); await page.waitForFunction(() => window.WPPCopilot);
+    await page.click('#wppWzLeiste [data-gruppe="ki"]'); await page.waitForFunction(() => window.WPPCopilot.zustand.auf, null, { timeout: 10000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.auf), true, g[0] + ': Copilot ist offen'); await page.waitForSelector('#cp:not([hidden])');
+    assert.equal(await page.locator('#wppDokKopf').getByText('✦').count(), 0, g[0] + ': kein ✦ im Kopf'); assert.ok(!/kommt bald|coming soon/i.test(await page.evaluate(() => document.getElementById('toast').textContent + document.querySelector('#wppWzLeiste [data-gruppe="ki"]').outerHTML)), g[0] + ': kein „kommt bald“');
+    await page.waitForTimeout(400); await foto(page, 'ki-knopf-' + g[0] + 'x' + g[1], '1.0.33'); assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
+
+test('WB Leeres Unterschriftsfeld geht bei JEDER ausfüllbaren Ausgabe mit: PDF ausgeben (Ausfüllbar, Leere Vorlage) und der Exporter selbst, den auch Ordner und Copilot benutzen; unterschrieben bleibt es Bild, in der Vorlage leer', { skip: !teil('WB'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await restSeite(b, url, HANDY_TABLET[1]); await bescheid(page, 1, 'Erfundenes-Formular'); await felderDazu(page); let n = 0;
+  const ausgeben = async m => { await page.click('[data-dok-pdf]'); await page.click('.dlg [data-m="' + m + '"]'); await page.waitForSelector('.dlg [data-teilen]', { timeout: 30000 }); await page.click('.dlg [data-teilen]'); const [f] = await letztes(page, ++n); await page.click('.dlg [data-x]'); return f; };
+  const a = await ausgeben('ausfuellbar'); assert.deepEqual(a.felder, ['sig:Unterschrift', 'text:Name'], 'Ausfüllbar: mit leerem Unterschriftsfeld'); assert.equal(a.wert, 'Erika Musterfrau');
+  // an der Stelle: 55 % von links, Unterkante bei 94 % von oben, 35 % × 6 % der Seite
+  const seite = await page.evaluate(() => { const p = window.__wfpdf.S.doc.pages[0]; return [p.w, p.h]; }), soll = [0.55 * seite[0], 0.06 * seite[1], 0.35 * seite[0], 0.06 * seite[1]]; a.lage[0].forEach((x, i) => assert.ok(Math.abs(x - soll[i]) <= 2, 'Lage ' + a.lage[0] + ' statt ' + soll.map(Math.round)));
+  const v = await ausgeben('vorlage'); assert.deepEqual(v.felder, ['sig:Unterschrift', 'text:Name'], 'Leere Vorlage: mit Unterschriftsfeld'); assert.equal(v.wert, '', 'Vorlage leer');
+  const fest = await ausgeben('fest'); assert.deepEqual(fest.felder, [], 'Fest: keine Felder');
+  // Unterschrieben: im Ausfüllbaren bleibt die Unterschrift ein Bild, in der Vorlage steht wieder ein leeres Feld
+  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 60; c.height = 20; c.getContext('2d').fillRect(5, 9, 50, 3); return c.toDataURL('image/png'); }); await felderDazu(page, png);
+  assert.deepEqual((await ausgeben('ausfuellbar')).felder, ['text:Name'], 'unterschrieben: kein leeres Feld darüber'); assert.deepEqual((await ausgeben('vorlage')).felder, ['sig:Unterschrift', 'text:Name']);
+  // Der Exporter selbst: Ordner als ZIP/Teilen rufen genau ihn
+  await felderDazu(page); const r = await page.evaluate(async () => { const S = window.__wfpdf.S, b = await WFP.Export.exportieren(S.doc, S.bytes, 'ausfuellbar', {}); return [(await PDFLib.PDFDocument.load(b.bytes)).getForm().getFields().length, b.hinweise]; }); assert.equal(r[0], 2, 'an der einen Stelle, durch die jede Ausgabe geht');
+  // Klappt es nicht, wird es gesagt statt still Erfolg zu melden
+  await page.evaluate(() => { const A = PDFLib.PDFPage.prototype, s = Object.getOwnPropertyDescriptor(PDFLib.PDFDocument.prototype, 'save'); void A; window.__s = s; let k = 0; const l = PDFLib.PDFDocument.load; PDFLib.PDFDocument.load = async function (...x) { const d = await l.apply(this, x), g = d.getForm.bind(d); d.getForm = () => { const f = g(); f.acroForm.addField = () => { k++; throw new Error('erfunden'); }; return f; }; return d; }; window.__zurueck = () => { PDFLib.PDFDocument.load = l; }; });
+  const h = await page.evaluate(async () => { const S = window.__wfpdf.S, x = await WFP.Export.exportieren(Object.assign({}, S.doc, { fields: S.doc.fields.filter(f => f.type === 'unterschrift') }), S.bytes, 'ausfuellbar', {}); window.__zurueck(); return x.hinweise; }); assert.ok(h.some(x => /Unterschriftsfeld ließ sich nicht einsetzen/.test(x)), 'Fehler steht im Hinweis: ' + JSON.stringify(h));
+  assert.deepEqual(fehler, []);
+});
+
+test('WC Teilen im Kopf fragt bei Feldern „Fest · Ausfüllbar“ und schickt genau das; ohne Felder keine Frage; Esc und Tipp daneben brechen ab', { skip: !teil('WC'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of HANDY_TABLET) {
+    const { page, fehler, ctx } = await restSeite(b, url, g), was = String(g[0]); let n = 0; await bescheid(page, 1, 'Erfunden-ohne-Felder');
+    await page.click('[data-dok-teilen]'); await letztes(page, ++n); assert.equal(await page.locator('#wppFormWahl').count(), 0, was + ': ohne Felder keine Frage');
+    await bescheid(page, 1, 'Erfundenes-Formular'); const id = await felderDazu(page);
+    await page.click('[data-dok-teilen]'); await page.waitForSelector('#wppFormWahl'); const q = await rect(page, '#wppFormWahl'); assert.ok(q.l >= 0 && q.r <= g[0] && q.t >= 0 && q.b <= g[1], was + ': im Bild ' + JSON.stringify(q));
+    assert.deepEqual(await page.$$eval('#wppFormWahl [data-form] b', l => l.map(x => x.textContent)), ['Fest', 'Ausfüllbar']); assert.ok((await page.$$eval('#wppFormWahl [data-form]', l => l.map(x => x.getBoundingClientRect().height))).every(x => x >= 44), was + ': Tippfläche'); await foto(page, 'teilen-frage-' + g[0] + 'x' + g[1], '1.0.33');
+    await page.keyboard.press('Escape'); assert.equal(await page.locator('#wppFormWahl').count(), 0); await page.click('[data-dok-teilen]'); await page.mouse.click(g[0] / 2, g[1] - 60); assert.equal(await page.locator('#wppFormWahl').count(), 0, was + ': Tipp daneben'); assert.equal(await page.evaluate(() => window.__raus.length), n, was + ': abgebrochen = nichts geteilt');
+    await page.click('[data-dok-teilen]'); await page.click('#wppFormWahl [data-form="ausfuellbar"]'); let [f] = await letztes(page, ++n); assert.deepEqual([f.felder, f.wert, f.hk], [['sig:Unterschrift', 'text:Name'], 'Erika Musterfrau', [id]], was + ': ausfüllbar');
+    await page.click('[data-dok-teilen]'); await page.click('#wppFormWahl [data-form="fest"]'); [f] = await letztes(page, ++n); assert.deepEqual([f.felder, f.hk], [[], [id]], was + ': fest'); assert.equal(await page.evaluate(() => window.__wfpdfTeilen.dateien[0].m), 'fest');
+    // Verdeckter alter Text unter einem geänderten Feld: der Haken steht dabei, „ohne“ nimmt ihn wirklich heraus
+    await page.evaluate(async id => { await window.WPPDocAendern(id, d => { d.fields[0].decken = '#ffffff'; d.fields[0].y = 5; d.fields[0].h = 10; d.fields[0].w = 80; }); await window.WPPDocNeuOeffnen(id); }, id);
+    if (await page.evaluate(() => !!WFP.verdeckterText(window.__wfpdf.S.doc, 'ausfuellbar'))) {
+      await page.click('[data-dok-teilen]'); await page.check('#wppFormWahl [data-ohne]'); await page.click('#wppFormWahl [data-form="ausfuellbar"]'); [f] = await letztes(page, ++n); assert.deepEqual(f.felder, ['sig:Unterschrift', 'text:Name'], was + ': ohne verdeckten Text weiter ausfüllbar');
+      const text = await page.evaluate(async () => { const p = await pdfjsLib.getDocument({ data: window.__raus[window.__raus.length - 1][0].bytes.slice() }).promise; return (await (await p.getPage(1)).getTextContent()).items.map(i => i.str).join(' '); }); assert.ok(!/Bescheid|erfunden/i.test(text), was + ': kein verdeckter Text mehr: ' + text.slice(0, 80));
+    } else assert.fail(was + ': Probe ohne verdeckten Text');
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
+
+test('WD Teilen in der Bibliothek (Karte und gewählte Karten) fragt bei Feldern; Ausfüllbar trägt echte Felder, Dokumente ohne Felder gehen unverändert mit', { skip: !teil('WD'), timeout: 240000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of HANDY_TABLET) {
+    const { page, fehler, ctx } = await restSeite(b, url, g), was = String(g[0]); let n = 0; await bescheid(page, 1, 'Erfunden-ohne-Felder'); const ohne = await page.evaluate(() => window.__wfpdf.S.doc.id); await bescheid(page, 1, 'Erfundenes-Formular'); const mit = await felderDazu(page); await zurBibliothek(page);
+const sel = id => '#dokGitter .dok[data-id="' + id + '"]', karte = async id => { if (!(await page.isVisible(sel(id) + ' [data-teilen]'))) await page.click(sel(id) + ' > .wpp-dok-mehr'); await page.waitForSelector(sel(id) + ' [data-teilen]', { state: 'visible' }); await page.waitForTimeout(200); await page.click(sel(id) + ' [data-teilen]'); };
+    await karte(ohne); let [f] = await letztes(page, ++n); assert.equal(await page.locator('#wppFormWahl').count(), 0, was + ': ohne Felder keine Frage'); assert.deepEqual(f.hk, [ohne]);
+    await karte(mit); await page.waitForSelector('#wppFormWahl'); const q = await rect(page, '#wppFormWahl'), kn = await rect(page, sel(mit) + ' [data-teilen]') , k0 = kn && kn.w ? kn : await rect(page, sel(mit)); assert.ok(q.l >= 0 && q.r <= g[0] && q.t >= 0 && q.b <= g[1], was + ': im Bild'); assert.ok(q.t <= k0.b + 12 && q.b >= k0.t - 12 && q.l <= k0.r + 12 && q.r >= k0.l - 12, was + ': am Knopf, nicht in der Ecke ' + JSON.stringify([q, k0]));
+    await foto(page, 'teilen-frage-bibliothek-' + g[0] + 'x' + g[1], '1.0.33'); await page.click('#wppFormWahl [data-form="ausfuellbar"]'); [f] = await letztes(page, ++n); assert.deepEqual([f.felder, f.wert, f.hk], [['sig:Unterschrift', 'text:Name'], 'Erika Musterfrau', [mit]], was + ': Karte ausfüllbar');
+    await karte(mit); await page.click('#wppFormWahl [data-form="fest"]'); [f] = await letztes(page, ++n); assert.deepEqual(f.felder, [], was + ': Karte fest');
+    // zwei gewählt
+    await page.evaluate(ids => ids.forEach(id => window.__wfpdf.dlg.wahlUmschalten(id)), [mit, ohne]); await page.click('[data-wahl-teilen]'); await page.waitForSelector('#wppFormWahl'); assert.match(await page.textContent('#wppFormWahl'), /ohne Felder gehen unverändert mit/);
+    await page.click('#wppFormWahl [data-form="ausfuellbar"]'); const l = await letztes(page, ++n); assert.deepEqual(l.map(x => [x.hk[0], x.felder.length]).sort(), [[mit, 2], [ohne, 0]].sort(), was + ': beide Dateien');
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
 });
