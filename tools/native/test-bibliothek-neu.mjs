@@ -466,7 +466,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
       await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
       for (const ort of ['bibliothek', 'dokument']) {
-        if (ort === 'dokument') { await page.click('#dokGitter .dok [data-auf]'); await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on')); await page.waitForTimeout(400); }
+        if (ort === 'dokument') { await page.click('#dokGitter .dok .dok-name'); /* der Name öffnet überall direkt; das Seitenbild macht am Handy erst groß (test-karten L) */ await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on')); await page.waitForTimeout(400); }
         const r = await page.evaluate(() => { const k = document.querySelector('header.kopf').getBoundingClientRect(), sicht = id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; };
           return { kopfH: k.height, z2: document.body.classList.contains('wpp-ocr-z2'), netz: sicht('netzleiste'), lampen: sicht('lampen'), siegel: sicht('siegel-platz'), ocrUnter: document.getElementById('wppOcrKnopf').getBoundingClientRect().top >= k.bottom,
             mycel: [...document.querySelectorAll('[data-sbkim-mycel-platz], .sbkim-widget, [class*="sbkim-float"]')].some(e => e.getBoundingClientRect().height > 0) }; });
