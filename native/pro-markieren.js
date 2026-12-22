@@ -631,8 +631,10 @@
     /* → { eingetragen: Zahl, abgelehnt: [{ nr, k, seiten, grund, passt }] }. Was nicht ging, bleibt im Notstand (passt: false = die Seiten sind andere,
        sonst nur gerade nicht möglich); den Satz dazu sagt die App. Nur Schritte gelöschter Dokumente gehen ohne Wort mit. */
     async function nachtragen() { return o.notstand ? einspielen(await o.notstand.lesen()) : { eingetragen: 0, abgelehnt: [] }; }
+    // Nummern unter 0 vergibt die App, solange ihre Ablage zu ist (−1, −2, …): sie sind jünger als alle abgelegten
+    function folge(nr) { return nr < 0 ? 1e12 - nr : nr; }
     async function einspielen(l) {
-      var auf = l.slice().sort(function (a, b) { return a.nr - b.nr; }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
+      var auf = l.slice().sort(function (a, b) { return folge(a.nr) - folge(b.nr); }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
       await Promise.all(auf.map(auftrag));
       return { eingetragen: auf.filter(function (a) { return a.gespeichert; }).length, abgelehnt: auf.map(function (a) { return a.geblieben; }).filter(Boolean) };
     }
