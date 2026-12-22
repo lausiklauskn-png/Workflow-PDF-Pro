@@ -36,6 +36,7 @@
      schreibt ihn hier gleich darüber: erst die Datei, dann den Text (überschreiben, nie löschen), dann die Vektoren weg (die Bedeutungssuche
      ordnet neu ein). Ohne Text (rec = null) bleibt es beim Weg des Kerns. Gegenprobe-Schalter window.__dateiAltLoeschen = alter Weg. */
   async function dateiMitText(DB, id, bytes, rec) {
+    if (DB.dateiMitText && !window.__dateiAltLoeschen) return DB.dateiMitText(id, bytes, rec);   // Tresor: ein Zug, gesammelt und verschlüsselt zwischengelegt (vault-db.js)
     if (!rec || window.__dateiAltLoeschen) { await DB.putFile(id, bytes); if (rec) await DB.put('texte', rec); return; }
     await DB.put('files', { id: id, bytes: bytes });
     await DB.put('texte', rec);
@@ -168,9 +169,17 @@
     return Array.from(new Uint8Array(h)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
   }
   function loeschenMit(DB) {
+    // Von Anfang an gebunden (native-dokument.js), nicht erst mit der ersten Textschicht: sonst blieben Fassungen aus einer früheren Sitzung liegen.
     // Wer ein Dokument löscht, löscht auch seine Fassung vor der Textschicht (der Kern kennt sie nicht).
     if (!DB || !DB.del || DB.del.__wppVorOcr) return;
-    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(function () { return del.call(DB, 'files', id + VOR); }).then(function () { return del.call(DB, 'files', id + '~vorText'); }).catch(function () {}); return r; }; // ~vorText: Fassung vor der ersten Textänderung (pro-text-aendern.js)
+    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(async function () { var da = DB.keys ? await DB.keys('files') : null; for (var f of [id + VOR, id + '~vorText']) if (!da || da.indexOf(f) >= 0) await del.call(DB, 'files', f); }).catch(function () {}); return r; }; // ~vorText: Fassung vor der ersten Textänderung (pro-text-aendern.js)
+    /* Läuft für das Dokument gerade noch ein Schreiben (Strich, Textschicht, Seiten), legte es die Datei nach dem Löschen wieder an, ohne Eintrag in
+       der Bibliothek (Abnahme 22.12.2026, Fund 5): danach in derselben Dateifolge noch einmal löschen – außer das Dokument ist wieder da. */
+    var einmal = DB.del; DB.del = function (store, id) {
+      var r = einmal.apply(DB, arguments);
+      if ((store === 'files' || store === 'docs') && id && String(id).indexOf('~') < 0 && folgen.has(id)) Promise.resolve(r).then(function () { return window.WPPDateiFolge(id, async function () { if (!await DB.get('docs', id)) await einmal.call(DB, 'files', id); }); }).catch(function (e) { console.warn('Nach dem Löschen aufräumen', e); });
+      return r;
+    };
     DB.del.__wppVorOcr = true;
   }
   async function ohneTextschicht(doc, bytes) {
@@ -219,12 +228,13 @@
     opt = opt || {};
     if (!w || w.__wppOcr) return w;
     var lesen = w.recognize.bind(w), ende = typeof w.terminate === 'function' ? w.terminate.bind(w) : null;
-    var schlechtFolge = 0, seitGenau = 0, ecken = new Map();
+    var schlechtFolge = 0, seitGenau = 0, ecken = opt.ecken || new Map();
     var gelesen = function () { var q = arguments[0], b = q && q.width, h = q && q.height; return einmal.apply(null, arguments).then(function (r) { eckenMerken(ecken, r && r.data, b, h); return r; }); };
     w.recognize = function () { return gelesen.apply(null, arguments); };
     var einmal = function () {
       var args = arguments;
       if (!an() && !opt.immer) return Promise.reject(new Error('Texterkennung aus (Knopf OCR)'));
+      if (opt.halt && gehalten && kernLiest()) return Promise.reject(new Error('Texterkennung wartet (Text ändern)'));
       var nimm = function (leser) { return mitLeser(leser, function () { return lesen.apply(null, args); }); };
       var eintrag = { leser: 'tesseract' }; stand.seiten.push(eintrag);
       if (!paddleDa()) { stand.schnell++; return nimm('tesseract'); }
@@ -262,13 +272,14 @@
   function lauf() { var s = window.__wfpdfScanText; return s ? { id: s.id, n: s.gelesen || 0 } : { id: null, n: 0 }; }
   function anbinden(T) {
     if (!T || T.__wppOcr || typeof T.createWorker !== 'function') return T;
-    var erzeugen = T.createWorker;
+    var erzeugen = T.createWorker; roh = function () { return erzeugen.apply(T, arguments); };
     T.createWorker = function () {
       if (!vomKern()) return erzeugen.apply(T, arguments);
+      if (gehalten) return Promise.reject(new Error('Texterkennung wartet (Text ändern)'));
       if (!an()) { stand.abgewiesen++; return Promise.reject(new Error('Texterkennung aus (Knopf OCR)')); }
       var vorher = lauf(), offen = window.__wfpdf && window.__wfpdf.S && window.__wfpdf.S.doc ? window.__wfpdf.S.doc.id : null;
       return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) {
-        return hybridHuelle(w, { nachher: function (ecken) {
+        return hybridHuelle(w, { halt: true, nachher: function (ecken) {
           // Welche Datei las der Kern? __wfpdfScanText trägt die Kennung nach jeder fertigen Seite.
           var jetzt = lauf(); if (!jetzt.id) return null;
           var neu = jetzt.id !== vorher.id ? jetzt.n : jetzt.n - vorher.n;
@@ -408,8 +419,8 @@
     da: ['Text schon enthalten', 'Text already included', 'Текст уже есть', 'النص موجود بالفعل'], nicht: ['Noch nicht gelesen – jetzt lesen', 'Not read yet – read now', 'Не прочитано – прочитать', 'لم يُقرأ النص بعد – اقرأ الآن'],
     fehlt: ['{0} von {1} nicht gelesen – jetzt lesen', '{0} of {1} not read – read now', 'Не прочитано: {0} из {1} – прочитать', '{0} من {1} صفحات لم تُقرأ – اقرأ الآن'], leer: ['Kein Text gefunden', 'No text found', 'Текст не найден', 'لم يُعثر على نص'],
     // Tipp auf den Zustand: kurz, was er heißt
-    wasGelesen: ['Du kannst im Text suchen, markieren und kopieren.', 'You can search, mark and copy the text.', 'Текст можно искать, выделять и копировать.', 'يمكنك البحث في النص وتمييزه ونسخه.'],
-    wasEnthalten: ['Die PDF bringt ihren Text mit. Du kannst darin suchen, markieren und kopieren.', 'This PDF comes with its text. You can search, mark and copy it.', 'В этом PDF уже есть текст. Его можно искать, выделять и копировать.', 'يحتوي ملف PDF هذا على نصه. يمكنك البحث فيه وتمييزه ونسخه.'],
+    wasGelesen: ['Du kannst im Text suchen, markieren und kopieren. Zeile doppelt antippen zum Ändern.', 'You can search, mark and copy the text. Double-tap a line to edit it.', 'Текст можно искать, выделять и копировать. Дважды коснитесь строки, чтобы изменить её.', 'يمكنك البحث في النص وتمييزه ونسخه. انقر نقرًا مزدوجًا على سطر لتعديله.'],
+    wasEnthalten: ['Die PDF bringt ihren Text mit. Du kannst darin suchen, markieren und kopieren. Zeile doppelt antippen zum Ändern.', 'This PDF comes with its text. You can search, mark and copy it. Double-tap a line to edit it.', 'В этом PDF уже есть текст. Его можно искать, выделять и копировать. Дважды коснитесь строки, чтобы изменить её.', 'يحتوي ملف PDF هذا على نصه. يمكنك البحث فيه وتمييزه ونسخه. انقر نقرًا مزدوجًا على سطر لتعديله.'],
     wasLeer: ['Auf den Seiten steht nichts Lesbares. Suchen und Kopieren gehen hier nicht.', 'There is nothing readable on the pages. Search and copy do not work here.', 'На страницах нет читаемого текста. Поиск и копирование здесь недоступны.', 'لا يوجد نص مقروء في الصفحات. البحث والنسخ غير متاحين هنا.']
   };
   function W4(k) { var i = { de: 0, en: 1, ru: 2, ar: 3 }[String(document.documentElement.lang || 'de').slice(0, 2)], a = arguments; return W4T[k][i == null ? 1 : i].replace(/\{(\d)\}/g, function (m, n) { return a[+n + 1]; }); }
@@ -437,6 +448,45 @@
     if (tag === 'BUTTON') { el.type = 'button'; el.onclick = function () { if (!an()) { setzen(true); beschriften(); } void nachtraeglich(); }; }
     else { el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () { var k = window.__wfpdf; if (k && k.dlg && k.dlg.toast) k.dlg.toast(el.textContent.replace(/ ✓/, '') + '. ' + W4(st.art === 'leer' ? 'wasLeer' : st.art === 'enthalten' ? 'wasEnthalten' : 'wasGelesen')); }; el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }; }
     if (alt) alt.replaceWith(el); else { var u = titel.querySelector(':scope > .wpp-dok-unter'); if (u) u.after(el); else titel.appendChild(el); }
+  }
+
+  /* ---------- Eine Seite sofort lesen, Texterkennung anhalten („Text ändern“, 1.0.33) ----------
+     Der Kern liest alle offenen Seiten der Reihe nach und schreibt dabei seinen Stand vom Anfang immer wieder ganz: was in der Zeit geändert wird,
+     wäre in der Suche wieder der alte Text. Darum hält ihn halten() nach der laufenden Seite an, solange eine Zeile offen ist; freigeben (die gelieferte
+     Funktion) lässt ihn kurz danach weiterlesen. seiteLesen liest nur eine Seite, auch bei ausgeschaltetem OCR, und fügt ihre Textschicht ein. */
+  var roh = null, gehalten = 0, weiterUhr = 0, WEITER_NACH = 4000;
+  function kernLiest() { var e = document.getElementById('edOcr'); return !!e && !e.hidden; }
+  async function halten() {
+    clearTimeout(weiterUhr); gehalten++; var frei = false;
+    for (var n = 0; n < 1200 && (kernLiest() || /Textschicht|text layer/.test(textJetzt)); n++) await new Promise(function (r) { setTimeout(r, 100); });
+    return function () { if (frei) return; frei = true; gehalten--; clearTimeout(weiterUhr); if (!gehalten) weiterUhr = setTimeout(function () { if (!gehalten && an() && !kernLiest()) void nachtraeglich(); }, WEITER_NACH); };
+  }
+  async function seiteLesen(i) {
+    var S = window.__wfpdf.S, id = S.doc.id, DB = window.WFP.DB, n = S.doc.pages.length, pdf = null, w = null, frei = await halten();
+    try {
+      if (!S.doc || S.doc.id !== id) return null;
+      zeileZeigen(W4('liest') + ', ' + W4('seite', i + 1, n)); var abs = function (u) { return new URL(u, location.href).href; };
+      if (!window.Tesseract) await new Promise(function (ok, nein) { var s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = function () { nein(new Error('Texterkennung lädt nicht')); }; document.head.appendChild(s); });
+      pdf = await window.pdfjsLib.getDocument({ data: S.bytes.slice(0) }).promise;
+      var ecken = new Map(), p = await pdf.getPage(i + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(1800 / v1.width, 2600 / v1.height) }), c = document.createElement('canvas'); // Maße wie im Kern (scanTextLesen)
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: x, viewport: vp }).promise;
+      w = hybridHuelle(await roh('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }), { immer: true, ecken: ecken });
+      await w.setParameters({ user_defined_dpi: String(Math.round(72 * vp.scale)), debug_file: '/dev/null' });
+      var r = await w.recognize(c, {}, { blocks: true, text: false }), items = [];
+      (r.data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (pa) { (pa.lines || []).forEach(function (li) { (li.words || []).forEach(function (wo) {
+        var t = String(wo.text || '').trim(); if (!t || (wo.confidence != null && wo.confidence < 30) || !/[\p{L}\p{N}]/u.test(t)) return; var q = wo.bbox;
+        items.push([t, r2(q.x0 / c.width * 100), r2(q.y0 / c.height * 100), r2((q.x1 - q.x0) / c.width * 100), r2((q.y1 - q.y0) / c.height * 100)]); }); }); }); });
+      c.width = c.height = 0; zeileZeigen(L('Textschicht wird eingefügt', 'Adding text layer'));
+      var da = await window.WPPDateiFolge(id, async function () {
+        var d = await DB.get('docs', id), rec = await DB.get('texte', id).catch(function () { return null; }); if (!d || d.pages.length !== n) return false; // gelöscht oder Seiten geändert
+        if (!rec || !Array.isArray(rec.seiten) || rec.seiten.length !== n) { rec = { id: id, v: 1, seiten: [] }; for (var k = 0; k < n; k++) rec.seiten.push(await window.WPPDokument.seitenStuecke(pdf, k)); }
+        var erk = new Set((rec.ocr && rec.ocr.erkannt) || []); if (erk.has(i)) return true; erk.add(i); var seiten = rec.seiten.slice(); seiten[i] = items;
+        await DB.put('texte', Object.assign({}, rec, { seiten: seiten, ocr: Object.assign({}, rec.ocr, { erkannt: Array.from(erk), am: new Date().toISOString() }) }));
+        var su = window.__wfpdf.suche; if (su && su.TEXTE) su.TEXTE.delete(id); await textschichtSchreiben(id, ecken); return true;
+      });
+      if (da && window.WFP.BriefkopfAnsicht) try { await window.WFP.BriefkopfAnsicht.setzen(id, (await DB.get('texte', id)).seiten); } catch (_) {}
+      return da ? items.length : null;
+    } finally { zeileZeigen(''); if (w) try { await w.terminate(); } catch (_) {} if (pdf) try { pdf.destroy(); } catch (_) {} frei(); }
   }
 
   /* ---------- Knopf ---------- */
@@ -542,5 +592,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
 
   window.WPPOcr = { an: an, setzen: function (w) { setzen(w); beschriften(); }, stand: stand, schlecht: schlecht, tinteAnteil: tinteAnteil, direktGenau: direktGenau, hybridHuelle: hybridHuelle,
-    textStand: textStand, standZeigen: standZeigen, loeschenMit: loeschenMit, textschicht: textschicht, ohneTextschicht: ohneTextschicht, sha: sha, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
+    textStand: textStand, standZeigen: standZeigen, halten: halten, seiteLesen: seiteLesen, kernLiest: kernLiest, loeschenMit: loeschenMit, textschicht: textschicht, ohneTextschicht: ohneTextschicht, sha: sha, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
 })();

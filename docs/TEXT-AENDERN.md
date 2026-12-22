@@ -1,10 +1,22 @@
 # „Text ändern“ (für 1.0.33, WPP-B4 für Klaus über HS-WPP, 22.12.2026)
 
-Klaus tippt eine Zeile an, sie wird zu bearbeitbarem Text in möglichst gleicher Schrift, der alte Text verschwindet. Werkzeug: Dokument → **Ausfüllen → Text ändern**. Jede Zeile ist zart umrandet; Tipp → schreiben an Ort und Stelle, ✓ oder Enter, × oder Esc. Leer lassen löscht die Zeile. Ein Tipp auf eine andere Zeile übernimmt, was geschrieben ist. Geänderte Zeilen lassen sich jederzeit wieder ändern.
+Klaus tippt eine Zeile an, sie wird zu bearbeitbarem Text in möglichst gleicher Schrift, der alte Text verschwindet. Beim Lesen genügt ein Doppeltipp; das Werkzeug **Text ändern** steht in der Leiste direkt unter OCR. Jede Zeile ist zart umrandet; Tipp → schreiben an Ort und Stelle, ✓ oder Enter, × oder Esc. Leer lassen löscht die Zeile. Ein Tipp auf eine andere Zeile übernimmt, was geschrieben ist. Geänderte Zeilen lassen sich jederzeit wieder ändern.
 
 Zwei getrennte Arten: **sichtbaren Text ändern** (ab Werk) und **nur die Textschicht berichtigen** (Knopf „Bild bleibt“ an der Eingabe, nur an Scans): dann ändert sich kein Bildpunkt, nur was Suche, Kopieren und Vorlesen lesen (Verleser). Vor einem digital unterschriebenen PDF fragt die App, bevor etwas geschrieben wird.
 
 **Baustein:** gerechnet wird in `native/textkern/` (eigenständig, ohne DOM und App, `SCHNITTSTELLE.md`, Pin `HERKUNFT.json`, nach jeder Änderung `node tools/native/textkern-pins.mjs --schreiben`; `prepare-web` bricht bei Abweichung ab). Quelle ist dieses Repo, andere Apps übernehmen den Ordner byte-gleich. Bedienung und Ablage dieser App: `native/pro-text-aendern.js`. Größe rund 7,2 MB (Schriften).
+
+## Direkt beim Lesen: Zeile doppelt antippen (1.0.33)
+
+- **Doppeltipp (Maus: Doppelklick) auf eine Zeile** öffnet sie sofort zum Schreiben, die Schreibmarke steht an der getippten Stelle. Unten geht kein Fenster auf. ✓, Enter oder ein Tipp daneben übernimmt, × und Esc verwirft; danach „Rückgängig“ im Hinweis. Der einfache Tipp ändert nie etwas.
+- **Neben der Schrift** zoomt der Doppeltipp wie bisher; beim Markieren, beim Setzen von Feldern und mit zwei Fingern bleibt alles wie es war.
+- **Seite noch nicht gelesen:** die App liest nur diese Seite (auch bei ausgeschaltetem OCR, der Schalter bleibt aus), an der Stelle steht „Seite wird gelesen …“, dann geht die Zeile auf (`WPPOcr.seiteLesen`).
+- **Liest die Texterkennung gerade**, hält sie nach der laufenden Seite an, solange eine Zeile offen ist, und liest 4 s danach weiter (`WPPOcr.halten`). Sonst schriebe sie ihren Stand vom Anfang zurück und die Suche fände wieder den alten Text.
+- **Kleine Schrift** (unter 13 px): die Ansicht holt die Zeile heran (Ziel 16 px, höchstens 300 %) und steht danach wieder wie vorher; lange Zeilen rollen mit der Schreibmarke. ✓ und × stehen an der nächsten Stelle ohne Schrift, neben der Werkzeugleiste und über der Bildschirmtastatur.
+- **Werkzeug „Text ändern“** steht direkt unter OCR: damit sind alle Zeilen umrandet und ein einfacher Tipp genügt; „Original zurück …“ steht dort.
+- Nach dem ersten Lesen sagt die App einmal je Gerät: „Text erkannt. Zeile doppelt antippen zum Ändern.“ (`wpp_text_hinweis_v1`).
+
+Ungemessen: ob die Bildschirmtastatur nach dem Lesen einer Seite von selbst aufgeht (sonst einmal in die Zeile tippen).
 
 ## Grundsatz: herausnehmen, nicht abdecken
 
@@ -52,10 +64,13 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 - Als Kurven gezeichnete Schrift, CMYK-, Fax- und JPEG-2000-Bilder: nur Notweg.
 - Titel, XMP und Lesezeichen ziehen mit, wenn der alte Wortlaut auf keiner Seite mehr steht. Anhänge und Notizen fasst die App nicht an, sie sagt aber, dass er dort noch steht.
 - Eine seitengroße Aufnahme mit etwas echtem Text (Eingangsstempel) gilt dem Kern ab 20 Zeichen als „hat Text“ und wird nicht gelesen: dann ist nur der Stempel änderbar (Folgeauftrag Kern, `OCR_LEER`).
+- Am Scan gilt als Linie nur, was überall dünn ist oder in einer Wortlücke weiterläuft (`istLinie`); vorher blieb in kleiner Schrift ein feiner Strich an den Füßen der alten Buchstaben stehen (Probe J). Eine Unterstreichung, die ein einzelnes Wort berührt und genau so breit ist wie es, geht beim Ändern mit weg.
 - Erkennt der Vergleich Schrift, fett oder kursiv falsch, gibt es noch keine Auswahl von Hand.
 - Handschrift am Scan bekommt eine Druckschrift.
 - Nicht am Gerät geprüft, nicht an echten fremden Dokumenten.
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 20 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, 27 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+
+**Schrift am Scan erkennen (CI-Befund, 22.12.2026):** die Kandidaten kommen immer aus den mitgelieferten Dateien. In kleiner Größe rückt das Gerät Buchstaben aber je nach Einstellung ins Pixelraster, dann gewann eine falsche Schrift (fette statt normale). Jetzt werden sie groß gezeichnet und verkleinert (`schriftRaten`); mit drei verschiedenen Einstellungen kommen auf drei Stellen gleiche Werte heraus. Probe AA. Die Tippfläche „T✓“ am Handy hat Reserve, unabhängig von der Schrift des Geräts.

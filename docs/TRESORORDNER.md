@@ -392,3 +392,84 @@ Proben (Behälter, kein Gerät): `tools/native/test-arbeitsplatz.mjs` 7 grün (A
 `tools/native/gegenprobe-arbeitsplatz.mjs`. Die Android-Klassen wurden lokal gegen Android 14 (Robolectric android-all) mit kleinen
 Capacitor-/AndroidX-Hüllen übersetzt; Gradle nur in der CI. ⚠ Nicht am Gerät, kein echter USB-Speicher, Windows ohne Sicherungsort
 und ohne Umzug (benannte Lücke).
+
+## Schneller speichern: verschlüsselter Zwischenplatz (1.0.33, Klaus/HS-WPP 22.12.2026)
+Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er „gespeichert“ war. Jetzt:
+- **Prüfwert statt Vorab-Lesen:** Ob die Datei noch die ist, auf der gerechnet wurde, sagt der Prüfwert ihres Tresor-Datensatzes (`istStand`,
+  `vault-gate.js`). Unbekannt → wie bisher ganz lesen und vergleichen.
+- **Zwischenplatz** (`native/vault-zwischen.js`, Browser-Datenbank `WPPTresorZwischen1`): Die geänderte PDF mit ihrem Seitentext liegt sofort
+  AES-GCM-verschlüsselt da und geht nach 10 s Ruhe, spätestens nach 60 s, in EINEM Journal-Eintrag mit den Datensätzen in den Tresor; außerdem sofort
+  bei Speichern, Schließen, Hintergrund, Sperren, Ablagewechsel und vor jedem anderen Schreiben. Ein Eintrag je Dokument, der neueste ersetzt den
+  vorigen – gelöschte Seiten überleben hier nicht. Der Journal-Code ist unverändert.
+- **Schlüssel:** 32 zufällige Byte, in der Hülle doppelt verpackt (innen Ablage-Schlüssel, außen Androids Schlüsselspeicher bzw. DPAPI;
+  `DocumentVault.zwischenSchluessel`, Rust `zwischen_schluessel`). Herausgegeben nur bei entsperrter Ablage, im WebView nicht auslesbar eingelesen.
+  Ist der Zwischenplatz leer (Sperren, Hintergrund, Wechsel), wird er weggeworfen. Grenze: solange die Ablage offen ist, liegt er im
+  Arbeitsspeicher der App, wie das offene Dokument auch.
+- **Während der Tresor schreibt**, liest die App den gesammelten Stand ohne Warten (`vault-db.js`, `fremd`): der nächste Strich wartet nicht auf den
+  vorigen. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher erst danach.
+- **Eine nicht lesbare Datei** im Zwischenplatz hält die Ablage nie zu; ihr Stand wird als Kopie abgelegt.
+- **Dieselbe Ablage erneut freigegeben** („Ordner erneut freigeben …“, „Ordner wählen“) behält den Schlüssel; ist sie unter zwei Orten bekannt, gibt es
+  trotzdem nur einen, und „weggeworfen“ gilt für beide (`VaultLocations`).
+- **Tresor zu** (gesperrt, Entsperren gescheitert): nichts wird lesbar abgelegt. Ein Strich bleibt dann im Arbeitsspeicher, der Dialog sagt es
+  (`#nativeNurImSpeicher`), und nach dem Entsperren derselben Ablage wird er versiegelt.
+- **Zwei Fenster:** wer den Schlüssel im Speicher hat, hält eine gemeinsame Sperre (`navigator.locks`); weggeworfen wird er nur, wenn kein anderes
+  Fenster ihn hält. Eingespielt wird beim Start nacheinander, nie zugleich. Den Eintrag eines anderen Fensters ersetzt keines, der eigene liegt daneben.
+- **Reihenfolge:** Es zählt der Aufruf, nicht, wessen Prüfwert zuerst gerechnet ist. Löschen räumt nach einem noch laufenden Schreiben desselben
+  Dokuments noch einmal nach.
+- **Direkt wie bisher** gehen: Dateien über 50 MB, bei weniger als 2 GB freiem Gerätespeicher, wenn der Zwischenplatz nicht schreiben kann, und in
+  Hüllen ohne `zwischenSchluessel`.
+
+| Es passiert | Folge |
+|---|---|
+| Absturz vor dem Zwischenplatz | der letzte Schritt fehlt, die Datei ist heil (angenommene Striche hält ihr eigener, jetzt versiegelter Notstand) |
+| Absturz danach oder mitten im Schreiben | nach dem Entsperren eingespielt; schon Geschriebenes wird am Prüfwert erkannt |
+| Tresor inzwischen anderswo geändert | nichts überschrieben, der eigene Stand wird eine Kopie mit Hinweis |
+| Sperren, Schreiben scheitert | trotzdem gesperrt; der Dialog nennt Dokument und Uhrzeit, nach dem Entsperren nachgetragen |
+| Ablagewechsel, Schreiben scheitert | kein Wechsel, mit Grund |
+| Schlüssel verloren | der Tresor gilt; Dokument und Uhrzeit werden genannt, gelöscht erst auf Tipp |
+
+### Für die Abnahme: Format und Reihenfolge
+
+**Im Tresorordner ist nichts neu.** Dateien, Journal, Kopfdaten und Schlüssel des Tresors haben dasselbe Format wie in 1.0.32; alte Tresore werden nicht
+umgestellt. Neu ist nur, was außerhalb liegt, im App-Speicher:
+
+| Wo | Inhalt |
+|---|---|
+| IndexedDB `WPPTresorZwischen1`, Fach `dateien` | `key` = Ablage-Kennung + „\|“ + Dokument-Kennung (ein Eintrag je Dokument; liegt dort der eines anderen Fensters, mit angehängter Sitzung daneben), `sitzung`, `vaultId`, `id`, `stempel`, `basis` (Prüfwerte der Tresor-Datei, auf denen der Stand beruhen darf; `null` = es gab noch keine), `zeit`, `iv` (12 Byte), `daten` = AES-256-GCM über den Datensatz `{bytes, texte}` (WFPKV1); mitgeprüft: Ablage, Dokument, Stempel, Basis |
+| IndexedDB `WPPStricheNotstand1`, Fach `schritte` | `ablage`, `sitzung`, `k` (Dokument) offen; der Schritt in `geheim`, der Abdruck seiner Seiten (erkennt vertauschte Seiten) in `geheimDruck`, gleiches Verfahren, gleicher Schlüssel |
+| Einstellungen der Hülle, Eintrag `zwischen` | der Schlüssel: 32 zufällige Byte, AES-GCM mit dem Ablage-Schlüssel, darüber Android Keystore bzw. DPAPI; an die Ablage gebunden |
+
+**Ein Strich:** (1) Schritt versiegelt in den Striche-Notstand · (2) neue PDF rechnen · (3) Stand prüfen (Prüfwert) · (4) PDF und Text versiegelt in den
+Zwischenplatz (`durability: strict`), erst danach gilt der Strich als gesichert · (5) Schritt aus dem Notstand.
+
+**In den Tresor** (10 s Ruhe, spätestens 60 s, oder ein Anlass): (1) Journal „pending“ mit dem ganzen Inhalt · (2) PDF, Text, Datensätze einzeln, jeweils von der
+Hülle bestätigt · (3) Verweis im Arbeitsindex · (4) Journal „done“ · (5) erst jetzt Eintrag im Zwischenplatz weg, und nur, wenn sein Stempel noch der geschriebene
+ist · (6) Schlüssel weg, wenn nichts mehr wartet (Hintergrund, Sperren, Wechsel).
+
+**Öffnen:** Passwort bzw. gemerktes Entsperren (unverändert) · offenes Journal zu Ende schreiben · Arbeitsindex abgleichen · Zwischenplatz einspielen · Notstand der
+Angaben · Bibliothek frei · Striche nachtragen. Mit falschem Passwort gibt die Hülle keinen Schlüssel heraus und das Einspielen beginnt nicht; der
+Zwischenplatz bleibt, wie er ist. Ein neues Passwort ändert den Ablage-Schlüssel nicht, Wartendes bleibt lesbar.
+
+**Zurück auf 1.0.32: vorher die App einmal in den Hintergrund legen**, dann steht alles im Tresor. Sonst fehlen dort die wartenden Striche, ohne Hinweis.
+Wartendes bleibt dann liegen und wird in 1.0.32 nicht gesehen. Die nächste neuere Fassung spielt es ein oder legt, wenn sich der Tresor inzwischen
+geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. Feste Probe
+`tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
+verloren, 1.0.32 rührt Wartendes nicht an.
+
+**Grenze bei zwei Fenstern:** Sind beide offen und malen beide im selben Dokument, bevor der Tresor geschrieben ist, gilt im Tresor der Stand des Fensters, das
+zuletzt schreibt; der Strich des anderen fehlt dann. Auch 1.0.32 verlor in diesem Fall einen der beiden. Nach einem Absturz sind beide da (einer als Kopie), ebenso,
+wenn der Strich beim Öffnen des zweiten Fensters schon wartete.
+
+**Grenzen beim Einspielen (nach 1.0.33 zu beheben, zusammen mit „nur ein Fenster je Ablage“):** Bricht das Einspielen mehrmals hintereinander ab, kommt je Abbruch
+eine weitere ganze PDF je Dokument in den Zwischenplatz; nach dem nächsten vollständigen Start ist er leer. Hängt ein Fenster mitten im Einspielen, wartet das
+zweite (und ein erneutes Entsperren) ohne Hinweis, bis das erste geschlossen ist. Ohne Einspielen darf nie geöffnet werden.
+
+**Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
+Stand. Verloren geht dabei nichts.
+
+**Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
+unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
+
+Proben `tools/native/test-tresor-schneller.mjs` (der Browser wird mit SIGKILL beendet und mit demselben Profil neu gestartet; gestellte Ablage),
+Gegenprobe `gegenprobe-tresor-schneller.mjs`, CI-Job `tresor-schneller`; Rust `windows/core/tests/vault.rs`; Android `NativeDocumentVaultTest`
+(Emulator, nur CI). Nicht am Gerät gemessen.
