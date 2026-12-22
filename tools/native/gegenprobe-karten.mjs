@@ -5,9 +5,9 @@ import {mkdtemp,readdir,readFile,writeFile,symlink,mkdir,rm} from 'node:fs/promi
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {root} from './prepare-web.mjs';
-const WWW=join(root,'www'),JS='native/native-karten.js',CSS='native/native-karten.css',BJS='native/native-bibliothek.js',BCSS='native/native-bibliothek.css',CP='native/pro-copilot.js';
+const WWW=join(root,'www'),JS='native/native-karten.js',CSS='native/native-karten.css',BJS='native/native-bibliothek.js',BCSS='native/native-bibliothek.css',CP='native/pro-copilot.js',CPC='native/pro-copilot.css';
 const FAELLE=[
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLM', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMN', gruen: true },
   { name: 'große Karten wie 1.0.30', teil: 'A', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));', neu: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));' },
   { name: 'ganzer Schirm bleibt 1200 px schmal', teil: 'A', datei: CSS, alt: 'html.wpp-neu #sc-bib { max-width: 128rem; padding-bottom: 4.5rem; }', neu: '' },
   { name: '„0 Felder“ wieder unter dem Bild', teil: 'B', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok-info > .dok-meta:not(.wpp-dok-zeile):not(.wpp-dok-brief),', neu: '' },
@@ -15,7 +15,7 @@ const FAELLE=[
   { name: 'Absender breiter als die Kachel', teil: 'B', datei: CSS, alt: 'line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }', neu: 'line-height: 1.3; white-space: nowrap; width: max-content; margin: 0; }' },
   { name: '⚠ ohne Wirkung', teil: 'C', datei: JS, alt: "k.querySelector('.dok-pruefung[data-pruefung=\"warnung\"]')?.click();", neu: '' },
   { name: '⚠ unter 24 px', teil: 'C', datei: CSS, alt: 'z-index: 2; width: 1.625rem; height: 1.625rem; padding: 0; margin: 0;', neu: 'z-index: 2; width: 1.25rem; height: 1.25rem; padding: 0; margin: 0;' },
-  { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 6.25rem; }', neu: '' },
+  { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 7.5rem; }', neu: '' },
   { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'const VERZUG = 200,', neu: 'const VERZUG = 0,' },
   { name: 'große Kachel nur aus dem kleinen Bild', teil: 'D', datei: JS, alt: "i.src = e.url; i.dataset.scharf = 'ja';", neu: "i.dataset.scharf = 'ja';" },
   { name: 'Raster verschiebt sich', teil: 'D', datei: JS, alt: "k.style.marginBottom = (a.height - h) + 'px';", neu: '' },
@@ -36,6 +36,9 @@ const FAELLE=[
   { name: 'Handy: Tipp daneben schließt nicht', teil: 'L', datei: JS, alt: 'if (!k || k.contains(ev.target) || dialogOffen()) return; klein();', neu: 'if (!k || k.contains(ev.target) || dialogOffen()) return;' },
   { name: '✦ springt in Hinweis oder Text (Kacheln als Hindernis)', teil: 'M', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
   { name: 'letzte Reihe liegt unter ✦', teil: 'M', datei: CSS, alt: 'max-width: 128rem; padding-bottom: 4.5rem; }', neu: 'max-width: 128rem; padding-bottom: 0; } .rechtfuss, .rechtfuss-zeile { display: none; }' },
+  { name: 'Handy: keine freie Spalte neben „⋯“', teil: 'N', datei: CSS, alt: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: 1.75rem;', neu: '.wpp-dok-mehr { top: .75rem; bottom: auto; right: .375rem;' },
+  { name: 'Handy: ✦ nicht in der freien Spalte', teil: 'N', datei: CPC, alt: '.cp-stern:not([data-klein="ja"]) { right: calc(.25rem', neu: '.cp-stern:not([data-klein="ja"]) { right: calc(1rem' },
+  { name: 'Handy: ✦ auf „⋯“ gezogen bleibt dort', teil: 'N', datei: CP, alt: 'if (innerWidth > 600 ||', neu: 'if (true ||' },
   { name: '✦ über dem Sortier-Menü', teil: 'M', datei: BJS, alt: "classList.toggle('wpp-menue-offen', !!menue && !menue.hidden)", neu: "classList.remove('wpp-menue-offen')" },
   { name: 'Menü breit wie der alte Kasten', teil: 'G', datei: BJS, alt: 'Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16)', neu: 'Math.min(344, innerWidth - 16)' },
   { name: 'Menü ohne Haken', teil: 'G', datei: BJS, alt: "an ? '✓' : ''", neu: "''" },
@@ -66,7 +69,7 @@ const FAELLE=[
   { name: '✦ rechnet beim Rollen über alle Kacheln', teil: 'I', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
   { name: 'Kachelzeile nur deutsch', teil: 'J', datei: JS, alt: "kurz: ['{n} S.', '{n} p.', '{n} с.', '{n} ص']", neu: "kurz: ['{n} S.']" },
 ];
-const echt=['index.html',JS,CSS,BJS,BCSS,CP];
+const echt=['index.html',JS,CSS,BJS,BCSS,CP,CPC];
 async function kopie(f){const ziel=await mkdtemp(join(tmpdir(),'wpp-ka-gp-'));for(const e of await readdir(WWW))if(e!=='native'&&e!=='index.html')await symlink(join(WWW,e),join(ziel,e));await mkdir(join(ziel,'native'));
   for(const e of await readdir(join(WWW,'native')))if(!echt.includes('native/'+e))await symlink(join(WWW,'native',e),join(ziel,'native',e));
   for(const rel of echt){let s=await readFile(join(WWW,rel),'utf8');if(rel===f.datei)for(const [alt,neu] of f.ersetze||[[f.alt,f.neu]]){const v=s;s=s.replace(alt,()=>neu);if(s===v)throw new Error('toter Anker');}await writeFile(join(ziel,rel),s);}return ziel;}

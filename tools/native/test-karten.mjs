@@ -117,6 +117,19 @@ if(teil('M'))test('M · ✦ steht in der Bibliothek unten rechts, nie auf Hinwei
       assert.ok(x.r<=30&&x.u<=30,'unten rechts: '+JSON.stringify(x));assert.equal(x.hinweis,false);if(y)assert.equal(x.letzte,false,'letzte Reihe frei');}
     await page.evaluate(()=>scrollTo(0,0));await page.click('#wppSort');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'hidden','Menü offen: ✦ tritt zurück');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'visible');}
 });
+if(teil('N'))test('N · Handy: ✦ liegt an keiner Rollstelle auf „⋯“, Kreis oder ⚠, springt beim Rollen nicht; auch selbst hingezogen nicht; Zeilen 54 px',async()=>{
+  for(const [b,h] of [[280,653],[360,740],[475,751]]){const {page,fehler}=await u.seite({breite:b,hoehe:h,locale:'de-DE'});await fuenfzig(page,20);await wegToast(page);await page.waitForTimeout(300);
+    const rollen=()=>page.evaluate(async G=>{const s=document.getElementById('cp-stern'),lagen=new Set(),treffer=new Set();let hoch=0,klein=99;
+      for(let y=0;y<=document.documentElement.scrollHeight-innerHeight;y+=7){scrollTo(0,y);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);const r=s.getBoundingClientRect();lagen.add(Math.round(r.left)+','+Math.round(r.top));klein=Math.min(klein,r.width,r.height);
+        for(const k of document.querySelectorAll(G)){hoch=Math.max(hoch,k.getBoundingClientRect().height);for(const e of k.querySelectorAll(':scope > .wpp-dok-mehr, :scope > .dok-haken, :scope > .wpp-dok-warn')){const q=e.getBoundingClientRect();if(q.right>r.left&&q.left<r.right&&q.bottom>r.top&&q.top<r.bottom)treffer.add(e.className);}}}
+      const n=document.querySelector(G+' .dok-name').getBoundingClientRect();return {lagen:[...lagen],treffer:[...treffer],hoch,klein,name:Math.round(n.width),quer:document.documentElement.scrollWidth-innerWidth};},G);
+    let x=await rollen();console.log('   ',b,JSON.stringify(x));assert.deepEqual(x.treffer,[],b+': ✦ verdeckt');assert.equal(x.lagen.length,1,b+': springt '+x.lagen);assert.ok(x.klein>=24&&x.hoch<=54&&x.quer<=0,JSON.stringify(x));
+    await page.evaluate(()=>scrollTo(0,0));if(b===360)await foto(page,'stern-360');
+    // von Hand auf „⋯“ und auf den Kreis gezogen
+    for(const sel of ['.wpp-dok-mehr','.dok-haken']){const z=await page.locator(G).nth(4).locator(sel).boundingBox(),s=await page.locator('#cp-stern').boundingBox();await page.mouse.move(s.x+s.width/2,s.y+s.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height/2,{steps:8});await page.mouse.up();await page.waitForTimeout(100);
+      x=await rollen();assert.deepEqual(x.treffer,[],b+': auf '+sel+' gezogen');assert.equal(x.lagen.length,1);await page.evaluate(()=>scrollTo(0,0));}
+    assert.deepEqual(fehler,[]);await page.close();}
+});
 if(teil('E'))test('E · „⋯“: alles, was die Kachel kürzt; am Tablet springt keine Reihe, am Handy unter der Zeile',async()=>{
   for(const m of [M1000,M360]){const {page}=await hol(...m);await page.evaluate(()=>scrollTo(0,0));await wegToast(page);
     const oben=()=>page.evaluate(G=>[...document.querySelectorAll(G)].map(k=>Math.round(k.getBoundingClientRect().top+scrollY)),G);const vor=await oben();
