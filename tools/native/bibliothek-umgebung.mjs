@@ -56,7 +56,7 @@ export async function umgebung(t,{www=WWW}={}){
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:files,WorkflowVault:wrap(names),WorkflowUpdates:wrap(['check','openDownload'])}};
     },[app,names,lang,vorher]);
     await page.goto(url);
-    await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
+    await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPDemo?.aktiv||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     if(!ohneWarten)await page.waitForSelector('#wppLeiste .wpp-k',{timeout:15000});
     await page.waitForTimeout(300);
     return {page,fehler};
