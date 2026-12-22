@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css';
+const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOP', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTUVW', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'alte Kopfknöpfe bleiben sichtbar', teil: 'B', datei: CSS, alt: 'html.wpp-neu header.kopf > .kopf-rechts { display: none !important; }', neu: '' },
   { name: 'OCR-Knopf nicht in der Kachel (nur eine Ersatzkachel)', teil: 'B', datei: JS, alt: "r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste'))", neu: "r.map(a => kachel(a, 'leiste'))" },
@@ -34,8 +34,31 @@ const FAELLE = [
   { name: 'keine „Suchen auch in“ in den Einstellungen', teil: 'G', datei: JS, alt: "const backup = $('stSicherung'); if (!backup ||", neu: "const backup = $('stSicherung'); if (true ||" },
   { name: 'Prüfen-Kachel zeigt die Leiste nicht', teil: 'H', datei: CSS, alt: 'html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle', neu: 'html.wpp-neu #pruefAlle' },
   { name: 'Import-Kästen bleiben in der Daueransicht', teil: 'BI', datei: CSS, alt: 'html.wpp-neu #sc-bib .import-leiste { display: none !important; }', neu: '' },
-  { name: 'Handy: Schieber-Balken unter den Chips', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile > .wfsch { display: none !important; }', neu: '' },
-  { name: 'Handy: Pillen abgeschnitten (kein Umbruch)', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile > #ordnerLeiste { flex-wrap: wrap; overflow: visible; row-gap: 0; }', neu: '' },
+  // Ordnerzeile (Klaus 21.12.2026: auch 50+ Ordner nur EINE Zeile)
+  { name: 'alter Stand: alle Ordner-Pillen in der Zeile', teil: 'K', datei: JS, alt: 'blatt.append(blattSuche, ol, blattMehr, blattMenue); document.body.append(blatt);', neu: 'blatt.append(blattSuche, blattMehr, blattMenue); document.body.append(blatt); z.append(ol);' },
+  { name: 'Zeile bricht um', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: nowrap; align-items: center; margin-bottom: .375rem; }', neu: 'html.wpp-neu .wpp-ordner-zeile { flex-wrap: wrap; margin-bottom: .375rem; } .wpp-ow-zuletzt-ort { flex: none !important; overflow: visible !important; }' },
+  { name: 'zuletzt-Chips werden nicht gekürzt (abgeschnitten)', teil: 'K', datei: JS, alt: 'for (const b of [...zuletztOrt.children].reverse()) { if (zuletztOrt.scrollWidth <= zuletztOrt.clientWidth + 1) break; b.hidden = true; }', neu: '' },
+  { name: 'Handy: zuletzt-Chips in der Zeile', teil: 'K', datei: JS, alt: 'const ids = schmal() ? [] :', neu: 'const ids = false ? [] :' },
+  { name: 'Blatt klappt beim Ziehen nicht auf', teil: 'K', datei: JS, alt: 'if (zieht && !blattAuf) blattSetzen(true);', neu: 'if (false) blattSetzen(true);' },
+  { name: 'Blatt rollt beim Ziehen nicht (50 Ordner)', teil: 'K', datei: JS, alt: 'if (v) blattRollen = setInterval(', neu: 'if (false) blattRollen = setInterval(' },
+  { name: 'kein Suchfeld bei vielen Ordnern', teil: 'K', datei: JS, alt: 'if (blattSuche.hidden !== !viele) blattSuche.hidden = !viele;', neu: '' },
+  { name: 'Suchfeld filtert nicht', teil: 'K', datei: JS, alt: "blattSuche.addEventListener('input', filtern);", neu: '' },
+  { name: 'Blatt bleibt nach der Wahl offen', teil: 'K', datei: JS, alt: "if (ev.target.closest?.('.ordner-chip')) setTimeout(() => blattSetzen(false), 0);", neu: '' },
+  { name: 'Ableger nicht eingerückt', teil: 'K', datei: JS, alt: "ab = namen.some(m => m !== n && n.startsWith(m + ' · '))", neu: 'ab = false' },
+  { name: 'Blattzeilen wieder 44 px', teil: 'K', datei: CSS, alt: 'html.wpp-neu body .wpp-ordner-blatt .ordner-chip { width: 100%; height: auto; min-height: 2.25rem;', neu: 'html.wpp-neu body .wpp-ordner-blatt .ordner-chip { width: 100%; height: auto; min-height: 2.75rem;' },
+  { name: 'langer Ordnername rollt das Blatt quer', teil: 'K', datei: CSS, alt: 'min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25;', neu: 'min-width: 0; white-space: nowrap;' },
+  { name: 'Schieber-Balken im Blatt', teil: 'K', datei: CSS, alt: 'html.wpp-neu .wpp-ordner-blatt .wfsch { display: none !important; }', neu: '' },
+  // Nachtrag HS-WPP: 6 px zur Suche, Umbenennen/Löschen im „⋯“ des Blatts, „+ Ordner“ fest unten
+  { name: 'Ordnerzeile klebt an der Suche', teil: 'K', datei: CSS, alt: ' margin-bottom: .375rem; }   /* 6 px bis zur Suche */', neu: ' }' },
+  { name: 'Umbenennen/Löschen wieder als Zeile in der Bibliothek', teil: 'K', datei: CSS, alt: 'html.wpp-neu #ordnerAktionen [data-ren], html.wpp-neu #ordnerAktionen [data-del], html.wpp-neu #ordnerAktionen [data-ausgabe] { display: none; }', neu: '' },
+  { name: 'kein „⋯“ im Blatt', teil: 'K', datei: JS, alt: 'if (blattMehr.hidden !== !zeig) blattMehr.hidden = !zeig;', neu: '' },
+  { name: '„⋯“ ohne Löschen', teil: 'K', datei: JS, alt: ", ['[data-del]', 'ordnerLoeschen', '🗑']]", neu: ']' },
+  { name: 'Löschen ohne Rückfrage', teil: 'K', datei: JS, alt: 'const ziel = kernAkt(sel); blattSetzen(false); ziel?.click();', neu: "const ziel = kernAkt(sel); blattSetzen(false); ziel?.click(); if (sel === '[data-del]') setTimeout(() => document.querySelector('.dlg [data-j]')?.click(), 0);" },
+  { name: '„+ Ordner“ rollt mit weg', teil: 'K', datei: CSS, alt: '  position: sticky; bottom: 0; flex: none; background: #fff; }', neu: '  flex: none; }' },
+  { name: 'alter Stand: das ganze Blatt rollt', teil: 'K', ersetze: [
+    [CSS, 'display: flex; flex-direction: column; overflow: visible; box-sizing: border-box;', 'display: block; overflow: auto; box-sizing: border-box;'],
+    [CSS, 'flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;', 'overflow: visible;'],
+    [CSS, '  position: sticky; bottom: 0; flex: none; background: #fff; }', '  flex: none; }']] },
   { name: 'Handy: Sortier-Chip mit Text', teil: 'K', datei: JS, alt: "const text = schmal() ? '' : t('sortieren') + ': ' + art;", neu: "const text = t('sortieren') + ': ' + art;" },
   { name: 'Kartenfuß dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,', neu: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .wpp-nie,' },
   { name: '„Noch nicht geprüft“ dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }', neu: '' },
@@ -44,12 +67,34 @@ const FAELLE = [
   { name: 'kein „⋯“ an den Karten', teil: 'L', datei: JS, alt: 'kartenAnpassen(); sortBeschriften();', neu: 'sortBeschriften();' },
   { name: 'Suche doppelt: Bibliothek auch in der Liste', teil: 'M', datei: JS, alt: "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", neu: "if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }" },
   { name: 'Tresor-Treffer über den Karten', teil: 'M', datei: JS, alt: 'if (ue && g && g.nextElementSibling !== ue) g.after(ue);', neu: '' },
-  { name: 'Toast groß, mehrzeilig', teil: 'N', datei: CSS, alt: 'html.wpp-neu .toast { white-space: nowrap;', neu: 'html.wpp-neu .toast { white-space: normal; padding: 1rem; max-width: 12rem;' },
+  { name: 'Toast groß, mehrzeilig', teil: 'N', datei: CSS, alt: 'html.wpp-neu .toast { white-space: normal;', neu: 'html.wpp-neu .toast { white-space: normal; padding: 1rem; max-width: 12rem !important;' },
   { name: 'Lampen-Pille des Knotens bleibt im Kopf', teil: 'O', ersetze: [
     [JS, "if (netz) { const z = ziel(zeig.aktiv, 'wppFeldAktiv'); if (netz.parentElement !== z) z.append(netz); }", ''],
     [CSS, 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke, html.wpp-neu header.kopf > .netzleiste,', 'html.wpp-neu header.kopf > .floh-knopf, html.wpp-neu header.kopf > .marke,']] },
   { name: 'Feld ohne Schalter „Mit Beschreibung“', teil: 'P', datei: JS, alt: "kopf.append(titel, sw, zu);", neu: 'kopf.append(titel, zu);' },
   { name: 'Beschreibung nicht gemerkt', teil: 'P', datei: JS, alt: "try { localStorage.setItem(MIT_BESCHR, cb.checked ? '1' : '0'); }", neu: 'try { void 0; }' },
+  // Abnahme main 447d1cf (21.12.2026)
+  { name: 'Papierkorb unter dem „⋯“ (Tablet)', teil: 'Q', datei: CSS, alt: '@media (min-width: 601px) { html.wpp-neu #dokGitter .dok.wpp-auf .dok-akt { padding-right: 2.25rem; } }', neu: '' },
+  { name: 'Hinweis eine Zeile, abgeschnitten', teil: 'R', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; bottom: var(--wpp-toast-unten,', neu: 'white-space: nowrap; bottom: var(--wpp-toast-unten,' },
+  { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); angebotLage(); toastLage();', neu: '    ueberallNichts(); angebotLage();' },
+  { name: 'Knopf im Hinweis unter 24 px', teil: 'R', datei: CSS, alt: 'flex: none; min-height: 1.5rem; margin-left: .25rem;', neu: 'flex: none; margin-left: .25rem;' },
+  { name: 'Angebot bei Treffern groß', teil: 'S', datei: JS, alt: "if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);", neu: '' },
+  { name: 'Angebot klebt an den Treffern', teil: 'S', datei: CSS, alt: 'html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }', neu: '' },
+  { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
+  { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
+  { name: 'Punkt klebt am „⋯“', teil: 'U', datei: CSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%);', neu: '.wpp-dok-offen { position: absolute; top: 0; right: 0;' },
+  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
+  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: CSS, alt: 'padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */', neu: 'padding: .25rem 6rem .25rem .625rem; }' },
+  // Zweite Abnahme (21.12.2026)
+  { name: 'Handy: Auswahl-Kreis auf dem Punkt', teil: 'U', datei: CSS, alt: '  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }', neu: '' },
+  { name: 'Name im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; padding-top: .25rem; line-height: 1.25rem; }', neu: '}' },
+  { name: 'Version im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; min-width: 1.5rem; padding-bottom: .375rem; line-height: 1.125rem; }', neu: '}' },
+  { name: 'Handy: Kopf wird höher', teil: 'V', datei: CSS, alt: '.wpp-marke { margin-block: -.125rem; }', neu: '' },
+  { name: 'zuletzt benutzte Ordner 22 px', teil: 'V', datei: CSS, alt: '.wpp-ow-zuletzt { flex: none; height: 1.5rem;', neu: '.wpp-ow-zuletzt { flex: none; height: 1.375rem;' },
+  { name: 'Anzahl schaut hinter dem „⋯“ hervor', teil: 'K', datei: CSS, alt: '.ordner-chip[data-neu]::after { content: "";', neu: '.ordner-chip[data-neu]::after {' },
+  { name: '„Ordner ausgeben“ fehlt im „⋯“', teil: 'W', datei: JS, alt: "['[data-ausgabe]', 'ordnerAusgeben', '📤'], ", neu: '' },
+  { name: '„Ordner ausgeben“ ohne Wirkung', teil: 'W', datei: JS, alt: 'blattSetzen(false); ziel?.click();', neu: "blattSetzen(false); if (sel !== '[data-ausgabe]') ziel?.click();" },
+  { name: 'DEMO-Marke 22 px', teil: 'U', datei: CSS, alt: 'html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }', neu: '' },
   // Erster Stand dieser Arbeit (gemessen: 2400 Änderungen in 2 s Ruhe): Werte immer neu gesetzt UND der Beobachter reagiert auf unveränderte Werte.
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
     ["const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };", "const attr = (e, a, v) => { if (e) e.setAttribute(a, String(v)); };"],
@@ -58,7 +103,7 @@ const FAELLE = [
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

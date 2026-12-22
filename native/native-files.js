@@ -10,7 +10,12 @@
   const words = {
     back: ['Zurück', 'Back', 'Назад', 'رجوع'], print: ['Drucken', 'Print', 'Печать', 'طباعة'],
     save: ['Speichern unter …', 'Save as …', 'Сохранить как …', 'حفظ باسم …'],
-    fail: ['Dateiaktion fehlgeschlagen. Es wurde kein Erfolg bestätigt.', 'File action failed. Success was not confirmed.', 'Ошибка операции с файлом. Успех не подтверждён.', 'فشلت عملية الملف. لم يتم تأكيد النجاح.'],
+    // Je Aktion eine klare Meldung (Abnahme HS-WPP 21.12.2026): was nicht geklappt hat, ohne Fachsatz
+    printFail: ['Drucken hat nicht geklappt.', 'Printing did not work.', 'Не удалось напечатать.', 'تعذّرت الطباعة.'],
+    shareFail: ['Teilen hat nicht geklappt.', 'Sharing did not work.', 'Не удалось поделиться.', 'تعذّرت المشاركة.'],
+    saveFail: ['Speichern hat nicht geklappt.', 'Saving did not work.', 'Не удалось сохранить.', 'تعذّر الحفظ.'],
+    showFail: ['Anzeigen hat nicht geklappt.', 'Showing the document did not work.', 'Не удалось показать документ.', 'تعذّر عرض المستند.'],
+    linkFail: ['Link öffnen hat nicht geklappt.', 'Opening the link did not work.', 'Не удалось открыть ссылку.', 'تعذّر فتح الرابط.'],
     saved: ['Datei gespeichert und geprüft.', 'File saved and verified.', 'Файл сохранён и проверен.', 'تم حفظ الملف والتحقق منه.'],
     shared: ['Teilen-Fenster geöffnet. Eine Zustellung an andere Apps wird nicht bestätigt.', 'Share window opened. Delivery to another app is not confirmed.', 'Окно отправки открыто. Доставка в другое приложение не подтверждается.', 'فُتحت نافذة المشاركة. لا يُؤكَّد التسليم إلى تطبيق آخر.']
   };
@@ -18,10 +23,15 @@
   function notify(text) {
     let line = document.getElementById('nativeFileStatus');
     if (!line) { line = document.createElement('p'); line.id = 'nativeFileStatus'; line.setAttribute('role', 'status'); document.body.append(line); }
-    line.textContent = text; line.hidden = false;
+    line.textContent = text;
+    // Neues Design (Abnahme 21.12.2026): nur EIN Hinweis im Stil des Kerns – „Datei gespeichert und geprüft.“ ersetzt dort „PDF gespeichert“;
+    // die Zeile bleibt als Statusquelle (role=status) im Dokument, aber unsichtbar. Ohne Kern-Hinweis wie bisher die gelbe Zeile.
+    const toast = window.__wfpdf?.dlg?.toast;
+    if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }
+    line.hidden = false;
     clearTimeout(notify.timer); notify.timer = setTimeout(() => { line.hidden = true; }, 8000);
   }
-  const fail = () => notify(t('fail'));
+  const fail = key => error => { if (error?.name !== 'AbortError') notify(t(key)); };   // Abbrechen durch den Nutzer ist kein Fehler
   const encode = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(text); };
   async function transfer(blob, name) {
     const { id } = await api.begin({ name: name || blob.name || 'Dokument.pdf', mime: blob.type || 'application/octet-stream' });
@@ -36,7 +46,7 @@
   async function save(blob, name) {
     const id = await transfer(blob, name);
     // Ziel im Tresor-Ordner: Android fragt nach (TresorSchutz.java); abgelehnt → Hinweis statt stiller Stille.
-    try { const result = await api.save({ id, language: document.documentElement.lang || 'de' }); if (result.saved) notify(t('saved')); else if (result.imTresor) notify(window.WFPWoLiegtWas?.text('imTresor') || t('fail')); return result; }
+    try { const result = await api.save({ id, language: document.documentElement.lang || 'de' }); if (result.saved) notify(t('saved')); else if (result.imTresor) notify(window.WFPWoLiegtWas?.text('imTresor') || t('saveFail')); return result; }
     finally { await api.abort({ id }).catch(() => {}); }
   }
   let sharing = false;
@@ -57,6 +67,10 @@
       const result = await api.share({ ids, title: data.title || '', text: data.text || '', url: data.url || '' });
       opened = result.opened === true;
       if(opened&&result.deliveryConfirmed===false)setTimeout(()=>notify(t('shared')),0);
+    } catch (error) {
+      // Der Kern schluckt diesen Fehler still: hier sagen. Abbrechen ist kein Fehler. „wppGemeldet“: Aufrufer meldet nicht noch einmal.
+      if (error?.name !== 'AbortError') { notify(t('shareFail')); try { error.wppGemeldet = true; } catch { /* nur Vermerk */ } }
+      throw error;
     } finally {
       // A receiving app may read after the chooser returns. Keep shared tickets until cache cleanup.
       if (!opened) for (const id of ids) await api.abort({ id }).catch(() => {});
@@ -68,7 +82,7 @@
     if (!anchor.hasAttribute('download')) return false;
     const blob = blobs.get(anchor.href);
     if (!blob) return false;
-    void save(blob, anchor.download).catch(fail); return true;
+    void save(blob, anchor.download).catch(fail('saveFail')); return true;
   }
   HTMLAnchorElement.prototype.click = function () { if (!download(this)) return nativeClick.call(this); };
   document.addEventListener('click', event => {
@@ -88,8 +102,8 @@
     const close = () => { closed = true; observer?.disconnect(); void pdf?.destroy(); panel.remove(); if (viewer === panel) viewer = null; };
     panel.close = close; viewer = panel;
     button(t('back'), close);
-    button(t('print'), () => { void transfer(blob, name).then(id => api.print({ id })).catch(fail); });
-    button(t('save'), () => { void save(blob, name).catch(fail); });
+    button(t('print'), () => { void transfer(blob, name).then(id => api.print({ id })).catch(fail('printFail')); });
+    button(t('save'), () => { void save(blob, name).catch(fail('saveFail')); });
     panel.append(row, pages); document.body.append(panel);
     try {
       pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
@@ -104,14 +118,14 @@
             const view = page.getViewport({ scale }); const canvas = entry.target;
             canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
             await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
-          })().catch(() => { if (!closed) fail(); });
+          })().catch(() => { if (!closed) notify(t('showFail')); });
         }
       }, { root: pages, rootMargin: '400px' });
       for (let page = 1; page <= pdf.numPages; page++) {
         const canvas = document.createElement('canvas'); canvas.dataset.page = page;
         canvas.setAttribute('aria-label', String(page)); pages.append(canvas); observer.observe(canvas);
       }
-    } catch { close(); fail(); }
+    } catch { close(); notify(t('showFail')); }
   }
   const open = window.open.bind(window);
   window.open = (url, target, features) => {
@@ -120,7 +134,7 @@
     try {
       const link = new URL(url, location.href);
       if (['http:', 'https:', 'mailto:', 'tel:'].includes(link.protocol) && link.origin !== location.origin) {
-        void api.openLink({ url: link.href }).catch(fail); return { close() {}, focus() {} };
+        void api.openLink({ url: link.href }).catch(fail('linkFail')); return { close() {}, focus() {} };
       }
     } catch { /* Original behavior for URLs not handled by a native adapter. */ }
     return open(url, target, features);
@@ -131,7 +145,9 @@
     if (viewer) { viewer.close(); return true; }
     const dialogs = [...document.querySelectorAll('#modals .dlg-grund')];
     if (dialogs.length) {
-      const top = dialogs.at(-1), cancel = top.querySelector('[data-n],[data-abbruch],[data-x],[data-zurueck]');
+      // Unterblatt aus den Einstellungen: Zurück = ‹ (in die Liste), nicht × (native-einstellungen.js)
+      const top = dialogs.at(-1), cancel = top.querySelector('.wpp-ub[data-wpp-ub-liste] > .wpp-ub-kopf .wpp-ub-zurueck, #wppSprache .wpp-sr-blatt:not([hidden]) .wpp-sr-rund, #wppSprache .wpp-sr-test:not([hidden]) .wpp-sr-rund')
+        || top.querySelector('[data-n],[data-abbruch],[data-x],[data-zurueck]');
       if (cancel) cancel.click(); else top.click();
       return true;
     }

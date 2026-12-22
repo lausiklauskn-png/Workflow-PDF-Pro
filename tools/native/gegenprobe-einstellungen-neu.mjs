@@ -7,15 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFG', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJ', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
   { name: 'Kästen im Kasten (Rand bleibt)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }', neu: '' },
   { name: 'Knöpfe 40 px', teil: 'B', datei: CSS, alt: '  height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;', neu: '  height: 2.5rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;' },
-  { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
+  { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
   { name: 'Abschnittszeilen 60 px', teil: 'B', datei: CSS, alt: 'gap: .5rem; height: 2.25rem; padding: 0 .375rem; margin: 0;', neu: 'gap: .5rem; height: 3.75rem; padding: 0 .375rem; margin: 0;' },
   { name: 'offener Abschnitt nicht gemerkt', teil: 'B', datei: JS, alt: "try { if (k) localStorage.setItem(MERK, k); else localStorage.removeItem(MERK); }", neu: 'try { void k; }' },
   { name: 'ⓘ in der Zeile öffnet den Abschnitt nicht', teil: 'B', datei: JS, alt: "if (ev.target.closest('.pro-info') && gebaut?.offen !== a.k) oeffnen(a.k, { infoBleibt: true });", neu: 'void ev;' },
@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'Satz „Speicher“ offen statt hinter ⓘ', teil: 'B', datei: JS, alt: "    if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {", neu: "    if (false) {" },
   { name: '„aktuell“ grün', teil: 'B', datei: JS, alt: "setzen('updates', t('aktuell'), 'neutral');", neu: "setzen('updates', t('aktuell') + ' ✓', 'gut');" },
   { name: 'Handy: kein Vollbild-Blatt', teil: 'C', datei: CSS, alt: /  \.wpp-einst-grund \{ padding: 0; align-items: stretch; \}\n  \.dlg\.wpp-einst \{[^}]*\}\n/, neu: '' },
-  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });", neu: "zurueck.addEventListener('click', () => schliessen());" },
+  { name: 'Handy: Zurück schließt gleich das Blatt', teil: 'C', datei: JS, alt: "zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });", neu: "zurueck.addEventListener('click', () => schliessenEinst());" },
   { name: 'Handy: Querrollen (Inhalt breiter als das Blatt)', teil: 'C', datei: CSS, alt: '.wpp-es-rumpf > * { max-width: 100%; margin: 0; }', neu: '.wpp-es-rumpf > * { min-width: 26rem; margin: 0; }' },
   { name: 'Ablage? grün statt rot', teil: 'D', datei: JS, alt: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');", neu: "else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'gut');" },
   { name: 'Sicherung nie offen', teil: 'D', datei: JS, alt: "else setzen('sicherung', t('sicherungOffen'), 'offen');", neu: "else setzen('sicherung', t('sicherungOffen'), 'neutral');" },
@@ -42,11 +42,36 @@ const FAELLE = [
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
   { name: 'Unterblatt: „Schließen“ in Tresor & Ablage sichtbar', teil: 'G', datei: CSS, alt: 'dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }', neu: '' },
   { name: 'Unterblatt: × schließt Tresor & Ablage nur halb (bleibt im DOM)', teil: 'G', datei: JS, alt: "const eigen = d.querySelector('[data-vault=\"close\"], [data-vault=\"cancel\"], [data-pro-action=\"close\"], [data-pro-action=\"cancel\"]'); if (eigen) { eigen.click(); return; }", neu: '' },
+  // Meine Angaben (native-angaben.js) als eigener Abschnitt direkt nach „Tresor & Ablage“
+  { name: 'Angaben: kein eigener Abschnitt (bleiben bei der Texterkennung)', teil: 'B', datei: JS, alt: "    if (e.matches('#wppAngaben')) return 'angaben';", neu: '' },
+  { name: 'Angaben: „keine“ grün', teil: 'B', datei: JS, alt: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'neutral');", neu: "else if (angabenZahl === 0) setzen('angaben', t('keine'), 'gut');" },
+  { name: 'Angaben: Zahl folgt dem Eintragen nicht', teil: 'B', datei: JS, alt: "  window.addEventListener('wpp:angaben', () => { if (gebaut) angabenFragen(); });", neu: '' },
+  { name: 'Angaben: Felder 40 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 1.75rem; min-height: 0;', neu: '.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 2.5rem; min-height: 0;' },
+  // Abnahme HS-WPP: Chips ≥ 24 px; ‹ zurück in die Liste, × schließt die Einstellungen
+  { name: 'Chips 22 px (Spracherkennung)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.375rem;' },
+  { name: 'Chips 22 px (Sprache der App)', teil: 'G', datei: CSS, alt: '.wahl { width: auto; display: inline-flex; align-items: center; height: 1.5rem;', neu: '.wahl { width: auto; display: inline-flex; align-items: center; height: 1.375rem;' },
+  { name: '‹ in „Bibliothek sichern“ schließt alles', teil: 'G', datei: JS, alt: "      if (vonSicherung && !d.isConnected) window.__wfpdf?.dlg?.einstellungen?.();\n", neu: '' },
+  { name: '× im Unterblatt lässt die Einstellungen offen', teil: 'G', datei: JS, alt: "      if (liste && !offenesBlatt(d)) allesZu();", neu: '      void liste;' },
+  { name: '„Sichern“ ohne Einstellungen: ‹ öffnet sie trotzdem', teil: 'G', datei: JS, alt: "const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;", neu: "const vonSicherung = name === 'sicherung';" },
+  { name: '‹ am breiten Schirm fehlt', teil: 'G', datei: CSS, alt: '.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }', neu: '' },
+  { name: 'Chefcode: Kasten bleibt auf „nicht geladen“ stehen', teil: 'H', datei: CHEF, alt: '    nachziehen(k, 0);\n', neu: '' },
+  { name: 'Angaben: „Speichern“ unten verwirft die Person', teil: 'J', datei: JS, alt: "if (!b || durch || !A?.ungesichert?.()) return;", neu: "return;" },
+  { name: 'Angaben: beim Schließen (Esc) still verworfen', teil: 'J', datei: ANG, alt: "if (kasten && !kasten.element.isConnected && !laeuft", neu: "if (false && !laeuft" },
+  { name: 'Angaben: × schließt, obwohl nicht gespeichert werden konnte', teil: 'J', datei: JS, alt: "    if (angabenZuerst(() => schliessenEinst())) return;\n", neu: '' },
+  { name: 'Angaben: Abschnittswechsel sichert nicht', teil: 'J', datei: JS, alt: "if (!still && g.offen !== 'angaben' && window", neu: "if (false && window" },
+  { name: 'Angaben: andere Person antippen verwirft', teil: 'J', datei: ANG, alt: "if ((a === 'auf' || a === 'neu') && ungesichert())", neu: 'if (false)' },
+  { name: 'Angaben: nach Fehlschlag Eingaben weg', teil: 'J', datei: ANG, alt: "gescheitert = true; hinweis(T('fehler')); return false;", neu: "gescheitert = true; await malen(); return false;" },
+  { name: 'Angaben: nach Fehlschlag und Esc beim Öffnen übermalt', teil: 'J', datei: ANG, alt: "if (gescheitert && formular()) hinweis(T('fehler')); else if (!laeuft) malen();", neu: 'malen();' },
+  { name: 'Angaben: Entfernen ohne Rückgängig', teil: 'J', datei: ANG, alt: "toast(T('entfernt'), async function () {", neu: "void (async function () {" },
+  { name: 'Angaben: Rückgängig hängt hinten an', teil: 'J', datei: ANG, alt: 'j.personen.splice(Math.max(0, platz), 0, weg)', neu: 'j.personen.push(weg)' },
+  { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
+  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
+  { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
@@ -63,7 +88,7 @@ let gefangen = 0, durch = 0, tot = 0;
 for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-einstellungen-neu.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: fall.teil }, encoding: 'utf8', timeout: 900000 });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-einstellungen-neu.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: fall.teil }, encoding: 'utf8', timeout: 900000 });
   const rot = r.status !== 0;
   const grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }

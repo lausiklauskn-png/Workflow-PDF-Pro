@@ -41,6 +41,54 @@
     if (typeof DB.vektorenWeg === 'function') await DB.vektorenWeg(id);
   }
   window.WPPDateiMitText = dateiMitText;
+  /* Je Dokument schreibt immer nur einer die Datei (Textschicht, Markieren, Seiten): Lesen, Rechnen und Ablegen laufen nacheinander.
+     Sonst legte der langsamere eine Datei ab, die auf dem alten Stand beruht, und die Arbeit des anderen wäre weg. */
+  var folgen = new Map();
+  /* Dokument-Datensatz ändern, nur die eigenen Angaben (Kern 1.2.5, DB.aendern): Lesen, Ändern und Schreiben in einem Zug. Wer den ganzen
+     Datensatz schriebe, nähme zurück, was inzwischen ein anderer gespeichert hat (Name, Ordner, Feldwert). fn(x) setzt nur Eigenes, mit
+     eigenen Kopien (JSON), und läuft auch auf den Objekten im Speicher (offenes Dokument, Eintrag der Liste), sonst überschriebe deren
+     nächstes Speichern es wieder. Ergebnis: der Datensatz, null = Dokument inzwischen gelöscht (wird nicht wieder angelegt). */
+  window.WPPDocAendern = async function (id, fn) {
+    var S = window.__wfpdf && window.__wfpdf.S, eintrag = function () { return ((S && S.docs) || []).find(function (x) { return x.id === id; }); };
+    if (S && S.doc && S.doc.id === id) fn(S.doc);
+    var e = eintrag(); if (e && e !== S.doc) fn(e);
+    var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });
+    var e2 = eintrag(); if (r && e2 && e2 !== e && e2 !== S.doc) fn(e2);   // die Liste wurde inzwischen neu geladen
+    return r;
+  };
+  function feldEl(fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; }
+  /* Wer gerade in ein Feld tippt, behält Feld und Schreibstelle, auch wenn die Seiten dabei neu entstehen (neu öffnen, neu zeichnen nach
+     einem Strich). Vor dem Zeichnen aufrufen; das Ergebnis danach. Hat der Nutzer inzwischen woanders hingetippt, bleibt es dabei. */
+  window.WPPCursorMerken = function (id) {
+    var S = window.__wfpdf.S, tippt = document.activeElement, da = S.doc && S.doc.id === id;
+    var tippFeld = da && tippt && tippt.closest && tippt.closest('#seiten .feld') && 'value' in tippt ? tippt.closest('.feld').dataset.id : null;
+    return function () {
+      var i = tippFeld && S.doc && S.doc.id === id && (document.activeElement === document.body || !document.activeElement) ? feldEl(tippFeld) : null; if (!i || !document.getElementById('sc-ed').classList.contains('on')) return;
+      try { i.focus({ preventScroll: true }); if (tippt.selectionStart != null) i.setSelectionRange(tippt.selectionStart, tippt.selectionEnd); } catch (_) {}
+    };
+  };
+  /* Dasselbe Dokument an derselben Stelle neu öffnen, ohne Eintrag im Verlauf. Wer dabei weitertippt, schreibt noch in das alte Objekt: was
+     zwischen dem Lesen und dem Neuzeichnen dazukam (die letzten Zeichen), wird nachgetragen (Befund Abnahme 21.12.2026: „Mara Te“ → „Mara“). */
+  window.WPPDocNeuOeffnen = async function (id) {
+    var w = window.__wfpdf, S = w.S, alt = S.doc && S.doc.id === id ? S.doc : null, push = history.pushState;
+    if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
+    var cursor = window.WPPCursorMerken(id);
+    try { await w.oeffneDok(id); } finally { history.pushState = push; }
+    var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) { cursor(); return; }
+    var spaet = [], name = alt.name !== neu.name;
+    (alt.fields || []).forEach(function (f) { var n = (neu.fields || []).find(function (y) { return y.id === f.id; }); if (n && n.value !== f.value) spaet.push([n.id, f.value]); });
+    if (!spaet.length && !name) { cursor(); return; }
+    await window.WPPDocAendern(id, function (x) { if (name) x.name = alt.name; spaet.forEach(function (p) { var n = (x.fields || []).find(function (y) { return y.id === p[0]; }); if (n) n.value = p[1]; }); });
+    if (name && document.getElementById('edName')) document.getElementById('edName').value = alt.name;
+    spaet.forEach(function (p) { var i = feldEl(p[0]); if (i && typeof p[1] === 'string') i.value = p[1]; });
+    cursor();
+  };
+  window.WPPDateiFolge = function (id, tun) {
+    if (window.__dateiOhneFolge) return Promise.resolve().then(tun);
+    var p = (folgen.get(id) || Promise.resolve()).then(tun), q = p.catch(function () {});
+    folgen.set(id, q); q.then(function () { if (folgen.get(id) === q) folgen.delete(id); });
+    return p;
+  };
 
   /* ---------- Fassung vor der Textschicht (HS-WPP für Klaus: „Text durchsuchbar: nein“ beim Weitergeben = Variante A) ----------
      Vor der ersten Textschicht bleibt die Datei als „‹id›~vorOcr“ liegen; der Vermerk trägt die Prüfsumme danach. Weitergeben ohne
@@ -190,7 +238,8 @@
     return { x: p[0], y: p[1], breite: Math.hypot(q[0] - p[0], q[1] - p[1]), hoehe: Math.hypot(o[0] - p[0], o[1] - p[1]) * 1.25, winkel: Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI };
   }
   function seitenTextZeichen(items) { return (items || []).reduce(function (n, a) { return n + String(a[0] || '').trim().length; }, 0); }
-  async function textschicht(id) {
+  function textschicht(id) { return id ? window.WPPDateiFolge(id, function () { return textschichtSchreiben(id); }) : Promise.resolve(null); }
+  async function textschichtSchreiben(id) {
     var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
     if (!DB || !Lib || !id) return null;
     var rec = await DB.get('texte', id).catch(function () { return null; });
@@ -226,13 +275,8 @@
     await dateiMitText(DB, id, neu, rec);
     var vermerk = { seiten: [...schon].concat(geschrieben).sort(function (a, b) { return a - b; }), am: new Date().toISOString(), woerter: woerter, vorOcr: vorDa && !window.__vorOcrNicht, nachSha: await sha(neu) };
     var S = window.__wfpdf && window.__wfpdf.S;
-    if (S && S.doc && S.doc.id === id) {
-      // Offen: der Kern hält den neuesten Stand (Einträge) im Speicher – ihn mit Vermerk schreiben, nicht einen älteren aus der Datenbank.
-      S.bytes = neu; S.doc.wppOcr = vermerk; await DB.put('docs', S.doc);
-    } else {
-      var akt = await DB.get('docs', id).catch(function () { return null; }) || d;
-      akt.wppOcr = vermerk; await DB.put('docs', akt);
-    }
+    if (S && S.doc && S.doc.id === id) S.bytes = neu;
+    await window.WPPDocAendern(id, function (x) { x.wppOcr = JSON.parse(JSON.stringify(vermerk)); });
     var e = { id: id, seiten: geschrieben, woerter: woerter };
     stand.schichten.push(e);
     return e;
@@ -301,9 +345,8 @@
     try {
       var d = await offeneScanSeiten(); if (!d || !an()) return;
       // Dasselbe Dokument an derselben Stelle neu öffnen: der Kern liest dabei die Scan-Seiten (scanTextLesen).
-      var roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0, push = history.pushState;
-      if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
-      try { await window.__wfpdf.oeffneDok(d.id); } finally { history.pushState = push; }
+      var roll = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
+      await window.WPPDocNeuOeffnen(d.id);
       if (document.scrollingElement) document.scrollingElement.scrollTop = roll;
       stand.nachtraeglich = (stand.nachtraeglich || 0) + 1;
     } finally { laeuft = false; knopf.removeAttribute('aria-busy'); }

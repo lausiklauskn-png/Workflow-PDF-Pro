@@ -67,8 +67,8 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     return {form:r('bibForm'),ue:r('wppUeberall'),gitter:r('dokGitter'),
       folgt:document.getElementById('bibForm').nextElementSibling?.id, bedIn:document.getElementById('bedeutungLeiste').parentElement.id,
       // sichtbar = Füllfläche (clientHeight, ohne den durchsichtigen Rand); Tippfläche = der ganze Knopf, an den Rändern geprüft
-      pillen:[...document.querySelectorAll('#ordnerLeiste .ordner-chip')].map(b=>{const x=b.getBoundingClientRect();const mx=x.left+x.width/2;
-        return {h:b.clientHeight,tipp:x.height,oben:document.elementFromPoint(mx,x.top+1)?.closest('.ordner-chip')===b,unten:document.elementFromPoint(mx,x.bottom-1)?.closest('.ordner-chip')===b};}),
+      pillen:[...document.querySelectorAll('#wppOrdnerZeile .wpp-ordner-wahl')].map(b=>{const x=b.getBoundingClientRect();const mx=x.left+x.width/2;
+        return {h:b.clientHeight,tipp:x.height,oben:document.elementFromPoint(mx,x.top+1)?.closest('.wpp-ordner-wahl')===b,unten:document.elementFromPoint(mx,x.bottom-1)?.closest('.wpp-ordner-wahl')===b};}),
       quer:document.documentElement.scrollWidth-innerWidth,
       ueber:[...document.querySelectorAll('#bibForm ~ *:not(#dokGitter) *, #ordnerLeiste *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.className||e.tagName)};});
   // Neue Bibliothek (Klaus' Entwurf 21.12.2026, native-bibliothek.js): die Haken-Reihe steht in den Einstellungen („Suchen auch in“),
@@ -82,8 +82,9 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
     assert.equal(await page.locator('#wppUeberall').isVisible(),false,'ohne Treffer nimmt „Überall suchen“ keinen Platz');
     assert.equal(l.bedIn,'sc-bib','„Suche nach Bedeutung“ unter der Suche, nicht in der Bildzeile');
     // Familienakte-Maße (Klaus 21.12.2026, WCAG 2.2 statt 44 px): Pille 28 hoch, ganz antippbar, keine unsichtbare Fangzone
+    assert.ok(l.pillen.length>=1,'Auswahl-Chip der Ordner da');
     for(const p of l.pillen){assert.ok(p.h>=26&&p.h<=30,'Pille nicht 28 px: '+p.h);assert.ok(Math.abs(p.tipp-p.h)<=1&&p.oben&&p.unten,'Fangzone oder nicht antippbar: '+JSON.stringify(p));}
-    assert.match(await page.evaluate(()=>getComputedStyle(document.querySelector('.ordner-chip.on')).boxShadow),/0px 0px 0px 1\.5px inset$/,'gewählte Pille mit feinem Rand');
+    assert.match(await page.evaluate(()=>getComputedStyle(document.getElementById('wppOrdnerWahl')).boxShadow),/0px 0px 0px 1\.5px inset$/,'gewählte Pille mit feinem Rand');
     assert.ok(l.gitter.top<=280,'Dokumente stehen zu tief: '+l.gitter.top+' (vorher 457, dann 303)');
     assert.equal(l.quer,0);assert.deepEqual(l.ueber,[]);
     // Suchen mit Enter über die Quellen der Einstellungen: der Tresor (ab Werk an) bringt die Zeile aus BookLedgerPro

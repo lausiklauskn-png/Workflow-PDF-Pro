@@ -18,6 +18,8 @@
 .wpp-pille32:disabled { opacity: .5; cursor: default; }
 .wpp-dok-titel { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; flex: 0 1 18rem !important; }
 .wpp-dok-name .ed-name { border: 0; background: none; padding: 0; margin: 0; font: 600 .9375rem/1.2 Inter, system-ui, sans-serif; color: #16181d; width: 100%; min-width: 0; text-overflow: ellipsis; }
+/* Tippfläche 24 px, ohne den Kopf höher zu machen: der Rand gleicht aus, was über die Schriftzeile hinausgeht */
+.wpp-dok-name .ed-name { position: relative; z-index: 1; box-sizing: border-box; height: 1.5rem; margin: -.1875rem 0; }
 .wpp-dok-name .ed-name:focus { outline: 2px solid #1d4ed8; outline-offset: 2px; border-radius: 4px; }
 .wpp-dok-unter { font-size: .6875rem; color: #555b66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: .25rem; }
 .wpp-dok-chips { display: flex; gap: .375rem; align-items: center; min-width: 0; }
@@ -42,7 +44,7 @@
 #sc-ed.on:not(.wpp-felder-an) > .ed-fuss { display: none; }
 /* Zustandspunkt (Handy) */
 .wpp-dok-kopf { position: relative; }
-.wpp-dok-zustand { position: relative; display: inline-flex; align-items: center; gap: 2px; height: 1.375rem; padding: 0 .375rem; border: 1px solid #dfe2e8; border-radius: .6875rem; background: #fff; font-size: .625rem; color: #555b66; cursor: pointer; }
+.wpp-dok-zustand { position: relative; display: inline-flex; align-items: center; gap: 2px; height: 1.5rem; padding: 0 .375rem; border: 1px solid #dfe2e8; border-radius: .6875rem; background: #fff; font-size: .625rem; color: #555b66; cursor: pointer; }
 .wpp-dok-zustand::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
 .wpp-dok-zustand[hidden] { display: none !important; }
 .wpp-zp { width: .5rem; height: .5rem; border-radius: 50%; background: #9aa0aa; display: inline-block; }
@@ -64,7 +66,7 @@
 .wpp-mini-griff { position: absolute; top: 0; right: 0; width: 1.25rem; height: 1.5rem; display: grid; place-items: center; font-size: .75rem; color: #9aa0aa; background: rgba(255,255,255,.85); border-radius: 0 3px 0 6px; touch-action: none; cursor: grab; }
 .wpp-dok-minis small { font-size: .6875rem; color: #555b66; padding-bottom: 2px; }
 /* Platz für Seitenbilder und angeheftete Leiste: die Seite rückt zur Seite, nichts liegt über dem Text */
-#sc-ed.on > .ed-flaeche { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: calc(var(--wpp-pl-r, 0px) + var(--wpp-zf-r, 0px)); margin-bottom: calc(var(--wpp-pl-u, 0px) + var(--wpp-zf-u, 0px)); }
+#sc-ed.on > .ed-flaeche { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: calc(var(--wpp-pl-r, 0px) + var(--wpp-zf-r, 0px)); margin-bottom: calc(var(--wpp-pl-u, 0px) + var(--wpp-zf-u, 0px) + var(--wpp-unter-u, 0px)); }
 #sc-ed.on > .ed-fuss, #sc-ed.on > .vorschlag-band, #sc-ed.on > .ed-bild { margin-left: calc(var(--wpp-mini, 0px) + var(--wpp-pl-l, 0px)); margin-right: calc(var(--wpp-pl-r, 0px) + var(--wpp-zf-r, 0px)); }
 #sc-ed.on > .ed-fuss { margin-bottom: var(--wpp-pl-u, 0px); }
 
@@ -176,14 +178,14 @@
 .wpp-wzleiste[data-klasse="schmal"]:not(.breit) .wpp-werkzeug { height: 2.5rem; }
 .wpp-wzleiste[data-klasse="schmal"] .wpp-leiste-kopf .wpp-leiste-griff { height: 1.5rem; }
 .wpp-wzleiste[data-klasse="schmal"] .wpp-leiste-klapp { width: 1.5rem; height: 1.5rem; }
-/* eingeklappt: nur ein schmaler Tab am Rand mit dem Dreieck */
-.wpp-wzleiste.zu { width: 1.125rem !important; height: 4.75rem; padding: 0; border-radius: .75rem 0 0 .75rem; border-right: 0; overflow: visible; justify-content: center; }
+/* eingeklappt: nur ein schmaler Tab am Rand mit dem Dreieck (24 × 76: Mindestziel, Abnahme HS-WPP) */
+.wpp-wzleiste.zu { width: 1.5rem !important; height: 4.75rem; padding: 0; border-radius: .75rem 0 0 .75rem; border-right: 0; overflow: visible; justify-content: center; }
 .wpp-wzleiste.zu.links { border-radius: 0 .75rem .75rem 0; border-right: 1px solid #dfe2e8; border-left: 0; }
 .wpp-wzleiste.zu .wpp-leiste-griff, .wpp-wzleiste.zu .wpp-leiste-werkzeuge, .wpp-wzleiste.zu .wpp-leiste-fuss { display: none; }
 .wpp-wzleiste.zu .wpp-leiste-kopf { height: 100%; justify-content: center; }
-.wpp-wzleiste.zu .wpp-leiste-klapp { width: 1.125rem; height: 4.75rem; border-radius: inherit; color: #16181d; }
-.wpp-wzleiste.unten.zu { width: 4.75rem !important; height: 1.125rem; border-radius: .75rem .75rem 0 0; border-bottom: 0; border-right: 1px solid #dfe2e8; }
-.wpp-wzleiste.unten.zu .wpp-leiste-klapp { width: 4.75rem; height: 1.125rem; }
+.wpp-wzleiste.zu .wpp-leiste-klapp { width: 1.5rem; height: 4.75rem; border-radius: inherit; color: #16181d; }
+.wpp-wzleiste.unten.zu { width: 4.75rem !important; height: 1.5rem; border-radius: .75rem .75rem 0 0; border-bottom: 0; border-right: 1px solid #dfe2e8; }
+.wpp-wzleiste.unten.zu .wpp-leiste-klapp { width: 4.75rem; height: 1.5rem; }
 
 /* ---------- 6 Gruppen: Unterleiste direkt neben der Gruppe (28-px-Knöpfe, am Handy nur Symbole) ---------- */
 .wpp-unter { position: fixed; z-index: 31; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
@@ -200,7 +202,8 @@
 @media print { .wpp-unter { display: none !important; } }
 
 /* Seitenraster (Gruppe „Seiten“) über der Arbeitsfläche */
-.wpp-raster { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 20; background: #f4f5f8; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; }
+/* Platz für die Werkzeugleiste: sie schwebt über dem Raster und verdeckte sonst den Papierkorb einer Karte */
+.wpp-raster { position: absolute; left: 0; right: 0; bottom: 0; top: 0; box-sizing: border-box; padding: 0 var(--wpp-pl-r, 0px) var(--wpp-pl-u, 0px) var(--wpp-raster-l, 0px); z-index: 20; background: #f4f5f8; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; }
 .wpp-raster-kopf { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border-bottom: 1px solid #dfe2e8; flex-wrap: wrap; flex: none; }
 .wpp-raster-kopf b { font-size: .875rem; margin-right: 4px; }
 .wpp-rand { border: 1px solid #dfe2e8 !important; }
@@ -240,15 +243,22 @@
 /* Unten angeheftet (Tablet und Handy, Klaus über HS-WPP): waagerecht – Griff links, die 6 Gruppen, ▽ rechts. */
 .wpp-wzleiste.unten:not(.zu) { align-items: center; gap: 2px; }
 .wpp-wzleiste.unten:not(.zu) .wpp-leiste-kopf { display: contents; }
-.wpp-wzleiste.unten:not(.zu) .wpp-leiste-griff { order: 0; flex: none; width: 1.25rem; height: 2.5rem; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-griff { order: 0; flex: none; width: 1.5rem; height: 2.5rem; }
 .wpp-wzleiste.unten:not(.zu) .wpp-leiste-werkzeuge { order: 1; flex: none; gap: 2px; }
-.wpp-wzleiste.unten:not(.zu) .wpp-leiste-klapp { order: 2; margin: 0; }
-.wpp-wzleiste.unten .wpp-leiste-fuss { display: none; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-klapp { order: 3; margin: 0; width: 1.75rem; height: 1.75rem; }
+.wpp-wzleiste.unten:not(.zu) .wpp-leiste-fuss { order: 2; margin: 0; }
+/* unten + breit (Tablet): Wort und Beschreibung, 6 nebeneinander; wird es eng, 3 × 2 */
+.wpp-wzleiste.unten.breit .wpp-leiste-werkzeuge { display: grid; grid-template-columns: repeat(6, minmax(0, 11rem)); flex: 0 1 auto; min-width: 0; }
+.wpp-wzleiste.unten.breit .wpp-leiste-werkzeuge [data-gruppe] { width: 100%; height: auto; min-height: 2.5rem; gap: .5rem; padding: .25rem .375rem; }
+.wpp-wzleiste.unten.breit .wpp-wz-lampe { left: 1.375rem; top: 0; }
+.wpp-wzleiste.unten.breit .wpp-wz-beschr { display: block; max-width: 100%; white-space: normal; }
+@media (max-width: 1100px) { .wpp-wzleiste.unten.breit .wpp-leiste-werkzeuge { grid-template-columns: repeat(3, minmax(0, 13rem)); } }
 .wpp-wzleiste.unten .wpp-leiste-werkzeuge [data-gruppe] { width: 3.5rem; flex: none; }
-.wpp-wzleiste.unten[data-klasse="schmal"]:not(.zu) { width: auto; padding: .125rem .25rem; max-width: calc(100vw - 8px); border-radius: .875rem; }
-.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-werkzeuge [data-gruppe] { width: 2.875rem; }
-.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-griff { width: 1rem; }
-.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-wz-wort { font-size: .625rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"]:not(.zu) { width: auto; padding: .125rem 1px; gap: 1px; max-width: calc(100vw - 8px); border-radius: .875rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"]:not(.zu) .wpp-leiste-werkzeuge { gap: 0; }
+.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-werkzeuge [data-gruppe] { width: 2.75rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"]:not(.zu) .wpp-leiste-klapp, .wpp-wzleiste.unten[data-klasse="schmal"] .wpp-leiste-breiter { width: 1.5rem; height: 1.5rem; }
+.wpp-wzleiste.unten[data-klasse="schmal"] .wpp-wz-wort { font-size: .5625rem; }
 /* Ablage „Zusammenführen“ beim Ziehen von Karten in der Bibliothek */
 .wpp-zf-ablage { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: .5rem; min-height: 3.5rem; padding: .5rem 1.25rem; border: 2px dashed #c62828; border-radius: 1rem; background: rgba(255, 255, 255, .96); color: #16181d; font-size: .875rem; font-weight: 600; box-shadow: 0 8px 24px rgba(20, 24, 33, .18); max-width: calc(100vw - 32px); pointer-events: none; }
 .wpp-zf-ablage small { font-weight: 400; color: #555b66; }
@@ -271,7 +281,7 @@
 
 /* ---------- Eine Dokumentzeile (Klaus über HS-WPP): Zurück · Bibliothek / Ordner / Titel · Zustand · Zoom · Seite · Suche · Symbole ---------- */
 .wpp-dok-pfad { display: flex; align-items: center; gap: .25rem; min-width: 0; white-space: nowrap; }
-.wpp-dok-krume { flex: none; border: 0; background: none; padding: 0; font: 500 .8125rem/1.2 Inter, system-ui, sans-serif; color: #555b66; cursor: pointer; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.wpp-dok-krume { flex: none; min-height: 1.5rem; border: 0; background: none; padding: 0; font: 500 .8125rem/1.2 Inter, system-ui, sans-serif; color: #555b66; cursor: pointer; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; position: relative; }
 .wpp-dok-krume:hover, .wpp-dok-krume:focus-visible { color: #16181d; text-decoration: underline; }
 .wpp-dok-krume::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 1.5rem); height: 1.5rem; transform: translate(-50%, -50%); }
 .wpp-dok-krume[hidden], .wpp-dok-sep[hidden] { display: none; }

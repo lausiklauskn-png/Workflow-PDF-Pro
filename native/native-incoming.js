@@ -36,6 +36,21 @@
      „2 Dateien eingelesen · Rückgängig“ (entfernt die eben eingelesenen Dokumente; die Empfangskopie bleibt bis zum Löschen in den
      Einstellungen). Nur bei einem Fehler steht unten eine kleine Zeile mit „Erneut versuchen“ (und ×, das nur ausblendet). */
   let panel, busy = false, requested = false, versteckt = null;
+  // Nur EIN Hinweis je Eingang (HS-WPP 21.12.2026): während des Einlesens bleibt der Hinweis des Kerns („1 Dokument eingelesen“,
+  // importDateien) unsichtbar; danach steht unserer mit „Rückgängig“ an derselben Stelle. Fehler zeigt der Kern als Fenster (.dlg),
+  // die Hülle als Zeile #nativeIncoming – beides bleibt sichtbar. Vorbild: html.wpp-demo-fuellt (native-demo.js);
+  // ohne Übergang – der Kern blendet #toast mit „transition: .25s“ (alle Eigenschaften) ein, sonst bliebe er bis zu 0,25 s sichtbar.
+  const LIEST = 'wpp-eingang-liest';
+  const stil = document.createElement('style'); stil.textContent = 'html.' + LIEST + ' #toast{visibility:hidden!important;transition:none!important}'; document.head.append(stil);
+  // Zusätzlich abfangen (Windows-Abnahme sah den Hinweis des Kerns trotz der Regel): ein Hinweis, der während des Einlesens erscheint,
+  // wird sofort wieder genommen – im Beobachter, also bevor er gezeichnet wird. Warnungen des Kerns („⚠️ …“) gehen durch.
+  const abgefangen = [];
+  const toastEl = document.getElementById('toast');
+  if (toastEl) new MutationObserver(() => {
+    if (!document.documentElement.classList.contains(LIEST) || !toastEl.classList.contains('an')) return;
+    const text = toastEl.textContent.trim(); if (!text || text.startsWith('⚠')) return;
+    abgefangen.push(text); toastEl.classList.remove('an'); toastEl.replaceChildren();
+  }).observe(toastEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   const bereit = () => !!document.getElementById('inDatei')?.onchange && !(window.WFPNativeVault?.gate?.blocked);
   function zeile(text, mitWiederholen, rolle = 'status') {
     if (!panel) { panel = document.createElement('div'); panel.id = 'nativeIncoming'; panel.dataset.keinUe = ''; panel.className = 'wpp-eingang-zeile'; document.body.append(panel); }
@@ -82,6 +97,7 @@
         if(await WFPProTransferStore.hash(file)!==item.sha256)throw Error('INCOMING_INVALID_TRANSFER');
         files.push({file,identity:{kind:'native',batch:batch.id,item:item.id},expected:{sha256:item.sha256,size:item.size}});
       }
+      document.documentElement.classList.add(LIEST);
       const results = await WFPDurableImport.takeMany(files);
       dispatched = true;
       await api.acknowledge({ id: batch.id });
@@ -89,6 +105,7 @@
       const neu = (results || []).filter(r => r && !r.repeated).map(r => r.id);
       const n = files.length, text = n === 1 ? t('importedOne') : t('imported').replace('{n}', n);
       const toast = window.__wfpdf?.dlg?.toast;
+      document.documentElement.classList.remove(LIEST);   // der Hinweis des Kerns ist schon abgefangen; jetzt unserer
       if (toast) toast(text, neu.length ? { text: t('undo'), tun: () => void rueckgaengig(neu) } : undefined);
       return true;
     } catch {
@@ -96,6 +113,8 @@
       // file. A failed/partial import keeps the native source pending.
       zeile(t(dispatched ? 'uncertainKurz' : 'failedKurz'), true, 'alert'); panel.dataset.batch = batch.id; panel.title = t(dispatched ? 'uncertain' : 'failed');
       return false;
+    } finally {
+      document.documentElement.classList.remove(LIEST);   // auch nach einem Fehler
     }
   }
   function show(vonHand) {
@@ -144,5 +163,5 @@
   // Erst bereit, wenn die Bibliothek steht (und ein Tresor entsperrt ist): dann einmal nachsehen.
   let nachgesehen = false;
   new MutationObserver(() => { if (!nachgesehen && bereit()) { nachgesehen = true; show(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-wfp-vault-locked'] });
-  window.WFPNativeIncoming = Object.freeze({ show,history });
+  window.WFPNativeIncoming = Object.freeze({ show,history,abgefangen:()=>abgefangen.slice() });
 })();

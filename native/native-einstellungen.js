@@ -21,6 +21,7 @@
     zurueck: ['Zurück', 'Back', 'Назад', 'رجوع'],
     zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'],
     ablage: ['Tresor & Ablage', 'Vault & storage', 'Сейф и хранилище', 'الخزنة والتخزين'],
+    angaben: ['Meine Angaben', 'My details', 'Мои данные', 'بياناتي'],
     sicherung: ['Sicherung', 'Backup', 'Резервная копия', 'النسخ الاحتياطي'],
     quellen: ['Suchen auch in', 'Also search in', 'Искать также в', 'البحث أيضًا في'],
     spracherk: ['Spracherkennung', 'Speech recognition', 'Распознавание речи', 'التعرف على الكلام'],
@@ -31,6 +32,8 @@
     erkennung: ['Erkennung', 'Detection', 'Распознавание', 'الكشف'],
     updates: ['Updates', 'Updates', 'Обновления', 'التحديثات'],
     demo: ['Demo', 'Demo', 'Демо', 'العرض التجريبي'],
+    copilot: ['Copilot ✦', 'Copilot ✦', 'Copilot ✦', 'Copilot ✦'],
+    direkt: ['Direkt mit Claude', 'Directly with Claude', 'Напрямую с Claude', 'مباشرة مع Claude'], kopieren: ['Kopieren', 'Copy', 'Копировать', 'نسخ'],
     weiteres: ['Weiteres', 'More', 'Прочее', 'المزيد'],
     // Zustände
     ablageOffen: ['Ablage?', 'Storage?', 'Хранилище?', 'التخزين؟'],
@@ -44,8 +47,13 @@
     sicherungLeer: ['nichts zu sichern', 'nothing to back up', 'нечего сохранять', 'لا شيء للحفظ'],
     zuletzt: ['Letzte Sicherung: {d}', 'Last backup: {d}', 'Последняя копия: {d}', 'آخر نسخة: {d}'],
     nochNie: ['Noch keine Sicherung.', 'No backup yet.', 'Копии ещё нет.', 'لا توجد نسخة بعد.'],
+    personen: ['{n} Personen ✓', '{n} people ✓', '{n} чел. ✓', '{n} أشخاص ✓'], person1: ['1 Person ✓', '1 person ✓', '1 чел. ✓', 'شخص واحد ✓'],
+    keine: ['keine', 'none', 'нет', 'لا شيء'],
     nurBib: ['nur Bibliothek', 'library only', 'только библиотека', 'المكتبة فقط'],
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
+    angabenFrage: ['Eingaben in „Meine Angaben“ speichern?', 'Save your entries in “My details”?', 'Сохранить записи в «Мои данные»?', 'حفظ ما أدخلته في «بياناتي»؟'],
+    angabenGut: ['Meine Angaben gespeichert (verschlüsselt).', 'My details saved (encrypted).', 'Мои данные сохранены (зашифровано).', 'تم حفظ بياناتي (مشفّرة).'],
+    speichernWort: ['Speichern', 'Save', 'Сохранить', 'حفظ'], verwerfen: ['Verwerfen', 'Discard', 'Не сохранять', 'تجاهل'],
     oeffentlich: ['öffentlich', 'public', 'открытая', 'عامة'], eigenesNetz: ['eigenes Netz', 'own network', 'своя сеть', 'شبكة خاصة'],
     antwortet: ['antwortet', 'answers', 'отвечает', 'يجيب'],
     demoAus: ['in der Demo aus', 'off in the demo', 'выкл. в демо', 'متوقف في العرض'],
@@ -72,10 +80,12 @@
   // Reihenfolge nach Häufigkeit (HS-WPP 21.12.2026)
   const ABSCHNITTE = [
     { k: 'ablage', d: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3' },
+    { k: 'angaben', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },   // Meine Angaben (native-angaben.js, B4) direkt nach Tresor & Ablage (HS-WPP)
     { k: 'sicherung', d: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z' },
     { k: 'texterk', d: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5' },
     { k: 'spracherk', d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3' },
     { k: 'quellen', d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3' },
+    { k: 'copilot', d: 'M4 5h16v11H9l-5 4zM12 7.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z' },
     { k: 'ki', d: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' },
     { k: 'sprache', d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
     { k: 'netz', d: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5' },
@@ -95,6 +105,8 @@
     if (e.matches('#wppTexterkennung')) return 'texterk';
     if (e.matches('#wppChefcode, #wppNetz, [data-netz-antworten]')) return 'netz';
     if (e.matches('#stUpdatesKasten, #windowsUpdates, #stWindowsUpdates')) return 'updates';
+    if (e.matches('#wppAngaben')) return 'angaben';   // Meine Angaben (native-angaben.js)
+    if (e.matches('#wppCopilotEinst')) return 'copilot';   // Copilot ✦ (pro-copilot.js)
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
@@ -121,8 +133,8 @@
     alt.hidden = true;
     const zurueck = el('button', 'wpp-es-rund wpp-es-zurueck'); zurueck.type = 'button'; zurueck.append(strich('M15 6l-6 6 6 6'));
     const zu = el('button', 'wpp-es-rund wpp-es-zu'); zu.type = 'button'; zu.append(strich('M6 6l12 12M18 6L6 18'));
-    zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessen(); });
-    zu.addEventListener('click', schliessen);
+    zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });
+    zu.addEventListener('click', schliessenEinst);
     kopf.append(zurueck); const titelPlatz = el('div', 'wpp-es-titelplatz'); kopf.append(titelPlatz, zu);
     const sek = {};
     for (const a of ABSCHNITTE) {
@@ -143,7 +155,7 @@
       sek[a.k] = { s, zeile, tipp, titel, zustand, info, rumpf };
     }
     dlg.prepend(kopf, liste); dlg.append(fuss, alt);
-    tresorZeit = 0; tresorStand = null;   // jeder neue Dialog fragt frisch
+    tresorZeit = 0; tresorStand = null; angabenZahl = null; angabenGefragt = false;   // jeder neue Dialog fragt frisch
     gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', wartet: '', zonen: false, lang: '' };
     beschriften();
     const g = wunsch || offenGemerkt(); wunsch = ''; if (sek[g]) { gebaut.wartet = g; oeffnen(g, { still: true }); }
@@ -170,12 +182,37 @@
     }
     g.dlg.toggleAttribute('data-wpp-es-offen', !!g.offen);
     if (!still) offenMerken(g.offen);
+    // Ungespeichertes in „Meine Angaben“ geht beim Wechsel des Abschnitts nicht verloren; klappt es nicht, geht der Abschnitt mit dem Grund wieder auf
+    if (!still && g.offen !== 'angaben' && window.WPPAngaben?.ungesichert?.()) window.WPPAngaben.sichern().then(gut => { if (!gut && gebaut === g) oeffnen('angaben'); });
     if (g.offen && !still) requestAnimationFrame(() => g.sek[g.offen]?.s.scrollIntoView({ block: 'nearest' }));
   }
 
-  function schliessen() {
+  /* Offenes Personen-Formular beim Schließen: erst speichern, dann weiter. Geht das nicht, bleiben die Einstellungen offen und zeigen den Grund. */
+  let durch = false, sichertGerade = false;
+  function angabenZuerst(weiter) {
+    const A = window.WPPAngaben; if (!A?.ungesichert?.()) return false;
+    if (sichertGerade) return true; sichertGerade = true;
+    A.sichern().then(gut => { if (gut) window.__wfpdf?.dlg?.toast?.(t('angabenGut')); else if (gebaut) oeffnen('angaben'); return gut; }).then(gut => { sichertGerade = false; if (gut) weiter(); });
+    return true;
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('.dlg.wpp-einst .wpp-es-fuss :is([data-ok], [data-x])'), A = window.WPPAngaben;
+    if (!b || durch || !A?.ungesichert?.()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const weiter = () => { durch = true; try { b.click(); } finally { durch = false; } };
+    if (b.matches('[data-ok]')) { angabenZuerst(weiter); return; }   // „Speichern“ speichert auch die Person
+    // „Abbrechen“: kurz fragen, an Ort und Stelle im Fuß (wie „Demo zurücksetzen“)
+    const zeile = b.closest('.zeile'), f = el('div', 'wpp-es-frage'); if (!zeile || gebaut.fuss.querySelector('.wpp-es-frage')) return;
+    const ja = el('button', 'knopf rot', t('speichernWort')), nein = el('button', 'knopf', t('verwerfen')), weg = () => { f.remove(); zeile.hidden = false; };
+    f.setAttribute('role', 'alertdialog'); f.setAttribute('aria-label', t('angabenFrage')); f.append(el('span', '', t('angabenFrage')), nein, ja);
+    ja.type = nein.type = 'button'; ja.dataset.wppFrage = 'ja'; nein.dataset.wppFrage = 'nein';
+    ja.addEventListener('click', () => { weg(); if (!angabenZuerst(weiter)) weiter(); }); nein.addEventListener('click', () => { weg(); A.verwerfen(); weiter(); });
+    zeile.hidden = true; gebaut.fuss.append(f); ja.focus();
+  }, true);
+  function schliessenEinst() {
     const x = gebaut?.dlg.querySelector('[data-x]');
-    if (x) x.click(); else gebaut?.dlg.closest('.dlg-grund')?.remove();
+    if (angabenZuerst(() => schliessenEinst())) return;
+    if (x) { durch = true; try { x.click(); } finally { durch = false; } } else gebaut?.dlg.closest('.dlg-grund')?.remove();
   }
 
   /* Ein Element in seinen Abschnitt (Rumpf) legen; der erste Pro-Kasten gibt sein ⓘ an die Zeile ab. */
@@ -300,6 +337,15 @@
         : z.gewaehlt && z.vorhanden && z.pruefung === 'PASST' && !z.offen ? 'gesperrt' : 'neu' };
     } catch { tresorStand = { art: 'neu' }; }
   }
+  /* Meine Angaben: Zahl der Personen (entschlüsselt nur auf dem Gerät, native-angaben.js). Gefragt beim Öffnen und nach jeder Änderung
+     („wpp:angaben“), nicht bei jedem Zeichnen. Grün nur, wenn wirklich Personen eingetragen sind; sonst grau „keine“ (keine Pflicht). */
+  let angabenZahl = null, angabenGefragt = false;
+  function angabenFragen() {
+    const A = window.WPPAngaben, g = gebaut; if (!A?.lesen || !g) return;
+    angabenGefragt = true;
+    A.lesen().then(d => { angabenZahl = d?.personen?.length || 0; }, () => { angabenZahl = -1; }).then(() => { if (gebaut === g) zustaende(false); });
+  }
+  window.addEventListener('wpp:angaben', () => { if (gebaut) angabenFragen(); });
   function zustaende(fragen = true) {   // fragen=false: nach der Antwort des Tresors nur zeichnen, nicht wieder fragen (sonst ein Kreis)
     const g = gebaut; if (!g || !g.dlg.isConnected) return;
     // Tresor & Ablage (Pflicht: „Wo arbeitest du?“)
@@ -318,6 +364,11 @@
     const demo = document.documentElement.classList.contains('wpp-demo');
     if (demo) setzen('ablage', t('demoAus'), 'neutral');
     tresorKnopf();
+    if (fragen && !angabenGefragt) angabenFragen();
+    if (angabenZahl > 1) setzen('angaben', t('personen', { n: angabenZahl }), 'gut');
+    else if (angabenZahl === 1) setzen('angaben', t('person1'), 'gut');
+    else if (angabenZahl === 0) setzen('angaben', t('keine'), 'neutral');
+    else setzen('angaben', angabenZahl === -1 ? '' : '…', 'neutral');
     // Sicherung (wie die Erinnerung des Kerns: offen ab 14 Tagen ohne Sicherung, solange eigene Dokumente da sind)
     let zuletzt = null; try { const v = localStorage.getItem('wfpdf_sicherung_zuletzt'); if (v) { const d = new Date(v); if (!isNaN(d)) zuletzt = d; } } catch { /* ohne Speicher */ }
     const docs = (window.__wfpdf?.S?.docs || []).filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');
@@ -339,7 +390,8 @@
     // Chefcode & Netz
     const lage = g.dlg.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage;
     const antw = g.dlg.querySelector('#wppNetz [data-netz-an]')?.checked;
-    setzen('netz', (lage && lage !== 'oeffentlich' ? t('eigenesNetz') : t('oeffentlich')) + (antw ? ' · ' + t('antwortet') : ''), 'neutral');
+    // „fehlt“ = das Netz-Modul lädt noch: neutral, nicht „eigenes Netz“
+    setzen('netz', (lage === 'fehlt' ? '…' : lage && lage !== 'oeffentlich' ? t('eigenesNetz') : t('oeffentlich')) + (antw ? ' · ' + t('antwortet') : ''), 'neutral');
     // KI
     const key = $('stKey')?.value?.trim(), anb = $('stAnb');
     setzen('ki', key && anb ? (anb.selectedOptions[0]?.textContent || '').split('(')[0].trim() : t('aus'), 'neutral');
@@ -355,6 +407,9 @@
     else if ($('stUpdatesKasten') && (still?.status === 'current' || /aktuell|up to date|актуальн|أحدث|الأحدث/i.test(stand))) setzen('updates', t('aktuell'), 'neutral');   // grau: nur „Update X?“ ist eine Farbe wert (HS-WPP)
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
     setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
+    // Copilot ✦ (nur Zustand, keine Werte; Meine Angaben oben bei „Tresor & Ablage“)
+    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = !!localStorage.getItem('wpp_ki_schluessel_v1'); } catch { /* ohne */ }
+    setzen('copilot', cz ? (cz.weg === 'kopie' ? t('kopieren') : t('direkt') + (sch ? ' ✓' : '')) : '', cz && cz.weg !== 'kopie' && sch ? 'gut' : 'neutral');   // ✓ ist grün (Regel der Liste)   // Web-Fassung hält den Schlüssel nur für die Sitzung: kein „?“
     setzen('weiteres', '', 'neutral');
   }
 
@@ -364,6 +419,16 @@
      Kopfzeile ‹ · Titel · × (am Handy Vollbild-Blatt), Knöpfe 28/32 px, Chips, keine Kästen im Kasten, lange Erklärsätze hinter ⓘ.
      Nur Stil und Verschieben; Kennungen, Knöpfe und Abläufe bleiben. × wirkt wie Esc bzw. wie ein Tipp neben den Dialog. */
   const ERKLAERT = 70;   // Sätze ab dieser Länge sind Erklärung (ⓘ); kürzere sind Zustand oder Hinweis und bleiben sichtbar
+  const offenesBlatt = d => d.isConnected && (d.tagName !== 'DIALOG' || d.open);
+  let sicherungGetippt = 0;
+  document.addEventListener('click', ev => { if (ev.target.closest?.('.dlg.wpp-einst #stSicherung')) sicherungGetippt = Date.now(); }, true);
+  /* × in einem Unterblatt: die Fenster darunter von oben nach unten schließen, dann die Einstellungen. Weigert sich eines, ist Schluss. */
+  function allesZu() {
+    const blaetter = [...document.querySelectorAll('.wpp-ub[data-wpp-ub-liste]')].filter(offenesBlatt).sort((a, b) => (b.tagName === 'DIALOG') - (a.tagName === 'DIALOG')
+      || (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1));
+    if (blaetter.length) { blaetter[0].querySelector(':scope > .wpp-ub-kopf .wpp-ub-zu')?.click(); return; }   // dessen × ruft für den Rest wieder hierher
+    if (gebaut?.dlg.isConnected) schliessenEinst();
+  }
   function unterblatt(d, name) {
     if (d.dataset.wppUb) return; d.dataset.wppUb = name; d.classList.add('wpp-ub');
     const kern = d.matches('.dlg'), grund = kern ? d.closest('.dlg-grund') : null; grund?.classList.add('wpp-ub-grund');
@@ -379,7 +444,20 @@
       if (kern) { grund?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   // wie ein Tipp neben den Dialog (zu() des Kerns)
       const ev = new Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if (!ev.defaultPrevented && d.open) d.close();   // wie Esc
     };
-    zurueck.addEventListener('click', schliessen); zu.addEventListener('click', schliessen);
+    // Überall gleich (Abnahme HS-WPP): ‹ geht zurück (in die Liste bzw. ins Fenster darunter), × schließt die Einstellungen ganz.
+    // Nur wenn das Blatt aus den Einstellungen kam; sonst (z. B. Kachel „Sichern“) schließen beide nur das Blatt.
+    const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;   // der Kern schließt die Einstellungen selbst, bevor er „Bibliothek sichern“ öffnet
+    if (vonSicherung) sicherungGetippt = 0;
+    if (vonSicherung || gebaut?.dlg.isConnected) d.dataset.wppUbListe = '';
+    zurueck.addEventListener('click', () => {
+      schliessen();
+      if (vonSicherung && !d.isConnected) window.__wfpdf?.dlg?.einstellungen?.();
+    });
+    zu.addEventListener('click', () => {
+      const liste = 'wppUbListe' in d.dataset;
+      schliessen();
+      if (liste && !offenesBlatt(d)) allesZu();   // bleibt das Blatt offen (laufende Übernahme, gesperrte Ablage), bleibt auch der Rest
+    });
     const altKopf = h2?.parentElement?.matches('.pro-kasten-kopf') ? h2.parentElement : null;
     dateiKnopf(d);
     kopf.append(zurueck, platz, zu); d.prepend(kopf); if (h2) platz.append(h2); if (h2Info) kopf.insertBefore(h2Info, zu);

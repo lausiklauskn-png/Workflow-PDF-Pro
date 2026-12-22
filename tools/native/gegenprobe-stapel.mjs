@@ -30,7 +30,7 @@ const faelle = [
   ['Eingang startet nichts', 'tresorordner', T, "document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen',{detail:{ids}}));", ''],
   ['Scanner startet nichts', 'B5', M, '  knopf(); scannerAnbinden();', '  knopf();'],
   ['Einzelbrief wird gemeldet', 'B5', M, "if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length)", 'if (false)'],
-  ['Original wird verändert', 'B5', M, "d.folderId = o.id; d.stapelAufgeteilt =", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); d.folderId = o.id; d.stapelAufgeteilt ="],
+  ['Original wird verändert', 'B5', M, "await window.WPPDocAendern(a.docId, x => { x.folderId = o.id;", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); await window.WPPDocAendern(a.docId, x => { x.folderId = o.id;"],
   ['Zurückholen entfernt nichts', 'B3,B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
   ['Android-Zurück schließt nicht', 'B5', M, "      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }", ''],
   ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>', '<script defer src=\"assets/stapel.js?v=1\"></script>']", "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>']"],

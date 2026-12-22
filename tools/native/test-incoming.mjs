@@ -28,6 +28,11 @@ test('native reception with real browser/core and a protocol fixture', async t =
       const page = await browser.newPage({ viewport:{ width:360, height:740 } });
       await page.addInitScript(mode => {
         const f = window.fixture = { queue:[], archive:[], data:{}, mode, events:[], acks:[], reads:[], changes:0 };
+        // jeder SICHTBARE Hinweis (#toast) wird mitgeschrieben – gleich beim Setzen, nicht in Abständen
+        f.toasts = [];
+        document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => { const t = document.getElementById('toast');
+          if (t && t.classList.contains('an') && getComputedStyle(t).visibility === 'visible' && f.toasts[f.toasts.length - 1] !== t.textContent) f.toasts.push(t.textContent); })
+          .observe(document.documentElement, { subtree:true, childList:true, attributes:true, characterData:true }));
         window.Capacitor = { isNativePlatform:()=>true, Plugins:{ WorkflowIncoming:{
           // Match the actual injected Capacitor.Plugins contract, not the newer
           // registerPlugin promise wrapper. This caught a real native startup gap.
@@ -104,6 +109,10 @@ test('native reception with real browser/core and a protocol fixture', async t =
       assert.equal(await alterKasten(page),false,'kein Kasten „Einlesen / Nicht einlesen“');
       await page.waitForFunction(() => document.getElementById('toast')?.classList.contains('an'));
       assert.match(await page.textContent('#toast'),/2 Dateien eingelesen/);
+      const sicht=await page.evaluate(()=>fixture.toasts);
+      assert.deepEqual(sicht.filter(x=>/Dokumente? eingelesen/.test(x)),[],'nur EIN Hinweis: der des Kerns bleibt beim Eingang unsichtbar: '+JSON.stringify(sicht));
+      assert.ok(sicht.some(x=>/2 Dateien eingelesen/.test(x)),'unser Hinweis war zu sehen');
+      assert.ok((await page.evaluate(()=>WFPNativeIncoming.abgefangen())).some(x=>/Dokument/.test(x)),'der Hinweis des Kerns wurde abgefangen (nicht nur versteckt)');
       const t=await page.evaluate(()=>{const b=document.getElementById('toast').getBoundingClientRect();return {h:b.height,unten:innerHeight-b.bottom};});
       assert.ok(t.h<=44&&t.unten<=16,'kleine Zeile unten: '+JSON.stringify(t));
       if (process.env.FOTOS) { await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-360x740.png') }); await page.setViewportSize({ width:1280, height:800 }); await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-1280x800.png') }); }
@@ -136,6 +145,20 @@ test('native reception with real browser/core and a protocol fixture', async t =
       if (process.env.FOTOS) { await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-fehler-360x740.png') }); await page.setViewportSize({ width:1280, height:800 }); await page.screenshot({ path: join(root, 'docs/vorschau/1.0.30/eingang-fehler-1280x800.png') }); }
       await page.evaluate(() => fixture.mode='ok');await nochmal(page);
       await fertig(page);assert.equal(await page.evaluate(() => fixture.changes),0);await page.close();
+    });
+    await t.test('error line stays visible beside the toast of the batch before (360 and 1280)', async () => {
+      for(const [w,h] of [[360,740],[1280,800]]){
+        const page=await pageFor('ok',{leer:true});await page.setViewportSize({width:w,height:h});
+        // Eingang 1 gelingt (Hinweis steht 7 s), Eingang 2 ist beschädigt (Prüfsumme passt nicht) → Fehlerzeile daneben
+        await page.evaluate(()=>{fixture.queue.push({id:'gut',files:[{id:'second',name:'gut.pdf',mime:'application/pdf'}]},{id:'kaputt',files:[{id:'second',name:'kaputt.pdf',mime:'application/pdf',size:fixture.data.second.length,sha256:'0'.repeat(64)}]});fixture.events.forEach(cb=>cb());});
+        await page.waitForFunction(()=>document.querySelector('#nativeIncoming[role="alert"]')&&fixture.acks.includes('gut'));await page.waitForTimeout(500);
+        const l=await page.evaluate(()=>{const f=document.getElementById('nativeIncoming').getBoundingClientRect(),e=document.getElementById('toast'),t=e.getBoundingClientRect(),k=document.querySelector('#nativeIncoming [data-retry]'),r=k.getBoundingClientRect();
+          return {an:e.classList.contains('an'),text:e.textContent,fehlerOben:f.top,hinweisUnten:t.bottom,hinweisOben:t.top,frei:k.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),punkt:document.getElementById('nativeIncoming').contains(document.elementFromPoint(f.left+20,f.top+f.height/2))};});
+        assert.ok(l.an&&/1 Datei eingelesen/.test(l.text),'Probe trifft den Fall, Hinweis steht noch: '+JSON.stringify(l));
+        assert.ok(l.hinweisUnten<=l.fehlerOben&&l.hinweisOben>=0&&l.frei&&l.punkt,w+': Hinweis überdeckt die Fehlerzeile: '+JSON.stringify(l));
+        if(process.env.FOTOS)await page.screenshot({path:join(root,`docs/vorschau/1.0.30/eingang-fehler-und-hinweis-${w}x${h}.png`)});
+        await page.close();
+      }
     });
     await t.test('a second warm batch is imported automatically after the first', async () => {
       const page=await pageFor('ok',{vorher:()=>{fixture.queue.push({ id:'batch-2', files:[{ id:'second',name:'next.pdf',mime:'application/pdf' }] });}});

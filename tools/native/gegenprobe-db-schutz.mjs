@@ -1,0 +1,58 @@
+// Gegenprobe zu tools/native/test-db-schutz.mjs: ohne einen der Riegel (Kern DB.aendern, WPPDocAendern je Stelle der Hülle, Tor und Tresor) muss die Probe ROT werden, und zwar aus dem
+// genannten Grund (soll). Kontrolle: das unveränderte Bündel ist grün. NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root } from './prepare-web.mjs';
+
+const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJ', gruen: true },
+  { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
+  { name: 'Kern: gelöschtes Dokument wird wieder angelegt', teil: 'D', datei: K, alt: "const d = r.result; if (!d) return;", neu: "const d = r.result || { id };", soll: ['Browser', 'Demo'] },
+  { name: 'Hülle schreibt den ganzen Datensatz, den sie vorher gelesen hat', teil: 'CI', datei: O, alt: "var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', id) || {}), r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { Object.assign(x, JSON.parse(ganz)); fn(x); });", soll: ['Browser', 'Tresor', 'Demo'].flatMap(o => [`${o}: Textschicht nimmt den Ordner nicht zurück`, `${o}: Datei ablegen`]) },
+  { name: 'Hülle ändert nur die Datenbank, nicht den Speicher', teil: 'C', datei: O, alt: "var e = eintrag(); if (e && e !== S.doc) fn(e);", neu: "var e = eintrag();", soll: ['Vermerk auch in der Liste'] },
+  { name: 'Datei ablegen (Markieren, Textschicht) schreibt ganz', teil: 'I', datei: D, alt: "await window.WPPDocAendern(offen() ? s.doc.id : d.id, function (x) { x.updatedAt = wann; });", neu: "var ganz = JSON.stringify(await DB.get('docs', d.id)); await window.WPPDocAendern(d.id, function (x) { Object.assign(x, JSON.parse(ganz), { updatedAt: wann }); });", soll: ['Browser: Datei ablegen', 'Tresor: Datei ablegen', 'Demo: Datei ablegen'] },
+  { name: 'Seiten ordnen/drehen schreibt ganz', teil: 'I', datei: D, alt: "var r = await window.WPPDocAendern(d.id, function (x) {", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', d.id)); var r = await window.WPPDocAendern(d.id, function (x) { if (x !== offen) Object.assign(x, JSON.parse(ganz));", soll: ['Browser: Seiten', 'Tresor: Seiten', 'Demo: Seiten'] },
+  { name: 'Markieren im geschlossenen Dokument schreibt ganz', teil: 'I', datei: M, alt: "await window.WPPDocAendern(k, function (x) { x.updatedAt = wann; });", neu: "{ var ganz = JSON.stringify(await DB.get('docs', k)); await window.WPPDocAendern(k, function (x) { Object.assign(x, JSON.parse(ganz), { updatedAt: wann }); }); }", soll: ['Browser: Markieren nach dem Schließen', 'Tresor: Markieren nach dem Schließen', 'Demo: Markieren nach dem Schließen'] },
+  { name: '„Stapel prüfen“ schreibt das Original ganz', teil: 'I', datei: S, alt: "await window.WPPDocAendern(a.docId, x => { x.folderId = o.id;", neu: "const ganz = JSON.stringify(d); await window.WPPDocAendern(a.docId, x => { Object.assign(x, JSON.parse(ganz)); x.folderId = o.id;", soll: ['Browser: Stapel, Original', 'Tresor: Stapel, Original', 'Demo: Stapel, Original'] },
+  { name: '„Stapel prüfen“, Zurückholen schreibt ganz', teil: 'I', datei: S, alt: "if (a.docId) await window.WPPDocAendern(a.docId, x => {", neu: "const ganz = JSON.stringify(a.docId ? await DB().get('docs', a.docId) : null); if (a.docId) await window.WPPDocAendern(a.docId, x => { Object.assign(x, JSON.parse(ganz));", soll: ['Browser: Stapel, Zurückholen', 'Tresor: Stapel, Zurückholen', 'Demo: Stapel, Zurückholen'] },
+  { name: 'Seiten: Felder als Kopie umgelegt (weiter Getipptes landet im alten Feld)', teil: 'H', datei: D, alt: "if (offen) offen.fields = umlegen(offen.fields || []);", neu: "if (offen) offen.fields = umlegen(k(offen.fields || []));", soll: ['Browser, ordnen: gespeichert'] },
+  { name: 'Rückgängig der Seiten legt neue Felder an', teil: 'H', datei: D, alt: "if (!f) return n; Object.keys(f)", neu: "return n; Object.keys(f)", soll: ['Browser, rueckgaengig: gespeichert'] },
+  { name: 'Neu öffnen trägt weiter Getipptes nicht nach', teil: 'H', datei: O, alt: "if (!alt || !neu || neu === alt", neu: "if (true || !alt || !neu || neu === alt", soll: ['Zeichen'] },
+  { name: 'Stand für Rückgängig vor den wartenden Strichen festgehalten', teil: 'J', datei: D, alt: "var vorher = alt('standVorDerFolge') ? await standSichern() : null", neu: "var vorher = await standSichern()", soll: ['Browser: alle Striche nach dem Rückgängig', 'Tresor: alle Striche nach dem Rückgängig'] },
+  { name: 'Seiten ordnen wartet nicht auf angenommene Striche', teil: 'J', datei: D, alt: "&& !alt('standVorDerFolge')) await marker.ruhe();", neu: "&& false) await marker.ruhe();", soll: ['alle Striche nach dem Ordnen'] },
+  { name: 'Cursor geht beim Neuöffnen verloren', teil: 'H', datei: O, alt: "i.focus({ preventScroll: true });", neu: "", soll: ['der Cursor bleibt im Feld'] },
+  { name: 'Tresor: ändern = lesen und schreiben getrennt', teil: 'D', datei: G, alt: "if (method === 'aendern' && typeof target.aendern !== 'function')", neu: "if (method === 'aendern')", soll: ['Tresor'] },
+  { name: 'Tresor: ein Wurf in fn sperrt die Ablage', teil: 'D', datei: G, alt: "try { return fn(d); } catch (error) { wurf = { error }; return false; }", neu: "return fn(d);", soll: ['VAULT_RECOVERY_REQUIRED'] },
+  { name: 'Tresor: gelöschtes Dokument wird wieder angelegt', teil: 'BD', datei: V, alt: "if (!jetzt) return null; const d = structuredClone(jetzt);", neu: "const d = structuredClone(jetzt || { id });", soll: ['Tresor: verloren gegangen: loeschen'] },
+  { name: 'Tresor: was während des Lesens dazukommt, wird übersehen', teil: 'D', datei: V, alt: "if (offen.has(id)) return eintragen(offen.get(id));\n            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));\n            if (zaehler.get(id) === n) return eintragen(jetzt);", neu: "const jetzt = await journal.read(() => local.get('docs', id)); return eintragen(jetzt);", soll: ['mitten'] },
+  { name: 'Tresor: Lesen, das vor dem Sichern anstand, sieht den alten Stand', teil: 'D', datei: V, alt: "nahe = id => offen.get(id) || unterwegs.get(id);", neu: "nahe = id => offen.get(id);", soll: ['liest'] },
+  { name: 'Tresor: Sichern wartet nicht auf laufendes Ändern', teil: 'D', datei: V, alt: 'if (wartend) return wartend.then(schreibeJetzt);', neu: '', soll: ['Hintergrund'] },
+];
+/* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
+async function kopie(fall) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-db-gp-')), [ordner, name] = (fall.datei || '/').split('/');
+  for (const e of await readdir(WWW)) if (e !== ordner) await symlink(join(WWW, e), join(ziel, e));
+  if (!ordner) return ziel;
+  await mkdir(join(ziel, ordner));
+  for (const e of await readdir(join(WWW, ordner))) if (e !== name) await symlink(join(WWW, ordner, e), join(ziel, ordner, e));
+  const s = await readFile(join(WWW, fall.datei), 'utf8'); if (s.split(fall.alt).length !== 2) throw new Error('toter Anker: ' + fall.name);
+  await writeFile(join(ziel, fall.datei), s.replace(fall.alt, () => fall.neu)); return ziel;
+}
+const nur = process.env.NUR_FALL || '';
+let gefangen = 0, durch = 0, tot = 0;
+for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+  let ziel;
+  try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-db-schutz.mjs')], { env: { ...process.env, WWW: ziel, TEIL: fall.teil }, encoding: 'utf8', timeout: 900000 });
+  const aus = (r.stdout || '') + (r.stderr || ''), rot = r.status !== 0, fehlt = (fall.soll || []).filter(x => !aus.includes(x));
+  const gruende = [...aus.matchAll(/error: [|'-]*\s*([^\n]*)/g)].map(x => x[1]).filter(x => !/subtests? failed/.test(x)).join(' · ').slice(0, 420) || (rot ? aus.trim().split('\n').slice(-3).join(' | ') : '');
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + gruende : ''); if (rot) durch++; }
+  else if (rot && !fehlt.length) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', gruende); }
+  else { durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— FALSCHER GRUND, erwartet: ' + fehlt.join(' · ') + ' — bekommen: ' + gruende : '— DURCHGERUTSCHT'); }
+  await rm(ziel, { recursive: true, force: true });
+}
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);
+process.exit(durch || tot ? 1 : 0);
