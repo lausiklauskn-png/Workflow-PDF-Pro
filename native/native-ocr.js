@@ -71,12 +71,12 @@
   var stelleVon = function (el) { try { return el.selectionStart == null ? null : [el.selectionStart, el.selectionEnd]; } catch (_) { return null; } };
   var stelleSetzen = function (el, st) { if (st) try { el.setSelectionRange(st[0], st[1]); } catch (_) {} };
   function brueckeAuf(id) {
-    var B = { id: id, n: 1, el: null, fid: null, alt: null, stelle: null, werte: {}, komp: false, uhr: 0, nachlauf: false };
+    var B = { id: id, n: 1, el: null, fid: null, alt: null, werte: {}, komp: false, uhr: 0, nachlauf: false };
     var S = window.__wfpdf.S;
     B.merken = function () { if (!B.el || !B.fid) return; B.werte[B.fid].jetzt = B.el.value; if (!B.nachlauf && B.alt && B.alt.isConnected) B.alt.value = B.el.value; };
     B.auf = function (feld) { // Brücke für dieses Feld (neu oder gewandert)
       B.merken(); var fid = feld.closest('.feld').dataset.id, st = stelleVon(feld), w = B.werte[fid] = B.werte[fid] || { start: feld.value, jetzt: feld.value }, r = feld.getBoundingClientRect();
-      B.fid = fid; B.alt = feld; B.stelle = st; if (window.__ohneBruecke) return;
+      B.fid = fid; B.alt = feld; if (window.__ohneBruecke) return;
       var el = document.createElement(feld.tagName === 'TEXTAREA' ? 'textarea' : 'input'); if (feld.type && el.tagName === 'INPUT') el.type = feld.type;
       ['inputmode', 'enterkeyhint', 'autocapitalize', 'autocomplete', 'autocorrect', 'spellcheck', 'lang', 'dir', 'aria-label'].forEach(function (a) { if (feld.hasAttribute(a)) el.setAttribute(a, feld.getAttribute(a)); });
       el.className = 'wpp-bruecke'; el.tabIndex = -1; el.dataset.keinUe = '';
@@ -103,7 +103,7 @@
     };
     B.schluss = function () {
       if (bruecke !== B) return; clearTimeout(B.uhr); bruecke = null; document.removeEventListener('focusin', B.fokus, true); B.merken();
-      var da = B.el ? document.activeElement === B.el : document.activeElement === document.body || !document.activeElement, st = B.el ? stelleVon(B.el) : B.stelle; B.uebertragen();
+      var da = B.el ? document.activeElement === B.el : document.activeElement === document.body || !document.activeElement, st = B.el ? stelleVon(B.el) : B.alt && stelleVon(B.alt); B.uebertragen();
       var i = da && B.fid && S.doc && S.doc.id === id && document.getElementById('sc-ed').classList.contains('on') ? feldEl(B.fid) : null;
       if (i) { i.focus({ preventScroll: true }); stelleSetzen(i, st); }
       if (B.el) B.el.remove();

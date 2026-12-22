@@ -1678,7 +1678,7 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
   for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
     const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page); await bescheid(page, 3, 'Erfundenes-Formular');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
-    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
+    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
       const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
     assert.deepEqual(fehler, []); await page.close();
   }
