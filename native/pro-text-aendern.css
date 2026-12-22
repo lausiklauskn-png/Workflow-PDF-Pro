@@ -40,4 +40,5 @@
 @media (max-width: 600px) { .wpp-dok-titel { grid-template-columns: fit-content(100%) minmax(0, 1fr); } .wpp-dok-titel > .wpp-text-stand { grid-row: 2; grid-column: 1; overflow: visible; } .wpp-dok-titel:has(> .wpp-text-stand) > .wpp-dok-unter { grid-row: 2; grid-column: 2; } }
 @media (max-width: 600px) { .wpp-ta-leiste:has([data-ta="original"], [data-ta="rueck"]) .wpp-ta-hin { display: none; } }
 /* Sehr niedriges Fenster (native-dokument.css): eine Kopfzeile, wie die übrige Unterzeile */
+html.wpp-niedrig .wpp-dok-titel { display: flex !important; }
 html.wpp-niedrig .wpp-dok-titel > .wpp-text-stand { display: none; }
