@@ -1194,9 +1194,9 @@ teil('X', 'Vorlesen in der Android-App: eigenes Plugin (Androids Sprachausgabe),
   await fragen(page, 'Wie viel?'); assert.equal(await page.isDisabled('[data-c="vorlesen"]'), false);
   await page.click('[data-c="vorlesen"]'); r = await page.evaluate(() => window.__tts.rufe.at(-1)); assert.match(r[1].text, /84,20/); assert.equal(r[1].stimme, 'de-a-lokal', '„Automatisch“ = beste Stimme vom Gerät');
   assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'true');
-  await page.click('[data-c="vorlesen"]'); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  await page.click('[data-c="vorlesen"]'); await page.waitForSelector('[data-c="vorlesen"][aria-pressed="false"]', { timeout: 5000 });
   await page.evaluate(() => { window.__tts.fehler = true; }); await page.click('[data-c="vorlesen"]');
-  await page.waitForFunction(() => /Vorlesen hat nicht geklappt/.test(document.getElementById('toast').textContent)); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  await page.waitForFunction(() => /Vorlesen hat nicht geklappt/.test(document.getElementById('toast').textContent)); await page.waitForSelector('[data-c="vorlesen"][aria-pressed="false"]', { timeout: 5000 });
   assert.deepEqual(fehler, []);
 });
 
@@ -1275,8 +1275,8 @@ teil('Y', 'Maske dicht auf jedem Weg: Freigabe und Straßen mehrfach, fremde Pla
 
 teil('Z', 'Zweite Sicherung: hält die gepinnte Maske einen Text für schon verdeckt, geht nichts hinaus', async (t) => {
   const url = await server(t), b = await browser(t), { page } = await appSeite(b, url), anfragen = await claudeStellen(page, [textAntwort('Gut.')]);
-  // gestellt: die Maske bekommt trotz allem drei Platzhalter zu sehen
-  await page.route('**/pro-copilot-maske.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('const geschuetzt = fs.schuetzen(t);', "const geschuetzt = fs.schuetzen(t) + ' ⟦NAME-1⟧ ⟦NAME-2⟧ ⟦NAME-3⟧';"); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
+  // gestellt: der Kern meldet trotz allem „schon verdeckt“ (seit FA ca42808 entschärft er fremde Platzhalter selbst)
+  await page.route('**/pro-copilot-maske.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('let r = imKern(geschuetzt, basis);', 'let r = { ...imKern(geschuetzt, basis), text: t, schonPseudonymisiert: true };'); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
   await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
   await page.fill('#cp-feld', 'Schreib an Frau Mara Testfeld'); await page.click('#cp-senden'); await page.waitForSelector('[data-meldung]'); assert.match(await page.textContent('[data-meldung]'), /Ein Teil des Textes.*nichts hinaus/); assert.equal(anfragen.length, 0);
 });

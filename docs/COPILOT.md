@@ -257,3 +257,5 @@ verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in
   (`verlaufNeu`, `koennteStehen`).
 - **Tippen:** zeichnet sich das Fenster neu, während ein Finger darauf liegt, wartet das bis nach dem Tipp (höchstens 1,5 s).
 - Proben `test-copilot` 1–7. Grenze: ein Wort über einer Anschrift, das nach keiner Firma aussieht („Musterhausen“), wird als Name verdeckt.
+- **KI-Kern aus Meine-Familienakte ca42808** (2.28.136): er entschärft fremde `⟦…⟧` jetzt selbst und erkennt Namen im Anschriftblock. Er lässt nur Firmen-Merker `⟦F1⟧` stehen; unsere eigenen Zeichen
+  `⟦m1⟧` gehen darum als `⟦F1001⟧` ff. hinein (`imKern`, `{ firmen: true }`) und kommen als `⟦m1⟧` zurück. Mehr als 8999 davon in einem Stück: nichts geht hinaus.

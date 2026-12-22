@@ -253,10 +253,14 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const personen = [...new Set([...an.filter((w) => !/\d/.test(w) && !/^\S*-\S*$/.test(w)), ...(profil.personen || []), ...empfaengerNamen(geschuetzt, firmen)])].filter((w) => w.length >= 3);
     const basis = { personen, stellen: firmen, nieVerdecken: [...new Set([...(profil.nieVerdecken || []), ...firmen])].filter((w) => !istAn(w)) };
     const personWoerter = new Set(personen.flatMap((n) => n.toLocaleLowerCase('de').split(/\s+/)).filter((x) => x.length >= 3));
-    let r = maskieren(p, geschuetzt, basis, map);
+    // Der Kern entschärft fremde ⟦…⟧ selbst und lässt nur Firmen-Merker ⟦F1⟧ stehen: unsere eigenen Zeichen gehen als solche hinein (ab 1001) und kommen als ⟦m1⟧ zurück.
+    if (st.length > 8999) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };
+    const alsF = (x) => x.replace(/⟦m(\d+)⟧/g, (m, n) => `⟦F${1000 + Number(n)}⟧`), alsM = (x) => x.replace(/⟦F(\d{4})⟧/g, (m, n) => `⟦m${Number(n) - 1000}⟧`);
+    const imKern = (x, pr) => { const k = maskieren(p, alsF(x), pr, map, { firmen: true }); return { ...k, text: alsM(k.text), leck: k.leck && alsM(k.leck), map: Object.fromEntries(Object.entries(k.map).map(([t, w]) => [t, typeof w === 'string' ? alsM(w) : w])) }; };
+    let r = imKern(geschuetzt, basis);
     if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
     const lesbar = r.unsicher.filter((u) => !u.toLocaleLowerCase('de').split(/\s+/).some((x) => personWoerter.has(x)));
-    if (lesbar.length) r = maskieren(p, geschuetzt, { ...basis, nieVerdecken: [...basis.nieVerdecken, ...lesbar] }, map);
+    if (lesbar.length) r = imKern(geschuetzt, { ...basis, nieVerdecken: [...basis.nieVerdecken, ...lesbar] });
     const roh = fs.zurueck(ohneMarke(r.text));
     const ein = (s, wie) => s.replace(/⟦m(\d+)⟧/g, (m, n) => { const x = st[n - 1]; return !x ? m : x.tok || wie(x); });
     const aus = { ...r.map }; for (const [k, v] of Object.entries(aus)) if (typeof v === 'string' && v.includes('⟦')) aus[k] = klarVon(fs.zurueck(v));
