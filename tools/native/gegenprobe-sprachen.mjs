@@ -11,7 +11,7 @@ const FAELLE = [
   { name: 'Kontrolle: unverändert grün', gruen: true },
   { name: 'alter Stand: Wörterbuch der Hülle fehlt', datei: INDEX, alt: /<script defer src="native\/native-texte\.js[^"]*"><\/script>\n?/, neu: '', grund: 'deutscher Resttext' },
   { name: '„Page 1 löschen“ (nur „Seite {}“ bekannt)', datei: TEXTE, alt: "['Seite {} löschen', ", neu: "['Seite {} löschen (weg)', ", grund: 'löschen' },
-  { name: 'Ausgabe „Ausfüllbar“ deutsch', datei: DOK, alt: "esc(T('Ausfüllbar'))", neu: "'Ausfüllbar'", grund: 'Ausfüll\u00adbar' },
+  { name: 'Ausgabe „Ausfüllbar“ deutsch', datei: DOK, alt: "esc(T('Ausfüllbar'))", neu: "'Ausfüllbar'", grund: 'Ausfüllbar' },
   { name: 'Farbnamen deutsch', datei: DOK, alt: "aria-label=\"' + esc(T(f.name)) + '\" title", neu: "aria-label=\"' + f.name + '\" title", grund: 'Gelb' },
   { name: 'Dokumentkopf „3 Seiten“ deutsch', datei: DOK, alt: "$('wppDokPille') ? T(n + (n === 1 ? ' Seite' : ' Seiten'))", neu: "$('wppDokPille') ? (kopf.querySelector('[data-dok-unter]').dataset.keinUe = '', n + ' Seiten')", grund: '3 Seiten' },
   { name: 'Zustand (geprüft) halb deutsch', datei: TEXTE, alt: /\['Zustand \(\{\}\): Prüfbericht/g, neu: "['Zustand weg ({}): Prüfbericht", grund: 'Prüfbericht' },
