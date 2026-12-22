@@ -54,7 +54,7 @@ public final class NativeGeraeteTest {
 
     @Before public void sauber() throws Exception { zuruecksetzen(); }
     @After public void zuruecksetzen() throws Exception {
-        sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment"); sh("settings delete global display_features");
+        sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment"); sh("settings delete global display_features"); sh("settings delete global enable_freeform_support"); sh("settings delete global force_resizable_activities");
         if (sh("cmd device_state print-states").contains("CLOSED")) sh("cmd device_state state reset");
         geraet.setOrientationNatural(); geraet.unfreezeRotation();
     }
@@ -169,21 +169,49 @@ public final class NativeGeraeteTest {
         }
     }
     /** Nach dem Schließen der Tastatur und nach jedem Umbau füllt die Web-Ansicht das Fenster wieder ganz (dunkle Linie, Klaus am DeX-Monitor). */
+    private void tastaturReihe(String ort) throws Exception {
+        int[] vorher = rahmen(); Log.i("WFP-Geraete", ort + " · Tastatur zu " + zustand());
+        pruefe(ort + ": dunkle Linie schon vorher " + dunkleLinie(), dunkleLinie().isEmpty());
+        for (int i = 0; i < 4; i++) {
+            antippen("document.getElementById('cp-feld')"); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", ort + " · Tastatur offen " + offen); bild(ort + "-Tastatur-offen"); }
+            pruefe(ort + " " + i + ": Eingabezeile verdeckt", "true".equals(js("document.getElementById('cp-feld').getBoundingClientRect().bottom<=innerHeight+1")));
+            js("document.activeElement.blur();true");
+            instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0));
+            Thread.sleep(1300); int[] zu = rahmen(); String linie = dunkleLinie();
+            pruefe(ort + " " + i + ": Rest im Fensterrahmen " + zustand(), java.util.Arrays.equals(zu, vorher));
+            pruefe(ort + " " + i + ": Fenster verschoben statt verkleinert", auf[3] == vorher[3]);
+            pruefe(ort + " " + i + ": dunkle Linie im Bild " + linie, linie.isEmpty());
+            if ("Vollbild".equals(ort)) pruefe(ort + " " + i + ": Web-Ansicht wird nicht kleiner, Eingabe läge darunter (" + offen + ")", auf[1] < vorher[1] - 100);
+        }
+        bild(ort + "-Tastatur-zu");
+    }
+    /** Bildschirmfoto: schmale dunkle Zeilen fast über die ganze Fensterbreite, mit hellen Zeilen darüber und darunter. Leer = keine. */
+    private String dunkleLinie() throws Exception {
+        AtomicReference<android.graphics.Rect> r = new AtomicReference<>(); instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); int[] o = new int[2]; w.getLocationOnScreen(o); r.set(new android.graphics.Rect(o[0], o[1], o[0] + w.getWidth(), o[1] + w.getHeight())); });
+        android.graphics.Bitmap b = instr.getUiAutomation().takeScreenshot().copy(android.graphics.Bitmap.Config.ARGB_8888, false); return linien(b, r.get());
+    }
+    static String linien(android.graphics.Bitmap b, android.graphics.Rect f) {
+        int l = Math.max(0, f.left), t = Math.max(0, f.top), re = Math.min(b.getWidth(), f.right), u = Math.min(b.getHeight(), f.bottom), n = 0; int[] zeile = new int[b.getWidth()]; float[] dunkel = new float[Math.max(0, u - t)];
+        for (int y = t; y < u; y++) { b.getPixels(zeile, 0, b.getWidth(), 0, y, b.getWidth(), 1); n = 0; for (int x = l; x < re; x++) { int p = zeile[x], ro = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255; if ((ro * 3 + g * 6 + bl) / 10 < 110 && Math.max(ro, Math.max(g, bl)) - Math.min(ro, Math.min(g, bl)) < 50) n++; /* grau/schwarz, nicht die rote Kopflinie */ } dunkel[y - t] = n / (float) (re - l); }
+        StringBuilder s = new StringBuilder();
+        for (int i = 12; i < dunkel.length - 12; i++) if (dunkel[i] > .85f && dunkel[i - 1] <= .85f) { int e = i; while (e < dunkel.length && dunkel[e] > .85f) e++; if (e - i <= 10 && e + 6 < dunkel.length && dunkel[i - 8] < .5f && dunkel[e + 6] < .5f) s.append("bei ").append(100 * i / dunkel.length).append(" % (").append(e - i).append(" px) "); }
+        return s.toString();
+    }
+    @Test public void liniensucheFindetEineGestellteLinie() {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(400, 600, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(0xfff4f5f8); android.graphics.Rect f = new android.graphics.Rect(0, 0, 400, 600);
+        assertEquals("", linien(b, f)); android.graphics.Paint p = new android.graphics.Paint(); p.setColor(0xff222222); new android.graphics.Canvas(b).drawRect(12, 342, 388, 345, p); assertTrue(linien(b, f).startsWith("bei 57 %"));
+    }
     @Test public void tastaturLaesstKeinenRestImFensterrahmen() throws Exception {
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
-            int[] vorher = rahmen(); Log.i("WFP-Geraete", "Tastatur zu " + zustand());
-            for (int i = 0; i < 4; i++) {
-                antippen("document.getElementById('cp-feld')"); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", "Tastatur offen " + offen); bild("Tastatur-offen"); }
-                pruefe("Tastatur " + i + ": Web-Ansicht wird nicht kleiner, Eingabe läge darunter (" + offen + ")", auf[1] < vorher[1] - 100);
-                pruefe("Tastatur " + i + ": Eingabezeile verdeckt", "true".equals(js("document.getElementById('cp-feld').getBoundingClientRect().bottom<=innerHeight+1")));
-                js("document.activeElement.blur();true");
-                instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0));
-                Thread.sleep(1300); int[] zu = rahmen();
-                pruefe("Tastatur " + i + ": Rest im Fensterrahmen " + zustand(), zu[0] == vorher[0] && zu[1] == vorher[1] && zu[2] == vorher[2]);
-                pruefe("Tastatur " + i + ": Fenster verschoben statt verkleinert", auf[3] == vorher[3] && zu[3] == vorher[3]);
-            }
-            bild("Tastatur-zu"); urteil();
+            tastaturReihe("Vollbild");
+            // Freies Fenster wie im DeX-/Desktop-Modus, soweit das Abbild es hergibt; sonst steht im Protokoll, dass es nicht ging.
+            sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1"); int t = app.getTaskId();
+            sh("am start -n " + app.getPackageName() + "/" + MainActivity.class.getName() + " --windowingMode 5"); Thread.sleep(1500);
+            sh("am task resize " + t + " 200 150 1500 1250"); Thread.sleep(1500); gleicheActivity(s, "freies Fenster");
+            int[] r = rahmen(); boolean frei = r[0] < geraet.getDisplayWidth() - 50; Log.i("WFP-Geraete", "FREIES FENSTER " + (frei ? "ja " : "NICHT VERFUEGBAR ") + zustand());
+            if (frei) { tastaturReihe("Fenster"); sh("am task resize " + t + " 200 150 1100 1000"); Thread.sleep(1500); tastaturReihe("Fenster klein"); gleicheActivity(s, "freies Fenster klein"); }
+            urteil();
         }
     }
     private static int ort(View v) { int[] o = new int[2]; v.getLocationInWindow(o); return o[1]; }

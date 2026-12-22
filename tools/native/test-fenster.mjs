@@ -58,7 +58,34 @@ export async function falz(u, alt = null) {
     await stellen(null); assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wpp-falz')), false); assert.deepEqual(await kasten('#cp'), vorher, 'ohne Falz unverändert');
   } finally { await page.close(); }
 }
-const FAELLE = { lesestelle, tippen, falz };
+/* Stift (S Pen), Maus und Tastatur: derselbe Weg wie mit dem Finger (Finger: test-markieren-abnahme, test-dokument-neu). Chromium, kein echter Stift. */
+export async function bedienung(u, alt = null) {
+  const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
+  try {
+    await ANSICHTEN.dokument(page); await page.waitForTimeout(500); const cdp = await page.context().newCDPSession(page);
+    if (alt?.keinStift) await page.evaluate(() => document.addEventListener('pointerdown', e => { if (e.pointerType === 'pen') e.stopImmediatePropagation(); }, true));
+    const zug = async (pointerType, punkte) => { for (const [i, [x, y]] of punkte.entries()) await cdp.send('Input.dispatchMouseEvent', { type: i === 0 ? 'mousePressed' : 'mouseMoved', x, y, button: 'left', buttons: 1, clickCount: i === 0 ? 1 : 0, pointerType, force: 0.5 });
+      const [x, y] = punkte.at(-1); await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1, pointerType }); };
+    const marken = () => page.evaluate(() => window.WPPDokument.marker.marken.length);
+    const r = await page.evaluate(() => { const r = document.querySelector('#seiten > .seite').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
+    const y = r.t + (842 - 764) / 842 * r.h, x = k => r.l + r.w * k; let n = 0; await page.click('#wppWzLeiste [data-gruppe="markieren"]'); await page.evaluate(f => { window.WPPDokument.marker.farbe(f); }, 'Gelb'); await page.waitForTimeout(400);
+    for (const [art, von, bis] of [['pen', 0.105, 0.25], ['mouse', 0.32, 0.5]]) {
+      await zug(art, [[x(von), y], [x((von + bis) / 2), y], [x(bis), y]]); n++;
+      for (let i = 0; i < 40 && await marken() < n; i++) await page.waitForTimeout(100); assert.equal(await marken(), n, 'Markieren mit ' + art);
+    }
+    await page.evaluate(() => window.WPPDokument.marker.ruhe?.());
+    // Leiste mit dem Stift am Griff nach links ziehen, dann mit der Maus zurück
+    for (const [art, ziel] of [['pen', 20], ['mouse', 960]]) {
+      const g = await page.evaluate(() => { const r = document.querySelector('[data-leiste-griff]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await zug(art, [g, [(g[0] + ziel) / 2, g[1] + 5], [ziel, g[1] + 8]]); await page.waitForTimeout(300); const l = await page.evaluate(() => document.getElementById('wppWzLeiste').getBoundingClientRect().left);
+      assert.ok(ziel < 500 ? l < 300 : l > 700, `Leiste mit ${art} gezogen (${Math.round(l)})`);
+    }
+    // Tastatur: ✦ mit Tab erreichbar, Enter öffnet, Esc schließt
+    await page.focus('#cp-stern'); await page.keyboard.press('Enter'); await page.waitForFunction(() => window.WPPCopilot.zustand.auf); await page.focus('#cp-feld'); await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.auf), false, 'Esc schließt');
+    assert.deepEqual(fehler, []);
+  } finally { await page.close(); }
+}
+const FAELLE = { bedienung, lesestelle, tippen, falz };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
