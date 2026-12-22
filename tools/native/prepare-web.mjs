@@ -122,6 +122,11 @@ export async function prepareWeb(out = join(root, 'www')) {
   const adapterUrl = name => 'native/' + name + '?v=' + digest(adapters.get(name));
   let html = contents.get('index.html').toString('utf8');
   html = replaceOnce(html, '<title>Workfloh PDF —', '<title>Workflow PDF Pro —');
+  // Handy-Tasten (Klaus' Handy, 1.0.31, 22.12.2026: Unterleiste „Ausfüllen“ lag auf ||| ○ <): verlangt die Seite viewport-fit=cover, reicht
+  // Capacitor (SystemBars, ab WebView 140) die Ränder an die Seite durch, und jedes Teil müsste selbst ausweichen – die meisten tun es nicht.
+  // Ohne cover hält Android die ganze Seite über Tasten, Wischleiste und Aussparung, bei offener Tastatur ohne doppelten Abzug; das ist
+  // genau der Weg, den ältere WebViews heute schon gehen. Im Kern bleibt die Angabe stehen (PWA).
+  html = replaceOnce(html, 'content="width=device-width,initial-scale=1,viewport-fit=cover"', 'content="width=device-width,initial-scale=1"');
   html = replaceOnce(html, 'content="Workfloh PDF"', 'content="Workflow PDF Pro"');
   html = replaceOnce(html, 'Workfloh <b>PDF</b>', 'Workflow <b>PDF Pro</b>');
   // The native adapter already owns this opt-in and its stored preference.
