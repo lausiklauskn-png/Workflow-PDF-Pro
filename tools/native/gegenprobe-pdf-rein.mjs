@@ -130,7 +130,7 @@ const NATIV = [
   ['Hinweis nicht abschaltbar', '!API.hinweis || ', ''],
   ['Hinweis bei jedem Lesen', 'gewarnt[s] = true;', ''],
   ['Rückmeldung an die App fehlt', 'if (API.melden) API.melden(grund', 'if (false) API.melden(grund'],
-  ['Grund nach dem ersten Lesen vergessen', "sagen(m.slice(z.length + 1), id); return b;", 'return b;']
+  ['Grund nach dem ersten Lesen vergessen', "sagen(m.slice(z.length + 1), id, null, false, true); return b;", 'return b;']
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
