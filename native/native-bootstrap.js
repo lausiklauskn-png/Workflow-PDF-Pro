@@ -1,6 +1,8 @@
 /* Workflow PDF Pro. Platform adapters are separate from the pinned upstream core. */
 (() => {
   'use strict';
+  // Eingebettet hält der Rahmen den Abstand zu Handy-Tasten und Statusleiste; env() gilt dort trotzdem (native.css: --sicher-*).
+  if (window.top !== window && !document.documentElement.dataset.sicher) document.documentElement.dataset.sicher = 'aussen';
   if (!window.Capacitor?.isNativePlatform?.()) return;
   document.documentElement.dataset.wfpNative = 'android';
   window.WFPNative = Object.freeze({

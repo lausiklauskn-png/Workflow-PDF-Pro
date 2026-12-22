@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNO', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOP', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -27,7 +27,7 @@ const FAELLE = [
   { name: 'Wenig Speicher: trotzdem gesammelt', teil: 'H', datei: DB, alt: ' && !await sammeln.knapp();', neu: ';', soll: ['unter 2 GB frei'] },
   { name: 'Schlüssel verloren: still gelöscht', teil: 'I', datei: NV, alt: "verloren.push({id:x.id,name:doc?.name||x.id,zeit:x.zeit});continue;", neu: "weg.push([x.id,x.stempel]);continue;", soll: ['nativeVerloren'] },
   { name: 'Schlüssel verloren: ungefragt durch neuen ersetzt', teil: 'I', datei: Z, alt: "if (!unlesbar(error) || (await wartend()).length) throw error;", neu: "if (!unlesbar(error)) throw error;", soll: ['Schlüssel ungefragt ersetzt'] },
-  { name: 'App liest den alten Stand', teil: 'J', datei: DB, alt: '        if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));\n', neu: '', soll: ['eins'] },
+  { name: 'App liest den alten Stand', teil: 'J', datei: DB, alt: '        if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));\n', neu: '', auch: [['!fremd && platz && dSicht[store] && dNahe(id) ?', 'false ?']], soll: ['eins'] },
   { name: 'Veraltete Vektoren gelten weiter', teil: 'J', datei: DB, alt: "          if (store === 'vektoren') return list.filter(r => !dNahe(vektorVon(r.id)));\n", neu: '', soll: ['vek'] },
   { name: 'Löschen lässt den Zwischenstand liegen', teil: 'J', datei: DB, alt: "void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs')", neu: "} if (store === 'docs')", soll: ['Zwischenplatz wird nicht leer'] },
   { name: 'Mehrere Stände je Dokument (gelöschte Seiten bleiben)', teil: 'K', datei: Z, alt: 's.put({ key: key(id), vaultId, id, stempel,', neu: "s.put({ key: key(id) + '|' + stempel, vaultId, id, stempel,", soll: ['Zwischenplatz wird nicht leer'] },
@@ -36,6 +36,8 @@ const FAELLE = [
   { name: 'Nicht lesbare Datei hält die Ablage zu', teil: 'N', datei: NV, alt: '}catch{/* nicht zu lesen: Seitenliste', neu: '}catch(e){throw e;/* nicht zu lesen: Seitenliste', soll: ['Timeout'] },
   { name: 'Strich wartet auf den Tresor', teil: 'O', datei: DB, alt: 'standVon: id => !fremd && dNahe(id) ?', neu: 'standVon: id => false ?', soll: ['obwohl der Tresor noch am ersten schreibt'] },
   { name: 'Lesen überholt ein anderes Schreiben', teil: 'O', datei: DB, alt: 'fremd++; const r = journal.mutate(build), da = () => { fremd--; };', neu: 'const r = journal.mutate(build), da = () => {};', soll: ['gilt dessen Stand'] },
+  { name: 'Schlüssel weg: Strich still gelöscht', teil: 'P', datei: D, alt: 'concat(stricheNotstand && stricheNotstand.unlesbar || [])', neu: 'concat([])', soll: ['wppGeblieben'] },
+  { name: 'Versiegelte Striche überleben ihr Dokument', teil: 'P', datei: D, alt: 'sitzung: sitzung, k: e.k }, x)', neu: 'sitzung: sitzung }, x)', soll: ['Musterbrief'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {
@@ -45,7 +47,8 @@ async function kopie(fall) {
   await mkdir(join(ziel, ordner));
   for (const e of await readdir(join(WWW, ordner))) if (e !== name) await symlink(join(WWW, ordner, e), join(ziel, ordner, e));
   const s = await readFile(join(WWW, fall.datei), 'utf8'); if (s.split(fall.alt).length !== 2) throw new Error('toter Anker: ' + fall.name);
-  await writeFile(join(ziel, fall.datei), s.replace(fall.alt, () => fall.neu)); return ziel;
+  let neu = s.replace(fall.alt, () => fall.neu); for (const [a, b] of fall.auch || []) { if (neu.split(a).length !== 2) throw new Error('toter Anker: ' + a); neu = neu.replace(a, () => b); }
+  await writeFile(join(ziel, fall.datei), neu); return ziel;
 }
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {

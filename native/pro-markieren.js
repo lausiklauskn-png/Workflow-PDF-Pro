@@ -30,12 +30,13 @@
  *   Wechsel, Zurück oder ein Neuzeichnen mitten darin nehmen ihn nicht mehr mit. Scheitert das Lesen des Seitentexts (die PDF wurde gerade
  *   ersetzt), wird es wiederholt statt „kein Text“ zu melden. Bricht das System den Finger ab, gilt der gezogene Strich. Wartende Schritte
  *   liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen.
- * Fassung 8 (Bausitzung WPP-B3, 22.12.2026): ein entferntes Zeichen geht samt Notiztext und Notizfenster aus der Datei.
+ *   Was sich nicht speichern lässt, bleibt vorgemerkt und wird über o.geblieben genannt. Enthält alles aus der Eil-Fassung 4.1 (auch: ein
+ *   entferntes Zeichen geht samt Notiztext aus der Datei).
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 8, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 7, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -338,8 +339,11 @@
        speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
      Notiz am Rand) · null: eine Markierung oder Notiz antippen öffnet ihre kleine Leiste (Farbe, Art, Notiz, Entfernen – mit Rückgängig). */
+  /* Fehler mit einem Satz für die Person; alles andere steht nur in der Konsole */
+  var UNLESBAR = 'Der Text der Seite ließ sich gerade nicht lesen.';
+  function satz(text, dazu) { return Object.assign(new Error(text), { satz: true }, dazu); }
   function binden(o) {
-    var S = { modus: null, farbe: 'Gelb', unter: false, marken: [], markenK: null, schlange: [], laufend: [], laeuft: false, schritte: [], verborgen: new Set() };
+    var S = { modus: null, farbe: 'Gelb', unter: false, marken: [], markenK: null, schlange: [], laufend: [], laeuft: false, schritte: [], verborgen: new Set(), geblieben: new Map() };
     var stueckCache = new Map(), stueckK = null, textZeilen = new Map(); // textZeilen: Seite → Wörter, sobald geladen (für den Strich der Notiz)
     /* Kennung des offenen Dokuments; null = keins offen. Reicht die App nichts hinein, gilt das offene Dokument des Workflow-PDF-Kerns. */
     function kennung() {
@@ -349,12 +353,13 @@
     /* Stand der Seiten: Zahl, Größe und Drehung. Passt er nicht mehr, läge eine Markierung an der falschen Stelle. */
     function seitenStand(seiten, wo) { return (seiten || []).filter(function (_, i) { return !wo || wo.indexOf(i) >= 0; }).map(function (p) { return [p.w, p.h].concat(p.t || []).map(r2).join(','); }).join('|'); }
     var abdruecke = new WeakMap(); // Bytes → Abdruck; eigene Schritte ändern nur Anmerkungen und erben ihn
-    function abdruckVon(b) { if (!abdruecke.has(b)) abdruecke.set(b, abdruck(b).catch(function () { return null; })); return abdruecke.get(b); }
+    function abdruckVon(b) { if (!abdruecke.has(b)) abdruecke.set(b, abdruck(b).catch(function () { abdruecke.delete(b); return null; })); return abdruecke.get(b); }
     async function seitePasst(a, bytes, seiten) {
       if (!a.wo.length || window.__markOhnePruefung) return true;
       if (seitenStand(seiten, a.wo) !== seitenStand(a.seiten, a.wo)) return false;
       if (window.__markOhneAbdruck) return true; // nur Gegenprobe
-      var alt = await a.druck, neu = await abdruckVon(bytes); if (a.nachtrag && !alt) return true; // Abdruck kam nicht mehr in den Notstand: Zahl, Größe und Drehung stimmen if (!alt || !neu) return !!neu === !!alt;
+      var alt = await a.druck, neu = await abdruckVon(bytes); if (a.nachtrag && !alt) return true; // Abdruck kam nicht mehr in den Notstand: Zahl, Größe und Drehung stimmen
+      if (!alt || !neu) return !!neu === !!alt;
       return a.wo.every(function (i) { return neu[i] && (alt[i] || []).every(function (x) { return neu[i].indexOf(x) >= 0; }); });
     }
     async function marken() {
@@ -414,7 +419,7 @@
     }
     function markenZettel(nz, el, i, m, belegt, geht) {
       var ws = textZeilen.get(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info) return;
-      if (!ws) { stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }); return; }
+      if (!ws) { stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {}); return; }
       var r = notizLage(info, { x: z.x, y: z.e ? (z.e[0][1] + z.e[3][1]) / 2 : z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
       for (var n = 0; n < 40; n++) { var trifft = belegt.find(function (b) { return Math.abs(b.x - r.x) < 6 && Math.abs(b.y + b.h / 2 - r.y - r.h / 2) < hoch; }); if (!trifft) break; r.y = trifft.y + trifft.h / 2 + hoch - r.h / 2 + 0.01; } // zwei Notizen an einer Zeile: untereinander
       belegt.push(r); nz.appendChild(zettel(m, r, geht));
@@ -428,7 +433,7 @@
        dort sah er aus wie eine Durchstreichung (Abnahme). */
     function strich(i, r, anker) {
       var ws = textZeilen.get(i), y = r.y + r.h / 2, links = r.x + r.w / 2 < anker.x, x0 = links ? r.x + r.w : r.x, x1 = links ? x0 + 2 : x0 - 2, py = anker.y;
-      if (!ws) stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); });
+      if (!ws) stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {});
       else {
         ws.forEach(function (w) { if (w.y < y + 0.2 && w.y + w.h > y - 0.2) { if (links && w.x + w.w > x0) x1 = Math.min(x1, w.x - 0.4); if (!links && w.x < x0) x1 = Math.max(x1, w.x + w.w + 0.4); } });
         x1 = links ? Math.max(x0, x1) : Math.min(x0, x1);
@@ -444,7 +449,7 @@
     async function stueckeHolen(i, k) {
       if (window.__markTextEinmal) try { return await o.stuecke(i, k) || []; } catch (_) { return []; } // nur Gegenprobe: alter Stand
       for (var n = 0; n < 6; n++) {
-        try { var s = await o.stuecke(i, k) || []; if (s.length) textAlt.set(k + '#' + i, s); return s; } catch (e) { if (n === 5) console.warn('Seitentext lesen', e); }
+        try { var s = await o.stuecke(i, k) || []; if (s.length) textAlt.set(k + '#' + i, s); return s; } catch (e) { if (n === 5) { console.warn('Seitentext lesen', e); if (textAlt.has(k + '#' + i)) break; throw satz(UNLESBAR); } }
         await new Promise(function (r) { setTimeout(r, 40 * (n + 1)); });
       }
       return textAlt.get(k + '#' + i) || [];
@@ -452,7 +457,8 @@
     async function stuecke(i) {
       var k = kennung(); if (k !== stueckK) { stueckCache.clear(); textZeilen.clear(); stueckK = k; }
       if (!stueckCache.has(i)) stueckCache.set(i, stueckeHolen(i, k).then(function (s) { if (stueckK === k) textZeilen.set(i, woerter(s)); return s; }));
-      return stueckCache.get(i);
+      var p = stueckCache.get(i); p.catch(function () { if (stueckCache.get(i) === p) stueckCache.delete(i); }); // ein Lesefehler ist kein „kein Text“ und bleibt nicht gemerkt
+      return p;
     }
     // Speichern zeichnet die Seiten neu: ein laufender Strich findet sein neues Seitenelement wieder
     function seiteVon(i) { return o.seitenElemente().find(function (el) { return +el.dataset.i === i; }) || null; }
@@ -477,7 +483,7 @@
       var el = l.parentElement, i = +el.dataset.i;
       e.preventDefault();
       var k = kennung(); if (k == null) return;
-      if (S.modus === 'notiz') { var pt = punkt(el, e); stuecke(i).then(function (st) { if (kennung() === k) notizNeu(i, pt, woerter(st)); }); return; }
+      if (S.modus === 'notiz') { var pt = punkt(el, e); stuecke(i).catch(function () { return []; }).then(function (st) { if (kennung() === k) notizNeu(i, pt, woerter(st)); }); return; }
       strichAn(l, e, zt && zt.dataset.markId);
     }
     /* zettelId: der Finger steht auf einem Notizzettel – ohne Ziehen öffnet er die Notiz, sonst ist es ein Strich */
@@ -485,7 +491,8 @@
       var el = l.parentElement, i = +el.dataset.i, k = kennung(); if (k == null) return;
       try { (l.querySelector(':scope > .pm-flaeche') || l).setPointerCapture(e.pointerId); } catch (_) {}
       var z = zug = { id: e.pointerId, i: i, k: k, modus: S.modus, art: S.unter ? 'Underline' : 'Highlight', farbe: S.farbe, von: punkt(el, e), bis: punkt(el, e), ws: null, x: e.clientX, y: e.clientY, zettelId: zettelId || null, finger: e.pointerType !== 'mouse', seiten: o.seitenInfo(), bytes: o.bytes(), lx: e.clientX, ly: e.clientY };
-      z.wsP = stuecke(i).then(function (s) { z.ws = woerter(s); vorschau(); return z.ws; });
+      if (z.modus === 'markieren') abdruckVon(z.bytes); // früh rechnen: beim Ende der App liegt er dann schon im Notstand
+      z.wsP = stuecke(i).then(function (s) { z.ws = woerter(s); vorschau(); return z.ws; }).catch(function (x) { z.fehler = x; });
     }
     function vorschau() {
       vorschauWeg(); if (!zug || !zug.ws || zug.k !== kennung()) return;
@@ -505,11 +512,19 @@
       if (!zug || zug.id !== e.pointerId) return;
       var z = zug, fertig = async function () {
         if (z.zettelId && Math.hypot(e.clientX - z.x, e.clientY - z.y) < 8) { if (kennung() === z.k) bearbeiten(z.zettelId); return; }
+        // Der Text lädt noch: der Zug selbst liegt schon im Notstand (Anfang und Ende), auch wenn die App jetzt endet oder das Lesen scheitert
+        var zm = z.modus === 'markieren' ? neueMarke(z.i, null, z.art, z.farbe) : null, zw = zm && { k: z.k, seiten: z.seiten, druck: abdruckVon(z.bytes), wo: [z.i] }, zugOp = zm && { zug: { m: zm, von: z.von, bis: z.bis } };
+        if (zm && !z.ws) { zw.op = zugOp; merken(zw); }
         await z.wsP; if (window.__markWechselVerliert && kennung() !== z.k) return; // (Schalter nur Gegenprobe) der Strich gehört zu z.k, auch wenn inzwischen ein anderes offen ist
-        if (!z.ws.length) { o.meldung('Auf dieser Seite ist noch kein Text erkannt. Erst „OCR“ einschalten, dann markieren.'); return; }
-        var si = z.seiten && z.seiten[z.i], rahmen = auswahl(z.ws, z.von, z.bis, si && si.w ? si.h / si.w : 1.414); if (!rahmen.length) return;
+        if (!z.ws) { // Lesen gescheitert: der Strich bleibt vorgemerkt, die App sagt es
+          if (!zm) { o.meldung('⚠️ ' + (z.fehler && z.fehler.message)); return; }
+          var nochmal = {}; for (var q in zw) nochmal[q] = zw[q]; return void auftrag(Object.assign(nochmal, { op: zugOp, erledigt: false, bau: opBau(zugOp, z.k) }));
+        }
+        var ohne = function () { if (zw && zw.nr) vergessen([zw]); };
+        if (!z.ws.length) { ohne(); o.meldung('Auf dieser Seite ist noch kein Text erkannt. Erst „OCR“ einschalten, dann markieren.'); return; }
+        var si = z.seiten && z.seiten[z.i], rahmen = auswahl(z.ws, z.von, z.bis, si && si.w ? si.h / si.w : 1.414); if (!rahmen.length) { ohne(); return; }
         if (z.modus === 'kopieren') { kopieren(rahmen.map(function (r) { return r.text; }).join('\n')); return; }
-        var m = neueMarke(z.i, rahmen, z.art, z.farbe), fertigP = ablegen(m, { k: z.k, seiten: z.seiten, druck: abdruckVon(z.bytes) }); // nicht darauf warten: der nächste Strich darf sofort kommen
+        var m = Object.assign(zm, { rahmen: rahmen }), fertigP = ablegen(m, zw); // nicht darauf warten: der nächste Strich darf sofort kommen
         if (zug === z && kennung() === z.k && S.modus === 'markieren' && !window.__markOhneLeiste) blattAuf(m, { kurz: true, fertig: fertigP, x: e.clientX, finger: z.finger });
       };
       endeKette = endeKette.then(fertig).catch(function (x) { console.error(x); }).then(function () { if (zug === z) zugWeg(); });
@@ -536,30 +551,66 @@
       return new Promise(function (r) { a.fertig = r; S.schlange.push(a); zeichnen(); laufen(); });
     }
     /* Notstand: jeder angenommene Schritt liegt sofort in o.notstand der App (merken(eintrag) → Schlüssel, druck(schlüssel, abdruck), weg(schlüssel[]),
-       lesen() → [{ nr, k, op, wo, seiten, druck }]) und verschwindet, wenn er gespeichert ist. op beschreibt ihn ohne Funktionen. Nachtragen ist
+       lesen() → [{ nr, k, op, wo, seiten, druck }]) und verschwindet, wenn er gespeichert ist. Scheitert er, bleibt er und die App erfährt es über
+       o.geblieben([{ nr, k, seiten, grund, passt }]) (ohne diesen Anschluss: über meldung). op beschreibt ihn ohne Funktionen. Nachtragen ist
        wiederholbar: was schon in der Datei steht, wird nicht doppelt eingesetzt. */
+    /* Er liegt unverschlüsselt im App-Speicher, darum nur der Schritt selbst: Lage, Art, Farbe, Kennung und ein selbst geschriebener Notiztext. Kein
+       Seitentext, auch nicht die markierten Wörter – die liest textDazu beim Nachtragen wieder aus dem Dokument. */
+    function nurSeiten(l, wo, tun) { return (l || []).map(function (p, i) { return p && wo.indexOf(i) >= 0 ? tun(p) : null; }); }
+    function markeSchlank(m, nurFinden) {
+      var x = {}; ['id', 'neu', 'seite', 'art', 'farbe', 'anker'].concat(nurFinden ? [] : ['titel', 'notizGesetzt']).forEach(function (k) { if (m[k] != null) x[k] = m[k]; });
+      if (m.rahmen) x.rahmen = m.rahmen.map(function (r) { r = Object.assign({}, r); delete r.text; return r; });
+      // /Contents einer eigenen Markierung ohne Notiz sind die markierten Wörter; bei fremden steht dort, was jemand geschrieben hat
+      if (!nurFinden && m.notiz != null && (m.art === 'Text' || m.notizGesetzt || m.titel !== programm())) x.notiz = m.notiz;
+      return x;
+    }
+    function opSchlank(op) {
+      var x = Object.assign({}, op); if (op.rein) x.rein = op.rein.map(function (m) { return markeSchlank(m); }); if (op.weg) x.weg = op.weg.map(function (m) { return markeSchlank(m, true); });
+      if (op.aendern) x.aendern = Object.assign({}, op.aendern, { m: markeSchlank(op.aendern.m, true) }); return x;
+    }
+    async function textDazu(e) {
+      for (var m of e.op && e.op.rein || []) if (m.art !== 'Text' && m.notiz == null && m.rahmen) try {
+        var ws = woerter(await o.stuecke(m.seite, e.k));
+        m.rahmen.forEach(function (r) { r.text = ws.filter(function (w) { return imRahmen(r, w.x + w.w / 2, w.y + w.h / 2); }).map(function (w) { return w.text; }).join(' '); });
+      } catch (_) {} // ohne Text bleibt die Markierung trotzdem
+      return e;
+    }
+    function imRahmen(r, x, y) {
+      if (!r.e) return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+      return r.e.every(function (p, i) { var q = r.e[(i + 1) % 4]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0; });
+    }
     function merken(a) {
       if (!o.notstand || !a.op || a.nr || window.__markOhneNotstand) return;
-      a.nr = Promise.resolve().then(function () { return o.notstand.merken({ k: a.k, op: a.op, wo: a.wo, seiten: a.seiten }); }).catch(function (e) { console.warn('Notstand der Markierungen', e); return null; });
-      Promise.all([a.nr, a.druck]).then(function (x) { if (x[0] != null && x[1] && !a.erledigt) return o.notstand.druck(x[0], x[1]); }).catch(function () {});
+      a.nr = Promise.resolve().then(function () { return o.notstand.merken(window.__markNotstandVoll ? { k: a.k, op: a.op, wo: a.wo, seiten: a.seiten } : { k: a.k, op: opSchlank(a.op), wo: a.wo, seiten: nurSeiten(a.seiten, a.wo, function (p) { return { w: p.w, h: p.h, t: p.t }; }) }); }).catch(function (e) { console.warn('Notstand der Markierungen', e); return null; });
+      Promise.all([a.nr, a.druck]).then(function (x) { if (x[0] != null && x[1] && !a.erledigt) return o.notstand.druck(x[0], nurSeiten(x[1], a.wo, function (d) { return d; })); }).catch(function () {});
     }
     async function vergessen(batch) {
       batch.forEach(function (a) { a.erledigt = true; });
-      if (!o.notstand) return; var nr = (await Promise.all(batch.map(function (a) { return a.nr; }))).filter(function (x) { return x != null; });
-      if (nr.length) await o.notstand.weg(nr).catch(function (e) { console.warn('Notstand der Markierungen', e); });
+      if (!o.notstand) return; var nr = (await Promise.all(batch.map(function (a) { return a.nr; }))).filter(function (x) { return x != null; }); nr.forEach(function (n) { S.geblieben.delete(n); });
+      if (nr.length) await o.notstand.weg(nr).catch(function () { return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return o.notstand.weg(nr); }); }).catch(function (e) { console.warn('Notstand der Markierungen', e); });
     }
-    function opBau(op) {
+    function opBau(op, k) {
       return async function (b, s) {
+        if (op.zug) {
+          var zg = op.zug, zi = s[zg.m.seite], ra = auswahl(woerter(await o.stuecke(zg.m.seite, k).catch(function (e) { console.warn('Seitentext lesen', e); throw satz(UNLESBAR); })), zg.von, zg.bis, zi && zi.w ? zi.h / zi.w : 1.414);
+          if (!ra.length) throw satz('An dieser Stelle ist kein Text erkannt.'); return wieder(b, s, [Object.assign({}, zg.m, { rahmen: ra })]);
+        }
         if (op.aendern) { var x = op.aendern, da = finden(await lesen(b, s), x.m); return da ? { bytes: (await aendern(b, s, da.id, Object.assign({}, x.neu, { id: x.neuId }))).bytes } : {}; }
         if (op.alles) { var ids = (await lesen(b, s)).filter(function (m) { return op.alles === true || kategorie(m) === op.alles; }).map(function (m) { return m.id; }); return ids.length ? mehrereEntfernen(b, s, ids) : {}; }
         var w = op.weg ? (await weg(b, s, op.weg)).bytes : null, r = op.rein ? (await wieder(w || b, s, op.rein)).bytes : null; return { bytes: r || w };
       };
     }
-    async function nachtragen() {
-      if (!o.notstand) return 0; var l = await o.notstand.lesen(); if (!l.length) return 0;
-      await Promise.all(l.map(function (e) { return auftrag({ k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: opBau(e.op) }); }));
-      o.meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); return l.length;
+    /* → { eingetragen: Zahl, abgelehnt: [{ nr, k, seiten, grund, passt }] }. Was nicht ging, bleibt im Notstand (passt: false = die Seiten sind andere,
+       sonst nur gerade nicht möglich); den Satz dazu sagt die App. Nur Schritte gelöschter Dokumente gehen ohne Wort mit. */
+    async function nachtragen() { return o.notstand ? einspielen(await o.notstand.lesen()) : { eingetragen: 0, abgelehnt: [] }; }
+    async function einspielen(l) {
+      var auf = l.slice().sort(function (a, b) { return a.nr - b.nr; }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
+      await Promise.all(auf.map(auftrag));
+      return { eingetragen: auf.filter(function (a) { return a.gespeichert; }).length, abgelehnt: auf.map(function (a) { return a.geblieben; }).filter(Boolean) };
     }
+    /* Abgelehnte Schritte noch einmal versuchen (→ wie nachtragen) oder nach Bestätigung verwerfen */
+    async function nochmal(nrn) { var l = nrn.map(function (n) { return S.geblieben.get(n); }).filter(Boolean); for (var e of l) e.druck = await e.druck; return einspielen(l); }
+    function verwerfen(nrn) { nrn.forEach(function (n) { S.geblieben.delete(n); }); return o.notstand ? o.notstand.weg(nrn) : Promise.resolve(); }
     /* Vor dem Sperren, Wechseln der Ablage und im Hintergrund: offener Notiztext wird ein Schritt, dann alles speichern */
     function sichern() { if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe(); }
     /* Wartet, bis alle angenommenen Striche gespeichert sind (Seiten ordnen: sonst fehlten sie dem „Rückgängig“) */
@@ -573,15 +624,24 @@
           if (S.schlange[0].k === kennung()) await ohneZug(); // nicht mitten in einem Strich neu zeichnen
           var k = S.schlange[0].k, n = 1; while (n < S.schlange.length && n < 20 && S.schlange[n].k === k) n++;
           S.laufend = S.schlange.splice(0, n);
-          var erg; try { erg = await rechnen(k, S.laufend); } catch (e) { console.error(e); erg = S.laufend.map(function () { return { fehler: e }; }); }
+          var erg; try { erg = await rechnen(k, S.laufend); } catch (e) { if (!e.weg) console.error(e); erg = S.laufend.map(function () { return { fehler: e }; }); }
+          var batch = S.laufend, bleibt = [];
+          // Nie still verwerfen: ein gescheiterter Schritt bleibt im Notstand, bis er gespeichert oder verworfen ist (Dokument gelöscht: geht mit)
+          for (var x = 0; x < batch.length; x++) {
+            var f = erg[x].fehler; if (f && !f.satz) console.warn('Markieren', f); var nr = f && !f.weg && !window.__markFehlerVergisst ? await batch[x].nr : null; if (nr == null) continue;
+            batch[x].geblieben = { nr: nr, k: k, seiten: batch[x].wo, grund: f.grund ? f.grund : f.satz ? f.message : 'Das Speichern ging gerade nicht.', passt: f.passt !== false }; bleibt.push(batch[x]);
+            S.geblieben.set(nr, { nr: nr, k: k, op: batch[x].op, wo: batch[x].wo, seiten: batch[x].seiten, druck: batch[x].druck });
+          }
+          await vergessen(batch.filter(function (a) { return bleibt.indexOf(a) < 0; })); // sofort, vor dem Neulesen
+          var selbst = bleibt.filter(function (a) { return !a.nachtrag; }); if (selbst.length && o.geblieben) o.geblieben(selbst.map(function (a) { return a.geblieben; }));
           if (kennung() === k) await marken();
-          var batch = S.laufend; await vergessen(batch); S.laufend = []; zeichnen();
+          S.laufend = []; zeichnen();
           var gesagt = new Set();
           batch.forEach(function (a, i) {
             var e = erg[i], satz = e.fehler && String(e.fehler.message || e.fehler);
-            if (e.fehler) { if (!gesagt.has(satz) && !a.nachtrag) o.meldung('⚠️ ' + (kennung() === k ? '' : 'Vorheriges Dokument: ') + satz); gesagt.add(satz); }
+            if (e.fehler) { if (!gesagt.has(satz) && !a.nachtrag && !(a.geblieben && o.geblieben)) o.meldung('⚠️ ' + (kennung() === k ? '' : 'Vorheriges Dokument: ') + satz); gesagt.add(satz); }
             else if (a.nach) try { a.nach(e, i === batch.length - 1 && !S.schlange.length && kennung() === k); } catch (x) { console.error(x); }
-            a.fertig(e.fehler ? undefined : e.wert);
+            a.gespeichert = !e.fehler && !!e.bytes; a.fertig(e.fehler ? undefined : e.wert);
           });
         }
       } finally { S.laeuft = false; }
@@ -604,12 +664,12 @@
       var abgelehnt = 0;
       for (var versuch = 0; versuch < 8; versuch++) {
         var offen = window.__markOhnePruefung || kennung() === k, zu = offen ? null : await geschlossen.lesen(k), quelle = offen ? o.bytes() : zu && zu.bytes;
-        if (!quelle) throw new Error('Das Dokument ist nicht mehr da – nichts geschrieben.');
+        if (!quelle) throw satz('Das Dokument ist nicht mehr da – nichts geschrieben.', { weg: true });
         var by = quelle, erg = [], seiten = offen ? o.seitenInfo() : zu.seiten;
         for (var i = 0; i < liste.length; i++) {
           var a = liste[i];
           try {
-            if (!(await seitePasst(a, quelle, seiten))) throw new Error('Die Seiten wurden inzwischen geändert – nichts geschrieben.');
+            if (!(await seitePasst(a, quelle, seiten))) throw satz('Die Seiten wurden inzwischen geändert – nichts geschrieben.', { passt: false });
             var e = await a.bau(by, seiten); if (e.bytes) by = e.bytes; erg.push(e);
           } catch (x) { erg.push({ fehler: x }); }
         }
@@ -624,7 +684,7 @@
             // Abgelehnt, auch im selben Dokument (die Texterkennung hat gerade ihre Textschicht geschrieben): kurz warten, auf dem neuen Stand neu
             // rechnen, höchstens dreimal. Nicht auf o.bytes() verlassen – der gespeicherte Stand kann dem offenen kurz voraus sein.
             if (window.__markAbweisungFehler) throw e;
-            if (++abgelehnt > 3) { console.warn('Markieren: Speichern abgelehnt', e); throw new Error(liste.length > 1 ? liste.length + ' Änderungen ließen sich nicht speichern – bitte noch einmal.' : 'Die Änderung ließ sich nicht speichern – bitte noch einmal.'); }
+            if (++abgelehnt > 3) { console.warn('Markieren: Speichern abgelehnt', e); throw satz(liste.length > 1 ? liste.length + ' Änderungen ließen sich nicht speichern – bitte noch einmal.' : 'Die Änderung ließ sich nicht speichern – bitte noch einmal.', { grund: 'Das Speichern ging gerade nicht.' }); }
             await new Promise(function (r) { setTimeout(r, 120 * abgelehnt); }); continue;
           }
         }
@@ -636,9 +696,11 @@
           });
           if (!geschrieben) continue; // währenddessen gespeichert, gelöscht oder wieder geöffnet: von vorn
           var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
+        // Entfernte oder geänderte Notizen stecken sonst weiter in aufgehobenen Fassungen (App: kopienNachziehen in native-dokument.js)
+        if (o.abgelegt) try { await o.abgelegt(k, quelle, by, liste.map(function (a) { return a.op; })); } catch (e) { console.error('Markieren: aufgehobene Fassung', e); }
         return erg;
       }
-      throw new Error('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
+      throw satz('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
     }
 
     /* ---------- Rückgängig: jeder Schritt kennt sein Dokument und dessen Seiten ---------- */
@@ -663,7 +725,7 @@
        darum vor jedem Schritt an Seite, Art und Lage wiederfinden. */
     function finden(liste, m) {
       if (!fremd(m.id) || window.__markStelleBlind) return liste.find(function (x) { return x.id === m.id; });
-      return liste.find(function (x) { return fremd(x.id) && x.seite === m.seite && x.art === m.art && x.farbe === m.farbe && JSON.stringify(x.rahmen) === JSON.stringify(m.rahmen); });
+      return liste.find(function (x) { return m.neu && x.id === m.neu; }) || liste.find(function (x) { return fremd(x.id) && x.seite === m.seite && x.art === m.art && x.farbe === m.farbe && JSON.stringify(x.rahmen) === JSON.stringify(m.rahmen); });
     }
     async function weg(bytes, seiten, marken) {
       var da = await lesen(bytes, seiten), ids = marken.map(function (m) { return finden(da, m); }).filter(Boolean).map(function (x) { return x.id; });
@@ -678,7 +740,7 @@
     function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen, titel: programm() }; }
     function markieren(i, rahmen, art, farbe) { return ablegen(neueMarke(i, rahmen, art, farbe)); }
     // her = { k, seiten, druck }: zu welchem Dokument der Schritt gehört; ohne = das offene
-    function vonHier(her) { return her ? { k: her.k, seiten: her.seiten, druck: her.druck } : {}; }
+    function vonHier(her) { return her ? { k: her.k, seiten: her.seiten, druck: her.druck, nr: her.nr } : {}; }
     function ablegen(m, her) {
       var i = m.seite;
       return auftrag(Object.assign(vonHier(her), { offen: m, wo: [i], op: { rein: [m] }, bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
@@ -703,8 +765,7 @@
     function aendernUI(id, neu, vonBlatt) {
       if (window.__markAendernTot) return Promise.resolve(); // nur Gegenprobe
       var m = vonBlatt ? vonBlatt.m : markeVon(id); if (!m) return Promise.resolve();
-      var neuId = fremd(m.id) ? neueKennung() : m.id;
-      if (vonBlatt) vonBlatt.m = Object.assign({}, m, { id: neuId }); // eine fremde Marke heißt danach anders: der nächste Schritt aus demselben Blatt muss sie wiederfinden
+      var neuId = !fremd(m.id) ? m.id : window.__markFremdEinmal ? neueKennung() : (m.neu = m.neu || neueKennung()); // m.neu: so heißt sie nach diesem Schritt; der nächste (noch vor dem Speichern) findet sie daran wieder
       return auftrag({ k: vonBlatt && vonBlatt.k, seiten: vonBlatt && vonBlatt.seiten, druck: vonBlatt && vonBlatt.druck, wo: [m.seite], op: { aendern: { m: m, neu: neu, neuId: neuId } },
         bau: async function (b, s) {
           var da = finden(await lesen(b, s), m); if (!da) return {};
@@ -719,7 +780,7 @@
         } });
     }
     function notizNeu(i, anker, ws) {
-      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, woerter: ws, notiz: '' };
+      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, rahmen: [notizLage(o.seitenInfo()[i], anker, ws)], notiz: '' };
       return auftrag({ wo: [i], op: { rein: [m] }, bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.notizen++; schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], op: { weg: [m] }, bau: function (b, s) { return weg(b, s, [m]); } }, h)); });
@@ -866,7 +927,7 @@
       unterstreichen: function (j) { if (typeof j === 'boolean') S.unter = j; return S.unter; },
       neu: function () { stueckCache.clear(); textZeilen.clear(); return marken(); },
       zeichnen: zeichnen, markieren: markieren, radieren: radieren, rueckgaengig: rueckgaengig, aendern: aendernUI, bearbeiten: bearbeiten,
-      ruhe: ruhe, sichern: sichern, nachtragen: nachtragen, filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
+      ruhe: ruhe, sichern: sichern, nachtragen: nachtragen, nochmal: nochmal, verwerfen: verwerfen, filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
       farbeLoeschen: function (kat) { return loeschenWo(function (m) { return kategorie(m) === kat; }, false, kat); },
       alleLoeschen: function () { return loeschenWo(function () { return true; }, true); },
       kopieren: kopieren, get marken() { return S.marken; }, get aktiv() { return S.modus; }, stand: S.stand

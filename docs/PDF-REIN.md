@@ -61,7 +61,7 @@ weggefallenen Seiten standen (Geschwister unter gemeinsamen Eltern auch beim Ein
 
 In Workflow PDF Pro dazu: die aufgehobene Fassung vor der Texterkennung (`~vorOcr`) und das **Originalfoto** (`~original`), wenn die Seite gelöscht wird, die
 aus dem Foto entstand. Eine Datei aus dem Eingang (`~original` mit allen Seiten) geht, sobald irgendeine Seite gelöscht wird. `d.originalSeite` merkt sich, wo sie nach dem Umordnen steht; „Rückgängig“ legt beides zurück, das Foto nur, solange nicht geprüft ist.
-Markieren (`pro-markieren.js`, Fassung 4) nimmt eine entfernte Notiz schon selbst aus der Datei.
+Markieren (`pro-markieren.js`, ab Fassung 7) nimmt eine entfernte Notiz schon selbst aus der Datei.
 
 ## Was bleibt
 Ohne weggefallene Seiten alles, auch Ziele, die schon vorher ins Nichts zeigten, und Felder ohne sichtbares Kästchen. Beim Lesen bleiben Dateien, die keine

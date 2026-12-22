@@ -10,6 +10,7 @@ import { root } from './prepare-web.mjs';
 
 const probe = join(root, 'tools/native/test-dokument-neu.mjs');
 const FAELLE = [
+  ['Werkzeug wird beim Öffnen verspätet zurückgesetzt', 'ZZ', { wechselSpaet: true }],
   ['Treffer als „1 / 36“ statt „1 von 36“', 'B', { trefferAlt: true }],
   ['Zoom endet bei 50 %', 'B', { zoomMin05: true }],
   ['Seitensprung landet daneben', 'B', { springenFalsch: true }],

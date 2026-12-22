@@ -28,8 +28,10 @@
     seite: ['Seite {i} von {n}', 'Page {i} of {n}', 'Страница {i} из {n}', 'الصفحة {i} من {n}'], vor: ['Vorige Seite', 'Previous page', 'Предыдущая страница', 'الصفحة السابقة'], nach: ['Nächste Seite', 'Next page', 'Следующая страница', 'الصفحة التالية'],
     kleiner: ['Kleiner', 'Smaller', 'Меньше', 'أصغر'], groesser: ['Größer', 'Larger', 'Больше', 'أكبر'], ganzeSeite: ['Ganze Seite zeigen', 'Show whole page', 'Вся страница', 'عرض الصفحة كاملة'], scharf: ['wird scharf …', 'sharpening …', 'уточняется …', 'جارٍ التوضيح …'],
     ohne: ['Erst eine Seite aufnehmen', 'Capture a page first', 'Сначала снимите страницу', 'التقط صفحة أولًا'], grenze: ['Das Foto gibt {d} dpi her', 'The photo provides {d} dpi', 'Фото даёт {d} dpi', 'الصورة تعطي {d} dpi'],
-    zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], offenT: ['Nicht alle Seiten geprüft', 'Not all pages checked', 'Не все страницы проверены', 'لم يتم التحقق من كل الصفحات'], offenS: ['Bei {n} Seite(n) sind die Ecken unsicher. Trotzdem übernehmen?', 'The corners of {n} page(s) are uncertain. Use them anyway?', 'Углы на страницах ({n}) определены неуверенно. Всё равно продолжить?', 'زوايا {n} صفحة غير مؤكدة. المتابعة رغم ذلك؟'], trotzdem: ['Trotzdem übernehmen', 'Use anyway', 'Продолжить', 'متابعة'], zurueck: ['Zurück und prüfen', 'Back and check', 'Назад и проверить', 'رجوع وتحقق'],
+    zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], offenT: ['Nicht alle Seiten geprüft', 'Not all pages checked', 'Не все страницы проверены', 'لم يتم التحقق من كل الصفحات'], offenS: ['Bei {n} Seite(n) sind Ecken oder Winkel unsicher. Trotzdem übernehmen?', 'The corners or angle of {n} page(s) are uncertain. Use them anyway?', 'Углы на страницах ({n}) определены неуверенно. Всё равно продолжить?', 'زوايا {n} صفحة غير مؤكدة. المتابعة رغم ذلك؟'], trotzdem: ['Trotzdem übernehmen', 'Use anyway', 'Продолжить', 'متابعة'], zurueck: ['Zurück und prüfen', 'Back and check', 'Назад и проверить', 'رجوع وتحقق'],
     verwerfen: ['Scan verwerfen?', 'Discard scan?', 'Удалить скан?', 'هل تريد تجاهل المسح؟'], verwerfenS: ['Diese Seiten sind noch nicht gespeichert.', 'These pages are not saved yet.', 'Эти страницы ещё не сохранены.', 'هذه الصفحات غير محفوظة بعد.'], verwerfenJa: ['Verwerfen', 'Discard', 'Удалить', 'تجاهل'], weiter: ['Weiter scannen', 'Keep scanning', 'Продолжить', 'متابعة المسح'],
+    gerade: ['Gerade ziehen', 'Straighten', 'Выровнять', 'تعديل الاستقامة'], winkel: ['Winkel', 'Angle', 'Угол', 'الزاوية'], schief: ['Schräg?', 'Tilted?', 'Наклон?', 'مائلة؟'],
+    unsicher: ['Nächste unsichere Seite ({n})', 'Next uncertain page ({n})', 'Следующая неуверенная ({n})', 'الصفحة غير المؤكدة التالية ({n})'], knapp: ['Damit der Speicher reicht: {n} Seite(n) mit {d} dpi', 'To save memory: {n} page(s) at {d} dpi', 'Для экономии памяти: страниц {n} с {d} dpi', 'لتوفير الذاكرة: {n} صفحة بدقة {d} dpi'],
     a5a6: ['bei A5 oder A6 bitte wählen', 'for A5 or A6 please choose', 'для A5 или A6 выберите', 'اختر إن كانت A5 أو A6'],
     baut: ['PDF wird gebaut', 'Building PDF', 'Создаётся PDF', 'جارٍ إنشاء PDF'], liest: ['Text erkennen · Seite {i} von {n}', 'Recognising text · page {i} of {n}', 'Распознавание · страница {i} из {n}', 'التعرّف على النص · الصفحة {i} من {n}'], rechnet: ['Seite {i} von {n}', 'Page {i} of {n}', 'Страница {i} из {n}', 'الصفحة {i} من {n}'],
     abgelegt: ['{f} · auch in der Bibliothek', '{f} · also in the library', '{f} · также в библиотеке', '{f} · أيضًا في المكتبة'], bilder: ['{n} Bilder als ZIP', '{n} images as ZIP', 'Картинок в ZIP: {n}', '{n} صور في ZIP'],
@@ -64,6 +66,37 @@
   function dpiWahl() { var d = gemerkt().dpi; return STUFEN[d] ? +d : 300; }   // ab Werk „Scharf“ (gemessen, siehe docs/SCAN-ANSICHT.md)
   function durchAbWerk() { var m = gemerkt().durch; if (typeof m === 'boolean') return m; return !window.WPPOcr || window.WPPOcr.an(); }
 
+  /* ---------- Gerade ziehen (Rechnung: native-scan-gerade.js) ----------
+     Je Seite s.wppGerade: nichts = von selbst · { an: false } = aus · { grad: n } = von Hand (Grad der Zeilen, die Korrektur ist −n). */
+  var G = function () { return window.WPPScanGerade; }, bildDaten = function (c) { return c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height); };
+  function geradeAuto(s) {
+    var k = JSON.stringify([s.ecken, ST().format]), a = s.wppAuto; if (a && a.k === k) return a;
+    var t0 = performance.now(), sb = SB(), m = sb.seitenMass(s.ecken, ST().format, 72), f = G().BREIT / Math.min(m.W, m.H), img = sb.__wppKernEntzerren(bildDaten(s.foto), s.ecken, Math.round(m.W * f), Math.round(m.H * f));
+    a = G().schaetzen(img); a.k = k; a.ms = Math.round(performance.now() - t0); return s.wppAuto = a;
+  }
+  /* Füllt das Blatt das ganze Bild (Einzugscanner), gibt es keinen Rand. Das Modell des Kerns hält dann gern den Textblock für das Blatt und verzerrt
+     die Seite. Ist der Bildrand ringsum so hell wie das Papier, ist das ganze Bild die Seite. */
+  function fuelltBild(c) {
+    var W = 160, H = Math.max(1, Math.round(W * c.height / c.width)), k = document.createElement('canvas'); k.width = W; k.height = H; var x = k.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, W, H);
+    var img = x.getImageData(0, 0, W, H), d = img.data, p = G().papier(img), hell = function (a, b) { var o = (a * W + b) * 4; return d[o] > p[0] * 0.88 && d[o + 1] > p[1] * 0.88 && d[o + 2] > p[2] * 0.88 ? 1 : 0; }, n = [0, 0, 0, 0], q;
+    for (q = 0; q < W; q++) { n[0] += hell(1, q) / W; n[1] += hell(H - 2, q) / W; } for (q = 0; q < H; q++) { n[2] += hell(q, 1) / H; n[3] += hell(q, W - 2) / H; }
+    return p[1] > 90 && Math.min.apply(null, n) > 0.85;   // jede Seite für sich: ein Streifen Tisch an einer Kante genügt, um dem Kern zu glauben
+  }
+  function winkelVon(s) { if (!s || !s.ecken || s.kiBild || !G() || alt('schief')) return 0; var w = s.wppGerade; if (w && w.an === false) return 0; return w && w.grad != null ? w.grad : geradeAuto(s).grad; }
+  function winkelNeu(s, w) { s.wppGerade = w; s._vk = null; s.ocr = null; s.aenderungen = {}; s.stil = {}; }   // wie der Kern beim Ziehen der Ecken: erkannter Text gilt nicht mehr
+  function eckenUnsicher(s) { return !!(s.erkennung && !s.erkennung.sicher && !s.manuell && !s.wppPasst); }
+  function winkelUnsicher(s) { return !!(s.ecken && !s.kiBild && !s.wppGerade && !s.wppPasst && G() && geradeAuto(s).stand === 'unklar'); }
+  function unsicher(s) { return eckenUnsicher(s) || winkelUnsicher(s); }
+  function geradeAnbinden() {
+    var sb = SB(); if (!sb || sb.__wppKernEntzerren) return; var kern = sb.__wppKernEntzerren = sb.entzerren;
+    var entscheiden = sb.entscheiden; sb.entscheiden = function (ein, w, h) {
+      var r = entscheiden.call(sb, ein, w, h), st = ST(), l = st ? st.seiten.filter(function (x) { return !x.ecken; }) : [], s = l.length === 1 ? l[0] : akt();
+      return r.sicher || !s || !s.foto || s.foto.width !== w || s.foto.height !== h || alt('randRaten') || !fuelltBild(s.foto) ? r : { ecken: sb.ganz(w, h), quelle: 'ganz', sicher: true, grund: 'Das Blatt füllt das ganze Bild' };
+    };
+    // Der Kern reicht s.ecken durch: daran ist die Seite zu erkennen (Kopien aus seiteFuer tragen den Winkel selbst)
+    sb.entzerren = function (src, e, W, H) { var st = ST(), s = st && st.seiten.find(function (x) { return x.ecken === e; }), w = e.wppGrad != null ? e.wppGrad : s ? winkelVon(s) : 0; return w ? G().raender(kern.call(sb, src, G().ecken(e, W, H, w), W, H), w) : kern.call(sb, src, e, W, H); };
+  }
+
   /* ---------- Originalfoto in voller Auflösung ---------- */
   var DATEI = new WeakMap(), wartend = [];
   function dateienMerken(liste) { for (var f of Array.from(liste || [])) if (f && f.size) wartend.push(f); if (wartend.length > 400) wartend.splice(0, wartend.length - 400); }
@@ -75,7 +108,21 @@
     return Math.max(breit / (m.W / 72), hoch / (m.H / 72)) * (kante || Math.max(s.foto.width, s.foto.height)) / Math.max(s.foto.width, s.foto.height);
   }
   /* Maße der Originaldatei ohne sie zu behalten: einmal dekodieren, gleich freigeben (nur die Zahl bleibt) */
-  async function kanteMessen(s) { var f = DATEI.get(s); if (!f || KANTE.has(s)) return; KANTE.set(s, 0); try { var b = await lesen(f); KANTE.set(s, Math.max(b.width, b.height)); b.close && b.close(); } catch (_) {} }
+  async function kanteMessen(s) { var f = DATEI.get(s); if (!f || KANTE.has(s)) return; KANTE.set(s, 0); var m = await masse(f); if (m) { KANTE.set(s, Math.max(m[0], m[1])); return; } try { var b = await lesen(f); KANTE.set(s, Math.max(b.width, b.height)); b.close && b.close(); } catch (_) {} }
+  /* [breit, hoch] aus dem Kopf von JPEG oder PNG, ohne das Bild zu entpacken (50 MP = 200 MB) */
+  async function masse(f) {
+    try { var v = new DataView(await f.slice(0, 262144).arrayBuffer()), n = v.byteLength, i = 2, m;
+      if (v.getUint32(0) === 0x89504e47) return [v.getUint32(16), v.getUint32(20)]; if (v.getUint16(0) !== 0xffd8) return null;
+      while (i + 9 < n && v.getUint8(i) === 0xff) { m = v.getUint8(i + 1); if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(i + 7), v.getUint16(i + 5)]; i += 2 + v.getUint16(i + 2); }
+    } catch (_) {} return null;
+  }
+  /* Reicht der Arbeitsspeicher für diese Originaldatei? Gemessen (tools/native/scan-speicher.mjs): App ~200 MB, der Kern hält jedes Foto mit 2400 Punkten
+     offen (~17 MB je Seite), das Rechnen einer Seite mit 300 dpi samt noch nicht weggeräumter Zwischenbilder ~400 MB, dazu das entpackte Original
+     (4 Byte je Punkt). Grenze nach dem, was das Gerät angibt: 2 GB 600, 4 GB (auch Geräte mit 6) 1000, sonst 1600 MB. */
+  async function passtInSpeicher(datei) {
+    var m = await masse(datei), mp = m ? m[0] * m[1] / 1e6 : datei.size / 3e5, foto = ST().seiten.reduce(function (n, x) { return n + (x.foto ? x.foto.width * x.foto.height * 4 / 1048576 : 0); }, 0);
+    var g = navigator.deviceMemory || 8; return alt('ohneGrenze') || foto + mp * 4 + 600 <= (g <= 2 ? 600 : g <= 4 ? 1000 : 1600);
+  }
   async function lesen(datei) {
     var b = await createImageBitmap(datei, { imageOrientation: 'from-image' }); return b;
   }
@@ -84,6 +131,7 @@
   async function seiteFuer(s, dpi) {
     var da = dpiImFoto(s), klein = Math.max(s.foto.width, s.foto.height), datei = DATEI.get(s);
     if (dpi <= da || !datei || s.kiBild || alt('ohneOriginal')) return { s: s, dpi: hoechstens(dpi, da) };
+    if (!await passtInSpeicher(datei)) return { s: s, dpi: hoechstens(dpi, da), knapp: true };   // lieber etwas gröber als ein Absturz; wird gesagt
     var b; try { b = await lesen(datei); } catch (_) { return { s: s, dpi: hoechstens(dpi, da) }; }
     var gross = Math.max(b.width, b.height); KANTE.set(s, gross);
     // gleiche Lage wie das kleine Foto? sonst passen die Ecken nicht
@@ -91,8 +139,10 @@
     var ziel = Math.min(gross, Math.ceil(klein * dpi / da)), f = ziel / gross, c = document.createElement('canvas');
     c.width = Math.round(b.width * f); c.height = Math.round(b.height * f);
     var x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); b.close && b.close();
-    var fx = c.width / s.foto.width, fy = c.height / s.foto.height, neu = Object.assign({}, s, { foto: c, ecken: s.ecken.map(function (p) { return [p[0] * fx, p[1] * fy]; }) });
-    return { s: neu, dpi: Math.floor(Math.min(dpi, da * ziel / klein) + 0.01), frei: function () { c.width = c.height = 0; } };
+    // Der Kern braucht nur die Bildpunkte: einmal holen, Leinwand gleich frei (sonst läge das große Bild doppelt da)
+    var fx = c.width / s.foto.width, fy = c.height / s.foto.height, daten = bildDaten(c), blatt = { width: c.width, height: c.height, getContext: function () { return { getImageData: function () { var d = daten; daten = null; return d; } }; } }; c.width = c.height = 0;
+    var neu = Object.assign({}, s, { foto: blatt, ecken: s.ecken.map(function (p) { return [p[0] * fx, p[1] * fy]; }) }); neu.ecken.wppGrad = winkelVon(s);
+    return { s: neu, dpi: Math.floor(Math.min(dpi, da * ziel / klein) + 0.01), frei: function () { daten = null; } };
   }
   async function jpeg(c, q) { return new Uint8Array(await (await new Promise(function (r) { c.toBlob(r, 'image/jpeg', q); })).arrayBuffer()); }
 
@@ -136,7 +186,17 @@
   }
   function filterAnbinden() {
     var sb = window.WFP && window.WFP.ScanBild; if (!sb || sb.__wppEben) return; var kern = sb.filtern; sb.__wppEben = true;
-    sb.filtern = function (img, modus, opt) { if (!modus || modus === 'original' || alt('kernFilter')) return kern.call(sb, img, modus, opt); ebnen(img, modus === 'grau'); return kern.call(sb, img, modus === 'farbe' || modus === 'grau' ? 'original' : modus, opt); };
+    sb.filtern = function (img, modus, opt) { if (alt('kernFilter')) return kern.call(sb, img, modus, opt); if (modus && modus !== 'original') ebnen(img, modus === 'grau');
+      return modus === 'dokument' || modus === 'sw' ? kern.call(sb, img, modus, opt) : streifen(img, function (teil) { kern.call(sb, teil, 'original', opt); }); };
+  }
+  /* Schärfe, Helligkeit und Kontrast sehen nur die nächsten Punkte: in Streifen gerechnet braucht der Kern statt fünf Zwischenbildern der ganzen Seite
+     (~170 MB bei 300 dpi) nur die eines Streifens. Drei Zeilen Überstand auf jeder Seite, darum Punkt für Punkt dasselbe Bild. */
+  function streifen(img, tun) {
+    var w = img.width, h = img.height, d = img.data, hoch = 400, rand = 3, z = w * 4; if (h <= hoch * 1.5 || alt('ohneStreifen')) { tun(img); return img; }
+    var davor = null; for (var y = 0; y < h; y += hoch) { // die letzten Zeilen des vorigen Streifens sind schon fertig gerechnet – ihr Ausgangsstand liegt in `davor`
+      var a = Math.max(0, y - rand), b = Math.min(h, y + hoch + rand), ende = Math.min(h, y + hoch), t = new Uint8ClampedArray((b - a) * z); t.set(d.subarray(a * z, b * z)); if (davor) t.set(davor, 0);
+      davor = d.slice((ende - rand) * z, ende * z); tun({ data: t, width: w, height: b - a }); d.set(t.subarray((y - a) * z, (ende - a) * z), y * z); }
+    return img;
   }
 
   /* ---------- PDF bauen (Seite für Seite, Zwischenbilder gleich frei) ---------- */
@@ -160,7 +220,7 @@
         var q = await L.PDFDocument.load(b); (await pdf.copyPages(q, q.getPageIndices())).forEach(function (p) { pdf.addPage(p); }); continue;
       }
       var g = await seiteFuer(s, dpi), r = SC().seiteRechnen(g.s, g.dpi, true), img = await pdf.embedJpg(await jpeg(r.canvas, STUFEN[dpi]));
-      schritte.push({ dpi: g.dpi, px: [r.canvas.width, r.canvas.height] }); r.canvas.width = r.canvas.height = 0; if (g.frei) g.frei();
+      schritte.push({ knapp: !!g.knapp, grad: winkelVon(s), dpi: g.dpi, px: [r.canvas.width, r.canvas.height] }); r.canvas.width = r.canvas.height = 0; if (g.frei) g.frei();
       var pw = r.seite[0], ph = r.seite[1], p = pdf.addPage([pw, ph]); p.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
       if (st.durchsuchbar && s.ocr) s.ocr.zeilen.forEach(function (z, k) {   // unsichtbare Textebene an der Grundlinie, wie im Kern
         var x = zeilenText(s, k); if (!x) return; var l = SB().zeilenLage(z, pw, ph), w1 = font.widthOfTextAtSize(x, 1) || 1;
@@ -179,7 +239,9 @@
     if (laeuft) return null; laeuft = true; var o = ST().opt, fb = o.fortschritt(t('baut'));
     try { return await pdfBauen(function (a, x) { fb.setze(a, x); }); } catch (e) { console.error(e); o.toast('⚠️ ' + (e.message || e)); return null; } finally { fb.zu(); laeuft = false; }
   }
-  function standJetzt() { var s = ST(); return JSON.stringify([s.name, s.format, s.seiten.map(function (p) { return [p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, p.aenderungen, p.ausgabe]; })]); }
+  /* Wurde wegen des Speichers gröber gerechnet, steht das in der letzten Meldung (die Meldung „abgelegt“ käme sonst darüber) */
+  function knappText() { var k = API.letzte ? API.letzte.seiten.filter(function (x) { return x.knapp; }) : []; return k.length ? t('knapp', { n: k.length, d: Math.min.apply(null, k.map(function (x) { return x.dpi; })) }) : ''; }
+  function standJetzt() { var s = ST(); return JSON.stringify([s.name, s.format, s.seiten.map(function (p) { return [p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, p.aenderungen, p.ausgabe, p.wppGerade]; })]); }
   async function ablegen(b) { var s = ST(); if (!s.opt.ablegen) return false; try { s.abgelegt = await s.opt.ablegen(b, { name: s.name, id: s.abgelegt || null }); s.wppStand = standJetzt(); return true; } catch (e) { s.opt.toast('⚠️ ' + (e.message || e)); return false; } }
   async function ausgeben(art) {
     var s = ST(); if (!s || !s.seiten.length || !s.seiten.every(function (x) { return x.ecken; })) return; var o = s.opt;
@@ -189,12 +251,12 @@
         o.laden(dateiName() + '.zip', window.WFP.Zip.zip(l), 'application/zip'); o.toast(t('bilder', { n: l.length }));
       } catch (e) { o.toast('⚠️ ' + (e.message || e)); } finally { fz.zu(); } return;
     }
-    if (art === 'fertig') { var offen = s.seiten.filter(function (x) { return x.erkennung && !x.erkennung.sicher && !x.manuell && !x.wppPasst; }).length; if (offen && !await o.frage(t('offenT'), '<p>' + esc(t('offenS', { n: offen })) + '</p>', t('trotzdem'), t('zurueck'))) return; }
+    if (art === 'fertig') { var offen = s.seiten.filter(unsicher).length; if (offen && !await o.frage(t('offenT'), '<p>' + esc(t('offenS', { n: offen })) + '</p>', t('trotzdem'), t('zurueck'))) return; }
     var b = await bauen(); if (!b || !ST()) return;
-    if (art === 'laden') { o.laden(dateiName() + '.pdf', b, 'application/pdf'); var ab = await ablegen(b); o.toast(ab ? t('abgelegt', { f: dateiName() + '.pdf' }) : dateiName() + '.pdf'); return; }
+    if (art === 'laden') { o.laden(dateiName() + '.pdf', b, 'application/pdf'); var ab = await ablegen(b); o.toast([ab ? t('abgelegt', { f: dateiName() + '.pdf' }) : dateiName() + '.pdf', knappText()].filter(Boolean).join(' · ')); return; }
     if (art === 'teilen') {
       await ablegen(b); var file = new File([b], dateiName() + '.pdf', { type: 'application/pdf' }), kann = navigator.canShare && navigator.canShare({ files: [file] }), titel = s.name;
-      o.dialog('<h2 data-kein-ue>' + esc(t('teilen')) + '</h2><p data-kein-ue>' + esc(t('istFertig', { g: groesse(b.length) })) + '</p><div class="zeile" data-kein-ue><button class="knopf" data-x>' + esc(t('zu')) + '</button><button class="knopf" data-dl>' + esc(t('laden')) + '</button>' + (kann ? '<button class="knopf rot" data-jetzt>' + esc(t('jetztTeilen')) + '</button>' : '') + '</div>', function (d, zu) {
+      o.dialog('<h2 data-kein-ue>' + esc(t('teilen')) + '</h2><p data-kein-ue>' + esc(t('istFertig', { g: groesse(b.length) }) + ' ' + knappText()) + '</p><div class="zeile" data-kein-ue><button class="knopf" data-x>' + esc(t('zu')) + '</button><button class="knopf" data-dl>' + esc(t('laden')) + '</button>' + (kann ? '<button class="knopf rot" data-jetzt>' + esc(t('jetztTeilen')) + '</button>' : '') + '</div>', function (d, zu) {
         d.querySelector('[data-x]').onclick = zu; d.querySelector('[data-dl]').onclick = function () { o.laden(file.name, b, 'application/pdf'); zu(); };
         var j = d.querySelector('[data-jetzt]'); if (j) j.onclick = function () { navigator.share({ files: [file], title: titel }).catch(function () {}); zu(); };
       }); return;
@@ -202,7 +264,7 @@
     // Fertig: erst übergeben, dann schließen – scheitert es, bleibt der Scan offen und nichts ist verloren
     s.el.hidden = true; window.WPPDokument.leisteGast(null);
     // Mehrere Seiten: über opt.ablegen, damit „Stapel prüfen“ den Scan nach dem Schließen kennt (native-stapel.mjs); fertig() ersetzt dann dasselbe Dokument
-    try { if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b); await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen(); }
+    try { if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b); await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen(); if (knappText()) o.toast(knappText()); }
     catch (e) { console.error(e); if (ST() === s) { s.el.hidden = false; gastSetzen(); } o.toast('⚠️ ' + (e.message || e)); }
   }
 
@@ -221,7 +283,7 @@
         !aus && zuschnitt ? knopf('eckenAuto', function () { kernTun('zuschnitt', '[data-auto]'); }) : null, !aus && zuschnitt ? knopf('ganz', function () { kernTun('zuschnitt', '[data-ganz]'); }) : null,
         knopf('folge', function () { s.el.classList.toggle('wpp-sa-folge'); neuTafel(); }, { aus: aus, an: s.el.classList.contains('wpp-sa-folge') }),
         knopf('neufoto', function () { if (!p) return; zuTafel(); s.ersetze = p.id; kern('[data-in-kamera]').click(); }, { aus: aus }), knopf('weg', function () { kernTun('ergebnis', '[data-weg]'); neuTafel(); }, { aus: aus })));
-      return w;
+      geradeTafel(w, s, p, aus); return w;
     }
     if (id === 'bild') {
       var chips = reihe(); chips.setAttribute('role', 'radiogroup'); ['original', 'farbe', 'grau', 'dokument', 'sw'].forEach(function (f) { var b = el('button', 'wpp-sa-chip', esc(t(f))); b.type = 'button'; b.dataset.scanFilter = f; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(!aus && p.filter === f)); b.disabled = aus; if (aus) b.title = t('ohne'); b.onclick = function () { kernTun('ergebnis', '[data-filter="' + f + '"]'); neuTafel(); }; chips.append(b); });
@@ -250,6 +312,16 @@
     }
     return null;
   }
+  /* „Gerade ziehen“: Haken (ab Werk an), Feinregler (die Korrektur in Grad, im Uhrzeigersinn), für alle */
+  function geradeTafel(w, s, p, aus) {
+    var weit = !aus && (p.wppAuto && p.wppAuto.stand === 'unklar' || Math.abs(winkelVon(p)) > 5) ? 15 : 5, an = aus || !(p.wppGerade && p.wppGerade.an === false), grad = aus ? 0 : -winkelVon(p), zahl = function (v) { return (Math.abs(v) < 0.05 ? 0 : v).toLocaleString(document.documentElement.lang || 'de', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '°'; };
+    var h = el('label', 'wpp-sa-haken', '<input type="checkbox" data-scan-gerade' + (an ? ' checked' : '') + (aus ? ' disabled' : '') + '><span>' + esc(t('gerade')) + '</span>'), z = el('label', 'wpp-sa-regler', '<span>' + esc(t('winkel')) + '</span><input type="range" min="' + -weit + '" max="' + weit + '" step="0.1" value="' + grad.toFixed(1) + '" data-scan-winkel' + (aus || !an ? ' disabled' : '') + '><output>' + zahl(grad) + '</output>'), i = z.querySelector('input'), o = z.querySelector('output');
+    h.querySelector('input').onchange = function () { winkelNeu(p, this.checked ? undefined : { an: false }); ansicht('ergebnis'); SC().zeichne(); neuTafel(); };
+    // Beim Ziehen dreht sich nur die Anzeige, darüber ein Hilfsraster; gerechnet wird beim Loslassen
+    i.oninput = function () { ansicht('ergebnis'); o.textContent = zahl(+i.value); var r = kern('[data-tafel="original"] [data-rahmen]'), b = r && r.querySelector('img[data-ergebnis]'); if (!b) return; r.style.overflow = 'hidden'; b.style.transform = 'rotate(' + (+i.value - grad) + 'deg)'; if (!r.querySelector('.wpp-sa-raster')) r.append(el('i', 'wpp-sa-raster')); };
+    i.onchange = function () { var r = kern('.wpp-sa-raster'); if (r) r.remove(); winkelNeu(p, { grad: Math.round(-i.value * 100) / 100 }); i.blur(); SC().zeichne(); neuTafel(); };
+    w.append(h, z); if (s.seiten.length > 1) w.append(reihe(knopf('alle', function () { var g = p.wppGerade; s.seiten.forEach(function (x) { if (x !== p && x.ecken && !x.kiBild) winkelNeu(x, g && Object.assign({}, g)); }); SC().zeichne(); neuTafel(); }, { aus: aus })));
+  }
   function fertigWort() { var f = ST().opt.fertigText || ''; return f === 'Seiten anhängen' ? t('anhaengen') : f === 'Übernehmen' ? t('uebernehmen') : /bersetzen/.test(f) ? t('uebersetzen') : t('fertig'); }
 /* „≈ 0,9 MB“ je Stufe: diese Seite klein (100 dpi) wirklich als JPEG gerechnet, mal gemessene Faktoren, mal Seitenzahl. Grob (± ein Sechstel; „Original“ mit Papierkorn etwas mehr). */
   var FAKTOR = { 150: 1.85, 200: 2.75, 300: 4.3 }, schaetzung = {};
@@ -273,20 +345,22 @@
   function kopfBauen(s) {
     var k = s.el.querySelector('.scan-kopf'), zu = k.querySelector('[data-schliessen]');
     kopf = el('div', 'wpp-sa-kopf', '<div class="wpp-sa-blaettern"><button type="button" class="wpp-rund" data-scan-vor aria-label="' + esc(t('vor')) + '">' + svg(P.vor) + '</button><span data-scan-seite></span><button type="button" class="wpp-rund" data-scan-nach aria-label="' + esc(t('nach')) + '">' + svg(P.nach) + '</button></div>'
-      + '<span class="wpp-sa-befund" data-scan-befund></span><span class="wpp-sa-luecke"></span><button type="button" class="wpp-uk wpp-sa-k haupt" data-scan-passt>' + svg(P.haken) + '<span>' + esc(t('passt')) + '</span></button>'
+      + '<span class="wpp-sa-befund" data-scan-befund></span><span class="wpp-sa-luecke"></span><button type="button" class="wpp-sa-chip" data-scan-unsicher></button><button type="button" class="wpp-uk wpp-sa-k haupt" data-scan-passt>' + svg(P.haken) + '<span>' + esc(t('passt')) + '</span></button>'
       + '<div class="wpp-dok-zoom" data-scan-zoom role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-scan-kleiner aria-label="' + esc(t('kleiner')) + '">−</button><button type="button" class="wpp-dok-prozent" data-scan-prozent title="' + esc(t('ganzeSeite')) + '">100 %</button><button type="button" class="wpp-k28" data-scan-groesser aria-label="' + esc(t('groesser')) + '">+</button></div>');
     k.insertBefore(kopf, zu); k.insertBefore(zu, k.firstChild);
     var q = function (x) { return kopf.querySelector(x); }, blatt = function (d) { var z = ST(); if (!z || !z.seiten[z.akt + d]) return; z.akt += d; z.textModus = false; zoom = 1; SC().zeichne(); };
     q('[data-scan-vor]').onclick = function () { blatt(-1); }; q('[data-scan-nach]').onclick = function () { blatt(1); };
-    q('[data-scan-passt]').onclick = function () { var p = akt(); if (p) p.wppPasst = true; ansicht('ergebnis'); };
+    q('[data-scan-passt]').onclick = function () { var p = akt(); if (p) p.wppPasst = true; ansicht('ergebnis'); nachZeichnen(); };
+    q('[data-scan-unsicher]').onclick = function () { var z = ST(), n = z.seiten.length; for (var i = 1; i <= n; i++) { var x = z.seiten[(z.akt + i) % n]; if (!unsicher(x)) continue; z.akt = z.seiten.indexOf(x); z.textModus = false; z.ansicht = eckenUnsicher(x) ? 'zuschnitt' : 'ergebnis'; zoom = 1; SC().zeichne(); return; } };
     q('[data-scan-kleiner]').onclick = function () { zoomSetzen(zoom / 1.25); }; q('[data-scan-groesser]').onclick = function () { zoomSetzen(zoom * 1.25); }; q('[data-scan-prozent]').onclick = function () { zoomSetzen(1); };
   }
   function kopfZeigen() {
     var s = ST(), p = akt(); if (!s || !kopf) return; var q = function (x) { return kopf.querySelector(x); }, n = s.seiten.length;
     q('.wpp-sa-blaettern').hidden = !n; q('[data-scan-seite]').textContent = n ? (s.akt + 1) + ' / ' + n : ''; q('[data-scan-seite]').title = n ? t('seite', { i: s.akt + 1, n: n }) : '';
     q('[data-scan-vor]').disabled = s.akt <= 0; q('[data-scan-nach]').disabled = s.akt >= n - 1;
-    var z = p && p.ecken && s.ansicht === 'zuschnitt', b = q('[data-scan-befund]'), art = !p || p.kiBild ? '' : !p.ecken ? 'sucht' : p.manuell ? 'hand' : p.erkennung && p.erkennung.sicher || p.wppPasst ? 'erkannt' : 'pruefen';
-    b.dataset.scanBefund = art; b.textContent = art && (z || art === 'sucht') ? t(art) : ''; q('[data-scan-passt]').hidden = !z; q('[data-scan-zoom]').hidden = !(p && p.ecken && s.ansicht === 'ergebnis');
+    var z = p && p.ecken && s.ansicht === 'zuschnitt', b = q('[data-scan-befund]'), krumm = p && !z && winkelUnsicher(p), art = !p || p.kiBild ? '' : !p.ecken ? 'sucht' : krumm ? 'schief' : p.manuell ? 'hand' : eckenUnsicher(p) ? 'pruefen' : 'erkannt';
+    b.dataset.scanBefund = art; b.textContent = art && (z || art === 'sucht' || krumm) ? t(art) : ''; q('[data-scan-passt]').hidden = !z && !krumm; q('[data-scan-zoom]').hidden = !(p && p.ecken && s.ansicht === 'ergebnis' && !krumm);
+    var un = s.seiten.filter(function (x) { return x !== p && x.ecken && unsicher(x); }).length, ub = q('[data-scan-unsicher]'); ub.hidden = !un; ub.innerHTML = '? ' + un + ' ' + svg(P.nach, null, 12); ub.title = t('unsicher', { n: un }); ub.setAttribute('aria-label', ub.title);
     q('[data-scan-prozent]').textContent = Math.round(zoom * 100) + ' %';
   }
   function zoomSetzen(v, wo) {
@@ -309,7 +383,7 @@
   /* Vergrößert: genau das Bild, das ins PDF kommt (gleiche Auflösung, gleiche JPEG-Stufe) */
   var scharf = null, scharfUhr = 0, scharfNr = 0;
   function scharfWeg() { if (scharf) URL.revokeObjectURL(scharf.url); scharf = null; }
-  function schluessel(p) { return JSON.stringify([p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, ST().format, dpiWahl(), p.aenderungen, p.stil]); }
+  function schluessel(p) { return JSON.stringify([p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, winkelVon(p), ST().format, dpiWahl(), p.aenderungen, p.stil]); }
   function scharfBald() { clearTimeout(scharfUhr); if (zoom > 1) scharfUhr = setTimeout(function () { void scharfRechnen(); }, 250); }
   async function scharfRechnen() {
     var s = ST(), p = akt(); if (!p || !p.ecken || s.ansicht !== 'ergebnis' || alt('vorschauGrob')) return; var k = schluessel(p), nr = ++scharfNr;
@@ -326,8 +400,26 @@
   function nachZeichnen() {
     var s = ST(), p = akt(); if (!s || !s.el.isConnected) return; dateienZuordnen();
     if (letzteSeite !== p) { letzteSeite = p; zoom = 1; }
+    s.seiten.forEach(function (x, i) { var d = s.el.querySelector('.scan-daumen[data-i="' + i + '"]'); if (d && x.ecken) d.classList.toggle('pruefen', unsicher(x)); });
     s.el.classList.toggle('wpp-sa-leer', !p); s.el.dataset.ansicht = s.ansicht; zoomAnwenden(); kopfZeigen(); if (zoom > 1) scharfBald();
-    window.WPPDokument.leisteNeu(); if (document.querySelector('#wppUnter.gast') && !document.querySelector('#wppUnter.gast :focus')) neuTafel();
+    window.WPPDokument.leisteNeu(); if (document.querySelector('#wppUnter.gast') && !document.querySelector('#wppUnter.gast :focus') && !kern('.wpp-sa-raster')) neuTafel();   // nie einen Regler austauschen, der gerade gezogen wird
+  }
+  /* Der Kern behält von jeder Seite die ganze Vorschau (~9 MB). Für die Leiste reicht ein kleines Bild; wird die Seite wieder gezeigt, rechnet er neu. */
+  function vorschauenKlein() {
+    var s = ST(), p = akt(); if (!s || alt('grosseVorschau')) return;
+    s.seiten.forEach(function (x) { if (x === p || !x._v || x._v.wppKlein) return; var c = document.createElement('canvas'), f = Math.min(1, 200 / x._v.height); c.width = Math.max(1, Math.round(x._v.width * f)); c.height = Math.max(1, Math.round(x._v.height * f)); var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(x._v, 0, 0, c.width, c.height); c.wppKlein = true; x._v.width = x._v.height = 0; x._v = c; });
+  }
+  /* Zieht jemand an einer Ecke: Hilfsraster im Viereck, perspektivisch wie die Seite – liegen die Zeilen an den Linien, stimmen die Ecken. Nur Anzeige. */
+  function eckenRaster(b) {
+    var an = false, malen = function () {
+      var svgE = b.querySelector('[data-svg]'), p = akt(); if (!svgE || !p || !p.ecken) return; var alt0 = svgE.querySelector('.wpp-sa-linien'), W = 12, H = 16, f = svgE.viewBox.baseVal.width / p.foto.width, M = SB().homographie([[0, 0], [W, 0], [W, H], [0, H]], p.ecken), d = '', i;
+      var pt = function (x, y) { var n = M[6] * x + M[7] * y + M[8]; return ((M[0] * x + M[1] * y + M[2]) / n * f).toFixed(1) + ' ' + ((M[3] * x + M[4] * y + M[5]) / n * f).toFixed(1); };
+      for (i = 1; i < W; i++) d += 'M' + pt(i, 0) + 'L' + pt(i, H); for (i = 1; i < H; i++) d += 'M' + pt(0, i) + 'L' + pt(W, i);
+      if (!alt0) { alt0 = document.createElementNS('http://www.w3.org/2000/svg', 'path'); alt0.setAttribute('class', 'wpp-sa-linien'); } alt0.setAttribute('d', d); svgE.append(alt0);
+    };
+    b.addEventListener('pointerdown', function (e) { if (e.target.closest('.scan-griff')) { an = true; malen(); } });
+    b.addEventListener('pointermove', function () { if (an) malen(); });
+    ['pointerup', 'pointercancel'].forEach(function (x) { b.addEventListener(x, function () { an = false; var l = b.querySelector('.wpp-sa-linien'); if (l) l.remove(); }); });
   }
   function gastSetzen() {
     var s = ST(); if (!s) return;
@@ -343,18 +435,20 @@
     // ×: fragen nur, wenn wirklich etwas verloren ginge (nicht nach Teilen/Herunterladen – das PDF liegt dann in der Bibliothek)
     s.el.querySelector('[data-schliessen]').onclick = async function () { if (s.seiten.length && s.wppStand !== standJetzt() && !await s.opt.frage(t('verwerfen'), '<p>' + esc(t('verwerfenS')) + '</p>', t('verwerfenJa'), t('weiter'))) return; if (ST() === s) SC().schliessen(); };
     s.durchsuchbar = durchAbWerk(); var k = kern('[data-durch]'); if (k) k.checked = s.durchsuchbar;
-    var b = s.el.querySelector('[data-buehne]'); gesten(b); var geplant = 0;
-    new MutationObserver(function () { if (!geplant) geplant = requestAnimationFrame(function () { geplant = 0; nachZeichnen(); }); }).observe(b, { childList: true, subtree: true });
+    var b = s.el.querySelector('[data-buehne]'); gesten(b); eckenRaster(b); var geplant = 0;
+    new MutationObserver(function () {
+      var p = akt(); if (p && p._v && p._v.wppKlein) { p._vk = null; if (ST().ansicht === 'ergebnis') { SC().zeichne(); return; } } vorschauenKlein();   // vor dem Anzeigen: die gezeigte Seite nie aus dem kleinen Bild
+      if (!geplant) geplant = requestAnimationFrame(function () { geplant = 0; nachZeichnen(); }); }).observe(b, { childList: true, subtree: true });
     var weg = new MutationObserver(function () { if (s.el.isConnected) return; weg.disconnect(); if (!ST()) { scharfWeg(); wartend = []; window.WPPDokument.leisteGast(null); } }); weg.observe(document.body, { childList: true });
     gastSetzen(); nachZeichnen();
   }
   function anbinden() {
     var sc = SC(); if (!sc) { setTimeout(anbinden, 50); return; } if (sc.__wppAnsicht) return; sc.__wppAnsicht = true;
-    filterAnbinden(); var oeffnen = sc.oeffnen, hinzu = sc.hinzu;
+    filterAnbinden(); geradeAnbinden(); var oeffnen = sc.oeffnen, hinzu = sc.hinzu;
     sc.oeffnen = function (opt) { wartend = []; if (opt && opt.dateien) dateienMerken(opt.dateien); var r = oeffnen.call(this, opt); aufbauen(); return r; };
     sc.hinzu = function (d) { dateienMerken(d); return hinzu.apply(this, arguments); };
   }
-  var API = window.WPPScanAnsicht = { letzte: null, dpi: dpiWahl, dpiImFoto: dpiImFoto, seiteFuer: seiteFuer, pdfBauen: pdfBauen, ausgeben: ausgeben, get zoom() { return zoom; }, zoomSetzen: zoomSetzen, get scharf() { return scharf; }, tafel: tafel };
+  var API = window.WPPScanAnsicht = { letzte: null, dpi: dpiWahl, dpiImFoto: dpiImFoto, seiteFuer: seiteFuer, winkelVon: winkelVon, unsicher: unsicher, pdfBauen: pdfBauen, ausgeben: ausgeben, get zoom() { return zoom; }, zoomSetzen: zoomSetzen, get scharf() { return scharf; }, tafel: tafel };
   anbinden();
   /* Androids Zurück im Scanner: erst die offene Tafel, dann wie × (mit Frage) – vorher ging es am Scan vorbei. Dialoge zuerst (native-files.js). */
   window.addEventListener('load', function () {

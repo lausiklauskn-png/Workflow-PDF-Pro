@@ -214,6 +214,16 @@ test('Tresor schneller', async t => {
     } finally { await g.ende(); }
   });
 
+  await t.test('P Schlüssel weg: auch ein wartender Strich wird genannt und geht erst mit „Verwerfen“; ein gelöschtes Dokument nimmt seine versiegelten Striche mit', async () => {
+    const g = await geraet(); let page = await g.starten(); const schritte = () => idb(page, 'WPPStricheNotstand1', 'schritte'), haengen = async () => { await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); void window.WPPDokument.marker.markieren(0, [{ x: 10, y: 10, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Orange'); }); for (let i = 0; i < 50 && !(await schritte()).length; i++) await page.waitForTimeout(100); assert.equal((await schritte()).length, 1); };
+    try {
+      const id = await einlesen(page); await haengen(); await page.evaluate(() => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const t = o.result.transaction('k', 'readwrite'); t.objectStore('k').put('kaputt', '!zwischen'); t.oncomplete = () => { o.result.close(); ja(); }; }; }));
+      await g.toeten(); page = await g.starten(); await page.waitForSelector('#wppGeblieben'); const text = await page.textContent('#wppGeblieben'); assert.match(text, /„Musterbrief“/); assert.match(text, /Der Schlüssel dafür ist nicht mehr da/); assert.equal((await schritte()).length, 1, 'noch nicht gelöscht');
+      await page.click('#wppGeblieben [data-gb-weg]'); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), []);
+      await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => document.querySelector('.pm-lage')); await haengen(); await page.evaluate(id => window.WFP.DB.del('docs', id), id); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), [], 'mit dem Dokument weg'); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
   await t.test('M Auf dem Datenträger: nach Strich, Sperren und Beenden steht in den Dateien des Zwischenplatzes kein Klartext', async () => {
     const g = await geraet(), page = await g.starten(); try {
       await einlesen(page); await strich(page, 10, 'Gelb'); const e = await platz(page); assert.equal(e.length, 1); const probe = Buffer.from(e[0].roh.slice(100, 140)); await page.waitForTimeout(300);
