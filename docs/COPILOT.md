@@ -41,7 +41,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Kopfzeile „Ort“: Bibliothek (Ordner) · Dokument „Titel“ · Seite n von m · Stapel prüfen · Einstellungen · Scanner | `ort()` | WPP-eigen (PA `offen()`) |
 | Weg „Kopieren und einfügen“ / „✦ Direkt mit Claude“ | `zeichnen`, `senden` | PA |
 | Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „KI fragt erst nach“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
-| Umfang: Seite · Auswahl · Dokument · Mehrere (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
+| Umfang: Seite · Seiten … · Auswahl · Dokument · Dokumente … (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
 | Textgrundlage: gespeicherter Seitentext; Scan-Seite ohne Text → vorhandener Lesekern (Tesseract, über den Pro-Anschluss geputzt), höchstens 5 Seiten je Auftrag, nur wenn der Knopf „OCR“ an ist | `dokText`, `seiteErkennen` | FA `OCR_SEITEN`, WPP Lesekern |
 | Maske „durch die Maske / offen“ (bleibt, bis umgestellt; ab Werk Maske), Leck-Prüfung, Rückübersetzung | `pro-copilot-ki.mjs` `tor` | FA `maske.ts`, `claude-tor.ts`, `pseudokern` (gepinnt) + PA-Ergänzungen (Empfängerzeile, Großwörter, „darf Claude sehen“) |
 | Profil der Maske (eigene Namen) + Empfänger aus den Briefköpfen der Bibliothek (ohne „An“, „Frau“ …); Absender und Ordner bleiben lesbar | `profilBauen` | WPP-eigen (keine Personenliste wie in den Akten) |
@@ -65,7 +65,7 @@ Gespräche der FA (PA hat sie auch nicht; nichts Privates auf Platte) · „Ein 
 
 Der Bereich über dem Gespräch war am Handy ~5 Zeilen hoch. Jetzt EINE Zeile (28 px) unter dem Fensterkopf, nur Symbole/Chips mit Namen
 in `aria-label` und `title`: **Weg** (✦ Direkt bzw. ⧉ Kopieren – Tipp schaltet um) · **Maske** (Schild grün = verdeckt, rot mit „offen?“) ·
-**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Auswahl, Dokument, Mehrere mit Dokumentliste, + Seite als Bild) · **Auge** „Was hat Claude
+**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Seiten …, Auswahl, Dokument, Dokumente … mit Liste, + Seite als Bild) · **Auge** „Was hat Claude
 gesehen?“ · rechts **+** (nur wenn ein Gespräch läuft) und **⚙**. Die Modellwahl steht nur noch in ⚙ (mit Schlüssel, Grenzen, Lautsprecher,
 Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Vorschläge als eine Zeile je Vorschlag (siehe unten). Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
 keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge eine Zeile; Gegenprobe +4.
@@ -210,3 +210,46 @@ endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Prob
 - `stehtStill` (W und T) wartet, bis alles 300 ms und 10 Bilder lang unverändert steht, und liest im selben Augenblick, was unter ✦ liegt. Bleibt ✦ liegen, bleibt es rot.
 - **Loch geschlossen:** der Schritt „Bibliothek“ in W maß in Wahrheit den Editor (der Kern öffnet ein einzeln eingelesenes PDF). Jetzt `still: true` und die Zusicherung, dass der Editor zu ist.
 - Die Gegenprobe nennt Teil, Meldung und Zeile (`--test-reporter=tap`; Node 24 schrieb sonst „spec“, dann blieb der Grund leer), bei roter Kontrolle ganz. `DROSSEL=4` drosselt den Browser für wackelnde Teile.
+
+## Maske: Profil, Ausnahmen, Auge, Umfang „Seiten …“ (Klaus 22.12.2026, WPP-B4, für 1.0.31)
+
+Rechnung in `native/pro-copilot-maske.mjs` (rein, kein DOM, kein Speicher), VOR der gepinnten Maske (`ki-kern/maske.mjs`, byte-gleich).
+
+**⚠ Behobenes Leck (steckte in 1.0.30):** die gepinnte Maske hält einen Text mit mindestens drei Platzhaltern der Form `⟦WORT-n⟧` für „schon verdeckt“ und
+gibt ihn unverändert zurück, ohne Leck-Meldung. Die Hülle setzte vorher selbst solche Platzhalter (`⟦FREI-n⟧` für „darf Claude sehen“, `⟦ADRESSE-n⟧` für
+Straßen wie „Am Alten Markt 7“). Kam ein freigegebener Wert dreimal in einem Stück vor, gingen Namen und Nummern dieses Stücks im Klartext hinaus. Jetzt
+stehen vor der gepinnten Maske nur eigene Zeichen `⟦m1⟧`, fremde `⟦…⟧` aus einem Dokument werden entschärft, und meldet die Maske trotzdem „schon
+verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in den Text setzen, bevor `maskieren` gelaufen ist.**
+
+- **Profil** (⚙ › Maske): jede Zeile gleich gebaut – Haken = wird verdeckt, Text direkt änderbar, ✕ entfernt. Das gilt auch für die von selbst übernommenen Namen
+  (Empfänger, „Meine Angaben“). Entferntes kommt nicht von selbst wieder. Wird ein übernommener oder ähnlicher Name berichtigt, bleibt die alte Schreibweise
+  („auch so gelesen“) mit verdeckt; beide bekommen einen Platzhalter, zurück kommt die richtige. Ähnliche Schreibweisen mehrteiliger Namen (je Wort ein
+  Zeichen) werden mit verdeckt.
+- **Ohne Haken = ausdrückliche Ausnahme:** ab Werk nur in diesem Dokument („nur hier“), auf Tipp „immer“; daneben steht „geht offen hinaus“. Ganze Wortgruppe,
+  der längste Eintrag gewinnt („Müller-Thurgau“ ohne, „Müller“ mit Haken und umgekehrt), auch ohne Bindestrich, mit Trennung am Zeilenende, groß und im
+  Genitiv. Die Leck-Prüfung kennt die Ausnahmen, alles andere fängt sie weiter.
+- **Alte Einstellungen** (`wpp_ki_profil_v1`, `wpp_ki_frei_v1`) werden umgerechnet nach `wpp_ki_maske_v2`; lesbar bleibt nur, was vorher ausdrücklich angehakt war.
+  Unklare oder kaputte Angaben zählen als verdeckt. In der Demo getrennt wie bisher.
+- **Von selbst** (Kasten oben, belegt durch Proben): IBAN/Konto/BLZ, Karten, Steuer-ID/Steuernummer, Versicherten-/Kunden-/Vertrags-/Aktennummern und jedes
+  andere Wort mit „-nummer“/„-Nr.“ (außer Artikel-, Haus-, Seitennummer …), Telefon, E-Mail (auch „(at)“), Geburtsdatum, Anschriften, Namen mit Anrede oder Titel, im
+  Anschriftfeld, in Feldern und unter dem Gruß. **Grenze (steht hinter ⓘ):** ein Name mitten im Satz ohne Anrede nur, wenn er im Profil steht. Beträge, Fristen,
+  Firmen bleiben lesbar.
+- **Auge:** oben „Das ginge jetzt hinaus“ – Umfang und Frage durch die Maske, ohne etwas zu senden. Verdeckte Stelle antippen → „Lesbar lassen“ (nur hier /
+  immer); offene Stelle antippen → „Verdecken“; markierter Text → „Markierten Text verdecken“. Jede Wahl legt die Zeile im Profil an.
+- **Umfang:** „Mehrere“ heißt jetzt „Dokumente …“ (gleiche Namen mit Datum und Seitenzahl), neu „Seiten …“ (Vorschaubilder antippen oder „1–3, 5“). Claude liest und
+  ändert dann nur diese Seiten (`ausserhalb`), alles eines Auftrags hat ein Rückgängig. Das Seitenraster kennt keine Auswahl, darum wählt man im Copilot.
+- **Tastatur/Linie:** am Android-Gerät setzt der Copilot nicht mehr von selbst den Fokus; ein Feld, das beim Umzeichnen verschwindet, wird vorher abgemeldet.
+- Proben `tools/native/test-copilot-maske.mjs` (11), Gegenprobe in `gegenprobe-copilot.mjs` (`NUR_PROBE=1`). Nicht am Gerät, nur erfundene Briefe.
+
+### Nach der dritten Abnahme (22.12.2026, für 1.0.32)
+
+- **Persönliche Felder** (`istPersoenlich`, `stueck.ganz`): der ganze Wert wird verdeckt, bevor Freigaben gelten; lesbar bleibt nur ein Feld, dessen Wert genau freigegeben ist. Dazu Vermieter,
+  Mieter, Ansprechpartner, Unterzeichner, Kind 1 …, ein altes Datum ohne Beschriftung. „Name des Produkts“, „Ort der Veranstaltung“ bleiben lesbar.
+- **Anschriftblock ohne Herr/Frau** (`namenAmAnschriftfeld`): ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in der Zeile, c/o-Person, zweiter Name, „Nachname,
+  Vorname“, Ziffern als Verleser. Firmen und Behörden (`istFirma`) bleiben lesbar.
+- **„Meine Angaben“ im Text:** Datum auch „01. Jan. 1980“ und „01011980“; der eigene Ort in einem Behördennamen und ein Betrag wie die eigene PLZ bleiben lesbar (`werteLesbar`).
+  Gewöhnliche Feldwerte („3“, „ledig“) sind nur im Feld verdeckt (`nurHier`).
+- **Verlauf:** wird die Maske strenger, beginnt er neu; sonst geht er vor jeder Frage noch einmal durch die Maske, aber nur Texte, in denen ein seither bekannter Wert stehen könnte
+  (`verlaufNeu`, `koennteStehen`).
+- **Tippen:** zeichnet sich das Fenster neu, während ein Finger darauf liegt, wartet das bis nach dem Tipp (höchstens 1,5 s).
+- Proben `test-copilot` 1–7. Grenze: ein Wort über einer Anschrift, das nach keiner Firma aussieht („Musterhausen“), wird als Name verdeckt.
