@@ -249,6 +249,8 @@ const FAELLE = [
   { name: 'falsch geklammerter Platzhalter geht durch', teil: '9', datei: LAUF, alt: ', ...falschGeklammert(x, map, verlauf)', neu: '', grund: /abgelehnt/ },
   { name: '„[Name 1]“ aus dem Brief wird abgelehnt', teil: '9', datei: LAUF, alt: 'return f.filter((y) => !texte.some((t) => t.includes(y)));', neu: 'return f;', grund: /aus dem Brief/ },
   { name: 'Maske → offen: Karte zeigt Platzhalter', teil: '9', datei: LAUF, alt: '(Object.hasOwn(map, m) ? o.tor.zurueck(m, map).text : m)', neu: 'm', grund: /zurückgeführt/ },
+  { name: 'Betrag gilt als gespeichertes Telefon', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "x.art === 'TELEFON' && istBetrag(", neu: "false && istBetrag(", grund: /Betrag bleibt/ },
+  { name: 'Nummer in Betragsform bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: 'return !NR_WORT.test(t.slice(Math.max(0, s - 24), s));', neu: 'return true;', grund: /Nummer verdeckt/ },
   { name: 'Text ändern: Platzhalter nicht zurückübersetzt', teil: 'a', datei: 'KI/pro-copilot-werkzeuge.mjs', alt: 'alt: klar(e.alt), neu: klar(e.neu)', neu: 'alt: e.alt, neu: e.neu', grund: /./ },
   { name: 'Text ändern: Vorschau fehlt im Dokument', teil: 'a', datei: 'KI/pro-copilot-ki.mjs', alt: "text: v.probe.neu, typ: 'druck'", neu: "text: v.alt, typ: 'druck'", grund: /Vorschau im Dokument/ },
   { name: 'Text ändern: Rückgängig nimmt nur den letzten Schritt', teil: 'a', datei: 'KI/pro-copilot-ki.mjs', alt: 'window.WPPText.rueckgaengig(schritt, true)', neu: 'true', grund: /Rückgängig stellt/ },

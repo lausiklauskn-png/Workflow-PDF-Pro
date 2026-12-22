@@ -79,7 +79,12 @@ export function werteLesbar(t, werte) {
     else if (w.length >= 3) for (const m of t.matchAll(new RegExp(`(\\p{Lu}[\\p{L}-]+)[ ]${w.split(/\s+/).map(R).join('[ ]')}(?!\\p{L})`, 'gu'))) if (istFirma(m[1]) || /^(?:Stadt|Gemeinde|Landkreis|Kreis|Bezirksamt|Stadtwerke|Universität|Hochschule|Rathaus|Bürgerbüro|Polizei)$/.test(m[1])) aus.add(m[0]); }
   return [...aus];
 }
-export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
+/* „1.234,56 EUR“ ist ein Betrag, auch wenn unter „Meine Angaben“ das Telefon 123456 (ohne Vorwahl) steht. Nur mit Cent, nur in üblicher
+   Schreibweise und nie hinter einem Wort, das eine Nummer ankündigt. */
+const BETRAG_GANZ = /(?<![\p{L}\p{N}.,/-]|\d )(?:\d{1,3}(?:[. ]\d{3})+|\d{1,6}),\d{2}(?![\p{L}\p{N}]|[.,/-]\d| \d)/gu;
+const NR_WORT = /(?:(?<!\p{L})(?:tel|telefon|telefax|fon|fax|mobil|handy|ruf|rückruf|phone|id|pin|code|kunde|vertrag)|(?:nr|nummer|konto|kennung|zeichen))\.?[ ]?:?[ ]?$/iu;
+function istBetrag(ab, m, t) { const von = Math.max(0, ab - 12), stueck = t.slice(von, ab + m.length + 6); for (const b of stueck.matchAll(BETRAG_GANZ)) { const s = von + b.index; if (s <= ab && s + b[0].length >= ab + m.length && !(von && !b.index)) return !NR_WORT.test(t.slice(Math.max(0, s - 24), s)); } return false; }
+export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (...a) => (x.art === 'TELEFON' && istBetrag(a.at(-1) && typeof a.at(-1) === 'object' ? a.at(-3) : a.at(-2), a[0], t) ? a[0] : merke(a[0], x.art))); } return t; }
 /* Wörter, die eine Person bezeichnen – als Beschriftung („Vermieter“, „Kind 1“) oder nach „Name des/der …“. */
 const PERSON_WORT = '(?:antragsteller|mieter|vermieter|untermieter|ansprechpartner|unterzeichner|unterzeichnende|kontoinhaber|karteninhaber|inhaber|versicherte|patient|kind|kinde|kinder|ehegatt|ehefrau|ehemann|ehepartner|lebenspartner|partner|mutter|vater|eltern|sohn|tochter|person|kunde|kundin|käufer|verkäufer|halter|fahrer|eigentümer|bevollmächtigt|betreuer|erziehungsberechtigt|sorgeberechtigt|zahler|zahlungspflichtig|empfänger|absender|mitglied|schüler|teilnehmer|arbeitnehmer|beschäftigt|erblasser|zeuge|bewohner|auftraggeber|besteller|gast|anmelder|geschädigt|schuldner|gläubiger|begünstigt|beschenkt|vertreter)';
 const PERSON_RE = new RegExp(`(?<!\\p{L})${PERSON_WORT}(?:in|innen|en|er|e|n|s|es)?(?:[/*:-]?in(?:nen)?)?(?!\\p{L})`, 'iu');

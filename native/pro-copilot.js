@@ -243,7 +243,7 @@
         const d = document.createElement('div'); d.className = 'cp-vorschau' + (hell ? ' erledigt' : r.neu ? ' neu' : ''); d.dataset.vorschau = nr; d.dataset.typ = r.typ || '';
         d.style.cssText = `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
         d.textContent = `${TYP_ICO[r.typ] || ''} ${r.text || ''}`.trim(); if (r.typAlt) d.title = `${r.typAlt} → ${r.typ}`;
-        if (r.typ === 'druck') { const hoch = el.clientHeight * r.h / 100; d.style.fontSize = hoch * 0.8 + 'px'; d.style.lineHeight = hoch + 'px'; if (r.winkel) d.style.transform = `rotate(${r.winkel}deg)`; }   // so stünde die Zeile dann da
+        if (r.typ === 'druck') { const hoch = el.clientHeight * r.h / 100; d.style.fontSize = hoch / 1.1 + 'px'; d.style.lineHeight = hoch + 'px'; d.style.minWidth = r.w + '%'; /* deckt die alte Zeile ganz */ if (r.winkel) d.style.transform = `rotate(${r.winkel}deg)`; }   // so stünde die Zeile dann da
         ebene.appendChild(d);
       }
     }
