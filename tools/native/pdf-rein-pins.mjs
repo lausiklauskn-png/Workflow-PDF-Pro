@@ -13,7 +13,7 @@ const PIN = join(root, 'native/pro-pdf-rein-herkunft.json');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const jetzt = () => Object.fromEntries(PFADE.map((p) => [p, sha(readFileSync(join(root, p)))]));
 if (process.argv.includes('--schreiben')) {
-  writeFileSync(PIN, JSON.stringify({ _: 'PDFs ohne Reste schreiben: gelöschte Seiten stecken nicht mehr in der Datei. Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.', quelle: 'lausiklauskn-png/Workflow-PDF-Pro', fassung: 1, pfade: PFADE, dateien: jetzt() }, null, 2) + '\n');
+  writeFileSync(PIN, JSON.stringify({ _: 'PDFs ohne Reste schreiben: gelöschte Seiten stecken nicht mehr in der Datei. Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.', quelle: 'lausiklauskn-png/Workflow-PDF-Pro', fassung: +/FASSUNG = (\d+)/.exec(readFileSync(join(root, PFADE[0]), 'utf8'))[1], pfade: PFADE, dateien: jetzt() }, null, 2) + '\n');
   console.log('Pins geschrieben: ' + PFADE.length + ' Dateien');
 }
 const pin = existsSync(PIN) ? JSON.parse(readFileSync(PIN, 'utf8')) : null;
