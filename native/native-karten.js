@@ -61,6 +61,7 @@
   }
   function kachel(k, d) {
     const info = k.querySelector('.dok-info'), name = k.querySelector('.dok-name'); if (!info || !name) return;
+    attr(name, 'lang', 'de');   // Silbentrennung: die Namen sind deutsch, auch wenn die App eine andere Sprache hat
     let z = info.querySelector(':scope > .wpp-dok-zeile');
     if (!z) { z = el('div', 'dok-meta wpp-dok-zeile'); z.dataset.keinUe = ''; name.after(z); }
     textSetzen(z, zeileText(k, d)); const dt = datumVon(d); attr(z, 'title', dt ? t(dt[0], { d: langDatum(dt[1]) }) : '');
@@ -147,7 +148,7 @@
 
   /* ---------- 3 Die Kachel wächst an Ort und Stelle (Klaus 22.12.2026) ---------- */
   const V = { el: null, art: '', id: '', uhr: 0, ziel: null, x: -99, y: -99, schluck: 0 }, BILDER = new Map();   // id|Stand → Promise<{ url, b, h }>
-  const VERZUG = 200, BREITE = 1400, MAX_BILDER = 24;
+  const MIN_BREIT = 184, VERZUG = 200, BREITE = 1400, MAX_BILDER = 24;
   let folge = Promise.resolve();
   /** Eine Seite nach der anderen zeichnen; wer nicht mehr gefragt ist (Maus schon weiter), wird übersprungen. */
   function seiteEins(d, nochGefragt) {
@@ -177,18 +178,22 @@
   function gross(k, art, still) {
     const d = W()?.S?.docs?.find(x => x.id === k.dataset.id); if (!d || V.el === k) return; klein();
     if (k.classList.contains('wpp-auf')) blattSetzen(k, false);
-    const a = k.getBoundingClientRect(), rand = 6, fuss = 112, q = verhaeltnis(d), leiste = Math.max(0, (parseFloat(getComputedStyle(document.querySelector('header.kopf') || document.body).paddingTop) || 0) - 4) /* Androids Leiste oben (native.css: 4 px + env) */, maxH = innerHeight - 2 * rand - leiste, maxB = Math.min(innerWidth - 2 * rand, q > 1 ? 900 : 640);
-    let b = Math.min(maxB, (maxH - fuss) * q); b = Math.round(Math.max(b, Math.min(maxB, 300))); const h = Math.round(Math.min(maxH, b / q + fuss));
+    const a = k.getBoundingClientRect(), rand = 6, q = verhaeltnis(d), leiste = Math.max(0, (parseFloat(getComputedStyle(document.querySelector('header.kopf') || document.body).paddingTop) || 0) - 4) /* Androids Leiste oben (native.css: 4 px + env) */, maxH = innerHeight - 2 * rand - leiste, maxB = Math.min(innerWidth - 2 * rand, q > 1 ? 900 : 640);
+    let b, h;
     V.el = k; V.art = art; V.id = d.id;
-    k.classList.add('wpp-gross', 'wpp-still'); /* erst ruhig messen, dann wachsen */ k.style.width = b + 'px'; k.style.height = h + 'px'; k.style.marginInlineEnd = (a.width - b) + 'px'; k.style.marginBottom = (a.height - h) + 'px'; k.style.left = k.style.top = '0px';
+    k.classList.add('wpp-gross', 'wpp-still'); /* erst ruhig messen, dann wachsen */
+    const info = el('div', 'wpp-gross-info'); info.dataset.keinUe = ''; textSetzen(info, angaben(d).join(' · ')); k.querySelector('.dok-info').append(info); kachel(k, d);
+    // Der Rahmen folgt dem Seitenbild (Klaus 22.12.2026): Breite = Seite in der Höhe, die Name und Knöpfe übrig lassen; schmale Seiten (Kassenbon) mindestens MIN_BREIT für die Knöpfe
+    const masse = fuss => { b = Math.round(Math.max(Math.min(maxB, (maxH - fuss) * q), Math.min(maxB, MIN_BREIT))); h = Math.round(Math.min(maxH, b / q + fuss)); k.style.width = b + 'px'; k.style.height = h + 'px'; };
+    masse(112); for (let i = 0; i < 3; i++) masse(k.querySelector('.dok-info').offsetHeight + (k.querySelector(':scope > .dok-akt')?.offsetHeight || 0) + 2);
+    k.style.marginInlineEnd = (a.width - b) + 'px'; k.style.marginBottom = (a.height - h) + 'px'; k.style.left = k.style.top = '0px';
     const c = k.getBoundingClientRect(), x = Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b)), y = Math.max(rand + leiste, Math.min(a.top + a.height / 2 - h / 2, innerHeight - rand - h));
     k.style.left = Math.round(x - c.left) + 'px'; k.style.top = Math.round(y - c.top) + 'px';
     const sx = a.width / b, sy = a.height / h; k.style.setProperty('--wpp-sx', sx.toFixed(3)); k.style.setProperty('--wpp-sy', sy.toFixed(3));
     k.style.transformOrigin = Math.round((a.left - x) / (1 - sx || 1)) + 'px ' + Math.round((a.top - y) / (1 - sy || 1)) + 'px'; k.classList.toggle('wpp-still', !!still);
     const bild = k.querySelector('.dok-bild'), i = el('img', 'wpp-gross-bild'); i.alt = ''; i.draggable = false; if (d.thumb) i.src = d.thumb; i.dataset.scharf = 'nein'; bild.append(i);
     const gefragt = () => V.el === k && i.isConnected, holen = () => seiteEins(d, gefragt).then(e => { if (gefragt()) { i.src = e.url; i.dataset.scharf = 'ja'; } }, e => { if (!gefragt()) return; if (e.weiter) return holen(); i.dataset.scharf = 'fehler'; });
-    void holen(); const info = el('div', 'wpp-gross-info'); info.dataset.keinUe = ''; textSetzen(info, angaben(d).join(' · ')); k.querySelector('.dok-info').append(info);
-    kachel(k, d); karteOffen();
+    void holen(); karteOffen();
   }
   function klein() {
     const k = V.el; clearTimeout(V.uhr); V.el = null; V.art = ''; if (!k) return;
