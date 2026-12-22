@@ -46,7 +46,7 @@
     speichern: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', felder: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16 14v6M13 17h6', erkennen: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7h10v10H7z',
     schnitt: 'M6 3v15h15M3 6h15v15', uebersetzen: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-6 8M13 21l4-9 4 9M14.5 18h5', anhaengen: 'M12 5v14M5 12h14',
     ki: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', unterstreichen: 'M6 4v7a6 6 0 0 0 12 0V4M5 20h14', kopieren: 'M8 8h11v13H8zM5 16V3h11', notiz: 'M5 3h14v12l-6 6H5zM13 21v-6h6M12 7v6M9 10h6', filter: 'M3 5h18l-7 8v6l-4 2v-8z',
-    drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', zusammen: 'M4 4h7v9H4zM13 11h7v9h-7zM11 8h4a2 2 0 0 1 2 2v1M13 16H9a2 2 0 0 1-2-2v-1', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+    gerade: 'M3 12h18M5 7l14-3M5 20l14-3', drehen: 'M20 11a8 8 0 1 0-3 6.3M20 4v7h-7', zusammen: 'M4 4h7v9H4zM13 11h7v9h-7zM11 8h4a2 2 0 0 1 2 2v1M13 16H9a2 2 0 0 1-2-2v-1', links: 'M15 6l-6 6 6 6', rechts: 'M9 6l6 6-6 6', weg: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
   };
 
   /* ---------- Kopf ---------- */
@@ -919,19 +919,19 @@
     var kopien = [];
     for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0]; kopien.push((await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
     for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
-    kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); });
+    kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); if (plan[k].fein) window.WPPSeitenGerade.seite(p, plan[k].fein, plan[k].papier); });
     var bytes = await doc.save({ useObjectStreams: false });
     var pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, info = [];
     for (var n = 1; n <= pdf.numPages; n++) { var pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }); info.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: pg.rotate || 0 }); }
     var neuVon = {}; plan.forEach(function (p, k) { if (eigen(p)) neuVon[p.quelle] = k; });
     var pages = info.map(function (pi, k) { var pk = plan[k], a = (eigen(pk) ? d.pages[pk.quelle] : ((fremd.get(pk.qKey).d || {}).pages || [])[pk.quelle]) || {}; return Object.assign({}, pi, a.text !== undefined ? { text: a.text } : {}); });
     var umlegen = function (felder) { return felder.filter(function (f) { return neuVon[f.page] !== undefined; }).map(function (f) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
-      var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; return Object.assign(f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
+      var p = plan[neuVon[f.page]], r = p.dreh && !alt('felderNichtDrehen') ? gedreht(f, p.dreh) : f; if (p.fein && !alt('felderNichtDrehen')) r = window.WPPSeitenGerade.kasten(r, p.fein, info[neuVon[f.page]].w, info[neuVon[f.page]].h); return Object.assign(f, { page: neuVon[f.page], x: r.x, y: r.y, w: r.w, h: r.h });
     }); };
     var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
     if (!rec && fremd.size && !teile) rec = { id: d.id, v: 1, seiten: [] };
     if (rec && rec.ocr && Array.isArray(rec.ocr.erkannt)) { var erk = []; plan.forEach(function (p, k) { var r0 = eigen(p) ? rec : fremd.get(p.qKey).rec; if (r0 && r0.ocr && (r0.ocr.erkannt || []).indexOf(p.quelle) >= 0) erk.push(k); }); rec.ocr = Object.assign({}, rec.ocr, { erkannt: erk }); }
-    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
+    if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p, k) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh && !p.fein) return it; var r = { x: it[1], y: it[2], w: it[3], h: it[4] }; if (p.dreh) r = gedreht(r, p.dreh); var neu = [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); return p.fein ? window.WPPSeitenGerade.stueck(neu, p.fein, info[k].w, info[k].h) : neu; }); });
     // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
     if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
@@ -1013,12 +1013,29 @@
       pdfP.then(function (pdf) { return pdf.getPage(p.quelle + 1); }).then(function (pg) { var v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 180 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { bilder[k] = c; var z = m.querySelector('canvas[data-bild="' + k + '"]'); if (z) { z.width = c.width; z.height = c.height; z.getContext('2d').drawImage(c, 0, 0); } }); }).catch(function () {});
     };
     var schluessel = function (p) { return p.qKey + '#' + p.quelle; };
+    /* Gerade ziehen: misst die Zeilen je Scan-Seite (native-seiten-gerade.js) und merkt die kleine Drehung im Plan; geschrieben wird erst mit
+       „Fertig“, auf demselben Weg wie Drehen und Umordnen (mit „Rückgängig“). Noch ein Tipp auf dieselbe Seite nimmt es zurück. */
+    var gerade = { laeuft: false, text: '' }, gradText = function (g) { return (g > 0 ? '+' : '−') + Math.abs(g).toFixed(1).replace('.', ',') + '°'; };
+    var geradeZiehen = async function (liste, einzeln) {
+      if (gerade.laeuft || !window.WPPSeitenGerade) return; if (einzeln && liste[0].fein) { delete liste[0].fein; gerade.text = ''; malen(schluessel(liste[0])); return; }
+      gerade.laeuft = true; var z = { schief: 0, gerade: 0, unklar: 0, ohne: 0, keinScan: 0, formular: 0 };
+      try {
+        for (var i = 0; i < liste.length; i++) { if (!m.isConnected || s.doc !== d) return; gerade.text = T('Seite ' + (i + 1) + ' von ' + liste.length + ' wird gemessen …'); stand(); var e = await window.WPPSeitenGerade.messen(s.pdf, liste[i].quelle); z[e.stand]++; if (e.fein) { liste[i].fein = Math.round(e.fein * 100) / 100; liste[i].papier = e.papier; } }
+        gerade.text = [z.schief + ' gerade gezogen'].concat([['gerade', ' schon gerade'], ['unklar', ' unsicher'], ['ohne', ' ohne Zeilen'], ['keinScan', ' kein Scan'], ['formular', ' mit Formularfeldern']].filter(function (x) { return z[x[0]]; }).map(function (x) { return z[x[0]] + x[1]; })).map(T).join(' · ');
+      } catch (x) { console.error(x); gerade.text = '⚠️ ' + (x.message || x); } finally { gerade.laeuft = false; }
+      if (m.isConnected) malen(einzeln ? schluessel(liste[0]) : null);
+    };
+    var stand = function () {
+      var weg = plan.filter(function (p) { return p.weg && p.qKey === d.id; }).length, felder = d.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.qKey === d.id && p.quelle === f.page; }); }).length, z = m.querySelector('[data-seiten-stand]');
+      z.dataset.keinUe = ''; z.textContent = [weg ? T(weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.') : '', gerade.text].filter(Boolean).join(' ');
+    };
     var malen = function (fokus) {
       var sicht = plan.filter(function (p) { return !p.weg; }), g0 = m.querySelector('[data-seiten-gitter]'), roll0 = g0 ? g0.scrollTop : 0;
       m.innerHTML = '<div class="wpp-raster-kopf"><b>Seiten · ' + sicht.length + '</b>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-pdf title="Seiten eines anderen PDFs anhängen">+ PDF</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-neu title="Diese Seiten als neues PDF in der Bibliothek ablegen – das Original bleibt">Als neues PDF</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-zuschneiden title="Zuschneiden, gerade ziehen, Seitengröße wählen (Weg des Kerns)">Zuschneiden</button>' +
+        '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-gerade title="Schräge Scan-Seiten gerade ziehen – mit Rückgängig"' + (gerade.laeuft ? ' disabled' : '') + '>Gerade ziehen</button>' +
         (klasse() === 'breit' ? '<button type="button" class="wpp-pille28 wpp-rand" data-werkzeug="zusammen" title="Zusammenführen-Container neben dem Leser">Container</button>' : '') +
         (letzterStand && standPasst(letzterStand.danach) ? '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-rueck title="Die letzte Änderung an den Seiten zurücknehmen">Rückgängig</button>' : '') +
         '<span class="wpp-dok-luecke"></span><button type="button" class="wpp-k28 wpp-rand" data-seiten-ab aria-label="Abbrechen" title="Abbrechen">×</button>' +
@@ -1026,16 +1043,18 @@
         '<p class="wpp-seiten-stand" data-seiten-stand role="status"></p><div class="wpp-raster-gitter" data-seiten-gitter data-zf-ziel="gitter" aria-label="Seiten – gedrückt halten und ziehen zum Umsortieren">' +
         sicht.map(function (p, k) {
           var key = schluessel(p), fremdName = p.qKey !== d.id ? p.name + ' · ' : '';
-          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + ' – ' + esc(T('Doppeltippen öffnet die Seite')) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
-            '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas>' +
+          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + ' – ' + esc(T('Doppeltippen öffnet die Seite')) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + (p.fein ? ', ' + gradText(p.fein) : '') + '">' +
+            '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + (p.dreh + (p.fein || 0)) + 'deg)"></canvas>' +
             '<span class="wpp-seite-knoepfe"><button type="button" class="wpp-k28 wpp-rand" data-seite-drehen aria-label="Seite ' + (k + 1) + ' um 90° drehen" title="Drehen">' + svg(P.drehen, null, 16) + '</button>' +
+            (p.qKey === d.id ? '<button type="button" class="wpp-k28 wpp-rand" data-seite-gerade aria-pressed="' + !!p.fein + '" aria-label="Seite ' + (k + 1) + ' gerade ziehen" title="Gerade ziehen">' + svg(P.gerade, null, 16) + '</button>' : '') +
             '<button type="button" class="wpp-k28 wpp-rand" data-seite-weg aria-label="Seite ' + (k + 1) + ' löschen" title="Löschen">' + svg(P.weg, null, 16) + '</button></span></div>' +
-            '<small><b>' + (k + 1) + '</b> ' + esc(fremdName) + (window.WPPTexte ? WPPTexte.seiteKurz(p.quelle + 1) : 'S. ' + (p.quelle + 1)) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small></div>';
+            '<small><b>' + (k + 1) + '</b> ' + esc(fremdName) + (window.WPPTexte ? WPPTexte.seiteKurz(p.quelle + 1) : 'S. ' + (p.quelle + 1)) + (p.dreh ? ' · ' + p.dreh + '°' : '') + (p.fein ? ' · ' + gradText(p.fein) : '') + '</small></div>';
         }).join('') + '</div>';
       m.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
         var key = karte.dataset.zfId, p = plan.find(function (x) { return schluessel(x) === key; });
         bildHolen(p); var c = karte.querySelector('canvas'), b = bilder[key]; if (b) { c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); }
         karte.querySelector('[data-seite-drehen]').onclick = function (e) { e.stopPropagation(); p.dreh = (p.dreh + 90) % 360; malen(key); };
+        var gk = karte.querySelector('[data-seite-gerade]'); if (gk) gk.onclick = function (e) { e.stopPropagation(); void geradeZiehen([p], true); };
         karte.querySelector('[data-seite-weg]').onclick = function (e) {
           e.stopPropagation(); if (plan.filter(function (x) { return !x.weg; }).length <= 1) return; p.weg = true; malen();
           meldung('Seite gelöscht.', function () { if (m.isConnected) { p.weg = false; malen(key); } });
@@ -1054,13 +1073,13 @@
           }, { quer: true });
         });
       });
-      var weg = plan.filter(function (p) { return p.weg && p.qKey === d.id; }).length, felder = d.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.qKey === d.id && p.quelle === f.page; }); }).length;
-      m.querySelector('[data-seiten-stand]').textContent = weg ? weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.' : '';
+      stand();
       if (roll0) m.querySelector('[data-seiten-gitter]').scrollTop = roll0; // nach Ziehen, Drehen, Löschen an derselben Stelle bleiben
       m.querySelector('[data-seiten-ab]').onclick = zu;
       var rk = m.querySelector('[data-seiten-rueck]'); if (rk) rk.onclick = function () { zu(); seitenRueck(); };
       var z = m.querySelector('[data-werkzeug="zusammen"]'); if (z) z.onclick = function () { zu(); werkzeug('zusammen'); };
       m.querySelector('[data-seiten-zuschneiden]').onclick = function () { zu(); werkzeug('zuschneiden'); };
+      m.querySelector('[data-seiten-gerade]').onclick = function () { void geradeZiehen(plan.filter(function (p) { return !p.weg && p.qKey === d.id && !p.fein; })); };
       m.querySelector('[data-seiten-pdf]').onclick = function () { zfBibliothek(function (id) { var dd = (s.docs || []).find(function (x) { return x.id === id; }); if (!dd) return; dd.pages.forEach(function (_, i) { if (!plan.some(function (x) { return x.qKey === id && x.quelle === i; })) plan.push({ qKey: id, quelle: i, dreh: 0, weg: false, name: dd.name }); }); malen(); }); };
       m.querySelector('[data-seiten-neu]').onclick = function () {
         var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });
@@ -1075,8 +1094,8 @@
        übernehmen, was geändert wurde (mit „Rückgängig“); nur × und Esc verwerfen. */
     var laeuft = false;
     var fertig = async function (ziel) {
-      if (laeuft) return; var behalten = plan.filter(function (p) { return !p.weg; }), nach = ziel ? behalten.indexOf(ziel) : -1; if (!behalten.length) return;
-      if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); if (nach >= 0) zuSeite(nach); return; }
+      if (laeuft || gerade.laeuft) return; var behalten = plan.filter(function (p) { return !p.weg; }), nach = ziel ? behalten.indexOf(ziel) : -1; if (!behalten.length) return;
+      if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh && !p.fein; })) { zu(); if (nach >= 0) zuSeite(nach); return; }
       var b = m.querySelector('[data-seiten-ok]'); laeuft = true; b.disabled = true; b.textContent = 'Wird übernommen …';
       try { await seitenMitRueck(behalten, d.id, 'Seiten übernommen.', 'Seiten zurückgesetzt.'); zu(true); if (nach >= 0 && S().doc && S().doc.id === d.id) zuSeite(nach); }
       catch (e) { console.error(e); b = m.querySelector('[data-seiten-ok]'); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
