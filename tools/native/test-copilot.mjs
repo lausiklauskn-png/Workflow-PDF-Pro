@@ -1180,6 +1180,9 @@ teil('X', 'Vorlesen in der Android-App: eigenes Plugin (Androids Sprachausgabe),
   assert.equal(r[0], 'sprechen'); assert.deepEqual([r[1].stimme, r[1].lang, r[1].tempo, r[1].text], ['de-b-lokal', 'de-DE', 1.5, 'So klingt der Copilot beim Vorlesen.']);
   assert.equal(await page.textContent('[data-c="laut-probe"]'), 'Anhalten'); await page.click('[data-c="laut-probe"]');
   assert.deepEqual(await page.evaluate(() => window.__tts.rufe.at(-1)), ['stopp']); assert.equal(await page.textContent('[data-c="laut-probe"]'), 'Probe hören');
+  // Eine Meldung der Sprachausgabe mitten im Tipp nimmt ihm nicht den Knopf weg
+  { const k = await page.locator('[data-c="laut-probe"]').boundingBox(); await page.mouse.move(k.x + 8, k.y + 8); await page.mouse.down(); await page.evaluate(() => window.dispatchEvent(new CustomEvent('wpp:vorlesen'))); await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('[data-c="laut-probe"]').textContent === 'Anhalten', null, { timeout: 5000 }); await page.click('[data-c="laut-probe"]'); }
   // andere Sprache: passende Stimme und Probesatz
   await page.selectOption('#cp-lsprache', 'en'); await page.waitForFunction(() => [...document.querySelectorAll('#cp-stimme option')].some(o => o.value === 'en-lokal'));
   await page.click('[data-c="laut-probe"]'); r = await page.evaluate(() => window.__tts.rufe.at(-1)); assert.deepEqual([r[1].stimme, r[1].text], ['en-lokal', 'This is how the Copilot sounds when reading aloud.']);

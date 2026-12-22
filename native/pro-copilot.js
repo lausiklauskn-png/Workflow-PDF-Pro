@@ -763,7 +763,12 @@
      Gibt es keine Stimme, steht das ehrlich da und die Knöpfe sind aus. */
   const SP = (() => {
     const V = window.WPPVorlesen;
-    window.addEventListener('wpp:vorlesen', () => { if (Z.auf && !(document.activeElement && document.activeElement.type === 'range')) zeichnen(); });
+    // Neu zeichnen nur, wo das Vorlesen zu sehen ist, und nie mitten in einem Tipp: das neue Bild nähme ihm den Knopf weg, der Tipp ginge verloren
+    let gedrueckt = false, danach = false;
+    const neu = () => { if (gedrueckt) { danach = true; return; } if (Z.auf && (Z.tafel === 'laut' || Z.tafel === 'einst' || Z.n.some(m => m.art === 'antwort' && m.text))) zeichnen(); };
+    document.addEventListener('pointerdown', () => { gedrueckt = true; }, true);
+    for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { gedrueckt = false; if (danach) { danach = false; neu(); } }, 0), true);
+    window.addEventListener('wpp:vorlesen', neu);
     return { ...V, lesen(text, i) { const ok = V.lesen(text, i, () => toast(T('lesefehler'))); if (!ok) toast(keineStimme()); return ok; },
       beschreibung: () => { const e = V.einst(); return `${V.sprachName(V.sprache())} · ${e.tempo}× · ${Math.round(e.lautst * 100)} %${e.auto ? ' · ' + T('auto_vorlesen') : ''}`; } };
   })();
