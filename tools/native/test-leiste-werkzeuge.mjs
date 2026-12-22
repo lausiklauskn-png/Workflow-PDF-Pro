@@ -25,7 +25,7 @@ const trifft = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t 
 
 if (teil('A')) test('A Handy: Werkzeuge stehen in der Leiste, gleich breit, „‹“ führt zurück, das Dokument behält unten seinen Platz; wenig Höhe: rollt in sich', async t => {
   const u = await umgebung(t);
-  for (const seite of ['r', 'l', 'u']) { const { page, fehler } = await auf(u, GROSS[0], seite), v = await mass(page); assert.equal(v.gruppen, 6);
+  for (const seite of ['r', 'l', 'u']) { const { page, fehler } = await auf(u, GROSS[0], seite), v = await mass(page); assert.equal(v.gruppen, 7);
     for (const g of ['ausfuellen', 'markieren', 'ausgabe']) {
       const wo = seite + ' ' + g; await page.click(knopf(g)); await ruhe(page); const m = await mass(page); await foto(page, g + '-360-' + seite);
       assert.ok(m.drin && m.u && m.gruppen === 0, wo + ': in der Leiste an Stelle der Gruppen'); assert.ok(seite === 'u' ? Math.abs(m.L.h - v.L.h) <= 2 : m.L.w === v.L.w, wo + ': nicht größer als vorher ' + JSON.stringify([v.L, m.L]));

@@ -210,6 +210,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Handy-Tasten und Ränder
         run: npm run test:handyleiste
+      - name: Start ohne alte Oberfläche
+        run: npm run test:start
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.

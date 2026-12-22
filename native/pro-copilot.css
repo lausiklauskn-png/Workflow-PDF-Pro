@@ -17,12 +17,12 @@
 
 /* Fenster */
 .cp { position: fixed; z-index: var(--cp-z); right: calc(1rem + env(safe-area-inset-right, 0px)); bottom: calc(1rem + var(--unten-frei, 0px) + env(safe-area-inset-bottom, 0px));
-  width: min(27.5rem, calc(100vw - 1rem)); height: min(38rem, calc(100dvh - 2rem)); display: flex; flex-direction: column; gap: .375rem;
+  width: min(27.5rem, calc(100vw - 1rem)); height: min(38rem, calc(100vh - 2rem)); height: min(38rem, calc(100dvh - 2rem)); display: flex; flex-direction: column; gap: .375rem;
   background: var(--flaeche, #fff); color: var(--ink, #16181d); border: 1px solid var(--linie, #dfe2e8); border-radius: .875rem;
   box-shadow: 0 10px 36px rgba(20,24,33,.28); padding: 0 .5rem .5rem; font-size: .9375rem; overflow: hidden; }
 .cp.klein { height: auto; }
 .cp.voll { inset: env(safe-area-inset-top, 0px) 0 var(--unten-frei, 0px) 0; width: auto; height: auto; border-radius: 0; transform: none !important; }
-@media (min-width: 900px) { .cp.normal { resize: both; min-width: 22.5rem; min-height: 16.25rem; max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); } }
+@media (min-width: 900px) { .cp.normal { resize: both; min-width: 22.5rem; min-height: 16.25rem; max-width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem); } }
 .cp[dir="rtl"] { text-align: right; }
 .cp-kopf { display: flex; align-items: center; gap: .375rem; min-height: var(--cp-zeile); margin: 0 -.5rem; padding: 0 .25rem 0 .625rem;
   border-bottom: 1px solid var(--linie, #dfe2e8); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }

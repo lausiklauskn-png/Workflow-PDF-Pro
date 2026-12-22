@@ -22,7 +22,7 @@ const FAELLE = [
   { name: 'Arabisch: Pfeil nicht gespiegelt', teil: 'E', datei: CSS, alt: '[dir="rtl"] > .wpp-unter-zurueck svg { transform: scaleX(-1); }', neu: '' },
   { name: 'Kurzwörter nur Deutsch', teil: 'E', datei: JS, alt: 'KURZ[id][spr()]', neu: 'KURZ[id][0]' },
   { name: 'Tastatur: Leiste unter dem Fensterrand', teil: 'F', datei: JS, alt: "leiste.style.top = Math.round(oben) + 'px';", neu: "leiste.style.top = Math.round(oben + 200) + 'px';" },
-  { name: '„Ändern“ vorgewählt', teil: 'G', datei: JS, alt: "!felderAn && !alt('aendernVorgewaehlt')) klick('mAusfuellen');", neu: '!felderAn) {}' },
+  { name: '„Ändern“ vorgewählt', teil: 'G', datei: JS, alt: "!alt('aendernVorgewaehlt')) klick('mAusfuellen');", neu: 'true) {}' },
   { name: 'kein weicher Rand', teil: 'G', datei: JS, alt: "da > 4 && !alt('ohneWeicherRand')", neu: 'false' },
   { name: '✦ springt nach oben auf „Seite 1 / 1“', teil: 'G', datei: 'native/pro-copilot.js', alt: 'zeile.height > 0 && ', neu: '' },
 ];

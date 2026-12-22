@@ -424,7 +424,7 @@
     filter: [['Filter', 'Farben zeigen, springen, löschen'], ['Filter', 'Show colours, jump, delete'], ['Фильтр', 'Цвета: показ, переход, удал.'], ['تصفية', 'إظهار الألوان والانتقال والحذف']],
     unterstreichen: [['Unterstreichen', ''], ['Underline', ''], ['Подчеркнуть', ''], ['تسطير', '']],
     ausgabe: [['Ausgabe', 'teilen, drucken, speichern'], ['Output', 'Share, print, save'], ['Вывод', 'Поделиться, печать, сохр.'], ['إخراج', 'مشاركة وطباعة وحفظ']],
-    ki: [['KI ✦', 'Copilot (kommt bald)'], ['AI ✦', 'Copilot (coming soon)'], ['ИИ ✦', 'Копилот (скоро)'], ['ذكاء ✦', 'المساعد (قريبًا)']],
+    ki: [['KI ✦', 'Copilot fragen'], ['AI ✦', 'Ask the copilot'], ['ИИ ✦', 'Спросить копилота'], ['ذكاء ✦', 'اسأل المساعد']],
     mehr: [['Mehr', 'weitere Werkzeuge'], ['More', 'More tools'], ['Ещё', 'Другие инструменты'], ['المزيد', 'أدوات أخرى']],
     speichern: [['Speichern', ''], ['Save', ''], ['Сохранить', ''], ['حفظ', '']],
     bearbeiten: [['Felder bearbeiten', 'Felder verschieben, ändern'], ['Edit fields', 'Move and change fields'], ['Правка полей', 'Двигать, менять поля'], ['تحرير الحقول', 'نقل الحقول وتغييرها']],
@@ -436,6 +436,7 @@
   };
   /* Kurzes Wort in der schmalen Leiste (54 px); der volle Name steht in aria-label und title. \u00ad = hier darf getrennt werden. */
   var KURZ = {
+    textaendern: ['Text än\u00addern', 'Edit text', 'Изме\u00adнить текст', 'تعديل النص'],
     unterstreichen: ['Strich', 'Line', 'Черта', 'خط'], kopieren: ['Kopieren', 'Copy', 'Копия', 'نسخ'], bearbeiten: ['Ändern', 'Edit', 'Правка', 'تحرير'], ausfuellen: ['Ein\u00adtragen', 'Enter', 'Ввод', 'إدخال'],
     felder: ['Feld', 'Field', 'Поле', 'حقل'], erkennen: ['Erkennen', 'Detect', 'Найти', 'اكتشاف'], unterschrift: ['Unter\u00adschrift', 'Sign', 'Подпись', 'توقيع'], teilen: ['Teilen', 'Share', 'Отпра\u00adвить', 'مشاركة'],
     weiterleiten: ['Weiter\u00adleiten', 'Forward', 'Пере\u00adслать', 'تمرير'], pdf: ['PDF', 'PDF', 'PDF', 'PDF']
@@ -681,7 +682,7 @@
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
     /* „Ausfüllen“ beginnt mit „Eintragen“ (oder „Ändern“, wenn das zuletzt gewählt war): im Modus „Ändern“ verschöbe ein Tipp mit Ziehen das Feld.
        Ohne Felder, beim Setzen oder mit gewähltem Feld bleibt alles, wie es ist. */
-    if (id === 'ausfuellen' && s.modus === 'bearbeiten' && ausfuellenWahl !== 'bearbeiten' && (s.doc.fields || []).length && !s.sel && !s.platzieren && !felderAn && !alt('aendernVorgewaehlt')) klick('mAusfuellen');
+    if (id === 'ausfuellen' && s.modus === 'bearbeiten' && ausfuellenWahl !== 'bearbeiten' && (s.doc.fields || []).length && !s.sel && !s.platzieren && !felderAn && !(window.WPPText && window.WPPText.an) && !alt('aendernVorgewaehlt')) klick('mAusfuellen');
     unterZeigen(id);
   }
   function unterKnopf(id, an, extra) {
