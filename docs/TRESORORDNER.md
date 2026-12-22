@@ -460,6 +460,10 @@ verloren, 1.0.32 rührt Wartendes nicht an.
 zuletzt schreibt; der Strich des anderen fehlt dann. Auch 1.0.32 verlor in diesem Fall einen der beiden. Nach einem Absturz sind beide da (einer als Kopie), ebenso,
 wenn der Strich beim Öffnen des zweiten Fensters schon wartete.
 
+**Grenzen beim Einspielen (nach 1.0.33 zu beheben, zusammen mit „nur ein Fenster je Ablage“):** Bricht das Einspielen mehrmals hintereinander ab, kommt je Abbruch
+eine weitere ganze PDF je Dokument in den Zwischenplatz; nach dem nächsten vollständigen Start ist er leer. Hängt ein Fenster mitten im Einspielen, wartet das
+zweite (und ein erneutes Entsperren) ohne Hinweis, bis das erste geschlossen ist. Ohne Einspielen darf nie geöffnet werden.
+
 **Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
 Stand. Verloren geht dabei nichts.
 
