@@ -1,0 +1,13 @@
+// Erfundene Briefseite als „Handyfoto“: Blatt leicht schräg auf dunklem Grund, Schatten, etwas Rauschen (nur Erfundenes).
+// Läuft im Browser (page.evaluate): window.scanFoto({ kante, text, rand }) → File; der Text steht in window.scanFoto.TEXT.
+export const SCAN_FOTO = `window.scanFoto = async function (o) { o = Object.assign({ kante: 4032, name: 'foto.jpg', nr: 1 }, o || {});
+  const W = o.kante * 3 / 4, H = o.kante, B = 2480, L = 3508, a = document.createElement('canvas'); a.width = B; a.height = L; const x = a.getContext('2d'); x.fillStyle = '#fdfcf8'; x.fillRect(0, 0, B, L);
+  x.fillStyle = '#1b1b1b'; const z = (t, px, y, fs, f) => { x.font = (f || '') + ' ' + fs + 'px Arial, Liberation Sans, sans-serif'; x.fillText(t, px, y); };
+  const T = o.text || window.scanFoto.TEXT; z('Musterwerke GmbH', 250, 330, 84, 'bold'); z('Testweg 5 · 12345 Musterstadt', 250, 420, 40); z('Seite ' + o.nr, 2000, 330, 46);
+  T.forEach((t, i) => z(t, 250, 760 + i * 74, i === 0 ? 58 : 46, i === 0 ? 'bold' : '')); x.fillStyle = '#0b4ea2'; x.fillRect(1950, 380, 260, 120); x.strokeStyle = '#555'; x.lineWidth = 3; x.strokeRect(250, 3000, 1980, 240); z('Betrag: 1.234,56 EUR', 300, 3140, 46);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#4a3b2e'; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, H / 2); g.rotate(1.6 * Math.PI / 180); const f = Math.min(W * .9 / B, H * .9 / L); g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 40; g.drawImage(a, -B * f / 2, -L * f / 2, B * f, L * f); g.restore();
+  const s = g.createLinearGradient(0, 0, W, H); s.addColorStop(0, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = s; g.fillRect(0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), p = d.data; let r = 7; for (let i = 0; i < p.length; i += 4) { r = (r * 16807) % 2147483647; const n = (r / 2147483647 - .5) * 14; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0);
+  const b = await new Promise(q => c.toBlob(q, 'image/jpeg', .92)); return new File([b], o.name, { type: 'image/jpeg' }); };
+window.scanFoto.TEXT = ['Rechnung Nr. 4711 vom 12.11.2026', 'Sehr geehrte Familie Beispiel,', 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen die folgenden Arbeiten,', 'die am 3. November in Ihrem Garten ausgeführt wurden: Hecke schneiden,', 'Wege säubern und das Laub der großen Eiche abfahren.', 'Bitte überweisen Sie den Betrag bis zum 30.11.2026 auf unser Konto.', 'Bei Fragen erreichen Sie uns werktags zwischen 8 und 16 Uhr.', 'Mit freundlichen Grüßen', 'Mara Testfeld'];`;
