@@ -122,7 +122,7 @@ const arName = (w) => { const l = []; for (const x of w.split(/\s+/)) { if (AR_K
 
 // ── Sprache schätzen ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const WOERTER = {
-  de: 'der die das und ist sind nicht mit für von zu den dem ein eine auf im wird werden sie ihre ihr bitte wir bis zum zur oder bei nach als auch an',
+  de: 'der die das und ist sind nicht mit für von zu den dem ein eine auf im wird werden sie ihre ihr bitte wir bis zum zur oder bei nach als auch an des einer eines einem einen ihrem ihren vom aus dass dieser diese',
   en: 'the and of to is are not with for from your you we please by on in at this that or be will our as it has have dear phone birth passport customer received questions street refund',
   pl: 'i w na z się nie do jest że oraz od po dla przez pani pan prosimy które który nr ul dnia za są lub jako szanowna szanowny o pod numer prosimy zwrot otrzymano dziękujemy faktura',
   tr: 've bir bu için ile olarak da sayın olan tarihi gibi daha kadar sonra veya lütfen numarası göre ise size sizin alıcı doğum müşteri pasaport adına iade tutarı sorular alındı',
@@ -196,7 +196,7 @@ const kennzeichen = (x) => FREMDE_ZEILE.test(x) || ADRESSEN.some((r) => passt(r,
 function fremderTeil(t, genau) {
   if (!genau && !istDeutsch(t)) return t;
   const z = t.split('\n'), art = z.map((x) => { if (kyrillisch(x) || arabisch(x)) return 'schrift'; const { n } = zaehlen(x), f = Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([k, y]) => (MIT_REGELN.has(k) ? y : y - 2))); return n.de >= 2 && n.de >= f ? 'de' : f >= 2 && f > n.de || (n.de < 2 && kennzeichen(x)) ? 'fremd' : ''; });
-  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const w = new Set(zaehlen(t).w), z = (k) => [...w].filter((x) => LISTE[k].has(x)).length; if (Math.max(...Object.keys(LISTE).filter((k) => k !== 'de').map(z)) >= Math.max(3, z('de') * 1.5 + 1)) return t; }   // verschiedene Wörter: „in“ zehnmal macht keinen Text fremd
+  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const { w, n } = zaehlen(t), da = new Set(w); if (Object.entries(n).some(([k, y]) => k !== 'de' && y > Math.max(1, n.de * 1.5) && [...da].filter((x) => LISTE[k].has(x) && !LISTE.de.has(x)).length >= 2)) return t; }   // ein Wort, das nur oft vorkommt (Feldliste), macht keine Sprache
   const nah = (i, w) => art.slice(Math.max(0, i - 6), i + 7).some((a) => w.includes(a));
   // Zeile mit fremder Schrift in deutschem Umfeld: ihre lateinischen Wörter klein, dann hält sie keine Regel für einen Namen
   return z.map((x, i) => (art[i] === 'schrift' ? (nah(i, ['fremd']) && !istDeutsch(x) ? x : x.replace(/(?<![\p{L}\p{N}-])\p{Script=Latin}+(?![\p{N}-])/gu, (w) => (w.length > 2 ? w.toLocaleLowerCase('de') : w))) : art[i] !== 'de' && nah(i, ['fremd']) ? x : art[i] === '' && nah(i, ['schrift']) && !/\p{L}{3}/u.test(x) ? x : null)).filter((x) => x !== null).join('\n');
