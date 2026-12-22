@@ -83,6 +83,7 @@ const FAELLE = [
   ['Abnahme 2: Unterleiste überlebt den Dokumentwechsel', 'ZG', { unterleisteBleibt: true }],
   ['„KI ✦“ tut nichts', 'WA', { kiTot: true }],
   ['Leeres Unterschriftsfeld nur beim Weitergeben', 'WB', { sigNurTeilen: true }],
+  ['Ordner ausgeben ohne leeres Unterschriftsfeld', 'WE', { sigNurTeilen: true }],
   ['Teilen im Kopf nimmt still „Fest“', 'WC', { kopfOhneFrage: true }],
   ['Teilen in der Bibliothek ist immer fest', 'WD', { bibOhneFrage: true }],
   ['Getipptes erst nach 2 s gesichert', 'ZIa', { __speichernSpaet: true }],

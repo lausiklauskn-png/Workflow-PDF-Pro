@@ -1798,13 +1798,16 @@ test('ZZ Langsames Gerät: Markieren gleich nach dem Öffnen angetippt – das W
 
 /* ---------- 1.0.33: drei Lücken aus dem Abgleich aller Wünsche (HS-WPP für Klaus, 22.12.2026) ---------- */
 const HANDY_TABLET = [[360, 740, 1], [1333, 745, 1.5]]; // 1333 × 745 mit Faktor 1,5 = Klaus' Tablet
+// Teilen und Speichern (begin/append/save der Hülle) mitschreiben; nach einem Neuladen neu ansetzen
+const horchen = page => page.evaluate(() => { window.__raus = []; const o = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { const l = []; for (const f of d.files) l.push({ name: f.name, hk: window.__wfpdf.ausgabeHerkunft(f), bytes: new Uint8Array(await f.arrayBuffer()) }); window.__raus.push(l); return o.call(navigator, d); } }); });
 async function restSeite(b, url, [w, h, dpr]) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true }), { page, fehler } = await appSeite({ newPage: () => ctx.newPage() }, url, w, h, { touch: true });
   // Was hinausgeht, samt Herkunft; Bytes werden hier mit pdf-lib gelesen
-  await page.evaluate(() => { window.__raus = []; const o = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { const l = []; for (const f of d.files) l.push({ name: f.name, hk: window.__wfpdf.ausgabeHerkunft(f), bytes: new Uint8Array(await f.arrayBuffer()) }); window.__raus.push(l); return o.call(navigator, d); } }); });
+  await horchen(page);
   return { page, fehler, ctx };
 }
-const letztes = (page, n) => page.waitForFunction(n => window.__raus.length >= n, n, { timeout: 30000 }).then(() => page.evaluate(async () => { const L = PDFLib, aus = []; for (const f of window.__raus[window.__raus.length - 1]) { const p = await L.PDFDocument.load(f.bytes), felder = p.getForm().getFields(); aus.push({ name: f.name, hk: f.hk, felder: felder.map(x => (x instanceof L.PDFSignature ? 'sig' : x instanceof L.PDFTextField ? 'text' : '?') + ':' + x.getName()).sort(), wert: felder.filter(x => x instanceof L.PDFTextField).map(x => x.getText() || '').join('|'), lage: felder.filter(x => x instanceof L.PDFSignature).map(x => { const r = x.acroField.getWidgets()[0].getRectangle(); return [r.x, r.y, r.width, r.height].map(Math.round); }) }); } return aus; }));
+const gelesen = page => page.evaluate(async () => { const L = PDFLib, aus = []; for (const f of window.__raus[window.__raus.length - 1]) { const p = await L.PDFDocument.load(f.bytes), felder = p.getForm().getFields(); aus.push({ name: f.name, hk: f.hk, felder: felder.map(x => (x instanceof L.PDFSignature ? 'sig' : x instanceof L.PDFTextField ? 'text' : '?') + ':' + x.getName()).sort(), wert: felder.filter(x => x instanceof L.PDFTextField).map(x => x.getText() || '').join('|'), lage: felder.filter(x => x instanceof L.PDFSignature).map(x => { const r = x.acroField.getWidgets()[0].getRectangle(); return [r.x, r.y, r.width, r.height].map(Math.round); }) }); } return aus; });
+const letztes = (page, n) => warteBis(page, n => window.__raus.length >= n, n, { frist: 30000 }).then(() => gelesen(page));
 const felderDazu = (page, unterschrift = '') => page.evaluate(async unterschrift => { const S = window.__wfpdf.S, id = S.doc.id, f = [{ id: 'n1', label: 'Name', type: 'text', geprueft: true, value: 'Erika Musterfrau', page: 0, x: 10, y: 80, w: 35, h: 3 }, { id: 'u1', label: 'Unterschrift', type: 'unterschrift', geprueft: true, value: unterschrift, page: 0, x: 55, y: 88, w: 35, h: 6 }]; await window.WPPDocAendern(id, d => { d.fields = JSON.parse(JSON.stringify(f)); }); await window.WPPDocNeuOeffnen(id); return id; }, unterschrift);
 const zurBibliothek = async page => { await page.click('[data-dok-zurueck]'); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); await page.waitForTimeout(400); };
 
@@ -1871,6 +1874,41 @@ const sel = id => '#dokGitter .dok[data-id="' + id + '"]', karte = async id => {
     // zwei gewählt
     await page.evaluate(ids => ids.forEach(id => window.__wfpdf.dlg.wahlUmschalten(id)), [mit, ohne]); await page.click('[data-wahl-teilen]'); await page.waitForSelector('#wppFormWahl'); assert.match(await page.textContent('#wppFormWahl'), /ohne Felder gehen unverändert mit/);
     await page.click('#wppFormWahl [data-form="ausfuellbar"]'); const l = await letztes(page, ++n); assert.deepEqual(l.map(x => [x.hk[0], x.felder.length]).sort(), [[mit, 2], [ohne, 0]].sort(), was + ': beide Dateien');
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
+
+/* „Ordner ausgeben“ wirklich durch den Dialog (HS-WPP, 22.12.2026): Bibliothek → Ordnerwahl → „⋯“ → „Ordner ausgeben“ → Fassung → Weg. Gelesen wird, was hinausgeht:
+   die geteilten Dateien und die PDFs IN der ZIP, die über begin/append/save der Hülle geht. */
+const ausZip = page => page.evaluate(() => { const b = Uint8Array.from(window.__zip.teile.map(atob).join(''), c => c.charCodeAt(0)), v = new DataView(b.buffer), l = []; let p = 0;
+  while (v.getUint32(p, true) === 0x04034b50) { if (v.getUint16(p + 8, true) !== 0) throw new Error('ZIP gepackt, erwartet unverändert abgelegt'); const n = v.getUint16(p + 26, true), x = v.getUint16(p + 28, true), g = v.getUint32(p + 18, true), a = p + 30 + n + x; l.push({ name: new TextDecoder().decode(b.subarray(p + 30, p + 30 + n)), bytes: b.slice(a, a + g) }); p = a + g; }
+  window.__raus.push(l); return window.__zip.name; });
+test('WE „Ordner ausgeben“ durch den Dialog: Ausfüllbar und Leere Vorlage tragen das leere Unterschriftsfeld, beim Teilen und in der ZIP; Fest und Zusammenfügen ohne Felder', { skip: !teil('WE'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const g of HANDY_TABLET) {
+    const { page, fehler, ctx } = await restSeite(b, url, g), was = String(g[0]); let n = 0; await bescheid(page, 1, 'Erfunden-ohne-Felder'); const ohne = await page.evaluate(() => window.__wfpdf.S.doc.id); await bescheid(page, 1, 'Erfundenes-Formular'); const mit = await felderDazu(page); await zurBibliothek(page);
+    await page.evaluate(async ids => { await WFP.DB.put('folders', { id: 'o-we', name: 'Erfundener Ordner' }); for (const id of ids) await window.WPPDocAendern(id, d => { d.folderId = 'o-we'; }); }, [mit, ohne]);
+    await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForFunction(() => window.WPPDokument && window.WPPCopilot); await horchen(page);
+    await page.evaluate(() => { const F = Capacitor.Plugins.WorkflowFiles; F.begin = async a => { window.__zip = { name: a.name, teile: [] }; return { id: 'x' }; }; F.append = async a => { window.__zip.teile.push(a.data); return {}; }; F.save = async () => { window.__zip.fertig = true; return { saved: true }; }; });
+    await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerBlatt .ordner-chip[data-o="o-we"]'); await page.waitForFunction(() => document.getElementById('wppOrdnerWahl').textContent.includes('Erfundener Ordner'));
+    const ausgeben = async (m, weg) => {
+      await page.click('#wppOrdnerWahl'); await page.click('#wppOrdnerMehr'); await page.click('[data-wpp-om="ordnerAusgeben"]'); await page.waitForSelector('.dlg [data-weg="' + weg + '"]'); assert.match(await page.textContent('.dlg'), /Erfundener Ordner.*2 Dokumente/s);
+      await page.evaluate(() => { window.__zip = null; }); await page.selectOption('.dlg [data-m]', m); if (m === 'ausfuellbar' && weg === 'zip') await foto(page, 'ordner-ausgeben-' + g[0] + 'x' + g[1], '1.0.33');
+      await page.click('.dlg [data-weg="' + weg + '"]'); await page.waitForSelector('.dlg h2:has-text("' + (weg === 'teilen' ? 'Bereit zum Teilen' : 'Gespeichert') + '")', { timeout: 30000 });
+      assert.doesNotMatch(await page.textContent('.dlg'), /ließ sich nicht/, was + ': kein Fehler gemeldet');
+      if (weg === 'zip') { await page.waitForFunction(() => window.__zip && window.__zip.fertig, null, { timeout: 20000 }); assert.equal(await ausZip(page), 'Erfundener Ordner.zip'); n++; }
+      else { await page.click('.dlg [data-teilen]'); }
+      const l = await (weg === 'zip' ? gelesen(page) : letztes(page, ++n)); await page.click('.dlg [data-x]'); await page.waitForSelector('.dlg', { state: 'detached' }); return l.sort((x, y) => x.name < y.name ? 1 : -1);
+    };
+    for (const weg of ['teilen', 'zip']) {
+      const a = await ausgeben('ausfuellbar', weg); assert.deepEqual(a.map(f => [f.name, f.felder, f.wert]), [['Erfundenes-Formular (ausfuellbar).pdf', ['sig:Unterschrift', 'text:Name'], 'Erika Musterfrau'], ['Erfunden-ohne-Felder (ausfuellbar).pdf', [], '']], was + ' ' + weg + ': ausfüllbar');
+      const v = await ausgeben('vorlage', weg); assert.deepEqual(v.map(f => [f.name, f.felder, f.wert]), [['Erfundenes-Formular (Vorlage).pdf', ['sig:Unterschrift', 'text:Name'], ''], ['Erfunden-ohne-Felder (Vorlage).pdf', [], '']], was + ' ' + weg + ': leere Vorlage');
+      if (weg === 'teilen') assert.deepEqual(a.map(f => f.hk), [[mit], [ohne]], was + ': Herkunft je Datei');
+      const f = await ausgeben('fest', weg); assert.deepEqual(f.map(x => x.felder), [[], []], was + ' ' + weg + ': fest ohne Felder');
+    }
+    const e = await ausgeben('ausfuellbar', 'eins'); assert.deepEqual(e.map(x => [x.name, x.felder]), [['Erfundener Ordner.pdf', []]], was + ': ein PDF, Felder fest');
+    // Ausgeben ändert das Dokument nicht
+    assert.deepEqual(await page.evaluate(async id => (await WFP.DB.get('docs', id)).fields.map(x => [x.type, x.value]), mit), [['text', 'Erika Musterfrau'], ['unterschrift', '']], was + ': Dokument unverändert');
     assert.deepEqual(fehler, []); await ctx.close();
   }
 });
