@@ -74,14 +74,14 @@ async function foto(page, name) { if (!process.env.FOTOS) return; const ziel = j
 /* „Markieren“ einschalten (Gruppe) */
 async function markierenAn(page, z) { await z.auf('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForSelector('#wppUnter[data-gruppe="markieren"]'); await page.waitForTimeout(400); }
 
-test('1 Farbleiste nach dem Strich: über dem Wort beim Zeiger, nie darauf, stört den nächsten Strich nicht; Unterleiste einzeilig', teil('1'), async t => {
+test('1 Farbleiste nach dem Strich: über dem Wort beim Zeiger, nie darauf, stört den nächsten Strich nicht; Werkzeuge in einer schmalen Spalte', teil('1'), async t => {
   const url = await server(t), b = await browser(t);
   for (const lage of LAGEN) {
     const { page, fehler, zeiger, ctx, was, name } = await app(b, url, lage); await bescheid(page); await markierenAn(page, zeiger);
-    if (lage[0] >= 600) for (const gross of ['', '125%']) { // auch mit großer Schrift (A··A): die Wörter weichen, die Zeile bleibt eine
+    if (lage[0] >= 600) for (const gross of ['', '125%']) { // auch mit großer Schrift (A··A): eine schmale Spalte neben der Leiste, kein Wort ragt hinaus, nichts auf dem Dokument (1.0.33)
       await page.evaluate(g => { document.documentElement.style.fontSize = g; window.dispatchEvent(new Event('resize')); }, gross); await page.waitForTimeout(400);
-      const h = await page.evaluate(() => { const o = [...document.querySelectorAll('#wppUnter button')].map(x => x.getBoundingClientRect()); return { eine: Math.max(...o.map(r => r.top)) < Math.min(...o.map(r => r.bottom)), im: o.every(r => r.left >= 0 && r.right <= innerWidth) }; });
-      assert.deepEqual(h, { eine: true, im: true }, was + ' ' + gross + ': Unterleiste eine Zeile');
+      const h = await page.evaluate(() => { const u = document.getElementById('wppUnter'), q = u.getBoundingClientRect(), L = document.getElementById('wppWzLeiste').getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect(); return { schmal: q.width <= L.width, daneben: q.right <= L.left, frei: f.right <= q.left, im: q.top >= 0 && q.bottom <= innerHeight, worte: u.scrollWidth <= u.clientWidth }; });
+      assert.deepEqual(h, { schmal: true, daneben: true, frei: true, im: true, worte: true }, was + ' ' + gross + ': zweite Spalte');
     }
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(400);
     let z = await zeilen(page); const q = z[6], x0 = q.l + 3, x1 = q.l + (q.r - q.l) * 0.5;
@@ -143,7 +143,7 @@ test('2 Notiz: Zettel mit Stift ≥ 24 px links vor der Zeile, verdeckt keinen T
     if (lage[2] === 'maus') { for (const [sel, text] of [['.pm-notiz[data-zu-marke]', 'Erfundene Notiz zur Marke'], ['.pm-notiz:not([data-zu-marke])', 'Erfundene freie Notiz']]) { const r = await rect(page, sel); await page.mouse.move((r.l + r.r) / 2, (r.t + r.b) / 2); await page.waitForTimeout(80); assert.equal(await page.evaluate(() => (document.getElementById('pmHinweis') || {}).textContent), text, was + ': Maus darüber zeigt die Notiz'); }
       if (rand === 60) await foto(page, 'notiz-maus-' + name); await page.mouse.move(s.l + s.w / 2, z[12].y + 40); await page.waitForTimeout(80); assert.equal(await rect(page, '#pmHinweis'), null, was); }
     // Tipp öffnet zum Bearbeiten – auch im Modus „Markieren“ und ohne Werkzeug
-    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(150); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 5000 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(450); /* Esc schließt die Spalte, die Seite wird breiter gezeichnet */ await page.waitForSelector('.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 5000 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
     // Radieren auf dem Zettel einer Marke nimmt nur die Notiz, die Marke bleibt
     await page.evaluate(() => window.WPPDokument.marker.modus('radieren')); await page.waitForTimeout(150); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForTimeout(200); await ruhe(page);
     const g = await gespeichert(page); assert.deepEqual(g.map(m => m.art + ':' + m.notiz).sort(), ['Highlight:', 'Text:Erfundene freie Notiz'], was);
@@ -176,27 +176,29 @@ test('3 Seitenraster: zweiter Tipp auf „Seiten“, Zurück-Geste und Doppeltip
   }
 });
 
-test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, nie zusammen mit der Unterleiste', teil('4'), async t => {
+test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, unten nie mit den Werkzeugen zusammen; Markieren oder Feld, was zuletzt gewählt wurde', teil('4'), async t => {
   const url = await server(t), b = await browser(t);
   for (const lage of LAGEN) {
     const { page, fehler, zeiger, ctx, was, name } = await app(b, url, lage); await bescheid(page);
-    const da = () => page.evaluate(() => { const f = document.getElementById('edFuss'), u = document.getElementById('wppUnter'); return { fuss: getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().height > 0, unter: !!u, h: f.getBoundingClientRect().height, summe: f.getBoundingClientRect().height + (u ? u.getBoundingClientRect().height : 0) }; });
+    const da = () => page.evaluate(() => { const f = document.getElementById('edFuss'), u = document.getElementById('wppUnter'); const q = f.getBoundingClientRect(), da = getComputedStyle(f).display !== 'none' && q.height > 0, w = u && u.getBoundingClientRect(), fl = document.getElementById('edFlaeche').getBoundingClientRect();
+      // unter: die Werkzeuge nehmen dem Dokument unten Platz weg oder liegen auf dem Editor (bis 1.0.32 als Unterleiste)
+      return { fuss: da, werkzeuge: u ? u.dataset.gruppe : '', unter: !!w && (parseFloat(getComputedStyle(document.getElementById('sc-ed')).getPropertyValue('--wpp-unter-u')) > 0 || (da && w.bottom > q.top + 1 && w.left < q.right && w.right > q.left) || w.left < fl.right - 1), marke: document.documentElement.dataset.pmModus || '', h: q.height }; });
     // Textfeld aus der offenen Unterleiste „Markieren“ (die blieb bisher stehen) und setzen
-    await markierenAn(page, zeiger); await zeiger.auf('#wppUnter [data-werkzeug="text"]'); await page.waitForTimeout(400); let d = await da(); assert.ok(d.fuss && !d.unter, was + ': beim Setzen nur der Editor ' + JSON.stringify(d));
+    await markierenAn(page, zeiger); await zeiger.auf('#wppUnter [data-werkzeug="text"]'); await page.waitForTimeout(400); let d = await da(); assert.ok(d.fuss && !d.unter && !d.marke && d.werkzeuge === 'markieren', was + ': beim Setzen unten nur der Editor, das Markieren ist aus ' + JSON.stringify(d));
     const z = await zeilen(page); const hinweis = () => page.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('an') ? t.textContent : ''; }); assert.match(await hinweis(), /Tippe auf die Stelle/, was);
     await zeiger.tipp(z[5].l + 40, z[5].y); await page.waitForSelector('#eigLabel'); await page.waitForTimeout(400);
     assert.equal(await hinweis(), '', was + ': Feld gesetzt, Hinweis weg');
-    d = await da(); assert.ok(d.fuss && !d.unter, was + ': gewähltes Feld: nur der Editor'); assert.ok(d.h <= (lage[0] < 600 ? 160 : 100), was + ': kompakt (' + d.h + ')');
+    d = await da(); assert.ok(d.fuss && !d.unter, was + ': gewähltes Feld: unten nur der Editor'); assert.ok(d.h <= (lage[0] < 600 ? 160 : 100), was + ': kompakt (' + d.h + ')');
     const m = await page.evaluate(() => [...document.querySelectorAll('#edFuss input:not([type=checkbox]), #edFuss select, #edFuss button')].filter(x => x.offsetHeight).map(x => x.offsetHeight)); assert.ok(m.length >= 5 && m.every(h => h >= 24 && h <= 30), was + ': 28-px-Zeilen ' + m);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#edFuss .eig, #edFuss .eigenschaften button')].every(x => x.getBoundingClientRect().right <= innerWidth + 1)), was + ': nichts ragt hinaus');
     await foto(page, 'feld-editor-' + name + '-' + lage[2]);
-    // Unterleiste öffnen → Editor geht; schließen → er ist wieder da, das Feld blieb gewählt
-    await zeiger.auf('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForTimeout(400); d = await da(); assert.ok(d.unter && !d.fuss, was + ': Unterleiste offen: kein Editor ' + JSON.stringify(d));
-    await zeiger.auf('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForTimeout(400); d = await da(); assert.ok(!d.unter && d.fuss, was + ': wieder der Editor');
+    // Markieren gewählt → Editor geht; Markieren beendet → er ist wieder da, das Feld blieb gewählt
+    await zeiger.auf('#wppUnter [data-farbe="Gelb"]'); await page.waitForTimeout(400); d = await da(); assert.ok(d.marke === 'markieren' && !d.fuss, was + ': Markieren: kein Editor ' + JSON.stringify(d));
+    await zeiger.auf(lage[0] <= 600 ? '[data-unter-zurueck]' : '#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForTimeout(400); d = await da(); assert.ok(!d.werkzeuge && d.fuss, was + ': wieder der Editor');
     // Feld ändern geht: Bezeichnung und Inhalt landen am Feld
     await page.fill('#eigLabel', 'Erfundene Bezeichnung'); await page.fill('#eigWert', 'Erfundener Inhalt'); assert.deepEqual(await page.evaluate(() => window.__wfpdf.S.doc.fields.map(f => [f.label, f.value])), [['Erfundene Bezeichnung', 'Erfundener Inhalt']], was);
     // „Felder setzen“: Feldarten in einer Zeile; der Schieber ist schmal und nicht rot
-    await zeiger.auf('#wppWzLeiste [data-gruppe="ausfuellen"]'); await zeiger.auf('#wppUnter [data-werkzeug="felder"]'); await page.waitForTimeout(500); d = await da(); assert.ok(d.fuss && !d.unter, was + ': Felder setzen: nur der Editor');
+    await zeiger.auf('#wppWzLeiste [data-gruppe="ausfuellen"]'); await zeiger.auf('#wppUnter [data-werkzeug="felder"]'); await page.waitForTimeout(500); d = await da(); assert.ok(d.fuss && !d.unter && d.werkzeuge === 'ausfuellen', was + ': Felder setzen: unten nur der Editor, die Werkzeuge bleiben in der Leiste ' + JSON.stringify(d));
     const w = await page.evaluate(() => { const r = document.querySelector('#edFuss .werkzeug').getBoundingClientRect(), g = document.querySelector('#edFuss .wfsch:not([hidden]) .wfsch-griff'), c = g && getComputedStyle(g); return { h: r.height, griff: g ? g.offsetHeight : 0, farbe: c ? c.backgroundColor : '' }; });
     assert.ok(w.h <= 34, was + ': Feldarten eine Zeile (' + w.h + ')'); assert.ok(w.griff <= 6 && w.farbe !== 'rgb(224, 35, 27)', was + ': kein dicker roter Schieber ' + JSON.stringify(w));
     await foto(page, 'felder-setzen-' + name + '-' + lage[2]);
@@ -238,8 +240,8 @@ test('6 Niedriges Fenster (unter 420 px): eine schmale Kopfzeile, App-Kopf auf T
     await zeiger.auf('[data-dok-appkopf]'); await page.waitForTimeout(200); let n = await mass(); assert.ok(n.app >= 40 && n.fl.t === m.fl.t, was + ': App-Kopf da, Dokument an seiner Stelle'); await foto(page, 'niedrig-app-kopf-' + name);
     await zeiger.auf('#wppMehr'); await page.waitForTimeout(300); const feld = await rect(page, '#wppFeld'); assert.ok(feld && feld.t < lage[1] && (await page.evaluate(() => { const f = document.querySelector('#wppFeld [data-wpp-k]'), q = f.getBoundingClientRect(); return !!document.elementFromPoint(q.left + q.width / 2, q.top + 8)?.closest('#wppFeld'); })), was + ': Feld des App-Kopfs geht auf');
     await page.keyboard.press('Escape'); await page.waitForTimeout(150); await zeiger.tipp(m.fl.l + 30, lage[1] - 12); await page.waitForTimeout(200); assert.equal((await mass()).app, 0, was + ': Tipp ins Dokument klappt ihn weg');
-    // Werkzeuge bleiben benutzbar: Markieren mit Unterleiste, genug Dokument übrig
-    await markierenAn(page, zeiger); n = await mass(); const u = await rect(page, '#wppUnter'); assert.ok(u.b <= lage[1] && u.t >= n.fl.b - 1 && n.fl.b - n.fl.t >= lage[1] * 0.55, was + ': Unterleiste und mindestens die halbe Höhe Dokument'); await foto(page, 'niedrig-markieren-' + name);
+    // Werkzeuge bleiben benutzbar: Markieren neben dem Dokument, das seine ganze Höhe behält
+    await markierenAn(page, zeiger); n = await mass(); const u = await rect(page, '#wppUnter'); assert.ok(u.b <= lage[1] && u.l >= n.fl.r - 1 && Math.abs(n.fl.b - m.fl.b) <= 1 && n.fl.r - n.fl.l >= lage[0] * 0.55, was + ': Werkzeuge im Bild neben dem Dokument, das hoch bleibt'); await foto(page, 'niedrig-markieren-' + name);
     // Hoch genug: alles wie sonst; der App-Kopf ist wieder da
     await page.setViewportSize({ width: lage[0], height: 800 }); await page.waitForTimeout(500); n = await mass(); assert.ok(n.app >= 50 && n.dok.t >= 50 && n.dok.h >= 50, was + ': hohes Fenster wie gewohnt');
     // In der Bibliothek bleibt der App-Kopf auch niedrig
@@ -252,4 +254,14 @@ test('6 Niedriges Fenster (unter 420 px): eine schmale Kopfzeile, App-Kopf auf T
   assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.documentElement.classList.contains('wpp-niedrig'), document.querySelector('header.kopf').offsetHeight > 0]), ['edName', false, true], 'beim Tippen springt nichts');
   await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('wpp-niedrig')), true, 'danach die schmale Form');
   assert.deepEqual(fehler, []);
+});
+
+test('7 Strich sofort nach dem Öffnen von „Markieren“: die Seite wird dabei schmaler, der Strich geht nicht verloren', teil('7'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const lage of [[1000, 900, 'maus'], [360, 740, 'finger']]) for (const warte of [0, 120, 230, 300]) {
+    const { page, fehler, zeiger, ctx, was } = await app(b, url, lage); await bescheid(page);
+    await zeiger.auf('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForTimeout(warte); const z = await zeilen(page);
+    await zeiger.strich(z[6].l + 3, z[6].y, z[6].l + (z[6].r - z[6].l) * 0.6, z[6].y); await page.waitForTimeout(900); await ruhe(page);
+    assert.equal((await gespeichert(page)).length, 1, was + ', ' + warte + ' ms nach dem Öffnen'); assert.deepEqual(fehler, [], was); await ctx.close();
+  }
 });

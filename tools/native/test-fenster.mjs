@@ -120,6 +120,25 @@ export async function quer(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
+/* Dasselbe mit offener Leiste „Ausfüllen“ und „Markieren“ (Emulator API 37, 1.0.31: die Unterleiste lag halb auf dem Feld, die Werkzeugleiste
+   reichte 24 px unter die Tastatur). Gilt für jede Bauart der Leiste: nichts Schwebendes auf dem Feld, kein erreichbarer Knopf außerhalb. */
+export async function querLeiste(u, alt = null) {
+  const { page } = await u.seite({ breite: 411, hoehe: 578, vorher: { wpp_ocr_v1: 'aus' } });
+  try {
+    await ANSICHTEN.dokument(page); await ruhe(page); const maengel = [];
+    for (const gruppe of ['ausfuellen', 'markieren']) for (const [w, h] of [[866, 174], [914, 150], [748, 190]]) {
+      await umbauen(page, 411, 578); await page.evaluate(g => { if (window.WPPDokument.leisteOffen() !== g) document.querySelector(`#wppWzLeiste [data-gruppe="${g}"]`).click(); }, gruppe); await page.waitForTimeout(300);
+      await page.evaluate(() => { if (!document.querySelector('#seiten input')) document.getElementById('mAusfuellen').click(); }); await page.waitForSelector(FELD);
+      await page.evaluate(f => { const e = document.querySelector(f); e.scrollIntoView({ block: 'center' }); e.focus(); }, FELD); await umbauen(page, w, h);
+      if (alt?.deckel) await page.evaluate(f => { const r = document.querySelector(f).getBoundingClientRect(), d = document.createElement('div'); d.id = 'deckel'; d.style.cssText = `position:fixed;z-index:999;left:${r.left}px;top:${r.top + 4}px;width:${r.width}px;height:40px;background:#fff`; document.body.append(d); }, FELD);
+      const z = await page.evaluate(f => { const e = document.querySelector(f), r = e.getBoundingClientRect(), frei = []; for (const k of [0.1, 0.5, 0.9]) for (const q of [0.2, 0.5, 0.8]) { const o = document.elementFromPoint(r.left + r.width * k, r.top + r.height * q); frei.push(!!o && (!!o.closest('#seiten') || o.contains(e))); /* die Markier-Schicht in der Seite ist gewollt, gezählt wird Schwebendes */ }
+        const raus = [...document.querySelectorAll('#wppWzLeiste button, #wppUnter button')].filter(b => { if (!b.checkVisibility()) return false; const q = b.getBoundingClientRect(), l = b.closest('#wppWzLeiste,#wppUnter'), k = l.getBoundingClientRect(); return k.bottom > innerHeight + 1 && q.bottom > innerHeight + 1; }).map(b => b.dataset.gruppe || b.dataset.werkzeug || b.title);
+        return { ganz: r.top >= 0 && r.bottom <= innerHeight, frei: frei.filter(Boolean).length, cursor: document.activeElement === e, raus, feld: Math.round(r.top) + '…' + Math.round(r.bottom) }; }, FELD);
+      if (!z.ganz || z.frei < 9 || !z.cursor || z.raus.length) maengel.push(`${gruppe} ${w}×${h} ${JSON.stringify(z)}`); await page.evaluate(() => document.getElementById('deckel')?.remove());
+    }
+    assert.deepEqual(maengel, [], 'Quer mit Tastatur und offener Leiste');
+  } finally { await page.close(); }
+}
 /* Stift (S Pen), Maus und Tastatur: derselbe Weg wie mit dem Finger (Finger: test-markieren-abnahme, test-dokument-neu). Chromium, kein echter Stift. */
 export async function bedienung(u, alt = null) {
   const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
@@ -147,7 +166,7 @@ export async function bedienung(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
-const FAELLE = { quer, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz };
+const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
