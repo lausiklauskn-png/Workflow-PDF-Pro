@@ -107,7 +107,7 @@
     gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     // Dateien und Angaben unter EINER Sperre: zwei Fenster zugleich legten sonst eine überflüssige Kopie an
     verloren=[];const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};
-    if(platz)await platz.einspielen(alles,async()=>(await notstand.lesen()).length);else await alles();
+    if(platz)await platz.einspielen(alles);else await alles();
     return gebunden;
   }
   // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt
@@ -121,7 +121,10 @@
   async function zwischenEinspielen(){
     const da=await platz.lesen(),kopien=[],weg=[];let n=0;verloren=[];
     if(!da.length)return;
+    const gesehen=new Set();
     for(const x of da){
+      // Zwei Einträge für ein Dokument (zwei Fenster): erst den früheren in den Tresor, dann entscheidet der Prüfwert über den späteren
+      if(gesehen.has(x.id))await gebunden.schreibeJetzt();gesehen.add(x.id);
       const doc=await original.get('docs',x.id),ref=(await original.get('files',x.id))?.__wfpVault?.hash||null,basis=Array.isArray(x.basis)?x.basis:[];
       if(!x.inhalt){verloren.push({id:x.id,stempel:x.stempel,name:doc?.name||x.id,zeit:x.zeit});continue;}
       // Dieselbe Datei heißt nur dann „schon geschrieben“, wenn auch der Seitentext derselbe ist (Texterkennung ändert manchmal nur ihn)

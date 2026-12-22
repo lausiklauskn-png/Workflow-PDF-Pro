@@ -896,23 +896,6 @@
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
     try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
-    setTimeout(function () { verwaisteWeg().catch(function (e) { console.warn('Verwaiste Fassungen', e); }); }, window.__verwaistNach || 15000);
-  }
-  /* Einmal nach dem Start: aufgehobene Fassungen (~vorOcr, ~vorText, ~original) ohne ihr Dokument wegräumen. Bis 1.0.32 blieben sie beim Löschen
-     manchmal liegen (native-ocr.js, loeschenMit). Vorsichtig: nur bei offener, vollständig geladener Bibliothek, nur was auch eine Minute später noch
-     kein Dokument hat (Einlesen und Zurückholen legen Dateien kurz vor ihrem Dokument ab), und zuletzt je Dokument in dessen Dateifolge geprüft. */
-  async function verwaisteWeg() {
-    var DB = window.WFP.DB, v = window.WFPNativeVault, S1 = S(); if (!DB.keys) return 0;
-    var bereit = function () { return !(v && (v.gate.blocked || v.gate.fault || v.gate.leases)); };
-    var finden = async function () {
-      var docs = await DB.keys('docs'); if (!bereit() || !docs.length || (S1.docs || []).length !== docs.length) return null;
-      var da = new Set(docs); return (await DB.keys('files')).filter(function (k) { return /~(vorOcr|vorText|original)$/.test(k) && !da.has(k.replace(/~[^~]+$/, '')); });
-    };
-    var erst = await finden(); if (!erst || !erst.length) return 0;
-    await new Promise(function (r) { setTimeout(r, window.__verwaistNach || 60000); });
-    var noch = await finden(), n = 0; if (!noch) return 0;
-    for (var k of noch.filter(function (x) { return erst.indexOf(x) >= 0; })) await window.WPPDateiFolge(k.replace(/~[^~]+$/, ''), async function () { if (bereit() && !await DB.get('docs', k.replace(/~[^~]+$/, ''))) { await DB.del('files', k); n++; } });
-    return n;
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
