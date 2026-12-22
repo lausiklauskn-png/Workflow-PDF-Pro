@@ -50,4 +50,35 @@ test('PDF ohne Reste', async t => {
     const ms = await page.evaluate(async () => { const L = PDFLib, d = await L.PDFDocument.create(), h = await d.embedFont('Helvetica'); for (let i = 0; i < 100; i++) { const p = d.addPage(); for (let k = 0; k < 20; k++) p.drawText('Zeile ' + k, { x: 50, y: 700 - k * 20, size: 11, font: h }); for (let k = 0; k < 30; k++) d.context.register(d.context.obj({ a: k })); const l = []; for (let k = 0; k < 20; k++) l.push(d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Highlight', Rect: [0, 0, k, k], QuadPoints: [0, 0, 1, 1, 2, 2, 3, 3] }))); p.node.set(L.PDFName.of('Annots'), d.context.obj(l)); } const b = await d.save({ useObjectStreams: false }), q = await L.PDFDocument.load(b); const t0 = performance.now(); WFPPdfRein.reinigen(q, L); const t1 = performance.now(); window.__reinAlt = { aus: true }; await q.save({ useObjectStreams: false }); return [t1 - t0, performance.now() - t1]; });
     console.log('# 100 Seiten, 2000 Markierungen: aufräumen ' + ms[0].toFixed(0) + ' ms, speichern ' + ms[1].toFixed(0) + ' ms'); assert.ok(ms[0] < 250, 'aufräumen ' + ms[0]); assert.deepEqual(fehler, []); await page.close();
   });
+
+  await t.test('D Links, benannte Ziele, Lesezeichen, Formularfelder: halten die gelöschte Seite nicht fest; was auf behaltene Seiten zeigt, geht noch', async () => {
+    const { page, fehler } = await start(u);
+    for (const o of [{ link: 1 }, { name: 1 }, { gliederung: 1 }, { formular: 1 }]) { const n = Object.keys(o)[0] || 'schlicht', id = await neu(page, { ...o, titel: n }), vor = await datei(page, id); assert.equal(suche(vor).wort, true, n + ': Probe sieht das Wort vorher'); assert.equal(suche(vor).bild, 1);
+      await loeschen(page, id); assert.deepEqual(suche(await datei(page, id)), SAUBER, n + ': Ablage'); assert.deepEqual(suche(await geteilt(page, id)), SAUBER, n + ': geteilt');
+      const r = await page.evaluate(async () => { const b = __wfpdf.S.bytes, d = await PDFLib.PDFDocument.load(b.slice(0)), p = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, a = await (await p.getPage(1)).getAnnotations(), g = await p.getOutline(); return { links: a.filter(x => x.subtype === 'Link').length, titel: g && g.map(x => x.title), felder: d.getForm().getFields().map(f => [f.getName(), f.getText()]), text: (await (await p.getPage(2)).getTextContent()).items.map(x => x.str).join(' ') }; });
+      assert.equal(r.links, o.link || o.name ? 1 : 0, n + ': Link auf die behaltene Seite bleibt'); if (o.gliederung) assert.deepEqual(r.titel, ['Anfang', 'Schluss']); if (o.formular) assert.deepEqual(r.felder, [['gruppe.a', 'bleibt'], ['gruppe.c', 'auch']]); assert.match(r.text, /OFFEN3X/); }
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('E Seiten herausnehmen (copyPages: Aufteilen, Stapel; Zusammenführen): die weggelassene Seite kommt nicht mit', async () => {
+    const { page, fehler } = await start(u);
+    for (const o of [{ link: 1 }, { name: 1 }, { formular: 1 }]) { const n = Object.keys(o)[0], id = await neu(page, { ...o, titel: 'Quelle-' + n });
+      const nackt = await page.evaluate(async o => { const L = PDFLib, q = await L.PDFDocument.load(await (await geheimPdf(o)).arrayBuffer()), z = await L.PDFDocument.create(); (await z.copyPages(q, [0, 2, 3])).forEach(p => z.addPage(p)); return [...await z.save()]; }, o); assert.deepEqual(suche(nackt), SAUBER, n + ': copyPages');
+      const zus = await page.evaluate(async id => { const b = (await WFP.DB.getFile(id)); return [...await WFPZusammen.seitenZusammenfuegen({ [id]: b }, [0, 2, 3].map(seite => ({ id: id + '#' + seite, qKey: id, seite, name: 'x' })), PDFLib, 'Probe')]; }, id); assert.deepEqual(suche(zus), SAUBER, n + ': Zusammenführen / Als neues PDF'); }
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('G Aufgehobene Fassung vor der Textschicht: beim Löschen einer Seite weg, beim Drehen nicht', async () => {
+    const { page, fehler } = await start(u); const id = await neu(page, { titel: 'VorOcr' }), da = () => page.evaluate(async id => [!!(await WFP.DB.get('files', id + '~vorOcr')), __wfpdf.S.doc.wppOcr.vorOcr], id);
+    await page.evaluate(async id => { const b = await WFP.DB.getFile(id); await WFP.DB.put('files', { id: id + '~vorOcr', bytes: b }); __wfpdf.S.doc.wppOcr = { seiten: [0], vorOcr: true, nachSha: 'x' }; await WFP.DB.put('docs', __wfpdf.S.doc); }, id);
+    await page.evaluate(id => WPPDokument.seitenAnwenden([0, 1, 2, 3].map(q => ({ quelle: q, dreh: q ? 0 : 90 })), id), id); await page.waitForTimeout(300); assert.deepEqual(await da(), [true, true]); await loeschen(page, id); assert.deepEqual(await da(), [false, false]); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('F Entfernte Notiz: ihr Text ist aus der Datei weg', async () => {
+    const { page, fehler } = await start(u); const id = await neu(page, { titel: 'Notiz' }); await loeschen(page, id);
+    const [mit, ohne] = await page.evaluate(async () => { const b = __wfpdf.S.bytes, L = PDFLib, d = await L.PDFDocument.load(b.slice(0)), X = d.context, r = X.register(X.obj({ Type: 'Annot', Subtype: 'Highlight', Rect: [60, 690, 200, 720], QuadPoints: [60, 720, 200, 720, 60, 690, 200, 690], C: [1, 1, 0], NM: L.PDFString.of('wpp-mark-probe'), Contents: L.PDFString.of('GEHEIMWORT4711') })); d.getPage(0).node.set(L.PDFName.of('Annots'), X.obj([r])); const m = await d.save({ useObjectStreams: false }), w = await WFPMarkieren.mehrereEntfernen(m, __wfpdf.S.doc.pages, ['wpp-mark-probe']); return [[...m], [...w.bytes]]; });
+    assert.equal(suche(mit).wort, true); assert.equal(suche(ohne).wort, false);
+    const alt = await page.evaluate(async () => { window.__reinAlt = { aus: true }; const L = PDFLib, d = await L.PDFDocument.load(__wfpdf.S.bytes.slice(0)), X = d.context; X.register(X.obj({ Type: 'Annot', Subtype: 'Text', Rect: [0, 0, 9, 9], Contents: L.PDFString.of('GEHEIMWORT4711') })); const b = await d.save({ useObjectStreams: false }); window.__reinAlt = {}; const r = await WFPPdfRein.bytes(b, L, { seiten: 3 }), z = new Uint8Array([...b, ...new TextEncoder().encode('\nstartxref\n0\n%%EOF')]), q = await WFPPdfRein.bytes(z, L, { seiten: 3 }); return [[...b], [...r.bytes], q.geaendert]; });
+    assert.deepEqual([suche(alt[0]).wort, suche(alt[1]).wort, alt[2]], [true, false, false], 'schon betroffene Datei bereinigt; fremde mit angehängten Änderungen nicht'); assert.deepEqual(fehler, []); await page.close();
+  });
 });
