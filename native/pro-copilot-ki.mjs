@@ -16,8 +16,8 @@ import { auf, istPaket, schluesselEnde, zu } from './ki-kern/claudekern/schluess
 import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
-import { auftragFahren, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { ebnen, istFirma, nachSchnitt, namenTrennen, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
+import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
+import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -126,9 +126,16 @@ async function pseudonymisierer() { if (!window.SbkimPseudonym) { try { await sk
 // ── Tor (Maske) ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /* Was die Maske kennt: die Zeilen des Profils (eigene Einträge und von selbst übernommene Namen: Empfänger aus den Briefköpfen,
  * „Meine Angaben“), jede mit Haken = verdeckt, änderbar und entfernbar; Absender (Firmen) und Ordner bleiben lesbar. Rechnung: pro-copilot-maske.mjs. */
-let ANGABEN_MASKE = [];
+let ANGABEN_MASKE = [], ANGABEN_WERTE = [];
 const PROFIL2_ROH = 'wpp_ki_maske_v2', PROFIL2 = () => imBestand(PROFIL2_ROH);
-async function angabenLaden() { try { const a = window.WPPAngaben ? await window.WPPAngaben.lesen() : null; ANGABEN_MASKE = a ? a.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '', p.name || '']).filter((x) => x && x.length >= 3) : []; } catch { ANGABEN_MASKE = []; } }
+/** „Meine Angaben“ kennt die Maske auf jedem Weg, auch gleich nach dem Start. */
+async function angabenLaden() {
+  const A = window.WPPAngaben; let a = null; try { a = A ? await A.lesen() : null; } catch { a = null; }
+  ANGABEN_MASKE = a ? a.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '', p.name || '']).filter((x) => x && x.length >= 3) : [];
+  // Alle übrigen Werte: „An Claude gehen nie die Werte“ gilt auch, wenn sie schon in Feldern oder im Text stehen
+  const ART = { GEBURTSDATUM: 'GEBURTSDATUM', GEBURTSORT: 'GEBURTSORT', STRASSE: 'ADRESSE', ANSCHRIFT: 'ADRESSE', PLZ: 'ORT', ORT: 'ORT', TELEFON: 'TELEFON', EMAIL: 'MAIL', IBAN: 'IBAN' };
+  ANGABEN_WERTE = a ? a.personen.flatMap((p) => A.platzhalter(p).filter((x) => !['VORNAME', 'NAME', 'VOLLER_NAME'].includes(x.schluessel)).map((x) => ({ wert: ebnen(A.wert(p, x.schluessel)).trim(), art: ART[x.schluessel] || 'ANGABE' }))).filter((x) => x.wert) : [];
+}
 const profilStand = () => profilLesen(lesen(PROFIL2()), { profil: listeLesen(PROFIL()), frei: listeLesen(FREI()) });
 function profilAuto() {
   const w = W(), docs = (w && w.S && w.S.docs) || [];
@@ -140,7 +147,7 @@ function profilBauen() {
   const eintraege = maskenZeilen(profilStand(), profilAuto()), bekannt = eintraege.flatMap((e) => [e.text, ...e.gelesen]);
   const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => ebnen(x).split(/\n|,|·|•|\|/)[0].trim()))];
   // Lesbar bleiben von selbst nur erkennbare Firmen und Behörden; Privatpersonen als Absender und Ordnernamen hebeln die Maske nicht aus.
-  return { eintraege, stellen: stellen.filter((s) => istFirma(s, bekannt)), nieVerdecken: [] };
+  return { eintraege, stellen: stellen.filter((s) => istFirma(s, bekannt)), nieVerdecken: [], werte: ANGABEN_WERTE };
 }
 const profilAendern = (tun) => { const neu = tun(profilStand()); schreiben(PROFIL2(), neu); return neu; };
 const zeileVon = (id) => maskenZeilen(profilStand(), profilAuto()).find((z) => z.id === id);
@@ -373,7 +380,11 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null, verlaufOffen = false, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
+  let startDoc = null, verlaufOffen = false, verlaufStand = null, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
+  /** Was die Maske laut Person kennt und freigibt (Haken weg = Freigabe, auch nur für ein Dokument). Kommt etwas zum Verdecken dazu oder fällt eine
+   *  Freigabe weg, beginnt der Verlauf neu. Von selbst übernommene Empfänger zählen nicht: sie verdeckt der Durchgang über den ganzen Verlauf (verlaufNeu). */
+  const maskenStand = () => { const l = profilStand().eintraege; return { zu: [...l.flatMap((e) => [e.text, ...e.gelesen]), ...ANGABEN_MASKE.map(ebnen), ...ANGABEN_WERTE.map((x) => x.wert)], frei: l.flatMap((e) => (e.an === false ? [e.text] : (e.dok || []).map((d) => `${e.text}|${d}`))) }; };
+  const strenger = (alt, neu) => Boolean(alt) && (alt.frei.some((x) => !neu.frei.includes(x) && !neu.frei.includes(x.split('|')[0])) || neu.zu.some((x) => !alt.zu.includes(x) && !neu.frei.some((f) => f.split('|')[0] === x)));
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const erlaubt = (docId, nr) => !nurSeiten || nurSeiten.docId !== docId || nurSeiten.nrs.includes(nr);
@@ -441,8 +452,10 @@ function gespraech() {
     },
     async felder_lesen() {
       const d = W() && W().S && W().S.doc; if (!d) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Dokument offen.' };
+      // Persönliches Feld (Beschriftung, Art) oder Wert aus „Meine Angaben“: der ganze Wert geht verdeckt hinaus, nicht nur, was die Maske darin erkennt
+      const eigene = new Set(ANGABEN_WERTE.map((x) => x.wert.toLocaleLowerCase('de'))), ganz = (d.fields || []).filter((x) => x.type !== 'check' && x.type !== 'unterschrift' && String(x.value ?? '').trim() && (istPersoenlich(x.label, x.type) || eigene.has(ebnen(x.value).trim().toLocaleLowerCase('de')))).map((x) => String(x.value).replace(/\r\n?/g, '\n'));
       const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : `„${String(x.value ?? '').replace(/\r\n?/g, '\n')}“`}`).filter((x, i) => erlaubt(d.id, ((d.fields[i] || {}).page || 0) + 1));
-      return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.' }], gesperrt: [] };
+      return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.', ganz }], gesperrt: [] };
     },
     async bild_pruefen() {
       const m = bildMessen(); if (!m) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Scanner-Bild offen.' };
@@ -460,7 +473,7 @@ function gespraech() {
   // ── Vorschläge: prüfen (ändert nichts), als Karte zeigen, erst nach dem Tipp ausführen ──
   const karten = new Map();
   const dokZu = (k) => (k ? dokVon(k) : offenesDok());
-  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name) || gleich(namenTrennen(ebnen(o.name)), namenTrennen(ebnen(name))));
+  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name));
   async function vorschlagPruefen(v) {
     if (anDok(v)) { if (v.docId === undefined) v.docId = startDoc; const o = offenesDok(); if (!v.docId || !o || o.id !== v.docId) return { ok: false, grund: v.docId ? GEWECHSELT : 'Gerade ist kein Dokument offen.' }; }
     if (ausserhalb(v)) return { ok: false, grund: SEITEN_GRUND() };
@@ -650,9 +663,11 @@ function gespraech() {
       startDoc = offenesDok() ? offenesDok().id : null; nurSeiten = o.seiten && o.seiten.nrs && o.seiten.nrs.length ? o.seiten : null;
       try { angaben = ANG() ? await ANG().lesen() : null; } catch { angaben = null; }
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
-      const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k, eigen = false) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc, { eigen }) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
+      const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k, eigen = false, ganz = []) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc, { eigen, ganz }) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
-      if (modus === 'maske' && verlaufOffen) { verlauf = []; verlaufOffen = false; }   // Klartext aus „offen“ geht nach dem Umschalten nicht noch einmal mit
+      // Klartext aus dem alten Verlauf geht nicht noch einmal mit: nach „offen“ und wenn die Person mehr verdeckt als vorher
+      const standJetzt = maskenStand(), neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || strenger(verlaufStand, standJetzt));
+      if (neuAnfang) { verlauf = []; verlaufOffen = false; }
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
@@ -661,12 +676,12 @@ function gespraech() {
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
-      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; vorschlagZahl += r.vorschlaege.length;
+      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; if (r.ende === 'fertig') verlaufStand = standJetzt; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
       const neueKarten = []; for (const v of r.vorschlaege) { const karte = await karteVon(v); karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }
-      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
+      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: neuAnfang ? ['Die Maske verdeckt jetzt mehr. Claude kennt das Gespräch davor darum nicht mehr.', ...r.hinweise] : r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
     },
     karte: (nr) => (karten.get(nr) || {}).karte || null,
     bestaetigen,
@@ -684,7 +699,7 @@ function gespraech() {
       for (const u of [...(String(frage || '').trim() ? [{ titel: '', text: String(frage), docId: hier }] : []), ...umfang]) { const vor = u.max ? vorSchnitt(u.text, u.max).text : u.text, v = t.verdecken(u.titel ? `${u.titel}\n${vor}` : vor, m, u.docId || null, { zeigen: true }); m = v.map; aus.push({ docId: u.docId || null, text: v.leck ? '' : v.text, leck: v.leck }); }
       return { stuecke: aus, wert: (token) => m[token] || '' };
     },
-    werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: !maskenProfil.istAn(wert, offenesDok() ? offenesDok().id : null) })),
+    werIstWer: () => Object.entries(map).map(([token, w]) => [token, nurHierWeg(w)]).map(([token, wert]) => ({ token, wert, frei: !maskenProfil.istAn(wert, offenesDok() ? offenesDok().id : null) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
     hinter: (token) => map[token] || '',
     /** Für die Probe: die Zuordnung bleibt auf dem Gerät, die Probe prüft nur, dass sie existiert. */
@@ -708,7 +723,7 @@ const kopie = {
     const w = klar ? teil(klar, hier) : { text: '', pruef: '', leck: null };
     if (w.leck) return { ok: false, grund: `„${w.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` };
     for (const u of o.umfang || []) {
-      if (anweisung(`Titel: ${u.titel}\n${u.text}`).length) { zurueckgehalten.push(u.titel); continue; }
+      if (beideFassungen(anweisung, `Titel: ${u.titel}\n${u.text}`).length) { zurueckgehalten.push(u.titel); continue; }
       const r = teil(u.text, u.docId, u.max); if (r.leck) { zurueckgehalten.push(u.titel); continue; }
       teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef });
     }

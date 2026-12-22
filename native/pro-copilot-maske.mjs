@@ -11,7 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { ebnen, geklebteNamen, namenTrennen, nummernFinden } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, geklebteNamen, nummernFinden, nurHier, nurHierWeg, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -191,7 +191,7 @@ const DOPPELNAME = /((?<![\p{L}])(?:Herrn?|Frau|Familie|Eheleute)[ \t]+(?:(?:Dr|
 export function torBauen(p, profil, { ausnahmen = true } = {}) {
   const eintraege = (profil.eintraege || []).map((e) => (ausnahmen ? e : { ...e, an: true, dok: [] }));
   const anWorte = (docId) => eintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => [e.text, ...e.gelesen]);
-  function verdecken(text, map0, docId = null, { zeigen = false, eigen = false } = {}) {
+  function verdecken(text, map0, docId = null, { zeigen = false, eigen = false, ganz = [] } = {}) {
     let map = { ...(map0 || {}) };
     const st = [];                                                                        // eigene Zeichen ⟦m1⟧ … → { klar, tok | offen }
     const zahl = {}; for (const k of Object.keys(map)) { const m = /^⟦([A-Z][A-Z0-9_]*)-(\d+)⟧$/.exec(k); if (m) zahl[m[1]] = Math.max(zahl[m[1]] || 0, +m[2]); }
@@ -199,14 +199,20 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const zeichen = (x) => { st.push(x); return `⟦m${st.length}⟧`; };
     const klarVon = (s) => s.replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] ? st[n - 1].klar : m));
     const merker = (klar, art, wert) => { const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
-    let t = namenTrennen(ocrUmlauteZusammen(ebnen(text)));
-    t = t.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
+    const rein = (x) => ocrUmlauteZusammen(ebnen(x));
+    const fremde = (x) => x.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
+    let t = fremde(rein(text));
+    // ganz: Feldwerte, die nur ganz verdeckt hinausgehen – außer genau diesen Wert hat die Person freigegeben
+    for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     const muster = eintraegeMuster(eintraege, docId);
     const mitMuster = (s, tun) => (muster ? s.replace(muster.re, (...a) => { const m = { 0: a[0], groups: a[a.length - 1] }, x = muster.treffer(m); return x && muster.gilt(x, a[0]) ? tun(x, a[0]) : a[0]; }) : s);
     t = mitMuster(t, (x, s) => (!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s));
     t = aehnlicheVerdecken(t, eintraege, docId, merker);
     const an = anWorte(docId); t = geklebteNamen(t, [...an.filter((w) => !/\d/.test(w)), ...(profil.personen || [])], (m, name) => merker(m, 'PERSON', name)); const istAn = (w) => an.some((a) => gleichWort(a, w));
     const firmen = [...new Set((profil.stellen || []).filter((s) => !istAn(s)))];
+    t = dateiNamen(t, (m) => merker(m, 'NAME'));
+    // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
+    { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
     t = eigeneFunde(t, merker, firmen);
     const str = strassenVerdecken(t, merker); t = str.text;
@@ -226,14 +232,14 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const pruef = ein(roh, () => '⟦·⟧');
     let leck = r.leck;
     if (!leck && muster) mitMuster(pruef.replace(/⟦[^⟦⟧]*⟧/g, (m) => '⟦' + ' '.repeat(Math.max(0, m.length - 2)) + '⟧'), (x, s) => { if (x.an && selbstVerdecken(x.e)) leck = leck || s; return s; });
-    if (!leck) leck = leckSuchen(pruef, aus);
+    if (!leck) leck = leckSuchen(firmenSchuetzen(firmen).schuetzen(pruef), aus);
     return { text: ein(roh, (x) => (zeigen ? `\uE000${x.klar}\uE001` : x.klar)), map: aus, leck, pruef };
   }
   return {
     verdecken,
     zurueck(text, map) { const r = zurueckfuehren(p, text, map), fremd = [];
       // eigene Zeichen oder erfundene Klammern, die das Modell schreibt, kommen nie in ein Dokument (offen → der Vorschlag wird abgelehnt)
-      const t = ohneMarke(r.text).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
+      const t = ohneMarke(nurHierWeg(r.text)).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
       return { text: t, offen: [...r.offen, ...fremd] }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
   };
