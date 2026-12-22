@@ -7,14 +7,22 @@ Die neue Oberfläche kam im Web nie an.
 
 ## Einmal umstellen (nur Klaus kann das)
 
-Im Repo Workflow-PDF-Pro: **Settings → Pages → Build and deployment → Source: „GitHub Actions“** (statt „Deploy from a branch“).
+1. <https://github.com/lausiklauskn-png/Workflow-PDF-Pro/settings/pages> öffnen und bei GitHub anmelden.
+2. Den Abschnitt **Build and deployment** suchen.
+3. Unter **Source** steht „Deploy from a branch“. Darauf tippen und **GitHub Actions** wählen.
+4. Fertig. Die Vorlagen darunter („Static HTML“, „Jekyll“) nicht antippen.
+5. Der Leitung Bescheid geben. Sie stößt die erste Auslieferung an.
 
 - Danach veröffentlicht ein Merge nichts mehr, nur noch der Ablauf unten.
-- Bis zur ersten Auslieferung bleibt stehen, was heute dort steht.
-- Ohne diese Einstellung bricht der Ablauf mit genau diesem Hinweis ab. Android und Windows sind davon nicht betroffen.
+- Ob die jetzige Seite bis zur ersten Auslieferung stehen bleibt, sagt die GitHub-Doku **nicht** (Quelltext der Doku gelesen, 22.12.2026). Zu verlieren ist
+  nichts: Dort steht heute nur die Beschreibung des Repos, keine App. Am besten erst umstellen, wenn die Fassung bereit ist.
+- Ohne diese Einstellung bricht der Ablauf mit genau diesem Hinweis ab. Er ist ein eigener Lauf: Die Android-Veröffentlichung bleibt grün (Probe J).
 
-Warum nicht ohne Umstellung: Dann müsste das gebaute Paket (rund 70 MB) auf `main` liegen. Warum kein Zweig `gh-pages`: Nach GitHubs Beschreibung
-(gefunden in der Fassung für Enterprise Server) stößt ein Ablauf, der in einen Zweig schreibt, dort keinen Seitenbau an.
+Warum nicht ohne Umstellung: Dann müsste das gebaute Paket (rund 70 MB) auf `main` liegen. Warum kein Zweig `gh-pages`: Laut GitHub-Doku lösen Commits,
+die ein Ablauf mit `GITHUB_TOKEN` schreibt, keinen Seitenbau aus.
+
+**Größe:** 71 MB, größte Datei 14,8 MB. GitHub erlaubt 1 GB je Seite und nennt 100 GB Übertragung im Monat als weiche Grenze. Ein erster Besuch lädt rund
+9 MB, mit allen Modellen rund 71 MB. Es wächst keine Historie im Repo.
 
 ## Ausliefern
 
@@ -65,16 +73,18 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 | Sicherung | die des Kerns. Die Sicherung der App (`.wfps`) lässt sich im Web nicht einlesen. |
 | Spracherkennung | „Browser“ statt „Google“: Chrome schickt den Ton an Google, Safari an Apple. „Android“ entfällt. |
 | Texterkennung „Genau“ | rechnet mit einem Kern, weil GitHub Pages die nötigen Kopfzeilen nicht schickt. Ab Werk „Schnell“. |
+| Vorlesen | nur Stimmen vom Gerät. Chrome bietet auch Netz-Stimmen an („Google Deutsch“), die den Text hinausschickten; sie sind ausgeblendet. |
 | Teilen aus anderen Apps | geht, sobald die Web-Version installiert ist |
 
 ## Proben
 
-`npm run test:web-version` (A–H, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
-(26 Sabotagen), beide als CI-Jobs.
+`npm run test:web-version` (A–J und V, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
+(30 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 330 Ansichten
+(Android, Windows, ohne Brücke; DE/EN/RU/AR) mit und ohne die Web-Zweige in `native/`, alle gleich.
 
 Bestehende Proben am Web-Bau (`WWW=www-pwa`): Markieren und „Stapel prüfen“ laufen unverändert. Andere stellen Voreinstellungen ohne Vorsatz in den
 Speicher, bevor die Seite startet; die sieht die Web-Version zu Recht nicht. Mit übersetzten Voreinstellungen sind auch „OCR“, „Seiten gerade“ und der
 Datenbank-Schutz grün, außer dem Fall „Tresor gesperrt“: Er greift vor dem Start in Sperren ein, und einen Tresor gibt es im Web nicht.
 
 **Nicht geprüft:** die echte Adresse auf GitHub, ein echtes Handy oder Tablet, Safari/iPhone und Firefox (gemessen nur in Chromium), Whisper im Web.
-Datenschutzerklärung (`impressum.html`): Sie stammt aus dem Kern und nennt Copilot und Whisper nicht ausdrücklich. Das muss Klaus entscheiden.
+Datenschutz: Der Pro-Abschnitt (`native/web/datenschutz.html`, eingesetzt beim Bau) ist ein Entwurf und wartet auf Klaus.
