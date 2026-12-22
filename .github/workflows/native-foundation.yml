@@ -95,6 +95,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
+      - run: python3 -c "import yaml" || sudo apt-get install -y python3-yaml  # für test-prueflaeufe.mjs
       - name: Vollständige gebündelte App, native Adapter und Gegenproben
         run: npm run test:native-web
   native-gegenproben:
@@ -113,6 +114,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y fonts-freefont-ttf fonts-roboto-unhinted
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
+      - run: python3 -c "import yaml" || sudo apt-get install -y python3-yaml  # für test-prueflaeufe.mjs
       - name: Netz-Probe und Gegenproben der nativen Adapter
         run: npm run test:native-gegenproben
   lesekern:
