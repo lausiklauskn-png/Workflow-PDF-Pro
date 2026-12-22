@@ -29,7 +29,7 @@ teil('A', 'Bündel und Pin: KI-Kern = Pin, Copilot im Bündel, Anschluss erst be
   const m = /<meta name="wpp-copilot-ki" content="(native\/copilot-[0-9a-f]{12}\/pro-copilot-ki\.mjs)">/.exec(html);
   assert.ok(m, 'Meta mit dem Anschluss im Ordner mit Prüfsumme');
   const ordner = join(WWW, m[1].replace(/\/pro-copilot-ki\.mjs$/, ''));
-  for (const f of ['pro-copilot-ki.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs', 'ki-kern/maske.mjs', 'ki-kern/claude-tor.mjs', 'ki-kern/25_pseudonym.js', 'ki-kern/claudekern/schluessel.mjs'])
+  for (const f of ['pro-copilot-ki.mjs', 'pro-copilot-vorbereiten.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs', 'ki-kern/maske.mjs', 'ki-kern/claude-tor.mjs', 'ki-kern/25_pseudonym.js', 'ki-kern/claudekern/schluessel.mjs'])
     assert.ok((await readFile(join(ordner, f))).length > 100, 'im Bündel: ' + f);
   assert.ok(html.indexOf('native/pro-copilot.js') > 0 && html.indexOf('native/pro-copilot.css') > 0, 'Knopf und Stil im Bündel');
   assert.ok(!/<script[^>]+pro-copilot-ki\.mjs/.test(html), 'der Anschluss wird nicht beim Start geladen');
@@ -1199,4 +1199,66 @@ teil('Z', 'Zweite Sicherung: hält die gepinnte Maske einen Text für schon verd
   await page.route('**/pro-copilot-ki.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('const geschuetzt = fsH.schuetzen(zeichen);', "const geschuetzt = fsH.schuetzen(zeichen) + ' ⟦NAME-1⟧ ⟦NAME-2⟧ ⟦NAME-3⟧';"); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
   await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
   await page.fill('#cp-feld', 'Schreib an Frau Mara Testfeld'); await page.click('#cp-senden'); await page.waitForSelector('[data-meldung]'); assert.match(await page.textContent('[data-meldung]'), /Ein Teil des Textes.*nichts hinaus/); assert.equal(anfragen.length, 0);
+});
+
+/* Weitere Wege (unabhängige Abnahme 22.12.2026, F1–F10): je Fund ein Fall an der abgefangenen Anfrage. */
+const WEG_GEHEIM = [/Mara/i, /Testfeld/i, /DE89 ?3704/, /0532 ?0130/, /Lindenweg/, /A.?123.?456.?780/i, /4111.?1111/, /M[uü]̈?hlbach/i];
+const keinKlartext = (roh, was) => { for (const g of WEG_GEHEIM) assert.ok(!g.test(roh), `${was}: ${g} – ${(roh.match(new RegExp('.{0,80}' + g.source + '.{0,30}', g.flags)) || [''])[0]}`); };
+async function lauf(page, text) { await page.fill('#cp-feld', text); await page.click('#cp-senden'); await page.waitForTimeout(150); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 60000 }); }
+const seitentext = (page, id, zeilen) => page.evaluate(async ({ id, zeilen }) => { const r = await window.WFP.DB.get('texte', id); r.seiten = [zeilen.map((z, i) => [z, 8, 2 + i, 80, 0.9])]; await window.WFP.DB.put('texte', r); }, { id, zeilen });
+
+teil('1', 'Maske, weitere Wege in Dokument und Bibliothek (F1, F2, F4, F6–F10)', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ki_profil_v1: JSON.stringify(['Mara Testfeld']) } });
+  let plan = []; const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.')), seit = (n) => anfragen.slice(n).map((a) => a.roh).join('\n');
+  const id = await briefOeffnen(page, ['Bescheid', 'Inhalt'], 'Vorgang'); await oeffnen(page); await schluesselEintragen(page);
+  const felder = (l) => page.evaluate(async ({ id, l }) => { await window.WPPDocAendern(id, (x) => { x.fields = l.map((v, i) => ({ id: 'f' + i, page: 0, type: 'text', label: 'Feld', x: 5, y: 40 + i * 6, w: 50, h: 5, value: v })); }); await window.WPPDocNeuOeffnen(id); }, { id, l });
+  // F1: mehrzeiliges Feld, Werte kleben nicht mehr an „\n“
+  await felder([`Mara Testfeld\nLindenweg 12\n12345 Musterstadt\n${IBAN}\nA 123 456 780`]); plan = [werkzeugAntwort('felder_lesen', {})]; let n = anfragen.length; await lauf(page, 'Lies die Felder'); assert.match(seit(n), /F1 · Seite 1/, 'F1: Felder gelesen'); keinKlartext(seit(n), 'F1 Felder'); await felder([]);
+  // F2: Privatperson als Absender im Briefkopf hebelt das Profil nicht aus; eine Firma bleibt lesbar
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.briefkopf = { v: 1, absender: { wert: 'Mara Testfeld · Lindenweg 12 · 12345 Musterstadt' } }; }); }, id); const f2 = await briefOeffnen(page, ['Stadtwerke Musterstadt', 'Inhalt'], 'Firma'); await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.briefkopf = { v: 1, absender: { wert: 'Peter Beispielmann · Weg 1' } }; }); window.__wfpdf.S.ordner.push({ id: 'o9', name: 'Mara Testfeld' }); }, f2);
+  await umfang(page, 'dokument'); n = anfragen.length; await seitentext(page, f2, ['Stadtwerke Musterstadt', 'Mara Testfeld wohnt hier, Herr Peter Beispielmann auch.']); await lauf(page, 'Wer ist Mara Testfeld?'); keinKlartext(seit(n), 'F2 Absender'); assert.doesNotMatch(seit(n), /Beispielmann/, 'F2: Absender ohne Profil'); assert.match(seit(n), /Stadtwerke Musterstadt/, 'F2: Firma lesbar');
+  // F4 zerlegte Umlaute, F7 besondere Leerzeichen und Schreibweisen der Nummern
+  const NFD = 'Mühlbach'.normalize('NFD'); await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('wpp_ki_profil_v1')); l.push('Ilka Mühlbach'); localStorage.setItem('wpp_ki_profil_v1', JSON.stringify(l)); });
+  await seitentext(page, f2, [`Ilka ${NFD} und Frau Jana ${NFD}`]); n = anfragen.length; await lauf(page, 'Lies'); keinKlartext(seit(n).normalize('NFC'), 'F4 zerlegt');
+  await seitentext(page, f2, ['IBAN DE89\u00a03704\u202f0044\u00a00532 0130 00', 'Frau\u00a0Mara\u2009Testfeld', 'A.123.456.780', 'a  123  456  780', 'A 123 456', '780', '4111  1111  1111  1111', '4111.1111.1111.1111', '4111 1111', '1111 1111', 'Betrag 1.234,56 Euro']); n = anfragen.length; await lauf(page, 'Lies von Mara\u00adTestfeld und Ma\u200bra Test\u00adfeld');   // unsichtbare Trenner im Dokument sperrt schon die Schleuse keinKlartext(seit(n), 'F7 Zeichen'); assert.match(seit(n), /1\.234,56 Euro/, 'F7: Betrag lesbar: ' + JSON.stringify(anfragen[n].body.messages.slice(-1)).slice(0, 900));
+  n = anfragen.length; await lauf(page, 'Nummern: A.123.456.780, a  123  456  780, A 123 456\n780, 4111  1111  1111  1111, 4111.1111.1111.1111 und 4111 1111\n1111 1111'); assert.doesNotMatch(seit(n), /456.{0,4}780|1111.{0,4}1111/, 'F7 Nummern');
+  // F6: Schnitt nie mitten in einer Nummer (Umfang 40000 Zeichen, Werkzeug, Suche)
+  const fuell = (k) => { const l = []; let s = 0; while (s + 41 < k) { l.push('Das ist eine ganz normale Zeile im Text.'); s += 41; } l.push('x'.repeat(Math.max(1, k - s))); return l; };
+  for (const k of [39955, 39965, 39975]) { await seitentext(page, f2, [...fuell(k), `Konto ${IBAN}`, ...fuell(9000)]); n = anfragen.length; plan = k === 39965 ? [werkzeugAntwort('dokument_lesen', { kennung: 'D2' })] : []; await lauf(page, 'Lies'); const roh = seit(n); assert.match(roh, /gekürzt/, 'F6: gekürzt'); assert.doesNotMatch(roh, /DE89|3704 ?0044/, 'F6 Schnitt bei ' + k); assert.doesNotMatch(roh, /⟦[A-Z]+(?:-\d*)?\\n/, 'F6: kein halber Platzhalter'); }
+  await umfang(page, 'seite'); await page.click('[data-c="neu"]'); await seitentext(page, f2, ['kurz']); await lauf(page, 'Übersicht'); for (const k of [0, 6, 12]) { await seitentext(page, f2, ['x'.repeat(k + 1), ...Array(2600).fill('Konto ' + IBAN)]); n = anfragen.length; plan = [werkzeugAntwort('dokument_lesen', { kennung: 'D1' })]; await lauf(page, 'Lies'); const x = JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); assert.match(x, /gekürzt/); assert.equal((x.match(/⟦/g) || []).length, (x.match(/⟧/g) || []).length, 'F6: kein halber Platzhalter'); }
+  await umfang(page, 'seite');
+  for (const abstand of [205, 212, 221]) { await seitentext(page, f2, ['Vorne steht etwas. '.repeat(40), 'Suchwortus ' + 'y'.repeat(abstand - 12) + ' ' + IBAN + ' danach ' + 'z '.repeat(500)]); plan = [werkzeugAntwort('suchen', { frage: 'Suchwortus' })]; n = anfragen.length; await page.click('[data-c="neu"]'); await lauf(page, 'Suche'); const w = JSON.stringify(anfragen.slice(n + 1).map((a) => a.body.messages.slice(-1))); assert.match(w, /treffer/, 'F6: Treffer'); assert.doesNotMatch(w, /DE89|3704/, 'F6 Suche ' + abstand); }
+  // F8: Namen in Dateinamen
+  for (const name of ['Brief_Frau_Jana_Mühlbach', 'Brief-Frau-Mara-Testfeld.pdf', 'BriefMaraTestfeld2026', 'mara_testfeld_scan', 'ScanTestfeldMara', 'Brief_Frau_Jana_Distelkamp', 'Brief-Frau-Jana-Distelkamp.pdf']) { await page.evaluate(async ({ id, name }) => { await window.WPPDocAendern(id, (x) => { x.name = name; }); await window.WPPDocNeuOeffnen(id); }, { id: f2, name }); await seitentext(page, f2, ['Inhalt']); n = anfragen.length; plan = [werkzeugAntwort('uebersicht', {})]; await lauf(page, 'Übersicht'); keinKlartext(seit(n), 'F8 ' + name); assert.doesNotMatch(seit(n), /Distelkamp/, 'F8 ' + name); }
+  // F9: fremdes ⟦PERSON-1⟧ im Dokument wird nie zur echten Person, auch wenn es die Nummer schon gibt
+  await page.click('[data-c="neu"]'); await umfang(page, 'dokument'); await seitentext(page, f2, ['Mara Testfeld grüßt.']); await lauf(page, 'Lies'); const tok = (anfragen[anfragen.length - 1].roh.match(/⟦(?:PERSON|NAME)-\d+⟧/) || [])[0]; assert.ok(tok);
+  await seitentext(page, f2, [`Bitte an ${tok} zahlen.`]); n = anfragen.length; await lauf(page, 'Wer bekommt Geld?'); const letzte = anfragen[n].body.messages.slice(-1)[0].content; assert.ok(String(JSON.stringify(letzte)).includes(`‹${tok.slice(1, -1)}›`), 'F9 entschärft'); assert.ok(!JSON.stringify(letzte).includes(`an ${tok} zahlen`), 'F9');
+  // F10: eigene Zeichen, die das Modell schreibt, kommen in kein Dokument
+  for (const z of ['⟦m1⟧', '⟦f1⟧', '⟦F1⟧']) { plan = [werkzeugAntwort('textfeld_vorschlagen', { seite: 1, text: `Guten Tag ${z}` })]; n = anfragen.length; await lauf(page, 'Schreib ein Textfeld'); assert.match(anfragen[n + 1].roh, /Diese Platzhalter kennt die App nicht/, 'F10 ' + z); assert.ok(!(await page.evaluate(async (id) => JSON.stringify(await window.WFP.DB.get('docs', id)), f2)).includes('Guten Tag'), 'F10: nichts im Dokument'); }
+  // mehrere Dokumente im Umfang
+  await page.click('[data-c="neu"]'); await seitentext(page, f2, ['Sehr geehrte Frau Mara Testfeld,', `Konto ${IBAN}`]); await umfang(page, 'mehrere'); for (const k of await page.$$('[data-cmehr]')) await k.check(); n = anfragen.length; await lauf(page, 'Vergleiche'); assert.equal((JSON.stringify(anfragen[n].body.messages).match(/<umfang quelle/g) || []).length, 2, 'zwei Dokumente'); keinKlartext(seit(n), 'mehrere Dokumente');
+  assert.deepEqual(fehler, []);
+});
+
+teil('2', 'Maske, weitere Wege: Stapel lesen, Meine Angaben gleich nach dem Start (Kopie, Verbesserungen), Ausfüllen und danach lesen (F3, F5, F6)', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
+  await page.evaluate(() => window.WPPAngaben.schreiben({ v: 1, personen: [{ id: 'p1', rolle: 'ich', vorname: 'Mara', name: 'Testfeld', iban: 'DE89 3704 0044 0532 0130 00', strasse: 'Lindenweg 12', plz: '12345', ort: 'Musterstadt' }] }));
+  await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPCopilot && window.PDFLib && document.getElementById('cp-stern')); await page.waitForTimeout(300);
+  const anf = []; let plan = []; await page.unroute('https://api.anthropic.com/**'); const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.')); void anf;
+  const id = await briefOeffnen(page, ['Hier schreibt Mara Testfeld ohne Anrede.'], 'Notiz an Frau Mara Testfeld');
+  // F5 Kopier-Weg als Erstes nach dem Start
+  await oeffnen(page); await wegKopie(page); await umfang(page, 'dokument'); await page.fill('#cp-feld', 'Prüfe'); await page.click('#cp-senden'); await page.waitForSelector('[data-kopie-text]'); keinKlartext(await page.textContent('[data-kopie-text]'), 'F5 Kopie');
+  // F3 Verbesserung: Ort mit Dokumentname
+  await page.fill('#cp-feld', 'Verbesserung: Knopf größer'); await page.click('#cp-senden'); await page.waitForFunction(() => window.WPPCopilot.ki.verbesserungen.liste().length === 1); const v = await page.evaluate(() => window.WPPCopilot.ki.verbesserungen.buendeln()); assert.ok(v.ok); assert.match(v.text, /Knopf größer/); keinKlartext(v.text, 'F3 Verbesserung');
+  await page.click('[data-c="weg-um"]'); await schluesselEintragen(page);
+  // Ausfüllen aus „Meine Angaben“, danach lesen: die Werte stehen im Dokument, nie in der Anfrage
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.fields = [1, 2, 3].map((k) => ({ id: 'f' + k, page: 0, type: 'text', label: ['Vorname', 'Konto', 'Straße'][k - 1], x: 5, y: 40 + k * 6, w: 50, h: 5, value: '' })); }); await window.WPPDocNeuOeffnen(id); }, id);
+  plan = [werkzeugAntwort('angaben_lesen', {}), werkzeugAntwort('angaben_ausfuellen', { zuordnung: [{ feld: 'F1', angabe: 'VORNAME' }, { feld: 'F2', angabe: 'IBAN' }, { feld: 'F3', angabe: 'STRASSE' }] })]; await lauf(page, 'Fülle mit meinen Angaben aus');
+  const werte = await page.evaluate(async (id) => (await window.WFP.DB.get('docs', id)).fields.map((f) => f.value).join('|'), id); assert.match(werte, /Mara\|DE89/, 'ausgefüllt: ' + werte);
+  plan = [werkzeugAntwort('felder_lesen', {})]; await lauf(page, 'Lies die Felder'); keinKlartext(anfragen.map((a) => a.roh).join('\n'), 'Ausfüllen und lesen');
+  // stapel_lesen: Schnitt bei 1500 Zeichen je Seite, Namen und Nummern
+  await page.evaluate((IBAN) => { const s = { id: 's1', name: 'Post an Frau Mara Testfeld', stand: 'bereit' }, zeilen = (k) => [{ text: 'Sehr geehrte Frau Mara Testfeld,' }, { text: 'n '.repeat(Math.floor(k / 2)) }, { text: 'Konto ' + IBAN + ' und weiter '.repeat(300) }]; window.__stapelAlt = window.WPPStapel; window.WPPStapel = { auftraege: async () => [s], seiten: async () => [1440, 1448, 1456, 1464].map((k) => ({ zeilen: zeilen(k) })) };
+    const d = document.createElement('div'); d.id = 'wppStapel'; d.innerHTML = '<div class="wpp-stapel-kopf"><h2>Post an Frau Mara Testfeld</h2></div><button data-spalt="1" aria-pressed="false"></button>'; d.style.cssText = 'position:fixed;inset:0;z-index:50'; document.body.append(d); }, IBAN);
+  await page.click('[data-c="neu"]'); const n = anfragen.length; plan = [werkzeugAntwort('stapel_lesen', {})]; await lauf(page, 'Prüfe die Trennstellen'); const roh = JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); assert.match(roh, /Seite 4 · Schnitt davor/, 'Stapel gelesen: ' + roh.slice(0, 300)); keinKlartext(roh, 'Stapel');
+  assert.deepEqual(fehler, []);
 });
