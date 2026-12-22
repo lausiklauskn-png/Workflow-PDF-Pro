@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWYZ', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -104,7 +104,7 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
   { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
-  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), map = vor.map;', neu: 'const vor = { text, map: map0, lesbar: [] }, map = vor.map;' },
+  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), nummern', neu: 'const vor = { text, map: map0, lesbar: [] }, nummern' },
   { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
   { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
@@ -113,6 +113,15 @@ const FAELLE = [
   { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
+  { name: 'Dicht: Freigaben zählen als „schon verdeckt“', teil: 'Y', datei: KI, alt: 'return `⟦f${werte.length}⟧`; });', neu: 'return `⟦FREI-${werte.length}⟧`; });', auch: [['x.replace(/⟦f(\\d+)⟧/g', 'x.replace(/⟦FREI-(\\d+)⟧/g'], ['return `⟦m${eigene.length}⟧`; })', 'return m; })'], ['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: Straßen zählen als „schon verdeckt“', teil: 'Y', datei: KI, alt: 'eigene.push(m); return `⟦m${eigene.length}⟧`; })', neu: 'return m; })', auch: [['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: fremde ⟦…⟧ und Kopfzeile nicht entschärft', teil: 'Y', datei: KI, alt: 'let t = entschaerfen(text, map);', neu: 'let t = String(text);', auch: [['return `⟦m${eigene.length}⟧`; })', 'return m; })'], ['if (r.schonPseudonymisiert) return', 'if (false) return']] },
+  { name: 'Dicht: Dokumentname in der Lage im Klartext', teil: 'Y', datei: LAUF, alt: 'const lageR = o.lage ?', neu: 'const lageR = o.lage ? { hinaus: o.lage, map } : o.lage ?' },
+  { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
+  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: "if (modus === 'maske' && verlaufOffen)", neu: 'if (false)' },
+  { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
+  { name: 'Dicht: Versicherten- und Kartennummer offen', teil: 'Y', datei: KI, alt: 'nummern = nummernVerdecken(vor.text, vor.map)', neu: 'nummern = vor' },
+  { name: 'Dicht: zweite Sicherung fehlt', teil: 'Z', datei: KI, alt: 'if (r.schonPseudonymisiert) return', neu: 'if (false) return' },
 ];
 
 async function kopie(fall) {
