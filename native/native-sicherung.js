@@ -83,10 +83,13 @@
       const d = docs[i]; fort(i, docs.length, d.name);
       let b = await alsBytes(await db.getFile(d.id));
       if (!b) { ohne++; continue; }
-      await json(A.DOK, d); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
+      // Gelöschte Seiten sollen auch nicht in der Sicherung stecken (native-pdf-rein.js); hier liest das Tor der Ablage, nicht WFP.DB.getFile
+      const rein = welt.WPPPdfRein; if (rein) b = await alsBytes(await rein.fuerAusgabe(d, b));
+      let vb = null; if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null; vb = v && await alsBytes(v.bytes); if (vb && rein && !await rein.vorOcrPasst(d, vb)) vb = null; }
+      await json(A.DOK, d.wppOcr && d.wppOcr.vorOcr && !vb && rein ? { ...d, wppOcr: { ...d.wppOcr, vorOcr: false } } : d); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
       const o = db.get ? await db.get('files', d.id + ORIGINAL) : null, ob = o && await alsBytes(o.bytes);
       if (ob) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
-      if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null, vb = v && await alsBytes(v.bytes); if (vb) await datei(d.id, 'vorOcr', '', vb); }
+      if (vb) await datei(d.id, 'vorOcr', '', vb);
       await new Promise(r => setTimeout(r, 0));   // Atempause: die Oberfläche bleibt bedienbar
     }
     for(const meta of payloads) {

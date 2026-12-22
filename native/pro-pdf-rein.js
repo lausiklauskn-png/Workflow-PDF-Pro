@@ -5,21 +5,25 @@
  *   entfernter Notizen, alte Feldinhalte. Und copyPages (Zusammenführen, Aufteilen) zieht über Links, Formularfelder, Antworten auf Notizen und
  *   gemeinsame Ressourcen Teile weggelassener Seiten unsichtbar mit.
  *   Anschluss: Datei laden, fertig – vor ODER nach pdf-lib, auch doppelt. Danach schreibt jedes PDFDocument.save()/saveAsBase64() ohne Reste.
- *     Als Modul: speichernUmhuellen(pdfLib). Scheitert das Aufräumen, wird trotzdem gespeichert (nie Arbeit verlieren) und beiFehler(e) gerufen.
+ *     Als Modul: speichernUmhuellen(pdfLib). Scheitert das Aufräumen, wird trotzdem gespeichert (nie Arbeit verlieren).
+ *   WFPPdfRein.melden = function (grund, info) {}   beim SPEICHERN, je Grund einmal: 'rest' (Aufräumen gescheitert oder eine weggelassene Seite ist noch
+ *     erreichbar) | 'gemeinsam' | 'verschluesselt'. info: { seiten, objekte, doc, fehler }. beiFehler(e) wird weiter gerufen (e.grund).
  *   reinigen(doc, pdfLib?) → bericht      ein geladenes Dokument aufräumen (macht save schon selbst)
- *   bytes(b, pdfLib?, { seiten, geaendert, gepackt }?) → { bytes, geaendert, grund, verdacht, bericht }
- *     prüft eine schon gespeicherte Datei; `b` selbst bleibt unverändert, ohne Befund kommt dasselbe Objekt zurück. geaendert: die App hat dieses
- *     Dokument verändert (dann wird immer geprüft); seiten: Seitenzahl, falls bekannt. grund: '' | 'unterschrieben' | 'verschluesselt' | 'unlesbar' |
- *     'gegenpruefung' – dann ist NICHT bereinigt worden, die App sagt es vor dem Weitergeben (verdacht: es gibt Anzeichen für Reste). Fremde, nie von
- *     einer unserer Apps geschriebene Dateien bleiben Byte für Byte. */
+ *   bytes(b, pdfLib?, { seiten, geaendert, herausgenommen }?) → { bytes, geaendert, grund, verdacht, bericht }
+ *     prüft eine schon gespeicherte Datei und schreibt NIE irgendwohin; `b` bleibt unverändert, ohne Befund kommt dasselbe Objekt zurück.
+ *     seiten: Seitenzahl, falls bekannt · geaendert: die App hat dieses Dokument verändert · herausgenommen: es besteht aus Seiten eines anderen.
+ *     grund: '' | 'unterschrieben' | 'verschluesselt' | 'unlesbar' | 'gegenpruefung' | 'angehaengt' (fremde Datei mit
+ *     angehängten Änderungen, darin noch frühere Seiten oder Inhalte) → NICHT bereinigt · 'gemeinsam' → bereinigt, aber in gemeinsamen
+ *     Ressourcen kann noch ein Bild einer weggelassenen Seite liegen. Ist verdacht wahr, sagt die App es vor dem Weitergeben.
+ *     Dateien, die nie eine unserer Apps geschrieben hat, bleiben Byte für Byte. Im Zweifel wird nichts weggenommen und das gesagt.  */
 (function (welt, fabrik) {
   if (typeof module === 'object' && module.exports) { module.exports = fabrik(welt); return; }
   var da = welt.WFPPdfRein, neu = fabrik(welt); if (da && da.FASSUNG >= neu.FASSUNG) return;   // doppelt geladen: die neuere Fassung gilt
-  if (da) { neu.beiFehler = da.beiFehler; ['beiFehler', 'letzter'].forEach(function (k) { try { Object.defineProperty(da, k, { configurable: true, get: function () { return neu[k]; }, set: function (v) { neu[k] = v; } }); } catch (_) {} }); }   // wer die ältere hält, spricht mit der neuen
+  if (da) { neu.beiFehler = da.beiFehler; neu.melden = da.melden || null; ['beiFehler', 'melden', 'letzter'].forEach(function (k) { try { Object.defineProperty(da, k, { configurable: true, get: function () { return neu[k]; }, set: function (v) { neu[k] = v; } }); } catch (_) {} }); }   // wer die ältere hält, spricht mit der neuen
   welt.WFPPdfRein = neu; neu.einhaengen();
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function (welt) {
   'use strict';
-  var FASSUNG = 4, EIGEN = /pdf-lib|wpp-mark-|Workfl|Familienakte|Familienb|Datei-Organizer|Private Akte|Private Brain|BookLedger/i, API;
+  var FASSUNG = 5, EIGEN = /pdf-lib|wpp-mark-|Workfl|Familienakte|Familienb|Datei-Organizer|Private Akte|Private Brain|BookLedger/i, API;
   var bibliothek = function (L) { return L || welt.PDFLib; };
 
   /* Alles, was von den Wurzeln aus erreichbar ist (Verweise als Menge); tun(behaelter) sieht jedes Wörterbuch und jede Liste einmal */
@@ -39,6 +43,8 @@
     var feld = function (o, k) { o = dict(o); return o ? holen(o.get(N(k))) : undefined; }; return { ctx: ctx, N: N, holen: holen, dict: dict, feld: feld, art: function (o, k) { return String(feld(o, k)); } };
   }
 
+  /* Eine Seite – auch ohne /Type, das manche Programme weglassen */
+  function istSeite(w, L, o) { if (!(o instanceof L.PDFDict)) return false; var t = o.get(w.N('Type')); if (t) return String(w.holen(t)) === '/Page'; return !!o.get(w.N('MediaBox')) && !!o.get(w.N('Parent')) && !o.get(w.N('Kids')) && !o.get(w.N('Subtype')); }
   /* Die Seiten, wie sie im Seitenbaum stehen. Nicht doc.getPages(): pdf-lib merkt sich die Liste und nennt nach removePage die entfernte Seite weiter. */
   function seitenIm(doc, L) {
     var w = werkzeug(doc, L), l = [], gesehen = new Set(), offen = [doc.catalog.get(w.N('Pages'))]; while (offen.length) { var k = w.holen(offen.pop()); if (!(k instanceof L.PDFDict) || gesehen.has(k)) continue; gesehen.add(k); var kids = w.feld(k, 'Kids'); if (kids instanceof L.PDFArray && w.art(k, 'Type') !== '/Page') kids.asArray().slice().reverse().forEach(function (x) { offen.push(x); }); else l.push({ node: k }); }
@@ -49,7 +55,10 @@
      Antworten und Notizfenster zu Notizen, die auf keiner Seite (mehr) stehen, denn sie tragen deren Text. */
   function verweiseKappen(doc, L, bericht, streng) {
     var w = werkzeug(doc, L), ctx = w.ctx, N = w.N, holen = w.holen, feld = w.feld, art = w.art, D = L.PDFDict, A = L.PDFArray, R = L.PDFRef, kat = doc.catalog, seiten = seitenIm(doc, L), da = new Set(seiten.map(function (p) { return p.node; }));
-    var fort = new Set(), tote = new Set(); ctx.enumerateIndirectObjects().forEach(function (x) { if (x[1] instanceof D && art(x[1], 'Type') === '/Page' && !da.has(x[1])) fort.add(x[1]); });
+    var fort = new Set(), tote = new Set(), entfernt = doc.__wfpEntfernt || new Set(), lose = new Set(); bericht.lose = lose;
+    // Zeigt eine Anmerkung mit /P auf eine Seite außerhalb des Dokuments, ist das ein Fehler ihres Programms, keine gelöschte Seite: /P richtigstellen
+    seiten.forEach(function (p) { var an = feld(p.node, 'Annots'); if (an instanceof A) an.asArray().forEach(function (x) { var d = holen(x), z = feld(d, 'P'); if (!(d instanceof D) || !istSeite(w, L, z) || da.has(z)) return; if (!entfernt.has(z) && !doc.__wfpKopiert) lose.add(z); d.delete(N('P')); }); });
+    ctx.enumerateIndirectObjects().forEach(function (x) { if (istSeite(w, L, x[1]) && !da.has(x[1]) && !lose.has(x[1])) fort.add(x[1]); });
     var liste = function (o, k) { var l = feld(o, k); return l instanceof A ? l : null; }, fehlt = function (z) { z = holen(z); return z instanceof D && fort.has(z); };
     var wort = function (x) { x = holen(x); return x && x.decodeText ? x.decodeText() : x && x.asString ? x.asString() : null; };
 
@@ -68,7 +77,10 @@
     var ziele = new Map(), baum = function (tun) { var offen = [feld(feld(kat, 'Names'), 'Dests')], gesehen = new Set(), alle = []; while (offen.length) { var k = holen(offen.pop()); if (!(k instanceof D) || gesehen.has(k)) continue; gesehen.add(k); alle.push(k); var kids = liste(k, 'Kids'); if (kids) kids.asArray().forEach(function (x) { offen.push(x); }); } alle.reverse().forEach(tun); };
     baum(function (k) { var n = liste(k, 'Names'); if (n) for (var i = 0; i + 1 < n.size(); i += 2) ziele.set(wort(n.get(i)), n.get(i + 1)); }); var alteListe = feld(kat, 'Dests'); if (alteListe instanceof D) alteListe.entries().forEach(function (e) { ziele.set(wort(e[0]), e[1]); });
     var insLeere = function (z) { for (var k = 0; k < 8; k++) { z = holen(z); if (z instanceof D) z = feld(z, 'D'); if (z instanceof A) return z.size() > 0 && fehlt(z.get(0)); var n = z ? wort(z) : null; if (n == null) return false; if (!ziele.has(n)) return !!streng; z = ziele.get(n); } return false; };   // streng: Seiten kamen ohne ihr Namensverzeichnis hierher, ein benanntes Ziel führt nirgends hin und verrät nur seinen Namen
-    var tot = function (d) { var a = feld(d, 'A'); return !!d.get(N('Dest')) && insLeere(d.get(N('Dest'))) || a instanceof D && art(a, 'S') === '/GoTo' && !!a.get(N('D')) && insLeere(a.get(N('D'))); };
+    var aktionTot = function (a) { return a instanceof D && art(a, 'S') === '/GoTo' && !!a.get(N('D')) && insLeere(a.get(N('D'))); };
+    var tot = function (d) { return !!d.get(N('Dest')) && insLeere(d.get(N('Dest'))) || aktionTot(feld(d, 'A')); };
+    // Ein Lesezeichen verrät den Titel auch, wenn erst eine Folgeaktion (/Next) zur weggelassenen Seite führt
+    var ketteTot = function (d) { if (tot(d)) return true; var offen = [feld(d, 'A')], gesehen = new Set(); while (offen.length) { var a = holen(offen.pop()); if (a instanceof A) { a.asArray().forEach(function (x) { offen.push(x); }); continue; } if (!(a instanceof D) || gesehen.has(a)) continue; gesehen.add(a); if (aktionTot(a)) return true; offen.push(a.get(N('Next'))); } return false; };
     je.forEach(function (an) { if (!an) return; for (var i = an.size() - 1; i >= 0; i--) { var d = holen(an.get(i)); if (d instanceof D && art(d, 'Subtype') === '/Link' && tot(d)) { an.remove(i); anmerkungen.delete(d); bericht.verweise++; } } });
 
     // 3. Lesezeichen: ein Eintrag auf eine fehlende Seite geht samt Titel, seine gültigen Unterpunkte rücken nach; ein Ordner ohne eigenes Ziel, der
@@ -79,7 +91,7 @@
       var stapel = [{ d: gl, ref: glRef, r: gl.get(N('First')), l: [], neu: false }], weg = 0;
       while (stapel.length) { var f = stapel[stapel.length - 1], d = holen(f.r); if (d instanceof D && !besucht.has(d)) { besucht.add(d); var ich = { d: d, ref: f.r, r: d.get(N('First')), l: [], neu: false }; f.r = d.get(N('Next')); stapel.push(ich); continue; }
         stapel.pop(); var oben = stapel[stapel.length - 1]; if (!oben) { if (f.neu) { if (f.l.length) binden(gl, glRef, f.l); else kat.delete(N('Outlines')); } break; }
-        if (tot(f.d) || f.neu && !f.l.length && !f.d.get(N('Dest')) && !f.d.get(N('A'))) { weg++; tote.add(f.d); oben.neu = true; f.l.forEach(function (x) { oben.l.push(x); }); } else { if (f.neu) binden(f.d, f.ref, f.l); oben.l.push(f.ref); } }
+        if (ketteTot(f.d) || f.neu && !f.l.length && !f.d.get(N('Dest')) && !f.d.get(N('A'))) { weg++; tote.add(f.d); oben.neu = true; f.l.forEach(function (x) { oben.l.push(x); }); } else { if (f.neu) binden(f.d, f.ref, f.l); oben.l.push(f.ref); } }
       bericht.verweise += weg;
     }
     // 4. Benannte Ziele ins Leere samt Namen; /Limits (erster und letzter Name) neu
@@ -113,80 +125,76 @@
     if (fort.size) kat.delete(N('PageLabels'));   // Seitenbeschriftungen zählen nach alten Stellen und nennen Abschnitte; danach gilt 1, 2, 3 …
   }
 
-  /* Gemeinsame Ressourcen: teilen sich Seiten ein /Resources, steckt das Bild der weggelassenen Seite noch darin. Jede Seite (und jedes Formular darin)
-     behält nur, was ihr Inhalt nennt. Gesucht wird jeder /Name in den entpackten Strömen, auch in Texten – lieber einer zu viel als ein sichtbares
-     Bild zu wenig. Lässt sich ein Strom nicht entpacken, bleibt dort alles, und bericht.unklar zählt es. */
-  function ressourcenKuerzen(doc, L, bericht) {
-    var w = werkzeug(doc, L), ctx = w.ctx, N = w.N, holen = w.holen, dict = w.dict, feld = w.feld, art = w.art, D = L.PDFDict, A = L.PDFArray, dek = new TextDecoder('latin1'), fertig = new Set(), FACH = ['XObject', 'Font', 'Pattern', 'Shading', 'ExtGState', 'ColorSpace', 'Properties'];
-    var UNKLAR = {}, strom = function (s) { s = holen(s); if (!s) return ''; if (L.PDFInvalidObject && s instanceof L.PDFInvalidObject) throw UNKLAR; if (typeof s.getUnencodedContents === 'function') return dek.decode(s.getUnencodedContents()); if (!s.dict || !s.contents) throw UNKLAR; return dek.decode(feld(s, 'Filter') ? L.decodePDFRawStream(s).decode() : s.contents); };
-    var nennt = function (text, menge) { var m, re = /\/([^\x00-\x20()<>\[\]{}\/%]+)/g; while ((m = re.exec(text))) menge.add(N(m[1])); };
-    var inhalt = function (c, menge) { c = holen(c); if (c instanceof A) { var t = c.asArray().map(strom).join('\n'); nennt(t, menge); } else if (c) nennt(strom(c), menge); };
-    // Ströme eines Eintrags, die ohne eigenes /Resources die der Seite benutzen
-    var stroeme = function (x) { x = holen(x); var d = dict(x); if (!d) return []; if (art(d, 'Subtype') === '/Form' || art(d, 'PatternType') === '1') return [{ d: d, s: [x] }]; if (art(d, 'Subtype') === '/Type3') { var cp = feld(d, 'CharProcs'); return [{ d: d, s: cp instanceof D ? cp.values() : [] }]; } var sm = feld(d, 'SMask'); if (sm instanceof D && feld(sm, 'G')) return stroeme(sm.get(N('G'))); return []; };
-    var kuerzen = function (res, namen) { // → neues Wörterbuch; res bleibt, wie es ist (andere Seiten können es benutzen)
-      var kinder = [], neu = ctx.obj({}), offen = true;
-      while (offen) { offen = false; FACH.forEach(function (f) { var d = feld(res, f); if (!(d instanceof D)) return; d.entries().forEach(function (e) { if (!namen.has(e[0])) return; stroeme(e[1]).forEach(function (k) { if (kinder.some(function (q) { return q.d === k.d; })) return; kinder.push(k); if (feld(k.d, 'Resources') instanceof D) return; var v = namen.size; k.s.forEach(function (s) { nennt(strom(s), namen); }); if (namen.size > v) offen = true; }); }); }); }
-      res.entries().forEach(function (e) { var fach = e[0].decodeText(), d = holen(e[1]); if (FACH.indexOf(fach) < 0 || !(d instanceof D)) { neu.set(e[0], e[1]); return; } var n = ctx.obj({}), zahl = 0; d.entries().forEach(function (x) { if (namen.has(x[0]) || fach === 'ColorSpace' && /^Default/.test(x[0].decodeText())) n.set(x[0], x[1]); else zahl++; }); bericht.ressourcen += zahl; neu.set(e[0], n); });
-      kinder.forEach(function (k) { eigene(k.d, k.s); }); return neu;
-    };
-    var eigene = function (d, liste) { var res = feld(d, 'Resources'); if (!(res instanceof D) || fertig.has(d)) return; fertig.add(d); try { var n = new Set(); liste.forEach(function (s) { nennt(strom(s), n); }); d.set(N('Resources'), kuerzen(res, n)); } catch (_) { bericht.unklar++; } };
+  /* Gemeinsame Ressourcen: teilen sich Seiten ein /Resources, liegt das Bild der weggelassenen Seite noch darin. Es wird NICHT entfernt (zu leicht ginge
+     etwas Sichtbares verloren), nur erkannt: ein Bild oder Formular, das der Inhalt der behaltenen Seite nirgends nennt – oder dessen Seite sich nicht
+     lesen lässt. bericht.gemeinsam > 0 → die App warnt vor dem Weitergeben. */
+  function gemeinsamePruefen(doc, L, bericht) {
+    var w = werkzeug(doc, L), N = w.N, feld = w.feld, holen = w.holen, D = L.PDFDict, A = L.PDFArray, dek = new TextDecoder('latin1');
+    var strom = function (x) { x = holen(x); if (!x) return ''; if (typeof x.getUnencodedContents === 'function') return dek.decode(x.getUnencodedContents()); if (!x.dict || !x.contents) throw 0; return dek.decode(feld(x, 'Filter') ? L.decodePDFRawStream(x).decode() : x.contents); };
+    var nennt = function (t, menge) { var m, re = /\/([^\x00-\x20()<>\[\]{}\/%]+)/g; while ((m = re.exec(t))) menge.add(N(m[1])); };
     seitenIm(doc, L).forEach(function (p) {
-      var res = holen(p.node.getInheritableAttribute(N('Resources'))), n = new Set(); if (!(res instanceof D)) return;
-      try {
-        inhalt(p.node.get(N('Contents')), n); var an = feld(p.node, 'Annots'), formen = [];
-        if (an instanceof A) an.asArray().forEach(function (r) { var ap = feld(r, 'AP'); if (!(ap instanceof D)) return; ap.values().forEach(function (v) { v = holen(v); (v instanceof D ? v.values() : [v]).forEach(function (x) { formen = formen.concat(stroeme(x)); }); }); });
-        formen.forEach(function (k) { if (!(feld(k.d, 'Resources') instanceof D)) k.s.forEach(function (s) { nennt(strom(s), n); }); });
-        var neu = kuerzen(res, n); p.node.set(N('Resources'), neu); formen.forEach(function (k) { eigene(k.d, k.s); });
-      } catch (_) { bericht.unklar++; p.node.set(N('Resources'), res); }
+      var res = erbt(w, L, p.node, 'Resources'), x = feld(res, 'XObject'); if (!(x instanceof D) || !x.entries().length) return;
+      try { var n = new Set(), c = holen(p.node.get(N('Contents'))), an = feld(p.node, 'Annots'), offen = [], fertig = new Set(); nennt((c instanceof A ? c.asArray() : [c]).map(strom).join('\n'), n);
+        if (an instanceof A) an.asArray().forEach(function (r) { var ap = feld(r, 'AP'); if (ap instanceof D) ap.values().forEach(function (v) { v = holen(v); (v instanceof D ? v.values() : [v]).forEach(function (q) { offen.push(q); }); }); });
+        // Formulare, Muster und Type3-Zeichen, die benutzt werden, können Bilder der Seite nennen
+        for (var weiter = true; weiter;) { weiter = false; ['XObject', 'Pattern', 'Font'].forEach(function (f) { var d = feld(res, f); if (d instanceof D) d.entries().forEach(function (e) { if (n.has(e[0])) offen.push(e[1]); }); });
+          while (offen.length) { var q = holen(offen.pop()), qd = w.dict(q); if (!qd || fertig.has(qd)) continue; fertig.add(qd); if (w.art(qd, 'Subtype') === '/Image' ) continue; if (q.dict && (w.art(qd, 'Subtype') === '/Form' || qd.get(N('PatternType')))) { nennt(strom(q), n); weiter = true; var eig = feld(qd, 'Resources'); ['XObject', 'Pattern', 'Font'].forEach(function (f) { var d = feld(eig, f); if (d instanceof D) d.values().forEach(function (v) { offen.push(v); }); }); } else if (w.art(qd, 'Subtype') === '/Type3') { var cp = feld(qd, 'CharProcs'); if (cp instanceof D) cp.values().forEach(function (v) { nennt(strom(v), n); }); weiter = true; } } }
+        x.entries().forEach(function (e) { if (!n.has(e[0])) bericht.gemeinsam++; });
+      } catch (_) { bericht.gemeinsam++; }
     });
-    // Geerbtes hat jetzt jede Seite selbst; am Ast des Seitenbaums hielte es alles fest
-    var ast = function (k, tiefe) { k = holen(k); if (!(k instanceof D) || art(k, 'Type') === '/Page' || tiefe > 60) return; k.delete(N('Resources')); var kids = feld(k, 'Kids'); if (kids instanceof A) kids.asArray().forEach(function (x) { ast(x, tiefe + 1); }); }; ast(doc.catalog.get(N('Pages')), 0);
   }
+  function erbt(w, L, k, name) { for (var i = 0; k instanceof L.PDFDict && i < 60; i++) { var v = w.feld(k, name); if (v !== undefined) return v; k = w.feld(k, 'Parent'); } }
 
   function reinigen(doc, L, o) {
-    L = bibliothek(L); var w = werkzeug(doc, L), ctx = w.ctx, t = ctx.trailerInfo, streng = !!(doc.__wfpKopiert || o && o.gruendlich && !w.feld(doc.catalog, 'Names') && !w.feld(doc.catalog, 'Dests') && !w.feld(doc.catalog, 'AcroForm')), bericht = { objekte: 0, seiten: 0, verweise: 0, notizen: 0, ressourcen: 0, unklar: 0 };
+    L = bibliothek(L); var w = werkzeug(doc, L), ctx = w.ctx, t = ctx.trailerInfo, streng = !!(doc.__wfpKopiert || o && o.gruendlich && !w.feld(doc.catalog, 'Names') && !w.feld(doc.catalog, 'Dests') && !w.feld(doc.catalog, 'AcroForm')), bericht = { objekte: 0, seiten: 0, verweise: 0, notizen: 0, gemeinsam: 0, rest: 0 };
     // Schriften und Bilder, die pdf-lib beim Speichern noch einsetzt (z. B. die Formularschrift), sind schon geschrieben, aber noch nicht verwiesen
     var wurzeln = function () { return [t.Root, t.Info, t.Encrypt, t.ID].concat([].concat(doc.fonts || [], doc.images || [], doc.embeddedPages || []).map(function (x) { return x.ref; })); };
-    var istSeite = function (x) { return x instanceof L.PDFDict && w.art(x, 'Type') === '/Page'; }, da, reste = function () { da = erreichbar(ctx, L, wurzeln()); return ctx.enumerateIndirectObjects().filter(function (x) { return !da.has(x[0]); }); };
-    verweiseKappen(doc, L, bericht, streng);
-    var ab = reste(); if (bericht.verweise || doc.__wfpKopiert || o && o.gruendlich || ab.some(function (x) { return istSeite(x[1]); })) { ressourcenKuerzen(doc, L, bericht); ab = reste(); }
-    ab.forEach(function (x) { ctx.delete(x[0]); var art = x[1] && x[1].dict ? w.art(x[1], 'Type') : ''; if (art === '/XRef' || art === '/ObjStm' || x[1] === L.PDFNull) return; bericht.objekte++; if (istSeite(x[1])) bericht.seiten++; });
+    // Verschlüsselt: Namen und Texte sind nicht lesbar, darum nur Unerreichbares entfernen und nichts deuten
+    if (!doc.isEncrypted) verweiseKappen(doc, L, bericht, streng); var da = erreichbar(ctx, L, wurzeln()), ab = ctx.enumerateIndirectObjects().filter(function (x) { return !da.has(x[0]); });
+    ab.forEach(function (x) { ctx.delete(x[0]); var art = x[1] && x[1].dict ? w.art(x[1], 'Type') : ''; if (art === '/XRef' || art === '/ObjStm' || x[1] === L.PDFNull) return; bericht.objekte++; if (istSeite(w, L, x[1])) bericht.seiten++; });
+    if (bericht.seiten || bericht.verweise || doc.__wfpKopiert || o && o.herausgenommen) gemeinsamePruefen(doc, L, bericht);
     // Hält etwas Unlesbares eine weggelassene Seite trotzdem fest, wird das gesagt statt verschwiegen
-    var mein = new Set(seitenIm(doc, L).map(function (p) { return p.node; })); bericht.rest = ctx.enumerateIndirectObjects().filter(function (x) { return istSeite(x[1]) && !mein.has(x[1]); }).length;
+    var mein = new Set(seitenIm(doc, L).map(function (p) { return p.node; })); bericht.rest = ctx.enumerateIndirectObjects().filter(function (x) { return istSeite(w, L, x[1]) && !mein.has(x[1]) && !(bericht.lose && bericht.lose.has(x[1])); }).length; delete bericht.lose;
     return bericht;
   }
 
   var sauber = new WeakSet();   // selbst geschriebene Bytes: müssen nicht noch einmal geprüft werden
-  function melden(e) { try { if (API.beiFehler) API.beiFehler(e); else console.error('PDF aufräumen', e); } catch (_) {} }
+  function fehler(grund) { var e = new Error({ gemeinsam: 'In gemeinsamen Ressourcen können Bilder weggelassener Seiten liegen', verschluesselt: 'Verschlüsselt: Verweise auf weggelassene Seiten sind nicht lesbar' }[grund] || 'Eine weggelassene Seite ist noch erreichbar'); e.grund = grund; return e; }
+  function melden(e, doc, r) {
+    if (doc.__wfpStill) return; var g = e.grund || 'rest'; try { e.grund = g; } catch (_) {}
+    try { if (API.melden) API.melden(g, { seiten: r ? r.seiten : 0, objekte: r ? r.objekte : 0, doc: doc, fehler: e }); } catch (x) { console.error('PDF aufräumen', x); }
+    try { if (API.beiFehler) API.beiFehler(e); else if (!API.melden) console.error('PDF aufräumen', e); } catch (_) {}
+  }
   function speichernUmhuellen(L) {
     L = bibliothek(L); var P = L && L.PDFDocument; if (!P || !P.prototype) return false; var jetzt = P.prototype.save; if (jetzt.__wfpRein >= FASSUNG) return true;
     var speichern = jetzt.__kern || jetzt, kopieren = P.prototype.copyPages.__kern || P.prototype.copyPages;   // eine ältere Fassung wird abgelöst, nie doppelt umhüllt
     P.prototype.save = async function (o) {
-      var ok = false; try {
+      var ok = false, ich = this, r = null; try {
         // Erscheinungsbilder geänderter Felder jetzt erneuern (macht save sonst erst danach): sonst bliebe das alte Bild mit dem alten Wert liegen
         var form = !(o && o.updateFieldAppearances === false) && this.formCache && this.formCache.getValue && this.formCache.getValue(); if (form) form.updateFieldAppearances();
-        await this.flush(); var r = API.letzter = reinigen(this, L); ok = !r.rest; if (!ok) melden(new Error('Eine weggelassene Seite ist noch erreichbar'));
-      } catch (e) { melden(e); }
+        await this.flush(); r = API.letzter = reinigen(this, L);
+        var gruende = [r.rest && 'rest', r.gemeinsam && 'gemeinsam', this.isEncrypted && (this.__wfpEntfernt || this.__wfpKopiert) && 'verschluesselt'].filter(Boolean); ok = !gruende.length; gruende.forEach(function (g) { melden(fehler(g), ich, r); });
+      } catch (e) { melden(e instanceof Error ? e : new Error(String(e)), ich, r); }
       var b = await speichern.apply(this, arguments); if (ok && b && typeof b === 'object') sauber.add(b); return b;
     };
     P.prototype.save.__wfpRein = FASSUNG; P.prototype.save.__kern = speichern;
     P.prototype.copyPages = function () { this.__wfpKopiert = true; return kopieren.apply(this, arguments); }; P.prototype.copyPages.__kern = kopieren;
+    var entfernen = P.prototype.removePage.__kern || P.prototype.removePage; P.prototype.removePage = function (i) { try { var p = seitenIm(this, L)[i]; if (p) (this.__wfpEntfernt = this.__wfpEntfernt || new Set()).add(p.node); } catch (_) {} return entfernen.apply(this, arguments); }; P.prototype.removePage.__kern = entfernen;
     return true;
   }
-  /* Einhängen, sobald pdf-lib da ist – auch wenn dieser Baustein zuerst geladen wird. Bis dahin ist PDFLib undefined; danach eine gewöhnliche
-     Eigenschaft. pdf-lib setzt zuerst ein leeres Objekt und füllt es im selben Skript, darum erst nach dessen Ende umhüllen. */
+  /* Einhängen, sobald pdf-lib da ist – auch wenn dieser Baustein zuerst geladen wird oder später ein zweites pdf-lib kommt. Bis dahin ist PDFLib
+     undefined; lesen, setzen und umdefinieren gehen wie bei einer gewöhnlichen Eigenschaft. pdf-lib setzt zuerst ein leeres Objekt und füllt es im
+     selben Skript, darum erst nach dessen Ende umhüllen. */
   function einhaengen() {
-    if (welt.PDFLib) { if (!speichernUmhuellen(welt.PDFLib)) Promise.resolve().then(function () { speichernUmhuellen(welt.PDFLib); }); return; }
-    var alt = Object.getOwnPropertyDescriptor(welt, 'PDFLib'); if (alt && !alt.configurable) return;
-    Object.defineProperty(welt, 'PDFLib', { configurable: true, enumerable: true, get: function () { return alt && alt.get ? alt.get.call(welt) : undefined; }, set: function (v) {
-      if (alt && (alt.get || alt.set)) { Object.defineProperty(welt, 'PDFLib', alt); welt.PDFLib = v; } else Object.defineProperty(welt, 'PDFLib', { configurable: true, enumerable: true, writable: true, value: v });
-      if (!v) { einhaengen(); return; } if (!speichernUmhuellen(v)) { Promise.resolve().then(function () { speichernUmhuellen(v); }); setTimeout(function () { speichernUmhuellen(v); }, 0); }
-    } });
+    var nehmen = function (v) { if (!v || speichernUmhuellen(v)) return; Promise.resolve().then(function () { speichernUmhuellen(v); }); setTimeout(function () { speichernUmhuellen(v); }, 0); };
+    var alt = Object.getOwnPropertyDescriptor(welt, 'PDFLib'); if (alt && 'value' in alt) nehmen(alt.value); else if (alt && alt.get) nehmen(alt.get.call(welt)); if (alt && !alt.configurable) return;
+    var wert = alt && alt.value, fremd = alt && (alt.get || alt.set);
+    Object.defineProperty(welt, 'PDFLib', { configurable: true, enumerable: true, get: function () { return fremd ? alt.get && alt.get.call(welt) : wert; }, set: function (v) { if (fremd) { if (alt.set) alt.set.call(welt, v); } else wert = v; nehmen(v); } });
   }
 
   /* Anzeichen für Reste, nur an den Bytes, ohne zu entpacken: mehr Seitenobjekte als Seiten, Notiztexte, von uns geschrieben, gepacktes Verzeichnis */
   function anzeichen(b, seiten) {
-    var dek = new TextDecoder('latin1'), n = 0, c = seiten || 0, r = { gepackt: false, notiz: false, eigen: false, angehaengt: false }, teil = 1 << 20, re = /\/Type\s*\/Page(?![a-zA-Z])/g, rc = /\/Count\s+(\d+)/g, m, hex = '007000640066002D006C00690062';
+    var dek = new TextDecoder('latin1'), n = 0, c = seiten || 0, r = { kennung: b.length > 15 && b[0] === 37 && b[9] === 37 && b[10] === 129 && b[11] === 129 && b[12] === 129 && b[13] === 129, /* so beginnt nur, was pdf-lib schreibt */ gepackt: false, notiz: false, eigen: false, angehaengt: false }, teil = 1 << 20, re = /\/Type\s*\/Page(?![a-zA-Z])/g, rc = /\/Count\s+(\d+)/g, m, hex = '007000640066002D006C00690062';
     for (var i = 0; i < b.length; i += teil) { var ab = i ? 64 : 0, t = dek.decode(b.subarray(i - ab, Math.min(b.length, i + teil))); re.lastIndex = rc.lastIndex = 0;
       while ((m = re.exec(t))) if (m.index + m[0].length > ab) n++; while (!seiten && (m = rc.exec(t))) c = Math.max(c, +m[1]);
       if (t.indexOf('/ObjStm') >= 0) r.gepackt = true; if (/\/Contents\s*[(<](?!<)/.test(t)) r.notiz = true; if (EIGEN.test(t) || t.indexOf(hex) >= 0) r.eigen = true; }
@@ -195,32 +203,53 @@
     if (ort >= 0 && ort < b.length) { var kopf = dek.decode(b.subarray(ort, Math.min(b.length, ort + 4096))), schluss = /^\s*xref/.test(kopf) ? ende.slice(Math.max(0, ende.lastIndexOf('trailer'))) : kopf.split('stream')[0]; r.angehaengt = /\/Prev\s+\d/.test(schluss); }
     r.seiten = n > c; return r;
   }
-  /* Was zu sehen ist, darf sich nicht ändern: Seitenzahl, Maße, Inhalt Byte für Byte, jede benutzte Ressource, Anmerkungen (außer toten Links), Felder */
-  function abdruck(doc, L) {
-    var w = werkzeug(doc, L), roh = function (s) { s = w.holen(s); if (!s) return ''; var c = typeof s.getContents === 'function' ? s.getContents() : s.contents || [], h = 2166136261; for (var i = 0; i < c.length; i++) h = Math.imul(h ^ c[i], 16777619); return c.length + ':' + (h >>> 0); };
-    var felder = 0; return { seiten: doc.getPages().map(function (p) {
-      var c = w.holen(p.node.get(w.N('Contents'))), res = w.holen(p.node.getInheritableAttribute(w.N('Resources'))), an0 = w.feld(p.node, 'Annots'), an = an0 instanceof L.PDFArray ? an0 : null, x = w.feld(res, 'XObject'), bilder = {}; if (x instanceof L.PDFDict) x.entries().forEach(function (e) { bilder[e[0].decodeText()] = roh(e[1]); });
-      var liste = an ? an.asArray().map(function (r) { return w.art(r, 'Subtype'); }) : []; felder += liste.filter(function (s) { return s === '/Widget'; }).length;
-      return { mass: [p.getWidth(), p.getHeight(), p.getRotation().angle].join(), inhalt: (c instanceof L.PDFArray ? c.asArray() : [c]).map(roh).join('|'), bilder: bilder, anm: liste.filter(function (s) { return s !== '/Link' && s !== '/Popup'; }).join() }; }), felder: felder };
+  /* Fremde Datei mit angehängten Änderungen: stecken darin noch Seiten, Notizen, Feldwerte, Bilder oder Texte, die nicht mehr dazugehören? Zuerst
+     das Lose im geladenen Dokument, dann überschriebene Fassungen desselben Objekts, die pdf-lib nicht mehr zeigt. Technisches (Verzeichnisse,
+     Schriftdateien, Farbprofile, Hinweistabelle schneller Webansicht) zählt nicht. */
+  function fruehereInhalte(b, doc, L) {
+    var w = werkzeug(doc, L), N = w.N, t = doc.context.trailerInfo, da = erreichbar(doc.context, L, [t.Root, t.Info, t.ID]), nur = { Length: 1, Filter: 1, DecodeParms: 1, DL: 1 };
+    var inhalt = function (o) { var d = w.dict(o); if (!d) return false; if (istSeite(w, L, d)) return true; if (o.dict) return ['/Image', '/Form'].indexOf(w.art(d, 'Subtype')) >= 0 || d.keys().every(function (k) { return nur[k.decodeText()]; }); return !!d.get(N('FT')) && !!d.get(N('V')) || w.art(d, 'Type') === '/Annot' && !!(d.get(N('Contents')) || d.get(N('RC'))); };
+    if (doc.context.enumerateIndirectObjects().some(function (x) { return !da.has(x[0]) && inhalt(x[1]); })) return true;
+    var dek = new TextDecoder('latin1'), letzte = new Map(), teil = 1 << 20;
+    for (var i = 0; i < b.length; i += teil) { var s = dek.decode(b.subarray(i, Math.min(b.length, i + teil + 1024))), re = /(?:^|[\r\n ])(\d{1,8}) (\d{1,5}) obj\b/g, m;
+      while ((m = re.exec(s)) && m.index < teil) { var k = m[1] + ' ' + m[2], vor = letzte.get(k), kopf = s.slice(m.index, m.index + 900).split(/endobj|stream/); if (vor) return true;
+        var c = kopf[0], strom = s.slice(m.index + c.length, m.index + c.length + 6) === 'stream'; letzte.set(k, strom ? !/\/Type\s*\/(XRef|ObjStm|Metadata)|\/Length1|\/N\s+\d|\/S\s+\d/.test(c) : /\/Type\s*\/Annot/.test(c) && /\/(Contents|RC)\s*[(<]/.test(c) || /\/FT\b/.test(c) && /\/V\s*[(<]/.test(c)); } }
+    return false;
   }
-  function gleichGeblieben(a, b) {
-    return a.seiten.length === b.seiten.length && a.felder === b.felder && a.seiten.every(function (s, i) { var n = b.seiten[i]; return s.mass === n.mass && s.inhalt === n.inhalt && s.anm === n.anm && Object.keys(n.bilder).every(function (k) { return n.bilder[k] === s.bilder[k]; }); });
+  /* Was zu sehen ist, darf sich nicht ändern. Je Seite ein Fingerabdruck von allem, was zum Zeichnen gehört: Maße, Inhalt, die GANZEN Ressourcen
+     (Bilder, Schriften, Muster, Zustände, auch verschachtelt) und die Erscheinungsbilder der Anmerkungen – vorher gegen nachher. */
+  function abdruck(doc, L) {
+    var w = werkzeug(doc, L), gemerkt = new Map(), mische = function (h, t) { for (var i = 0; i < t.length; i++) h = Math.imul(h ^ (typeof t === 'string' ? t.charCodeAt(i) : t[i]), 16777619); return h; }, OHNE = { Parent: 1, P: 1, Length: 1, StructParent: 1, StructParents: 1 };
+    var hash = function (o, tiefe) { o = w.holen(o); if (o === undefined) return 'fehlt'; if (o === L.PDFNull) return 'null'; if (tiefe > 200) return 'tief'; if (o instanceof L.PDFDict || o instanceof L.PDFArray || o.dict) { if (gemerkt.has(o)) return gemerkt.get(o); gemerkt.set(o, 'kreis'); var h = 2166136261, d = o.dict || o; if (d instanceof L.PDFArray) d.asArray().forEach(function (x) { h = mische(h, '[' + hash(x, tiefe + 1)); }); else d.entries().forEach(function (e) { var k = e[0].decodeText(); if (!OHNE[k]) h = mische(h, '/' + k + '=' + hash(e[1], tiefe + 1)); }); if (o.dict) h = mische(h, o.contents || (o.getContents ? o.getContents() : [])); var erg = String(h >>> 0); gemerkt.set(o, erg); return erg; } if (!o.data) return String(o);
+      if (gemerkt.has(o)) return gemerkt.get(o); gemerkt.set(o, 'kreis'); var roh = 'roh' + (mische(1, new TextDecoder('latin1').decode(o.data).trim()) >>> 0) + roheVerweise(o, L).map(function (x) { return hash(x, tiefe + 1); }).join(); gemerkt.set(o, roh); return roh; };   // mit allem, was das unlesbare Objekt nennt (Schriftdatei); Leerraum am Ende wächst beim Speichern
+    return seitenIm(doc, L).map(function (p) {
+      var an = w.feld(p.node, 'Annots'), l = an instanceof L.PDFArray ? an.asArray().map(w.dict).filter(function (d) { return d && ['/Link', '/Popup'].indexOf(w.art(d, 'Subtype')) < 0; }) : [];
+      return ['MediaBox', 'CropBox', 'Rotate', 'Resources'].map(function (k) { return hash(erbt(w, L, p.node, k), 0); }).concat(hash(p.node.get(w.N('Contents')), 0), hash(p.node.get(w.N('UserUnit')), 0), l.map(function (d) { return ['Subtype', 'Rect', 'F', 'AS', 'AP', 'QuadPoints', 'C', 'V', 'Contents'].map(function (k) { return hash(d.get(w.N(k)), 0); }).join(); })).join('|');
+    });
+  }
+  function gleichGeblieben(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
+  // Eine echte Unterschrift: Wörterbuch mit /ByteRange (nicht das Wort irgendwo in einem Anhang)
+  function hatUnterschrift(doc, L) { var NB = L.PDFName.of('ByteRange'); return doc.context.enumerateIndirectObjects().some(function (x) { var d = x[1]; return d instanceof L.PDFDict && (d.get(NB) || d.values().some(function (v) { return v instanceof L.PDFDict && v.get(NB); })); }); }
+  /* Fremde Datei mit angehängten Änderungen: nie anfassen, aber sagen, wenn Früheres darin steckt */
+  async function angehaengtPruefen(b, L, r) {
+    try { var doc = await L.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); if (doc.isEncrypted) { r.grund = 'verschluesselt'; return r; } if (fruehereInhalte(b, doc, L)) { r.verdacht = true; r.grund = hatUnterschrift(doc, L) ? 'unterschrieben' : 'angehaengt'; } } catch (_) { r.grund = 'unlesbar'; }
+    return r;
   }
   async function bytes(b, L, o) {
     L = bibliothek(L); o = o || {}; var r = { bytes: b, geaendert: false, grund: '', verdacht: false }, nichts = function (g) { r.grund = g; return r; }; if (sauber.has(b)) return r;
-    var a = anzeichen(b, o.seiten); if (a.angehaengt || !(a.seiten || a.notiz || a.eigen || a.gepackt || o.geaendert)) return r; r.verdacht = !!(a.seiten || o.geaendert);
+    var a = anzeichen(b, o.seiten), eigen = a.eigen || a.kennung || !!o.geaendert; if (a.angehaengt && !a.kennung) return angehaengtPruefen(b, L, r); if (!(a.seiten || a.notiz || a.gepackt || eigen)) return r; r.verdacht = !!(a.seiten || o.geaendert);
     var doc, vor, bericht, neu; try { doc = await L.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); if (doc.isEncrypted) return nichts('verschluesselt'); vor = abdruck(doc, L); } catch (_) { return nichts('unlesbar'); }
-    var eigen = a.eigen || o.geaendert; if (!eigen) try { eigen = EIGEN.test([doc.getProducer(), doc.getCreator()].join(' ')); } catch (_) { /* Angaben nicht lesbar: fremd */ }
-    var w = werkzeug(doc, L), ich = new Set(seitenIm(doc, L).map(function (p) { return p.node; })), uebrig = doc.context.enumerateIndirectObjects().some(function (x) { return x[1] instanceof L.PDFDict && w.art(x[1], 'Type') === '/Page' && !ich.has(x[1]); });
-    if (!eigen) { r.verdacht = eigen = uebrig && a.seiten && !a.gepackt; if (!eigen) return r; }   // nie von uns geschrieben: Byte für Byte lassen
-    // Eine echte Unterschrift: Wörterbuch mit /ByteRange (nicht das Wort irgendwo in einem Anhang)
-    var NB = L.PDFName.of('ByteRange'), hatUnterschrift = doc.context.enumerateIndirectObjects().some(function (x) { var d = x[1]; return d instanceof L.PDFDict && (d.get(NB) || d.values().some(function (v) { return v instanceof L.PDFDict && v.get(NB); })); }); if (hatUnterschrift) { r.verdacht = r.verdacht || uebrig; return nichts('unterschrieben'); }
+    if (!eigen) try { eigen = EIGEN.test([doc.getProducer(), doc.getCreator()].join(' ')); } catch (_) { /* Angaben nicht lesbar: fremd */ }
+    var w = werkzeug(doc, L), ich = new Set(seitenIm(doc, L).map(function (p) { return p.node; })), uebrig = doc.context.enumerateIndirectObjects().some(function (x) { return istSeite(w, L, x[1]) && !ich.has(x[1]); }); doc.__wfpStill = true;
+    if (!eigen) { r.verdacht = false; return r; }   // nie von einer unserer Apps geschrieben: Byte für Byte lassen
+    if (hatUnterschrift(doc, L)) { r.verdacht = r.verdacht || uebrig; return nichts('unterschrieben'); }
     try {
-      bericht = reinigen(doc, L, { gruendlich: true }); r.bericht = bericht; if (!(bericht.objekte || bericht.verweise || bericht.notizen || bericht.rest)) { r.verdacht = false; return r; } r.verdacht = true;
-      neu = await doc.save({ useObjectStreams: false, updateFieldAppearances: false }); if (bericht.rest || !gleichGeblieben(vor, abdruck(await L.PDFDocument.load(neu, { ignoreEncryption: true, updateMetadata: false }), L))) return nichts('gegenpruefung');
+      bericht = reinigen(doc, L, { gruendlich: true, herausgenommen: o.herausgenommen }); r.bericht = bericht; r.verdacht = !!(bericht.objekte || bericht.verweise || bericht.notizen || bericht.rest || bericht.gemeinsam); if (!r.verdacht) return r;
+      if (bericht.objekte || bericht.verweise || bericht.notizen || bericht.rest) {
+        neu = await L.PDFDocument.prototype.save.call(doc, { useObjectStreams: false, updateFieldAppearances: false, addDefaultPage: false }); if (bericht.rest || !gleichGeblieben(vor, abdruck(await L.PDFDocument.load(neu, { ignoreEncryption: true, updateMetadata: false }), L))) return nichts('gegenpruefung'); r.bytes = neu; r.geaendert = true; if (bericht.gemeinsam) sauber.delete(neu); }
     } catch (e) { return nichts('gegenpruefung'); }
-    r.bytes = neu; r.geaendert = true; return r;
+    return bericht.gemeinsam ? nichts('gemeinsam') : r;
   }
   function istSauber(b) { return !!b && typeof b === 'object' && sauber.has(b); }
-  return API = { FASSUNG: FASSUNG, reinigen: reinigen, speichernUmhuellen: speichernUmhuellen, einhaengen: einhaengen, anzeichen: anzeichen, bytes: bytes, istSauber: istSauber, letzter: null, beiFehler: null };
+  return API = { FASSUNG: FASSUNG, reinigen: reinigen, speichernUmhuellen: speichernUmhuellen, einhaengen: einhaengen, anzeichen: anzeichen, bytes: bytes, istSauber: istSauber, letzter: null, beiFehler: null, melden: null };
 });

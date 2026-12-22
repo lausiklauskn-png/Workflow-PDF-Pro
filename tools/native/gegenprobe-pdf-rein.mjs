@@ -4,29 +4,31 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', echt = [REIN, HUELLE, DOK];
+const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', MARK = 'native/pro-markieren.js', echt = [REIN, HUELLE, DOK, MARK];
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', gruen: true },
-  { name: 'Speichern räumt nicht auf (Stand 1.0.30)', teil: 'A', datei: REIN, alt: 'API.letzter = reinigen(this, L);', neu: '' },
+  { name: 'Speichern räumt nicht auf (Stand 1.0.30)', teil: 'A', datei: REIN, alt: 'API.letzter = reinigen(this, L);', neu: '{};' },
   { name: 'Reste werden gezählt, aber nicht entfernt', teil: 'A', datei: REIN, alt: 'ctx.delete(x[0]); ', neu: '' },
   { name: 'alte Datei bleibt in der Ablage', teil: 'B', datei: HUELLE, alt: "await DB.put('files', { id: id, bytes: neu });", neu: '' },
-  { name: 'alte Dateien bleiben betroffen', teil: 'B', datei: REIN, alt: 'r.bytes = neu; r.geaendert = true;', neu: '' },
+  { name: 'alte Dateien bleiben betroffen', teil: 'B', datei: REIN, alt: 'r.bytes = neu; r.geaendert = true; if (bericht.gemeinsam) sauber.delete(neu); }', neu: '}' },
   { name: 'unterschriebene PDF wird angefasst', teil: 'B', datei: REIN, alt: "return nichts('unterschrieben'); }", neu: '}' },
-  { name: 'Fehler beim Aufräumen verhindert das Speichern', teil: 'C', datei: REIN, alt: '} catch (e) { melden(e); }\n', neu: '} catch (e) { throw e; }\n' },
-  { name: 'Fehler beim Aufräumen wird verschwiegen', teil: 'C', datei: HUELLE, alt: 'window.WFPPdfRein.beiFehler = warnen;', neu: '' },
-  { name: 'Link hält die gelöschte Seite fest', teil: 'D', datei: REIN, alt: '    verweiseKappen(doc, L, bericht, streng);\n', neu: '' },
-  { name: 'Lesezeichen-Titel bleibt', teil: 'D', datei: REIN, alt: 'if (tot(f.d) || f.neu', neu: 'if (f.neu' },
+  { name: 'Fehler beim Aufräumen verhindert das Speichern', teil: 'C', datei: REIN, alt: '} catch (e) { melden(e instanceof Error ? e : new Error(String(e)), ich, r); }\n', neu: '} catch (e) { throw e; }\n' },
+  { name: 'Fehler beim Aufräumen wird verschwiegen', teil: 'C', datei: HUELLE, alt: 'sagen(g, offen(), i.fehler);', neu: '' },
+  { name: 'Link hält die gelöschte Seite fest', teil: 'D', datei: REIN, alt: 'if (!doc.isEncrypted) verweiseKappen(doc, L, bericht, streng);', neu: '' },
+  { name: 'Lesezeichen-Titel bleibt', teil: 'D', datei: REIN, alt: 'if (ketteTot(f.d) || f.neu', neu: 'if (f.neu' },
   { name: 'Links auf behaltene Seiten gehen verloren', teil: 'D', datei: DOK, alt: 'da0 ? eigene[pc.quelle] : ', neu: '' },
   { name: 'Feldwerte anderer Seiten kommen mit', teil: 'E', datei: REIN, alt: 'if (o instanceof D && !lebendig.has(o)) {', neu: 'if (false) {' },
   { name: 'Formularfeld der gelöschten Seite bleibt im Verzeichnis', teil: 'D', datei: REIN, alt: "if (alleFelder) pruefen(alleFelder, '');", neu: '' },
-  { name: 'alte Notiztexte bleiben', teil: 'F', datei: REIN, alt: 'if (!(bericht.objekte || bericht.verweise', neu: 'if (!(bericht.seiten || bericht.verweise' },
+  { name: 'alte Notiztexte bleiben', teil: 'F', datei: REIN, alt: 'r.verdacht = !!(bericht.objekte || bericht.verweise', neu: 'r.verdacht = !!(bericht.seiten || bericht.verweise' },
   { name: 'aufgehobene Fassung vor der Texterkennung behält die Seite', teil: 'G', datei: DOK, alt: "try { await DB.del('files', d.id + '~vorOcr'); } catch (_) {}", neu: '' },
-  { name: 'Bild aus gemeinsamen Ressourcen bleibt', teil: 'H', datei: REIN, alt: '{ ressourcenKuerzen(doc, L, bericht); ab = reste(); }', neu: '' },
-  { name: 'sichtbares Bild verloren: Formular ohne eigene Ressourcen übersehen', teil: 'H', datei: REIN, alt: 'k.s.forEach(function (s) { nennt(strom(s), namen); }); if (namen.size > v) offen = true;', neu: '' },
-  { name: 'nicht lesbarer Inhalt: trotzdem gekürzt', teil: 'H', datei: REIN, alt: 'throw UNKLAR; return dek', neu: "return ''; if (String(feld(s, 'Filter')) === '/Unbekannt') return ''; return dek" },
-  { name: 'Antwort hält fremde Notiz fest', teil: 'I', datei: REIN, alt: "d.delete(N('IRT')); ", neu: '' },
-  { name: 'eigene gepackte Datei wird nicht erkannt', teil: 'I', datei: REIN, alt: "if (!eigen) try { eigen = EIGEN.test", neu: 'if (false) try { eigen = EIGEN.test' },
-  { name: 'fremde Datei wird umgeschrieben', teil: 'I', datei: REIN, alt: 'uebrig && a.seiten && !a.gepackt; if (!eigen) return r;', neu: 'true;' }
+  { name: 'Sicherung bekommt die unbereinigte Datei', teil: 'J', datei: HUELLE, alt: "return r.bytes; } catch (e) { sagen('unlesbar', d && d.id, e); return b; } },", neu: "return b; } catch (e) { sagen('unlesbar', d && d.id, e); return b; } }," },
+  { name: 'Sicherung nimmt die aufgehobene Fassung mit', teil: 'J', datei: HUELLE, alt: '=== d.pages.length;', neu: '> 0;' },
+  { name: 'gemeinsame Ressourcen verschwiegen', teil: 'H', datei: REIN, alt: 'if (!n.has(e[0])) bericht.gemeinsam++;', neu: '' },
+  { name: 'fremde Datei wird umgeschrieben', teil: 'I', datei: REIN, alt: 'if (!eigen) { r.verdacht = false; return r; }', neu: '' },
+  { name: 'Originalfoto bleibt nach dem Löschen seiner Seite', teil: 'K', datei: DOK, alt: "if (fotoWeg && !alt('fotoBleibt'))", neu: 'if (false)' },
+  { name: 'Originalfoto fehlt nach Rückgängig', teil: 'K', datei: DOK, alt: "await DB.put('files', st.original);", neu: '' },
+  { name: 'Originalfoto geht mit einer anderen Seite', teil: 'K', datei: DOK, alt: 'neuVon[d.originalSeite || 0]', neu: 'neuVon[0]' },
+  { name: 'entfernte Notiz bleibt als Objekt in der Datei', teil: 'L', datei: MARK, alt: 'weg0.forEach(function (x) { doc.context.delete(x); });', neu: '' }
 ];
 // Ohne Browser: Fälle der unabhängigen Abnahme (test-pdf-rein-faelle.mjs, REIN=<sabotierte Datei>)
 const OHNE = [
@@ -47,8 +49,32 @@ const OHNE = [
   ['leerer Ordner bleibt', "|| f.neu && !f.l.length && !f.d.get(N('Dest')) && !f.d.get(N('A'))", ''],
   ['Zielname in kopierten Seiten', 'return !!streng;', 'return false;'],
   ['gemerkte Seitenliste von pdf-lib', 'offen = [doc.catalog.get(w.N(\'Pages\'))];', 'offen = [], x0 = doc.getPages().forEach(function (p) { l.push({ node: p.node }); });'],
-  ['festgehaltene Seite wird verschwiegen', 'ok = !r.rest;', 'ok = true;'],
-  ['festgehaltene Seite beim Lesen verschwiegen', 'if (bericht.rest || !gleich', 'if (!gleich']
+  ['festgehaltene Seite wird verschwiegen', "r.rest && 'rest', ", ''],
+  ['festgehaltene Seite beim Lesen verschwiegen', 'if (bericht.rest || !gleich', 'if (!gleich'],
+  ['Antwort auf eine Notiz einer anderen Seite', "d.delete(N('IRT')); ", ''],
+  ['Folgeaktion verrät den Titel', 'if (ketteTot(f.d)', 'if (tot(f.d)'],
+  ['Seite ohne /Type übersehen', "return !!o.get(w.N('MediaBox'))", "return false && !!o.get(w.N('MediaBox'))"],
+  ['eigene Kennung nicht erkannt', 'eigen = a.eigen || a.kennung ||', 'eigen = a.eigen ||'],
+  ['angehängte Änderung an eigener Datei übersehen', 'if (a.angehaengt && !a.kennung) return', 'if (a.angehaengt) return'],
+  ['fremdes /P gilt als gelöschte Seite', 'lose.add(z); d.delete', 'void 0; if (0) d.delete'],
+  ['Gegenprüfung blind für Ressourcen', "['MediaBox', 'CropBox', 'Rotate', 'Resources']", "['MediaBox', 'CropBox', 'Rotate']"],
+  ['Fehlalarm bei verschachtelten Formularen', 'nennt(strom(q), n); weiter = true;', 'weiter = true;'],
+  ['gemeinsame Ressourcen nicht gemeldet', "return bericht.gemeinsam ? nichts('gemeinsam') : r;", 'return r;'],
+  ['Schriftdatei hinter dem Syntaxfehler nicht verglichen: Bereinigen scheitert am Leerraum', "decode(o.data).trim()", 'decode(o.data)'],
+  ['angehängte Änderungen mit verwaister Seite verschwiegen', "return !da.has(x[0]) && inhalt(x[1]); })) return true;", 'return false; })) return true;'],
+  ['überschriebener Inhalt verschwiegen', 'if (vor) return true;', ''],
+  ['jede angehängte Änderung gemeldet', 'if (vor) return true;', 'if (letzte.has(k)) return true;'],
+  ['Grund beim Speichern nicht gemeldet', 'if (API.melden) API.melden(g,', 'if (false) API.melden(g,'],
+  ['gepackte eigene Datei mit fremdem Kopf nicht erkannt', 'if (!eigen) try { eigen = EIGEN.test', 'if (false) try { eigen = EIGEN.test'],
+  ['bytes() meldet doppelt', 'if (doc.__wfpStill) return;', '']
+];
+const NATIV = [
+  ['fasst WPPDateiFolge trotz { zurueckschreiben: false } an', "!API.zurueckschreiben || typeof", 'typeof'],
+  ['Fehler statt Lesen ohne WPPDateiFolge', " || typeof window.WPPDateiFolge !== 'function'", ''],
+  ['Hinweis nicht abschaltbar', '!API.hinweis || ', ''],
+  ['Hinweis bei jedem Lesen', 'gewarnt[s] = true;', ''],
+  ['Rückmeldung an die App fehlt', 'if (API.melden) API.melden(grund', 'if (false) API.melden(grund'],
+  ['Grund nach dem ersten Lesen vergessen', "sagen(m.slice(z.length + 1), id); return b;", 'return b;']
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
@@ -61,7 +87,8 @@ for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund.slice(0, 140)); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });
 }
-{ const quelle = await readFile(join(root, REIN), 'utf8'), ziel = await mkdtemp(join(tmpdir(), 'wpp-rein-ohne-'));
-  for (const [name, alt, neu] of OHNE.filter(f => !nur || f[0].includes(nur))) { const s = quelle.replace(alt, () => neu); if (s === quelle) { console.log('TOT  ', name); tot++; continue; } const datei = join(ziel, 'rein.js'); await writeFile(datei, s); const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-pdf-rein-faelle.mjs')], { env: { ...process.env, REIN: datei }, encoding: 'utf8', timeout: 120000 }), g = ((r.stdout || '').match(/not ok \d+ - ([^\n]*)/) || [])[1] || ''; if (r.status) { gefangen++; console.log('ROT  ', name, '— gefangen:', g.slice(0, 110)); } else { durch++; console.log('GRÜN ', name, '— DURCHGERUTSCHT'); } }
+for (const [liste, rel, env] of [[OHNE, REIN, 'REIN'], [NATIV, HUELLE, 'NATIV']]) { const quelle = await readFile(join(root, rel), 'utf8'), ziel = await mkdtemp(join(tmpdir(), 'wpp-rein-ohne-'));
+  for (const [name, alt, neu] of liste.filter(f => !nur || f[0].includes(nur))) { const s = quelle.replace(alt, () => neu); if (s === quelle) { console.log('TOT  ', name); tot++; continue; } const datei = join(ziel, 'rein.js'); await writeFile(datei, s); if (spawnSync(process.execPath, ['--check', datei]).status) { console.log('TOT  ', name, '— nur ein Schreibfehler'); tot++; continue; }
+    const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-pdf-rein-faelle.mjs')], { env: { ...process.env, [env]: datei }, encoding: 'utf8', timeout: 120000 }), g = ((r.stdout || '').match(/not ok \d+ - ([^\n]*)/) || [])[1] || ''; if (r.status) { gefangen++; console.log('ROT  ', name, '— gefangen:', g.slice(0, 110)); } else { durch++; console.log('GRÜN ', name, '— DURCHGERUTSCHT'); } }
   await rm(ziel, { recursive: true, force: true }); }
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);

@@ -1,11 +1,11 @@
 {
   "_": "PDFs ohne Reste schreiben: gelöschte Seiten stecken nicht mehr in der Datei. Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
-  "fassung": 4,
+  "fassung": 5,
   "pfade": [
     "native/pro-pdf-rein.js"
   ],
   "dateien": {
-    "native/pro-pdf-rein.js": "79157d7d1d8f30cb7945f80fad54be6d7aaaab8e47df7daedc030604483189b5"
+    "native/pro-pdf-rein.js": "f33d699d44aeac14e8e8db52f2216014903cf0ac1f9df74efc6020e2bea0b497"
   }
 }
