@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -55,6 +55,9 @@ const FAELLE = [
   { name: 'Notiz-Entwurf: der erste gilt', teil: 'Z', datei: D, alt: "if (istZu() || inhalt.get(nr) !== e) return; return sicher(e,", neu: "return; return sicher(e,", soll: ['der letzte Entwurf gilt'] },
   { name: 'Notiz-Entwurf legt Gelöschtes wieder an', teil: 'Z', datei: D, alt: "r.onsuccess = function () { if (r.result) s.put(versiegelt(r.result, x, e)); }; }); }); });\n        reihe", neu: "r.onsuccess = function () { s.put(versiegelt(r.result || { nr: nr }, x, e)); }; }); }); });\n        reihe", auch: [['|| inhalt.get(nr) !== e) return;', ') return;']], soll: ['kein Wiederanlegen'] },
   { name: 'Offenes aus 1.0.32 bleibt lesbar', teil: 'Z', datei: D, alt: 'if (g) await offenVersiegeln(this, e);', neu: '', soll: ['auch Offenes aus 1.0.32 ist versiegelt'] },
+  { name: 'Verwaiste Fassungen bleiben liegen', teil: '1', datei: D, alt: 'verwaisteWeg().catch(', neu: 'Promise.resolve().catch(', soll: ['nur Verwaistes ist weg'] },
+  { name: 'Verwaist: auch Gültiges gelöscht', teil: '1', datei: D, alt: "&& !da.has(k.replace(/~[^~]+$/, '')); });", neu: '; });', auch: [["if (bereit() && !await DB.get('docs', k.replace(/~[^~]+$/, '')))", 'if (bereit())']], soll: ['nur Verwaistes ist weg'] },
+  { name: 'Verwaist: leere Bibliothek gilt als geladen', teil: '1', datei: D, alt: 'if (!bereit() || !docs.length || (S1.docs || []).length !== docs.length) return null;', neu: 'if (!bereit()) return null;', soll: ['leere Bibliothek: nichts angerührt'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

@@ -867,7 +867,7 @@
         var g = siegel(), aus = []; this.unlesbar = [];
         for (var e of l) {
           if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(this, e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
-          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.' }); }
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
         }
         aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten }); });
         return aus;
@@ -890,6 +890,23 @@
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
     try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
+    setTimeout(function () { verwaisteWeg().catch(function (e) { console.warn('Verwaiste Fassungen', e); }); }, window.__verwaistNach || 15000);
+  }
+  /* Einmal nach dem Start: aufgehobene Fassungen (~vorOcr, ~vorText, ~original) ohne ihr Dokument wegräumen. Bis 1.0.32 blieben sie beim Löschen
+     manchmal liegen (native-ocr.js, loeschenMit). Vorsichtig: nur bei offener, vollständig geladener Bibliothek, nur was auch eine Minute später noch
+     kein Dokument hat (Einlesen und Zurückholen legen Dateien kurz vor ihrem Dokument ab), und zuletzt je Dokument in dessen Dateifolge geprüft. */
+  async function verwaisteWeg() {
+    var DB = window.WFP.DB, v = window.WFPNativeVault, S1 = S(); if (!DB.keys) return 0;
+    var bereit = function () { return !(v && (v.gate.blocked || v.gate.fault || v.gate.leases)); };
+    var finden = async function () {
+      var docs = await DB.keys('docs'); if (!bereit() || !docs.length || (S1.docs || []).length !== docs.length) return null;
+      var da = new Set(docs); return (await DB.keys('files')).filter(function (k) { return /~(vorOcr|vorText|original)$/.test(k) && !da.has(k.replace(/~[^~]+$/, '')); });
+    };
+    var erst = await finden(); if (!erst || !erst.length) return 0;
+    await new Promise(function (r) { setTimeout(r, window.__verwaistNach || 60000); });
+    var noch = await finden(), n = 0; if (!noch) return 0;
+    for (var k of noch.filter(function (x) { return erst.indexOf(x) >= 0; })) await window.WPPDateiFolge(k.replace(/~[^~]+$/, ''), async function () { if (bereit() && !await DB.get('docs', k.replace(/~[^~]+$/, ''))) { await DB.del('files', k); n++; } });
+    return n;
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
@@ -906,8 +923,10 @@
     f.innerHTML = '<b>' + esc(T('Nicht gespeicherte Markierungen')) + '</b><ul>' + Array.from(zeilen.values()).map(function (z) { return '<li><strong>' + esc(z[0]) + (z[2] > 1 ? ' (' + z[2] + ')' : '') + '</strong><span>' + esc(T(z[1])) + '</span></li>'; }).join('') + '</ul><p>' + esc(T('Sie bleiben vorgemerkt, bis du sie verwirfst.')) + '</p>' +
       '<div><button type="button" class="wpp-pille28 wpp-rand" data-gb-nochmal>' + esc(T('Noch einmal versuchen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-weg>' + esc(T('Verwerfen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-spaeter>' + esc(T('Später')) + '</button></div>';
     document.body.appendChild(f);
+    // Was sich nicht mehr entschlüsseln lässt, kann man nur verwerfen; beim nochmaligen Versuch bleibt es stehen
+    var unlesbar = Array.from(geblieben.values()).filter(function (x) { return x.unlesbar; }); if (unlesbar.length === geblieben.size) f.querySelector('[data-gb-nochmal]').style.display = 'none';
     var nr = function () { var l = Array.from(geblieben.keys()); geblieben.clear(); f.remove(); return l; };
-    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(nachgetragen).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
+    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(function (r) { r.abgelehnt = r.abgelehnt.concat(unlesbar); return nachgetragen(r); }).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
     f.querySelector('[data-gb-weg]').onclick = function () { marker.verwerfen(nr()).catch(function (e) { console.warn('Markierungen verwerfen', e); }); };
     f.querySelector('[data-gb-spaeter]').onclick = function () { f.remove(); };
   }
