@@ -136,7 +136,7 @@ const FAELLE = [
   { name: 'F6: Suche vor der Maske geschnitten', teil: '1', datei: KI, alt: 't.slice(Math.max(0, i - 520), i + 620)', neu: 't.slice(Math.max(0, i - 120), i + 220)', auch: [['vorne: i > 520, hinten: i + 620 < t.length', 'vorne: false, hinten: false']], grund: /F6/ },
   { name: 'F6: Stapel vor der Maske geschnitten', teil: '2', datei: KI, alt: ".map((z) => z.text).join('\\n')}`, max: 1500", neu: ".map((z) => z.text).join('\\n').slice(0, 1500)}`, max: 0", grund: /Stapel/ },
   { name: 'F7: Nummern nur mit einfachem Leerzeichen', teil: '1', datei: VOR, alt: "const G = '[ .\\\\n-]{0,2}'", neu: "const G = '[ ]?'", grund: /F7/ },
-  { name: 'F8: Dateinamen nicht getrennt', teil: '9', datei: MASKE, alt: 't = dateiNamen(t, merker);', neu: '', grund: /Brief_Frau/ },
+  { name: 'F8: Name im Dateinamen nicht erkannt', teil: '5', datei: VOR, alt: 'export const dateiNamen = (t, merke) => t.replace(', neu: 'export const dateiNamen = (t, merke) => t || t.replace(', grund: /M2/ },
   { name: 'F8: zusammengeschriebene Namen offen', teil: '1', datei: MASKE, alt: 't = geklebteNamen(t, [...an', neu: 'void ((x) => x)(t, [...an', auch: [['(m, name) => merker(m, \'PERSON\', name)); const', '() => 0); const']], grund: /F7|F8/ },
   { name: 'F9: fremder Platzhalter mit bekannter Nummer bleibt', teil: '1', datei: MASKE, alt: '(eigen && Object.hasOwn(map, m)', neu: '(Object.hasOwn(map, m)', grund: /F9/ },
   { name: 'F10: eigene Zeichen aus der Antwort kommen ins Dokument', teil: '1', datei: MASKE, alt: 'offen: [...r.offen, ...fremd]', neu: 'offen: r.offen', grund: /F10/ },

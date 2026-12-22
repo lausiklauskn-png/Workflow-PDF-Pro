@@ -277,3 +277,15 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
   Vorschläge die echten Werte.
 - Proben `test-copilot` 8 und 9, Gegenprobe +19.
 - **Diagnosen:** jede in der Zeile wird verdeckt; die Gruppe, die der Kern dahinter schreibt („[Psyche]“), nimmt die Hülle weg (HS-WPP 22.12.2026).
+
+### Nach der unabhängigen Prüfung (für 1.0.33)
+
+- **Spalten aus der Lage** (`zeilenAusStuecken`): der Seitentext entsteht aus den Wortstücken mit ihrer Lage. Ein Abstand über etwa eine Schrifthöhe wird zum Tabulator, unter einer
+  Tabellen-Kopfzeile behält eine leere Zelle ihren Platz. Vorher war jeder Spaltenabstand ein Leerzeichen, und die Tabellenregel griff in PDFs kaum. Auch Claude sieht jetzt die Spalten.
+- Tabellen: eine Leerzeile mittendrin, eine leere erste Zelle, Komma mit leerer Zelle.
+- Titel ohne Dateiform („Rechnung Kowalzik“) und Dateinamen im Fließtext; „Absender: Testfeld Mara“; Rentenversicherungsnummer mit Leerzeichen; fremder Name über der eigenen Anschrift.
+- Weniger zu viel verdeckt: Betriebe ohne Rechtsform (`BRANCHE`), Überschriften über Anschriften, „Version 0123.45678“, „Warmwasser“, „Name Verbrauch Kosten“, Werkzeugnamen.
+- Derselbe Wert in zwei Schreibweisen bekommt zwei Platzhalter: jede kommt zurück, wie sie dasteht. Claude sieht dann zwei Zeichen für dieselbe Person (selten: nur bei Sonderstrichen).
+- Wirft der Kern, geht nichts hinaus und das Fenster sagt es ruhig.
+- **Diagnosen:** Codes mit Punkt („F32.1“) auch ohne das Wort „Diagnose“.
+- Proben `test-copilot-maske` K, Gegenprobe +12.
