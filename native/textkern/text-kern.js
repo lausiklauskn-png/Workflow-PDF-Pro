@@ -13,6 +13,9 @@
   const L = () => W.PDFLib; // pdf-lib des Kerns; in Node: globalThis.PDFLib vorher setzen
   const unsicher = (grund) => Object.assign(new Error('Text lässt sich hier nicht sicher ändern: ' + grund), { unsicher: grund });
 
+  /** Zu lang: moeglich = { eng, klein } (Breite, Größe), wenn es bis 80 % enger und 75 % kleiner passt – dann die Person fragen; sonst null. */
+  const zuLang = (eng, klein) => Object.assign(new Error('Der Text ist zu lang für diese Stelle.'), { zuLang: true, moeglich: klein >= 0.75 ? { eng, klein } : null });
+
   /* ---------- Matrizen (PDF: Zeilenvektor · Matrix) ---------- */
   const mal = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
   const punkt = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
@@ -367,7 +370,7 @@
     const breiteVon = (a) => { let w = 0; for (const u of a.text) { const lw = u === ' ' ? Math.max(leer || (a.hat(' ') ? a.w(' ') : 0.26), 0) : a.w(u); w += (lw * a.tfs + (u === ' ' ? 0 : a.tc)) * a.th; } return w; };
     const p0 = weg.length ? basis.p : basis.p2; let W0 = abschnitte.reduce((s, a) => s + breiteVon(a), 0) * ex, platz = gr.lage === 'links' ? gr.rechts - p0 : gr.lage === 'rechts' ? zeile.p2 - gr.links : 2 * Math.min((zeile.p1 + zeile.p2) / 2 - gr.links, gr.rechts - (zeile.p1 + zeile.p2) / 2);
     platz = Math.max(platz, (gr.lage === 'links' ? zeile.p2 - p0 : zeile.p2 - zeile.p1)); let eng = 1, klein = 1;
-    if (W0 > platz + 0.05 && W0 > 0) { const f = platz / W0; eng = Math.max(0.8, f); klein = f / eng; if (klein < 0.75) throw Object.assign(new Error('Der Text ist zu lang für diese Stelle.'), { zuLang: true }); abschnitte.forEach((a) => { a.th *= eng; a.tfs *= klein; a.tc *= klein; }); W0 = platz; }
+    if (W0 > platz + 0.05 && W0 > 0) { const f = platz / W0; eng = Math.max(0.8, f); klein = f / eng; if (klein < 0.75 || (f < 0.97 && !opt.eng)) throw zuLang(eng, klein); abschnitte.forEach((a) => { a.th *= eng; a.tfs *= klein; a.tc *= klein; }); W0 = platz; }
     info.eng = eng; info.klein = klein; info.lage = gr.lage;
     if (gr.lage !== 'links' && weg.length) { const ziel = gr.lage === 'rechts' ? zeile.p2 - W0 : (zeile.p1 + zeile.p2) / 2 - W0 / 2; tm0 = mal([1, 0, 0, 1, (ziel - p0) / ex, 0], tm0); }
 
@@ -403,7 +406,7 @@
     const S = A.ebenen[0]; let zusatz = '';
     if (satz.text) { const F = ttfLesen(await schriftBytes(satz.stil)), fehlt = [...satz.text].filter((u) => u !== ' ' && !F.gid(u.codePointAt(0))); if (fehlt.length) throw Object.assign(new Error('Zeichen fehlt in der Schrift: ' + [...new Set(fehlt)].join(' ')), { zeichen: [...new Set(fehlt)] });
       const ref = schriftEinbetten(dok, F, satz.text + ' ', satz.stil), fd = plan.unterDict(S, 'Font'); let k = 1; while (fd.has(N('WPPT' + k))) k++; fd.set(N('WPPT' + k), ref);
-      const hex = [...satz.text].map((u) => hex4(F.gid(u.codePointAt(0)))).join(''); zusatz = `\nq\n${satz.farbe.map((c) => zahl(c / 255)).join(' ')} rg\nBT\n${[satz.ux, satz.uy, -satz.uy, satz.ux, satz.x, satz.y].map(zahl).join(' ')} Tm\n/WPPT${k} ${zahl(satz.groesse)} Tf ${zahl((satz.th || 1) * 100)} Tz\n<${hex}> Tj\nET\nQ\n`; }
+      const hex = [...satz.text].map((u) => hex4(F.gid(u.codePointAt(0)))).join(''); zusatz = `\nq\n${satz.farbe.map((c) => zahl(c / 255)).join(' ')} rg\nBT\n${satz.unsichtbar ? '3 Tr\n' : ''}${[satz.ux, satz.uy, -satz.uy, satz.ux, satz.x, satz.y].map(zahl).join(' ')} Tm\n/WPPT${k} ${zahl(satz.groesse)} Tf ${zahl((satz.th || 1) * 100)} Tz\n<${hex}> Tj\nET\nQ\n`; }
     plan.dazu(S, 0, 0, 'q\n'); plan.dazu(S, S.bytes.length, S.bytes.length, '\nQ\n' + zusatz);
     for (const [bild, obj] of bilder) { const xd = plan.unterDict(bild.e, 'XObject'); let k = 1; while (xd.has(N('WPPB' + k))) k++; xd.set(N('WPPB' + k), ctx.register(obj)); const a = bild.e.ops[bild.op].a[0]; plan.dazu(bild.e, a.s, a.e, '/WPPB' + k); }
     plan.schreiben(); if (zeile.text) strukturSaeubern(dok, zeile.text); aufraeumen(dok);
@@ -423,10 +426,23 @@
     for (const [, o] of dok.context.enumerateIndirectObjects()) { const d = o instanceof P.PDFDict ? o : null; if (!d || !d.has(N('S')) || !(d.has(N('ActualText')) || d.has(N('Alt')))) continue; for (const k of ['ActualText', 'Alt']) { const w = d.lookup(N(k)); if (w && w.decodeText) { const t = kurz(w.decodeText()); if (t && (t.includes(a) || a.includes(t))) d.delete(N(k)); } } }
   }
   /* Objekte, die von nirgends mehr erreichbar sind (alter Seiteninhalt, frühere Fassungen), aus der Datei nehmen. */
+  /* Der alte Wortlaut an anderen Stellen der Datei: Dateiangaben (Titel, XMP) und Lesezeichen. Geändert wird dort nur, wenn der Text auf KEINER
+   * Seite mehr steht – dann wäre er ein heimlicher Rest. Anhänge, Notizen und Felder gehören der Person: nur ein Hinweis. → ['anhang', 'notiz'] */
+  function nebenstellen(dok, altWort, neuWort) {
+    const P = L(), ctx = dok.context, a = String(altWort || '').trim(), hin = new Set(); if (a.length < 4) return [];
+    const grenze = (t) => new RegExp('(?<![\\p{L}\\p{N}])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'gu'), re = grenze(a), hat = (t) => { re.lastIndex = 0; return re.test(t); };
+    const lies = (o) => { o = o && ctx.lookup(o); return o instanceof P.PDFString || o instanceof P.PDFHexString ? o.decodeText() : null; }, stellen = [], info = ctx.trailerInfo.Info && ctx.lookup(ctx.trailerInfo.Info), wert = (d, k, tun) => { const t = lies(d.get(N(k))); if (t != null && hat(t)) tun(d, k, t); };
+    if (info instanceof P.PDFDict) for (const k of info.keys()) wert(info, nm(k), (d, n, t) => stellen.push(() => d.set(N(n), P.PDFHexString.fromText(t.replace(re, neuWort)))));
+    const wurzel = ctx.lookup(ctx.trailerInfo.Root), gesehen = new Set(), baum = (r) => { while (r && !gesehen.has(r)) { gesehen.add(r); const d = ctx.lookup(r); if (!(d instanceof P.PDFDict)) return; wert(d, 'Title', (q, n, t) => stellen.push(() => q.set(N(n), P.PDFHexString.fromText(t.replace(re, neuWort))))); if (d.get(N('First'))) baum(d.get(N('First'))); r = d.get(N('Next')); } }; if (wurzel.get(N('Outlines'))) baum(wurzel.get(N('Outlines')));
+    const xmp = wurzel.get(N('Metadata')); if (xmp) { const o = ctx.lookup(xmp); try { const xml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), t = new TextDecoder().decode(strom(o)), rx = grenze(xml(a)); if (rx.test(t)) stellen.push(() => { const f = {}; o.dict.entries().forEach(([k, w]) => { if (!/^\/(Length|Filter|DecodeParms)$/.test(k.asString())) f[nm(k)] = w; }); ctx.assign(xmp, ctx.stream(new TextEncoder().encode(t.replace(grenze(xml(a)), xml(neuWort))), f)); }); } catch { /* unlesbar */ } }
+    for (const [, o] of ctx.enumerateIndirectObjects()) { if (o instanceof P.PDFDict) { for (const k of ['Contents', 'V', 'DV']) { const t = lies(o.get(N(k))); if (t != null && hat(t)) hin.add('notiz'); } } else if (o instanceof P.PDFStream && nm(o.dict.get(N('Type'))) === 'EmbeddedFile') { try { if (hat(new TextDecoder().decode(strom(o)))) hin.add('anhang'); } catch { /* unlesbar */ } } }
+    if (stellen.length) { let nochDa = false; for (let i = 0; i < dok.getPageCount() && !nochDa; i++) { try { nochDa = zeilen(seiteLesen(dok, i)).some((z) => hat(z.text)); } catch { nochDa = true; } } if (!nochDa) stellen.forEach((f) => f()); }
+    return [...hin];
+  }
   function aufraeumen(dok) {
     const P = L(), ctx = dok.context, da = new Set(), offen = []; const t = ctx.trailerInfo; ['Root', 'Info', 'Encrypt', 'ID'].forEach((k) => { if (t[k]) offen.push(t[k]); });
     while (offen.length) { const o = offen.pop(); if (!o) continue; if (o instanceof P.PDFRef) { if (da.has(o)) continue; da.add(o); offen.push(ctx.lookup(o)); } else if (o instanceof P.PDFDict) o.entries().forEach((e) => offen.push(e[1])); else if (o instanceof P.PDFArray) for (let i = 0; i < o.size(); i++) offen.push(o.get(i)); else if (o instanceof P.PDFStream) offen.push(o.dict); }
     let n = 0; for (const [ref] of ctx.enumerateIndirectObjects()) if (!da.has(ref)) { ctx.delete(ref); n++; } return n;
   }
-  W.WFPTextKern = { FASSUNG: 1, zerlegen, seiteLesen, zeilen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, unsicher, familieAus, mal, punkt };
+  W.WFPTextKern = { FASSUNG: 1, zerlegen, seiteLesen, zeilen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, unsicher, zuLang, nebenstellen, familieAus, mal, punkt };
 })(typeof window !== 'undefined' ? window : globalThis);

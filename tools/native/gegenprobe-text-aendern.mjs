@@ -5,7 +5,7 @@ import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const KERN = 'native/pro-text-kern.js', BILD = 'native/pro-text-bild.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css';
+const KERN = 'native/textkern/text-kern.js', BILD = 'native/textkern/text-bild.js', TA = 'native/textkern/text-aendern.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css';
 const FAELLE = [
   { name: 'Kontrolle', teil: '', gruen: true },
   { name: 'alter Weg: Kasten über dem alten Text', teil: 'B', schalter: { nurDecken: true } },
@@ -24,13 +24,13 @@ const FAELLE = [
   { name: 'JPEG wird neu komprimiert', teil: 'A', datei: BILD, alt: 'fertig: () => jpegPacken(J) };', neu: 'fertig: () => { J.komp.forEach((c) => { for (let i = 0; i < c.k.length; i += 64) if (i % 640 === 0) c.k[i] += 1; }); return jpegPacken(J); } };' },
   { name: 'Scan: Bild behält die alte Schrift', teil: 'F', schalter: { scanNurDecken: true } },
   { name: 'Scan: i-Punkte bleiben stehen', teil: 'F', schalter: { scanZuFlach: true } },
-  { name: 'Scan: Neigung nicht beachtet', teil: 'F', datei: UI, alt: 'return wert > null0 * 1.06 ? best : 0;', neu: 'return 0;' },
+  { name: 'Scan: Neigung nicht beachtet', teil: 'F', datei: TA, alt: 'return wert > null0 * 1.06 ? best : 0;', neu: 'return 0;' },
   { name: 'Scan: Linien werden mit entfernt', teil: 'F', datei: BILD, alt: 'if (c - luecke - s >= lang)', neu: 'if (false)' },
-  { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: UI, alt: 'while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: '' },
-  { name: 'Scan: Schrift nicht verglichen', teil: 'F', datei: UI, alt: 'for (const st of KAND) {', neu: 'for (const st of KAND.slice(0, 1)) {' },
+  { name: 'Scan: ganze Zeile statt geändertes Wort', teil: 'F', datei: TA, alt: 'while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++;', neu: '' },
+  { name: 'Scan: Schrift nicht verglichen', teil: 'F', datei: TA, alt: 'for (const st of KAND) {', neu: 'for (const st of KAND.slice(0, 1)) {' },
   { name: 'Scan: unsichtbarer alter Text bleibt', teil: 'F', datei: KERN, alt: 'q < zeile.q + zeile.hoehe * 1.0) entf.add(g);', neu: 'q < zeile.q - 9) entf.add(g);' },
   { name: 'Notweg ohne Frage', teil: 'G', datei: UI, alt: "if (!await frage(T('bildTitel')", neu: "if (false && !await frage(T('bildTitel')" },
-  { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: UI, alt: 'await gedreht(c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(c, dreh) : jpg, [], r.satz' },
+  { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: TA, alt: 'await gedreht(U, c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(U, c, dreh) : jpg, [], r.satz' },
   { name: 'Suche findet weiter den alten Text', teil: 'D', datei: DOK, alt: 'recNeu ? Object.assign', neu: 'false ? Object.assign' },
   { name: 'Original wird nicht aufgehoben', teil: 'E', schalter: { ohneOriginal: true } },
   { name: 'aufgehobene Fassung überlebt das Löschen', teil: 'E', datei: OCR, alt: "id + '~vorText'); })", neu: "id + '~nichts'); })" },

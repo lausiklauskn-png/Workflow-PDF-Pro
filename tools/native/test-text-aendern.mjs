@@ -4,11 +4,13 @@
 // WWW=<Ordner> prüft ein anderes Bündel · TEXT_ALT='{"nurDecken":true}' Gegenprobe-Schalter · NUR_TEIL=A,B · FOTOS=1 → docs/vorschau/1.0.31/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+import { textkernPruefen } from './textkern-pins.mjs';
 
 const WWW = resolve(process.env.WWW || join(root, 'www')), ALT = process.env.TEXT_ALT ? JSON.parse(process.env.TEXT_ALT) : null, FOTOS = process.env.FOTOS ? join(root, 'docs/vorschau/1.0.31') : null;
 const teil = (k, name, fn) => test(k + ' ' + name, { skip: !!process.env.NUR_TEIL && !process.env.NUR_TEIL.split(',').includes(k), timeout: 400000 }, fn);
@@ -28,7 +30,7 @@ async function app(t, breite = 1280, hoehe = 800, o = {}) {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } }; if (!sessionStorage.getItem('p')) { sessionStorage.setItem('p', '1'); localStorage.setItem('wpp_ocr_v1', ocr); if (lang) localStorage.setItem('wfpdf_sprache_v1', lang); }
     if (alt) { window.__textAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, { alt: ALT, ocr: o.ocr || 'aus', lang: o.lang || null });
-  await page.goto(url); await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPText && window.WPPDokument && window.WFPTextKern && window.WFPTextBild, null, { timeout: 60000 }); await page.waitForTimeout(300);
+  await page.goto(url); await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPText && window.WPPDokument && window.WFPTextAendern && window.WFPTextUmgebung, null, { timeout: 60000 }); await page.waitForTimeout(300);
   await page.addScriptTag({ content: 'window.PR = ' + PR.toString() + '();' }); return { page, fehler };
 }
 /* Werkzeug der Probe in der Seite: unabhängig von pro-text-aendern.js. */
@@ -51,7 +53,7 @@ async function oeffnen(page, b, name) {
   await page.waitForFunction((id) => { const e = document.querySelector('.wpp-text-stand'); return e && e.dataset.dok === id && document.querySelectorAll('#seiten > .seite canvas').length; }, id, { timeout: 30000 }); return id;
 }
 const gelesen = (page, id) => page.waitForFunction((id) => { const e = document.querySelector('.wpp-text-stand'); return e && e.dataset.dok === id && e.dataset.stand === 'gelesen' && document.getElementById('wppOcrZeile').hidden; }, id, { timeout: 120000 });
-async function werkzeug(page) { await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="textaendern"]'); await page.waitForSelector('.wpp-ta-z', { timeout: 15000 }); }
+async function werkzeug(page) { if (await page.evaluate(() => window.WPPText.an)) return void await page.waitForSelector('.wpp-ta-z', { timeout: 15000 }); await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="textaendern"]'); await page.waitForSelector('.wpp-ta-z', { timeout: 15000 }); }
 const zeilen = (page) => page.$$eval('.wpp-ta-z', (l) => l.map((x) => x.getAttribute('aria-label').replace(/^[^:]*: /, '')));
 async function antippen(page, text, seite = 0) { // echter Tipp auf die Mitte der Zeile
   const sel = `#seiten > .seite[data-i="${seite}"] .wpp-ta-z`; await page.waitForFunction(({ sel, text }) => [...document.querySelectorAll(sel)].some((x) => x.getAttribute('aria-label').endsWith(': ' + text)), { sel, text }, { timeout: 15000 });
@@ -79,8 +81,8 @@ teil('A', 'Bilder verlustfrei: JPEG lesen und wieder packen ändert keinen Bildp
     const punkte = async (b) => { const i = await createImageBitmap(new Blob([b], { type: 'image/jpeg' })); const d = document.createElement('canvas'); d.width = i.width; d.height = i.height; const y = d.getContext('2d'); y.drawImage(i, 0, 0); return y.getImageData(0, 0, i.width, i.height).data; }; const aus = [];
     for (const q of [0.5, 0.92, 1]) { const b = new Uint8Array(await (await new Promise((f) => c.toBlob(f, 'image/jpeg', q))).arrayBuffer()), J = WFPTextBild.jpegBild(b), n = J.fertig(), a = await punkte(b), z = await punkte(n); let ab = 0; for (let i = 0; i < a.length; i++) if (a[i] !== z[i]) ab++; aus.push(ab); } return aus;
   });
-  assert.deepEqual(r, [0, 0, 0]); const h = JSON.parse(await readFile(join(root, 'native/schriften/HERKUNFT.json'), 'utf8')); assert.equal(Object.keys(h.dateien).filter((k) => /^(Liberation|Carlito)/.test(k)).length, 16);
-  for (const f of ['OFL-Liberation.txt', 'OFL-Carlito.txt']) assert.match(await readFile(join(WWW, 'native/schriften', f), 'utf8'), /SIL OPEN FONT LICENSE/i); assert.deepEqual(fehler, []);
+  assert.deepEqual(r, [0, 0, 0]); const h = textkernPruefen(); assert.equal(Object.keys(h.dateien).filter((k) => /\.ttf$/.test(k)).length, 16);
+  for (const f of ['OFL-Liberation.txt', 'OFL-Carlito.txt']) assert.match(await readFile(join(WWW, 'native/textkern/schriften', f), 'utf8'), /SIL OPEN FONT LICENSE/i); assert.deepEqual(fehler, []);
 });
 
 teil('B', 'Seiten mit echtem Text: Word-Export, Tabelle, Teilschrift, Farbgrund, gedreht, Kyrillisch – alter Text weg, neuer an der Stelle, Rest gleich', async (t) => {
@@ -179,4 +181,47 @@ teil('I', 'Handy 360 px: Eingabe groß genug, ganz im Bild, richtige Zeile bei w
   await antippen(page, 'Freundliche Grüße'); const m = await page.evaluate(() => { const f = document.querySelector('.wpp-ta-feld'), r = f.getBoundingClientRect(), p = document.querySelector('.wpp-ta-pille').getBoundingClientRect(), k = [...document.querySelectorAll('.wpp-ta-pille button')].map((b) => b.getBoundingClientRect()); return { schrift: parseFloat(getComputedStyle(f).fontSize), im: p.left >= 0 && p.right <= innerWidth && p.bottom <= innerHeight, k: Math.min(...k.map((x) => Math.min(x.width, x.height))), quer: document.documentElement.scrollWidth <= innerWidth }; }); assert.ok(m.schrift >= 16 && m.im && m.k >= 24 && m.quer, JSON.stringify(m));
   await page.locator('.wpp-ta-feld').fill('Mit besten Grüßen'); assert.equal(await page.textContent('.wpp-ta-spiegel'), 'Mit besten Grüßen', 'auf der Seite gleich zu sehen'); if (FOTOS) await page.screenshot({ path: join(FOTOS, 'text-aendern-schreiben-360x740.png') }); await page.click('[data-ta-ok]'); await fertig(page); await pruefeDatei(page, { alt: 'Freundliche Grüße', neu: 'Mit besten Grüßen' });
   const u = await page.evaluate(() => { const l = document.getElementById('wppTextLeiste').getBoundingClientRect(), t = document.getElementById('toast').getBoundingClientRect(); return { im: l.left >= 0 && l.right <= innerWidth && l.bottom <= innerHeight, frei: t.bottom <= l.top + 1 }; }); assert.ok(u.im && u.frei, 'Hinweis liegt nicht auf der Leiste: ' + JSON.stringify(u)); await page.click('[data-ta="fertig"]'); assert.equal(await page.locator('.wpp-ta-lage, .wpp-ta-leiste, .wpp-ta-pille').count(), 0); assert.deepEqual(fehler, []);
+});
+
+teil('K', 'Baustein allein in Node (kein DOM, keine App): Zeilen, Ändern, Prüfwerte, Eingabe unverändert, zu lang mit Angebot, fehlende Zeichen genannt', async () => {
+  const lade = async (f) => vm.runInThisContext(await readFile(f, 'utf8'), { filename: f });
+  if (!globalThis.PDFLib) { const m = { exports: {} }; new Function('module', 'exports', await readFile(join(root, 'upstream/workflow-pdf/vendor/pdf-lib.min.js'), 'utf8'))(m, m.exports); globalThis.PDFLib = m.exports.PDFDocument ? m.exports : globalThis.PDFLib; }
+  for (const f of ['text-kern.js', 'text-bild.js', 'text-aendern.js']) await lade(join(WWW, 'native/textkern', f)); assert.equal(typeof document, 'undefined');
+  const TA = globalThis.WFPTextAendern, U = { schrift: async (st) => new Uint8Array(await readFile(join(WWW, 'native/textkern/schriften', TA.schriftDatei(st) + '.ttf'))) }, bytes = new Uint8Array(await readFile(join(root, 'tools/native/muster-text/behoerde.pdf'))), davor = bytes.slice();
+  const r = await TA.zeilen({ bytes, seite: 0 }), z = r.zeilen.find((q) => q.text === 'Freundliche Grüße'); assert.ok(z && z.lage.x > 5 && z.lage.x < 20 && z.schrift.familie === 'sans');
+  const e = await TA.aendern({ bytes, seite: 0, zeile: z, neu: 'Mit besten Grüßen' }, U); assert.deepEqual(bytes, davor, 'Eingabe unverändert'); assert.notEqual(e.vorher, e.nachher); assert.equal(e.vorher, await TA.sha(davor)); const n = (await TA.zeilen({ bytes: e.bytes, seite: 0 })).zeilen.map((q) => q.text); assert.ok(n.includes('Mit besten Grüßen') && !n.includes('Freundliche Grüße'));
+  const w = new Uint8Array(await readFile(join(root, 'tools/native/muster-text/word.pdf'))), zw = (await TA.zeilen({ bytes: w, seite: 0 })).zeilen, zelle = zw.find((q) => q.text === 'Position');
+  const lang = [...Array(60).keys()].map((k) => 'Position ' + 'i'.repeat(k)); let angebot = null; for (const neu of lang) { try { await TA.aendern({ bytes: w, seite: 0, zeile: zelle, neu }, U); } catch (f) { assert.ok(f.zuLang, f.message); angebot = { neu, f }; break; } } assert.ok(angebot.f.moeglich && angebot.f.moeglich.eng < 0.97, JSON.stringify(angebot)); const eng2 = await TA.aendern({ bytes: w, seite: 0, zeile: zelle, neu: angebot.neu, eng: true }, U); assert.ok(eng2.info.eng < 0.97);
+  await assert.rejects(TA.aendern({ bytes: w, seite: 0, zeile: zelle, neu: 'Position ' + 'W'.repeat(80), eng: true }, U), (f) => f.zuLang && f.moeglich === null);
+  await assert.rejects(TA.aendern({ bytes, seite: 0, zeile: z, neu: 'مرحبا' }, U), (f) => f.zeichen && f.zeichen.length > 0);
+});
+
+teil('L', 'Nur Textschicht berichtigen (Verleser im Scan): Bild Punkt für Punkt gleich, Suche und Datei tragen den richtigen Text; Rückgängig', async (t) => {
+  const { page, fehler } = await app(t, 1280, 800, { ocr: 'an' }); const id = await einlesen(page, 'scan'); await gelesen(page, id); await page.waitForTimeout(500); await page.evaluate(async () => { window.__vorher = await window.PR.datei(); }); await werkzeug(page);
+  await antippen(page, 'Freundliche Grüße'); await page.click('[data-ta-nur]'); await page.locator('.wpp-ta-feld').fill('Freundliche Gryße'); await page.click('[data-ta-ok]'); await fertig(page);
+  const r = await page.evaluate(async (id) => { const n = await window.PR.datei(); return { v: await window.PR.vergleich(window.__vorher, n, 0), t: (await window.PR.text(n, 0)).map((x) => x.s).join(' '), rec: JSON.stringify((await WFP.DB.get('texte', id)).seiten[0]), gleich: n.length === window.__vorher.length, toast: document.getElementById('toast').textContent, art: window.WPPText.letzte.art }; }, id);
+  assert.equal(r.art, 'textschicht'); assert.equal(r.v.rahmen, null, 'kein Bildpunkt anders'); assert.match(r.t, /Gryße/); assert.doesNotMatch(r.t, /Grüße/); assert.match(r.rec, /Gryße/); assert.doesNotMatch(r.rec, /"Grüße"/); assert.match(r.toast, /Bild ist unverändert/);
+  await page.click('#toast button'); await page.waitForFunction(async () => true); for (let i = 0; i < 60 && !/Grüße/.test(await page.evaluate(async (id) => JSON.stringify((await WFP.DB.get('texte', id)).seiten[0]), id)); i++) await page.waitForTimeout(100); assert.match(await page.evaluate(async (id) => JSON.stringify((await WFP.DB.get('texte', id)).seiten[0]), id), /Grüße/); assert.deepEqual(fehler, []);
+});
+
+teil('M', 'Zu lang: Angebot „Enger setzen“ statt stummer Verkleinerung; Abbrechen lässt die Eingabe stehen', async (t) => {
+  const { page, fehler } = await app(t); await einlesen(page, 'word'); await werkzeug(page); await antippen(page, 'Position'); const breit = await page.evaluate(async () => { const z = (await window.WPPText.zeilen(0)).zeilen.find((q) => q.text === 'Position'); const U = WFPTextUmgebung.browser({ schriften: new URL('native/textkern/schriften/', location.href).href }); for (let k = 1; k < 60; k++) { const neu = 'Position ' + 'i'.repeat(k); try { await WFPTextAendern.aendern({ bytes: __wfpdf.S.bytes, seite: 0, zeile: z, neu }, U); } catch (e) { return neu; } } return ''; });
+  await page.locator('.wpp-ta-feld').fill(breit); await page.click('[data-ta-ok]'); await page.waitForSelector('dialog.wpp-ta-frage'); assert.match(await page.textContent('dialog.wpp-ta-frage'), /zu lang[\s\S]*\d\d %[\s\S]*Enger setzen/); if (FOTOS) await page.screenshot({ path: join(FOTOS, 'text-aendern-zu-lang-1280x800.png') });
+  await page.click('dialog [data-nein]'); await page.waitForFunction(() => !window.WPPText.laeuft); assert.equal(await page.inputValue('.wpp-ta-feld'), breit); await page.click('[data-ta-ok]'); await page.click('dialog [data-ja]'); await fertig(page); assert.ok(eng(await page.evaluate(async () => (await window.PR.text(await window.PR.datei(), 0)).map((x) => x.s).join(''))).includes(eng(breit))); assert.deepEqual(fehler, []);
+});
+
+teil('N', 'Nirgends mehr der alte Wortlaut: Titel, XMP, Lesezeichen ziehen mit; steht er noch auf einer Seite, bleiben sie; Anhang und Notiz gemeldet; Markierung bleibt; Unterschrift vorher gefragt', async (t) => {
+  const { page, fehler } = await app(t);
+  const bau = (doppelt) => page.evaluate(async (doppelt) => { const P = PDFLib, dok = await P.PDFDocument.create(), f = await dok.embedFont(P.StandardFonts.Helvetica), c = dok.context, N = P.PDFName.of, s = dok.addPage([595, 842]), z = dok.addPage([595, 842]);
+    s.drawText('Vertrag mit Ilka Sandmoor aus Musterstadt', { x: 60, y: 700, size: 12, font: f }); s.drawText('Zweite Zeile bleibt stehen', { x: 60, y: 670, size: 12, font: f }); z.drawText(doppelt ? 'Unterschrift Ilka Sandmoor' : 'Seite zwei', { x: 60, y: 700, size: 12, font: f });
+    dok.setTitle('Vertrag Ilka Sandmoor 2026'); const xmp = c.register(c.stream('<x:xmpmeta><dc:title>Vertrag Ilka Sandmoor 2026</dc:title></x:xmpmeta>', { Type: 'Metadata', Subtype: 'XML' })); dok.catalog.set(N('Metadata'), xmp);
+    const ol = c.nextRef(), ei = c.nextRef(); c.assign(ei, c.obj({ Title: P.PDFHexString.fromText('Brief an Ilka Sandmoor'), Parent: ol, Dest: [s.ref, 'Fit'] })); c.assign(ol, c.obj({ Type: 'Outlines', First: ei, Last: ei, Count: 1 })); dok.catalog.set(N('Outlines'), ol);
+    await dok.attach(new TextEncoder().encode('Anlage: Ilka Sandmoor'), 'anlage.txt', { mimeType: 'text/plain' }); s.node.set(N('Annots'), c.obj([c.register(c.obj({ Type: 'Annot', Subtype: 'Highlight', Rect: [60, 695, 200, 715], QuadPoints: [60, 712, 200, 712, 60, 697, 200, 697], C: [1, 0.9, 0], NM: P.PDFString.of('wpp-mark-1') }))])); return [...await dok.save()]; }, doppelt);
+  const lies = () => page.evaluate(async () => { const P = PDFLib, dok = await P.PDFDocument.load(await window.PR.datei(), { updateMetadata: false }), c = dok.context, N = P.PDFName.of, o = c.lookup(c.lookup(dok.catalog.get(N('Outlines'))).get(N('First'))); return { titel: dok.getTitle(), xmp: new TextDecoder().decode((() => { const m = c.lookup(dok.catalog.get(N('Metadata'))); return m.getContents ? m.getContents() : m.contents; })()), lese: c.lookup(o.get(N('Title'))).decodeText(), marken: dok.getPage(0).node.Annots().size() }; });
+  await oeffnen(page, await bau(false), 'namen'); await werkzeug(page); await aendern(page, 'Vertrag mit Ilka Sandmoor aus Musterstadt', 'Vertrag mit Tjark Wolkenstein aus Musterstadt');
+  let r = await lies(); assert.equal(r.titel, 'Vertrag Tjark Wolkenstein 2026'); assert.match(r.xmp, /Tjark Wolkenstein/); assert.doesNotMatch(r.xmp, /Sandmoor/); assert.equal(r.lese, 'Brief an Tjark Wolkenstein'); assert.equal(r.marken, 1, 'Markierung bleibt'); assert.match(await page.textContent('#toast'), /Anhang der PDF enthält den alten Text noch/);
+  await oeffnen(page, await bau(true), 'namen2'); await werkzeug(page); await aendern(page, 'Vertrag mit Ilka Sandmoor aus Musterstadt', 'Vertrag mit Tjark Wolkenstein aus Musterstadt'); r = await lies(); assert.equal(r.titel, 'Vertrag Ilka Sandmoor 2026', 'steht noch auf Seite 2: Titel bleibt');
+  // Unterschrift: Frage VOR dem Schreiben; Abbrechen öffnet nichts
+  const sig = await page.evaluate(async () => { const P = PDFLib, dok = await P.PDFDocument.create(), f = await dok.embedFont(P.StandardFonts.Helvetica), s = dok.addPage([595, 842]); s.drawText('Unterschriebener Text', { x: 60, y: 700, size: 12, font: f }); dok.context.register(dok.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] })); return [...await dok.save({ useObjectStreams: false })]; });
+  await oeffnen(page, sig, 'unterschrieben'); await werkzeug(page); await page.click('.wpp-ta-z'); await page.waitForSelector('dialog.wpp-ta-frage'); assert.equal(await page.$('.wpp-ta-feld'), null); await page.click('dialog [data-nein]'); await page.waitForTimeout(100); assert.equal(await page.$('.wpp-ta-feld'), null); await page.click('.wpp-ta-z'); await page.click('dialog [data-ja]'); await page.waitForSelector('.wpp-ta-feld'); await page.click('[data-ta-weg]'); assert.deepEqual(fehler, []);
 });
