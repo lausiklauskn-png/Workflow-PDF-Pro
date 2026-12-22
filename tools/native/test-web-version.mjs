@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { webUmgebung, PWA } from './web-umgebung.mjs';
-import { dokumenteEinlesen } from './bibliothek-umgebung.mjs';
+import { dokumenteEinlesen, umgebung } from './bibliothek-umgebung.mjs';
 import { warteBis } from './warten.mjs';
 import { root, digest } from './prepare-web.mjs';
 import { preparePwa, VORSATZ, vorratsZahl } from './prepare-pwa.mjs';
@@ -182,6 +182,39 @@ if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrlic
   const k2 = await u.profil(), q = await u.oeffne(k2); await q.evaluate(() => window.WPPCopilot.auf({ tafel: 'schluessel' })); await q.waitForSelector('[data-tafel="schluessel"]'); await q.click('[data-c="anleitung"]'); assert.match(await q.locator('[data-anleitung]').innerText(), /nirgends abgelegt/);
   await q.fill('[name="schluessel"]', 'sk-' + 'ant-' + 'erfunden-0000000000000000000000000000000000000000'); const eu = q.locator('[name="eu"]'); if (await eu.count()) await eu.check(); await q.locator('[data-cform="schluessel"] [type="submit"]').click(); await q.waitForTimeout(600);
   assert.ok(!JSON.stringify(await abzug(u, k2)).includes('erfunden-0000') && !('ls ' + VORSATZ + 'wpp_ki_schluessel_v1' in await abzug(u, k2)), 'kein Schlüssel im Speicher'); await k2.close();
+});
+
+if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und stimmt mit dem Code überein; Vorlesen nur mit Stimmen vom Gerät', async t => {
+  const u = await webUmgebung(t), k = await u.profil({ breite: 360 }), d = await k.newPage(); await d.goto(u.PRO + 'impressum.html'); const text = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+  for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'eine technische Sperre zwischen diesen Apps ist das nicht']) assert.ok(text.includes(x), 'fehlt: ' + x);
+  assert.equal(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await d.locator('#pro').count(), 1); await d.close();
+  // Zahlen und Adressen aus dem Code
+  const S = await import('../../native/sprachkern/spracherkennung.mjs'), ki = await readFile(join(root, 'native/pro-copilot-ki.mjs'), 'utf8');
+  assert.ok(text.includes(S.STUFEN_FOLGE.map(x => S.mb(S.ladeGroesse(x))).join(', ').replace(/, (\d+)$/, ' oder $1') + ' MB'), 'Modellgrößen'); assert.equal(S.QUELLE.host, 'https://huggingface.co/'); assert.match(S.TRANSFORMERS_URL, /^https:\/\/cdn\.jsdelivr\.net\//); assert.deepEqual([...S.GOOGLE_VORZUG], ['ps']);
+  assert.deepEqual([...new Set([...ki.matchAll(/https:\/\/[a-z.]+/g)].map(m => m[0]))], ['https://api.anthropic.com'], 'ein einziges Ziel');
+  // Netz-Stimmen (localService false) werden nie benutzt
+  await k.addInitScript(() => { const s = [{ name: 'Google Deutsch', lang: 'de-DE', voiceURI: 'netz', localService: false, default: true }, { name: 'Gerät Deutsch', lang: 'de-DE', voiceURI: 'geraet', localService: true, default: true }]; window.__s = s; window.__g = []; Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => window.__s, speak: x => window.__g.push(x.voice && x.voice.voiceURI), cancel() {}, addEventListener() {} } }); window.SpeechSynthesisUtterance = function (t) { this.text = t; }; });
+  const p = await u.oeffne(k); assert.deepEqual(await p.evaluate(() => [WPPVorlesen.stimmen().map(v => v.voiceURI), WPPVorlesen.lesen('Guten Tag', 1), window.__g]), [['geraet'], true, ['geraet']]);
+  assert.deepEqual(await p.evaluate(() => { window.__s = window.__s.filter(v => !v.localService); return [WPPVorlesen.moeglich(), WPPVorlesen.lesen('Guten Tag', 2), window.__g.length]; }), [false, false, 1], 'nur Netz-Stimmen: nichts wird vorgelesen'); await k.close();
+});
+
+if (teil('I')) test('I Ohne den Schalter window.WPPWeb (Android, Windows) stehen die Texte und Knöpfe der App da, nichts aus der Web-Version', async t => {
+  const u = await umgebung(t);
+  for (const app of [true, false]) {
+    const { page, fehler } = await u.seite({ app, breite: 1000 }), wo = app ? 'App' : 'www ohne Brücke'; assert.equal(await page.evaluate(() => typeof window.WPPWeb), 'undefined'); let alles = '';
+    for (const a of await page.evaluate(() => window.WPPEinstellungen.abschnitte())) { await page.evaluate(a => window.WPPEinstellungen.zeigen(a), a); await page.waitForTimeout(150); alles += '\n' + await page.evaluate(() => document.querySelector('#modals .dlg').textContent); }
+    for (const x of ['Tresor & Ablage', 'Ablage?', 'Google: Androids Spracherkennung', 'Tresorordner: die Fächer', 'verschlüsselt auf diesem Gerät und in deiner Sicherung', 'Tresor, Ablage, Sicherung, Netz und Teilen']) assert.ok(alles.includes(x), wo + ' fehlt: ' + x);
+    for (const x of ['in diesem Browser', 'verschleiert', 'Internetadresse', 'Spracherkennung deines Browsers']) assert.ok(!alles.includes(x), wo + ' Web-Text: ' + x);
+    assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').count(), 1, wo); assert.equal((await page.locator('#wppSprache [data-sr="weg"][data-weg="google"]').textContent()).trim(), 'Google', wo); assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+if (teil('J')) test('J Scheitert der Anstoß der Web-Version, bleibt die Android-Veröffentlichung grün', async t => {
+  const w = JSON.parse(await new Promise((ja, nein) => execFile('python3', ['-c', 'import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))["jobs"]))', join(root, '.github/workflows/workflow-pdf-release.yml')], (e, a) => (e ? nein(e) : ja(a)))));
+  assert.deepEqual([w['web-version'].needs, Object.entries(w).filter(([, j]) => [].concat(j.needs || []).includes('web-version')).length], ['publish', 0], 'läuft danach, nichts wartet darauf');
+  const dort = await mkdtemp(join(tmpdir(), 'wpp-gh-')); t.after(() => rm(dort, { recursive: true, force: true })); const lauf = async code => { await writeFile(join(dort, 'gh'), `#!/bin/sh\necho "$@" > "${dort}/ruf"\nexit ${code}\n`, { mode: 0o755 });
+    return new Promise(r => execFile('bash', ['-e', '-c', w['web-version'].steps[0].run], { env: { ...process.env, PATH: dort + ':' + process.env.PATH, GITHUB_REPOSITORY: 'a/b', RELEASE_TAG: 'v9.9.9' } }, (e, aus) => r({ rot: !!e, aus }))); };
+  const gut = await lauf(0); assert.ok(!gut.rot && !gut.aus.includes('::')); assert.match(await readFile(join(dort, 'ruf'), 'utf8'), /^workflow run web-version\.yml .*--ref main -f tag=v9\.9\.9/); const schlecht = await lauf(1); assert.ok(!schlecht.rot, 'kein roter Lauf'); assert.match(schlecht.aus, /::warning::/);
 });
 
 if (teil('G')) test('G Installierbar; Teilen aus einer anderen App landet in Pro, nicht in Basic', async t => {

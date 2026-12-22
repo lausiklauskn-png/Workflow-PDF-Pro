@@ -57,7 +57,10 @@ export async function preparePwa({ www = join(root, 'www'), out = ziel, version 
   inhalt.set('index.html', Buffer.from(html));
   // --- Nebenseiten: dieselbe Trennung (Sprache steht im localStorage), eigener Name ---
   let s = inhalt.get('sicherheit.html').toString('utf8'); s = einmal(s, '<meta charset="utf-8">', '<meta charset="utf-8">\n' + raum('')); inhalt.set('sicherheit.html', Buffer.from(s));
-  let imp = inhalt.get('impressum.html').toString('utf8'); if (imp.split('Workfloh PDF').length !== 3) throw new Error('Web-Version: Anker geändert: impressum.html'); inhalt.set('impressum.html', Buffer.from(imp.replaceAll('Workfloh PDF', 'Workflow PDF Pro')));
+  let imp = inhalt.get('impressum.html').toString('utf8'); if (imp.split('Workfloh PDF').length !== 3) throw new Error('Web-Version: Anker geändert: impressum.html'); imp = imp.replaceAll('Workfloh PDF', 'Workflow PDF Pro');
+  // Was Pro darüber hinaus tut (Copilot, Whisper, Vorlesen, Ablage): eigener Abschnitt der Hülle vor „5. API-Schlüssel“ des Kerns
+  imp = einmal(imp, '<h3>5. API-Schlüssel</h3>', '<p>Was Workflow PDF Pro darüber hinaus tut, steht unten unter <a href="#pro">Zusätzlich in Workflow PDF Pro</a>.</p>\n<h3>5. API-Schlüssel</h3>');
+  imp = einmal(imp, '</main>', (await web('datenschutz.html')).toString('utf8') + '</main>'); inhalt.set('impressum.html', Buffer.from(imp));
   // --- manifest ---
   const m = JSON.parse(await readFile(join(www, 'manifest.webmanifest'), 'utf8'));
   Object.assign(m, { name: 'Workflow PDF Pro', short_name: 'PDF Pro', id: BASIS, start_url: './', scope: './',

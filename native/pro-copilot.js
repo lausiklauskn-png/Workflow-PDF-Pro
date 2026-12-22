@@ -342,7 +342,7 @@
       ${regler('tempo', 0.5, 2, 0.1)}${regler('hoehe', 0.5, 2, 0.1)}${regler('lautst', 0, 1, 0.1)}
       <div class="cp-ez"><label for="cp-autolesen">${esc(T('auto_vorlesen'))}</label><input type="checkbox" id="cp-autolesen" data-claut="auto" ${e.auto ? 'checked' : ''}></div>`
       : `<p class="cp-spur rot" data-keine-stimme>${esc(keineStimme())}</p>`}
-      ${SP.android() ? `<p class="cp-spur">${esc(T('stimme_lokal'))}</p>` : ''}
+      ${SP.android() || window.WPPWeb ? `<p class="cp-spur">${esc(T('stimme_lokal'))}</p>` : ''}
       <div class="cp-kn">${st.length ? `<button class="cp-k hell" data-c="laut-probe" aria-pressed="${liest}">${esc(T(liest ? 'anhalten' : 'probe'))}</button>` : ''}${SP.android() ? `<button class="cp-k hell" data-c="stimme-holen">${esc(T('stimme_holen'))}</button>` : ''}<button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
   /** Ausnahmen gelten ab Werk nur im offenen Dokument. */

@@ -34,7 +34,8 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && plugin() && horcht) { geladen = null; laden(); } });
 
   /* ---------- gemeinsam ---------- */
-  const alle = () => (plugin() ? stimmenA : (synth()?.getVoices() || []));
+  /* Web-Version (window.WPPWeb): Chrome bietet auch Netz-Stimmen an („Google Deutsch“) – die schickten den Text mit den echten Namen hinaus. Nur Stimmen vom Gerät. */
+  const alle = () => (plugin() ? stimmenA : (synth()?.getVoices() || []).filter(v => !window.WPPWeb || v.localService === true));
   const sprache = () => einst().sprache || app();
   const stimmen = () => { const l = sprache(), a = alle(), eigene = a.filter(v => kurz(v.lang) === l); return eigene; };
   const sprachen = () => [...new Set(alle().map(v => kurz(v.lang)))].map(k => [k, sprachName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
@@ -57,7 +58,7 @@
         .catch(f => { if (lauf !== meins) return; lauf = null; fehler?.(String(f?.message || f)); melden(); });
     } else {
       const u = new SpeechSynthesisUtterance(t.slice(0, 8000));
-      u.lang = v.lang || CODE[l] || l; if (e.stimme || !v.default) u.voice = v;
+      u.lang = v.lang || CODE[l] || l; if (window.WPPWeb || e.stimme || !v.default) u.voice = v;   // im Web immer nennen: sonst wählt der Browser selbst, auch eine Netz-Stimme
       u.rate = e.tempo; u.pitch = e.hoehe; u.volume = e.lautst;
       u.onend = u.onerror = () => { if (lauf === meins) { lauf = null; melden(); } };
       synth().speak(u);

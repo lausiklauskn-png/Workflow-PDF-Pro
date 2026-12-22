@@ -35,18 +35,22 @@ const FAELLE = [
   { name: 'Meine Angaben: Versprechen der App im Web', teil: 'F', datei: 'native/native-angaben.js', alt: "T(window.WPPWeb ? 'info_web' : 'info')", neu: "T('info')" },
   { name: 'Teilen wird nicht angenommen', teil: 'G', datei: SW, alt: "r.method === 'POST' && pfad === 'teilen-empfang'", neu: 'false' },
   { name: 'Geteiltes liegt im Vorrat von Basic', teil: 'G', datei: SW, alt: "const GETEILT = VORSATZ + 'workfloh-pdf-geteilt'", neu: "const GETEILT = 'workfloh-pdf-geteilt'" },
+  { name: 'Vorlesen mit Netz-Stimme', teil: 'V', datei: 'native/native-vorlesen.js', alt: '!window.WPPWeb || v.localService === true', neu: 'true' },
+  { name: 'Datenschutz ohne Pro-Abschnitt', teil: 'V', datei: 'native/web/datenschutz.html', alt: 'Bilder werden nicht verdeckt', neu: '' },
+  { name: 'Web-Zweig auch in der App (Einstellungen)', teil: 'I', www: true, datei: 'native/native-einstellungen.js', alt: "ts === 'ablage' && window.WPPWeb", neu: "ts === 'ablage'" },
+  { name: 'Web-Zweig auch in der App (Spracherkennung)', teil: 'I', www: true, datei: 'native/native-sprache.mjs', alt: 'const WEB = !!W.WPPWeb', neu: 'const WEB = true' },
 ];
 const [nr, von] = (process.env.FALL_TEIL || '1/1').split('/').map(Number), wahl = FAELLE.filter((f, i) => f.gruen || ((!process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL)) && i % von === nr - 1));
 let gefangen = 0, durch = 0, tot = 0;
 for (const f of wahl) {
-  const dort = await mkdtemp(join(tmpdir(), 'wpp-web-gp-')); await cp(ziel, dort, { recursive: true });
+  const dort = await mkdtemp(join(tmpdir(), 'wpp-web-gp-')); await cp(f.www ? join(root, 'www') : ziel, dort, { recursive: true });
   if (f.datei) {
-    const datei = f.datei === SW ? 'sw.js' : f.datei;   // aus der Vorlage entsteht sw.js
+    const datei = { [SW]: 'sw.js', 'native/web/datenschutz.html': 'impressum.html' }[f.datei] || f.datei;   // daraus entstehen sw.js und impressum.html
     const alt = await readFile(join(dort, datei), 'utf8'); if (alt.split(f.alt).length !== 2) { console.log('TOT  ', f.name); tot++; await rm(dort, { recursive: true }); continue; }
     const neu = Buffer.from(alt.replace(f.alt, () => f.neu)), h0 = digest(Buffer.from(alt)), h1 = digest(neu); await writeFile(join(dort, datei), neu);
-    if (f.datei !== SW) { const sw = await readFile(join(dort, 'sw.js'), 'utf8'); await writeFile(join(dort, 'sw.js'), sw.replaceAll(h0, h1)); }   // sonst fiele nur die Prüfsumme auf
+    if (f.datei !== SW && !f.www) { const sw = await readFile(join(dort, 'sw.js'), 'utf8'); await writeFile(join(dort, 'sw.js'), sw.replaceAll(h0, h1)); }   // sonst fiele nur die Prüfsumme auf
   }
-  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-web-version.mjs')], { env: { ...process.env, PWA: dort, TEIL: f.teil, SABOTAGE_SW: f.beide ? JSON.stringify([f.alt, f.neu]) : '' }, encoding: 'utf8', timeout: 240000 }), rot = r.status !== 0, s = Math.round((Date.now() - t0) / 1000) + ' s';
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-web-version.mjs')], { env: { ...process.env, [f.www ? 'WWW' : 'PWA']: dort, TEIL: f.teil, SABOTAGE_SW: f.beide ? JSON.stringify([f.alt, f.neu]) : '' }, encoding: 'utf8', timeout: 240000 }), rot = r.status !== 0, s = Math.round((Date.now() - t0) / 1000) + ' s';
   const grund = (/error: (?:\|-\n\s*)?(.{0,110})/.exec(r.stdout) || [])[1] || '';
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, s, rot ? r.stdout.slice(-1500) : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen', s, '·', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT', s); }
   await rm(dort, { recursive: true, force: true });
