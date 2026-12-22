@@ -33,7 +33,7 @@ const FAELLE = [
   { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: TA, alt: 'await gedreht(U, c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(U, c, dreh) : jpg, [], r.satz' },
   { name: 'Suche findet weiter den alten Text', teil: 'D', datei: DOK, alt: 'recNeu ? Object.assign', neu: 'false ? Object.assign' },
   { name: 'Original wird nicht aufgehoben', teil: 'E', schalter: { ohneOriginal: true } },
-  { name: 'aufgehobene Fassung überlebt das Löschen', teil: 'E', datei: OCR, alt: "id + '~vorText'); })", neu: "id + '~nichts'); })" },
+  { name: 'aufgehobene Fassung überlebt das Löschen', teil: 'E', datei: OCR, alt: "[id + VOR, id + '~vorText']", neu: "[id + VOR, id + '~nichts']" },
   { name: 'Tipp auf andere Zeile verwirft die Eingabe', teil: 'E', datei: UI, alt: 'if (geaendert(akt)) { const t = z.text', neu: 'if (false) { const t = z.text' },
   { name: 'Esc übernimmt', teil: 'E', datei: UI, alt: 'e.stopPropagation(); schliessen(); }', neu: 'e.stopPropagation(); uebernehmen(); }' },
   { name: 'Rückgängig ohne Vorschaubild', teil: 'E', datei: UI, alt: 'if (l.thumb) x.thumb = l.thumb;', neu: '' },
