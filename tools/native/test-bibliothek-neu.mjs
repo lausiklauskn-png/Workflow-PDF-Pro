@@ -352,7 +352,8 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       assert.ok(z.h <= 32 && z.zeilen === 1, fall + 'nach dem Ziehen weiter eine Zeile: ' + JSON.stringify(z));
       if (w === 1280) {
         // Tablet: zuletzt benutzte Ordner als kleine Chips, nie umgebrochen und nie abgeschnitten
-        for (const o of ordner.slice(0, 5)) { await page.click('#wppOrdnerWahl'); await page.waitForSelector('#wppOrdnerBlatt:not([hidden])'); await page.click(`#wppOrdnerBlatt .ordner-chip[data-o="o-${o}"]`); await page.waitForSelector('#wppOrdnerBlatt[hidden]', { state: 'attached' }); }
+        // bei 50 Ordnern ist der lange Name dabei: seit die Sortier-Pille kürzer ist (1.0.31), passten fünf kurze auch bei 700 px
+        for (const o of ordner.length > 5 ? [ordner[5], ...ordner.slice(0, 4)] : ordner.slice(0, 5)) { await page.click('#wppOrdnerWahl'); await page.waitForSelector('#wppOrdnerBlatt:not([hidden])'); await page.click(`#wppOrdnerBlatt .ordner-chip[data-o="o-${o}"]`); await page.waitForSelector('#wppOrdnerBlatt[hidden]', { state: 'attached' }); }
         z = await zeile();
         assert.ok(z.zuletzt.length >= 1 && z.zuletzt.length <= 5 && z.zuletzt.every(Boolean), fall + 'zuletzt benutzte Ordner passen in die Zeile: ' + JSON.stringify(z.zuletzt));
         assert.ok(z.h <= 32 && z.zeilen === 1, fall + 'mit zuletzt benutzten weiter eine Zeile');
@@ -362,6 +363,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
         z = await zeile();
         assert.ok(z.h <= 32 && z.zeilen === 1 && z.zuletzt.every(Boolean) && z.quer === 0, fall + 'geteilt 700 px: eine Zeile, kein Chip abgeschnitten: ' + JSON.stringify(z));
         assert.ok(z.zuletzt.length < 5, fall + '700 px: nicht alle fünf passen (Probe trifft den Fall): ' + z.zuletzt.length);
+        if (ordner.length === 50) assert.ok(await page.locator('.wpp-ow-zuletzt[hidden]').count() >= 1, fall + '700 px: mindestens ein Chip tritt zurück (sonst prüft die Probe das Kürzen nicht)');
         if (process.env.FOTOS && ordner.length === 50) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForFunction(() => !document.querySelector('#toast.an')); await page.waitForTimeout(300); await foto(page, 'ordnerzeile-zuletzt-1280x800'); }
       } else assert.equal(z.zuletzt.length, 0, fall + 'Handy: keine zuletzt-Chips');
       // Umbenennen/Löschen: keine eigene Zeile in der Bibliothek, sondern „⋯“ unten rechts im Blatt (Kern-Knöpfe, Rückfrage beim Löschen)
