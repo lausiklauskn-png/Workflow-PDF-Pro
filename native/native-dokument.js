@@ -573,7 +573,7 @@
   function klick(id) { var b = $(id); if (b) b.click(); return !!b; }
   function bearbeiten() { var s = S(); if (s && s.modus !== 'bearbeiten') klick('mBearbeiten'); }
   async function werkzeug(id, b) {
-    var s = S(); if (!s || !s.doc) return;
+    var s = S(); if (!s || !s.doc) return; if (!alt('wechselSpaet')) wechsel();
     if (['markieren', 'radieren', 'mehr', 'kopieren', 'notiz', 'filter'].indexOf(id) < 0 && marker && marker.aktiv) markModus(null);
     if (id === 'markieren' || id === 'radieren') felderAn = false;
     switch (id) {
@@ -620,7 +620,7 @@
       (function (tafel) { var ro = new ResizeObserver(function () { if (unter !== tafel) { ro.disconnect(); return; } if (tafel.offsetHeight !== unterHoch) requestAnimationFrame(unterLage); }); ro.observe(tafel); })(unter);
       return;
     }
-    var s = S(); if (!s || !s.doc) return;
+    var s = S(); if (!s || !s.doc) return; if (!alt('wechselSpaet')) wechsel();
     var war = offeneGruppe === id; menueZu();
     if (marker && marker.aktiv && id !== 'markieren') markModus(null);
     unterZu();
@@ -1317,16 +1317,22 @@
   var letzteId = null;
   /* Dokument gewechselt oder Editor verlassen: nichts vom alten Dokument bleibt bedienbar (Hinweis, Seitenraster, gehaltener Stand). */
   function altesWeg() { rueckWeg(); letzterStand = null; var r = $('wppSeiten'); if (r && !alt('rasterBleibt')) { if (r.schliessen) r.schliessen(); else r.remove(); } }
+  /* Neues Dokument: Werkzeuge zurück auf Anfang – sofort, nicht erst zwei Bilder später. Sonst nahm auf einem langsamen Gerät das verspätete
+     Zurücksetzen ein schon angetipptes Werkzeug wieder weg, und der Strich ging ins Leere (Befund WPP-B3, wackelige Probe ZA). */
+  function wechsel() {
+    var s = S(); if (!s || !s.doc || s.doc.id === letzteId) return;
+    altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); }
+  }
   function nachZeichnen() {
     var s = S(); if (!s || !s.doc) return;
-    if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+    wechsel();
     niedrigPruefen(); titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu().then(function () { var fz = $('wppFilter'); if (fz && fz.malen) fz.malen(); });
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
     kopfBauen(); leisteBauen(); markBinden(); fundeBeobachten();
-    new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
+    new MutationObserver(function () { if (!alt('wechselSpaet')) wechsel(); spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); niedrigPruefen(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag
        „Dokument“ im Verlauf wird gleich wieder angelegt. */
