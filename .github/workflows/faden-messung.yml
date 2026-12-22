@@ -1,0 +1,65 @@
+name: Windows, innere Worker (Messung)
+# „Genau“ (PaddleOCR) hängt unter Windows, seit kein Service Worker mehr liefert. Nur Messung, nicht für den Sammelstand.
+on:
+  push:
+    branches: [claude/wpp-133-faden-messung]
+permissions:
+  contents: read
+concurrency:
+  group: faden-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Zeilenenden unverändert lassen (bytegleicher Kern)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Kern bytegleich prüfen
+        run: |
+          npm ci
+          npm run verify:upstream
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Werkzeuge
+        working-directory: windows
+        run: npm ci
+      - name: Rust-Abhängigkeiten zwischenspeichern
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: windows/src-tauri -> target
+          cache-on-failure: true
+      - name: Lokalen Webinhalt vor Rust-Tests erzeugen
+        working-directory: windows
+        run: node tools/build-web.mjs
+      - name: Prüfbau (mit lokalem Prüfzugang) bauen
+        working-directory: windows
+        env:
+          WFP_WINDOWS_PROBE: '1'
+        run: |
+          npx tauri build --features messprobe
+          New-Item -ItemType Directory -Force ../pruef-out | Out-Null
+          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/nsis -Filter *-setup.exe).FullName ../pruef-out/pruefbau-setup.exe
+      - name: Messen
+        timeout-minutes: 15
+        env:
+          WFP_PRUEF_ARBEIT: ${{ runner.temp }}\wfp-arbeit
+          WFP_PRUEF_SPEICHERN: ${{ runner.temp }}\wfp-speichern
+          WFP_PRUEF_IMPORT: ${{ runner.temp }}\wfp-import
+          WFP_PRUEF_TRESOR: ${{ runner.temp }}\wfp-usb-stick
+          WFP_PRUEF_PRO_TRESOR: ${{ runner.temp }}\wfp-pro-verbund
+        run: |
+          New-Item -ItemType Directory -Force $env:WFP_PRUEF_ARBEIT | Out-Null
+          $p = Start-Process 'pruef-out/pruefbau-setup.exe' '/S' -PassThru; $p.WaitForExit()
+          Start-Process (Join-Path $env:LOCALAPPDATA 'Workflow PDF Pro/workflow-pdf-pro.exe'); Start-Sleep 5
+          node windows/pruefung/abnahme.mjs faden pruef-out/faden.json
+          Get-Content pruef-out/faden.json

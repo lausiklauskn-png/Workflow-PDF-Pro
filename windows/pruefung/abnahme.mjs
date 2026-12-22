@@ -580,6 +580,28 @@ const LESEKERN_MESSEN = "window.__lesekern=null;(async()=>{try{"
         +"const ls=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])if(l.confidence>=30)ls.push(String(l.text).replace(/\\s+/g,' ').trim());const o=ls.join(' ');const L=WFPLesekern.stand.letzte;je.push({ms,putzen:L.ms,leser:L.leser,ersatz:L.ersatz||null,cer:lev(s.text,o)/s.text.length});}"
         +"const m=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};aus.leser[art]={msMedian:m(je.map(x=>x.ms)),msGesamt:je.reduce((x,y)=>x+y.ms,0),cerMittel:je.reduce((x,y)=>x+y.cer,0)/N,paddle:je.filter(x=>x.leser==='paddle').length,ersatz:je.filter(x=>x.ersatz).map(x=>x.ersatz).slice(0,3)};}"
         +"aus.heapMb=performance.memory?performance.memory.usedJSHeapSize/1048576:null;await w.terminate();window.__lesekern=aus;}catch(e){window.__lesekern={error:String(e&&e.stack||e)};}})();true";
+if (phase === 'faden') {
+  // Welche Worker kommen in der Windows-Hülle an ihre Datei? Und läuft „Genau“, wenn die inneren Worker ihre Datei schon mitbringen?
+  await step('fadenprobe', () => page.evaluate(async () => {
+    const U = new URL('windows/faden-probe.js', location.href).href, warte = (bau, ms = 6000) => new Promise(r => { let w; const u = setTimeout(() => r('still'), ms); try { w = bau(); w.onmessage = e => { clearTimeout(u); r(e.data); w.terminate(); }; w.onerror = e => { clearTimeout(u); r('Fehler ' + (e.message || '')); }; } catch (e) { clearTimeout(u); r('Wurf ' + e.message); } });
+    const aussen = code => warte(() => new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))), 20000);
+    const innen = (quelle, opt) => 'const t0=performance.now(),f=(x)=>postMessage({ergebnis:x,ms:Math.round(performance.now()-t0)});try{const w=new Worker(' + quelle + (opt ? ',{type:"module"}' : '') + ');const u=setTimeout(()=>f("still"),8000);w.onmessage=()=>{clearTimeout(u);f("da")};w.onerror=e=>{clearTimeout(u);f("Fehler "+(e.message||""))}}catch(e){f("Wurf "+e.message)}';
+    const aus = {}; aus.direkt = await warte(() => new Worker(U)); aus.direktModul = await warte(() => new Worker(U, { type: 'module' }));
+    aus.abrufImWorker = await aussen('fetch(' + JSON.stringify(U) + ').then(r=>r.text().then(t=>postMessage({status:r.status,laenge:t.length,coep:r.headers.get("cross-origin-embedder-policy")})),e=>postMessage("Fehler "+e.message))');
+    aus.innenDatei = await aussen(innen(JSON.stringify(U))); aus.innenDateiModul = await aussen(innen(JSON.stringify(U), true));
+    aus.innenBlob = await aussen(innen('URL.createObjectURL(new Blob(["postMessage(1)"],{type:"text/javascript"}))')); aus.innenBlobModul = await aussen(innen('URL.createObjectURL(new Blob(["postMessage(1)"],{type:"text/javascript"}))', true));
+    aus.innenBlobImportiertDatei = await aussen(innen('URL.createObjectURL(new Blob(["import ' + "'" + U + "'" + '"],{type:"text/javascript"}))', true)); aus.innenBlobImportScripts = await aussen(innen('URL.createObjectURL(new Blob(["importScripts(' + "'" + U + "'" + ')"],{type:"text/javascript"}))'));
+    aus.importBlob = await aussen('import(URL.createObjectURL(new Blob(["export const a=1"],{type:"text/javascript"}))).then(m=>postMessage("geht "+m.a),e=>postMessage("Fehler "+e.message))'); return aus;
+  }), 150000);
+  const genau = async (name, vorspann) => step(name, async () => {
+    await page.reload(); await ready();
+    await page.evaluate(v => { if (!v) return; const B = window.Blob; window.Blob = class extends B { constructor(t, o) { super(t && typeof t[0] === 'string' && t[0].startsWith('self.__lesekernUrl=') ? [v + t[0]] : t, o); } }; }, vorspann);
+    const r = await page.evaluate(async () => { const t0 = performance.now(); return Promise.race([WFPPaddleLeser.vorbereiten().then(v => ({ ok: v, ms: Math.round(performance.now() - t0) }), e => ({ fehler: String(e.message || e), ms: Math.round(performance.now() - t0) })), new Promise(x => setTimeout(() => x({ still: true }), 45000))]); });
+    expect(r.ok, JSON.stringify(r)); return r;
+  }, 120000);
+  await genau('genauWieGebaut', '');
+  await genau('genauInnereAlsBlob', 'const W_=self.Worker,T_={};self.Worker=function(u,o){const s=String(u);if(/\\.mjs/.test(s)&&!s.startsWith("blob:")){if(!T_[s]){const x=new XMLHttpRequest();x.open("GET",s,false);x.send();T_[s]=URL.createObjectURL(new Blob([x.responseText],{type:"text/javascript"}));}u=T_[s];}return new W_(u,o);};');
+}
 if (phase === 'lesekern') {
   const n = Number(process.env.WFP_LESEKERN_SEITEN || 3);
   await step('lesekern', async () => {

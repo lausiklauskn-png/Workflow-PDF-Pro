@@ -48,6 +48,7 @@ if (process.env.WFP_WINDOWS_PROBE === '1') {
   const bytes = await readFile(join(here, 'pruefung', 'csp-probe.js'));
   await writeFile(join(dist, 'windows', 'csp-probe.js'), bytes);
   extra.push({path:'windows/csp-probe.js',sha256:createHash('sha256').update(bytes).digest('hex')});
+  await writeFile(join(dist, 'windows', 'faden-probe.js'), await readFile(join(here, 'pruefung', 'faden-probe.js')));
   probe = '<script defer src="windows/csp-probe.js"></script>\n';
 }
 html = html.replace(anchor, probe + '<script defer src="windows/updates.js?v=' + updateHashes['updates.js'] + '"></script>\n' + anchor);
