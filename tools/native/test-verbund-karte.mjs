@@ -16,7 +16,9 @@ test('Pro-App-Verbund: Pin, Paket, Einstieg, Vollbild-Rahmen',async t=>{
   await t.test('Karte byte-gleich zum Pin und im App-Paket',async()=>{
     assert.equal(pin.quelle,'lausiklauskn-png/BookLedgerPro');assert.equal(pin.datei,'assets/pro-verbund.html');
     assert.equal(digest(await readFile(join(root,'native/pro-verbund.html'))),pin.sha256);
-    assert.equal(digest(await readFile(join(root,'www/native/pro-verbund.html'))),pin.sha256,'www/ fehlt oder weicht ab (vorher npm run build:web)');
+    // Im Paket fehlt nur viewport-fit=cover (Handy-Tasten, 22.12.2026); sonst ist jedes Byte gleich
+    const quelle=await readFile(join(root,'native/pro-verbund.html'),'utf8'),paket=await readFile(join(root,'www/native/pro-verbund.html'),'utf8');
+    assert.equal(quelle.split(', viewport-fit=cover">').length,2);assert.equal(paket,quelle.replace(', viewport-fit=cover">','">'),'www/ fehlt oder weicht ab (vorher npm run build:web)');
     assert.ok(nativeFiles.includes('pro-verbund.html')&&nativeFiles.includes('native-verbund-karte.js'));
     const html=await readFile(join(root,'www/index.html'),'utf8');
     assert.ok(html.includes('native/native-verbund-karte.js?v='+digest(await readFile(join(root,'native/native-verbund-karte.js')))));

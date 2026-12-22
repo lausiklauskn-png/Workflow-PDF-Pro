@@ -2,24 +2,35 @@
 // A: Bündel ohne viewport-fit=cover; B: Capacitor entscheidet genau daran (Quelle im Paket); C: gestelltes Android – verlangt die Seite cover, ist sie
 // randlos und bekommt die Ränder als env() (so war es auf Klaus' Handy), sonst ist sie um die Ränder kleiner. Dann darf kein Bedienknopf im Rand liegen.
 // WWW=… anderes Bündel, TEIL=ABC, FOTOS=1 → docs/vorschau/1.0.32/.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
 import { root } from './prepare-web.mjs';
+after(() => setTimeout(() => process.exit(), 1500).unref());   // erst nach ALLEN Teilen: in C allein brach es D wortlos ab
 const teil = b => !process.env.TEIL || process.env.TEIL.includes(b), FOTOS = process.env.FOTOS === '1';
 const viewport = html => (/<meta name="viewport" content="([^"]*)"/.exec(html) || [])[1] || '';
 
 if (teil('A')) test('A App-Seiten verlangen kein viewport-fit=cover (sonst liegt die App unter den Handy-Tasten)', async () => {
-  for (const s of ['index.html', 'impressum.html', 'sicherheit.html']) { const v = viewport(await readFile(join(WWW, s), 'utf8')); assert.match(v, /width=device-width/, s); assert.doesNotMatch(v, /viewport-fit/, s); }
+  for (const s of ['index.html', 'impressum.html', 'sicherheit.html', 'native/pro-verbund.html']) { const v = viewport(await readFile(join(WWW, s), 'utf8')); assert.match(v, /width=device-width/, s); assert.doesNotMatch(v, /viewport-fit/, s); }
   assert.match(viewport(await readFile(join(root, 'upstream/workflow-pdf/index.html'), 'utf8')), /viewport-fit=cover/, 'Kern unverändert');
 });
 if (teil('B')) test('B Capacitor: ohne cover hält Android die Seite selbst über Tasten und Tastatur (Annahme am installierten Paket geprüft)', async () => {
   const j = await readFile(join(root, 'node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java'), 'utf8');
   assert.match(j, /shouldPassthroughInsets = getWebViewMajorVersion\(\) >= WEBVIEW_VERSION_WITH_SAFE_AREA_FIX && hasViewportCover;/);
   assert.match(j, /v\.setPadding\(\s*systemBarsInsets\.left,\s*systemBarsInsets\.top,\s*systemBarsInsets\.right,\s*keyboardVisible \? imeInsets\.bottom : systemBarsInsets\.bottom\s*\);/);
-  const k = JSON.parse(await readFile(join(root, 'capacitor.config.json'), 'utf8')); assert.ok(!k.plugins?.SystemBars, 'keine Einstellung, die das abschaltet');
+  const k = JSON.parse(await readFile(join(root, 'capacitor.config.json'), 'utf8')); const sb = k.plugins?.SystemBars || {};
+  assert.ok(!sb.insetsHandling || sb.insetsHandling === 'css', 'keine Einstellung, die das abschaltet'); assert.ok(!sb.hidden, 'Leisten bleiben sichtbar');
+  // Start ohne Sprung: der Startwert ist schon „ohne cover“
+  assert.match(j, /hasViewportCover = "cover"\.equals\(configuredInitialViewportFitValueHint\);/); assert.equal(sb.initialViewportFitValueHint, 'auto');
+  // Streifen hinter den Leisten: Grundfarbe der App, dunkle Symbole, auch bei dunklem Android (Capacitor nimmt windowBackground)
+  assert.match(j, /getDecorView\(\)\.setBackgroundColor\(getThemeColor\(getContext\(\), android\.R\.attr\.windowBackground\)\)/); assert.equal(sb.style, 'LIGHT');
+  const stile = await readFile(join(root, 'android/app/src/main/res/values/styles.xml'), 'utf8'), farben = await readFile(join(root, 'android/app/src/main/res/values/colors.xml'), 'utf8');
+  const thema = /<style name="AppTheme\.NoActionBar"[\s\S]*?<\/style>/.exec(stile)[0];
+  for (const n of ['windowBackground', 'statusBarColor', 'navigationBarColor']) assert.ok(thema.includes('<item name="android:' + n + '">@color/leisten_grund</item>'), n);
+  const grund = /--grund:(#[0-9a-f]{6})/i.exec(await readFile(join(root, 'upstream/workflow-pdf/assets/style.css'), 'utf8'))[1];
+  assert.equal(/name="leisten_grund">(#[0-9A-Fa-f]{6})</.exec(farben)[1].toLowerCase(), grund.toLowerCase(), 'gleiche Farbe wie der Grund der App');
 });
 
 /** Gestelltes Android: Fenster b × h mit Rändern; die Seite entscheidet über ihr viewport-Meta, ob sie randlos ist. */
@@ -44,9 +55,9 @@ async function android(u, b, h, rand, vorher = null) {
      return Math.round(grenze - e.getBoundingClientRect().bottom); }, { sel, cover, rand });
   return { page, fehler, cover, imRand, frei };
 }
-const HOCH = [[280, 653], [360, 740], [412, 915], [800, 1280], [1280, 800]], QUER = [[740, 360], [915, 412]];
+const HOCH = [[280, 653], [360, 740], [344, 882], [673, 841], [412, 915], [800, 1280], [1280, 800]], QUER = [[740, 360], [915, 412]];
 if (teil('C')) test('C Gestelltes Android: 0 / 24 / 48 px unten, 48 px seitlich (quer) – nirgends ein Bedienknopf im Rand', async t => {
-  const u = await umgebung(t); t.after(() => setTimeout(() => process.exit(), 500).unref());
+  const u = await umgebung(t);
   const faelle = [...HOCH.flatMap(([b, h]) => [0, 24, 48].map(n => [b, h, { top: n ? 24 : 0, left: 0, right: 0, bottom: n }])), ...QUER.flatMap(([b, h]) => [[b, h, { top: 24, left: 0, right: 48, bottom: 0 }], [b, h, { top: 24, left: 48, right: 0, bottom: 0 }]])];
   const maengel = [];
   const unten = JSON.stringify({ breit: { seite: 'u', oben: 50, stufe: 'schmal' }, schmal: { seite: 'u', oben: 50, stufe: 'schmal' } });   // Werkzeugleiste unten angedockt
@@ -66,4 +77,25 @@ if (teil('C')) test('C Gestelltes Android: 0 / 24 / 48 px unten, 48 px seitlich 
     assert.deepEqual(fehler, [], wo); await page.close();
   }
   assert.deepEqual(maengel, [], 'Bedienknöpfe im Rand:\n' + maengel.slice(0, 40).join('\n'));
+});
+
+if (teil('D')) test('D Sichere Ränder: Unterleiste weicht env() und --safe-area-inset-* aus, nie doppelt; Tastatur offen; eingebettet nicht', async t => {
+  const u = await umgebung(t);
+  const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 }), c = await page.context().newCDPSession(page);
+  const rand = n => c.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, right: 0, bottom: n } });   // oben 0: der Kopf rückt eigens ein (native.css), das Editor-Maß des Kerns rechnet es nicht ab (1.0.33)
+  await dokumenteEinlesen(page, ['Musterbrief 1']); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])');
+  const auf = () => page.evaluate(() => document.querySelector('#wppWzLeiste [data-gruppe="ausfuellen"]').click());
+  /** Abstand der offenen Unterleiste vom unteren Fensterrand und vom Ende des Dokumentfelds. */
+  const lage = async () => { await auf(); await page.waitForSelector('#wppUnter'); await page.waitForTimeout(150); const l = await page.evaluate(() => { const r = document.getElementById('wppUnter').getBoundingClientRect(), f = document.querySelector('.ed-flaeche').getBoundingClientRect(); return { unten: Math.round(innerHeight - r.bottom), oben: Math.round(r.top), dok: Math.round(r.top - f.bottom) }; }); await auf(); await page.waitForSelector('#wppUnter', { state: 'detached' }); return l; };
+  const gut = (l, n, was) => { assert.ok(Math.abs(l.unten - n - 4) <= 1, was + ': Abstand ' + l.unten + ' statt ' + (n + 4)); assert.ok(l.dok >= 0, was + ': das Dokument endet über der Unterleiste (' + l.dok + ')'); assert.ok(l.oben > 0, was); };
+  await rand(0); gut(await lage(), 0, 'ohne Rand (Android-App)');
+  await rand(48); gut(await lage(), 48, 'env() 48');
+  await page.evaluate(() => document.documentElement.style.setProperty('--safe-area-inset-bottom', '48px')); gut(await lage(), 48, 'env() und Variable zusammen nicht doppelt');
+  await rand(0); gut(await lage(), 48, 'nur die Variable (ältere WebView)');
+  await rand(48); await page.evaluate(() => { document.documentElement.dataset.sicher = 'aussen'; }); gut(await lage(), 0, 'eingebettet: der Rahmen hält den Abstand');
+  assert.equal(await page.evaluate(async () => { const f = document.createElement('iframe'); f.src = 'index.html'; document.body.append(f); await new Promise(r => { f.onload = r; }); const s = f.contentDocument.documentElement.dataset.sicher; f.remove(); return s; }), 'aussen', 'im Rahmen von selbst „aussen“');
+  await page.evaluate(() => { delete document.documentElement.dataset.sicher; document.documentElement.style.removeProperty('--safe-area-inset-bottom'); }); await rand(0);
+  // Tastatur offen: Android macht das Fenster um sie kleiner (Probe B), Rand 0 – alles bleibt darüber
+  await page.setViewportSize({ width: 360, height: 420 }); await page.waitForTimeout(200); gut(await lage(), 0, 'Tastatur offen');
+  assert.deepEqual(fehler, []); await page.close();
 });
