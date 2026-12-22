@@ -10,7 +10,7 @@ const FAELLE = [
   { name: 'Kontrolle', teil: '', gruen: true },
   { name: 'alter Weg: Kasten über dem alten Text', teil: 'B', schalter: { nurDecken: true } },
   { name: 'alter Weg: Prüfkern meldet unsichtbaren Text', teil: 'D', schalter: { nurDecken: true }, grund: /VERSTECKTER|versteckter/i },
-  { name: 'alter Seiteninhalt bleibt als verwaistes Objekt', teil: 'B', datei: KERN, alt: 'if (!da.has(ref)) { ctx.delete(ref); n++; }', neu: 'if (false) { ctx.delete(ref); n++; }' },
+  { name: 'alter Seiteninhalt bleibt als verwaistes Objekt', teil: 'B', datei: KERN, alt: 'if (!da.has(ref)) { ctx.delete(ref); n++; }', neu: 'if (false) { ctx.delete(ref); n++; }', auch: [['native/pro-pdf-rein.js', 'ab.forEach(function (x) { ctx.delete(x[0]);', 'ab.forEach(function (x) {']], grund: /verwaistes Objekt/ },
   { name: 'Nachbartext rückt nach (kein Vorschub)', teil: 'C', datei: KERN, alt: 'schub += -g.adv * 1000 / (z.tfs * z.th);', neu: '' },
   { name: 'Farbe geht verloren', teil: 'B', datei: KERN, alt: "z.farbe.fuell || '0 g', z.tr === 1", neu: "'0 g', z.tr === 1" },
   { name: 'eingebettete Schrift nie weiterbenutzt', teil: 'B', datei: KERN, alt: 'const da = a.g.lauf.e === E', neu: 'const da = false && a.g.lauf.e === E' },
@@ -41,11 +41,11 @@ const FAELLE = [
   { name: 'Zustand der Texterkennung fehlt', teil: 'H', schalter: { __standAlt: true } },
   { name: '„jetzt lesen“ tut nichts', teil: 'H', datei: OCR, alt: 'if (!an()) { setzen(true); beschriften(); } void nachtraeglich();', neu: '' },
   { name: 'Handy: Zeile wird nicht herangeholt', teil: 'V', schalter: { ohneHeran: true }, grund: /an Ort und Stelle/ },
-  { name: 'Handy: Eingabe liegt auf der Werkzeugleiste', teil: 'V', schalter: { ueberLeiste: true }, grund: /nichts über der Werkzeugleiste/ },
+  { name: 'Handy: Eingabe liegt auf der Werkzeugleiste', teil: 'V', schalter: { ueberLeiste: true }, datei: DOK, alt: "ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');", neu: "ed.style.setProperty('--wpp-pl-r', '0px');", grund: /nichts über der Werkzeugleiste/ },
   { name: 'Doppeltipp zoomt nur', teil: 'V', datei: DOK, alt: "|| alt('doppelNurZoom'))", neu: '|| true)', grund: /Timeout/ },
   { name: 'Doppeltipp neben der Schrift öffnet Text statt zu zoomen', teil: 'V', datei: UI, alt: 'if (!aufZeile(d.woerter, el, p)) return false; direkt', neu: 'direkt', grund: /daneben: Zoom/ },
   { name: 'einfacher Tipp öffnet schon', teil: 'V', datei: DOK, alt: 'else { tipp = t; tippWo', neu: 'else { doppel(e); tipp = t; tippWo', grund: /einfacher Tipp/ },
-  { name: 'Doppeltipp auch beim Markieren', teil: 'V', datei: DOK, alt: '|| (marker && marker.aktiv) ||', neu: '||', grund: /beim Markieren/ },
+  { name: 'Doppeltipp auch beim Markieren', teil: 'V', datei: DOK, alt: '|| (marker && marker.aktiv) ||', neu: '||', auch: [[DOK, '.pm-lage[data-modus] *', '.pm-lage-aus *']], grund: /beim Markieren/ },
   { name: 'Scan: Füße der Buchstaben gelten als Linie und bleiben stehen', teil: 'J', datei: BILD, alt: ' && istLinie(sy, a, s, c - luecke, n1)', neu: '', grund: /Rest der alten Schrift/ },
   { name: '✓ × verdecken die nächste Zeile', teil: 'V', schalter: { pilleEgal: true }, grund: /verdecken keine Schrift/ },
   { name: 'Leiste unten steht auch bei einer Zeile', teil: 'V', datei: UI, alt: 'if (direkt) return;   //', neu: '//', grund: /kein Fenster unten/ },
@@ -95,7 +95,10 @@ const FAELLE = [
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
   let ziel = join(root, 'www');
-  if (f.datei) { const t = await readFile(join(ziel, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name + ' (' + (t.split(f.alt).length - 1) + '×)'); tot++; continue; } if (process.env.NUR_ANKER) continue; const o = await mkdtemp(join(tmpdir(), 'wpp-ta-')); await cp(ziel, o, { recursive: true }); await writeFile(join(o, f.datei), t.replace(f.alt, () => f.neu)); ziel = o; } else if (process.env.NUR_ANKER) continue;
+  if (f.datei) { const t = await readFile(join(ziel, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name + ' (' + (t.split(f.alt).length - 1) + '×)'); tot++; continue; } if (process.env.NUR_ANKER) { for (const [d, a] of f.auch || []) if ((await readFile(join(ziel, d), 'utf8')).split(a).length !== 2) { console.log('TOT   ' + f.name + ' (auch)'); tot++; } continue; } const o = await mkdtemp(join(tmpdir(), 'wpp-ta-')); await cp(ziel, o, { recursive: true }); await writeFile(join(o, f.datei), t.replace(f.alt, () => f.neu)); ziel = o;
+    // auch: zweiter Riegel, der die Stelle sonst deckt (ein Fall schaltet beide ab)
+    let fehlt = false; for (const [d, a, n] of f.auch || []) { const x = await readFile(join(o, d), 'utf8'); if (x.split(a).length !== 2) { fehlt = true; break; } await writeFile(join(o, d), x.replace(a, () => n)); }
+    if (fehlt) { console.log('TOT   ' + f.name + ' (auch)'); tot++; await rm(o, { recursive: true, force: true }); continue; } } else if (process.env.NUR_ANKER) continue;
   const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
   const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = ((e && (e[1] || e[2])) || 'ohne Meldung').replace(/\s+/g, ' ').trim().slice(0, 150);
   if (/browserType.launch/.test(grund)) { console.log('KEIN BROWSER – Lauf ungültig (WFP_CHROMIUM setzen)'); process.exit(1); }

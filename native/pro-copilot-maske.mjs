@@ -118,6 +118,28 @@ const NAME_ZEILE = new RegExp(`^(?:(?:Herrn?|Frau|Familie|Eheleute)[ \\t]+)?(?:(
 /** Steht in dieser Zeile nur ein Name (zwei bis fünf Wörter, keine Firma, kein Formularwort)? */
 export function nameAusZeile(z) { const m = NAME_ZEILE.exec(z.trim()); if (!m || FIRMA_WORT.test(z)) return ''; return m[1].split(/\s+/).some((w) => KEIN_NAME.test(w) || FIRMA_ENDE.test(w)) ? '' : m[1]; }
 
+// ── Telefonnummern ohne Feldwort ─────────────────────────────────────────────────────────────────────────────────────────────
+const TEL_VOR = '(?<![\\p{L}\\p{N},/+-])(?<!\\d\\.)';   // „Fon.+49 …“ gehört dazu, „12.04321…“ nicht
+const TEL_KEIN = '(?<!(?<!\\p{L})(?:Beleg|Bon|Artikel|Charge|Zählerstand|Rechnung|Bestellung|Auftrag)(?:s?-?(?:nummer|Nr\\.?))?[ ]?:?[ ]?)';
+const TEL_REST = '[ ]?[/-]?[ ]?\\d(?:[ /-]{0,3}\\d){3,11}';
+const TEL_RE = new RegExp(TEL_VOR + TEL_KEIN + '(?:'
+  + `(?:\\+|00)\\d{2}[ ]?(?:[([]0[)\\]][ ]?)?\\(?\\d{1,5}\\)?${TEL_REST}`   // mit Land: auch direkt hinter einer Zahl („Zimmer 5 +49 …“)
+  + `|\\(0(?:[ ]?\\d){1,5}\\)${TEL_REST}`                                     // Vorwahl in Klammern, auch „(0 43 21)“
+  + '|0(?:[ ]\\d{2}){2}[ ]?[/-]?[ ]?\\d{2}(?:[ ]\\d{2}){1,3}'                  // Zweiergruppen „0 43 21 / 98 76 54“
+  + `|(?<!\\d )0\\d{1,5}${TEL_REST})(?![\\p{L}\\p{N}]|[.,/-]\\d|[ ]?(?:€|EUR|Euro))`, 'gu');
+const TEL_DATUM = /^\(?(?:(?:0[1-9]|1[0-2])[ /-](?:19|20)\d{2}|0[1-9][ /-](?:0?[1-9]|1[0-2])[ /-](?:19|20)\d{2}|0[1-9]([/-])(?:0[1-9]|1[0-2])\1\d{2})(?!\d)/;   // „01/2026 02/2026“, „01-12-2026“
+/** Nummern, die mit 0 oder +Land beginnen und mindestens acht Ziffern haben. Ein Datum bleibt; dahinter wird weitergesucht. */
+export function telefonFinden(t, merker) {
+  let aus = '', pos = 0, m; TEL_RE.lastIndex = 0;
+  while ((m = TEL_RE.exec(t))) {
+    const d = TEL_DATUM.exec(m[0]);
+    if (d) { TEL_RE.lastIndex = m.index + d[0].length; continue; }
+    if ((m[0].match(/\d/g) || []).length < 8 || !(/\d{3}/.test(m[0]) || /^(?:[+(]|0 )/.test(m[0]))) continue;   // „01 02 03 04 05“ ist eine Zahlenreihe
+    aus += t.slice(pos, m.index) + merker(m[0], 'TELEFON'); pos = TEL_RE.lastIndex;
+  }
+  return aus + t.slice(pos);
+}
+
 /** Verdeckt, was die gepinnte Maske nicht kennt. merker(klar, art) liefert das eigene Zeichen. */
 export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true) {
   let t = text; const fest = firmen.map((f) => f.toLocaleLowerCase('de'));
@@ -127,17 +149,14 @@ export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true
   t = t.replace(/(?<![\p{L}\p{N}])DE[ \t]?[\dOIl]{2}(?:[ \t]?[\dOIl]{4}){4}[ \t]?[\dOIl]{2}(?![\p{L}\p{N}])/gu, (m) => merker(m, 'IBAN'));
   // Karten: 13–19 Ziffern mit stimmender Prüfziffer, oder hinter einem Karten-Wort (auch teilweise verdeckt gedruckt)
   t = t.replace(/((?<![\p{L}])(?:\p{L}{0,12}-?Karten?(?:[ -]?(?:Nummer|Nr\.?))?|\p{L}{0,12}-?Cards?(?:[ -]?(?:Nummer|No\.?|Nr\.?))?|Visa)[ \t]*[:.]?[ \t]*)((?:[\dxX*•]{4}[ -]?){2,4}[\dxX*•]{0,4})(?![\dxX*•])/giu, (m, w, z) => { const k = z.replace(/[ -]+$/, ''); return (k.match(/\d/g) || []).length >= 4 ? w + merker(k, 'KARTE') + z.slice(k.length) : m; });
-  t = t.replace(/(?<![\p{L}\p{N}.,/-])\d(?:[ -]?\d){12,18}(?![\p{L}\p{N}]|[.,]\d)/gu, (m) => (luhn(m) ? merker(m, 'KARTE') : m));
+  t = t.replace(/(?<![\p{L}\p{N}.,/-])\d(?:[ -]?\d){12,18}(?![\p{L}\p{N}]|[.,]\d)/gu, (m) => (luhn(m) && !TEL_DATUM.test(m) ? merker(m, 'KARTE') : m));
   // Versicherten- und Kartennummern in jeder Gliederung (pro-copilot-vorbereiten.mjs)
   t = nummernFinden(t, merker);
   // weitere Diagnosen in einer Zeile mit „Diagnose“ oder „ICD“ (der Kern nimmt nur die erste)
   t = t.replace(/(?<![\p{L}\p{N}.])(?<!(?:Abb|Tab|Nr|Raum|Zimmer|Seite|Blatt|Anlage|Position|Artikel|Typ|Modell)\.? )[A-TV-Z]\d{2}\.\d{1,2}(?![\p{L}\p{N}]|\.\d|[ ]?(?:€|EUR|Euro|mm|cm|kg|kWh))/gu, (m) => merker(m, 'ICD'));   // „F32.1“ mit Punkt auch ohne das Wort davor
   t = t.replace(/^.*(?:Diagnose|ICD).*$/gimu, (z) => z.replace(/(?<![\p{L}\p{N}.])[A-TV-Z]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}]|\.\d)/gu, (m) => merker(m, 'ICD')));
   t = t.replace(GEBURT_RE, (m, w, d) => w + merker(d, 'GEBURTSDATUM'));
-  // Telefon ohne Feldwort und mit Gliederung („04321 / 98 76-54“): beginnt mit 0 oder +Land, mindestens acht Ziffern; kein Datum, keine Zahlenreihe
-  // „0 43 21 98 76 54“: in Zweiergruppen geschrieben
-  t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )0(?:[ ]\d{2}){4,6}(?![\p{L}\p{N}]|[.,/-]\d|[ ]?(?:€|EUR|Euro))/gu, (m) => merker(m, 'TELEFON'));
-  t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )(?<!(?<!\p{L})(?:Beleg|Bon|Artikel|Charge|Zählerstand|Rechnung|Bestellung|Auftrag)(?:s?-?(?:nummer|Nr\.?))?[ ]?:?[ ]?)(?:(?:\+|00)\d{2}[ ]?(?:[([]0[)\]][ ]?)?|\(?0)\d{1,5}\)?[ ]?[/-]?[ ]?\d(?:[ /-]{0,3}\d){3,11}(?![\p{L}\p{N}]|[.,/-]\d)/gu, (m) => ((m.match(/\d/g) || []).length >= 8 && !/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(m.trim()) && /\d{3}/.test(m) ? merker(m, 'TELEFON') : m));
+  t = telefonFinden(t, merker);
   // Nummern hinter ihrem Feldwort (auch in der nächsten Zeile)
   { let aus = '', pos = 0; NR_FELD.lastIndex = 0; let m;
     while ((m = NR_FELD.exec(t))) { const ab = m.index + m[0].length, bis = nummerNach(t, ab); if (!bis) { NR_FELD.lastIndex = m.index + Math.max(1, m[0].trimEnd().length); continue; }

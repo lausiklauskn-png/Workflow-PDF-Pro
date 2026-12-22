@@ -158,8 +158,8 @@ export function kontaktFinden(t, merke) {
   return t.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'MAIL'))
     .replace(/(?<![\p{L}\p{N}])[A-Za-z]{2}\d{2}(?:[ .-]?[\dA-Za-z]{4}){2,7}(?:[ .-]?[\dA-Za-z]{1,4})?(?![\p{L}\p{N}])/gu, (m) => (/^de\d{2}(?:[ .-]?\d{4}){4}[ .-]?\d{2}$/i.test(m) || iban97(m) ? merke(m, 'IBAN') : m))
     // Umbruch mitten in der Nummer („Tel. 04321/“, „987654“); nur wenn vor dem Umbruch erst die Vorwahl steht
-    .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+\d{2}[ ]?)?\(?\d{2,5}\)?[ ]?[/-]?[ ]*\n[ ]*\d(?:[ -]?\d){3,9})(?![\p{L}\p{N}]|[.,/-]\d|[ ]+\p{L})/giu, (m, w, z) => w + merke(z, 'TELEFON'))
-    .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+|\(?0)[\d ().\/-]{5,22}\d)(?![\p{L}\p{N}])/giu, (m, w, z) => ((z.match(/\d/g) || []).length >= 6 ? w + merke(z, 'TELEFON') : m))
+    .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Fon|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+\d{2}[ ]?)?\(?\d{2,5}\)?[ ]?[/-]?[ ]*\n[ ]*\d(?:[ -]?\d){3,9})(?![\p{L}\p{N}]|[.,/-]\d|[ ]+\p{L})/giu, (m, w, z) => w + merke(z, 'TELEFON'))
+    .replace(/((?<!\p{L})(?:Tele(?:fon|fax)|Tel|Fon|Mobil|Handy|Fax|Ruf|Phone)(?:-?(?:Nr|nummer))?\.?[ ]*:?[ ]*)((?:\+|\(?0)[\d ().\/-]{5,22}\d)(?![\p{L}\p{N}])/giu, (m, w, z) => ((z.match(/\d/g) || []).length >= 6 ? w + merke(z, 'TELEFON') : m))
     .replace(/(?<![\p{L}\p{N}.,/-])(?<!(?:Version|Ver|Artikel|Art|Modell|Typ|Teil|Bestell|Serien|Rechnung|Charge|Fassung|Nr|Nummer|Code|Zeichnung)[-. :]{0,3}(?:(?:Nr|Nummer)\.?:?[ ]?)?)0\d{2,4}[./]\d{5,9}(?![\p{L}\p{N}]|[.,]\d)/giu, (m) => merke(m, 'TELEFON'))
     // Versicherungsnummer der Rente mit Leerzeichen („12 010280 T 123“); „Absender: Muster Mara“ ohne Anrede
     .replace(/(?<![\p{L}\p{N}])\d{2}[ .-]?\d{6}[ .-]?[A-Z][ .-]?\d{3}(?![\p{L}\p{N}])/gu, (m) => merke(m, 'NUMMER'))
