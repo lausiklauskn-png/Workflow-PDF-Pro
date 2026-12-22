@@ -51,10 +51,11 @@ function messen(page) {
     const name = e => (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : '') + ' „' + (e.textContent || e.value || '').trim().slice(0, 30) + '“';
     const zeilen = [...d.querySelectorAll('.wpp-es:not([hidden]) > .wpp-es-zeile')].map(z => ({ k: z.parentElement.dataset.wppEs, h: z.getBoundingClientRect().height }));
     const steuer = [...d.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]):not([type=range]), .wpp-ocr-wahl label')].filter(vis).filter(e => !e.matches('.wpp-es-tipp'));
-    const zuHoch = steuer.filter(e => sichtH(e) > 32.6).map(e => name(e) + ' ' + sichtH(e));
+    const lang2 = e => { if (e.tagName !== 'BUTTON' || e.getBoundingClientRect().height > 52) return false; const w = e.style.cssText, hoehe = e.getBoundingClientRect().height; e.style.whiteSpace = 'nowrap'; const zuBreit = e.scrollWidth > e.clientWidth + 1, eine = e.getBoundingClientRect().height; e.style.cssText = w; return zuBreit && eine < hoehe; };   // zweizeilig nur, wenn der Text in einer Zeile über die volle Breite nicht passt
+    const zuHoch = steuer.filter(e => sichtH(e) > 32.6 && !lang2(e)).map(e => name(e) + ' ' + sichtH(e));
     const normal = [...d.querySelectorAll('.knopf:not(.rot):not([data-wpp-es-haupt]), .pro-knopf:not([data-pro-haupt]):not([role=radio]), .wpp-es-rumpf button:not([data-pro-haupt]):not([data-wpp-es-haupt]):not([role=radio]):not(.pro-info)')]
-      .filter(vis).filter(e => sichtH(e) < 26.5 || sichtH(e) > 29.5).map(e => name(e) + ' ' + sichtH(e));
-    const haupt = [...d.querySelectorAll('.knopf.rot, [data-pro-haupt], [data-wpp-es-haupt]')].filter(vis).filter(e => sichtH(e) < 30.5 || sichtH(e) > 33.5).map(e => name(e) + ' ' + sichtH(e));
+      .filter(vis).filter(e => sichtH(e) < 26.5 || (sichtH(e) > 29.5 && !lang2(e))).map(e => name(e) + ' ' + sichtH(e));
+    const haupt = [...d.querySelectorAll('.knopf.rot, [data-pro-haupt], [data-wpp-es-haupt]')].filter(vis).filter(e => sichtH(e) < 30.5 || (sichtH(e) > 33.5 && !lang2(e))).map(e => name(e) + ' ' + sichtH(e));
     const chips = [...d.querySelectorAll('.wpp-sr-wahl [role=radio], .wpp-ocr-wahl label')].filter(vis).filter(e => sichtH(e) < 24 || sichtH(e) > 25.5).map(e => name(e) + ' ' + sichtH(e));
     const tippZuKlein = [...d.querySelectorAll('.wpp-ocr-wahl label')].filter(vis).filter(e => e.getBoundingClientRect().height < 43.5).map(name);
     const offenErklaert = [...d.querySelectorAll('.pro-info-inhalt, .pro-ue-kurz, p.hinweis')].filter(vis)
@@ -308,10 +309,11 @@ test('Einstellungen neu', async t => {
       const vis = e => { const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false; for (let x = e; x && x !== d.parentElement; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return false; } return true; };
       const name = e => (e.id ? '#' + e.id : e.tagName) + ' „' + (e.textContent || '').trim().slice(0, 30) + '“';
       const kopf = d.querySelector(':scope > .wpp-ub-kopf');
+      const lang2 = e => { if (e.tagName !== 'BUTTON' || e.getBoundingClientRect().height > 52) return false; const w = e.style.cssText, hoehe = e.getBoundingClientRect().height; e.style.whiteSpace = 'nowrap'; const zuBreit = e.scrollWidth > e.clientWidth + 1, eine = e.getBoundingClientRect().height; e.style.cssText = w; return zuBreit && eine < hoehe; };   // zweizeilig nur, wenn der Text in einer Zeile über die volle Breite nicht passt
       return {
         kopf: !!kopf && vis(kopf), titel: kopf?.querySelector('h2')?.textContent.trim() || '', zu: !!kopf?.querySelector('.wpp-ub-zu') && vis(kopf.querySelector('.wpp-ub-zu')),
         zurueck: !!kopf?.querySelector('.wpp-ub-zurueck') && vis(kopf.querySelector('.wpp-ub-zurueck')),
-        hoch: [...d.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]):not([type=file])')].filter(vis).filter(e => e.getBoundingClientRect().height > 32.6).map(e => name(e) + ' ' + e.getBoundingClientRect().height),
+        hoch: [...d.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]):not([type=file])')].filter(vis).filter(e => e.getBoundingClientRect().height > 32.6 && !lang2(e)).map(e => name(e) + ' ' + e.getBoundingClientRect().height),
         saetze: [...d.querySelectorAll('p')].filter(vis).filter(p => p.textContent.trim().length >= 70 && !/^\s*⚠/.test(p.textContent) && !p.id && !p.getAttribute('role') && !p.closest('.pro-info-inhalt, [role=status]') && !Object.keys(p.dataset).some(k => k !== 'keinUe')).map(name),
         kaesten: [...d.querySelectorAll('.pro-kasten')].filter(vis).filter(k => parseFloat(getComputedStyle(k).borderLeftWidth) > 0).length,
         quer: d.scrollWidth > d.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 0.5,
@@ -475,6 +477,21 @@ test('Einstellungen neu', async t => {
         await abschnitt(page, k); await page.click(knopf); await page.waitForSelector(blatt); await page.waitForTimeout(400); assert.deepEqual(reste(await texte(page, blatt), lang), [], `${wo}: ${knopf}`); await page.click(blatt + ' .wpp-ub-zurueck'); await page.waitForTimeout(200);
       }
       assert.deepEqual(fehler, [], wo); await page.close();
+    }
+    // Breitere Schrift (andere Geräte, größere Laufweite; der CI-Rechner hat eine breitere als hier): nichts rollt seitlich, kein ⓘ und kein Knopf abgeschnitten
+    for (const lang of ['de', 'en', 'ru', 'ar']) {
+      const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, lang, vorher: { wpp_einst_offen_v1: '' } }); await page.addStyleTag({ content: '* { letter-spacing: .08em !important; }' });
+      await einstAuf(page); await page.waitForFunction(() => document.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage !== 'fehlt');
+      const breit = async (sel, wo) => assert.deepEqual(await page.evaluate(sel => { const d = [...document.querySelectorAll(sel)].pop(), r = d.getBoundingClientRect(), n = e => (e.id || e.className?.baseVal || e.className || e.tagName) + ' „' + e.textContent.trim().slice(0, 30) + '“';
+        const da = [...d.querySelectorAll('*')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 1);
+        return [...da.filter(e => { const b = e.getBoundingClientRect(); return b.right > Math.min(r.right, innerWidth) + 1 || b.left < Math.max(r.left, 0) - 1; }).map(e => 'ragt heraus: ' + n(e)), ...da.filter(e => e.matches('button:not(.wpp-es-tipp), label') && e.scrollWidth > e.clientWidth + 1).map(e => 'abgeschnitten: ' + n(e)), ...da.filter(e => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map(e => 'rollt seitlich: ' + n(e))].slice(0, 6); }, sel), [], `breite Schrift ${lang}: ${wo}`);
+      for (const k of await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs))) { await abschnitt(page, k); await breit('.dlg.wpp-einst', k); }
+      await page.evaluate(() => window.WPPEinstellungen.oeffnen('angaben')); await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector('#wppAngaben form'); await breit('.dlg.wpp-einst', 'Angaben-Formular'); await page.click('#wppAngaben [data-ang="abbrechen"]');
+      await abschnitt(page, 'spracherk'); for (const b of ['modelle', 'test']) { await page.click(`#wppSprache .wpp-sr-testknopf[data-sr="${b}"]`); await page.waitForTimeout(200); await breit('#wppSprache .wpp-sr-blattkopf:not([hidden] *)', 'Spracherkennung ' + b); await breit('.dlg.wpp-einst', 'Spracherkennung ' + b); await page.click(`#wppSprache :not([hidden]) > .wpp-sr-blattkopf [data-sr="${b}"]`); }
+      await abschnitt(page, 'ablage'); await page.click('#stNativeVault'); await page.waitForSelector('.native-vault-dialog.wpp-ub [data-wo-liegt-was]'); await breit('.native-vault-dialog.wpp-ub', 'Tresor & Ablage'); await page.click('[data-wo-liegt-was]'); await page.waitForSelector('#nativeWoLiegtWas.wpp-ub'); await breit('#nativeWoLiegtWas', 'Wo liegt was?');
+      await page.click('#nativeWoLiegtWas .wpp-ub-zurueck'); await page.click('.native-vault-dialog.wpp-ub .wpp-ub-zurueck');
+      for (const [k, knopf] of [['sicherung', '#stSicherung'], ['sprache', '#stSprache']]) { if (!(await page.evaluate(() => !!document.querySelector('.dlg.wpp-einst')))) await einstAuf(page); await abschnitt(page, k); await page.click(knopf); await page.waitForSelector('.dlg.wpp-ub'); await page.waitForTimeout(400); await breit('.dlg.wpp-ub', knopf); await page.click('.dlg.wpp-ub .wpp-ub-zurueck'); await page.waitForTimeout(200); }
+      assert.deepEqual(fehler, []); await page.close();
     }
     // Sprache im offenen Dialog wechseln: nach dem Sprachfenster stehen auch die Pro-Kästen in der neuen Sprache
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' } }); await einstAuf(page); await page.waitForFunction(() => document.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage !== 'fehlt');
