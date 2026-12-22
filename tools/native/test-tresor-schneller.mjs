@@ -157,7 +157,7 @@ test('Tresor schneller', async t => {
 
   await t.test('H Zwischenplatz voll oder Gerät fast voll: jede Datei geht wie bisher direkt in den Tresor', async () => {
     let g = await geraet(), page = await g.starten(); try {
-      const id = await einlesen(page); await page.evaluate(() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'dateien') throw new DOMException('voll', 'QuotaExceededError'); return p.apply(this, a); }; });
+      const id = await einlesen(page); await page.evaluate(() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { const r = p.apply(this, a); if (this.name === 'dateien') this.transaction.abort(); return r; }; });
       await strich(page, 10, 'Gelb'); assert.deepEqual(await imTresor(page, id), ['Gelb'], 'voll: aufgelöst erst, wenn es im Tresor steht'); assert.deepEqual(await platz(page), []); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
     g = await geraet({ frei: 1.5e9 }); page = await g.starten(); try { const id = await einlesen(page); await strich(page, 10, 'Rosa'); assert.deepEqual(await imTresor(page, id), ['Rosa'], 'unter 2 GB frei: direkt'); assert.deepEqual(await platz(page), []); } finally { await g.ende(); }
@@ -250,11 +250,11 @@ test('Tresor schneller', async t => {
       const id = await einlesen(page); await strich(page, 10, 'Gelb'); await sperren(page);
       await page.evaluate(() => { const V = window.Capacitor.Plugins.WorkflowVault, recht = V.unlock; let n = 0; V.unlock = async a => { if (!n++) throw { code: 'VAULT_PASSWORD', message: 'VAULT_PASSWORD' }; return recht(a); }; window.__falsch = () => n; });
       await page.click('.native-vault-dialog [data-vault="unlock"]'); await page.waitForFunction(() => window.__falsch() === 1); await page.waitForTimeout(400);
+      await page.evaluate(() => { const P = PDFLib.PDFDocument, f = P.load; window.__weiter = null; const warten = new Promise(r => { window.__weiter = r; }); P.load = async function (...a) { await warten; return f.apply(P, a); }; });
       await page.evaluate(() => { void window.WPPDokument.marker.markieren(0, [{ x: 10, y: 20, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Blau'); }); await page.waitForSelector('#nativeNurImSpeicher');
       assert.match(await page.textContent('#nativeNurImSpeicher'), /^Noch nicht gesichert: 1 Markierung\(en\)\. Sie stehen nur im Arbeitsspeicher, weil die Ablage zu ist\. Bitte entsperren/);
       await page.waitForTimeout(500); assert.deepEqual((await schritte()).map(x => x.text), [], 'nichts lesbar abgelegt');
       // Entsperrt, aber das Speichern hängt: jetzt liegt er versiegelt im Notstand
-      await page.evaluate(() => { const P = PDFLib.PDFDocument, f = P.load; window.__weiter = null; const warten = new Promise(r => { window.__weiter = r; }); P.load = async function (...a) { await warten; return f.apply(P, a); }; });
       await page.click('.native-vault-dialog [data-vault="unlock"]'); await g.bereit(); let l = []; for (let i = 0; i < 60 && !l.length; i++) { await page.waitForTimeout(100); l = await schritte(); } assert.equal(l.length, 1, 'nachversiegelt'); assert.ok(l[0].roh && !l[0].text.includes('Highlight') && !l[0].text.includes('Blau'), 'versiegelt: ' + l[0].text.slice(0, 200));
       await page.evaluate(() => window.__weiter()); for (let i = 0; i < 100 && (await farben(page, id)).length < 2; i++) await page.waitForTimeout(100); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb']); for (let i = 0; i < 50 && (await schritte()).length; i++) await page.waitForTimeout(100); assert.deepEqual(await schritte(), []); assert.equal(await page.locator('#nativeNurImSpeicher').count(), 0);
     } finally { await g.ende(); }

@@ -7,13 +7,16 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', NV = 'native/native-vault.js', N = 'native/vault-notstand.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
+/* Seit Kern 1.2.8 hält auch der Kern Getipptes selbst (nachtragen, tippZurueck; ohne DB.aendern wartet der Editor auf dbRuhe): zeigen, was die Hülle leistet, lässt sich nur ohne beide Riegel */
+const APP = 'assets/app.js', NACHTRAGEN = { datei: APP, alt: 'const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);', neu: 'const dazu = false;' },
+  TIPPZURUECK = { datei: APP, alt: '  function tippZurueck(t) {\n', neu: '  function tippZurueck(t) {\n    return;\n' };
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJKL', gruen: true },
   { name: 'Kontrolle M: unverändert grün', teil: 'M', gruen: true },
   { name: 'Sperren wartet nicht auf die Striche', teil: 'M', datei: 'native/native-vault.js', alt: 'async function pause(){await stricheZuerst();', neu: 'async function pause(){', soll: ['vor dem Sperren in der Datei'] },
   { name: 'Striche: Ablage verbindet sich beim Nachtragen neu, Kennung leer', teil: 'M', datei: 'native/native-dokument.js', alt: 'while (zu()) await new Promise(function (r) { setTimeout(r, 200); }); var hier = ablage();', neu: "var vv = window.WFPNativeVault, aa = vv && vv.aktiv && vv.aktiv(), hier = aa ? aa.id : '';", soll: ['die fremde Ablage bleibt liegen'] },
   // „ohne auf die offene Ablage zu warten“ entfällt: lesen() wartet seit dem Neuverbinden-Fund selbst darauf (Fall darüber)
-  { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
+  { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", dazu: [{ datei: K, alt: "const dbRuhe = () => (_offen ? _rueckfall : null);", neu: "const dbRuhe = () => null;" }], soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
   { name: 'Kern: gelöschtes Dokument wird wieder angelegt', teil: 'D', datei: K, alt: "const d = r.result; if (!d) return;", neu: "const d = r.result || { id };", soll: ['Browser', 'Demo'] },
   { name: 'Hülle schreibt den ganzen Datensatz, den sie vorher gelesen hat', teil: 'CI', datei: O, alt: "var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', id) || {}), r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { Object.assign(x, JSON.parse(ganz)); fn(x); });", soll: ['Browser', 'Tresor', 'Demo'].flatMap(o => [`${o}: Textschicht nimmt den Ordner nicht zurück`, `${o}: Datei ablegen`]) },
   { name: 'Hülle ändert nur die Datenbank, nicht den Speicher', teil: 'C', datei: O, alt: "var e = eintrag(); if (e && e !== S.doc) fn(e);", neu: "var e = eintrag();", soll: ['Vermerk auch in der Liste'] },
@@ -24,11 +27,11 @@ const FAELLE = [
   { name: '„Stapel prüfen“, Zurückholen schreibt ganz', teil: 'I', datei: S, alt: "if (a.docId) await window.WPPDocAendern(a.docId, x => {", neu: "const ganz = JSON.stringify(a.docId ? await DB().get('docs', a.docId) : null); if (a.docId) await window.WPPDocAendern(a.docId, x => { Object.assign(x, JSON.parse(ganz));", soll: ['Browser: Stapel, Zurückholen', 'Tresor: Stapel, Zurückholen', 'Demo: Stapel, Zurückholen'] },
   { name: 'Seiten: Felder als Kopie umgelegt (weiter Getipptes landet im alten Feld)', teil: 'H', datei: D, alt: "if (offen) offen.fields = umlegen(offen.fields || []);", neu: "if (offen) offen.fields = umlegen(k(offen.fields || []));", soll: ['Browser, ordnen: ohne Fokus geschrieben'] },
   { name: 'Rückgängig der Seiten legt neue Felder an', teil: 'H', datei: D, alt: "if (!f) return n; var getippt", neu: "return n; var getippt", soll: ['Browser, rueckgaengig: ohne Fokus geschrieben'] },
-  { name: 'Neu öffnen trägt weiter Getipptes nicht nach', teil: 'H', datei: O, alt: "if (!alt || !neu || neu === alt", neu: "if (true || !alt || !neu || neu === alt", soll: ['ohne Fokus geschrieben'] },
+  { name: 'Neu öffnen trägt weiter Getipptes nicht nach', teil: 'H', datei: O, alt: "if (!alt || !neu || neu === alt", neu: "if (true || !alt || !neu || neu === alt", dazu: [NACHTRAGEN], soll: ['ohne Fokus geschrieben'] },
   { name: 'Stand für Rückgängig vor den wartenden Strichen festgehalten', teil: 'J', datei: D, alt: "var vorher = alt('standVorDerFolge') ? await standSichern() : null", neu: "var vorher = await standSichern()", soll: ['Browser: alle Striche nach dem Rückgängig', 'Tresor: alle Striche nach dem Rückgängig'] },
   { name: 'Seiten ordnen wartet nicht auf angenommene Striche', teil: 'J', datei: D, alt: "&& !alt('standVorDerFolge')) await marker.ruhe();", neu: "&& false) await marker.ruhe();", soll: ['alle Striche nach dem Ordnen'] },
   { name: 'Cursor geht beim Neuöffnen verloren', teil: 'H', datei: O, alt: "if (i) { i.focus({ preventScroll: true }); stelleSetzen(i, st); }\n      if (B.el)", neu: "if (B.el)", soll: ['getippten Zeichen'] },
-  { name: 'Weitertippen ohne Brücke und Wache: Tasten gehen ins Leere', teil: 'H', datei: O, alt: "var bruecke = null, FELDER", neu: "window.__ohneBruecke = window.__ohneWache = true; var bruecke = null, FELDER", soll: ['getippten Zeichen'] },
+  { name: 'Weitertippen ohne Brücke und Wache: Tasten gehen ins Leere', teil: 'H', datei: O, alt: "var bruecke = null, FELDER", neu: "window.__ohneBruecke = window.__ohneWache = true; var bruecke = null, FELDER", dazu: [NACHTRAGEN, TIPPZURUECK], soll: ['getippten Zeichen'] },
   { name: 'Tresor: ändern = lesen und schreiben getrennt', teil: 'D', datei: G, alt: "if (method === 'aendern' && typeof target.aendern !== 'function')", neu: "if (method === 'aendern')", soll: ['Tresor'] },
   { name: 'Tresor: ein Wurf in fn sperrt die Ablage', teil: 'D', datei: G, alt: "try { return fn(d); } catch (error) { wurf = { error }; return false; }", neu: "return fn(d);", soll: ['VAULT_RECOVERY_REQUIRED'] },
   { name: 'Tresor: gelöschtes Dokument wird wieder angelegt', teil: 'BD', datei: V, alt: "if (!jetzt) return null; const d = structuredClone(jetzt);", neu: "const d = structuredClone(jetzt || { id });", soll: ['Tresor: verloren gegangen: loeschen'] },
@@ -49,15 +52,16 @@ const FAELLE = [
   { name: 'Tresor: vor dem Sperren und Wechseln nur einmal geschrieben', teil: 'L', datei: NV, alt: "await gate.pause();await alles();}", neu: "await gate.pause();}", soll: ['Sperren: vorher alles geschrieben'] },
   { name: 'Tresor: jede Speicherung sofort verschlüsselt geschrieben', teil: 'K', datei: NV, alt: "document.visibilityState==='hidden'||verlaesst", neu: "true", soll: ['nichts wird je Taste in den Tresor geschrieben'] },
 ];
-/* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
+/* Bündel nur mit den Sabotagen des Falls; alles andere sind Verweise */
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-db-gp-')), [ordner, name] = (fall.datei || '/').split('/');
-  for (const e of await readdir(WWW)) if (e !== ordner) await symlink(join(WWW, e), join(ziel, e));
-  if (!ordner) return ziel;
-  await mkdir(join(ziel, ordner));
-  for (const e of await readdir(join(WWW, ordner))) if (e !== name) await symlink(join(WWW, ordner, e), join(ziel, ordner, e));
-  const s = await readFile(join(WWW, fall.datei), 'utf8'); if (s.split(fall.alt).length !== 2) throw new Error('toter Anker: ' + fall.name);
-  await writeFile(join(ziel, fall.datei), s.replace(fall.alt, () => fall.neu)); return ziel;
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-db-gp-')), stellen = fall.datei ? [fall, ...(fall.dazu || [])] : [];
+  const namen = new Map(); for (const { datei } of stellen) { const [o, n] = datei.split('/'); namen.set(o, (namen.get(o) || new Set()).add(n)); }
+  for (const e of await readdir(WWW)) if (!namen.has(e)) await symlink(join(WWW, e), join(ziel, e));
+  for (const [ordner, geaendert] of namen) { await mkdir(join(ziel, ordner)); for (const e of await readdir(join(WWW, ordner))) if (!geaendert.has(e)) await symlink(join(WWW, ordner, e), join(ziel, ordner, e)); }
+  const inhalt = new Map();
+  for (const { datei, alt, neu } of stellen) { const s = inhalt.get(datei) || await readFile(join(WWW, datei), 'utf8'); if (s.split(alt).length !== 2) throw new Error('toter Anker: ' + fall.name + ' (' + datei + ')'); inhalt.set(datei, s.replace(alt, () => neu)); }
+  for (const [datei, s] of inhalt) await writeFile(join(ziel, datei), s);
+  return ziel;
 }
 const nur = process.env.NUR_FALL || '';
 let gefangen = 0, durch = 0, tot = 0;
