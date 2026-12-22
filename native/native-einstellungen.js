@@ -196,7 +196,7 @@
 
   function oeffnen(k, { still = false } = {}) {
     const g = gebaut; if (!g) return;
-    if (!still) g.wartet = '';
+    if (!still) { g.wartet = k && g.sek[k] && g.sek[k].s.hidden ? k : ''; g.laut = !!g.wartet; }   // Kasten kommt erst gleich dazu (Spracherkennung, Texterkennung): dann öffnen
     g.offen = k && g.sek[k] && !g.sek[k].s.hidden ? k : '';
     for (const a of ABSCHNITTE) {
       const x = g.sek[a.k], auf = a.k === g.offen;
@@ -286,7 +286,7 @@
     for (const a of ABSCHNITTE) { const x = g.sek[a.k], leer = !x.rumpf.children.length; if (x.s.hidden !== leer) x.s.hidden = leer; }
     // Ein gewünschter Abschnitt (gemerkt oder DEMO-Chip), dessen Inhalt noch nicht da ist, geht auf, sobald er kommt
     if (g.offen && g.sek[g.offen].s.hidden) { g.wartet = g.offen; oeffnen(null, { still: true }); }
-    if (g.wartet && !g.offen && !g.sek[g.wartet].s.hidden) { const w = g.wartet; g.wartet = ''; oeffnen(w, { still: true }); }
+    if (g.wartet && !g.offen && !g.sek[g.wartet].s.hidden) { const w = g.wartet, laut = g.laut; g.wartet = ''; g.laut = false; oeffnen(w, { still: !laut }); }
     tresorKnopf(); beschriften(); zustaendeBald();
   }
 

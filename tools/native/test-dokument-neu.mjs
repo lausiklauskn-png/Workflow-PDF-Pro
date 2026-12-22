@@ -11,6 +11,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+import { warteBis } from './warten.mjs';
 
 const WWW = resolve(process.env.WWW || join(root, 'www'));
 const ALT = process.env.DOK_ALT ? JSON.parse(process.env.DOK_ALT) : null;
@@ -80,7 +81,7 @@ async function foto(page, name) {
   await page.screenshot({ path: join(ziel, name + '.png') });
 }
 
-/* 6 Gruppen (OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
+/* 7 Gruppen (OCR · Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
 const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', bearbeiten: 'ausfuellen', felder: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
 async function wz(page, id) {
   // Handy (1.0.33): die Werkzeuge stehen IN der Leiste an Stelle der Gruppen – erst „‹ Zurück“, dann die andere Gruppe
@@ -167,7 +168,7 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   await page.evaluate(() => { window.__kern2 = []; for (const id of ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden']) document.getElementById(id).addEventListener('click', e => { window.__kern2.push(id); if (id === 'edErkennen' || id === 'edZuschneiden') e.stopImmediatePropagation(); }, true); });
   await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForSelector('#wppUnter[data-gruppe="ausfuellen"]');
   const unterA = await page.$$eval('#wppUnter [data-werkzeug]', bs => bs.map(x => x.dataset.werkzeug));
-  assert.deepEqual(unterA, ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Text ändern, Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
+  assert.deepEqual(unterA, ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
   for (const w of ['bearbeiten', 'ausfuellen', 'erkennen']) { if (!(await page.isVisible('#wppUnter[data-gruppe="ausfuellen"]'))) await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="' + w + '"]'); await page.waitForTimeout(100); }
   await page.click('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seiten-zuschneiden]'); await page.click('#wppSeiten [data-seiten-zuschneiden]'); await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(() => window.__kern2), ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden'], 'Felder bearbeiten, Ausfüllen, Felder erkennen (Leiste) und Zuschneiden (Seiten) = Wege des Kerns');
@@ -245,7 +246,7 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   let m = await lage();
   assert.equal(m.d, 'r', 'ab Werk rechts'); assert.ok(!schneiden(m.l, m.s) && m.fl.r <= m.l.l, 'rechts: Seite und Fläche enden vor der Leiste');
   const werkzeuge = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.textContent.trim()));
-  assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], '6 Gruppen wie in der Vorschau');
+  assert.deepEqual(werkzeuge, ['OCR', 'Text ändern', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], '7 Gruppen, „Text ändern“ direkt unter OCR');
   const g = await rect(page, '[data-leiste-griff]');
   // Ziehen: unter 6 px bleibt es ein Tipp
   await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2 - 4, g.t + g.h / 2); await page.mouse.up();
@@ -476,7 +477,7 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
     assert.ok(eintrag >= 36 && eintrag <= 40, w + ': Werkzeug-Eintrag ~40 px (' + eintrag + ')');
     if (w === 360) {
       const handy = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.querySelector('.wpp-wz-wort').textContent.trim()));
-      assert.deepEqual(handy, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 6 Gruppen');
+      assert.deepEqual(handy, ['OCR', 'Text ändern', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 7 Gruppen');
       assert.match(await page.textContent('[data-dok-unter]'), /^\s*2 Seiten · 100 %\s*$/, 'Handy: unter dem Namen nur „2 Seiten · 100 %“');
       // Seite nur als kurze Pille beim Blättern (~1,2 s); Tipp darauf → Seite eingeben und springen
       assert.equal(await page.isVisible('#wppDokPille.an'), false, 'Handy: Seiten-Pille ohne Blättern unsichtbar');
@@ -919,7 +920,7 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     await foto(page, 'leiste-unten-' + w + 'x' + h);
     assert.equal(m.d, 'u', w + ': nach unten gezogen → unten angeheftet');
     assert.ok(m.w > m.h, w + ': waagerecht'); assert.ok(m.l >= 0 && m.r <= w && m.b <= h, w + ': ganz im Bild');
-    assert.ok(m.gruppen.length === 8 && m.gruppen.every(Boolean), w + ': Griff, alle 6 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
+    assert.ok(m.gruppen.length === 9 && m.gruppen.every(Boolean), w + ': Griff, alle 7 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
     assert.ok(m.flB <= m.t + 1, w + ': das Dokument endet über der Leiste (Fläche ' + m.flB + ', Leiste ' + m.t + ')');
     assert.match(m.boden, /--sicher-unten/, w + ': über der Systemleiste (safe-area)');
     assert.ok(!m.quer, w + ': kein seitliches Rollen');
@@ -1430,7 +1431,7 @@ test('Z Werkzeugleiste: „Markieren“ nur unterlegt, wenn offen; breite Stufe 
     await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); await page.mouse.move(5, 200);
     const br = await page.evaluate(() => { const l = document.getElementById('wppWzLeiste').getBoundingClientRect(), g = [...document.querySelectorAll('#wppWzLeiste [data-gruppe]')]; return { l: l.left, r: l.right, t: l.top, b: l.bottom, fl: document.getElementById('edFlaeche').getBoundingClientRect().bottom,
       text: g.filter(x => { const b = x.querySelector('[data-wz-beschr]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 20 && r.left >= l.left && r.right <= l.right + 1 && r.bottom <= l.bottom + 1 && b.scrollWidth <= b.clientWidth + 1; }).length }; });
-    assert.equal(br.text, 6, wo + ': sechs Beschreibungen ganz zu sehen'); assert.ok(br.l >= 0 && br.r <= w && br.b <= h, wo + ': breite Stufe im Bild');
+    assert.equal(br.text, 7, wo + ': sieben Beschreibungen ganz zu sehen'); assert.ok(br.l >= 0 && br.r <= w && br.b <= h, wo + ': breite Stufe im Bild');
     if (seite === 'u') { await foto(page, 'leiste-unten-breit-' + w + 'x' + h); if (w > 600) assert.ok(br.fl <= br.t + 1, wo + ': das Dokument endet über der breiten Leiste'); }
     assert.deepEqual(await klein(), [], wo + ': breite Stufe ≥ 24 px');
     await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); const wieder = await rect(page, '#wppWzLeiste'); assert.ok(Math.abs(wieder.w - vor.w) < 2 && Math.abs(wieder.h - vor.h) < 2, wo + ': zurück zur schmalen Stufe');
@@ -1661,13 +1662,16 @@ test('ZH Strich und sofort ins Feld: beim Neuzeichnen nach dem Speichern bleiben
 });
 
 /* Weitertippen, während die Seiten neu entstehen: echte Tasten, Takt je Zeichen. was = anhaengen · ordnen · rueck · strich; gibt Anzeige, Speicher und Datenbank */
-async function weitertippen(page, was, text, takt) {
+async function weitertippen(page, was, text, takt, frist = 15000) {
   await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', y: 20 }, { id: 'f2', y: 30 }].map(f => ({ label: 'Erfunden ' + f.id, type: 'text', geprueft: true, value: '', page: 0, x: 10, w: 70, h: 4, ...f })); await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
   await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 2); await page.waitForTimeout(400);
   const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
   if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
   const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
-  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
+  await page.evaluate(() => { if (typeof window.__ohneKernFokus === 'function') { HTMLElement.prototype.focus = window.__ohneKernFokus; window.__ohneKernFokus = true; } });
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false;
+    // Nur Gegenprobe: auch der Kern (1.2.8, tippZurueck) darf den Cursor nicht mehr zurücksetzen, sonst deckt er die fehlende Brücke zu
+    if (window.__ohneKernFokus === true) { const f = HTMLElement.prototype.focus; window.__ohneKernFokus = f; HTMLElement.prototype.focus = function (o) { if (this.closest('#seiten .feld')) return; return f.call(this, o); }; } });
   // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
   let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
   if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });
@@ -1676,9 +1680,26 @@ async function weitertippen(page, was, text, takt) {
     if (was === 'rueck') { document.querySelector('#toast [data-rueckgaengig]').onclick(); }
     if (was === 'strich') W.marker.markieren(0, [{ x: 10, y: 60, w: 30, h: 2 }]).then(fertig); }, { was, id, n });
   await (tippen || page.keyboard.type(text, { delay: takt }));
-  await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 }); await page.waitForTimeout(1100);
+  await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 });
+  // Nicht nach der Uhr messen: unter Last läuft das Speichern nach 1,1 s noch (Befund B3, 1 von 38). Bis zum Zielstand warten, höchstens die Frist;
+  // danach wird unten trotzdem genau verglichen, und 0,5 s später noch einmal gelesen, falls ein später Schreiber etwas zurücknimmt.
+  await warteBis(page, async ({ id, text }) => { const w = f => f.find(x => x.id === 'f1').value; return document.querySelector('.feld[data-id="f1"] input').value === text && w(window.__wfpdf.S.doc.fields) === text && w((await WFP.DB.get('docs', id)).fields) === text && !document.querySelector('.wpp-bruecke'); }, { id, text }, { frist }).catch(() => {});
+  await page.waitForTimeout(500);
   return page.evaluate(async id => { const w = f => f.find(x => x.id === 'f1').value, a = document.activeElement; return { anzeige: document.querySelector('.feld[data-id="f1"] input').value, speicher: w(window.__wfpdf.S.doc.fields), datenbank: w((await WFP.DB.get('docs', id)).fields), imFeld: !!a.closest('.feld') && a.closest('.feld').dataset.id, stelle: a.selectionStart, bruecke: !!document.querySelector('.wpp-bruecke') }; }, id);
 }
+/* Zusage: Getipptes ist nach etwa einer Sekunde Ruhe gesichert (der Kern speichert 0,35 s nach der letzten Taste). Ohne Drossel gemessen;
+   unter Drossel misst ZI nur, DASS alles ankommt. */
+test('ZIa Ohne Last: 1,1 s nach der letzten Taste steht der ganze Text in der Datenbank', { skip: !teil('ZIa') }, async t => {
+  const url = await server(t), b = await browser(t), T = 'Mara Testfeld';
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }); await bescheid(page, 1, 'Erfundenes-Tempo');
+    await page.evaluate(() => { if (!window.__speichernSpaet) return; const st = window.setTimeout; window.setTimeout = (f, ms, ...x) => st(f, ms === 350 ? 2000 : ms, ...x); }); // nur Gegenprobe
+    await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', label: 'Erfunden', type: 'text', geprueft: true, value: '', page: 0, x: 10, y: 20, w: 70, h: 4 }]; await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
+    await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 1); await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('.feld[data-id="f1"] input').focus(); });
+    await page.keyboard.type(T, { delay: 40 }); const ms = await page.evaluate(async T => { const ab = performance.now(), id = window.__wfpdf.S.doc.id; while (performance.now() - ab < 5000) { if ((await WFP.DB.get('docs', id)).fields[0].value === T) return performance.now() - ab; await new Promise(r => setTimeout(r, 20)); } return null; }, T);
+    assert.ok(ms != null && ms <= 1100, w + ': gesichert nach ' + ms + ' ms'); assert.deepEqual(fehler, []); await page.close();
+  }
+});
 test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und nach einem Strich: kein Zeichen fehlt, weder angezeigt noch gespeichert', { skip: !teil('ZI'), timeout: 3000000 }, async t => {
   const url = await server(t), b = await browser(t), T = 'Mara Testfeld wohnt in der Musterstrasse 12', schlecht = [];
   const drosseln = process.env.DROSSEL ? process.env.DROSSEL.split(',').map(Number) : [1, 4], takte = process.env.TAKT ? process.env.TAKT.split(',').map(Number) : [40, 90];
@@ -1686,7 +1707,7 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
   for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
     const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page); await bescheid(page, 3, 'Erfundenes-Formular');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
-    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
+    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt, schlecht.length ? 2000 : 15000); laeufe++; // schon rot: nicht jedes Mal die ganze Frist
       const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
     // Fest, nicht nach der Uhr: „Rückgängig“ ist getippt, die Datei wird noch geschrieben, da kommt der erste Buchstabe. (Auf langsamen Rechnern
     // traf der Takt oben diese Lücke nicht immer, dann blieb die Gegenprobe grün.)
@@ -1698,7 +1719,8 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
         const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); document.querySelector('#toast [data-rueckgaengig]').onclick(); });
       await page.waitForFunction(() => window.__haengt); await page.keyboard.type('M'); await page.evaluate(() => window.__weiter());
       // Die nächste Taste erst nach dem Umbau: kommt sie währenddessen, rettet die Brücke den ganzen Text, und der Fehler bliebe unsichtbar
-      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(300); await page.keyboard.type('ara', { delay: 60 }); await page.waitForTimeout(1100);
+      await page.waitForFunction(() => /Probe fest zurück/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); await page.waitForTimeout(300); await page.keyboard.type('ara', { delay: 60 });
+      await warteBis(page, async () => { const S = window.__wfpdf.S; return document.querySelector('.feld[data-id="f1"] input').value === 'Mara' && (await WFP.DB.get('docs', S.doc.id)).fields[0].value === 'Mara'; }, null, { frist: schlecht.length ? 2000 : 15000 }).catch(() => {}); await page.waitForTimeout(500);
       const r = await page.evaluate(async () => { const S = window.__wfpdf.S; return [document.querySelector('.feld[data-id="f1"] input').value, S.doc.fields[0].value, (await WFP.DB.get('docs', S.doc.id)).fields[0].value]; });
       if (r.some(x => x !== 'Mara')) schlecht.push([w, 'rueck, Buchstabe während des Schreibens', JSON.stringify(r)].join(' · ')); laeufe++;
     }

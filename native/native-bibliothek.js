@@ -39,6 +39,9 @@
     zurBib: ['Zur Bibliothek', 'To the library', 'В библиотеку', 'إلى المكتبة'],
     sortieren: ['Sortieren', 'Sort', 'Сортировка', 'ترتيب'],
     richtung: ['Reihenfolge umdrehen', 'Reverse order', 'Обратный порядок', 'عكس الترتيب'],
+    bedKurz: ['Auch nach Bedeutung?', 'By meaning too?', 'И по смыслу?', 'بالمعنى أيضًا؟'],
+    sichKeine: ['Keine Sicherung', 'No backup yet', 'Нет копии', 'لا نسخة بعد'],
+    sichAlt: ['Sicherung: {n} Tage alt', 'Backup {n} days old', 'Копии {n} дн.', 'عمر النسخة {n} يومًا'],
     bedFrage: ['Auch nach Bedeutung suchen?', 'Also search by meaning?', 'Искать и по смыслу?', 'البحث بالمعنى أيضًا؟'],
     bedBeispiel: ['Findet „Kündigung“, wenn du „Vertrag beenden“ eingibst.', 'Finds “termination” when you type “end contract”.', 'Найдёт «расторжение», если ввести «закончить договор».', 'يجد «إنهاء» عندما تكتب «إنهاء العقد».'],
     bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an und sucht bei jeder Suche mit.',
@@ -737,7 +740,7 @@
     if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
     if (!angebot.hidden && angebot.dataset.lang === String(idx())) return;
     angebot.dataset.lang = String(idx());
-    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', null, t('bedFrage') + ' '), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
+    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', 'wpp-bed-lang', t('bedFrage') + ' '), el('b', 'wpp-bed-kurz', t('bedKurz')), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
     const info = window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
     if (info) satz.append(' ', info.knopf);
     const zeile = el('div', 'wpp-bed-knoepfe');
@@ -766,6 +769,13 @@
     const st = ue.querySelector('[data-pro-ue-status]'), leer = !ue.querySelector('[data-pro-ue-liste] > *');
     const nichts = leer && !!st && NICHTS.test(st.textContent.trim());
     if (ue.classList.contains('wpp-ue-nichts') !== nichts) ue.classList.toggle('wpp-ue-nichts', nichts);
+  }
+  // Handy: die Erinnerung des Kerns an die Sicherung in EINER Zeile (Klaus 22.12.2026); der ganze Satz bleibt für Vorleser und im title
+  function sichKurz() {
+    const e = $('sicherungErinnerung'), lang = e && !e.hidden && e.querySelector(':scope > span:not(.wpp-sich-kurz)'); if (!lang) return;
+    let k = e.querySelector(':scope > .wpp-sich-kurz'); if (!k) { k = el('span', 'wpp-sich-kurz'); k.dataset.keinUe = ''; k.setAttribute('aria-hidden', 'true'); lang.after(k); }
+    const n = (lang.textContent.match(/\d+/) || [])[0], text = n ? t('sichAlt', { n }) : t('sichKeine'); if (k.textContent !== text) k.textContent = text;
+    attr(k, 'title', lang.textContent.trim());
   }
   // Hinweis (#toast) im Dokument über dem Fuß (#edFuss), damit er Werkzeuge wie „Notizfeld“ oder „Feld setzen“ nicht verdeckt
   function toastLage() {
@@ -819,7 +829,7 @@
       ocrAnpassen();
     }
     arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); kartenAnpassen(); sortBeschriften(); sortLage();
-    ueberallNichts(); angebotLage(); toastLage();
+    ueberallNichts(); angebotLage(); toastLage(); sichKurz();
     if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
     bereicheAbgleichen();
   }

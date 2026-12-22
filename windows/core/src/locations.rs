@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use zeroize::Zeroizing;
 
 const NAMESPACE: &str = "workflow-vault-locations-v1";
 
@@ -123,6 +124,39 @@ impl VaultLocations {
             previous.close_working();
         }
         Ok(id)
+    }
+
+    /// Schlüssel des Zwischenplatzes: eine Ablage, ein Schlüssel – auch wenn sie unter zwei Orten bekannt ist (neu freigegeben, umgehängt).
+    pub fn zwischen_schluessel(&mut self, requested: Option<&str>, neu: bool) -> Result<Zeroizing<Vec<u8>>> {
+        let identity = self.get(requested)?.identity();
+        if !neu && self.get(requested)?.zwischen_verpackt().is_none() {
+            let andere = self.locations.values().filter(|v| !identity.is_empty() && v.identity() == identity).find_map(|v| v.zwischen_verpackt());
+            if let Some(value) = andere {
+                self.get(requested)?.zwischen_uebernehmen(value)?;
+            }
+        }
+        let key = self.get(requested)?.zwischen_schluessel(neu)?;
+        if neu {
+            let ort = self.get(requested)?.location_id();
+            for vault in self.locations.values_mut() {
+                if !identity.is_empty() && vault.identity() == identity && vault.location_id() != ort {
+                    vault.zwischen_schluessel_weg()?;
+                }
+            }
+        }
+        Ok(key)
+    }
+
+    /// Weg heißt überall weg: sonst bliebe unter dem zweiten Ort eine Kopie, mit der sich Reste noch öffnen ließen.
+    pub fn zwischen_schluessel_weg(&mut self, requested: Option<&str>) -> Result<()> {
+        let identity = self.get(requested)?.identity();
+        self.get(requested)?.zwischen_schluessel_weg()?;
+        for vault in self.locations.values_mut() {
+            if !identity.is_empty() && vault.identity() == identity {
+                vault.zwischen_schluessel_weg()?;
+            }
+        }
+        Ok(())
     }
 
     pub fn state(&mut self, requested: Option<&str>) -> Result<Value> {

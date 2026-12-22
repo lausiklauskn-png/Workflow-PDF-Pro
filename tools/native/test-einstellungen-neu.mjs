@@ -553,6 +553,12 @@ test('Einstellungen neu', async t => {
     await page.evaluate(() => document.getElementById('btnEinst').click()); await eins('zweiter Aufruf über das Zahnrad');
     await page.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await eins('zeigen() bei offenen Einstellungen'); assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'spracherk', 'springt zum Abschnitt');
     // Escape schließt genau dieses eine Fenster, danach geht es wieder normal auf
+    // Kasten, der erst nach dem Öffnen dazukommt: zeigen() öffnet ihn trotzdem (vorher nur die Liste)
+    await einstZu(page); await page.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await page.waitForFunction(() => window.WPPEinstellungen.offen() === 'spracherk', null, { timeout: 5000 });
+    // Haken samt Beschriftung ≥ 24 px; Lizenzen der Texterkennung nur hinter ⓘ
+    for (const k of ['quellen', 'netz', 'erkennung', 'texterk']) { await page.evaluate((k) => window.WPPEinstellungen.oeffnen(k), k); await page.waitForTimeout(250);
+      const m = await page.evaluate(() => ({ klein: [...document.querySelectorAll('.wpp-einst input[type=checkbox]')].filter((c) => c.getClientRects().length).map((c) => (c.closest('label') || c).getBoundingClientRect()).filter((r) => Math.min(r.width, r.height) < 24).length, n: [...document.querySelectorAll('.wpp-einst input[type=checkbox]')].filter((c) => c.getClientRects().length).length, liz: /Apache-2\.0/.test(document.querySelector('.wpp-einst').innerText), da: /Apache-2\.0/.test(document.querySelector('.wpp-einst').textContent) }));
+      assert.equal(m.klein, 0, k + ': Haken unter 24 px'); if (k === 'texterk') assert.deepEqual([m.liz, m.da], [false, true], 'Lizenzen hinter ⓘ'); else assert.ok(m.n > 0, k + ' ohne Haken'); }
     await einstZu(page); await page.evaluate(() => window.WPPEinstellungen.zeigen('sicherung')); await eins('zeigen() bei geschlossenen Einstellungen');
     assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'sicherung'); await einstZu(page); assert.deepEqual(fehler, []); await page.close();
   });
