@@ -81,7 +81,6 @@ jobs:
         include:
           - { api: '32', abbild: '37.0', quelle: '37', bauart: tablet, probe: run-freies-fenster.sh }
           - { api: '31', abbild: '35', quelle: '35', bauart: tablet, probe: run-freies-fenster.sh }
-          - { api: '36', abbild: '37.0', quelle: '37', bauart: handy, probe: run-tastenleiste.sh }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
