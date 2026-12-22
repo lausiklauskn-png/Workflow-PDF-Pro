@@ -178,3 +178,6 @@
 /* Kein freier Platz (Abnahme 2): ✦ dockt verkleinert an (24 px), bleibt antippbar */
 .cp-stern[data-klein="ja"] { width: 1.5rem; height: 1.5rem; padding: 0; }   /* Tippfläche 24 px (WCAG-Minimum) */
 .cp-stern[data-klein="ja"] > span { width: 1.5rem; height: 1.5rem; font-size: .875rem; }
+
+/* Große Kachel, offenes „⋯“ oder Sortier-Menü in der Bibliothek (native-karten.js, native-bibliothek.js): ✦ tritt solange zurück */
+html:is(.wpp-karte-offen, .wpp-menue-offen) #cp-stern { visibility: hidden; }

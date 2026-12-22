@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js';
+const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js', KCSS = 'native/native-karten.css';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTUVW', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
@@ -21,9 +21,10 @@ const FAELLE = [
   { name: 'Einstellungen nicht im Feld', teil: 'C', datei: JS, alt: "'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];", neu: "'hilfe', 'video', 'neu', 'install', 'demo'];" },
   { name: 'Aktivität verliert die Lampen beim Neuzeichnen', teil: 'C', datei: JS, alt: '    if (!feld || feld.hidden) return;\n    retten();', neu: '    if (!feld || feld.hidden) return;' },
   { name: 'Handy: alle fünf Kacheln', teil: 'D', datei: JS, alt: 'if (schmal() && ids.length > 3) {', neu: 'if (false) {' },
+  { name: '280 px: Name unter der Kachel', teil: 'D', datei: JS, alt: 'const zuBreit = () => (nameUnter() && kids.filter(k => !k.hidden).length > 2) || kopf', neu: 'const zuBreit = () => kopf' },
   { name: 'Handy: Wörter unter den Kacheln', teil: 'D', datei: CSS, alt: '.wpp-leiste .wpp-k-wort, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-wort { display: none; }', neu: '' },
   { name: 'Handy: Kacheln wieder 44 groß (über die Maße)', teil: 'D', datei: CSS, alt: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.5rem; height: 2.5rem; }', neu: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.75rem; height: 2.75rem; }' },
-  { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: CSS, alt: '.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 1.75rem; height: 1.75rem;', neu: '.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 2.75rem; height: 2.75rem;' },
+  { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: KCSS, alt: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 1.75rem; height: 1.5rem;', neu: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 2.75rem; height: 2.75rem;' },
   { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: 'function sortLage() {', neu: 'function sortLage() { return;' },
   { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'if (soll === ist) return;', neu: 'return;' },
   { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
@@ -60,10 +61,10 @@ const FAELLE = [
     [CSS, 'flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;', 'overflow: visible;'],
     [CSS, '  position: sticky; bottom: 0; flex: none; background: #fff; }', '  flex: none; }']] },
   { name: 'Handy: Sortier-Chip mit Text', teil: 'K', datei: JS, alt: "const text = schmal() ? '' : t('sortieren') + ': ' + art;", neu: "const text = t('sortieren') + ': ' + art;" },
-  { name: 'Kartenfuß dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,', neu: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .wpp-nie,' },
-  { name: '„Noch nicht geprüft“ dauerhaft', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }', neu: '' },
-  { name: 'Handy: bildschirmhohe Karten', teil: 'L', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }', neu: '' },
-  { name: 'Tablet: große Karten (6 Spalten)', teil: 'L', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; }', neu: 'grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; }' },
+  { name: 'Kartenfuß dauerhaft', teil: 'L', datei: KCSS, alt: ', html.wpp-neu #dokGitter > .dok > .dok-akt { display: none; }', neu: ' { display: none; }' },
+  { name: '„Noch nicht geprüft“ dauerhaft', teil: 'L', datei: KCSS, alt: ' html.wpp-neu #dokGitter .dok-info > .dok-pruefung,', neu: '' },
+  { name: 'Handy: bildschirmhohe Karten', teil: 'L', datei: KCSS, alt: '  html.wpp-neu #dokGitter > .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }', neu: '' },
+  { name: 'Tablet: große Karten (4 Spalten, 1.0.30)', teil: 'L', datei: KCSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));', neu: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));' },
   { name: 'kein „⋯“ an den Karten', teil: 'L', datei: JS, alt: 'kartenAnpassen(); sortBeschriften();', neu: 'sortBeschriften();' },
   { name: 'Suche doppelt: Bibliothek auch in der Liste', teil: 'M', datei: JS, alt: "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", neu: "if (app && !app.checked) { app.checked = true; app.dispatchEvent(new Event('change')); }" },
   { name: 'Tresor-Treffer über den Karten', teil: 'M', datei: JS, alt: 'if (ue && g && g.nextElementSibling !== ue) g.after(ue);', neu: '' },
@@ -74,7 +75,7 @@ const FAELLE = [
   { name: 'Feld ohne Schalter „Mit Beschreibung“', teil: 'P', datei: JS, alt: "kopf.append(titel, sw, zu);", neu: 'kopf.append(titel, zu);' },
   { name: 'Beschreibung nicht gemerkt', teil: 'P', datei: JS, alt: "try { localStorage.setItem(MIT_BESCHR, cb.checked ? '1' : '0'); }", neu: 'try { void 0; }' },
   // Abnahme main 447d1cf (21.12.2026)
-  { name: 'Papierkorb unter dem „⋯“ (Tablet)', teil: 'Q', datei: CSS, alt: '@media (min-width: 601px) { html.wpp-neu #dokGitter .dok.wpp-auf .dok-akt { padding-right: 2.25rem; } }', neu: '' },
+  { name: 'Blatt der Karte liegt unter den Nachbarn (Tablet)', teil: 'Q', datei: KCSS, alt: 'html.wpp-neu #dokGitter > .dok.wpp-auf { overflow: visible; z-index: 19; }', neu: '' },
   { name: 'Hinweis eine Zeile, abgeschnitten', teil: 'R', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; bottom: var(--wpp-toast-unten,', neu: 'white-space: nowrap; bottom: var(--wpp-toast-unten,' },
   { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); angebotLage(); toastLage();', neu: '    ueberallNichts(); angebotLage();' },
   { name: 'Knopf im Hinweis unter 24 px', teil: 'R', datei: CSS, alt: 'flex: none; min-height: 1.5rem; margin-left: .25rem;', neu: 'flex: none; margin-left: .25rem;' },
@@ -82,11 +83,11 @@ const FAELLE = [
   { name: 'Angebot klebt an den Treffern', teil: 'S', datei: CSS, alt: 'html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }', neu: '' },
   { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
   { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
-  { name: 'Punkt klebt am „⋯“', teil: 'U', datei: CSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%);', neu: '.wpp-dok-offen { position: absolute; top: 0; right: 0;' },
-  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
-  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: CSS, alt: 'padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */', neu: 'padding: .25rem 6rem .25rem .625rem; }' },
+  { name: 'Punkt klebt am „⋯“', teil: 'U', datei: KCSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .1875rem);', neu: '.wpp-dok-offen { position: absolute; top: 50%; right: 100%;' },
+  { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: KCSS, alt: 'white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
+  { name: 'zweizeiliger Name macht die Zeile 60 px (CI 612f91c)', teil: 'U', datei: KCSS, alt: 'padding: .125rem 4.5rem .125rem .625rem; }', neu: 'padding: .5rem 4.5rem .5rem .625rem; }' },
   // Zweite Abnahme (21.12.2026)
-  { name: 'Handy: Auswahl-Kreis auf dem Punkt', teil: 'U', datei: CSS, alt: '  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }', neu: '' },
+  { name: 'Handy: Auswahl-Kreis auf dem Punkt', teil: 'U', datei: KCSS, alt: '  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }', neu: '' },
   { name: 'Name im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; padding-top: .25rem; line-height: 1.25rem; }', neu: '}' },
   { name: 'Version im Kopf unter 24 px', teil: 'V', datei: CSS, alt: 'box-sizing: border-box; height: 1.5rem; min-width: 1.5rem; padding-bottom: .375rem; line-height: 1.125rem; }', neu: '}' },
   { name: 'Handy: Kopf wird höher', teil: 'V', datei: CSS, alt: '.wpp-marke { margin-block: -.125rem; }', neu: '' },
@@ -103,7 +104,7 @@ const FAELLE = [
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES, KCSS];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

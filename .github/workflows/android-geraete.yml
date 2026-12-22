@@ -5,8 +5,6 @@ name: Android-Geräte (Klappen, Drehen, Fenster, neue Android-Fassungen)
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [claude/wpp-131-geraete]
 permissions:
   contents: read
 concurrency:

@@ -10,8 +10,9 @@ nicht am echten Klapphandy, nicht im Samsung-DeX.
 |---|---|---|
 | Systemschrift größer, fette Schrift oder Systemsprache geändert: App startet neu, Getipptes und die aufgenommene Scan-Seite sind weg | Emulator API 36, Klappgerät und Tablet | `configChanges` in `AndroidManifest.xml` vollständig |
 | Klappen oder Ziehen auf eine andere Breite: Dokument springt auf Seite 1 | Browser, `test-fenster.mjs` | `native/native-fenster.js` merkt Seite und Stelle |
+| Kurz nach dem Öffnen (0,3 bis 0,4 s) nimmt die Werkzeugleiste Platz, das Dokument zeichnet sich neu: wer schon rollte, landete oben | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
 | Fenster wird niedriger: das Feld, in das man tippt, rutscht aus dem Bild | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
-| Copilot läge auf dem Falz | Browser mit gestelltem Falz | `native/native-fenster.css` |
+| Copilot läge auf dem Falz; die WebView meldet den Falz nicht an die Seite (133 und 145 gemessen) | Emulator API 36/37, Browser mit gestelltem Falz | `Falz.java` (Jetpack WindowManager 1.5.1) meldet ihn, `native/native-fenster.css` weicht aus |
 | Fenster bei Tastatur: Android durfte zwischen „verkleinern“ und „verschieben“ wählen | gelesen, nicht nachgestellt | `windowSoftInputMode="adjustResize"` |
 
 Zur dunklen Linie im DeX-Fenster siehe Abschnitt 6: **Ursache nicht nachgewiesen.**
@@ -54,7 +55,7 @@ Kontakte, `scheduleAtFixedRate`, Klartext-Verkehr (abgeschaltet), Keystore-Grenz
 - Zu prüfen beim Umstieg: SystemBars reicht die Ränder dann ab Werk anders weiter (`native` statt `css`); eigenes Recht
   `ACCESS_LOCAL_NETWORK`, falls Adressen im Heimnetz benutzt werden; Prüfung der Zertifikatslisten; gepinnte Java-Bausteine.
 - Aufwand: eine eigene Bausitzung mit voller Freigabeprüfung, für alle Pro-Apps nacheinander. Frist nur für Google Play: August 2027.
-- Die App mit Ziel 36 läuft auf Android 17; das prüft die CI jetzt.
+- Die App mit Ziel 36 läuft auf Android 17 (Emulator API 37.0, WebView 145, auch mit 16-KB-Seiten); das prüft die CI jetzt.
 
 ## 4. Proben
 
@@ -63,6 +64,7 @@ Kontakte, `scheduleAtFixedRate`, Klartext-Verkehr (abgeschaltet), Keystore-Grenz
 | `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB |
 | `tools/native/test-fenster.mjs` | Lesestelle, Tippen, Falz im Browser | jeder Zweig, Job `fenster` |
 | `tools/native/test-geraete-layout.mjs` | 22 Fenstergrößen × 7 Ansichten, unter 1 Minute | jeder Zweig, Job `fenster` |
+| (Gerätelauf für einen Zweig) | „Vollständige native Android-Freigabeprüfung“ von Hand auf dem Zweig starten | GitHub Actions |
 | `tools/native/speicherseiten-pruefen.py <APK>` | 16-KB-Ausrichtung jeder Bibliothek | Freigabeprüfung |
 
 Jede hat eine Gegenprobe (`npm run test:fenster-gegenprobe`, `--gegenprobe`). `NativeGeraeteTest` war auf dem alten Stand rot.
@@ -89,14 +91,28 @@ Gilt für Familienakte, Privatakte, Datei-Organizer, Familienbüro, Private Brai
 3. **Probe:** `NativeGeraeteTest` kopieren und nur `starte`, die Feldnamen und die Scanner-Vorbereitung ersetzen.
 4. **Messprobe:** `messen()` in `test-geraete-layout.mjs` ist allgemein; `ANSICHTEN` und die Umgebung sind je App.
 5. **Neuzeichnen bei neuer Breite:** Wer Seiten neu aufbaut, muss Lesestelle, Feld und Cursor danach wieder setzen. Muster: `native-fenster.js`.
-6. **Falz:** `window.viewport.segments` und `data-wpp-falz`; ohne Meldung ändert sich nichts.
+6. **Falz:** Die WebView liefert `viewport.segments` nicht. `Falz.java` und die drei Zeilen in `MainActivity` übernehmen; die Seite bekommt
+   `data-wpp-falz`. Flach aufgeklappt, ohne Falz, ohne
+   Fensterdienst oder auf älterem Android (ab 8) ändert sich nichts.
 7. **Nie den Fokus bei `resize` wegnehmen:** Klappen, Tastatur und Fensterziehen lösen es alle aus.
-8. **CI:** Der Paketdienst neuer Abbilder stürzt kurz nach dem Start manchmal ab („Broken pipe“); Installation wiederholen, nicht die Probe.
+8. **CI ab API 37:** Mit alten SDK-Werkzeugen stürzte der Systemdienst dauernd ab („Broken pipe“). `emulator-starten.sh` holt die aktuellen und
+   wartet, bis der Systemdienst ruhig ist; seitdem laufen die Geräte.
    `am instrument` endet auch bei roten Proben mit 0; das Ergebnis selbst lesen.
 
 ## 6. Dunkle Linie im DeX-Fenster
 
-@@LINIE@@
+Klaus sah im DeX-Fenster eine dunkle Linie quer über die ganze App, auf etwa 57 % der Höhe, mit gerundeten Ecken, vor allem nach
+Wechseln im Copilot. **Ursache nicht nachgewiesen, Behebung nicht bestätigt.**
+
+- **Auslöser (WPP-B4, gelesen und im Browser geprüft):** Mit Maus setzte der Copilot von selbst den Cursor ins Eingabefeld, und beim
+  Umschalten verschwand das Feld. Die Tastatur ging dadurch kurz auf und zu. Behoben auf `claude/wpp-131-maske`.
+- **Web-Seite:** kein Element passt. Die Linie lag auch über dem Copilot, der ganz oben liegt. Das spricht für den Fensterrahmen.
+- **Android-Seite:** `adjustResize` steht jetzt fest im Manifest, damit Android das Fenster bei Tastatur nie verschiebt.
+- **Gemessen im Emulator (API 36 und 37):** Tastatur langsam und schnell (0 bis 400 ms) auf und zu, im Vollbild und im freien Fenster in
+  zwei Größen. Danach stand der Fensterrahmen wieder wie vorher, und die Suche im Bildschirmfoto fand keine dunkle Linie. Mit dem alten
+  Manifest wurde das freie Fenster nicht gemessen; ob die Linie dort im Emulator auftrat, ist also offen.
+- **Nicht nachgebildet:** Samsungs DeX, Android 12 im freien Fenster, der echte Monitor. Das entscheidet nur Klaus' Gerät. Tritt die Linie
+  wieder auf, hilft ein Bildschirmfoto: Ist sie darauf zu sehen, zeichnet sie Android; fehlt sie, entsteht sie erst im Monitorbild.
 
 ## Quellen
 

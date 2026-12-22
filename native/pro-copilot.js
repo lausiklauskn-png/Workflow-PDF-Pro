@@ -555,7 +555,9 @@
   function hindernisse() {
     const H = [], W = innerWidth, V = innerHeight;
     const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; if (!sichtbar(e)) return; if (oben && !obenauf(e, q)) return; H.push(q); };
-    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern')) dazu(e, true);
+    // Bibliothek: Kacheln zählen nicht – ✦ bleibt unten rechts über einer Kachel stehen, statt mitten in Hinweise und Text zu springen (Klaus' Fotos 22.12.2026);
+    // mit 50 Dokumenten kostete das Rechnen beim Rollen sonst auch ≈ 40 ms je Bild
+    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern, #dokGitter > .dok')) dazu(e, true);
     for (const e of document.querySelectorAll(FUSS_FLAECHEN)) dazu(e, true);
     return H;
   }
@@ -592,7 +594,7 @@
   const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
   const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
   // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns, dazu die Leisten oben
-  const FUSS_FLAECHEN = '.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
+  const FUSS_FLAECHEN = '#sicherungErinnerung, .wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
   /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
   function sichtbar(e) {
     for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }
