@@ -236,7 +236,7 @@ const FAELLE = [
   { name: 'Zahl vor der Nummer: Erkennung fällt aus', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'const TEL_VOR = \'(?<![', neu: 'const TEL_VOR = \'(?<!\\\\d )(?<![', grund: /vor der Nummer „(?:Linden|Zimmer)/ },
   { name: 'Punkt vor der Nummer: Erkennung fällt aus', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '[\\\\p{L}\\\\p{N},/+-])(?<!', neu: '[\\\\p{L}\\\\p{N}.,/+-])(?<!', grund: /vor der Nummer „(?:Fon|Nr)/ },
   { name: '„(0 43 21)“ ohne Stichwort lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '(?:[ ]?\\\\d){1,5}\\\\)$', neu: '\\\\d{1,5}\\\\)$', grund: /43 21/ },
-  { name: 'Monate und Daten gelten als Telefon', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'if (d) {', neu: 'if (false) {', grund: /Datum, Betrag|vor der Nummer „am/ },
+  { name: 'Monate und Daten gelten als Telefon', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'if (d) {', neu: 'if (false) {', grund: /lesbar: Datum|Datum, Betrag|vor der Nummer „am/ },
   { name: 'Betrag in Zweiergruppen gilt als Telefon', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '|[ ]?(?:€|EUR|Euro))`', neu: ')`', grund: /bleibt: 0 12 34/ },
   { name: 'Zahlenreihe gilt als Telefon', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '|| !(/\\d{3}/.test(m[0])', neu: '|| !(true', grund: /bleibt: (?:Pos|08)/ },
   { name: 'Datum und Nummer gelten als Kartennummer', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'luhn(m) && !TEL_DATUM.test(m)', neu: 'luhn(m)', grund: /01-12-2026/ },

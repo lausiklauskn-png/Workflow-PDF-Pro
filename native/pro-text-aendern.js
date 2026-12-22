@@ -157,11 +157,11 @@
     const W = el.clientWidth / 100, H = el.clientHeight / 100, x = px * W, y = py * H, q = woerter.filter((w) => { const h = w[4] * H, m = (w[2] + w[4] / 2) * H; return Math.abs(y - m) <= Math.max(h / 2, 9); }); if (!q.length) return false;
     const links = Math.max(-1e9, ...q.filter((w) => w[1] * W <= x).map((w) => (w[1] + w[3]) * W)), rechts = Math.min(1e9, ...q.filter((w) => w[1] * W > x).map((w) => w[1] * W)), h = Math.max(...q.map((w) => w[4] * H)); return x - links <= 8 || rechts - x <= 8 || rechts - links <= h * 1.5;
   }
-  let lesend = false, pruefend = false;
+  let lesend = false, pruefend = false, geht = 0;   // geht: eine Zeile ist gerade im Aufgehen
   /** Von native-dokument.js gerufen. true = der Doppeltipp gehört dem Text, false = dort zoomen. */
   async function doppelTipp(x, y) { if (pruefend) return true; pruefend = true; try { return await tippen(x, y); } finally { pruefend = false; } }   // Finger melden zweimal: pointerup und dblclick
   async function tippen(x, y) {
-    const s = S(); if (lesend || oeffnend || laeuft || akt) return true; if (an || !s || !s.doc || !window.WPPOcr) return false;
+    const s = S(); if (lesend || oeffnend || laeuft || akt || (geht && !alt('zweiterTippZoomt'))) return true; if (an || !s || !s.doc || !window.WPPOcr) return false;
     const el = [...document.querySelectorAll('#seiten > .seite')].find((e) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); if (!el) return false;
     const i = +el.dataset.i, id = s.doc.id, p = stelle(el, x, y), d = await lageDaten(i), neu = !d.gelesen && d.woerter.reduce((n, w) => n + String(w[0]).trim().length, 0) < 20;
     if (!offen(id)) return true;
@@ -169,21 +169,21 @@
     if (!aufZeile(d.woerter, el, p)) return false; direktOeffnen(i, id, p); return true;
   }
   async function direktOeffnen(i, id, p) {
-    try {
+    geht++; try {
       const r = await zeilenVon(i); if (!offen(id)) return; if (r.zu) { meldung(T('verschluesselt')); return; }
       setzen(true, { direkt: true }); const el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); await schichtMalen(el); const l = el.querySelector(':scope > .wpp-ta-lage'), q = el.getBoundingClientRect(), n = l && naechste(l, q.left + q.width * p[0] / 100, q.top + q.height * p[1] / 100, 14);
       if (!n) { setzen(false); meldung(T('hierNichts')); return; } await oeffnen(el, i, l.zeilen.zeilen[+n.dataset.k], n, p); direktEnde();
-    } catch (e) { console.warn('Text ändern', e); setzen(false); meldung(T('fehler')); }
+    } catch (e) { console.warn('Text ändern', e); setzen(false); meldung(T('fehler')); } finally { geht--; }
   }
   /* Seite noch nicht gelesen: nur diese Seite lesen, an der getippten Stelle steht solange „Seite wird gelesen …“, danach geht die Zeile auf. */
   async function lesenUndOeffnen(i, id, p) {
     lesend = true; const el = () => document.querySelector(`#seiten > .seite[data-i="${i}"]`), z = document.createElement('div'); z.className = 'wpp-ta-liest'; z.setAttribute('role', 'status'); z.dataset.keinUe = ''; z.dir = spr() === 3 ? 'rtl' : 'ltr'; z.innerHTML = `<i aria-hidden="true"></i><span>${esc(T('liest'))}</span>`;
     const setze = () => { const e = el(); if (e && z.parentNode !== e) { z.style.top = p[1] + '%'; e.append(z); const r = e.getBoundingClientRect(), f = freiraum(), x = Math.max(f.l + 4, Math.min(f.r - z.offsetWidth - 4, r.left + r.width * p[0] / 100 - z.offsetWidth / 2)); z.style.left = x - r.left + 'px'; } }; setze(); const uhr = setInterval(setze, 300);
     let n = null, fehler = false; try { n = await window.WPPOcr.seiteLesen(i); } catch (e) { fehler = true; console.warn('Seite lesen', e); } finally { clearInterval(uhr); z.remove(); lesend = false; }
-    if (!offen(id)) return; const e = el(); if (fehler || n == null || !e) { meldung(T('leseFehler')); return; } einmalGezeigt();
+    geht++; try { if (!offen(id)) return; const e = el(); if (fehler || n == null || !e) { meldung(T('leseFehler')); return; } einmalGezeigt();
     const d = await lageDaten(i); if (!aufZeile(d.woerter, e, p)) { meldung(T('hierNichts')); return; }
     const r = e.getBoundingClientRect(), y = r.top + r.height * p[1] / 100, f = freiraum(); if (y < f.o || y > f.u || an) { meldung(T('einmal')); return; } // inzwischen weitergeblättert
-    direktOeffnen(i, id, p);
+    direktOeffnen(i, id, p); } finally { geht--; }
   }
   /* Einmal je Gerät nach dem Lesen: so findet man es. */
   const EINMAL = 'wpp_text_hinweis_v1', zuvor = new Map(); const einmalGezeigt = () => { try { localStorage.setItem(EINMAL, '1'); } catch { /* egal */ } };

@@ -47,6 +47,7 @@ const FAELLE = [
   { name: 'Doppeltipp zoomt nur', teil: 'V', datei: DOK, alt: "|| alt('doppelNurZoom'))", neu: '|| true)', grund: /Timeout/ },
   { name: 'Doppeltipp neben der Schrift öffnet Text statt zu zoomen', teil: 'V', datei: UI, alt: 'if (!aufZeile(d.woerter, el, p)) return false; direkt', neu: 'direkt', grund: /daneben: Zoom/ },
   { name: 'einfacher Tipp öffnet schon', teil: 'V', datei: DOK, alt: 'else { tipp = t; tippWo', neu: 'else { doppel(e); tipp = t; tippWo', grund: /einfacher Tipp/ },
+  { name: 'Zweite Meldung des Doppeltipps zoomt heraus', teil: 'V', schalter: { zweiterTippZoomt: true }, grund: /zweite Meldung/ },
   { name: 'Doppeltipp auch beim Markieren', teil: 'V', datei: DOK, alt: '|| (marker && marker.aktiv) ||', neu: '||', auch: [[DOK, '.pm-lage[data-modus] *', '.pm-lage-aus *']], grund: /beim Markieren/ },
   { name: 'Scan: Füße der Buchstaben gelten als Linie und bleiben stehen', teil: 'J', datei: BILD, alt: ' && istLinie(sy, a, s, c - luecke, n1)', neu: '', grund: /Rest der alten Schrift/ },
   { name: '✓ × verdecken die nächste Zeile', teil: 'V', schalter: { pilleEgal: true }, grund: /verdecken keine Schrift/ },
