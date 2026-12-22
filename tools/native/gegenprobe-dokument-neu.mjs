@@ -86,7 +86,7 @@ const FAELLE = [
   ['Teilen im Kopf nimmt still „Fest“', 'WC', { kopfOhneFrage: true }],
   ['Teilen in der Bibliothek ist immer fest', 'WD', { bibOhneFrage: true }],
   ['Getipptes erst nach 2 s gesichert', 'ZIa', { __speichernSpaet: true }],
-  ['Weitertippen ohne Brücke: Zeichen gehen verloren', 'ZI', { __ohneBruecke: true, __ohneKern: true }],
+  ['Weitertippen ohne Brücke: Zeichen gehen verloren', 'ZI', { __ohneBruecke: true, __ohneWache: true, __ohneKern: true }],
   ['Name im Kopf beim Neuöffnen nicht nachgetragen', 'ZJ', { __nichtNachtragen: true }],
   ['Rückgängig überschreibt den ersten getippten Buchstaben', 'ZI', { rueckOhneGetipptes: true }],
   ['Weitertippen: Zeichnen ohne Wache nimmt den Cursor (Zoom 40 %)', 'ZJ', { __ohneWache: true, __ohneKern: true }],
