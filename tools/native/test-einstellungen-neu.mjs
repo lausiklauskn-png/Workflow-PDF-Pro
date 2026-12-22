@@ -22,7 +22,7 @@ async function einstAuf(page, { ueberFeld = false } = {}) {
   if (ueberFeld) { if (!(await page.evaluate(() => window.WPPBibliothek?.offen?.()))) await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); }
   else await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
   await page.waitForSelector('.dlg.wpp-einst .wpp-es-liste', { timeout: 10000 });
-  await page.waitForFunction(() => document.getElementById('wppSprache') && document.getElementById('wppTexterkennung') && document.getElementById('stUpdatesKasten'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('wppSprache') && document.getElementById('wppTexterkennung') && (document.getElementById('stUpdatesKasten') || !window.Capacitor?.isNativePlatform?.()), null, { timeout: 10000 });
   await page.waitForTimeout(400);
 }
 async function einstZu(page) { await page.click('.dlg.wpp-einst .wpp-es-zu'); await page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst')); }
@@ -442,6 +442,67 @@ test('Einstellungen neu', async t => {
     assert.match(await page.textContent('#toast.an'), /Person entfernt.*Rückgängig/, 'Hinweis mit Rückgängig'); await page.waitForTimeout(400); if (breite < 600) assert.ok(await page.evaluate(() => document.querySelector('#toast.an').getBoundingClientRect().bottom <= document.querySelector('.wpp-es-fuss').getBoundingClientRect().top + 0.5), 'Hinweis verdeckt den Fuß nicht'); await foto(page, `einstellungen-angaben-rueckgaengig-${breite}x${hoehe}`);
     await page.click('#toast.an button'); await erwarte(['Mara', 'Lio', 'Ida', 'Ole', 'Uta', 'Tom'], 'Rückgängig'); assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[1].ort), 'Musterstadt');
     await einstZu(page); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  /* Deutscher (in RU/AR auch englischer) Resttext über alle Abschnitte und Unterblätter: sichtbar, hinter ⓘ, title, aria-label, Platzhalter */
+  const EIGEN = /^(Google|Android|Deutsch|English|Copilot ✦|Whisper|DEMO|EN|RU|AR|[a-z0-9]+(-[a-z0-9]+)+)$/;   // Eigennamen, Modellnamen, Sprachen in ihrer eigenen Sprache
+  const DEUTSCH = /[äöüßÄÖÜ]|(^|[^\p{L}])(der|die|das|nicht|und|mit|für|ist|auf|ein|eine|wird|noch|Belegt|Dauerhafte|Antwortet|Anderen|Netz|Einstellungen|Ändern|Speichern|Zurück)($|[^\p{L}])/u;
+  const texte = (page, sel) => page.evaluate(sel => {
+    const l = new Set(), s = [...document.querySelectorAll(sel)].pop(); if (!s) throw new Error('fehlt: ' + sel);
+    const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const e = w.currentNode.parentElement, x = w.currentNode.textContent.replace(/\s+/g, ' ').trim(); if (/\p{L}{2}/u.test(x) && !e.closest('style, script, [lang]:not(html)')) l.add(x); }
+    for (const e of [s, ...s.querySelectorAll('*')]) for (const a of ['title', 'aria-label', 'aria-description', 'placeholder']) { const x = e.getAttribute(a); if (x && /\p{L}{2}/u.test(x) && !e.closest('[lang]:not(html)')) l.add(a + '=' + x); }
+    return [...l]; }, sel);
+  const reste = (liste, lang) => liste.filter(x => { const y = x.replace(/^(title|aria-label|aria-description|placeholder)=/, ''); if (EIGEN.test(y)) return false;
+    const ohneNamen = y.replace(/[„“«»“”"][^„“«»“”"]*[„“«»“”"]/g, ' '); // Ordner- und Dateinamen in Anführungszeichen dürfen deutsch sein
+    return DEUTSCH.test(ohneNamen) || (lang === 'ru' && !/\p{Script=Cyrillic}/u.test(y)) || (lang === 'ar' && !/\p{Script=Arabic}/u.test(y)); });
+  await t.test('K Sprachen: kein deutscher Resttext in EN, RU, AR – alle Abschnitte, Unterblätter, im Browser und in der App; Wechsel im offenen Dialog', async () => {
+    const TEXTE = (await import('node:vm')).runInNewContext('const window = {};' + await readFile(join(WWW, 'native/native-sprache-texte.js'), 'utf8') + ';window.WPPSpracheTexte'), sprache = await readFile(join(WWW, 'native/native-sprache.mjs'), 'utf8');
+    const saetze = [...sprache.matchAll(/\bL\(\s*'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]); assert.ok(saetze.length > 90);
+    for (const s of saetze) for (const [l, schrift] of [['ru', /\p{Script=Cyrillic}|^\{0\}|Google/u], ['ar', /\p{Script=Arabic}/u]]) { assert.ok(TEXTE[l][s] && schrift.test(TEXTE[l][s]), `Spracherkennung ${l}: ${s}`); assert.deepEqual([...(TEXTE[l][s].match(/\{\d\}/g) || [])].sort(), [...(s.match(/\{\d\}/g) || [])].sort(), `Platzhalter ${l}: ${s}`); }
+    for (const [lang, breite, hoehe] of [['en', 360, 740], ['en', 1280, 800], ['ru', 360, 740], ['ru', 1280, 800], ['ar', 360, 740], ['ar', 1280, 800]]) for (const appDa of [true, false]) {
+      const wo = `${lang} ${breite} ${appDa ? 'App' : 'Browser'}`, { page, fehler } = await u.seite({ app: appDa, breite, hoehe, lang, vorher: { wpp_einst_offen_v1: '' } });
+      await einstAuf(page); await page.waitForFunction(() => document.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage !== 'fehlt');
+      for (const k of await page.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(s => s.dataset.wppEs))) { await abschnitt(page, k); assert.deepEqual(reste(await texte(page, `[data-wpp-es="${k}"]`), lang), [], `${wo}: ${k}`); if (!appDa) continue; const m = await messen(page); assert.deepEqual([m.ueber, m.quer], [[], false], `${wo}: ${k} passt in die Breite`); }
+      for (const s of ['.wpp-es-kopf', '.wpp-es-fuss']) assert.deepEqual(reste(await texte(page, s), lang), [], `${wo}: ${s}`);
+      if (appDa) {
+        await abschnitt(page, 'ablage'); await page.click('#stNativeVault'); await page.waitForSelector('.native-vault-dialog.wpp-ub [data-wo-liegt-was]'); assert.deepEqual(reste(await texte(page, '.native-vault-dialog.wpp-ub'), lang), [], wo + ': Tresor & Ablage');
+        await page.click('[data-wo-liegt-was]'); await page.waitForSelector('#nativeWoLiegtWas.wpp-ub'); assert.deepEqual(reste(await texte(page, '#nativeWoLiegtWas'), lang), [], wo + ': Wo liegt was?'); await foto(page, `wo-liegt-was-${lang}-${breite}x${hoehe}`);
+        await page.click('#nativeWoLiegtWas .wpp-ub-zurueck'); await page.click('.native-vault-dialog.wpp-ub .wpp-ub-zurueck');
+      }
+      for (const [k, knopf, blatt] of [['sicherung', '#stSicherung', '.dlg.wpp-ub'], ['sprache', '#stSprache', '.dlg.wpp-ub']]) {
+        if (!(await page.evaluate(() => !!document.querySelector('.dlg.wpp-einst')))) await einstAuf(page);
+        await abschnitt(page, k); await page.click(knopf); await page.waitForSelector(blatt); await page.waitForTimeout(400); assert.deepEqual(reste(await texte(page, blatt), lang), [], `${wo}: ${knopf}`); await page.click(blatt + ' .wpp-ub-zurueck'); await page.waitForTimeout(200);
+      }
+      assert.deepEqual(fehler, [], wo); await page.close();
+    }
+    // Sprache im offenen Dialog wechseln: nach dem Sprachfenster stehen auch die Pro-Kästen in der neuen Sprache
+    const { page, fehler } = await u.seite({ breite: 360, hoehe: 740, vorher: { wpp_einst_offen_v1: '' } }); await einstAuf(page); await page.waitForFunction(() => document.querySelector('#wppChefcode [data-pro-cc-lage]')?.dataset.proCcLage !== 'fehlt');
+    await abschnitt(page, 'sprache'); await page.click('#stSprache'); await page.click('.sprach-liste [data-sp="ru"]'); await page.click('.dlg.wpp-ub .wpp-ub-zurueck'); await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'sprache', 'derselbe Abschnitt bleibt offen');
+    for (const k of ALLE) { await abschnitt(page, k); assert.deepEqual(reste(await texte(page, `[data-wpp-es="${k}"]`), 'ru'), [], 'nach dem Wechsel: ' + k); }
+    assert.equal(await page.locator('.dlg.wpp-einst').count(), 1); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  for (const [breite, hoehe] of [[360, 740], [1280, 800]]) await t.test(`L Meine Angaben ${breite}×${hoehe}: App geht in den Hintergrund und wird beendet, die Eingabe ist gesichert; Formular bleibt, „Abbrechen“ stellt zurück`, async () => {
+    const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+    const F = '#wppAngaben form ', personen = () => page.evaluate(async () => (await window.WPPAngaben.lesen()).personen.map(p => p.vorname + '/' + p.ort)), roh = () => page.evaluate(() => localStorage.getItem('wpp_angaben_v1'));
+    const auf = async () => { await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'angaben'); };
+    const weg = async da => { await page.evaluate(da => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (da ? 'visible' : 'hidden') }); document.dispatchEvent(new Event('visibilitychange')); }, da); await page.waitForTimeout(400); };
+    await auf(); await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector(F); await weg(false); assert.equal(await roh(), null, 'leeres Formular: nichts gesichert'); await weg(true);
+    await page.fill(F + '[name="vorname"]', 'Mara'); await page.fill(F + '[name="ort"]', 'Musterstadt'); await weg(false);
+    assert.deepEqual(await personen(), ['Mara/Musterstadt'], 'im Hintergrund gesichert'); assert.ok(!(await roh()).includes('Mara'), 'verschlüsselt');
+    assert.equal(await page.inputValue(F + '[name="vorname"]'), 'Mara', 'Formular bleibt offen'); assert.equal(await page.evaluate(() => document.activeElement?.name), 'ort', 'Schreibstelle bleibt'); assert.ok(!(await page.evaluate(() => document.getElementById('toast').classList.contains('an'))), 'kein Hinweis');
+    await weg(true); await page.fill(F + '[name="ort"]', 'Neustadt'); await weg(false); await weg(true); assert.deepEqual(await personen(), ['Mara/Neustadt'], 'weiter getippt: dieselbe Person');
+    // „Abbrechen“ im Formular nimmt das im Hintergrund Gesicherte wieder zurück
+    await page.click('#wppAngaben [data-ang="abbrechen"]'); await page.waitForSelector(F, { state: 'detached' }); assert.deepEqual(await personen(), [], 'Abbrechen: neue Person wieder weg');
+    // beendet: neu laden, ohne etwas zu tippen
+    await page.click('#wppAngaben [data-ang="neu"]'); await page.fill(F + '[name="vorname"]', 'Lio'); await weg(false); await page.reload(); await page.waitForSelector('#wppLeiste .wpp-k'); assert.deepEqual(await personen(), ['Lio/'], 'nach dem Neustart da');
+    // vorhandene Person: „Verwerfen“ im Fuß stellt den alten Stand her, „Speichern“ behält den neuen
+    await auf(); await page.click('#wppAngaben [data-ang="auf"]'); await page.fill(F + '[name="ort"]', 'Irgendwo'); await weg(false); await weg(true); assert.deepEqual(await personen(), ['Lio/Irgendwo']);
+    await page.click('.wpp-es-fuss [data-x]'); await page.click('[data-wpp-frage="nein"]'); await page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst')); await page.waitForTimeout(300); assert.deepEqual(await personen(), ['Lio/'], 'Verwerfen: alter Stand');
+    await auf(); await page.click('#wppAngaben [data-ang="auf"]'); await page.fill(F + '[name="ort"]', 'Musterstadt'); await weg(false); await weg(true); await page.click('.wpp-es-fuss [data-ok]'); await page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst')); assert.deepEqual(await personen(), ['Lio/Musterstadt'], 'Speichern');
+    assert.deepEqual(fehler, []); await page.close();
   });
 
   for (const [breite, hoehe] of [[360, 740], [1280, 800]]) await t.test(`H ${breite}×${hoehe} Einstellungen gleich nach dem Start: der Chefcode-Kasten zeichnet sich nach, sobald Modul 23 da ist`, async () => {

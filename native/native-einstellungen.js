@@ -154,11 +154,14 @@
       info.addEventListener('click', ev => { if (ev.target.closest('.pro-info') && gebaut?.offen !== a.k) oeffnen(a.k, { infoBleibt: true }); });
       sek[a.k] = { s, zeile, tipp, titel, zustand, info, rumpf };
     }
+    // Die Behälter selbst bleiben übersetzbar: was der Kern darin später schreibt („Belegt: …“, „Verbindung testen“), erreicht so seine Sprachschicht
+    for (const b of [kopf, liste, fuss, alt, ...Object.values(sek).flatMap(x => [x.s, x.rumpf])]) delete b.dataset.keinUe;
     dlg.prepend(kopf, liste); dlg.append(fuss, alt);
     tresorZeit = 0; tresorStand = null; angabenZahl = null; angabenGefragt = false;   // jeder neue Dialog fragt frisch
     gebaut = { dlg, sek, kopf, liste, fuss, alt, titelPlatz, zurueck, zu, offen: '', wartet: '', zonen: false, lang: '' };
     beschriften();
     const g = wunsch || offenGemerkt(); wunsch = ''; if (sek[g]) { gebaut.wartet = g; oeffnen(g, { still: true }); }
+    for (const a of ['change', 'input']) dlg.addEventListener(a, ev => { if (ev.target.closest('#stAnb, #stKey, #stMod, #stUebMod, #stLin') && gebaut) gebaut.kernGeaendert = true; });
     dlg.addEventListener('change', zustaendeBald); dlg.addEventListener('click', () => setTimeout(zustaendeBald, 50)); dlg.addEventListener('input', zustaendeBald);
   }
 
@@ -309,7 +312,7 @@
     const voll = (sp?.textContent || '').replace(/^[^:]*:\s*/, '').trim(), kurz = gewaehlt ? voll.split('/').filter(Boolean).slice(-2).join(' › ') : '';
     const span = z.querySelector('.wpp-es-ablage-text'), text = offen ? '' : x.zustand.textContent + (kurz ? ' · ' + kurz : '');
     if (span.textContent !== text) span.textContent = text;
-    if (span.title !== voll) span.title = voll;
+    if (span.title !== (gewaehlt ? voll : '')) span.title = gewaehlt ? voll : '';   // nur der ganze Pfad, nicht der Satz über den Speicher
     const za = x.zustand.dataset.wppZustand || ''; if (span.dataset.wppZustand !== za) span.dataset.wppZustand = za;
     const wort = t(offen ? 'woArbeiten' : 'aendern'), name = offen ? wort : t('aendernName');
     if (b.textContent !== wort) b.textContent = wort;
@@ -489,12 +492,23 @@
 
   /* ---------- Wachen: der Einstellungs-Dialog des Kerns ist der .dlg mit #stAnb ---------- */
   let laeuft = false;
+  /* Sprache in den Einstellungen gewechselt: die Kästen der Pro-Module schreiben ihre Wörter beim Bauen. Sobald das Sprachfenster zu ist, die
+     Einstellungen am selben Abschnitt neu öffnen; nicht, wenn beim Kern noch Ungespeichertes steht (KI-Schlüssel, Modelle, „Linien“). */
+  let sprachWechsel = false;
+  document.addEventListener('wfp-sprache', () => { sprachWechsel = !!gebaut; });
+  function neuOeffnen() {
+    const g = gebaut, x = g.dlg.querySelector('[data-x]'); if (!x || !window.__wfpdf?.dlg?.einstellungen) return;
+    wunsch = g.offen; gebaut = null; durch = true; try { x.click(); } finally { durch = false; }
+    window.__wfpdf.dlg.einstellungen();
+    const dlg = $('stAnb')?.closest('#modals .dlg'); if (dlg) aufbauen(dlg);
+  }
   function pruefen() {
     if (laeuft) return; laeuft = true;
     try {
       if (gebaut && !gebaut.dlg.isConnected) { gebaut = null; document.documentElement.classList.remove('wpp-einst-offen'); }
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
+      if (sprachWechsel && !document.querySelector('#modals .sprach-liste')) { sprachWechsel = false; if (gebaut && !gebaut.kernGeaendert) neuOeffnen(); }
       if (gebaut) sortieren();
       unterblaetter();
     } finally { laeuft = false; }

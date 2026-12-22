@@ -189,8 +189,9 @@
   function kastenEinsetzen() {
     const anker = document.getElementById('stSicherung');
     if (!anker || !window.ProBedienung) return;
-    if (!kasten) {
-      kasten = window.ProBedienung.kasten('demo', t('titel'), { erklaerung: t('info') });
+    const sprache = document.documentElement.lang;   // nach einem Sprachwechsel neu
+    if (!kasten || (kasten.lang !== sprache && !kasten.element.isConnected)) {
+      kasten = { ...window.ProBedienung.kasten('demo', t('titel'), { erklaerung: t('info') }), lang: sprache };
       kasten.element.id = 'wppDemo'; kasten.element.dataset.keinUe = '';
     }
     if (!document.getElementById('wppDemo')) { anker.parentElement.before(kasten.element); fragen = false; zeichnen(); }
