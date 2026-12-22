@@ -167,22 +167,38 @@ export function strassenVerdecken(text, map) {
   // lesbar: „In der Anlage 3“ u. Ä. – verdecken() schützt sie auch vor dem gepinnten Kern
   return { text: out, map: m, lesbar };
 }
+/* Vor der gepinnten Maske stehen im Text nur eigene Zeichen ⟦m1⟧: Platzhalter der Form ⟦WORT-n⟧ und ihre Kopfzeile wertet sie als „schon verdeckt“.
+ * Fremde ⟦…⟧ aus Dokument oder Frage werden zu ‹…›; nur Platzhalter aus der eigenen Zuordnung bleiben. */
+const TOKEN = /⟦[A-Z][A-Z0-9_]*-\d+⟧/g;
+export const entschaerfen = (text, map) => String(text).replace(/⟦([^⟦⟧\n]*)⟧|⟦|⟧/g, (m, x) => (x !== undefined && Object.hasOwn(map || {}, m) ? m : m === '⟦' ? '‹' : m === '⟧' ? '›' : `‹${x}›`));
+/* Zwei Nummern, die die gepinnte Maske nicht kennt: Versichertennummer mit Leerzeichen, Kartennummer mit stimmender Prüfziffer. */
+const luhn = (s) => { let n = 0; [...s.replace(/\D/g, '')].reverse().forEach((z, i) => { let d = +z; if (i % 2) { d *= 2; if (d > 9) d -= 9; } n += d; }); return n % 10 === 0; };
+function nummernVerdecken(text, map) {
+  const m = { ...map }, neu = (art) => (w) => { const da = Object.keys(m).find((k) => k.startsWith(`⟦${art}-`) && m[k] === w); if (da) return da; let n = 1; while (Object.hasOwn(m, `⟦${art}-${n}⟧`)) n++; m[`⟦${art}-${n}⟧`] = w; return `⟦${art}-${n}⟧`; };
+  const karte = neu('KARTE');
+  return { text: text.replace(/(?<![\p{L}\p{N}])[A-Z] \d{3} \d{3} \d{3}(?![\p{L}\p{N}])/gu, neu('KVNR')).replace(/(?<![\p{L}\p{N}.,/-])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?![\p{L}\p{N}]|[.,]\d)/gu, (w) => (luhn(w) ? karte(w) : w)), map: m };
+}
 function torBauen(p, profil) {
   const firmen = [...new Set(profil.stellen)], fs = firmenSchuetzen(firmen);
   const basis = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
   return {
     verdecken(text, map0) {
-      const vor = strassenVerdecken(text, map0), map = vor.map;
+      const vor = strassenVerdecken(text, map0), nummern = nummernVerdecken(vor.text, vor.map), map = nummern.map;
+      const eigene = [], zeichen = nummern.text.replace(TOKEN, (m) => { eigene.push(m); return `⟦m${eigene.length}⟧`; });
+      const zurueck = (t, wie) => t.replace(/⟦m(\d+)⟧/g, (m, n) => (eigene[n - 1] ? wie(eigene[n - 1]) : m));
       // „In der Anlage 3“ u. Ä. schützen wie Firmen – sonst nähme der gepinnte Kern sie vor einem Komma als Adresse
       const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;
-      const geschuetzt = fsH.schuetzen(vor.text);
+      const geschuetzt = fsH.schuetzen(zeichen);
       const adressNamen = empfaengerNamen(geschuetzt, firmen);
       const hier = adressNamen.length ? { ...basis, personen: [...basis.personen, ...adressNamen] } : basis;
       const personWoerter = new Set(hier.personen.flatMap((n) => n.toLocaleLowerCase('de').split(/\s+/)).filter((x) => x.length >= 3));
       let r = maskieren(p, geschuetzt, hier, map);
       const lesbar = r.unsicher.filter((u) => !u.toLocaleLowerCase('de').split(/\s+/).some((x) => personWoerter.has(x)));
       if (lesbar.length) r = maskieren(p, geschuetzt, { ...hier, nieVerdecken: [...(hier.nieVerdecken || []), ...lesbar] }, map);
-      return { text: fsH.zurueck(ohneMarke(r.text)), map: r.map, leck: r.leck };
+      // Zweite Sicherung: hält die gepinnte Maske den Text für „schon verdeckt“, hat sie nichts getan – dann geht nichts hinaus.
+      if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes' };
+      const werte = { ...r.map }; for (const [k, w] of Object.entries(werte)) if (typeof w === 'string' && w.includes('⟦m')) werte[k] = zurueck(w, (t) => werte[t] ?? t);
+      return { text: zurueck(fsH.zurueck(ohneMarke(r.text)), (t) => t), map: werte, leck: r.leck };
     },
     zurueck(text, map) { const r = zurueckfuehren(p, text, map); return { text: ohneMarke(r.text), offen: r.offen }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
@@ -191,12 +207,12 @@ function torBauen(p, profil) {
 /** „darf Claude sehen“ gilt für genau die freigegebene Angabe (wie die Private Akte, mitFreigabe). */
 function mitFreigabe(tor, frei) {
   const liste = frei.map((f) => f.trim()).filter((f) => f.length >= 2).sort((a, b) => b.length - a.length);
-  if (!liste.length) return tor;
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${liste.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const re = liste.length && new RegExp(`(?<![\\p{L}\\p{N}])(${liste.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
   return { ...tor, verdecken(text, map) {
     const werte = [];
-    const r = tor.verdecken(String(text).replace(re, (m) => { werte.push(m); return `⟦FREI-${werte.length}⟧`; }), map);
-    return { ...r, text: r.text.replace(/⟦FREI-(\d+)⟧/g, (_, n) => werte[Number(n) - 1] ?? '') };
+    let t = entschaerfen(text, map); if (re) t = t.replace(re, (m) => { werte.push(m); return `⟦f${werte.length}⟧`; });
+    const r = tor.verdecken(t, map), ein = (x) => x.replace(/⟦f(\d+)⟧/g, (_, n) => werte[Number(n) - 1] ?? '');
+    return { ...r, text: ein(r.text), map: Object.fromEntries(Object.entries(r.map).map(([k, w]) => [k, typeof w === 'string' ? ein(w) : w])) };
   } };
 }
 async function tor(mitFrei = true) { const p = await pseudonymisierer(); return p ? mitFreigabe(torBauen(p, profilBauen(mitFrei)), mitFrei ? listeLesen(FREI()) : []) : null; }
@@ -406,7 +422,7 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null;
+  let startDoc = null, verlaufOffen = false;
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const anDok = (v) => DOK_ARTEN.has(v.art) && !(v.art === 'textfeld' && v.kennung);
@@ -670,6 +686,7 @@ function gespraech() {
       ANGABEN_MASKE = angaben ? angaben.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '']).filter((x) => x && x.length >= 3) : [];
       const t = await tor(true); if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
+      if (modus === 'maske' && verlaufOffen) { verlauf = []; verlaufOffen = false; }   // Klartext aus „offen“ geht nach dem Umschalten nicht noch einmal mit
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text }));
@@ -678,7 +695,7 @@ function gespraech() {
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
-      verlauf = r.verlauf; map = r.map; vorschlagZahl += r.vorschlaege.length;
+      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
