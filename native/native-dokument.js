@@ -943,6 +943,15 @@
     miniSchluessel = '';
     } finally { cursor(); }
   }
+  /* copyPages legt jede Seite samt Bildern neu an, die alten blieben als unerreichbare Objekte in der Datei: jedes Drehen, Umordnen oder Löschen
+     verdoppelte sie, und gelöschte Seiten steckten weiter darin (Befund WPP-B3, 22.12.2026). Behalten wird, was vom Verzeichnis aus erreichbar ist. */
+  function waisenWeg(doc) {
+    var L = window.PDFLib, ctx = doc.context, da = new Set(), offen = [ctx.trailerInfo.Root, ctx.trailerInfo.Info, ctx.trailerInfo.Encrypt], dazu = function (x) { offen.push(x); };
+    while (offen.length) { var o = offen.pop(); if (!o) continue;
+      if (o instanceof L.PDFRef) { if (da.has(o)) continue; da.add(o); offen.push(ctx.lookup(o)); }
+      else if (o instanceof L.PDFArray) o.asArray().forEach(dazu); else { var d = o instanceof L.PDFDict ? o : o.dict instanceof L.PDFDict ? o.dict : null; if (d) d.values().forEach(dazu); } }
+    ctx.enumerateIndirectObjects().forEach(function (x) { if (!da.has(x[0])) ctx.delete(x[0]); });
+  }
   async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
     var DB = window.WFP.DB, L = window.PDFLib, thumb = d.thumb;
     var doc = await L.PDFDocument.load(basis || s.bytes, { ignoreEncryption: true, updateMetadata: false });
@@ -959,6 +968,7 @@
     for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0]; kopien.push((await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
     for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
     kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); if (plan[k].fein) window.WPPSeitenGerade.seite(p, plan[k].fein, plan[k].papier); });
+    if (!alt('waisenBleiben')) waisenWeg(doc);
     var bytes = await doc.save({ useObjectStreams: false });
     var pdf = await window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, info = [];
     for (var n = 1; n <= pdf.numPages; n++) { var pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }); info.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: pg.rotate || 0 }); }
@@ -1066,7 +1076,7 @@
     };
     var stand = function () {
       var weg = plan.filter(function (p) { return p.weg && p.qKey === d.id; }).length, felder = d.fields.filter(function (f) { return plan.some(function (p) { return p.weg && p.qKey === d.id && p.quelle === f.page; }); }).length, z = m.querySelector('[data-seiten-stand]');
-      z.dataset.keinUe = ''; z.textContent = [weg ? T(weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.') : '', gerade.text].filter(Boolean).join(' ');
+      z.dataset.keinUe = ''; z.style.color = weg ? '' : '#555b66'; z.textContent = [weg ? T(weg + (weg === 1 ? ' Seite wird gelöscht' : ' Seiten werden gelöscht') + (felder ? ', mit ' + felder + (felder === 1 ? ' Feld' : ' Feldern') : '') + '.') : '', gerade.text].filter(Boolean).join(' ');
     };
     var malen = function (fokus) {
       var sicht = plan.filter(function (p) { return !p.weg; }), g0 = m.querySelector('[data-seiten-gitter]'), roll0 = g0 ? g0.scrollTop : 0;

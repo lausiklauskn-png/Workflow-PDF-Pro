@@ -20,6 +20,8 @@
     "test:dokument-neu": "npm run build:web && node --test --test-concurrency=1 tools/native/test-dokument-neu.mjs tools/native/test-dokument-131.mjs tools/native/test-sicherung-vorocr.mjs",
     "test:markieren": "npm run build:web && node --test --test-concurrency=1 tools/native/test-markieren-abnahme.mjs",
     "test:markieren-gegenprobe": "npm run build:web && node tools/native/gegenprobe-markieren-abnahme.mjs",
+    "test:seiten-gerade": "npm run build:web && node --test --test-concurrency=1 tools/native/test-seiten-gerade.mjs",
+    "test:seiten-gerade-gegenprobe": "npm run build:web && node tools/native/gegenprobe-seiten-gerade.mjs",
     "test:scan-ansicht": "npm run build:web && node --test --test-concurrency=1 tools/native/test-scan-ansicht.mjs",
     "test:scan-ansicht-gegenprobe": "npm run build:web && node tools/native/gegenprobe-scan-ansicht.mjs",
     "test:dokument-neu-gegenprobe": "npm run build:web && node tools/native/gegenprobe-dokument-neu.mjs",

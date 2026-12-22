@@ -342,7 +342,7 @@ jobs:
   scan-ansicht:
     # Scan-Ansicht (native/native-scan-ansicht.js): Bildfläche, Werkzeugleiste des Dokuments, Ausgabe aus dem Originalfoto, Untergrund, Zoom.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -354,10 +354,12 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Scan-Ansicht im gebündelten App-Stand
         run: npm run test:scan-ansicht
+      - name: Gerade ziehen im Seitenraster des Dokuments
+        run: npm run test:seiten-gerade
   scan-ansicht-gegenprobe:
     # Jede Sabotage muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -369,6 +371,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Scan-Ansicht
         run: npm run test:scan-ansicht-gegenprobe
+      - name: Gegenprobe Gerade ziehen im Dokument
+        run: npm run test:seiten-gerade-gegenprobe
   dokument-neu:
     # Dokumentansicht nach Klaus' Entwurf (native/native-dokument.js, native/pro-markieren.js): Leser (Zoom, Breite, Seitensprung,
     # Seitenbilder, Suche, Doppeltipp, Spreizen), schwebende Werkzeugleiste, Markieren/Radieren als PDF-Anmerkungen, Seiten drehen/
