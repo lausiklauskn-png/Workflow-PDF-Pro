@@ -74,14 +74,16 @@
 .dlg.wpp-einst .wpp-es-rumpf > input, .dlg.wpp-einst .wpp-es-rumpf > select { align-self: stretch; }
 .dlg.wpp-einst input[type=checkbox] { width: 1rem; height: 1rem; margin: 0 .25rem 0 0; vertical-align: -.1875rem; }
 
-/* Knöpfe: 28 px, Hauptknopf 32 px; so breit wie ihr Inhalt */
+/* Knöpfe: 28 px, Hauptknopf 32 px; so breit wie ihr Inhalt. Passt der Text nicht in die Zeile (breite Schrift), wird der Knopf zweizeilig */
 .dlg.wpp-einst .knopf, .dlg.wpp-einst .pro-knopf, .dlg.wpp-einst .wpp-es-rumpf button:where(:not(.pro-info):not(.wpp-es-tipp)) {
-  height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
-  line-height: 1; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
+  height: auto; min-height: 1.75rem; padding: .25rem .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
+  line-height: 1.2; white-space: normal; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
 .dlg.wpp-einst .knopf svg, .dlg.wpp-einst .pro-knopf svg { width: 1rem; height: 1rem; flex: none; }
-.dlg.wpp-einst .knopf.rot, .dlg.wpp-einst .pro-knopf[data-pro-haupt], .dlg.wpp-einst .wpp-es-rumpf button[data-pro-haupt] { height: 2rem; }
+.dlg.wpp-einst .knopf.rot, .dlg.wpp-einst .pro-knopf[data-pro-haupt], .dlg.wpp-einst .wpp-es-rumpf button[data-pro-haupt] { min-height: 2rem; }
 .dlg.wpp-einst .pro-knoepfe { margin: 0; gap: .375rem; }
-.dlg.wpp-einst .native-verbund-eintrag { display: inline-flex; align-items: center; gap: .25rem; }
+:is(.dlg.wpp-einst, .wpp-ub) :is(.zeile, .pro-knoepfe, .wpp-es-fuss) { align-items: center; }   /* nebeneinander nicht auf die Höhe des Nachbarn ziehen */
+.dlg.wpp-einst .native-verbund-eintrag { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; min-width: 0; }   /* breite Schrift: das ⓘ rückt in die nächste Zeile statt aus dem Bild */
+.dlg.wpp-einst .native-verbund-eintrag > .pro-info { flex: none; }
 .dlg.wpp-einst .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; }
 
 /* Meine Angaben (native-angaben.js, B4): Personen als schlanke Zeilen (Name · Rolle · ›), Felder und Knöpfe 28 px wie überall */
@@ -100,7 +102,7 @@
 
 /* Auswahl als Chips 24 px, mindestens (Abnahme HS-WPP) (Spracherkennung: Knöpfe mit role=radio; Texterkennung: Radio-Felder, Tippfläche 44 px) */
 .dlg.wpp-einst .wpp-sr-wahl { display: flex; flex-wrap: wrap; gap: .375rem; }
-.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem; padding: 0 .625rem; border-radius: 999px; font-size: .75rem; }
+.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem; min-height: 0; white-space: nowrap; padding: 0 .625rem; border-radius: 999px; font-size: .75rem; }
 .dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio][aria-checked="true"], .dlg.wpp-einst #wppSprache .wpp-sr-wahl [aria-checked="true"] { border-color: var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); outline: 0; box-shadow: none; }
 .dlg.wpp-einst .wpp-ocr-wahl { display: flex; flex-wrap: wrap; column-gap: .375rem; row-gap: 0; }
 .dlg.wpp-einst .wpp-ocr-wahl label { position: relative; display: inline-flex; align-items: center; gap: .25rem; height: 2.75rem; margin: 0; padding: 0 .625rem;
@@ -123,7 +125,7 @@
 .wpp-es-ablage-text:empty { display: none; }
 .wpp-es-ablage-text[data-wpp-zustand="gut"] { color: var(--es-gruen); font-weight: 600; }
 .wpp-es-ablage > #stNativeVault { flex: none; }
-.dlg.wpp-einst .wpp-es-ablage > [data-wpp-es-haupt] { height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
+.dlg.wpp-einst .wpp-es-ablage > [data-wpp-es-haupt] { min-height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
 
 /* Fuß: Version · Abbrechen · Speichern (fest unten) */
 .wpp-es-fuss { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding: .5rem .75rem; border-top: 1px solid var(--es-linie); background: var(--flaeche, #fff); }
@@ -176,10 +178,10 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
 .wpp-ub input[type=file] { font-size: .8125rem; max-width: 100%; }
 /* Knöpfe 28 px, Hauptknopf 32 px, so breit wie ihr Inhalt */
 .wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {
-  height: 1.75rem; min-height: 0; padding: 0 .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
-  line-height: 1; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
+  height: auto; min-height: 1.75rem; padding: .25rem .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
+  line-height: 1.2; white-space: normal; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
 .wpp-ub :is(.knopf, .pro-knopf) svg { width: 1rem; height: 1rem; flex: none; }
-.wpp-ub .knopf.rot, .wpp-ub .pro-knopf[data-pro-haupt] { height: 2rem; }
+.wpp-ub .knopf.rot, .wpp-ub .pro-knopf[data-pro-haupt] { min-height: 2rem; }
 .wpp-ub .pro-knoepfe, .wpp-ub .zeile { display: flex; flex-wrap: wrap; gap: .375rem; margin: .375rem 0 0; }
 /* Sprache der App: Sprachen als Chips 24 px */
 .wpp-ub .sprach-liste { display: flex !important; flex-wrap: wrap; gap: .375rem; margin: .375rem 0; }
