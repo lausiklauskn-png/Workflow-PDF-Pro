@@ -70,4 +70,4 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 24 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, 25 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.

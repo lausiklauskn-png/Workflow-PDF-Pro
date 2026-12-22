@@ -233,7 +233,7 @@ const FAELLE = [
   { name: 'Alter Markt 5 bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '|chaussee|markt|wall|graben|tor|steig|stieg|steg|kai|bleichen|burstah)', neu: '|chaussee)', grund: /Alter Markt 5/ },
   { name: 'Ernst-Reuter-Haus 4 bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '{2,8}(?:haus|heim|stift)', neu: '{2,8}(?:haus9)', grund: /Ernst-Reuter-Haus 4/ },
   { name: 'Nummer mit Klammern bleibt lesbar', teil: 'M', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '(?:(?:\\+|00)\\d{2}[ ]?(?:\\(0\\)[ ]?)?|', neu: '(?:(?:\\+|00)\\d{2}[ ]?|', auch: [["join(LUECKE)", "join('[\\\\s./-]{0,3}')"]] },
-  { name: 'Langer Wert: Muster sprengt den Stapel', teil: 'L', probe: 'test-copilot-maske.mjs', datei: VOR, alt: 'if (w.length > LANG) return langesMuster(w);', neu: '' },
+  { name: 'Langer Wert: Muster sprengt den Stapel', teil: 'L', probe: 'test-copilot-maske.mjs', datei: VOR, alt: 'if (w.length > LANG) return langesMuster(w);', neu: '', grund: /kleinster Fall/ },
   { name: 'Langer Eintrag wird abgeschnitten', teil: 'L', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '.trim().slice(0, 200000); if', neu: '.trim().slice(0, 200); if', grund: /unverdeckt/ },
   { name: 'Riesenwort geht lesbar hinaus', teil: 'L', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "t.replace(RIESENWORT, (m) => inStuecken(m, (x) => merke(x, 'ANGABE')))", neu: 't' },
   { name: 'Dateiname verrät den Namen', teil: '9', datei: MASKE, alt: 't = titelImText(riesenWorte(', neu: 't = ((x) => x)(riesenWorte(', grund: /Dateiname/ },

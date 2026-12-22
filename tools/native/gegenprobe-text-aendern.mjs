@@ -56,6 +56,7 @@ const FAELLE = [
   { name: 'Texterkennung liest danach nicht weiter', teil: 'X', datei: OCR, alt: 'if (!gehalten && an() && !kernLiest()) void nachtraeglich();', neu: '', grund: /Timeout/ },
   { name: 'Hinweis nach jedem Lesen', teil: 'Y', datei: UI, alt: 'if (localStorage.getItem(EINMAL)) return;', neu: '', grund: /nur beim ersten Mal/ },
   { name: 'Tipp daneben verwirft', teil: 'Y', datei: UI, alt: "dialog')) return; uebernehmen(); }, true);", neu: "dialog')) return; schliessen(); direktEnde(); }, true);", grund: /Tipp daneben/ },
+  { name: 'niedriges Fenster: Leiste schneidet ab, statt zu rollen', teil: 'Z', datei: 'native/native-dokument.css', alt: 'gap: 1px; overflow-y: auto; overscroll-behavior: contain; font-family', neu: 'gap: 1px; overflow: clip; overscroll-behavior: contain; font-family', grund: /640×200/ },
   { name: 'Werkzeug steht nicht unter OCR', teil: 'Y', datei: DOK, alt: "    { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' },\n", neu: '' },
   { name: 'Handy: Hinweis liegt auf der Leiste', teil: 'I', datei: CSS, alt: '.wpp-ta-an .toast {', neu: '.gibtsnicht .toast {' },
   { name: 'Handy: überlappende Tippflächen treffen die falsche Zeile', teil: 'I', datei: UI, alt: 'const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b;', neu: 'const n = b;' },

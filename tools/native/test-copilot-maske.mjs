@@ -279,6 +279,7 @@ teil('K', 'Zweite Prüfung (für 1.0.33): Spalten aus der Lage, Lücken in Tabel
 
 teil('L', 'Sehr lange Werte und Wörter (Befund BookLedgerPro, 22.12.2026): kein Abbruch, nichts unverdeckt, Rückweg Zeichen für Zeichen, schnell', async () => {
   const { P, M } = await laden(), misch = 'aB3ßЖ-é7.ي/k2', lang = (b, n) => b.repeat(Math.ceil(n / b.length)).slice(0, n), sauber = (l) => l.map((t, i) => M.eintragSauber({ id: 'e' + i, text: t }));
+  const V = await import(pathToFileURL(join(ordner, 'pro-copilot-vorbereiten.mjs')).href); assert.doesNotThrow(() => assert.equal(V.wertRe('a'.repeat(12540)).test('x'), false), 'kleinster Fall: ein Wort mit 12540 Zeichen'); assert.equal(V.wertRe('Ab'.repeat(6000)).test('q ' + 'Ab'.repeat(6000) + '.'), true);
   for (const n of [100, 299, 301, 5000, 40000]) for (const [art, w0] of [['gemischt', lang(misch, n)], ['Nummer mit Lücken', lang('DE12 3456 ', n).trim()], ['Klammern', lang('Q(a[17', n)], ['Zeichenpaare', lang('😀a9Z', n - (n % 5))], ['Wörter', lang('Sandmoor Lio ', n).trim()], ['ein Wort', lang('Zq', n)]]) {
     const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), text = `Betreff: Angaben zu ${w}. Sehr geehrte Frau Mustermann, bitte zahlen.`;
     for (const [weg, tor] of [['Meine Angaben', M.torBauen(P, { ...LEER, eintraege: [], werte: [{ wert: w, art: 'NUMMER' }] })], ['Profil', M.torBauen(P, { ...LEER, eintraege: sauber([w]) })], ['Person', M.torBauen(P, { ...LEER, eintraege: [], personen: [w] })]]) {
