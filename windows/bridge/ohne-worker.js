@@ -31,8 +31,9 @@
   const sw = navigator.serviceWorker; if (!sw) { wachen(); return; }
   try { ServiceWorkerContainer.prototype.register = () => Promise.reject(new Error('In der Windows-App gibt es keinen Service Worker')); } catch { /* dann bleibt sw.js, das hier nur das Sprachmodell bedient */ }
   const abmelden = async () => {
-    const alle = await sw.getRegistrations(); if (!alle.length) return;
+    const alle = await sw.getRegistrations();
     await Promise.all(alle.map((r) => r.unregister().catch(() => false)));
+    // Auch ohne Worker nachsehen: der alte legt während des Abmeldens manchmal noch etwas ab (gemessen am Windows der CI), das bliebe sonst für immer liegen
     for (const name of await caches.keys()) if (name.startsWith('workfloh-pdf-v')) await caches.delete(name);
   };
   if (!sw.controller) { abmelden().catch(() => {}); wachen(); return; }

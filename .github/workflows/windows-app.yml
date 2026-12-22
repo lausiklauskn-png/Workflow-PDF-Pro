@@ -168,11 +168,10 @@ jobs:
           $altesSetup = Join-Path $env:RUNNER_TEMP 'wpp-1.0.32-setup.exe'
           Invoke-WebRequest 'https://github.com/lausiklauskn-png/Workflow-PDF-Pro/releases/download/windows-v1.0.32/Workflow-PDF-Pro-Windows-1.0.32-Setup.exe' -OutFile $altesSetup -MaximumRetryCount 4 -RetryIntervalSec 10
           if ((Get-FileHash $altesSetup -Algorithm SHA256).Hash.ToLower() -ne '2891f7540296b24d70549d9a63fb625f5d84520609489984c3a064c0be11e568') { throw 'Altes Setup: Prüfsumme falsch' }
+          Wait-Run 'pruef-out/pruefbau-setup.exe' '/S'
+          Phase wechselSaat
           Wait-Run $altesSetup '/S'
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'   # nur hier: die alte Auslieferung hat keinen Prüfzugang
-          Phase wechselAlt1
-          Phase wechselAlt2
-          Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+          1..2 | ForEach-Object { Start-App; Start-Sleep 25; Stop-App }   # die alte Auslieferung hat keinen Prüfzugang; dass ihr Worker bediente, zeigt wechselNeu (einmal neu geladen)
           Wait-Run 'pruef-out/pruefbau-setup.exe' '/S'
           Phase wechselNeu
           1..6 | ForEach-Object { Phase "folgestart$_" }

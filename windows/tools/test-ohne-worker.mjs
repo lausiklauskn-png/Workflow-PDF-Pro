@@ -47,7 +47,8 @@ async function lauf(skript) {
     assert.ok(z.dokument === 'Dokument 42' && z.mark === 'bleibt', 'Dokumente und Einstellungen bleiben: ' + JSON.stringify(z));
     assert.deepEqual(z.vorraete, ['transformers-cache', 'workfloh-pdf-geteilt', 'workfloh-pdf-modell-v1'], 'nur der alte Programm-Vorrat ist weg');
     const vorher = seiten; await p.waitForTimeout(1200); assert.ok(seiten === vorher && z.geladen === '1', 'keine Schleife beim Neuladen'); await k.close();
-    for (let i = 1; i <= 4; i++) { z = await zustand(await start()); assert.ok(z.huelle && !z.controller && z.angemeldet === 0 && z.geladen === null && !z.meldung && !z.gesperrt, 'Folgestart ' + i + ' sofort sauber: ' + JSON.stringify(z)); await k.close(); }
+    for (let i = 1; i <= 4; i++) { p = await start(); if (i === 2) await p.evaluate(async () => { await (await caches.open('workfloh-pdf-v123')).put('/rest', new Response('rest')); }); z = await zustand(p); if (i === 3) assert.ok(!z.vorraete.some(n => n.startsWith('workfloh-pdf-v')), 'liegen gebliebener Programm-Vorrat ist beim nächsten Start weg: ' + z.vorraete);
+      assert.ok(z.huelle && !z.controller && z.angemeldet === 0 && z.geladen === null && !z.meldung && !z.gesperrt, 'Folgestart ' + i + ' sofort sauber: ' + JSON.stringify(z)); await k.close(); }
     // Hülle fehlt ganz ohne Worker: nicht still weiterlaufen
     huelleGeht = false; p = await start(); await p.evaluate(() => document.getElementById('feld').focus()); await p.keyboard.type('abc'); z = await zustand(p);
     assert.ok(/nicht vollständig gestartet\. Bitte beenden und neu starten\./.test(z.meldung) && z.gesperrt && await p.evaluate(() => document.getElementById('feld').value === ''), 'ohne Hülle klare Meldung, keine Eingabe: ' + JSON.stringify(z));
@@ -58,5 +59,6 @@ async function lauf(skript) {
 if (!process.env.GEGENPROBE) test('Windows ohne Service Worker: Wechsel von alt auf neu, vier Folgestarts, Meldung ohne Hülle', { timeout: 120000 }, () => lauf(SKRIPT));
 else for (const [name, alt, neu, grund] of [
   ['Skript fehlt', SKRIPT, '', /erster Start danach/], ['Worker bleibt angemeldet', 'r.unregister().catch(() => false)', 'false', /erster Start danach/], ['neuer Worker darf sich anmelden', 'ServiceWorkerContainer.prototype.register =', 'window.__egal =', /erster Start danach/],
-  ['löscht auch das Sprachmodell', "name.startsWith('workfloh-pdf-v')", 'true', /nur der alte Programm-Vorrat/], ['läuft ohne Hülle still weiter', 'if (HUELLE.every((n) => window[n])) return;', 'return;', /ohne Hülle klare Meldung/]
+  ['löscht auch das Sprachmodell', "name.startsWith('workfloh-pdf-v')", 'true', /nur der alte Programm-Vorrat/], ['alter Vorrat bleibt liegen', 'const alle = await sw.getRegistrations();', 'const alle = await sw.getRegistrations(); if (!alle.length) return;', /liegen gebliebener/],
+  ['läuft ohne Hülle still weiter', 'if (HUELLE.every((n) => window[n])) return;', 'return;', /ohne Hülle klare Meldung/]
 ]) test('Gegenprobe: ' + name, { timeout: 120000 }, async () => { assert.ok(SKRIPT.includes(alt), 'Anker'); await assert.rejects(lauf(alt === SKRIPT ? ' ' : SKRIPT.replace(alt, neu)), grund); });
