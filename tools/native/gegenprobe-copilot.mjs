@@ -8,15 +8,15 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVWYZ', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
-  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
+  { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
   { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: MASKE, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
-  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      if (modus', neu: 'const anweisung = () => [];\n      if (modus' },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
   { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
@@ -117,6 +117,20 @@ const FAELLE = [
   { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
   { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: "if (modus === 'maske' && verlaufOffen)", neu: 'if (false)' },
   { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
+  { name: 'F1: Feldwerte wieder als JSON', teil: '1', datei: KI, alt: "`„${String(x.value ?? '').replace(/\\r\\n?/g, '\\n')}“`", neu: "JSON.stringify(String(x.value ?? ''))", grund: /F1/ },
+  { name: 'F2: jeder Absender bleibt lesbar', teil: '1', datei: KI, alt: 'stellen: stellen.filter((s) => istFirma(s, bekannt)),', neu: 'stellen,', grund: /F2/ },
+  { name: 'F3: Ort der Verbesserung im Klartext', teil: '2', datei: KI, alt: "ort = o.leck ? 'Ansicht' : o.text;", neu: 'ort = x.ort;', grund: /F3/ },
+  { name: 'F4/F7: Zeichen nicht vereinheitlicht', teil: '1', datei: MASKE, alt: 'namenTrennen(ocrUmlauteZusammen(ebnen(text)))', neu: 'namenTrennen(ocrUmlauteZusammen(String(text)))', grund: /F4|F7/ },
+  { name: 'F5: Meine Angaben erst nach der ersten Frage bekannt', teil: '2', datei: KI, alt: 'if (!p) return null; await angabenLaden();', neu: 'if (!p) return null;', grund: /F5/ },
+  { name: 'F6: Umfang vor der Maske geschnitten', teil: '1', datei: VOR, alt: 'grenze = max + 4000;', neu: 'grenze = max;', auch: [['const RAND = 400;', 'const RAND = 0;'], ['t.slice(0, i > max ? i : grenze)', 't.slice(0, grenze)']], grund: /F6/ },
+  { name: 'F6: halber Platzhalter am Schnitt', teil: '1', datei: VOR, alt: 'if (e < text.length && auf2 > zu2) e = auf2;', neu: '', grund: /F6/ },
+  { name: 'F6: Suche vor der Maske geschnitten', teil: '1', datei: KI, alt: 't.slice(Math.max(0, i - 520), i + 620)', neu: 't.slice(Math.max(0, i - 120), i + 220)', auch: [['vorne: i > 520, hinten: i + 620 < t.length', 'vorne: false, hinten: false']], grund: /F6/ },
+  { name: 'F6: Stapel vor der Maske geschnitten', teil: '2', datei: KI, alt: ".map((z) => z.text).join('\\n')}`, max: 1500", neu: ".map((z) => z.text).join('\\n').slice(0, 1500)}`, max: 0", grund: /Stapel/ },
+  { name: 'F7: Nummern nur mit einfachem Leerzeichen', teil: '1', datei: VOR, alt: "const G = '[ .\\\\n-]{0,2}'", neu: "const G = '[ ]?'", grund: /F7/ },
+  { name: 'F8: Dateinamen nicht getrennt', teil: '1', datei: MASKE, alt: 'namenTrennen(ocrUmlauteZusammen(ebnen(text)))', neu: 'ocrUmlauteZusammen(ebnen(text))', grund: /F8/ },
+  { name: 'F8: zusammengeschriebene Namen offen', teil: '1', datei: MASKE, alt: 't = geklebteNamen(t, [...an', neu: 'void ((x) => x)(t, [...an', auch: [['(m, name) => merker(m, \'PERSON\', name)); const', '() => 0); const']], grund: /F7|F8/ },
+  { name: 'F9: fremder Platzhalter mit bekannter Nummer bleibt', teil: '1', datei: MASKE, alt: '(eigen && Object.hasOwn(map, m)', neu: '(Object.hasOwn(map, m)', grund: /F9/ },
+  { name: 'F10: eigene Zeichen aus der Antwort kommen ins Dokument', teil: '1', datei: MASKE, alt: 'offen: [...r.offen, ...fremd]', neu: 'offen: r.offen', grund: /F10/ },
   // ── Maske, Profil, Auge, Seiten-Umfang (test-copilot-maske.mjs) ──
   ...[
     { name: 'Maske: Kontrolle unverändert grün', teil: 'ABCDEFGHJ', gruen: true },
@@ -210,8 +224,9 @@ for (const fall of FAELLE.filter(f => (!nur || f.name.includes(nur)) && (!proces
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
   const r = await fallFahren(fall, ziel);
-  const rot = r.status !== 0;
+  const rot0 = r.status !== 0;
   const rote = roteTeile(r.stdout), grund = rote.length ? `${rote[0].name.slice(0, 1)}: ${rote[0].meldung.replace(/\s+/g, ' ')}` : `ohne Meldung (Status ${r.status})`;
+  const rot = rot0 && (!fall.grund || fall.grund.test(grund)); if (rot0 && !rot) console.log('      falscher Grund:', grund.slice(0, 200));   // rot zählt nur beim erwarteten Fund
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) { durch++; for (const x of rote) console.log(`      durchgefallen: ${x.name}\n${x.meldung.replace(/^/gm, '        ')}`); if (!rote.length) console.log((r.stdout || '').slice(-3000)); } }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }

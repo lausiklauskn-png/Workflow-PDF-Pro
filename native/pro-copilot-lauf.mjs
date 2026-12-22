@@ -11,6 +11,7 @@
 // statt einer festen Kette der Akte; Platzhalter werden in jedem Eingabefeld „frage“ vor dem Suchen zurückgeführt. Rechnung,
 // Grenzen, Bilder, Ablehnung, Ausweichen (fallback) und Runden wie dort. Kein Netz, kein DOM.
 import { KEINE_KOSTEN, PREISE, eurVon, kostenAusAntwort, kostenPlus } from './ki-kern/claudekern/kosten.mjs';
+import { nachSchnitt, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { NUR_AUF_ANWEISUNG, VORSCHLAG_BAU, aktiveWerkzeuge, eingabePruefen, istLesend, istVorschlag, istWerkzeug, verlangtLoeschen } from './pro-copilot-werkzeuge.mjs';
 
 export const MAX_VORSCHLAEGE = 12;
@@ -63,13 +64,16 @@ export function nachWechsel(inhalt) {
 }
 
 /** Ein Stück Klartext (offen/umfang) durch Prüfliste und Maske. Ergebnis: { hinaus } oder { grund }. */
-function stueckHinaus(o, klar, map, kennung) {
+function stueckHinaus(o, klar0, map, kennung, schnitt = {}) {
+  // Erst verdecken, dann kürzen: ein halbes Kennzeichen am Schnitt erkennt keine Maske.
+  const vor = schnitt.max ? vorSchnitt(klar0, schnitt.max) : { text: String(klar0), hinten: false }, klar = vor.text, art = { max: schnitt.max || 0, vorne: Boolean(schnitt.vorne), hinten: vor.hinten || Boolean(schnitt.hinten) };
+  const fertig = (t) => { const k = nachSchnitt(t, art), z = schnitt.eng ? k.replace(/\s+/g, ' ').trim() : k; return schnitt.max && k.length < t.length ? `${z}\n… (gekürzt)` : z; };
   const funde = o.anweisung(klar);
   if (funde.length) return { grund: funde.includes('UNGEPRUEFT') ? 'konnte nicht auf Anweisungen an eine KI geprüft werden' : 'enthält eine Anweisung an eine KI', map };
-  if (o.modus !== 'maske') return { hinaus: klar, map };
+  if (o.modus !== 'maske') return { hinaus: fertig(klar), map };
   const v = o.tor.verdecken(klar, map, kennung || 'U');   // Ausnahmen gelten je Dokument (Kennung)
   if (v.leck) return { grund: 'ließ sich nicht sicher verdecken', map };
-  return { hinaus: v.text, map: v.map };
+  return { hinaus: fertig(v.text), map: v.map };
 }
 
 /** Fährt einen Auftrag. Wirft nicht: jedes Ende steht im Ergebnis und im Protokoll.
@@ -125,7 +129,7 @@ export async function auftragFahren(o) {
   while (bloeckeZu.length < bloecke.length) bloeckeZu.push(o.offen ? o.offen.kennung : 'U');
   for (const u of o.umfang || []) {
     bloeckeZu.push(u.kennung);
-    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map, u.kennung); map = r.map;
+    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map, u.kennung, { max: u.max }); map = r.map;
     if (r.grund) { vorGesperrt.push({ kennung: u.kennung, titel: u.titel, grund: r.grund }); bloecke.push(`<gesperrt quelle="${attr(u.kennung)}">${daten(r.grund)}</gesperrt>`); }
     else { bloecke.push(`<umfang quelle="${attr(u.kennung)}">\n${daten(r.hinaus)}\n</umfang>`); vorGelesen.push({ kennung: u.kennung, art: 'umfang', titel: u.titel }); }
   }
@@ -134,7 +138,7 @@ export async function auftragFahren(o) {
     const f = o.tor.verdecken(String(o.frage).trim(), map);
     if (f.leck) return schluss('leck', { meldung: `„${f.leck}“ ließ sich in der Frage nicht verdecken. So geht nichts hinaus.` });
     frageHinaus = f.text; map = f.map;
-    for (let i = 0; i < bloecke.length; i++) { const x = o.tor.verdecken(bloecke[i], map, bloeckeZu[i] || 'U'); if (x.leck) return schluss('leck', { meldung: 'Ein Teil des Textes ließ sich nicht verdecken. So geht nichts hinaus.' }); bloecke[i] = x.text; map = x.map; }
+    for (let i = 0; i < bloecke.length; i++) { const x = o.tor.verdecken(bloecke[i], map, bloeckeZu[i] || 'U', true); if (x.leck) return schluss('leck', { meldung: 'Ein Teil des Textes ließ sich nicht verdecken. So geht nichts hinaus.' }); bloecke[i] = x.text; map = x.map; }
   }
   const vorText = bloecke.join('\n');
   // Die Lage nennt das offene Dokument beim Namen: auch sie geht nur verdeckt hinaus, sonst gar nicht.
@@ -222,8 +226,9 @@ export async function auftragFahren(o) {
 
       const gesperrt = [...(r.gesperrt || [])], teile = [], gelesen = [];
       for (const st of r.stuecke || []) {
-        const klarText = `Titel: ${st.titel}\n${st.text}${st.hinweis ? `\n(${st.hinweis})` : ''}`;
-        const x = stueckHinaus(o, klarText, map, st.kennung); map = x.map;
+        // Ausschnitt (Suche): Titel und Text getrennt, sonst fiele mit dem Rand der Titel weg
+        const kopf = `Titel: ${st.titel}`, teilen = st.vorne || st.hinten, x = teilen ? stueckHinaus(o, st.text, map, st.kennung, st) : stueckHinaus(o, `${kopf}\n${st.text}${st.hinweis ? `\n(${st.hinweis})` : ''}`, map, st.kennung, st); map = x.map;
+        if (teilen && !x.grund) { const k = stueckHinaus(o, kopf, map, st.kennung); map = k.map; x.hinaus = `${k.grund ? 'Titel: (nicht gezeigt)' : k.hinaus}\n${x.hinaus}`; }
         if (x.grund) { gesperrt.push({ kennung: st.kennung, titel: st.titel, grund: x.grund }); continue; }
         teile.push(`<daten quelle="${attr(st.kennung)}" art="${attr(st.art)}">\n${daten(x.hinaus)}\n</daten>`);
         gelesen.push({ kennung: st.kennung, art: st.art, titel: st.titel });
