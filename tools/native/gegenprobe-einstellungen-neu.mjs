@@ -83,6 +83,7 @@ const FAELLE = [
   { name: 'Speicher fast voll: kein Hinweis', teil: 'P', datei: JS, alt: 'frei >= 0 && frei < 3e9) || $(', neu: 'frei >= 0 && frei < 0) || $(' },
   { name: 'Speicher fast voll: Hinweis bei jedem Start', teil: 'P', datei: JS, alt: "localStorage.setItem(VOLL, String(Date.now()));", neu: '' },
   { name: 'Speicher fast voll: Woche verbraucht, ohne dass ihn jemand sah', teil: 'P', datei: JS, alt: " || !ort.parentElement.getClientRects().length) return;", neu: ') return;' },
+  { name: 'Speicher fast voll: zwei Kästen übereinander', teil: 'P', datei: CSS, alt: '.wpp-speicher-hinweis + #sicherungErinnerung { display: none; }', neu: '' },
   { name: 'Speicher fast voll: Hinweis ohne Dokumente', teil: 'P', datei: JS, alt: " || !window.__wfpdf?.S?.docs?.length) return;", neu: ') return;' },
   { name: 'zweites, rohes Einstellungsfenster bleibt stehen', teil: 'N', datei: JS, alt: '      if (gebaut) nurEins();\n', neu: '' },
   { name: 'rohes Fenster kurz sichtbar', teil: 'N', datei: CSS, alt: 'html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }', neu: '' },
