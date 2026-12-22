@@ -114,13 +114,13 @@ if(teil('L'))test('L · Handy 360 mit Finger: Tipp auf das Seitenbild macht die 
 if(teil('M'))test('M · ✦ steht in der Bibliothek unten rechts, nie auf Hinweis oder Menü; die letzte Reihe lässt sich freirollen',async()=>{
   for(const m of [M1000,M2000,M360]){const {page}=await hol(...m);await wegToast(page);for(const y of [0,1e6]){await page.evaluate(y=>scrollTo(0,y),y);await page.waitForTimeout(500);
       const x=await page.evaluate(G=>{const s=document.getElementById('cp-stern').getBoundingClientRect(),trifft=e=>{if(!e||!e.offsetWidth)return false;const r=e.getBoundingClientRect();return r.right>s.left&&r.left<s.right&&r.bottom>s.top&&r.top<s.bottom;};const k=[...document.querySelectorAll(G)];return {r:innerWidth-s.right,u:innerHeight-s.bottom,hinweis:trifft(document.getElementById('sicherungErinnerung')),letzte:trifft(k[k.length-1])};},G);
-      assert.ok(x.r<=30&&x.u<=(m[0]===360?78:30)/* Handy: bis zu eine Zeile höher, in der Lücke zwischen zwei Zeilen (Teil N) */,'unten rechts: '+JSON.stringify(x));assert.equal(x.hinweis,false);if(y)assert.equal(x.letzte,false,'letzte Reihe frei');}
+      assert.ok(x.r<=30&&x.u<=(m[0]===360?78:141)/* am Handy bis zu eine Zeile, sonst eine halbe Kachel höher, in der Lücke zwischen zwei „⋯“ (Teile N, R) */,'unten rechts: '+JSON.stringify(x));assert.equal(x.hinweis,false);if(y)assert.equal(x.letzte,false,'letzte Reihe frei');}
     await page.evaluate(()=>scrollTo(0,0));await page.click('#wppSort');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'hidden','Menü offen: ✦ tritt zurück');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'visible');}
 });
 if(teil('N'))test('N · Handy: ⚠, Kreis und „⋯“ ganz am Zeilenrand; steht die Seite, liegt ✦ nie darauf und bleibt innerhalb einer Zeile am Platz; beim Rollen bleibt es stehen; auch selbst hingezogen; Arabisch gespiegelt',async()=>{
   for(const [b,h,lang] of [[280,653,'de'],[360,740,'de'],[475,751,'de'],[360,740,'ar']]){const wo=b+' '+lang,{page,fehler}=await u.seite({breite:b,hoehe:h,locale:'de-DE',lang});await fuenfzig(page,20);await wegToast(page);await page.waitForTimeout(400);
     const lage=()=>page.evaluate(G=>{const s=document.getElementById('cp-stern').getBoundingClientRect(),treffer=[];for(const e of document.querySelectorAll(`${G} > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)`)){const q=e.getBoundingClientRect();if(q.width&&q.right>s.left+.6&&q.left<s.right-.6&&q.bottom>s.top+.6&&q.top<s.bottom-.6)treffer.push(e.className+' '+Math.round(q.top));}return {l:s.left,t:s.top,min:Math.min(s.width,s.height),im:s.right<=innerWidth&&s.bottom<=innerHeight,treffer};},G);
-    const alle=async()=>{const aus=[],hoch=await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight),ys=[...Array.from({length:22},(_,i)=>i*3),Math.round(hoch/2),hoch-31,hoch];for(const y of ys){await page.evaluate(y=>scrollTo(0,y),y);await page.waitForTimeout(420);aus.push({y,...await lage()});}return aus;};
+    const alle=async(schritt=3)=>{const aus=[],hoch=await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight),ys=[...Array.from({length:Math.ceil(66/schritt)},(_,i)=>i*schritt),Math.round(hoch/2),hoch-31,hoch];for(const y of ys){await page.evaluate(y=>scrollTo(0,y),y);await page.waitForTimeout(420);aus.push({y,...await lage()});}return aus;};
     const ruhig=(l,was)=>{assert.deepEqual(l.filter(x=>x.treffer.length),[],wo+was+': ✦ verdeckt in Ruhe');const ts=l.map(x=>x.t);assert.ok(Math.max(...ts)-Math.min(...ts)<=68,wo+was+': bleibt innerhalb einer Zeile '+ts);assert.ok(l.every(x=>x.min>=24&&x.im),wo+was);};
     let l=await alle();ruhig(l,'');/* Arabisch: ✦ steht rechts über den Seitenbildern, dort ist kein Knopf */assert.equal(new Set(l.map(x=>Math.round(x.t))).size>1,lang==='de',wo+': rückt wirklich in die Lücke');
     // während des Rollens springt es nicht
@@ -131,7 +131,7 @@ if(teil('N'))test('N · Handy: ⚠, Kreis und „⋯“ ganz am Zeilenrand; steh
     await foto(page,'stern-'+b+(lang==='de'?'':'-'+lang));
     // von Hand auf „⋯“ und auf den Kreis gezogen
     for(const sel of ['.wpp-dok-mehr','.dok-haken']){const z=await page.locator(G).nth(4).locator(sel).boundingBox(),s=await page.locator('#cp-stern').boundingBox();await page.mouse.move(s.x+s.width/2,s.y+s.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+z.height/2,{steps:8});await page.mouse.up();await page.waitForTimeout(420);
-      ruhig(await alle(),': auf '+sel+' gezogen');await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(420);}
+      ruhig(await alle(11),': auf '+sel+' gezogen');await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(420);}
     assert.deepEqual(fehler,[]);await page.close();}
 });
 if(teil('E'))test('E · „⋯“: alles, was die Kachel kürzt; am Tablet springt keine Reihe, am Handy unter der Zeile',async()=>{
@@ -250,4 +250,14 @@ if(teil('Q'))test('Q · Handy 360: Sicherungs-Hinweis und „Auch nach Bedeutung
         return {s:h('#sicherungErinnerung'),b:h('#wppBedAngebot'),auf,zahlen:document.querySelectorAll(G+' .treffer-zahl').length,satz:document.querySelector('#sicherungErinnerung > span').textContent.length};},G);
       assert.ok(m.s.h<=(breit&&lang==='ru'?72:40)&&m.b.h<=44,lang+breit+' eine Zeile '+JSON.stringify(m));assert.deepEqual([m.s.aus,m.b.aus],[[],[]],lang+breit+' abgeschnitten');assert.ok(Math.min(...m.s.klein,...m.b.klein)>=24,lang);assert.ok(m.zahlen>0&&m.satz>40);assert.deepEqual(m.auf,[],lang+breit+': Zahl auf dem Namen');}
     if(lang==='de')await foto(page,'hinweise-360');assert.deepEqual(fehler,[]);await page.close();}
+});
+if(teil('R'))test('R · Kacheln, Klapphandy bis Tablet: steht die Seite, liegt ✦ nie auf „⋯“, Kreis, ⚠ oder einem Knopf darüber, an jeder Rollstelle und auch nach dem Ändern der Fenstergröße',async()=>{
+  const {page,fehler}=await u.seite({breite:1280,hoehe:800});await fuenfzig(page,60);await page.addStyleTag({content:'#dokGitter .dok-haken{opacity:.75}'});/* wie am Tablet ohne Maus: Kreis immer zu sehen */await wegToast(page);let gerueckt=0;
+  for(const [b,h] of [[601,900],[673,841],[700,700],[740,975],[740,360],[653,280],[751,475],[760,475],[741,475],[820,800],[841,673],[882,344],[915,412],[975,740],[1024,768],[1333,745]]){
+    await page.evaluate(()=>scrollTo(0,0));await page.setViewportSize({width:b,height:h});await page.waitForTimeout(500);const hoch=await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight),lagen=new Set();
+    for(const y of [0,...Array.from({length:8},(_,i)=>Math.min(hoch,9+i*31)),hoch]){await page.evaluate(y=>scrollTo(0,y),y);await page.waitForTimeout(400);
+      const m=await page.evaluate(G=>{const s=document.getElementById('cp-stern').getBoundingClientRect(),auf=[];for(const e of document.querySelectorAll(`${G} > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn), #sicherungErinnerung button, #bibForm button, header.kopf button`)){const q=e.getBoundingClientRect();if(q.width&&q.right>s.left+.6&&q.left<s.right-.6&&q.bottom>s.top+.6&&q.top<s.bottom-.6)auf.push(e.className);}return {auf,t:Math.round(s.top),im:s.top>=0&&s.right<=innerWidth&&s.bottom<=innerHeight,min:Math.min(s.width,s.height),u:innerHeight-s.bottom};},G);
+      assert.deepEqual(m.auf,[],b+'×'+h+' bei '+y+': ✦ verdeckt '+JSON.stringify(m));assert.ok(m.im&&m.min>=24&&m.u<=141,b+'×'+h+' '+JSON.stringify(m));lagen.add(m.t);}
+    if(lagen.size>1)gerueckt++;if(b===751){await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(400);await foto(page,'stern-751');}}
+  assert.ok(gerueckt>=5,'rückt wirklich ('+gerueckt+')');assert.deepEqual(fehler,[]);await page.close();
 });

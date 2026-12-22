@@ -29,7 +29,7 @@
   // RU/AR aus dem gemeinsamen Wörterbuch (native-texte.js); fehlt dort ein Satz, steht Englisch
   var L = function (de, en) { return window.WPPTexte ? window.WPPTexte.L(de, en) : spr() === 'de' ? de : en; };
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
-  function setzen(wert) { try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
+  function setzen(wert) { if (!wert && window.WFPLesekern && window.WFPLesekern.abbrechen) window.WFPLesekern.abbrechen(10000); /* ausgeschaltet: nicht auf ein „Genau“ warten, das nicht zurückkommt */ try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
 
   /* Datei ersetzen und den Seitentext in derselben Folge neu setzen, ohne dass das Fach „texte“ zwischendurch fehlt.
      DB.putFile (Kern, auch der Tresor) löscht „texte“ und die Vektoren, damit kein veralteter Text bleibt; wer den neuen Text schon hat,
@@ -216,7 +216,7 @@
       k.width = k.height = 0; return n / (b * h);
     } catch (_) { return null; }
   }
-  function paddleDa() { return !!(window.WFPPaddleLeser && typeof window.WFPPaddleLeser.lesen === 'function' && window.WFPLesekern && window.WFPLesekern.an()); }
+  function paddleDa() { return !!(window.WFPPaddleLeser && typeof window.WFPPaddleLeser.lesen === 'function' && window.WFPLesekern && window.WFPLesekern.an() && !(window.WFPLesekern.ausfall && window.WFPLesekern.ausfall())); }
   /* Ausdrücklich „Genau“ gewählt (Einstellungen → Texterkennung)? Dann liest jede Seite gleich „Genau“. */
   function nurGenau() { try { return localStorage.getItem('wfp_texterkennung_v1') === 'genau'; } catch (_) { return false; } }
   function mitLeser(leser, f) {
