@@ -63,7 +63,7 @@ public final class NativeGeraeteTest {
         s.onActivity(a -> app = a);
         warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPCopilot&&window.WPPDokument&&window.WFPNativeFiles)", 90);
         js("localStorage.setItem('wpp_ocr_v1','aus');window.__marke='geblieben';window.__fertig=0;(async()=>{const {PDFDocument,StandardFonts}=PDFLib,pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica);"
-            + "for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);p.drawText('Erfundene Seite '+(i+1),{x:60,y:760,size:18,font:f});pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:600,width:240,height:28});}"
+            + "for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);p.drawText('Erfundene Seite '+(i+1),{x:60,y:760,size:18,font:f});pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:300,width:240,height:28});}"
             + "await __wfpdf.importDateien([new File([await pdf.save()],'Falzprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
         warte("window.__fertig===1&&document.getElementById('sc-ed').classList.contains('on')&&document.querySelectorAll('#seiten>.seite').length===3", 60);
         Thread.sleep(800);
@@ -79,9 +79,12 @@ public final class NativeGeraeteTest {
         if (!an) { sh("settings delete global display_features"); return; }
         Matcher m = Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(sh("wm size")); assertTrue(m.find()); int x = Integer.parseInt(m.group(1)) / 2;
         sh("settings put global display_features fold-[" + x + ",0," + x + "," + m.group(2) + "]-half-opened"); Thread.sleep(700);
-        Log.i("WFP-Geraete", "FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
-        pruefe("Falz kommt nicht bei der Seite an", bis("document.documentElement.dataset.wppFalz==='senkrecht'", 5));
-        if ("true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
+    }
+    /** Erst wenn unsere App vorn ist: im Hintergrund hört sie den Fensterdienst absichtlich nicht (Falz.java, onStop). Nach dem Aufklappen ist der Falz weg. */
+    private void falzPruefen(String wann, boolean an) throws Exception {
+        Log.i("WFP-Geraete", wann + " FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        pruefe(wann + ": Falz " + (an ? "kommt nicht bei der Seite an" : "bleibt nach dem Aufklappen stehen"), bis(an ? "document.documentElement.dataset.wppFalz==='senkrecht'" : "!document.documentElement.dataset.wppFalz", 5));
+        if (an && "true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
@@ -124,10 +127,11 @@ public final class NativeGeraeteTest {
             sh("input text " + buchstabe); wert += buchstabe;
             if (weg == 0) schritt.hin.los(); else schritt.zurueck.los();
             Thread.sleep(1600);
-            gleicheActivity(s, name);
+            gleicheActivity(s, name); if (schritt.name.equals("halb geklappt")) falzPruefen(name, weg == 0);
             String danach = js("(" + feld + ")?.value");
             pruefe(name + ": Getipptes „" + wert + "“ ist " + danach, ("\"" + wert + "\"").equals(danach));
             pruefe(name + ": Cursor nicht mehr im Feld", "true".equals(js("document.activeElement===(" + feld + ")")));
+            pruefe(name + ": Feld nicht im Bild", "true".equals(js("(()=>{const r=(" + feld + ").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.height>0})()")));
             pruefe(name + ": Seite/Zoom " + js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom"), ("\"" + seiteUndZoom + "\"").equals(js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom")));
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
@@ -141,7 +145,7 @@ public final class NativeGeraeteTest {
             starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500);
             js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
             String feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; antippen(feld); Thread.sleep(600);
-            String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht auf Seite 2, einmal vergrößert
+            String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht unten auf Seite 2 (oben wäre mit Tastatur noch Seite 1 im Bild), einmal vergrößert
             warte("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom==='" + soll + "'", 5);
             reihe(s, "Formular", feld, soll); urteil();
         }
@@ -164,9 +168,9 @@ public final class NativeGeraeteTest {
                 sh("am start -a android.settings.SETTINGS"); Thread.sleep(900); schritt.hin.los(); Thread.sleep(1200);
                 android.app.ActivityManager m = (android.app.ActivityManager) app.getSystemService(android.content.Context.ACTIVITY_SERVICE); int t = app.getTaskId();
                 m.getAppTasks().stream().filter(a -> a.getTaskInfo().taskId == t).findFirst().orElseThrow().moveToFront(); Thread.sleep(1500);
-                gleicheActivity(s, "Scanner · " + schritt.name);
+                gleicheActivity(s, "Scanner · " + schritt.name); boolean halb = schritt.name.equals("halb geklappt"); if (halb) falzPruefen("Scanner · " + schritt.name, true);
                 pruefe("Scanner · " + schritt.name + ": aufgenommene Seite weg", "1".equals(js("WFP.Scanner.zustand()?.seiten?.length")));
-                bild("Scanner-" + schritt.name.replaceAll("[^A-Za-z0-9]+", "-")); schritt.zurueck.los(); Thread.sleep(1000); gleicheActivity(s, "Scanner · " + schritt.name + " zurück");
+                bild("Scanner-" + schritt.name.replaceAll("[^A-Za-z0-9]+", "-")); schritt.zurueck.los(); Thread.sleep(1000); gleicheActivity(s, "Scanner · " + schritt.name + " zurück"); if (halb) falzPruefen("Scanner · " + schritt.name + " zurück", false);
             }
             urteil();
         }

@@ -87,3 +87,22 @@ Geblieben ist nur der **Tipp-Schutz** (Start-Knöpfe reagieren nur auf einen Tip
   zurückholen → Fassung Byte für Byte gleich, „ohne Textschicht“ geht), Gegenprobe in `gegenprobe-dokument-neu.mjs`. Nicht am Gerät.
 
 **Fassung 5 (1.0.31, „Text ändern“):** enthält zusätzlich die Fassung vor der ersten Textänderung (`‹id›~vorText`, Datei-Art `vorText`), nur wenn es eine gibt (`d.wppText`). Eigene Marke `WFPDF-SICHERUNG-5`: 1.0.30 kennt die Art nicht und hielte sie für das PDF selbst; so lehnt es die Datei sauber ab. Ohne Textänderung entstehen weiter Fassung 2, 3 oder 4.
+
+## App-Speicher auf Android: kann er geräumt werden? (Klaus' Frage, 22.12.2026)
+Anlass: „Belegt: 13,9 MB … der Browser darf bei Platzmangel löschen“ klang für Klaus wie ein Limit. Was gilt, wenn **kein** Ordner gewählt ist:
+
+| Aussage | Quelle | Wie sicher |
+|---|---|---|
+| Android löscht von selbst nur Zwischenspeicher, nicht die Daten einer App. Weg sind sie beim Deinstallieren oder „Daten löschen“. | Android-Verhalten, allgemein bekannt | sicher |
+| `navigator.storage.persist()` wird in der Android-WebView immer abgelehnt. | Chromium `android_webview/browser/aw_permission_manager.cc`: `PERSISTENT_STORAGE` → `DENIED` | im Quelltext gelesen (main, 22.12.2026) |
+| Die WebView hat keinen Schutz für einzelne Seiten. | `aw_browser_context.cc`: `GetSpecialStoragePolicy()` gibt `NULL` zurück | im Quelltext gelesen |
+| Die WebView räumt den Speicher einer Seite ganz (Datenbank **und** Modelle), wenn weniger als min(2 GB, 10 % des Geräts) frei sind und die Seite mindestens halb so viel belegt, wie bis dahin fehlt. | `storage/browser/quota/quota_temporary_storage_evictor.cc` (`OnGotEvictionRoundInfo`, `kDiskSpaceShortageAllowanceRatio = 0.5`), `quota_settings.cc`, `quota_features.cc` | Regel im Quelltext gelesen; **am Gerät nicht nachgestellt**, die WebView auf Klaus' Tablet kann älter sein |
+
+Folgen: 14 MB trifft es fast nie; mit großen Whisper-Modellen im App-Speicher (bis 1,1 GB) wird es möglich. Darum
+- fragt „Herunterladen“ bei Mittel und Groß ohne gewählte Ablage zuerst nach dem Ordner „KI-Modelle“ (`T.frage` in `native-sprache.mjs`),
+- steht über der Bibliothek höchstens einmal je Woche ein ruhiger Hinweis, wenn Dokumente nur im App-Speicher liegen und weniger als 3 GB frei
+  sind (`speicherHinweis` in `native-einstellungen.js`, `wpp_speicher_hinweis_v1`),
+- nennt „Tresor & Ablage“ hinter ⓘ, was gilt (`speicherSatz`). Den freien Platz nennt `WorkflowFiles.speicher`; `navigator.storage.estimate().quota`
+  ist kein Maß dafür (fester Wert).
+Im Tresorordner liegen die Dokumente außerhalb der WebView und sind davon nicht betroffen.
+Proben: `test-einstellungen-neu` O und P, `test-sprache`; Gegenproben dazu.

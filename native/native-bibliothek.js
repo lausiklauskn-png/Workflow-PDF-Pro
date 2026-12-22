@@ -837,6 +837,6 @@
 
   window.WPPBibliothek = Object.freeze({
     reihe, leisteSetzen, leisteZurueck, eigen, ueber: () => [...ueber], feldAuf, feldZu, offen: () => !!feld && !feld.hidden,
-    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
+    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, symbol: n => P[n] || '', zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
   });
 })();
