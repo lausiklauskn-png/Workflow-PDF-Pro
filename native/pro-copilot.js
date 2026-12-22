@@ -632,22 +632,24 @@
   document.addEventListener('selectionchange', () => { merkeAuswahl(); });
 
   let knopfLage = lies(KNOPF);
-  /** Handy, Bibliothek: Kreis und „⋯“ stehen in jeder Zeile an derselben Stelle. Selbst hingezogen darf ✦ dort nicht stehen bleiben –
-      es rückt waagerecht auf die nähere Seite (rechts die freie Spalte, links über den Namen); beim Rollen ändert sich daran nichts. */
-  function nebenKnoepfen(x, r) {
-    if (innerWidth > 600 || !document.querySelector('#sc-bib.on')) return x;
-    const m = document.querySelector('#dokGitter > .dok:not(.wpp-gross) > .wpp-dok-mehr'); if (!m || !m.offsetWidth) return x;
-    const q = m.getBoundingClientRect(), h = m.parentElement.querySelector('.dok-haken'), links = (h && h.offsetWidth ? h.getBoundingClientRect().left : q.left) - 2, rechts = q.right + 1;
-    if (r.right + x <= links || r.left + x >= rechts) return x;
-    const nachRechts = innerWidth - 4 - r.right, nachLinks = links - r.right;
-    return (r.left + r.right) / 2 + x < links ? nachLinks : nachRechts;
+  /** Handy, Bibliothek (Klaus 22.12.2026: „⋯“ ganz rechts, ✦ unten rechts): ✦ darf keinen Knopf einer Zeile verdecken. Steht die Seite, rückt es in die
+      nächste Lücke zwischen zwei Zeilen (meist unter einer halben Zeile; ganz unten am Rand, wo es nicht tiefer kann, etwas mehr); während des Rollens bleibt es, wo es ist. Gilt auch, wo es hingezogen wurde. */
+  let rollt = 0, versatz = 0;
+  function inDieLuecke(b) {
+    if (innerWidth > 600 || b.dataset.klein || !document.querySelector('#sc-bib.on') || b.dataset.fasst) return 0;
+    const r = b.getBoundingClientRect(), Q = [];
+    for (const e of document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross) > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 60 && q.top < r.bottom + 60) Q.push(q); }
+    const frei = d => r.top + d >= 4 && r.bottom + d <= innerHeight - 4 - untenFrei() && !Q.some(q => q.bottom > r.top + d + 0.5 && q.top < r.bottom + d - 0.5);
+    for (let d = 0; d <= 62; d += 0.5) for (const v of [-d, d]) if (frei(v)) return v;
+    return 0;
   }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     if (b.dataset.klein) delete b.dataset.klein;
+    b.style.transition = 'none'; b.style.translate = '0 0';
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
-    const x = nebenKnoepfen(Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right), r); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
+    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     // Über Fußzeilen ausweichen (HS-WPP/B5 21.12.2026, Foto Handy: ✦ lag auf „Speichern“): überdeckt ✦ einen sichtbaren Knopf in einem
     // offenen Dialog oder Blatt, rückt er über dessen Zeile (8 px Luft). Nur vorübergehend – die gemerkte Lage (knopfLage) bleibt.
@@ -661,6 +663,8 @@
     const H = hindernisse();
     if (trifft(b.getBoundingClientRect(), H)) { const p = freiePlatz(b, x, y, H); if (p) { b.style.transform = `translate(${p.x}px,${p.y}px)`; y = p.y; } }
     b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 || b.dataset.klein ? 'ja' : '';
+    const alt = versatz; if (!rollt) versatz = inDieLuecke(b);
+    b.style.translate = '0 ' + alt + 'px'; if (versatz !== alt) { void b.offsetWidth; b.style.transition = ''; b.style.translate = '0 ' + versatz + 'px'; }
   }
   /** Rechtecke, auf denen ✦ nie liegen darf: sichtbare Bedienelemente (außer dem Copilot selbst) und Fußzeilen/Leisten als ganze Fläche. */
   const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [contenteditable="true"]';
@@ -737,7 +741,8 @@
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
   const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };
-  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; neuEinpassen(); }, { capture: true, passive: true });
+  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; clearTimeout(rollt); rollt = setTimeout(rollEnde, 160); neuEinpassen(); }, { capture: true, passive: true });
+  function rollEnde() { rollt = 0; neuEinpassen(); }
   if (window.visualViewport) window.visualViewport.addEventListener('resize', neuEinpassen);   // Tastatur
   // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
   document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);
@@ -748,11 +753,11 @@
       document.body.appendChild(b);
       // Ziehen setzt ihn um (bleibt ganz im Fenster), Ziehen öffnet nichts; nah am Platz ab Werk losgelassen: dockt dort an (FA andocken 24).
       let zug = null;
-      b.addEventListener('pointerdown', ev => { merkeAuswahl(); if (ev.pointerType === 'mouse' && ev.button !== 0) return; const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); zug = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: m ? +m[1] : 0, y: m ? +m[2] : 0, weit: false }; b.dataset.fasst = 'ja'; try { b.setPointerCapture(ev.pointerId); } catch { /* ohne Fang */ } });
+      b.addEventListener('pointerdown', ev => { merkeAuswahl(); if (ev.pointerType === 'mouse' && ev.button !== 0) return; const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); zug = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: m ? +m[1] : 0, y: (m ? +m[2] : 0) + versatz, weit: false }; b.dataset.fasst = 'ja'; try { b.setPointerCapture(ev.pointerId); } catch { /* ohne Fang */ } });
       b.addEventListener('pointermove', ev => { if (!zug || zug.id !== ev.pointerId) return; const dx = ev.clientX - zug.sx, dy = ev.clientY - zug.sy; if (!zug.weit && Math.hypot(dx, dy) < 8) return; zug.weit = true; knopfLage = { x: zug.x + dx, y: zug.y + dy }; knopfEinpassen(); });
       const los = () => { delete b.dataset.fasst; if (!zug) return; const weit = zug.weit; zug = null; if (weit) {
         const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); knopfLage = m ? { x: +m[1], y: +m[2] } : { x: 0, y: 0 };
-        if (Math.hypot(knopfLage.x, knopfLage.y) < 24) { knopfLage = { x: 0, y: 0 }; knopfEinpassen(); try { localStorage.removeItem(KNOPF); } catch { /* nur Komfort */ } } else schreib(KNOPF, knopfLage);
+        if (Math.hypot(knopfLage.x, knopfLage.y) < 24) { knopfLage = { x: 0, y: 0 }; knopfEinpassen(); try { localStorage.removeItem(KNOPF); } catch { /* nur Komfort */ } } else { schreib(KNOPF, knopfLage); knopfEinpassen(); /* losgelassen auf „⋯“: gleich in die Lücke */ }
         b.dataset.gezogen = String(Date.now()); } };
       b.addEventListener('pointerup', los); b.addEventListener('pointercancel', los);
       b.addEventListener('click', () => { if (Date.now() - (+b.dataset.gezogen || 0) < 400) return; auf(); });
