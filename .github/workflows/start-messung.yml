@@ -33,10 +33,11 @@ jobs:
         run: |
           mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
           git fetch -q --unshallow origin
-          git rm -rq --cached native android/app/src/main; rm -rf native android/app/src/main
-          git checkout -q d92515794dabdef2873d97682bf377bcecfd65d0 -- native upstream tools/native capacitor.config.json android/app/src/main
-          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
-          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-alt.apk; mv /tmp/neu.apk android/app/build/outputs/apk/debug/app-debug.apk
+          # eigener sauberer Baum: im selben Ordner brach die Prüfung des Kerns ab, und „alt“ war dann in Wahrheit der neue Stand (Lauf 51156029611)
+          git worktree add -q /tmp/alt d92515794dabdef2873d97682bf377bcecfd65d0
+          (cd /tmp/alt && npm ci && npm run sync:android && cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
+          mv /tmp/alt/android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-alt.apk
+          cmp -s /tmp/neu.apk android/app/build/outputs/apk/alt/app-alt.apk && { echo "alt = neu, Vergleich wertlos"; exit 1; } || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tasten-apk
