@@ -72,7 +72,7 @@ export function messen() {
   // Text: von einem Knopf überdeckt oder in eine sehr schmale Spalte gequetscht
   const lauf = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const spanne = document.createRange();
   for (let n = lauf.nextNode(); n; n = lauf.nextNode()) {
-    const t = n.textContent.trim(), e = n.parentElement; if (t.length < 3 || !e || e.closest('#seiten,script,style,.toast,option,button') || !sichtbar(e)) continue;
+    const t = n.textContent.trim(), e = n.parentElement; if (t.length < 3 || !e || e.closest('#seiten,script,style,.toast,option') || !sichtbar(e)) continue;
     spanne.selectNodeContents(n); const zeilen = [...spanne.getClientRects()].filter(q => q.width > 1); if (!zeilen.length) continue;
     const oben = new Set(zeilen.map(q => Math.round(q.top / 4))).size, breit = Math.max(...zeilen.map(q => q.width));
     if (oben >= 5 && breit < 90 && t.length > 20) dazu('gequetscht', e, oben + ' Zeilen in ' + Math.round(breit) + ' px: ' + t.slice(0, 24));
@@ -80,13 +80,13 @@ export function messen() {
       const y = q.top + q.height / 2; if (x < 0 || x >= B || y < 0 || y >= H) continue;
       const o = document.elementFromPoint(x, y), k = o && o.closest('button'); if (!k || k.id === 'cp-stern' || k.contains(e)) continue;   // ✦ darf über Text liegen, nur nicht auf Bedienelementen (Abnahme 2)
       const kasten = e.getBoundingClientRect(); if ((x < kasten.left || x > kasten.right) && getComputedStyle(e).overflowX !== 'visible') continue;   // mit „…“ gekürzter Text
-      const naechstes = document.elementsFromPoint(x, y).find(m => !k.contains(m)); if (!naechstes || naechstes !== e && !e.contains(naechstes) && !(x > kasten.right && naechstes.contains(e))) continue;
+      const naechstes = document.elementsFromPoint(x, y).find(m => !k.contains(m) && !(m.contains(k) && /^(rgba\(.*, 0\)|transparent)$/.test(getComputedStyle(m).backgroundColor))); if (k.closest('.toast') || !naechstes || naechstes !== e && !e.contains(naechstes) && !(x > kasten.right && naechstes.contains(e))) continue;
       const kr = k.getBoundingClientRect(); if (kr.width * kr.height < B * H * 0.15) dazu('text verdeckt', e, 'von ' + name(k) + ': ' + t.slice(0, 24));
     }
   }
   // Text am Rand eines Kastens abgeschnitten, ohne „…“ (z. B. Name im Kopf bei 280 px)
   for (const e of document.querySelectorAll('header *,h1,h2,h3,h1 *,h2 *,h3 *,[class*=kopf] *,[id*=Kopf] *')) {
-    if (e.children.length || e.textContent.trim().length < 3 || !sichtbar(e) || e.closest('#seiten,.toast,button,option')) continue;
+    if (e.children.length || e.textContent.trim().length < 3 || !sichtbar(e) || e.closest('#seiten,.toast,option')) continue;
     spanne.selectNodeContents(e); const q = spanne.getBoundingClientRect(); if (q.width < 2 || q.top >= H || q.bottom <= 0) continue;
     for (let p = e; p && p !== document.body; p = p.parentElement) { const c = getComputedStyle(p); if (c.textOverflow === 'ellipsis' && c.overflowX !== 'visible') break;
       if (/hidden|clip/.test(c.overflowX)) { const k = p.getBoundingClientRect(); if (k.width > 2 && q.right > k.right + 2) dazu('text abgeschnitten', e, Math.round(q.right - k.right) + ' px: ' + e.textContent.trim().slice(0, 24)); break; } }
@@ -127,7 +127,8 @@ const STOERUNGEN = [
 
 if (process.argv[1]?.endsWith('test-geraete-layout.mjs')) {
   const datei = join(root, 'tools/native/geraete-layout-bekannt.json');
-  const bekannt = new Set(JSON.parse(await readFile(datei, 'utf8').catch(() => '{"befunde":[]}')).befunde);
+  // Gemeldete, noch offene Mängel anderer Bausitzungen: { "ansicht | art | was": [Größen] }. Nur kürzen; jeder neue Mangel ist rot.
+  const liste = JSON.parse(await readFile(datei, 'utf8')).offen; const bekannt = new Set(Object.entries(liste).flatMap(([k, g]) => { const [a, ...r] = k.split(' | '); return g.map(x => [a, x, ...r].join(' | ')); }));
   let rot = 0;
   if (process.env.GEGENPROBE) {
     process.env.ANSICHT ||= 'bibliothek'; process.env.GROESSE ||= '360x740,975x740';
@@ -142,6 +143,9 @@ if (process.argv[1]?.endsWith('test-geraete-layout.mjs')) {
     if (process.env.BERICHT) await writeFile(process.env.BERICHT, JSON.stringify(alle, null, 1));
     const gruppen = new Map(); for (const f of neu) { const k = f.ansicht + ' · ' + f.art + ' · ' + f.was; gruppen.set(k, [...(gruppen.get(k) || []), f.groesse + ' (' + f.mass + ')']); }
     for (const [k, v] of [...gruppen].sort()) console.log('MANGEL ' + k + ': ' + v.slice(0, 5).join(', ') + (v.length > 5 ? ' … ' + v.length + ' Größen' : ''));
+    const da = new Set(alle.map(f => schluessel(f.ansicht, f.groesse, f))), voll = !process.env.ANSICHT && !process.env.GROESSE;
+    const weg = voll ? Object.keys(liste).filter(k => { const [a, ...r] = k.split(' | '); return !liste[k].some(x => da.has([a, x, ...r].join(' | '))); }) : [];
+    for (const k of weg) console.log('ERLEDIGT (aus geraete-layout-bekannt.json streichen): ' + k);
     console.log(`${alle.length} Befunde, davon ${alle.length - neu.length} bekannt, ${neu.length} neu`); rot = neu.length;
   }
   process.exit(rot ? 1 : 0);
