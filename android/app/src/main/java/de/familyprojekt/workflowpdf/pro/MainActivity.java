@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     private static final String RECEIPT_STATE="workflow.incoming.intent";
     private android.content.Intent incomingReceipt;
     private boolean restoreIncoming;
+    private Falz falz;
     @Override public void onCreate(Bundle state) {
         // Keep sanitized receipt state independent of Android's launch intent;
         // changing the latter disrupts Activity lifecycle/launch observers.
@@ -65,6 +66,8 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+        falz=new Falz(this,bridge.getWebView());
+        bridge.addWebViewListener(new com.getcapacitor.WebViewListener(){@Override public void onPageLoaded(WebView view){falz.melden();}});
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (bridge == null) { moveTaskToBack(true); return; }
@@ -112,6 +115,8 @@ public class MainActivity extends BridgeActivity {
         super.onSaveInstanceState(state);
         if(incomingReceipt!=null)state.putParcelable(RECEIPT_STATE,incomingReceipt);
     }
+    @Override public void onStart(){super.onStart();if(falz!=null)falz.an();}
+    @Override public void onStop(){if(falz!=null)falz.aus();super.onStop();}
     @Override public void onResume(){
         super.onResume();
         ChromeRuntime.MAIN.post(()->{

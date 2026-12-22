@@ -345,7 +345,7 @@ async function stelleSuchen(d, seite, text) {
   const norm = (w) => String(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const ziel = String(text).split(/\s+/).map(norm).filter(Boolean); if (!ziel.length) return null;
   const ws = await seitenWoerter(d, seite);
-  for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text }));
+  for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, ...(w.e ? { e: w.e } : {}) }));   // e = Ecken auf schiefen Seiten
   return null;
 }
 const gleicheBytes = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };

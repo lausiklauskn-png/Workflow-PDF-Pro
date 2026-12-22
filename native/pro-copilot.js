@@ -620,12 +620,22 @@
   document.addEventListener('selectionchange', () => { merkeAuswahl(); });
 
   let knopfLage = lies(KNOPF);
+  /** Handy, Bibliothek: Kreis und „⋯“ stehen in jeder Zeile an derselben Stelle. Selbst hingezogen darf ✦ dort nicht stehen bleiben –
+      es rückt waagerecht auf die nähere Seite (rechts die freie Spalte, links über den Namen); beim Rollen ändert sich daran nichts. */
+  function nebenKnoepfen(x, r) {
+    if (innerWidth > 600 || !document.querySelector('#sc-bib.on')) return x;
+    const m = document.querySelector('#dokGitter > .dok:not(.wpp-gross) > .wpp-dok-mehr'); if (!m || !m.offsetWidth) return x;
+    const q = m.getBoundingClientRect(), h = m.parentElement.querySelector('.dok-haken'), links = (h && h.offsetWidth ? h.getBoundingClientRect().left : q.left) - 2, rechts = q.right + 1;
+    if (r.right + x <= links || r.left + x >= rechts) return x;
+    const nachRechts = innerWidth - 4 - r.right, nachLinks = links - r.right;
+    return (r.left + r.right) / 2 + x < links ? nachLinks : nachRechts;
+  }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     if (b.dataset.klein) delete b.dataset.klein;
     b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
-    const x = Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
+    const x = nebenKnoepfen(Math.min(Math.max(l.x, 4 - r.left), innerWidth - 4 - r.right), r); let y = Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom);
     b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     // Über Fußzeilen ausweichen (HS-WPP/B5 21.12.2026, Foto Handy: ✦ lag auf „Speichern“): überdeckt ✦ einen sichtbaren Knopf in einem
     // offenen Dialog oder Blatt, rückt er über dessen Zeile (8 px Luft). Nur vorübergehend – die gemerkte Lage (knopfLage) bleibt.
@@ -645,7 +655,9 @@
   function hindernisse() {
     const H = [], W = innerWidth, V = innerHeight;
     const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; if (!sichtbar(e)) return; if (oben && !obenauf(e, q)) return; H.push(q); };
-    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern')) dazu(e, true);
+    // Bibliothek: Kacheln zählen nicht – ✦ bleibt unten rechts über einer Kachel stehen, statt mitten in Hinweise und Text zu springen (Klaus' Fotos 22.12.2026);
+    // mit 50 Dokumenten kostete das Rechnen beim Rollen sonst auch ≈ 40 ms je Bild
+    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern, #dokGitter > .dok')) dazu(e, true);
     for (const e of document.querySelectorAll(FUSS_FLAECHEN)) dazu(e, true);
     return H;
   }
@@ -682,7 +694,7 @@
   const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
   const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
   // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns, dazu die Leisten oben
-  const FUSS_FLAECHEN = '.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
+  const FUSS_FLAECHEN = '#sicherungErinnerung, .wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
   /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
   function sichtbar(e) {
     for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }
