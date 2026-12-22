@@ -156,9 +156,16 @@ test('Tresor schneller', async t => {
   });
 
   await t.test('H Zwischenplatz voll oder Gerät fast voll: jede Datei geht wie bisher direkt in den Tresor', async () => {
+    // Der Browser bricht den Vorgang ab (Speicher voll) oder put wirft gleich (Arbeitsspeicher knapp): beides darf nur zum direkten Weg führen
+    for (const art of ['Abbruch', 'Wurf']) { const g = await geraet(), page = await g.starten(); try {
+      const id = await einlesen(page); await page.evaluate(art => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'dateien' && art === 'Wurf') throw new DOMException('voll', 'QuotaExceededError'); const r = p.apply(this, a); if (this.name === 'dateien') this.transaction.abort(); return r; }; }, art);
+      await strich(page, 10, 'Gelb'); assert.deepEqual(await imTresor(page, id), ['Gelb'], 'voll: aufgelöst erst, wenn es im Tresor steht'); assert.deepEqual(await platz(page), []); assert.deepEqual(g.fehler, [], art + ': kein unbehandelter Seitenfehler');
+    } finally { await g.ende(); } }
+    // Echt: der Browser hat für diese App wirklich keinen Platz mehr
     let g = await geraet(), page = await g.starten(); try {
-      const id = await einlesen(page); await page.evaluate(() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { const r = p.apply(this, a); if (this.name === 'dateien') this.transaction.abort(); return r; }; });
-      await strich(page, 10, 'Gelb'); assert.deepEqual(await imTresor(page, id), ['Gelb'], 'voll: aufgelöst erst, wenn es im Tresor steht'); assert.deepEqual(await platz(page), []); assert.deepEqual(g.fehler, []);
+      const cdp = await page.context().newCDPSession(page), belegt = await page.evaluate(() => navigator.storage.estimate().then(x => x.usage)); await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(u.url).origin, quotaSize: belegt + 1048576 });
+      const r = await page.evaluate(async () => { const p = window.WFPVaultZwischen.create({ bridge: window.Capacitor.Plugins.WorkflowVault, location: 'probe', vaultId: 'vault-probe' }); return p.merken('voll', 's', [null], { bytes: new Uint8Array(20 * 1048576), texte: null }).then(() => 'abgelegt', e => e.name); });
+      assert.equal(r, 'QuotaExceededError', 'der Browser meldet es als Abbruch'); assert.deepEqual(await platz(page), []); assert.deepEqual(g.fehler, [], 'echt voll: kein Seitenfehler');
     } finally { await g.ende(); }
     g = await geraet({ frei: 1.5e9 }); page = await g.starten(); try { const id = await einlesen(page); await strich(page, 10, 'Rosa'); assert.deepEqual(await imTresor(page, id), ['Rosa'], 'unter 2 GB frei: direkt'); assert.deepEqual(await platz(page), []); } finally { await g.ende(); }
   });

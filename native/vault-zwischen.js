@@ -24,8 +24,8 @@
       r.onerror = () => { auf = null; nein(r.error); };
     }));
     const tx = async (art, tun) => { const db = await oeffnen(); return new Promise((ja, nein) => {
-      const t = db.transaction('dateien', art, art === 'readwrite' ? { durability: 'strict' } : undefined); let aus; tun(t.objectStore('dateien'), w => { aus = w; });
-      t.oncomplete = () => ja(aus); t.onerror = t.onabort = () => nein(t.error || new Error('VAULT_ZWISCHEN_ABBRUCH')); }); };
+      const t = db.transaction('dateien', art, art === 'readwrite' ? { durability: 'strict' } : undefined); let aus, grund = null; tun(t.objectStore('dateien'), w => { aus = w; }, e => { grund = e; t.abort(); });
+      t.oncomplete = () => ja(aus); t.onerror = t.onabort = () => nein(grund || t.error || new Error('VAULT_ZWISCHEN_ABBRUCH')); }); };
     const key = id => vaultId + '|' + id;
     async function einlesen(neu) {
       const { schluessel: b64 } = await bridge.zwischenSchluessel({ location, neu });
@@ -49,7 +49,8 @@
         const x = await zu(inhalt, zusatz(id, stempel, basis));
         const satz = { key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), sitzung: SITZUNG, ...x };
         // Liegt dort der Eintrag eines anderen Fensters oder ein noch nicht eingespielter, bleibt er: der eigene kommt daneben
-        await tx('readwrite', s => { const r = s.get(key(id)); r.onsuccess = () => { const daneben = key(id) + '|' + SITZUNG; if (r.result && r.result.sitzung !== SITZUNG) satz.key = daneben; else s.delete(daneben); s.put(satz); }; });
+        // „Voll“ meldet der Browser als Abbruch; wirft put gleich (Arbeitsspeicher knapp beim Kopieren), gilt dasselbe und nicht ein Seitenfehler
+        await tx('readwrite', (s, _, ab) => { const r = s.get(key(id)); r.onsuccess = () => { try { const daneben = key(id) + '|' + SITZUNG; if (r.result && r.result.sitzung !== SITZUNG) satz.key = daneben; else s.delete(daneben); s.put(satz); } catch (error) { ab(error); } }; });
       },
       // paare [Kennung, Stempel]; Stempel null = in jedem Fall (Dokument gelöscht)
       weg: paare => tx('readwrite', s => { for (const [id, stempel] of paare) { const r = s.openCursor(g.IDBKeyRange.bound(key(id), key(id) + '\uffff')); r.onsuccess = () => { const c = r.result; if (!c) return; if (c.value.id === id && (stempel === null || c.value.stempel === stempel)) c.delete(); c.continue(); }; } }),
