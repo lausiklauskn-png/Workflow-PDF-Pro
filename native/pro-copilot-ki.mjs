@@ -18,7 +18,8 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
 import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt, zeilenAusStuecken } from './pro-copilot-vorbereiten.mjs';
-import { maskeBauen } from './pro-copilot-uebersetzen.mjs';
+import { maskeBauen, satz } from './pro-copilot-uebersetzen.mjs';
+import { istDeutsch, spracheOhneRegeln } from './pro-copilot-fremd.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -339,6 +340,20 @@ async function dokStandZurueck(st, nachher) {
 }
 
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Sprachen, in denen die Maske Namen nicht sicher erkennt: vor dem Senden fragen, nie still senden (HS-WPP, 1.0.33) ────────────────
+const spracheOk = new Set();   // Kennung der Sprache → in dieser Sitzung zugestimmt
+async function spracheFragen(texte) {
+  for (const x of texte) { const k = spracheOhneRegeln(ebnen(String(x || ''))); if (!k || spracheOk.has(k) || (/^(?!ar)[a-z]{2}$/.test(k) && istDeutsch(ebnen(String(x))))) continue;
+    if (!(SCHL() && SCHL().trotzdemSenden) || await SCHL().trotzdemSenden(satz('frage', document.documentElement.lang || 'de')) !== true) return false; spracheOk.add(k); }
+  return true;
+}
+/** Was ein Werkzeug liest, geht erst nach dieser Frage weiter; ohne Ja bleibt das Stück zurück. */
+const mitFrage = (ausfuehrer) => Object.fromEntries(Object.entries(ausfuehrer).map(([n, f]) => [n, async (...a) => {
+  const r = await f(...a); if (!r || !r.stuecke) return r; const stuecke = [], gesperrt = [...(r.gesperrt || [])];
+  for (const s of r.stuecke) { if (await spracheFragen([s.text])) stuecke.push(s); else gesperrt.push({ kennung: s.kennung, titel: s.titel, grund: 'Die Person hat diesen Text nicht freigegeben: In seiner Sprache verdeckt die Maske Namen nicht sicher.' }); }
+  return { ...r, stuecke, gesperrt };
+}]));
+
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
   // „Mit meinen Angaben ausfüllen“: die Person (nur auf dem Gerät) – Vorname im Auftrag, sonst der gewählte Chip, sonst „ich“.
@@ -646,6 +661,7 @@ function gespraech() {
       try { angaben = ANG() ? await ANG().lesen() : null; } catch { angaben = null; }
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
       const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k, eigen = false, ganz = []) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc, { eigen, ganz }) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
+      if (modus === 'maske' && !(await spracheFragen([frage, ...(o.umfang || []).map((u) => u.text)]))) return { ende: 'fehler', antwort: '', meldung: satz('sprache', document.documentElement.lang || 'de'), hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
       // Klartext aus dem alten Verlauf geht nicht noch einmal mit: nach „offen“ und wenn die Person mehr verdeckt als vorher
       const standJetzt = maskenStand(), neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || strenger(verlaufStand, standJetzt));
@@ -655,7 +671,7 @@ function gespraech() {
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
       const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
-      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
+      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer: modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
       verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; if (r.ende === 'fertig') verlaufStand = standJetzt; vorschlagZahl += r.vorschlaege.length;
@@ -699,6 +715,7 @@ const kopie = {
     const anweisung = anweisungPruefer(await pruefliste());
     const t = mitMaske ? await tor() : null;
     if (mitMaske && !t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So wird nichts kopiert.' };
+    if (mitMaske && !(await spracheFragen([klar, ...(o.umfang || []).map((u) => u.text)]))) return { ok: false, grund: satz('sprache', document.documentElement.lang || 'de') };
     const hier = offenesDok() ? offenesDok().id : null;
     let map = {}; const zurueckgehalten = [], teile = [];
     const teil = (x, docId, max = 0) => { const vor = max ? vorSchnitt(x, max) : { text: x, hinten: false }, kurz = (s) => nachSchnitt(s, { max, hinten: vor.hinten }); if (!mitMaske) return { text: kurz(vor.text), pruef: kurz(vor.text), leck: null }; const v = t.verdecken(vor.text, map, docId); map = v.map; return { text: kurz(v.text), pruef: v.pruef, leck: v.leck }; };

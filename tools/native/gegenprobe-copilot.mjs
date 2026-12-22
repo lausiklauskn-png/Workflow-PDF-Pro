@@ -304,6 +304,8 @@ const FAELLE = [
   { name: 'Fremdsprachig: nicht verdeckt, die Gegenkontrolle sperrt', teil: 'N', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 't = fremdVerdecken(t, map, merker);', neu: '', grund: /gesperrt/ },
   { name: 'Fremdsprachig: weder verdeckt noch gesperrt', teil: 'N', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 't = fremdVerdecken(t, map, merker);', neu: '', auch: [['if (x) leck = x.wert;', '']], grund: /lesbar: / },
   { name: 'Fremdsprachig: Name aus dem Brief in der nächsten Frage lesbar', teil: 'N', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "gelernt.set(nurHierWeg(w), 'NAME');", neu: ';', grund: /Frage: / },
+  { name: 'Sprache ohne Regeln: still gesendet', teil: 'h', datei: KI, alt: 'const k = spracheOhneRegeln(ebnen(String(x || \'\')));', neu: 'const k = \'\';', grund: /wpp-ki-sprache/ },
+  { name: 'Sprache ohne Regeln: Werkzeug liest ohne Frage', teil: 'h', datei: KI, alt: "modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer", neu: 'ausfuehrer', grund: /wpp-ki-sprache/ },
   { name: 'Kopier-Weg: kein zweiter Durchgang', teil: 'f', datei: KI, alt: 'if (mitMaske) for (const x of [w, ...teile]) {', neu: 'if (false) for (const x of [w, ...teile]) {', grund: /Kopie: / },
   { name: 'Russisch: gebeugter Name lesbar', teil: 'N', probe: 'test-copilot-maske.mjs', datei: FREMD, alt: 'if (kyrillisch(x)) aus.push(...formen(t, x));', neu: 'if (kyrillisch(x)) aus.push(x);', grund: /Соколов/ },
   { name: 'Arabisch: Regeln fehlen', teil: 'N', probe: 'test-copilot-maske.mjs', datei: FREMD, alt: 'if (arabisch(t)) for', neu: 'if (false) for', grund: /ar(?: lesbar|: gesperrt)/ },
