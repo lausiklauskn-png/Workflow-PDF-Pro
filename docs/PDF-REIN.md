@@ -46,7 +46,19 @@ werden mit dem Grund ihrer Quelle geprüft und erben ihn, Zusammenführen und ge
 und mit dem alten Grund im Blick geprüft ist, oder mit „Rückgängig“. Führt der Kern den Vermerk selbst (`WFP.pdfRestMerken(id, grund)`, ab 1.2.9), wird
 nur dieser gerufen. Vor Teilen, Herunterladen und Sichern fragt die App („Trotzdem weitergeben“ / „Abbrechen“, ein Ja gilt 2 Minuten); fragt der Kern
 selbst, fragt sie nicht noch einmal. Beim Löschen einer Seite steht die Warnung in derselben Meldung wie „Rückgängig“.
-Schnittstelle: `restVon(id)`, `vermerken(id, grund)`, `fragen(ids, 'sichern'?)`, `satz(grund, id)`, `kernFragt()`.
+Schnittstelle: `restVon(id)`, `vermerken(id, grund)`, `fragen(ids, 'sichern'?)`, `frageAusgabe(liste)`, `verdaechtig(liste)`, `satz(grund, id)`, `kernFragt()`.
+
+### Mit dem Kern ab 1.2.9 (in der App seit Kern 1.2.13)
+- Im Bündel fehlt nur `assets/pro-pdf-rein.js` (Kopie des Kerns, Fassung 7). `assets/pdf-rein-anschluss.js` bleibt: Der Kern braucht `WFP.PdfRein` schon beim
+  Einlesen. `native/pro-pdf-rein.js` steht davor und ist der einzige Baustein.
+- Teilen und Herunterladen des Kerns: Er fragt selbst, die Wachen der Hülle schweigen, und beim Lesen erscheint kein Hinweis zusätzlich.
+- Was die Hülle selbst ausgibt, fragt über `frageAusgabe([{ id, doc, name, bytes, m, neu }])` → `true`, `false` oder `'bilder'`. Das ist `WFP.pdfRestFrage` mit
+  Größe und „Als Bilder ausgeben“. Wege: „Weitergeben“ (ausfüllbar, ohne Textschicht, arabisch) und lesbare Kopien aus „Stapel prüfen“ (nur die betroffenen Briefe
+  werden Bild, erkannter Text kommt wieder darunter). `neu: true` = frisch geschrieben: `angehaengt` und `unterschrieben` zählen dann nicht.
+- Als Bilder und ausfüllbar: gedrehte Seiten stehen danach aufrecht, die Lage der Unterschriftsfelder wird aus der fertigen Datei neu genommen.
+- Sicherung: Nennt der Dialog des Kerns die Betroffenen, wird nicht noch einmal gefragt.
+- Scannen baut die Datei neu aus Bildern, dort gibt es nichts zu fragen.
+- „Nicht aufgeräumt“ steht auf der Karte (⚠, Tipp erklärt es) und als roter Punkt im Dokumentkopf.
 
 `WPPPdfRein.ausgabe(dokument, bytes)` prüft für die Sicherung, die nicht über `getFile` liest. Eine Sicherung enthält damit weder gelöschte Seiten alter
 Dateien noch eine aufgehobene Fassung (`~vorOcr`), die sie noch trägt; `~vorOcr` wird selbst geprüft und
@@ -86,5 +98,5 @@ Objekte mit Syntaxfehlern (etwa „/Descent --210“) halten alles fest, was sie
 - Schon weitergegebene PDFs und schon erstellte Sicherungen lassen sich nicht zurückholen. Nicht am Gerät geprüft.
 
 ## Proben
-`npm run test:pdf-rein`: Browser (`test-pdf-rein.mjs`, A–L), ohne Browser (`test-pdf-rein-faelle.mjs`, `test-pdf-rein-laden.mjs`; Bildvergleich auch mit
+`npm run test:pdf-rein`: Browser (`test-pdf-rein.mjs`, A–W), ohne Browser (`test-pdf-rein-faelle.mjs`, `test-pdf-rein-laden.mjs`; Bildvergleich auch mit
 poppler, von Hand mit PDFium) und Gegenprobe.
