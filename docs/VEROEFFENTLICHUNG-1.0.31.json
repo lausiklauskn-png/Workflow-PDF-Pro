@@ -1,0 +1,73 @@
+{
+ "version": "1.0.31",
+ "build": 32,
+ "source": {
+  "android": "290464954a099fe8495b397d5e3780554b2f47a7",
+  "windows": "290464954a099fe8495b397d5e3780554b2f47a7",
+  "pwa": "290464954a099fe8495b397d5e3780554b2f47a7"
+ },
+ "pullRequest": [
+  139,
+  140
+ ],
+ "recordedUtc": "2026-12-22T13:26:00Z",
+ "freigabe": "Klaus, 22.12.2026: 1.0.31 fertigstellen und melden, sobald sie draußen ist; ausgelöst von HS-WPP.",
+ "inhalt": "KI-Maske des Copilots dichter (Namen, Nummern, Feldwerte, Dateinamen, Verlauf); Kern Workflow PDF Basic 1.2.6 (39dc2de). Keine neuen Funktionen.",
+ "releases": [
+  {
+   "tag": "v1.0.31",
+   "run": 51064439731,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.31.apk",
+     "bytes": 115295812,
+     "sha256": "4b96f24ff5b8d381ff39b7438685e92c2257e02aacc109ac212bac698a8aa9a4",
+     "versionCode": 32,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.31",
+   "run": 51063558707,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.31-Setup.exe",
+     "bytes": 41948860,
+     "sha256": "f0b364f9f0aa69a000ce78c8e88b84b9f3a06120df78d81d32690641427fadd5",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "pwa (GitHub Pages)",
+   "run": 51060927280,
+   "attempt": 1,
+   "conclusion": "success",
+   "note": "pages build and deployment aus 2904649; die Seite selbst ist aus dieser Sitzung nicht abrufbar (Netzregel), nur der Lauf geprüft."
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51060931401,
+  "windowsApp": 51060931175,
+  "unabhaengigeAbnahmen": "drei Runden der KI-Maske, die dritte ohne Einwand gegen die Freigabe"
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "PWA-Seite im Browser",
+  "echte Anfragen an die KI"
+ ],
+ "bekannteLuecken": [
+  "Maske: besondere Bindestriche in Nummern, Tabellen mit Kopfzeile und sehr kurze Vornamen (Behebung für 1.0.32 beauftragt)",
+  "weggelassene Seiten können in ausgegebenen PDFs enthalten bleiben (Behebung für 1.0.32)",
+  "Markierungen: ein Strich kann beim schnellen Weiterarbeiten verloren gehen (Behebung für 1.0.32)"
+ ],
+ "naechsteFreieFassung": "1.0.32"
+}
