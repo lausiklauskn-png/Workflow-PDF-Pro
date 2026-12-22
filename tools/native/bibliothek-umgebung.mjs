@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {resolve,join,extname} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
+import {readFileSync} from 'node:fs';
 import {root} from './prepare-web.mjs';
+export const VERSION=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;   // die gestellte App meldet den wirklichen Stand
 
 export const WWW=resolve(process.env.WWW||join(root,'www'));
 export async function umgebung(t,{www=WWW}={}){
@@ -40,21 +42,21 @@ export async function umgebung(t,{www=WWW}={}){
     if(method==='recoveryInfo')return {exists:false};
     if(method==='tresorZustand')return {gewaehlt:fx.tresorOffen,offen:fx.tresorOffen};
     if(method==='tresorFach')return {fach:a.fach,eintraege:a.fach==='bookledgerpro'?[{id:'b1',name:'Rechnung Muster 2026.pdf',auszug:'Rechnung Muster',schreiber:'bookledgerpro'}]:[]};
-    if(method==='check')return {status:'current',version:'1.0.29',installiert:'1.0.29'};
+    if(method==='check')return {status:'current',version:VERSION,installiert:VERSION};
     return {};
   }
   const names=['tresorFach','state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','ordnerOeffnen','tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorVerbinden'];
   async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale}={}){
     const page=await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
     await page.exposeFunction('__vaultCall',call);
-    await page.addInitScript(([app,names,lang,vorher])=>{
+    await page.addInitScript(([app,names,lang,vorher,VERSION])=>{
       try{if(lang!=='de')localStorage.setItem('wfpdf_sprache_v1',JSON.stringify({lang}));if(vorher)for(const [k,v] of Object.entries(vorher))localStorage.setItem(k,v);}catch(_){}
       if(!app)return;
       const wrap=list=>Object.fromEntries(list.map(m=>[m,async a=>{try{return await __vaultCall(m,a);}catch(e){throw{code:'UNKNOWN'};}}]));
       const files={};for(const m of ['begin','append','finish','abort','save','share','print','openLink'])files[m]=async()=>({});
-      files.appInfo=async()=>({version:'1.0.29'});
+      files.appInfo=async()=>({version:VERSION});
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:files,WorkflowVault:wrap(names),WorkflowUpdates:wrap(['check','openDownload'])}};
-    },[app,names,lang,vorher]);
+    },[app,names,lang,vorher,VERSION]);
     await page.goto(url);
     await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPDemo?.aktiv||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     if(!ohneWarten)await page.waitForSelector('#wppLeiste .wpp-k',{timeout:15000});

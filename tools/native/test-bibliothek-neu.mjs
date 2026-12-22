@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-import { umgebung, dokumenteEinlesen, NAMEN, WWW } from './bibliothek-umgebung.mjs';
+import { umgebung, dokumenteEinlesen, NAMEN, WWW, VERSION } from './bibliothek-umgebung.mjs';
 const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
@@ -54,7 +54,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       return { name: document.getElementById('wppMarkeName').textContent.replace(/\s+/g, ' ').trim(), version: v.textContent, unter: vr.top >= n.bottom - 2, kopfH: kopf.height,
         kacheln: [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].map(e => { const r = e.getBoundingClientRect(), w = e.querySelector('.wpp-k-wort, .wpp-ocr-wort'); return { id: e.dataset.wppK, h: r.height, b: r.width, drin: r.right <= innerWidth && r.bottom <= kopf.bottom, wort: w ? w.textContent : '', wortZuSehen: !!w && w.getBoundingClientRect().width > 0, zeichen: !!e.querySelector('svg') }; }) };
     });
-    assert.equal(k.name, 'Workflow Pro'); assert.equal(k.version, 'Version 1.0.29'); assert.ok(k.unter, 'Version steht unter dem Namen');
+    assert.equal(k.name, 'Workflow Pro'); assert.equal(k.version, 'Version ' + VERSION); assert.ok(k.unter, 'Version steht unter dem Namen');
     assert.deepEqual(k.kacheln.map(x => x.id), ['pdf', 'scan', 'foto', 'stapel', 'ocr']);
     assert.deepEqual(k.kacheln.map(x => x.wort), ['PDF/Bild', 'Scannen', 'Foto', 'Stapel', 'OCR']);
     for (const x of k.kacheln) { assert.ok(x.h >= 44, 'Kachel zu niedrig: ' + JSON.stringify(x)); assert.ok(x.drin && x.wortZuSehen && x.zeichen, 'Kachel unvollständig: ' + JSON.stringify(x)); }

@@ -1,11 +1,11 @@
-/* Bibliothek 1.0.31: Kacheln, „⋯“-Blatt, Vorschau, Auswahl-Leiste (native-karten.js). Maße nach Familienakte: Ziele ≥ 24 px, Knöpfe 28, Hauptknopf 32. */
-html.wpp-neu #sc-bib { max-width: 128rem; }   /* ganzer Tablet-Schirm: mehr Kacheln nebeneinander */
+/* Bibliothek 1.0.31: Kacheln, „⋯“-Blatt, große Kachel, Auswahl-Leiste (native-karten.js). Maße nach Familienakte: Ziele ≥ 24 px, Knöpfe 28, Hauptknopf 32. */
+html.wpp-neu #sc-bib { max-width: 128rem; padding-bottom: 4.5rem; }   /* ganzer Tablet-Schirm: mehr Kacheln nebeneinander */
 /* Der Kern gibt html und body je genau eine Bildschirmhöhe; Kopf und Auswahl-Leiste (sticky) blieben darum nur eine Höhe lang stehen und rollten dann mit weg. */
 html.wpp-neu body:has(#sc-bib.on) { height: auto; min-height: 100%; }
 html.wpp-neu #dokGitter { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .625rem; align-items: start; }
 html.wpp-neu #dokGitter:has(.dok-fund) { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }   /* mit Fundstellen aus der Suche: etwas breiter, damit der Satz lesbar bleibt */
 html.wpp-neu #dokGitter > .dok { position: relative; min-width: 0; box-shadow: 0 1px 2px rgba(20,24,33,.06); }
-html.wpp-neu #dokGitter .dok-bild { width: 100%; height: auto; aspect-ratio: 210 / 260; border-radius: calc(var(--r, 12px) - 1px) calc(var(--r, 12px) - 1px) 0 0; background-size: contain; }
+html.wpp-neu #dokGitter .dok-bild { width: 100%; height: auto; aspect-ratio: 210 / 260; background-color: #fff; border-bottom: 1px solid var(--linie, #dfe2e8); border-radius: calc(var(--r, 12px) - 1px) calc(var(--r, 12px) - 1px) 0 0; background-size: contain; }
 html.wpp-neu #dokGitter .dok-info { padding: .25rem .375rem .3125rem; cursor: pointer; flex: none; }
 html.wpp-neu #dokGitter .dok-name { font-size: .75rem; line-height: 1.3; font-weight: 600; }
 html.wpp-neu #dokGitter .dok-info > .dok-meta { font-size: .6875rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
@@ -46,22 +46,6 @@ html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: 2.125rem; right:
 .wpp-dok-blatt .dok-akt { border-top: 1px solid var(--linie, #dfe2e8); }
 .wpp-dok-blatt .dok-akt button { min-height: 1.75rem; padding: .25rem 0; }
 
-/* Vorschau neben dem Zeiger: fängt nichts ab, liegt nie auf der Kachel */
-.wpp-vorschau { position: fixed; z-index: 2147482600; pointer-events: none; box-sizing: content-box; background: #fff; border-radius: 10px; box-shadow: 0 0 0 1px var(--linie, #dfe2e8), 0 14px 44px rgba(20,24,33,.32); overflow: hidden; }
-.wpp-vs-bild { display: block; width: 100%; object-fit: contain; background: #fff; }
-.wpp-vs-text { height: 2.875rem; box-sizing: border-box; padding: .25rem .625rem; font-size: .75rem; line-height: 1.4; border-top: 1px solid var(--linie, #dfe2e8); color: var(--ink2, #555b66); display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-.wpp-vs-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wpp-vs-text b { color: var(--ink, #16181d); font-size: .8125rem; }
-@media (prefers-reduced-motion: no-preference) { .wpp-vorschau { animation: wppVorschau .12s ease-out; } @keyframes wppVorschau { from { opacity: 0; } } }
-.wpp-vorschau-dialog { width: min(96vw, 60rem); height: min(96dvh, 80rem); max-width: none; max-height: none; box-sizing: border-box; padding: 0; border: 0; border-radius: 12px; background: #fff; overflow: hidden; }
-.wpp-vorschau-dialog[open] { display: flex; flex-direction: column; }
-.wpp-vorschau-dialog::backdrop { background: rgba(20,24,33,.55); }
-.wpp-vd-kopf { flex: none; display: flex; align-items: center; gap: .375rem; padding: .375rem .5rem; border-bottom: 1px solid var(--linie, #dfe2e8); }
-.wpp-vd-kopf .wpp-vs-text { flex: 1 1 0; height: auto; padding: 0 .25rem; border: 0; } .wpp-vd-kopf .wpp-vs-text > * { white-space: normal; overflow-wrap: anywhere; }
-.wpp-vd-auf { height: 1.75rem; padding: 0 .75rem; border: 0; border-radius: 99px; background: var(--rot, #E0231B); color: #fff; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
-.wpp-vd-zu { width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink, #16181d); font-size: 1.25rem; line-height: 1; cursor: pointer; }
-.wpp-vorschau-dialog .wpp-vs-bild { flex: 1 1 0; min-height: 0; }
-
 /* Auswahl-Leiste: einzeilig, steht beim Rollen unter dem Kopf */
 html.wpp-neu .wahl-leiste:not([hidden]) { position: sticky; top: calc(var(--wpp-kopf-h, 3rem) + .25rem); z-index: 20; display: flex; flex-wrap: nowrap; gap: .375rem; align-items: center; min-height: 2.25rem; padding: .1875rem .5rem; margin: 0 0 .5rem; border-width: 1.5px; border-radius: 10px; font-size: .8125rem; overflow-x: auto; scrollbar-width: none; }
 html.wpp-neu .wahl-leiste > * { flex: none; }
@@ -95,5 +79,26 @@ html.wpp-neu .wahl-leiste .knopf { height: 1.75rem; min-height: 0; min-width: 1.
   html.wpp-neu #dokGitter > .dok .treffer-zahl.dok-treffer { top: .25rem; right: 4.5rem; }
   html.wpp-neu #dokGitter .dok-hoch { display: none; }
   .dok.wpp-auf > .wpp-dok-blatt { flex-basis: 100%; padding: .375rem .625rem .5rem; }
-  .wpp-vorschau-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+}
+
+/* Große Kachel: liegt über den Nachbarn, das Raster bleibt stehen (native-karten.js, gross) */
+html.wpp-neu #dokGitter > .dok.wpp-gross { box-sizing: border-box; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; min-height: 0; overflow: hidden; z-index: 40; box-shadow: 0 0 0 1px var(--linie, #dfe2e8), 0 16px 48px rgba(20,24,33,.34); }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-bild { flex: 1 1 0; width: 100%; height: auto; min-height: 0; margin: 0; aspect-ratio: auto; background-image: none !important; border-radius: 0; overflow: hidden; }
+.wpp-gross-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; pointer-events: none; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-info { flex: none; padding: .375rem 3rem .375rem .625rem; }
+html.wpp-neu #dokGitter > .dok.wpp-gross .dok-name { font-size: .9375rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html.wpp-neu #dokGitter > .dok.wpp-gross .dok-info > .wpp-dok-zeile, html.wpp-neu #dokGitter > .dok.wpp-gross .dok-info > .wpp-dok-brief { display: none; }
+.wpp-gross-info { font-size: .75rem; line-height: 1.35; color: var(--ink2, #555b66); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-akt { display: flex; flex: none; flex-basis: auto; order: 9; height: 2.25rem; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-akt button { min-height: 0; padding: 0; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-haken { top: .5rem; right: .5rem; transform: none; width: 2rem; height: 2rem; opacity: 1; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .wpp-dok-warn { top: .5rem; left: .5rem; right: auto; width: 2rem; height: 2rem; font-size: 1.125rem; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .wpp-dok-mehr { top: auto; bottom: 2.75rem; right: .5rem; width: 2.25rem; height: 2rem; font-size: 1.375rem; }
+html.wpp-neu #dokGitter > .dok.wpp-gross .wpp-dok-offen { top: 50%; right: calc(100% + .1875rem); transform: translateY(-50%); }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .dok-hoch { display: none; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .treffer-zahl.dok-treffer { top: .75rem; right: 3rem; }
+html.wpp-neu #dokGitter > .dok.wpp-gross > .wpp-dok-blatt { position: absolute; right: .5rem; bottom: 5rem; left: auto; top: auto; width: 16rem; max-width: calc(100% - 1rem); max-height: calc(100% - 6rem); overflow: auto; box-sizing: border-box; padding: .625rem; background: #fff; border: 1px solid var(--linie, #dfe2e8); border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,33,.2); }
+@media (prefers-reduced-motion: no-preference) {
+  .dok.wpp-gross:not(.wpp-still) { animation: wppWachsen .14s ease-out; }
+  @keyframes wppWachsen { from { transform: scale(var(--wpp-sx, .5), var(--wpp-sy, .5)); } }
 }

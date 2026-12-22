@@ -581,12 +581,12 @@
       }, { passive: true });
       document.addEventListener('pointerup', rollenAus); document.addEventListener('pointercancel', rollenAus);
       const s = el('div', 'wpp-sort'); s.dataset.keinUe = '';
-      sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'true'); sortChip.setAttribute('aria-expanded', 'false');
-      sortChip.addEventListener('click', ev => { ev.stopPropagation(); const b = sortBox(); if (!b) return; b.open = !b.open; sortLage(); sortBeschriften(); });
+      sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'menu'); sortChip.setAttribute('aria-expanded', 'false');
+      sortChip.addEventListener('click', ev => { ev.stopPropagation(); if (!sortBox()) return; if (menue && !menue.hidden) sortZu(); else sortAuf(); sortBeschriften(); });
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
       sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
       s.append(sortPfeil, sortChip); z.append(wahlChip, zuletztOrt, s);
-      document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && ev.target.isConnected && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
+      document.addEventListener('click', ev => { if (menue && !menue.hidden && ev.target.isConnected && !menue.contains(ev.target) && !sortChip.contains(ev.target)) sortZu(); });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
     }
     if (blattSuche) { attr(blattSuche, 'placeholder', t('ordnerSuchen')); attr(blattSuche, 'aria-label', t('ordnerSuchen')); }
@@ -599,49 +599,70 @@
     if (!sortChip) return;
     const b = sortBox(), sel = b?.querySelector('[data-sort]');
     const art = sel ? (SORT_WORT[sel.value]?.[idx()] || (sel.selectedOptions[0]?.textContent || '').trim()) : '';
-    kastenOrdnen(b);
     // Am Handy nur das Zeichen „⇅“ (der Name nennt die Sortierung, der Text steht im aufgeklappten Kasten).
     const text = schmal() ? '' : t('sortieren') + ': ' + art;
     neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), ...(text ? [el('span', 'wpp-sort-t', text)] : []), el('span', 'wpp-sort-pfeilchen', '▾')));
-    attr(sortChip, 'aria-label', t('sortieren') + ': ' + art); attr(sortChip, 'aria-expanded', !!b?.open);
+    const filter = gefiltert(); sortChip.classList.toggle('wpp-gefiltert', filter); attr(sortChip, 'aria-label', t('sortieren') + ': ' + art + (filter ? ' – ' + mt('gefiltert') : '')); attr(sortChip, 'aria-expanded', !!menue && !menue.hidden);
     neuWenn(sortPfeil, String(sortAb()), () => sortPfeil.replaceChildren(zeichen(sortAb() ? P.auf : P.ab, 2)));
     attr(sortPfeil, 'aria-label', t('richtung')); attr(sortPfeil, 'title', t('richtung'));
     attr(sortPfeil, 'aria-pressed', sortAb()); if (sortPfeil.hidden !== sucheAn()) sortPfeil.hidden = sucheAn();
     if (sortChip.parentElement.hidden !== !b) sortChip.parentElement.hidden = !b;
   }
-  /* Der aufgeklappte Kasten: je Angabe eine Zeile, Wort links, Feld rechts in einer Flucht. Die Felder des Kerns werden nur umgehängt. */
-  const SORT_WORT = { name: ['Name', 'Name', 'Имя', 'الاسم'], neu: ['Geändert', 'Changed', 'Изменено', 'التعديل'], erstellt: ['Datum', 'Date', 'Дата', 'التاريخ'],
-    groesse: ['Größe', 'Size', 'Размер', 'الحجم'], seiten: ['Seiten', 'Pages', 'Страницы', 'الصفحات'], brief: ['Brief', 'Letter', 'Письмо', 'الرسالة'] };
-  const KASTEN = { sort: ['Sortieren nach', 'Sort by', 'Сортировать по', 'الترتيب حسب'], thema: ['Thema', 'Topic', 'Тема', 'الموضوع'], von: ['Erstellt von', 'Created from', 'Создано с', 'أُنشئ من'], bis: ['bis', 'to', 'по', 'إلى'],
-    leer: ['TT.MM.JJJJ', 'DD/MM/YYYY', 'ДД.ММ.ГГГГ', 'يوم/شهر/سنة'] };
-  function kastenOrdnen(b) {
-    if (!b) return; const w = k => KASTEN[k][idx()];
-    const zeile = (e, k) => {   // Label des Kerns: der Text davor wird ein Wort links
-      let s = e.querySelector(':scope > .wpp-sk-wort'); if (!s) { for (const x of [...e.childNodes]) if (x.nodeType === 3) x.remove(); s = el('span', 'wpp-sk-wort'); s.dataset.keinUe = ''; e.prepend(s); e.classList.add('wpp-sk-zeile'); }
-      if (s.textContent !== w(k)) s.textContent = w(k);
-    };
-    const so = b.querySelector('[data-sort]')?.closest('label'), th = b.querySelector('[data-thema]'), thz = th?.closest('label'); if (so) zeile(so, 'sort'); if (thz) zeile(thz, 'thema');
-    // „Thema“ nur, wenn es Themen gibt (außer „alle“ und „ohne Thema“) – oder gerade danach gefiltert ist
-    if (thz) { const nichts = !th.value && ![...th.options].some(o => o.value && o.value !== '-'); if (thz.hidden !== nichts) thz.hidden = nichts; }
-    const zr = b.querySelector('.zeitraum');
-    if (zr && !zr.querySelector('.wpp-sk-zeile')) {
-      for (const k of ['von', 'bis']) {
-        const feldD = zr.querySelector('[data-' + k + ']'); if (!feldD) continue;
-        const l = el('label', 'sortier wpp-sk-zeile'), h = el('span', 'wpp-sk-datum'), leer = el('span', 'wpp-sk-leer'); leer.setAttribute('aria-hidden', 'true'); leer.dataset.keinUe = '';
-        const stand = () => h.classList.toggle('wpp-sk-ohne', !feldD.value);
-        feldD.addEventListener('keydown', () => h.classList.add('tippt')); feldD.addEventListener('blur', () => { h.classList.remove('tippt'); stand(); }); feldD.addEventListener('input', stand);
-        h.append(feldD, leer); l.append(h); l.dataset.wppZr = k; const weg = zr.querySelector(':scope > [data-datumweg]'); weg ? weg.before(l) : zr.append(l); stand();
-      }
-      for (const x of [...zr.childNodes]) if (!x.dataset?.wppZr && !x.matches?.('[data-datumweg]')) x.remove();   // Texte und Kalender-Zeichen des Kerns
+  /* Das Sortier-Menü (Klaus 22.12.2026: „wie übliche Sortier-Menüs“): kurze Liste mit Haken, Linie, „von“/„bis“, „Thema“ nur mit Themen.
+     Gewählt wird über das Feld des Kerns (unsichtbar), Zeitraum und Thema über seinen Zustand (S.von/S.bis/S.thema). */
+  const SORT_WORT = { erstellt: ['Datum', 'Date', 'Дата', 'التاريخ'], brief: ['Brief', 'Letter', 'Письмо', 'الرسالة'], name: ['Name', 'Name', 'Имя', 'الاسم'], groesse: ['Größe', 'Size', 'Размер', 'الحجم'],
+    neu: ['Geändert', 'Changed', 'Изменено', 'التعديل'], seiten: ['Seiten', 'Pages', 'Страницы', 'الصفحات'] };
+  const MT = { thema: ['Thema', 'Topic', 'Тема', 'الموضوع'], von: ['von', 'from', 'с', 'من'], bis: ['bis', 'to', 'по', 'إلى'], vonLang: ['Erstellt von', 'Created from', 'Создано с', 'أُنشئ من'], bisLang: ['Erstellt bis', 'Created until', 'Создано по', 'أُنشئ حتى'],
+    leer: ['TT.MM.JJ', 'DD/MM/YY', 'ДД.ММ.ГГ', 'يوم/شهر/سنة'], leeren: ['leeren', 'clear', 'очистить', 'مسح'], alle: ['alle', 'all', 'все', 'الكل'], ohne: ['ohne Thema', 'no topic', 'без темы', 'بلا موضوع'], gefiltert: ['Filter gesetzt', 'filter set', 'фильтр включён', 'عامل تصفية مفعّل'] };
+  const mt = k => MT[k][idx()];
+  let menue = null;
+  const kernS = () => window.__wfpdf?.S || {}, themen = () => { try { return window.WFP?.BriefkopfAnsicht?.themen?.(kernS().docs) || []; } catch { return []; } };
+  const gefiltert = () => { const S = kernS(); return !!(S.von || S.bis || S.thema); };
+  const neuSortiert = () => window.__wfpdf?.suche?.zeichneBibliothek?.();
+  const sortZu = fokus => { if (!menue || menue.hidden) return; menue.hidden = true; menueStand(); sortBeschriften(); if (fokus) sortChip?.focus(); };
+  const menueStand = () => document.documentElement.classList.toggle('wpp-menue-offen', !!menue && !menue.hidden);
+  function sortAuf() {
+    if (!menue) {
+      menue = el('div', 'wpp-sort-menue'); menue.id = 'wppSortMenue'; menue.dataset.keinUe = ''; menue.hidden = true; document.body.append(menue);
+      menue.addEventListener('keydown', ev => {
+        const l = [...menue.querySelectorAll('[role="menuitemradio"]')], i = l.indexOf(document.activeElement);
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); sortZu(true); return; }
+        const z = i < 0 ? -1 : ev.key === 'ArrowDown' ? (i + 1) % l.length : ev.key === 'ArrowUp' ? (i + l.length - 1) % l.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? l.length - 1 : -1; if (z >= 0) { ev.preventDefault(); l[z].focus(); }
+      });
+      menue.addEventListener('focusout', ev => { if (ev.relatedTarget && !menue.contains(ev.relatedTarget) && ev.relatedTarget !== sortChip) sortZu(); });
     }
-    if (zr) for (const l of zr.querySelectorAll('[data-wpp-zr]')) { zeile(l, l.dataset.wppZr); const x = l.querySelector('.wpp-sk-leer'); if (x.textContent !== w('leer')) x.textContent = w('leer'); }
+    menue.hidden = false; menueZeichnen(); menueStand(); sortLage(); (menue.querySelector('[aria-checked="true"]') || menue.querySelector('button'))?.focus({ preventScroll: true });
+  }
+  function menueZeichnen() {
+    const sel = sortBox()?.querySelector('[data-sort]'), S = kernS(); if (!sel || !menue) return;
+    const liste = el('div', 'wpp-sm-liste'); liste.setAttribute('role', 'menu'); liste.setAttribute('aria-label', t('sortieren'));
+    const arten = [...sel.options].map(o => o.value), folge = [...Object.keys(SORT_WORT).filter(k => arten.includes(k)), ...arten.filter(k => !SORT_WORT[k])];
+    for (const k of folge) {
+      const b = el('button', 'wpp-sm-art'), an = sel.value === k; b.type = 'button'; b.dataset.wppSort = k; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(an)); b.tabIndex = an ? 0 : -1;
+      b.append(el('span', null, SORT_WORT[k]?.[idx()] || [...sel.options].find(o => o.value === k).textContent), el('span', 'wpp-sm-haken', an ? '✓' : '')); b.lastChild.setAttribute('aria-hidden', 'true');
+      b.addEventListener('click', () => { const s2 = sortBox()?.querySelector('[data-sort]'); sortZu(true); if (s2 && s2.value !== k) { s2.value = k; s2.dispatchEvent(new Event('change')); } }); liste.append(b);
+    }
+    const zeilen = [];
+    for (const k of ['von', 'bis']) {
+      const z = el('div', 'wpp-sm-zeile'), id = 'wppSort-' + k, l = el('label', null, mt(k)), f = el('span', 'wpp-sm-datum'), e = el('input'), text = el('span', 'wpp-sm-text'), w = S[k] || ''; l.htmlFor = id; e.type = 'date'; e.id = id; e.dataset.wppZr = k; e.value = w; e.setAttribute('aria-label', mt(k + 'Lang'));
+      const [j, m, d] = w.split('-'), eng = idx() === 1 || idx() === 3; text.textContent = w ? [d, m, j.slice(2)].join(eng ? '/' : '.') : mt('leer'); text.setAttribute('aria-hidden', 'true'); f.classList.toggle('leer-datum', !w);
+      e.addEventListener('keydown', ev => { if (/^[0-9]$|^Arrow(Up|Down)$/.test(ev.key)) f.classList.add('tippt'); }); e.addEventListener('blur', () => { f.classList.remove('tippt'); if (e.value !== (kernS()[k] || '')) setzen(e.value); });
+      const setzen = wert => { const S2 = kernS(), a = k === 'von' ? 'bis' : 'von'; S2[k] = wert; if (wert && S2[a] && (k === 'von' ? wert > S2[a] : wert < S2[a])) S2[a] = wert; neuSortiert(); menueZeichnen(); sortBeschriften(); };
+      e.addEventListener('change', () => { if (f.classList.contains('tippt')) return; setzen(e.value); });   // getippt: erst beim Verlassen (sonst spränge das Feld nach der ersten Jahresziffer)
+      f.append(e, text); z.append(l, f);
+      if (w) { const x = el('button', 'wpp-sm-leeren', '×'); x.type = 'button'; x.title = mt(k + 'Lang') + ': ' + mt('leeren'); x.setAttribute('aria-label', x.title); x.addEventListener('click', ev => { ev.stopPropagation(); setzen(''); menue.querySelector('#' + id)?.focus(); }); z.append(x); }
+      zeilen.push(z);
+    }
+    const th = themen(); if (th.length || S.thema) {
+      const z = el('div', 'wpp-sm-zeile'), l = el('label', null, mt('thema')), e = el('select'); l.htmlFor = e.id = 'wppSort-thema'; e.dataset.wppThema = ''; e.append(new Option(mt('alle'), ''), ...th.map(x => new Option(x, x)), new Option(mt('ohne'), '-')); e.value = S.thema || '';
+      e.addEventListener('change', () => { kernS().thema = e.value; neuSortiert(); sortBeschriften(); }); z.append(l, e); zeilen.push(z);
+    }
+    menue.replaceChildren(liste, ...zeilen); zeilen[0].classList.add('wpp-sm-linie');
   }
   function sortLage() {
-    const b = sortBox(); if (!b || !b.open || !sortChip) return;
-    const r = sortChip.getBoundingClientRect(), w = Math.min(360, innerWidth - 16);
-    b.style.setProperty('--wpp-sort-top', Math.round(r.bottom + 6) + 'px');
-    b.style.setProperty('--wpp-sort-left', Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + 'px');
-    b.style.setProperty('--wpp-sort-breite', w + 'px');
+    if (!menue || menue.hidden || !sortChip) return;
+    const r = sortChip.parentElement.getBoundingClientRect(), w = Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16), rtl = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
+    menue.style.width = Math.round(w) + 'px'; menue.style.top = Math.round(r.bottom + 4) + 'px'; menue.style.left = Math.round(Math.max(8, Math.min(rtl ? r.left : r.right - w, innerWidth - w - 8))) + 'px';
   }
   /* Richtungspfeil (Private-Akte pa_sort_ab): ohne Suche dreht die Reihenfolge der Karten um, die der Kern gezeichnet hat. */
   /* Der Kern zeichnet die Karten bei jeder Änderung neu (in seiner Reihenfolge); gedrehte Karten tragen eine Marke. */
@@ -800,7 +821,7 @@
     abgleichen();
     const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
-      || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
+      || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
       || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });
