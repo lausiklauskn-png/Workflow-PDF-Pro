@@ -311,10 +311,12 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const fremd = createServer((req, res) => { res.setHeader('Content-Type', 'image/png'); res.end(png); });
   await new Promise(r => fremd.listen(0, '127.0.0.1', r)); t.after(() => fremd.close());
-  const base = join(root, 'www');
+  const base = join(root, 'www'); let innereDatei = 0;
   const s = createServer(async (req, res) => { try {
     const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
     const file = path === base ? join(path, 'index.html') : path;
+    // WebView2: ein Worker, den ein Worker startet, bekommt keine Datei der App (gemessen am Windows-Rechner der CI, Lauf 51163102557)
+    if (file.endsWith('.mjs') && req.headers['sec-fetch-dest'] === 'worker') { innereDatei++; res.destroy(); return; }
     for (const [k, v] of Object.entries(conf.headers)) res.setHeader(k, v);   // wie Tauri: auf JEDER Antwort
     // CSP der Hülle; img-src zusätzlich der Test-Ursprung (steht für https://…github.io – die CSP erlaubt https:, der Testserver ist http)
     if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', csp.replace(/ipc: http:\/\/ipc\.localhost https:\/\/ipc\.localhost/, '').replace('img-src ', 'img-src http://127.0.0.1:' + fremd.address().port + ' '));
@@ -342,6 +344,7 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   console.log('  Windows-Lage:', JSON.stringify(r));
   assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'genau', 'Windows: „Genau“ ab Werk (Klaus 09.12.2026)');
   assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
+  assert.equal(innereDatei, 0, 'die inneren Rechenfäden holen ihre Datei nicht selbst (WebView2 liefert sie ihnen nicht)');
   assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
   assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');
   assert.deepEqual(cspFehler, [], 'keine Blockade durch Isolation (Worker, blob:, Cross-Origin)');
