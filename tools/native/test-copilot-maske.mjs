@@ -346,3 +346,35 @@ teil('O', 'Name hinter einer Beschriftung (Befund Familienbüro, 22.12.2026): de
   for (const x of ['Absender: Finanzamt Musterstadt', 'Contact: Support Team', 'Name: Rechnung', 'Halter: Edelstahl', 'Mieter Haftung und Pflichten', 'Fahrer gesucht', 'Unterschrift Ort Datum', 'Name des Produkts: Heizkessel Nord', 'Empfänger: Musterbank AG', 'Vermieter: Wohnbau Nord GmbH', 'Sender: North Energy Ltd', 'Contact: See Page 4', 'Kunde zahlt Miete', 'Kunde: bitte melden', 'Mieter: siehe oben', 'Absender Stadtwerke', 'Kinder: Ja']) assert.equal(v(x).text, x, 'bleibt: ' + v(x).text);
   for (const [k, x] of [['Komma', Array(20000).fill('Zelle').join(',')], ['Zahlen', Array.from({ length: 20000 }, (_, i) => i).join(',')], ['Beschriftungen', Array(4000).fill('Name: Jorin Mooskamp').join('; ')], ['große Wörter', Array(20000).fill('Wert').join('\t')], ['Leerstrecke', 'Kunde' + ' '.repeat(100000) + 'x']]) { const t0 = performance.now(), r = v(x), ms = performance.now() - t0; assert.ok(ms < 5000, `Tempo ${k}: ${Math.round(ms)} ms`); if (!r.leck) assert.equal(M.torBauen(P, { ...LEER, eintraege: [] }).zurueck(r.text, r.map).text, x, k + ': Rückweg'); assert.ok(r.leck || !/Mooskamp/.test(r.text), k); }
 });
+
+teil('Q', 'Schnitt langer Zeilen liegt nie in einem Namen: jede Lage um den Schnitt', async () => {
+  const { P, M } = await laden(), FUELL = ['Wert', 'Posten', 'Zelle'], reihe = (n) => Array.from({ length: n }, (_, i) => FUELL[i % 3]).join(' ');
+  const FALL = ['Frau Berit Osterloh zahlt', 'Herrn Oke Osterloh', 'Mieter: Berit Osterloh zahlt', 'Dr. Berit Osterloh', 'Eheleute Berit Osterloh', 'wohnt Fliederweg 9 dort', 'Herr von Heydekamp zahlt'];
+  for (let n = 140; n <= 310; n += n > 143 && n < 153 || n > 220 && n < 230 || n > 294 && n < 304 ? 1 : 7) { const x = `${reihe(n)} ${FALL.join(`\n${reihe(n)} `)} ${reihe(200)}`, t = M.torBauen(P, { ...LEER, eintraege: [] }), r = t.verdecken(x);
+    assert.ok(!r.leck && !/Berit|Osterloh|Fliederweg|Heydekamp/.test(r.text), `Schnitt bei ${n}: ${(/.{20}(?:Berit|Osterloh|Fliederweg|Heydekamp).{10}/.exec(r.text) || [''])[0]}`); assert.equal(t.zurueck(r.text, r.map).text, x, 'Schnitt: Rückweg ' + n); }
+});
+
+teil('R', 'Abnahme 1.0.33: Adelsname und GROSS nach der Anrede, weitere Beschriftungen, Zeilenumbruch, Ordnernamen, Kennwörter; Alltägliches bleibt lesbar', async () => {
+  const { P, M } = await laden(), v = (x) => M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x);
+  const zu = (was, l) => { for (const [x, g] of l) { const r = v(x); assert.ok(!r.leck && !g.test(r.text), `${was} lesbar: ${JSON.stringify(r.text)}`); assert.equal(M.torBauen(P, { ...LEER, eintraege: [] }).zurueck(r.text, r.map).text, x, `${was}: Rückweg`); } };
+  zu('Adel', [['Herr von Heydekamp zahlt.', /Heydekamp/], ['Herr de Vries', /Vries/], ['Herr van Dorn kommt', /Dorn/], ['Sehr geehrter Herr von der Heydekamp,', /Heydekamp/]]);
+  zu('Gross', [['FRAU ANNA MÜLLER', /ANNA|MÜLLER/], ['SEHR GEEHRTE FRAU OSTERLOH,', /OSTERLOH/], ['HERR KRUTHOFF ZAHLT', /KRUTHOFF/]]); assert.match(v('HERR KRUTHOFF ZAHLT').text, / ZAHLT$/);
+  zu('Ort gross', [['OKE OSTERLOH\nLindenweg 3\n25813 HUSUM', /OSTERLOH|HUSUM/]]);
+  for (const l of ['Kläger', 'Klägerin', 'Beklagter', 'Beklagte', 'Beschuldigter', 'Beschuldigte', 'Schuldner', 'Schuldnerin', 'Gläubiger', 'Gläubigerin', 'Erblasser', 'Erblasserin', 'Erbe', 'Erbin', 'Pächter', 'Pächterin', 'Mitglied', 'Kundenname', 'Rechnung an', 'Lieferung an', 'Bearbeitet von', 'Erstellt von', 'Gesetzlicher Vertreter', 'Gesetzliche Vertreterin', 'Bewohner', 'Bewohnerin', 'Pflegebedürftige Person', 'Begünstigter', 'Begünstigte', 'Auszubildender', 'Auszubildende']) zu('Beschriftung ' + l, [[`${l}: Jorin Mooskamp`, /Jorin|Mooskamp/]]);
+  zu('Umbruch', [['Frau Berit\nOsterloh wohnt', /Berit|Osterloh/], ['Herr Krut-\nhoff zahlt', /Krut|hoff/]]); zu('IBAN Umbruch', [['IBAN: DE02\n1203 0000 0000 2020 51', /DE02|1203|2020/]]);
+  zu('Weg', [['Birkenstieg 4', /Birken/], ['Sie wohnt Am Hang, Birkenkamp 12b', /Birken/]]); zu('Kennwort', [['Passwort: geheim99', /geheim99/], ['PIN 4711', /4711/]]); zu('Ausweis', [['PESEL 44051401359', /4405/], ['T.C. Kimlik No: 12345678901', /1234/]]);
+  zu('Klein', [['Kinder: berit und oke osterloh', /berit|oke|osterloh/]]); zu('Geboren', [['Berit Osterloh, geboren 03.04.1980', /Berit|Osterloh/]]);
+  zu('Ordner', [['Ordner „Berit Osterloh“, Ordner „Osterloh Steuer 2026“', /Berit|Osterloh/]]); assert.match(v('Ordner „Osterloh Steuer 2026“, Ordner „Strom“').text, /^Ordner „⟦[^⟧]+⟧ Steuer 2026“, Ordner „Strom“$/);
+  for (const x of ['Tochter: heute krank', 'Eltern: getrennt lebend', 'Mieter: beide Parteien', 'Absender Rückseite', 'Kind Krank', 'Vater Staat', 'FRAU UND HERR', '25813 EUR', 'Der Bergpfad 3 % steiler', 'Erbe: noch offen']) assert.equal(v(x).text, x, 'Alltag verdeckt: ' + x);
+});
+
+teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
+  const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
+  const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
+  for (const [k, x] of [['lang', LANG], ['mit Zeichen', `⟦m1⟧ ⟦m2⟧ ⟦m300⟧ ⟦f1⟧ ⟦F1001⟧ ⟦NAME-1⟧\n${LANG}\n⟦m1⟧ \uE000x\uE001`]]) {
+    const t = tor(), r = t.verdecken(x); assert.ok(!r.leck, k); assert.ok(!EIGEN.test(r.text), `${k}: Trennzeichen im Text`); assert.ok(!Object.entries(r.map).some(([a, b]) => EIGEN.test(a) || EIGEN.test(b)), `${k}: Trennzeichen in der Zuordnung`); assert.ok(!/Mooskamp|3704/.test(r.text) && /84,20 Euro/.test(r.text), k);
+    assert.ok(r.text.includes(' '.repeat(700)) && r.text.includes(Array(500).fill('Wert').join(' ')), k + ': Strecken stehen wieder ganz da'); if (k === 'lang') assert.equal(t.zurueck(r.text, r.map).text, x, 'zurück Zeichen für Zeichen');
+    const z = t.verdecken(r.text, r.map, null, { eigen: true }); assert.ok(!z.leck && !EIGEN.test(z.text), k + ': zweiter Durchgang'); assert.ok(!/⟦[mfF]\d+⟧/.test(t.verdecken(x, {}, null, { zeigen: true }).text), k + ': Auge'); }
+  // der Kern bricht mittendrin ab: nichts geht hinaus, auch kein halber Text
+  const alt = console.warn, log = []; console.warn = (...a) => log.push(a.join(' ')); try { let n = 0; const r = tor({ ...P, pseudonymize: (...a) => { if (n++) throw new Error('Abbruch'); const y = P.pseudonymize(...a); throw new Error('Abbruch ' + (y ? '' : '')); } }).verdecken(LANG); assert.equal(r.text, '', 'Abbruch: kein Text'); assert.ok(r.leck, 'Abbruch: gesperrt'); assert.ok(!EIGEN.test(JSON.stringify(r.map)) && !EIGEN.test(log.join('\n')), 'Abbruch: Trennzeichen'); } finally { console.warn = alt; }
+});

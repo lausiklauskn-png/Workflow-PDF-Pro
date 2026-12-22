@@ -340,6 +340,9 @@ async function dokStandZurueck(st, nachher) {
 }
 
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const ordnerForm = (name) => `Ordner „${String(name).replace(/[„“\n]/g, ' ')}“`;
+/** „Bibliothek · Familie Osterloh“ → der Ordner in der Form, die die Maske kennt. */
+const ortMitOrdner = (ort) => { const o = ((W() && W().S.ordner) || []).map((x) => x.name).sort((a, b) => b.length - a.length).find((n) => n && ort.endsWith(` · ${n}`)); return o ? `${ort.slice(0, -o.length)}${ordnerForm(o)}` : ort; };
 // ── Sprachen, in denen die Maske Namen nicht sicher erkennt: vor dem Senden fragen, nie still senden (HS-WPP, 1.0.33) ────────────────
 const spracheOk = new Set();   // Kennung der Sprache → in dieser Sitzung zugestimmt
 async function spracheFragen(texte) {
@@ -390,6 +393,8 @@ function gespraech() {
   const kennung = (id) => { if (!kenn.has(id)) { const k = `D${kenn.size + 1}`; kenn.set(id, k); zurueckKenn.set(k, id); } return kenn.get(id); };
   const docs = () => (W() && W().S && W().S.docs) || [];
   const dokVon = (k) => docs().find((d) => d.id === zurueckKenn.get(k));
+  // Ordnernamen tragen oft Personen: sie gehen nur in dieser Form hinaus, die Maske verdeckt sie wie Titel
+  const ordnerZeigen = (id) => { const o = ((W() && W().S.ordner) || []).find((x) => x.id === id); return o ? ordnerForm(o.name) : 'ohne Ordner'; };
   const ordnerName = (id) => { const o = ((W() && W().S.ordner) || []).find((x) => x.id === id); return o ? o.name : 'ohne Ordner'; };
   const ausfuehrer = {
     async angaben_lesen() {
@@ -409,7 +414,7 @@ function gespraech() {
     async dokument_lesen(e) {
       const d = dokVon(e.kennung); if (!d) return { stuecke: [], gesperrt: [], leer: `Kein Dokument mit der Kennung ${e.kennung}.` };
       const l = await dokText(d, nurSeiten && nurSeiten.docId === d.id ? nurSeiten.nrs : null);
-      return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${nurSeiten && nurSeiten.docId === d.id ? `Seiten ${nurSeiten.nrs.join(', ')}` : `${l.length} Seiten`}, Ordner ${ordnerName(d.folderId)})`, text: seitenBlock(l), max: LESE_ZEICHEN }], gesperrt: [] };
+      return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${nurSeiten && nurSeiten.docId === d.id ? `Seiten ${nurSeiten.nrs.join(', ')}` : `${l.length} Seiten`}, ${ordnerZeigen(d.folderId)})`, text: seitenBlock(l), max: LESE_ZEICHEN }], gesperrt: [] };
     },
     async suchen(e) {
       const woerter = suchform(ebnen(e.frage)).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
@@ -422,12 +427,12 @@ function gespraech() {
         treffer.push({ d, zahl, aus: t ? t.slice(Math.max(0, i - 520), i + 620) : '', vorne: i > 520, hinten: i + 620 < t.length });
       }
       treffer.sort((a, b) => b.zahl - a.zahl);
-      return { stuecke: treffer.slice(0, 12).map((x) => ({ kennung: kennung(x.d.id), art: 'treffer', titel: `${x.d.name} · Ordner ${ordnerName(x.d.folderId)}`, text: x.aus || '(Treffer im Namen)', vorne: x.vorne, hinten: x.hinten, eng: true })), gesperrt: [], leer: 'Nichts gefunden.' };
+      return { stuecke: treffer.slice(0, 12).map((x) => ({ kennung: kennung(x.d.id), art: 'treffer', titel: `${x.d.name} · ${ordnerZeigen(x.d.folderId)}`, text: x.aus || '(Treffer im Namen)', vorne: x.vorne, hinten: x.hinten, eng: true })), gesperrt: [], leer: 'Nichts gefunden.' };
     },
     async uebersicht() {
       const w = W(), l = docs().slice(0, 150);
-      const zeilen = l.map((d) => `${kennung(d.id)} · ${d.name} · ${(d.pages && d.pages.length) || '?'} S. · Ordner ${ordnerName(d.folderId)}${d.briefkopf && d.briefkopf.datum ? ` · ${d.briefkopf.datum.wert}` : ''}`);
-      const ordner = ((w && w.S.ordner) || []).map((o) => o.name).join(', ');
+      const zeilen = l.map((d) => `${kennung(d.id)} · ${d.name} · ${(d.pages && d.pages.length) || '?'} S. · ${ordnerZeigen(d.folderId)}${d.briefkopf && d.briefkopf.datum ? ` · ${d.briefkopf.datum.wert}` : ''}`);
+      const ordner = ((w && w.S.ordner) || []).map((o) => ordnerForm(o.name)).join(', ');
       return { stuecke: [{ kennung: 'BIB', art: 'uebersicht', titel: `Bibliothek (${docs().length} Dokumente)`, text: `Ordner: ${ordner || 'keine'}\n${zeilen.join('\n')}${docs().length > l.length ? `\n… und ${docs().length - l.length} weitere` : ''}` }], gesperrt: [] };
     },
     async felder_lesen() {
@@ -453,11 +458,11 @@ function gespraech() {
   // ── Vorschläge: prüfen (ändert nichts), als Karte zeigen, erst nach dem Tipp ausführen ──
   const karten = new Map();
   const dokZu = (k) => (k ? dokVon(k) : offenesDok());
-  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name));
+  const ordnerFinden = (name) => { const l = (W() && W().S.ordner) || [], n = String(name || ''); return l.find((o) => gleich(o.name, n)) || l.find((o) => ordnerForm(o.name).toLowerCase() === n.toLowerCase() || gleich(o.name, n.replace(/^Ordner „(.+)“$/u, '$1'))); };
   async function vorschlagPruefen(v) {
     if (anDok(v)) { if (v.docId === undefined) v.docId = startDoc; const o = offenesDok(); if (!v.docId || !o || o.id !== v.docId) return { ok: false, grund: v.docId ? GEWECHSELT : 'Gerade ist kein Dokument offen.' }; }
     if (ausserhalb(v)) return { ok: false, grund: SEITEN_GRUND() };
-    const ordnerListe = () => ((W() && W().S.ordner) || []).map((o) => o.name).join(', ');
+    const ordnerListe = () => ((W() && W().S.ordner) || []).map((o) => ordnerForm(o.name)).join(', ');
     if (v.art === 'textfeld') { const d = dokZu(v.kennung); if (!d) return { ok: false, grund: v.kennung ? 'Dieses Dokument kennt die App nicht.' : 'Gerade ist kein Dokument offen.' }; const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; }
     else if (v.art === 'pdf') { if (!v.text.trim()) return { ok: false, grund: 'Der Text ist leer.' }; }
     else if (v.art === 'felder') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' };
@@ -670,7 +675,7 @@ function gespraech() {
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
       const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
-      const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
+      const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${ortMitOrdner(o.ort || 'Bibliothek')}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer: modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
@@ -785,7 +790,7 @@ const api = {
       const t = await tor(false); if (!t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.' };
       let m = {}; const zeilen = [];
       for (const [i, x] of l.entries()) { const v = t.verdecken(x.text, m); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So geht nichts hinaus.` }; m = v.map;
-        const o = t.verdecken(x.ort || '', m), ort = o.leck ? 'Ansicht' : o.text; if (!o.leck) m = o.map;   // der Ort nennt Dokument und Ordner beim Namen
+        const o = t.verdecken(ortMitOrdner(x.ort || ''), m), ort = o.leck ? 'Ansicht' : o.text; if (!o.leck) m = o.map;   // der Ort nennt Dokument und Ordner beim Namen
         zeilen.push(`${i + 1}. [${ort} · Fassung ${x.fassung || '?'} · ${new Date(x.zeit).toLocaleDateString('de-DE')}]\n   ${v.text.replace(/\n/g, '\n   ')}`); }
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
         'Bitte: je Punkt prüfen, Vorschau zeigen, nach meinem Ja bauen; Proben mit erfundenen Daten; nichts ausgeben ohne mein Wort.'].join('\n') };
