@@ -64,7 +64,7 @@ const FAELLE = [
     { name: 'fremd: greift in deutschen Text', teil: 'I', alt: "if (!genau && !istDeutsch(t)) return t;", neu: 'return t;' },
     { name: 'fremd: bekannte Namen ohne lateinische Schreibweise', teil: 'G', alt: "for (const m of t.matchAll(re(`${VOR}${latein(x)}${NACH}`, 'giu')))", neu: 'for (const m of [])' },
     { name: 'fremd: andere Vorwahl', teil: 'G', alt: 'nr.slice(-Math.min(9, nr.length))', neu: 'nr' },
-    { name: 'fremd: unbekannte Sprache nicht gemeldet', teil: 'J', alt: "if (z >= 3 && z > mit * 1.3) return k;", neu: '' },
+    { name: 'fremd: unbekannte Sprache nicht gemeldet', teil: 'J', alt: "if (z > mit * 1.3 && new Set(", neu: 'if (false && new Set(' },
     { name: 'fremd: arabische Ziffern', teil: 'J', alt: "|[٠-٩]{7,34})", neu: ')', auch: [["?[\\\\d٠-٩](?:[ ()./-]{0,3}[\\\\d٠-٩]){5,14})", "?\\\\d(?:[ ()./-]{0,3}\\\\d){5,14})"]] },
   ].map((f) => ({ datei: FREMD, ...f, probe: 'test-maske-fremd.mjs' })),
   { name: 'Größen-Knopf mit Wort statt Symbol', teil: 'C', datei: UI, alt: '${I.min}</button>', neu: 'Minimieren</button>' },

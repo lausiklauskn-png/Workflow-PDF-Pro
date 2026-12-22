@@ -151,7 +151,8 @@ export function spracheOhneRegeln(text) {
   if (alle < 12) return '';
   if ((t.match(/\p{Script=Cyrillic}/gu) || []).length > alle * 0.3) { const x = (t.match(/[ўЎђћџљњјѓќЂЋЏЉЊЈЃЌқңғүұһәөҚҢҒҮҰҺӘӨ]/g) || []).length; return x >= 2 && x > (t.match(/[ыэёіїєґЫЭЁІЇЄҐ]/g) || []).length ? 'kyrillisch' : ''; }
   const { w, n } = zaehlen(t), mit = Math.max(...Object.entries(n).filter(([k]) => MIT_REGELN.has(k)).map(([, z]) => z)), [k, z] = Object.entries(n).filter(([x]) => !MIT_REGELN.has(x)).sort((a, b) => b[1] - a[1])[0];
-  if (z >= 3 && z > mit * 1.3) return k;
+  if (istDeutsch(t)) return '';   // „pro“, „na“, „a“ gibt es auch in deutschen Absätzen
+  if (z > mit * 1.3 && new Set(w.filter((x) => LISTE[k].has(x))).size >= 3) return k;   // drei verschiedene Wörter: „pro“ allein sagt nichts
   const eigen = w.filter((x) => /[șțăâřěůčďťňľĺŕőűãõøåæđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉĩọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/u.test(x)).length; return eigen >= 3 && eigen > mit && eigen > w.length * 0.12 ? 'latein' : '';
 }
 /** Stellen in einer Schrift ohne Regeln (ein arabischer Name in einem deutschen Brief), längste zuerst. */
