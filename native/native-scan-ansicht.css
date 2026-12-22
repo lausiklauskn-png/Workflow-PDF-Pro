@@ -68,7 +68,7 @@ body.scan-offen #cp-stern { display: none !important; }
 .wpp-scan .scan-daumen-k { display: flex; gap: .25rem; }
 .wpp-scan .scan-daumen-k button { min-width: 1.75rem; min-height: 1.75rem; }
 /* Niedriges Fenster (quer am Handy, geteilter Bildschirm): Tafeln neben das Bild und rollbar statt darunter */
-.wpp-unter.gast { max-height: calc(100dvh - 16px); overflow-y: auto; box-sizing: border-box; }
+.wpp-unter.gast { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; box-sizing: border-box; }
 @media (max-height: 460px) { .wpp-scan > .scan-kopf { min-height: 2.25rem; } .scan.wpp-scan .scan-leer { padding: .5rem; } .scan.wpp-scan .scan-leer p { margin: 0 0 .5rem; font-size: .8125rem; } .wpp-unter.gast { width: min(22rem, 46vw); } .wpp-sa-feld, .wpp-sa-regler { grid-template-columns: 4.75rem minmax(0, 1fr); } .wpp-sa-regler { grid-template-columns: 4.75rem minmax(0, 1fr) 2rem; } }
 @media (max-width: 340px) { .wpp-sa-regler { grid-template-columns: 4.25rem minmax(0, 1fr) 2rem; }  .wpp-sa-kopf, .wpp-scan > .scan-kopf { gap: .25rem; } .wpp-sa-kopf .wpp-dok-prozent { min-width: 2.75rem; padding: 0; } }
 @media (max-height: 460px) { .wpp-scan .scan-daumen { flex-direction: row; } .wpp-scan .scan-daumen-bild { width: 36px; height: 47px; } .wpp-scan .scan-plus { height: 55px; } }

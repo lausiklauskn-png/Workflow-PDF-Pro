@@ -821,7 +821,7 @@
   }
   const planen = () => { if (geplant || zug) return; geplant = true; requestAnimationFrame(abgleichen); };
   function los() {
-    abgleichen();
+    try { abgleichen(); } finally { document.documentElement.removeAttribute('data-wpp-start'); }   // ab hier sichtbar (native-demo.js)
     const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
       || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))

@@ -28,6 +28,7 @@ import static org.junit.Assert.*;
  * Freies Fenster (Android 12/12L): Die Fensterleiste liegt dort als Teil der App im Fenster. Der Kopf der App darf nicht darunter liegen,
  * die Leiste muss ganz oben sitzen, und dazwischen darf kein leerer Streifen stehen. Emulator; Samsung DeX hat eine eigene Leiste.
  */
+@Messlauf
 @RunWith(AndroidJUnit4.class)
 public final class NativeFreiesFensterTest {
     private final android.app.Instrumentation instr = InstrumentationRegistry.getInstrumentation();
@@ -80,8 +81,8 @@ public final class NativeFreiesFensterTest {
     private void groesse(int l, int o, int r, int u) throws Exception { sh("am task resize " + app.getTaskId() + " " + l + " " + o + " " + r + " " + u); }
 
     @Test public void kopfUnterDerFensterleisteFrei() throws Exception {
-        // Nur auf Zuruf (tools: -e stand neu): braucht den Schalter für freie Fenster samt Neustart des Emulators und ändert Fenstermodi.
-        org.junit.Assume.assumeTrue("nur im Messlauf freies Fenster", InstrumentationRegistry.getArguments().getString("stand") != null && Build.VERSION.SDK_INT >= 30);
+        // Nur auf Zuruf (@Messlauf, -e stand neu): braucht den Schalter für freie Fenster samt Neustart des Emulators und ändert Fenstermodi.
+        assertTrue("Messlauf ohne -e stand oder unter API 30", InstrumentationRegistry.getArguments().getString("stand") != null && Build.VERSION.SDK_INT >= 30);
         android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage(); name = InstrumentationRegistry.getArguments().getString("stand", "neu") + " API" + Build.VERSION.SDK_INT + " WebView" + (p == null ? "?" : p.versionName.split("\\.")[0]);
         sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1");
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {

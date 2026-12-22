@@ -19,11 +19,12 @@ test('Tresor schneller', async t => {
   /* Ein eigener Browser mit bleibendem Profil: toeten() beendet ihn mit SIGKILL, starten() öffnet dasselbe Profil wieder */
   async function geraet({ frei: freiAnfang = 4e10 } = {}) {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-schnell-')); let ctx = null, page = null; const fehler = [];
-    const starten = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false } = {}) => {
+    const starten = async ({ warten = true, frei = freiAnfang, namen = null, umzug = false, still = false } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.setDefaultTimeout(30000);
       if (namen) await page.addInitScript(n => { window.WPPSpeicherNamen = n; }, namen);
       await page.addInitScript(ortStellen, 'tresor');
+      if (still) await page.addInitScript(() => { let P; Object.defineProperty(window, 'WFPMarkieren', { configurable: true, get: () => P, set: v => { const b = v.binden; P = { ...v, binden: o => ({ ...b(o), nachtragen: async () => ({ eingetragen: 0, abgelehnt: [] }) }) }; } }); });   // nichts von selbst nachtragen
       if (umzug) await page.addInitScript(() => { const V = window.Capacitor.Plugins.WorkflowVault; V.tresorZustand = async () => ({ gewaehlt: true, vorhanden: true, erreichbar: true, offen: false, pruefung: 'OHNE_TRESOR', ordner: 'Family_Projekt_de' }); V.tresorEinziehen = async () => ({ abgebrochen: true }); V.tresorUmziehen = async () => ({ state: await V.state({ location: 'zwei' }) }); });
       await page.addInitScript(frei => { localStorage.setItem('wpp_ocr_v1', 'aus'); const W = window.Capacitor.Plugins.WorkflowFiles; if (W) W.speicher = async () => ({ frei }); }, frei);
       await page.goto(u.url); if (warten) await bereit(); return page;
@@ -346,6 +347,23 @@ test('Tresor schneller', async t => {
       await page.evaluate(() => { void window.WPPDokument.marker.markieren(0, [{ x: 10, y: 20, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Blau'); window.WFPNativeVault.manage(); });
       await page.locator('#nativeTresorordner button').filter({ hasText: 'In den Tresor umziehen' }).click(); await Promise.all([page.waitForEvent('load', { timeout: 60000 }), page.click('.native-vault-dialog [data-vault="confirm"]')]); await page.waitForTimeout(1500); await g.bereit();
       assert.deepEqual(await imTresor(page, id, 'zwei!'), ['Blau', 'Gelb'], 'neue Ablage vollständig'); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb'], 'alte unverändert vollständig'); assert.deepEqual((await platz(page)).filter(x => x.key.startsWith('vault-probe|')), []); assert.equal(await schluesselDa(page), false, 'kein Schlüssel der alten Ablage'); assert.deepEqual(await idb(page, 'WPPStricheNotstand1', 'schritte'), []);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('Z ersetzen (Notiz beim Tippen): der letzte Entwurf gilt, ganz versiegelt; gelöscht bleibt gelöscht; bei geschlossener Ablage nie lesbar; Offenes aus 1.0.32 wird versiegelt', async () => {
+    const g = await geraet(); let page = await g.starten(); const roh = () => idb(page, 'WPPStricheNotstand1', 'schritte'), op = n => ({ aendern: { m: { id: 'erfunden' }, neu: { notiz: 'Geheime Notiz ' + n } } }); try {
+      const id = await einlesen(page);
+      const nr = await page.evaluate(async ([id, o1, o2, o3]) => { const N = window.WPPStricheNotstand, nr = await N.merken({ k: id, op: o1, wo: [0], seiten: [] }); await N.druck(nr, ['abdruck-erfunden']); void N.ersetzen(nr, { op: o2 }); await N.ersetzen(nr, { op: o3 }); return nr; }, [id, op(1), op(2), op(3)]);
+      let l = await roh(); assert.equal(l.length, 1); assert.ok(l[0].roh && !/Geheime|aendern|abdruck-erfunden/.test(l[0].text + Buffer.from(l[0].roh).toString('latin1')), 'ganz versiegelt');
+      // Offener Eintrag, wie 1.0.32 ihn schrieb
+      await page.evaluate(([id, o]) => new Promise(ja => { const q = indexedDB.open('WPPStricheNotstand1'); q.onsuccess = () => { const t = q.result.transaction('schritte', 'readwrite'); t.objectStore('schritte').add({ ablage: 'vault-probe', sitzung: 'alt', k: id, op: o, wo: [0], seiten: [], druck: ['abdruck-erfunden'] }); t.oncomplete = () => { q.result.close(); ja(); }; }; }), [id, op(9)]);
+      const gelesen = await page.evaluate(async () => { const N = window.WPPStricheNotstand; const l = await N.lesen(); return l.map(e => [e.op.aendern.neu.notiz, JSON.stringify(e.druck)]); }); assert.deepEqual(gelesen, [['Geheime Notiz 9', '["abdruck-erfunden"]']], 'eigene Sitzung liest nur Fremdes');
+      l = await roh(); assert.equal(l.length, 2); for (const x of l) assert.ok(!/Geheime|aendern|abdruck-erfunden/.test(x.text), 'auch Offenes aus 1.0.32 ist versiegelt: ' + x.text.slice(0, 200));
+      // gelöscht bleibt gelöscht, auch wenn ein Entwurf noch unterwegs ist
+      await page.evaluate(async ([nr, o]) => { const N = window.WPPStricheNotstand; const p = N.ersetzen(nr, { op: o }); await N.weg([nr]); await p; await N.ersetzen(nr, { op: o }); }, [nr, op(4)]); assert.equal((await roh()).length, 1, 'kein Wiederanlegen');
+      await sperren(page); const zu = await page.evaluate(async ([id, o1, o2]) => { const N = window.WPPStricheNotstand, nr = await N.merken({ k: id, op: o1, wo: [0], seiten: [] }); await N.ersetzen(nr, { op: o2 }); return nr; }, [id, op(5), op(6)]); assert.ok(zu < 0); assert.equal((await roh()).length, 1, 'Ablage zu: nichts abgelegt');
+      await page.click('.native-vault-dialog [data-vault="unlock"]'); await g.bereit(); for (let i = 0; i < 50 && (await roh()).length < 2; i++) await page.waitForTimeout(100); await page.evaluate(([nr, o]) => window.WPPStricheNotstand.ersetzen(nr, { op: o }), [zu, op(7)]); l = await roh(); assert.equal(l.length, 2); for (const x of l) assert.ok(!/Geheime/.test(x.text));
+      await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); }); await g.toeten(); page = await g.starten({ still: true }); const danach = await page.evaluate(async () => { const N = window.WPPStricheNotstand; return (await N.lesen()).map(e => e.op.aendern.neu.notiz).sort(); }); assert.deepEqual(danach, ['Geheime Notiz 7', 'Geheime Notiz 9'], 'der letzte Entwurf gilt');
     } finally { await g.ende(); }
   });
 

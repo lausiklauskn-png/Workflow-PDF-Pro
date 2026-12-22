@@ -83,6 +83,9 @@ async function foto(page, name) {
 /* 6 Gruppen (OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
 const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', bearbeiten: 'ausfuellen', felder: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
 async function wz(page, id) {
+  // Handy (1.0.33): die Werkzeuge stehen IN der Leiste an Stelle der Gruppen – erst „‹ Zurück“, dann die andere Gruppe
+  const drin = await page.evaluate(() => { const u = document.querySelector('#wppWzLeiste.drin > #wppUnter'); return u ? u.dataset.gruppe : ''; });
+  if (drin && drin !== GRUPPE[id]) { await page.click('[data-unter-zurueck]'); if (drin === id) return; }
   if (['ocr', 'seiten', 'markieren', 'ki'].includes(id)) { await page.click('#wppWzLeiste [data-gruppe="' + id + '"]'); return; }
   const g = GRUPPE[id];
   if (!(await page.evaluate(g => { const u = document.getElementById('wppUnter'); return !!u && u.dataset.gruppe === g; }, g))) await page.click('#wppWzLeiste [data-gruppe="' + g + '"]');
@@ -393,8 +396,9 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   await wz(page, 'ausfuellen');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
   assert.equal(await fuss(), false, 'Ausfüllen: keine Zeile des Kerns');
-  await wz(page, 'ausfuellen');
-  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Ausfüllen noch einmal: zurück');
+  // „Eintragen“ ist vorgewählt (1.0.33): noch ein Tipp schaltet nicht aus, zurück führt „Ändern“
+  await wz(page, 'ausfuellen'); assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Eintragen noch einmal: bleibt an'); await wz(page, 'bearbeiten');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Ändern: zurück');
   await wz(page, 'felder');
   assert.equal(await fuss(), true, 'Felder setzen: Zeile „Feld setzen“ da');
   assert.match(await page.textContent('#edFuss'), /Feld setzen/);
@@ -504,9 +508,9 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
       await wz(page, 'mehr');
       const mehr = await page.$$eval('#wppLeisteMehr [data-werkzeug]', bs => bs.map(b => b.textContent.trim()));
       assert.deepEqual(mehr, ['Speichern', 'Felder setzen', 'Felder erkennen', 'Zuschneiden', 'Übersetzen', 'Seite anhängen', 'Zusammenführen'], 'Handy: „Mehr“ in der Gruppe Ausgabe');
-      // Unterleiste am Handy: nur Symbole (mit Namen), 28 px, ganz im Bild
-      const u = await page.evaluate(() => { const e = document.getElementById('wppUnter'), r = e.getBoundingClientRect(), b = e.querySelector('[data-werkzeug]'), br = b.getBoundingClientRect(); return { l: r.left, r: r.right, wort: getComputedStyle(b.querySelector('span')).display, label: b.getAttribute('aria-label'), h: Math.round(br.height) }; });
-      assert.ok(u.l >= 0 && u.r <= w, 'Unterleiste ganz im Bild'); assert.equal(u.wort, 'none', 'Handy: nur Symbole'); assert.ok(u.label, 'mit Namen (aria-label)'); assert.equal(u.h, 28, 'Knopf 28 px');
+      // Werkzeuge am Handy: in der Leiste, gleich breit, Symbol mit kurzem Wort (ganzer Name in aria-label), ≥ 24 px
+      const u = await page.evaluate(() => { const e = document.getElementById('wppUnter'), r = e.getBoundingClientRect(), b = e.querySelector('[data-werkzeug]'), br = b.getBoundingClientRect(); return { l: r.left, r: r.right, wort: [...e.querySelectorAll('.wpp-uk span')].every(x => x.offsetWidth > 4 && x.scrollWidth <= x.clientWidth + 1), label: [...e.querySelectorAll('button')].every(x => x.getAttribute('aria-label') || x.textContent.trim()), h: Math.round(br.height), leiste: e.parentElement.id, breit: e.parentElement.offsetWidth }; });
+      assert.ok(u.l >= 0 && u.r <= w, 'Werkzeuge ganz im Bild'); assert.equal(u.leiste, 'wppWzLeiste', 'Handy: in der Leiste'); assert.equal(u.breit, 60, 'nicht breiter als sonst'); assert.ok(u.wort, 'Wörter ganz zu lesen'); assert.ok(u.label, 'mit Namen (aria-label)'); assert.ok(u.h >= 24, 'Knopf ≥ 24 px');
       const mr = await rect(page, '#wppLeisteMehr'); assert.ok(mr.l >= 0 && mr.r <= w && mr.t >= 0 && mr.b <= h, 'Menü ganz im Bild');
       await foto(page, 'leiste-mehr-360x740');
     }
@@ -917,16 +921,17 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     assert.ok(m.w > m.h, w + ': waagerecht'); assert.ok(m.l >= 0 && m.r <= w && m.b <= h, w + ': ganz im Bild');
     assert.ok(m.gruppen.length === 8 && m.gruppen.every(Boolean), w + ': Griff, alle 6 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
     assert.ok(m.flB <= m.t + 1, w + ': das Dokument endet über der Leiste (Fläche ' + m.flB + ', Leiste ' + m.t + ')');
-    assert.match(m.boden, /safe-area-inset-bottom/, w + ': über der Systemleiste (safe-area)');
+    assert.match(m.boden, /--sicher-unten/, w + ': über der Systemleiste (safe-area)');
     assert.ok(!m.quer, w + ': kein seitliches Rollen');
     assert.equal(m.richtung, 'runter', w + ': offenes Dreieck ▽ zum Rand');
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w > 600 ? 'breit' : 'schmal'].seite, 'u', w + ': gemerkt');
-    // Unterleiste klappt nach oben auf
-    await page.click('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForSelector('#wppUnter:not([hidden])');
-    const u = await rect(page, '#wppUnter');
-    assert.ok(u.b <= m.t + 1 && u.t >= 0 && u.l >= 0 && u.r <= w, w + ': Unterleiste über der Leiste und im Bild');
+    // Werkzeuge: am Tablet eine Reihe über der Leiste, am Handy in ihr (gleich hoch); nichts unter ihr
+    await wz(page, 'markieren'); await page.waitForSelector('#wppUnter:not([hidden])'); await page.waitForTimeout(400);
+    const u = await rect(page, '#wppUnter'), mu = await lage();
+    if (w > 600) assert.ok(u.b <= m.t + 1 && u.t >= 0 && u.l >= 0 && u.r <= w, w + ': Werkzeuge über der Leiste und im Bild');
+    else assert.ok(u.t >= mu.t && u.b <= mu.b && u.l >= mu.l && u.r <= mu.r && mu.h <= m.h + 2 && mu.b <= h && mu.l >= 0 && mu.r <= w, w + ': Werkzeuge in der Leiste, gleich hoch ' + JSON.stringify([u, mu]));
     await foto(page, 'leiste-unten-markieren-' + w + 'x' + h);
-    await page.click('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForTimeout(200);
+    await wz(page, 'markieren'); await page.waitForTimeout(300);
     // einklappen ▽ → Lasche unten, △ klappt wieder auf
     await page.click('[data-leiste-klapp]'); await page.waitForTimeout(400);
     const z = await lage();
@@ -1353,15 +1358,17 @@ const zeilenOben = page => page.evaluate(async () => {
 });
 const leisteLage = (seite, stufe) => ({ wpp_werkzeugleiste_v1: JSON.stringify({ breit: { seite, oben: null, stufe: stufe || 'schmal' }, schmal: { seite, oben: null, stufe: stufe || 'schmal' } }) });
 
-test('X Unterleiste „Markieren“: Überschrift und erste Zeilen bleiben frei und lassen sich markieren; das Dokumentende bleibt erreichbar', { skip: !teil('X'), timeout: 300000 }, async t => {
+test('X Werkzeuge „Markieren“: Überschrift und erste Zeilen bleiben frei und lassen sich markieren; das Dokumentende bleibt erreichbar', { skip: !teil('X'), timeout: 300000 }, async t => {
   const url = await server(t), b = await browser(t);
   for (const [w, h, seite] of [[360, 740, 'r'], [360, 740, 'l'], [360, 740, 'u'], [700, 800, 'r'], [1024, 768, 'r'], [1280, 800, 'r'], [1280, 800, 'u']]) {
     const wo = w + '/' + seite, { page, fehler } = await appSeite(b, url, w, h, { vorher: leisteLage(seite) });
-    await bescheid(page, 2); await wz(page, 'markieren'); await page.waitForSelector('#wppUnter'); await page.waitForTimeout(400);
+    await bescheid(page, 2); await page.waitForTimeout(300); const vorher = await rect(page, '#edFlaeche'), drin = w <= 600; await wz(page, 'markieren'); await page.waitForSelector('#wppUnter'); await page.waitForTimeout(600);
     const u = await rect(page, '#wppUnter'), L = await rect(page, '#wppWzLeiste'), fl = await rect(page, '#edFlaeche'), z = await zeilenOben(page);
     assert.equal(await page.evaluate(() => document.getElementById('edFlaeche').scrollTop), 0, wo + ': am Dokumentanfang');
     assert.deepEqual(z.filter(x => !x.frei).map(x => x.t), [], wo + ': Überschrift und Zeilen 1–3 liegen frei');
-    assert.ok(!schneiden(u, fl), wo + ': Unterleiste liegt nicht auf der Dokumentfläche'); assert.ok(!schneiden(u, L), wo + ': nicht auf der Werkzeugleiste');
+    assert.ok(!schneiden(u, fl), wo + ': liegen nicht auf der Dokumentfläche');
+    if (drin) { assert.ok(u.l >= L.l && u.r <= L.r && u.t >= L.t && u.b <= L.b, wo + ': in der Leiste'); assert.deepEqual([fl.w, fl.h], [vorher.w, vorher.h], wo + ': das Dokument behält seinen Platz'); }
+    else { assert.ok(!schneiden(u, L), wo + ': nicht auf der Werkzeugleiste'); if (seite !== 'u') assert.equal(fl.h, vorher.h, wo + ': unten nimmt nichts Platz weg'); }
     assert.ok(u.l >= 0 && u.r <= w && u.b <= h, wo + ': ganz im Bild');
     if (w === 360 && seite === 'r') {
       await foto(page, 'markieren-360x740');
@@ -1377,8 +1384,8 @@ test('X Unterleiste „Markieren“: Überschrift und erste Zeilen bleiben frei 
     // ganz unten: die letzte Seite endet über der Unterleiste
     await page.evaluate(() => { const f = document.getElementById('edFlaeche'); f.scrollTop = f.scrollHeight; }); await page.waitForTimeout(200);
     const ende = await page.evaluate(() => [...document.querySelectorAll('#seiten > .seite')].pop().getBoundingClientRect().bottom);
-    assert.ok(ende <= u.t + 1, wo + ': Ende der letzten Seite über der Unterleiste (' + ende + ' / ' + u.t + ')');
-    const vor = fl.h; await wz(page, 'markieren'); await page.waitForTimeout(300); assert.ok((await rect(page, '#edFlaeche')).h > vor + 20, wo + ': zugeklappt bekommt das Dokument den Platz zurück');
+    const grenze = seite === 'u' ? Math.min(u.t, L.t) : h; assert.ok(ende <= grenze + 1, wo + ': Ende der letzten Seite im Bild, über Leiste und Werkzeugen (' + ende + ' / ' + grenze + ')');
+    await wz(page, 'markieren'); await page.waitForTimeout(400); const nach = await rect(page, '#edFlaeche'); assert.deepEqual([nach.w, nach.h], [vorher.w, vorher.h], wo + ': zugeklappt bekommt das Dokument den Platz zurück');
     assert.deepEqual(fehler, []); await page.close();
   }
   // geteilter Bildschirm mit Container: beide bleiben bedienbar, × des Containers im Bild
@@ -1608,10 +1615,10 @@ test('ZG Dokumentname im Kopf: Tippfläche ≥ 24 px, Kopf nicht höher; Dokumen
     const m = await page.evaluate(() => { const e = document.getElementById('edName'), r = e.getBoundingClientRect(), x = r.left + 20, trifft = y => document.elementFromPoint(x, y) === e; let o = 0, n = Math.floor(r.top) - 6; for (; n < r.bottom + 6; n++) if (trifft(n + 0.5)) o++; return { hoch: o, kopf: Math.round(document.getElementById('wppDokKopf').getBoundingClientRect().height) }; });
     assert.ok(m.hoch >= 24, w + ': Tippfläche ' + m.hoch + ' px'); assert.ok(m.kopf <= kopf, w + ': Kopf ' + m.kopf + ' px, vorher ' + kopf);
     const r = await rect(page, '#edName'); await tipp(r.l + 20, r.t + 1.5); assert.equal(await page.evaluate(() => document.activeElement.id), 'edName', w + ': Tipp am oberen Rand trifft den Namen'); await page.evaluate(() => document.activeElement.blur());
-    const g = await rect(page, '#wppWzLeiste [data-gruppe="markieren"]'); await tipp(g.l + g.w / 2, g.t + g.h / 2); await page.waitForSelector('#wppUnter'); const flVor = (await rect(page, '#edFlaeche')).h;
-    await dokOeffnen(page, B);
+    const g = await rect(page, '#wppWzLeiste [data-gruppe="markieren"]'); await tipp(g.l + g.w / 2, g.t + g.h / 2); await page.waitForSelector('#wppUnter'); await page.waitForTimeout(300); const flVor = await rect(page, '#edFlaeche');
+    await dokOeffnen(page, B); await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => !!document.getElementById('wppUnter')), false, w + ': Unterleiste zu'); assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="markieren"]', 'aria-expanded'), 'false'); assert.equal(await page.getAttribute('#wppWzLeiste [data-gruppe="markieren"]', 'aria-pressed'), 'false');
-    assert.ok((await rect(page, '#edFlaeche')).h > flVor + 20, w + ': das Dokument bekommt den Platz zurück');
+    const flNach = await rect(page, '#edFlaeche'); assert.ok(w > 600 ? flNach.w > flVor.w + 40 : flNach.w === flVor.w && flNach.h === flVor.h, w + ': das Dokument bekommt den Platz zurück'); assert.ok(await page.isVisible('#wppWzLeiste [data-gruppe="markieren"]'), w + ': die Gruppen sind wieder da');
     await tipp(g.l + g.w / 2, g.t + g.h / 2); await page.waitForSelector('#wppUnter'); assert.equal(await page.evaluate(() => document.documentElement.dataset.pmModus), 'markieren', w + ': ein Tipp schaltet Markieren wieder ein');
     assert.deepEqual(fehler, []); await page.close();
   }

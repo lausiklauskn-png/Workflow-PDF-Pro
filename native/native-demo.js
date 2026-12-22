@@ -10,6 +10,14 @@
    In der Demo werden Pro-Tresor/Ablage, Sicherung, Netz-Antworten/Chefcode, Pro-Verbund, Überall suchen und die externen
    Eingänge (Android Teilen, Scanner-Direktstart, Eingang-WorkflowPDF) NICHT angeschlossen (die Mycel-Blase ist ausgeblendet): diese Dateien fragen
    window.WFPDemo.aktiv und steigen aus. Externe Eingänge bleiben im nativen Vorrat, bis die Demo verlassen ist. */
+/* Start ohne Aufblitzen (B6 am Emulator, 22.12.2026): der Kern malt zuerst seinen alten Kopf, erst danach baut native-bibliothek.js um. Bis dahin
+   steht nur die Grundfarbe da (native-bibliothek.css). Diese Datei läuft als erste im Kopf, darum hier. Kommt der Umbau nicht, zeigt sich die
+   Seite trotzdem: kurz nachdem alles geladen ist, spätestens nach 8 s. */
+(() => {
+  const h = document.documentElement, zeigen = () => h.removeAttribute('data-wpp-start');
+  h.setAttribute('data-wpp-start', '');
+  addEventListener('load', () => setTimeout(zeigen, 300)); setTimeout(zeigen, 8000);
+})();
 (() => {
   'use strict';
   const SCHALTER = 'wpp_demo_v1', ZURUECK = 'wpp_demo_zuruecksetzen_v1', PREFIX = 'WPP-Demo-v1:', BESTAND = 'wpp_demo_bestand_v1';

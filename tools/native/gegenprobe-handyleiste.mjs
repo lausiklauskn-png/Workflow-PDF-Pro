@@ -8,12 +8,12 @@ const WWW = join(root, 'www'), VP = 'content="width=device-width,initial-scale=1
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCD', gruen: true },
   { name: 'Stand 1.0.31: cover im Bündel', teil: 'A', datei: 'index.html', alt: VP, neu: 'content="width=device-width,initial-scale=1,viewport-fit=cover"' },
-  { name: 'Klaus: Unterleiste auf den Handy-Tasten', teil: 'C', datei: 'index.html', alt: VP, neu: 'content="width=device-width,initial-scale=1,viewport-fit=cover"', grund: /Unterleiste ausfuellen/ },
+  { name: 'Klaus: Bedienung auf den Handy-Tasten', teil: 'C', datei: 'index.html', alt: VP, neu: 'content="width=device-width,initial-scale=1,viewport-fit=cover"', grund: /Bedienknöpfe im Rand/ },
   { name: 'Verbund-Karte wieder mit cover', teil: 'A', datei: 'native/pro-verbund.html', alt: 'content="width=device-width, initial-scale=1', neu: 'content="viewport-fit=cover, width=device-width, initial-scale=1' },
-  { name: 'Unterleiste ohne sicheren Rand', teil: 'D', datei: 'native/native-dokument.css', alt: 'scroll-padding-bottom: var(--sicher-unten, 0px);', neu: '', grund: /env\(\) 48: Abstand/ },
+  { name: 'Leiste unten ohne sicheren Rand', teil: 'D', datei: 'native/native-dokument.js', alt: "(rand + drunter) + 'px + var(--sicher-unten, 0px))'", neu: "(rand + drunter) + 'px + 0px)'", grund: /env\(\) 48: Abstand/ },
   { name: 'Ränder doppelt gerechnet', teil: 'D', datei: 'native/native.css', alt: '--sicher-unten: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))', neu: '--sicher-unten: calc(env(safe-area-inset-bottom, 0px) + var(--safe-area-inset-bottom, 0px))', grund: /nicht doppelt/ },
   { name: 'Eingebettet doppelt eingerückt', teil: 'D', datei: 'native/native.css', alt: ':root[data-sicher="aussen"]', neu: ':root[data-sicher="nie"]', grund: /eingebettet/ },
-  { name: 'Dokument endet unter der Unterleiste', teil: 'D', datei: 'native/native-dokument.js', alt: 'uh + 8 + Math.round(frei)', neu: 'uh + 8', grund: /das Dokument endet/ },
+  { name: 'Dokument endet unter der Leiste', teil: 'D', datei: 'native/native-dokument.js', alt: "'calc(' + h + 'px + var(--sicher-unten, 0px))'", neu: "h + 'px'", grund: /das Dokument endet/ },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
