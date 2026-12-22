@@ -105,7 +105,7 @@ async function briefOeffnen(page, zeilen = BRIEF, name = 'Jahresabrechnung-2026'
 async function umfang(page, u) { if (!(await page.$('[data-umfang-menue]'))) await page.click('[data-c="umfang-menue"]'); await page.click(`[data-umfang-menue] [data-c="${u === 'seitenbild' ? 'seitenbild' : 'u-' + u}"]`); }
 async function wegKopie(page) { if ((await page.getAttribute('[data-c="weg-um"]', 'data-weg')) !== 'kopie') await page.click('[data-c="weg-um"]'); }
 async function maskeOffen(page) { if ((await page.getAttribute('[data-c="maske-um"]', 'data-modus')) !== 'offen') await page.click('[data-c="maske-um"]'); }
-async function oeffnen(page) { await page.click('#cp-stern'); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen && document.querySelector('#cp:not([hidden])'), null, { timeout: 30000 }); await page.waitForTimeout(100); }
+async function oeffnen(page) { await page.click(await page.locator('#wppWzLeiste.gast [data-gruppe="ki"]').count() ? '#wppWzLeiste.gast [data-gruppe="ki"]' : '#cp-stern'); /* im Scanner steht KI ✦ in der Werkzeugleiste */ await page.waitForFunction(() => window.WPPCopilot.zustand.geladen && document.querySelector('#cp:not([hidden])'), null, { timeout: 30000 }); await page.waitForTimeout(100); }
 async function schluesselEintragen(page) {
   await page.waitForSelector('[data-tafel="schluessel"]');
   await page.fill('[data-cform="schluessel"] input[name="schluessel"]', PROBE_SCHLUESSEL);

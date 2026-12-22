@@ -23,6 +23,8 @@
   var K = function () { return window.__wfpdf; };
   var S = function () { return K() && K().S; };
   /* Text in der Sprache der App, für Teile mit data-kein-ue (Wörterbuch: native-texte.js und der Kern) */
+  /* Name der App in den PDFs (Zusammenführen: Producer/Creator, Anmerkungen: Verfasser) – nur hier; window.WPP_PROGRAMM setzt einen anderen. */
+  var PROGRAMM = function () { return window.WPP_PROGRAMM || 'Workflow PDF Pro'; };
   var T = function (s) { return window.WFP && WFP.Sprache ? WFP.Sprache.T(s) : s; };
   var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_werkzeugleiste_v1';
   var schmal = function () { return window.innerWidth <= 600; };
@@ -165,13 +167,23 @@
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
      setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
-  var felderAn = false;
+  var felderAn = false, feldGrund = '||', platzSatz = '';
+  document.addEventListener('pointerdown', function () { var s = S(), t = $('toast'); if (s && s.platzieren && t && t.classList.contains('an')) platzSatz = t.textContent; }, true);
   function felderZeigen() {
+    if (gast) return;   // Scan-Ansicht: der Editor dahinter bleibt, wie er ist
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
+    // „Tippe auf die Stelle im Dokument …“ gilt nur, solange gesetzt wird: ist das Feld da (oder abgebrochen), geht der Hinweis
+    if (platzSatz && s && !s.platzieren) { var tt = $('toast'); if (tt && tt.textContent === platzSatz && !alt('platzHinweisBleibt')) tt.classList.remove('an'); platzSatz = ''; }
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
     var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
     var fuellen = s && s.modus === 'ausfuellen';
+    /* Unterleiste ODER Feld-Editor, nie beide (Klaus' Gerätetest 1.0.30: zusammen der halbe Bildschirm). Was zuletzt gewählt wurde, gilt:
+       ein neu gewähltes Feld oder „Feld setzen“ schließt die Unterleiste; eine geöffnete Unterleiste blendet den Editor aus, bis sie zu ist. */
+    var grund = s && s.doc ? [felderAn && !fuellen ? 1 : '', s.platzieren || '', gew && (!fuellen || gew.type === 'qr') ? gew.id : ''].join('|') : '||', neu = grund !== feldGrund && grund.split('|').some(function (x, i) { return x && x !== feldGrund.split('|')[i]; });
+    feldGrund = grund;
+    if (unter && !alt('beideLeisten')) { if (neu) { if (marker && marker.aktiv) { marker.modus(null); } unterZu(); } else if (grund !== '||') { ed.classList.remove('wpp-felder-an'); if (vorher) { zfLage(); spaeter(leisteLage); } return; } }
+    ed.classList.toggle('wpp-feld-allein', !!gew && !felderAn && !(s && s.platzieren) && !alt('feldZeileDazu'));
     ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!((felderAn && !fuellen) || (s && s.platzieren) || (gew && (!fuellen || gew.type === 'qr'))));
     if (vorher !== ed.classList.contains('wpp-felder-an')) { zfLage(); spaeter(leisteLage); }
   }
@@ -318,6 +330,14 @@
   }
 
   /* ---------- Schwebende Werkzeugleiste ---------- */
+  /* Gast (1.0.31, Scan-Ansicht in native-scan-ansicht.js): dieselbe Leiste – Ziehen, Einklappen, drei Ränder, gemerkte Lage – über einer
+     anderen Fläche mit anderen Gruppen. gast = { el, flaeche, gruppen:[{id,d,c}], worte:{id:[[wort,beschr]×4 Sprachen]}, tipp(id),
+     unter(id) → Element|null, zustand(id) → {an?,aus?} }. Ohne Gast ist alles wie vorher. */
+  var gast = null;
+  function wirt() { return gast ? gast.el : $('sc-ed'); }
+  function wirtFlaeche() { return gast ? gast.flaeche : $('edFlaeche'); }
+  function gastSeite(seite, b) { if (gast) ['l', 'r'].forEach(function (x) { gast.el.style.setProperty('--wpp-unter-' + x, x === seite ? b + 'px' : '0px'); }); }
+  function leisteGast(g) { unterZu(); menueZu(); gast = g || null; leisteBauen(); if (leiste) { leiste.classList.toggle('gast', !!gast); leisteZeichnen(); } if (!gast) spaeter(lageMessen); }
   var WERKZEUGE = [
     { id: 'ocr', wort: 'OCR', d: P.ocr, c: '#15803d', titel: 'Texterkennung ein- oder ausschalten' },
     { id: 'markieren', wort: 'Markieren', kurz: 'Marker', d: P.markieren, c: '#d4a000', bg: '#fff8d6', titel: 'Text farbig markieren' },
@@ -390,8 +410,9 @@
     werkzeuge: ['Werkzeuge', 'Tools', 'Инструменты', 'الأدوات']
   };
   var spr = function () { var l = String(document.documentElement.lang || 'de').slice(0, 2); return { de: 0, en: 1, ru: 2, ar: 3 }[l] != null ? { de: 0, en: 1, ru: 2, ar: 3 }[l] : 1; };
-  function wort(id, kurz) { var w = (WORT[id] || [])[spr()] || (WORT[id] || [])[0] || [id, '']; return kurz && w[2] ? w[2] : w[0]; }
-  function beschr(id) { var w = (WORT[id] || [])[spr()] || []; return w[1] || ''; }
+  function wortVon(id) { return (gast && gast.worte && gast.worte[id]) || WORT[id] || []; }
+  function wort(id, kurz) { var w = wortVon(id)[spr()] || wortVon(id)[0] || [id, '']; return kurz && w[2] ? w[2] : w[0]; }
+  function beschr(id) { var w = wortVon(id)[spr()] || []; return w[1] || ''; }
   function satz(k) { return SATZ[k][spr()]; }
   var WERK_AB = { breit: { seite: 'r', oben: null, stufe: 'schmal' }, schmal: { seite: 'r', oben: null, stufe: 'schmal' } };
   /* Stufe: 'zu' (nur Griff) · 'schmal' (Symbol + Wort) · 'breit' (Symbol + Wort + eine kurze Beschreibung). Ältere Stände (zu: true) lesen sich weiter. */
@@ -413,7 +434,7 @@
   }
   function leisteZeichnen() {
     var k = klasse(), st = stufe(), breit = st === 'breit' && !alt('ohneBreit');
-    var liste = GRUPPEN;
+    var liste = gast ? gast.gruppen : GRUPPEN;
     leiste.dataset.klasse = k; leiste.dataset.stufe = st; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
     // Kopf: Griff ⠿ (ziehen: Seite und Höhe) + offenes Dreieck zum Einklappen (Klaus: ◁/▷ nur Umriss, ersetzt › und »).
     // Eingeklappt bleibt nur ein schmaler Tab am Rand (wie der Griff der Seitenleiste der Private Akte, 18 × 76) mit dem Dreieck.
@@ -434,6 +455,7 @@
   }
   function werkzeugeZeigen() {
     if (!leiste) return;
+    if (gast) { leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { var z = (gast.zustand && gast.zustand(b.dataset.gruppe)) || {}; if (z.an == null) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(!!z.an)); if (z.aus) { b.setAttribute('aria-disabled', 'true'); b.title = z.aus; } else b.removeAttribute('aria-disabled'); }); return; }
     var m = marker && marker.aktiv;
     var setz = function (id, an) { var b = leiste.querySelector('[data-gruppe="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
     setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
@@ -443,11 +465,11 @@
     unterMalen(); felderZeigen();
   }
   function leisteLage() {
-    var ed = $('sc-ed'); if (!leiste || !ed) return;
-    var offen = ed.classList.contains('on') && !alt('leisteWeg');
+    var ed = wirt(); if (!leiste || !ed) return;
+    var offen = (gast || ed.classList.contains('on')) && !alt('leisteWeg');
     leiste.hidden = !offen; document.body.classList.toggle('wpp-dok-on', offen);
     if (!offen) { ed.style.removeProperty('--wpp-pl-r'); ed.style.removeProperty('--wpp-pl-l'); ed.style.removeProperty('--wpp-pl-u'); return; }
-    var p = posJetzt(), fl = $('edFlaeche'), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && (klasse() === 'breit' || !alt('ohneUntenSchmal'));
+    var p = posJetzt(), fl = wirtFlaeche(), fr = fl.getBoundingClientRect(), u = p.seite === 'u' && (klasse() === 'breit' || !alt('ohneUntenSchmal'));
     leiste.classList.toggle('links', p.seite === 'l'); leiste.classList.toggle('rechts', p.seite === 'r' || (p.seite === 'u' && !u)); var st = stufe(); if (u && st === 'breit' && alt('untenOhneBreit')) st = 'schmal'; var zu = st === 'zu', blatt = st === 'breit' && klasse() === 'schmal';
     leiste.classList.toggle('zu', zu); leiste.classList.toggle('breit', st === 'breit'); leiste.classList.toggle('blatt', blatt); leiste.classList.toggle('unten', u && !blatt); // Handy unten + breit: das Blatt steht hochkant über dem unteren Rand
     leiste.dataset.leiste = (u ? 'u' : p.seite === 'l' ? 'l' : 'r') + (zu ? '-zu' : st === 'breit' ? '-breit' : '');
@@ -463,7 +485,7 @@
     leiste.style.maxHeight = '';
     if (u) {
       /* Unten (Klaus: alle drei Ränder, auch am Handy): waagerecht, über der Systemleiste (safe-area), am Handy über dem Container. */
-      var drunter = 0; if (zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('untenUnterContainer')) drunter = Math.max(0, innerHeight - zfEl.getBoundingClientRect().top);
+      var drunter = 0; if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('untenUnterContainer')) drunter = Math.max(0, innerHeight - zfEl.getBoundingClientRect().top);
       leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + env(safe-area-inset-bottom, 0px))';
       var lw = leiste.offsetWidth, mitte = clamp(p.oben == null ? 50 : p.oben, 8, 92) / 100 * innerWidth;
       leiste.style.left = Math.round(clamp(mitte - lw / 2, 4, Math.max(4, innerWidth - lw - 4))) + 'px';
@@ -471,8 +493,8 @@
       /* Höhe: ab Werk oben bündig 8 px unter dem Dokumentkopf; sonst die gemerkte Höhe (8–92 %). Nie über Container (Handy unten),
          „Feld setzen“-Zeile oder Tastatur: was unten belegt ist, schiebt die Leiste nach oben; reicht es nicht, rollt sie (max. freier Platz). */
       var vv = window.visualViewport, sichtUnten = vv ? vv.offsetTop + vv.height : innerHeight, unten = sichtUnten;
-      var fuss = $('edFuss'); if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) unten = Math.min(unten, fuss.getBoundingClientRect().top);
-      if (zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('leisteUeberContainer')) unten = Math.min(unten, zfEl.getBoundingClientRect().top);
+      var fuss = gast ? null : $('edFuss'); if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) unten = Math.min(unten, fuss.getBoundingClientRect().top);
+      if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('leisteUeberContainer')) unten = Math.min(unten, zfEl.getBoundingClientRect().top);
       unten -= 6;
       var hoehe = leiste.offsetHeight, ganzOben = fr.top + (zu ? 8 : 8);
       var oben = p.oben == null ? ganzOben : clamp(p.oben, 8, 92) / 100 * innerHeight;
@@ -560,15 +582,23 @@
   }
   /* ---------- Gruppen und Unterleiste ---------- */
   var unter = null, offeneGruppe = null;
-  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
+  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); if (offeneGruppe) spaeter(felderZeigen); offeneGruppe = null; }
   function gruppe(id) {
+    if (gast) {
+      var warG = offeneGruppe === id; unterZu(); if (warG) { werkzeugeZeigen(); return; }
+      if (gast.tipp) gast.tipp(id); var inhalt = gast.unter && gast.unter(id); if (!inhalt) { werkzeugeZeigen(); return; }
+      offeneGruppe = id; var gk = leiste.querySelector('[data-gruppe="' + id + '"]'); if (gk) gk.setAttribute('aria-expanded', 'true');
+      unter = document.createElement('div'); unter.id = 'wppUnter'; unter.className = 'wpp-unter gast'; unter.setAttribute('role', 'toolbar'); unter.setAttribute('aria-label', wort(id));
+      unter.dataset.keinUe = ''; unter.dataset.gruppe = id; unter.dataset.klasse = klasse(); unter.dir = spr() === 3 ? 'rtl' : 'ltr';
+      unter.appendChild(inhalt); document.body.appendChild(unter); unterLage(); werkzeugeZeigen(); return;
+    }
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
     if (marker && marker.aktiv && id !== 'markieren') markModus(null);
     unterZu();
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
     if (id === 'ocr') { werkzeug('ocr'); return; }
-    if (id === 'seiten') { werkzeug('seiten'); return; }
+    if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
     unterZeigen(id);
@@ -600,7 +630,7 @@
       unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); marker.unterstreichen(false); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); }; });
       unter.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); };
     }
-    unterMalen(); unterLage();
+    unterMalen(); felderZeigen(); unterLage(); // erst den Editor ausblenden, dann die Lage rechnen – sonst rutschte die Leiste nach
   }
   function unterMalen() {
     if (!unter) return;
@@ -616,15 +646,20 @@
     var L = leiste.getBoundingClientRect(), r = gb.getBoundingClientRect(), p = posJetzt(), uw = unter.offsetWidth, uh = unter.offsetHeight;
     // höchstens ~26 rem breit (bricht in zwei Reihen um) – sie soll möglichst wenig vom Dokument verdecken
     unter.style.maxWidth = Math.max(120, Math.min(26 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16), (leiste.classList.contains('unten') ? innerWidth - 4 : p.seite === 'l' ? innerWidth - L.right : L.left) - 12)) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
-    var unten = leiste.classList.contains('unten'), fl = $('edFlaeche'), fr = fl.getBoundingClientRect();
+    var unten = leiste.classList.contains('unten'), fl = wirtFlaeche(), fr = fl.getBoundingClientRect();
     // neben dem Container bleibt am geteilten Bildschirm wenig Breite: dann nur Symbole (Name in title/aria-label)
     unter.dataset.klasse = klasse() === 'schmal' || (offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && fr.width < 420) ? 'schmal' : 'breit';
+    /* Am geteilten Bildschirm nur EINE Zeile (Klaus' Gerätetest, 1000 px): bricht sie um, zeigen die Knöpfe nur ihr Symbol. */
+    if (!gast && unter.dataset.klasse === 'breit' && offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && !alt('unterZweizeilig')) {
+      unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; var kn = unter.querySelectorAll('button');
+      if (kn.length && kn[kn.length - 1].getBoundingClientRect().top > kn[0].getBoundingClientRect().bottom) unter.dataset.klasse = 'schmal';
+    }
     if (!unten && unterUnten()) {
       /* Neben der Leiste läge sie auf den ersten Zeilen, die man dann nicht markieren kann.
          Darum an den unteren Rand (über Container, „Feld setzen“ und Tastatur), und das Dokument endet darüber. */
-      var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight, fuss = $('edFuss');
+      var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight, fuss = gast ? null : $('edFuss');
       if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) boden = Math.min(boden, fuss.getBoundingClientRect().top);
-      if (zfEl && !zfEl.hidden && klasse() === 'schmal') boden = Math.min(boden, zfEl.getBoundingClientRect().top);
+      if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal') boden = Math.min(boden, zfEl.getBoundingClientRect().top);
       unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
       unter.style.left = Math.round(fr.left + (fr.width - uw) / 2) + 'px'; unter.style.top = Math.round(boden - uh - 4) + 'px';
       unterPlatz(uh + 8); return;
@@ -638,10 +673,11 @@
     unterPlatz(0); uw = unter.offsetWidth; uh = unter.offsetHeight;
     unter.style.top = clamp(r.top + r.height / 2 - uh / 2, 4, innerHeight - uh - 4) + 'px';
     unter.style.left = (p.seite === 'l' ? L.right + 6 : L.left - uw - 6) + 'px';
+    if (gast) gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);   // die Fläche des Gasts rückt zur Seite: das Bild bleibt ganz zu sehen
   }
   // „Markieren“ bleibt beim Arbeiten offen → immer unten (gemessen: auch bei 1024 und 1280 lag sie auf den ersten Zeilen); die anderen schließen beim Tipp
   function unterUnten() { return (offeneGruppe === 'markieren' || kopfKlasse() === 'schmal') && !alt('unterVerdeckt'); }
-  function unterPlatz(h) { var ed = $('sc-ed'); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px');
+  function unterPlatz(h) { gastSeite('', 0); var ed = wirt(); if (ed) ed.style.setProperty('--wpp-unter-u', h + 'px');
     // Hinweise („Markierung entfernt · Rückgängig“) stehen über der Unterleiste, nicht auf ihren Knöpfen
     var t = $('toast'); if (t) t.style.bottom = h && unter && !alt('hinweisAufLeiste') ? Math.round(innerHeight - unter.getBoundingClientRect().top + 8) + 'px' : ''; }
   var menue = null;
@@ -725,11 +761,11 @@
   function rueckWeg() { var t = $('toast'), b = t && t.querySelector('[data-rueckgaengig]'); if (b && !alt('hinweisBleibt')) { t.classList.remove('an'); b.remove(); } }
   function markBinden() {
     if (marker || !window.WFPMarkieren) return;
-    marker = window.WFPMarkieren.binden({
+    marker = window.WFPMarkieren.binden({ programm: PROGRAMM,
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
-      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung,
+      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
@@ -752,7 +788,7 @@
       var z = marker.zaehlen(), aus = marker.verborgen(), farbe = function (k) { var x = window.WFPMarkieren.FARBEN.find(function (q) { return q.name === k; }); return x ? x.css : k === 'Notizen' ? '#fff' : '#fff'; };
       f.innerHTML = '<div class="wpp-filter-kopf"><b>' + esc(T('Markierungen')) + '</b><button type="button" class="wpp-k22" data-filter-zu aria-label="' + esc(T('Schließen')) + '" title="' + esc(T('Schließen')) + '">×</button></div>' +
         marker.KATEGORIEN.map(function (k) {
-          var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz"></i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
+          var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz">' + window.WFPMarkieren.zettelSvg('#ffe066') + '</i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
           return '<div class="wpp-filter-zeile" data-filter-kat="' + k + '"><label><input type="checkbox" data-filter-zeigen' + (aus.indexOf(k) < 0 ? ' checked' : '') + '>' + muster + '<span>' + esc(T(FILTER_WORT[k] || k)) + '</span><small data-filter-n>(' + z[k] + ')</small></label>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-filter-hoch aria-label="' + esc(T(k + ': vorige')) + '" title="' + esc(T('Vorige')) + '"' + (z[k] ? '' : ' disabled') + '>▲</button><button type="button" class="wpp-k28 wpp-rand" data-filter-runter aria-label="' + esc(T(k + ': nächste')) + '" title="' + esc(T('Nächste')) + '"' + (z[k] ? '' : ' disabled') + '>▼</button>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-filter-weg aria-label="' + esc(T('Alle ' + k + ' löschen')) + '" title="' + esc(T('Alle dieser Art löschen')) + '"' + (z[k] ? '' : ' disabled') + '>' + svg(P.weg, '#9a1b1b', 16) + '</button></div>';
@@ -975,7 +1011,7 @@
         '<p class="wpp-seiten-stand" data-seiten-stand role="status"></p><div class="wpp-raster-gitter" data-seiten-gitter data-zf-ziel="gitter" aria-label="Seiten – gedrückt halten und ziehen zum Umsortieren">' +
         sicht.map(function (p, k) {
           var key = schluessel(p), fremdName = p.qKey !== d.id ? p.name + ' · ' : '';
-          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
+          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + ' – ' + esc(T('Doppeltippen öffnet die Seite')) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
             '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas>' +
             '<span class="wpp-seite-knoepfe"><button type="button" class="wpp-k28 wpp-rand" data-seite-drehen aria-label="Seite ' + (k + 1) + ' um 90° drehen" title="Drehen">' + svg(P.drehen, null, 16) + '</button>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-seite-weg aria-label="Seite ' + (k + 1) + ' löschen" title="Löschen">' + svg(P.weg, null, 16) + '</button></span></div>' +
@@ -1015,18 +1051,29 @@
         var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });
         zfZusammenfuehren(liste).then(function (ok) { if (ok) { zu(); } });
       };
-      m.querySelector('[data-seiten-ok]').onclick = async function () {
-        var b = this, behalten = plan.filter(function (p) { return !p.weg; });
-        if (!behalten.length) return;
-        if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); return; }
-        b.disabled = true; b.textContent = 'Wird übernommen …';
-        try { await seitenMitRueck(behalten, d.id, 'Seiten übernommen.', 'Seiten zurückgesetzt.'); zu(true); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
-      };
+      m.querySelector('[data-seiten-ok]').onclick = function () { fertig(); };
       if (fokus) { var f = m.querySelector('[data-zf-id="' + fokus + '"]'); if (f) f.focus(); }
     };
     // Schließen nimmt auch den Hinweis „Seite gelöscht · Rückgängig“ mit; nach „Fertig“ steht dort schon „Seiten übernommen · Rückgängig“ (bleibt)
     var zu = function (fertig) { m.remove(); if (fertig !== true) rueckWeg(); werkzeugeZeigen(); };
-    m.schliessen = zu;
+    /* Zurück zur Einzelansicht: „Fertig“, zweiter Tipp auf „Seiten“, Zurück-Geste oder Doppeltipp auf eine Seite (springt dorthin) – alle
+       übernehmen, was geändert wurde (mit „Rückgängig“); nur × und Esc verwerfen. */
+    var laeuft = false;
+    var fertig = async function (ziel) {
+      if (laeuft) return; var behalten = plan.filter(function (p) { return !p.weg; }), nach = ziel ? behalten.indexOf(ziel) : -1; if (!behalten.length) return;
+      if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); if (nach >= 0) zuSeite(nach); return; }
+      var b = m.querySelector('[data-seiten-ok]'); laeuft = true; b.disabled = true; b.textContent = 'Wird übernommen …';
+      try { await seitenMitRueck(behalten, d.id, 'Seiten übernommen.', 'Seiten zurückgesetzt.'); zu(true); if (nach >= 0 && S().doc && S().doc.id === d.id) zuSeite(nach); }
+      catch (e) { console.error(e); b = m.querySelector('[data-seiten-ok]'); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
+      laeuft = false;
+    };
+    m.schliessen = zu; m.fertig = function () { return fertig(); };
+    var tippK = '', tippZ = 0;
+    m.addEventListener('click', function (e) {
+      var karte = e.target.closest('[data-seite-karte]'); if (!karte || e.target.closest('button') || alt('rasterNurFertig')) { tippK = ''; return; }
+      var t = Date.now(), k = karte.dataset.zfId; if (k === tippK && t - tippZ < 450) { tippK = ''; fertig(plan.find(function (p) { return schluessel(p) === k; })); } else { tippK = k; tippZ = t; }
+    });
+    m.addEventListener('keydown', function (e) { var karte = e.key === 'Enter' && e.target.matches('[data-seite-karte]') && e.target; if (karte) { e.preventDefault(); fertig(plan.find(function (p) { return schluessel(p) === karte.dataset.zfId; })); } });
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
     malen();
     var erster = m.querySelector('[data-seiten-ok]'); if (erster) erster.focus();
@@ -1104,7 +1151,7 @@
         var q = keys[i]; quellen[q] = s.doc && s.doc.id === q && s.bytes ? s.bytes : await DB.getFile(q);
         try { texte[q] = await DB.get('texte', q); } catch (_) { texte[q] = null; }
       }
-      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
+      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, PROGRAMM());
       var name = 'Zusammengeführt – ' + liste[0].name + (keys.length > 1 ? ' + ' + (keys.length - 1) : '');
       var ordner = s.doc && (s.ordner || []).find(function (o) { return o.id === s.doc.folderId; });
       var neu = await K().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner ? ordner.name : null, { still: true });
@@ -1196,6 +1243,12 @@
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag
+       „Dokument“ im Verlauf wird gleich wieder angelegt. */
+    window.addEventListener('popstate', function (e) {
+      var ra = $('wppSeiten'); if (!ra || location.hash === '#dok' || !$('sc-ed').classList.contains('on') || alt('rasterNurFertig')) return;
+      e.stopImmediatePropagation(); history.pushState({ ed: 1 }, '', '#dok'); ra.fertig();
+    }, true);
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
@@ -1376,6 +1429,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();
