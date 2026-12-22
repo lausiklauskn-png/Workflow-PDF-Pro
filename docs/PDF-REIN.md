@@ -1,4 +1,4 @@
-# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 7)
+# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 9)
 
 Quelle ist dieses Repo; andere Apps übernehmen die Datei byte-gleich (Prüfsumme `native/pro-pdf-rein-herkunft.json`, nach jeder Änderung
 `FASSUNG` erhöhen und `node tools/native/pdf-rein-pins.mjs --schreiben`). Grundsatz: **Im Zweifel nichts wegnehmen und es sagen.**
@@ -12,7 +12,7 @@ Als CommonJS-Modul zusätzlich `speichernUmhuellen(pdfLib)`. Der Baustein brauch
 Gründe hier: `rest` (Aufräumen gescheitert, oder eine weggelassene Seite ist noch erreichbar), `gemeinsam`, `verschluesselt`.
 `beiFehler = function (fehler) { … }` ist der ältere Name und wird weiter gerufen (`fehler.grund`).
 
-**Schon gespeicherte Dateien** vor dem Weitergeben: `await WFPPdfRein.bytes(bytes, PDFLib, { seiten, geaendert, herausgenommen, vorher, unberuehrt })`
+**Schon gespeicherte Dateien** vor dem Weitergeben: `await WFPPdfRein.bytes(bytes, PDFLib, { seiten, geaendert, herausgenommen, vorher })`
 → `{ bytes, geaendert, grund, verdacht, bericht }`. Schreibt nie irgendwohin. `vorher` = ein früher gemeldeter Grund: dann wird auch danach gesucht
 (`gemeinsam` ist einer schon bereinigten Datei sonst nicht mehr anzusehen). Ist `verdacht` wahr und `grund` nicht leer, vor dem Weitergeben warnen.
 
@@ -41,7 +41,8 @@ Bereinigt alte Dateien beim ersten Lesen über `WFP.DB.getFile` und legt sie ab.
 - `melden(grund, id)`: immer, auch ohne Hinweis; `id` ist `null`, wenn kein Dokument offen ist.
 
 ### Bleibender Vermerk `d.pdfRest = { grund, zeit }`
-Bleibt etwas zurück, steht es am Dokument (nicht nur auf diesem Gerät) und reist mit Sicherung und Zurückholen. Er geht erst, wenn die Datei neu geschrieben
+Bleibt etwas zurück, steht es am Dokument (nicht nur auf diesem Gerät) und reist mit Sicherung und Zurückholen. Übersetzung, Teil und ausgefüllte Kopie
+werden mit dem Grund ihrer Quelle geprüft und erben ihn, Zusammenführen und getrennte Briefe bekommen den Grund ihres Speicherns. Er geht erst, wenn die Datei neu geschrieben
 und mit dem alten Grund im Blick geprüft ist, oder mit „Rückgängig“. Führt der Kern den Vermerk selbst (`WFP.pdfRestMerken(id, grund)`, ab 1.2.9), wird
 nur dieser gerufen. Vor Teilen, Herunterladen und Sichern fragt die App („Trotzdem weitergeben“ / „Abbrechen“, ein Ja gilt 2 Minuten); fragt der Kern
 selbst, fragt sie nicht noch einmal. Beim Löschen einer Seite steht die Warnung in derselben Meldung wie „Rückgängig“.
@@ -63,14 +64,19 @@ In Workflow PDF Pro dazu: die aufgehobene Fassung vor der Texterkennung (`~vorOc
 aus dem Foto entstand. Eine Datei aus dem Eingang (`~original` mit allen Seiten) geht, sobald irgendeine Seite gelöscht wird. `d.originalSeite` merkt sich, wo sie nach dem Umordnen steht; „Rückgängig“ legt beides zurück, das Foto nur, solange nicht geprüft ist.
 Markieren (`pro-markieren.js`, Fassung 4) nimmt eine entfernte Notiz schon selbst aus der Datei.
 
+Bilder in Verzeichnissen, die sich Seiten teilen, werden **nie herausgenommen**, nur gemeldet (`gemeinsam`). Das Kürzen wurde zweimal gebaut und zweimal
+verworfen: Seitenströme mit Predictor, über zwei Ströme geteilte Namen und umgeschriebene Umlaute ließen sichtbare Bilder verschwinden.
+
 ## Was bleibt
 Ohne weggefallene Seiten alles, auch Ziele, die schon vorher ins Nichts zeigten, und Felder ohne sichtbares Kästchen. Beim Lesen bleiben Dateien, die keine
-unserer Apps geschrieben hat, Byte für Byte. Auch eine Datei, die seit dem Einlesen nie geändert wurde (`unberuehrt`), bleibt genau so, solange keine
-weggelassene Seite, Notiz oder loser Feldwert darin steckt. Das Originalfoto bleibt bis zur Prüfung, solange seine Seite bleibt.
+unserer Apps geschrieben hat, Byte für Byte. Auch eigene Dateien werden nur neu geschrieben,
+wenn etwas Inhaltliches zurückblieb: lose Seite, Notiz, Bild, Feldwert, größere Zeichnung oder ein loser Strom mit Text, der sonst nirgends steht. Lose
+Technik (unbenutzte Schrift, leeres Erscheinungsbild, derselbe Text noch einmal, Zeichentabelle) bleibt liegen, das Original Byte für Byte gleich. Das Originalfoto bleibt bis zur Prüfung, solange seine Seite bleibt.
 Objekte mit Syntaxfehlern (etwa „/Descent --210“) halten alles fest, was sie nennen, damit keine Schrift verloren geht. Bereinigte Dateien werden vor der
 Übernahme neu geöffnet und je Seite verglichen: Maße, Inhalt, die ganzen Ressourcen, Erscheinungsbilder.
 
 ## Grenzen
+- Eine kleine lose Zeichnung ohne Text (unter 1000 Zeichen, etwa ein Haken) gilt als Technik und bleibt in einer sonst unveränderten Datei.
 - `gemeinsam` wird erkannt, wenn Seiten wegfallen. Liegt die Datei danach bereinigt vor, weiß nur noch der Vermerk am Dokument davon; eine schon
   weitergegebene Datei trägt ihn nicht.
 - Ungenutzte gewöhnliche Schriften in gemeinsamen Ressourcen werden nicht gemeldet (sie verraten höchstens, welche Zeichen vorkamen).

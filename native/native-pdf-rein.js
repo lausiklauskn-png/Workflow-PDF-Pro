@@ -9,7 +9,7 @@
  *     hinweis (ab Werk an): eigener Hinweis, einmal je Dokument und Grund, DE/EN/RU/AR · melden(grund, id): immer, id null, wenn unbekannt */
 (function () {
   'use strict';
-  var KEY = 'wpp_rein_v7', merk = null, gewarnt = {};
+  var KEY = 'wpp_rein_v9', merk = null, gewarnt = {};
   function lesen() { if (merk) return merk; try { merk = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { merk = {}; } return merk; }
   function zeichen(b) { var h = 2166136261, n = b.length, schritt = Math.max(1, Math.floor(n / 4096)); for (var i = 0; i < n; i += schritt) h = Math.imul(h ^ b[i], 16777619); return n + ':' + (h >>> 0).toString(36); }
   function merken(id, z) { var m = lesen(); m[id] = z; var k = Object.keys(m); if (k.length > 5000) delete m[k[0]]; try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (_) {} }
@@ -79,9 +79,10 @@
     (async function () { for (var i = 0; i < ungelesen.length; i++) await window.WFP.DB.getFile(ungelesen[i]).catch(function () {}); if (await fragen(ids) && b.isConnected) { b.dataset.restFrei = '1'; b.click(); } })();
   }
   function offen() { var k = window.__wfpdf; return k && k.S && k.S.doc ? k.S.doc.id : null; }
-  /* So eingelesen und seither nie geändert (Anlegen und letzter Stand liegen im selben Augenblick): bleibt, wie es kam */
-  function unberuehrt(d) { return !!d && !d.wppOcr && !d.teilVon && !d.stapelVon && !d.pdfRest && Math.abs(Date.parse(d.updatedAt) - Date.parse(d.createdAt)) < 2000; }
-  function pruefen(d, roh) { return window.WFPPdfRein.bytes(roh, window.PDFLib, { unberuehrt: unberuehrt(d), geaendert: !!(d && (d.wppOcr || d.teilVon || d.stapelVon)), herausgenommen: !!(d && (d.teilVon || d.stapelVon)), seiten: d && d.pages && d.pages.length, vorher: d && d.pdfRest && d.pdfRest.grund || undefined }); }
+  /* Aus welchem Dokument entstand dieses? „gemeinsam“ sieht man einer neu gespeicherten Datei nicht mehr an, darum erbt sie den Grund der Quelle und
+     wird mit ihm im Blick geprüft (Übersetzung, Teil, ausgefüllte Kopie) */
+  function geerbt(d) { if (!d || d.pdfRest) return ''; var q = [d.uebersetzung, d.teilVon, d.ausgefuellt].map(function (x) { return x && x.quelle; }).filter(Boolean), g = ''; q.some(function (id) { return g = restVon(id); }); return g; }
+  function pruefen(d, roh) { return window.WFPPdfRein.bytes(roh, window.PDFLib, { geaendert: !!(d && (d.wppOcr || d.teilVon || d.stapelVon)), herausgenommen: !!(d && (d.teilVon || d.stapelVon)), seiten: d && d.pages && d.pages.length, vorher: d && d.pdfRest && d.pdfRest.grund || geerbt(d) || undefined }); }
   /* Für die Sicherung: sie liest im Tor der Ablage, nicht über DB.getFile. Gibt nur Kopien zurück, schreibt nichts. */
   var API = window.WPPPdfRein = Object.assign({ zurueckschreiben: true, hinweis: true, melden: null, still: 0 }, window.WPPPdfRein, { einstellen: function (o) { return Object.assign(API, o); }, restVon: restVon, vermerken: vermerken, fragen: fragen, wacheTeilen: wacheTeilen, kernFragt: kernFragt,
     /* Der Satz zu einem Grund für eine andere Meldung („Seiten übernommen. …“); der eigene Hinweis entfällt dann */
@@ -95,9 +96,11 @@
   function anbinden() {
     if (!window.WFPPdfRein) return; window.WFPPdfRein.melden = function (g, i) { sagen(g, offen(), i.fehler, true); }; /* den Vermerk setzt nachSchreiben: geschrieben wird vielleicht in ein anderes Dokument */ window.WFPPdfRein.speichernUmhuellen(); var W = window.WFP, DB = W && W.DB; if (!DB || DB.__wppRein) return; DB.__wppRein = true; wacheTeilen(); document.addEventListener('click', wacheKnopf, true); var kern = DB.getFile;
     var gleich = function (a, b) { if (!a || !b || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }, als = function (b) { return b instanceof Uint8Array ? b : new Uint8Array(b); };
-    var neuLesen = async function (id) {
+    var erbeGesehen = new Set(), neuLesen = async function (id) {
       var b = await kern.call(DB, id); if (!b || !b.length || b[0] !== 37 || String(id).indexOf('~') >= 0) return b;
-      var roh = als(b), z = zeichen(roh), m = String(lesen()[id] || ''); if (m === z) return b; if (m.indexOf(z + '|') === 0) { sagen(m.slice(z.length + 1), id); return b; }   // schon geprüft, der Grund gilt weiter
+      var roh = als(b), z = zeichen(roh), m = String(lesen()[id] || ''), erbt0 = geerbt(dokument(id)) && !erbeGesehen.has(id + z);
+      // Eben selbst sauber gespeichert heißt bei einem Abkömmling nicht viel: „gemeinsam“ sieht das Speichern nicht mehr. Einmal mit dem Grund der Quelle prüfen
+      if (erbt0) erbeGesehen.add(id + z); if (m === z && !erbt0) return b; if (m.indexOf(z + '|') === 0) { sagen(m.slice(z.length + 1), id); return b; }   // schon geprüft, der Grund gilt weiter
       try {
         var d = await DB.get('docs', id), r = await pruefen(d, roh);
         var bleibt = r.grund && r.verdacht ? '|' + r.grund : ''; if (bleibt) sagen(r.grund, id);

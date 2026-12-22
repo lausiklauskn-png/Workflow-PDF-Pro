@@ -566,7 +566,7 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       d.stapel = { auftrag: a.id, quelle: a.name, brief: k + 1, von: briefe.length, seiten: b.seiten.map(i => i + 1), fassung: FASSUNG };
       if (termine.length) d.termine = termine;
     } });
-    const d = neu && neu[neu.length - 1]; if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
+    const d = neu && neu[neu.length - 1]; if (d && window.WFPPdfRein && window.WPPPdfRein && window.WFPPdfRein.grundVon(pdfs[k])) await window.WPPPdfRein.vermerken(d.id, window.WFPPdfRein.grundVon(pdfs[k])); if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
     ids.push(d.id);
     // Gelesener Text (auch korrigierte Wörter) als Seitentext des Dokuments: die Suche findet ihn ohne zweite Texterkennung
     if (b.seiten.some(i => seiten[i] && seiten[i].ocr)) {
@@ -584,7 +584,9 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       const stich = b.termine.filter(t => t.an).map(t => L('Termin ', 'Date ') + t.datum);
       dateien.push({ name, bytes: await lesbareKopie(pdfs[k], { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()) });
     }
-    if (opt.ordner) {
+    // Lesbare Kopien gehen hinaus: wie beim Teilen fragen, wenn in einem Brief noch etwas stecken kann. Ein Nein lässt nur die Kopien weg.
+    if (window.WPPPdfRein && !await window.WPPPdfRein.fragen(ids)) { dateien.length = 0; kopieText = L('Lesbare Kopien nicht gespeichert.', 'Readable copies not saved.'); }
+    else if (opt.ordner) {
       const belegt = []; try { for await (const n of opt.ordner.keys()) belegt.push(n); } catch (_) {}
       for (const f of dateien) { const n = eindeutigerName(f.name, belegt); belegt.push(n); const fh = await opt.ordner.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); kopien++; }
       kopieText = L(`${kopien} lesbare Kopien im Ordner „${opt.ordner.name}“ (nicht verschlüsselt).`, `${kopien} readable copies in folder “${opt.ordner.name}” (not encrypted).`);
