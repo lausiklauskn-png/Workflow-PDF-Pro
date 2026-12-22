@@ -76,6 +76,26 @@ public final class NativeFreiesFensterTest {
         if (urteil.matches(".*(VERSCHOBEN|VERDECKT|STREIFEN).*")) maengel.add(wo + ": " + urteil);
         File o = new File(app.getFilesDir(), "tasten"); o.mkdirs(); geraet.takeScreenshot(new File(o, (name + "-" + wo).replaceAll("[^A-Za-z0-9]+", "-") + ".png"), 0.4f, 80);
     }
+    /** Der echte Knopf in Androids Fensterleiste, mit dem Finger getippt. */
+    private void maximieren() throws Exception {
+        int[] m = new int[2]; instr.runOnMainSync(() -> { View l = leiste(app.getWindow().getDecorView()); View k = l == null ? null : l.findViewById(l.getResources().getIdentifier("maximize_window", "id", "android")); if (k != null) { k.getLocationOnScreen(m); m[0] += k.getWidth() / 2; m[1] += k.getHeight() / 2; } });
+        assertTrue("Maximieren-Knopf nicht gefunden", m[0] > 0); sh("input tap " + m[0] + " " + m[1]); Thread.sleep(2500);
+    }
+    private boolean offen() { boolean[] o = {false}; instr.runOnMainSync(() -> o[0] = app.getWindow().getDecorView().getRootWindowInsets().isVisible(WindowInsets.Type.ime())); return o[0]; }
+    private void tastatur() throws Exception {
+        js("document.querySelector('#seiten input')||document.getElementById('mAusfuellen').click();true"); warte("Boolean(document.querySelector('#seiten input'))", 15);
+        for (int mal = 0; mal < 3 && !offen(); mal++) {
+            String[] xy = js("(()=>{const e=document.querySelector('#seiten input');e.scrollIntoView({block:'center'});const q=e.getBoundingClientRect();return (q.left+q.width/2)*devicePixelRatio+','+(q.top+q.height/2)*devicePixelRatio})()").replace("\"", "").split(",");
+            Thread.sleep(300); int[] o = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(o)); sh("input tap " + (o[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (o[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(1500);
+        }
+        if (!offen()) maengel.add("Tastatur ging im Fenster nicht auf");
+    }
+    private void tastaturLage() throws Exception {
+        int[] l = new int[2]; instr.runOnMainSync(() -> { View d = app.getWindow().getDecorView(), w = app.getBridge().getWebView(); int[] o = new int[2]; w.getLocationInWindow(o); l[0] = o[1] + w.getHeight(); l[1] = d.getHeight() - d.getRootWindowInsets().getInsets(WindowInsets.Type.ime()).bottom; });
+        String feld = js("(()=>{const e=document.activeElement,q=e.getBoundingClientRect();return e.matches('#seiten input')&&q.top>=0&&q.bottom<=innerHeight})()");
+        Log.i("WFP-Geraete", "TASTATUR " + name + " · Seite endet bei " + l[0] + ", Tastatur beginnt bei " + l[1] + ", Feld sichtbar und aktiv " + feld);
+        if (l[0] > l[1] || !"true".equals(feld)) maengel.add("Tastatur im Fenster: Seite bis " + l[0] + ", Tastatur ab " + l[1] + ", Feld sichtbar " + feld);
+    }
     private void bereit() throws Exception { warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPDokument&&document.querySelector('#wppLeiste .wpp-k'))", 90); }
     private void groesse(int l, int o, int r, int u) throws Exception { sh("am task resize " + app.getTaskId() + " " + l + " " + o + " " + r + " " + u); }
 
@@ -83,7 +103,7 @@ public final class NativeFreiesFensterTest {
         // Nur auf Zuruf (tools: -e stand neu): braucht den Schalter für freie Fenster samt Neustart des Emulators und ändert Fenstermodi.
         org.junit.Assume.assumeTrue("nur im Messlauf freies Fenster", InstrumentationRegistry.getArguments().getString("stand") != null && Build.VERSION.SDK_INT >= 30);
         android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage(); name = InstrumentationRegistry.getArguments().getString("stand", "neu") + " API" + Build.VERSION.SDK_INT + " WebView" + (p == null ? "?" : p.versionName.split("\\.")[0]);
-        sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1");
+        sh("settings put secure show_ime_with_hard_keyboard 1"); sh("settings put global enable_freeform_support 1"); sh("settings put global force_resizable_activities 1");
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             s.onActivity(a -> app = a); bereit(); messen("0 Vollbild", false); int b = geraet.getDisplayWidth(), h = geraet.getDisplayHeight();
             String start = "am start -n " + app.getPackageName() + "/" + MainActivity.class.getName() + " --windowingMode ";
@@ -92,8 +112,11 @@ public final class NativeFreiesFensterTest {
             messen("1 klein", true);
             js("window.__fertig=0;(async()=>{const {PDFDocument}=PDFLib,pdf=await PDFDocument.create();for(let i=0;i<2;i++){const q=pdf.addPage([595,842]);pdf.getForm().createTextField('Name'+i).addToPage(q,{x:60,y:600,width:240,height:28});}await __wfpdf.importDateien([new File([await pdf.save()],'Fensterprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
             warte("window.__fertig===1&&document.getElementById('sc-ed').classList.contains('on')&&document.querySelectorAll('#seiten>.seite').length===2", 60); Thread.sleep(3000); messen("2 klein Dokument", false);
+            // Tastatur im Fenster, das bis fast nach unten reicht: das Feld bleibt sichtbar, die Seite endet über der Tastatur
+            groesse(100, 150, 1300, h - 80); Thread.sleep(1500); tastatur(); messen("2b Tastatur im Fenster", false); tastaturLage();
+            js("document.activeElement.blur();true"); instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0)); Thread.sleep(1000);
             groesse(0, 60, b / 2, h - 60); messen("3 halb", false); groesse(0, 0, b, h); messen("4 ganz gefuellt", false); groesse(200, 200, 1500, 1300); messen("5 mittel im Betrieb", false);
-            sh(start + "1"); Thread.sleep(1500); messen("6 maximiert", false); sh(start + "5"); Thread.sleep(1500); groesse(100, 150, 1300, 1350); messen("7 zurueck im Fenster", false);
+            maximieren(); messen("6 maximiert", true); if (app.isInMultiWindowMode()) maengel.add("Maximieren-Knopf ohne Wirkung"); sh(start + "5"); Thread.sleep(1500); groesse(100, 150, 1300, 1350); messen("7 zurueck im Fenster", false);
             s.recreate(); s.onActivity(a -> app = a); bereit(); messen("8 neu gestartet im Fenster", true);
             js("location.reload();true"); Thread.sleep(2500); bereit(); messen("9 Seite neu geladen", false);
         }
