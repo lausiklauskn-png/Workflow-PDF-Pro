@@ -117,7 +117,7 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
-        delete d.wppOcr;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
+        delete d.wppOcr;delete d.wppText;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
       }
       kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
     }

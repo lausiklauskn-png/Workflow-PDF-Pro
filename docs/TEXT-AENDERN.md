@@ -31,11 +31,18 @@ Lage: linksbündig bleibt der unveränderte Anfang stehen; rechtsbündige und mi
 
 ## Rückweg
 
-Jeder Schritt hat „Rückgängig“ (Hinweis, Leiste, Strg+Z; bis 20 Schritte, solange nichts anderes geändert wurde). Die Datei vor der ersten Textänderung bleibt als `‹id›~vorText` liegen: „Original zurück …“ (nicht mehr, wenn sich die Seitenzahl geändert hat). Sie geht beim Löschen mit weg und in die Sicherung (Fassung 5, `docs/SICHERUNG-UND-HINTERGRUND.md`), **nicht** in Teilen oder Ausgabe.
+Jeder Schritt hat „Rückgängig“ (Hinweis, Leiste, Strg+Z; bis 20 Schritte, solange nichts anderes geändert wurde). Die Datei vor der ersten Textänderung bleibt als `‹id›~vorText` liegen: „Original zurück …“. Sie geht beim Löschen mit weg und in die Sicherung (Fassung 5, `docs/SICHERUNG-UND-HINTERGRUND.md`), **nicht** in Teilen oder Ausgabe.
+
+Zusammenspiel mit „PDF ohne Reste“ (`native/native-pdf-rein.js`), damit in dieser zweiten Fassung nichts weiterlebt, was der Nutzer entfernt hat:
+
+- Seite gelöscht, umgeordnet oder gedreht: Original und Vermerk `d.wppText` gehen weg, „Original zurück“ wird nicht mehr angeboten. „Rückgängig“ der Seiten legt beides Byte für Byte zurück. Nur angehängte Seiten: das Original bleibt aufgehoben.
+- Notiz oder Markierung entfernt oder geändert: dieselbe Anmerkung geht auch aus dem Original (`kopienNachziehen` in `native/native-dokument.js`), „Rückgängig“ legt sie auch dort zurück. Neue Striche kommen nicht hinein. Die Fassung vor der Texterkennung (`~vorOcr`) gilt nach so einer Änderung ohnehin nicht mehr und wird gelöscht.
+- Sicherung: ohne passendes Original geht auch der Vermerk nicht mit.
+- Auf dem Gerät bleibt der alte Text für „Original zurück“ also erhalten, bis das Original zurückgeholt oder das Dokument gelöscht ist.
 
 ## Zustand der Texterkennung
 
-Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text erkannt ✓ (alle 5 Seiten)“ · „Noch nicht gelesen – jetzt lesen“ (Knopf, schaltet OCR ein) · „2 von 5 nicht gelesen – jetzt lesen“ · während des Lesens „Text wird gelesen, Seite 2 von 5“. Am Handy (bis 600 px) die Kurzform „T✓“ bzw. der Knopf „Text lesen“. DE/EN/RU/AR (`textStand` in `native/native-ocr.js`).
+Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text erkannt ✓ (alle 5 Seiten)“ · „Noch nicht gelesen – jetzt lesen“ (Knopf, schaltet OCR ein) · „2 von 5 nicht gelesen – jetzt lesen“ · während des Lesens „Text wird gelesen, Seite 2 von 5“. Am Handy (bis 600 px) die Kurzform „T✓“ bzw. der Knopf „Text lesen“. Ein Tipp auf den Zustand sagt kurz, was er heißt („Die PDF bringt ihren Text mit. Du kannst darin suchen, markieren und kopieren.“). DE/EN/RU/AR (`textStand` in `native/native-ocr.js`).
 
 ## Grenzen
 
@@ -51,4 +58,4 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 15 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node), Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, 20 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
