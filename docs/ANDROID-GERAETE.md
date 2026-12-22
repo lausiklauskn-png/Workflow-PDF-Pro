@@ -10,6 +10,7 @@ nicht am echten Klapphandy, nicht im Samsung-DeX.
 |---|---|---|
 | Systemschrift größer, fette Schrift oder Systemsprache geändert: App startet neu, Getipptes und die aufgenommene Scan-Seite sind weg | Emulator API 36, Klappgerät und Tablet | `configChanges` in `AndroidManifest.xml` vollständig |
 | Klappen oder Ziehen auf eine andere Breite: Dokument springt auf Seite 1 | Browser, `test-fenster.mjs` | `native/native-fenster.js` merkt Seite und Stelle |
+| Kurz nach dem Öffnen (0,3 bis 0,4 s) nimmt die Werkzeugleiste Platz, das Dokument zeichnet sich neu: wer schon rollte, landete oben | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
 | Fenster wird niedriger: das Feld, in das man tippt, rutscht aus dem Bild | Browser, `test-fenster.mjs` | `native/native-fenster.js` |
 | Copilot läge auf dem Falz; die WebView meldet den Falz nicht an die Seite (133 und 145 gemessen) | Emulator API 36/37, Browser mit gestelltem Falz | `Falz.java` (Jetpack WindowManager 1.5.1) meldet ihn, `native/native-fenster.css` weicht aus |
 | Fenster bei Tastatur: Android durfte zwischen „verkleinern“ und „verschieben“ wählen | gelesen, nicht nachgestellt | `windowSoftInputMode="adjustResize"` |

@@ -9,7 +9,10 @@
   'use strict';
   if (window.WPPFenster) return;
   var ALT = window.__fensterAlt = window.__fensterAlt || {};   // nur für die Gegenprobe
-  var stelle = null, umbauBis = 0, breite = innerWidth, wache = null;
+  var stelle = null, umbauBis = 0, breite = innerWidth, platz = 0, wache = null;
+  // streng: das Fenster selbst wird umgebaut, die alte Stelle gilt. Nicht streng: nur der Platz des Dokuments ändert sich (Leiste erscheint
+  // kurz nach dem Öffnen, Container auf/zu) – dann zählt immer die letzte Stelle, auch ein Sprung über Suche oder Seitenzahl.
+  var streng = false;
   var flaeche = function () { return document.getElementById('edFlaeche'); };
   var dok = function () { var w = window.__wfpdf; return (w && w.S && w.S.doc && w.S.doc.id) || null; };
   var jetzt = function () { return performance.now(); };
@@ -38,17 +41,20 @@
   var imUmbau = function () { return jetzt() < umbauBis; };
   function anbinden() {
     var fl = flaeche(), sn = document.getElementById('seiten'); if (!fl || !sn) return false;
-    fl.addEventListener('scroll', function () { if (!imUmbau()) merken(); }, { passive: true });
-    ['wheel', 'touchmove', 'keydown'].forEach(function (n) { fl.addEventListener(n, function (e) { if (n !== 'keydown' || /^(Page|Arrow|Home|End)/.test(e.key) && !e.target.matches('input,textarea,select')) umbauBis = 0; }, { passive: true }); });
-    new MutationObserver(function () { if (imUmbau()) { setzen(); requestAnimationFrame(setzen); } else requestAnimationFrame(merken); }).observe(sn, { childList: true });
+    fl.addEventListener('scroll', function () { if (!imUmbau() || !streng) merken(); }, { passive: true });
+    ['wheel', 'touchmove', 'keydown'].forEach(function (n) { fl.addEventListener(n, function (e) { if (n !== 'keydown' || /^(Page|Arrow|Home|End)/.test(e.key) && !e.target.matches('input,textarea,select')) streng = false; }, { passive: true }); });
+    new MutationObserver(function () { if (imUmbau()) { setzen(); if (streng) requestAnimationFrame(setzen); } else requestAnimationFrame(merken); }).observe(sn, { childList: true });
     return true;
   }
   // Als Erste gerufen (capture), bevor Kern und Leisten auf „resize“ hin umbauen.
   window.addEventListener('resize', function () {
     if (innerWidth !== breite) {
-      breite = innerWidth; umbauBis = jetzt() + 1500;   // Kern wartet 250 ms, danach rücken die Leisten nach und er zeichnet noch einmal
-      clearInterval(wache); var n = 0; wache = setInterval(function () { if (!imUmbau() || ++n > 10) { clearInterval(wache); merken(); } else setzen(); }, 150);
-    } else requestAnimationFrame(feldZeigen);
+      breite = innerWidth; umbauBis = jetzt() + 1500; streng = true;   // Kern wartet 250 ms, danach rücken die Leisten nach und er zeichnet noch einmal
+      clearInterval(wache); var n = 0; wache = setInterval(function () { if (!imUmbau() || ++n > 10) { clearInterval(wache); merken(); } else if (streng) setzen(); }, 150);
+    } else {
+      var fl = flaeche(), p = fl ? fl.clientWidth : 0; if (p && p !== platz && !imUmbau() && !ALT.ohnePlatz) { umbauBis = jetzt() + 700; streng = false; }
+      if (p) platz = p; requestAnimationFrame(feldZeigen);
+    }
     falz();
   }, true);
 

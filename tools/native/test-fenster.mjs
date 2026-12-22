@@ -15,7 +15,7 @@ export async function lesestelle(u, alt = null) {
   const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
   try {
     if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
-    await ANSICHTEN.dokument(page); await page.waitForTimeout(400);
+    await ANSICHTEN.dokument(page); await page.waitForTimeout(1200);
     await page.evaluate(() => { const fl = document.getElementById('edFlaeche'), s = document.querySelector('#seiten > .seite[data-i="1"]'); fl.scrollTop += s.getBoundingClientRect().top - fl.getBoundingClientRect().top + s.offsetHeight * 0.3; }); await page.waitForTimeout(300);
     const vor = await lage(page);
     for (const [width, height] of WECHSEL) {
@@ -61,6 +61,21 @@ export async function falz(u, alt = null) {
     assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wpp-falz')), false); assert.deepEqual(await kasten('#cp'), vorher, 'ohne Falz unverändert');
   } finally { await page.close(); }
 }
+/* Kurz nach dem Öffnen nimmt die Werkzeugleiste Platz, der Kern zeichnet noch einmal: wer schon rollt oder springt, bleibt, wo er ist. */
+export async function oeffnen(u, alt = null) {
+  for (const art of ['rollen', 'seitenzahl']) {
+    const { page } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
+    try {
+      if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
+      await page.evaluate(() => { window.__gezeichnet = 0; new MutationObserver(() => { if (document.querySelectorAll('#seiten > .seite').length) window.__gezeichnet++; }).observe(document.getElementById('seiten'), { childList: true }); });
+      await ANSICHTEN.dokument(page); const vorher = await page.evaluate(() => window.__gezeichnet);
+      if (art === 'rollen') { await page.mouse.move(300, 500); await page.mouse.wheel(0, 1400); } else await page.evaluate(() => { const e = document.querySelector('[data-dok-seite]'); e.value = '3'; e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+      await page.waitForFunction(() => document.getElementById('edFlaeche').scrollTop > 300, null, { timeout: 1000, polling: 'raf' }).catch(() => {}); const gleich = await page.evaluate(() => document.getElementById('edFlaeche').scrollTop); await page.waitForTimeout(1300);
+      const z = await page.evaluate(() => ({ oben: document.getElementById('edFlaeche').scrollTop, n: window.__gezeichnet })); assert.ok(gleich > 300, 'gerollt'); assert.ok(z.n > vorher, 'noch einmal gezeichnet (sonst prüft der Fall nichts)');
+      assert.ok(z.oben > 300, `Öffnen, ${art}: Stelle bleibt (${Math.round(gleich)} → ${Math.round(z.oben)})`);
+    } finally { await page.close(); }
+  }
+}
 /* Stift (S Pen), Maus und Tastatur: derselbe Weg wie mit dem Finger (Finger: test-markieren-abnahme, test-dokument-neu). Chromium, kein echter Stift. */
 export async function bedienung(u, alt = null) {
   const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
@@ -88,7 +103,7 @@ export async function bedienung(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
-const FAELLE = { bedienung, lesestelle, tippen, falz };
+const FAELLE = { oeffnen, bedienung, lesestelle, tippen, falz };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
