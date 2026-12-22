@@ -54,7 +54,8 @@ Schnittstelle: `restVon(id)`, `vermerken(id, grund)`, `fragen(ids, 'sichern'?)`,
 - Teilen und Herunterladen des Kerns: Er fragt selbst, die Wachen der Hülle schweigen, und beim Lesen erscheint kein Hinweis zusätzlich.
 - Was die Hülle selbst ausgibt, fragt über `frageAusgabe([{ id, doc, name, bytes, m, neu }])` → `true`, `false` oder `'bilder'`. Das ist `WFP.pdfRestFrage` mit
   Größe und „Als Bilder ausgeben“. Wege: „Weitergeben“ (ausfüllbar, ohne Textschicht, arabisch) und lesbare Kopien aus „Stapel prüfen“ (nur die betroffenen Briefe
-  werden Bild, erkannter Text kommt wieder darunter). `neu: true` = frisch geschrieben: `angehaengt` und `unterschrieben` zählen dann nicht.
+  werden Bild, erkannter Text kommt wieder darunter). `neu: true` = frisch geschrieben: `angehaengt` und `unterschrieben` zählen dann nicht, dafür das, was das Schreiben selbst meldet.
+  Eine unterschriebene PDF mit gelöschter Seite fragt darum nur, wenn sie unverändert hinausgeht (Probe V).
 - Als Bilder und ausfüllbar: gedrehte Seiten stehen danach aufrecht, die Lage der Unterschriftsfelder wird aus der fertigen Datei neu genommen.
 - Sicherung: Nennt der Dialog des Kerns die Betroffenen, wird nicht noch einmal gefragt.
 - Scannen baut die Datei neu aus Bildern, dort gibt es nichts zu fragen.
