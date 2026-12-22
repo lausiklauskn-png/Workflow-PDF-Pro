@@ -44,7 +44,7 @@ if mode=='collect':
     manifest={'commit':os.environ['GITHUB_SHA'],'sourceApi':int(adb('shell','getprop','ro.build.version.sdk').strip()),'provider':current,'packages':records}
     (directory/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');print(json.dumps(manifest))
 elif mode=='install':
-    manifest=json.loads((directory/'manifest.json').read_text());assert manifest['commit']==os.environ['GITHUB_SHA'];assert manifest['sourceApi']==35
+    manifest=json.loads((directory/'manifest.json').read_text());assert manifest['commit']==os.environ['GITHUB_SHA'];assert manifest['sourceApi']==int(os.environ.get('WEBVIEW_QUELLE','35'))
     for record in manifest['packages']:
         for file in record['files']:assert sha(directory/file['name'])==file['sha256']
     before=provider()
