@@ -7,6 +7,7 @@
 //      schon übersetzten Text (Gegenprobe), in dem kein deutsches Wort mehr davor steht.
 import { torBauen } from './pro-copilot-maske.mjs';
 import { andereSchrift, bekannteFunde, fremdeFunde, spracheOhneRegeln } from './pro-copilot-fremd.mjs';
+import { spracheFragen } from './pro-copilot-sprache.mjs';
 import { ebnen, istAllgemein, istPersoenlich, nurHierWeg, suchform } from './pro-copilot-vorbereiten.mjs';
 
 const STUECK = 12_000;                                   // Zeichen je Lern-Durchgang; geschnitten nur zwischen Zeilen
@@ -76,7 +77,7 @@ export function maskeBauen(umgebung) {
       const ein = Array.from(texte, (t) => String(t ?? '')), docId = info.dok || null, felder = Array.isArray(info.felder) && info.felder.length === ein.length ? info.felder : null;
       if (info.zweck === 'eintraege' && !felder) return zu('felder');
       // Sprache ohne Regeln: Namen und Anschriften blieben lesbar. Vorher fragen, je Dokument einmal; ohne Ja geht nichts hinaus
-      const ohne = spracheOhneRegeln(ein.join('\n')); if (ohne && !erlaubt.has(docId || '')) { if (!umgebung.fragen || await umgebung.fragen(satz('frage', umgebung.sprache())) !== true) return zu('sprache'); if (docId) erlaubt.add(docId); }
+      const ohne = spracheOhneRegeln(ein.join('\n')); if (spracheFragen(ein.join('\n')) && !erlaubt.has(docId || '')) { if (!umgebung.fragen || await umgebung.fragen(satz('frage', umgebung.sprache())) !== true) return zu('sprache'); if (docId) erlaubt.add(docId); }
       const p = await umgebung.pseudonym(); if (!p) return zu('maske');
       const profil = await umgebung.profil(), g = await wissen(p, profil, ein, docId, info.von === 'de' || !info.von ? 'auto' : info.von)   /* „von: Deutsch“ ist die Vorgabe des Dialogs, auch wenn die Vorlage fremd ist */; if (g.leck) return zu('leck');
       const tor = torBauen(p, { ...profil, personen: [...new Set([...(profil.personen || []), ...g.personen])], werte: [...(profil.werte || []), ...g.werte] });

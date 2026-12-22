@@ -7,6 +7,7 @@
 //   bekannteFunde(text, bekannte)   → [{ wert, art }]  schon bekannte Personen in anderer Form: Beugung, GROSS, lateinische Schreibweise, andere Vorwahl. bekannte = [{ wert, art }]
 //   spracheOhneRegeln(text)         → '' oder eine Kennung ('ar', 'schrift', 'nl', …): Namen und Anschriften werden dort nicht erkannt – vor dem Senden fragen
 //   namensFormen(text, name)       → die Formen eines Namens, die in diesem Text stehen
+//   spracheMitRegeln(text)          → 'en', 'ru', … wenn die Sprache sicher eine mit Regeln ist, sonst ''
 //   andereSchrift(text)             → Stellen in einer Schrift ohne Regeln, zum Verdecken als Ganzes
 // art: NAME · ADRESSE · ORT · GEBURTSDATUM · NUMMER · TELEFON
 // Grenze: Ein einzelner Name ohne jedes Kennzeichen (keine Anrede, Beschriftung, Grußformel, Initialen, kein Vatersname, nicht mitten im Satz) bleibt unerkannt.
@@ -18,7 +19,7 @@ const re = (s, f = 'gu') => new RegExp(s, f);
 
 // ── Wörter ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Lateinischer Namensteil: groß, auch ganz groß, mit Apostroph und Bindestrich; dazwischen kleine Zusätze („de la Cruz“)
-const W1 = "\\p{Lu}[\\p{L}\\p{M}]*(?:['’]\\p{Lu}?[\\p{L}\\p{M}]+)?(?:-\\p{Lu}[\\p{L}\\p{M}'’]+)*", ZU = '(?:de|del|della|di|da|dos|du|des|la|le|los|van|von|der|bin|al)';
+const W1 = "\\p{Lu}[\\p{L}\\p{M}]{0,40}(?:['’]\\p{Lu}?[\\p{L}\\p{M}]{1,40})?(?:-\\p{Lu}[\\p{L}\\p{M}'’]{1,40}){0,4}", ZU = '(?:de|del|della|di|da|dos|du|des|la|le|los|van|von|der|bin|al)';
 const NAME = `(?:\\p{Lu}\\.[ ]?){0,2}${W1}(?:[ ](?:\\p{Lu}\\.(?![ ]?\\p{Lu}\\.)|(?:${ZU}[ ]){0,2}${W1})){0,3}`;
 // Kyrillisch (russisch, ukrainisch)
 const KG = '[А-ЯЁІЇЄҐ]', KK = "[а-яёіїєґ'’]", KW = `${KG}(?:${KK}+|[А-ЯЁІЇЄҐ'’]+)(?:-${KG}(?:${KK}+|${KG}+))?`, KI = `${KG}\\.[ ]?(?:${KG}\\.)?`, KNAME = `(?:${KI}[ ]?)?${KW}(?:[ ]${KW}){0,2}(?:[ ]${KI}(?![ ]?${KG}))?`;
@@ -61,7 +62,7 @@ const NAMEN = [
   re(`${VOR}((?:${KW}[ ]){0,2}${KG}(?:${KK}*(?:ович|евич|йович|ьич|овн|евн|ичн|івн|ївн)${KK}{0,3}|${KG}*(?:ОВИЧ|ЕВИЧ|ЙОВИЧ|ЬИЧ|ОВН|ЕВН|ИЧН|ІВН|ЇВН)${KG}{0,3})(?:[ ]${KW})?)${NACH}`),
   re(`${VOR}(${W1}(?:[ ]${W1}){1,2})['’](?:n?[dt][ae]n|y?[ae]|n?[ıiuü]n|y?[ıiuü])${NACH}`), re(`${VOR}(${W1}(?:[ ]${W1})?)[ ](?:Bey|Hanım|Hanıma|Beye)${NACH}`),
 ];
-const EN_TYP = 'Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Court|Ct|Close|Way|Square|Sq|Boulevard|Blvd|Place|Pl|Terrace|Gardens|Crescent|Grove|Hill|Row|Mews|Highway|Hwy|Parkway|Pkwy|Trail|Circle';
+const EN_TYP = 'Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr(?!\\.?[ ]+[\\p{Lu}⟦])|Court|Ct|Close|Way|Square|Sq|Boulevard|Blvd|Place|Pl|Terrace|Gardens|Crescent|Grove|Hill|Row|Mews|Highway|Hwy|Parkway|Pkwy|Trail|Circle';
 const RU_TYP = '(?:ул(?:иц[аеуы])?|вул(?:иц[яію])?|пр(?:-т|осп(?:ект[а-яіу]?)?|ов(?:улок|улку)?)?|пер(?:еул[а-я]+)?|ш(?:оссе)?|шосе|наб(?:ережн[а-яії]+)?|бул(?:ьвар[а-яіу]?)?|б-р|пл(?:ощ[а-яі]+)?|проезд[а-я]?|проїзд[а-яу]?|мкр|микрорайон|тупик|аллея|алея)', RU_HAUS = '(?:,?[ ]*(?:д(?:ом)?|буд(?:инок)?|корп(?:ус)?|к|стр(?:оение)?|кв(?:артира)?|оф(?:ис)?|под(?:ъезд)?)\\.?[ ]*\\d+[а-яіА-ЯІ]?(?:/\\d+)?|,?[ ]*\\d{1,4}[а-яіА-ЯІ]?(?:[/-]\\d+)?(?!\\d|\\.\\d|[ ]?[\\p{L}%€$₽]))';
 const ADRESSEN = [
   re(`${VOR}((?:(?:Flat|Apt\\.?|Apartment|Unit|Suite)[ ]*\\w{1,5},?[ ]+)?\\d{1,5}[A-Za-z]?,?[ ]+(?:[\\p{Lu}\\d][\\p{L}\\d'’.-]*[ ]+){1,4}(?:${EN_TYP})(?!\\p{L})\\.?(?:,?[ ]+(?:Flat|Apt\\.?|Apartment|Unit|Suite|#)[ ]*\\w{1,5})?)`, 'giu'),
@@ -121,10 +122,10 @@ const arName = (w) => { const l = []; for (const x of w.split(/\s+/)) { if (AR_K
 
 // ── Sprache schätzen ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const WOERTER = {
-  de: 'der die das und ist sind nicht mit für von zu den dem ein eine auf im wird werden sie ihre ihr bitte wir bis zum zur oder bei nach als auch an',
-  en: 'the and of to is are not with for from your you we please by on in at this that or be will our as it has have dear',
+  de: 'der die das und ist sind nicht mit für von zu den dem ein eine auf im wird werden sie ihre ihr bitte wir bis zum zur oder bei nach als auch an des einer eines einem einen ihrem ihren vom aus dass dieser diese',
+  en: 'the and of to is are not with for from your you we please by on in at this that or be will our as it has have dear phone birth passport customer received questions street refund',
   pl: 'i w na z się nie do jest że oraz od po dla przez pani pan prosimy które który nr ul dnia za są lub jako szanowna szanowny o pod numer prosimy zwrot otrzymano dziękujemy faktura',
-  tr: 've bir bu için ile olarak da sayın olan tarihi gibi daha kadar sonra veya lütfen numarası göre ise size sizin',
+  tr: 've bir bu için ile olarak da sayın olan tarihi gibi daha kadar sonra veya lütfen numarası göre ise size sizin alıcı doğum müşteri pasaport adına iade tutarı sorular alındı',
   fr: 'le la les et des du est une pour dans que qui vous votre nous avec sur au par pas ne ce cette sont veuillez de à aux ou je merci n',
   es: 'el la los las y de que en un una es por con para su del se no al como más usted le estimado estimada',
   it: 'il la di e che un una per con non del della sono dei le si al nel alla gentile più questo',
@@ -154,6 +155,15 @@ export function spracheOhneRegeln(text) {
   if (istDeutsch(t)) return '';   // „pro“, „na“, „a“ gibt es auch in deutschen Absätzen
   if (z > mit * 1.3 && new Set(w.filter((x) => LISTE[k].has(x))).size >= 3) return k;   // drei verschiedene Wörter: „pro“ allein sagt nichts
   const eigen = w.filter((x) => /[șțăâřěůčďťňľĺŕőűãõøåæđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉĩọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/u.test(x)).length; return eigen >= 3 && eigen > mit && eigen > w.length * 0.12 ? 'latein' : '';
+}
+/** Sicher eine der Sprachen mit Regeln? → 'de', 'en', 'ru', …; '' = nicht sicher zu sagen. Verlangt mindestens zwei verschiedene häufige Wörter und deutlichen Vorsprung vor
+ *  Sprachen ohne Regeln; kyrillisch genügen Buchstaben, die es nur im Russischen oder Ukrainischen gibt. Schon Verdecktes zählt nicht. */
+export function spracheMitRegeln(text) {
+  const t = String(text).replace(/⟦[^⟦⟧\n]*⟧/g, ' '); if (spracheOhneRegeln(t)) return '';
+  const alle = (t.match(/\p{L}/gu) || []).length, kyr = (t.match(/\p{Script=Cyrillic}/gu) || []).length;
+  if (kyr > alle * 0.3) return /[іїєґІЇЄҐ]/.test(t) ? 'uk' : /[ыэёЫЭЁ]/.test(t) || /(?<!\p{L})(?:для|что|или|уважаем(?:ая|ый|ые|ой|ому|ую)|оплат\p{L}+|пожалуйста|просим|плательщик|рождения|клиента|получено|получатель|улица|квартира)(?!\p{L})/iu.test(t) ? 'ru' : '';
+  const { w, n } = zaehlen(t), l = Object.entries(n).sort((a, b) => b[1] - a[1]), [k, z] = l.find(([x]) => MIT_REGELN.has(x)), ohne = l.find(([x]) => !MIT_REGELN.has(x))[1];
+  return new Set(w.filter((x) => LISTE[k].has(x))).size >= 2 && z > ohne ? k : '';
 }
 /** Stellen in einer Schrift ohne Regeln (ein arabischer Name in einem deutschen Brief), längste zuerst. */
 export const andereSchrift = (text) => [...new Set((String(text).match(/(?:(?![\p{Script=Latin}\p{Script=Cyrillic}])\p{L}\p{M}*)+(?:[ \u060c'’-]+(?:(?![\p{Script=Latin}\p{Script=Cyrillic}])\p{L}\p{M}*)+)*/gu) || []).filter((x) => (x.match(/\p{L}/gu) || []).length >= 2))].sort((a, b) => b.length - a.length);
@@ -186,7 +196,7 @@ const kennzeichen = (x) => FREMDE_ZEILE.test(x) || ADRESSEN.some((r) => passt(r,
 function fremderTeil(t, genau) {
   if (!genau && !istDeutsch(t)) return t;
   const z = t.split('\n'), art = z.map((x) => { if (kyrillisch(x) || arabisch(x)) return 'schrift'; const { n } = zaehlen(x), f = Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([k, y]) => (MIT_REGELN.has(k) ? y : y - 2))); return n.de >= 2 && n.de >= f ? 'de' : f >= 2 && f > n.de || (n.de < 2 && kennzeichen(x)) ? 'fremd' : ''; });
-  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const { n } = zaehlen(t); if (Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([, y]) => y)) > Math.max(1, n.de * 1.5)) return t; }
+  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const { w, n } = zaehlen(t), da = new Set(w); if (Object.entries(n).some(([k, y]) => k !== 'de' && y > Math.max(1, n.de * 1.5) && [...da].filter((x) => LISTE[k].has(x) && !LISTE.de.has(x)).length >= 2)) return t; }   // ein Wort, das nur oft vorkommt (Feldliste), macht keine Sprache
   const nah = (i, w) => art.slice(Math.max(0, i - 6), i + 7).some((a) => w.includes(a));
   // Zeile mit fremder Schrift in deutschem Umfeld: ihre lateinischen Wörter klein, dann hält sie keine Regel für einen Namen
   return z.map((x, i) => (art[i] === 'schrift' ? (nah(i, ['fremd']) && !istDeutsch(x) ? x : x.replace(/(?<![\p{L}\p{N}-])\p{Script=Latin}+(?![\p{N}-])/gu, (w) => (w.length > 2 ? w.toLocaleLowerCase('de') : w))) : art[i] !== 'de' && nah(i, ['fremd']) ? x : art[i] === '' && nah(i, ['schrift']) && !/\p{L}{3}/u.test(x) ? x : null)).filter((x) => x !== null).join('\n');

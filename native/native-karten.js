@@ -184,7 +184,7 @@
     k.classList.add('wpp-gross', 'wpp-still'); /* erst ruhig messen, dann wachsen */
     const info = el('div', 'wpp-gross-info'); info.dataset.keinUe = ''; textSetzen(info, angaben(d).join(' · ')); k.querySelector('.dok-info').append(info); kachel(k, d);
     // Der Rahmen folgt dem Seitenbild (Klaus 22.12.2026): Breite = Seite in der Höhe, die Name und Knöpfe übrig lassen; schmale Seiten (Kassenbon) mindestens MIN_BREIT für die Knöpfe
-    const masse = fuss => { b = Math.round(Math.max(Math.min(maxB, (maxH - fuss) * q), Math.min(maxB, MIN_BREIT))); h = Math.round(Math.min(maxH, b / q + fuss)); k.style.width = b + 'px'; k.style.height = h + 'px'; };
+    const masse = fuss => { b = Math.round(Math.max(Math.min(maxB, (maxH - fuss) * q + 2 /* Rand 1 px */), Math.min(maxB, MIN_BREIT))); h = Math.round(Math.min(maxH, (b - 2) / q + fuss)); k.style.width = b + 'px'; k.style.height = h + 'px'; };
     masse(112); for (let i = 0; i < 3; i++) masse(k.querySelector('.dok-info').offsetHeight + (k.querySelector(':scope > .dok-akt')?.offsetHeight || 0) + 2);
     k.style.marginInlineEnd = (a.width - b) + 'px'; k.style.marginBottom = (a.height - h) + 'px'; k.style.left = k.style.top = '0px';
     const c = k.getBoundingClientRect(), x = Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b)), y = Math.max(rand + leiste, Math.min(a.top + a.height / 2 - h / 2, innerHeight - rand - h));

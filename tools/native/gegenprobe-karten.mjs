@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {root} from './prepare-web.mjs';
 const WWW=join(root,'www'),JS='native/native-karten.js',CSS='native/native-karten.css',BJS='native/native-bibliothek.js',BCSS='native/native-bibliothek.css',CP='native/pro-copilot.js',CPC='native/pro-copilot.css';
 const FAELLE=[
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQR', gruen: true },
   { name: 'große Karten wie 1.0.30', teil: 'A', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));', neu: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));' },
   { name: 'ganzer Schirm bleibt 1200 px schmal', teil: 'A', datei: CSS, alt: 'html.wpp-neu #sc-bib { max-width: 128rem; padding-bottom: 4.5rem; }', neu: '' },
   { name: '„0 Felder“ wieder unter dem Bild', teil: 'B', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok-info > .dok-meta:not(.wpp-dok-zeile):not(.wpp-dok-brief),', neu: '' },
@@ -41,7 +41,10 @@ const FAELLE=[
   { name: 'Handy: ✦ springt schon beim Rollen', teil: 'N', datei: CP, alt: 'if (!rollt) versatz = inDieLuecke(b);', neu: 'versatz = inDieLuecke(b);' },
   { name: 'Handy: Name endet früh vor dem Kreis', teil: 'N', datei: CSS, alt: 'padding-inline: .625rem 4rem; }', neu: 'padding-inline: .625rem 5.75rem; }' },
   { name: 'Handy: lange Wörter ohne Silbentrennung', teil: 'N', datei: JS, alt: "attr(name, 'lang', 'de');", neu: '' },
-  { name: 'Handy: ✦ rückt nicht in die Lücke', teil: 'N', datei: CP, alt: "if (innerWidth > 600 || b.dataset.klein", neu: "if (true || b.dataset.klein" },
+  { name: 'Handy: ✦ rückt nicht in die Lücke', teil: 'N', datei: CP, alt: "if (!document.querySelector('#sc-bib.on') ||", neu: "if (true ||" },
+  { name: 'niedriges Fenster: ✦ weicht auf „Später“ aus', teil: 'R', datei: CP, alt: 'const H = [...Q, ...hindernisse()],', neu: 'const H = [...Q],' },
+  { name: 'niedriges Fenster, breite Schrift: ✦ springt nach oben', teil: 'R', datei: CP, alt: '? 125 : Infinity; let weit', neu: '? Infinity : Infinity; let weit' },
+  { name: 'Tablet und Klapphandy: ✦ liegt auf „⋯“', teil: 'R', datei: CP, alt: "if (!document.querySelector('#sc-bib.on') ||", neu: "if (innerWidth > 600 || !document.querySelector('#sc-bib.on') ||" },
   { name: '✦ über dem Sortier-Menü', teil: 'M', datei: BJS, alt: "classList.toggle('wpp-menue-offen', !!menue && !menue.hidden)", neu: "classList.remove('wpp-menue-offen')" },
   { name: 'Handy: auf „⋯“ losgelassen bleibt ✦ darauf liegen', teil: 'N', datei: CP, alt: 'schreib(KNOPF, knopfLage); knopfEinpassen();', neu: 'schreib(KNOPF, knopfLage);' },
   { name: 'Kachel breiter als die Seite (210/260)', teil: 'O', datei: CSS, alt: 'aspect-ratio: 210 / 297;', neu: 'aspect-ratio: 210 / 260;' },
@@ -69,7 +72,7 @@ const FAELLE=[
   { name: 'Kopf und Leiste rollen nach einer Bildschirmhöhe weg (Kern)', teil: 'F', datei: CSS, alt: 'html.wpp-neu body:has(#sc-bib.on) { height: auto; min-height: 100%; }', neu: '' },
   { name: 'Auswahl-Leiste unter dem Kopf (1.0.30)', teil: 'F', datei: CSS, alt: 'top: calc(var(--wpp-kopf-h, 3rem) + .25rem); z-index: 20;', neu: 'top: 0; z-index: 5;' },
   { name: 'Auswahl-Leiste zweizeilig', teil: 'F', datei: CSS, alt: 'z-index: 20; display: flex; flex-wrap: nowrap;', neu: 'z-index: 20; display: flex; flex-wrap: wrap; max-width: 20rem;' },
-  { name: 'Auswahl-Leiste gibt nicht nach (CI: 9 px über)', teil: 'F', datei: CSS, alt: 'flex: 0 1 2.125rem; min-width: 1.5rem; padding: 0; }', neu: 'flex: 0 0 2.125rem; padding: 0; }' },
+  { name: 'Auswahl-Leiste gibt nicht nach (CI: 9 px über)', teil: 'F', datei: CSS, ersetze: [['gap: .125rem; padding-inline: .25rem; font-size: .75rem; }', '}'], ['html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; font-size: .75rem; }', ''], ['flex: 0 1 2.125rem; min-width: 1.5rem; padding: 0; }', 'flex: 0 0 2.125rem; padding: 0; }']] },
   { name: 'Erklärsatz steht in der Leiste', teil: 'F', datei: CSS, alt: 'html.wpp-neu .wahl-leiste .wahl-tipp { display: none; }', neu: '' },
   { name: '„Prüfen (0)“ steht da', teil: 'F', datei: JS, alt: 'if (!z) { if (b) b.remove(); continue; }', neu: '' },
   { name: 'zweite Leiste „für die Auswahl“', teil: 'F', datei: BCSS, alt: '[data-pruef-alle-ende])) { display: none !important; }', neu: '[data-pruef-alle-ende], [data-arbeit-wahl])) { display: none !important; }' },
@@ -88,7 +91,7 @@ async function kopie(f){const ziel=await mkdtemp(join(tmpdir(),'wpp-ka-gp-'));fo
   for(const rel of echt){let s=await readFile(join(WWW,rel),'utf8');if(rel===f.datei)for(const [alt,neu] of f.ersetze||[[f.alt,f.neu]]){const v=s;s=s.replace(alt,()=>neu);if(s===v)throw new Error('toter Anker');}await writeFile(join(ziel,rel),s);}return ziel;}
 const nur=process.env.NUR_FALL||'';let gefangen=0,durch=0,tot=0;
 for(const f of FAELLE.filter(x=>!nur||x.name.includes(nur))){let ziel;try{ziel=await kopie(f);}catch(e){console.log('TOT  ',f.name,'—',e.message);tot++;continue;}
-  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:600000}),rot=r.status!==0,grund=((r.stdout||'').match(/error: (?:'|\|-\n\s*)?([^\n]*)/)||[])[1]||'';
+  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:f.gruen?1500000:600000}),rot=r.status!==0,grund=((r.stdout||'').match(/error: (?:'|\|-\n\s*)?([^\n]*)/)||[])[1]||'';
   if(f.gruen){console.log(rot?'ROT  ':'GRÜN ',f.name,rot?'— '+grund:'');if(rot)durch++;}else if(rot){gefangen++;console.log('ROT  ',f.name,'— gefangen:',grund.slice(0,140));}else{durch++;console.log('GRÜN ',f.name,'— DURCHGERUTSCHT');}
   await rm(ziel,{recursive:true,force:true});}
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);process.exit(durch||tot?1:0);

@@ -87,12 +87,19 @@ if (teil('B')) test('B Basic und Nachbar bleiben unberührt, was Pro auch tut �
   assert.deepEqual(Object.fromEntries(Object.entries(danach).filter(([x]) => !istPro(x))), vorher, 'Basic und Nachbar: jeder Eintrag wie vorher, nichts dazu');
   const pro = Object.keys(danach).filter(istPro); for (const x of ['db wpp-web:WorkflohPDF1', 'db wpp-web:WPP-Demo-v1:WorkflohPDF1', 'ls wpp-web:wfpdf_einst_v1']) assert.ok(pro.includes(x), 'liegt im eigenen Raum: ' + x);
 
-  // Umgekehrt: Basic arbeitet, räumt mit ⟳ ALLE Vorräte und Worker der Adresse weg (so ist der Kern) – die Pro-Dokumente bleiben, Pro richtet sich wieder ein.
+  // Umgekehrt: Basic arbeitet und lädt sich mit ⟳ neu. Seit Kern 1.2.14 räumt es dabei nur Eigenes weg (vorher alle Vorräte und Worker der Adresse).
+  const vorratPro = await k.newPage(); await vorratPro.goto(u.PRO); await u.fertig(vorratPro); await u.bedient(vorratPro); await vorratPro.close();
   const doks = a => Object.fromEntries(Object.entries(a).filter(([x]) => istPro(x) && /^(db|ls) /.test(x))), proVor = doks(danach);
   const b2 = await u.oeffne(k, u.BAS); assert.deepEqual(await namen(b2), ['Basic Muster A', 'Basic Muster B']); await dokumenteEinlesen(b2, ['Basic Muster D']);
   await Promise.all([b2.waitForNavigation(), b2.evaluate(() => document.getElementById('btnNeu').click())]); await u.fertig(b2, false); await b2.close();
   const nach2 = await abzug(u, k); assert.deepEqual(doks(nach2), proVor, 'Pro-Daten unberührt von Basic');
-  const p2 = await u.oeffne(k); assert.deepEqual((await namen(p2)).length, 3); await u.bedient(p2); u.f.aus = true; await p2.reload(); await u.fertig(p2); assert.equal((await namen(p2)).length, 3, 'nach dem Aufräumen durch Basic wieder offline'); u.f.aus = false; await k.close();
+  const dienste = a => Object.keys(a).filter(x => /^(vorrat|dienst) /.test(x) && !/workfloh-pdf-v|\/Workflow-PDF\/$/.test(x)).sort(), erwartet = ['dienst /Workflow-PDF-Pro/', 'dienst /nachbar/', 'vorrat private-brain-v91', 'vorrat transformers-cache'];
+  assert.deepEqual(dienste(nach2).filter(x => !x.startsWith('vorrat ' + VORSATZ)), erwartet, '⟳ von Basic lässt Worker und Vorräte von Pro und Nachbar stehen'); assert.equal(dienste(nach2).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'die Schale von Pro liegt noch da');
+  { u.f.aus = true; const q = await u.oeffne(k); assert.equal((await namen(q)).length, 3, 'Pro startet gleich danach ohne Netz'); await q.close(); u.f.aus = false; }
+  // Ein fremder Aufräumer (so war Basic bis 1.2.13): alle Vorräte und Worker der Adresse weg – die Dokumente bleiben, Pro füllt sich wieder.
+  { const q = await k.newPage(); await q.goto(u.NACH); await q.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); }); await q.close(); }
+  assert.deepEqual(doks(await abzug(u, k)), proVor, 'auch dann bleiben die Pro-Daten');
+  const p2 = await u.oeffne(k); assert.deepEqual((await namen(p2)).length, 3); await u.bedient(p2); u.f.aus = true; await p2.reload(); await u.fertig(p2); assert.equal((await namen(p2)).length, 3, 'nach einem fremden Aufräumer wieder offline'); u.f.aus = false; await k.close();
 });
 
 if (teil('C')) test('C Lässt sich der Speicher nicht trennen, startet die App nicht', async t => {
@@ -140,7 +147,8 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   assert.equal(await p.locator('#updateFahne').isVisible(), false, 'aktuell: kein Fähnchen');
   const neu = await spaeter(t);
   // Kaputte Auslieferung: alte Fassung läuft weiter, auch nach Neuladen
-  u.f.pwa = neu; u.f.holen.length = 0; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
+  const pfade = () => [...new Set(u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')))].sort(), { modelle } = await swListen(PWA), modelleVorher = pfade().filter(x => x in modelle);
+  assert.ok(modelleVorher.includes('vendor/tesseract/lang/deu.traineddata')); u.f.pwa = neu; u.f.holen.length = 0; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
   await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
   assert.equal(await ver(p), VERSION); await p.reload(); await u.fertig(p); assert.equal(await ver(p), VERSION, 'nie halb neu'); u.f.verfaelschen.clear();
   // Fähnchen kommt von selbst (kurz nach dem Start) und führt um
@@ -151,7 +159,10 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   assert.equal(await ver(p), '9.9.9'); assert.equal(await ver(zweit), '9.9.9', 'das zweite Fenster zieht mit');
   await p.waitForFunction(() => window.__wfpdf.S.doc?.name === 'Update Muster getippt', null, { timeout: 10000 });
   assert.deepEqual((await namen(p)), ['Update Muster getippt', 'Zweites Muster']);
-  const geholt = [...new Set(u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')))].sort(); assert.ok(geholt.includes('native/native.css') && !geholt.some(x => /traineddata|app\.js|pdf\.min/.test(x)) && geholt.length < 8, 'nur Geändertes geladen: ' + geholt);
+  const geholt = pfade().filter(x => !(x in modelle));
+  assert.deepEqual(geholt.filter(x => !['index.html', 'native/native.css', 'sw.js', 'version.json'].includes(x)), [], 'nur Geändertes geladen'); assert.ok(geholt.includes('native/native.css'));
+  // Modelle dürfen dazukommen (die Prüfung beim Öffnen liest das Dokument zum ersten Mal), ein schon geladenes nie ein zweites Mal
+  assert.deepEqual(pfade().filter(x => modelleVorher.includes(x)), [], 'kein Modell zweimal geladen');
   u.f.aus = true; await p.reload(); await u.fertig(p); assert.equal(await ver(p), '9.9.9'); assert.equal((await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.status))), 200, 'das Modell liegt noch da'); u.f.aus = false;
   const a = await abzug(u, k); u.f.aus = true; assert.equal(Object.keys(a).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'alte Schale weg');
   // ohne Netz: ⟳ sagt es und lässt alles, wie es ist
@@ -184,11 +195,25 @@ if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrlic
   assert.ok(!JSON.stringify(await abzug(u, k2)).includes('erfunden-0000') && !('ls ' + VORSATZ + 'wpp_ki_schluessel_v1' in await abzug(u, k2)), 'kein Schlüssel im Speicher'); await k2.close();
 });
 
+// Was der Datenschutz-Text über die Maske sagt, am laufenden Stand geprüft: „Mit KI übersetzen“ verdeckt wirklich, und eine Sprache ohne Regeln geht ohne Ja nicht hinaus
+const MASKE_SAETZE = ['auch in den Namen von Dokumenten und Ordnern', 'Ohne Zustimmung geht dieser Text nicht hinaus', 'Angaben zu Gesundheit, Pflegegrad oder Religion können lesbar mitgehen', 'Mit KI übersetzen: Auch hier', 'Die App fragt vor jedem Auftrag', 'Lässt sich die Maske nicht laden, geht nichts hinaus'];
+async function maskeWirkt(p, text) {
+  for (const x of MASKE_SAETZE) assert.ok(text.includes(x), 'fehlt: ' + x); assert.doesNotMatch(text, /beim ersten Mal je Anbieter/, 'Felderkennung fragt bei jedem Auftrag');
+  const kern = await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8'); assert.match(kern, /'Seiten als Bild an die KI senden\?'[\s\S]{0,420}\$\{JE_AUFTRAG\}/); assert.match(kern, /schluessel: EINST\.schluessel\[EINST\.anbieter\], modell: EINST\.uebModell\[EINST\.anbieter\], maske \}/, 'Übersetzen bekommt die Maske');
+  const { spracheMitRegeln } = await import('../../native/pro-copilot-fremd.mjs'), namen = { en: 'Englisch', ru: 'Russisch', uk: 'Ukrainisch', pl: 'Polnisch', tr: 'Türkisch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch' }, regeln = /MIT_REGELN = new Set\(\[([^\]]+)\]/.exec(await readFile(join(root, 'native/pro-copilot-fremd.mjs'), 'utf8'))[1].match(/[a-z]{2}/g).filter(x => x !== 'de');
+  assert.equal(typeof spracheMitRegeln, 'function'); assert.deepEqual([...regeln].sort(), Object.keys(namen).sort(), 'Sprachen mit Regeln'); assert.ok(text.includes('für Deutsch, ' + 'Englisch, Russisch, Ukrainisch, Polnisch, Türkisch, Französisch, Spanisch und Italienisch'));
+  assert.match(await readFile(join(root, 'native/pro-copilot-maske.mjs'), 'utf8'), /Ordner „\)\(\[\^“\\n\]\{1,200\}/, 'Ordnernamen gehen durch die Maske');
+  const deutsch = await p.evaluate(async () => { if (!WFP.kiMaske) return ['ohne Maske']; const r = await WFP.kiMaske.verdecken(['Sehr geehrte Frau Mara Testfeld,', 'Ihre Kundennummer 4711998877 bei der Stadtwerke Musterstadt GmbH. Zahlen Sie bitte 84,20 EUR bis zum 15.01.2027.'], { zweck: 'seiten', von: 'de', nach: 'en' }); return r.sperre ? ['Sperre: ' + r.sperre] : r.texte; });
+  assert.doesNotMatch(deutsch.join(' '), /Testfeld|4711998877|ohne Maske|Sperre/, deutsch.join(' ')); assert.match(deutsch.join(' '), /84,20 EUR/);
+  const fremd = p.evaluate(async () => { const r = await WFP.kiMaske.verdecken(['Geachte mevrouw Testveld, wij hebben uw brief ontvangen en wij zullen u zo snel mogelijk een antwoord sturen. Met vriendelijke groet, de gemeente.'], { zweck: 'seiten', von: 'nl', nach: 'de' }); return [r.texte.length, !!r.sperre]; });
+  await p.locator('[data-sprache="nein"]').click({ timeout: 10000 }); assert.deepEqual(await fremd, [0, true], 'ohne Ja geht nichts hinaus');
+}
 if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und stimmt mit dem Code überein; Vorlesen nur mit Stimmen vom Gerät', async t => {
   const u = await webUmgebung(t), k = await u.profil({ breite: 360 }), d = await k.newPage(); await d.goto(u.PRO + 'impressum.html'); const text = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
   for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'auch der Copilot benutzt ihn dann', 'eine technische Sperre zwischen diesen Apps ist das nicht']) assert.ok(text.includes(x), 'fehlt: ' + x);
   assert.equal(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await d.locator('#pro').count(), 1); assert.doesNotMatch(text, /als App \(Android und Windows\)|api\.github\.com|ML Kit/, 'nichts aus der App'); await d.close();
-  assert.equal(text.includes('Mit KI übersetzen: Auch hier'), (await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8')).includes('kiMaske'), 'Maske beim Übersetzen nur zugesagt, wenn der Kern sie benutzt');
+  assert.match(text, /Klartext in der Web-Version sagt, gilt für Workflow PDF Pro nicht/); assert.match(text, /noch nicht abgelegte Stapel .{0,30}liegen unverschlüsselt/);
+  const m = await u.oeffne(k); await maskeWirkt(m, text); await m.close();
   // Zahlen und Adressen aus dem Code
   const S = await import('../../native/sprachkern/spracherkennung.mjs'), ki = await readFile(join(root, 'native/pro-copilot-ki.mjs'), 'utf8');
   assert.ok(text.includes(S.STUFEN_FOLGE.map(x => S.mb(S.ladeGroesse(x))).join(', ').replace(/, (\d+)$/, ' oder $1') + ' MB'), 'Modellgrößen'); assert.equal(S.QUELLE.host, 'https://huggingface.co/'); assert.match(S.TRANSFORMERS_URL, /^https:\/\/cdn\.jsdelivr\.net\//); assert.deepEqual([...S.GOOGLE_VORZUG], ['ps']);
@@ -210,7 +235,8 @@ if (teil('W')) test('W Datenschutz in der App: je Plattform nur, was dort stimmt
   assert.match(upd, /STUNDE=60\*60\*1000/); assert.match(await q('windows/bridge/capacitor-tauri.js'), /https:\/\/api\.github\.com\/repos/);
   assert.match(man, /android:allowBackup="false"/); assert.match(man, /update\.basis" android:value="https:\/\/family-projekt\.de\//); assert.match(man, /update\.schluessel" android:value="[^"]{40,}"/, 'Update-Server eingerichtet – ohne Schlüssel fragte Android GitHub, dann den Text ändern'); assert.match(upd, /if\(sw\)\{try\{const r=await srv\.pruefen\(\)/); assert.match(await q('android/app/build.gradle'), /mlkit:translate/); assert.match(await q('native/native-tresorordner.js'), /auszug:text/);
   assert.match(await q('native/native-ki-anschluss.js'), /wpp_ki_schluessel_v1/); assert.match(await q('native/native-sicherung.js'), /Meine Angaben/);
-  assert.equal(A.includes('Mit KI übersetzen: Auch hier'), (await q('upstream/workflow-pdf/assets/app.js')).includes('kiMaske'));
+  const { page } = await u.seite({ app: true, breite: 1000 }); await maskeWirkt(page, A); assert.ok(W.includes(MASKE_SAETZE[0]));
+  for (const x of ['Es bleibt dort auch, wenn die Ablage gesperrt ist', 'Ein Stapel, der noch nicht abgelegt oder verworfen ist']) assert.ok(A.includes(x) && W.includes(x), x); assert.match(await q('native/native-vault.js'), /auch, wenn er gesperrt ist\. Ebenso ein Stapel/); await page.close();
   // Web: ein Schlüssel aus „KI-Felderkennung“ liegt offen da, und der Copilot sagt es
   const w = await webUmgebung(t), k = await w.profil(), p = await w.oeffne(k); await p.evaluate(() => { const x = window.__wfpdf; x.EINST.schluessel = { anthropic: 'sk-' + 'ant-' + 'erfunden-1111' }; x.einstSpeichern(); }); assert.ok(JSON.stringify(await abzug(w, k)).includes('erfunden-1111')); await p.evaluate(() => window.WPPCopilot.auf({ tafel: 'einst' })); assert.match(await p.locator('[data-schluessel-stand]').innerText(), /unverschlüsselt in diesem Browser/); await k.close();
 });

@@ -362,7 +362,8 @@ teil('c', 'Einmal eintragen: in den Einstellungen des Kerns → Copilot; beim Co
   // Kern-Einstellungen → Copilot: der Dialog des Kerns selbst, mit einem anderen Schlüssel
   const zwei = PROBE_SCHLUESSEL.slice(0, -3) + 'Yy8'; await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('#stKey', { state: 'attached' });
   await page.evaluate(w => { const k = document.getElementById('stKey'); k.value = w; k.dispatchEvent(new Event('input', { bubbles: true })); k.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.dlg [data-ok]').click(); }, zwei);
-  await page.waitForFunction(async () => true); await page.waitForTimeout(600); assert.equal(await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic')), zwei); assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(zwei), 'nicht im Klartext');
+  for (let i = 0; i < 60 && (await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic'))) !== zwei; i++) await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic')), zwei); await page.waitForTimeout(400); assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(zwei), 'nicht im Klartext');
   await page.reload(); await page.waitForFunction(() => window.WPPKiSchluessel && window.__wfpdf); assert.equal(await page.evaluate(() => window.WPPKiSchluessel.wert('anthropic')), zwei, 'nach dem Neustart'); assert.deepEqual(fehler, []);
   // Web-Fassung: Copilot-Schlüssel gilt auch für den Kern, liegt aber nirgends; ein Schlüssel des Kerns bleibt, wie der Kern ihn ablegt
   const w = await appSeite(b, url, 1280, 800, { nativ: false }); await oeffnen(w.page); await schluesselEintragen(w.page); assert.equal(await w.page.evaluate(() => window.__wfpdf.EINST.schluessel.anthropic.length), PROBE_SCHLUESSEL.length); await w.page.evaluate(() => window.__wfpdf.einstSpeichern()); await schluesselNirgends(w.page, w.konsole);
@@ -575,6 +576,23 @@ teil('L', 'Antwort/Widerspruch als NEUES PDF im selben Ordner, Original unverän
   await page.click('[data-karte="V2"] [data-c="zurueck"]'); await page.waitForSelector('[data-karte="V2"][data-stand="zurueck"]');
   assert.deepEqual([(await inDb()).name, (await inDb()).fields.map(f => f.value), (await inDb()).folderId], ['Jahresabrechnung-2026', ['Mara'], 'ordnerStrom'], 'Einordnen zurückgenommen, auch in der Datenbank; Ausgefülltes bleibt');
   assert.deepEqual(fehler, []);
+});
+
+teil('j', 'Ordnernamen gehen verdeckt hinaus (Übersicht, Suchen, Lesen, Liste der Ordner, Lage), und das Einordnen findet den Ordner über seinen Platzhalter', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url), tok = (body) => (/Vorhandene Ordner: ?.{0,20}?Ordner „(⟦[^⟧]+⟧ ⟦[^⟧]+⟧)“/.exec(JSON.stringify(body.messages)) || [])[1] || 'kein Platzhalter';
+  const anfragen = await claudeStellen(page, vorschlagRunde([['uebersicht', {}], ['suchen', { frage: 'Abrechnung' }], ['dokument_lesen', { kennung: 'D1' }], ['einordnen_vorschlagen', { kennung: 'D1', ordner: 'Gibt es nicht' }], (body) => ['einordnen_vorschlagen', { kennung: 'D1', ordner: tok(body) }]]));
+  const id = await briefOeffnen(page);
+  await page.evaluate(async (id) => { const S = window.__wfpdf.S; for (const [k, name] of [['oA', 'Berit Osterloh'], ['oB', 'Oke Kruthoff']]) { const o = { id: k, name, createdAt: new Date().toISOString() }; await window.WFP.DB.put('folders', o); S.ordner.push(o); }
+    const d = S.docs.find((x) => x.id === id); d.folderId = 'oB'; await window.WFP.DB.put('docs', d); await window.__wfpdf.oeffneDok(id); }, id);
+  await oeffnen(page); await schluesselEintragen(page); await page.fill('#cp-feld', 'Bitte einordnen'); await page.click('#cp-senden'); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet);
+  const alles = JSON.stringify(anfragen.map((a) => a.body)); assert.ok(anfragen.length >= 6, 'Runden: ' + anfragen.length);
+  assert.ok(!/Osterloh|Kruthoff|Berit/.test(alles), 'Ordner lesbar: ' + (/.{60}(?:Osterloh|Kruthoff|Berit).{20}/.exec(alles) || [''])[0]);
+  assert.match(alles, /Vorhandene Ordner:.{0,80}Ordner „⟦[^⟧]+⟧ ⟦[^⟧]+⟧“, Ordner „⟦/, 'Liste der Ordner mit Platzhaltern');
+  await page.waitForFunction((id) => window.__wfpdf.S.docs.find((x) => x.id === id).folderId === 'oA', id); assert.ok(!/gibt es nicht/.test(JSON.stringify(anfragen.at(-1).body.messages.at(-1))), 'Ordner über den Platzhalter gefunden');
+  // Lage in der Bibliothek: der offene Ordner
+  await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); await page.evaluate(() => { window.__wfpdf.S.aktOrdner = 'oA'; });
+  await fragen(page, 'Was ist hier'); const lage = (/Ansicht: ([^\\]{0,60})/.exec(anfragen.at(-1).roh.split('Was ist hier')[0].split('Ansicht').slice(-1).map((x) => 'Ansicht' + x)[0]) || [])[1]; assert.match(String(lage), /Ordner „⟦/, 'Ordner lesbar: Lage ' + lage);
+  assert.equal(fehler.filter((x) => !/favicon/.test(x)).length, 0);
 });
 
 teil('M', 'Stapel prüfen: nur Stapel-Werkzeuge; Trennstelle als Vorschau am Spalt; erst „Übernehmen“ setzt den Schnitt (durchgezogen)', async (t) => {
@@ -1647,3 +1665,22 @@ teil('h', 'Sprache, in der die Maske Namen nicht sicher erkennt: der Copilot fra
   // Ja: geht hinaus, danach keine zweite Frage
   await page.click('[data-c="neu"]'); await umfang(page, 'dokument'); von = anfragen.length; await page.fill('#cp-feld', 'Fasse den Brief zusammen'); await page.click('#cp-senden'); await page.waitForSelector(fenster); await page.click('[data-sprache="ja"]'); await page.waitForTimeout(150); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 30000 }); assert.match(JSON.stringify(anfragen.slice(von).map((a) => a.body.messages)), /1500 euro/); von = anfragen.length; await fragen(page, 'Und kürzer?'); assert.ok(anfragen.length > von, 'keine zweite Frage'); assert.deepEqual(fehler, []);
 });
+
+teil('i', 'Trennzeichen der Maske: nie in der Anfrage, im Protokoll, in der Kopie oder im gespeicherten Dokument, auch beim Anhalten mittendrin und wenn der Brief solche Zeichen enthält', async (t) => {
+  const EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus')); let plan = [], warte = 0;
+  const anfragen = await claudeStellen(page, async () => { if (warte) await new Promise((r) => setTimeout(r, warte)); return plan.shift() || textAntwort('Gut.'); });
+  const zeilen = ['Kunde: Jorin Mooskamp' + ' '.repeat(700) + 'Ende', Array(500).fill('Wert').join(' '), 'Zeichen ⟦m1⟧ ⟦m2⟧ ⟦f1⟧ ⟦F1001⟧', 'Betrag 84,20 Euro']; const id = await briefOeffnen(page, ['Brief'], 'Brief lang');
+  await page.evaluate(({ id, zeilen }) => { const D = window.WFP.DB, g = D.get.bind(D); D.get = async (f, k) => { const r = await g(f, k); return f === 'texte' && k === id && r ? { ...r, seiten: [zeilen.map((z, i) => [z, 8, 2 + i, 80, 0.9])] } : r; }; }, { id, zeilen });
+  await oeffnen(page); await schluesselEintragen(page); await umfang(page, 'dokument');
+  await fragen(page, 'Lies und fasse zusammen'); const tok = (anfragen[0].roh.match(/⟦(?:NAME|PERSON)-\d+⟧/) || [])[0]; assert.ok(tok && !/Mooskamp/.test(anfragen[0].roh) && /84,20 Euro/.test(anfragen[0].roh));
+  // Claude schickt die Zeichen zurück: abgewiesen; ohne sie kommt der richtige Name ins Dokument
+  plan = [werkzeugAntwort('textfeld_vorschlagen', { seite: 1, text: `Hallo ${tok} ⟦m7777⟧` }), werkzeugAntwort('textfeld_vorschlagen', { seite: 1, text: `Hallo ${tok}` }), textAntwort('Fertig ⟦m7777⟧')]; await page.fill('#cp-feld', 'Schreib ein Textfeld'); await page.click('#cp-senden'); await page.waitForSelector('[data-karte][data-stand="erledigt"]', { timeout: 30000 }); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet);
+  const dok = await page.evaluate(async (id) => JSON.stringify(await window.WFP.DB.get('docs', id)), id); assert.match(dok, /Hallo Jorin Mooskamp/); assert.ok(!EIGEN.test(dok), 'gespeichertes Dokument');
+  // Anhalten mittendrin
+  warte = 4000; await page.fill('#cp-feld', 'Noch einmal'); await page.click('#cp-senden'); await page.waitForFunction(() => window.WPPCopilot.zustand.rechnet); await page.waitForTimeout(600); await page.click('#cp-senden.halt'); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 15000 }); warte = 0;
+  const sicht = await page.evaluate(() => document.getElementById('cp').textContent); assert.ok(!EIGEN.test(sicht), 'Fenster nach dem Anhalten: ' + (sicht.match(EIGEN) || [''])[0]);
+  await fragen(page, 'Weiter'); assert.ok(!EIGEN.test(anfragen.map((a) => a.roh).join('\n').replaceAll('⟦m7777⟧', '')), 'Anfragen');   // ⟦m7777⟧ hat Claude selbst erfunden und bekommt es nur in der Ablehnung zurück 
+  await page.click('[data-c="t-gesehen"]'); await page.waitForSelector('[data-gesehen]', { state: 'attached' }); const p = await page.evaluate(() => [...document.querySelectorAll('[data-gesehen], [data-tafel="gesehen"]')].map((e) => e.textContent).join('\n')); const q = p.replaceAll('⟦m7777⟧', ''); assert.ok(p.length > 200, 'Protokoll leer'); assert.ok(!EIGEN.test(q), 'Protokoll: ' + (/.{0,40}(?:⟦[mfF]\d+⟧|[\uE000-\uF8FF]).{0,20}/.exec(q) || [''])[0]);
+  assert.deepEqual(fehler, []);
+});
+

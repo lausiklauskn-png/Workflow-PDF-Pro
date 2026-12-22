@@ -113,6 +113,13 @@
       "pfad": "public/native/25_pseudonym.js",
       "quelleSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
       "ergebnisSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7"
+    },
+    "fremdsprache.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/fremdsprache.ts",
+      "commit": "3fe3cba09233fb940f9471b3700c1dd3a223361c",
+      "quelleSha256": "cc8dfd33934441399b50cab802f2ae74c6d4c9f0cee6821078a418d6b7e4bede",
+      "ergebnisSha256": "9b96bddac9848406ed224a8c4ff8686fc6974057eef2d43bf016474b4666ef24"
     }
   },
   "vorlagen": {

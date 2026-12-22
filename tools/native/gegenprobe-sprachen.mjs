@@ -17,7 +17,7 @@ const FAELLE = [
   { name: 'Zustand (geprüft) halb deutsch', datei: TEXTE, alt: /\['Zustand \(\{\}\): Prüfbericht/g, neu: "['Zustand weg ({}): Prüfbericht", grund: 'Prüfbericht' },
   { name: '„S. 1“ im Seitenraster', datei: DOK, alt: "(window.WPPTexte ? WPPTexte.seiteKurz(p.quelle + 1) : 'S. ' + (p.quelle + 1))", neu: "'S. ' + (p.quelle + 1)", grund: 'S. 1' },
   { name: 'Russisch fällt auf Englisch zurück', datei: TEXTE, alt: 'if (t === k || ', neu: 'if (true || ', grund: 'englischer Resttext' },
-  { name: 'Stapel: Knöpfe abgeschnitten (360)', datei: CSS, alt: /flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px;([\s\S]*?)flex: 1 1 11rem; min-width: 0; ([\s\S]*?)\.wpp-stapel-liste li \.knopf \{ flex: none; \}/, neu: 'align-items: center; justify-content: space-between; gap: 8px;$1$2', grund: 'Knöpfe abgeschnitten' }
+  { name: 'Stapel: Knöpfe abgeschnitten (360)', datei: CSS, alt: /flex-wrap: wrap; (align-items: center; gap: \.25rem \.5rem;[\s\S]*?\.wpp-stapel-liste li \.wpp-st-text \{ flex: )1 1 8rem;/, neu: '$10 0 100%;', grund: 'Knöpfe abgeschnitten' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-spr-gp-')); if (f.gruen) return { ziel, www: WWW };
@@ -31,7 +31,7 @@ const nur = process.env.NUR_FALL || ''; let gefangen = 0, schlecht = 0;
 for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
   let k; try { k = await kopie(f); } catch (e) { console.log('TOT  ', f.name, '—', e.message); schlecht++; continue; }
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-sprachen.mjs')], { env: { ...process.env, WWW: k.www, FOTOS: '', NUR_SPRACHE: f.gruen ? '' : 'ru', NUR_BREITE: f.gruen ? '' : '360' }, encoding: 'utf8', timeout: 600000 });
-  const rot = r.status !== 0, aus = String(r.stdout), richtig = rot && aus.includes(f.grund || '');
+  const rot = r.status !== 0, aus = String(r.stdout).replace(/\u00ad/g, ''), richtig = rot && aus.includes(f.grund || '');
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name); if (rot) schlecht++; }
   else if (richtig) { gefangen++; console.log('ROT  ', f.name, '— gefangen'); }
   else { schlecht++; console.log(rot ? 'FALSCHER GRUND' : 'GRÜN  DURCHGERUTSCHT', f.name, (aus.match(/deutscher Resttext[^\n]*/) || [''])[0].slice(0, 300)); }

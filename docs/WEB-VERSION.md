@@ -51,8 +51,8 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 - Jeder Name in der Web-Version beginnt mit `wpp-web:`. Listen zeigen nur Eigenes. Auch „alles löschen“ trifft nur Eigenes.
 - Lässt sich das in einem Browser nicht herstellen, startet die App nicht und sagt es.
 - Nicht umbenannt: der Kanal des Mycels (`BroadcastChannel`). Dort gelten Nachrichten einer Knoten-Kennung, und die ist eine eigene.
-- **Offen in Basic:** Dessen ⟳ löscht die Vorräte und Service Worker ALLER Apps der Adresse (`app.js`, `btnNeu`). Dokumente trifft das nicht. Pro richtet
-  sich beim nächsten Start mit Netz wieder ein, muss benutzte Modelle aber neu laden. Der Fix gehört in den Kern.
+- Das ⟳ von Basic räumt seit Kern 1.2.14 nur Eigenes weg (Probe B). Räumt eine andere App doch einmal alle Vorräte der Adresse, bleiben die Dokumente,
+  und Pro füllt sich beim nächsten Start mit Netz wieder; benutzte Modelle lädt es dann neu.
 
 ## Laden, offline, Update
 
@@ -79,8 +79,8 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 ## Proben
 
 `npm run test:web-version` (A–J und V, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
-(30 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 330 Ansichten
-(Android, Windows, ohne Brücke; DE/EN/RU/AR) mit und ohne die Web-Zweige in `native/`, alle gleich.
+(39 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 375 Ansichten
+(Android, Windows, ohne Brücke; DE/EN/RU/AR) mit und ohne die Web-Zweige in `native/`: gleich bis auf das Vorlesen (Netz-Stimmen fallen überall weg).
 
 Bestehende Proben am Web-Bau (`WWW=www-pwa`): Markieren und „Stapel prüfen“ laufen unverändert. Andere stellen Voreinstellungen ohne Vorsatz in den
 Speicher, bevor die Seite startet; die sieht die Web-Version zu Recht nicht. Mit übersetzten Voreinstellungen sind auch „OCR“, „Seiten gerade“ und der

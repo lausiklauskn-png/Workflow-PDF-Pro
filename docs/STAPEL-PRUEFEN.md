@@ -32,6 +32,30 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
    Betreff, Stichwörtern und unsichtbarer Textschicht (durchsuchbar). Mit Ordnerwahl (Windows, Chromium) in den gewählten Ordner,
    gleicher Name → `_2`; ohne Ordnerwahl (Android-WebView kennt sie nicht) als **eine ZIP-Datei** über den normalen Speichern-Dialog.
 
+9. **Verwerfen** (22.12.2026) – ein Stapel, der bereit, angehalten oder nicht lesbar ist, hat „Verwerfen“: in der Leiste über den Karten, in der
+   Liste und beim Trennen. **Eine** Rückfrage; weg sind danach Auftrag, PDF-Kopie, Seiten und Text im Zwischenspeicher – in einem Zug. Dokumente der
+   Bibliothek und gewählte Dateien bleiben; steht das Dokument nicht mehr in der Bibliothek, sagt die Rückfrage, dass es die letzte Kopie in der App
+   ist. Ein laufender Stapel wird erst abgebrochen, dann verworfen. Abgelegtes ist nicht verwerfbar (dafür gibt es „Zurückholen“).
+
+## Aussehen (22.12.2026)
+
+Maße wie die Einstellungen: Knopf 28 px, Hauptknopf 32 px, rundes Zeichen 28 px, Schritt-Chips 24 px, nie eine Tippfläche unter 24 px. Der Spalt
+zwischen zwei Seiten ist kein Knopf, sondern die Fläche zum Trennen, und bleibt 44 px hoch. Keine farbigen Kästen; je Brief ein Kasten, sonst Linien;
+Erklärungen hinter ⓘ. Bis 600 px stehen kurze Wörter in den Knöpfen („PDF …“, „Trennung stimmt“, „Container“), der volle Name bleibt in `title` und
+Vorlese-Name; so stehen die Knöpfe bei 280 und 360 px in einer Reihe. „Verwerfen“ ist der Mülleimer (breit mit Wort). „1 Trennen“ in den Schritten führt
+beim Einordnen zurück. Die Seite füllt im Scrollband wieder die Breite (der gleichnamige Stil des Seitenrasters machte sie daumengroß).
+Alle Texte DE/EN/RU/AR (`native-texte.js`); Gründe des gepinnten Kerns werden nur in der Anzeige übersetzt. Ordner-Vorschläge („Steuern & Behörden“)
+bleiben deutsch, sie sind Ordnernamen. Die Leiste gibt es genau einmal, auch bei gleichzeitigen Aufrufen. Fotos: `docs/vorschau/1.0.33/stapel-*`.
+
+## Was wo liegt (Zwischenspeicher)
+
+`WPPStapel1` liegt **unverschlüsselt** im App-Speicher, auch mit Tresor: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text. Nach dem
+Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
+(Dateiname, Kennungen, Zeit) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste weg (Absturz,
+Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück. Der ⓘ von „Tresor & Ablage“ (Einstellungen und
+Dialog) sagt, dass Suchindex und offene Stapel lesbar im App-Speicher liegen. Gelöscht heißt: aus der Datenbank entfernt; der Speicher des Geräts wird
+dabei nicht überschrieben. Das Verschlüsseln selbst ist offen.
+
 ## Dateien
 
 - `native/native-stapel.mjs` (+ `native/native-stapel.css`) – Werkzeug, Zwischenspeicher IndexedDB `WPPStapel1`
@@ -49,8 +73,8 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
 `npm run test:stapel` (CI-Job `stapel`): A1 Herkunft (Byte ändern → rot), A2 Trennblatt, B1 Trennblatt erkannt / fremder QR nicht,
 B2 3-Brief-Stapel mit echter Texterkennung, B3 Prüfen (abgewählter Schnitt, nichts ohne Bestätigung, Korrektur im Text, lesbare Kopie
 als ZIP, Zurückholen), B4 lesbare Kopie in Ordner (`_2`, aus = keine Datei), B5 automatisch nach Eingang und Scanner, Einzelbrief still,
-Original unverändert, Handy 390 px, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
-Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 26/26 gefangen.
+Original unverändert, Handy 390 px, D1–D5 Verwerfen, Leeren nach dem Ablegen, Aufräumen beim Start, vier Sprachen, E1 Aussehen in jeder Ansicht (280/360/1333 px, DE/EN/RU/AR), E2 eine Leiste, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
+Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 55 Sabotagen und eine Kontrolle.
 
 ## Grenzen (benannt)
 
@@ -59,4 +83,3 @@ Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 26/26
 - Seiten drehen und Wortsuche im Scrollband (PDF-Leser der Akte) sind nicht übernommen.
 - Lesbare Kopie auf Android nur als ZIP (keine Ordnerwahl in der WebView ohne neue Java-Methode).
 - Termine stehen am Dokument und in der Übersicht; kein Kalender in Workflow PDF Pro.
-- Texte Deutsch/Englisch; Russisch/Arabisch zeigen Englisch.

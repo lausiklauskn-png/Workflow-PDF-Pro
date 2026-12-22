@@ -6,7 +6,7 @@ import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.pdf': 'application/pdf', '.webp': 'image/webp' };
-export const PWA = resolve(process.env.PWA || join(root, 'www-pwa')), BASIC = join(root, 'upstream/workflow-pdf');
+export const PWA = resolve(process.env.PWA || join(root, 'www-pwa')), BASIC = resolve(process.env.BASIC || join(root, 'upstream/workflow-pdf'));
 export async function webUmgebung(t, { pwa = PWA } = {}) {
   const f = { pwa, holen: [], aus: false, verfaelschen: new Map(), maxAge: 600 };   // holen: jede ausgelieferte Adresse; aus: Netz weg; verfaelschen: Pfad → Bytes
   const server = createServer(async (req, res) => {

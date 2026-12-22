@@ -94,10 +94,13 @@ export async function sofort(u, alt = null) {
 export async function langsam(u, alt = null) {
   const { page } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
   try {
-    if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
     await ANSICHTEN.dokument(page); await ruhe(page);
     await page.evaluate(() => { const fl = document.getElementById('edFlaeche'), s = document.querySelector('#seiten > .seite[data-i="1"]'); fl.scrollTop += s.getBoundingClientRect().top - fl.getBoundingClientRect().top + s.offsetHeight * 0.3; window.__neu = 0; new MutationObserver(() => window.__neu++).observe(document.getElementById('seiten'), { childList: true }); });
-    await page.waitForFunction(() => document.querySelector('[data-dok-seite]').value === '2'); const vor = await lage(page), cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 10 });
+    await page.waitForFunction(() => document.querySelector('[data-dok-seite]').value === '2'); await ruhe(page);
+    /* Gegenprobe: Riegel erst hier weg. Fehlte er schon beim Öffnen, ging die Rollstelle verloren, sobald die Leisten auf einem langsamen Rechner erst
+       nach dem Rollen Platz nehmen (der Kern zeichnet neu, Seite 1): die Probe lief dann oben in die Zeitgrenze statt in den gesuchten Fehler. */
+    if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
+    const vor = await lage(page), cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 10 });
     await page.setViewportSize({ width: 490, height: 739 }); await page.waitForFunction(() => window.__neu > 0, null, { timeout: 30000 }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await ruhe(page); await page.waitForTimeout(400);
     const n = await lage(page); assert.ok(n.seite === vor.seite && Math.abs(n.anteil - vor.anteil) < 0.06, `Langsames Gerät: ${vor.seite}/${vor.anteil.toFixed(2)} → ${n.seite}/${n.anteil.toFixed(2)}`);
   } finally { await page.close(); }

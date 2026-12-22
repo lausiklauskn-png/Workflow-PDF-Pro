@@ -632,16 +632,19 @@
   document.addEventListener('selectionchange', () => { merkeAuswahl(); });
 
   let knopfLage = lies(KNOPF);
-  /** Handy, Bibliothek (Klaus 22.12.2026: „⋯“ ganz rechts, ✦ unten rechts): ✦ darf keinen Knopf einer Zeile verdecken. Steht die Seite, rückt es in die
+  /** Bibliothek, jede Breite (Klaus 22.12.2026: „⋯“ ganz rechts, ✦ unten rechts): ✦ darf keinen Knopf einer Zeile verdecken. Steht die Seite, rückt es in die
       nächste Lücke zwischen zwei Zeilen (meist unter einer halben Zeile; ganz unten am Rand, wo es nicht tiefer kann, etwas mehr); während des Rollens bleibt es, wo es ist. Gilt auch, wo es hingezogen wurde. */
-  let rollt = 0, versatz = 0;
+  const KEIN = { x: 0, y: 0 }; let rollt = 0, versatz = KEIN;
   function inDieLuecke(b) {
-    if (innerWidth > 600 || b.dataset.klein || !document.querySelector('#sc-bib.on') || b.dataset.fasst) return 0;
+    if (!document.querySelector('#sc-bib.on') || b.dataset.fasst) return KEIN;
     const r = b.getBoundingClientRect(), Q = [];
-    for (const e of document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross) > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 60 && q.top < r.bottom + 60) Q.push(q); }
-    const frei = d => r.top + d >= 4 && r.bottom + d <= innerHeight - 4 - untenFrei() && !Q.some(q => q.bottom > r.top + d + 0.5 && q.top < r.bottom + d - 0.5);
-    for (let d = 0; d <= 62; d += 0.5) for (const v of [-d, d]) if (frei(v)) return v;
-    return 0;
+    for (const e of document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross) > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 130 && q.top < r.bottom + 130) Q.push(q); }
+    if (!Q.length) return KEIN;
+    const H = [...Q, ...hindernisse()], bis = innerWidth > 600 ? 125 : 62;   // halbe Kachel, am Handy eine Zeile
+    const frei = (x, d) => r.left + x >= 4 && r.right + x <= innerWidth - 4 && r.top + d >= 4 && r.bottom + d <= innerHeight - 4 - untenFrei() && !H.some(q => q.bottom > r.top + d + 0.5 && q.top < r.bottom + d - 0.5 && q.right > r.left + x + 0.5 && q.left < r.right + x - 0.5);
+    // zuerst senkrecht; ist dort alles belegt (niedriges Fenster), neben die Knopfspalte
+    for (const x of [0, -40, 40, -80, 80, -120, 120]) for (let d = 0; d <= bis; d += 0.5) for (const v of [-d, d]) if (frei(x, v)) return { x, y: v };
+    return KEIN;
   }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
@@ -664,7 +667,7 @@
     if (trifft(b.getBoundingClientRect(), H)) { const p = freiePlatz(b, x, y, H); if (p) { b.style.transform = `translate(${p.x}px,${p.y}px)`; y = p.y; } }
     b.dataset.ausgewichen = y < Math.min(Math.max(l.y, 4 - r.top), innerHeight - 4 - untenFrei() - r.bottom) - 0.5 || b.dataset.klein ? 'ja' : '';
     const alt = versatz; if (!rollt) versatz = inDieLuecke(b);
-    b.style.translate = '0 ' + alt + 'px'; if (versatz !== alt) { void b.offsetWidth; b.style.transition = ''; b.style.translate = '0 ' + versatz + 'px'; }
+    b.style.translate = alt.x + 'px ' + alt.y + 'px'; if (versatz.x !== alt.x || versatz.y !== alt.y) { void b.offsetWidth; b.style.transition = ''; b.style.translate = versatz.x + 'px ' + versatz.y + 'px'; }
   }
   /** Rechtecke, auf denen ✦ nie liegen darf: sichtbare Bedienelemente (außer dem Copilot selbst) und Fußzeilen/Leisten als ganze Fläche. */
   const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [contenteditable="true"]';
@@ -690,6 +693,8 @@
   }
   const trifft = (k, H, rand = 2) => H.some((q) => q.right > k.left - rand && q.left < k.right + rand && q.bottom > k.top - rand && q.top < k.bottom + rand);
   function freiePlatz(b, x0, y0, H) {
+    // Bibliothek: lieber klein in der Nähe als groß irgendwo oben (niedriges Fenster, zweizeiliger Sicherungs-Hinweis: ✦ sprang neben die Ordner)
+    const nah = document.querySelector('#sc-bib.on') && !document.querySelector('dialog[open], #modals .dlg, .scan') ? 125 : Infinity; let weit = null;
     for (const klein of [false, true]) {
       if (klein) b.dataset.klein = 'ja';
       b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
@@ -700,8 +705,11 @@
         const kosten = Math.abs(dy - ys) + 2 * Math.abs(dx - xs); if (best && kosten >= best.k) continue;
         if (!trifft({ left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy }, H, 4)) best = { x: Math.round(dx), y: Math.round(dy), k: kosten };
       }
+      if (best && !klein && best.k > nah) { weit = best; continue; }
+      if (best && weit && best.k > nah) break;
       if (best) return best;
     }
+    if (weit) { delete b.dataset.klein; return weit; }
     return null;   // nirgends frei: klein am alten Platz
   }
   /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */
@@ -753,7 +761,7 @@
       document.body.appendChild(b);
       // Ziehen setzt ihn um (bleibt ganz im Fenster), Ziehen öffnet nichts; nah am Platz ab Werk losgelassen: dockt dort an (FA andocken 24).
       let zug = null;
-      b.addEventListener('pointerdown', ev => { merkeAuswahl(); if (ev.pointerType === 'mouse' && ev.button !== 0) return; const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); zug = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: m ? +m[1] : 0, y: (m ? +m[2] : 0) + versatz, weit: false }; b.dataset.fasst = 'ja'; try { b.setPointerCapture(ev.pointerId); } catch { /* ohne Fang */ } });
+      b.addEventListener('pointerdown', ev => { merkeAuswahl(); if (ev.pointerType === 'mouse' && ev.button !== 0) return; const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); zug = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x: (m ? +m[1] : 0) + versatz.x, y: (m ? +m[2] : 0) + versatz.y, weit: false }; b.dataset.fasst = 'ja'; try { b.setPointerCapture(ev.pointerId); } catch { /* ohne Fang */ } });
       b.addEventListener('pointermove', ev => { if (!zug || zug.id !== ev.pointerId) return; const dx = ev.clientX - zug.sx, dy = ev.clientY - zug.sy; if (!zug.weit && Math.hypot(dx, dy) < 8) return; zug.weit = true; knopfLage = { x: zug.x + dx, y: zug.y + dy }; knopfEinpassen(); });
       const los = () => { delete b.dataset.fasst; if (!zug) return; const weit = zug.weit; zug = null; if (weit) {
         const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(b.style.transform); knopfLage = m ? { x: +m[1], y: +m[2] } : { x: 0, y: 0 };
