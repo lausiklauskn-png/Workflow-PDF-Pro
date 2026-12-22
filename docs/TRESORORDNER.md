@@ -420,6 +420,32 @@ Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er 
 | Ablagewechsel, Schreiben scheitert | kein Wechsel, mit Grund |
 | Schlüssel verloren | der Tresor gilt; Dokument und Uhrzeit werden genannt, gelöscht erst auf Tipp |
 
+### Für die Abnahme: Format und Reihenfolge
+
+**Im Tresorordner ist nichts neu.** Dateien, Journal, Kopfdaten und Schlüssel des Tresors haben dasselbe Format wie in 1.0.32; alte Tresore werden nicht
+umgestellt. Neu ist nur, was außerhalb liegt, im App-Speicher:
+
+| Wo | Inhalt |
+|---|---|
+| IndexedDB `WPPTresorZwischen1`, Fach `dateien` | `key` = Ablage-Kennung + „\|“ + Dokument-Kennung (also ein Eintrag je Dokument), `vaultId`, `id`, `stempel`, `basis` (Prüfwerte der Tresor-Datei, auf denen der Stand beruhen darf; `null` = es gab noch keine), `zeit`, `iv` (12 Byte), `daten` = AES-256-GCM über den Datensatz `{bytes, texte}` (WFPKV1); mitgeprüft: Ablage, Dokument, Stempel, Basis |
+| IndexedDB `WPPStricheNotstand1`, Fach `schritte` | `ablage`, `sitzung`, `k` (Dokument) offen; der Schritt in `geheim`, der Abdruck seiner Seiten (erkennt vertauschte Seiten) in `geheimDruck`, gleiches Verfahren, gleicher Schlüssel |
+| Einstellungen der Hülle, Eintrag `zwischen` | der Schlüssel: 32 zufällige Byte, AES-GCM mit dem Ablage-Schlüssel, darüber Android Keystore bzw. DPAPI; an die Ablage gebunden |
+
+**Ein Strich:** (1) Schritt versiegelt in den Striche-Notstand · (2) neue PDF rechnen · (3) Stand prüfen (Prüfwert) · (4) PDF und Text versiegelt in den
+Zwischenplatz (`durability: strict`), erst danach gilt der Strich als gesichert · (5) Schritt aus dem Notstand.
+
+**In den Tresor** (10 s Ruhe, spätestens 60 s, oder ein Anlass): (1) Journal „pending“ mit dem ganzen Inhalt · (2) PDF, Text, Datensätze einzeln, jeweils von der
+Hülle bestätigt · (3) Verweis im Arbeitsindex · (4) Journal „done“ · (5) erst jetzt Eintrag im Zwischenplatz weg, und nur, wenn sein Stempel noch der geschriebene
+ist · (6) Schlüssel weg, wenn nichts mehr wartet (Hintergrund, Sperren, Wechsel).
+
+**Öffnen:** Passwort bzw. gemerktes Entsperren (unverändert) · offenes Journal zu Ende schreiben · Arbeitsindex abgleichen · Zwischenplatz einspielen · Notstand der
+Angaben · Bibliothek frei · Striche nachtragen. Mit falschem Passwort gibt die Hülle keinen Schlüssel heraus und das Einspielen beginnt nicht; der
+Zwischenplatz bleibt, wie er ist. Ein neues Passwort ändert den Ablage-Schlüssel nicht, Wartendes bleibt lesbar.
+
+**Zurück auf 1.0.32:** Wartendes bleibt liegen und wird dort nicht gesehen. Die nächste neuere Fassung spielt es ein oder legt, wenn sich der Tresor inzwischen
+geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen – vorher einmal in den Hintergrund gehen, dann wartet nichts. Dieser Weg zurück ist nur aus dem Code
+abgeleitet, nicht erprobt.
+
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
 unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
 
