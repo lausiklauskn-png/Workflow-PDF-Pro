@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css';
+const WWW = join(root, 'www'), JS = 'pro-markieren.js', CSS = 'pro-markieren.css', DOK = 'native-dokument.js';
 const FAELLE = [
   { name: 'Kontrolle R', teil: 'R', gruen: true }, { name: 'Kontrolle W', teil: 'W', gruen: true }, { name: 'Kontrolle U', teil: 'U', gruen: true }, { name: 'Kontrolle N', teil: 'N', gruen: true }, { name: 'Kontrolle K', teil: 'K', gruen: true }, { name: 'Kontrolle A', teil: 'A', gruen: true }, { name: 'Kontrolle G', teil: 'G', gruen: true },
   { name: 'alter Stand: Rückgängig und Speichern ohne Prüfung des Dokuments', teil: 'A', alt: { __markOhnePruefung: true } },
@@ -28,6 +28,18 @@ const FAELLE = [
   { name: 'Strg+Z greift auch im Textfeld', teil: 'U', datei: JS, von: "var z = e.target; if (z && z.closest", zu: 'var z = e.target; if (false && z.closest' },
   { name: 'erster Tipp nach dem Strich verschluckt', teil: 'U', alt: { __markSchwung: true } },
   { name: 'Hinweis verschluckt den Strich', teil: 'U', datei: JS, von: `e.target.closest('[role="status"]')`, zu: 'false' },
+  // Teil VE = die Lücken einzeln (V ist die Drossel-Reihe: sie zeigt, dass es hält, findet einen einzelnen Fehler aber nur manchmal)
+  { name: 'Kontrolle VE', teil: 'VE', gruen: true },
+  { name: 'Strich weg: Seitentext scheitert einmal (alter Stand)', teil: 'VE', alt: { __markTextEinmal: true } },
+  { name: 'Strich weg: Wechsel, bevor der Seitentext da ist (alter Stand)', teil: 'VE', alt: { __markWechselVerliert: true } },
+  { name: 'Strich weg: System nimmt den Finger weg (alter Stand)', teil: 'VE', alt: { __markAbbruchVerwirft: true } },
+  { name: 'Strich weg: kein Notstand, App beendet', teil: 'VE', alt: { __markOhneNotstand: true } },
+  { name: 'Strich weg: Notstand wird nicht nachgetragen', teil: 'VE', datei: DOK, von: 'fundeBeobachten(); stricheNachtragen();', zu: 'fundeBeobachten();' },
+  { name: 'Strich-Notstand bleibt nach dem Speichern liegen', teil: 'VE', datei: JS, von: 'await vergessen(batch);', zu: '' },
+  { name: 'Strich-Notstand: zweites Fenster trägt die Schritte der laufenden Sitzung nach', teil: 'VE', datei: DOK, von: "&& !da.has('wpp-striche-' + e.sitzung)", zu: '' },
+  { name: 'Strich weg: Notiztext im Hintergrund nicht gespeichert', teil: 'VE', datei: JS, von: 'if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe();', zu: 'return ruhe();' },
+  { name: 'Strich fremd: zweite Farbe verloren', teil: 'VE', datei: JS, von: 'if (vonBlatt) vonBlatt.m = Object.assign({}, m, { id: neuId });', zu: '' },
+  { name: 'Strich löschen wartet und verfällt beim Wechsel', teil: 'VE', datei: JS, von: 'blattZu(); radierenM(her.m, her); };', zu: 'blattZu(); da.then(function () { if (kennung() === her.k) radieren(id); }); };' },
   { name: 'Kontrolle L', teil: 'L', gruen: true },
   { name: 'Zug ins Leere markiert nur das erste Wort (alter Stand)', teil: 'L', alt: { __markNurErstesWort: true } },
   { name: 'Zug unter den Absatz nimmt den nächsten Absatz mit', teil: 'L', datei: JS, von: 'if (p.y > andere.y ? drueber.length : !drunter.length)', zu: 'if (!drunter.length)' },
