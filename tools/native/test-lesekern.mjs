@@ -171,7 +171,15 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
   await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
   const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!(e.closest('[data-wpp-es]') || e).querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
-  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/);
+  // Lizenzen stehen hinter ⓘ (22.12.2026): zu = nicht zu sehen, ein Tipp auf ⓘ zeigt sie lesbar, ganz im Bild und nicht abgeschnitten
+  const LIZENZ = [/PaddleOCR-Modelle \(Apache-2\.0\)/, /ONNX Runtime Web \(MIT\)/, /Tesseract \(Apache-2\.0\)/];
+  assert.doesNotMatch(await p2.evaluate(() => document.querySelector('.dlg.wpp-einst').innerText), /Apache-2\.0/, 'Lizenzen erst hinter ⓘ');
+  await p2.locator('[data-wpp-es]:has(#wppTexterkennung) .pro-info').first().click();
+  const info = p2.locator('#wppTexterkennung .pro-info-inhalt'); await info.waitFor({ state: 'visible' }); const lizenz = await info.innerText();
+  for (const l of LIZENZ) assert.match(lizenz, l, 'Lizenz hinter ⓘ lesbar');
+  const lage = await info.evaluate(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { links: r.left, rechts: r.right, ueber: Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth), schrift: parseFloat(s.fontSize) }; });
+  assert.ok(lage.links >= 0 && lage.rechts <= 360 && lage.ueber <= 1 && lage.schrift >= 11, 'Lizenztext ganz zu sehen: ' + JSON.stringify(lage));
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
   await p2.click('#wppTexterkennung input[value="genau"]');
   assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'genau,genau');
