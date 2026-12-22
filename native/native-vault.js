@@ -126,7 +126,9 @@
   window.addEventListener('pageshow',()=>{verlaesst=false;});
   // Gesammelter Arbeitsstand geht vor jedem Sperren/Wechseln, auf „Speichern“, beim Schließen des Dokuments und wenn die App in den
   // Hintergrund geht in den Tresor (Android beendet eine App im Hintergrund ohne Vorwarnung).
-  async function pause(){try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}await gate.pause();}
+  // Zweimal: was zwischen dem ersten Schreiben und dem Schließen des Tors noch hineinkommt (ein Import läuft zu Ende), bliebe sonst gesammelt
+  // liegen, und seine Uhr liefe erst nach dem Sperren ab.
+  async function pause(){const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')jetztSchreiben();});
   window.addEventListener('pagehide',jetztSchreiben);

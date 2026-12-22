@@ -358,6 +358,42 @@ test('Datenbank-Schutz', async t => {
     assert.deepEqual(fehler, []); await page.close();
   });
 
+  await t.test('L Tresor: „fertig“ heißt wirklich geschrieben – Sichern, Eingang mit Quittung, Zurückholen, Sperren, Neuverbinden, Fehler beim Schreiben', async () => {
+    const { page, fehler } = await seite(ORTE[1][1]);
+    // Was im Tresor steht, an der App vorbei gelesen (null = kein Datensatz)
+    const imTresor = id => page.evaluate(id => new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault).load('probe', 'docs', id).then(r => r.record, () => null), id);
+    const langsam = ms => page.evaluate(ms => { const V = window.Capacitor.Plugins.WorkflowVault; V.__b = V.__b || V.begin; V.begin = async a => { await new Promise(r => setTimeout(r, ms)); return V.__b(a); }; }, ms);
+    const sichern = () => page.evaluate(() => window.WFPNativeVault.withStorage(s => s.flush()));
+    const ohneNotstand = () => page.evaluate(() => new Promise((ja, nein) => { const o = indexedDB.open('WPPTresorNotstand1'); o.onsuccess = () => { const t = o.result.transaction('docs', 'readwrite'); t.objectStore('docs').clear(); t.oncomplete = () => { o.result.close(); ja(); }; t.onerror = nein; }; }));
+    // 1 Ein Sichern läuft schon (wie nach „Speichern“ oder vor dem Schreiben einer Datei), ein zweites wird abgewartet (C Tresor unter Last: „Muster brief“)
+    const id = await dokument(page, 'Muster brief'); await sichern(); await langsam(400);
+    const r = await page.evaluate(async id => { await window.WPPDocAendern(id, d => { d.name = 'Brief benannt'; }); void window.WFP.DB.vektorenWeg('gibtEsNicht'); await new Promise(r => setTimeout(r, 30)); const t0 = performance.now(); await window.WFPNativeVault.withStorage(s => s.flush()); return performance.now() - t0; }, id);
+    assert.equal((await imTresor(id))?.name, 'Brief benannt', 'das zweite Sichern wartet auf das laufende (' + Math.round(r) + ' ms)');
+    await ohneNotstand(); await neuLaden(page); assert.equal((await inDb(page, id)).name, 'Brief benannt', 'auch ohne Notstand nach dem Neuladen da');
+    // 2 Eingang (Pro-Übergabe, Teilen): die Quittung gibt es erst, wenn Dokument UND Vermerk im Tresor stehen
+    await langsam(150); const ein = await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), f = await pdf.embedFont(StandardFonts.Helvetica); pdf.addPage([595, 842]).drawText('Erfundene Uebergabe aus Musterstadt mit genug Text', { x: 50, y: 780, size: 14, font: f });
+      return (await window.WFPDurableImport.take(new File([await pdf.save()], 'Muster eingang.pdf', { type: 'application/pdf' }), { kind: 'native', batch: 'stapel1', item: 'eins' })).id; });
+    assert.ok((await imTresor(ein))?.proEingang?.receipt, 'Eingang: quittiert erst, wenn das Dokument im Tresor steht');
+    // 3 Zurückholen: „zurückgeholt“ steht erst da, wenn alles im Tresor ist
+    const datei = await page.evaluate(async id => { const teile = []; await window.WFPSicherung2.verschliessen('geheim-123', window.WFP.DB, async b => { teile.push(Uint8Array.from(b)); }); for (const fach of ['docs', 'files']) await window.WFP.DB.del(fach, id); const b = new Uint8Array(await new Blob(teile).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, id);
+    assert.equal(await imTresor(id), null); await page.evaluate(() => window.__wfpdf.dlg.sicherungDialog()); await page.setInputFiles('#siDatei', { name: 'Muster.wfps', mimeType: 'application/octet-stream', buffer: Buffer.from(datei, 'base64') }); await page.fill('#siPwZ', 'geheim-123');
+    await page.evaluate(id => { window.__beiFertig = new Promise(ja => { const b = new MutationObserver(() => { const e = document.querySelector('[data-pro-fortschritt="fertig"], [data-pro-fortschritt="fehler"]'); if (e && e.textContent) { b.disconnect(); ja([e.textContent, window.Capacitor.Plugins.WorkflowVault.info({ location: 'probe', store: 'docs', id })]); } }); b.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true }); }); document.querySelector('#siZurueck').click(); }, id);
+    const neu = page.waitForEvent('load', { timeout: 60000 });   // die App lädt danach selbst neu
+    const [satz, info] = await page.evaluate(async () => { const [satz, info] = await window.__beiFertig; return [satz, await info]; }); assert.match(satz, /^1 Dokument/); assert.ok(info.exists, satz + ' – Zurückholen: fertig gemeldet erst, wenn es im Tresor steht');
+    await neu; await bereit(page); assert.equal((await imTresor(id)).name, 'Brief benannt');
+    // 4 Sperren und 5 Neuverbinden (Ablagewechsel, Entsperren: derselbe Weg pause()): eine Arbeit, die das Tor noch zu Ende lässt, kommt mit
+    const waehrend = async (name, tun) => { await page.evaluate(([id, name]) => { window.__arbeit = window.WFPNativeVault.withStorage(async s => { await new Promise(r => setTimeout(r, 400)); await s.db.aendern('docs', id, d => { d.name = name; }); }); }, [id, name]); await tun(); await page.evaluate(() => window.__arbeit); };
+    await waehrend('Während des Wechsels', () => page.evaluate(() => window.WFPNativeVault.boot())); assert.equal((await imTresor(id)).name, 'Während des Wechsels', 'Neuverbinden: alles im Tresor');
+    let beimSperren = null; u.fx.ueber = { state: () => TRESOR, lock: () => { const [, v] = [...u.fx.records].find(([k]) => JSON.parse(k)[1] === id && JSON.parse(k)[0] === 'docs') || []; beimSperren = v ? v.data.toString('latin1').includes(Buffer.from('Beim Sperren').toString('latin1')) : null; u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; return {}; } };
+    await waehrend('Beim Sperren', async () => { await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined); });
+    assert.equal(beimSperren, true, 'Sperren: vorher alles geschrieben'); u.fx.ueber = { state: () => TRESOR }; await page.evaluate(() => window.WFPNativeVault.boot()); await bereit(page);
+    // 6 Schlägt das laufende Schreiben fehl, meldet auch das zweite Sichern den Fehler – nie „fertig“. Nach dem Neustart ist die Änderung trotzdem da.
+    const f = await page.evaluate(async id => { const V = window.Capacitor.Plugins.WorkflowVault, b = V.begin; await window.WPPDocAendern(id, d => { d.name = 'Nach dem Fehler'; }); V.begin = async () => { await new Promise(r => setTimeout(r, 300)); throw { code: 'UNKNOWN' }; };
+      void window.WFP.DB.vektorenWeg('gibtEsNicht').catch(() => {}); await new Promise(r => setTimeout(r, 30)); return window.WFPNativeVault.withStorage(s => s.flush()).then(() => 'fertig', () => 'Fehler'); }, id);
+    assert.equal(f, 'Fehler', 'misslungenes Schreiben wird nicht als fertig gemeldet'); await page.reload(); await bereit(page); assert.equal((await inDb(page, id)).name, 'Nach dem Fehler', 'nach dem Fehler: beim nächsten Start nachgetragen');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
   await t.test('E Tempo bei 500 Dokumenten (Vorschaubild 30 KB, 40 Felder): eine Angabe ändern ohne spürbare Verzögerung', async () => {
     const { page } = await seite({ app: false });
     const m = await page.evaluate(async () => {

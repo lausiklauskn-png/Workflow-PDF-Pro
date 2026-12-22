@@ -32,10 +32,13 @@
     };
     const spaeterSchreiben = () => { clearTimeout(uhr); uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000); };
     const melden = (sammeln && sammeln.fehler) || (() => {});
+    /* Löst erst auf, wenn ALLES Gesammelte bestätigt im Tresor steht – auch das, was ein früherer Aufruf gerade schreibt. Vorher hieß „nichts mehr
+       gesammelt“ sofort „fertig“, und Eingang, Zurückholen und Sperren glaubten es (Befund 22.12.2026). Schlug das Schreiben fehl, schlägt auch dies fehl. */
+    let laufend = null;
     function schreibeJetzt() {
       if (wartend) return wartend.then(schreibeJetzt);   // ein aendern liest noch den jetzigen Stand: erst eintragen, dann schreiben
       clearTimeout(uhr); uhr = null;
-      if (!offen.size) return Promise.resolve();
+      if (!offen.size) return laufend || Promise.resolve();
       const gehen = [...offen.values()], changes = gehen.map(r => put('docs', r)), neu = []; offen = new Map();
       for (const x of gehen) unterwegs.set(x.id, x);
       if (notstand) for (const x of gehen) { const davor = basisVon(x.id), b = davor.then(async w => [...w, await sammeln.abdruck(x)]); b.catch(() => {}); basis.set(x.id, b); neu.push([x.id, b]); }
@@ -44,7 +47,7 @@
       r.then(() => { for (const [id, b] of neu) if (basis.get(id) === b) basis.set(id, b.then(w => w.slice(-1))); }, () => {});   // geschrieben: nur noch dieser zählt
       // Gelöscht wird erst nach bestätigtem Schreiben; bleibt er liegen, erkennt der nächste Start denselben Stand
       const fertig = notstand ? r.then(() => derReihe(() => notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))).catch(() => {})) : r;
-      if (notstand) fertig.catch(() => {});
+      laufend = fertig; fertig.then(() => { if (laufend === fertig) laufend = null; }, () => {});
       r.catch(error => { try { melden(error); } catch { /* Fehler bleibt im Journal */ } });
       return fertig;
     }
