@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), MARK = 'pro-markieren.js', MCSS = 'pro-markieren.css', DOK = 'native-dokument.js', DCSS = 'native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle 1', teil: '1', gruen: true }, { name: 'Kontrolle 2', teil: '2', gruen: true }, { name: 'Kontrolle 3', teil: '3', gruen: true }, { name: 'Kontrolle 4', teil: '4', gruen: true },
+  { name: 'Kontrolle 1', teil: '1', gruen: true }, { name: 'Kontrolle 2', teil: '2', gruen: true }, { name: 'Kontrolle 3', teil: '3', gruen: true }, { name: 'Kontrolle 4', teil: '4', gruen: true }, { name: 'Kontrolle 5', teil: '5', gruen: true },
   { name: 'keine Leiste nach dem Strich', teil: '1', alt: { __markOhneLeiste: true } },
   { name: 'Leiste unter dem Wort', teil: '1', alt: { __markLeisteDrunter: true } },
   { name: 'Leiste schluckt den nächsten Strich', teil: '1', alt: { __markLeisteStoert: true } },
@@ -28,8 +28,11 @@ const FAELLE = [
   { name: 'Zurück schließt das ganze Dokument', teil: '3', datei: DOK, von: "if (!ra || location.hash === '#dok'", zu: "if (true || location.hash === '#dok'" },
   { name: 'Doppeltipp springt nicht zur Seite', teil: '3', datei: DOK, von: 'zu(); if (nach >= 0) zuSeite(nach); return;', zu: 'zu(); return;' },
   { name: 'Unterleiste und Editor zusammen', teil: '4', alt: { beideLeisten: true } },
+  { name: 'Hinweis „Tippe auf die Stelle“ bleibt nach dem Setzen', teil: '4', alt: { platzHinweisBleibt: true } },
   { name: 'Reihe der Feldarten immer dazu', teil: '4', alt: { feldZeileDazu: true } },
   { name: 'Eingabefelder wieder hoch', teil: '4', datei: DCSS, von: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 1.75rem; height: 1.75rem;', zu: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 38px;' },
+  { name: 'Zusammenführen mit festem Namen', teil: '5', datei: DOK, von: 'window.PDFLib, PROGRAMM());', zu: "window.PDFLib, 'Workflow PDF Pro');" },
+  { name: 'Anmerkungen mit festem Namen', teil: '5', datei: MARK, von: "o.programm() : o.programm) || PROGRAMM;", zu: "'' : '') || PROGRAMM;" },
   { name: 'dicker roter Schieber', teil: '4', datei: DCSS, von: '.ed-fuss .wfsch-griff { top: 2px;', zu: '.wpp-nichts { top: 2px;' }
 ];
 

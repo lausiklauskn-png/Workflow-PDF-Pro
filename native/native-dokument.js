@@ -23,6 +23,8 @@
   var K = function () { return window.__wfpdf; };
   var S = function () { return K() && K().S; };
   /* Text in der Sprache der App, für Teile mit data-kein-ue (Wörterbuch: native-texte.js und der Kern) */
+  /* Name der App in den PDFs (Zusammenführen: Producer/Creator, Anmerkungen: Verfasser) – nur hier; window.WPP_PROGRAMM setzt einen anderen. */
+  var PROGRAMM = function () { return window.WPP_PROGRAMM || 'Workflow PDF Pro'; };
   var T = function (s) { return window.WFP && WFP.Sprache ? WFP.Sprache.T(s) : s; };
   var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_werkzeugleiste_v1';
   var schmal = function () { return window.innerWidth <= 600; };
@@ -165,11 +167,14 @@
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
      setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
-  var felderAn = false, feldGrund = '||';
+  var felderAn = false, feldGrund = '||', platzSatz = '';
+  document.addEventListener('pointerdown', function () { var s = S(), t = $('toast'); if (s && s.platzieren && t && t.classList.contains('an')) platzSatz = t.textContent; }, true);
   function felderZeigen() {
     if (gast) return;   // Scan-Ansicht: der Editor dahinter bleibt, wie er ist
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
+    // „Tippe auf die Stelle im Dokument …“ gilt nur, solange gesetzt wird: ist das Feld da (oder abgebrochen), geht der Hinweis
+    if (platzSatz && s && !s.platzieren) { var tt = $('toast'); if (tt && tt.textContent === platzSatz && !alt('platzHinweisBleibt')) tt.classList.remove('an'); platzSatz = ''; }
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
     var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
     var fuellen = s && s.modus === 'ausfuellen';
@@ -762,7 +767,7 @@
   function rueckWeg() { var t = $('toast'), b = t && t.querySelector('[data-rueckgaengig]'); if (b && !alt('hinweisBleibt')) { t.classList.remove('an'); b.remove(); } }
   function markBinden() {
     if (marker || !window.WFPMarkieren) return;
-    marker = window.WFPMarkieren.binden({
+    marker = window.WFPMarkieren.binden({ programm: PROGRAMM,
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
@@ -1152,7 +1157,7 @@
         var q = keys[i]; quellen[q] = s.doc && s.doc.id === q && s.bytes ? s.bytes : await DB.getFile(q);
         try { texte[q] = await DB.get('texte', q); } catch (_) { texte[q] = null; }
       }
-      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
+      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, PROGRAMM());
       var name = 'Zusammengeführt – ' + liste[0].name + (keys.length > 1 ? ' + ' + (keys.length - 1) : '');
       var ordner = s.doc && (s.ordner || []).find(function (o) { return o.id === s.doc.folderId; });
       var neu = await K().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner ? ordner.name : null, { still: true });

@@ -183,7 +183,9 @@ test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, nie zusammen mit
     const da = () => page.evaluate(() => { const f = document.getElementById('edFuss'), u = document.getElementById('wppUnter'); return { fuss: getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().height > 0, unter: !!u, h: f.getBoundingClientRect().height, summe: f.getBoundingClientRect().height + (u ? u.getBoundingClientRect().height : 0) }; });
     // Textfeld aus der offenen Unterleiste „Markieren“ (die blieb bisher stehen) und setzen
     await markierenAn(page, zeiger); await zeiger.auf('#wppUnter [data-werkzeug="text"]'); await page.waitForTimeout(400); let d = await da(); assert.ok(d.fuss && !d.unter, was + ': beim Setzen nur der Editor ' + JSON.stringify(d));
-    const z = await zeilen(page); await zeiger.tipp(z[5].l + 40, z[5].y); await page.waitForSelector('#eigLabel'); await page.waitForTimeout(400);
+    const z = await zeilen(page); const hinweis = () => page.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('an') ? t.textContent : ''; }); assert.match(await hinweis(), /Tippe auf die Stelle/, was);
+    await zeiger.tipp(z[5].l + 40, z[5].y); await page.waitForSelector('#eigLabel'); await page.waitForTimeout(400);
+    assert.equal(await hinweis(), '', was + ': Feld gesetzt, Hinweis weg');
     d = await da(); assert.ok(d.fuss && !d.unter, was + ': gewähltes Feld: nur der Editor'); assert.ok(d.h <= (lage[0] < 600 ? 160 : 100), was + ': kompakt (' + d.h + ')');
     const m = await page.evaluate(() => [...document.querySelectorAll('#edFuss input:not([type=checkbox]), #edFuss select, #edFuss button')].filter(x => x.offsetHeight).map(x => x.offsetHeight)); assert.ok(m.length >= 5 && m.every(h => h >= 24 && h <= 30), was + ': 28-px-Zeilen ' + m);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#edFuss .eig, #edFuss .eigenschaften button')].every(x => x.getBoundingClientRect().right <= innerWidth + 1)), was + ': nichts ragt hinaus');
@@ -199,5 +201,22 @@ test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, nie zusammen mit
     assert.ok(w.h <= 34, was + ': Feldarten eine Zeile (' + w.h + ')'); assert.ok(w.griff <= 6 && w.farbe !== 'rgb(224, 35, 27)', was + ': kein dicker roter Schieber ' + JSON.stringify(w));
     await foto(page, 'felder-setzen-' + name + '-' + lage[2]);
     assert.deepEqual(fehler, [], was); await ctx.close();
+  }
+});
+
+test('5 Name der App in der PDF: ein anderer Name steht so in Zusammengeführtem und an Anmerkungen; Vorgabe „Workflow PDF Pro“', teil('5'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const name of [null, 'Erfundene Akte Prüfstück']) {
+    const { page, fehler, ctx } = await app(b, url, [1000, 900, 'maus']); await bescheid(page, 1, 'Erfunden-Name');
+    if (name) await page.evaluate(n => { window.WPP_PROGRAMM = n; }, name);
+    const soll = name || 'Workflow PDF Pro', z = await zeilen(page);
+    await page.evaluate(() => window.WPPDokument.marker.modus('markieren')); await page.mouse.move(z[3].l + 3, z[3].y); await page.mouse.down(); await page.mouse.move(z[3].r - 3, z[3].y, { steps: 5 }); await page.mouse.up(); await ruhe(page);
+    await page.evaluate(() => window.WPPDokument.marker.modus('notiz')); await page.mouse.click(z[8].l + 60, z[8].y); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 10000 }); await page.keyboard.press('Escape'); await ruhe(page);
+    const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
+    assert.deepEqual(await page.evaluate(async () => { const d = window.__wfpdf.S.doc; return (await WFPMarkieren.lesen(await WFP.DB.getFile(d.id), d.pages)).map(m => m.art + ':' + m.titel).sort(); }), ['Highlight:' + soll, 'Text:' + soll]);
+    await page.evaluate(id => window.WPPDokument.zusammenMit([id]), id); await page.waitForSelector('[data-zf-los]:not([disabled])', { timeout: 10000 }); await page.click('[data-zf-los]');
+    const neu = await page.waitForFunction(id => { const d = window.__wfpdf.S.docs.find(x => x.id !== id); return d && d.id; }, id, { timeout: 15000 });
+    const info = await page.evaluate(async id => { const p = await PDFLib.PDFDocument.load(await WFP.DB.getFile(id), { updateMetadata: false }); return [p.getProducer(), p.getCreator()]; }, await neu.jsonValue());
+    assert.deepEqual(info, [soll, soll + ' · zusammengeführt']); assert.deepEqual(fehler, []); await ctx.close();
   }
 });
