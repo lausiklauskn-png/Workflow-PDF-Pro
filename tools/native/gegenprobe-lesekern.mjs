@@ -26,7 +26,7 @@ const faelle = [
   ['Zwischenbild vor dem Drehen bleibt im Speicher', K, 'var d = drehen(c, -winkel, neu); freigeben(c);', 'var d = drehen(c, -winkel, neu);'],
   ['Rechnung nicht im Worker (Oberfläche hängt)', K, 'var a = arbeiterHolen(opt.arbeiterUrl || eigeneUrl);', 'var a = null;'],
   ['Prüfkern wird mitgeputzt', 'native/native-lesekern.js', 'var j = vomPruefkern();', 'var j = false;'],
-  ['Anschluss fehlt in der Seite', 'tools/native/prepare-web.mjs', "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,", "['pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',"],
+  ['Anschluss fehlt in der Seite', 'tools/native/prepare-web.mjs', "['native-texte.js','pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,", "['native-texte.js','pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',"],
   ['PaddleOCR wird nie benutzt', K, "if (!api || typeof api.lesen !== 'function') return null;", 'return null;'],
   ['Kein Ersatz, wenn PaddleOCR scheitert', K, "meldung.leser = 'tesseract'; meldung.ersatz = String((err && err.message) || err); return tess();", 'throw err;'],
   ['Kyrillisch geht an PaddleOCR', K, 'return lateinisch(opt.sprachen) ? api : null;', 'return api;'],

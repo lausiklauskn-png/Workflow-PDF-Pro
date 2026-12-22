@@ -15,9 +15,11 @@
 .wpp-stapel-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
 .wpp-stapel .knopf { min-height: 44px; }
 .wpp-stapel-i { min-width: 44px; min-height: 44px; }
+.wpp-stapel-wahl label.knopf { display: inline-flex; align-items: center; justify-content: center; }
 .wpp-stapel-liste { list-style: none; padding: 0; margin: 6px 0 12px; }
-.wpp-stapel-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--rand, #eee); }
-.wpp-stapel-liste li span { overflow-wrap: anywhere; }
+.wpp-stapel-liste li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; padding: 6px 0; border-bottom: 1px solid var(--rand, #eee); }
+.wpp-stapel-liste li span { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }   /* zwei Knöpfe am Handy: rutschen darunter, statt abgeschnitten zu sein */
+.wpp-stapel-liste li .knopf { flex: none; }
 .wpp-stapel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; font-size: 15px; border-bottom: 1px solid var(--rand, #eee); }
 .wpp-band { flex: 1 1 auto; overflow: auto; padding: 8px 12px 24px; }
 .wpp-seite { margin: 0 auto; max-width: min(900px, 100%); width: 52%; min-width: 280px; }

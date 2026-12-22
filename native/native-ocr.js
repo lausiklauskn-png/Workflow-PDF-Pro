@@ -26,7 +26,8 @@
   var stand = { seiten: [], schnell: 0, genau: 0, nachgelesen: 0, direkt: 0, abgewiesen: 0, schichten: [] };
 
   var spr = function () { return String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase(); };
-  var L = function (de, en) { return spr() === 'de' ? de : en; };
+  // RU/AR aus dem gemeinsamen Wörterbuch (native-texte.js); fehlt dort ein Satz, steht Englisch
+  var L = function (de, en) { return window.WPPTexte ? window.WPPTexte.L(de, en) : spr() === 'de' ? de : en; };
   function an() { try { return localStorage.getItem(SCHLUESSEL) !== 'aus'; } catch (_) { return true; } }
   function setzen(wert) { try { localStorage.setItem(SCHLUESSEL, wert ? 'an' : 'aus'); } catch (_) {} }
 

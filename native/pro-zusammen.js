@@ -89,7 +89,7 @@
         var b = o.bild && o.bild(z), voll = z.name + ' · Seite ' + (z.seite + 1);
         return '<li data-zf-id="' + z.id + '" data-zf-eintrag="' + esc(z.qKey + '#' + z.seite) + '" data-zf-zeile="' + (i + 1) + '" tabindex="0" title="' + esc(voll) + '" aria-label="' + (i + 1) + '. ' + esc(voll) + '">' +
           '<button type="button" class="zf-bild" data-zf-ansehen="' + (i + 1) + '" aria-label="' + esc(voll) + ' ansehen" title="Ansehen">' + (b ? '<img src="' + b + '" alt="">' : I.auge) + '</button>' +
-          '<span class="zf-name" data-zf-name><b>' + (i + 1) + '.</b> ' + esc(z.name) + ' <small>S. ' + (z.seite + 1) + '</small></span>' +
+          '<span class="zf-name" data-zf-name><b>' + (i + 1) + '.</b> ' + esc(z.name) + ' <small>' + (window.WPPTexte ? WPPTexte.seiteKurz(z.seite + 1) : 'S. ' + (z.seite + 1)) + '</small></span>' +
           '<button type="button" class="zf-weg" data-zf-weg="' + (i + 1) + '" aria-label="' + esc(voll) + ' aus dem Container nehmen" title="Entfernen">' + I.weg + '</button></li>';
       }).join('') + '</ol>';
       h += '<div class="zf-fuss"><button type="button" class="wpp-pille32 wpp-haupt" data-zf-los title="Als ein PDF zusammenführen"' + (!n || o.arbeit ? ' disabled' : '') + '>' + (o.arbeit ? 'Wird zusammengeführt …' : 'Zusammenführen') + '</button>' +
