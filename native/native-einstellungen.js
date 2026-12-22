@@ -426,7 +426,7 @@
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
     setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
     // Copilot ✦ (nur Zustand, keine Werte; Meine Angaben oben bei „Tresor & Ablage“)
-    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = !!localStorage.getItem('wpp_ki_schluessel_v1'); } catch { /* ohne */ }
+    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = Object.keys(JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1') || '{}')).length > 0; } catch { /* ohne */ }
     setzen('copilot', cz ? (cz.weg === 'kopie' ? t('kopieren') : t('direkt') + (sch ? ' ✓' : '')) : '', cz && cz.weg !== 'kopie' && sch ? 'gut' : 'neutral');   // ✓ ist grün (Regel der Liste)   // Web-Fassung hält den Schlüssel nur für die Sitzung: kein „?“
     setzen('weiteres', '', 'neutral');
   }

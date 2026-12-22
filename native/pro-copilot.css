@@ -91,7 +91,6 @@
 .cp-meld.gut { color: var(--ok, #15803d); }
 .cp-anleitung { margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; display: flex; flex-direction: column; gap: .25rem; }
 .cp-info { width: var(--cp-min); height: var(--cp-min); border-radius: 50%; border: 1px solid var(--linie, #dfe2e8); background: var(--flaeche, #fff); color: var(--blau, #1d4ed8); font-size: .75rem; cursor: pointer; padding: 0; }
-.cp-hinweis-kern { border: 1px solid var(--ki, #e8870b); background: var(--ki-h, #fff4e3); border-radius: .625rem; padding: .5rem; font-size: .875rem; display: flex; flex-direction: column; gap: .375rem; }
 .cp-gesehen { white-space: pre-wrap; font-size: .8125rem; background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .5rem; max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .cp-gesehen mark, .cp-ph { background: #fde047; color: #16181d; border-radius: .1875rem; padding: 0 .125rem; }
 .cp-gesehen mark[role="button"] { cursor: pointer; }

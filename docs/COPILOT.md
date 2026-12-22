@@ -52,7 +52,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Kosten: dieser Auftrag · heute · Grenze; Modellwahl gründlich/ausgewogen/günstig | Fußzeile, `kosten.mjs` | FA `kosten.ts` (gepinnt), PA `anbieter.ts` (gepinnt) |
 | Schlüssel: Passwortfeld, „anzeigen“, „Schlüssel bei Anthropic holen“, **Anleitung in 4 Schritten hinter ⓘ**, Form-Prüfung ohne Nennung, nur „… abcd“, Ändern/Entfernen, Einmal-Haken „kein EU-Anbieter“ | Tafel `schluessel`, `einst` | PA, FA `schluessel.ts` (gepinnt) |
 | Schlüssel verschlüsselt (AES-GCM, HKDF aus Gerätegeheimnis); App: bleibt über Neustart/Update; PWA: nur bis zum Schließen | `schluesselHolen`, `speichern` | PA |
-| Kern-Schlüssel: steht unter Einstellungen › KI ein Klartext-Schlüssel von Anthropic, einmal „Übernehmen?“ (nur auf Tipp), danach Knopf „Klartext-Schlüssel im Kern entfernen“ (über `EINST` + `einstSpeichern` des Kerns; Kern byte-gleich) | `kernUebernehmen`, `kernEntfernen` | WPP-eigen (Q1) |
+| Ein Schlüssel für alles: Copilot, „Mit KI übersetzen“ und „Mit KI erkennen“ benutzen denselben (`native-ki-anschluss.js`, letzter Abschnitt) | gebaut |
 | Verbesserungen für die App („Verbesserung: …“ bleibt auf dem Gerät, maskiert bündeln) | `verbesserungen` | PA |
 | ✦-Knopf zeigen (Einstellung), Spracherkennung und Vorlesen einstellen (Tafeln `sprache`, `laut`) | Tafel `einst` | PA |
 | DE/EN/RU/AR, Arabisch rechts-nach-links | `TX`, `T()` | WPP-eigen (PA/FA nur DE) |
@@ -297,3 +297,29 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 **Gedruckten Text ändern und Notizen (Klaus über HS-WPP, 22.12.2026, 1.0.33):** zwei Werkzeuge in der Dokumentansicht. `text_aendern_vorschlagen` ersetzt eine eindeutige Stelle in EINER Zeile, über denselben Weg wie „Text ändern“ von Hand (`WPPText.probieren` rechnet nur, `WPPText.ersetzen` legt ab; alter Text aus der Datei heraus, „Original zurück“ bleibt). Ab Werk fragt es: die neue Zeile steht als Vorschau an ihrer Stelle, gespeichert wird erst mit „Übernehmen“; angehakt führt es selbst aus. Nicht eindeutig, nicht in einer Zeile, zu lang, ohne passende Schrift oder digital unterschrieben: abgewiesen mit Grund. `notiz_vorschlagen` setzt eine echte PDF-Notiz neben eine Textstelle (`marker.notieren`), ab Werk selbst. Hinaus gehen nur Platzhalter, zurückübersetzt wird am Gerät; Rückgängig stellt die Datei Byte für Byte her. Probe `test-copilot` g, Gegenprobe +5.
 
 **Beträge und kurze Telefonnummern (1.0.33):** steht unter „Meine Angaben“ ein Telefon ohne Vorwahl (123456), bleibt „1.234,56 EUR“ trotzdem lesbar – nur mit Cent und nie hinter Tel., Kunden-Nr., Konto und Ähnlichem. Probe `test-copilot-maske` M, Gegenprobe +2.
+
+## Ein Schlüssel und die Maske für „Mit KI übersetzen“ (WPP-B3 für HS-WPP, 22.12.2026, für 1.0.33)
+
+**Schlüssel (`native/native-ki-anschluss.js`, Kern byte-gleich).** Je Anbieter ein Schlüssel für Copilot und Kern, eingetragen an einer der beiden Stellen. In der App liegt er
+verschlüsselt (`wpp_ki_schluessel_v1`, wie bisher). `EINST.schluessel` des Kerns ist dafür ein Zugriff: im Arbeitsspeicher der Wert, in `JSON.stringify` nur, was noch nicht sicher
+verschlüsselt liegt. Ein Klartext-Schlüssel von früher bekommt beim ersten Start ein Paket dazu und verschwindet erst, wenn das Paket nach einem Neustart wirklich wieder aufging.
+Geht etwas nicht (AES fehlt, Geheimnis des Geräts weg, Paket beschädigt), bleibt der Klartext stehen bzw. das Paket liegen. Lagen beim Kern und beim Copilot verschiedene Schlüssel
+desselben Anbieters, gilt der des Copiloten. Hat der Anbieter des Kerns keinen Schlüssel, stellt die App auf den um, der einen hat. Web-Fassung: Der Kern legt ab wie immer, der
+Schlüssel aus dem Copilot gilt auch dort nur bis zum Schließen. Die Knöpfe „Übernehmen?“ und „im Kern entfernen“ sind weg.
+
+**Maske (`WFP.kiMaske`, Schnittstelle Kern ab 1.2.14; `pro-copilot-uebersetzen.mjs`, `pro-copilot-fremd.mjs`).** `verdecken(texte, { zweck, dok, von, nach, felder })` →
+`{ texte, zurueck, sperre }`. Immer an, auch wenn das Gespräch auf „offen“ steht. Zwei Durchgänge: Zuerst lernt die App aus dem ganzen Dokument im Zusammenhang, was zu verdecken ist
+(nur im Speicher), dann wird jeder Absatz für sich verdeckt. So findet sie einen Namen auch allein in einem Absatz und im schon übersetzten Text der Gegenprobe. Bei Einträgen
+(`zweck: 'eintraege'`) sagt `felder`, was ein Wert ist; Persönliches geht nur ganz verdeckt hinaus, ohne `felder` wird gesperrt. Lädt die Maske nicht, wirft sie oder steht am Ende
+noch etwas Gelerntes lesbar da, geht nichts hinaus.
+
+**Russische und englische Vorlagen:** Der gepinnte Maskenkern kennt nur deutsche Briefe. Dafür gibt es eigene Regeln (Anrede, Vatersname in jeder Beugung, Initialen, Beschriftung,
+Grußformel, Anschrift, Geburtsdatum, Ausweis- und Vertragsnummern, Telefon).
+
+Grenzen: Ein Name ganz ohne Kennzeichen (keine Anrede, keine Beschriftung, nicht in „Meine Angaben“) kann lesbar bleiben, wie beim Copilot. Das Gespräch des Copiloten benutzt die
+russischen und englischen Regeln noch nicht. „Mit KI erkennen“ schickt ein Bild der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, nicht am Gerät.
+
+**Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-ki-uebersetzen.mjs` (A–K), `test-copilot` H, b, c, d, e.
+
+**Fremdsprachige Briefe im Gespräch (Befund WPP-B3, 22.12.2026, 1.0.33):** russischer, englischer und arabischer Text ging im Copilot fast unverdeckt hinaus. Das Tor (`torBauen`, `fremdVerdecken`) nimmt jetzt für jedes Stück die Funde aus `pro-copilot-fremd.mjs` (`fremdeFunde(text, 'auto')`: englische Teile findet es selbst), dazu alle Namen, die ein früheres Stück verraten hat, in jeder Form (`namensFormen`: russisch gebeugt, arabisch mit „و“, „ل“ …). Das gilt für Frage, Umfang, Werkzeug-Ergebnisse, Verlauf, Vorschau und Kopier-Weg. Gegenkontrolle: steht nach dem Verdecken noch ein Fund da, geht nichts hinaus. Der Kopier-Weg verdeckt jetzt in zwei Durchgängen wie das Gespräch. 60.000 Zeichen brauchen unter 0,5 s, deutsche Briefe ändern sich nicht. Grenze: ein Name ohne jedes Kennzeichen, den kein Brief verrät, bleibt lesbar. Proben `test-copilot-maske` N, `test-copilot` f, Gegenprobe +9.
+

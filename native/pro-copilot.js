@@ -80,10 +80,6 @@
     a2: ['Unter „Billing“ Guthaben aufladen (z. B. 5 €). Ohne Guthaben antwortet Claude nicht.', 'Add credit under “Billing” (e.g. €5). Without credit Claude will not answer.', 'Пополните баланс в «Billing» (например, 5 €). Без баланса Claude не отвечает.', 'أضف رصيدًا في «Billing» (مثلاً 5 €). بدون رصيد لا يجيب Claude.'],
     a3: ['Unter „API Keys“ auf „Create Key“ tippen und den Schlüssel kopieren (beginnt mit „sk-ant-“).', 'Under “API Keys” tap “Create Key” and copy it (starts with “sk-ant-”).', 'В «API Keys» нажмите «Create Key» и скопируйте ключ (начинается с «sk-ant-»).', 'في «API Keys» اضغط «Create Key» وانسخ المفتاح (يبدأ بـ «sk-ant-»).'],
     a4: ['Hier einfügen und speichern. Die App speichert ihn verschlüsselt auf diesem Gerät; er erscheint nie wieder ganz.', 'Paste here and save. The app stores it encrypted on this device; it is never shown in full again.', 'Вставьте сюда и сохраните. Приложение хранит его зашифрованным на этом устройстве; полностью он больше не показывается.', 'الصقه هنا واحفظه. يحفظه التطبيق مشفّرًا على هذا الجهاز؛ ولن يظهر كاملاً مرة أخرى.'],
-    k_frage: ['In den Einstellungen von Workflow PDF steht schon ein Schlüssel von Anthropic (für Felderkennung und Übersetzung). Für den Copilot übernehmen?', 'Workflow PDF settings already hold an Anthropic key (for field recognition and translation). Use it for the Copilot?', 'В настройках Workflow PDF уже есть ключ Anthropic (для полей и перевода). Использовать его для копилота?', 'في إعدادات Workflow PDF مفتاح Anthropic بالفعل (للتعرف على الحقول والترجمة). استخدامه للمساعد؟'],
-    k_ja: ['Übernehmen', 'Use it', 'Использовать', 'استخدام'], k_nein: ['Nein, eigenen eintragen', 'No, enter my own', 'Нет, ввести свой', 'لا، أدخل مفتاحي'],
-    k_weg: ['Klartext-Schlüssel im Kern entfernen', 'Remove plain-text key from the core', 'Удалить открытый ключ из ядра', 'إزالة المفتاح غير المشفر من النواة'],
-    k_weg_info: ['Liegt unverschlüsselt in den Einstellungen von Workflow PDF (Felderkennung, Übersetzung). Danach brauchen diese ihren Schlüssel neu.', 'Stored unencrypted in Workflow PDF settings (field recognition, translation). They will need the key again afterwards.', 'Хранится незашифрованным в настройках Workflow PDF (поля, перевод). Потом им понадобится ключ заново.', 'محفوظ دون تشفير في إعدادات Workflow PDF (الحقول، الترجمة). ستحتاج إلى المفتاح مجددًا بعد ذلك.'],
     e_titel: ['Copilot · Einstellungen', 'Copilot · Settings', 'Копилот · Настройки', 'المساعد · الإعدادات'], anbieter: ['Anbieter', 'Provider', 'Поставщик', 'المزوّد'],
     schl: ['Schlüssel', 'Key', 'Ключ', 'المفتاح'], keiner: ['noch keiner', 'none yet', 'пока нет', 'لا يوجد بعد'], aendern: ['Ändern', 'Change', 'Изменить', 'تغيير'],
     eintragen: ['Eintragen', 'Enter', 'Ввести', 'إدخال'], entfernen: ['Entfernen', 'Remove', 'Удалить', 'إزالة'],
@@ -283,7 +279,7 @@
       else {
         if (m.gesperrt && m.gesperrt.length) h += m.gesperrt.map(g => `<div class="cp-spur rot">${esc(T('nicht_gelesen'))}: „${esc(g.titel)}“ – ${esc(g.grund)}</div>`).join('');
         if (m.gelesen && m.gelesen.length) h += `<div class="cp-spur">${esc(T('gelesen'))}: ${esc(m.gelesen.slice(0, 4).join(' · '))}${m.gelesen.length > 4 ? ` +${m.gelesen.length - 4}` : ''}</div>`;
-        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.fuerSprache() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button></div>`;
+        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.fuerSprache() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button><button class="cp-kb" data-c="antwort-kopieren" data-i="${Z.n.indexOf(m)}" aria-label="${esc(T('kopieren'))}" title="${esc(T('kopieren'))}">${I.kopie}</button></div>`;
         if (m.meldung) h += `<div class="cp-antw fehler" data-meldung>${esc(m.meldung)}</div>`;
         if (m.hinweise && m.hinweise.length) h += m.hinweise.map(x => `<div class="cp-spur rot">${esc(x)}</div>`).join('');
         if (m.karten && m.karten.length) h += vorschlaegeHtml(m);
@@ -295,7 +291,7 @@
   }
   function schluesselTafel() {
     const a = anbieter(), e = K.einst.lesen(), st = Z.schluessel || {};
-    const kern = st.kernAngeboten ? `<div class="cp-hinweis-kern" data-kern-angebot><span>${esc(T('k_frage'))}</span><div class="cp-kn"><button class="cp-k" type="button" data-c="kern-ja">${esc(T('k_ja'))}</button><button class="cp-k hell" type="button" data-c="kern-nein">${esc(T('k_nein'))}</button></div></div>` : '';
+    const kern = st.da ? `<div class="cp-spur" data-schluessel-da>${esc(T('schl'))}: ${esc(st.ende)}</div>` : '';   // derselbe gilt für die KI-Wege des Kerns
     return `<div class="cp-tafel" data-tafel="schluessel"><h5>${esc(T('s_titel'))}</h5>${kern}
       <form class="cp-form" data-cform="schluessel"><input type="password" name="schluessel" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API-Schlüssel" placeholder="${esc(T('s_feld'))}">
       <label class="cp-haken"><input type="checkbox" data-pwzeigen><span>${esc(T('s_zeigen'))}</span></label>
@@ -316,7 +312,6 @@
       <div class="cp-ez"><span>${esc(T('anbieter'))}<small>${esc(a.firma)}${a.eu ? '' : ' · ' + esc(T('kein_eu'))}</small></span><select class="cp-modell" data-cwahl="anbieter" aria-label="${esc(T('anbieter'))}">${K.anbieter.map(x => `<option value="${esc(x.id)}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
       <div class="cp-ez"><label for="cp-modell">${esc(T('modell'))}</label><select id="cp-modell" class="cp-modell" data-cwahl="modell" aria-label="${esc(T('modell'))}">${a.modelle.map(m => `<option value="${esc(m.id)}" ${m.id === e.modell ? 'selected' : ''}>${esc(m.name)} · ${esc(m.hinweis)}</option>`).join('')}</select></div>
       <div class="cp-ez"><span>${esc(T('schl'))}<small data-schluessel-stand>${st.da ? `${esc(st.ende)} · ${esc(st.dauerhaft ? T('bleibt') : T('sitzung'))}` : esc(st.fehler || T('keiner'))}</small><a href="${esc(a.schluesselSeite)}" target="_blank" rel="noopener">${esc(T('s_holen'))}</a></span><span class="cp-kn"><button class="cp-k hell" data-c="schluessel-neu">${esc(st.da ? T('aendern') : T('eintragen'))}</button>${st.da ? `<button class="cp-k hell" data-c="schluessel-weg">${esc(T('entfernen'))}</button>` : ''}</span></div>
-      ${st.kernDa ? `<div class="cp-ez" data-kern-weg><span>${esc(T('k_weg'))}<small>${esc(T('k_weg_info'))}</small></span><button class="cp-k hell" data-c="kern-weg">${esc(T('entfernen'))}</button></div>` : ''}
       <div class="cp-ez"><span>${esc(T('g_auftrag'))}</span><span><input type="number" min="0.05" max="100" step="0.05" value="${e.grenzen.jeAuftragEur}" data-cgrenze="jeAuftragEur" aria-label="${esc(T('g_auftrag'))} (€)"> €</span></div>
       <div class="cp-ez"><span>${esc(T('g_tag'))}</span><span><input type="number" min="0.05" max="100" step="0.5" value="${e.grenzen.jeTagEur}" data-cgrenze="jeTagEur" aria-label="${esc(T('g_tag'))} (€)"> €</span></div>
       <details ${Z.wzAuf ? 'open' : ''} data-werkzeuge><summary>${esc(T('werkzeuge'))} <small>${wz.filter(x => x.an).length}/${wz.length}</small></summary><p class="cp-spur">${esc(T('wz_info'))}</p>
@@ -884,10 +879,7 @@
     if (c.startsWith('t-')) { const t = c.slice(2); Z.tafel = Z.tafel === t ? null : t; Z.meld = ''; Z.vb = null; if (Z.tafel && Z.groesse === 'klein') Z.groesse = 'normal'; if (Z.tafel === 'einst') Z.schluessel = await K.schluessel.stand(); if (Z.tafel === 'profil') await K.maske.laden(); if (Z.tafel === 'gesehen') { Z.vor = null; Z.fund = null; vorschauRechnen(); } return zeichnen(); }
     if (c === 'tafel-zu') { Z.tafel = Z.tafel === 'profil' || Z.tafel === 'wer' || Z.tafel === 'verb' || Z.tafel === 'laut' || Z.tafel === 'sprache' ? 'einst' : null; if (Z.weg === 'direkt' && Z.tafel === null && !bereit()) Z.tafel = 'schluessel'; if (Z.tafel === 'schluessel' && Z.schluessel && Z.schluessel.da) Z.tafel = null; return zeichnen(); }
     if (c === 'schluessel-neu') { Z.tafel = 'schluessel'; Z.meld = ''; return zeichnen(); }
-    if (c === 'schluessel-weg') { K.schluessel.loeschen(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
-    if (c === 'kern-ja') { const r = await K.schluessel.kernUebernehmen(); Z.schluessel = await K.schluessel.stand(); if (r.ok) { K.einst.schreiben({}); Z.meld = ''; } else Z.meld = r.grund; return zeichnen(); }
-    if (c === 'kern-nein') { K.schluessel.kernNein(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
-    if (c === 'kern-weg') { const r = K.schluessel.kernEntfernen(); Z.schluessel = await K.schluessel.stand(); if (!r.ok) toast(r.grund); return zeichnen(); }
+    if (c === 'schluessel-weg') { await K.schluessel.loeschen(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
     if (c === 'vs-info') { Z.vsInfo = !Z.vsInfo; return zeichnen(); }
     if (c === 'm-weg' || c === 'm-wo' || c === 'm-auch-weg') { const id = b.closest('[data-zeile]').dataset.zeile; if (c === 'm-weg') K.maske.weg(id); else if (c === 'm-wo') K.maske.immer(id, b.dataset.wo !== 'immer', hierDok()); else K.maske.gelesenWeg(id, b.dataset.wert); return zeichnen(); }
     if (c === 'fund') { const i = +b.closest('[data-vorschau]').dataset.vorschau, x = Z.vor.stuecke[i], an = b.dataset.token !== undefined, wert = an ? Z.vor.wert(b.dataset.token) : b.dataset.wert; if (!wert) return;
@@ -902,6 +894,7 @@
     if (c === 'rf-ja' || c === 'rf-nein') { const m = Z.n.filter(x => x.art === 'rueckfrage' && x.offen).pop(); if (m) { m.offen = false; m.antwort = c === 'rf-ja'; m.ok(m.antwort); } return zeichnen(); }
     if (c === 'hinter') { const w = G ? G.hinter(b.dataset.token) : ''; if (w) { const an = b.dataset.auf === '1'; b.dataset.auf = an ? '' : '1'; b.textContent = an ? b.dataset.token : `${b.dataset.token} = ${w}`; } return; }
     if (c === 'seitenbild') { Z.umfangAuf = false; b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
+    if (c === 'antwort-kopieren') { const m = Z.n[+b.dataset.i], ok = Boolean(m && m.text) && await kopieren(m.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }
     if (c === 'vorlesen') { const i = +b.dataset.i; if (SP.liestGerade(i)) SP.stopp(); else { const m = Z.n[i]; if (m && m.text) SP.lesen(m.text, i); } return zeichnen(); }
     if (c === 'laut-probe') { if (SP.liestGerade(-1)) SP.stopp(); else { const x = SP.sprache(), n = ['de', 'en', 'ru', 'ar'].indexOf(x); SP.lesen(n < 0 ? T('probe_satz') : TX.probe_satz[n], -1); } return zeichnen(); }
     if (c === 'stimme-holen') { SP.einrichten().catch(() => toast(T('ging_nicht'))); return; }
