@@ -7,10 +7,16 @@
    Kennt die Hülle zwischenSchluessel nicht (ältere Fassung), gibt es keinen Zwischenplatz und jede Datei geht wie bisher direkt in den Tresor. */
 ((g) => {
   'use strict';
-  const NAME = 'WPPTresorZwischen1', VERLOREN = 'VAULT_ZWISCHEN_VERLOREN';
+  // Name einstellbar (window.WPPSpeicherNamen vor dem Laden, docs/UEBERNAHME-ANDERE-APPS.md): Apps am selben Ursprung teilen sich sonst die Datenbank
+  const NAME = (g.WPPSpeicherNamen || {}).zwischen || 'WPPTresorZwischen1', VERLOREN = 'VAULT_ZWISCHEN_VERLOREN';
   const utf8 = new TextEncoder();
   function create({ bridge, location, vaultId }) {
-    let auf = null, schluessel = null;
+    let auf = null, schluessel = null, halten = null;
+    /* Zwei Fenster, ein Schlüssel: wer ihn im Speicher hat, hält eine gemeinsame Sperre; weggeworfen wird er nur, wenn kein anderes Fenster sie hält */
+    const L = g.navigator && g.navigator.locks, SPERRE = NAME + '|' + vaultId;
+    const festhalten = () => (!L || halten ? Promise.resolve() : new Promise(ja => { let los; const bis = new Promise(r => { los = r; });
+      halten = { los, frei: L.request(SPERRE, { mode: 'shared' }, () => { ja(); return bis; }).catch(() => { ja(); }) }; }));
+    const loslassen = async () => { schluessel = null; const h = halten; halten = null; if (h) { h.los(); await h.frei; } };
     const oeffnen = () => auf || (auf = new Promise((ja, nein) => {
       const r = g.indexedDB.open(NAME, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('dateien', { keyPath: 'key' });
@@ -26,9 +32,9 @@
       const roh = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
       try { if (roh.length !== 32) throw new Error('VAULT_ZWISCHEN_SCHLUESSEL'); return await g.crypto.subtle.importKey('raw', roh, 'AES-GCM', false, ['encrypt', 'decrypt']); } finally { roh.fill(0); }
     }
-    const holen = () => schluessel || (schluessel = einlesen(false).catch(error => { schluessel = null; throw error; }));
+    const holen = () => schluessel || (schluessel = festhalten().then(() => einlesen(false)).catch(error => { void loslassen(); throw error; }));
     // Ein nicht mehr auspackbarer Schlüssel wird nie still ersetzt, solange noch etwas mit ihm verschlüsselt ist (verwerfen() nach Bestätigung)
-    const zumSchreiben = () => holen().catch(async error => { if (!unlesbar(error) || (await wartend()).length) throw error; return schluessel = einlesen(true); });
+    const zumSchreiben = () => holen().catch(async error => { if (!unlesbar(error) || (await wartend()).length) throw error; await festhalten(); return schluessel = einlesen(true); });
     const wartend = () => tx('readonly', (s, aus) => { const l = [], r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) { aus(l); return; } if (c.value.vaultId === vaultId) l.push({ id: c.value.id, zeit: c.value.zeit }); c.continue(); }; });
     const zusatz = (id, stempel, basis) => utf8.encode(JSON.stringify([vaultId, id, stempel, basis]));
     async function zu(wert, aad) {
@@ -56,16 +62,19 @@
       },
       /** Was wartet, ohne den Schlüssel: für den Hinweis beim Sperren */
       wartend,
-      /** Unlesbares nach Bestätigung löschen, danach gilt ein neuer Schlüssel */
-      async verwerfen(ids) { await this.weg(ids.map(id => [id, null])); schluessel = einlesen(true); await schluessel; },
+      /** Genanntes Unlesbares nach Bestätigung löschen: nur genau diese Stände [Kennung, Stempel], Neueres bleibt. Einen neuen Schlüssel holt erst das
+          nächste Ablegen, und nur, wenn der alte wirklich verloren ist und nichts mehr wartet (zumSchreiben) */
+      async verwerfen(paare) { await this.weg(paare); await loslassen(); },
       /** Kleine Datensätze (angenommene, noch nicht gespeicherte Striche) mit demselben Schlüssel */
       siegeln: (wert, wofuer) => zu(wert, utf8.encode(vaultId + '|' + wofuer)),
       entsiegeln: (x, wofuer) => aufmachen(x, utf8.encode(vaultId + '|' + wofuer)),
-      vergessen() { schluessel = null; },
+      vergessen() { void loslassen(); },
       /** Leer? Dann Schlüssel wegwerfen. mehr() = noch anderes, das mit ihm verschlüsselt ist */
       async aufraeumen(mehr = async () => 0) {
-        if ((await wartend()).length || await mehr()) return false;
-        schluessel = null; await bridge.zwischenSchluesselWeg({ location }); return true;
+        const leer = async () => !(await wartend()).length && !await mehr(), weg = async () => { if (!await leer()) return false; await bridge.zwischenSchluesselWeg({ location }); return true; };
+        if (!await leer()) return false;
+        await loslassen();
+        return L ? L.request(SPERRE, { mode: 'exclusive', ifAvailable: true }, frei => (frei ? weg() : false)) : weg();
       }
     };
   }

@@ -42,6 +42,7 @@
   words.nichtGespeichert=['Nicht gespeichert: Die letzte Änderung steht noch nicht im Tresor.','Not saved: the last change is not in the vault yet.','Не сохранено: последнее изменение ещё не в хранилище.','لم يُحفظ: آخر تغيير ليس في الخزنة بعد.'];
   words.uebernahme=['Übernahme in die neue Ablage wird fortgesetzt … ','Resuming the transfer to the new storage … ','Перенос в новое хранилище продолжается … ','يُستأنف النقل إلى مساحة التخزين الجديدة … '];
   words.wartetNoch=['Noch nicht im Tresor: {n}. Liegt verschlüsselt auf diesem Gerät und wird nach dem Entsperren nachgetragen.','Not in the vault yet: {n}. It is stored encrypted on this device and will be added after unlocking.','Ещё не в хранилище: {n}. Хранится на устройстве в зашифрованном виде и будет добавлено после разблокировки.','لم يصل إلى الخزنة بعد: {n}. محفوظ مشفّرًا على هذا الجهاز وسيُضاف بعد إلغاء القفل.'];
+  words.nurImSpeicher=['Noch nicht gesichert: {n} Markierung(en). Sie stehen nur im Arbeitsspeicher, weil die Ablage zu ist. Bitte entsperren, bevor du die App schließt.','Not saved yet: {n} highlight(s). They are only in memory because the storage is locked. Please unlock before you close the app.','Ещё не сохранено: выделений – {n}. Они только в оперативной памяти, потому что хранилище закрыто. Разблокируйте его, прежде чем закрыть приложение.','لم يُحفظ بعد: {n} من التمييزات. هي في الذاكرة المؤقتة فقط لأن مساحة التخزين مقفلة. افتحها قبل إغلاق التطبيق.'];
   words.verlorenTitel=['Änderung nicht mehr lesbar','Change can no longer be read','Изменение больше не читается','لم يعد التغيير مقروءًا'];
   words.verloren=['Diese Änderung stand noch nicht im Tresor und lässt sich nicht mehr entschlüsseln, weil der Geräteschlüssel fehlt. Es gilt der Stand im Tresor, er ist unversehrt.','This change was not in the vault yet and can no longer be decrypted because the device key is missing. The version in the vault applies and is intact.','Это изменение ещё не попало в хранилище и больше не расшифровывается: нет ключа устройства. Действует версия в хранилище, она цела.','لم يصل هذا التغيير إلى الخزنة بعد ولم يعد فكّ تشفيره ممكنًا لأن مفتاح الجهاز مفقود. تسري النسخة الموجودة في الخزنة وهي سليمة.'];
   words.verlorenOk=['Verstanden, Rest löschen','Understood, delete the rest','Понятно, удалить остаток','فهمت، احذف البقية'];
@@ -102,7 +103,7 @@
       }
     }
     await local.commit(changes);
-    const notstand=WFPVaultNotstand.create(state.id);platz=platzFuer(state);await knappMessen();
+    const notstand=WFPVaultNotstand.create(state.id);platz?.vergessen();platz=platzFuer(state);await knappMessen();
     gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     if(platz)await zwischenEinspielen();
     await notstandEinspielen(notstand);
@@ -121,9 +122,12 @@
     if(!da.length)return;
     for(const x of da){
       const doc=await original.get('docs',x.id),ref=(await original.get('files',x.id))?.__wfpVault?.hash||null,basis=Array.isArray(x.basis)?x.basis:[];
-      if(!x.inhalt){verloren.push({id:x.id,name:doc?.name||x.id,zeit:x.zeit});continue;}
-      if(!ref&&!basis.includes(null)||!doc&&ref===null||ref===await WFPVaultMigration.hash({id:x.id,bytes:x.inhalt.bytes})){weg.push([x.id,x.stempel]);continue;}
-      if(basis.includes(ref)){await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);n++;continue;}
+      if(!x.inhalt){verloren.push({id:x.id,stempel:x.stempel,name:doc?.name||x.id,zeit:x.zeit});continue;}
+      // Dieselbe Datei heißt nur dann „schon geschrieben“, wenn auch der Seitentext derselbe ist (Texterkennung ändert manchmal nur ihn)
+      const gleicheDatei=ref!==null&&ref===await WFPVaultMigration.hash({id:x.id,bytes:x.inhalt.bytes});
+      if(!ref&&!basis.includes(null)||!doc&&ref===null||gleicheDatei&&(!basis.includes(ref)||await textGleich(x))){weg.push([x.id,x.stempel]);continue;}
+      // Eingespielt wird unter neuem Stempel; geht es dabei direkt in den Tresor (wenig Speicher), räumt erst der alte Stempel unten den Eintrag weg
+      if(basis.includes(ref)){await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);weg.push([x.id,x.stempel]);n++;continue;}
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(doc&&!await original.get('docs',id)){
         for(let i=0;i<100&&!window.PDFLib;i++)await new Promise(r=>setTimeout(r,100));   // beim Start lädt pdf-lib vielleicht noch
@@ -137,6 +141,7 @@
     if(weg.length)await platz.weg(weg);
     kopienSagen(kopien);
   }
+  async function textGleich(x){const da=await original.get('texte',x.id),neu=x.inhalt.texte;return !da&&!neu||!!da&&!!neu&&await WFPVaultMigration.hash(da)===await WFPVaultMigration.hash(neu);}
   // Eigene Kopie eines Stands, der nicht mehr auf den Tresor passt: Datei, Text, Datensatz
   async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte);await gebunden.put('docs',d);}
   function kopienSagen(kopien){if(!kopien.length)return;const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
@@ -144,11 +149,17 @@
   const liste=l=>l.map(x=>'„'+x.name+'“ ('+wannText(x.zeit)+')').join(', ');
   /* Der Geräteschlüssel ist weg (App-Daten auf ein anderes Gerät übertragen, Schlüsselspeicher geleert): nennen, was fehlt; gelöscht erst auf Tipp */
   function verlorenZeigen(){
-    if(!verloren.length||document.getElementById('nativeVerloren'))return;const p=platz,d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeVerloren';d.dataset.keinUe='';
+    if(!verloren.length||document.getElementById('nativeVerloren'))return;const p=gebunden,d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeVerloren';d.dataset.keinUe='';
     const h=document.createElement('h2'),wer=document.createElement('p'),text=document.createElement('p'),a=document.createElement('div');h.textContent=t('verlorenTitel');wer.textContent=liste(verloren);text.textContent=t('verloren');a.className='pro-knoepfe';
-    d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await p.verwerfen(verloren.map(x=>x.id));verloren=[];d.close();d.remove();},true);d.showModal();
+    d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await p.verwerfen(verloren.map(x=>[x.id,x.stempel]));verloren=[];d.close();d.remove();},true);d.showModal();
   }
   async function wartende(state){const p=state?.id&&platzFuer(state);if(!p)return[];const l=[];for(const x of await p.wartend())l.push({...x,name:(await original.get('docs',x.id))?.name||x.id});return l;}
+  let nurImSpeicher=0;
+  function nurImSpeicherZeigen(){
+    document.getElementById('nativeNurImSpeicher')?.remove();if(!nurImSpeicher)return;
+    const ort=document.querySelector('.native-vault-dialog[open] #nativeAblage p');if(!ort){window.__wfpdf?.dlg?.toast?.(t('nurImSpeicher').replace('{n}',nurImSpeicher));return;}
+    const p=document.createElement('p');p.id='nativeNurImSpeicher';p.setAttribute('role','alert');p.textContent=t('nurImSpeicher').replace('{n}',nurImSpeicher);ort.after(p);
+  }
   const stricheOffen=async()=>(await window.WPPStricheOffen?.())||0;
   /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest; erst hier, also nur
      bei entsperrter Ablage. Nie etwas Neueres überschreiben: eingespielt wird nur auf den Stand, auf dem der Notstand beruht. Steht im Tresor
@@ -307,6 +318,7 @@
       if(wanted?.configured&&P){const z=ortZeile({...wanted,unlocked:false},note);if(z){z.id='nativeAblageOrt';ablage.append(z);}}
       text.textContent=t('blocked');if(nichtGespeichert){const p=document.createElement('p');p.id='nativeNichtGespeichert';p.setAttribute('role','alert');p.textContent=t('nichtGespeichert');ablage.append(p);}ablage.append(text,note,actions);
       void wartende(wanted).then(l=>{if(!l.length||!ablage.isConnected)return;const p=document.createElement('p');p.id='nativeWartetNoch';p.setAttribute('role','status');p.textContent=t('wartetNoch').replace('{n}',liste(l));text.after(p);}).catch(()=>{});
+      nurImSpeicherZeigen();
       {const m=window.WFPWoLiegtWas?.meldung(error);if(m)note.textContent=m;}
       button(actions,'unlock',async()=>{
         const wanted=needed||active?.state;
@@ -398,7 +410,10 @@
   const withStorage=work=>gate.stable(()=>work({db:gate.db,state:active?.state||null,
     records,journal:active?.journal||null,flush:()=>gebunden?.schreibeJetzt()||Promise.resolve()}));
   window.WFPNativeVault=Object.freeze({manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
-    // Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz, null = keiner
-    siegel:()=>platz&&gebunden&&active?{merken:(wert,ablegen)=>gebunden.siegeln(wert,'striche',ablegen),auf:x=>platz.entsiegeln(x,'striche')}:null});
+    /* Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz. null = es gibt keinen Tresor;
+       {zu:true} = Tresor gesperrt, nicht erreichbar oder noch nicht geöffnet: dann darf nichts lesbar abgelegt werden */
+    siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:platz&&gebunden?{merken:(wert,ablegen)=>gebunden.siegeln(wert,'striche',ablegen),auf:x=>platz.entsiegeln(x,'striche')}:null,
+    /* So viele angenommene Markierungen stehen nur im Arbeitsspeicher, weil der Tresor zu ist */
+    nurImSpeicher:n=>{nurImSpeicher=n;nurImSpeicherZeigen();}});
   void boot().catch(error=>{status('error');void manage(true,error);});
 })();

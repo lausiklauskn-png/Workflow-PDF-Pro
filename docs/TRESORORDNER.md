@@ -408,6 +408,14 @@ Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er 
 - **Während der Tresor schreibt**, liest die App den gesammelten Stand ohne Warten (`vault-db.js`, `fremd`): der nächste Strich wartet nicht auf den
   vorigen. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher erst danach.
 - **Eine nicht lesbare Datei** im Zwischenplatz hält die Ablage nie zu; ihr Stand wird als Kopie abgelegt.
+- **Dieselbe Ablage erneut freigegeben** („Ordner erneut freigeben …“, „Ordner wählen“) behält den Schlüssel; ist sie unter zwei Orten bekannt, gibt es
+  trotzdem nur einen, und „weggeworfen“ gilt für beide (`VaultLocations`).
+- **Tresor zu** (gesperrt, Entsperren gescheitert): nichts wird lesbar abgelegt. Ein Strich bleibt dann im Arbeitsspeicher, der Dialog sagt es
+  (`#nativeNurImSpeicher`), und nach dem Entsperren derselben Ablage wird er versiegelt.
+- **Zwei Fenster:** wer den Schlüssel im Speicher hat, hält eine gemeinsame Sperre (`navigator.locks`); weggeworfen wird er nur, wenn kein anderes
+  Fenster ihn hält.
+- **Reihenfolge:** Es zählt der Aufruf, nicht, wessen Prüfwert zuerst gerechnet ist. Löschen räumt nach einem noch laufenden Schreiben desselben
+  Dokuments noch einmal nach.
 - **Direkt wie bisher** gehen: Dateien über 50 MB, bei weniger als 2 GB freiem Gerätespeicher, wenn der Zwischenplatz nicht schreiben kann, und in
   Hüllen ohne `zwischenSchluessel`.
 
@@ -442,8 +450,9 @@ ist · (6) Schlüssel weg, wenn nichts mehr wartet (Hintergrund, Sperren, Wechse
 Angaben · Bibliothek frei · Striche nachtragen. Mit falschem Passwort gibt die Hülle keinen Schlüssel heraus und das Einspielen beginnt nicht; der
 Zwischenplatz bleibt, wie er ist. Ein neues Passwort ändert den Ablage-Schlüssel nicht, Wartendes bleibt lesbar.
 
-**Zurück auf 1.0.32:** Wartendes bleibt liegen und wird dort nicht gesehen. Die nächste neuere Fassung spielt es ein oder legt, wenn sich der Tresor inzwischen
-geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen – vorher einmal in den Hintergrund gehen, dann wartet nichts. Feste Probe
+**Zurück auf 1.0.32: vorher die App einmal in den Hintergrund legen**, dann steht alles im Tresor. Sonst fehlen dort die wartenden Striche, ohne Hinweis.
+Wartendes bleibt dann liegen und wird in 1.0.32 nicht gesehen. Die nächste neuere Fassung spielt es ein oder legt, wenn sich der Tresor inzwischen
+geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. Feste Probe
 `tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
 verloren, 1.0.32 rührt Wartendes nicht an.
 

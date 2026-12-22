@@ -663,6 +663,20 @@ impl DocumentVault {
         }).map_err(|_| fail("VAULT_UNAVAILABLE"))
     }
 
+    /// Verpackter Schlüssel des Zwischenplatzes (nur für VaultLocations: dieselbe Ablage an einem zweiten Ort).
+    pub(crate) fn zwischen_verpackt(&self) -> Option<String> {
+        self.prefs.string("zwischen")
+    }
+
+    pub(crate) fn zwischen_uebernehmen(&mut self, value: String) -> Result<()> {
+        if self.zwischen_verpackt().is_some() {
+            return Ok(());
+        }
+        self.prefs.commit(|m| {
+            m.insert("zwischen".into(), json!(value));
+        }).map_err(|_| fail("VAULT_UNAVAILABLE"))
+    }
+
     /// Übernahme in einen neuen Namensraum (VaultLocations.adopt).
     pub fn rehome(&mut self, namespace: &str) -> Result<()> {
         if self.transferring() {
@@ -673,9 +687,16 @@ impl DocumentVault {
             return Err(fail("VAULT_DAMAGED"));
         }
         let copy = self.prefs.values().clone();
+        // „Ordner erneut freigeben“ legt dieselbe Ablage auf ihren eigenen Namensraum: der Schlüssel des Zwischenplatzes gehört ihr und
+        // bleibt, sonst wären bestätigte, noch wartende Striche nicht mehr zu lesen (Abnahme 22.12.2026, Fund 1).
+        let eigener = if Some(self.identity()) == next.string("id") { next.string("zwischen") } else { None };
+        let zwischen = self.prefs.string("zwischen").or(eigener);
         next.commit(|m| {
             m.clear();
-            for key in ["tree", "root", "id", "label", "remember", "zwischen"] {
+            if let Some(value) = zwischen {
+                m.insert("zwischen".into(), json!(value));
+            }
+            for key in ["tree", "root", "id", "label", "remember"] {
                 if let Some(value) = copy.get(key) {
                     m.insert(key.into(), value.clone());
                 }

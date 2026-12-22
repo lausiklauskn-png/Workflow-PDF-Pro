@@ -19,7 +19,7 @@
     // Läuft für diese Datei gerade ein direktes Schreiben, gilt erst dessen Ergebnis als Grundlage
     const direkt = new Map(), direktLauf = (id, p) => { const q = p.then(() => {}, () => {}); direkt.set(id, q); void q.then(() => { if (direkt.get(id) === q) direkt.delete(id); }); return p; };
     const dBasisVon = id => { if (!dBasis.has(id)) dBasis.set(id, Promise.resolve(direkt.get(id)).then(() => refVon(id)).then(h => [h])); return dBasis.get(id); };
-    const marke = (bytes, hash) => { if (bytes && g.__wfpVaultMarken) g.__wfpVaultMarken.set(bytes, hash); return bytes; };
+    const marke = (bytes, hash) => { if (bytes && hash && g.__wfpVaultMarken) g.__wfpVaultMarken.set(bytes, hash); return bytes; };
     const unterwegs = new Map(), nahe = id => offen.get(id) || unterwegs.get(id);
     // Für aendern: je Kennung ein Zähler für jede Änderung am gesammelten Stand; wartend = ein aendern liest gerade
     const zaehler = new Map(); let wartend = null;
@@ -51,7 +51,7 @@
       clearTimeout(uhr); uhr = null; seit = 0;
       if (!voll()) return laufend || Promise.resolve();
       const dateien = [...dOffen.values()]; dOffen = new Map();
-      for (const x of dateien) { dUnterwegs.set(x.id, x); const b = dBasisVon(x.id).then(w => [...w, x.hash]); b.catch(() => {}); dBasis.set(x.id, b); }
+      for (const x of dateien) { dUnterwegs.set(x.id, x); const b = dBasisVon(x.id).then(async w => [...w, await x.hashP]); b.catch(() => {}); dBasis.set(x.id, b); }
       const gehen = [...offen.values()], changes = gehen.map(r => put('docs', r)), neu = []; offen = new Map();
       for (const x of gehen) unterwegs.set(x.id, x);
       if (notstand) for (const x of gehen) { const davor = basisVon(x.id), b = davor.then(async w => [...w, await sammeln.abdruck(x)]); b.catch(() => {}); basis.set(x.id, b); neu.push([x.id, b]); }
@@ -154,18 +154,18 @@
       /* Datei und Seitentext eines Dokuments ersetzen (Striche, Textschicht, Seiten): gesammelt und verschlüsselt zwischengelegt, sonst direkt – dann
          als EIN Journal-Eintrag. Aufgelöst wird erst, wenn der Stand sicher liegt. Ergebnis: Prüfwert dieses Stands (vault-gate.js, istStand). */
       async dateiMitText(id, bytes, texte) {
-        const x = { id, bytes: bytes.slice(), texte: texte ? { ...structuredClone(texte), id } : null, stempel: Date.now() + '-' + (++nr) };
-        const sammelbar = platz && x.bytes instanceof Uint8Array && x.bytes.length <= GROSS && !await sammeln.knapp();
-        x.hash = platz ? await sammeln.abdruck({ id, bytes: x.bytes }) : '';
-        if (!sammelbar) { vorher(); await direktLauf(id, schreiben(() => dateiSchritte(x))); return x.hash; }
+        const x = { id, bytes: bytes.slice(), texte: texte ? { ...structuredClone(texte), id } : null, stempel: Date.now() + '-' + (++nr), hash: '' };
+        // Bis zum Eintragen kein await: die Reihenfolge der Aufrufe zählt, nicht, wessen Prüfwert zuerst gerechnet ist (Abnahme 22.12.2026, Fund 5)
+        x.hashP = platz ? sammeln.abdruck({ id, bytes: x.bytes }).then(h => (x.hash = h)) : Promise.resolve(''); x.hashP.catch(() => {});
+        if (!platz || !(x.bytes instanceof Uint8Array) || x.bytes.length > GROSS || sammeln.knapp()) { vorher(); await direktLauf(id, schreiben(() => dateiSchritte(x))); return x.hashP; }
         dOffen.set(id, x); const b = dBasisVon(id); b.catch(() => {});
         const gemerkt = derReihe(async () => platz.merken(id, x.stempel, await b, { bytes: x.bytes, texte: x.texte })).then(() => true, () => false);
-        if (sammeln.sofort && sammeln.sofort()) { await Promise.all([sofortSchreiben(), gemerkt]); return x.hash; }
+        if (sammeln.sofort && sammeln.sofort()) { await Promise.all([sofortSchreiben(), gemerkt]); return x.hashP; }
         spaeterSchreiben();
         if (!await gemerkt) await schreibeJetzt();   // Zwischenplatz voll oder ohne Schlüssel: gleich in den Tresor
-        return x.hash;
+        return x.hashP;
       },
-      standVon: id => !fremd && dNahe(id) ? Promise.resolve(dNahe(id).hash) : journal.read(async () => (dNahe(id) ? dNahe(id).hash : await refVon(id) || '')),
+      standVon: id => !fremd && dNahe(id) ? dNahe(id).hashP : journal.read(async () => (dNahe(id) ? dNahe(id).hashP : await refVon(id) || '')),
       del: (store, id) => { if (platz && (store === 'docs' || store === 'files')) { dOffen.delete(id); dUnterwegs.delete(id); dBasis.delete(id); void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!voll()) { clearTimeout(uhr); uhr = null; seit = 0; } basis.delete(id); if (notstand) void derReihe(() => notstand.weg([[id, null]])).catch(() => {}); } vorher(); return schreiben(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
@@ -182,6 +182,8 @@
       /* Schlüssel des Zwischenplatzes wegwerfen, wenn nichts mehr mit ihm verschlüsselt ist; in derselben Reihe wie das Ablegen, damit nie ein
          Eintrag mit einem gerade weggeworfenen Schlüssel entsteht. mehr() = Zahl anderer Einträge (Striche). */
       aufraeumen: mehr => (platz ? derReihe(async () => (dOffen.size + dUnterwegs.size ? false : platz.aufraeumen(mehr))) : Promise.resolve(false)),
+      /* Verlorenes nach dem Tipp der Person löschen, in derselben Reihe wie das Ablegen */
+      verwerfen: paare => derReihe(() => platz.verwerfen(paare)),
       siegeln: (wert, wofuer, ablegen) => derReihe(async () => ablegen(await platz.siegeln(wert, wofuer)))
     };
     return Object.freeze(db);

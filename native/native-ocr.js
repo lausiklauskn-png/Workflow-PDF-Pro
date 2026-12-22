@@ -169,9 +169,17 @@
     return Array.from(new Uint8Array(h)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
   }
   function loeschenMit(DB) {
+    // Von Anfang an gebunden (native-dokument.js), nicht erst mit der ersten Textschicht: sonst blieben Fassungen aus einer früheren Sitzung liegen.
     // Wer ein Dokument löscht, löscht auch seine Fassung vor der Textschicht (der Kern kennt sie nicht).
     if (!DB || !DB.del || DB.del.__wppVorOcr) return;
-    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(function () { return del.call(DB, 'files', id + VOR); }).then(function () { return del.call(DB, 'files', id + '~vorText'); }).catch(function () {}); return r; }; // ~vorText: Fassung vor der ersten Textänderung (pro-text-aendern.js)
+    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(async function () { var da = DB.keys ? await DB.keys('files') : null; for (var f of [id + VOR, id + '~vorText']) if (!da || da.indexOf(f) >= 0) await del.call(DB, 'files', f); }).catch(function () {}); return r; }; // ~vorText: Fassung vor der ersten Textänderung (pro-text-aendern.js)
+    /* Läuft für das Dokument gerade noch ein Schreiben (Strich, Textschicht, Seiten), legte es die Datei nach dem Löschen wieder an, ohne Eintrag in
+       der Bibliothek (Abnahme 22.12.2026, Fund 5): danach in derselben Dateifolge noch einmal löschen – außer das Dokument ist wieder da. */
+    var einmal = DB.del; DB.del = function (store, id) {
+      var r = einmal.apply(DB, arguments);
+      if ((store === 'files' || store === 'docs') && id && String(id).indexOf('~') < 0 && folgen.has(id)) Promise.resolve(r).then(function () { return window.WPPDateiFolge(id, async function () { if (!await DB.get('docs', id)) await einmal.call(DB, 'files', id); }); }).catch(function (e) { console.warn('Nach dem Löschen aufräumen', e); });
+      return r;
+    };
     DB.del.__wppVorOcr = true;
   }
   async function ohneTextschicht(doc, bytes) {

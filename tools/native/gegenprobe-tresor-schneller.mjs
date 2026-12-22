@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOP', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXY', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -24,14 +24,14 @@ const FAELLE = [
   { name: 'Ablagewechsel trotz ungespeicherter Änderung', teil: 'G', datei: NV, alt: "if(gate.fault)throw Error('VAULT_WRITE_UNCONFIRMED');}catch{throw Error('VAULT_WECHSEL_ERST');}}", neu: "}catch{/* egal */}}", soll: ['Erst muss alles gespeichert sein'] },
   { name: 'Alte Ablage behält ihren Schlüssel', teil: 'G', datei: NV, alt: '        await alt?.aufraeumen(stricheOffen).catch(()=>{});', neu: '', soll: ['true !== false'] },
   { name: 'Zwischenplatz voll: gilt trotzdem als gesichert', teil: 'H', datei: DB, alt: '        if (!await gemerkt) await schreibeJetzt();', neu: '        await gemerkt;', soll: ['aufgelöst erst, wenn es im Tresor steht'] },
-  { name: 'Wenig Speicher: trotzdem gesammelt', teil: 'H', datei: DB, alt: ' && !await sammeln.knapp();', neu: ';', soll: ['unter 2 GB frei'] },
-  { name: 'Schlüssel verloren: still gelöscht', teil: 'I', datei: NV, alt: "verloren.push({id:x.id,name:doc?.name||x.id,zeit:x.zeit});continue;", neu: "weg.push([x.id,x.stempel]);continue;", soll: ['nativeVerloren'] },
+  { name: 'Wenig Speicher: trotzdem gesammelt', teil: 'H', datei: DB, alt: ' || sammeln.knapp()) {', neu: ') {', soll: ['unter 2 GB frei'] },
+  { name: 'Schlüssel verloren: still gelöscht', teil: 'I', datei: NV, alt: "verloren.push({id:x.id,stempel:x.stempel,name:doc?.name||x.id,zeit:x.zeit});continue;", neu: "weg.push([x.id,x.stempel]);continue;", soll: ['nativeVerloren'] },
   { name: 'Schlüssel verloren: ungefragt durch neuen ersetzt', teil: 'I', datei: Z, alt: "if (!unlesbar(error) || (await wartend()).length) throw error;", neu: "if (!unlesbar(error)) throw error;", soll: ['Schlüssel ungefragt ersetzt'] },
   { name: 'App liest den alten Stand', teil: 'J', datei: DB, alt: '        if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));\n', neu: '', auch: [['!fremd && platz && dSicht[store] && dNahe(id) ?', 'false ?']], soll: ['eins'] },
   { name: 'Veraltete Vektoren gelten weiter', teil: 'J', datei: DB, alt: "          if (store === 'vektoren') return list.filter(r => !dNahe(vektorVon(r.id)));\n", neu: '', soll: ['vek'] },
   { name: 'Löschen lässt den Zwischenstand liegen', teil: 'J', datei: DB, alt: "void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs')", neu: "} if (store === 'docs')", soll: ['Zwischenplatz wird nicht leer'] },
   { name: 'Mehrere Stände je Dokument (gelöschte Seiten bleiben)', teil: 'K', datei: Z, alt: 's.put({ key: key(id), vaultId, id, stempel,', neu: "s.put({ key: key(id) + '|' + stempel, vaultId, id, stempel,", soll: ['Zwischenplatz wird nicht leer'] },
-  { name: 'Striche im Klartext', teil: 'L', datei: D, alt: 'var g = siegel(); return g ? g.merken(', neu: 'var g = null; return g ? g.merken(', soll: ['versiegelt'] },
+  { name: 'Striche im Klartext', teil: 'L', datei: D, alt: 'var g = siegel(); return g && !g.zu ? g.merken(', neu: 'var g = null; return g ? g.merken(', soll: ['versiegelt'] },
   { name: 'Geänderte PDF lesbar auf der Platte', teil: 'M', datei: Z, alt: "s.put({ key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), ...x });", neu: "s.put({ key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), ...x, klar: inhalt.bytes });", soll: ['nirgends lesbar'] },
   { name: 'Nicht lesbare Datei hält die Ablage zu', teil: 'N', datei: NV, alt: '}catch{/* nicht zu lesen: Seitenliste', neu: '}catch(e){throw e;/* nicht zu lesen: Seitenliste', soll: ['Timeout'] },
   { name: 'Strich wartet auf den Tresor', teil: 'O', datei: DB, alt: 'standVon: id => !fremd && dNahe(id) ?', neu: 'standVon: id => false ?', soll: ['obwohl der Tresor noch am ersten schreibt'] },
@@ -39,6 +39,19 @@ const FAELLE = [
   { name: 'Schlüssel weg: Strich still gelöscht', teil: 'P', datei: D, alt: 'concat(stricheNotstand && stricheNotstand.unlesbar || [])', neu: 'concat([])', soll: ['wppGeblieben'] },
   { name: 'Versiegelte Striche überleben ihr Dokument', teil: 'P', datei: D, alt: 'if (c.value.k === k) c.delete();', neu: '', soll: ['mit dem Dokument weg'] },
   { name: 'Falsches Passwort: Wartendes gelöscht', teil: 'F', datei: NV, alt: 'const answer=await api.unlock({location:wanted.location,language:language()});', neu: 'const answer=await api.unlock({location:wanted.location,language:language()}).catch(async e=>{if(platz)await platz.weg((await platz.wartend()).map(x=>[x.id,null]));throw e;});', soll: ['falsches Passwort: nichts angerührt'] },
+  { name: 'Verlorenes löschen nimmt auch den neueren Stand mit', teil: 'Q', datei: NV, alt: 'await p.verwerfen(verloren.map(x=>[x.id,x.stempel]));', neu: 'await p.verwerfen(verloren.map(x=>[x.id,null]));', soll: ['der neuere Stand bleibt'] },
+  { name: 'Verlorenes löschen ersetzt einen guten Schlüssel', teil: 'Q', datei: Z, alt: 'await this.weg(paare); await loslassen(); }', neu: 'await this.weg(paare); schluessel = einlesen(true); await schluessel; }', soll: ['der Schlüssel ist gut und bleibt'] },
+  { name: 'Tresor zu gilt als „kein Tresor“: Strich im Klartext', teil: 'R', datei: NV, alt: 'siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:', neu: 'siegel:()=>!active?null:', soll: ['nativeNurImSpeicher'] },
+  { name: 'Tresor zu: Strich bleibt danach nur im Speicher', teil: 'R', datei: D, alt: 'sagen(); void nachlegen(this);', neu: 'sagen();', soll: ['nachversiegelt'] },
+  { name: 'Tresor zu: der Person nicht gesagt', teil: 'R', datei: D, alt: 'v.nurImSpeicher(speicher.size)', neu: 'void 0', soll: ['nativeNurImSpeicher'] },
+  { name: 'Eingespielt bei wenig Speicher: Eintrag bleibt', teil: 'S', datei: NV, alt: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);weg.push([x.id,x.stempel]);n++;', neu: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);n++;', soll: ['Zwischenplatz wird nicht leer'] },
+  { name: 'Reihenfolge hängt am Prüfwert', teil: 'T', datei: DB, alt: "x.hashP.catch(() => {});\n", neu: "x.hashP.catch(() => {}); await x.hashP;\n", soll: ['der spätere Aufruf gilt'] },
+  { name: 'Löschen räumt nach laufendem Schreiben nicht nach', teil: 'T', datei: 'native/native-ocr.js', alt: "String(id).indexOf('~') < 0 && folgen.has(id))", neu: "false)", soll: ['keine verwaiste Datei'] },
+  { name: 'Löschhülle erst mit der ersten Textschicht', teil: 'T', datei: D, alt: 'window.WPPOcr.loeschenMit(DB); if (!DB', neu: 'void 0; if (!DB', soll: ['nichts bleibt'] },
+  { name: 'Neuerer Seitentext gilt als schon geschrieben', teil: 'U', datei: NV, alt: 'gleicheDatei&&(!basis.includes(ref)||await textGleich(x))', neu: 'gleicheDatei', soll: ['Neuer erfundener Text'] },
+  { name: 'Zweites Fenster wirft den Schlüssel weg', teil: 'V', datei: Z, alt: 'return L ? L.request(', neu: 'return false ? L.request(', soll: ['Fenster 1 benutzt ihn noch'] },
+  { name: 'Striche-Datenbank mit festem Namen', teil: 'W', datei: D, alt: "(window.WPPSpeicherNamen || {}).striche || 'WPPStricheNotstand1'", neu: "'WPPStricheNotstand1'", soll: ['0 !== 1'] },
+  { name: 'Zwischenplatz mit festem Namen', teil: 'W', datei: Z, alt: "(g.WPPSpeicherNamen || {}).zwischen || 'WPPTresorZwischen1'", neu: "'WPPTresorZwischen1'", soll: ['0 !== 1'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

@@ -437,6 +437,11 @@ final class DocumentVault {
     }
     /** Zwischenplatz leer: Schlüssel wegwerfen, damit auch Reste auf dem Datenträger nicht mehr zu lesen sind. Geht auch gesperrt. */
     void zwischenSchluesselWeg() throws Exception { if (prefs.contains("zwischen") && !prefs.edit().remove("zwischen").commit()) throw failure("VAULT_UNAVAILABLE"); }
+    /** Dieselbe Ablage an einem zweiten Ort (gleiche Kennung): derselbe Schlüssel, solange hier noch keiner liegt (VaultLocations). */
+    void zwischenVon(DocumentVault andere) throws Exception {
+        String fremd = andere == this || identity().isEmpty() || !identity().equals(andere.identity()) ? null : andere.prefs.getString("zwischen", null);
+        if (fremd != null && !prefs.contains("zwischen") && !prefs.edit().putString("zwischen", fremd).commit()) throw failure("VAULT_UNAVAILABLE");
+    }
     private void clearActive() { if (active != null && active.key != null) Arrays.fill(active.key, (byte) 0); active = null; }
     boolean configured() { return prefs.contains("tree"); }
     /** Ganzer Pfad der Ablage im Speicher (Teil hinter „Speicher:“ der Dokument-Kennung), Leitfaden § 5. */
@@ -456,8 +461,12 @@ final class DocumentVault {
         if (transferring()) throw failure("VAULT_BUSY");
         SharedPreferences next=context.getSharedPreferences(preferences,Context.MODE_PRIVATE);
         if (identity().equals(next.getString("id", "")) && prefs.getLong("revision",0)<next.getLong("revision",0)) throw failure("VAULT_DAMAGED");
+        // „Ordner erneut freigeben“ legt dieselbe Ablage auf ihren eigenen Namensraum: der Schlüssel des Zwischenplatzes gehört ihr und bleibt, sonst
+        // wären schon bestätigte, noch wartende Striche nicht mehr zu lesen (Abnahme 22.12.2026, Fund 1)
+        String zwischen=prefs.getString("zwischen",identity().equals(next.getString("id",""))?next.getString("zwischen",null):null);
         SharedPreferences.Editor editor=next.edit().clear();
-        for(String key:new String[]{"tree","root","id","label","remember","zwischen"})if(prefs.contains(key))editor.putString(key,prefs.getString(key,null));
+        for(String key:new String[]{"tree","root","id","label","remember"})if(prefs.contains(key))editor.putString(key,prefs.getString(key,null));
+        if(zwischen!=null)editor.putString("zwischen",zwischen);
         editor.putLong("revision",prefs.getLong("revision",0));
         if(!editor.commit())throw failure("VAULT_UNAVAILABLE");
         SharedPreferences previous=prefs;prefs=next;previous.edit().clear().commit();

@@ -30,9 +30,9 @@ export function ortStellen(ort) {
   };
   if (!window.Capacitor) { const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.30' }); window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } }; }
   // Haltepunkte und Fehler: window.__ablage = { halt: 'finish:files', fehler: 'finish', ruf: [] } – ein angehaltener Ruf kehrt nie zurück (Absturz an dieser Stelle)
-  for (const k of ['info', 'read', 'begin', 'append', 'finish', 'remove']) { const f = V[k]; V[k] = async a => { const P = window.__ablage || {}, wo = k + ':' + (a.store || karten.get(a.ticket)?.a.store || ''); (P.ruf ||= []).push(wo); window.__ablage = P;
+  for (const k of ['info', 'read', 'begin', 'append', 'finish', 'remove']) { const f = V[k]; V[k] = async a => { const P = window.__ablage || {}, wo = k + ':' + (a.store || karten.get(a.ticket)?.a.store || ''); (P.ruf ||= []).push(wo); window.__ablage = P; if (P.haltBei != null && P.haltBei-- === 0) { P.steht = true; await new Promise(() => {}); }
     if (P.halt === wo && !(P.nach > 0 && P.nach--)) { P.steht = true; await new Promise(() => {}); } if (P.fehler && wo.startsWith(P.fehler)) throw { code: 'VAULT_UNAVAILABLE', message: 'VAULT_UNAVAILABLE' }; const x = await f(a); if (P.haltNach === wo && !(P.nach > 0 && P.nach--)) { P.steht = true; await new Promise(() => {}); } return x; }; }
   // Was die Probe selbst an der Ablage stellt (Tresorordner, Fächer), gilt weiter; nur die Datensätze liegen in der gestellten Ablage
   const eigene = window.Capacitor.Plugins.WorkflowVault || {}, satz = ['state', 'migration', 'recoveryInfo', 'list', 'info', 'read', 'begin', 'append', 'finish', 'abort', 'remove', 'zwischenSchluessel', 'zwischenSchluesselWeg', 'prepareMigration', 'cancelMigration', 'completeMigration', 'beginBatch', 'commitBatch', 'abortBatch'];
-  window.Capacitor.Plugins.WorkflowVault = new Proxy(V, { get: (t, k) => (k === 'then' ? undefined : satz.includes(k) ? t[k] : eigene[k] || t[k]) });
+  window.Capacitor.Plugins.WorkflowVault = new Proxy(V, { get: (t, k) => (k === 'then' ? undefined : satz.includes(k) ? t[k] : eigene[k] || t[k]), set: (t, k, v) => { eigene[k] = t[k] = v; return true; } });
 }
