@@ -354,7 +354,7 @@ const FAELLE = [
   { name: 'N2: Verlauf nicht noch einmal verdeckt', teil: '4', datei: LAUF, alt: "if (o.modus === 'maske' && verlauf.length) {", neu: 'if (false) {', grund: /N2/ },
   { name: 'N3: Unterstriche überall getrennt', teil: '4', datei: MASKE, alt: 'ocrUmlauteZusammen(ebnen(x))', neu: "ocrUmlauteZusammen(ebnen(x).replace(/_/g, ' '))", grund: /N3/ },
   { name: 'N4: Nachnamen mit Firmenendung geschützt', teil: '4', datei: VOR, alt: 'const FIRMA_TEIL = /(?:kasse|', neu: 'const FIRMA_TEIL = /(?:bank|markt|bau|land|kreis|post|kasse|', grund: /N4/ },
-  { name: 'N5: Schleuse sieht nur den rohen Text', teil: '4', datei: LAUF, alt: 'const f = anweisung(text), e = ebnen(text);', neu: 'const f = anweisung(text), e = text;', grund: /N5/ },
+  { name: 'N5: Schleuse sieht nur den rohen Text', teil: 'L', probe: 'test-copilot-maske.mjs', datei: LAUF, alt: 'const f = anweisung(text), e = ebnen(text);', neu: 'const f = anweisung(text), e = text;', grund: /N5/ },
   { name: 'N6: Name an Ziffern geklebt', teil: '4', datei: VOR, alt: '(?<=\\\\p{Ll}|\\\\d|(?<!\\\\p{L})\\\\p{Lu})', neu: '(?<=\\\\p{Ll})', grund: /N6/ },
   { name: 'N1: Ort in einem Firmennamen sperrt das Dokument', teil: '4', datei: MASKE, alt: 'leckSuchen(fs.schuetzen(pruef), aus)', neu: 'leckSuchen(pruef, aus)', grund: /Firma mit Ort/ },
 ];
