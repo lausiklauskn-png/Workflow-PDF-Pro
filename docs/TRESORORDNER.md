@@ -458,6 +458,9 @@ geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. 
 `tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
 verloren, 1.0.32 rührt Wartendes nicht an.
 
+**Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
+Stand. Verloren geht dabei nichts.
+
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
 unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
 
