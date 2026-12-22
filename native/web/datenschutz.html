@@ -6,8 +6,9 @@
   <li><b>Kopieren und einfügen:</b> Die App stellt den Text zusammen und legt ihn auf Tipp in die Zwischenablage oder in eine Datei. Die App selbst sendet dabei nichts. Der Nutzer fügt den Text selbst bei einem Dienst seiner Wahl ein; dort gelten dessen Bedingungen.</li>
   <li><b>Direkt mit Claude:</b> nur mit einem eigenen Schlüssel des Nutzers und erst, wenn er eine Frage abschickt. Empfänger ist Anthropic PBC (USA), Adresse api.anthropic.com. Gesendet werden die Frage, das laufende Gespräch und der Text der gewählten Seiten oder Dokumente. Während eines Auftrags kann Claude über die App weitere Textstellen aus der Bibliothek anfordern, zum Beispiel beim Suchen. Welche dieser Werkzeuge erlaubt sind, stellt der Nutzer im Copilot ein.</li>
 </ul>
-<p><b>Maske:</b> Ab Werk ersetzt die App vor dem Senden oder Kopieren erkannte Namen, Anschriften, Nummern und ähnliche Angaben durch Platzhalter. Das geschieht auf dem Gerät.</p>
+<p><b>Maske:</b> Ab Werk ersetzt die App vor dem Senden oder Kopieren erkannte Namen, Anschriften, Nummern und ähnliche Angaben durch Platzhalter. Das geschieht auf dem Gerät. Erkennt die Maske eine Sprache nicht zuverlässig, fragt die App vorher.</p>
 <p><b>Grenzen der Maske:</b> Sie erkennt nicht alles. Ein Name mitten im Satz ohne Anrede kann lesbar bleiben, wenn er der Maske nicht genannt wurde. Beträge, Fristen, Firmen und Behörden bleiben lesbar. <b>Bilder werden nicht verdeckt.</b> Sie gehen nur hinaus, wenn der Nutzer sie anhängt oder „Seite als Bild“ wählt. Der Nutzer kann die Maske ausschalten; dann geht der Text lesbar hinaus. Was gesendet wird, zeigt das Auge im Copilot.</p>
+<!--KI-MASKE--><p><b>Mit KI übersetzen:</b> Auch hier verdeckt die App den Text vorher; das lässt sich dort nicht ausschalten. Es gelten dieselben Grenzen. Bei der Felderkennung mit KI geht ein Bild der Seite hinaus, das nicht verdeckt wird; beim ersten Mal je Anbieter fragt die App vorher.</p><!--/KI-MASKE-->
 <p>Die Werte aus „Meine Angaben“ werden zum Ausfüllen nicht gesendet, nur die Bezeichnungen (zum Beispiel „Geburtsdatum“). Die App setzt die Werte auf dem Gerät ein. Stehen dieselben Werte in einem Dokument, gilt dafür die Maske.</p>
 <h3>P2. Spracheingabe</h3>
 <p>Nichts wird aufgenommen, bevor der Nutzer auf ein Mikrofon tippt. Mikrofone gibt es im Suchfeld und an weiteren Eingabefeldern.</p>
@@ -21,8 +22,8 @@
 <ul>
   <li><b>Dokumente</b> liegen unverschlüsselt im Speicher dieses Browsers.</li>
   <li><b>„Meine Angaben“</b> liegen verschlüsselt im Speicher dieses Browsers. Der Schlüssel dazu liegt im selben Speicher. Wer diesen Browser auf dem Gerät öffnen kann, kann sie deshalb lesen. In der Sicherung der Web-Version sind sie nicht enthalten.</li>
-  <li><b>Der Schlüssel für den Copiloten</b> bleibt nur im Arbeitsspeicher, bis das Fenster geschlossen oder neu geladen wird. Dasselbe gilt für das Gespräch.</li>
-  <li><b>Der Schlüssel für Felderkennung und Übersetzung</b> (Abschnitt 5) liegt unverschlüsselt im Speicher dieses Browsers.</li>
+  <li><b>KI-Schlüssel:</b> je Anbieter einer für Copilot, Übersetzen und Felderkennung. Im Copiloten eingetragen bleibt er nur im Arbeitsspeicher, bis das Fenster geschlossen oder neu geladen wird. In den Einstellungen unter „KI-Felderkennung“ eingetragen liegt er <b>unverschlüsselt</b> im Speicher dieses Browsers; auch der Copilot benutzt ihn dann.</li>
+  <li><b>Das Gespräch</b> mit dem Copiloten bleibt nur im Arbeitsspeicher.</li>
   <li><b>Namen, die der Nutzer der Maske nennt,</b> und gemerkte Verbesserungsvorschläge liegen unverschlüsselt im Speicher dieses Browsers.</li>
 </ul>
 <p>Der Browser ordnet diesen Speicher der Internetadresse zu. Unter derselben Adresse liegen weitere Apps desselben Betreibers. Workflow PDF Pro hält seine Daten unter eigenen Namen getrennt; eine technische Sperre zwischen diesen Apps ist das nicht.</p>

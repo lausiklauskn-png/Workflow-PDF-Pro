@@ -186,8 +186,9 @@ if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrlic
 
 if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und stimmt mit dem Code überein; Vorlesen nur mit Stimmen vom Gerät', async t => {
   const u = await webUmgebung(t), k = await u.profil({ breite: 360 }), d = await k.newPage(); await d.goto(u.PRO + 'impressum.html'); const text = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-  for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'eine technische Sperre zwischen diesen Apps ist das nicht']) assert.ok(text.includes(x), 'fehlt: ' + x);
-  assert.equal(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await d.locator('#pro').count(), 1); await d.close();
+  for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'auch der Copilot benutzt ihn dann', 'eine technische Sperre zwischen diesen Apps ist das nicht']) assert.ok(text.includes(x), 'fehlt: ' + x);
+  assert.equal(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await d.locator('#pro').count(), 1); assert.doesNotMatch(text, /als App \(Android und Windows\)|api\.github\.com|ML Kit/, 'nichts aus der App'); await d.close();
+  assert.equal(text.includes('Mit KI übersetzen: Auch hier'), (await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8')).includes('kiMaske'), 'Maske beim Übersetzen nur zugesagt, wenn der Kern sie benutzt');
   // Zahlen und Adressen aus dem Code
   const S = await import('../../native/sprachkern/spracherkennung.mjs'), ki = await readFile(join(root, 'native/pro-copilot-ki.mjs'), 'utf8');
   assert.ok(text.includes(S.STUFEN_FOLGE.map(x => S.mb(S.ladeGroesse(x))).join(', ').replace(/, (\d+)$/, ' oder $1') + ' MB'), 'Modellgrößen'); assert.equal(S.QUELLE.host, 'https://huggingface.co/'); assert.match(S.TRANSFORMERS_URL, /^https:\/\/cdn\.jsdelivr\.net\//); assert.deepEqual([...S.GOOGLE_VORZUG], ['ps']);
@@ -196,6 +197,22 @@ if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und st
   await k.addInitScript(() => { const s = [{ name: 'Google Deutsch', lang: 'de-DE', voiceURI: 'netz', localService: false, default: true }, { name: 'Gerät Deutsch', lang: 'de-DE', voiceURI: 'geraet', localService: true, default: true }]; window.__s = s; window.__g = []; Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => window.__s, speak: x => window.__g.push(x.voice && x.voice.voiceURI), cancel() {}, addEventListener() {} } }); window.SpeechSynthesisUtterance = function (t) { this.text = t; }; });
   const p = await u.oeffne(k); assert.deepEqual(await p.evaluate(() => [WPPVorlesen.stimmen().map(v => v.voiceURI), WPPVorlesen.lesen('Guten Tag', 1), window.__g]), [['geraet'], true, ['geraet']]);
   assert.deepEqual(await p.evaluate(() => { window.__s = window.__s.filter(v => !v.localService); return [WPPVorlesen.moeglich(), WPPVorlesen.lesen('Guten Tag', 2), window.__g.length]; }), [false, false, 1], 'nur Netz-Stimmen: nichts wird vorgelesen'); await k.close();
+});
+
+if (teil('W')) test('W Datenschutz in der App: je Plattform nur, was dort stimmt, belegt am Code; der Text des Kerns bleibt', async t => {
+  const u = await umgebung(t), lies = async (ua, breite = 360) => { const k = await u.browser.newContext({ userAgent: ua, viewport: { width: breite, height: 740 } }), p = await k.newPage(), f = []; p.on('pageerror', e => f.push(e.message)); await p.goto(u.url + 'impressum.html'); const x = await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.deepEqual(f, []); await k.close(); return x; };
+  const A = await lies('Mozilla/5.0 (Linux; Android 14; SM-T860; wv) Chrome/140'), W = await lies('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140 Edg/140', 1280), X = await lies('Probe');
+  const beide = ['höchstens einmal je Stunde', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Hugging Face', 'Arbeitsverzeichnis unverschlüsselt', 'kurzer Textauszug', 'Sie sind auch in der Sicherung enthalten'], android = ['Server des Betreibers (family-projekt.de)', 'Google-Sprachmodelle (ML Kit)', 'automatischer Sicherung ausgenommen', 'Fehlt das Sprachpaket'], win = ['Microsoft WebView2', 'api.github.com'];
+  for (const x of beide) assert.ok(A.includes(x) && W.includes(x), x); for (const x of android) assert.ok(A.includes(x) && !W.includes(x), x); for (const x of win) assert.ok(W.includes(x) && !A.includes(x), x); for (const x of [...android, ...win]) assert.ok(X.includes(x), 'unbekannte Plattform: beides sichtbar: ' + x);
+  for (const x of ['in diesem Browser', 'Arbeitsspeicher, bis das Fenster']) assert.ok(!A.includes(x) && !W.includes(x), 'Web-Text in der App: ' + x);
+  // Belege
+  const q = p => readFile(join(root, p), 'utf8'), upd = await q('native/native-updates.js'), man = await q('android/app/src/main/AndroidManifest.xml');
+  assert.match(upd, /STUNDE=60\*60\*1000/); assert.match(await q('windows/bridge/capacitor-tauri.js'), /https:\/\/api\.github\.com\/repos/);
+  assert.match(man, /android:allowBackup="false"/); assert.match(man, /update\.basis" android:value="https:\/\/family-projekt\.de\//); assert.match(man, /update\.schluessel" android:value="[^"]{40,}"/, 'Update-Server eingerichtet – ohne Schlüssel fragte Android GitHub, dann den Text ändern'); assert.match(upd, /if\(sw\)\{try\{const r=await srv\.pruefen\(\)/); assert.match(await q('android/app/build.gradle'), /mlkit:translate/); assert.match(await q('native/native-tresorordner.js'), /auszug:text/);
+  assert.match(await q('native/native-ki-anschluss.js'), /wpp_ki_schluessel_v1/); assert.match(await q('native/native-sicherung.js'), /Meine Angaben/);
+  assert.equal(A.includes('Mit KI übersetzen: Auch hier'), (await q('upstream/workflow-pdf/assets/app.js')).includes('kiMaske'));
+  // Web: ein Schlüssel aus „KI-Felderkennung“ liegt offen da, und der Copilot sagt es
+  const w = await webUmgebung(t), k = await w.profil(), p = await w.oeffne(k); await p.evaluate(() => { const x = window.__wfpdf; x.EINST.schluessel = { anthropic: 'sk-' + 'ant-' + 'erfunden-1111' }; x.einstSpeichern(); }); assert.ok(JSON.stringify(await abzug(w, k)).includes('erfunden-1111')); await p.evaluate(() => window.WPPCopilot.auf({ tafel: 'einst' })); assert.match(await p.locator('[data-schluessel-stand]').innerText(), /unverschlüsselt in diesem Browser/); await k.close();
 });
 
 if (teil('I')) test('I Ohne den Schalter window.WPPWeb (Android, Windows) stehen die Texte und Knöpfe der App da, nichts aus der Web-Version', async t => {
