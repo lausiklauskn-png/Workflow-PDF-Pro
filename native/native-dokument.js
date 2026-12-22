@@ -23,6 +23,8 @@
   var K = function () { return window.__wfpdf; };
   var S = function () { return K() && K().S; };
   /* Text in der Sprache der App, für Teile mit data-kein-ue (Wörterbuch: native-texte.js und der Kern) */
+  /* Name der App in den PDFs (Zusammenführen: Producer/Creator, Anmerkungen: Verfasser) – nur hier; window.WPP_PROGRAMM setzt einen anderen. */
+  var PROGRAMM = function () { return window.WPP_PROGRAMM || 'Workflow PDF Pro'; };
   var T = function (s) { return window.WFP && WFP.Sprache ? WFP.Sprache.T(s) : s; };
   var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_werkzeugleiste_v1';
   var schmal = function () { return window.innerWidth <= 600; };
@@ -739,7 +741,7 @@
   function rueckWeg() { var t = $('toast'), b = t && t.querySelector('[data-rueckgaengig]'); if (b && !alt('hinweisBleibt')) { t.classList.remove('an'); b.remove(); } }
   function markBinden() {
     if (marker || !window.WFPMarkieren) return;
-    marker = window.WFPMarkieren.binden({
+    marker = window.WFPMarkieren.binden({ programm: PROGRAMM,
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
@@ -1129,7 +1131,7 @@
         var q = keys[i]; quellen[q] = s.doc && s.doc.id === q && s.bytes ? s.bytes : await DB.getFile(q);
         try { texte[q] = await DB.get('texte', q); } catch (_) { texte[q] = null; }
       }
-      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, 'Workflow PDF Pro');
+      var liste = quellListe.slice(), bytes = await window.WFPZusammen.seitenZusammenfuegen(quellen, liste, window.PDFLib, PROGRAMM());
       var name = 'Zusammengeführt – ' + liste[0].name + (keys.length > 1 ? ' + ' + (keys.length - 1) : '');
       var ordner = s.doc && (s.ordner || []).find(function (o) { return o.id === s.doc.folderId; });
       var neu = await K().importDateien([new File([bytes], name + '.pdf', { type: 'application/pdf' })], ordner ? ordner.name : null, { still: true });

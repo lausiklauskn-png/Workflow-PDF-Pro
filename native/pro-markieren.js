@@ -25,7 +25,7 @@
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 4;
+  var FASSUNG = 4, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -138,7 +138,7 @@
         var art = ARTEN.indexOf(m.art) >= 0 ? m.art : 'Highlight';
         var quads = []; m.rahmen.forEach(function (r) { quads = quads.concat(quad(info, r)); });
         var rect = huelle(quads);
-        dict = { Type: 'Annot', Subtype: art, Rect: rect, QuadPoints: quads, C: f.rgb, F: 4, NM: L.PDFString.of(id), T: L.PDFString.of(m.titel || 'Workflow PDF Pro'), M: L.PDFString.of(pdfDatum(new Date())),
+        dict = { Type: 'Annot', Subtype: art, Rect: rect, QuadPoints: quads, C: f.rgb, F: 4, NM: L.PDFString.of(id), T: L.PDFHexString.fromText(m.titel || PROGRAMM), M: L.PDFString.of(pdfDatum(new Date())),
           Contents: L.PDFHexString.fromText(m.notiz != null ? m.notiz : m.rahmen.map(function (r) { return r.text || ''; }).join(' ').slice(0, 500)), P: page.ref };
         if (art === 'Highlight') dict.CA = 1;
         if (!window.__markOhneAp) {
@@ -178,7 +178,7 @@
     var r = m.rahmen && m.rahmen[0] || notizLage(info, m.anker, m.woerter), X = r.x / 100 * info.w, Y = r.y / 100 * info.h;
     var a = zuPdf(info.t, X, Y), b = zuPdf(info.t, X + r.w / 100 * info.w, Y + r.h / 100 * info.h);
     var rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-    var dict = { Type: 'Annot', Subtype: 'Text', Rect: rect, Name: 'Comment', C: f.rgb, F: 4 | 8 | 16, NM: L.PDFString.of(id), T: L.PDFString.of(m.titel || 'Workflow PDF Pro'),
+    var dict = { Type: 'Annot', Subtype: 'Text', Rect: rect, Name: 'Comment', C: f.rgb, F: 4 | 8 | 16, NM: L.PDFString.of(id), T: L.PDFHexString.fromText(m.titel || PROGRAMM),
       M: L.PDFString.of(pdfDatum(new Date())), Contents: L.PDFHexString.fromText(m.notiz || ''), P: page.ref, Open: false };
     if (m.anker) dict.WPPAnker = [Math.round(m.anker.x * 100) / 100, Math.round(m.anker.y * 100) / 100];
     if (!window.__markOhneAp) {
@@ -250,7 +250,7 @@
   var KATEGORIEN = FARBEN.map(function (f) { return f.name; }).concat(['Unterstrichen', 'Notizen']);
 
   /* ---------- Oberfläche ----------
-     binden({ seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
+     binden({ programm? = Name der App (Text oder Funktion), seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
        kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes), folge?(k, tun) = nacheinander } = ein Dokument, das nicht offen ist,
        speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
@@ -552,7 +552,8 @@
       return fehlt.length ? mehrereEinfuegen(bytes, seiten, fehlt) : { bytes: null };
     }
 
-    function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen }; }
+    function programm() { return (typeof o.programm === 'function' ? o.programm() : o.programm) || PROGRAMM; }
+    function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen, titel: programm() }; }
     function markieren(i, rahmen, art, farbe) { return ablegen(neueMarke(i, rahmen, art, farbe)); }
     function ablegen(m) {
       var i = m.seite;
@@ -592,7 +593,7 @@
         } });
     }
     function notizNeu(i, anker, ws) {
-      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, anker: anker, woerter: ws, notiz: '' };
+      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, woerter: ws, notiz: '' };
       return auftrag({ wo: [i], bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.notizen++; schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], bau: function (b, s) { return weg(b, s, [m]); } }, h)); });

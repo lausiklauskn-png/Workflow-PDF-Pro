@@ -203,3 +203,20 @@ test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, nie zusammen mit
     assert.deepEqual(fehler, [], was); await ctx.close();
   }
 });
+
+test('5 Name der App in der PDF: ein anderer Name steht so in Zusammengeführtem und an Anmerkungen; Vorgabe „Workflow PDF Pro“', teil('5'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const name of [null, 'Erfundene Akte Prüfstück']) {
+    const { page, fehler, ctx } = await app(b, url, [1000, 900, 'maus']); await bescheid(page, 1, 'Erfunden-Name');
+    if (name) await page.evaluate(n => { window.WPP_PROGRAMM = n; }, name);
+    const soll = name || 'Workflow PDF Pro', z = await zeilen(page);
+    await page.evaluate(() => window.WPPDokument.marker.modus('markieren')); await page.mouse.move(z[3].l + 3, z[3].y); await page.mouse.down(); await page.mouse.move(z[3].r - 3, z[3].y, { steps: 5 }); await page.mouse.up(); await ruhe(page);
+    await page.evaluate(() => window.WPPDokument.marker.modus('notiz')); await page.mouse.click(z[8].l + 60, z[8].y); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 10000 }); await page.keyboard.press('Escape'); await ruhe(page);
+    const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
+    assert.deepEqual(await page.evaluate(async () => { const d = window.__wfpdf.S.doc; return (await WFPMarkieren.lesen(await WFP.DB.getFile(d.id), d.pages)).map(m => m.art + ':' + m.titel).sort(); }), ['Highlight:' + soll, 'Text:' + soll]);
+    await page.evaluate(id => window.WPPDokument.zusammenMit([id]), id); await page.waitForSelector('[data-zf-los]:not([disabled])', { timeout: 10000 }); await page.click('[data-zf-los]');
+    const neu = await page.waitForFunction(id => { const d = window.__wfpdf.S.docs.find(x => x.id !== id); return d && d.id; }, id, { timeout: 15000 });
+    const info = await page.evaluate(async id => { const p = await PDFLib.PDFDocument.load(await WFP.DB.getFile(id), { updateMetadata: false }); return [p.getProducer(), p.getCreator()]; }, await neu.jsonValue());
+    assert.deepEqual(info, [soll, soll + ' · zusammengeführt']); assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
