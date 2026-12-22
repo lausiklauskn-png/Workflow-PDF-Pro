@@ -29,7 +29,7 @@ jobs:
       - run: npm run sync:android
       - name: App und Probe bauen
         working-directory: android
-        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests "*FensterRaenderTest"
       - name: Gegenprobe-App, Stand 1.0.31 (main f7a3d59)
         run: |
           mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
