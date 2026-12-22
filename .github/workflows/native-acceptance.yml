@@ -130,8 +130,12 @@ jobs:
             android/app/build/outputs/apk/debug/*.installation.json
           if-no-files-found: error
           retention-days: 7
+  android-geraete:
+    # Klappen, Drehen, Fenstergröße, Systemschrift und Sprache im Betrieb auf API 36, 37 und einem Klappgerät; 16-KB-Speicherseiten.
+    # Läuft neben android-product und verlängert die Freigabeprüfung nicht; rot hält auch native-smoke auf.
+    uses: ./.github/workflows/android-geraete.yml
   native-smoke:
-    needs: [source-and-product, android-product]
+    needs: [source-and-product, android-product, android-geraete]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

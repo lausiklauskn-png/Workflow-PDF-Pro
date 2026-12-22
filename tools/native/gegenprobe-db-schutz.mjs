@@ -8,7 +8,11 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', NV = 'native/native-vault.js', N = 'native/vault-notstand.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJK', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJKL', gruen: true },
+  { name: 'Kontrolle M: unverändert grün', teil: 'M', gruen: true },
+  { name: 'Sperren wartet nicht auf die Striche', teil: 'M', datei: 'native/native-vault.js', alt: 'async function pause(){await stricheZuerst();', neu: 'async function pause(){', soll: ['vor dem Sperren in der Datei'] },
+  { name: 'Striche: Ablage verbindet sich beim Nachtragen neu, Kennung leer', teil: 'M', datei: 'native/native-dokument.js', alt: 'while (zu()) await new Promise(function (r) { setTimeout(r, 200); }); var hier = ablage();', neu: "var vv = window.WFPNativeVault, aa = vv && vv.aktiv && vv.aktiv(), hier = aa ? aa.id : '';", soll: ['die fremde Ablage bleibt liegen'] },
+  // „ohne auf die offene Ablage zu warten“ entfällt: lesen() wartet seit dem Neuverbinden-Fund selbst darauf (Fall darüber)
   { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
   { name: 'Kern: gelöschtes Dokument wird wieder angelegt', teil: 'D', datei: K, alt: "const d = r.result; if (!d) return;", neu: "const d = r.result || { id };", soll: ['Browser', 'Demo'] },
   { name: 'Hülle schreibt den ganzen Datensatz, den sie vorher gelesen hat', teil: 'CI', datei: O, alt: "var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', id) || {}), r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { Object.assign(x, JSON.parse(ganz)); fn(x); });", soll: ['Browser', 'Tresor', 'Demo'].flatMap(o => [`${o}: Textschicht nimmt den Ordner nicht zurück`, `${o}: Datei ablegen`]) },
@@ -40,6 +44,9 @@ const FAELLE = [
   { name: 'Tresor: im Tresor Gelöschtes wird wieder angelegt', teil: 'K', datei: NV, alt: ":!basis.includes(null)||!(await original.get('files',x.id));\n      if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht\n      if(basis.includes(wert)){", neu: ":!(await original.get('files',x.id));\n      if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht\n      if(!jetzt||basis.includes(wert)){", soll: ['Gelöschtes kommt nicht wieder'] },
   { name: 'Tresor: hier Gelöschtes bleibt im Notstand', teil: 'K', datei: V, alt: "if (notstand) void derReihe(() => notstand.weg([[id, null]])).catch(() => {}); }", neu: "}", soll: ['Gelöschtes kommt nicht wieder'] },
   { name: 'Tresor: Notstand einer anderen Ablage wird eingespielt', teil: 'K', datei: N, alt: "aus(r.result.filter(x => x.vaultId === vaultId));", neu: "aus(r.result);", soll: ['nach dem Entsperren eingespielt'] },
+  { name: 'Tresor: „fertig“, während noch geschrieben wird', teil: 'L', datei: V, alt: "return laufend || Promise.resolve();", neu: "return Promise.resolve();", soll: ['das zweite Sichern wartet auf das laufende'] },
+  { name: 'Tresor: misslungenes Schreiben heißt trotzdem fertig', teil: 'L', datei: V, alt: "laufend = fertig; fertig.then(", neu: "laufend = fertig.catch(() => {}); fertig.then(", soll: ['misslungenes Schreiben wird nicht als fertig gemeldet'] },
+  { name: 'Tresor: vor dem Sperren und Wechseln nur einmal geschrieben', teil: 'L', datei: NV, alt: "await gate.pause();await alles();}", neu: "await gate.pause();}", soll: ['Sperren: vorher alles geschrieben'] },
   { name: 'Tresor: jede Speicherung sofort verschlüsselt geschrieben', teil: 'K', datei: NV, alt: "document.visibilityState==='hidden'||verlaesst", neu: "true", soll: ['nichts wird je Taste in den Tresor geschrieben'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */

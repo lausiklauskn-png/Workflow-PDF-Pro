@@ -39,21 +39,26 @@
   };
   words.kopie=['(nicht gesicherter Stand)','(unsaved version)','(несохранённая версия)','(نسخة غير محفوظة)'];
   words.kopieHinweis=['inzwischen anderswo geändert. Dein letzter Stand liegt als eigene Kopie daneben.','changed elsewhere in the meantime. Your last version is kept next to it as a copy.','изменено в другом месте. Ваша последняя версия сохранена рядом как копия.','عُدِّل في مكان آخر. حُفظت نسختك الأخيرة بجانبه كنسخة منفصلة.'];
+  words.nichtGespeichert=['Nicht gespeichert: Die letzte Änderung steht noch nicht im Tresor.','Not saved: the last change is not in the vault yet.','Не сохранено: последнее изменение ещё не в хранилище.','لم يُحفظ: آخر تغيير ليس في الخزنة بعد.'];
+  words.uebernahme=['Übernahme in die neue Ablage wird fortgesetzt … ','Resuming the transfer to the new storage … ','Перенос в новое хранилище продолжается … ','يُستأنف النقل إلى مساحة التخزين الجديدة … '];
   const t=key=>words[key][Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang))];
   const language=()=>document.documentElement.lang||'de';
-  let active=null,needed=null,panel=null,operation=false,banner,gebunden=null;
-  // Klaus 2026-10-29: die Meldung stand bei jedem Klick da. Jetzt: „Wird verschlüsselt gespeichert …“ erst, wenn das Schreiben
-  // länger als 1,2 s dauert, „gespeichert und geprüft“ nur danach; Fehler sofort. Kurze Schreibvorgänge laufen still.
+  let active=null,needed=null,panel=null,operation=false,gebunden=null;
+  // Klaus 22.12.2026 (Gerätetest 1.0.30): kein Balken mehr. Gespeichert wird still; dauert es länger als 1,2 s, steht im Dokumentkopf klein
+  // „speichert …“, danach kurz „gespeichert ✓“ (native-dokument.js, Ereignis wpp:speichern), in der Bibliothek nichts. Ein Fehler sperrt die
+  // Ablage und öffnet deren Dialog; er sagt dazu, wenn eine Änderung nicht gespeichert wurde.
+  let schreibt=false,nichtGespeichert=false,speicherStand='';
+  function melden(stand){if(stand===speicherStand)return;speicherStand=stand;window.WPPSpeicherStand=stand;window.dispatchEvent(new CustomEvent('wpp:speichern',{detail:{stand}}));}
   function status(kind){
-    if(!banner){banner=document.createElement('p');banner.id='nativeVaultStatus';banner.dataset.keinUe='';banner.setAttribute('role','status');banner.hidden=true;document.body.append(banner);}
-    const zeigen=text=>{banner.textContent=text;banner.hidden=false;};
     clearTimeout(status.timer);
-    if(kind==='error'){clearTimeout(status.spaet);status.sichtbar=true;zeigen(t('blocked'));return;}
-    if(kind==='saved'){clearTimeout(status.spaet);status.spaet=null;
-      if(status.sichtbar){zeigen(t('saved'));status.timer=setTimeout(()=>{banner.hidden=true;status.sichtbar=false;},2000);}
+    if(kind==='error'){clearTimeout(status.spaet);status.spaet=null;nichtGespeichert=nichtGespeichert||schreibt;schreibt=false;melden(nichtGespeichert?'fehler':'');return;}
+    if(kind==='saved'){clearTimeout(status.spaet);status.spaet=null;schreibt=false;nichtGespeichert=false;
+      // erst „gespeichert“, wenn nicht gleich das nächste Schreiben folgt
+      if(speicherStand==='laeuft')status.timer=setTimeout(()=>{melden('fertig');status.timer=setTimeout(()=>melden(''),2000);},200);
+      else if(speicherStand)melden('');
       return;}
-    if(!status.spaet&&!status.sichtbar)status.spaet=setTimeout(()=>{status.spaet=null;status.sichtbar=true;zeigen(t('writing'));},1200);
-    else if(status.sichtbar)zeigen(t('writing'));
+    if(kind==='writing')schreibt=true;
+    if(!status.spaet&&speicherStand!=='laeuft')status.spaet=setTimeout(()=>{status.spaet=null;melden('laeuft');},1200);
   }
   window.__wppVaultStatus=status;   // Probe
   const gate=new WFPVaultGate(error=>{status('error');void manage(true,error);});
@@ -112,7 +117,7 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
-        delete d.wppOcr;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
+        delete d.wppOcr;delete d.wppText;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
       }
       kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
     }
@@ -126,7 +131,11 @@
   window.addEventListener('pageshow',()=>{verlaesst=false;});
   // Gesammelter Arbeitsstand geht vor jedem Sperren/Wechseln, auf „Speichern“, beim Schließen des Dokuments und wenn die App in den
   // Hintergrund geht in den Tresor (Android beendet eine App im Hintergrund ohne Vorwarnung).
-  async function pause(){try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}await gate.pause();}
+  // Zweimal: was zwischen dem ersten Schreiben und dem Schließen des Tors noch hineinkommt (ein Import läuft zu Ende), bliebe sonst gesammelt
+  // liegen, und seine Uhr liefe erst nach dem Sperren ab.
+  // Zuerst die Markierungen, die noch in ihrer Schlange stehen (höchstens 15 s; danach hält sie ihr Notstand bis zum nächsten Öffnen).
+  const stricheZuerst=()=>gate.blocked||gate.fault||!window.WPPStricheSichern?null:Promise.race([window.WPPStricheSichern().catch(()=>{}),new Promise(r=>setTimeout(r,15000))]);
+  async function pause(){await stricheZuerst();const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')jetztSchreiben();});
   window.addEventListener('pagehide',jetztSchreiben);
@@ -140,6 +149,13 @@
     }
     return usable();
   }
+  // Eine unterbrochene Übernahme läuft beim Start weiter: die Bibliothek ist noch zu, darum ein Dialog mit Stand statt einer leeren Liste (nach 1,2 s)
+  function uebernahmeZeigen(){
+    let satz=t('uebernahme'),zeile=null;clearTimeout(uebernahmeZeigen.uhr);
+    uebernahmeZeigen.uhr=setTimeout(()=>{panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.id='nativeUebernahme';panel.dataset.keinUe='';
+      const h=document.createElement('h2');h.textContent=t('title');zeile=document.createElement('p');zeile.setAttribute('role','status');zeile.textContent=satz;panel.append(h,zeile);panel.oncancel=e=>e.preventDefault();document.body.append(panel);panel.showModal();},1200);
+    return (done,total)=>{satz=t('uebernahme')+(total?done+' / '+total:'');if(zeile)zeile.textContent=satz;};
+  }
   async function boot(){
     await pause();active=null;needed=null;
     const state=await sourceState(), source=await attach(state);
@@ -148,7 +164,7 @@
     if(migration.location){
       const target=await usable(migration.location);
       const extraRecords=await window.WFPProTransferStore?.snapshotFor(state,records)||[];
-      await WFPVaultMigration.transfer({bridge:api,records,source,local:await localReady,location:target.location,vaultId:target.id,extraRecords,progress:()=>status('writing')});
+      await WFPVaultMigration.transfer({bridge:api,records,source,local:await localReady,location:target.location,vaultId:target.id,extraRecords,progress:uebernahmeZeigen()});clearTimeout(uebernahmeZeigen.uhr);
       selected=target;bound=await attach(target);
     }
     // Never release startup readers in the small interval before a required
@@ -237,7 +253,7 @@
     if(locked){
       const wanted=needed||active?.state;
       if(wanted?.configured&&P){const z=ortZeile({...wanted,unlocked:false},note);if(z){z.id='nativeAblageOrt';ablage.append(z);}}
-      text.textContent=t('blocked');ablage.append(text,note,actions);
+      text.textContent=t('blocked');if(nichtGespeichert){const p=document.createElement('p');p.id='nativeNichtGespeichert';p.setAttribute('role','alert');p.textContent=t('nichtGespeichert');ablage.append(p);}ablage.append(text,note,actions);
       {const m=window.WFPWoLiegtWas?.meldung(error);if(m)note.textContent=m;}
       button(actions,'unlock',async()=>{
         const wanted=needed||active?.state;
@@ -303,13 +319,15 @@
     if(backup&&!document.getElementById('stNativeVault')){
       const b=document.createElement('button');b.id='stNativeVault';b.className='knopf';b.dataset.keinUe='';b.textContent=t('title');b.onclick=()=>void manage();backup.parentElement.append(b);
     }
-    // „Speicher“ in den Einstellungen: nie der Browser-Satz des Kerns (Leitfaden § 4), sondern wo die App ablegt.
+    // „Speicher“ in den Einstellungen: nie der Browser-Satz des Kerns (Leitfaden § 4), sondern wo die App ablegt; ohne Ordner schreibt native-einstellungen.js (speicherSatz).
     const storage=document.getElementById('stSpeicher');
-    if(storage){const text=active?t('folder')+ablagePfad(active.state):t('internal');if(storage.textContent!==text){storage.dataset.keinUe='';storage.textContent=text;}}
+    if(storage){const text=active?t('folder')+ablagePfad(active.state):'';if(text&&storage.textContent!==text){storage.dataset.keinUe='';storage.textContent=text;}}
     for(const dialog of document.querySelectorAll('.dlg')){
       if(!dialog.querySelector('h2')?.textContent.startsWith('💾')||!dialog.querySelector('[data-dl]'))continue;
       const paragraphs=dialog.querySelectorAll(':scope > p');if(paragraphs.length<2)continue;
-      const first=active?t('saved'):t('stored');
+      // „gespeichert und geprüft“ erst, wenn es im Tresor steht
+      if(active&&!dialog.dataset.ablage){dialog.dataset.ablage='writing';void gebunden?.schreibeJetzt().then(()=>{dialog.dataset.ablage='saved';},()=>{dialog.dataset.ablage='nichtGespeichert';}).then(()=>{const p=dialog.querySelector(':scope > p');if(p)p.textContent=t(dialog.dataset.ablage);});}
+      const first=active?t(dialog.dataset.ablage):t('stored');
       if(paragraphs[0].textContent!==first){paragraphs[0].dataset.keinUe='';paragraphs[0].textContent=first;}
       const hint=active?t('durable'):t('localHint');if(paragraphs[1].textContent!==hint){paragraphs[1].dataset.keinUe='';paragraphs[1].textContent=hint;}
     }

@@ -67,6 +67,12 @@ async function arbeitskraft() {
 }
 async function arbeitskraftFrei() { const t = _tess; _tess = null; if (t) { try { (await t).terminate(); } catch (_) {} } }
 /** Zeilen der Erkennung mit Lage in % und unsicheren Wörtern (Wortebene des Lesekerns: sicher < Schwelle des Lesers). */
+/** Lage eines unsicheren Worts in der Zeile; auf schiefen Seiten folgt es der Schrift (Ecken z.e aus dem Lesekern). */
+function wortLage(z, u, t, s) {
+  const M = window.WFPMarkieren, e = z.e && M && M.lageCss ? [0, 2, 4, 6].map(k => [z.e[k], z.e[k + 1]]) : null;
+  if (e) return M.lageCss({ e: M.teilEcken(e, u.s / t, (u.s + u.l) / t) }, s && s.b ? s.hh / s.b : 1.414);
+  return `left:${r2((z.x ?? 6) + (z.w ?? 88) * u.s / t)}%;top:${r2(z.y)}%;width:${r2(Math.max(1.5, (z.w ?? 88) * u.l / t))}%;height:${r2(Math.max(1.2, z.h ?? 2))}%`;
+}
 export function zeilenAus(data, B, H) {
   const schwelle = typeof data.unsicherSchwelle === 'number' ? data.unsicherSchwelle : 0.63, aus = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
@@ -75,6 +81,7 @@ export function zeilenAus(data, B, H) {
     let text = ''; const unsicher = [];
     woerter.forEach((w, i) => { if (i) text += ' '; const s = text.length, t = String(w.text).trim(); text += t; if ((w.confidence || 0) / 100 < schwelle && /[\p{L}\p{N}]/u.test(t)) unsicher.push({ s, l: t.length }); });
     const z = { text, y: r2(l.bbox.y0 / H * 100), x: r2(l.bbox.x0 / B * 100), w: r2((l.bbox.x1 - l.bbox.x0) / B * 100), h: r2((l.bbox.y1 - l.bbox.y0) / H * 100) };
+    if (l.schrift && Math.abs(l.schrift.winkel) >= 0.05) z.e = l.schrift.ecken.flatMap(e => [r2(e[0] / B * 100), r2(e[1] / H * 100)]);   // schiefe Zeile: Ecken der Schrift
     if (unsicher.length) z.unsicher = unsicher;
     aus.push(z);
   }
@@ -388,7 +395,7 @@ export async function pruefen(id) {
       const art = a.wahl.schnitte[i], grund = a.analyse.schnitte[i] ? a.analyse.schnitte[i].grund.join(', ') : '';
       const spalt = i === 0 ? '' : `<button type="button" class="wpp-spalt${art ? ' ' + (art === 'vorschlag' ? 'vorschlag' : 'sicher') : ''}" data-spalt="${i}" aria-pressed="${art ? 'true' : 'false'}" title="${h(art ? (art === 'vorschlag' ? L('Vorgeschlagener Schnitt', 'Proposed split') + (grund ? ': ' + grund : '') : L('Schnitt', 'Split') + (grund ? ': ' + grund : '')) : L('Hier trennen', 'Split here'))}"><span class="wpp-spalt-linie"></span><span class="wpp-spalt-text">${art ? (art === 'vorschlag' ? L('Schnitt (Vorschlag)', 'Split (proposal)') : L('Schnitt', 'Split')) : ''}</span></button>`;
       const wg = a.wahl.weg[i];
-      const woerter = (s && s.zeilen || []).flatMap((z, zi) => (z.unsicher || []).map(u => { const t = z.text.length || 1; return `<button type="button" class="wpp-wort" data-wort="${i}:${zi}:${u.s}:${u.l}" style="left:${r2((z.x ?? 6) + (z.w ?? 88) * u.s / t)}%;top:${r2(z.y)}%;width:${r2(Math.max(1.5, (z.w ?? 88) * u.l / t))}%;height:${r2(Math.max(1.2, z.h ?? 2))}%" title="${h(z.text.slice(u.s, u.s + u.l))}"></button>`; })).join('');
+      const woerter = (s && s.zeilen || []).flatMap((z, zi) => (z.unsicher || []).map(u => { const t = z.text.length || 1; return `<button type="button" class="wpp-wort" data-wort="${i}:${zi}:${u.s}:${u.l}" style="${wortLage(z, u, t, s)}" title="${h(z.text.slice(u.s, u.s + u.l))}"></button>`; })).join('');
       return `${spalt}<figure class="wpp-seite${wg ? ' weg' : ''}" data-seite="${i}" id="wppSeite${i}"><div class="wpp-seite-bild" style="aspect-ratio:${s && s.b ? s.b + '/' + s.hh : '1/1.414'}"><img alt="${L('Seite', 'Page')} ${i + 1}" src="${s ? s.bild : ''}" data-seite-bild="${i}">${wg ? '' : woerter}</div>
         <figcaption><span>${L('Seite', 'Page')} ${i + 1}${s && s.trennblatt ? ' · ' + L('Trennblatt', 'separator sheet') : ''}${a.analyse.beilage.includes(i) ? ' · ' + L('sieht nach Beilage/Werbung aus', 'looks like an insert/advert') : ''}</span>
         ${wg ? `<span class="wpp-weg-grund" data-weg-grund="${i}">${h(L('weggelassen', 'left out'))}: ${h(wg)}</span><button type="button" class="knopf klein" data-weg="${i}">${L('Rückgängig', 'Undo')}</button>` : `<button type="button" class="knopf klein" data-weg="${i}" aria-label="${L('Seite weglassen', 'Leave page out')}" title="${L('Seite weglassen (das Original bleibt)', 'Leave page out (the original stays)')}">🗑</button>`}</figcaption></figure>`;
@@ -570,7 +577,7 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
     ids.push(d.id);
     // Gelesener Text (auch korrigierte Wörter) als Seitentext des Dokuments: die Suche findet ihn ohne zweite Texterkennung
     if (b.seiten.some(i => seiten[i] && seiten[i].ocr)) {
-      const st = b.seiten.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => [z.text, z.x ?? 6, z.y, z.w ?? 88, z.h ?? 2]));
+      const st = b.seiten.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => [z.text, z.x ?? 6, z.y, z.w ?? 88, z.h ?? 2, ...(z.e ? [z.e] : [])]));
       await DB().put('texte', { id: d.id, v: 1, seiten: st });
       try { W().suche.TEXTE.set(d.id, window.WFP.Suche.vorbereiten(st)); } catch (_) {}
     }

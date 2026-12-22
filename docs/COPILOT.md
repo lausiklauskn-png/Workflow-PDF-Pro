@@ -23,7 +23,7 @@ Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
    Scanner, Eingang-Zeile, Stapel-Leiste, sichtbarer Toast) und überdeckt ✦ dort einen Knopf oder die Fußleiste, rückt er darüber (8 px Luft) und danach zurück; die von Hand
    gewählte Lage bleibt gemerkt (Probe Teil T, 360 und 1280 px).
 9. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
-   des Copilots) und „Meine Angaben“. Die Mikrofon-Zeile im Copilot öffnet den Abschnitt „Spracherkennung“.
+   des Copilots) und „Meine Angaben“. Die Spracherkennung steht zusätzlich direkt im Copilot (⚙ › Mikrofon, derselbe Kasten, seit 22.12.2026).
 
 Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal
 auf Tipp übernehmen und danach im Kern entfernen · Q2 Vorlesen bauen, ab Werk nicht automatisch · Q3 Firmen-Schutz byte-gleich
@@ -40,8 +40,8 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Breit ≥ 900 px: Maß an der Ecke ziehbar und gemerkt; < 230 px hoch = klein | `ResizeObserver` | PA, FA `useFensterGroesse` |
 | Kopfzeile „Ort“: Bibliothek (Ordner) · Dokument „Titel“ · Seite n von m · Stapel prüfen · Einstellungen · Scanner | `ort()` | WPP-eigen (PA `offen()`) |
 | Weg „Kopieren und einfügen“ / „✦ Direkt mit Claude“ | `zeichnen`, `senden` | PA |
-| Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „KI fragt erst nach“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
-| Umfang: Seite · Auswahl · Dokument · Mehrere (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
+| Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „Die KI fragt zuerst, wenn etwas unklar ist“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
+| Umfang: Seite · Seiten … · Auswahl · Dokument · Dokumente … (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
 | Textgrundlage: gespeicherter Seitentext; Scan-Seite ohne Text → vorhandener Lesekern (Tesseract, über den Pro-Anschluss geputzt), höchstens 5 Seiten je Auftrag, nur wenn der Knopf „OCR“ an ist | `dokText`, `seiteErkennen` | FA `OCR_SEITEN`, WPP Lesekern |
 | Maske „durch die Maske / offen“ (bleibt, bis umgestellt; ab Werk Maske), Leck-Prüfung, Rückübersetzung | `pro-copilot-ki.mjs` `tor` | FA `maske.ts`, `claude-tor.ts`, `pseudokern` (gepinnt) + PA-Ergänzungen (Empfängerzeile, Großwörter, „darf Claude sehen“) |
 | Profil der Maske (eigene Namen) + Empfänger aus den Briefköpfen der Bibliothek (ohne „An“, „Frau“ …); Absender und Ordner bleiben lesbar | `profilBauen` | WPP-eigen (keine Personenliste wie in den Akten) |
@@ -54,7 +54,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Schlüssel verschlüsselt (AES-GCM, HKDF aus Gerätegeheimnis); App: bleibt über Neustart/Update; PWA: nur bis zum Schließen | `schluesselHolen`, `speichern` | PA |
 | Kern-Schlüssel: steht unter Einstellungen › KI ein Klartext-Schlüssel von Anthropic, einmal „Übernehmen?“ (nur auf Tipp), danach Knopf „Klartext-Schlüssel im Kern entfernen“ (über `EINST` + `einstSpeichern` des Kerns; Kern byte-gleich) | `kernUebernehmen`, `kernEntfernen` | WPP-eigen (Q1) |
 | Verbesserungen für die App („Verbesserung: …“ bleibt auf dem Gerät, maskiert bündeln) | `verbesserungen` | PA |
-| ✦-Knopf zeigen (Einstellung), Spracherkennung wählen (öffnet die Einstellungen der App) | Tafel `einst` | PA |
+| ✦-Knopf zeigen (Einstellung), Spracherkennung und Vorlesen einstellen (Tafeln `sprache`, `laut`) | Tafel `einst` | PA |
 | DE/EN/RU/AR, Arabisch rechts-nach-links | `TX`, `T()` | WPP-eigen (PA/FA nur DE) |
 
 **Weggelassen (Grund):** Gesundheit verdeckt/frei, Akten-, Mail-, Kalender-, Portemonnaie- und Eingang-Vorschläge,
@@ -65,7 +65,7 @@ Gespräche der FA (PA hat sie auch nicht; nichts Privates auf Platte) · „Ein 
 
 Der Bereich über dem Gespräch war am Handy ~5 Zeilen hoch. Jetzt EINE Zeile (28 px) unter dem Fensterkopf, nur Symbole/Chips mit Namen
 in `aria-label` und `title`: **Weg** (✦ Direkt bzw. ⧉ Kopieren – Tipp schaltet um) · **Maske** (Schild grün = verdeckt, rot mit „offen?“) ·
-**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Auswahl, Dokument, Mehrere mit Dokumentliste, + Seite als Bild) · **Auge** „Was hat Claude
+**Umfang-Chip** „Dokument ▾“ (Menü: Seite, Seiten …, Auswahl, Dokument, Dokumente … mit Liste, + Seite als Bild) · **Auge** „Was hat Claude
 gesehen?“ · rechts **+** (nur wenn ein Gespräch läuft) und **⚙**. Die Modellwahl steht nur noch in ⚙ (mit Schlüssel, Grenzen, Lautsprecher,
 Mikrofon-Verweis). Schnellaufträge: eine waagerecht wischbare Chip-Zeile über der Eingabe. Vorschläge als eine Zeile je Vorschlag (siehe unten). Probe Teil I misst am Handy 360×740: Steuerzeile ≤ 36 px,
 keine Modellwahl sichtbar, Gespräch ≥ 60 % der Fensterhöhe, Schnellaufträge eine Zeile; Gegenprobe +4.
@@ -166,18 +166,22 @@ nicht als Werkzeug (benannt).
 Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
 Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen; im Scanner „Bild für die Texterkennung verbessern“; im Formular „Datumsfelder zu Datum-Feldern“.
 
-**Spracherkennung nicht doppelt (Klaus über HS-WPP 21.12.2026):** in den Copilot-Einstellungen steht nur EINE Zeile
-„Mikrofon: Google ›“ (bzw. Android / Auf dem Gerät – die aktuelle Wahl aus `wpp_spracherkennung_v1`); ein Tipp öffnet die Einstellungen
-der App am Abschnitt „Spracherkennung“ (dort Wahl, Modellstufe und „Erkennung testen“). Im Copilot gibt es keine zweite Auswahl und
-keinen eigenen Test-Knopf. Die Lautsprecher-Einstellungen bleiben im Copilot.
+**Spracherkennung direkt im Copilot (Klaus am Tablet, HS-WPP 22.12.2026; löst „nur in den Einstellungen“ vom 21.12. ab):** ⚙ › „Mikrofon:
+Google ›“ öffnet die Tafel `sprache` im selben Fenster. Darin liegt derselbe Kasten wie in den Einstellungen (`native/native-sprache.mjs`,
+`WPPSprache.zeigeIn(host)`, `#wppSpracheKi`): Google · Android · Auf dem Gerät, die drei Stufen mit Größe, Herunterladen mit Fortschritt und
+Löschen, Ablage, „Sprache beim Sprechen“, Testfeld (Google · Android · Whisper). Eine Quelle: ein Zustand, zwei Ansichten; ein laufender
+Download läuft weiter, wenn die Tafel zugeht.
 
 **Mikrofon:** derselbe Weg wie Bibliothekssuche und Bildbeschreibung – die Spracheingabe des Kerns (`WFSprechen`, Balken im Feld) mit der
 Pro-Weiche davor (Google, Android, „Auf dem Gerät“/Whisper aus `native-sprache.mjs`). Sprache der Erkennung = Sprache der App.
 
 **Vorlesen (neu, in PA/FA nicht vorhanden; Q2):** 🔊 an jeder Antwort (Tipp noch einmal = anhalten), Tafel „Lautsprecher · Vorlesen“ in
-den Einstellungen: Stimme (Stimmen der App-Sprache, ab Werk „passend zur Sprache“), Tempo 0,5–2, Tonhöhe 0,5–2, Lautstärke 0–1,
-„Probe hören“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt `wpp_ki_vorlesen_v1`. Sprachausgabe des Systems
-(`speechSynthesis`); gibt es keine Stimme, steht das ehrlich da und der Knopf ist aus. Auf Android-WebView und WebView2 ungemessen.
+⚙: Sprache, Stimme, Tempo, Tonhöhe, Lautstärke, „Probe hören“/„Anhalten“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt
+`wpp_ki_vorlesen_v1`. Baustein `native/native-vorlesen.js` (`WPPVorlesen`): in der **Android-App** das eigene Plugin `WorkflowTts`
+(`ProVorlesenPlugin.java`, Androids TextToSpeech, `<queries>` TTS_SERVICE), weil die WebView keine `speechSynthesis`-Stimmen hat; im Browser
+und unter Windows weiter `speechSynthesis`. Auf Android nur Stimmen, die **auf dem Gerät** liegen (eine Netz-Stimme schickte den Text an
+ihren Anbieter), langer Text in Stücken am Satzende (`VorleseText.java`), Ruhe, sobald die App in den Hintergrund geht oder das Mikrofon
+angeht. Fehlt eine Stimme, steht das da mit „Stimme in Android laden ›“; danach ist sie ohne Neustart da. Am Gerät ungemessen.
 
 Probe-Teile J–P (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
 Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 11 Sabotagen erweitert (dazu: Kachel nicht angeschlossen) (Vorschlag ohne Tipp ausgeführt, Platzhalter im
@@ -210,3 +214,78 @@ endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Prob
 - `stehtStill` (W und T) wartet, bis alles 300 ms und 10 Bilder lang unverändert steht, und liest im selben Augenblick, was unter ✦ liegt. Bleibt ✦ liegen, bleibt es rot.
 - **Loch geschlossen:** der Schritt „Bibliothek“ in W maß in Wahrheit den Editor (der Kern öffnet ein einzeln eingelesenes PDF). Jetzt `still: true` und die Zusicherung, dass der Editor zu ist.
 - Die Gegenprobe nennt Teil, Meldung und Zeile (`--test-reporter=tap`; Node 24 schrieb sonst „spec“, dann blieb der Grund leer), bei roter Kontrolle ganz. `DROSSEL=4` drosselt den Browser für wackelnde Teile.
+
+## Maske: Profil, Ausnahmen, Auge, Umfang „Seiten …“ (Klaus 22.12.2026, WPP-B4, für 1.0.31)
+
+Rechnung in `native/pro-copilot-maske.mjs` (rein, kein DOM, kein Speicher), VOR der gepinnten Maske (`ki-kern/maske.mjs`, byte-gleich).
+
+**⚠ Behobenes Leck (steckte in 1.0.30):** die gepinnte Maske hält einen Text mit mindestens drei Platzhaltern der Form `⟦WORT-n⟧` für „schon verdeckt“ und
+gibt ihn unverändert zurück, ohne Leck-Meldung. Die Hülle setzte vorher selbst solche Platzhalter (`⟦FREI-n⟧` für „darf Claude sehen“, `⟦ADRESSE-n⟧` für
+Straßen wie „Am Alten Markt 7“). Kam ein freigegebener Wert dreimal in einem Stück vor, gingen Namen und Nummern dieses Stücks im Klartext hinaus. Jetzt
+stehen vor der gepinnten Maske nur eigene Zeichen `⟦m1⟧`, fremde `⟦…⟧` aus einem Dokument werden entschärft, und meldet die Maske trotzdem „schon
+verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in den Text setzen, bevor `maskieren` gelaufen ist.**
+
+- **Profil** (⚙ › Maske): jede Zeile gleich gebaut – Haken = wird verdeckt, Text direkt änderbar, ✕ entfernt. Das gilt auch für die von selbst übernommenen Namen
+  (Empfänger, „Meine Angaben“). Entferntes kommt nicht von selbst wieder. Wird ein übernommener oder ähnlicher Name berichtigt, bleibt die alte Schreibweise
+  („auch so gelesen“) mit verdeckt; beide bekommen einen Platzhalter, zurück kommt die richtige. Ähnliche Schreibweisen mehrteiliger Namen (je Wort ein
+  Zeichen) werden mit verdeckt.
+- **Ohne Haken = ausdrückliche Ausnahme:** ab Werk nur in diesem Dokument („nur hier“), auf Tipp „immer“; daneben steht „geht offen hinaus“. Ganze Wortgruppe,
+  der längste Eintrag gewinnt („Müller-Thurgau“ ohne, „Müller“ mit Haken und umgekehrt), auch ohne Bindestrich, mit Trennung am Zeilenende, groß und im
+  Genitiv. Die Leck-Prüfung kennt die Ausnahmen, alles andere fängt sie weiter.
+- **Alte Einstellungen** (`wpp_ki_profil_v1`, `wpp_ki_frei_v1`) werden umgerechnet nach `wpp_ki_maske_v2`; lesbar bleibt nur, was vorher ausdrücklich angehakt war.
+  Unklare oder kaputte Angaben zählen als verdeckt. In der Demo getrennt wie bisher.
+- **Von selbst** (Kasten oben, belegt durch Proben): IBAN/Konto/BLZ, Karten, Steuer-ID/Steuernummer, Versicherten-/Kunden-/Vertrags-/Aktennummern und jedes
+  andere Wort mit „-nummer“/„-Nr.“ (außer Artikel-, Haus-, Seitennummer …), Telefon, E-Mail (auch „(at)“), Geburtsdatum, Anschriften, Namen mit Anrede oder Titel, im
+  Anschriftfeld, in Feldern und unter dem Gruß. **Grenze (steht hinter ⓘ):** ein Name mitten im Satz ohne Anrede nur, wenn er im Profil steht. Beträge, Fristen,
+  Firmen bleiben lesbar.
+- **Auge:** oben „Das ginge jetzt hinaus“ – Umfang und Frage durch die Maske, ohne etwas zu senden. Verdeckte Stelle antippen → „Lesbar lassen“ (nur hier /
+  immer); offene Stelle antippen → „Verdecken“; markierter Text → „Markierten Text verdecken“. Jede Wahl legt die Zeile im Profil an.
+- **Umfang:** „Mehrere“ heißt jetzt „Dokumente …“ (gleiche Namen mit Datum und Seitenzahl), neu „Seiten …“ (Vorschaubilder antippen oder „1–3, 5“). Claude liest und
+  ändert dann nur diese Seiten (`ausserhalb`), alles eines Auftrags hat ein Rückgängig. Das Seitenraster kennt keine Auswahl, darum wählt man im Copilot.
+- **Tastatur/Linie:** am Android-Gerät setzt der Copilot nicht mehr von selbst den Fokus; ein Feld, das beim Umzeichnen verschwindet, wird vorher abgemeldet.
+- Proben `tools/native/test-copilot-maske.mjs` (11), Gegenprobe in `gegenprobe-copilot.mjs` (`NUR_PROBE=1`). Nicht am Gerät, nur erfundene Briefe.
+
+### Nach der dritten Abnahme (22.12.2026, für 1.0.32)
+
+- **Persönliche Felder** (`istPersoenlich`, `stueck.ganz`): der ganze Wert wird verdeckt, bevor Freigaben gelten; lesbar bleibt nur ein Feld, dessen Wert genau freigegeben ist. Dazu Vermieter,
+  Mieter, Ansprechpartner, Unterzeichner, Kind 1 …, ein altes Datum ohne Beschriftung. „Name des Produkts“, „Ort der Veranstaltung“ bleiben lesbar.
+- **Anschriftblock ohne Herr/Frau** (`namenAmAnschriftfeld`): ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in der Zeile, c/o-Person, zweiter Name, „Nachname,
+  Vorname“, Ziffern als Verleser. Firmen und Behörden (`istFirma`) bleiben lesbar.
+- **„Meine Angaben“ im Text:** Datum auch „01. Jan. 1980“ und „01011980“; der eigene Ort in einem Behördennamen und ein Betrag wie die eigene PLZ bleiben lesbar (`werteLesbar`).
+  Gewöhnliche Feldwerte („3“, „ledig“) sind nur im Feld verdeckt (`nurHier`).
+- **Verlauf:** wird die Maske strenger, beginnt er neu; sonst geht er vor jeder Frage noch einmal durch die Maske, aber nur Texte, in denen ein seither bekannter Wert stehen könnte
+  (`verlaufNeu`, `koennteStehen`).
+- **Tippen:** zeichnet sich das Fenster neu, während ein Finger darauf liegt, wartet das bis nach dem Tipp (höchstens 1,5 s).
+- Proben `test-copilot` 1–7. Grenze: ein Wort über einer Anschrift, das nach keiner Firma aussieht („Musterhausen“), wird als Name verdeckt.
+- **KI-Kern aus Meine-Familienakte ca42808** (2.28.136): er entschärft fremde `⟦…⟧` jetzt selbst und erkennt Namen im Anschriftblock. Er lässt nur Firmen-Merker `⟦F1⟧` stehen; unsere eigenen Zeichen
+  `⟦m1⟧` gehen darum als `⟦F1001⟧` ff. hinein (`imKern`, `{ firmen: true }`) und kommen als `⟦m1⟧` zurück. Mehr als 8999 davon in einem Stück: nichts geht hinaus.
+
+## Maske 1.0.32: Schreibweisen, Tabellen, Dateinamen (22.12.2026, WPP-B4)
+
+Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufgerufen in `native/pro-copilot-maske.mjs`), der gepinnte Kern bleibt byte-gleich.
+
+- **Suchform und Original** (`suchform`, `mitOriginal`): gesucht wird in einer gleich langen Fassung – U+2010–2012, 2043, FE58, FE63, FF0D immer als „-“, U+2013, 2014, 2015, 2212 nur im Wort oder
+  zwischen Ziffern, Vollbreite- und arabische Ziffern als 0–9, U+2028/2029 als Zeilenwechsel. Text **und** gespeicherte Werte gehen durch dieselbe Form. Hinaus und in die Zuordnung geht das
+  Original: ein Vorschlag schreibt „Müller‑Lüdtke“ zurück, wie es dasteht. Lässt sich ein Stück nicht zuordnen, geht die Suchform hinaus (verdeckt ist es dann auch).
+- **Tabellen** (`tabellenVerdecken`): Kopfzeile ohne Ziffern mit mindestens zwei Überschriften, eine davon persönlich; Trenner Tabulator, `|`, `;`, mehrere Leerzeichen (fremde Überschriften
+  erlaubt), Komma und ein Leerzeichen (alle müssen bekannt sein, sonst träfe es Sätze). Lesbar bleiben Beträge, Kopfzeile, Warenlisten, Sachen unter „Name“, ein Ort neben „Kontakt“, Sätze.
+  **Grenzen:** keine Kopfzeile, Kopf mit Ziffern, Überschriften nur deutsch und englisch; eine Sache, die nicht in der Liste `SACHE` steht, wird unter „Name“ mit verdeckt.
+- **Namen:** bekannte ganze Namen zuerst, auch „Nachname, Vorname“ und „Li …“ (`ganzeNamen`); „Name:“ mit Vor- und Nachname darunter (`nameUnterFeld`); Name über der Anschrift
+  (`namenAmAnschriftfeld`). Ein Name aus zwei Buchstaben gilt nur an seiner Stelle.
+- **Dateinamen** (`titelImText`): in „Rechnung_Kowalzik.pdf“ geht jedes Wort, das kein übliches ist, verdeckt hinaus, aber nur dort – es kann auch eine Sache sein.
+- **Rückweg:** „[NAME-1]“, „<NAME-1>“, „⟦NAME-1“ im Vorschlag wird abgelehnt, nie umgewandelt, außer genau diese Form stand schon im gesendeten Text. Nach „Maske → offen“ zeigen
+  Vorschläge die echten Werte.
+- Proben `test-copilot` 8 und 9, Gegenprobe +19.
+- **Diagnosen:** jede in der Zeile wird verdeckt; die Gruppe, die der Kern dahinter schreibt („[Psyche]“), nimmt die Hülle weg (HS-WPP 22.12.2026).
+
+### Nach der unabhängigen Prüfung (für 1.0.33)
+
+- **Spalten aus der Lage** (`zeilenAusStuecken`): der Seitentext entsteht aus den Wortstücken mit ihrer Lage. Ein Abstand über etwa eine Schrifthöhe wird zum Tabulator, unter einer
+  Tabellen-Kopfzeile behält eine leere Zelle ihren Platz. Vorher war jeder Spaltenabstand ein Leerzeichen, und die Tabellenregel griff in PDFs kaum. Auch Claude sieht jetzt die Spalten.
+- Tabellen: eine Leerzeile mittendrin, eine leere erste Zelle, Komma mit leerer Zelle.
+- Titel ohne Dateiform („Rechnung Kowalzik“) und Dateinamen im Fließtext; „Absender: Testfeld Mara“; Rentenversicherungsnummer mit Leerzeichen; fremder Name über der eigenen Anschrift.
+- Weniger zu viel verdeckt: Betriebe ohne Rechtsform (`BRANCHE`), Überschriften über Anschriften, „Version 0123.45678“, „Warmwasser“, „Name Verbrauch Kosten“, Werkzeugnamen.
+- Derselbe Wert in zwei Schreibweisen bekommt zwei Platzhalter: jede kommt zurück, wie sie dasteht. Claude sieht dann zwei Zeichen für dieselbe Person (selten: nur bei Sonderstrichen).
+- Wirft der Kern, geht nichts hinaus und das Fenster sagt es ruhig.
+- **Diagnosen:** Codes mit Punkt („F32.1“) auch ohne das Wort „Diagnose“.
+- Proben `test-copilot-maske` K, Gegenprobe +12.

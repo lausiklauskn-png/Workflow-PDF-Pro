@@ -61,8 +61,6 @@
     nichtsOffen: ['Alle Dokumente sind geprüft.', 'All documents are checked.', 'Все документы проверены.', 'تم فحص كل المستندات.'],
     keineDoks: ['Noch keine Dokumente.', 'No documents yet.', 'Документов пока нет.', 'لا توجد مستندات بعد.'],
     beschreibung: ['Mit Beschreibung', 'With description', 'С описанием', 'مع الوصف'],
-    dokMehr: ['Mehr zu „{t}“: bearbeiten, Ordner, Kopie, Teilen, Löschen, Prüfung', 'More for “{t}”: edit, folder, copy, share, delete, check', 'Ещё для «{t}»: правка, папка, копия, отправить, удалить, проверка', 'المزيد لـ «{t}»: تحرير، مجلد، نسخة، مشاركة، حذف، فحص'],
-    dokWeniger: ['Weniger zu „{t}“', 'Less for “{t}”', 'Меньше для «{t}»', 'أقل لـ «{t}»'],
     ordnerWahl: ['Ordner: {o} · {n} – Ordner wählen', 'Folder: {o} · {n} – choose folder', 'Папка: {o} · {n} – выбрать папку', 'المجلد: {o} · {n} – اختيار مجلد'],
     ordnerSuchen: ['Ordner suchen', 'Search folders', 'Искать папку', 'بحث في المجلدات'],
     ordnerMehr: ['Ordner „{o}“: umbenennen, löschen', 'Folder “{o}”: rename, delete', 'Папка «{o}»: переименовать, удалить', 'المجلد «{o}»: إعادة تسمية، حذف'],
@@ -70,7 +68,6 @@
     ordnerAusgeben: ['Ordner ausgeben', 'Export folder', 'Выгрузить папку', 'تصدير المجلد'],
     ordnerLoeschen: ['Löschen', 'Delete', 'Удалить', 'حذف'],
     ordnerZu: ['Ordnerliste schließen', 'Close folder list', 'Закрыть список папок', 'إغلاق قائمة المجلدات'],
-    nichtGeprueft: ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد']
   };
   const t = (k, o = {}) => String((T[k] || [k])[idx()] ?? T[k][0]).replace(/\{(\w+)\}/g, (_, n) => o[n] ?? '');
   /* Zeichen (Strichgrafiken aus Klaus' Entwurf, 24er Raster). */
@@ -330,7 +327,9 @@
       nimm(kids.filter(k => s.includes(k.dataset.wppK)));
     }
     const kopf = document.querySelector('header.kopf');
-    const zuBreit = () => kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
+    // Sehr schmal (Klapphandy außen, 280 px): auch der Name „Workflow“ darf nicht unter der ersten Kachel liegen – dann tritt eine Kachel ins Feld zurück
+    const nameUnter = () => { const n = $('wppMarkeName'); if (!n || !n.offsetWidth) return false; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect(), b = leiste.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1; };
+    const zuBreit = () => (nameUnter() && kids.filter(k => !k.hidden).length > 2) || kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
     for (const k of [...kids].reverse()) {
       if (!zuBreit()) break;
       if (k.hidden || (k.dataset.wppK === 'ocr' && kids.filter(x => !x.hidden).length > 1)) continue;
@@ -584,12 +583,12 @@
       }, { passive: true });
       document.addEventListener('pointerup', rollenAus); document.addEventListener('pointercancel', rollenAus);
       const s = el('div', 'wpp-sort'); s.dataset.keinUe = '';
-      sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'true'); sortChip.setAttribute('aria-expanded', 'false');
-      sortChip.addEventListener('click', ev => { ev.stopPropagation(); const b = sortBox(); if (!b) return; b.open = !b.open; sortLage(); sortBeschriften(); });
+      sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'menu'); sortChip.setAttribute('aria-expanded', 'false');
+      sortChip.addEventListener('click', ev => { ev.stopPropagation(); if (!sortBox()) return; if (menue && !menue.hidden) sortZu(); else sortAuf(); sortBeschriften(); });
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
       sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
-      s.append(sortChip, sortPfeil); z.append(wahlChip, zuletztOrt, s);
-      document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
+      s.append(sortPfeil, sortChip); z.append(wahlChip, zuletztOrt, s);
+      document.addEventListener('click', ev => { if (menue && !menue.hidden && ev.target.isConnected && !menue.contains(ev.target) && !sortChip.contains(ev.target)) sortZu(); });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
     }
     if (blattSuche) { attr(blattSuche, 'placeholder', t('ordnerSuchen')); attr(blattSuche, 'aria-label', t('ordnerSuchen')); }
@@ -601,22 +600,72 @@
   function sortBeschriften() {
     if (!sortChip) return;
     const b = sortBox(), sel = b?.querySelector('[data-sort]');
-    const art = sel ? (sel.selectedOptions[0]?.textContent || '').trim() : '';
+    const art = sel ? (SORT_WORT[sel.value]?.[idx()] || (sel.selectedOptions[0]?.textContent || '').trim()) : '';
     // Am Handy nur das Zeichen „⇅“ (der Name nennt die Sortierung, der Text steht im aufgeklappten Kasten).
     const text = schmal() ? '' : t('sortieren') + ': ' + art;
     neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), ...(text ? [el('span', 'wpp-sort-t', text)] : []), el('span', 'wpp-sort-pfeilchen', '▾')));
-    attr(sortChip, 'aria-label', t('sortieren') + ': ' + art); attr(sortChip, 'aria-expanded', !!b?.open);
+    const filter = gefiltert(); sortChip.classList.toggle('wpp-gefiltert', filter); attr(sortChip, 'aria-label', t('sortieren') + ': ' + art + (filter ? ' – ' + mt('gefiltert') : '')); attr(sortChip, 'aria-expanded', !!menue && !menue.hidden);
     neuWenn(sortPfeil, String(sortAb()), () => sortPfeil.replaceChildren(zeichen(sortAb() ? P.auf : P.ab, 2)));
     attr(sortPfeil, 'aria-label', t('richtung')); attr(sortPfeil, 'title', t('richtung'));
     attr(sortPfeil, 'aria-pressed', sortAb()); if (sortPfeil.hidden !== sucheAn()) sortPfeil.hidden = sucheAn();
     if (sortChip.parentElement.hidden !== !b) sortChip.parentElement.hidden = !b;
   }
+  /* Das Sortier-Menü (Klaus 22.12.2026: „wie übliche Sortier-Menüs“): kurze Liste mit Haken, Linie, „von“/„bis“, „Thema“ nur mit Themen.
+     Gewählt wird über den Zustand des Kerns (EINST.sortierung, S.von/S.bis/S.thema); sein eigener Kasten bleibt unsichtbar. */
+  const SORT_WORT = { erstellt: ['Datum', 'Date', 'Дата', 'التاريخ'], brief: ['Brief', 'Letter', 'Письмо', 'الرسالة'], name: ['Name', 'Name', 'Имя', 'الاسم'], groesse: ['Größe', 'Size', 'Размер', 'الحجم'],
+    neu: ['Geändert', 'Changed', 'Изменено', 'التعديل'], seiten: ['Seiten', 'Pages', 'Страницы', 'الصفحات'] };
+  const MT = { thema: ['Thema', 'Topic', 'Тема', 'الموضوع'], von: ['von', 'from', 'с', 'من'], bis: ['bis', 'to', 'по', 'إلى'], vonLang: ['Erstellt von', 'Created from', 'Создано с', 'أُنشئ من'], bisLang: ['Erstellt bis', 'Created until', 'Создано по', 'أُنشئ حتى'],
+    leer: ['TT.MM.JJ', 'DD/MM/YY', 'ДД.ММ.ГГ', 'يوم/شهر/سنة'], leeren: ['leeren', 'clear', 'очистить', 'مسح'], alle: ['alle', 'all', 'все', 'الكل'], ohne: ['ohne Thema', 'no topic', 'без темы', 'بلا موضوع'], gefiltert: ['Filter gesetzt', 'filter set', 'фильтр включён', 'عامل تصفية مفعّل'] };
+  const mt = k => MT[k][idx()];
+  let menue = null;
+  const kernS = () => window.__wfpdf?.S || {}, themen = () => { try { return window.WFP?.BriefkopfAnsicht?.themen?.(kernS().docs) || []; } catch { return []; } };
+  const gefiltert = () => { const S = kernS(); return !!(S.von || S.bis || S.thema); };
+  const neuSortiert = () => window.__wfpdf?.suche?.zeichneBibliothek?.();
+  const sortZu = fokus => { if (!menue || menue.hidden) return; menue.hidden = true; menueStand(); sortBeschriften(); if (fokus) sortChip?.focus(); };
+  const menueStand = () => document.documentElement.classList.toggle('wpp-menue-offen', !!menue && !menue.hidden);
+  function sortAuf() {
+    if (!menue) {
+      menue = el('div', 'wpp-sort-menue'); menue.id = 'wppSortMenue'; menue.dataset.keinUe = ''; menue.hidden = true; document.body.append(menue);
+      menue.addEventListener('keydown', ev => {
+        const l = [...menue.querySelectorAll('[role="menuitemradio"]')], i = l.indexOf(document.activeElement);
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); sortZu(true); return; }
+        const z = i < 0 ? -1 : ev.key === 'ArrowDown' ? (i + 1) % l.length : ev.key === 'ArrowUp' ? (i + l.length - 1) % l.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? l.length - 1 : -1; if (z >= 0) { ev.preventDefault(); l[z].focus(); }
+      });
+      menue.addEventListener('focusout', ev => { if (ev.relatedTarget && !menue.contains(ev.relatedTarget) && ev.relatedTarget !== sortChip) sortZu(); });
+    }
+    menue.hidden = false; menueZeichnen(); menueStand(); sortLage(); (menue.querySelector('[aria-checked="true"]') || menue.querySelector('button'))?.focus({ preventScroll: true });
+  }
+  function menueZeichnen() {
+    const sel = sortBox()?.querySelector('[data-sort]'), S = kernS(); if (!sel || !menue) return;
+    const liste = el('div', 'wpp-sm-liste'); liste.setAttribute('role', 'menu'); liste.setAttribute('aria-label', t('sortieren'));
+    const arten = [...sel.options].map(o => o.value), folge = [...Object.keys(SORT_WORT).filter(k => arten.includes(k)), ...arten.filter(k => !SORT_WORT[k])];
+    for (const k of folge) {
+      const b = el('button', 'wpp-sm-art'), an = sel.value === k; b.type = 'button'; b.dataset.wppSort = k; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(an)); b.tabIndex = an ? 0 : -1;
+      b.append(el('span', null, SORT_WORT[k]?.[idx()] || [...sel.options].find(o => o.value === k).textContent), el('span', 'wpp-sm-haken', an ? '✓' : '')); b.lastChild.setAttribute('aria-hidden', 'true');
+      // nicht über das Feld des Kerns: bei „Datum“ öffnete er dort gleich den Kalender von „von“, und die nächste Eingabetaste setzte still einen Zeitraum
+      b.addEventListener('click', () => { const w = window.__wfpdf; sortZu(true); if (w && w.EINST.sortierung !== k) { w.EINST.sortierung = k; w.einstSpeichern(); neuSortiert(); } }); liste.append(b);
+    }
+    const zeilen = [];
+    for (const k of ['von', 'bis']) {
+      const z = el('div', 'wpp-sm-zeile'), id = 'wppSort-' + k, l = el('label', null, mt(k)), f = el('span', 'wpp-sm-datum'), e = el('input'), text = el('span', 'wpp-sm-text'), w = S[k] || ''; l.htmlFor = id; e.type = 'date'; e.id = id; e.dataset.wppZr = k; e.value = w; e.setAttribute('aria-label', mt(k + 'Lang'));
+      const [j, m, d] = w.split('-'), eng = idx() === 1 || idx() === 3; text.textContent = w ? [d, m, j.slice(2)].join(eng ? '/' : '.') : mt('leer'); text.setAttribute('aria-hidden', 'true'); f.classList.toggle('leer-datum', !w);
+      e.addEventListener('keydown', ev => { if (/^[0-9]$|^Arrow(Up|Down)$/.test(ev.key)) f.classList.add('tippt'); }); e.addEventListener('blur', () => { f.classList.remove('tippt'); if (e.value !== (kernS()[k] || '')) setzen(e.value); });
+      const setzen = wert => { const S2 = kernS(), a = k === 'von' ? 'bis' : 'von'; S2[k] = wert; if (wert && S2[a] && (k === 'von' ? wert > S2[a] : wert < S2[a])) S2[a] = wert; neuSortiert(); menueZeichnen(); sortBeschriften(); };
+      e.addEventListener('change', () => { if (f.classList.contains('tippt')) return; setzen(e.value); });   // getippt: erst beim Verlassen (sonst spränge das Feld nach der ersten Jahresziffer)
+      f.append(e, text); z.append(l, f);
+      if (w) { const x = el('button', 'wpp-sm-leeren', '×'); x.type = 'button'; x.title = mt(k + 'Lang') + ': ' + mt('leeren'); x.setAttribute('aria-label', x.title); x.addEventListener('click', ev => { ev.stopPropagation(); setzen(''); menue.querySelector('#' + id)?.focus(); }); z.append(x); }
+      zeilen.push(z);
+    }
+    const th = themen(); if (th.length || S.thema) {
+      const z = el('div', 'wpp-sm-zeile'), l = el('label', null, mt('thema')), e = el('select'); l.htmlFor = e.id = 'wppSort-thema'; e.dataset.wppThema = ''; e.append(new Option(mt('alle'), ''), ...th.map(x => new Option(x, x)), new Option(mt('ohne'), '-')); e.value = S.thema || '';
+      e.addEventListener('change', () => { kernS().thema = e.value; neuSortiert(); sortBeschriften(); }); z.append(l, e); zeilen.push(z);
+    }
+    menue.replaceChildren(liste, ...zeilen); zeilen[0].classList.add('wpp-sm-linie');
+  }
   function sortLage() {
-    const b = sortBox(); if (!b || !b.open || !sortChip) return;
-    const r = sortChip.getBoundingClientRect(), w = Math.min(360, innerWidth - 16);
-    b.style.setProperty('--wpp-sort-top', Math.round(r.bottom + 6) + 'px');
-    b.style.setProperty('--wpp-sort-left', Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + 'px');
-    b.style.setProperty('--wpp-sort-breite', w + 'px');
+    if (!menue || menue.hidden || !sortChip) return;
+    const r = sortChip.parentElement.getBoundingClientRect(), w = Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16), rtl = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
+    menue.style.width = Math.round(w) + 'px'; menue.style.top = Math.round(r.bottom + 4) + 'px'; menue.style.left = Math.round(Math.max(8, Math.min(rtl ? r.left : r.right - w, innerWidth - w - 8))) + 'px';
   }
   /* Richtungspfeil (Private-Akte pa_sort_ab): ohne Suche dreht die Reihenfolge der Karten um, die der Kern gezeichnet hat. */
   /* Der Kern zeichnet die Karten bei jeder Änderung neu (in seiner Reihenfolge); gedrehte Karten tragen eine Marke. */
@@ -630,22 +679,8 @@
     for (const k of karten.reverse()) { g.insertBefore(k, anker); if (soll) k.dataset.wppGedreht = '1'; else delete k.dataset.wppGedreht; }
   }
 
-  /* ---------- Karten: Kartenfuß (Bearbeiten, Ordner, Kopie, Teilen, Löschen) und „Noch nicht geprüft“ erst auf „⋯“ ---------- */
-  function kartenAnpassen() {
-    const g = $('dokGitter'); if (!g) return;
-    for (const k of g.querySelectorAll(':scope > .dok')) {
-      if (k.querySelector(':scope > .wpp-dok-mehr')) continue;
-      const n = (k.querySelector('.dok-name')?.textContent || '').trim();
-      const b = el('button', 'wpp-dok-mehr'); b.type = 'button'; b.dataset.keinUe = ''; b.setAttribute('aria-expanded', 'false');
-      b.append(el('span', null, '⋯')); b.setAttribute('aria-label', t('dokMehr', { t: n })); b.title = b.getAttribute('aria-label');
-      if (k.querySelector('.dok-pruefung.offen')) { const p = el('i', 'wpp-dok-offen'); p.setAttribute('aria-hidden', 'true'); b.append(p); b.setAttribute('aria-label', b.getAttribute('aria-label') + ' – ' + t('nichtGeprueft')); }
-      b.addEventListener('click', ev => { ev.stopPropagation(); const auf = !k.classList.contains('wpp-auf'); k.classList.toggle('wpp-auf', auf); b.setAttribute('aria-expanded', String(auf)); b.setAttribute('aria-label', auf ? t('dokWeniger', { t: n }) : t('dokMehr', { t: n })); });
-      k.append(b);
-      // Die ganze Karte (Name, Angaben) öffnet das Dokument – nicht nur das kleine Bild (Handy-Zeilen).
-      const info = k.querySelector('.dok-info');
-      if (info && !info.dataset.wppAuf) { info.dataset.wppAuf = '1'; info.addEventListener('click', ev => { if (ev.target.closest('button, a, input, select, .dok-akt, [data-fundzeilen]')) return; k.querySelector('.dok-bild[data-auf]')?.click(); }); }
-    }
-  }
+  /* ---------- Karten: native-karten.js (Kacheln, „⋯“, Vorschau, Auswahl-Leiste) ---------- */
+  const kartenAnpassen = () => window.WPPKarten?.anpassen();
 
   /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
   let chip = null, angebot = null, spaeter = false, gesucht = false, uhr = null;
@@ -758,7 +793,7 @@
   /* ---------- Bereiche der Bibliothek abgleichen (nach jedem Zeichnen des Kerns) ---------- */
   function lageDerBibliothek() {
     const h = document.documentElement;
-    let bild = zeig.bilder; try { if (window.WFP?.Bild?.filterAn?.()) bild = true; } catch { /* ohne */ }
+    let bild = zeig.bilder;   // ist nur der Foto-Filter an, steht statt der ganzen Zeile „Nur beschriebene Fotos ✕“ über den Karten (native-karten.js)
     const bl = $('bildLeiste'); if (bl && /laeuft|laedt|beschreibt/.test(bl.dataset.bildZustand || '')) bild = true;
     h.classList.toggle('wpp-zeig-bilder', bild);
     const pa = $('pruefAlle');
@@ -789,11 +824,12 @@
     abgleichen();
     const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
-      || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
+      || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
       || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });
     new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    document.fonts?.ready?.then(() => passen());   // mit der endgültigen Schrift noch einmal messen
     let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { passen(); lage(); sortBeschriften(); }, 120); });
     document.addEventListener('change', ev => { if (ev.target.matches?.('#wppUeberall [data-pro-ue-quelle]')) chipZeigen(); });
   }
@@ -801,6 +837,6 @@
 
   window.WPPBibliothek = Object.freeze({
     reihe, leisteSetzen, leisteZurueck, eigen, ueber: () => [...ueber], feldAuf, feldZu, offen: () => !!feld && !feld.hidden,
-    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
+    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, symbol: n => P[n] || '', zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
   });
 })();

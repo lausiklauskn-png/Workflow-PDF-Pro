@@ -180,6 +180,21 @@ jobs:
       - run: echo "FONTCONFIG_FILE=$(node tools/native/android-fontconfig.mjs)" >> "$GITHUB_ENV"
       - name: Gegenprobe Eingang
         run: npm run test:incoming-gegenprobe
+  handyleiste:
+    # Klaus' Handy (1.0.31): kein Bedienknopf unter Handy-Tasten, Wischleiste oder Aussparung; samt Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Handy-Tasten und Ränder
+        run: npm run test:handyleiste
   bibliothek:
     # Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, native/native-bibliothek.js): Kopfleiste mit Kacheln, Feld „Lange drücken
     # und nach oben ziehen“ (ziehen, gemerkt, zurücksetzen), Handy drei Kacheln, Sortieren, Bedeutungs-Angebot, Quellen, Startlage.
@@ -211,6 +226,37 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe neue Bibliothek
         run: npm run test:bibliothek-gegenprobe
+  karten:
+    # Bibliothek 1.0.31 (Klaus' Gerätetest 1.0.30): 50 erfundene Dokumente bei 360/1000/2000 px – Kacheln, „⋯“, ⚠, Vorschau unter der
+    # Maus, stehende Auswahl-Leiste, Sortier-Pille, Foto-Filter, Rollen, vier Sprachen.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: 50 Dokumente im gebündelten App-Stand
+        run: npm run test:karten
+  karten-gegenprobe:
+    # Jede Sabotage (alter Stand, ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe 50 Dokumente
+        run: npm run test:karten-gegenprobe
   demo:
     # Demo-Modus (native/native-demo.js): getrennter Bestand, eigene Dokumente byte-gleich, Import bleibt in der Demo, Neuladen,
     # Zurücksetzen, Eingang wartet; Demo-Dateien reproduzierbar (demo-erzeugen --pruefen); danach die Gegenprobe (Sabotagen rot).
@@ -229,6 +275,23 @@ jobs:
         run: npm run test:demo
       - name: Gegenprobe Demo-Modus
         run: npm run test:demo-gegenprobe
+  speichern-still:
+    # Speichern im Tresor ohne Balken: kleine Schrift im Dokumentkopf, nichts rückt, Farbleiste frei (360–2000 px); danach die Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Speichern still im gebündelten App-Stand
+        run: npm run test:speichern-still
+      - name: Gegenprobe Speichern still
+        run: npm run test:speichern-still-gegenprobe
   db-schutz:
     # Fach „docs“: jeder schreibt nur seine Angabe (DB.aendern im Kern, Tresor und Hülle) – umbenennen, einordnen,
     # Feldwert, löschen, Seiten, Striche und Weitertippen, während im Hintergrund geschrieben wird; Browser, Tresor, Demo.
@@ -307,6 +370,40 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Einstellungen neu
         run: npm run test:einstellungen-gegenprobe
+  scan-ansicht:
+    # Scan-Ansicht (native/native-scan-ansicht.js): Bildfläche, Werkzeugleiste des Dokuments, Ausgabe aus dem Originalfoto, Untergrund, Zoom.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Scan-Ansicht im gebündelten App-Stand
+        run: npm run test:scan-ansicht
+      - name: Gerade ziehen im Seitenraster des Dokuments
+        run: npm run test:seiten-gerade
+  scan-ansicht-gegenprobe:
+    # Jede Sabotage muss die Probe rot machen; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Scan-Ansicht
+        run: npm run test:scan-ansicht-gegenprobe
+      - name: Gegenprobe Gerade ziehen im Dokument
+        run: npm run test:seiten-gerade-gegenprobe
   dokument-neu:
     # Dokumentansicht nach Klaus' Entwurf (native/native-dokument.js, native/pro-markieren.js): Leser (Zoom, Breite, Seitensprung,
     # Seitenbilder, Suche, Doppeltipp, Spreizen), schwebende Werkzeugleiste, Markieren/Radieren als PDF-Anmerkungen, Seiten drehen/
@@ -340,6 +437,51 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Dokumentansicht
         run: npm run test:dokument-neu-gegenprobe
+  text-aendern:
+    # „Text ändern“ (native/pro-text-*.js): alter Text aus der ausgegebenen Datei heraus, neuer an der Stelle, Rest pixelgleich; Scans, Notweg,
+    # Zustand der Texterkennung, 360/1280 px. Die Gegenprobe läuft als eigener Job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Text ändern im gebündelten App-Stand
+        run: npm run test:text-aendern
+  text-aendern-gegenprobe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Text ändern
+        run: npm run test:text-aendern-gegenprobe
+  dokument-131-gegenprobe:
+    # Gerätetest 1.0.30 (Farbleiste an der Stelle, Notizzettel, Rückweg aus dem Seitenraster, Feld-Editor): jede Sabotage muss rot sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Dokumentansicht
+        run: npm run test:dokument-131-gegenprobe
   copilot:
     # Copilot ✦ (native/pro-copilot.*, KI-Kern gepinnt aus Familienakte/Private Akte): gestellter Claude-Server – Maske vor dem Senden,
     # Rückübersetzung, Schleuse, Kopier-Weg, Schlüssel nie im DOM/Speicher/Protokoll, Fenstergrößen per Symbol, überall erreichbar, 360/1280 px,
@@ -360,7 +502,7 @@ jobs:
   copilot-gegenprobe:
     # Jede Sabotage (ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -408,6 +550,24 @@ jobs:
         run: npm run test:markieren
       - name: Gegenprobe Markieren
         run: npm run test:markieren-gegenprobe
+  fenster:
+    # Jede Fenstergröße (280 bis 2000 px, hoch, quer, quadratisch) in allen Ansichten und Umbau im Betrieb: Lesestelle, Tippen, Falz
+    # (native/native-fenster.js) – danach die Gegenprobe. Offene Mängel stehen in tools/native/geraete-layout-bekannt.json.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Fenstergrößen im gebündelten App-Stand
+        run: npm run test:fenster
+      - name: Gegenprobe Fenstergrößen
+        run: npm run test:fenster-gegenprobe
   stapel:
     # „Stapel prüfen“ (native/native-stapel.mjs, Kern aus der Familienakte): Herkunft, Trennblatt, 3-Brief-Stapel mit echter
     # Texterkennung, Prüfen/Bestätigen/Ablegen, lesbare Kopie, Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.

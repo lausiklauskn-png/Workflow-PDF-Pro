@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     private static final String RECEIPT_STATE="workflow.incoming.intent";
     private android.content.Intent incomingReceipt;
     private boolean restoreIncoming;
+    private Falz falz;
     @Override public void onCreate(Bundle state) {
         // Keep sanitized receipt state independent of Android's launch intent;
         // changing the latter disrupts Activity lifecycle/launch observers.
@@ -25,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ProVaultPlugin.class);
         registerPlugin(ProChromePlugin.class);
         registerPlugin(ProSpeechPlugin.class);
+        registerPlugin(ProVorlesenPlugin.class);
         registerPlugin(ProTranslatePlugin.class);
         registerPlugin(ProUpdatesPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);   // family-projekt.de (Klaus 01.12.2026)
@@ -32,6 +34,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
         super.onCreate(state);
+        de.familyprojekt.fenster.FensterRaender.anInhalt(this);   // Leisten, Handy-Tasten, Fensterleiste, Tastatur; Capacitors eigener Weg ist aus (insetsHandling)
         if(bridge==null){if(!runtimeNotice)showRuntimeNotice();return;}
         // Leitfaden § 1.8 (Klaus 2026-10-29, wie BookLedgerPro): die WebView übernimmt sonst Androids Systemschrift (textZoom) und startet
         // größer als die PWA. Die App startet bei 100 %; größer macht man sie mit „A··A“ im Kopf (nur die Schrift wächst).
@@ -64,6 +67,8 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+        falz=new Falz(this,bridge.getWebView());
+        bridge.addWebViewListener(new com.getcapacitor.WebViewListener(){@Override public void onPageLoaded(WebView view){falz.melden();}});
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (bridge == null) { moveTaskToBack(true); return; }
@@ -111,6 +116,8 @@ public class MainActivity extends BridgeActivity {
         super.onSaveInstanceState(state);
         if(incomingReceipt!=null)state.putParcelable(RECEIPT_STATE,incomingReceipt);
     }
+    @Override public void onStart(){super.onStart();if(falz!=null)falz.an();}
+    @Override public void onStop(){if(falz!=null)falz.aus();super.onStop();}
     @Override public void onResume(){
         super.onResume();
         ChromeRuntime.MAIN.post(()->{

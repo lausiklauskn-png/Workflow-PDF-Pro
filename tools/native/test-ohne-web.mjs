@@ -138,7 +138,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       // ohne Ordner: nur Gerätespeicher, „Ordner wählen“ ist der farbige nächste Schritt
       await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
       assert.equal(await page.textContent('#stNativeVault'),'Wo arbeitest du?','ohne Ablage: der eine Knopf heißt „Wo arbeitest du?“ (Einstellungen neu)');
-      assert.match(await page.textContent('#stSpeicher'),/Gerätespeicher/);
+      await page.waitForFunction(()=>/^(⚠ .*)?Deine Dokumente belegen .* Sie liegen im Speicher dieser App/.test(document.getElementById('stSpeicher').textContent));   // verständlich statt „Gerätespeicher – keine SD-Karte“ (22.12.2026)
       await page.click('#stNativeVault');await page.waitForSelector('.native-vault-dialog');
       assert.equal(await page.textContent('.native-vault-dialog h2'),'Tresor & Ablage');
       assert.equal(await page.textContent('#nativeAblage h3'),'Ablage von Workflow PDF Pro');

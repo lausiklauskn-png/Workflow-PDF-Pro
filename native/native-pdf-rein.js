@@ -112,6 +112,8 @@
           if (seiteWeg && d && d.quelle !== 'foto') await DB.del('files', id + '~original');   // die Datei aus dem Eingang trägt die gelöschte Seite noch
           // Die aufgehobene Fassung vor der Texterkennung trägt die gelöschten Seiten noch – und ginge in die Sicherung
           if (seiteWeg && d && d.wppOcr && d.wppOcr.vorOcr && window.WPPDocAendern) { await DB.del('files', id + '~vorOcr'); await window.WPPDocAendern(id, function (x) { if (x.wppOcr) x.wppOcr = Object.assign({}, x.wppOcr, { vorOcr: false }); }); }
+          // Ebenso das Original vor „Text ändern“: aufräumen, geht das nicht, weg damit
+          var vt = await DB.get('files', id + '~vorText'); if (vt && vt.bytes) try { var rv = await pruefen(Object.assign({}, d, { wppOcr: (d && d.wppOcr) || {} }), als(vt.bytes)); if (rv.geaendert) await DB.put('files', Object.assign({}, vt, { bytes: rv.bytes })); } catch (_) { await DB.del('files', id + '~vorText'); }
         }).catch(function (e) { console.error('PDF bereinigen', e); });
         return neu;
       } catch (e) { sagen('unlesbar', id, e); return b; }

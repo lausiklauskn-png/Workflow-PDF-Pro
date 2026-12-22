@@ -164,7 +164,7 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   await page.evaluate(() => { window.__kern2 = []; for (const id of ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden']) document.getElementById(id).addEventListener('click', e => { window.__kern2.push(id); if (id === 'edErkennen' || id === 'edZuschneiden') e.stopImmediatePropagation(); }, true); });
   await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForSelector('#wppUnter[data-gruppe="ausfuellen"]');
   const unterA = await page.$$eval('#wppUnter [data-werkzeug]', bs => bs.map(x => x.dataset.werkzeug));
-  assert.deepEqual(unterA, ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
+  assert.deepEqual(unterA, ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Text ändern, Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
   for (const w of ['bearbeiten', 'ausfuellen', 'erkennen']) { if (!(await page.isVisible('#wppUnter[data-gruppe="ausfuellen"]'))) await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="' + w + '"]'); await page.waitForTimeout(100); }
   await page.click('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seiten-zuschneiden]'); await page.click('#wppSeiten [data-seiten-zuschneiden]'); await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(() => window.__kern2), ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden'], 'Felder bearbeiten, Ausfüllen, Felder erkennen (Leiste) und Zuschneiden (Seiten) = Wege des Kerns');
@@ -861,6 +861,7 @@ test('M Markierungen jederzeit änderbar: fremde und eigene, nach Ausgeben + neu
   const gr = await rect(page, '.pm-marke[data-mark-id="' + gruen + '"]');
   await page.mouse.click(gr.l + gr.w / 2, gr.t + gr.h / 2);
   await page.waitForSelector('#pmBlatt');
+  await page.click('#pmBlatt [data-pm-notiz-auf]'); // kurze Leiste an der Stelle → Notiz dazu (1.0.31)
   await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene Bemerkung'); await page.click('#pmBlatt [data-pm-farbe="Blau"]');
   await page.waitForFunction(() => window.WPPDokument.marker.marken.some(m => m.farbe === 'Blau' && m.notiz === 'Erfundene Bemerkung'), null, { timeout: 15000 });
   let a = await anmerkungen(page);
@@ -1755,4 +1756,13 @@ test('ZJ Brücke beim Weitertippen: Tab und Tipp ins andere Feld, Tipp woanders 
     assert.ok(await zoom(page) < 0.5); await page.evaluate(() => { document.querySelector('.feld input').focus({ preventScroll: true }); });
     const T = 'Mara Testfeld wohnt in der Musterstrasse 12', tippen = page.keyboard.type(T, { delay: takt }); await page.waitForTimeout(takt * 3); await page.evaluate(() => window.WPPDokument.marker.markieren(0, [{ x: 10, y: 60, w: 30, h: 2 }])); await tippen; await page.waitForTimeout(1000);
     assert.deepEqual(await page.evaluate(async () => [document.querySelector('.feld input').value, (await WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value, !!document.activeElement.closest('.feld')]), [T, T, true], '40 % Zoom, ' + takt + ' ms'); assert.deepEqual(fehler, []); await page.close(); }
+});
+
+test('ZZ Langsames Gerät: Markieren gleich nach dem Öffnen angetippt – das Werkzeug bleibt an und der Strich kommt an', { skip: !teil('ZZ'), timeout: 120000 }, async t => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await bescheid(page, 2, 'Erfundenes-Erstes');
+  // Bilder kommen erst nach 700 ms (belegtes Gerät)
+  await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = f => raf(() => setTimeout(() => f(performance.now()), 700)); }); await bescheid(page, 2, 'Erfundenes-Zweites');
+  await wz(page, 'markieren'); await page.waitForTimeout(1800); assert.equal(await page.evaluate(() => window.WPPDokument.marker.aktiv), 'markieren', 'Werkzeug bleibt an');
+  const z = await zeile(page, 0, 'Zeile 4'); await page.mouse.move(z.x0 + 3, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 3, z.y, { steps: 6 }); await page.mouse.up(); await page.waitForFunction(() => window.WPPDokument.marker.stand.markiert === 1, null, { timeout: 15000 });
+  assert.deepEqual(fehler, []); await page.close();
 });
