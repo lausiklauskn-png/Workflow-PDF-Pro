@@ -1563,6 +1563,8 @@ test('ZE Formular im Modus „Ausfüllen“: Marken mit dem Finger radieren und 
     // zwei Marken: Zeile 2 frei, Zeile 5 mit einem Feld genau darüber
     await wz(page, 'markieren'); for (const n of [2, 5]) { const z = await zeile(page, 0, 'Zeile ' + n), vor = (await anmerkungen(page)).length; await page.mouse.move(z.x0 + 2, z.y); await page.mouse.down(); await page.mouse.move(z.x1 - 2, z.y, { steps: 6 }); await page.mouse.up(); await bis(page, async v => { const d = await PDFLib.PDFDocument.load(await WFP.DB.getFile(window.__wfpdf.S.doc.id)), a = d.getPage(0).node.Annots(); return !!a && a.size() > v; }, vor); }
     await wz(page, 'markieren');
+    // Gespeichert ist noch nicht gezeichnet: erst wenn beide Marken echte Marken sind (keine Vorschau mehr), stimmt die Lage für das Feld
+    await page.waitForFunction(() => document.querySelectorAll('.pm-marke').length === 2 && !document.querySelector('.pm-vorschau'));
     await page.evaluate(async () => { const S = window.__wfpdf.S, m = [...document.querySelectorAll('.pm-marke')].map(e => ({ e, t: e.getBoundingClientRect().top })).sort((a, b) => a.t - b.t).pop().e, r = m.getBoundingClientRect(), s = document.querySelector('#seiten > .seite').getBoundingClientRect();
       S.doc.fields = [{ id: 'f1', type: 'text', label: 'Erfundenes Feld', geprueft: true, page: 0, x: (r.left - s.left) / s.width * 100, y: (r.top - s.top) / s.height * 100, w: r.width / s.width * 100, h: r.height / s.height * 100 }]; await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
     await page.waitForFunction(() => document.querySelector('#seiten.ausfuellen .feld input, #seiten.ausfuellen .feld textarea') && document.querySelectorAll('.pm-marke').length === 2); await page.waitForTimeout(500);
