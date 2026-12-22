@@ -46,7 +46,7 @@ const FAELLE = [
   { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },
   { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
-  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "l = ' · ' + e.sprech.toUpperCase();", neu: '' },
+  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "l = ' · ' + e.sprech.toUpperCase();", neu: "l = '';" },
   { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
   { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },
   { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
@@ -175,6 +175,7 @@ async function kopie(fall) {
     if (s === vorher) throw new Error('toter Anker: ' + fall.name);
     // auch: weitere Stellen derselben Datei, wenn zwei Riegel einander decken (ein Fall nimmt beide weg)
     for (const [a, n] of fall.auch || []) { const t = s.replace(a, n); if (t === s) throw new Error('toter Anker: ' + fall.name + ' (auch)'); s = t; }
+    await rm(join(ziel, rel), { force: true });   // sonst schriebe der Fall durch den Verweis in das echte Bündel (Befund 22.12.2026)
     await writeFile(join(ziel, rel), s);
   }
   return ziel;
