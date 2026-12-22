@@ -36,7 +36,7 @@ const FAELLE = [
   { name: 'Unterblatt ohne ×', teil: 'G', datei: JS, alt: '    kopf.append(zurueck, platz, zu); d.prepend(kopf);', neu: '    kopf.append(zurueck, platz); d.prepend(kopf);' },
   { name: 'Unterblatt: Erklärsätze offen', teil: 'G', datei: JS, alt: 'const ERKLAERT = 70;', neu: 'const ERKLAERT = 9999;' },
   { name: 'Unterblatt: Knöpfe 40 px', teil: 'G', datei: CSS, alt: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 1.75rem;', neu: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 2.5rem;' },
-  { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
+  { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
   // („Kasten im Kasten“ in Unterblättern: keines der Fenster hat heute einen Pro-Kasten – die Probe wacht trotzdem darüber, eine Sabotage träfe nichts.)
   { name: 'Unterblatt: Sprachen nicht als Chips', teil: 'G', datei: CSS, alt: '.wpp-ub .sprach-liste .wahl { width: auto;', neu: '.wpp-ub .sprach-liste .wahl { width: auto; min-height: 2.5rem !important;' },
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
