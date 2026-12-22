@@ -171,7 +171,15 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
   await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
   const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!(e.closest('[data-wpp-es]') || e).querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
-  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/);
+  // Lizenzen stehen hinter ⓘ (22.12.2026): zu = nicht zu sehen, ein Tipp auf ⓘ zeigt sie lesbar, ganz im Bild und nicht abgeschnitten
+  const LIZENZ = [/PaddleOCR-Modelle \(Apache-2\.0\)/, /ONNX Runtime Web \(MIT\)/, /Tesseract \(Apache-2\.0\)/];
+  assert.doesNotMatch(await p2.evaluate(() => document.querySelector('.dlg.wpp-einst').innerText), /Apache-2\.0/, 'Lizenzen erst hinter ⓘ');
+  await p2.locator('[data-wpp-es]:has(#wppTexterkennung) .pro-info').first().click();
+  const info = p2.locator('#wppTexterkennung .pro-info-inhalt'); await info.waitFor({ state: 'visible' }); const lizenz = await info.innerText();
+  for (const l of LIZENZ) assert.match(lizenz, l, 'Lizenz hinter ⓘ lesbar');
+  const lage = await info.evaluate(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { links: r.left, rechts: r.right, ueber: Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth), schrift: parseFloat(s.fontSize) }; });
+  assert.ok(lage.links >= 0 && lage.rechts <= 360 && lage.ueber <= 1 && lage.schrift >= 11, 'Lizenztext ganz zu sehen: ' + JSON.stringify(lage));
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
   await p2.click('#wppTexterkennung input[value="genau"]');
   assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'genau,genau');
@@ -311,10 +319,12 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const fremd = createServer((req, res) => { res.setHeader('Content-Type', 'image/png'); res.end(png); });
   await new Promise(r => fremd.listen(0, '127.0.0.1', r)); t.after(() => fremd.close());
-  const base = join(root, 'www');
+  const base = join(root, 'www'); let innereDatei = 0;
   const s = createServer(async (req, res) => { try {
     const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
     const file = path === base ? join(path, 'index.html') : path;
+    // WebView2: ein Worker, den ein Worker startet, bekommt keine Datei der App (gemessen am Windows-Rechner der CI, Lauf 51163102557)
+    if (file.endsWith('.mjs') && req.headers['sec-fetch-dest'] === 'worker') { innereDatei++; res.destroy(); return; }
     for (const [k, v] of Object.entries(conf.headers)) res.setHeader(k, v);   // wie Tauri: auf JEDER Antwort
     // CSP der Hülle; img-src zusätzlich der Test-Ursprung (steht für https://…github.io – die CSP erlaubt https:, der Testserver ist http)
     if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', csp.replace(/ipc: http:\/\/ipc\.localhost https:\/\/ipc\.localhost/, '').replace('img-src ', 'img-src http://127.0.0.1:' + fremd.address().port + ' '));
@@ -342,6 +352,7 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   console.log('  Windows-Lage:', JSON.stringify(r));
   assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'genau', 'Windows: „Genau“ ab Werk (Klaus 09.12.2026)');
   assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
+  assert.equal(innereDatei, 0, 'die inneren Rechenfäden holen ihre Datei nicht selbst (WebView2 liefert sie ihnen nicht)');
   assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
   assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');
   assert.deepEqual(cspFehler, [], 'keine Blockade durch Isolation (Worker, blob:, Cross-Origin)');
@@ -382,4 +393,41 @@ test('E Schiefe Seiten 0°, 1,5°, −2° mit echtem Leser („Schnell“ und �
     }
   }
   assert.deepEqual(fehler, []);
+});
+
+test('F „Genau“ scheitert oder hängt: danach liest die Sitzung „Schnell“, ein Stapel wartet nur einmal, „Abbrechen“ greift sofort', { timeout: 300000 }, async t => {
+  const url = await server(t, true);
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const { page, fehler } = await appSeite(t, browser, url, 0, 'windows');
+  await page.waitForFunction(() => window.WPPStapel && window.PDFLib);
+  const r = await page.evaluate(async () => {
+    const P = window.WFPPaddleLeser, LK = window.WFPLesekern, echt = P.lesen, aus = { vorgabe: LK.vorgabe }; let rufe = 0;
+    const pdf = await PDFLib.PDFDocument.create();
+    for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = 900; c.height = 1270; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1270); x.fillStyle = '#111'; x.font = '30px sans-serif'; for (let k = 0; k < 8; k++) x.fillText('Seite ' + (i + 1) + ' Erfundene Zeile Betrag ' + (100 + k), 80, 140 + k * 70);
+      const b = await new Promise(ok => c.toBlob(ok, 'image/png')); pdf.addPage([595, 842]).drawImage(await pdf.embedPng(await b.arrayBuffer()), { x: 0, y: 0, width: 595, height: 842 }); }
+    const bytes = await pdf.save();
+    const warte = async (f, s = 60) => { const e = performance.now() + s * 1000; while (!(await f())) { if (performance.now() > e) return false; await new Promise(ok => setTimeout(ok, 50)); } return true; };
+    // 1) „Genau“ kommt nicht zurück; „Abbrechen“ im Stapel greift sofort und zählt nicht als Scheitern
+    P.lesen = (q, o) => { rufe++; return echt(q, o).then(() => new Promise((ok, nein) => { const b = P.beenden; P.beenden = g => { P.beenden = b; b(g); nein(new Error(g)); }; })); };
+    await WPPStapel.einreihen([{ name: 'Stapelprobe.pdf', bytes }]);
+    aus.wartet = await warte(() => rufe === 1); await new Promise(ok => setTimeout(ok, 4000)); let t0 = performance.now(); WPPStapel.abbrechen();
+    aus.angehalten = await warte(() => document.querySelector('[data-stapel-fortsetzen]'), 30); aus.abbruchMs = Math.round(performance.now() - t0); aus.ausfallNachAbbruch = LK.ausfall();
+    // 2) Fortsetzen: die Frist läuft auf der ersten Seite ab, die übrigen warten nicht mehr
+    rufe = 0; const w = LK.stand; P.lesen = (q, o) => { rufe++; return echt(q, { ...o, frist: 40 }); };
+    const vor = w.geputzt; await WPPStapel.fortsetzen(); await warte(() => document.querySelector('[data-stapel-bereit]') || document.querySelector('[data-stapel-fehler]')); aus.rufe = rufe; aus.seiten = w.geputzt - vor; aus.ausfall = LK.ausfall(); aus.letzte = w.letzte.leser;
+    // 3) neu gewählt = neuer Versuch
+    LK.waehlen('genau'); aus.neuGewaehlt = LK.ausfall(); P.lesen = echt; return aus;
+  });
+  console.log('  Ausfall:', JSON.stringify(r));
+  assert.equal(r.vorgabe, 'genau'); assert.ok(r.wartet, '„Genau“ hat begonnen');
+  assert.ok(r.angehalten && r.abbruchMs < 8000, '„Abbrechen“ greift während des Wartens: ' + r.abbruchMs + ' ms'); assert.equal(r.ausfallNachAbbruch, null, 'Abbrechen ist kein Scheitern');
+  assert.equal(r.seiten, 4, 'nach dem Fortsetzen alle vier Seiten gelesen, auch die abgebrochene'); assert.equal(r.rufe, 1, 'nur eine Seite wartet auf „Genau“, nicht jede'); assert.match(r.ausfall, /Zeit abgelaufen/); assert.equal(r.letzte, 'tesseract');
+  assert.equal(r.neuGewaehlt, null, '„Genau“ neu gewählt = neuer Versuch');
+  // Die Einstellungen sagen es
+  const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360, 'windows');
+  await p2.evaluate(async () => { const P = window.WFPPaddleLeser; P.lesen = () => Promise.reject(new Error('Probe: Modell fehlt')); await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href, w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }); const c = document.createElement('canvas'); c.width = 400; c.height = 100; c.getContext('2d').fillRect(0, 0, 9, 9); await w.recognize(c, {}, { blocks: true }); await w.terminate(); });
+  await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
+  assert.match(await p2.innerText('#wppTexterkennung .wpp-ocr-ausfall'), /liest „Schnell“/); assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth) <= 360);
+  assert.deepEqual([...fehler, ...f2], []);
 });
