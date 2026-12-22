@@ -237,3 +237,10 @@ teil('O', 'Schief eingelegter Scan und Scan mit fremder Textschicht: Zeilen blei
     const r = await page.evaluate(async () => { const s = await window.PR.zeichnen(await window.PR.datei(), 0), dunkel = (x0, x1) => { let n = 0; for (let y = Math.round(s.h * 0.1); y < s.h * 0.132; y++) for (let x = Math.round(s.b * x0); x < s.b * x1; x++) if (s.d[(y * s.b + x) * 4] < 150) n++; return n; }; return { neu: dunkel(0.1, 0.2), rest: dunkel(0.24, 0.7), text: s.items.map((x) => x.s).join(' ') }; });
     assert.ok(r.neu > 200, JSON.stringify(r)); assert.equal(r.rest, 0, 'Rest der alten Schrift steht noch da'); assert.doesNotMatch(r.text, /Stadtwerke/); assert.match(r.text, /Amt/); assert.match(r.text, /Musterweg 1, 12345 Musterstadt/); assert.deepEqual(fehler, []); }
 });
+
+teil('P', 'Der Kern zeichnet dasselbe Dokument neu, während geschrieben wird: die Eingabe bleibt; beim Wechsel ist das Werkzeug sofort aus', async (t) => {
+  const { page, fehler } = await app(t); const erst = await einlesen(page, 'word'); await werkzeug(page); await antippen(page, 'Freundliche Grüße'); await page.locator('.wpp-ta-feld').fill('Mit besten Grüßen');
+  await page.evaluate(async (id) => { window.__alt = document.querySelector('.wpp-ta-feld'); await window.__wfpdf.oeffneDok(id); }, erst); await page.waitForFunction(() => { const f = document.querySelector('.wpp-ta-feld'); return f && f !== window.__alt && f.value === 'Mit besten Grüßen'; }, null, { timeout: 10000 });
+  await page.click('[data-ta-ok]'); await fertig(page); await pruefeDatei(page, { alt: 'Freundliche Grüße', neu: 'Mit besten Grüßen', rest: ['Hausverwaltung Musterhof'] });
+  await einlesen(page, 'behoerde'); assert.equal(await page.evaluate(async (id) => { window.WPPText.setzen(true); await window.__wfpdf.oeffneDok(id); return window.WPPText.an; }, erst), false, 'nach dem Wechsel sofort aus'); assert.deepEqual(fehler, []);
+});

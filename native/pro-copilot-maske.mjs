@@ -131,6 +131,7 @@ export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true
   // Versicherten- und Kartennummern in jeder Gliederung (pro-copilot-vorbereiten.mjs)
   t = nummernFinden(t, merker);
   // weitere Diagnosen in einer Zeile mit „Diagnose“ oder „ICD“ (der Kern nimmt nur die erste)
+  t = t.replace(/(?<![\p{L}\p{N}.])(?<!(?:Abb|Tab|Nr|Raum|Zimmer|Seite|Blatt|Anlage|Position|Artikel|Typ|Modell)\.? )[A-TV-Z]\d{2}\.\d{1,2}(?![\p{L}\p{N}]|\.\d|[ ]?(?:€|EUR|Euro|mm|cm|kg|kWh))/gu, (m) => merker(m, 'ICD'));   // „F32.1“ mit Punkt auch ohne das Wort davor
   t = t.replace(/^.*(?:Diagnose|ICD).*$/gimu, (z) => z.replace(/(?<![\p{L}\p{N}.])[A-TV-Z]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}]|\.\d)/gu, (m) => merker(m, 'ICD')));
   t = t.replace(GEBURT_RE, (m, w, d) => w + merker(d, 'GEBURTSDATUM'));
   // Telefon ohne Feldwort und mit Gliederung („04321 / 98 76-54“): beginnt mit 0 oder +Land, mindestens acht Ziffern; kein Datum, keine Zahlenreihe

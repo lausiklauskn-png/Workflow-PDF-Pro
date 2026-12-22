@@ -53,6 +53,8 @@ const FAELLE = [
   { name: 'schiefer Scan: Zeile zerfällt', teil: 'O', schalter: { ohneSteigung: true }, grund: /bleibt ganz/ },
   { name: 'schiefer Scan: schräge Schrift geraten', teil: 'O', schalter: { ohneVorrang: true }, grund: /gerade/ },
   { name: 'fremde Textschicht: Rest der alten Schrift bleibt', teil: 'O', schalter: { ohneSchriftbreite: true }, grund: /alten Schrift/ },
+  { name: 'Neuzeichnen verschluckt die Eingabe', teil: 'P', datei: UI, alt: 'seitenBeobachten(); wiederAuf(); }', neu: 'seitenBeobachten(); }' },
+  { name: 'Werkzeug bleibt nach dem Wechsel noch an', teil: 'P', datei: UI, alt: 'get an() { wechsel(); return an; }', neu: 'get an() { return an; }', grund: /sofort aus/ },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
