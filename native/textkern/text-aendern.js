@@ -61,7 +61,7 @@
   const gleicheZeile = (z) => (q) => Math.abs(q.q - z.q) < 0.05 && Math.abs(q.p1 - z.p1) < 0.05 && q.text === z.text;
   async function rechnenText(a, neu, U) {
     const A = await seiteVon(a.i, a.bytes), alle = K().zeilen(A), z = alle.find(gleicheZeile(a.z)); if (!z) throw K().unsicher('Zeile nicht wiedergefunden');
-    const info = await K().aendern(A, z, neu, U.schrift, { alle, eng: a.eng }); if (info.gleich) return { bytes: a.bytes, info };
+    const info = await K().aendern(A, z, neu, U.schrift, { alle, eng: a.eng, stil: a.stil }); if (info.gleich) return { bytes: a.bytes, info };
     if (alt('nurDecken')) return nurDecken(a, neu, info); // Gegenprobe: alter Weg, Kasten darüber
     info.hinweise = neben(A.dok, z.text, neu); const bytes = await A.dok.save(); await pruefen(U, a, bytes, neu, z, info.lage === 'links' ? info.p0 + info.breite : z.p2, info.lage === 'links' ? z.p1 : Math.min(z.p1, z.p2 - info.breite)); return { bytes, info, art: 'text' };
   }
@@ -81,13 +81,13 @@
   /* ---------- Scans ---------- */
   /* Welche Schrift? Der alte Text wird in den Kandidaten gesetzt und mit den Schriftpunkten verglichen (Breite gleich, Höhenlage gesucht). */
   const KAND = [['sans'], ['sans', 1], ['serif'], ['serif', 1], ['mono'], ['calibri'], ['calibri', 1], ['serif', 0, 1], ['sans', 0, 1], ['mono', 1]].map(([familie, f, k]) => ({ familie, fett: !!f, kursiv: !!k }));
-  async function schriftRaten(U, kern, b, h, lage, text, p1, p2, q0, H) {
+  async function schriftRaten(U, kern, b, h, lage, text, p1, p2, q0, H, nur) {
     let a = 1e9, e = -1e9; const punkte = []; for (let o = 0; o < kern.length; o++) if (kern[o]) { const x = o % b, y = (o - x) / b, [p, q] = lage(x, y); if (p < p1 - H * 0.4 || p > p2 + H * 0.4) continue; punkte.push(p, q); a = Math.min(a, p); e = Math.max(e, p); }
     DIAG.wahl = {}; if (punkte.length < 20 || e - a < 3) return null; const M = Math.min(3, Math.max(0.4, 26 / H)), W = Math.ceil((e - a) * M) + 4, Q = Math.ceil(H * 2.4 * M), ist = new Float32Array(W * Q), qo = q0 + H * 1.5;
     for (let k = 0; k < punkte.length; k += 2) { const x = Math.round((punkte[k] - a) * M) + 2, y = Math.round((qo - punkte[k + 1]) * M); if (y >= 0 && y < Q && x < W) ist[y * W + x] += 1; } let mx = 0; for (const v of ist) mx = Math.max(mx, v); for (let k = 0; k < ist.length; k++) ist[k] = Math.min(1, ist[k] / Math.max(1, mx * 0.6)); const weich = (d) => { const n = new Float32Array(d.length); for (let y = 1; y < Q - 1; y++) for (let x = 1; x < W - 1; x++) { const o = y * W + x; n[o] = (d[o] * 4 + (d[o - 1] + d[o + 1] + d[o - W] + d[o + W]) * 2 + d[o - W - 1] + d[o - W + 1] + d[o + W - 1] + d[o + W + 1]) / 16; } return n; }, I = weich(ist);
     // Kandidaten groß zeichnen und verkleinern: in kleiner Größe rückt das Gerät Buchstaben ins Pixelraster (je nach Einstellung), dann gewinnt die falsche Schrift
     const viel = alt('kleinSetzen') ? 1 : Math.max(1, Math.min(8, Math.floor(8000 / Math.max(W, Q)))), c = U.leinwand(W, Q), x = c.getContext('2d', { willReadFrequently: true }), cg = U.leinwand(W * viel, Q * viel), xg = cg.getContext('2d', { willReadFrequently: true }), mass = alt('kleinSetzen') ? 100 : 1000; if (!alt('kleinSetzen')) { xg.textRendering = 'geometricPrecision'; x.imageSmoothingQuality = 'high'; } let best = null; const sumI = Math.sqrt(I.reduce((s, v) => s + v * v, 0)) || 1;
-    for (const st of KAND) { const n = await U.gesicht(st); xg.font = `${mass}px "${n}"`; const m = xg.measureText(text), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight; if (!w) continue; const g = (e - a) * M / w * mass, li = m.actualBoundingBoxLeft * g / mass; if (g < 4 || g > Q) continue;
+    for (const st of nur ? [nur] : KAND) { const n = await U.gesicht(st); xg.font = `${mass}px "${n}"`; const m = xg.measureText(text), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight; if (!w) continue; const g = (e - a) * M / w * mass, li = m.actualBoundingBoxLeft * g / mass; if (g < 4 || g > Q) continue;
       xg.clearRect(0, 0, W * viel, Q * viel); xg.font = `${g * viel}px "${n}"`; const gl = Math.round((qo - q0) * M); xg.fillText(text, (2 + li) * viel, gl * viel); x.clearRect(0, 0, W, Q); x.drawImage(cg, 0, 0, W, Q); const d = x.getImageData(0, 0, W, Q).data, s = new Float32Array(W * Q); for (let k = 0; k < s.length; k++) s[k] = d[k * 4 + 3] / 255; const J = weich(s), sumJ = Math.sqrt(J.reduce((z, v) => z + v * v, 0)) || 1; const spiel = Math.round(H * 0.45 * M);
       for (let dy = -spiel; dy <= spiel; dy++) { let sm = 0; for (let y = Math.max(0, dy); y < Math.min(Q, Q + dy); y++) { const p = y * W, q = (y - dy) * W; for (let k = 0; k < W; k++) sm += I[p + k] * J[q + k]; } const w2 = sm / sumI / sumJ, v2 = w2 - (alt('ohneVorrang') ? 0 : (st.kursiv ? 0.03 : 0) + (st.familie === 'mono' ? 0.02 : 0)); (DIAG.wahl = DIAG.wahl || {})[datei(st)] = Math.max((DIAG.wahl || {})[datei(st)] || 0, w2); /* schräg und Schreibmaschine nur, wenn klar besser */ if (!best || v2 > best.v) best = { w: w2, v: v2, st, groesse: g / M, q: qo - (gl + dy) / M, p: a - 0, links: li / M }; } }
     return best;
@@ -123,9 +123,10 @@
     // Schiefer Scan: Neigung der Zeile aus den Schriftpunkten (schärfste Grundlinie), dann alle Lagen auf die geneigte Zeile umrechnen
     const winkel = (q, f) => neigung(f.probe.fest, f.b, f.lage, q.p1 * f.sx, q.p2 * f.sx, q.q * f.sy, f.H), lang = umfeld.lang && z.p2 - z.p1 < z.hoehe * 14 ? umfeld.lang : null; let w0 = 0; try { w0 = lang ? winkel(lang, ausschnitt(bild, zuBild, lang)) : winkel(z, { probe, b, lage, sx, sy, H }); } catch { /* waagerecht */ } if (w0 && !alt('ohneNeigung')) { const co = Math.cos(w0), si = Math.sin(w0), ux = z.ux * co - z.uy * si, uy = z.ux * si + z.uy * co, pc = (z.p1 + z.p2) / 2, qc = z.q + z.hoehe * 0.3, cx = pc * z.ux - qc * z.uy, cy = pc * z.uy + qc * z.ux, dp = cx * ux + cy * uy - pc, dq = -cx * uy + cy * ux - qc; z = Object.assign({}, z, { ux, uy, p1: z.p1 + dp, p2: z.p2 + dp, q: z.q + dq, ecken: null, woerter: z.woerter.map((q) => Object.assign({}, q, { p1: q.p1 + dp, p2: q.p2 + dp })) }); umfeld = Object.assign({}, umfeld, { rechts: umfeld.rechts + dp }); const zz = z; lage = (x, y) => { const q = m(zurueck, x + x0 + 0.5, y + y0 + 0.5); return [(q[0] * zz.ux + q[1] * zz.uy) * sx, (-q[0] * zz.uy + q[1] * zz.ux) * sy]; }; }
     if (umfeld.fremd && !alt('ohneSchriftbreite')) z = anSchrift(Object.assign({}, z, { qm: z.q * sy }), probe.fest, b, lage, sx, H);
-    const r = await schriftRaten(U, probe.fest, b, h, lage, z.text, z.p1 * sx, z.p2 * sx, z.q * sy, H) || { st: { familie: 'sans' }, groesse: H, q: z.q * sy, p: z.p1 * sx, links: 0, w: 0 };
+    const r = await schriftRaten(U, probe.fest, b, h, lage, z.text, z.p1 * sx, z.p2 * sx, z.q * sy, H, umfeld.stil) || { st: umfeld.stil || { familie: 'sans' }, groesse: H, q: z.q * sy, p: z.p1 * sx, links: 0, w: 0 };
+    if (umfeld.nurSchrift) return r;
     // Nur die geänderten Wörter ersetzen; was davor steht, bleibt der Scan – dahinter auch, wenn das Neue in die Lücke passt
-    const F = K().ttfLesen(await U.schrift(r.st)), breite = (t) => [...t].reduce((s, u) => s + F.breite(F.gid(u.codePointAt(0))), 0) * r.groesse, nw = neu.split(/ +/).filter(Boolean), aw = z.woerter; let v = 0, hi = 0; while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++; while (hi < nw.length - v && hi < aw.length - v && nw[nw.length - 1 - hi] === aw[aw.length - 1 - hi].text) hi++;
+    const F = K().ttfLesen(await U.schrift(r.st)), breite = (t) => [...t].reduce((s, u) => s + F.breite(F.gid(u.codePointAt(0))), 0) * r.groesse, nw = neu.split(/ +/).filter(Boolean), aw = z.woerter, alles = !!umfeld.stil && nw.join(' ') === aw.map((q) => q.text).join(' '); let v = 0, hi = 0; while (!alles && v < nw.length && v < aw.length && nw[v] === aw[v].text) v++; while (!alles && hi < nw.length - v && hi < aw.length - v && nw[nw.length - 1 - hi] === aw[aw.length - 1 - hi].text) hi++;
     const lueck = r.groesse * 0.27; let start, p1, p2, text; const bau = () => { text = nw.slice(v, nw.length - hi).join(' '); start = v < aw.length ? aw[v].p1 * sx : aw[aw.length - 1].p2 * sx + lueck; p1 = v < aw.length ? (v ? (aw[v - 1].p2 + aw[v].p1) / 2 * sx : z.p1 * sx - H * 0.25) : start; p2 = hi ? (aw[aw.length - hi - 1].p2 + aw[aw.length - hi].p1) / 2 * sx : z.p2 * sx + H * 0.3; }; bau();
     if (hi) { const raum = (aw[aw.length - hi].p1 * sx - lueck * 0.7) - start, w = breite(text), altEnde = aw.length - hi - 1 >= v ? aw[aw.length - hi - 1].p2 * sx - start : 0; if (w > raum * 1.04 || (altEnde && w < altEnde - r.groesse * 0.45)) { hi = 0; bau(); } }
     const grenze = hi ? aw[aw.length - hi].p1 * sx - lueck * 0.6 : umfeld.rechts * sx, w = breite(text); let th = 1, gr = r.groesse; const raum = grenze - start; if (text && w > raum) { const f = raum / w; th = Math.max(0.8, f); gr *= f / th; if (f / th < 0.75 || (f < 0.97 && !umfeld.eng)) throw K().zuLang(th, f / th); }
@@ -139,11 +140,14 @@
   /* Bereich der geneigten Zeile zurück auf die Achse der Erkennung (dort liegen ihre unsichtbaren Wörter) */
   const bereichAlt = (z, r) => r.bereichAlt;
   function umfeldVon(a) { const r = a, z = a.z, lang = r.zeilen.filter((q) => q.art === z.art && q !== z && Math.abs(q.ux - z.ux) < 0.03 && q.p2 - q.p1 > z.p2 - z.p1).sort((q, w) => w.p2 - w.p1 - q.p2 + q.p1)[0] || null, // kurze Zeile: Neigung an der längsten der Seite messen
-       seite = a.seite; let rechts = Infinity, rand = z.p2; for (const q of r.zeilen) { if (q === z || Math.abs(q.ux - z.ux) > 0.03) continue; rand = Math.max(rand, q.p2); if (Math.abs(q.q - z.q) < z.hoehe * 0.7 && q.p1 > z.p2) rechts = Math.min(rechts, q.p1 - z.hoehe * 0.4); } const e = [[0, 0], [seite.w, 0], [0, seite.h], [seite.w, seite.h]].map((q) => K().punkt(inv(seite.t), ...q)).map((q) => q[0] * z.ux + q[1] * z.uy); return { rechts: Math.min(rechts, Math.max(rand, Math.max(...e) - 28)), lang, eng: a.eng, fremd: !a.gelesen && z.art === 'scan' }; }
-  async function rechnenScan(a, neu, U) {
-    const A = await seiteVon(a.i, a.bytes), z = a.z, mx = (z.p1 + z.p2) / 2, my = z.q + z.hoehe * 0.3, x = mx * z.ux - my * z.uy, y = mx * z.uy + my * z.ux, treffer = A.bilder.filter((b) => { const d = b.ctm[0] * b.ctm[3] - b.ctm[1] * b.ctm[2]; if (!d) return false; const q = K().punkt(inv(b.ctm), x, y); return q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1; });
+       seite = a.seite; let rechts = Infinity, rand = z.p2; for (const q of r.zeilen) { if (q === z || Math.abs(q.ux - z.ux) > 0.03) continue; rand = Math.max(rand, q.p2); if (Math.abs(q.q - z.q) < z.hoehe * 0.7 && q.p1 > z.p2) rechts = Math.min(rechts, q.p1 - z.hoehe * 0.4); } const e = [[0, 0], [seite.w, 0], [0, seite.h], [seite.w, seite.h]].map((q) => K().punkt(inv(seite.t), ...q)).map((q) => q[0] * z.ux + q[1] * z.uy); return { rechts: Math.min(rechts, Math.max(rand, Math.max(...e) - 28)), lang, eng: a.eng, stil: a.stil, nurSchrift: a.nurSchrift, fremd: !a.gelesen && z.art === 'scan' }; }
+  function bildUnter(A, z) {
+    const mx = (z.p1 + z.p2) / 2, my = z.q + z.hoehe * 0.3, x = mx * z.ux - my * z.uy, y = mx * z.uy + my * z.ux, treffer = A.bilder.filter((b) => { const d = b.ctm[0] * b.ctm[3] - b.ctm[1] * b.ctm[2]; if (!d) return false; const q = K().punkt(inv(b.ctm), x, y); return q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1; });
     if (!treffer.length) throw K().unsicher('kein Bild unter der Zeile'); const b = treffer[treffer.length - 1], bild = B().oeffnen(A.dok, b.obj); if (!bild) throw K().unsicher('Bildart nicht einzeln änderbar');
-    const zuBild = K().mal(inv(b.ctm), [bild.b, 0, 0, -bild.h, 0, bild.h]), r = await zeileImBild(U, bild, zuBild, z, neu, umfeldVon(a));
+    return { b, bild, zuBild: K().mal(inv(b.ctm), [bild.b, 0, 0, -bild.h, 0, bild.h]) };
+  }
+  async function rechnenScan(a, neu, U) {
+    const A = await seiteVon(a.i, a.bytes), z = a.z, { b, bild, zuBild } = bildUnter(A, z), r = await zeileImBild(U, bild, zuBild, z, neu, umfeldVon(a));
     await K().aufScan(A, Object.assign({}, z, bereichAlt(z, r)), new Map([[b, bild.objekt()]]), r.satz, U.schrift);
     const hinweise = neben(A.dok, a.z.text, neu), bytes = await A.dok.save(); await pruefen(U, a, bytes, r.satz.text, Object.assign({}, r.z, { text: '' }), r.ende, r.z.p1, r.luft); DIAG.letzterScan = { schrift: datei(r.schrift.st), guete: r.schrift.w, v: r.v, hi: r.hi, groesse: r.satz.groesse, farbe: r.satz.farbe };
     return { bytes, art: 'scan', scan: r, hinweise };
@@ -175,19 +179,27 @@
   function lage(z, seite) { const e = (z.ecken || eckenVon(z)).map((p) => K().punkt(seite.t, p[0], p[1])), l = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]), h = Math.hypot(e[3][0] - e[0][0], e[3][1] - e[0][1]);
     return { x: e[3][0] / seite.w * 100, y: e[3][1] / seite.h * 100, b: l / seite.w * 100, h: h / seite.h * 100, winkel: Math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]) * 180 / Math.PI }; }
   async function zeilen({ bytes, seite: i, mass, woerter = [], gelesen = false }) { const seite = mass || await seiteMass(bytes, i), r = await zeilenVon(bytes, i, seite, woerter, gelesen); for (const z of r.zeilen) z.lage = lage(z, seite); r.mass = seite; return r; }
-  const auftrag = async (o) => { const seite = o.mass || await seiteMass(o.bytes, o.seite), r = o.zeilen ? { zeilen: o.zeilen } : await zeilenVon(o.bytes, o.seite, seite, o.woerter || [], o.gelesen); return { bytes: o.bytes, i: o.seite, z: o.zeile, seite, woerter: o.woerter || [], gelesen: !!o.gelesen, zeilen: r.zeilen, eng: !!o.eng }; };
+  const stilVon = (s) => (s ? { familie: ['serif', 'mono', 'calibri'].includes(s.familie) ? s.familie : 'sans', fett: !!s.fett, kursiv: !!s.kursiv } : null);
+  const auftrag = async (o) => { const seite = o.mass || await seiteMass(o.bytes, o.seite), r = o.zeilen ? { zeilen: o.zeilen } : await zeilenVon(o.bytes, o.seite, seite, o.woerter || [], o.gelesen); return { bytes: o.bytes, i: o.seite, z: o.zeile, seite, woerter: o.woerter || [], gelesen: !!o.gelesen, zeilen: r.zeilen, eng: !!o.eng, stil: stilVon(o.stil) }; };
   const sauber = (t) => String(t).normalize('NFC').replace(/[\r\n\t]+/g, ' ').replace(/\s+$/, '');
   async function ergebnis(a, bytes, art, mehr) { return Object.assign({ bytes, seite: a.i, art, vorher: await sha(a.bytes), nachher: await sha(bytes) }, mehr); }
-  /** Sichtbaren Text ändern. o: { bytes, seite (ab 0), zeile (aus zeilen()), neu, mass?, woerter?, gelesen?, zeilen?, eng?, alsBild? } · U: Umgebung.
+  /** Sichtbaren Text ändern. o: { bytes, seite (ab 0), zeile (aus zeilen()), neu, mass?, woerter?, gelesen?, zeilen?, eng?, alsBild?, stil? } · U: Umgebung.
+   *  stil: { familie, fett, kursiv } von Hand gewählt, für das Geänderte; bei gleichem Text für die ganze Zeile.
    *  eng: enger/kleiner setzen erlaubt (sonst Fehler { zuLang, moeglich }). alsBild: Notweg, nur nach Rückfrage bei der Person.
    *  → { bytes, vorher, nachher (SHA-256), seite, art: 'text'|'scan'|'bild', woerter (neue Wörter dieser Seite), info, verloren: [] }
    *  Fehler tragen: .zuLang, .zeichen (fehlen in jeder Schrift), .unsicher (Grund: dann den Notweg anbieten), oder „encrypt“ (geschützt). */
   async function aendern(o, U) {
-    const a = await auftrag(o), neu = sauber(o.neu); if (neu === a.z.text) return ergebnis(a, a.bytes, a.z.art, { gleich: true, woerter: a.woerter, verloren: [] });
+    const a = await auftrag(o), neu = sauber(o.neu); if (neu === a.z.text && !a.stil) return ergebnis(a, a.bytes, a.z.art, { gleich: true, woerter: a.woerter, verloren: [] });
     if (!o.alsBild && a.z.art === 'bild') throw K().unsicher(o.grund || 'Seite nicht lesbar');
     const e = o.alsBild ? await rechnenBild(a, neu, U) : a.z.art === 'scan' ? await rechnenScan(a, neu, U) : await rechnenText(a, neu, U);
     let woerter = a.woerter; if (e.art === 'text' || !a.gelesen) woerter = U.zeichnen ? textStuecke(await U.zeichnen(e.bytes, a.i, 0)) : null; else woerter = woerterNeu(a, e);
     return ergebnis(a, e.bytes, e.art, { woerter, info: e.info || null, scan: e.scan || null, verloren: e.art === 'bild' ? ['schaerfe', 'groesse'] : [], hinweise: e.hinweise || (e.info && e.info.hinweise) || [] });
+  }
+  /** Schrift einer Zeile: { familie: 'sans'|'serif'|'mono'|'calibri', fett, kursiv, groesse (PDF-Punkt), geraten }. Bei echtem Text aus der Datei, am Scan
+   *  aus den Schriftpunkten geraten (braucht `leinwand` und `gesicht`). null, wenn es sich nicht sagen lässt. */
+  async function schriftErkennen(o, U) {
+    const a = await auftrag(o), z = a.z; if (z.art === 'text') return Object.assign(stilVon(z.schrift || {}), { groesse: z.hoehe, geraten: false }); if (z.art !== 'scan' || !U || !U.gesicht) return null;
+    try { const A = await seiteVon(a.i, a.bytes), { bild, zuBild } = bildUnter(A, z), r = await zeileImBild(U, bild, zuBild, z, z.text, umfeldVon(Object.assign(a, { nurSchrift: true, stil: null }))); if (!r.w) return null; const n = K().punkt(zuBild, -z.uy, z.ux), n0 = K().punkt(zuBild, 0, 0); return Object.assign(stilVon(r.st), { groesse: r.groesse / Math.hypot(n[0] - n0[0], n[1] - n0[1]), geraten: true }); } catch (e) { if (/encrypt/i.test(e.message)) throw e; return null; }
   }
   /** Wörter der Texterkennung nach einer Änderung im Scan. */
   function woerterNeu(a, e) {
@@ -215,5 +227,5 @@
   /* Ohne Zeichnen (Node, Worker ohne Leinwand) prüft der Kern nur den Text: alter weg, neuer da. */
   async function textPruefen(a, bytes, neu, z) { const t = eng(K().zeilen(await seiteVon(a.i, bytes), { auchUnsichtbar: true }).map((q) => q.text).join('')), v = eng(K().zeilen(await seiteVon(a.i, a.bytes), { auchUnsichtbar: true }).map((q) => q.text).join('')), w = eng(neu), o = eng(z.text); if (w && !t.includes(w)) throw K().unsicher('neuer Text nicht lesbar'); if (o && !w.includes(o) && zaehl(v, o) && zaehl(t, o) >= zaehl(v, o)) throw K().unsicher('alter Text noch da'); return true; }
 
-  W.WFPTextAendern = { FASSUNG: 1, zeilen, aendern, berichtigen, unterschrieben, woerterVon, seiteMass, lage, sha, schriftDatei: datei, diag: DIAG };
+  W.WFPTextAendern = { FASSUNG: 1, zeilen, aendern, berichtigen, schriftErkennen, unterschrieben, woerterVon, seiteMass, lage, sha, schriftDatei: datei, diag: DIAG };
 })(typeof window !== 'undefined' ? window : globalThis);

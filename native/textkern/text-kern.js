@@ -340,13 +340,16 @@
     // unveränderter Anfang bleibt, wie er ist (nur linksbündig – sonst wandert der ganze Text)
     let v = 0, t = ''; if (gr.lage === 'links' && !opt.ganz) while (v < alt.length && neu.startsWith(t + alt[v].u)) { t += alt[v].u; v++; }
     while (v > 0 && !alt[v - 1].g) { v--; t = t.slice(0, -alt[v].u.length); }
+    // opt.stil: von Hand gewählte Schrift für das Neue; bei gleichem Text für die ganze Zeile
+    const nurStil = !!opt.stil && neu === alt.map((c) => c.u).join(''); if (nurStil) { v = 0; t = ''; }
     if (v === alt.length && t === neu) return { gleich: true };
-    let nh = 0, th = ''; while (nh < alt.length - v && (neu.slice(t.length)).endsWith(alt[alt.length - 1 - nh].u + th)) { th = alt[alt.length - 1 - nh].u + th; nh++; }
+    let nh = 0, th = ''; while (!nurStil && nh < alt.length - v && (neu.slice(t.length)).endsWith(alt[alt.length - 1 - nh].u + th)) { th = alt[alt.length - 1 - nh].u + th; nh++; }
+    if (opt.stil && !nurStil) { while (v > 0 && alt[v - 1].u.trim()) { v--; t = t.slice(0, -alt[v].u.length); } while (nh > 0 && alt[alt.length - nh].u.trim()) { th = th.slice(alt[alt.length - nh].u.length); nh--; } } // ganze Wörter umstellen, nicht halbe
     const mitte = neu.slice(t.length, neu.length - th.length), weg = alt.slice(v).filter((c) => c.g).map((c) => c.g), gl = alt.filter((c) => c.g).map((c) => c.g);
     // Stil je neuem Zeichen: der Rest trägt seinen eigenen, die Mitte den des ersetzten (sonst des vorigen) Zeichens
     const stilG = (i) => { for (let k = i; k < alt.length; k++) if (alt[k].g) return alt[k].g; for (let k = Math.min(i, alt.length) - 1; k >= 0; k--) if (alt[k].g) return alt[k].g; };
-    const mg = alt.length - nh > v ? stilG(v) : (v > 0 ? stilG(v - 1) : stilG(0)); const folge = []; for (const u of mitte) folge.push([u, mg]); for (let k = alt.length - nh; k < alt.length; k++) for (const u of alt[k].u) folge.push([u, alt[k].g || stilG(k)]);
-    const abschnitte = []; for (const [u, g] of folge) { const l = g.lauf.z, key = [l.fontName, l.font.name, g.hoehe.toFixed(2), l.farbe.fuell, l.tr, l.ts].join('|'), a = abschnitte[abschnitte.length - 1]; if (a && (a.key === key || u === ' ')) a.text += u; else abschnitte.push({ key, g, text: u }); }
+    const mg = alt.length - nh > v ? stilG(v) : (v > 0 ? stilG(v - 1) : stilG(0)); const folge = []; for (const u of mitte) folge.push([u, mg, !!opt.stil]); for (let k = alt.length - nh; k < alt.length; k++) for (const u of alt[k].u) folge.push([u, alt[k].g || stilG(k)]);
+    const abschnitte = []; for (const [u, g, st] of folge) { const l = g.lauf.z, key = [st, l.fontName, l.font.name, g.hoehe.toFixed(2), l.farbe.fuell, l.tr, l.ts].join('|'), a = abschnitte[abschnitte.length - 1]; if (a && (a.key === key || u === ' ')) a.text += u; else abschnitte.push({ key, g, text: u, eigen: st }); }
     const basis = weg[0] || gl[gl.length - 1], bz = basis.lauf.z; let tm0 = basis.tm; if (!weg.length) tm0 = mal([1, 0, 0, 1, basis.adv, 0], basis.tm);
     // Wortabstand der Zeile (Blocksatz), in Schrifthöhen
     const luecken = []; for (let k = 1; k < gl.length; k++) { const a = gl[k - 1], b = gl[k]; if (!String(a.u).trim() && k > 1) luecken.push((b.p - gl[k - 2].p2) / b.hoehe); else if (String(b.u).trim() && b.p - a.p2 > b.hoehe * 0.17) luecken.push((b.p - a.p2) / b.hoehe); }
@@ -356,13 +359,13 @@
     const E = basis.lauf.e; const neueSchriften = [];
     for (const a of abschnitte) {
       const z = a.g.lauf.z, f = z.font, verh = a.g.hoehe / basis.hoehe; a.tfs = bz.tfs * verh; a.th = (Math.hypot(a.g.trm[0], a.g.trm[1]) / a.g.hoehe) * (basis.hoehe / Math.hypot(basis.trm[0], basis.trm[1])) * bz.th; if (!isFinite(a.th) || !a.th) a.th = bz.th;
-      const da = a.g.lauf.e === E && !f.nurAlt && [...a.text].every((u) => u === ' ' || f.gesehen.has(u)) && a.text.trim();
+      const da = !a.eigen && a.g.lauf.e === E && !f.nurAlt && [...a.text].every((u) => u === ' ' || f.gesehen.has(u)) && a.text.trim();
       if (da) { a.name = z.fontName; a.tc = z.tc * verh; a.code = (u) => f.gesehen.get(u); a.w = (u) => f.breite(f.gesehen.get(u)); a.hat = (u) => f.gesehen.has(u); a.n = f.mehr ? 4 : 2; info.schrift.push(f.name); }
       else {
-        const stil = { familie: f.familie, fett: f.fett, kursiv: f.kursiv }, F = ttfLesen(await schriftBytes(stil)), fehlt = [...a.text].filter((u) => u !== ' ' && !F.gid(u.codePointAt(0)));
+        const stil = Object.assign({ familie: f.familie, fett: f.fett, kursiv: f.kursiv }, a.eigen ? opt.stil : null), gleichBreit = stil.familie === f.familie && !!stil.fett === !!f.fett, F = ttfLesen(await schriftBytes(stil)), fehlt = [...a.text].filter((u) => u !== ' ' && !F.gid(u.codePointAt(0)));
         if (fehlt.length) throw Object.assign(new Error('Zeichen fehlt in der Schrift: ' + [...new Set(fehlt)].join(' ')), { zeichen: [...new Set(fehlt)] });
         // Breite angleichen: so breit, wie der alte Text derselben Schrift gegenüber der Ersatzschrift lief
-        let ist = 0, soll = 0; for (const g of gl) if (g.lauf.z.font === f && g.u && g.u.trim() && [...g.u].every((u) => F.gid(u.codePointAt(0)))) { ist += (g.p2 - g.p) / g.hoehe / (a.th / bz.th || 1); for (const u of g.u) soll += F.breite(F.gid(u.codePointAt(0))); }
+        let ist = 0, soll = 0; for (const g of gl) if (gleichBreit && g.lauf.z.font === f && g.u && g.u.trim() && [...g.u].every((u) => F.gid(u.codePointAt(0)))) { ist += (g.p2 - g.p) / g.hoehe / (a.th / bz.th || 1); for (const u of g.u) soll += F.breite(F.gid(u.codePointAt(0))); }
         const k = ist && soll ? Math.min(1.18, Math.max(0.82, ist / soll)) : 1; if (Math.abs(k - 1) > 0.01) a.th *= k;
         a.tc = 0; a.F = F; a.stil = stil; a.code = (u) => F.gid(u.codePointAt(0)); a.w = (u) => F.breite(F.gid(u.codePointAt(0))); a.hat = (u) => !!F.gid(u.codePointAt(0)); a.n = 4; info.schrift.push(F.ps); info.ersatz = true; neueSchriften.push(a);
       }
