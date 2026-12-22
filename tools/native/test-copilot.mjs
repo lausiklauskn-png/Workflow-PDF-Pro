@@ -719,7 +719,7 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
     await page.evaluate(() => document.getElementById('wppStapelLeiste').remove()); await ruhig(page);
     // Toast: steht immer im Dokument; nur sichtbar ausweichen
     assert.deepEqual(await rechteck(page), ab, `${w} px: unsichtbarer Toast verschiebt ✦ nicht`);
-    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);
+    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen und in den Ordner Versicherungen gelegt.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);   // lang: reicht am Handy bis unter ✦ (seit 1.0.31 ganz am Rand)
     assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt den Toast nicht`);
     await page.evaluate(() => document.getElementById('toast').classList.remove('an')); await page.waitForTimeout(700);
     assert.deepEqual(await rechteck(page), ab, `${w} px: nach dem Toast zurück`);
