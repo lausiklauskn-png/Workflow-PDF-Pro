@@ -9,7 +9,7 @@
  *     hinweis (ab Werk an): eigener Hinweis, einmal je Dokument und Grund, DE/EN/RU/AR · melden(grund, id): immer, id null, wenn unbekannt */
 (function () {
   'use strict';
-  var KEY = 'wpp_rein_v6', merk = null, gewarnt = {};
+  var KEY = 'wpp_rein_v7', merk = null, gewarnt = {};
   function lesen() { if (merk) return merk; try { merk = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { merk = {}; } return merk; }
   function zeichen(b) { var h = 2166136261, n = b.length, schritt = Math.max(1, Math.floor(n / 4096)); for (var i = 0; i < n; i += schritt) h = Math.imul(h ^ b[i], 16777619); return n + ':' + (h >>> 0).toString(36); }
   function merken(id, z) { var m = lesen(); m[id] = z; var k = Object.keys(m); if (k.length > 5000) delete m[k[0]]; try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (_) {} }
@@ -79,7 +79,9 @@
     (async function () { for (var i = 0; i < ungelesen.length; i++) await window.WFP.DB.getFile(ungelesen[i]).catch(function () {}); if (await fragen(ids) && b.isConnected) { b.dataset.restFrei = '1'; b.click(); } })();
   }
   function offen() { var k = window.__wfpdf; return k && k.S && k.S.doc ? k.S.doc.id : null; }
-  function pruefen(d, roh) { return window.WFPPdfRein.bytes(roh, window.PDFLib, { geaendert: !!(d && (d.wppOcr || d.teilVon || d.stapelVon)), herausgenommen: !!(d && (d.teilVon || d.stapelVon)), seiten: d && d.pages && d.pages.length, vorher: d && d.pdfRest && d.pdfRest.grund || undefined }); }
+  /* So eingelesen und seither nie geändert (Anlegen und letzter Stand liegen im selben Augenblick): bleibt, wie es kam */
+  function unberuehrt(d) { return !!d && !d.wppOcr && !d.teilVon && !d.stapelVon && !d.pdfRest && Math.abs(Date.parse(d.updatedAt) - Date.parse(d.createdAt)) < 2000; }
+  function pruefen(d, roh) { return window.WFPPdfRein.bytes(roh, window.PDFLib, { unberuehrt: unberuehrt(d), geaendert: !!(d && (d.wppOcr || d.teilVon || d.stapelVon)), herausgenommen: !!(d && (d.teilVon || d.stapelVon)), seiten: d && d.pages && d.pages.length, vorher: d && d.pdfRest && d.pdfRest.grund || undefined }); }
   /* Für die Sicherung: sie liest im Tor der Ablage, nicht über DB.getFile. Gibt nur Kopien zurück, schreibt nichts. */
   var API = window.WPPPdfRein = Object.assign({ zurueckschreiben: true, hinweis: true, melden: null, still: 0 }, window.WPPPdfRein, { einstellen: function (o) { return Object.assign(API, o); }, restVon: restVon, vermerken: vermerken, fragen: fragen, wacheTeilen: wacheTeilen, kernFragt: kernFragt,
     /* Der Satz zu einem Grund für eine andere Meldung („Seiten übernommen. …“); der eigene Hinweis entfällt dann */

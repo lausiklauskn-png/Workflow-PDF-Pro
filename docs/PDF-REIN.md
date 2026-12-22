@@ -1,4 +1,4 @@
-# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 6)
+# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 7)
 
 Quelle ist dieses Repo; andere Apps übernehmen die Datei byte-gleich (Prüfsumme `native/pro-pdf-rein-herkunft.json`, nach jeder Änderung
 `FASSUNG` erhöhen und `node tools/native/pdf-rein-pins.mjs --schreiben`). Grundsatz: **Im Zweifel nichts wegnehmen und es sagen.**
@@ -12,7 +12,7 @@ Als CommonJS-Modul zusätzlich `speichernUmhuellen(pdfLib)`. Der Baustein brauch
 Gründe hier: `rest` (Aufräumen gescheitert, oder eine weggelassene Seite ist noch erreichbar), `gemeinsam`, `verschluesselt`.
 `beiFehler = function (fehler) { … }` ist der ältere Name und wird weiter gerufen (`fehler.grund`).
 
-**Schon gespeicherte Dateien** vor dem Weitergeben: `await WFPPdfRein.bytes(bytes, PDFLib, { seiten, geaendert, herausgenommen, vorher })`
+**Schon gespeicherte Dateien** vor dem Weitergeben: `await WFPPdfRein.bytes(bytes, PDFLib, { seiten, geaendert, herausgenommen, vorher, unberuehrt })`
 → `{ bytes, geaendert, grund, verdacht, bericht }`. Schreibt nie irgendwohin. `vorher` = ein früher gemeldeter Grund: dann wird auch danach gesucht
 (`gemeinsam` ist einer schon bereinigten Datei sonst nicht mehr anzusehen). Ist `verdacht` wahr und `grund` nicht leer, vor dem Weitergeben warnen.
 
@@ -65,7 +65,8 @@ Markieren (`pro-markieren.js`, Fassung 4) nimmt eine entfernte Notiz schon selbs
 
 ## Was bleibt
 Ohne weggefallene Seiten alles, auch Ziele, die schon vorher ins Nichts zeigten, und Felder ohne sichtbares Kästchen. Beim Lesen bleiben Dateien, die keine
-unserer Apps geschrieben hat, Byte für Byte. Das Originalfoto bleibt bis zur Prüfung, solange seine Seite bleibt.
+unserer Apps geschrieben hat, Byte für Byte. Auch eine Datei, die seit dem Einlesen nie geändert wurde (`unberuehrt`), bleibt genau so, solange keine
+weggelassene Seite, Notiz oder loser Feldwert darin steckt. Das Originalfoto bleibt bis zur Prüfung, solange seine Seite bleibt.
 Objekte mit Syntaxfehlern (etwa „/Descent --210“) halten alles fest, was sie nennen, damit keine Schrift verloren geht. Bereinigte Dateien werden vor der
 Übernahme neu geöffnet und je Seite verglichen: Maße, Inhalt, die ganzen Ressourcen, Erscheinungsbilder.
 

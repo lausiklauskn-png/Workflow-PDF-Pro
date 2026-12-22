@@ -92,6 +92,8 @@ const OHNE = [
   ['verschlüsselt mit Früherem verschwiegen', "r.verdacht = fruehereInhalte(b, doc, L); return r;", 'return r;'],
   ['unlesbar mit Früherem verschwiegen', 'try { r.verdacht = ueberschrieben(b, L); }', 'try { }'],
   ['früherer Grund wird nicht wieder gesucht', "|| o.vorher === 'gemeinsam'", ''],
+  ['unberührte Datei wird umgeschrieben', 'if (o.unberuehrt && !(', 'if (false && !('],
+  ['loser Feldwert in unberührter Datei bleibt', 'bericht.gemeinsam || bericht.texte)', 'bericht.gemeinsam)'],
   ['bytes() meldet doppelt', 'if (doc.__wfpStill) return;', '']
 ];
 const NATIV = [

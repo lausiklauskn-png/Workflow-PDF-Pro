@@ -184,3 +184,9 @@ test('grundVon und vorher: der Grund gehört zu genau diesen Bytes und wird spä
   const d = await bau(2), X = d.context, r = reg(d, { XObject: { A: bild(X, 'BILD1'), B: bild(X, 'BILD2') } }); ['/A Do', '/B Do'].forEach((c, i) => { d.getPage(i).node.set(N('Resources'), r); d.getPage(i).node.set(N('Contents'), X.register(X.flateStream(c))); }); d.removePage(1);
   const [b] = await melder(() => d.save()); assert.equal(R.grundVon(b), 'gemeinsam'); assert.equal(R.grundVon(new Uint8Array(b)), undefined); const e = await lies(b), c = await e.save(); assert.equal(R.grundVon(c), '', 'das zweite Speichern allein sieht es nicht'); assert.deepEqual([(await R.bytes(c, L)).grund, (await R.bytes(c, L, { vorher: 'gemeinsam' })).grund], ['', 'gemeinsam']);
 });
+
+test('UNBERÜHRT eingelesen: technische Reste bleiben Byte für Byte; weggelassene Seite, Notiz oder Feldwert werden bereinigt', async () => {
+  const f = async (mache, o = { unberuehrt: true }) => { const d = await bau(); mache(d); const b = await kern(d), r = await R.bytes(b, L, o); return [r.geaendert, r.bytes === b, r.verdacht]; }, strom = d => d.context.register(d.context.flateStream('q Q'));
+  assert.deepEqual(await f(strom), [false, true, false]); assert.deepEqual(await f(strom, {}), [true, false, true], 'sonst weg');
+  for (const m of [d => d.removePage(1), d => reg(d, { Type: 'Annot', Subtype: 'Text', Rect: [0, 0, 9, 9], Contents: S(G) }), d => reg(d, { FT: 'Tx', T: S('x'), V: S(G) })]) assert.equal((await f(m))[0], true);
+});
