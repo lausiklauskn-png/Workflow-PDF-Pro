@@ -52,6 +52,8 @@ const FAELLE = [
   { name: 'Unterschriftsfeld an der Lage der alten Seite', teil: 'U', datei: DOK, alt: "alt('sigAlteLage') ? null : maße", neu: 'null' },
   { name: 'Arabisch als Bilder über den Exporter des Kerns', teil: 'U', datei: DOK, alt: "if (bedarf === 'arabisch' && ausgabe.form === 'fest') r = await W", neu: 'if (false) r = await W' },
   { name: 'Beim Teilen Hinweis und Frage', teil: 'N', datei: HUELLE, alt: '|| beimLesen && kernFragt()', neu: '' },
+  { name: 'neu gebaute, saubere Ausgabe fragt trotzdem', teil: 'V', datei: HUELLE, alt: "if (e.neu && (g === 'angehaengt' || g === 'unterschrieben')) g = '';", neu: '' },
+  { name: 'unterschriebenes Original geht ohne Frage hinaus', teil: 'V', datei: HUELLE, alt: "if (e.neu && (g === 'angehaengt'", neu: "if ((g === 'angehaengt'" },
   { name: 'Marke fehlt auf der Karte', teil: 'U', datei: KARTEN, alt: "&& k.querySelector('[data-pdf-rest]') ? 'rest'", neu: "&& false ? 'rest'" },
   { name: 'Marke fehlt im Dokumentkopf', teil: 'U', datei: DOK, alt: "&& kopf.querySelector('#edPruefung [data-pdf-rest]')) st", neu: '&& false) st' },
   { name: 'Vermerk der Kopie geht beim Lesen verloren', teil: 'T', datei: HUELLE, alt: 'vorher: d && d.pdfRest && d.pdfRest.grund || geerbt(d) || undefined', neu: 'vorher: undefined' },
