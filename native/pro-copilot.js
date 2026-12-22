@@ -55,10 +55,13 @@
     mik_zeile: ['Mikrofon: {0}', 'Microphone: {0}', 'Микрофон: {0}', 'الميكروفون: {0}'], sr_google: ['Google', 'Google', 'Google', 'Google'], sr_android: ['Android', 'Android', 'Android', 'Android'],
     sr_geraet: ['Auf dem Gerät', 'On the device', 'На устройстве', 'على الجهاز'],
     mik: ['Sprechen', 'Speak', 'Говорить', 'تحدث'], vorlesen: ['Vorlesen', 'Read aloud', 'Прочитать вслух', 'قراءة بصوت عالٍ'], vorlesen_stopp: ['Vorlesen anhalten', 'Stop reading', 'Остановить чтение', 'إيقاف القراءة'],
-    laut: ['Lautsprecher · Vorlesen', 'Speaker · read aloud', 'Динамик · чтение вслух', 'السماعة · القراءة'], stimme: ['Stimme', 'Voice', 'Голос', 'الصوت'], stimme_auto: ['passend zur Sprache', 'matching the language', 'по языку', 'حسب اللغة'],
+    laut: ['Lautsprecher · Vorlesen', 'Speaker · read aloud', 'Динамик · чтение вслух', 'السماعة · القراءة'], stimme: ['Stimme', 'Voice', 'Голос', 'الصوت'], stimme_auto: ['Automatisch', 'Automatic', 'Автоматически', 'تلقائي'],
     tempo: ['Tempo', 'Speed', 'Скорость', 'السرعة'], hoehe: ['Tonhöhe', 'Pitch', 'Высота', 'طبقة الصوت'], lautst: ['Lautstärke', 'Volume', 'Громкость', 'مستوى الصوت'],
     auto_vorlesen: ['Antworten automatisch vorlesen', 'Read answers aloud automatically', 'Читать ответы автоматически', 'قراءة الإجابات تلقائيًا'], probe: ['Probe hören', 'Test', 'Проверить', 'تجربة'],
-    keine_stimme: ['Auf diesem Gerät gibt es keine Stimme zum Vorlesen (Sprachausgabe des Systems fehlt oder ist aus).', 'This device has no voice for reading aloud (system speech output missing or off).', 'На этом устройстве нет голоса для чтения (системный синтез речи отсутствует или выключен).', 'لا يوجد صوت للقراءة على هذا الجهاز (إخراج الكلام في النظام مفقود أو متوقف).'],
+    keine_stimme: ['Auf diesem Gerät liegt keine Stimme zum Vorlesen.', 'There is no voice for reading aloud on this device.', 'На этом устройстве нет голоса для чтения вслух.', 'لا يوجد على هذا الجهاز صوت للقراءة.'],
+    keine_stimme_spr: ['Für {0} liegt auf diesem Gerät keine Stimme.', 'There is no voice for {0} on this device.', 'Для языка «{0}» на устройстве нет голоса.', 'لا يوجد على هذا الجهاز صوت للغة {0}.'],
+    stimme_holen: ['Stimme in Android laden ›', 'Load a voice in Android ›', 'Загрузить голос в Android ›', 'تنزيل صوت في Android ›'], stimme_lokal: ['Es werden nur Stimmen benutzt, die auf dem Gerät liegen. Der Text verlässt es beim Vorlesen nicht.', 'Only voices stored on the device are used. The text does not leave it when read aloud.', 'Используются только голоса, которые есть на устройстве. Текст при чтении его не покидает.', 'تُستخدم فقط الأصوات الموجودة على الجهاز، ولا يغادره النص عند القراءة.'],
+    l_sprache: ['Sprache', 'Language', 'Язык', 'اللغة'], l_app: ['wie die App', 'same as the app', 'как в приложении', 'مثل التطبيق'], anhalten: ['Anhalten', 'Stop', 'Остановить', 'إيقاف'], lesefehler: ['Vorlesen hat nicht geklappt.', 'Reading aloud did not work.', 'Не удалось прочитать вслух.', 'لم تنجح القراءة.'],
     probe_satz: ['So klingt der Copilot beim Vorlesen.', 'This is how the Copilot sounds when reading aloud.', 'Так звучит копилот при чтении вслух.', 'هكذا يبدو المساعد عند القراءة.'],
     kein_mik: ['Spracheingabe gibt es hier nicht. Unter Einstellungen › Spracherkennung lässt sich „Auf dem Gerät“ wählen.', 'Speech input is not available here. Choose “On the device” under Settings › Speech recognition.', 'Голосовой ввод здесь недоступен. Выберите «На устройстве» в Настройки › Распознавание речи.', 'الإدخال الصوتي غير متاح هنا. اختر «على الجهاز» في الإعدادات › التعرف على الكلام.'],
     einzeln: ['einzeln', 'one by one', 'по одному', 'كلٌ على حدة'], vorher: ['Vorher', 'Before', 'До', 'قبل'], nachher: ['Nachher', 'After', 'После', 'بعد'],
@@ -87,7 +90,8 @@
     bleibt: ['bleibt auf diesem Gerät (verschlüsselt)', 'stays on this device (encrypted)', 'остаётся на устройстве (зашифрован)', 'يبقى على هذا الجهاز (مشفّر)'], sitzung: ['gilt, bis die App geschlossen wird', 'valid until the app is closed', 'действует до закрытия приложения', 'صالح حتى إغلاق التطبيق'],
     g_auftrag: ['Grenze je Auftrag', 'Limit per request', 'Лимит на запрос', 'الحد لكل طلب'], g_tag: ['Grenze je Tag', 'Limit per day', 'Лимит в день', 'الحد اليومي'],
     werkzeuge: ['Werkzeuge', 'Tools', 'Инструменты', 'الأدوات'], wz_info: ['Nur Angehaktes kann Claude benutzen.', 'Claude can only use what is ticked.', 'Claude может использовать только отмеченное.', 'يستخدم Claude ما هو محدد فقط.'],
-    knopf_an: ['✦-Knopf zeigen', 'Show ✦ button', 'Показывать кнопку ✦', 'إظهار زر ✦'], rueckfragen: ['KI fragt erst nach (Kopier-Weg)', 'AI asks first (copy route)', 'ИИ сначала уточняет (копирование)', 'الذكاء يسأل أولاً (النسخ)'],
+    knopf_an: ['✦-Knopf zeigen', 'Show ✦ button', 'Показывать кнопку ✦', 'إظهار زر ✦'], rueckfragen: ['Die KI fragt zuerst, wenn etwas unklar ist', 'The AI asks first if something is unclear', 'ИИ сначала спрашивает, если что-то неясно', 'يسأل الذكاء الاصطناعي أولًا إذا كان شيء غير واضح'],
+    rueckfragen_wo: ['Gilt, wenn du den Auftrag kopierst und bei einer KI einfügst.', 'Applies when you copy the request and paste it into an AI.', 'Действует, когда вы копируете запрос и вставляете его в ИИ.', 'يسري عندما تنسخ الطلب وتلصقه لدى ذكاء اصطناعي.'], g_sprache: ['Sprechen und Vorlesen', 'Speaking and reading aloud', 'Речь и чтение вслух', 'التحدث والقراءة'],
     g_ki: ['KI und Schlüssel', 'AI and key', 'ИИ и ключ', 'الذكاء والمفتاح'], g_maske: ['Maske', 'Mask', 'Маска', 'القناع'], g_mehr: ['Mehr', 'More', 'Ещё', 'المزيد'],
     m_verdeckt: ['Haken = wird verdeckt', 'Ticked = hidden', 'Галочка = скрывается', 'محدد = مخفي'], m_zeile: ['wird verdeckt: {0}', 'hidden: {0}', 'скрывается: {0}', 'مخفي: {0}'], m_wort: ['Text ändern: {0}', 'Edit text: {0}', 'Изменить текст: {0}', 'تعديل النص: {0}'],
     m_offen: ['geht offen hinaus', 'goes out readable', 'уходит открыто', 'يُرسل مكشوفًا'], m_hier: ['nur hier', 'only here', 'только здесь', 'هنا فقط'], m_immer: ['immer', 'always', 'всегда', 'دائمًا'],
@@ -117,7 +121,8 @@
     k_zwischen: ['Das geht in die Zwischenablage', 'This goes to the clipboard', 'Это попадёт в буфер обмена', 'هذا ما سيُنسخ'], nur_kopieren: ['Nur kopieren', 'Copy only', 'Только копировать', 'نسخ فقط'],
     als_datei: ['Als Datei', 'As file', 'Как файл', 'كملف'], k_antwort: ['Antwort der KI einfügen', 'Paste the AI’s answer', 'Вставьте ответ ИИ', 'الصق إجابة الذكاء'],
     k_echt: ['Echte Angaben einsetzen', 'Insert real details', 'Вставить настоящие данные', 'إدراج البيانات الحقيقية'], k_neu: ['Neuer Auftrag', 'New request', 'Новый запрос', 'طلب جديد'],
-    k_leer: ['Auftrag unten schreiben und abschicken. Er wird durch die Maske vorbereitet und kopiert – für jede KI, auch ohne Schlüssel.', 'Write the request below and send. It is prepared through the mask and copied – for any AI, no key needed.', 'Напишите запрос ниже и отправьте. Он готовится через маску и копируется — для любого ИИ, без ключа.', 'اكتب الطلب أدناه وأرسله. يُجهَّز عبر القناع ويُنسخ — لأي ذكاء اصطناعي، دون مفتاح.'],
+    k_leer: ['Schreib unten, was die KI tun soll, und schick es ab. Die App verdeckt Namen und Nummern und kopiert den Text. Dann fügst du ihn bei Claude, ChatGPT oder Gemini ein. Einen Schlüssel brauchst du dafür nicht.', 'Write below what the AI should do and send it. The app hides names and numbers and copies the text. Then you paste it into Claude, ChatGPT or Gemini. You do not need a key for this.', 'Напишите ниже, что должен сделать ИИ, и отправьте. Приложение скроет имена и номера и скопирует текст. Затем вставьте его в Claude, ChatGPT или Gemini. Ключ для этого не нужен.', 'اكتب أدناه ما يجب أن يفعله الذكاء الاصطناعي وأرسله. يُخفي التطبيق الأسماء والأرقام وينسخ النص، ثم تلصقه في Claude أو ChatGPT أو Gemini. لا تحتاج إلى مفتاح لذلك.'],
+    k_leer_offen: ['Schreib unten, was die KI tun soll, und schick es ab. Die App kopiert den Text. Dann fügst du ihn bei Claude, ChatGPT oder Gemini ein. Die Maske ist aus: Namen und Nummern stehen lesbar darin. Einen Schlüssel brauchst du dafür nicht.', 'Write below what the AI should do and send it. The app copies the text. Then you paste it into Claude, ChatGPT or Gemini. The mask is off: names and numbers are readable in it. You do not need a key for this.', 'Напишите ниже, что должен сделать ИИ, и отправьте. Приложение скопирует текст. Затем вставьте его в Claude, ChatGPT или Gemini. Маска выключена: имена и номера видны в тексте. Ключ для этого не нужен.', 'اكتب أدناه ما يجب أن يفعله الذكاء الاصطناعي وأرسله. ينسخ التطبيق النص ثم تلصقه في Claude أو ChatGPT أو Gemini. القناع متوقف: الأسماء والأرقام مقروءة فيه. لا تحتاج إلى مفتاح لذلك.'],
     k_ins_feld: ['Ins Feld übernehmen', 'Insert into field', 'Вставить в поле', 'إدراج في الحقل'],
     kopiert: ['Kopiert.', 'Copied.', 'Скопировано.', 'تم النسخ.'], k_fehler: ['Kopieren ging nicht – den Text oben markieren und kopieren.', 'Copy failed – select the text above and copy.', 'Не удалось скопировать — выделите текст выше.', 'تعذر النسخ — حدد النص أعلاه وانسخه.'],
     zurueckgehalten: ['Nicht mitgegeben (Prüfung/Maske)', 'Not included (check/mask)', 'Не включено (проверка/маска)', 'لم يُضمَّن (فحص/قناع)'],
@@ -276,7 +281,7 @@
       else {
         if (m.gesperrt && m.gesperrt.length) h += m.gesperrt.map(g => `<div class="cp-spur rot">${esc(T('nicht_gelesen'))}: „${esc(g.titel)}“ – ${esc(g.grund)}</div>`).join('');
         if (m.gelesen && m.gelesen.length) h += `<div class="cp-spur">${esc(T('gelesen'))}: ${esc(m.gelesen.slice(0, 4).join(' · '))}${m.gelesen.length > 4 ? ` +${m.gelesen.length - 4}` : ''}</div>`;
-        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.moeglich() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button></div>`;
+        if (m.text) h += `<div class="cp-antw" data-antwort>${esc(m.text)}</div><div class="cp-kn cp-antw-kn"><button class="cp-kb" data-c="vorlesen" data-i="${Z.n.indexOf(m)}" aria-label="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" title="${esc(SP.liestGerade(Z.n.indexOf(m)) ? T('vorlesen_stopp') : T('vorlesen'))}" aria-pressed="${SP.liestGerade(Z.n.indexOf(m))}" ${SP.fuerSprache() ? '' : 'disabled'}>${SP.liestGerade(Z.n.indexOf(m)) ? I.stopp : I.laut}</button></div>`;
         if (m.meldung) h += `<div class="cp-antw fehler" data-meldung>${esc(m.meldung)}</div>`;
         if (m.hinweise && m.hinweise.length) h += m.hinweise.map(x => `<div class="cp-spur rot">${esc(x)}</div>`).join('');
         if (m.karten && m.karten.length) h += vorschlaegeHtml(m);
@@ -314,23 +319,30 @@
       <div class="cp-ez"><span>${esc(T('g_tag'))}</span><span><input type="number" min="0.05" max="100" step="0.5" value="${e.grenzen.jeTagEur}" data-cgrenze="jeTagEur" aria-label="${esc(T('g_tag'))} (€)"> €</span></div>
       <details ${Z.wzAuf ? 'open' : ''} data-werkzeuge><summary>${esc(T('werkzeuge'))} <small>${wz.filter(x => x.an).length}/${wz.length}</small></summary><p class="cp-spur">${esc(T('wz_info'))}</p>
         ${wz.map((x, i, l) => `${!i || l[i - 1].gruppe !== x.gruppe ? `<h6>${esc(x.gruppeTitel)}</h6>` : ''}<label class="cp-z"><input type="checkbox" data-cwahl="werkzeug" value="${esc(x.name)}" ${x.an ? 'checked' : ''}><span>${esc(x.titel)}</span></label>`).join('')}</details>
+      <h6>${esc(T('g_sprache'))}</h6>
+      <button class="cp-ez cp-zeile-knopf" data-c="t-sprache" data-mikro-zeile><span>${esc(T('mik_zeile', mikroName()))}</span><span aria-hidden="true">›</span></button>
+      <button class="cp-ez cp-zeile-knopf" data-c="t-laut" data-laut-zeile><span>${esc(T('laut'))}<small>${esc(SP.fuerSprache() ? SP.beschreibung() : keineStimme())}</small></span><span aria-hidden="true">›</span></button>
       <h6>${esc(T('g_mehr'))}</h6>
-      <div class="cp-ez"><label for="cp-rueck">${esc(T('rueckfragen'))}</label><input type="checkbox" id="cp-rueck" data-cwahl="rueckfragen" ${e.rueckfragen ? 'checked' : ''}></div>
+      <div class="cp-ez"><label for="cp-rueck">${esc(T('rueckfragen'))}<small>${esc(T('rueckfragen_wo'))}</small></label><input type="checkbox" id="cp-rueck" data-cwahl="rueckfragen" ${e.rueckfragen ? 'checked' : ''}></div>
       <div class="cp-ez"><label for="cp-knopf-an">${esc(T('knopf_an'))}</label><input type="checkbox" id="cp-knopf-an" data-cwahl="knopf" ${e.knopfAus ? '' : 'checked'}></div>
       <div class="cp-ez"><span>${esc(T('verb'))}<small>${K.verbesserungen.liste().length}</small></span><button class="cp-k hell" data-c="t-verb">${esc(T('ansehen'))}</button></div>
-      <button class="cp-ez cp-zeile-knopf" data-c="sprache" data-mikro-zeile><span>${esc(T('mik_zeile', mikroName()))}</span><span aria-hidden="true">›</span></button>
-      <div class="cp-ez"><span>${esc(T('laut'))}<small>${esc(SP.moeglich() ? SP.beschreibung() : T('keine_stimme'))}</small></span><button class="cp-k hell" data-c="t-laut">${esc(T('ansehen'))}</button></div>
       <div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
+  /** Spracherkennung direkt hier (Klaus 22.12.2026): derselbe Kasten wie in den Einstellungen (native-sprache.mjs), nach dem Zeichnen hineingelegt. */
+  const spracheTafel = () => `<div class="cp-tafel" data-tafel="sprache"><div data-sprache-platz></div><div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
+  const keineStimme = () => (SP.moeglich() ? T('keine_stimme_spr', SP.sprachName(SP.sprache())) : T('keine_stimme'));
   function lautTafel() {
-    const e = SP.einst(), st = SP.stimmen();
-    if (!SP.moeglich()) return `<div class="cp-tafel" data-tafel="laut"><h5>${esc(T('laut'))}</h5><p class="cp-spur rot" data-keine-stimme>${esc(T('keine_stimme'))}</p><div class="cp-kn"><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
+    const e = SP.einst(), st = SP.stimmen(), sprachen = SP.sprachen(), liest = SP.liestGerade(-1);
     const regler = (k, min, max, step) => `<div class="cp-ez"><label for="cp-${k}">${esc(T(k))}</label><span class="cp-kn"><input type="range" id="cp-${k}" min="${min}" max="${max}" step="${step}" value="${e[k]}" data-claut="${k}"><output>${e[k]}</output></span></div>`;
+    const wahl = e.sprache && !sprachen.some(([k]) => k === e.sprache) ? [...sprachen, [e.sprache, SP.sprachName(e.sprache)]] : sprachen;
     return `<div class="cp-tafel" data-tafel="laut"><h5>${esc(T('laut'))}</h5>
-      <div class="cp-ez"><label for="cp-stimme">${esc(T('stimme'))}</label><select id="cp-stimme" class="cp-modell" data-claut="stimme"><option value="">${esc(T('stimme_auto'))}</option>${st.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === e.stimme ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select></div>
+      ${sprachen.length ? `<div class="cp-ez"><label for="cp-lsprache">${esc(T('l_sprache'))}</label><select id="cp-lsprache" class="cp-modell" data-claut="sprache"><option value="">${esc(T('l_app'))}</option>${wahl.map(([k, n]) => `<option value="${esc(k)}" ${k === e.sprache ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
+      ${st.length ? `<div class="cp-ez"><label for="cp-stimme">${esc(T('stimme'))}</label><select id="cp-stimme" class="cp-modell" data-claut="stimme"><option value="">${esc(T('stimme_auto'))}</option>${st.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === e.stimme ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
       ${regler('tempo', 0.5, 2, 0.1)}${regler('hoehe', 0.5, 2, 0.1)}${regler('lautst', 0, 1, 0.1)}
-      <div class="cp-ez"><label for="cp-autolesen">${esc(T('auto_vorlesen'))}</label><input type="checkbox" id="cp-autolesen" data-claut="auto" ${e.auto ? 'checked' : ''}></div>
-      <div class="cp-kn"><button class="cp-k hell" data-c="laut-probe">${esc(T('probe'))}</button><button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
+      <div class="cp-ez"><label for="cp-autolesen">${esc(T('auto_vorlesen'))}</label><input type="checkbox" id="cp-autolesen" data-claut="auto" ${e.auto ? 'checked' : ''}></div>`
+      : `<p class="cp-spur rot" data-keine-stimme>${esc(keineStimme())}</p>`}
+      ${SP.android() ? `<p class="cp-spur">${esc(T('stimme_lokal'))}</p>` : ''}
+      <div class="cp-kn">${st.length ? `<button class="cp-k hell" data-c="laut-probe" aria-pressed="${liest}">${esc(T(liest ? 'anhalten' : 'probe'))}</button>` : ''}${SP.android() ? `<button class="cp-k hell" data-c="stimme-holen">${esc(T('stimme_holen'))}</button>` : ''}<button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
   /** Ausnahmen gelten ab Werk nur im offenen Dokument. */
   const hierDok = () => { const o = ort(); return o.art === 'dokument' ? o.docId : null; };
@@ -392,7 +404,7 @@
         <h5>${esc(T('k_antwort'))}</h5><textarea id="cp-kopie-antwort" aria-label="${esc(T('k_antwort'))}"></textarea>
         <div class="cp-kn"><button class="cp-k" data-c="kopie-zurueck">${esc(T('k_echt'))}</button><button class="cp-k hell" data-c="kopie-neu">${esc(T('k_neu'))}</button></div>
         ${kp.klar ? `<div class="cp-antw" id="cp-kopie-klar" data-kopie-klar>${esc(kp.klar)}</div>${(kp.hinweise || []).map(x => `<div class="cp-spur rot">${esc(x)}</div>`).join('')}<div class="cp-kn"><button class="cp-k hell" data-c="kopie-klar">${esc(T('kopieren'))}</button>${Z.feld ? `<button class="cp-k hell" data-c="ins-feld">${esc(T('k_ins_feld'))}</button>` : ''}</div>` : ''}`
-        : `<p class="cp-leer">${esc(T('k_leer'))}</p>`}
+        : `<p class="cp-leer">${esc(T(K.modus.lesen() === 'maske' ? 'k_leer' : 'k_leer_offen'))}</p>`}
       <span class="cp-meld${kp.gut ? ' gut' : ''}" role="status">${esc(kp.meld || '')}</span></div>`;
   }
   /** Zwei gleiche Namen unterscheidbar: Briefdatum (sonst Tag des Einlesens) und Seitenzahl. */
@@ -460,6 +472,7 @@
       else if (Z.tafel === 'gesehen') h += gesehenTafel();
       else if (Z.tafel === 'verb') h += verbTafel();
       else if (Z.tafel === 'laut') h += lautTafel();
+      else if (Z.tafel === 'sprache') h += spracheTafel();
       else if (Z.weg === 'kopie') h += kopieHtml();
       else {
         h += `<div class="cp-gespraech" id="cp-gespraech" aria-live="polite">${gespraechHtml()}</div>`;
@@ -472,10 +485,11 @@
     const roll = Z.tafel && Z.tafelVorher === Z.tafel ? ($('cp-mitte').querySelector('.cp-tafel') || {}).scrollTop || 0 : 0; Z.tafelVorher = Z.tafel;
     if (drin && !(drin.merk && h.includes(`="${esc(drin.merk)}"`))) alt.blur();
     $('cp-mitte').innerHTML = h;
+    if (Z.tafel === 'sprache' && !kl) { const p = $('cp-mitte').querySelector('[data-sprache-platz]'); if (p && !window.WPPSprache?.zeigeIn?.(p)) p.innerHTML = `<p class="cp-spur">${esc(T('kein_mik'))}</p>`; }
     if (roll) { const t2 = $('cp-mitte').querySelector('.cp-tafel'); if (t2) t2.scrollTop = roll; }
     if (drin && drin.merk) { const n = [...$('cp-mitte').querySelectorAll('input, textarea')].find(x => (x.dataset.merk || x.id) === drin.merk); if (n) { n.focus({ preventScroll: true }); if (drin.a != null && n.type === 'text') { try { n.setSelectionRange(drin.a, drin.a); } catch { /* ohne Schreibstelle */ } } } }
     // In den Einstellungen gibt es nichts zu fragen: Eingabezeile weg
-    { const e = document.querySelector('#cp .cp-eing'); if (e) { const weg = ['einst', 'profil', 'wer', 'verb', 'laut'].includes(Z.tafel) && !kl; if (weg && e.contains(document.activeElement)) document.activeElement.blur(); e.hidden = weg; } }
+    { const e = document.querySelector('#cp .cp-eing'); if (e) { const weg = ['einst', 'profil', 'wer', 'verb', 'laut', 'sprache'].includes(Z.tafel) && !kl; if (weg && e.contains(document.activeElement)) document.activeElement.blur(); e.hidden = weg; } }
     const sk = $('cp-senden'); if (sk) { sk.className = 'cp-s' + (Z.rechnet ? ' halt' : ''); sk.innerHTML = Z.rechnet ? I.halt : I.send; sk.setAttribute('aria-label', Z.rechnet ? T('halt') : T('senden')); sk.title = sk.getAttribute('aria-label'); }
     const feld = $('cp-feld'); if (feld) { feld.placeholder = passt(feld, T('feld')) ? T('feld') : T('feld_kurz'); feld.setAttribute('aria-label', T('feld')); }   // 360 px: kurzer Platzhalter, nie abgeschnitten
     const kl2 = $('cp-klammer'); if (kl2) { kl2.hidden = Z.weg !== 'direkt' || kl; kl2.setAttribute('aria-label', T('bild')); kl2.title = T('bild'); }
@@ -588,6 +602,7 @@
     else if (Z.umfang === 'mehrere' && !Z.mehr.size) { const w = window.__wfpdf; const sel = w && w.dlg && w.dlg.WAHL; if (sel && sel.size) Z.mehr = new Set([...sel].slice(0, 12)); }
     Z.feld = opt.feld || null;
     personenLaden();
+    SP.laden();   // Android: welche Stimmen liegen auf dem Gerät?
     bauen(); Z.auf = true; $('cp').hidden = false; knopfZeichnen(); zeichnen();
     if (typeof opt.text === 'string') { const f = $('cp-feld'); f.value = opt.text; }
     if (opt.tafel === 'einst') { try { await laden(); } catch { return; } Z.schluessel = await K.schluessel.stand(); Z.tafel = 'einst'; if (Z.groesse === 'klein') Z.groesse = 'normal'; zeichnen(); }
@@ -728,10 +743,10 @@
     if (!b.hidden) requestAnimationFrame(knopfEinpassen);
   }
 
-  /* Welche Spracherkennung das Mikrofon nimmt – die Wahl selbst steht NUR in den Einstellungen (Abschnitt „Spracherkennung“,
-     native-sprache.mjs, Klaus über HS-WPP 21.12.2026: nicht doppelt im Copilot). */
-  function mikroName() { let w = 'google'; try { w = (JSON.parse(localStorage.getItem('wpp_spracherkennung_v1') || '{}') || {}).weg || 'google'; } catch { /* ab Werk */ }
-    return T(w === 'geraet' ? 'sr_geraet' : w === 'android' ? 'sr_android' : 'sr_google'); }
+  /* Welche Spracherkennung das Mikrofon nimmt. Gewählt wird sie hier unter ⚙ › Mikrofon oder in den Einstellungen – es ist derselbe Kasten
+     (native-sprache.mjs, Klaus 22.12.2026: im Copilot einstellbar, ohne in ein anderes Fenster zu springen). */
+  function mikroName() { let w = 'google', l = ''; try { w = window.WPPSprache.gewaehlt(); const e = window.WPPSprache.E(); if (e.sprech !== 'auto' && e.sprech !== 'dok') l = ' · ' + e.sprech.toUpperCase(); } catch { /* ab Werk */ }
+    return T(w === 'geraet' ? 'sr_geraet' : w === 'android' ? 'sr_android' : 'sr_google') + l; }
   // ── Sprache: Mikrofon (vorhandene Spracheingabe des Kerns mit der Pro-Weiche Google/Android/Whisper davor) und Vorlesen ────────
   const SPRACHCODE = { de: 'de-DE', en: 'en-US', ru: 'ru-RU', ar: 'ar-SA' };
   let mik = null, mikVor = '';
@@ -739,36 +754,21 @@
     const k = $('cp-mikro'); if (!k || mik !== null) return;
     k.setAttribute('aria-label', T('mik'));
     if (!window.WFSprechen) { mik = false; k.addEventListener('click', () => toast(T('kein_mik'))); return; }
-    k.addEventListener('pointerdown', () => { const f = $('cp-feld'); mikVor = f.value ? f.value.replace(/\s*$/, ' ') : ''; }, true);
+    k.addEventListener('pointerdown', () => { SP.stopp(); const f = $('cp-feld'); mikVor = f.value ? f.value.replace(/\s*$/, ' ') : ''; }, true);
     mik = window.WFSprechen.anhaengen({ knopf: k, nach: k.closest('.cp-eing'), feld: $('cp-feld'), sprache: () => SPRACHCODE[spr()] || 'de-DE',
       text(t) { const f = $('cp-feld'); if (f) { f.value = mikVor + t; f.dispatchEvent(new Event('input')); } }, meldung(m) { if (m) toast(m); } }) || false;
     k.title = T('mik'); if (!mik) k.addEventListener('click', () => toast(T('kein_mik')));
   }
-  /* Vorlesen: Sprachausgabe des Systems (speechSynthesis). Einstellungen je Gerät; ab Werk NICHT automatisch.
+  /* Vorlesen: native/native-vorlesen.js (Android: eigenes Plugin, sonst speechSynthesis). Ab Werk NICHT automatisch.
      Gibt es keine Stimme, steht das ehrlich da und die Knöpfe sind aus. */
   const SP = (() => {
-    const KEY = 'wpp_ki_vorlesen_v1', VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false };
-    let liest = null;
-    const synth = () => (typeof window.speechSynthesis === 'object' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
-    const einst = () => Object.assign({}, VORGABE, lies(KEY) || {});
-    const stimmen = () => { const s = synth(); if (!s) return []; const l = spr(); const alle = s.getVoices() || []; const eigene = alle.filter(v => String(v.lang || '').toLowerCase().startsWith(l)); return eigene.length ? eigene : alle; };
-    const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;
-    if (synth()) { try { synth().addEventListener('voiceschanged', () => { if (Z.auf) zeichnen(); }); } catch { /* ältere Browser */ } }
-    function stopp() { const s = synth(); if (s) { try { s.cancel(); } catch { /* schon still */ } } liest = null; }
-    function lesen(text, i) {
-      const s = synth(); if (!s || !moeglich()) { toast(T('keine_stimme')); return false; }
-      stopp(); const e = einst(), u = new SpeechSynthesisUtterance(String(text).slice(0, 8000));
-      u.lang = SPRACHCODE[spr()] || 'de-DE'; const v = (s.getVoices() || []).find(x => x.voiceURI === e.stimme); if (v) { u.voice = v; u.lang = v.lang; }
-      u.rate = e.tempo; u.pitch = e.hoehe; u.volume = e.lautst;
-      u.onend = u.onerror = () => { if (liest === i) { liest = null; if (Z.auf) zeichnen(); } };
-      liest = i; s.speak(u); window.__wppVorlesen = { text: u.text, lang: u.lang, rate: u.rate, pitch: u.pitch, volume: u.volume, stimme: v ? v.name : '' }; return true;
-    }
-    return { einst, stimmen, moeglich, stopp, lesen, liestGerade: i => liest === i,
-      setzen(k, w) { const e = einst(); e[k] = w; schreib(KEY, e); },
-      beschreibung: () => { const e = einst(); return `${e.tempo}× · ${Math.round(e.lautst * 100)} %${e.auto ? ' · ' + T('auto_vorlesen') : ''}`; } };
+    const V = window.WPPVorlesen;
+    window.addEventListener('wpp:vorlesen', () => { if (Z.auf && !(document.activeElement && document.activeElement.type === 'range')) zeichnen(); });
+    return { ...V, lesen(text, i) { const ok = V.lesen(text, i, () => toast(T('lesefehler'))); if (!ok) toast(keineStimme()); return ok; },
+      beschreibung: () => { const e = V.einst(); return `${V.sprachName(V.sprache())} · ${e.tempo}× · ${Math.round(e.lautst * 100)} %${e.auto ? ' · ' + T('auto_vorlesen') : ''}`; } };
   })();
   window.WPPCopilotSprache = { aus() { try { if (mik && mik.laeuft && mik.laeuft()) mik.stop(); } catch { /* aus */ } SP.stopp(); },
-    antwort(text) { if (SP.einst().auto && SP.moeglich()) { const i = Z.n.length - 1; SP.lesen(text, i); if (Z.auf) zeichnen(); } } };
+    antwort(text) { if (SP.einst().auto && SP.fuerSprache()) { const i = Z.n.length - 1; SP.lesen(text, i); if (Z.auf) zeichnen(); } } };
 
   // ── Senden ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const fragePerson = (text, ja) => new Promise(ok => { const m = { art: 'rueckfrage', text, ja, offen: true, antwort: false, ok }; Z.n.push(m); if (Z.groesse === 'klein') Z.groesse = 'normal'; Z.tafel = null; zeichnen(); if (Z.halt) Z.halt.signal.addEventListener('abort', () => { if (m.offen) { m.offen = false; ok(false); } }); });
@@ -854,7 +854,7 @@
     if (c === 'm-maske' || c === 'm-offen') { K.modus.schreiben(c.slice(2)); return zeichnen(); }
     if (c === 'neu') { G = K.gespraech(); Z.n = []; return zeichnen(); }
     if (c.startsWith('t-')) { const t = c.slice(2); Z.tafel = Z.tafel === t ? null : t; Z.meld = ''; Z.vb = null; if (Z.tafel && Z.groesse === 'klein') Z.groesse = 'normal'; if (Z.tafel === 'einst') Z.schluessel = await K.schluessel.stand(); if (Z.tafel === 'profil') await K.maske.laden(); if (Z.tafel === 'gesehen') { Z.vor = null; Z.fund = null; vorschauRechnen(); } return zeichnen(); }
-    if (c === 'tafel-zu') { Z.tafel = Z.tafel === 'profil' || Z.tafel === 'wer' || Z.tafel === 'verb' || Z.tafel === 'laut' ? 'einst' : null; if (Z.weg === 'direkt' && Z.tafel === null && !bereit()) Z.tafel = 'schluessel'; if (Z.tafel === 'schluessel' && Z.schluessel && Z.schluessel.da) Z.tafel = null; return zeichnen(); }
+    if (c === 'tafel-zu') { Z.tafel = Z.tafel === 'profil' || Z.tafel === 'wer' || Z.tafel === 'verb' || Z.tafel === 'laut' || Z.tafel === 'sprache' ? 'einst' : null; if (Z.weg === 'direkt' && Z.tafel === null && !bereit()) Z.tafel = 'schluessel'; if (Z.tafel === 'schluessel' && Z.schluessel && Z.schluessel.da) Z.tafel = null; return zeichnen(); }
     if (c === 'schluessel-neu') { Z.tafel = 'schluessel'; Z.meld = ''; return zeichnen(); }
     if (c === 'schluessel-weg') { K.schluessel.loeschen(); Z.schluessel = await K.schluessel.stand(); return zeichnen(); }
     if (c === 'kern-ja') { const r = await K.schluessel.kernUebernehmen(); Z.schluessel = await K.schluessel.stand(); if (r.ok) { K.einst.schreiben({}); Z.meld = ''; } else Z.meld = r.grund; return zeichnen(); }
@@ -868,9 +868,6 @@
     if (c === 'fund-wo') { const f = Z.fund, z = K.maske.zeilen(f.docId).find(y => y.text === f.wert); if (z) { f.immer = !f.immer; K.maske.immer(z.id, f.immer, f.docId); } return vorschauRechnen(); }
     if (c === 'fund-auswahl') { const s = getSelection(), n = s && s.anchorNode && s.anchorNode.parentElement, w = String(s || '').replace(/\s+/g, ' ').trim(); if (!n || !n.closest('[data-vorschau]') || w.length < 2 || w.length > 120 || /⟦/.test(w)) { toast(T('a_erst')); return; }
       const d = Z.vor.stuecke[+n.closest('[data-vorschau]').dataset.vorschau].docId; K.maske.fund(w, true, d); Z.fund = { wert: w, an: true, docId: d }; return vorschauRechnen(); }
-    if (c === 'sprache') { groesse('klein'); try { window.__wfpdf.dlg.einstellungen(); } catch { /* ohne Einstellungen */ }
-      // Neue Einstellungen (Abschnittsliste, #121): erst den Abschnitt „Spracherkennung“ öffnen.
-      setTimeout(() => { try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ } const k = document.getElementById('wppSprache'); if (!k) return; const auf = k.querySelector('[aria-expanded="false"]'); if (auf && k.contains(auf) && auf.closest('#wppSprache') === k && !k.querySelector('.wpp-sr-oben')?.offsetParent) auf.click(); k.scrollIntoView({ block: 'start' }); }, 250); return; }
     if (c === 'vb-weg') { K.verbesserungen.loeschen(b.dataset.id); Z.vb = null; return zeichnen(); }
     if (c === 'vb-buendeln') { Z.vb = await K.verbesserungen.buendeln(); return zeichnen(); }
     if (c === 'vb-kopieren') { const ok = Z.vb && Z.vb.ok && await kopieren(Z.vb.text); toast(ok ? T('kopiert') : T('k_fehler')); return; }
@@ -878,7 +875,8 @@
     if (c === 'hinter') { const w = G ? G.hinter(b.dataset.token) : ''; if (w) { const an = b.dataset.auf === '1'; b.dataset.auf = an ? '' : '1'; b.textContent = an ? b.dataset.token : `${b.dataset.token} = ${w}`; } return; }
     if (c === 'seitenbild') { Z.umfangAuf = false; b.disabled = true; try { await seiteAlsBild(); } catch { toast(T('ging_nicht')); } return zeichnen(); }
     if (c === 'vorlesen') { const i = +b.dataset.i; if (SP.liestGerade(i)) SP.stopp(); else { const m = Z.n[i]; if (m && m.text) SP.lesen(m.text, i); } return zeichnen(); }
-    if (c === 'laut-probe') { SP.lesen(T('probe_satz'), -1); return; }
+    if (c === 'laut-probe') { if (SP.liestGerade(-1)) SP.stopp(); else { const x = SP.sprache(), n = ['de', 'en', 'ru', 'ar'].indexOf(x); SP.lesen(n < 0 ? T('probe_satz') : TX.probe_satz[n], -1); } return zeichnen(); }
+    if (c === 'stimme-holen') { SP.einrichten().catch(() => toast(T('ging_nicht'))); return; }
     if (c === 'ja') { b.disabled = true; const r = await G.bestaetigen(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: `${T('ging_nicht')}: ${r.grund}` }); else if (r.neuId) { const k = G.karte(b.dataset.nr); if (k) k.neuId = r.neuId; } vorschauZeichnen(); return zeichnen(); }
     if (c === 'nein') { G.verwerfen(b.dataset.nr); vorschauZeichnen(); return zeichnen(); }
     if (c === 'zurueck') { b.disabled = true; const r = await G.zurueck(b.dataset.nr); if (!r.ok) Z.n.push({ art: 'antwort', text: '', meldung: r.grund }); vorschauZeichnen(); return zeichnen(); }
@@ -922,7 +920,7 @@
     if (e.id === 'cp-seiten-text') { const o = ort(); Z.seiten = { docId: o.docId, nrs: seitenLesen(e.value, o.seiten) }; e.value = seitenText(Z.seiten.nrs); return seitenZeigen(o); }
   }
   function laufend(ev) { const e = ev.target; if (!e.dataset || !e.dataset.claut) return; const k = e.dataset.claut;
-    SP.setzen(k, k === 'auto' ? e.checked : k === 'stimme' ? e.value : Number(e.value)); const o = e.parentElement && e.parentElement.querySelector('output'); if (o) o.textContent = e.value; }
+    SP.setzen(k, k === 'auto' ? e.checked : k === 'stimme' || k === 'sprache' ? e.value : Number(e.value)); const o = e.parentElement && e.parentElement.querySelector('output'); if (o) o.textContent = e.value; if (k === 'sprache') zeichnen(); }
   async function absenden(ev) {
     const f = ev.target; ev.preventDefault();
     if (f.matches('[data-cform=profil]')) { const w = f.wert.value.trim(); if (w.length >= 2) K.maske.neu(w); f.wert.value = ''; return zeichnen(); }

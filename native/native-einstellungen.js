@@ -68,6 +68,19 @@
     keineDatei: ['keine Datei gewählt', 'no file chosen', 'файл не выбран', 'لم يُختر ملف'],
     kiInfo: ['Erklärung zur KI-Felderkennung', 'About AI field detection', 'Об ИИ-распознавании полей', 'عن كشف الحقول'],
   };
+  /* Abschnitt „Speicher“ (Klaus 22.12.2026: „Belegt: 13.9 MB … darf löschen“ klang wie ein Limit). Nur, was stimmt – nachgelesen in den
+     Quellen der Android-WebView (Chromium): persist() lehnt sie immer ab. Android selbst leert nur Zwischenspeicher, nie die App-Daten; die
+     WebView darf den Speicher aber räumen, wenn auf dem Gerät weniger als 2 GB (bzw. 10 %) frei sind. */
+  Object.assign(T, {
+    spDok: ['Deine Dokumente belegen {n}.', 'Your documents take up {n}.', 'Ваши документы занимают {n}.', 'تشغل مستنداتك {n}.'],
+    spFrei: ['Deine Dokumente belegen {n}, frei auf dem Gerät: {f}.', 'Your documents take up {n}, free on the device: {f}.', 'Ваши документы занимают {n}, свободно на устройстве: {f}.', 'تشغل مستنداتك {n}، والمتاح على الجهاز: {f}.'],
+    spVorrat: ['Dazu Modelle und App-Vorrat: {m}.', 'Plus models and app files: {m}.', 'Плюс модели и файлы приложения: {m}.', 'إضافة إلى النماذج وملفات التطبيق: {m}.'],
+    spApp: ['Sie liegen im Speicher dieser App und bleiben dort. Weg sind sie, wenn du die App deinstallierst oder ihre Daten löschst. Sind auf dem Gerät weniger als etwa 2 GB frei, können sie auch so verloren gehen.', 'They are in this app’s storage and stay there. They are gone if you uninstall the app or clear its data. If less than about 2 GB is free on the device, they can also be lost.', 'Они лежат в памяти этого приложения и остаются там. Они пропадут, если удалить приложение или его данные. Если на устройстве свободно менее примерно 2 ГБ, они тоже могут пропасть.', 'هي في تخزين هذا التطبيق وتبقى فيه. تضيع إذا أزلت التطبيق أو مسحت بياناته. وإذا بقي على الجهاز أقل من نحو 2 غيغابايت فقد تضيع أيضًا.'],
+    spOrdner: ['Sicher liegen sie in einem eigenen Ordner: „Wo arbeitest du?“', 'They are safe in a folder of their own: “Where do you work?”', 'Надёжно они лежат в отдельной папке: «Где вы работаете?»', 'تكون آمنة في مجلد خاص بها: «أين تعمل؟»'],
+    spWenig: ['⚠ Auf dem Gerät ist wenig Platz frei.', '⚠ There is little free space on the device.', '⚠ На устройстве мало свободного места.', '⚠ المساحة المتاحة على الجهاز قليلة.'],
+    spJa: ['Der Browser hat zugesagt, sie nicht von selbst zu löschen.', 'The browser has promised not to delete them on its own.', 'Браузер обещал не удалять их сам.', 'وعد المتصفح بألا يحذفها من تلقاء نفسه.'],
+    spNein: ['Der Browser darf sie löschen, wenn auf dem Gerät kaum noch Platz ist. Sichere sie darum ab und zu unter „Sicherung“.', 'The browser may delete them when the device is almost full. So back them up now and then under “Backup”.', 'Браузер может удалить их, если на устройстве почти нет места. Поэтому время от времени сохраняйте их в разделе «Резервная копия».', 'قد يحذفها المتصفح إذا أوشكت مساحة الجهاز على النفاد، لذلك احفظ نسخة منها من حين لآخر في «النسخ الاحتياطي».'],
+  });
   const t = (k, w = {}) => String(T[k]?.[idx()] ?? T[k]?.[0] ?? k).replace(/\{(\w+)\}/g, (_, n) => w[n] ?? '');
   const SVG = 'http://www.w3.org/2000/svg';
   function strich(d) {
@@ -502,14 +515,45 @@
     window.__wfpdf.dlg.einstellungen();
     const dlg = $('stAnb')?.closest('#modals .dlg'); if (dlg) aufbauen(dlg);
   }
+  /* Einstellungen gibt es nur EINMAL (Klaus' Tablet, HS-WPP 22.12.2026: aus dem Copilot ging das rohe Fenster des Kerns über dem neuen auf).
+     Der Kern öffnet bei jedem Aufruf ein eigenes Fenster, egal wer ruft (Zahnrad, Copilot, KI ohne Schlüssel, Übersetzen). Steht schon eines,
+     geht das zweite hier wieder weg, bevor es gezeichnet wird (Beobachter läuft vor dem Bild), und der gewünschte Abschnitt geht im ersten auf.
+     Bis zum Aufbau ist ein Kern-Fenster ohnehin unsichtbar (CSS, html.wpp-es-da). */
+  document.documentElement.classList.add('wpp-es-da');
+  function nurEins() {
+    let zweites = false;
+    for (const s of document.querySelectorAll('#modals .dlg #stAnb')) {
+      const d = s.closest('.dlg'); if (d === gebaut.dlg) continue; zweites = true;
+      durch = true; try { d.querySelector('[data-x]')?.click(); } finally { durch = false; } if (d.isConnected) d.closest('.dlg-grund')?.remove();
+    }
+    if (zweites && wunsch) { const k = wunsch; wunsch = ''; oeffnen(k); }
+  }
+  const groesse = b => { const g = b / 1e9, z = b < 1e9 ? b / 1e6 : g; return z.toLocaleString(['de-DE', 'en-GB', 'ru-RU', 'ar'][idx()], { maximumFractionDigits: z < 100 ? 1 : 0 }) + ' ' + (b < 1e9 ? ['MB', 'MB', 'МБ', 'ميغابايت'] : ['GB', 'GB', 'ГБ', 'غيغابايت'])[idx()]; };
+  const SATZ = new WeakMap();
+  async function speicherSatz() {
+    const sp = $('stSpeicher'); if (!sp || window.WFPNativeVault?.aktiv?.()) return;
+    if (sp.dataset.wppSatz === String(idx())) { const s = SATZ.get(sp); if (s && sp.textContent !== s) sp.textContent = s; return; }   // der Kern schreibt seinen Satz erst später hinein
+    SATZ.delete(sp);
+    sp.dataset.wppSatz = String(idx()); sp.dataset.keinUe = ''; sp.textContent = '…';
+    const nativ = !!window.Capacitor?.isNativePlatform?.(), teile = []; let e = {}, frei = -1;
+    try { e = await navigator.storage.estimate(); } catch { /* keine Angabe */ }
+    try { frei = Number((await window.Capacitor.Plugins.WorkflowFiles.speicher({})).frei); } catch { /* nur Android nennt es (navigator.storage.quota ist ein fester Wert, kein freier Platz) */ }
+    const vorrat = Number(e.usageDetails?.caches) || 0, dok = Math.max(0, (Number(e.usage) || 0) - vorrat - (Number(e.usageDetails?.serviceWorkerRegistrations) || 0));
+    if (frei >= 0 && frei < 3e9) teile.push(t('spWenig'));
+    teile.push(t(frei >= 0 ? 'spFrei' : 'spDok', { n: groesse(dok), f: groesse(frei) })); if (vorrat > 2e7) teile.push(t('spVorrat', { m: groesse(vorrat) }));
+    if (nativ) { teile.push(t('spApp')); if (window.Capacitor?.Plugins?.WorkflowVault && !window.WFPDemo?.aktiv) teile.push(t('spOrdner')); }
+    else { let ja = false; try { ja = await navigator.storage.persisted(); } catch { /* nein */ } teile.push(t(ja ? 'spJa' : 'spNein')); }
+    if (!window.WFPNativeVault?.aktiv?.()) { SATZ.set(sp, teile.join(' ')); sp.textContent = teile.join(' '); }
+  }
   function pruefen() {
     if (laeuft) return; laeuft = true;
     try {
       if (gebaut && !gebaut.dlg.isConnected) { gebaut = null; document.documentElement.classList.remove('wpp-einst-offen'); }
+      if (gebaut) nurEins();
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
       if (sprachWechsel && !document.querySelector('#modals .sprach-liste')) { sprachWechsel = false; if (gebaut && !gebaut.kernGeaendert) neuOeffnen(); }
-      if (gebaut) sortieren();
+      if (gebaut) { sortieren(); void speicherSatz(); }
       unterblaetter();
     } finally { laeuft = false; }
   }
@@ -520,6 +564,8 @@
   window.WPPEinstellungen = Object.freeze({
     offen: () => gebaut?.offen || '',
     oeffnen: k => { pruefen(); if (gebaut) oeffnen(k); return !!gebaut; },
+    /* Der eine Weg für alle Aufrufer: Einstellungen beim Abschnitt k zeigen, auch wenn sie schon offen sind */
+    zeigen: k => { pruefen(); if (!gebaut) window.__wfpdf?.dlg?.einstellungen?.(); pruefen(); if (gebaut && k) oeffnen(k); return !!gebaut; },
     abschnitte: () => ABSCHNITTE.map(a => a.k),
     zustand: k => { const x = gebaut?.sek[k]; return x ? { text: x.zustand.textContent, art: x.zustand.dataset.wppZustand || '' } : null; },
   });

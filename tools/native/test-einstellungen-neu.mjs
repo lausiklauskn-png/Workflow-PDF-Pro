@@ -538,4 +538,35 @@ test('Einstellungen neu', async t => {
     assert.equal(await page.inputValue('#wppChefcode [data-pro-cc-pin]'), '1234', 'danach zeichnet nichts mehr über die Eingabe');
     await einstZu(page); assert.deepEqual(fehler, []); await page.close();
   });
+
+  for (const breite of [360, 1000]) await t.test(`N ${breite} px Einstellungen gibt es nur einmal: ein zweiter Aufruf öffnet kein rohes Kern-Fenster, sondern springt zum Abschnitt`, async () => {
+    const { page, fehler } = await u.seite({ breite, hoehe: 800, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+    // Wächter: in jedem gezeichneten Bild nachsehen, ob ein Fenster des Kerns roh zu sehen ist
+    await page.evaluate(() => { window.__roh = 0; const sieh = () => { for (const s of document.querySelectorAll('#modals .dlg #stAnb')) { const g = s.closest('.dlg-grund'); if (!g.classList.contains('wpp-einst-grund') && getComputedStyle(g).visibility !== 'hidden') window.__roh++; } requestAnimationFrame(sieh); }; sieh(); });
+    // Auch im Augenblick vor dem Umbau ist es unsichtbar
+    assert.equal(await page.evaluate(() => { window.__wfpdf.dlg.einstellungen(); return getComputedStyle(document.querySelector('#modals .dlg-grund')).visibility; }), 'hidden', 'roh nie sichtbar');
+    await page.waitForSelector('.dlg.wpp-einst .wpp-es-liste'); await abschnitt(page, 'ki'); await page.fill('#stKey', 'erfunden-123');
+    const eins = async (was) => { await page.waitForTimeout(250); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#modals .dlg-grund').length, document.querySelectorAll('#stAnb').length, window.__roh]), [1, 1, 0], was); };
+    await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await eins('zweiter Aufruf über den Kern');
+    assert.equal(await page.inputValue('#stKey'), 'erfunden-123', 'Eingetipptes bleibt'); assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'ki', 'der offene Abschnitt bleibt');
+    await page.evaluate(() => document.getElementById('btnEinst').click()); await eins('zweiter Aufruf über das Zahnrad');
+    await page.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await eins('zeigen() bei offenen Einstellungen'); assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'spracherk', 'springt zum Abschnitt');
+    // Escape schließt genau dieses eine Fenster, danach geht es wieder normal auf
+    await einstZu(page); await page.evaluate(() => window.WPPEinstellungen.zeigen('sicherung')); await eins('zeigen() bei geschlossenen Einstellungen');
+    assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'sicherung'); await einstZu(page); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('O Speicher: verständliche Angabe statt „Belegt … darf löschen“ (App mit und ohne Ordner, Browser)', async () => {
+    const lies = async (page) => { await einstAuf(page); await abschnitt(page, 'ablage'); if (!(await sichtbar(page, '#stSpeicher'))) await page.click('[data-wpp-es="ablage"] .wpp-es-info .pro-info'); await page.waitForFunction(() => document.getElementById('stSpeicher').textContent.length > 20); await page.waitForTimeout(500); return page.textContent('#stSpeicher'); };
+    let { page, fehler } = await u.seite({ breite: 360, hoehe: 740, locale: 'de-DE' });
+    const stell = (frei, caches) => page.evaluate(([frei, caches]) => { window.Capacitor.Plugins.WorkflowFiles.speicher = async () => ({ frei }); navigator.storage.estimate = async () => ({ usage: 13.9e6 + caches, quota: 1e10, usageDetails: { indexedDB: 13.9e6, caches } }); }, [frei, caches]);
+    await stell(41.2e9, 249e6); let s = await lies(page);
+    assert.match(s, /^Deine Dokumente belegen 13,9 MB, frei auf dem Gerät: 41,2 GB\. Dazu Modelle und App-Vorrat: 249 MB\./); assert.match(s, /deinstallierst oder ihre Daten löschst/); assert.match(s, /weniger als etwa 2 GB frei/); assert.match(s, /„Wo arbeitest du\?“/);
+    assert.doesNotMatch(s, /Belegt:|Browser|nicht zugesagt/); await einstZu(page);
+    await stell(1.4e9, 0); s = await lies(page); assert.match(s, /^⚠ Auf dem Gerät ist wenig Platz frei\./, 'wenig Platz steht zuerst da'); await einstZu(page);
+    for (const [l, muster] of [['en', /^⚠ There is little free space/], ['ru', /Ваши документы занимают 13,9 МБ/], ['ar', /تشغل مستنداتك/]]) { await page.evaluate(l => window.WFP.Sprache.setzen ? window.WFP.Sprache.setzen(l) : (document.documentElement.lang = l), l); await page.waitForTimeout(200); s = await lies(page); assert.match(s, muster, l); await einstZu(page); }
+    assert.deepEqual(fehler, []); await page.close();
+    ({ page, fehler } = await u.seite({ app: false, locale: 'de-DE' })); s = await lies(page);
+    assert.match(s, /^Deine Dokumente belegen/); assert.match(s, /Der Browser (hat zugesagt, sie nicht von selbst zu löschen|darf sie löschen, wenn auf dem Gerät kaum noch Platz ist)/); assert.deepEqual(fehler, []); await page.close();
+  });
 });

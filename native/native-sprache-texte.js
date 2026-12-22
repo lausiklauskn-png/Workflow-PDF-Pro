@@ -4,7 +4,7 @@
 window.WPPSpracheTexte = Object.freeze((() => {
   'use strict';
   const Z = [
-    ['Klein', 'Малая', 'صغير'], ['Mittel', 'Средняя', 'متوسط'], ['Groß', 'Большая', 'كبير'],
+    ['MB', 'МБ', 'ميغابايت'], ['Klein', 'Малая', 'صغير'], ['Mittel', 'Средняя', 'متوسط'], ['Groß', 'Большая', 'كبير'],
     ['Gerätespeicher: das Gerät nennt keinen Wert', 'Память устройства: устройство не сообщает значение', 'ذاكرة الجهاز: لا يذكر الجهاز قيمة'],
     ['Gerätespeicher: {0} GB', 'Память устройства: {0} ГБ', 'ذاكرة الجهاز: {0} غيغابايت'],
     ['passt', 'подходит', 'مناسب'], ['knapp', 'впритык', 'بالكاد يكفي'], ['zu wenig', 'слишком мало', 'قليلة جدًا'],
@@ -37,7 +37,12 @@ window.WPPSpracheTexte = Object.freeze((() => {
     ['Modelle auf dem Gerät', 'Модели на устройстве', 'النماذج على الجهاز'], ['Zurück', 'Назад', 'رجوع'], ['Schließen', 'Закрыть', 'إغلاق'],
     ['Google hört zu …', 'Google слушает …', 'Google يستمع …'], ['Whisper hört zu …', 'Whisper слушает …', 'Whisper يستمع …'], ['Erkennt …', 'Распознаёт …', 'جارٍ التعرّف …'],
     ['Fertig', 'Готово', 'تم'], ['Sprache des Satzes', 'Язык предложения', 'لغة الجملة'], ['Beispiel', 'Пример', 'مثال'], ['Anderer Satz', 'Другое предложение', 'جملة أخرى'], ['Eigener Satz', 'Своё предложение', 'جملتي'],
-    ['Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Nichts läuft gleichzeitig.', 'Нажмите «Google», произнесите предложение, затем «Готово». Потом то же самое с «Whisper». Одновременно ничего не работает.', 'اضغط «Google» وانطق الجملة ثم «تم». بعد ذلك الأمر نفسه مع «Whisper». لا يعمل شيئان في الوقت نفسه.'],
+    ['Tippe auf einen Knopf und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit den anderen und vergleichen. Nichts läuft gleichzeitig.', 'Нажмите кнопку, произнесите предложение, затем «Готово». Потом то же самое с остальными – и сравните. Одновременно ничего не работает.', 'اضغط زرًا وانطق الجملة ثم «تم». بعد ذلك الأمر نفسه مع الأزرار الأخرى وقارن. لا يعمل شيئان في الوقت نفسه.'],
+    ['Android hört zu …', 'Android слушает …', 'Android يستمع …'], ['Android hat nichts erkannt', 'Android ничего не распознал', 'لم يتعرّف Android على شيء'], ['Android nehmen', 'Выбрать Android', 'استخدام Android'],
+    ['nur in der Android-App', 'только в приложении для Android', 'في تطبيق Android فقط'], ['noch nicht gesprochen', 'ещё не произнесено', 'لم يُنطق بعد'],
+    ['Für {0} fehlt Androids Sprachpaket auf dem Gerät.', 'Для языка «{0}» на устройстве нет языкового пакета Android.', 'حزمة لغة Android غير موجودة على الجهاز للغة {0}.'],
+    ['Spracherkennung: Android', 'Распознавание речи: Android', 'التعرّف على الكلام: Android'], ['Weitere Sprachen', 'Другие языки', 'لغات أخرى'], ['Zuletzt benutzt', 'Недавние', 'المستخدمة مؤخرًا'],
+    ['Hier sprechen statt tippen', 'Говорить вместо ввода', 'تحدّث بدل الكتابة'],
     ['Dauer', 'Время', 'المدة'], ['Trefferquote', 'Точность', 'نسبة الصواب'], ['Kerne', 'Ядра', 'الأنوية'], ['mehr lässt das Gerät nicht zu', 'больше устройство не позволяет', 'لا يسمح الجهاز بأكثر'],
     ['im Vordergrund', 'на переднем плане', 'في الواجهة'], ['Platz', 'Место', 'المساحة'], ['Google nehmen', 'Выбрать Google', 'استخدام Google'], ['Diese Stufe nehmen', 'Выбрать эту модель', 'استخدام هذا النموذج'],
     ['Nur gemessene Werte. Dauer: vom Ende des Sprechens bis zum Text. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe belegt.', 'Только измеренные значения. Время: от конца речи до текста. Точность: доля правильно распознанных слов предложения. Место: сколько занимает модель.', 'قيم مقيسة فقط. المدة: من نهاية الكلام حتى ظهور النص. نسبة الصواب: نسبة كلمات الجملة التي وصلت صحيحة. المساحة: ما يشغله النموذج.'],

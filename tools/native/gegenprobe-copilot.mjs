@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VOR = 'native/native-vorlesen.js', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
@@ -41,19 +41,28 @@ const FAELLE = [
   { name: 'neues PDF lässt sich nicht zurücknehmen', teil: 'L', datei: KI, alt: "e.zurueck = async () => { for (const st of ['docs', 'files', 'texte'])", neu: "e.zurueckX = async () => { for (const st of ['docs', 'files', 'texte'])" },
   { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },
   { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
-  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: UI, alt: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
-  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: UI, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
+  { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: VOR, alt: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
+  { name: 'Tempo wird nicht angewendet', teil: 'O', datei: VOR, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
   { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },
   { name: 'Demo: Schlüssel getrennt (neu eintragen nötig)', teil: 'Q', datei: KI, alt: "const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];", neu: "const alle = (demo() ? null : lesen(SCHLUESSEL)) || {}, paket = alle[anbieter];" },
-  // Einstellungen im neuen Design: die Zeile führt über WPPEinstellungen.oeffnen('spracherk') hin (der alte Weg über #wppSprache scrollt nur noch)
-  { name: 'Mikrofon-Zeile führt nicht zur Spracherkennung', teil: 'N', datei: UI, alt: "try { window.WPPEinstellungen?.oeffnen?.('spracherk'); } catch { /* alte Einstellungen */ }", neu: "" },
-  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "w === 'android' ? 'sr_android'", neu: "w === 'android' ? 'sr_google'" },
+  { name: 'Mikrofon-Zeile nennt die Wahl nicht', teil: 'N', datei: UI, alt: "l = ' · ' + e.sprech.toUpperCase();", neu: '' },
   { name: 'Modellwahl wieder dauerhaft in der Steuerzeile', teil: 'I', datei: UI, alt: '<span class="cp-leiste-luft"></span>', neu: '<span class="cp-leiste-luft"></span><select class="cp-modell" aria-label="Modell"><option>Opus</option></select>' },
   { name: 'Umfang wieder als eigene Zeile', teil: 'I', datei: UI, alt: 'if (Z.umfangAuf && !Z.tafel) h += umfangHtml(off);', neu: 'if (!Z.tafel) h += umfangHtml(off);' },
   { name: 'Steuerzeile bricht um (Weg/Maske als Wörter)', teil: 'I', datei: CSS, alt: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: nowrap;', neu: '.cp-leiste { display: flex; align-items: center; gap: .25rem; min-height: var(--cp-k); flex-wrap: wrap; } .cp-leiste::before { content: "Kopieren und einfügen · durch die Maske"; flex: 1 0 100%;' },
   { name: 'Schnellaufträge brechen um', teil: 'I', datei: CSS, alt: '.cp-wege { flex-wrap: nowrap; }', neu: '.cp-wege { flex-wrap: wrap; }' },
-  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: 'const moeglich = () => Boolean(synth()) && (synth().getVoices() || []).length > 0;', neu: 'const moeglich = () => Boolean(synth());' },
+  { name: 'ohne Stimme kein ehrlicher Hinweis', teil: 'O', datei: UI, alt: ": `<p class=\"cp-spur rot\" data-keine-stimme>${esc(keineStimme())}</p>`}", neu: ": ''}" },
+  // Klaus 22.12.2026: Vorlesen über Androids Sprachausgabe, Spracherkennung direkt im Copilot, einfache Worte
+  { name: 'Android liest nicht über das eigene Plugin', teil: 'X', datei: VOR, alt: "const plugin = () => (window.Capacitor?.isNativePlatform?.()", neu: "const plugin = () => (false && window.Capacitor?.isNativePlatform?.()" },
+  { name: 'Netz-Stimme angeboten (Text ginge an den Anbieter)', teil: 'X', datei: VOR, alt: '!v.netz && !v.fehlt', neu: '!v.fehlt' },
+  { name: 'nicht geladene Stimme angeboten', teil: 'X', datei: VOR, alt: '!v.netz && !v.fehlt', neu: '!v.netz' },
+  { name: 'neue Stimme erst nach Neustart', teil: 'X', datei: VOR, alt: "geladen = null; laden(); } });", neu: "} });" },
+  { name: 'Anhalten hält nicht an', teil: 'X', datei: VOR, alt: "Promise.resolve(p.stopp({})).catch(() => {});", neu: '' },
+  { name: 'gescheitertes Vorlesen bleibt still', teil: 'X', datei: UI, alt: "V.lesen(text, i, () => toast(T('lesefehler')))", neu: 'V.lesen(text, i, () => {})' },
+  { name: 'Spracherkennung fehlt im Copilot', teil: 'N', datei: UI, alt: 'window.WPPSprache?.zeigeIn?.(p)', neu: 'false' },
+  { name: 'Modelle im Copilot hinter einem Fenster', teil: 'N', datei: SPM, alt: "if (V.art === 'copilot') return wahl", neu: "if (false) return wahl" },
+  { name: 'Testfeld liegt als Fenster über dem Copilot', teil: 'N', datei: SPM, alt: "#wppSprache .wpp-sr-test:not([hidden]),", neu: "#wppSpracheKi .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-test:not([hidden])," },
+  { name: 'Maske aus, aber „verdeckt Namen“ versprochen', teil: 'N', datei: UI, alt: "K.modus.lesen() === 'maske' ? 'k_leer' : 'k_leer_offen'", neu: "'k_leer'" },
   // Vorschau statt Tabellenkarten, Werkzeuge je Ansicht, Scanner (HS-WPP 21.12.2026)
   { name: 'Vorschau erscheint nicht im Dokument', teil: 'J', datei: UI, alt: "const el = seiten[r.seite]; if (!el) continue;", neu: 'continue;' },
   { name: 'Verwerfen lässt die Vorschau stehen', teil: 'J', datei: UI, alt: "if (!k || (k.stand !== 'offen' && !hell) || !k.vorschau) continue;", neu: "if (!k || !k.vorschau) continue;" },

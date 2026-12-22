@@ -23,7 +23,7 @@ Werkzeug angehakt ist, sonst erst nach „Übernehmen“.
    Scanner, Eingang-Zeile, Stapel-Leiste, sichtbarer Toast) und überdeckt ✦ dort einen Knopf oder die Fußleiste, rückt er darüber (8 px Luft) und danach zurück; die von Hand
    gewählte Lage bleibt gemerkt (Probe Teil T, 360 und 1280 px).
 9. **In den Einstellungen der App** stehen die Abschnitte „Copilot ✦“ (Zustand: Weg, ✓ bei gespeichertem Schlüssel; ein Knopf öffnet ⚙
-   des Copilots) und „Meine Angaben“. Die Mikrofon-Zeile im Copilot öffnet den Abschnitt „Spracherkennung“.
+   des Copilots) und „Meine Angaben“. Die Spracherkennung steht zusätzlich direkt im Copilot (⚙ › Mikrofon, derselbe Kasten, seit 22.12.2026).
 
 Bestandsliste (Schritt 1) und Antworten der Leitung: Q1 eigener verschlüsselter Schlüsselspeicher, Kern-Schlüssel einmal
 auf Tipp übernehmen und danach im Kern entfernen · Q2 Vorlesen bauen, ab Werk nicht automatisch · Q3 Firmen-Schutz byte-gleich
@@ -40,7 +40,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Breit ≥ 900 px: Maß an der Ecke ziehbar und gemerkt; < 230 px hoch = klein | `ResizeObserver` | PA, FA `useFensterGroesse` |
 | Kopfzeile „Ort“: Bibliothek (Ordner) · Dokument „Titel“ · Seite n von m · Stapel prüfen · Einstellungen · Scanner | `ort()` | WPP-eigen (PA `offen()`) |
 | Weg „Kopieren und einfügen“ / „✦ Direkt mit Claude“ | `zeichnen`, `senden` | PA |
-| Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „KI fragt erst nach“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
+| Kopier-Weg: verdeckter Auftrag, Claude/ChatGPT/Gemini/Nur kopieren/**Als Datei**, Antwort einfügen, „Echte Angaben einsetzen“ mit Rückweg-Prüfung, „Ins Feld übernehmen“, „Die KI fragt zuerst, wenn etwas unklar ist“ | `kopieHtml`, `pro-copilot-ki.mjs` `kopie` | PA `kopie`, FA `ki-auftrag-dialog.tsx`/`ki-weg.ts` |
 | Umfang: Seite · Seiten … · Auswahl · Dokument · Dokumente … (≤ 12; vorbelegt mit der Auswahl der Bibliothek) | `umfangHtml`, `umfangStuecke` | WPP-eigen (FA „Unterlagen der Akte“) |
 | Textgrundlage: gespeicherter Seitentext; Scan-Seite ohne Text → vorhandener Lesekern (Tesseract, über den Pro-Anschluss geputzt), höchstens 5 Seiten je Auftrag, nur wenn der Knopf „OCR“ an ist | `dokText`, `seiteErkennen` | FA `OCR_SEITEN`, WPP Lesekern |
 | Maske „durch die Maske / offen“ (bleibt, bis umgestellt; ab Werk Maske), Leck-Prüfung, Rückübersetzung | `pro-copilot-ki.mjs` `tor` | FA `maske.ts`, `claude-tor.ts`, `pseudokern` (gepinnt) + PA-Ergänzungen (Empfängerzeile, Großwörter, „darf Claude sehen“) |
@@ -54,7 +54,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Schlüssel verschlüsselt (AES-GCM, HKDF aus Gerätegeheimnis); App: bleibt über Neustart/Update; PWA: nur bis zum Schließen | `schluesselHolen`, `speichern` | PA |
 | Kern-Schlüssel: steht unter Einstellungen › KI ein Klartext-Schlüssel von Anthropic, einmal „Übernehmen?“ (nur auf Tipp), danach Knopf „Klartext-Schlüssel im Kern entfernen“ (über `EINST` + `einstSpeichern` des Kerns; Kern byte-gleich) | `kernUebernehmen`, `kernEntfernen` | WPP-eigen (Q1) |
 | Verbesserungen für die App („Verbesserung: …“ bleibt auf dem Gerät, maskiert bündeln) | `verbesserungen` | PA |
-| ✦-Knopf zeigen (Einstellung), Spracherkennung wählen (öffnet die Einstellungen der App) | Tafel `einst` | PA |
+| ✦-Knopf zeigen (Einstellung), Spracherkennung und Vorlesen einstellen (Tafeln `sprache`, `laut`) | Tafel `einst` | PA |
 | DE/EN/RU/AR, Arabisch rechts-nach-links | `TX`, `T()` | WPP-eigen (PA/FA nur DE) |
 
 **Weggelassen (Grund):** Gesundheit verdeckt/frei, Akten-, Mail-, Kalender-, Portemonnaie- und Eingang-Vorschläge,
@@ -166,18 +166,22 @@ nicht als Werkzeug (benannt).
 Kurze Wege je Ort (DE/EN/RU/AR): im Dokument Zusammenfassen, Erklären, Frist, Antwort als PDF, Widerspruch als PDF, Formular ausfüllen,
 Einordnen, Übersetzen; in der Bibliothek Überblick, Suche, Einordnen der gewählten Dokumente; in „Stapel prüfen“ Trennstellen prüfen; im Scanner „Bild für die Texterkennung verbessern“; im Formular „Datumsfelder zu Datum-Feldern“.
 
-**Spracherkennung nicht doppelt (Klaus über HS-WPP 21.12.2026):** in den Copilot-Einstellungen steht nur EINE Zeile
-„Mikrofon: Google ›“ (bzw. Android / Auf dem Gerät – die aktuelle Wahl aus `wpp_spracherkennung_v1`); ein Tipp öffnet die Einstellungen
-der App am Abschnitt „Spracherkennung“ (dort Wahl, Modellstufe und „Erkennung testen“). Im Copilot gibt es keine zweite Auswahl und
-keinen eigenen Test-Knopf. Die Lautsprecher-Einstellungen bleiben im Copilot.
+**Spracherkennung direkt im Copilot (Klaus am Tablet, HS-WPP 22.12.2026; löst „nur in den Einstellungen“ vom 21.12. ab):** ⚙ › „Mikrofon:
+Google ›“ öffnet die Tafel `sprache` im selben Fenster. Darin liegt derselbe Kasten wie in den Einstellungen (`native/native-sprache.mjs`,
+`WPPSprache.zeigeIn(host)`, `#wppSpracheKi`): Google · Android · Auf dem Gerät, die drei Stufen mit Größe, Herunterladen mit Fortschritt und
+Löschen, Ablage, „Sprache beim Sprechen“, Testfeld (Google · Android · Whisper). Eine Quelle: ein Zustand, zwei Ansichten; ein laufender
+Download läuft weiter, wenn die Tafel zugeht.
 
 **Mikrofon:** derselbe Weg wie Bibliothekssuche und Bildbeschreibung – die Spracheingabe des Kerns (`WFSprechen`, Balken im Feld) mit der
 Pro-Weiche davor (Google, Android, „Auf dem Gerät“/Whisper aus `native-sprache.mjs`). Sprache der Erkennung = Sprache der App.
 
 **Vorlesen (neu, in PA/FA nicht vorhanden; Q2):** 🔊 an jeder Antwort (Tipp noch einmal = anhalten), Tafel „Lautsprecher · Vorlesen“ in
-den Einstellungen: Stimme (Stimmen der App-Sprache, ab Werk „passend zur Sprache“), Tempo 0,5–2, Tonhöhe 0,5–2, Lautstärke 0–1,
-„Probe hören“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt `wpp_ki_vorlesen_v1`. Sprachausgabe des Systems
-(`speechSynthesis`); gibt es keine Stimme, steht das ehrlich da und der Knopf ist aus. Auf Android-WebView und WebView2 ungemessen.
+⚙: Sprache, Stimme, Tempo, Tonhöhe, Lautstärke, „Probe hören“/„Anhalten“, „Antworten automatisch vorlesen“ (ab Werk **aus**), gemerkt
+`wpp_ki_vorlesen_v1`. Baustein `native/native-vorlesen.js` (`WPPVorlesen`): in der **Android-App** das eigene Plugin `WorkflowTts`
+(`ProVorlesenPlugin.java`, Androids TextToSpeech, `<queries>` TTS_SERVICE), weil die WebView keine `speechSynthesis`-Stimmen hat; im Browser
+und unter Windows weiter `speechSynthesis`. Auf Android nur Stimmen, die **auf dem Gerät** liegen (eine Netz-Stimme schickte den Text an
+ihren Anbieter), langer Text in Stücken am Satzende (`VorleseText.java`), Ruhe, sobald die App in den Hintergrund geht oder das Mikrofon
+angeht. Fehlt eine Stimme, steht das da mit „Stimme in Android laden ›“; danach ist sie ohne Neustart da. Am Gerät ungemessen.
 
 Probe-Teile J–P (Textfeld, Formularfelder, neues PDF/Einordnen/Frist/unbekannter Ordner, Trennstelle im Stapel, Mikrofon mit gestellter
 Erkennung, Vorlesen mit gestellter Sprachausgabe), Gegenprobe um 11 Sabotagen erweitert (dazu: Kachel nicht angeschlossen) (Vorschlag ohne Tipp ausgeführt, Platzhalter im

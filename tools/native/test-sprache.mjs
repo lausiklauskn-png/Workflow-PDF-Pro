@@ -99,7 +99,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
     if (android && speech) {
       const l = []; f.starts = [];
       window.Capacitor.Plugins.WorkflowSpeech = {
-        addListener: async (n, cb) => { l.push(cb); return { remove() {} }; },
+        addListener: async (n, cb) => { l.push(cb); f.ruf = (ev) => { for (const c of l) c(ev); }; return { remove() {} }; },
         start: async (o) => { f.starts.push(o); setTimeout(() => { if (f.paketFehlt && o.art === 'android' && f.paketFehlt === o.language) { for (const cb of l) { cb({ id: o.id, kind: 'error', error: 'language-unavailable' }); cb({ id: o.id, kind: 'end' }); } return; } for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
         stop: async () => ({}) };
     }
@@ -147,7 +147,7 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.click('#wppSprache [data-sr="test"]');
     assert.match(await page.locator('#wppSprache .wpp-sr-satz').innerText(), /Für 4 Personen 250 Gramm Mehl/);
     await page.click('#wppSprache [data-sr="los"][data-weg="google"]');
-    await page.waitForSelector('#wppSprache .wpp-sr-karte[data-weg="google"]');
+    await page.waitForSelector('#wppSprache .wpp-sr-karte[data-weg="google"] dl');
     const kg = await page.locator('#wppSprache .wpp-sr-karte[data-weg="google"]').innerText();
     assert.match(kg, /Für 4 Personen 250 Gramm Mehl/); assert.match(kg, /\d+ %/);
     assert.equal(await page.locator('#wppSprache [data-sr="los"][data-weg="geraet"]').isDisabled(), true, 'Whisper erst mit Stufe');
@@ -240,7 +240,7 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     /* 4. Handy 360 px: nichts läuft quer, Text gut lesbar */
     ({ ctx, page } = await seite(browser, url, { android: true, breite: 360 }));
     await page.click('#wppSprache [data-sr="test"]');
-    await page.click('#wppSprache [data-sr="los"][data-weg="google"]'); await page.waitForSelector('#wppSprache .wpp-sr-karte');
+    await page.click('#wppSprache [data-sr="los"][data-weg="google"]'); await page.waitForSelector('#wppSprache .wpp-sr-karte dl');
     const quer = await page.evaluate(() => ({ seite: document.documentElement.scrollWidth, fenster: innerWidth,
       kasten: [...document.querySelectorAll('#wppSprache *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.className || e.tagName) }));
     assert.ok(quer.seite <= quer.fenster, 'Seite breiter als 360 px: ' + quer.seite);
@@ -256,6 +256,82 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
       return aus;
     });
     assert.deepEqual(schwach, []);
+    await ctx.close();
+  } finally { await browser.close(); s.close(); }
+});
+
+/* Klaus 22.12.2026: Whisper/Android/Google überall zum Diktieren, Sprache unabhängig von der App; Android im Testfeld; Formularfelder und Notizen */
+test('Diktat-Sprache am Mikrofon, zuletzt benutzte oben, Testfeld „Android“, Felder und Notizen', async () => {
+  const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
+  const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  try {
+    let { ctx, page } = await seite(browser, url, { android: true, speech: true, breite: 360 });
+    /* Alle 14 Sprachen des Diktats sind wählbar, in ihrer eigenen Schrift */
+    const alle = await page.$$eval('#wppSprache [data-sr="sprech"], #wppSprache .wpp-sr-mehr option', (l) => l.map((x) => x.dataset.sp || x.value).filter(Boolean));
+    assert.deepEqual([...new Set(alle)].sort(), ['ar', 'auto', 'de', 'en', 'es', 'fa', 'fr', 'it', 'pl', 'ps', 'pt', 'ru', 'tr', 'uk', 'zh']);
+    assert.equal(await page.locator('#wppSprache .wpp-sr-mehr option[value="tr"]').textContent(), 'Türkçe');
+    await page.selectOption('#wppSprache .wpp-sr-mehr', 'tr');
+    assert.equal(await page.locator('#wppSprache [data-sr="sprech"][data-sp="tr"]').getAttribute('aria-checked'), 'true', 'gewählte weitere Sprache steht als Chip da');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]');
+
+    /* Am Mikrofon selbst: Balken trägt „DE ▾“; die Wahl bricht die laufende Aufnahme ab und beginnt neu in der neuen Sprache */
+    await page.evaluate(() => { const P = window.Capacitor.Plugins.WorkflowSpeech, l = []; window.fix.starts = []; window.fix.stopps = [];
+      window.fix.texte = { 'de-DE': 'Falsch gehört', 'ar-SA': 'مرحبا يا كلاوس' };
+      P.start = async (o) => { window.fix.starts.push(o); window.fix.offen = o; }; P.stop = async (o) => { window.fix.stopps.push(o); }; });
+    const meldeZwischen = (t) => page.evaluate((t) => window.fix.melde(t), t);
+    await page.evaluate(() => { window.fix.melde = (t, ende) => { const o = window.fix.offen; window.fix.ruf({ id: o.id, kind: 'result', text: t, final: !!ende }); if (ende) window.fix.ruf({ id: o.id, kind: 'end' }); }; });
+    await page.click('#bibMic');
+    await page.waitForFunction(() => window.fix.starts.length === 1);
+    const chip = page.locator('#bibForm .wpp-sr-lang'); assert.match(await chip.innerText(), /^DE/);
+    const maass = await chip.boundingBox(); assert.ok(maass.height >= 24 && maass.width >= 24 && maass.x + maass.width <= 360, 'Chip antippbar und im Bild: ' + JSON.stringify(maass));
+    await meldeZwischen('Falsch gehört'); await page.waitForFunction(() => document.getElementById('bibSuche').value === 'Falsch gehört');
+    await page.evaluate(() => { window.fix.fertig = ''; });
+    await chip.click(); await page.waitForSelector('.wpp-sr-liste');
+    assert.deepEqual((await page.$$eval('.wpp-sr-liste [data-sp]', (l) => l.map((x) => x.dataset.sp))).slice(0, 3), ['de', 'tr', 'auto'], 'zuletzt benutzte oben');
+    assert.ok(await page.evaluate(() => { const b = document.querySelector('.wpp-sr-liste').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }), 'Liste ganz im Bild');
+    await page.click('.wpp-sr-liste [data-sp="ar"]');
+    await page.waitForFunction(() => window.fix.starts.length === 2);
+    assert.deepEqual(await page.evaluate(() => [window.fix.starts[1].language, window.fix.stopps[0].abort, window.fix.fertig]), ['ar-SA', true, ''], 'abgebrochen, neu gestartet, falsch Gehörtes nicht abgeschickt');
+    assert.match(await chip.innerText(), /^AR/);
+    await page.evaluate(() => window.fix.melde('مرحبا يا كلاوس', true)); await page.waitForFunction(() => window.fix.fertig);
+    assert.deepEqual(await page.evaluate(() => { const f = document.getElementById('bibSuche'); return [f.value, getComputedStyle(f).direction]; }), ['مرحبا يا كلاوس', 'rtl'], 'arabisch steht von rechts nach links, nicht übersetzt');
+    assert.deepEqual(await page.evaluate(() => window.WPPSprache.E().zuletzt), ['ar', 'de', 'tr']);
+    await page.evaluate(() => { document.getElementById('bibSuche').value = 'Hallo'; }); assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('bibSuche')).direction), 'ltr', 'deutscher Text wieder von links');
+    await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]');
+
+    /* Testfeld: drei Knöpfe; „Android“ hört mit Androids Erkennung, auch wenn Google gewählt ist */
+    assert.equal(await page.evaluate(() => window.WPPSprache.gewaehlt()), 'google');
+    await page.click('#wppSprache [data-sr="test"]');
+    assert.deepEqual(await page.$$eval('#wppSprache [data-sr="los"]', (l) => l.map((x) => x.dataset.weg)), ['google', 'android', 'geraet']);
+    assert.match(await page.locator('#wppSprache .wpp-sr-karte[data-weg="android"]').innerText(), /noch nicht gesprochen/);
+    await page.evaluate(() => { window.fix.starts = []; }); await page.click('#wppSprache [data-sr="los"][data-weg="android"]');
+    await page.waitForFunction(() => window.fix.starts.length === 1); assert.equal(await page.evaluate(() => window.fix.starts[0].art), 'android');
+    await page.evaluate(() => window.fix.melde('Für 4 Personen 250 Gramm Mehl', true));
+    await page.waitForSelector('#wppSprache .wpp-sr-karte[data-weg="android"] dl');
+    /* Fehlt Androids Sprachpaket, steht das da – und nichts von Google unter dem Namen „Android“ */
+    await page.evaluate(() => { window.fix.starts = []; }); await page.click('#wppSprache [data-sr="los"][data-weg="android"]'); await page.waitForFunction(() => window.fix.starts.length === 1);
+    await page.evaluate(() => { const o = window.fix.offen; window.fix.ruf({ id: o.id, kind: 'error', error: 'language-unavailable' }); window.fix.ruf({ id: o.id, kind: 'end' }); });
+    await page.waitForFunction(() => /fehlt Androids Sprachpaket/.test(document.querySelector('#wppSprache .wpp-sr-karte[data-weg="android"]').textContent));
+    assert.equal(await page.evaluate(() => window.fix.starts.length), 1, 'kein Ersatz über Google');
+    assert.deepEqual(await page.evaluate(() => window.WPPSprache.E().paketFehlt), {}, 'das Testfeld ändert die Wahl nicht');
+    await page.click('#wppSprache .wpp-sr-blattkopf [data-sr="test"]');
+
+    /* Formularfelder und Notizen: ein Mikrofon neben dem Feld, Text an der Schreibstelle, gespeichert über input/change des Feldes */
+    await page.evaluate(() => { document.body.insertAdjacentHTML('afterbegin', '<section id="sc-ed"><div class="feld" data-id="f1" style="width:200px"><input id="feldText" value="Sehr geehrte , danke"></div><div class="feld" data-id="f2"><input type="date" id="feldDatum"></div></section><textarea class="pm-notiztext" id="notiz"></textarea>');
+      window.fix.eingaben = []; for (const id of ['feldText', 'notiz']) for (const n of ['input', 'change']) document.getElementById(id).addEventListener(n, (e) => window.fix.eingaben.push([id, n, e.target.value])); window.scrollTo(0, 0); });
+    await page.focus('#feldDatum'); await page.waitForTimeout(200); assert.equal(await page.locator('.wpp-sr-feld').isVisible().catch(() => false), false, 'Datum: kein Diktat');
+    await page.evaluate(() => { const f = document.getElementById('feldText'); f.focus(); f.setSelectionRange(13, 13); });
+    await page.waitForSelector('.wpp-sr-feld:not([hidden])');
+    const m = await page.locator('.wpp-sr-feld > button').boundingBox(), fe = await page.locator('#feldText').boundingBox();
+    assert.ok(m.width >= 24 && m.x + m.width <= 360 && Math.abs(m.y - fe.y) < 40 && (m.x >= fe.x + fe.width || m.y + m.height <= fe.y || m.y >= fe.y + fe.height), 'neben dem Feld, nicht darauf: ' + JSON.stringify([m, fe]));
+    await page.evaluate(() => { window.fix.starts = []; }); await page.click('.wpp-sr-feld > button'); await page.waitForFunction(() => window.fix.starts.length === 1);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'feldText', 'das Feld behält den Fokus');
+    await page.evaluate(() => window.fix.melde('Frau Muster', true));
+    await page.waitForFunction(() => window.fix.eingaben.some((e) => e[1] === 'change'));
+    assert.deepEqual(await page.evaluate(() => window.fix.eingaben.at(-1)), ['feldText', 'change', 'Sehr geehrte Frau Muster, danke']);
+    await page.focus('#notiz'); await page.evaluate(() => { window.fix.starts = []; }); await page.click('.wpp-sr-feld > button'); await page.waitForFunction(() => window.fix.starts.length === 1);
+    await page.evaluate(() => window.fix.melde('Nachfragen', true)); await page.waitForFunction(() => document.getElementById('notiz').value === 'Nachfragen');
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForFunction(() => document.querySelector('.wpp-sr-feld').hidden);
     await ctx.close();
   } finally { await browser.close(); s.close(); }
 });

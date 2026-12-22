@@ -15,7 +15,7 @@ import { pruefen as kiKernPruefen } from './ki-kern-nachziehen.mjs';
 const WWW = resolve(process.env.WWW || join(root, 'www'));
 const NUR = process.env.NUR || '';
 const teil = (k, name, fn) => test(`${k} ${name}`, { skip: NUR && !NUR.includes(k) ? 'NUR=' + NUR : false }, fn);
-const FOTOS = process.env.FOTOS === '1' ? join(root, 'docs/vorschau/1.0.30') : null;
+const FOTOS = process.env.FOTOS === '1' ? join(root, 'docs/vorschau/1.0.30') : null, FOTOS32 = join(root, 'docs/vorschau/1.0.32');
 // Erfundener Schlüssel in der Form von Anthropic – zur Laufzeit zusammengesetzt, damit kein Schlüssel-Muster in der Datei steht.
 const PROBE_SCHLUESSEL = ['sk', 'ant', 'probe'].join('-') + '-' + 'Erfunden0Nur0Fuer0Die0Probe0'.repeat(2) + 'Zz9';
 const KLARNAME = 'Mara Testfeld', STRASSE = 'Lindenweg 12', IBAN = 'DE89 3704 0044 0532 0130 00';
@@ -1055,20 +1055,50 @@ teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erken
   await page.click('#cp-mikro');
   await page.waitForFunction(() => /Fasse diesen Brief zusammen/.test(document.getElementById('cp-feld').value), null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.__erkennungLang), 'de-DE');
-  // Wahl der Erkennung NUR in den Einstellungen: im Copilot eine Zeile „Mikrofon: …  ›“, kein eigener Test-Knopf
-  await page.evaluate(() => localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg: 'android' })));
-  await page.click('[data-c="t-einst"]');
-  assert.equal(await page.textContent('[data-mikro-zeile] span:first-child'), 'Mikrofon: Android');
-  assert.equal(await page.locator('#cp button', { hasText: /testen/i }).count(), 0, 'kein Test-Knopf im Copilot');
-  assert.equal(await page.locator('#cp select, #cp [role=radiogroup]', { hasText: /Google|Whisper|Auf dem Gerät/ }).count(), 0, 'keine zweite Auswahl im Copilot');
-  await page.click('[data-mikro-zeile]');
-  await page.waitForSelector('.dlg-grund #wppSprache', { timeout: 10000 });
-  await page.waitForTimeout(400);
-  // Einstellungen im neuen Design: der Abschnitt „Spracherkennung“ ist aufgeklappt, Zeile und Kasten stehen ohne Rollen im Bild
-  assert.equal(await page.evaluate(() => window.WPPEinstellungen?.offen()), 'spracherk', 'Abschnitt „Spracherkennung“ aufgeklappt');
-  const lage = await page.evaluate(() => { const z = document.getElementById('wppEs-spracherk').getBoundingClientRect(), k = document.getElementById('wppSprache').getBoundingClientRect(), l = document.querySelector('.dlg.wpp-einst .wpp-es-liste').getBoundingClientRect(); return { z: Math.round(z.top), k: Math.round(k.top), oben: Math.round(l.top), unten: Math.round(l.bottom) }; });
-  assert.ok(lage.z >= lage.oben - 1 && lage.k > lage.z && lage.k + 60 <= lage.unten, 'Abschnitt „Spracherkennung“ im Bild: ' + JSON.stringify(lage));
-  assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.groesse), 'klein', 'Copilot macht Platz');
+  // Klaus 22.12.2026: die Spracherkennung wird direkt HIER eingestellt (derselbe Kasten wie in den Einstellungen), kein anderes Fenster geht auf
+  await page.evaluate(() => localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg: 'google', sprech: 'ru' })));
+  for (const breite of [1000, 360]) {
+    await page.setViewportSize({ width: breite, height: breite === 360 ? 740 : 800 });
+    await page.click('[data-c="t-einst"]');
+    assert.equal(await page.textContent('[data-mikro-zeile] span:first-child'), breite === 1000 ? 'Mikrofon: Google · RU' : 'Mikrofon: Google', 'Zeile nennt Weg und feste Sprache');
+    await page.click('[data-mikro-zeile]'); await page.waitForSelector('#cp #wppSpracheKi .wpp-sr-zeile[data-st="gross"]');
+    assert.equal(await page.locator('.dlg-grund').count(), 0, 'kein zweites Fenster'); assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.tafel), 'sprache');
+    const k = page.locator('#wppSpracheKi');
+    assert.deepEqual(await k.locator('[data-sr="weg"]').allInnerTexts(), ['Google', 'Android', 'Auf dem Gerät']);
+    assert.deepEqual(await k.locator('.wpp-sr-zeile[data-st] .wpp-sr-name').evaluateAll((l) => l.map((x) => x.firstChild.textContent.trim())), ['Klein', 'Mittel', 'Groß'], 'die drei Stufen stehen gleich da');
+    for (const st of ['klein', 'mittel', 'gross']) { assert.match(await k.locator(`.wpp-sr-zeile[data-st="${st}"]`).innerText(), /\d+ MB/); assert.equal(await k.locator(`[data-sr="laden"][data-st="${st}"]`).isVisible(), true, st + ': Herunterladen'); }
+    assert.ok(await k.locator('[data-sr="sprech"][data-sp="ar"]').isVisible());
+    await k.locator('[data-sr="test"]').click();
+    assert.deepEqual(await k.locator('[data-sr="los"]').evaluateAll((l) => l.map((x) => x.dataset.weg)), ['google', 'android', 'geraet'], 'Testfeld vergleicht alle drei');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#wppSpracheKi .wpp-sr-test')).position), 'static', 'Testfeld im Copilot, kein Fenster darüber');
+    const quer = await page.evaluate(() => { const c = document.getElementById('cp').getBoundingClientRect(); return [...document.querySelectorAll('#wppSpracheKi *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > c.right + 0.5 || r.left < c.left - 0.5); }).map((e) => e.className || e.tagName); });
+    assert.deepEqual(quer, [], breite + ' px: nichts ragt hinaus');
+    const klein = await k.locator('button:visible, select:visible').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().height < 24).map((e) => e.textContent.trim().slice(0, 30)));
+    assert.deepEqual(klein, [], breite + ' px: jede Tippfläche mindestens 24 px');
+    if (FOTOS) { await page.evaluate(() => { document.querySelector('#cp .cp-tafel').scrollTop = 0; }); await page.screenshot({ path: join(FOTOS32, `copilot-spracherkennung-${breite}.png`) }); await k.locator('.wpp-sr-test').evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: join(FOTOS32, `copilot-testfeld-${breite}.png`) }); }
+    // Eine Quelle: die Wahl hier gilt für das Mikrofon und steht in den Einstellungen gleich
+    await k.locator('[data-sr="sprech"][data-sp="auto"]').click();
+    assert.equal(await page.evaluate(() => window.WPPSprache.E().sprech), 'auto');
+    await k.locator('[data-sr="test"]').click();
+    await page.click('[data-tafel="sprache"] [data-c="tafel-zu"]'); assert.equal(await page.evaluate(() => window.WPPCopilot.zustand.tafel), 'einst', '„Fertig“ führt zurück in ⚙');
+    await page.click('[data-tafel="einst"] [data-c="tafel-zu"]');
+  }
+  // EN/RU/AR: im Kasten kein deutscher Rest, Arabisch von rechts nach links, nichts ragt hinaus
+  for (const l of ['en', 'ru', 'ar']) {
+    await page.evaluate((l) => { document.documentElement.lang = l; }, l); await page.waitForTimeout(200);
+    await page.click('[data-c="t-einst"]'); await page.click('[data-mikro-zeile]'); await page.waitForSelector('#cp #wppSpracheKi .wpp-sr-zeile[data-st="gross"]'); if (!(await page.isVisible('#wppSpracheKi [data-sr="los"]'))) await page.click('#wppSpracheKi [data-sr="test"]'); await page.waitForTimeout(200);
+    const text = await page.evaluate(() => { const k = document.getElementById('wppSpracheKi').cloneNode(true); for (const e of k.querySelectorAll('option, [lang], .pro-info-inhalt')) e.remove(); return k.innerText.replace(/Deutsch/g, ''); });
+    assert.doesNotMatch(text, /[äöüßÄÖÜ]|\b(der|die|das|und|nicht|noch|Sprache|Gerät|Modelle|Laden|Herunterladen|Erkennung|gesprochen|Mittel|Klein)\b/, l + ': deutscher Rest'); if (l !== 'en') assert.match(text, l === 'ru' ? /[а-я]{4}/i : /[\u0600-\u06ff]{4}/);
+    assert.deepEqual(await page.evaluate(() => { const c = document.getElementById('cp').getBoundingClientRect(); return [...document.querySelectorAll('#wppSpracheKi *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > c.right + 0.5 || r.left < c.left - 0.5); }).map((e) => e.className || e.tagName); }), [], l + ': nichts ragt hinaus');
+    if (l === 'ar') { assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('wppSpracheKi')).direction), 'rtl'); if (FOTOS) await page.screenshot({ path: join(FOTOS32, 'copilot-spracherkennung-ar-360.png') }); }
+    await page.click('[data-tafel="sprache"] [data-c="tafel-zu"]'); await page.click('[data-tafel="einst"] [data-c="tafel-zu"]');
+  }
+  await page.evaluate(() => { document.documentElement.lang = 'de'; }); await page.waitForTimeout(200);
+  // Worte ohne Fachsprache (Klaus: „unverständlich“)
+  await page.evaluate(() => { if (window.WPPCopilot.zustand.weg !== 'kopie') document.querySelector('[data-c="weg-um"]').click(); });
+  assert.match(await page.textContent('.cp-kopie .cp-leer'), /verdeckt Namen und Nummern und kopiert den Text\. Dann fügst du ihn bei Claude, ChatGPT oder Gemini ein/);
+  await page.click('[data-c="maske-um"]'); assert.match(await page.textContent('.cp-kopie .cp-leer'), /Die Maske ist aus: Namen und Nummern stehen lesbar darin/, 'Maske aus: kein falsches Versprechen');
+  await page.click('[data-c="t-einst"]'); assert.match(await page.textContent('label[for="cp-rueck"]'), /^Die KI fragt zuerst, wenn etwas unklar ist/);
   assert.deepEqual(fehler, []);
 });
 
@@ -1117,6 +1147,52 @@ teil('O', 'Vorlesen: Lautsprecher-Einstellungen wirken, ab Werk nicht automatisc
     if (FOTOS) { await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]'); await page.screenshot({ path: join(FOTOS, 'copilot-lautsprecher-1280x800.png') }); }
     assert.deepEqual(fehler, []);
   }
+});
+
+teil('X', 'Vorlesen in der Android-App: eigenes Plugin (Androids Sprachausgabe), Stimmen vom Gerät, Sprache, Probehören und Anhalten', async (t) => {
+  const url = await server(t), b = await browser(t);
+  const ctx = await b.newContext({ viewport: { width: 360, height: 740 } }); const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+  await page.addInitScript(() => {
+    const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
+    const x = window.__tts = { rufe: [], hoerer: [], stimmen: [] };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f, WorkflowTts: {
+      addListener: async (n, cb) => { x.hoerer.push(cb); return { remove() {} }; }, stimmen: async () => ({ stimmen: x.stimmen }),
+      sprechen: async (o) => { x.rufe.push(['sprechen', o]); if (x.fehler) throw new Error('TTS_FEHLER'); }, stopp: async () => { x.rufe.push(['stopp']); }, einrichten: async () => { x.rufe.push(['einrichten']); } } } };
+    delete window.speechSynthesis; Object.defineProperty(window, 'speechSynthesis', { value: undefined });   // wie Androids WebView
+  });
+  await page.goto(url); await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
+  await claudeStellen(page, [textAntwort('Die Nachzahlung beträgt 84,20 Euro.')]);
+  await oeffnen(page); await schluesselEintragen(page);
+  const laut = async () => { await page.click('[data-c="t-einst"]'); await page.click('[data-laut-zeile]'); await page.waitForSelector('[data-tafel="laut"]'); }, zurueck = async () => { await page.click('[data-tafel="laut"] [data-c="tafel-zu"]'); await page.click('[data-tafel="einst"] [data-c="tafel-zu"]'); };
+  // noch keine Stimme geladen: gesagt, was fehlt, und der Weg dorthin
+  await laut(); assert.match(await page.textContent('[data-keine-stimme]'), /keine Stimme/);
+  await page.click('[data-c="stimme-holen"]'); assert.deepEqual(await page.evaluate(() => window.__tts.rufe.pop()), ['einrichten']);
+  // aus Androids Einstellungen zurück: Stimmen sind da, ohne Neustart. Netz-Stimmen und nicht geladene bleiben draußen
+  await page.evaluate(() => { window.__tts.stimmen = [{ id: 'de-b-lokal', lang: 'de-DE', netz: false, fehlt: false, qualitaet: 300 }, { id: 'de-a-lokal', lang: 'de-DE', netz: false, fehlt: false, qualitaet: 400 }, { id: 'de-netz', lang: 'de-DE', netz: true, fehlt: false, qualitaet: 500 }, { id: 'en-lokal', lang: 'en-US', netz: false, fehlt: false, qualitaet: 400 }, { id: 'ru-fehlt', lang: 'ru-RU', netz: false, fehlt: true, qualitaet: 400 }];
+    document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForSelector('#cp-stimme');
+  assert.deepEqual(await page.$$eval('#cp-stimme option', l => l.map(o => [o.value, o.textContent])), [['', 'Automatisch'], ['de-a-lokal', 'Deutsch 1'], ['de-b-lokal', 'Deutsch 2']], 'nur Stimmen vom Gerät, beste zuerst');
+  assert.deepEqual(await page.$$eval('#cp-lsprache option', l => l.map(o => o.value)), ['', 'de', 'en']);
+  if (FOTOS) await page.screenshot({ path: join(FOTOS32, 'copilot-vorlesen-360.png') });
+  await page.selectOption('#cp-stimme', 'de-b-lokal'); await page.fill('#cp-tempo', '1.5'); await page.dispatchEvent('#cp-tempo', 'change');
+  await page.click('[data-c="laut-probe"]');
+  let r = await page.evaluate(() => window.__tts.rufe.at(-1));
+  assert.equal(r[0], 'sprechen'); assert.deepEqual([r[1].stimme, r[1].lang, r[1].tempo, r[1].text], ['de-b-lokal', 'de-DE', 1.5, 'So klingt der Copilot beim Vorlesen.']);
+  assert.equal(await page.textContent('[data-c="laut-probe"]'), 'Anhalten'); await page.click('[data-c="laut-probe"]');
+  assert.deepEqual(await page.evaluate(() => window.__tts.rufe.at(-1)), ['stopp']); assert.equal(await page.textContent('[data-c="laut-probe"]'), 'Probe hören');
+  // andere Sprache: passende Stimme und Probesatz
+  await page.selectOption('#cp-lsprache', 'en'); await page.waitForFunction(() => [...document.querySelectorAll('#cp-stimme option')].some(o => o.value === 'en-lokal'));
+  await page.click('[data-c="laut-probe"]'); r = await page.evaluate(() => window.__tts.rufe.at(-1)); assert.deepEqual([r[1].stimme, r[1].text], ['en-lokal', 'This is how the Copilot sounds when reading aloud.']);
+  await page.evaluate(() => { const o = window.__tts.rufe.at(-1)[1]; for (const h of window.__tts.hoerer) h({ id: o.id, kind: 'end' }); }); await page.waitForFunction(() => document.querySelector('[data-c="laut-probe"]').textContent === 'Probe hören', null, { timeout: 5000 });
+  await page.selectOption('#cp-lsprache', ''); await page.waitForFunction(() => document.querySelector('#cp-stimme option[value="de-a-lokal"]')); await zurueck();
+  // Antwort vorlesen; scheitert es, steht das da und der Knopf ist wieder frei
+  await fragen(page, 'Wie viel?'); assert.equal(await page.isDisabled('[data-c="vorlesen"]'), false);
+  await page.click('[data-c="vorlesen"]'); r = await page.evaluate(() => window.__tts.rufe.at(-1)); assert.match(r[1].text, /84,20/); assert.equal(r[1].stimme, 'de-a-lokal', '„Automatisch“ = beste Stimme vom Gerät');
+  assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'true');
+  await page.click('[data-c="vorlesen"]'); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  await page.evaluate(() => { window.__tts.fehler = true; }); await page.click('[data-c="vorlesen"]');
+  await page.waitForFunction(() => /Vorlesen hat nicht geklappt/.test(document.getElementById('toast').textContent)); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  assert.deepEqual(fehler, []);
 });
 
 teil('P', 'Einstieg aus der Bibliothek: Kachel „Mit KI ✦“ öffnet den Copilot, gewählte Dokumente sind der Umfang „Mehrere“', async (t) => {

@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKL', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKLNO', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
@@ -79,6 +79,13 @@ const FAELLE = [
   { name: 'Hintergrund: „Abbrechen“ lässt die Person stehen', teil: 'L', datei: ANG, alt: "var z = zwischen; zwischen = null; if (!z) return;", neu: 'zwischen = null; return;' },
   { name: 'Hintergrund: Formular klappt zu', teil: 'L', datei: ANG, alt: "zwischen = war; basis = text;", neu: "zwischen = war; basis = text; offen = null; await malen();" },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
+  // Klaus 22.12.2026: Einstellungen nur einmal, Speicher verständlich
+  { name: 'zweites, rohes Einstellungsfenster bleibt stehen', teil: 'N', datei: JS, alt: '      if (gebaut) nurEins();\n', neu: '' },
+  { name: 'rohes Fenster kurz sichtbar', teil: 'N', datei: CSS, alt: 'html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }', neu: '' },
+  { name: 'zeigen() springt nicht zum Abschnitt', teil: 'N', datei: JS, alt: 'pruefen(); if (gebaut && k) oeffnen(k); return !!gebaut; },', neu: 'pruefen(); return !!gebaut; },' },
+  { name: 'Speicher: Satz des Kerns bleibt („Belegt … darf löschen“)', teil: 'O', datei: JS, alt: ' void speicherSatz();', neu: '' },
+  { name: 'Speicher: wenig Platz wird verschwiegen', teil: 'O', datei: JS, alt: "if (frei >= 0 && frei < 3e9) teile.push(t('spWenig'));", neu: '' },
+  { name: 'Speicher: Modelle als Dokumente gezählt', teil: 'O', datei: JS, alt: '(Number(e.usage) || 0) - vorrat', neu: '(Number(e.usage) || 0)' },
 ];
 
 async function kopie(fall) {
