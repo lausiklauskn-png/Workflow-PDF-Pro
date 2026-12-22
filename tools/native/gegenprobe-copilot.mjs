@@ -16,7 +16,7 @@ const FAELLE = [
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
   { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
-  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      if (modus', neu: 'const anweisung = () => [];\n      if (modus' },
+  { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      // Klartext', neu: 'const anweisung = () => [];\n      // Klartext' },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
   { name: 'Web-Fassung legt den Schlüssel ab', teil: 'D', datei: KI, alt: "    sitzung[anbieter] = f.wert;\n    if (!PRO()) return { ok: true, dauerhaft: false };", neu: '    sitzung[anbieter] = f.wert;' },
@@ -118,7 +118,7 @@ const FAELLE = [
   { name: 'Dicht: fremde ⟦…⟧ und Kopfzeile nicht entschärft', teil: 'Y', datei: KI, alt: 'let t = entschaerfen(namenTrennen(ebnen(text)), map, eigen);', neu: 'let t = String(text);', auch: [['return `⟦m${eigene.length}⟧`; })', 'return m; })'], ['if (r.schonPseudonymisiert) return', 'if (false) return']] },
   { name: 'Dicht: Dokumentname in der Lage im Klartext', teil: 'Y', datei: LAUF, alt: 'const lageR = o.lage ?', neu: 'const lageR = o.lage ? { hinaus: o.lage, map } : o.lage ?' },
   { name: 'Dicht: Ablehnung nennt die Beschriftung im Klartext', teil: 'Y', datei: LAUF, alt: 'if (g.leck) grund =', neu: 'if (true) { /* offen */ } else if (g.leck) grund =' },
-  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: "if (modus === 'maske' && verlaufOffen)", neu: 'if (false)' },
+  { name: 'Dicht: Klartext-Verlauf geht nach dem Umschalten mit', teil: 'Y', datei: KI, alt: '(verlaufOffen || strenger(', neu: '(strenger(' },
   { name: 'Dicht: Name aus dem Brief bleibt in der Frage', teil: 'Y', datei: LAUF, alt: "if (o.modus === 'maske' && (o.umfang || []).length) {", neu: 'if (false) {' },
   { name: 'Dicht: Versicherten- und Kartennummer offen', teil: 'Y', datei: KI, alt: 'nummernFinden(vor.text, merke)', neu: 'vor.text' },
   { name: 'Dicht: zweite Sicherung fehlt', teil: 'Z', datei: KI, alt: 'if (r.schonPseudonymisiert) return', neu: 'if (false) return' },
@@ -137,6 +137,9 @@ const FAELLE = [
   { name: 'F8: zusammengeschriebene Namen offen', teil: '1', datei: KI, alt: 'geklebteNamen(nummernFinden(vor.text, merke), basis.personen, (m, name) => merke(name, \'PERSON\'))', neu: 'nummernFinden(vor.text, merke)', grund: /F7|F8/ },
   { name: 'F9: fremder Platzhalter mit bekannter Nummer bleibt', teil: '1', datei: KI, alt: '(eigen && x !== undefined', neu: '(x !== undefined', grund: /F9/ },
   { name: 'F10: eigene Zeichen aus der Antwort kommen ins Dokument', teil: '1', datei: KI, alt: 'offen: [...r.offen, ...fremd]', neu: 'offen: r.offen', grund: /F10/ },
+  { name: 'F11: alter Verlauf geht nach strengerer Maske mit', teil: '2', datei: KI, alt: '(verlaufOffen || strenger(verlaufStand, standJetzt))', neu: 'verlaufOffen', grund: /F11/ },
+  { name: 'F11: neuer Profileintrag zählt nicht', teil: '2', datei: KI, alt: ' || neu.zu.some((x) => !alt.zu.includes(x))', neu: '', grund: /F11/ },
+  { name: 'F12: Gründe im Klartext', teil: '3', datei: LAUF, alt: 'const v = o.tor.verdecken(String(g), map); if (v.leck)', neu: 'if (true) return String(g); const v = { leck: 1 }; if (v.leck)', grund: /3: / },
 ];
 
 async function kopie(fall) {

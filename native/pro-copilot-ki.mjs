@@ -428,7 +428,10 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null, verlaufOffen = false;
+  let startDoc = null, verlaufOffen = false, verlaufStand = null;
+  /** Was die Maske laut Person kennt und freigibt. Kommt etwas zum Verdecken dazu oder fällt eine Freigabe weg, stünde es im alten Verlauf noch lesbar. */
+  const maskenStand = () => ({ zu: [...listeLesen(PROFIL()), ...ANGABEN_MASKE.map(ebnen)], frei: listeLesen(FREI()) });
+  const strenger = (alt, neu) => Boolean(alt) && (alt.frei.some((x) => !neu.frei.includes(x)) || neu.zu.some((x) => !alt.zu.includes(x)));
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const anDok = (v) => DOK_ARTEN.has(v.art) && !(v.art === 'textfeld' && v.kennung);
@@ -692,7 +695,9 @@ function gespraech() {
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
       const t = await tor(true); if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
-      if (modus === 'maske' && verlaufOffen) { verlauf = []; verlaufOffen = false; }   // Klartext aus „offen“ geht nach dem Umschalten nicht noch einmal mit
+      // Klartext aus dem alten Verlauf geht nicht noch einmal mit: nach „offen“ und wenn die Person mehr verdeckt als vorher
+      const standJetzt = maskenStand(), neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || strenger(verlaufStand, standJetzt));
+      if (neuAnfang) { verlauf = []; verlaufOffen = false; }
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
@@ -701,12 +706,12 @@ function gespraech() {
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
-      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; vorschlagZahl += r.vorschlaege.length;
+      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; if (r.ende === 'fertig') verlaufStand = standJetzt; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
       const neueKarten = []; for (const v of r.vorschlaege) { const karte = await karteVon(v); karten.set(v.nr, { v, karte, protokoll: r.protokoll.id }); neueKarten.push(v.nr); }
-      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
+      return { ende: r.ende, antwort: r.antwort, meldung: r.meldung, hinweise: neuAnfang ? ['Die Maske verdeckt jetzt mehr. Claude kennt das Gespräch davor darum nicht mehr.', ...r.hinweise] : r.hinweise, gelesen: sp.gelesen, gesperrt: sp.gesperrt, karten: neueKarten, eurText: eurGenau(eur), eur };
     },
     karte: (nr) => (karten.get(nr) || {}).karte || null,
     bestaetigen,

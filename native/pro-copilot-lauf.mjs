@@ -115,11 +115,13 @@ export async function auftragFahren(o) {
   if (bilder.length > MAX_BILDER) return schluss('fehler', { meldung: `Höchstens ${MAX_BILDER} Bilder je Frage.` });
   if (!bilder.every(bildGueltig)) return schluss('fehler', { meldung: 'Ein Bild ließ sich nicht mitgeben (Art oder Größe passt nicht).' });
 
+  // Auch Gründe und Meldungen der App nennen manchmal Datei oder Titel: nur verdeckt, sonst ohne Einzelheiten.
+  const grundHinaus = (g) => { if (o.modus !== 'maske') return String(g); const v = o.tor.verdecken(String(g), map); if (v.leck) return 'nicht verfügbar'; map = v.map; return v.text; };
   // Was offen ist und was die Person als Umfang mitgibt: wie jedes Stück durch Prüfliste und Maske.
   const vorGelesen = [], vorGesperrt = [], bloecke = [];
   if (o.offen) {
     const f = o.offen;
-    if (f.gesperrt) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: f.gesperrt }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(f.gesperrt)}</offen>`); }
+    if (f.gesperrt) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: f.gesperrt }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(grundHinaus(f.gesperrt))}</offen>`); }
     else {
       const r = stueckHinaus(o, `Titel: ${f.titel}${f.mehr ? `\n${f.mehr}` : ''}`, map); map = r.map;
       if (r.grund) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: r.grund }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(r.grund)}</offen>`); }
@@ -231,8 +233,8 @@ export async function auftragFahren(o) {
         teile.push(`<daten quelle="${attr(st.kennung)}" art="${attr(st.art)}">\n${daten(x.hinaus)}\n</daten>`);
         gelesen.push({ kennung: st.kennung, art: st.art, titel: st.titel });
       }
-      for (const g of gesperrt) teile.push(`<gesperrt quelle="${attr(g.kennung)}">${daten(g.grund)}</gesperrt>`);
-      const hinaus = teile.join('\n') || r.leer || 'Nichts gefunden.';
+      for (const g of gesperrt) teile.push(`<gesperrt quelle="${attr(g.kennung)}">${daten(grundHinaus(g.grund))}</gesperrt>`);
+      const hinaus = teile.join('\n') || (r.leer ? grundHinaus(r.leer) : 'Nichts gefunden.');
       ergebnisse.push({ type: 'tool_result', tool_use_id: ruf.id, content: hinaus });
       schritt({ werkzeug: name, eingabe: eingabeText, gelesen, gesperrt, hinausZeichen: hinaus.length, hinaus });
     }
