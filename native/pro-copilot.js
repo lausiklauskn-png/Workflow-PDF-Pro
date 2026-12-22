@@ -555,7 +555,8 @@
   function hindernisse() {
     const H = [], W = innerWidth, V = innerHeight;
     const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; if (!sichtbar(e)) return; if (oben && !obenauf(e, q)) return; H.push(q); };
-    // Bibliothek: Kacheln zählen nicht – ✦ bleibt unten rechts über einer Kachel stehen, statt mitten in Hinweise und Text zu springen (Klaus' Fotos 22.12.2026)
+    // Bibliothek: Kacheln zählen nicht – ✦ bleibt unten rechts über einer Kachel stehen, statt mitten in Hinweise und Text zu springen (Klaus' Fotos 22.12.2026);
+    // mit 50 Dokumenten kostete das Rechnen beim Rollen sonst auch ≈ 40 ms je Bild
     for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern, #dokGitter > .dok')) dazu(e, true);
     for (const e of document.querySelectorAll(FUSS_FLAECHEN)) dazu(e, true);
     return H;
@@ -624,9 +625,7 @@
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
   const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };
-  // Erst wenn das Rollen steht (120 ms): bei 50 Dokumenten kostete das Rechnen je Bild ≈ 40 ms, das Rollen ruckelte (gemessen 22.12.2026)
-  let rollUhr = 0;
-  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; clearTimeout(rollUhr); rollUhr = setTimeout(neuEinpassen, 120); }, { capture: true, passive: true });
+  document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('#cp')) return; neuEinpassen(); }, { capture: true, passive: true });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', neuEinpassen);   // Tastatur
   // Ein- und Ausblenden mit Übergang (Toast des Kerns): erst am Ende des Übergangs ist die Deckkraft endgültig
   document.addEventListener('transitionend', ev => { if (ev.target.closest && ev.target.closest('#cp, #cp-stern')) return; if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); }, true);

@@ -63,7 +63,7 @@ const FAELLE=[
   { name: 'Foto-Filter bleibt nach dem Start an', teil: 'H', datei: JS, alt: 'if (B.filterAn()) { B.filterSetzen(false); return; }', neu: '' },
   { name: 'leerer Zustand sagt nicht, dass alles da ist', teil: 'H', datei: JS, alt: 'leer.replaceChildren(', neu: 'void (' },
   { name: 'kein Hinweis bei eingeschaltetem Filter', teil: 'H', datei: JS, alt: 'versteckt(filterChip, !an || !!leer);', neu: 'versteckt(filterChip, true);' },
-  { name: '✦ rechnet bei jedem Rollschritt', teil: 'I', datei: CP, alt: 'rollUhr = setTimeout(neuEinpassen, 120);', neu: 'neuEinpassen();' },
+  { name: '✦ rechnet beim Rollen über alle Kacheln', teil: 'I', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
   { name: 'Kachelzeile nur deutsch', teil: 'J', datei: JS, alt: "kurz: ['{n} S.', '{n} p.', '{n} с.', '{n} ص']", neu: "kurz: ['{n} S.']" },
 ];
 const echt=['index.html',JS,CSS,BJS,BCSS,CP];

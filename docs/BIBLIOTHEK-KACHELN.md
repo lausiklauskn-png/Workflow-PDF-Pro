@@ -10,7 +10,7 @@ Seit 1.0.31, nach Klaus' Gerätetest am 22.12.2026. Diese Seite sagt, was eine a
 | `native/native-karten.css` | alles zum Aussehen davon |
 | `native/native-bibliothek.js` | Sortier-Menü: `SORT_WORT`, `MT`, `sortAuf`, `menueZeichnen`, `sortLage`, `sortBeschriften`; ruft `WPPKarten.anpassen()` nach jedem Zeichnen |
 | `native/native-bibliothek.css` | Sortier-Menü: `.wpp-sort…`, `.wpp-sm-…` |
-| `native/pro-copilot.js`, `.css` | ✦: Kacheln sind kein Hindernis, Rechnen erst 120 ms nach dem Rollen, Klassen `wpp-karte-offen` und `wpp-menue-offen` |
+| `native/pro-copilot.js`, `.css` | ✦: Kacheln sind kein Hindernis (sonst ruckelt das Rollen), Klassen `wpp-karte-offen` und `wpp-menue-offen` |
 | `tools/native/test-karten.mjs`, `gegenprobe-karten.mjs`, `bibliothek-umgebung.mjs` (`fuenfzig`) | Proben mit 50 erfundenen Dokumenten |
 
 ## Was wiederverwendbar ist
