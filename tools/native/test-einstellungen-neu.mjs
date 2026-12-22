@@ -579,6 +579,7 @@ test('Einstellungen neu', async t => {
       let r = await auf(1.8e9); assert.equal(r.da, 1, 'unter 3 GB: Hinweis'); const h = r.page.locator('#wppSpeicherHinweis');
       assert.match(await h.innerText(), /^Der Gerätespeicher ist fast voll \(noch 1,8 GB frei\)\. Dann kann der Speicher dieser App geräumt werden, auch deine Dokumente\./); assert.ok(await sichtbar(r.page, '#wppSpeicherHinweis'));
       assert.deepEqual(await h.locator('button').allInnerTexts(), ['Jetzt sichern', 'Ablage wählen', '×']);
+      await r.page.evaluate(() => window.__wfpdf.dlg.sicherungErinnerung?.()); assert.equal(await sichtbar(r.page, '#sicherungErinnerung'), false, 'kein zweiter Kasten mit „Jetzt sichern“');
       assert.ok(await r.page.evaluate(() => [...document.querySelectorAll('#wppSpeicherHinweis, #wppSpeicherHinweis *')].every(e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; })), 'ganz im Bild');
       if (process.env.FOTOS) await r.page.screenshot({ path: join(root, 'docs/vorschau/1.0.32', `speicher-fast-voll-${breite}.png`) });
       await h.locator('button', { hasText: 'Ablage wählen' }).click(); await r.page.waitForSelector('.native-vault-dialog'); assert.equal(await r.page.locator('#wppSpeicherHinweis').count(), 0);
