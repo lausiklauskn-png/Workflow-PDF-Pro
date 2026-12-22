@@ -46,8 +46,8 @@ export async function umgebung(t,{www=WWW}={}){
     return {};
   }
   const names=['tresorFach','state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','ordnerOeffnen','tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorVerbinden'];
-  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale}={}){
-    const page=await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale,kontext=null}={}){
+    const page=kontext?await kontext.newPage():await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
     await page.exposeFunction('__vaultCall',call);
     await page.addInitScript(([app,names,lang,vorher,VERSION])=>{
       try{if(lang!=='de')localStorage.setItem('wfpdf_sprache_v1',JSON.stringify({lang}));if(vorher)for(const [k,v] of Object.entries(vorher))localStorage.setItem(k,v);}catch(_){}
@@ -103,7 +103,7 @@ export async function fuenfzig(page,n=50){
       await window.WPPDocAendern(d.id,x=>{x.createdAt=tag.toISOString();x.updatedAt=tag.toISOString();
         x.briefkopf={datum:{wert:new Date(Date.UTC(2026,10,28-i,10)).toISOString().slice(0,10),stufe:'sicher'},absender:{wert:ABSENDER[i%6],stufe:'sicher'},wichtigkeit:{stufe:[0,1,2,3][i%4]}};
         x.pruefung=i===3||i===20?{stand:'warnung',funde:[]}:i%9===4?null:{stand:'sauber',funde:[]};});}
-    const s=document.querySelector('#ordnerAktionen [data-sort]');s.value='erstellt';s.dispatchEvent(new Event('change'));
+    const w=window.__wfpdf;w.EINST.sortierung='erstellt';w.einstSpeichern();w.suche.zeichneBibliothek();
   },ABSENDER);
   await page.waitForTimeout(400);
 }

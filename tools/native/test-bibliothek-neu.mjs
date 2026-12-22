@@ -152,7 +152,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.deepEqual(fehler, []); await page.close();
   });
 
-  await t.test('E Sortieren ▾: die Wahl des Kerns unter dem Chip, Richtungspfeil dreht um und bleibt gemerkt', async () => {
+  await t.test('E Sortieren ▾: die Wahl des Kerns als Menü unter der Pille, Richtungspfeil dreht um und bleibt gemerkt', async () => {
     const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
     await dokumenteEinlesen(page, NAMEN.slice(0, 4)); await page.click('[data-sich-spaeter]').catch(() => {});
     const namen = () => page.evaluate(() => [...document.querySelectorAll('#dokGitter .dok')].map(d => d.querySelector('.dok-name, h3, .dok-titel, [data-name]')?.textContent?.trim() || d.dataset.id));
@@ -161,15 +161,15 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.ok(reihe.gleicheZeile && reihe.rechts, 'Sortieren steht rechts in der Ordner-Zeile');
     assert.match(await page.textContent('#wppSort'), /Sortieren: Name/);
     await page.click('#wppSort');
-    const box = await page.evaluate(() => { const b = document.querySelector('#ordnerAktionen .sortier-box'), c = document.getElementById('wppSort').getBoundingClientRect(), r = b.getBoundingClientRect(); return { offen: b.open, unter: r.top >= c.bottom - 1 && r.top - c.bottom < 16 && Math.abs(r.right - c.right) < 4, arten: b.querySelectorAll('[data-sort] option').length, rechts: r.right <= innerWidth }; });
-    assert.ok(box.offen && box.unter && box.rechts, 'Kasten unter dem Chip: ' + JSON.stringify(box)); assert.equal(box.arten, 6, 'die sechs Arten des Kerns');
+    const box = await page.evaluate(() => { const b = document.getElementById('wppSortMenue'), c = document.querySelector('.wpp-sort').getBoundingClientRect(), r = b.getBoundingClientRect(); return { offen: !b.hidden, unter: r.top >= c.bottom - 1 && r.top - c.bottom < 16 && Math.abs(r.right - c.right) < 4, arten: b.querySelectorAll('[role=menuitemradio]').length, rechts: r.right <= innerWidth }; });
+    assert.ok(box.offen && box.unter && box.rechts, 'Menü unter der Pille: ' + JSON.stringify(box)); assert.equal(box.arten, 6, 'die sechs Arten des Kerns');
     await foto(page, 'sortieren-1280x800');
-    await page.selectOption('#ordnerAktionen [data-sort]', 'seiten');
+    await page.click('[data-wpp-sort="seiten"]');
     await page.waitForFunction(() => /Sortieren: Seiten/.test(document.getElementById('wppSort').textContent));
-    await page.selectOption('#ordnerAktionen [data-sort]', 'name');
-    await page.waitForFunction(() => /Name/.test(document.getElementById('wppSort').textContent));
-    await page.mouse.click(640, 700); await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(() => document.querySelector('#ordnerAktionen .sortier-box').open), false, 'ein Tipp daneben schließt');
+    await page.click('#wppSort'); await page.click('[data-wpp-sort="name"]');
+    await page.waitForFunction(() => /Sortieren: Name/.test(document.getElementById('wppSort').textContent));
+    await page.click('#wppSort'); await page.mouse.click(640, 700); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.getElementById('wppSortMenue').hidden), true, 'ein Tipp daneben schließt');
     const vorher = await namen();
     await page.click('#wppSortRichtung'); await page.waitForTimeout(200);
     assert.deepEqual(await namen(), [...vorher].reverse(), 'Pfeil dreht die Reihenfolge um');

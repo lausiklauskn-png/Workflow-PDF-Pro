@@ -27,11 +27,11 @@ if(teil('B'))test('B · Unter dem Bild nur Name und „5 S. · 15.12.“, keine 
   const sicht=()=>page.evaluate(G=>[...document.querySelectorAll(G)].map(k=>({info:k.querySelector('.dok-info').innerText.trim().split('\n').map(x=>x.trim()).filter(Boolean),zuBreit:[...k.querySelectorAll('.dok-info > *')].some(e=>e.offsetWidth&&e.getBoundingClientRect().right>k.getBoundingClientRect().right+.5),h:k.getBoundingClientRect().height})),G);
   let s=await sicht();for(const k of s){assert.equal(k.info.length,2,JSON.stringify(k.info));assert.match(k.info[1],/^\d+ S\. · \d\d\.\d\d\.(\d\d)?$/);assert.ok(!k.zuBreit);}
   assert.ok(!s.some(k=>/Feld/.test(k.info.join(' '))));
-  const sort=async w=>{await page.evaluate(w=>{const e=document.querySelector('[data-sort]');e.value=w;e.dispatchEvent(new Event('change'));},w);await page.waitForTimeout(250);};
+  const sort=async w=>{await page.evaluate(w=>{const e=document.querySelector('[data-sort]');e.value=w;const p=__wfpdf;p.EINST.sortierung=w;p.einstSpeichern();p.suche.zeichneBibliothek();},w);await page.waitForTimeout(250);};
   await sort('brief');s=await sicht();assert.ok(s.every(k=>k.info.length===3&&!k.zuBreit),JSON.stringify(s[0]));assert.ok(s.some(k=>/ · Frist$/.test(k.info[2]))&&s.some(k=>/ · Letzte Mahnung$/.test(k.info[2])));
   assert.ok(Math.max(...s.map(k=>k.h))-Math.min(...s.map(k=>k.h))<2,'Kacheln gleich hoch');
   await sort('groesse');await page.waitForFunction(G=>/ (KB|MB)$/.test(document.querySelector(G+' .wpp-dok-zeile')?.textContent||''),G);
-  await sort('erstellt');await page.evaluate(()=>{document.querySelector('.sortier-box').open=false;});
+  await sort('erstellt');
 });
 if(teil('C'))test('C · ⚠ auf dem Bild (≥ 24 px, mit Namen) öffnet den Prüfbericht; Handy ebenso, ohne den Namen zu verdecken',async()=>{
   for(const m of [M1000,M360]){const {page}=await hol(...m);await page.evaluate(()=>scrollTo(0,0));
@@ -41,39 +41,90 @@ if(teil('C'))test('C · ⚠ auf dem Bild (≥ 24 px, mit Namen) öffnet den Prü
     if(m[0]===360){const n=await page.evaluate(()=>{const w=document.querySelector('.wpp-dok-warn'),r=document.createRange();r.selectNodeContents(w.parentElement.querySelector('.dok-name'));return Math.max(...[...r.getClientRects()].map(x=>x.right))-w.getBoundingClientRect().left;});assert.ok(n<=0,'Name unter dem Zeichen: '+n);}
     await w.click();const d=page.locator('.dlg, dialog[open]').last();await d.waitFor();assert.match(await d.innerText(),/Prüf/);await page.evaluate(()=>document.querySelectorAll('.dlg-grund, .dlg').forEach(e=>e.remove()));}
 });
-if(teil('D'))test('D · Maus: Vorschau kommt nach kurzer Zeit von selbst, scharf, nie über Kachel oder Zeiger, im Bild; geht beim Verlassen, Rollen, Klick',async()=>{
-  for(const m of [M1000,M2000]){const {page}=await hol(...m);await page.evaluate(()=>scrollTo(0,0));await page.mouse.move(3,3);
-    const sp=(await mass(page)).spalten;
-    for(const i of [0,Math.floor(sp/2),sp-1,sp*2]){
-      const k=page.locator(G).nth(i),r=await k.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:3});
-      assert.equal(await page.locator('.wpp-vorschau').count(),0,'nicht sofort');await page.waitForSelector('.wpp-vorschau [data-scharf="ja"]',{timeout:8000});
-      const v=await page.locator('.wpp-vorschau').boundingBox(),g=await page.evaluate(()=>{const i=document.querySelector('.wpp-vorschau img');return {n:i.naturalWidth,b:i.getBoundingClientRect().width,name:document.querySelector('.wpp-vorschau b').textContent,pe:getComputedStyle(document.querySelector('.wpp-vorschau')).pointerEvents};});
-      assert.ok(v.x>=0&&v.y>=0&&v.x+v.width<=m[0]&&v.y+v.height<=m[1],'im Bild '+JSON.stringify(v));assert.ok(v.x>=r.x+r.width||v.x+v.width<=r.x,'liegt auf der Kachel');
-      assert.ok(v.width>=r.width*3,'groß: '+v.width);assert.ok(g.n>=g.b,'scharf: '+g.n+' < '+g.b);assert.equal(g.pe,'none');assert.equal(g.name,await k.locator('.dok-name').textContent());
-      if(i===sp*2)await foto(page,'vorschau-'+m[0]);
-      await page.mouse.move(3,3);await page.waitForTimeout(60);assert.equal(await page.locator('.wpp-vorschau').count(),0,'verschwindet');}
-    // schnell über mehrere Kacheln: nichts flackert auf
-    await page.evaluate(()=>{window.__v=0;new MutationObserver(l=>{for(const x of l)for(const n of x.addedNodes)if(n.classList?.contains('wpp-vorschau'))window.__v++;}).observe(document.body,{childList:true});});
-    const r=await page.locator(G).first().boundingBox();for(let i=0;i<sp;i++){await page.mouse.move(r.x+20+i*(r.width+10),r.y+50);await page.waitForTimeout(40);}await page.mouse.move(3,3);await page.waitForTimeout(500);assert.equal(await page.evaluate(()=>window.__v),0,'beim Darüberfahren keine Vorschau');
-    await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector('.wpp-vorschau');await page.mouse.wheel(0,200);await page.waitForFunction(()=>!document.querySelector('.wpp-vorschau'));await page.mouse.move(3,3);}
-  // Klick öffnet weiter das Dokument
-  const {page}=await u.seite({breite:1000,hoehe:900});await dokumenteEinlesen(page,['Musterbrief A','Musterbrief B']);await page.locator(G).first().locator('.dok-bild').hover();await page.waitForSelector('.wpp-vorschau');await page.mouse.down();await page.mouse.up();
-  await page.waitForSelector('#sc-ed.on');await page.waitForTimeout(500);assert.equal(await page.locator('.wpp-vorschau').count(),0);await page.close();
+const gross='#dokGitter > .dok.wpp-gross',ruhe=page=>page.waitForTimeout(260);   // Wachsen (.14 s) abwarten
+const lagen=page=>page.evaluate(()=>[...document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross)')].map(k=>{const r=k.getBoundingClientRect();return k.dataset.id+Math.round(r.left)+','+Math.round(r.top+scrollY);}));
+const verdeckt=(page,sel)=>page.evaluate(sel=>[...document.querySelectorAll(sel)].filter(x=>x.offsetWidth).filter(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !(e&&(x===e||x.contains(e)));}).map(x=>x.title||x.textContent),sel);
+if(teil('D'))test('D · Maus: nach kurzer Ruhe wächst die Kachel an Ort und Stelle – scharf, ganz im Fenster, das Raster steht; Weg zu „⋯“ und den Knöpfen ohne Zuklappen',async()=>{
+  for(const m of [M1000,M2000]){const {page,fehler}=await hol(...m);await wegToast(page);await page.evaluate(()=>scrollTo(0,0));await page.mouse.move(3,3);
+    const {spalten:sp,ganz}=await mass(page),alt=await lagen(page),hoehe=await page.evaluate(()=>document.documentElement.scrollHeight);
+    for(const [name,i] of [['links',0],['mitte',sp+3],['rand',2*sp-1],['unten',Math.floor((ganz-1)/sp)*sp+2]]){
+      const k=page.locator(G).nth(i),r=await k.boundingBox(),id=await k.getAttribute('data-id');await page.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:3});
+      assert.equal(await page.locator(gross).count(),0,'nicht sofort');await page.waitForSelector(gross+' [data-scharf="ja"]',{timeout:8000});await ruhe(page);
+      const b=await page.locator(gross).boundingBox(),g=await page.evaluate(sel=>{const k=document.querySelector(sel),i=k.querySelector('.wpp-gross-bild');return {id:k.dataset.id,n:i.naturalWidth,b:i.getBoundingClientRect().width,name:k.querySelector('.dok-name').scrollHeight<=k.querySelector('.dok-name').clientHeight+1,quer:document.documentElement.scrollWidth-innerWidth,hoch:document.documentElement.scrollHeight};},gross);
+      assert.equal(g.id,id);assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=m[0]&&b.y+b.height<=m[1],name+' im Fenster: '+JSON.stringify(b));assert.ok(b.width>=560,'groß: '+b.width);assert.ok(g.n>=g.b,'scharf');assert.ok(g.name,'voller Name');
+      assert.ok(b.x<=r.x+r.width/2&&b.x+b.width>=r.x+r.width/2&&b.y<=r.y+r.height/2&&b.y+b.height>=r.y+r.height/2,'Zeiger bleibt innerhalb');assert.ok(g.quer<=0&&g.hoch===hoehe,'Seite wird nicht größer');
+      const neu=await lagen(page);assert.deepEqual(neu,alt.filter(x=>!x.startsWith(id)),name+': das Raster verschiebt sich');
+      assert.deepEqual(await verdeckt(page,gross+' button'),[],'Bedienteile frei');
+      if(m[0]===1000)await foto(page,'gross-'+name+'-1000');
+      if(name!=='links'){// Weg von der kleinen Kachel zu „⋯“ in der großen, dann ins Blatt, in kleinen Schritten: nie zu, nie eine andere
+        const mehr=await page.locator(gross+' > .wpp-dok-mehr').boundingBox();await page.mouse.move(mehr.x+mehr.width/2,mehr.y+mehr.height/2,{steps:25});assert.equal(await page.locator(gross).getAttribute('data-id'),id,'auf dem Weg zugeklappt');
+        await page.mouse.down();await page.mouse.up();const blatt=page.locator(gross+' > .wpp-dok-blatt');await blatt.waitFor();const q=await blatt.boundingBox();await page.mouse.move(q.x+20,q.y+20,{steps:15});await page.waitForTimeout(400);
+        assert.equal(await page.locator(gross).getAttribute('data-id'),id);assert.ok(await blatt.isVisible(),'„⋯“ bleibt offen');assert.match(await blatt.innerText(),/Prüfbericht|jetzt prüfen/);assert.deepEqual(await verdeckt(page,gross+' > .wpp-dok-blatt button'),[]);
+        if(name==='mitte'&&m[0]===1000)await foto(page,'gross-mehr-1000');}
+      await page.mouse.move(b.x>20?3:m[0]-3,3);await page.waitForTimeout(60);assert.equal(await page.locator('.wpp-gross, .wpp-auf').count(),0,'wird beim Verlassen klein');assert.deepEqual(await lagen(page),alt);}
+    // zügig über viele Kacheln: nichts wächst
+    await page.evaluate(()=>{window.__v=0;new MutationObserver(l=>{for(const x of l)if(x.target.classList?.contains('wpp-gross'))window.__v++;}).observe(document.getElementById('dokGitter'),{subtree:true,attributes:true,attributeFilter:['class']});});
+    const r=await page.locator(G).first().boundingBox();for(let i=0;i<sp*4;i++){await page.mouse.move(r.x+20+(i%sp)*(r.width+10)+(i%3)*8,r.y+50+Math.floor(i/sp));await page.waitForTimeout(45);}await page.mouse.move(3,3);await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>window.__v),0,'flackert beim Darüberfahren');
+    assert.deepEqual(fehler,[]);}
+  {const {page}=await hol(...M1000),r=await page.locator(G).nth(9).boundingBox();await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector(gross);await page.mouse.wheel(0,200);await page.waitForFunction(s=>!document.querySelector(s),gross);await page.mouse.move(3,3);await page.evaluate(()=>scrollTo(0,0));}
+  // weniger Bewegung gewünscht: ohne Wachs-Bewegung
+  {const {page}=await hol(...M1000);await page.emulateMedia({reducedMotion:'reduce'});const r=await page.locator(G).nth(9).boundingBox();await page.mouse.move(r.x+40,r.y+60);await page.waitForSelector(gross);assert.equal(await page.evaluate(s=>getComputedStyle(document.querySelector(s)).animationName,gross),'none');await page.emulateMedia({reducedMotion:null});await page.mouse.move(3,3);}
 });
-if(teil('E'))test('E · „⋯“: alles, was die Kachel kürzt; am Tablet springt keine Reihe, am Handy unter der Zeile; „Vorschau“ groß (Touch)',async()=>{
+if(teil('K'))test('K · Große Kachel: Klick öffnet, Kreis wählt, Ziehen wählt mehrere, Papierkorb fragt; Tastatur; neu gezeichnet bleibt sie stehen; Tablet mit Finger öffnet wie bisher',async()=>{
+  const {page,fehler}=await u.seite({breite:1000,hoehe:900});await fuenfzig(page,12);await wegToast(page);
+  const zeig=async i=>{await page.mouse.move(3,3);const r=await page.locator(G).nth(i).boundingBox();await page.mouse.move(r.x+r.width/2,r.y+60,{steps:2});await page.waitForSelector(gross+' [data-scharf="ja"]');await ruhe(page);return r;};
+  const klick=async sel=>{const r=await page.locator(gross+' '+sel).boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:8});await page.mouse.down();await page.mouse.up();};
+  // Auswahlkreis
+  await zeig(3);await klick('> .dok-haken');assert.equal(await page.evaluate(()=>__wfpdf.dlg.WAHL.size),1);assert.equal(await page.locator(gross).count(),1,'bleibt groß');await page.evaluate(()=>__wfpdf.dlg.wahlEnde());
+  // Papierkorb: die Frage liegt obenauf, die Karte ist klein
+  await zeig(3);await klick('> .dok-akt [data-loeschen]');await page.waitForSelector('.dlg [data-n]');await page.waitForFunction(s=>!document.querySelector(s),gross);await page.click('.dlg [data-n]');assert.equal(await page.locator(G).count(),12);
+  // ⚠ in der großen Kachel
+  await zeig(3);await klick('> .wpp-dok-warn');await page.waitForSelector('[data-pruefbericht]');await page.evaluate(()=>document.querySelectorAll('.dlg-grund').forEach(e=>e.remove()));
+  // Ziehen aus der großen Kachel sammelt weitere ein
+  const ziel=await page.locator(G).nth(0).boundingBox();await zeig(3);const b=await page.locator(gross+' > .dok-bild').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2-30,b.y+b.height/2,{steps:4});await page.waitForFunction(s=>!document.querySelector(s),gross);
+  await page.mouse.move(ziel.x+60,ziel.y+60,{steps:10});await page.waitForTimeout(700);await page.mouse.up();assert.ok(await page.evaluate(()=>__wfpdf.dlg.WAHL.size)>=2,'Ziehen wählt mehrere');await page.evaluate(()=>__wfpdf.dlg.wahlEnde());await page.waitForTimeout(450);
+  // Der Kern zeichnet neu: dieselbe Karte bleibt groß
+  await zeig(4);const id=await page.locator(gross).getAttribute('data-id');await page.evaluate(()=>__wfpdf.suche.zeichneBibliothek());await page.waitForTimeout(150);assert.equal(await page.locator(gross).getAttribute('data-id'),id,'nach dem Neuzeichnen');await page.mouse.move(3,3);await page.waitForFunction(s=>!document.querySelector(s),gross);
+  // Tastatur: Leertaste groß, Esc klein, Eingabe öffnet
+  await page.locator(G).nth(2).locator('.dok-bild').focus();await page.keyboard.press('Space');await page.waitForSelector(gross);assert.ok(!(await page.evaluate(()=>document.getElementById('sc-ed').classList.contains('on'))));await page.keyboard.press('Tab');assert.ok(await page.evaluate(s=>document.querySelector(s).contains(document.activeElement),gross),'Tab bleibt in der Karte');
+  await page.keyboard.press('Escape');assert.equal(await page.locator(gross).count(),0);
+  // Klick auf das große Bild öffnet
+  await zeig(5);await klick('> .dok-bild');await page.waitForSelector('#sc-ed.on');assert.deepEqual(fehler,[]);await page.close();
+  // Finger am Tablet: Tipp auf das Bild öffnet; „⋯“ → „Vergrößern“ macht groß, Tipp daneben schließt und öffnet nichts anderes
+  const c=await u.browser.newContext({viewport:{width:1000,height:900},hasTouch:true});const s=await u.seite({breite:1000,hoehe:900,kontext:c});await fuenfzig(s.page,8);await wegToast(s.page);
+  await s.page.locator(G).nth(2).locator('.wpp-dok-mehr').tap();await s.page.locator('.wpp-auf [data-wpp-vorschau]').tap();await s.page.waitForSelector(gross+' [data-scharf="ja"]');await ruhe(s.page);assert.equal(await s.page.locator('.wpp-auf').count(),0);
+  const gr=await s.page.locator(gross).boundingBox(),o=await s.page.evaluate(([G,g])=>{for(const k of document.querySelectorAll(G)){const r=k.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(!k.matches('.wpp-gross')&&(x<g.x-15||x>g.x+g.width+15)&&y<innerHeight-60)return [x,y];}},[G,gr]);
+  await s.page.touchscreen.tap(...o);await s.page.waitForTimeout(300);assert.equal(await s.page.locator(gross).count(),0);assert.equal(await s.page.locator('#sc-ed.on').count(),0,'der schließende Tipp öffnet nichts');
+  await s.page.locator(G).nth(2).locator('.dok-bild').tap();await s.page.waitForSelector('#sc-ed.on');await c.close();
+});
+if(teil('L'))test('L · Handy 360 mit Finger: Tipp auf das Seitenbild macht die Zeile groß, noch ein Tipp öffnet, daneben schließt, Name öffnet direkt',async()=>{
+  const c=await u.browser.newContext({viewport:{width:360,height:740},hasTouch:true,isMobile:true});const {page,fehler}=await u.seite({breite:360,hoehe:740,kontext:c});await fuenfzig(page,12);await wegToast(page);
+  for(const i of [0,3,6]){const k=page.locator(G).nth(i),alt=await lagen(page),id=await k.getAttribute('data-id');await k.locator('.dok-bild').tap();await page.waitForSelector(gross+' [data-scharf="ja"]');await ruhe(page);
+    const b=await page.locator(gross).boundingBox();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=360&&b.y+b.height<=740&&b.width>=300,JSON.stringify(b));assert.deepEqual(await lagen(page),alt.filter(x=>!x.startsWith(id)),'Zeilen bleiben stehen');assert.deepEqual(await verdeckt(page,gross+' button'),[]);
+    if(i===3)await foto(page,'gross-360');
+    await page.touchscreen.tap(180,b.y>60?30:735);await page.waitForTimeout(250);assert.equal(await page.locator(gross).count(),0,'daneben schließt');assert.equal(await page.locator('#sc-ed.on').count(),0);}
+  await page.locator(G).nth(1).locator('.dok-bild').tap();await page.waitForSelector(gross);await ruhe(page);await page.locator(gross+' > .dok-bild').tap();await page.waitForSelector('#sc-ed.on');
+  await page.evaluate(()=>document.querySelector('#btnZurueck, #edZurueck, [data-dok-zurueck]')?.click());await page.waitForSelector('#sc-bib.on');await page.waitForTimeout(300);await page.locator(G).nth(1).locator('.dok-name').tap();await page.waitForSelector('#sc-ed.on');assert.deepEqual(fehler,[]);await c.close();
+});
+if(teil('M'))test('M · ✦ steht in der Bibliothek unten rechts, nie auf Hinweis oder Menü; die letzte Reihe lässt sich freirollen',async()=>{
+  for(const m of [M1000,M2000,M360]){const {page}=await hol(...m);await wegToast(page);for(const y of [0,1e6]){await page.evaluate(y=>scrollTo(0,y),y);await page.waitForTimeout(500);
+      const x=await page.evaluate(G=>{const s=document.getElementById('cp-stern').getBoundingClientRect(),trifft=e=>{if(!e||!e.offsetWidth)return false;const r=e.getBoundingClientRect();return r.right>s.left&&r.left<s.right&&r.bottom>s.top&&r.top<s.bottom;};const k=[...document.querySelectorAll(G)];return {r:innerWidth-s.right,u:innerHeight-s.bottom,hinweis:trifft(document.getElementById('sicherungErinnerung')),letzte:trifft(k[k.length-1])};},G);
+      assert.ok(x.r<=30&&x.u<=30,'unten rechts: '+JSON.stringify(x));assert.equal(x.hinweis,false);if(y)assert.equal(x.letzte,false,'letzte Reihe frei');}
+    await page.evaluate(()=>scrollTo(0,0));await page.click('#wppSort');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'hidden','Menü offen: ✦ tritt zurück');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('cp-stern')).visibility),'visible');}
+});
+if(teil('E'))test('E · „⋯“: alles, was die Kachel kürzt; am Tablet springt keine Reihe, am Handy unter der Zeile',async()=>{
   for(const m of [M1000,M360]){const {page}=await hol(...m);await page.evaluate(()=>scrollTo(0,0));await wegToast(page);
     const oben=()=>page.evaluate(G=>[...document.querySelectorAll(G)].map(k=>Math.round(k.getBoundingClientRect().top+scrollY)),G);const vor=await oben();
-    const i=m[0]===360?2:10,k=page.locator(G).nth(i);await k.locator('.wpp-dok-mehr').click();const b=k.locator('.wpp-dok-blatt');await b.waitFor();
-    const text=await b.innerText(),name=await k.locator('.dok-name').textContent();assert.ok(text.includes(name),'voller Name');for(const w of [/\d+ Seiten?/,/Angelegt \d\d\.\d\d\.2026/,/Brief \d\d\.\d\d\.2026/,/Frist oder Mahnung|Letzte Mahnung oder Kündigung/,/Vorschau/,/Prüfbericht|jetzt prüfen/])assert.match(text,w);
+    const i=m[0]===360?2:10,k=page.locator(G).nth(i);await k.locator('.wpp-dok-mehr').click();await page.mouse.move(m[0]-2,m[1]-2);const b=k.locator('.wpp-dok-blatt');await b.waitFor();
+    const text=await b.innerText(),name=await k.locator('.dok-name').textContent();assert.ok(text.includes(name),'voller Name');for(const w of [/\d+ Seiten?/,/Angelegt \d\d\.\d\d\.2026/,/Brief \d\d\.\d\d\.2026/,/Frist oder Mahnung|Letzte Mahnung oder Kündigung/,/Vergrößern/,/Prüfbericht|jetzt prüfen/])assert.match(text,w);
     assert.equal(await b.locator('.dok-akt button').count(),5);
     if(m[0]!==360){assert.deepEqual(await oben(),vor,'Reihen springen');const r=await b.boundingBox();assert.ok(r.x>=0&&r.x+r.width<=m[0]);
       const frei=await page.evaluate(()=>{const b=document.querySelector('.dok.wpp-auf .wpp-dok-blatt'),akt=[...b.querySelectorAll('button')].filter(x=>x.offsetWidth);return akt.filter(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !(e&&x.contains(e));}).map(x=>x.title||x.textContent);});assert.deepEqual(frei,[],'verdeckte Knöpfe');}
     await wegToast(page);await foto(page,'mehr-'+m[0]);
-    await b.locator('[data-wpp-vorschau]').click();const d=page.locator('.wpp-vorschau-dialog[open]');await d.waitFor();await d.locator('[data-scharf="ja"]').waitFor();const r=await d.boundingBox();assert.ok(r.width<=m[0]&&r.x>=0);
-    await foto(page,'vorschau-gross-'+m[0]);await page.keyboard.press('Escape');await d.waitFor({state:'detached'});assert.equal(await k.locator('.wpp-dok-blatt').isVisible(),true,'Esc schließt erst die Vorschau');
+    assert.equal(await b.locator('[data-wpp-vorschau]').innerText(),'Vergrößern');
     if(m[0]!==360){await page.mouse.click(m[0]-3,m[1]-3);assert.equal(await page.locator('.dok.wpp-auf').count(),0,'Tipp daneben schließt');
       // unterste Reihe im Bild: das Blatt klappt nach oben und bleibt im Bild
-      const u=await page.evaluate(G=>[...document.querySelectorAll(G)].findLastIndex(k=>k.getBoundingClientRect().bottom<innerHeight-4),G);await page.locator(G).nth(u).locator('.wpp-dok-mehr').click();const q=await page.locator('.dok.wpp-auf .wpp-dok-blatt').boundingBox();assert.ok(q.y>=0&&q.y+q.height<=m[1],'im Bild: '+JSON.stringify(q));await page.keyboard.press('Escape');assert.equal(await page.locator('.dok.wpp-auf').count(),0);}
+      const unten=await page.evaluate(G=>[...document.querySelectorAll(G)].findLastIndex(k=>k.getBoundingClientRect().bottom<innerHeight-4),G);await page.locator(G).nth(unten).locator('.wpp-dok-mehr').click();const q=await page.locator('.dok.wpp-auf .wpp-dok-blatt').boundingBox();assert.ok(q.y>=0&&q.y+q.height<=m[1],'im Bild: '+JSON.stringify(q));await page.keyboard.press('Escape');assert.equal(await page.locator('.dok.wpp-auf').count(),0);}
     else await k.locator('.wpp-dok-mehr').click();}
 });
 if(teil('F'))test('F · Auswahl-Leiste: einzeilig, bleibt bis zum letzten Dokument unter dem Kopf stehen, Satz hinter ⓘ, „Prüfen“ nur bei > 0',async()=>{
@@ -94,22 +145,31 @@ if(teil('F'))test('F · Auswahl-Leiste: einzeilig, bleibt bis zum letzten Dokume
     await l.locator('.wpp-wl-info').click();assert.match(await page.locator('#toast').innerText(),/Lange drücken und ziehen/);await wegToast(page);
     await l.locator('[data-wahl-ende]').click();assert.ok(!(await l.isVisible()));await page.evaluate(()=>scrollTo(0,0));}
 });
-if(teil('G'))test('G · Sortieren: EINE Pille [Pfeil | Sortieren: Datum], Kasten in einer Flucht, leere Datumsfelder sagen TT.MM.JJJJ, „Thema“ nur mit Themen',async()=>{
-  for(const m of [M1000,M360]){const {page}=await hol(...m);await page.evaluate(()=>scrollTo(0,0));
-    const p=await page.evaluate(()=>{const s=document.getElementById('wppSort'),r=document.getElementById('wppSortRichtung');return {eins:s.parentElement===r.parentElement,vor:r.getBoundingClientRect().right<=s.getBoundingClientRect().left+1,text:s.textContent,label:s.getAttribute('aria-label'),h:s.parentElement.getBoundingClientRect().height,pfeile:document.querySelectorAll('.wpp-sort button').length};});
-    assert.ok(p.eins&&p.vor&&p.h<=28&&p.pfeile===2,JSON.stringify(p));if(m[0]!==360)assert.match(p.text,/^Sortieren: Datum/);assert.equal(p.label,'Sortieren: Datum');
+if(teil('G'))test('G · Sortieren: eine Pille, schmales Menü mit Haken (28 px), „von“/„bis“ mit TT.MM.JJ, × und Punkt, „Thema“ nur mit Themen, Tastatur',async()=>{
+  for(const m of [M1000,M360]){const {page,fehler}=await hol(...m);await wegToast(page);await page.evaluate(()=>scrollTo(0,0));await page.mouse.move(3,3);
+    const p=await page.evaluate(()=>{const s=document.getElementById('wppSort'),r=document.getElementById('wppSortRichtung');return {eins:s.parentElement===r.parentElement,vor:r.getBoundingClientRect().right<=s.getBoundingClientRect().left+1,text:s.textContent,h:s.parentElement.getBoundingClientRect().height};});
+    assert.ok(p.eins&&p.vor&&p.h<=28,JSON.stringify(p));if(m[0]!==360)assert.match(p.text,/^Sortieren: Datum/);const label=()=>page.locator('#wppSort').getAttribute('aria-label');assert.equal(await label(),'Sortieren: Datum');
     const erste=()=>page.locator(G+' .dok-name').first().textContent();const a=await erste();await page.click('#wppSortRichtung');await page.waitForTimeout(120);assert.notEqual(await erste(),a,'dreht um');await page.click('#wppSortRichtung');
-    await page.click('#wppSort');await page.waitForTimeout(150);
-    const z=await page.evaluate(()=>[...document.querySelectorAll('.sortier-box .wpp-sk-zeile')].filter(e=>e.offsetHeight).map(e=>{const w=e.querySelector('.wpp-sk-wort').getBoundingClientRect(),f=e.querySelector('select,input').getBoundingClientRect(),l=e.querySelector('.wpp-sk-leer');return {wort:e.querySelector('.wpp-sk-wort').textContent,l:Math.round(w.left),fl:Math.round(f.left),fr:Math.round(f.right),h:f.height,leer:l&&l.offsetWidth?l.textContent:''};}));
-    assert.deepEqual(z.map(x=>x.wort),['Sortieren nach','Erstellt von','bis']);for(const k of ['l','fl','fr'])assert.equal(new Set(z.map(x=>x[k])).size,1,k+' in einer Flucht '+JSON.stringify(z));assert.ok(z.every(x=>x.h===28));assert.deepEqual(z.map(x=>x.leer),['','TT.MM.JJJJ','TT.MM.JJJJ']);
+    await page.click('#wppSort');const mn=page.locator('#wppSortMenue');await mn.waitFor();
+    const z=await page.evaluate(()=>{const e=document.getElementById('wppSortMenue'),r=e.getBoundingClientRect(),p=document.querySelector('.wpp-sort').getBoundingClientRect(),a=[...e.querySelectorAll('[role=menuitemradio]')];return {b:r.width,unter:r.top-p.bottom,rechts:Math.abs(r.right-p.right),im:r.left>=0&&r.bottom<=innerHeight,arten:a.map(x=>x.firstChild.textContent),h:a.map(x=>x.getBoundingClientRect().height),haken:a.filter(x=>x.getAttribute('aria-checked')==='true').map(x=>x.textContent),
+      felder:[...e.querySelectorAll('.wpp-sm-zeile')].map(x=>{const f=x.querySelector('input,select').getBoundingClientRect();return {l:Math.round(f.left),r:Math.round(f.right),wort:x.querySelector('label').textContent,name:x.querySelector('input,select').getAttribute('aria-label'),text:x.querySelector('.wpp-sm-text')?.textContent};}),satz:e.innerText,kasten:document.querySelector('.sortier-box').offsetHeight};});
+    assert.ok(z.b<=200&&z.im&&z.unter>=0&&z.unter<=8&&z.rechts<=8,JSON.stringify(z));assert.deepEqual(z.arten,['Datum','Brief','Name','Größe','Geändert','Seiten']);assert.ok(z.h.every(x=>x===28));assert.deepEqual(z.haken,['Datum✓']);
+    assert.deepEqual(z.felder.map(x=>[x.wort,x.name,x.text]),[['von','Erstellt von','TT.MM.JJ'],['bis','Erstellt bis','TT.MM.JJ']]);assert.equal(new Set(z.felder.map(x=>x.l+'-'+x.r)).size,1,'in einer Flucht');assert.ok(!/Sortieren nach|Erstellt/.test(z.satz));assert.equal(z.kasten,0);
     await foto(page,'sortieren-'+m[0],{clip:{x:Math.max(0,m[0]-600),y:0,width:Math.min(600,m[0]),height:420}});
-    // der Zeitraum des Kerns wirkt weiter; „✕ jedes Datum“ lässt den Kasten offen
-    await page.fill('[data-von]','2026-12-01');await page.dispatchEvent('[data-von]','change');await page.waitForFunction(G=>document.querySelectorAll(G).length===20,G);
-    assert.equal(await page.locator('[data-wpp-zr="von"] .wpp-sk-leer').isVisible(),false);await page.click('[data-datumweg]');await page.waitForFunction(G=>document.querySelectorAll(G).length===50,G);await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>document.querySelector('.sortier-box').open),true,'Kasten bleibt offen');
-    // Themen: erst mit einem Thema erscheint die Zeile
-    const id=await page.locator(G).first().getAttribute('data-id');await page.evaluate(async id=>{await WPPDocAendern(id,d=>{d.briefkopf.thema={wert:'Versicherung'};});__wfpdf.suche.zeichneBibliothek();},id);await page.waitForTimeout(150);assert.ok(await page.locator('.wpp-sk-zeile:has([data-thema])').isVisible());
-    await page.evaluate(async id=>{await WPPDocAendern(id,d=>{delete d.briefkopf.thema;});const s=document.querySelector('[data-sort]');s.value='brief';s.dispatchEvent(new Event('change'));},id);await page.waitForTimeout(150);assert.equal(await page.locator('.wpp-sk-zeile:has([data-thema])').isVisible(),false,'ohne Themen keine Zeile');
-    await page.evaluate(()=>{const s=document.querySelector('[data-sort]');s.value='erstellt';s.dispatchEvent(new Event('change'));});await page.waitForTimeout(150);if(await page.evaluate(()=>document.querySelector('.sortier-box').open))await page.click('#wppSort');}
+    // Tipp wählt und schließt; Tastatur; bei „Datum“ geht kein Kalender von selbst auf
+    await page.evaluate(()=>{window.__kal=0;const p=HTMLInputElement.prototype,alt=p.showPicker;p.showPicker=function(){window.__kal++;return alt.call(this);};});
+    await mn.locator('[data-wpp-sort="name"]').click();assert.equal(await mn.isVisible(),false);await page.waitForFunction(()=>document.getElementById('wppSort').getAttribute('aria-label')==='Sortieren: Name');
+    await page.focus('#wppSort');await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.dataset.wppSort),'name','Fokus auf der gewählten Art');await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowUp');assert.equal(await page.evaluate(()=>document.activeElement.dataset.wppSort),'erstellt');await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>document.getElementById('wppSort').getAttribute('aria-label')==='Sortieren: Datum');assert.equal(await page.evaluate(()=>document.activeElement.id),'wppSort');await page.keyboard.press('Enter');await page.keyboard.press('Escape');assert.equal(await mn.isVisible(),false);assert.equal(await page.evaluate(()=>document.activeElement.id),'wppSort','Esc gibt den Fokus zurück');assert.equal(await page.evaluate(()=>window.__kal),0,'Kalender ging von selbst auf');
+    // Zeitraum: wirkt, kurzes Datum, × leert, Punkt an der Pille
+    const punkt=()=>page.evaluate(()=>{const c=getComputedStyle(document.getElementById('wppSort'),'::after');return c.content==='""'&&c.width==='8px';});assert.equal(await punkt(),false);
+    await page.click('#wppSort');await page.fill('#wppSort-von','2026-12-01');await page.waitForFunction(G=>document.querySelectorAll(G).length===20,G);assert.ok(await mn.isVisible(),'Menü bleibt offen');assert.equal(await mn.locator('.wpp-sm-text').first().textContent(),'01.12.26');
+    await page.mouse.click(5,300);assert.equal(await mn.isVisible(),false,'Tipp daneben schließt');assert.equal(await punkt(),true,'Punkt zeigt den Filter');assert.equal(await label(),'Sortieren: Datum – Filter gesetzt');
+    await page.waitForTimeout(100);await page.evaluate(()=>window.WPPKarten.klein());await page.click('#wppSort');await mn.locator('.wpp-sm-leeren').click();await page.waitForFunction(G=>document.querySelectorAll(G).length===50,G);assert.ok(await mn.isVisible());assert.equal(await punkt(),false);assert.equal(await mn.locator('.wpp-sm-leeren').count(),0);
+    // Thema
+    assert.equal(await mn.locator('[data-wpp-thema]').count(),0,'ohne Themen keine Zeile');await page.keyboard.press('Escape');
+    const id=await page.locator(G).first().getAttribute('data-id');await page.evaluate(async id=>{await WPPDocAendern(id,d=>{d.briefkopf.thema={wert:'Versicherung'};});__wfpdf.suche.zeichneBibliothek();},id);await page.click('#wppSort');await mn.locator('[data-wpp-thema]').selectOption('Versicherung');await page.waitForFunction(G=>document.querySelectorAll(G).length===1,G);assert.equal(await punkt(),true);
+    await mn.locator('[data-wpp-thema]').selectOption('');await page.waitForFunction(G=>document.querySelectorAll(G).length===50,G);await page.keyboard.press('Escape');await page.evaluate(async id=>{await WPPDocAendern(id,d=>{delete d.briefkopf.thema;});__wfpdf.suche.zeichneBibliothek();},id);assert.deepEqual(fehler,[]);}
 });
 if(teil('H'))test('H · Foto-Filter: nach dem Start aus; an steht „Nur beschriebene Fotos ✕“, leer sagt „alle noch da“ und zeigt mit einem Tipp alles',async()=>{
   const {page,fehler}=await u.seite({breite:1000,hoehe:900});await dokumenteEinlesen(page,['Musterbrief A','Musterbrief B','Musterbrief C']);
@@ -133,6 +193,6 @@ if(teil('J'))test('J · EN, RU, AR: Pille, Kachelzeile, Leiste und Kasten in der
   for(const [lang,sort,zeile,ende] of [['en','Sort: Date',/ p\. · /,/[А-Яа-я]|Sortieren|Seiten/],['ru','Сортировка: Дата',/ с\. · /,/Sortieren|Seiten/],['ar','ترتيب: التاريخ',/ ص · /,/Sortieren|Seiten/]])for(const m of [M1000,M360]){
     const {page,fehler}=await u.seite({breite:m[0],hoehe:m[1],lang});await fuenfzig(page,6);assert.equal(await page.locator('#wppSort').getAttribute('aria-label'),sort);assert.match(await page.locator('.wpp-dok-zeile').first().textContent(),zeile);
     await page.evaluate(G=>document.querySelectorAll(G+' [data-haken]').forEach(h=>h.click()),G);await page.waitForTimeout(150);await page.click('#wppSort');await page.waitForTimeout(150);
-    const x=await page.evaluate(()=>{const l=document.getElementById('wahlLeiste');return {quer:document.documentElement.scrollWidth-innerWidth,leiste:l.scrollWidth-l.clientWidth,h:l.getBoundingClientRect().height,t:document.querySelector('.sortier-inhalt').innerText+l.innerText+[...l.querySelectorAll('button')].map(b=>b.title+b.getAttribute('aria-label')).join('')};});
+    const x=await page.evaluate(()=>{const l=document.getElementById('wahlLeiste');return {quer:document.documentElement.scrollWidth-innerWidth,leiste:l.scrollWidth-l.clientWidth,h:l.getBoundingClientRect().height,t:document.getElementById('wppSortMenue').innerText+[...document.querySelectorAll('#wppSortMenue input')].map(i=>i.getAttribute('aria-label')).join('')+l.innerText+[...l.querySelectorAll('button')].map(b=>b.title+b.getAttribute('aria-label')).join('')};});
     assert.ok(x.quer<=0&&x.leiste<=0&&x.h<=44,lang+' '+m[0]+' '+JSON.stringify(x));assert.ok(!ende.test(x.t),lang+': '+x.t);assert.deepEqual(fehler,[]);await page.close();}
 });

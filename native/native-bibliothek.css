@@ -143,7 +143,7 @@ html.wpp-neu #sc-bib .import-leiste { display: none !important; }
 .wpp-sm-text { position: absolute; inset-inline-start: .4375rem; top: 0; line-height: 1.625rem; font-size: .75rem; pointer-events: none; }
 .leer-datum .wpp-sm-text { color: var(--ink2, #555b66); } .wpp-sm-datum.tippt .wpp-sm-text { display: none; }
 .wpp-sm-leeren { width: 1.5rem; height: 1.5rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink2, #555b66); font-size: 1rem; line-height: 1; cursor: pointer; }
-/* Der Sortier-Kasten des Kerns bleibt unsichtbar; das Menü der Hülle wählt über sein Feld. */
+/* Der Sortier-Kasten des Kerns bleibt unsichtbar; das Menü der Hülle setzt seinen Zustand. */
 html.wpp-neu #ordnerAktionen .sortier-box { display: none; }
 html.wpp-neu #ordnerAktionen [data-ueb], html.wpp-neu #ordnerAktionen [data-erk] { display: none; }
 /* Ohne Ordner-Knöpfe nimmt die Zeile keinen Platz (der Sortier-Kasten darin liegt fest über der Seite und bleibt erreichbar). */

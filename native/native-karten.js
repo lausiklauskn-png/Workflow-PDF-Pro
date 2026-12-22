@@ -176,11 +176,11 @@
   function gross(k, art, still) {
     const d = W()?.S?.docs?.find(x => x.id === k.dataset.id); if (!d || V.el === k) return; klein();
     if (k.classList.contains('wpp-auf')) blattSetzen(k, false);
-    const a = k.getBoundingClientRect(), rand = 6, fuss = 112, q = verhaeltnis(d), maxH = innerHeight - 2 * rand, maxB = Math.min(innerWidth - 2 * rand, q > 1 ? 900 : 640);
+    const a = k.getBoundingClientRect(), rand = 6, fuss = 112, q = verhaeltnis(d), leiste = Math.max(0, (parseFloat(getComputedStyle(document.querySelector('header.kopf') || document.body).paddingTop) || 0) - 4) /* Androids Leiste oben (native.css: 4 px + env) */, maxH = innerHeight - 2 * rand - leiste, maxB = Math.min(innerWidth - 2 * rand, q > 1 ? 900 : 640);
     let b = Math.min(maxB, (maxH - fuss) * q); b = Math.round(Math.max(b, Math.min(maxB, 300))); const h = Math.round(Math.min(maxH, b / q + fuss));
     V.el = k; V.art = art; V.id = d.id;
     k.classList.add('wpp-gross', 'wpp-still'); /* erst ruhig messen, dann wachsen */ k.style.width = b + 'px'; k.style.height = h + 'px'; k.style.marginInlineEnd = (a.width - b) + 'px'; k.style.marginBottom = (a.height - h) + 'px'; k.style.left = k.style.top = '0px';
-    const c = k.getBoundingClientRect(), x = Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b)), y = Math.max(rand, Math.min(a.top + a.height / 2 - h / 2, innerHeight - rand - h));
+    const c = k.getBoundingClientRect(), x = Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b)), y = Math.max(rand + leiste, Math.min(a.top + a.height / 2 - h / 2, innerHeight - rand - h));
     k.style.left = Math.round(x - c.left) + 'px'; k.style.top = Math.round(y - c.top) + 'px';
     const sx = a.width / b, sy = a.height / h; k.style.setProperty('--wpp-sx', sx.toFixed(3)); k.style.setProperty('--wpp-sy', sy.toFixed(3));
     k.style.transformOrigin = Math.round((a.left - x) / (1 - sx || 1)) + 'px ' + Math.round((a.top - y) / (1 - sy || 1)) + 'px'; k.classList.toggle('wpp-still', !!still);

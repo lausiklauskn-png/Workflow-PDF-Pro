@@ -609,7 +609,7 @@
     if (sortChip.parentElement.hidden !== !b) sortChip.parentElement.hidden = !b;
   }
   /* Das Sortier-Menü (Klaus 22.12.2026: „wie übliche Sortier-Menüs“): kurze Liste mit Haken, Linie, „von“/„bis“, „Thema“ nur mit Themen.
-     Gewählt wird über das Feld des Kerns (unsichtbar), Zeitraum und Thema über seinen Zustand (S.von/S.bis/S.thema). */
+     Gewählt wird über den Zustand des Kerns (EINST.sortierung, S.von/S.bis/S.thema); sein eigener Kasten bleibt unsichtbar. */
   const SORT_WORT = { erstellt: ['Datum', 'Date', 'Дата', 'التاريخ'], brief: ['Brief', 'Letter', 'Письмо', 'الرسالة'], name: ['Name', 'Name', 'Имя', 'الاسم'], groesse: ['Größe', 'Size', 'Размер', 'الحجم'],
     neu: ['Geändert', 'Changed', 'Изменено', 'التعديل'], seiten: ['Seiten', 'Pages', 'Страницы', 'الصفحات'] };
   const MT = { thema: ['Thema', 'Topic', 'Тема', 'الموضوع'], von: ['von', 'from', 'с', 'من'], bis: ['bis', 'to', 'по', 'إلى'], vonLang: ['Erstellt von', 'Created from', 'Создано с', 'أُنشئ من'], bisLang: ['Erstellt bis', 'Created until', 'Создано по', 'أُنشئ حتى'],
@@ -640,7 +640,8 @@
     for (const k of folge) {
       const b = el('button', 'wpp-sm-art'), an = sel.value === k; b.type = 'button'; b.dataset.wppSort = k; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(an)); b.tabIndex = an ? 0 : -1;
       b.append(el('span', null, SORT_WORT[k]?.[idx()] || [...sel.options].find(o => o.value === k).textContent), el('span', 'wpp-sm-haken', an ? '✓' : '')); b.lastChild.setAttribute('aria-hidden', 'true');
-      b.addEventListener('click', () => { const s2 = sortBox()?.querySelector('[data-sort]'); sortZu(true); if (s2 && s2.value !== k) { s2.value = k; s2.dispatchEvent(new Event('change')); } }); liste.append(b);
+      // nicht über das Feld des Kerns: bei „Datum“ öffnete er dort gleich den Kalender von „von“, und die nächste Eingabetaste setzte still einen Zeitraum
+      b.addEventListener('click', () => { const w = window.__wfpdf; sortZu(true); if (w && w.EINST.sortierung !== k) { w.EINST.sortierung = k; w.einstSpeichern(); neuSortiert(); } }); liste.append(b);
     }
     const zeilen = [];
     for (const k of ['von', 'bis']) {
