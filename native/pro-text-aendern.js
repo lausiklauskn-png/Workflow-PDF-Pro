@@ -1,6 +1,8 @@
 /* „Text ändern“ in der Dokumentansicht (WPP-B4 für Klaus über HS-WPP, 22.12.2026; Klaus: Zeile antippen, wird zu bearbeitbarem Text in
  * möglichst gleicher Schrift, der alte Text verschwindet). Rechnung: gemeinsamer Baustein native/textkern/ (WFPTextAendern) – hier nur Bedienung und Ablage.
  *
+ *   • Beim Lesen, ohne Werkzeug: Doppeltipp auf eine Zeile öffnet sie sofort (Schreibmarke an der Stelle des Tipps), ✓ / × / Tipp daneben beendet.
+ *     Ist die Seite noch nicht gelesen, liest die App erst diese eine Seite (WPPOcr.seiteLesen). Zu kleine Schrift: die Ansicht zoomt an die Zeile heran.
  *   • Werkzeug an: jede Zeile ist zart umrandet. Tipp → schreiben an Ort und Stelle, ✓ / ×, Enter / Esc. Leer = Zeile löschen.
  *   • Geändert wird die Datei selbst (Bytes), abgelegt über WPPDokument.bytesAblegen (Dateifolge, nur das Dokument vom Anfang). Vor dem
  *     Ablegen wird geprüft: alter Text weg, neuer da, außerhalb der Stelle kein Bildpunkt anders – sonst wird nichts abgelegt.
@@ -21,6 +23,8 @@
     laeuft: ['Text wird geändert …', 'Changing text …', 'Изменяю текст …', 'جارٍ تغيير النص …'], keine: ['Auf dieser Seite ist kein lesbarer Text.', 'There is no readable text on this page.', 'На этой странице нет читаемого текста.', 'لا يوجد نص مقروء في هذه الصفحة.'],
     zuLang: ['Der Text ist zu lang für diese Stelle. Bitte kürzen.', 'The text is too long for this spot. Please shorten it.', 'Текст слишком длинный для этого места. Сократите его.', 'النص طويل جدًا لهذا الموضع. يرجى تقصيره.'], zeichen: ['Diese Zeichen gibt es in den Schriften der App nicht: ', 'The app’s fonts do not contain: ', 'В шрифтах приложения нет: ', 'خطوط التطبيق لا تحتوي على: '],
     verschluesselt: ['Diese PDF ist geschützt, ihr Text lässt sich nicht ändern.', 'This PDF is protected; its text cannot be changed.', 'Этот PDF защищён, текст изменить нельзя.', 'ملف PDF محمي ولا يمكن تغيير نصه.'], fehler: ['Der Text ließ sich nicht ändern. Es wurde nichts geändert.', 'The text could not be changed. Nothing was changed.', 'Не удалось изменить текст. Ничего не изменено.', 'تعذّر تغيير النص. لم يتغيّر شيء.'],
+    liest: ['Seite wird gelesen …', 'Reading page …', 'Страница читается …', 'جارٍ قراءة الصفحة …'], moment: ['Einen Moment, die Texterkennung hält kurz an …', 'One moment, text recognition is pausing …', 'Секунду, распознавание приостанавливается …', 'لحظة، يتوقف التعرّف على النص مؤقتًا …'], hierNichts: ['An dieser Stelle wurde kein Text erkannt.', 'No text was recognised here.', 'Здесь текст не распознан.', 'لم يُتعرَّف على نص هنا.'], leseFehler: ['Die Seite ließ sich nicht lesen.', 'The page could not be read.', 'Не удалось прочитать страницу.', 'تعذّرت قراءة الصفحة.'],
+    einmal: ['Text erkannt. Zeile doppelt antippen zum Ändern.', 'Text recognised. Double-tap a line to edit it.', 'Текст распознан. Дважды коснитесь строки, чтобы изменить её.', 'تم التعرّف على النص. انقر نقرًا مزدوجًا على سطر لتعديله.'],
     weiter: ['Die Seite wurde neu gezeichnet. Noch nicht übernommen:', 'The page was redrawn. Not applied yet:', 'Страница перерисована. Ещё не применено:', 'أُعيد رسم الصفحة. لم يُطبَّق بعد:'],
     engTitel: ['Text ist zu lang', 'Text is too long', 'Текст слишком длинный', 'النص طويل جدًا'], engText: ['Für diese Stelle passt er nur auf {0} % verkleinert (enger, dann kleiner). So setzen oder weiter kürzen?', 'It only fits here at {0} % (narrower, then smaller). Set it like this, or shorten it?', 'Он поместится только в масштабе {0} % (уже, затем мельче). Так и оставить или сократить?', 'لا يتسع هنا إلا بنسبة {0} % (أضيق ثم أصغر). هل نضعه هكذا أم تختصره؟'], engJa: ['Enger setzen', 'Set narrower', 'Сделать уже', 'تضييق'],
     nur: ['Bild bleibt', 'Keep image', 'Не менять картинку', 'إبقاء الصورة'], nurInfo: ['Nur den erkannten Text berichtigen (für Suche und Kopieren) – das Bild der Seite bleibt, wie es ist', 'Only correct the recognised text (for search and copying) – the page image stays as it is', 'Исправить только распознанный текст (для поиска и копирования) – изображение страницы не меняется', 'تصحيح النص المقروء فقط (للبحث والنسخ) – تبقى صورة الصفحة كما هي'],
@@ -52,29 +56,30 @@
   }
 
   /* ---------- Schicht über den Seiten ---------- */
-  let an = false, akt = null, laeuft = false, beob = null, leiste = null; const schritte = [];
+  let an = false, direkt = false, oeffnend = false, vorZoom = null, akt = null, laeuft = false, beob = null, leiste = null; const schritte = [];
   const lageIn = (z, seite) => z.lage || TA().lage(z, seite);
   async function schichtMalen(el) {
     const i = +el.dataset.i, s = S(); if (!an || !s.doc || !el.isConnected) return; const id = s.doc.id, bytes = s.bytes; let r; try { r = await zeilenVon(i); } catch (e) { console.warn('Text ändern', e); return; }
     if (!an || !el.isConnected || !offen(id) || s.bytes !== bytes) return; const da = el.querySelector(':scope > .wpp-ta-lage'); if (da && (da.dataset.offen || da.zeilen === r)) return; if (da) da.remove();
     const lage = document.createElement('div'); lage.className = 'wpp-ta-lage'; lage.zeilen = r; lage.dataset.keinUe = ''; const seite = s.doc.pages[i];
-    r.zeilen.forEach((z, k) => { const g = lageIn(z, seite), b = document.createElement('button'); b.type = 'button'; b.className = 'wpp-ta-z'; b.dataset.k = k; b.dataset.art = z.art; b.setAttribute('aria-label', T('zeile') + z.text); b.style.cssText = `left:${g.x}%;top:${g.y}%;width:${g.b}%;height:${g.h}%;` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : ''); b.addEventListener('click', (e) => { e.stopPropagation(); const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b; oeffnen(el, i, r.zeilen[+n.dataset.k], n); }); lage.append(b); });
+    r.zeilen.forEach((z, k) => { const g = lageIn(z, seite), b = document.createElement('button'); b.type = 'button'; b.className = 'wpp-ta-z'; b.dataset.k = k; b.dataset.art = z.art; b.setAttribute('aria-label', T('zeile') + z.text); b.style.cssText = `left:${g.x}%;top:${g.y}%;width:${g.b}%;height:${g.h}%;` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : ''); b.addEventListener('click', (e) => { e.stopPropagation(); const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b; oeffnen(el, i, r.zeilen[+n.dataset.k], n, e.clientX || e.clientY ? stelle(el, e.clientX, e.clientY) : null); }); lage.append(b); });
     el.append(lage); if (i === D().jetzt && leiste) leiste.querySelector('.wpp-ta-hin').textContent = r.zeilen.length ? T('hinweis') : T('keine'); if (r.zu && !schichtMalen.zu) { schichtMalen.zu = true; meldung(T('verschluesselt')); }
   }
   /* Kleine Zeilen am Handy: die Tippflächen (24 px) überlappen – es gilt die Zeile, deren Mitte dem Finger am nächsten liegt. */
-  function naechste(lage, x, y) { let best = null, wert = 1e9; lage.querySelectorAll('.wpp-ta-z').forEach((b) => { const r = b.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.hypot(dx, dy) + Math.abs(y - (r.top + r.bottom) / 2) * 0.01; if (d < wert) { wert = d; best = b; } }); return best; }
+  function naechste(lage, x, y, hoechstens) { let best = null, wert = hoechstens || 1e9; lage.querySelectorAll('.wpp-ta-z').forEach((b) => { const r = b.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.hypot(dx, dy) + Math.abs(y - (r.top + r.bottom) / 2) * 0.01; if (d < wert) { wert = d; best = b; } }); return best; }
   const sicht = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) schichtMalen(e.target); }), { rootMargin: '300px' });
   function seitenBeobachten() { sicht.disconnect(); document.querySelectorAll('#seiten > .seite').forEach((el) => sicht.observe(el)); }
 
-  function setzen(w) {
-    if (w === an) return; if (!w && akt) { const a = akt; if (geaendert(a)) { uebernehmen().then(() => setzen(false)); return; } schliessen(); }
-    an = w; schichtMalen.zu = false; document.body.classList.toggle('wpp-ta-an', an);
+  function setzen(w, opt) {
+    if (w && an && direkt && !akt) { setzen(false); } if (w === an) return; if (!w && akt) { const a = akt; if (geaendert(a)) { uebernehmen().then(() => setzen(false)); return; } schliessen(); }
+    an = w; direkt = w && !!(opt && opt.direkt); schichtMalen.zu = false; document.body.classList.toggle('wpp-ta-an', an); document.body.classList.toggle('wpp-ta-direkt', direkt); if (!w) zoomZurueck();
     if (an) { if (D().marker && D().marker.aktiv) D().markierenAus(); leisteBauen(); seitenBeobachten(); beob = new MutationObserver((m) => { if (m.some((x) => x.target.id === 'seiten')) { seitenBeobachten(); wiederAuf(); } }); beob.observe($('seiten'), { childList: true }); U().gesicht({ familie: 'sans' }).catch(() => {}); }
     else { sicht.disconnect(); if (beob) beob.disconnect(); document.querySelectorAll('.wpp-ta-lage').forEach((x) => x.remove()); if (leiste) leiste.remove(); leiste = null; }
     platz(); if (D().werkzeugeZeigen) D().werkzeugeZeigen();
   }
   const platz = () => { const ed = $('sc-ed'); if (ed) ed.style.setProperty('--wpp-ta-u', leiste ? leiste.offsetHeight + 8 + 'px' : '0px'); document.body.style.setProperty('--wpp-ta-u2', leiste ? leiste.offsetHeight + 12 + 'px' : '0px'); };
   async function leisteBauen() {
+    if (direkt) return;   // eine Zeile ohne Werkzeug: unten steht nichts
     if (!leiste) { leiste = document.createElement('div'); leiste.id = 'wppTextLeiste'; leiste.className = 'wpp-ta-leiste'; leiste.setAttribute('role', 'toolbar'); leiste.setAttribute('aria-label', T('feld')); leiste.dataset.keinUe = ''; leiste.dataset.fusszeile = ''; document.body.append(leiste); }
     const s = S(), id = s.doc && s.doc.id, l = schritte[schritte.length - 1], hat = id ? await DB().get('files', id + VOR).catch(() => null) : null; if (!leiste) return; leiste.dir = spr() === 3 ? 'rtl' : 'ltr';
     leiste.innerHTML = `<span class="wpp-ta-hin">${esc(T('hinweis'))}</span>` + (l && l.id === id && s.bytes === l.nach ? `<button type="button" class="wpp-pille28" data-ta="rueck">${esc(T('rueck'))}</button>` : '') + (hat ? `<button type="button" class="wpp-pille28" data-ta="original">${esc(T('original'))}</button>` : '') + `<button type="button" class="wpp-pille28 wpp-ta-fertig" data-ta="fertig">${esc(T('fertig'))}</button>`;
@@ -84,47 +89,139 @@
   /* ---------- Schreiben an Ort und Stelle ---------- */
   const geaendert = (a) => !!a && a.eingabe.value.replace(/\s+$/, '') !== a.z.text;
   function farbeCss(z) { const m = /([\d. -]+)\s+(rg|g|k|sc|scn)\s*$/.exec(String(z.farbe || '')), v = m ? m[1].trim().split(/\s+/).map(Number) : []; const c = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255); if (v.length === 1) return `rgb(${c(v[0])},${c(v[0])},${c(v[0])})`; if (v.length === 3) return `rgb(${v.map(c)})`; if (v.length === 4) return `rgb(${[0, 1, 2].map((k) => c((1 - v[k]) * (1 - v[3])))})`; return '#111'; }
-  /* Grund neben der Zeile, nur für die Dauer des Schreibens (die Datei wird nicht übermalt). */
-  function grundFarbe(el, g) { try { const c = el.querySelector('canvas'), x = c.getContext('2d'), px = Math.max(0, Math.round(g.x / 100 * c.width) - 3), py = Math.max(0, Math.round(g.y / 100 * c.height) - 2), w = Math.min(c.width - px, Math.round(g.b / 100 * c.width) + 6), h = Math.min(c.height - py, Math.round(g.h / 100 * c.height) + 4), d = x.getImageData(px, py, w, h).data, r = [[], [], []]; for (let y = 0; y < h; y++) for (let q = 0; q < w; q += y === 0 || y === h - 1 ? 1 : w - 1 || 1) for (let k = 0; k < 3; k++) r[k].push(d[(y * w + q) * 4 + k]); return `rgb(${r.map((a) => a.sort((m, n) => m - n)[a.length >> 1])})`; } catch { return '#fff'; } }
-  async function oeffnen(el, i, z, knopf) {
-    if (laeuft || wechsel()) return; if (akt) { if (akt.z === z) return; if (geaendert(akt)) { const t = z.text, ok = await uebernehmen(); if (!ok) return; const neu = await bisSchicht(i, t); if (neu) neu.click(); return; } schliessen(); }
+  /* Grund der Zeile (häufigste Farbe; der Rand allein träfe in Tabellen die Linien), nur für die Dauer des Schreibens (die Datei wird nicht übermalt). */
+  function grundFarbe(el, g) { try { const c = el.querySelector('canvas'), x = c.getContext('2d'), px = Math.max(0, Math.round(g.x / 100 * c.width) - 3), py = Math.max(0, Math.round(g.y / 100 * c.height) - 2), w = Math.min(c.width - px, Math.round(g.b / 100 * c.width) + 6), h = Math.min(c.height - py, Math.round(g.h / 100 * c.height) + 4), d = x.getImageData(px, py, w, h).data, z = new Map(); let best = null; for (let k = 0; k < d.length; k += 4) { if (d[k + 3] < 200) continue; const q = (d[k] >> 3) << 10 | (d[k + 1] >> 3) << 5 | d[k + 2] >> 3, e = z.get(q) || [0, 0, 0, 0]; e[0]++; e[1] += d[k]; e[2] += d[k + 1]; e[3] += d[k + 2]; z.set(q, e); if (!best || e[0] > best[0]) best = e; } return best ? `rgb(${[1, 2, 3].map((k) => Math.round(best[k] / best[0]))})` : '#fff'; } catch { return '#fff'; } }
+  async function oeffnen(el, i, z, knopf, tipp) {
+    if (laeuft || oeffnend || wechsel()) return; if (akt) { if (akt.z === z) return; if (geaendert(akt)) { const t = z.text, ok = await uebernehmen(); if (!ok) return; const neu = await bisSchicht(i, t); if (neu) neu.click(); return; } schliessen(); }
     if (!sigGefragt.has(S().doc.id) && TA().unterschrieben(S().bytes)) { const id = S().doc.id; if (!await frage(T('sigTitel'), T('sigText'), T('sigJa')) || !offen(id) || !knopf.isConnected || akt) return; sigGefragt.add(id); }   // vor dem ersten Schreiben, nicht erst danach
-    const s = S(), g = lageIn(z, s.doc.pages[i]), px = el.clientHeight * g.h / 100, lage = el.querySelector('.wpp-ta-lage'), klein = px / 1.1 < 13;
-    const box = document.createElement('div'); box.className = 'wpp-ta-box'; box.style.cssText = `left:${g.x}%;top:${g.y}%;min-width:${g.b}%;height:${g.h}%;font-size:${px / 1.1}px;color:${farbeCss(z)};background:${grundFarbe(el, g)};` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : '');
+    oeffnend = true; let frei = null, grund = null; const id0 = S().doc.id;
+    try {
+      grund = grundFarbe(el, lageIn(z, S().doc.pages[i])); const uhr = setTimeout(() => meldung(T('moment')), 500); try { frei = await window.WPPOcr.halten(); } finally { clearTimeout(uhr); }
+      if (!offen(id0) || !an) { frei(); return; }
+      await heran(i, z);
+      if (!el.isConnected || !knopf.isConnected || !el.querySelector('.wpp-ta-lage') || (el.querySelector('.wpp-ta-lage').zeilen !== await zeilenVon(i))) { const n = await wiederFinden(i, z); if (!n) { frei(); if (offen(id0)) meldung(T('seitdem')); return; } ({ el, z, knopf } = n); }
+      if (!offen(id0) || !an) { frei(); return; }
+    } catch (e) { if (frei) frei(); console.warn('Text ändern', e); meldung(T('fehler')); return; } finally { oeffnend = false; if (direkt && !frei) setTimeout(direktEnde); }
+    const s = S(), g = lageIn(z, s.doc.pages[i]), px = el.clientHeight * g.h / 100, lage = el.querySelector('.wpp-ta-lage'), klein = px / 1.1 < 9;
+    const box = document.createElement('div'); box.className = 'wpp-ta-box'; box.style.cssText = `left:${g.x}%;top:${g.y}%;min-width:${g.b}%;height:${g.h}%;font-size:${px / 1.1}px;color:${farbeCss(z)};background:${grund};--grund:${grund};` + (Math.abs(g.winkel) > 0.05 ? `transform:rotate(${g.winkel}deg)` : '');
     const pille = document.createElement('div'); pille.className = 'wpp-ta-pille'; pille.dataset.keinUe = ''; pille.dir = 'ltr'; const eingabe = document.createElement('input'); eingabe.type = 'text'; eingabe.value = z.text; eingabe.className = 'wpp-ta-feld'; eingabe.setAttribute('aria-label', T('feld')); eingabe.autocomplete = 'off'; eingabe.spellcheck = false; eingabe.setAttribute('enterkeyhint', 'done');
     const spiegel = document.createElement('span'); spiegel.className = 'wpp-ta-spiegel'; spiegel.textContent = z.text; box.append(spiegel); if (!klein) box.append(eingabe);
     pille.innerHTML = `<button type="button" class="wpp-ta-k ok" data-ta-ok aria-label="${esc(T('ok'))}" title="${esc(T('ok'))}">✓</button><button type="button" class="wpp-ta-k" data-ta-weg aria-label="${esc(T('weg'))}" title="${esc(T('weg'))}">×</button>` + (z.art === 'scan' ? `<button type="button" class="wpp-ta-nur" data-ta-nur aria-pressed="false" title="${esc(T('nurInfo'))}">${esc(T('nur'))}</button>` : ''); if (klein) { pille.prepend(eingabe); pille.classList.add('gross'); }
-    lage.dataset.offen = '1'; lage.classList.add('schreibt'); knopf.classList.add('auf'); lage.append(box); document.body.append(pille); akt = { el, i, z, box, pille, eingabe, spiegel, knopf, lage, id: s.doc.id, bytes: s.bytes };
+    lage.dataset.offen = '1'; lage.classList.add('schreibt'); knopf.classList.add('auf'); lage.append(box); document.body.append(pille); akt = { el, i, z, box, pille, eingabe, spiegel, knopf, lage, id: s.doc.id, bytes: s.bytes, frei };
     const f = z.schrift || { familie: 'sans' }; U().gesicht(f).then((n) => { box.style.fontFamily = `"${n}", sans-serif`; }).catch(() => {});
-    eingabe.addEventListener('input', () => { spiegel.textContent = eingabe.value || ' '; pilleLage(); });
-    eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uebernehmen(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); schliessen(); } });
-    pille.querySelector('[data-ta-ok]').onclick = () => uebernehmen(); pille.querySelector('[data-ta-weg]').onclick = () => schliessen(); const nur = pille.querySelector('[data-ta-nur]'); if (nur) nur.onclick = () => { akt.nurSchicht = !akt.nurSchicht; nur.setAttribute('aria-pressed', String(!!akt.nurSchicht)); eingabe.focus(); }; box.addEventListener('click', (e) => { e.stopPropagation(); eingabe.focus(); });
-    pilleLage(); eingabe.focus({ preventScroll: false }); eingabe.setSelectionRange(eingabe.value.length, eingabe.value.length);
+    eingabe.addEventListener('input', () => { spiegel.textContent = eingabe.value || ' '; markeZeigen(); pilleLage(); });
+    eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uebernehmen(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); schliessen(); direktEnde(); } });
+    pille.querySelector('[data-ta-ok]').onclick = () => uebernehmen(); pille.querySelector('[data-ta-weg]').onclick = () => { schliessen(); direktEnde(); }; const nur = pille.querySelector('[data-ta-nur]'); if (nur) nur.onclick = () => { akt.nurSchicht = !akt.nurSchicht; nur.setAttribute('aria-pressed', String(!!akt.nurSchicht)); eingabe.focus(); }; box.addEventListener('click', (e) => { e.stopPropagation(); eingabe.focus(); });
+    const stand = tipp ? zeichenBei(spiegel, el, tipp) : eingabe.value.length;
+    pilleLage(); eingabe.focus({ preventScroll: true }); eingabe.setSelectionRange(stand, stand); markeZeigen(); pilleLage();
   }
-  function pilleLage() { if (!akt) return; const r = akt.box.getBoundingClientRect(), p = akt.pille, vv = window.visualViewport, unten = vv ? vv.offsetTop + vv.height : innerHeight, w = p.offsetWidth, h = p.offsetHeight; let y = r.bottom + 6, x = r.left; if (y + h > unten - 4) y = r.top - h - 6;
-    // Kleine Fassung (nur ✓ ×): rechts neben dem Text, damit die nächste Zeile frei bleibt
-    const wz = $('wppWzLeiste'), wr = wz && !wz.hidden ? wz.getBoundingClientRect() : null, rand = wr && wr.left > innerWidth / 2 ? wr.left : innerWidth; if (!p.classList.contains('gross') && r.right + 10 + w < rand - 4) { x = r.right + 10; y = r.top + (r.height - h) / 2; }
-    p.style.top = Math.round(Math.max(4, Math.min(unten - h - 4, y))) + 'px'; p.style.left = Math.round(Math.max(4, Math.min(innerWidth - w - 4, x))) + 'px'; }
+  /* ---------- Heranzoomen, Stelle halten ---------- */
+  const flaeche = () => $('edFlaeche');
+  /** Stelle in Prozent der Seite: übersteht Zoom und Rollen. */
+  const stelle = (el, x, y) => { const r = el.getBoundingClientRect(); return [(x - r.left) / r.width * 100, (y - r.top) / r.height * 100]; };
+  /* Der freie Platz für Zeile und ✓ ×: unter dem Dokumentkopf, neben bzw. über der Werkzeugleiste, über der Bildschirmtastatur. */
+  function freiraum() {
+    const f = flaeche().getBoundingClientRect(), vv = window.visualViewport, u = vv ? vv.offsetTop + vv.height : innerHeight, r = { l: Math.max(0, f.left), r: Math.min(innerWidth, f.right), o: Math.max(0, f.top), u: Math.min(u, innerHeight) }, w = $('wppWzLeiste');
+    const q = w && !w.hidden && w.offsetWidth ? w.getBoundingClientRect() : null; if (q && !alt('ueberLeiste')) { if (q.width > q.height && q.top > innerHeight / 2) r.u = Math.min(r.u, q.top); else if (q.left > innerWidth / 2) r.r = Math.min(r.r, q.left); else r.l = Math.max(r.l, q.right); } return r;
+  }
+  /* Unter 13 px ist die Zeile nicht zu lesen: Ansicht so weit heranholen, dass die Schrift 16 px hoch ist, Zeile ins obere Drittel. Nach dem Ändern
+     steht die Ansicht wieder wie vorher. */
+  async function heran(i, z) {
+    let el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); const f = flaeche(), g = lageIn(z, S().doc.pages[i]), px = el.clientHeight * g.h / 100 / 1.1;
+    if (px < 13 && !alt('ohneHeran')) { const jetzt = D().aktZoom(); if (!vorZoom) vorZoom = { id: S().doc.id, zoom: jetzt, oben: f.scrollTop, links: f.scrollLeft }; await D().zoomSetzen(Math.min(3, jetzt * 16 / px)); el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); }
+    const r = el.getBoundingClientRect(), p = freiraum(), y = r.top + r.height * g.y / 100, h = r.height * g.h / 100, x = r.left + r.width * g.x / 100; if (y < p.o + 8 || y + h > p.u - 48 || vorZoom) f.scrollTop += y - (p.o + (p.u - p.o) * 0.3); if (x < p.l + 4 || vorZoom) f.scrollLeft += x - (p.l + 12);
+  }
+  function zoomZurueck() { const v = vorZoom; vorZoom = null; if (!v || !offen(v.id)) return; Promise.resolve(D().zoomSetzen(v.zoom)).then(() => { if (!offen(v.id)) return; flaeche().scrollTop = v.oben; flaeche().scrollLeft = v.links; }); }
+  /** Dieselbe Zeile nach Neuzeichnen oder neuem Stand der Datei (Textschicht): gleicher Text, nächste Höhe. */
+  async function wiederFinden(i, z) {
+    for (let n = 0; n < 40 && an; n++) {
+      const el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); if (el) { await schichtMalen(el); const l = el.querySelector(':scope > .wpp-ta-lage'), s = S().doc.pages[i];
+        if (l && l.zeilen === await zeilenVon(i)) { const y = lageIn(z, s).y, k = l.zeilen.zeilen.map((q, k) => [q.text === z.text ? Math.abs(lageIn(q, s).y - y) : 99, k]).sort((a, b) => a[0] - b[0])[0]; return k && k[0] < 2 ? { el, z: l.zeilen.zeilen[k[1]], knopf: l.querySelector(`.wpp-ta-z[data-k="${k[1]}"]`) } : null; } }
+      await new Promise((r) => setTimeout(r, 50)); }
+    return null;
+  }
+  const strecke = (spiegel, n) => { const t = spiegel.firstChild; if (!t) return null; const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, Math.min(n, t.length)); const q = r.getBoundingClientRect(), b = spiegel.getBoundingClientRect(); return n ? q.right : b.left; };
+  function zeichenBei(spiegel, el, tipp) { const x = el.getBoundingClientRect().left + el.clientWidth * tipp[0] / 100, n = spiegel.textContent.length; let best = n, d = 1e9; for (let k = 0; k <= n; k++) { const w = Math.abs(strecke(spiegel, k) - x); if (w < d) { d = w; best = k; } } return best; }
+  /* Lange Zeilen: die Ansicht rollt mit der Schreibmarke mit. */
+  function markeZeigen() { if (!akt || !akt.box.contains(akt.eingabe)) return; const x = strecke(akt.spiegel, akt.eingabe.selectionEnd || 0), p = freiraum(), f = flaeche(); if (x == null) return; if (x > p.r - 28) f.scrollLeft += x - (p.r - 72); else if (x < p.l + 12) f.scrollLeft += x - (p.l + 72); }
+  document.addEventListener('selectionchange', () => { if (akt && document.activeElement === akt.eingabe) { markeZeigen(); pilleLage(); } });
+
+  /* ---------- Doppeltipp beim Lesen ---------- */
+  function direktEnde() { if (direkt && !akt && !laeuft && !oeffnend) setzen(false); }
+  // Tipp daneben beendet: Geändertes wird übernommen (wie beim Tipp auf eine andere Zeile), „Rückgängig“ steht im Hinweis
+  document.addEventListener('click', (e) => { if (!direkt || !akt || laeuft || !e.target.closest || !e.target.closest('#edFlaeche') || e.target.closest('.wpp-ta-box, .wpp-ta-pille, dialog')) return; uebernehmen(); }, true);
+  // Steht an der Stelle etwas? Deutlich dunkler als das Papier ringsum (graues Papier, dünne Schrift)
+  const dunkel = (el, x, y) => { try { const c = el.querySelector('canvas'), r = el.getBoundingClientRect(), f = c.width / r.width, w = Math.round(70 * f), h = Math.round(20 * f), d = c.getContext('2d').getImageData(Math.round((x - r.left) * f - w / 2), Math.round((y - r.top) * f - h / 2), w, h).data, l = []; for (let k = 0; k < d.length; k += 4) if (d[k + 3] >= 200) l.push(d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11); if (l.length < 20) return false; const hell = l.slice().sort((a, b) => a - b)[l.length >> 1], n = l.filter((v) => v < hell - 45).length; return n / l.length > 0.01; } catch { return false; } };
+  /** Liegt die Stelle auf einem Wort (oder in der Lücke zwischen zweien derselben Zeile)? Nur aus dem Seitentext, ohne die Datei zu lesen: billig. */
+  function aufZeile(woerter, el, [px, py]) {
+    const W = el.clientWidth / 100, H = el.clientHeight / 100, x = px * W, y = py * H, q = woerter.filter((w) => { const h = w[4] * H, m = (w[2] + w[4] / 2) * H; return Math.abs(y - m) <= Math.max(h / 2, 9); }); if (!q.length) return false;
+    const links = Math.max(-1e9, ...q.filter((w) => w[1] * W <= x).map((w) => (w[1] + w[3]) * W)), rechts = Math.min(1e9, ...q.filter((w) => w[1] * W > x).map((w) => w[1] * W)), h = Math.max(...q.map((w) => w[4] * H)); return x - links <= 8 || rechts - x <= 8 || rechts - links <= h * 1.5;
+  }
+  let lesend = false, pruefend = false, geht = 0;   // geht: eine Zeile ist gerade im Aufgehen
+  /** Von native-dokument.js gerufen. true = der Doppeltipp gehört dem Text, false = dort zoomen. */
+  async function doppelTipp(x, y) { if (pruefend) return true; pruefend = true; try { return await tippen(x, y); } finally { pruefend = false; } }   // Finger melden zweimal: pointerup und dblclick
+  async function tippen(x, y) {
+    const s = S(); if (lesend || oeffnend || laeuft || akt || (geht && !alt('zweiterTippZoomt'))) return true; if (an || !s || !s.doc || !window.WPPOcr) return false;
+    const el = [...document.querySelectorAll('#seiten > .seite')].find((e) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); if (!el) return false;
+    const i = +el.dataset.i, id = s.doc.id, p = stelle(el, x, y), d = await lageDaten(i), neu = !d.gelesen && d.woerter.reduce((n, w) => n + String(w[0]).trim().length, 0) < 20;
+    if (!offen(id)) return true;
+    if (neu && !alt('nurGelesen')) { if (!dunkel(el, x, y)) return false; lesenUndOeffnen(i, id, p); return true; }
+    if (!aufZeile(d.woerter, el, p)) return false; direktOeffnen(i, id, p); return true;
+  }
+  async function direktOeffnen(i, id, p) {
+    geht++; try {
+      const r = await zeilenVon(i); if (!offen(id)) return; if (r.zu) { meldung(T('verschluesselt')); return; }
+      setzen(true, { direkt: true }); const el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); await schichtMalen(el); const l = el.querySelector(':scope > .wpp-ta-lage'), q = el.getBoundingClientRect(), n = l && naechste(l, q.left + q.width * p[0] / 100, q.top + q.height * p[1] / 100, 14);
+      if (!n) { setzen(false); meldung(T('hierNichts')); return; } await oeffnen(el, i, l.zeilen.zeilen[+n.dataset.k], n, p); direktEnde();
+    } catch (e) { console.warn('Text ändern', e); setzen(false); meldung(T('fehler')); } finally { geht--; }
+  }
+  /* Seite noch nicht gelesen: nur diese Seite lesen, an der getippten Stelle steht solange „Seite wird gelesen …“, danach geht die Zeile auf. */
+  async function lesenUndOeffnen(i, id, p) {
+    lesend = true; const el = () => document.querySelector(`#seiten > .seite[data-i="${i}"]`), z = document.createElement('div'); z.className = 'wpp-ta-liest'; z.setAttribute('role', 'status'); z.dataset.keinUe = ''; z.dir = spr() === 3 ? 'rtl' : 'ltr'; z.innerHTML = `<i aria-hidden="true"></i><span>${esc(T('liest'))}</span>`;
+    const setze = () => { const e = el(); if (e && z.parentNode !== e) { z.style.top = p[1] + '%'; e.append(z); const r = e.getBoundingClientRect(), f = freiraum(), x = Math.max(f.l + 4, Math.min(f.r - z.offsetWidth - 4, r.left + r.width * p[0] / 100 - z.offsetWidth / 2)); z.style.left = x - r.left + 'px'; } }; setze(); const uhr = setInterval(setze, 300);
+    let n = null, fehler = false; try { n = await window.WPPOcr.seiteLesen(i); } catch (e) { fehler = true; console.warn('Seite lesen', e); } finally { clearInterval(uhr); z.remove(); lesend = false; }
+    geht++; try { if (!offen(id)) return; const e = el(); if (fehler || n == null || !e) { meldung(T('leseFehler')); return; } einmalGezeigt();
+    const d = await lageDaten(i); if (!aufZeile(d.woerter, e, p)) { meldung(T('hierNichts')); return; }
+    const r = e.getBoundingClientRect(), y = r.top + r.height * p[1] / 100, f = freiraum(); if (y < f.o || y > f.u || an) { meldung(T('einmal')); return; } // inzwischen weitergeblättert
+    direktOeffnen(i, id, p); } finally { geht--; }
+  }
+  /* Einmal je Gerät nach dem Lesen: so findet man es. */
+  const EINMAL = 'wpp_text_hinweis_v1', zuvor = new Map(); const einmalGezeigt = () => { try { localStorage.setItem(EINMAL, '1'); } catch { /* egal */ } };
+  document.addEventListener('wpp:textstand', (e) => {
+    const { id, art } = e.detail, war = zuvor.get(id); zuvor.set(id, art); if (art !== 'gelesen' || war !== 'offen') return; try { if (localStorage.getItem(EINMAL)) return; } catch { return; }
+    let n = 0; const uhr = setInterval(() => { if (++n > 40 || !offen(id)) { clearInterval(uhr); return; } if (an || lesend || window.WPPOcr.kernLiest() || !$('wppOcrZeile') || !$('wppOcrZeile').hidden) return; clearInterval(uhr); einmalGezeigt(); meldung(T('einmal')); }, 250);
+  });
+
+  /* ✓ × an die nächste freie Stelle: neben der Zeile, sonst dort, wo sie am wenigsten Schrift verdeckt (Klaus über HS-WPP: nie die nächste Zeile).
+     Immer im freien Raum: neben der Werkzeugleiste, über der Bildschirmtastatur. Beim Schreiben bleibt sie stehen, solange sie nicht im Weg ist. */
+  function pilleLage() {
+    if (!akt) return; const r = akt.box.getBoundingClientRect(), p = akt.pille, f = freiraum(), gross = p.classList.contains('gross'); if (gross) p.style.maxWidth = f.r - f.l - 8 + 'px'; const w = p.offsetWidth, h = p.offsetHeight, l0 = f.l + 4, l1 = Math.max(l0, f.r - w - 4), o0 = f.o + 4, o1 = Math.max(o0, f.u - h - 4);
+    const texte = [...document.querySelectorAll('.wpp-ta-z')].filter((b) => b !== akt.knopf).map((b) => b.getBoundingClientRect()).filter((q) => q.bottom > f.o && q.top < f.u && q.right > f.l && q.left < f.r), marke = strecke(akt.spiegel, akt.eingabe.selectionEnd || 0) || r.left;
+    const schnitt = (x, y, q, m) => Math.max(0, Math.min(x + w, q.right + m) - Math.max(x, q.left - m)) * Math.max(0, Math.min(y + h, q.bottom + m) - Math.max(y, q.top - m)); let best = null, wert = Infinity;
+    const xs = [r.right + 10, l0, l1, marke - w / 2, r.left].map((x) => Math.max(l0, Math.min(l1, x))), ys = [r.top + (r.height - h) / 2]; for (let k = 0; k <= 20; k++) ys.push(r.bottom + 6 + k * 8, r.top - h - 6 - k * 8);
+    for (const y of ys) { if (y < o0 || y > o1) continue; for (const x of xs) { if (schnitt(x, y, r, 4)) continue; let k = alt('pilleEgal') ? 0 : texte.reduce((s, q) => s + schnitt(x, y, q, 0), 0) * 4; const dx = Math.max(0, marke - x - w, x - marke), dy = Math.max(0, r.top - y - h, y - r.bottom); k += dy * 3 + dx * 0.6 + (y < r.top ? 6 : 0); if (akt.platz && Math.abs(akt.platz[0] - x) < 2 && Math.abs(akt.platz[1] - (y - r.top)) < 2) k -= 60; if (k < wert) { wert = k; best = [x, y]; } } }
+    if (!best) best = [Math.max(l0, Math.min(l1, r.left)), Math.max(o0, Math.min(o1, r.bottom + 6))]; akt.platz = [best[0], best[1] - r.top]; p.style.left = Math.round(best[0]) + 'px'; p.style.top = Math.round(best[1]) + 'px';
+  }
   ['resize', 'scroll'].forEach((e) => window.addEventListener(e, () => pilleLage(), true)); if (window.visualViewport) window.visualViewport.addEventListener('resize', () => pilleLage());
-  function schliessen() { if (!akt) return; const a = akt; akt = null; a.box.remove(); a.pille.remove(); a.knopf.classList.remove('auf'); a.lage.classList.remove('schreibt'); delete a.lage.dataset.offen; }
+  function schliessen() { if (!akt) return; const a = akt; akt = null; if (a.frei) a.frei(); a.box.remove(); a.pille.remove(); a.knopf.classList.remove('auf'); a.lage.classList.remove('schreibt'); delete a.lage.dataset.offen; }
   /* Zeichnet der Kern dasselbe Dokument neu (Texterkennung fertig, Datei nachgesehen), verschwindet die Seite samt Eingabe: dieselbe Zeile wieder öffnen,
      mit dem, was schon geschrieben ist. */
   async function wiederAuf() {
     const a = akt; if (!a || a.el.isConnected || laeuft || !offen(a.id)) return; const wert = a.eingabe.value, von = a.eingabe.selectionStart, bis = a.eingabe.selectionEnd, nur = a.nurSchicht; schliessen();
-    const b = await bisSchicht(a.i, a.z.text); if (!b || akt || !an || !offen(a.id)) { if (wert !== a.z.text) meldung(T('weiter') + ' ' + wert); return; }
-    b.click(); if (!akt) return; akt.eingabe.value = wert; akt.eingabe.dispatchEvent(new Event('input')); akt.eingabe.setSelectionRange(von, bis); if (nur) { const k = akt.pille.querySelector('[data-ta-nur]'); if (k) k.click(); }
+    const b = await bisSchicht(a.i, a.z.text); if (!b || akt || !an || !offen(a.id)) { if (wert !== a.z.text) meldung(T('weiter') + ' ' + wert); direktEnde(); return; }
+    const el = b.closest('.seite'); await oeffnen(el, a.i, el.querySelector(':scope > .wpp-ta-lage').zeilen.zeilen[+b.dataset.k], b); if (!akt || akt.i !== a.i) return; akt.eingabe.value = wert; akt.eingabe.dispatchEvent(new Event('input')); akt.eingabe.setSelectionRange(von, bis); if (nur) { const k = akt.pille.querySelector('[data-ta-nur]'); if (k) k.click(); }
   }
   async function bisSchicht(i, text) { for (let n = 0; n < 60; n++) { await new Promise((r) => setTimeout(r, 50)); const b = [...document.querySelectorAll(`#seiten > .seite[data-i="${i}"] .wpp-ta-z`)].find((x) => x.getAttribute('aria-label') === T('zeile') + text); if (b) return b; } return null; }
   function frage(titel, text, ja) { return new Promise((fertig) => { const d = document.createElement('dialog'); d.className = 'wpp-ta-frage'; d.dataset.keinUe = ''; d.dir = spr() === 3 ? 'rtl' : 'ltr'; d.innerHTML = `<h2>${esc(titel)}</h2><p>${esc(text)}</p><div class="wpp-ta-frage-k"><button type="button" class="wpp-pille28" data-nein>${esc(T('abbrechen'))}</button><button type="button" class="wpp-pille28 wpp-ta-fertig" data-ja>${esc(ja)}</button></div>`; document.body.append(d); const zu = (w) => { d.close(); d.remove(); fertig(w); }; d.querySelector('[data-ja]').onclick = () => zu(true); d.querySelector('[data-nein]').onclick = () => zu(false); d.addEventListener('cancel', (e) => { e.preventDefault(); zu(false); }); d.showModal(); }); }
 
   /* ---------- Übernehmen ---------- */
   async function uebernehmen() {
-    if (!akt || laeuft) return false; const a = akt, neu = a.eingabe.value.normalize('NFC').replace(/\s+$/, ''); if (!geaendert(a)) { schliessen(); return true; }
+    if (!akt || laeuft) return false; const a = akt, neu = a.eingabe.value.normalize('NFC').replace(/\s+$/, ''); if (!geaendert(a)) { schliessen(); setTimeout(direktEnde); return true; }
     laeuft = true; a.pille.classList.add('rechnet'); a.eingabe.readOnly = true;
     try {
       if (!offen(a.id) || S().bytes !== a.bytes) throw new Error('gewechselt');
       const e = await rechnen(a, neu); if (!e) return false;
-      await ablegen(a, e, neu); return true;
+      await ablegen(a, e, neu); setTimeout(direktEnde); return true;
     } catch (e) {
       console.warn('Text ändern', e); meldung(e.zuLang ? T('zuLang') : e.zeichen ? T('zeichen') + e.zeichen.join(' ') : /encrypt/i.test(e.message) ? T('verschluesselt') : T('fehler')); return false;
     } finally { laeuft = false; if (akt === a) { a.pille.classList.remove('rechnet'); a.eingabe.readOnly = false; } }
@@ -170,5 +267,5 @@
   let zuletzt = null; function wechsel() { const ed = $('sc-ed'), s = S(), j = s && s.doc && ed && ed.classList.contains('on') ? s.doc.id : null; if (j === zuletzt) return false; zuletzt = j; if (!an) return false; if (akt) schliessen(); an && setzen(false); return true; }
   function wache() { if ($('sc-ed')) setInterval(wechsel, 200); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wache, { once: true }); else wache();
-  window.WPPText = { get an() { wechsel(); return an; }, setzen, umschalten: () => { wechsel(); setzen(!an); }, zeilen: zeilenVon, rueckgaengig, originalZurueck, get schritte() { return schritte.length; }, get offen() { return !!akt; }, get laeuft() { return laeuft; }, get letzterScan() { return TA().diag.letzterScan; }, get letztePruefung() { return TA().diag.letztePruefung; }, get neigung() { return TA().diag.neigung; }, get grund() { return TA().diag.grund; }, VOR };
+  window.WPPText = { doppelTipp, get direkt() { return direkt; }, get lesend() { return lesend || oeffnend; }, get an() { wechsel(); return an; }, setzen, umschalten: () => { wechsel(); setzen(!an || direkt); }, zeilen: zeilenVon, rueckgaengig, originalZurueck, get schritte() { return schritte.length; }, get offen() { return !!akt; }, get laeuft() { return laeuft; }, get letzterScan() { return TA().diag.letzterScan; }, get letztePruefung() { return TA().diag.letztePruefung; }, get neigung() { return TA().diag.neigung; }, get grund() { return TA().diag.grund; }, VOR };
 })();
