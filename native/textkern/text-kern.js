@@ -349,7 +349,7 @@
     // Stil je neuem Zeichen: der Rest trägt seinen eigenen, die Mitte den des ersetzten (sonst des vorigen) Zeichens
     const stilG = (i) => { for (let k = i; k < alt.length; k++) if (alt[k].g) return alt[k].g; for (let k = Math.min(i, alt.length) - 1; k >= 0; k--) if (alt[k].g) return alt[k].g; };
     const mg = alt.length - nh > v ? stilG(v) : (v > 0 ? stilG(v - 1) : stilG(0)); const folge = []; for (const u of mitte) folge.push([u, mg, !!opt.stil]); for (let k = alt.length - nh; k < alt.length; k++) for (const u of alt[k].u) folge.push([u, alt[k].g || stilG(k)]);
-    const abschnitte = []; for (const [u, g, st] of folge) { const l = g.lauf.z, key = [st, l.fontName, l.font.name, g.hoehe.toFixed(2), l.farbe.fuell, l.tr, l.ts].join('|'), a = abschnitte[abschnitte.length - 1]; if (a && (a.key === key || u === ' ')) a.text += u; else abschnitte.push({ key, g, text: u, eigen: st }); }
+    const abschnitte = []; for (const [u, g, st] of folge) { const l = g.lauf.z, key = [!!st, l.fontName, l.font.name, g.hoehe.toFixed(2), l.farbe.fuell, l.tr, l.ts].join('|'), a = abschnitte[abschnitte.length - 1]; if (a && (a.key === key || u === ' ')) a.text += u; else abschnitte.push({ key, g, text: u, eigen: !!st }); }
     const basis = weg[0] || gl[gl.length - 1], bz = basis.lauf.z; let tm0 = basis.tm; if (!weg.length) tm0 = mal([1, 0, 0, 1, basis.adv, 0], basis.tm);
     // Wortabstand der Zeile (Blocksatz), in Schrifthöhen
     const luecken = []; for (let k = 1; k < gl.length; k++) { const a = gl[k - 1], b = gl[k]; if (!String(a.u).trim() && k > 1) luecken.push((b.p - gl[k - 2].p2) / b.hoehe); else if (String(b.u).trim() && b.p - a.p2 > b.hoehe * 0.17) luecken.push((b.p - a.p2) / b.hoehe); }

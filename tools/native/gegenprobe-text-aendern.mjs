@@ -27,6 +27,7 @@ const FAELLE = [
   { name: 'Scan: Kandidaten in kleiner Größe gesetzt (Pixelraster entscheidet)', teil: 'AA', schalter: { kleinSetzen: true }, grund: /Pixelraster/ },
   { name: 'Handy: Tippfläche des Zustands hängt an der Schrift', teil: 'T', datei: CSS, alt: 'align-self: center; min-width: 1.25rem; }', neu: 'align-self: center; }', grund: /schmaler Schrift/ },
   { name: 'Schriftwahl: gewählte Schrift wird nicht genommen', teil: 'BB', datei: KERN, alt: 'const da = !a.eigen && a.g.lauf.e === E', neu: 'const da = a.g.lauf.e === E', grund: /umgestellt/ },
+  { name: 'Geänderte Zeile zerfällt in zwei Stücke', teil: 'E', datei: KERN, alt: 'key = [!!st, l.fontName', neu: 'key = [st, l.fontName', grund: /verliert nichts/ },
   { name: 'Schriftwahl: halbe Wörter umgestellt', teil: 'BB', datei: KERN, alt: 'if (opt.stil && !nurStil) {', neu: 'if (false) {', grund: /nur das Neue kursiv/ },
   { name: 'Schriftwahl am Scan übergangen', teil: 'BB', datei: TA, alt: 'z.q * sy, H, umfeld.stil)', neu: 'z.q * sy, H)', grund: /am Scan umgestellt/ },
   { name: 'Schriftwahl: zurückgestellt zählt als Änderung', teil: 'BB', datei: UI, alt: 'a.stil = st && !gleichStil(st, a.erkannt) ? st : null;', neu: 'a.stil = st;', grund: /zurückgestellt/ },
