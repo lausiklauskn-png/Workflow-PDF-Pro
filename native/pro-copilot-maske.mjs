@@ -218,6 +218,12 @@ export function koennteStehen(v, werte) {
     return w.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 3).some((x) => { const n = x.length >= 6 ? 4 : 3; return [x, falten(x).toLocaleLowerCase('de')].some((y) => v.enden.has('v' + y.slice(0, n)) || v.enden.has('h' + y.slice(-n))); }); });
 }
 /** Tor: profil = { eintraege, personen, stellen, nieVerdecken }. ausnahmen = false: ohne Haken zählt nicht (Verbesserungen, die an die Bausitzung gehen). */
+/** Der gepinnte Kern rechnet an sehr langen Leerstrecken und an sehr langen Reihen großgeschriebener Wörter quadratisch und hielte die Oberfläche an.
+ *  Dort trennen lesbare Zeichen den Text; am Ende steht er genau wie vorher da. */
+export function langesTeilen(t, zeichen) {
+  const offen = (klar) => zeichen({ klar, offen: true }); let x = t.replace(/[ \t]{300,}/g, offen); if (x.length < 2000) return x;
+  let n = 0; return x.split(/( )/).map((w, k) => { if (k % 2 === 0) { n = /^\p{Lu}[^\n]*$/u.test(w) ? n + 1 : 0; return w; } if (n < 150) return w; n = 0; return offen(w); }).join('');
+}
 export function torBauen(p, profil0, { ausnahmen = true } = {}) {
   const gelernt = new Map();   // Funde in fremdsprachigen Texten dieses Auftrags: Wert → Art
   // Text und gespeicherte Werte in derselben Suchform (Bindestriche, Ziffern); hinaus und in die Zuordnung geht das Original (mitOriginal)
@@ -266,6 +272,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     t = eigeneFunde(t, merker, firmen, (n) => { const x = st[n - 1] || {}; return !/^⟦(?:ADRESSE|ORT|PLZ)-/.test(x.tok || '') ? false : /\d.*(?<!\d)\d{5}(?!\d)/s.test(x.klar) ? 'ganz' : true; });
     const str = strassenVerdecken(t, merker); t = str.text;
     const fs = firmenSchuetzen([...firmen, ...str.lesbar, ...keineAnschrift(t, [...an, ...profil.personen]), ...bleibt.map((x) => x.replace(/\t/g, ' '))]);
+    t = langesTeilen(t, zeichen);
     const geschuetzt = fs.schuetzen(t);
     const personen = [...new Set([...an.filter((w) => !/\d/.test(w) && !/^\S*-\S*$/.test(w)), ...(profil.personen || []), ...empfaengerNamen(geschuetzt, firmen)])].filter((w) => w.length >= 3);
     const basis = { personen, stellen: firmen, nieVerdecken: [...new Set([...(profil.nieVerdecken || []), ...firmen])].filter((w) => !istAn(w)) };
