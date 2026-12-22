@@ -289,3 +289,8 @@ teil('L', 'Sehr lange Werte und Wörter (Befund BookLedgerPro, 22.12.2026): kein
   // Fällt doch einmal etwas um, steht der Wert nicht im Protokoll
   const log = [], alt = console.warn; console.warn = (...a) => log.push(a.join(' ')); try { const k = M.torBauen({ ...P, pseudonymize: () => { throw new Error('Geheimwert'); } }, { ...LEER }); const x = k.verdecken('Brief an Tjark Sandmoor'); assert.equal(x.text, ''); assert.ok(log.length && !log.join().includes('Geheimwert'), log.join()); } finally { console.warn = alt; }
 });
+
+teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-Haus 4“ verdeckt; Beträge, Jahre und gewöhnliche Wörter bleiben', async () => {
+  for (const [vor, x] of [['Ich wohne ', 'Alter Markt 5'], ['Termin im ', 'Ernst-Reuter-Haus 4'], ['', 'Neuer Wall 12'], ['Lieferung an ', 'Hohe Bleichen 7a'], ['', 'Karl-Marx-Straße 5']]) { const r = await maske(vor + x + ' bitte notieren'); weg(r, [x]); da(r, ['bitte notieren', vor]); }
+  for (const x of ['Neuer Markt 2027 startet', 'Neuer Tarif 5 gilt', 'Hoher Betrag 200 Euro', 'Reihenhaus 2 verkauft', 'Haus 4', 'Krankenhaus 3 Tage', 'Alter 45 Jahre']) da(await maske(x), [x]);
+});

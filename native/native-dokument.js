@@ -1065,8 +1065,8 @@
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
     var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr), pdfRest: window.WPPPdfRein ? window.WPPPdfRein.restVon(d.id) : '' };
     if (d.wppOcr && d.wppOcr.vorOcr) try { var vo = await window.WFP.DB.get('files', d.id + '~vorOcr'); st.vorOcr = vo && vo.bytes; } catch (_) {}
-    try { st.vorText = await window.WFP.DB.get('files', d.id + '~vorText'); st.wppText = k(d.wppText); } catch (_) {}
     try { st.original = await window.WFP.DB.get('files', d.id + '~original'); st.originalSeite = d.originalSeite; } catch (_) {}
+    try { st.vorText = await window.WFP.DB.get('files', d.id + '~vorText'); st.wppText = k(d.wppText); } catch (_) {}
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
   function standZurueck(st) {
@@ -1157,14 +1157,15 @@
     var vorOcrWeg = false;
     if (d.wppOcr && d.wppOcr.vorOcr && d.pages.some(function (_, k) { return neuVon[k] === undefined; })) { d.wppOcr = Object.assign({}, d.wppOcr, { vorOcr: false }); vorOcrWeg = true; }
     var originalWeg = originalGeht(d, neuVon);
-    // Ebenso das Original vor „Text ändern“; auch umgeordnet, gedreht oder geradegezogen passt es nicht mehr („Rückgängig“ legt es zurück). Nur angehängt: bleibt.
-    var vorTextWeg = !d.pages.every(function (_, k) { var p = plan[k]; return p && eigen(p) && p.quelle === k && !p.dreh && !p.fein; }) && !!await DB.get('files', d.id + '~vorText'); if (vorTextWeg) delete d.wppText;
+    // Ebenso das Original vor „Text ändern“; auch umgeordnet, gedreht oder gerade gezogen passt es nicht mehr („Rückgängig“ legt es zurück). Nur angehängt: bleibt.
+    var vorTextWeg = !d.pages.every(function (_, k) { return plan[k] && eigen(plan[k]) && plan[k].quelle === k && !plan[k].dreh && !plan[k].fein; });
+    if (vorTextWeg) delete d.wppText;
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
     await window.WPPDateiMitText(DB, d.id, bytes, rec); if (originalWeg) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
-    if (vorTextWeg) try { await DB.del('files', d.id + '~vorText'); } catch (e) { console.error(e); }
     if (vorOcrWeg) try { await DB.del('files', d.id + '~vorOcr'); } catch (e) { console.error(e); }
+    if (vorTextWeg) try { if (await DB.get('files', d.id + '~vorText')) await DB.del('files', d.id + '~vorText'); } catch (e) { console.error(e); }
     await seitenAblegen(s, d, pages, umlegen, thumb);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------

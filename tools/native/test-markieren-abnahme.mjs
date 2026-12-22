@@ -10,6 +10,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+import { warteBis } from './warten.mjs';
 
 const WWW = resolve(process.env.WWW || join(root, 'www'));
 const ALT = process.env.MARK_ALT ? JSON.parse(process.env.MARK_ALT) : {};
@@ -309,7 +310,7 @@ test('T2 Geschlossenes Dokument, während die Texterkennung ihre Textschicht sch
     window.__schicht = window.WPPDateiFolge(id, async () => { const by = await WFP.DB.getFile(id); los(); await new Promise(r => setTimeout(r, 1500));
       const d = await PDFLib.PDFDocument.load(by), f = await d.embedFont(PDFLib.StandardFonts.Helvetica); d.getPage(0).drawText('erfundene Textschicht', { x: 60, y: 100, size: 10, font: f, opacity: 0 }); await window.WPPDateiMitText(WFP.DB, id, await d.save(), await WFP.DB.get('texte', id)); });
     await gelesen; window.__weiter(); await window.__schicht; }, A);
-  await page.waitForFunction(async id => (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length > 0, A, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(500);
+  await warteBis(page, async id => (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length > 0, A, { frist: 15000 }); await page.waitForTimeout(500);
   assert.deepEqual((await gespeichert(page, A)).map(m => m.farbe), ['Rosa'], 'Strich nicht überschrieben');
   assert.ok(await page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise; return (await (await p.getPage(1)).getTextContent()).items.some(i => /erfundene Textschicht/.test(i.str)); }, A), 'Textschicht nicht überschrieben');
   assert.deepEqual(fehler, []);

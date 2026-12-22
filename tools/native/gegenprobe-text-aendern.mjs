@@ -72,8 +72,8 @@ const FAELLE = [
   { name: 'Neuzeichnen verschluckt die Eingabe', teil: 'P', datei: UI, alt: 'seitenBeobachten(); wiederAuf(); }', neu: 'seitenBeobachten(); }' },
   { name: 'Werkzeug bleibt nach dem Wechsel noch an', teil: 'P', datei: UI, alt: 'get an() { wechsel(); return an; }', neu: 'get an() { return an; }', grund: /sofort aus/ },
   // Zusammenspiel mit „PDF ohne Reste“
-  { name: 'Seite gelöscht: aufgehobenes Original bleibt', teil: 'Q', datei: DOK, alt: "if (vorTextWeg) delete d.wppText;", neu: 'vorTextWeg = false;', grund: /gelöscht: aufgehobenes Original/ },
-  { name: 'nur Löschen erkannt, Umordnen und Drehen nicht', teil: 'Q', datei: DOK, alt: "!d.pages.every(function (_, k) { var p = plan[k]; return p && eigen(p) && p.quelle === k && !p.dreh && !p.fein; })", neu: 'plan.length < d.pages.length', grund: /umgeordnet/ },
+  { name: 'Seite gelöscht: aufgehobenes Original bleibt', teil: 'Q', datei: DOK, alt: 'if (vorTextWeg) delete d.wppText;', neu: 'vorTextWeg = false;', grund: /gelöscht: aufgehobenes Original/ },
+  { name: 'nur Löschen erkannt, Umordnen und Drehen nicht', teil: 'Q', datei: DOK, alt: 'var vorTextWeg = !d.pages.every(function (_, k) { return plan[k] && eigen(plan[k]) && plan[k].quelle === k && !plan[k].dreh && !plan[k].fein; });', neu: 'var vorTextWeg = plan.length < d.pages.length;', grund: /umgeordnet/ },
   { name: 'Rückgängig der Seiten bringt das Original nicht zurück', teil: 'Q', datei: DOK, alt: "if (st.vorText) { await DB.put('files', st.vorText);", neu: 'if (st.vorText) {', grund: /Rückgängig legt es zurück/ },
   { name: 'Vermerk am Dokument bleibt beim Löschen stehen', teil: 'Q', datei: DOK, alt: 'if (textAm) x.wppText = k(textAm); else delete x.wppText;', neu: '', grund: /Vermerk weg/ },
   { name: 'Notiz entfernt: bleibt im aufgehobenen Original', teil: 'R', datei: MARK, alt: 'if (o.abgelegt) try', neu: 'if (false) try', grund: /entfernt: aufgehobenes Original/ },
@@ -86,7 +86,7 @@ const FAELLE = [
   { name: 'Tipp auf „T✓“ sagt nichts', teil: 'T', datei: OCR, alt: "el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () {", neu: "el.setAttribute('role', 'button'); el.tabIndex = 0; el.onclick = function () { return;" },
   { name: 'Tippfläche von „T✓“ zu klein', teil: 'T', datei: CSS, alt: 'padding: 0 .25rem .9rem; margin: 0 -.25rem -.9rem;', neu: 'padding: 0;', grund: /360: / },
   { name: 'Sicherung: Vermerk ohne Original geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (!vt) delete raus.wppText;', neu: '', grund: /fehlt/ },
-  { name: 'Sicherung: Original mit anderer Seitenzahl geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (!await rein.vorOcrPasst(d, vt)) vt = null; else', neu: '', grund: /andere Seitenzahl/ },
+  { name: 'Sicherung: Original mit anderer Seitenzahl geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (aus.bereinigt || !await rein.vorOcrPasst(d, vt)) vt = null; else { const v3', neu: '{ const v3', grund: /andere Seitenzahl/ },
   { name: 'Sicherung: Original geht nicht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: "if (vt) await datei(d.id, 'vorText', '', vt);", neu: '' },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;

@@ -10,7 +10,7 @@ const DATEINAME = /(?<=(?:^|[^\p{L}])(?:Frau|Herrn?|Familie|Fam|Eheleute)[_-])\p
 export const dateiNamen = (t, merke) => t.replace(DATEINAME, (m, ab, ganz) => merke(m, 'NAME', m.split(ganz[ab - 1]).join(' ')));
 /** Bekannte Namen auch zusammengeschrieben („BriefMaraMuster“, „MusterMara“, „mara.muster“ in Dateinamen). */
 export function geklebteNamen(t, namen, merke) {
-  for (const n of [...namen].sort((a, b) => b.length - a.length)) {
+  for (const n of namen.filter((x) => x.length <= LANG).sort((a, b) => b.length - a.length)) {
     const w = n.split(/[\s-]+/).filter((x) => x.length >= 2);
     if (w.length > 1 && w.join('').length >= 7) for (const f of [w, [...w].reverse()]) t = t.replace(new RegExp(f.map(R).join('[._-]?') + '(?![\\p{L}\\p{N}._-]*[@⟧])', 'giu'), (m) => merke(m, n));
     const nach = w[w.length - 1]; if (!nach || nach.length < 4) continue;
@@ -32,7 +32,7 @@ export const LANG = 300; const ZIFF = /[\p{L}\p{N}]/u;
 const nurZeichen = (s) => { const z = [], von = [], bis = []; let i = 0; for (const c of s) { if (ZIFF.test(c)) for (const k of c.toLowerCase()) { z.push(k); von.push(i); bis.push(i + c.length); } i += c.length; } return { z: z.join('\u0001') + '\u0001', von, bis }; };
 export function langesMuster(w) {
   const n = nurZeichen(w).z;
-  return { [Symbol.replace](text, fn) {
+  const muster = { test: (text) => String(text).replace(muster, () => '') !== String(text), [Symbol.replace](text, fn) {
     const t = String(text), h = nurZeichen(t); let aus = '', ab = 0, p = -1;
     const stelle = []; { let q = 0; for (let k = 0; k < h.von.length; k++) { stelle[q] = k; q = h.z.indexOf('\u0001', q) + 1; } }
     while (n.length > 1 && (p = h.z.indexOf(n, p + 1)) >= 0) {
@@ -41,6 +41,7 @@ export function langesMuster(w) {
       aus += t.slice(ab, von) + (typeof fn === 'function' ? inStuecken(t.slice(von, bis), (x) => fn(x)) : fn); ab = bis; p += n.length - 1; }
     return aus + t.slice(ab);
   } };
+  return muster;
 }
 /* Ein Wort ohne Zwischenraum von mehr als 600 Zeichen (Schlüssel, eingebettete Datei) nützt Claude nichts und bremst jede Suche mit Mustern (40000
    Zeichen: 40 s): es wird ganz verdeckt. Schriften ohne Wortzwischenräume ausgenommen. */
@@ -164,6 +165,8 @@ export function kontaktFinden(t, merke) {
 }
 /** Bekannte ganze Namen zuerst, auch „Nachname, Vorname“ und mit kurzem Vornamen („Li Muster“) – sonst bliebe vom Paar ein Teil stehen. */
 export function ganzeNamen(t, namen, merke) {
+  for (const n of namen) if (n.length > LANG) t = t.replace(langesMuster(n), (x) => merke(x, 'PERSON', x));
+  namen = namen.filter((n) => n.length <= LANG);
   for (const n of [...namen].sort((a, b) => b.length - a.length)) { const w = n.split(/\s+/).filter(Boolean); if (w.length < 2 || w.join('').length < 5) continue;
     const m = w.map((x) => x.split('-').map(R).join('-\\s*')), vorn = m.slice(0, -1).join('\\s+'), letzt = m[m.length - 1];
     t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${vorn}\\s+${letzt}|${letzt}\\s*,?\\s+${vorn})(?=(?:['’]?s)?(?![\\p{L}\\p{N}]))`, 'giu'), (x) => merke(x, 'PERSON', x.toLocaleLowerCase('de') === n.toLocaleLowerCase('de') ? n : x)); }
@@ -320,3 +323,9 @@ export function zeilenAusStuecken(items, hochkant = 1.414) {
   }
   return aus.join('\n');
 }
+/** Straßen, die der Maskenkern ohne PLZ nicht kennt: „Karl-Marx-Straße 5“, „Berliner Straße 4a“, „Straße des 17. Juni 5“. Kein Betrag, Datum, keine Uhrzeit oder Einheit dahinter. */
+const STR_WORT = '(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|markt|stieg|steig|hof|berg|graben|wall|park)', HAUSNR = '(?!(?:19|20)\\d\\d(?!\\d))(?:Nr\\.?[ ]?)?\\d{1,4}(?:[ ]?[a-z](?![\\p{L}]))?(?:[ ]?[-/][ ]?\\d{1,4}[a-z]?)?(?![\\p{L}\\p{N}]|[.,:]\\d|\\.?[ ]?(?:€|(?:EUR|Euro|Uhr|km|m|qm|m²|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Punkte?|Stück|Personen|Prozent|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)(?!\\p{L})|%))';
+const STRASSE_VOR = new RegExp(`(?<![\\p{L}\\p{N}-])(?:(?=\\p{Lu})(?:[\\p{L}]+\\.?-){1,8}${STR_WORT}|(?:[\\p{L}]+\\.?-){2,8}(?:haus|heim|stift)|(?=\\p{Lu})\\p{L}{3,}(?:e|er|en|es)[ ](?=\\p{Lu})(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|markt|wall|graben|tor|steig|stieg|steg|kai|bleichen|burstah)|(?=\\p{Lu})(?:straße|strasse|platz|allee|weg)[ ](?:des|der|vom)[ ](?:\\d{1,2}\\.[ ])?(?=\\p{Lu})\\p{L}+(?:[ -](?=\\p{Lu})\\p{L}+){0,2})[ ]?${HAUSNR}`, 'giu');
+export const strassenVorab = (t, merke) => t.replace(STRASSE_VOR, (m) => merke(m, 'ADRESSE'));
+/** Lange Bindestrich-Ketten („Ab-Ab-Ab-…“): der Straßen-Ausdruck des gepinnten Kerns rechnet daran exponentiell. Ab zwölf Strichen geht die Kette als Ganzes verdeckt hinaus. */
+export const kettenVerdecken = (t, merke) => t.replace(/\p{Lu}[\p{L}.-]*(?: \p{Lu}[\p{L}.-]*)*/gu, (m) => ((m.match(/-/g) || []).length >= 12 ? merke(m, 'WORT', NUR_HIER + m + NUR_HIER) : m));
