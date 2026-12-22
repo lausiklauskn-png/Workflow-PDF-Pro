@@ -7,8 +7,8 @@ android {
         applicationId "de.familyprojekt.workflowpdf.pro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 33
-        versionName "1.0.32"
+        versionCode 34
+        versionName "1.0.33"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Messungen auf Zuruf gehören nicht zur Reihe (Messlauf.java); am instrument -e class … führt sie weiter aus
         testInstrumentationRunnerArguments notAnnotation: 'de.familyprojekt.workflowpdf.pro.Messlauf'
