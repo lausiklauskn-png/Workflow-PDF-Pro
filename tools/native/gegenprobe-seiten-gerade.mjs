@@ -13,7 +13,6 @@ const FAELLE = [
   { name: 'Markierungen bleiben zurück', teil: 'A', schalter: { ohneAnmerkungen: true } },
   { name: 'Rand weiß statt Papierton', teil: 'A', datei: SG, alt: '(papier || [1, 1, 1])', neu: '[1, 1, 1]' },
   { name: 'Feld bleibt stehen', teil: 'A', datei: DOK, alt: "if (p.fein && !alt('felderNichtDrehen')) r =", neu: 'if (false) r =' },
-  { name: 'alte Bilder bleiben in der Datei', teil: 'A', datei: DOK, alt: "if (!alt('waisenBleiben')) waisenWeg(doc);", neu: '' },
   { name: '„Fertig“ übernimmt das Geradeziehen nicht', teil: 'A', datei: DOK, alt: '!p.dreh && !p.fein; })) { zu();', neu: '!p.dreh; })) { zu();' },
   { name: 'Formularfelder in der Datei nicht beachtet', teil: 'B', datei: SG, alt: "a.subtype === 'Widget'", neu: 'false' },
   { name: 'zweiter Tipp nimmt nicht zurück', teil: 'B', datei: DOK, alt: 'if (einzeln && liste[0].fein) {', neu: 'if (false) {' },

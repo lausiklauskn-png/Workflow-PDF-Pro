@@ -47,7 +47,7 @@ test('Gerade ziehen im Dokument', async t => {
     const a = -2 * Math.PI / 180, dx = (25 - 50) * 5.9528, dy = (81.5 - 50) * 8.4189, soll = [50 + (dx * Math.cos(a) - dy * Math.sin(a)) / 5.9528 - 15, 50 + (dx * Math.sin(a) + dy * Math.cos(a)) / 8.4189 - 1.5]; assert.ok(Math.abs(n.felder[0][1] - soll[0]) < 0.15 && Math.abs(n.felder[0][2] - soll[1]) < 0.15, 'Feld zieht mit ' + n.felder[0] + ' soll ' + soll); assert.equal(n.felder[0][5], 'Mara');
     // Markieren und Suchen gehen danach
     assert.equal(await page.evaluate(async () => (await WFPMarkieren.lesen(__wfpdf.S.bytes, __wfpdf.S.doc.pages)).length ?? 1) > 0, true);
-    await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); const z = await lesen(page); assert.deepEqual(z, vor, 'Rückgängig: genau der Stand davor'); assert.deepEqual(fehler, []); await page.close();
+    await raster(page); await page.click('[data-seiten-rueck]'); /* der Hinweis selbst steht nur 7 s da */ await page.waitForFunction(() => /zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 60000 }); const z = await lesen(page); assert.deepEqual(z, vor, 'Rückgängig: genau der Stand davor'); assert.deepEqual(fehler, []); await page.close();
   });
 
   await t.test('B Einzelne Seite: ein Tipp zieht gerade, der zweite nimmt es zurück; quer gedrehte Seite; Formularfelder in der Datei → ausgelassen; Dokumentwechsel mitten im Messen', async () => {

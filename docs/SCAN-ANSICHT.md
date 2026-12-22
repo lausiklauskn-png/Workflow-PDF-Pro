@@ -30,7 +30,7 @@ Zielviereck, nicht das fertige Bild: Entzerren und Geradeziehen sind ein Recheng
 - **Unsicher** (Zeilen über 4° oder widersprüchlich): „Schräg?“ im Kopf, gelber Rahmen in der Reihenfolge, „? n ›“ springt zur nächsten unsicheren Seite; „Passt“ nimmt es weg.
 - Tafel „Seite“: Haken „Gerade ziehen“ (ab Werk an), Regler „Winkel“ (± 5°, bei steilen Seiten ± 15°), „Für alle Seiten“. Beim Ziehen des Reglers und der Ecken liegt ein feines Hilfsraster über der Seite, nie im PDF.
 - **Im Dokument:** Seitenraster → „Gerade ziehen“ (alle) oder der Knopf an der Seite (`native-seiten-gerade.js`). Nur Scan-Seiten; geschrieben mit „Fertig“, mit „Rückgängig“. Nicht neu gerastert: der Seiteninhalt bekommt eine Drehung, das Bild bleibt Bit für Bit. Textebene, Markierungen und Notizen drehen mit, Felder rücken mit; Seiten mit echten Formularfeldern in der Datei bleiben unberührt.
-- Dabei gefunden: jede Seitenänderung (auch Drehen, Umordnen, Löschen) ließ die alten Bilder unsichtbar in der Datei, sie wurde jedes Mal doppelt so groß und gelöschte Seiten steckten weiter darin. `waisenWeg` räumt sie weg.
+- Dabei gefunden: jede Seitenänderung (auch Drehen, Umordnen, Löschen) ließ die alten Bilder unsichtbar in der Datei, sie wurde jedes Mal doppelt so groß und gelöschte Seiten steckten weiter darin. `pro-pdf-rein.js` räumt sie bei jedem Speichern weg.
 
 ## Arbeitsspeicher (1.0.32)
 Der Kern hält jedes Foto mit 2400 Punkten offen (~17 MB je Seite) und behielt dazu eine ganze Vorschau je Seite; die Leiste bekommt jetzt kleine Bilder. Originale werden einzeln
