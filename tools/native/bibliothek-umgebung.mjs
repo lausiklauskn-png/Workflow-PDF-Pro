@@ -96,7 +96,9 @@ export async function fuenfzig(page,n=50){
     await window.__wfpdf.importDateien(files,null,{});
   },[n,ABSENDER,ARTEN]);
   await page.waitForFunction(n=>document.querySelectorAll('#dokGitter > .dok').length>=n,n,{timeout:120000});
-  await page.waitForFunction(()=>!document.querySelector('#dokGitter .dok-pruefung.laeuft'),null,{timeout:120000});
+  await page.waitForFunction(()=>!document.querySelector('#dokGitter .dok-pruefung.laeuft'),null,{timeout:120000}).catch(async e=>{   // 22.12.2026 einmal hängen geblieben (1 von über 80, nicht nachgestellt): beim nächsten Mal steht der Zustand dabei
+    const z=await page.evaluate(()=>{const P=window.__wfpdf.eingang.PRUEF;return {laeuft:[...(P.laufend.keys?.()||[])].length,stand:[...P.stand.entries()].slice(0,4),marken:[...document.querySelectorAll('#dokGitter .dok-pruefung.laeuft')].map(x=>x.closest('.dok').dataset.id+' '+x.textContent.trim()).slice(0,4),toast:document.getElementById('toast')?.textContent};});
+    throw new Error('Prüfung beim Einlesen hängt: '+JSON.stringify(z)+' – '+e.message);});
   await page.evaluate(async ABSENDER=>{
     const docs=[...window.__wfpdf.S.docs];
     for(const d of docs){const i=(+/(\d+)$/.exec(d.name)[1])-1,tag=new Date(Date.UTC(2026,11,20-i,10));
