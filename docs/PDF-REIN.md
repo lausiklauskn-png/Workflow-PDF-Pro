@@ -1,4 +1,4 @@
-# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 7)
+# PDFs ohne Reste (`native/pro-pdf-rein.js`, Fassung 8)
 
 Quelle ist dieses Repo; andere Apps übernehmen die Datei byte-gleich (Prüfsumme `native/pro-pdf-rein-herkunft.json`, nach jeder Änderung
 `FASSUNG` erhöhen und `node tools/native/pdf-rein-pins.mjs --schreiben`). Grundsatz: **Im Zweifel nichts wegnehmen und es sagen.**
@@ -62,6 +62,10 @@ weggefallenen Seiten standen (Geschwister unter gemeinsamen Eltern auch beim Ein
 In Workflow PDF Pro dazu: die aufgehobene Fassung vor der Texterkennung (`~vorOcr`) und das **Originalfoto** (`~original`), wenn die Seite gelöscht wird, die
 aus dem Foto entstand. Eine Datei aus dem Eingang (`~original` mit allen Seiten) geht, sobald irgendeine Seite gelöscht wird. `d.originalSeite` merkt sich, wo sie nach dem Umordnen steht; „Rückgängig“ legt beides zurück, das Foto nur, solange nicht geprüft ist.
 Markieren (`pro-markieren.js`, Fassung 4) nimmt eine entfernte Notiz schon selbst aus der Datei.
+
+Teilen sich Seiten ein Verzeichnis der Ressourcen, fällt ein **Bild** der weggefallenen Seite heraus, wenn sein Name in keinem Strom mehr vorkommt, den die
+bleibenden Seiten erreichen (`bericht.bilder`). Gesucht wird nur der Name, gedeutet wird nichts; ist ein Strom nicht lesbar oder steht der Name irgendwo,
+bleibt alles und es wird `gemeinsam` gemeldet. Gekürzt wird eine Kopie je Seite, Schriften, Formulare und Muster bleiben immer.
 
 ## Was bleibt
 Ohne weggefallene Seiten alles, auch Ziele, die schon vorher ins Nichts zeigten, und Felder ohne sichtbares Kästchen. Beim Lesen bleiben Dateien, die keine
