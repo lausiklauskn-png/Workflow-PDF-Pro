@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Drei-Tasten-Leiste (NativeTastenleisteTest) auf dem laufenden Emulator, mit der mitgelieferten WebView (ab 120) und danach mit der
+# neueren aus work/webview-runtime (Fassungen ab 140 verhalten sich beim Rand anders). Bilder kommen als base64 ins Protokoll, weil die
+# Lauf-Anhänge nicht von jeder Umgebung aus zu laden sind: tools/native/bilder-aus-protokoll.py. Aufruf: run-tastenleiste.sh <Name>
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+lauf="$1"; app=de.familyprojekt.workflowpdf.pro.debug; raus="work/tasten/$lauf"; mkdir -p "$raus"; rot=0
+einbauen(){ local v; for v in 1 2 3 4; do timeout 90 adb install -r -t "$1" && return 0; sleep 12; done; return 1; }
+einbauen "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
+einbauen "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
+fahren(){
+  adb logcat -c; adb shell run-as "$app" rm -rf files/tasten
+  timeout 600 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeTastenleisteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/$1.txt" 2>&1
+  timeout 30 adb logcat -d -v time WFP-Geraete:I '*:S' | sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' > "$raus/$1-werte.txt"; echo "== Werte $1"; cat "$raus/$1-werte.txt"
+  grep -q '^OK (' "$raus/$1.txt" || { rot=1; echo "== rot $1"; sed -n '/^There w/,$p' "$raus/$1.txt" | head -40; }
+  mkdir -p "$raus/$1"; for b in $(adb shell run-as "$app" ls files/tasten 2>/dev/null | tr -d '\r'); do adb exec-out run-as "$app" cat "files/tasten/$b" > "$raus/$1/$b"; convert "$raus/$1/$b" -quality 60 "$raus/$1/${b%.png}.jpg" 2>/dev/null || cp "$raus/$1/$b" "$raus/$1/${b%.png}.jpg"
+    echo "BILD-ANFANG $lauf-${b%.png}.jpg"; base64 -w 900 "$raus/$1/${b%.png}.jpg" | sed 's/^/BILD /'; echo "BILD-ENDE"; done
+}
+haupt="$(adb shell dumpsys webviewupdate | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1)"; echo "Mitgelieferte WebView: $haupt"
+[ "${haupt:-0}" -ge 120 ] && fahren mitgeliefert
+python3 tools/native/webview-runtime.py install work/webview-runtime && fahren neu || rot=1
+exit $rot
