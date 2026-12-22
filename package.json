@@ -30,6 +30,8 @@
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
     "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot.mjs",
     "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",
+    "test:speichern-still": "npm run build:web && node --test --test-concurrency=1 tools/native/test-speichern-still.mjs",
+    "test:speichern-still-gegenprobe": "npm run build:web && node tools/native/gegenprobe-speichern-still.mjs",
     "test:db-schutz": "npm run build:web && node --test --test-concurrency=1 tools/native/test-db-schutz.mjs",
     "test:db-schutz-gegenprobe": "npm run build:web && node tools/native/gegenprobe-db-schutz.mjs",
     "test:einstellungen": "npm run build:web && node --test --test-concurrency=1 tools/native/test-einstellungen-neu.mjs",
