@@ -30,6 +30,8 @@ const FAELLE = [
   { name: 'roter Rahmen (widerspricht „an“)', teil: 'B', datei: 'native/native-ocr.js', alt: 'border:2px solid var(--linie,#dfe2e8);', neu: 'border:1.5px solid var(--rot,#E0231B);' },
   { name: 'Lampe wieder klein (9 px)', teil: 'B', datei: 'native/native-ocr.js', alt: 'width:11px;height:11px;', neu: 'width:9px;height:9px;' },
   { name: 'Rahmen wechselt mit dem Zustand', teil: 'B', datei: 'native/native-ocr.js', alt: "'.wpp-ocr-knopf:hover{background:#fff}',", neu: "'.wpp-ocr-knopf:hover{background:#fff}','.wpp-ocr-knopf[aria-pressed=\"false\"]{border-color:#c62828}'," },
+  { name: 'Textschicht auf schiefen Seiten waagerecht (Ecken der Schrift nicht benutzt)', teil: 'G', datei: 'native/native-ocr.js', alt: 'if (window.__wppOcrOhneEcken ||', neu: 'if (true ||' },
+  { name: 'Textschicht zu klein (Größe nur aus der Höhe des Kastens)', teil: 'G', datei: 'native/native-ocr.js', alt: 'Math.min(Math.max(lage.breite / b1, lage.hoehe), Math.max(2, lage.hoehe * 2))', neu: 'Math.min(lage.breite / b1, Math.max(2, lage.hoehe))' },
   { name: 'Lampe immer grün', teil: 'B', datei: 'native/native-ocr.js', alt: "var LAMPE = { an: '#3f9b5a', aus: '#c62828' };", neu: "var LAMPE = { an: '#3f9b5a', aus: '#3f9b5a' };" },
 ];
 
