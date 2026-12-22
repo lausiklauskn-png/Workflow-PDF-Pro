@@ -8,6 +8,7 @@
 - Dieselbe schwebende Werkzeugleiste wie im Dokument (`WPPDokument.leisteGast`, Lage gemeinsam gemerkt in `wpp_werkzeugleiste_v1`):
   Aufnahme · Seite · Bild · Text · Ausgabe · KI ✦. Tafeln verdecken das Bild nicht, es rückt zur Seite. Ohne Seite ausgegraut.
 - Der schwebende ✦ ist im Scanner aus („KI ✦“ in der Leiste).
+- Kleine Fenster (22 Größen, `test-geraete-layout.mjs` mit jeder Tafel): Pfeile und „Durchsuchbar“ 28 px, „→ A4 · bei A5 oder A6 bitte wählen“ in eigener Zeile. Bis 460 px Höhe steht die Tafel neben dem Bild und rollt, bis 340 px zeigt die Leiste nur Symbole; das Blatt wird kleiner, nie angeschnitten.
 - Die Tafeln des Kerns bleiben unsichtbar im Fenster; die Leiste betätigt seine Knöpfe und Regler, er merkt sich Filter, Format und Sprache wie bisher.
 
 ## Auflösung

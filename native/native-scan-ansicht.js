@@ -30,6 +30,7 @@
     ohne: ['Erst eine Seite aufnehmen', 'Capture a page first', 'Сначала снимите страницу', 'التقط صفحة أولًا'], grenze: ['Das Foto gibt {d} dpi her', 'The photo provides {d} dpi', 'Фото даёт {d} dpi', 'الصورة تعطي {d} dpi'],
     zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], offenT: ['Nicht alle Seiten geprüft', 'Not all pages checked', 'Не все страницы проверены', 'لم يتم التحقق من كل الصفحات'], offenS: ['Bei {n} Seite(n) sind die Ecken unsicher. Trotzdem übernehmen?', 'The corners of {n} page(s) are uncertain. Use them anyway?', 'Углы на страницах ({n}) определены неуверенно. Всё равно продолжить?', 'زوايا {n} صفحة غير مؤكدة. المتابعة رغم ذلك؟'], trotzdem: ['Trotzdem übernehmen', 'Use anyway', 'Продолжить', 'متابعة'], zurueck: ['Zurück und prüfen', 'Back and check', 'Назад и проверить', 'رجوع وتحقق'],
     verwerfen: ['Scan verwerfen?', 'Discard scan?', 'Удалить скан?', 'هل تريد تجاهل المسح؟'], verwerfenS: ['Diese Seiten sind noch nicht gespeichert.', 'These pages are not saved yet.', 'Эти страницы ещё не сохранены.', 'هذه الصفحات غير محفوظة بعد.'], verwerfenJa: ['Verwerfen', 'Discard', 'Удалить', 'تجاهل'], weiter: ['Weiter scannen', 'Keep scanning', 'Продолжить', 'متابعة المسح'],
+    a5a6: ['bei A5 oder A6 bitte wählen', 'for A5 or A6 please choose', 'для A5 или A6 выберите', 'اختر إن كانت A5 أو A6'],
     baut: ['PDF wird gebaut', 'Building PDF', 'Создаётся PDF', 'جارٍ إنشاء PDF'], liest: ['Text erkennen · Seite {i} von {n}', 'Recognising text · page {i} of {n}', 'Распознавание · страница {i} из {n}', 'التعرّف على النص · الصفحة {i} من {n}'], rechnet: ['Seite {i} von {n}', 'Page {i} of {n}', 'Страница {i} из {n}', 'الصفحة {i} من {n}'],
     abgelegt: ['{f} · auch in der Bibliothek', '{f} · also in the library', '{f} · также в библиотеке', '{f} · أيضًا في المكتبة'], bilder: ['{n} Bilder als ZIP', '{n} images as ZIP', 'Картинок в ZIP: {n}', '{n} صور في ZIP'],
     istFertig: ['Das PDF ist fertig ({g}).', 'The PDF is ready ({g}).', 'PDF готов ({g}).', 'ملف PDF جاهز ({g}).'], jetztTeilen: ['Jetzt teilen …', 'Share now …', 'Поделиться …', 'مشاركة الآن …']
@@ -242,8 +243,10 @@
       var q = reihe(); q.classList.add('wpp-sa-stufen'); q.setAttribute('aria-label', t('quali')); q.setAttribute('role', 'radiogroup');
       [300, 200, 150].forEach(function (d) { var b = el('button', 'wpp-sa-chip', '<b>' + esc(t('q' + d)) + '</b><small>' + d + ' dpi</small><small data-scan-groesse="' + d + '">&nbsp;</small>'); b.type = 'button'; b.dataset.scanDpi = d; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(dpiWahl() === d)); b.onclick = function () { merken({ dpi: d }); scharfWeg(); neuTafel(); nachZeichnen(); }; q.append(b); });
       var h = el('label', 'wpp-sa-haken', '<input type="checkbox" data-scan-durch' + (s.durchsuchbar ? ' checked' : '') + '><span>' + esc(t('durch')) + '</span>'); h.querySelector('input').onchange = function () { s.durchsuchbar = this.checked; merken({ durch: this.checked }); var k = kern('[data-durch]'); if (k) k.checked = this.checked; };
-      w.append(name, form, q, h, reihe(knopf('fertig', function () { void ausgeben('fertig'); }, { haupt: true, aus: !fertig, wort: fertigWort() }), knopf('teilen', function () { void ausgeben('teilen'); }, { aus: !fertig }), knopf('laden', function () { void ausgeben('laden'); }, { aus: !fertig }), knopf('zip', function () { void ausgeben('zip'); }, { aus: !fertig })));
-      w.insertBefore(el('small', 'wpp-sa-grenze'), h); w.querySelector('.wpp-sa-grenze').dataset.scanGrenze = ''; w.querySelector('.wpp-sa-grenze').hidden = true; void groessenZeigen(w); return w;
+      // „Automatisch“ sagt, was es genommen hat (wie der Kern) – eigene Zeile, nicht neben das Feld gequetscht
+      var ist = s.format === 'auto' && p && p.ecken ? SB().seitenMass(p.ecken, 'auto', 72).format : '', wahl = ist && kf && kf.querySelector('option[value="' + ist + '"]'), hinweis = el('small', 'wpp-sa-ist', ist ? '→ ' + esc(wahl ? wahl.textContent : ist.toUpperCase()) + (ist === 'a4' ? ' · ' + esc(t('a5a6')) : '') : ''); hinweis.dataset.scanFormatIst = ist; hinweis.hidden = !ist;
+      w.append(name, form, hinweis, q, h, reihe(knopf('fertig', function () { void ausgeben('fertig'); }, { haupt: true, aus: !fertig, wort: fertigWort() }), knopf('teilen', function () { void ausgeben('teilen'); }, { aus: !fertig }), knopf('laden', function () { void ausgeben('laden'); }, { aus: !fertig }), knopf('zip', function () { void ausgeben('zip'); }, { aus: !fertig })));
+      w.insertBefore(el('small', 'wpp-sa-grenze'), h); w.querySelector('.wpp-sa-grenze').dataset.scanGrenze = ''; w.querySelector('.wpp-sa-grenze').hidden = true; grenzeZeigen(w, p); void groessenZeigen(w); return w;
     }
     return null;
   }
@@ -254,9 +257,13 @@
     var s = ST(), p = akt(); if (!p || !p.ecken) return; await kanteMessen(p); await new Promise(function (r) { setTimeout(r, 60); }); if (!w.isConnected || akt() !== p) return;
     var k = JSON.stringify([p.id, p.ecken, p.drehung, p.filter, p.hell, p.kontrast, p.schaerfe, s.format]);
     if (schaetzung.k !== k) { var c = SC().seiteRechnen(p, 100, true).canvas; schaetzung = { k: k, n: (await jpeg(c, 0.85)).length }; }
-    var da = Math.max(72, dpiImFoto(p, KANTE.get(p) || 0));
     [300, 200, 150].forEach(function (d) { var e = w.querySelector('[data-scan-groesse="' + d + '"]'); if (e) e.textContent = '≈ ' + groesseRund(schaetzung.n * FAKTOR[d] * (p.filter === 'original' ? 1.25 : 1) * s.seiten.length); });
-    var g = w.querySelector('[data-scan-grenze]'); if (g && KANTE.get(p) && da < 290 && dpiWahl() > da) { g.hidden = false; g.textContent = t('grenze', { d: Math.floor(da) }); }
+    grenzeZeigen(w, p); // eine Zeile mehr: die Tafel rückt selbst nach oben (ResizeObserver in native-dokument.js)
+  }
+  /* „Das Foto gibt n dpi her“ – beim Neubauen der Tafel sofort (schon gemessen), damit sie nicht springt */
+  function grenzeZeigen(w, p) {
+    var g = w.querySelector('[data-scan-grenze]'), k = p && KANTE.get(p); if (!g || !k) return;
+    var da = Math.max(72, dpiImFoto(p, k)), zeigen = da < 290 && dpiWahl() > da; g.hidden = !zeigen; g.textContent = zeigen ? t('grenze', { d: Math.floor(da) }) : '';
   }
   function zuTafel() { window.WPPDokument.unterZu(); }
   function neuTafel() { var u = document.getElementById('wppUnter'), id = u && u.dataset.gruppe; if (!u || !u.classList.contains('gast')) return; var n = tafel(id); if (n) { u.replaceChildren(n); window.WPPDokument.leisteNeu(); } }
@@ -289,7 +296,7 @@
   }
   function zoomAnwenden() {
     var s = ST(), b = s && s.el.querySelector('[data-buehne]'); if (!b) return; b.classList.toggle('wpp-sa-gross', zoom > 1 && s.ansicht === 'ergebnis');
-    if (s.ansicht === 'ergebnis') b.querySelectorAll('[data-rahmen]').forEach(function (r) { if (!r.dataset.basis) r.dataset.basis = parseFloat(r.style.width) + 'x' + parseFloat(r.style.height); var m = r.dataset.basis.split('x'); r.style.width = Math.round(m[0] * zoom) + 'px'; r.style.height = Math.round(m[1] * zoom) + 'px'; });
+    if (s.ansicht === 'ergebnis') b.querySelectorAll('[data-rahmen]').forEach(function (r) { if (!r.dataset.basis) { var rb = parseFloat(r.style.width), rh = parseFloat(r.style.height), f = b.clientHeight > 60 ? Math.min(1, (b.clientHeight - 8) / rh) : 1; /* der Kern zeichnet nie niedriger als 200 px – im niedrigen Fenster wäre das Blatt angeschnitten */ r.dataset.basis = rb * f + 'x' + rh * f; } var m = r.dataset.basis.split('x'); r.style.width = Math.round(m[0] * zoom) + 'px'; r.style.height = Math.round(m[1] * zoom) + 'px'; });
   }
   function gesten(b) {
     var sp = null, tipp = 0, ab = function (e) { return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); };

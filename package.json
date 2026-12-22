@@ -37,7 +37,9 @@
     "test:demo": "npm run build:web && node tools/native/demo-erzeugen.mjs --pruefen && node --test --test-concurrency=1 tools/native/test-demo.mjs",
     "test:demo-gegenprobe": "npm run build:web && node tools/native/gegenprobe-demo.mjs",
     "test:lesekern": "npm run build:web && node tools/native/lesekern-pins.mjs && node --test tools/native/test-lesekern.mjs",
-    "update:pdf": "node tools/onboarding/update.mjs"
+    "update:pdf": "node tools/onboarding/update.mjs",
+    "test:fenster": "npm run build:web && node --test tools/native/test-fenster.mjs && node tools/native/test-geraete-layout.mjs",
+    "test:fenster-gegenprobe": "npm run build:web && GEGENPROBE=1 node --test tools/native/test-fenster.mjs && GEGENPROBE=1 node tools/native/test-geraete-layout.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",
