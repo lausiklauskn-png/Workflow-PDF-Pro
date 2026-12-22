@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
+import { umgebung, dokumenteEinlesen, WWW, VERSION } from './bibliothek-umgebung.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 // Browser auf Deutsch (wie Klaus' Geräte): Datumsfelder zeigen dann tt.mm.jjjj statt mm/dd/yyyy. Chromium nimmt die Sprache der
@@ -164,7 +164,7 @@ async function bedienen(page, u, k) {
     await page.click('#stLin'); assert.match((await warte(page, 'erkennung', / an$/)).text, / an$/);
   } else if (k === 'updates') {
     const vor = u.fx.gefragt.check || 0; await page.click('#stUpdates');
-    await page.waitForFunction(() => /1\.0\.29/.test(document.getElementById('stUpdatesStand')?.textContent || ''));
+    await page.waitForFunction(v => (document.getElementById('stUpdatesStand')?.textContent || '').includes(v), VERSION);
     assert.ok((u.fx.gefragt.check || 0) > vor, 'Updates: Prüfen fragt die Brücke');
     await warte(page, 'updates', 'aktuell'); assert.deepEqual(await zustand(page, 'updates'), { text: 'aktuell', art: 'neutral' }, 'aktuell ist grau, nicht grün');
   } else if (k === 'demo') {
