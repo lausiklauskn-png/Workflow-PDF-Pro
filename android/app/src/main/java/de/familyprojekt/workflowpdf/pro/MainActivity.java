@@ -6,9 +6,6 @@ import android.os.Bundle;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 public class MainActivity extends BridgeActivity {
     private boolean runtimeNotice;
@@ -35,7 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
         super.onCreate(state);
-        raenderAmInhalt();   // nach super.onCreate: Capacitors SystemBars-Plugin hat seinen Zuhörer da schon gesetzt, unserer ersetzt ihn
+        de.familyprojekt.fenster.FensterRaender.anInhalt(this);   // Leisten, Handy-Tasten, Fensterleiste, Tastatur; Capacitors eigener Weg ist aus (insetsHandling)
         if(bridge==null){if(!runtimeNotice)showRuntimeNotice();return;}
         // Leitfaden § 1.8 (Klaus 2026-10-29, wie BookLedgerPro): die WebView übernimmt sonst Androids Systemschrift (textZoom) und startet
         // größer als die PWA. Die App startet bei 100 %; größer macht man sie mit „A··A“ im Kopf (nur die Schrift wächst).
@@ -78,20 +75,6 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
-    }
-    /** Statusleiste, Handy-Tasten, Aussparung, Fensterleiste und Tastatur: dieselben Abstände wie Capacitors SystemBars, aber am Inhalt
-     *  statt am ganzen Fenster. In freien Fenstern (Android 12) steckt die Fensterleiste mit im Fenster; ein Abstand am Fenster schöbe sie
-     *  mit nach unten über den Kopf der App. Capacitor setzt seinen Zuhörer nur einmal beim Laden des Plugins, danach fordert es nur neue
-     *  Ränder an – unserer bleibt also der letzte, auch nach dem Neuerzeugen der Activity (Probe NativeFreiesFensterTest). */
-    private void raenderAmInhalt() {
-        final android.view.View fenster = getWindow().getDecorView(), inhalt = findViewById(android.R.id.content);
-        final int leisten = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
-        ViewCompat.setOnApplyWindowInsetsListener(fenster, (v, raender) -> {
-            Insets r = raender.getInsets(leisten); int unten = raender.isVisible(WindowInsetsCompat.Type.ime()) ? raender.getInsets(WindowInsetsCompat.Type.ime()).bottom : r.bottom;
-            v.setPadding(0, 0, 0, 0); inhalt.setPadding(r.left, r.top, r.right, unten);
-            return new WindowInsetsCompat.Builder(raender).setInsets(leisten, Insets.NONE).build();   // genullt weiter, sonst rückte die Seite ein zweites Mal ein
-        });
-        ViewCompat.requestApplyInsets(fenster);
     }
     /** Jede eigene Antwort (Seiten, auch im Rahmen wie native/pro-verbund.html, Skripte, Worker, Modelle) trägt COOP/COEP wie die
      *  Hauptseite, sonst blockiert die WebView Rahmen und Worker (ERR_BLOCKED_BY_RESPONSE). Siehe {@link Isolation}. */
