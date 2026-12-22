@@ -66,6 +66,15 @@ export function nachWechsel(inhalt) {
 
 /** Schleuse am rohen Text UND an der Fassung ohne unsichtbare Trenner: hinaus geht die zweite. */
 export const beideFassungen = (anweisung, text) => { const f = anweisung(text), e = ebnen(text); return e === text ? f : [...new Set([...f, ...anweisung(e)])]; };
+/** „[NAME-1]“, „<NAME-1>“, „⟦NAME-1“ statt ⟦NAME-1⟧: nie umwandeln, sondern ablehnen – außer genau diese Form stand schon im gesendeten Text oder in
+ *  der Frage („[Name 1]“ im Musterbrief). */
+function falschGeklammert(x, map, verlauf) {
+  const f = [...x.replace(/⟦[A-Z][A-Z0-9_]*-\d+⟧/g, ' ').matchAll(/([[<({⟦‹«]{1,2})\s?(\p{L}[\p{L}_]*)[-_ ](\d+)\s?([\]>)}⟧›»]{0,2})|(?<![\p{L}\p{N}-])([A-Z][A-Z_]{2,}-\d+)(?![\p{L}\p{N}-])/gu)].filter((m) => Object.hasOwn(map, m[5] ? `⟦${m[5]}⟧` : `⟦${m[2].toUpperCase()}-${m[3]}⟧`)).map((m) => m[0].trim());
+  if (!f.length) return f;
+  const texte = []; const sammeln = (b) => { if (typeof b === 'string') texte.push(b.replace(/⟦[A-Z][A-Z0-9_]*-\d+⟧/g, ' ')); else if (Array.isArray(b)) b.forEach(sammeln); else if (b && typeof b === 'object') { sammeln(b.text); sammeln(b.content); } };
+  for (const m of verlauf) if (m.role === 'user') sammeln(m.content);
+  return f.filter((y) => !texte.some((t) => t.includes(y)));
+}
 /** Alle Texte eines Verlaufs neu verdecken: was erst eine spätere Frage oder ein neuer Profileintrag als Namen verrät, stünde dort noch lesbar.
  *  Gedanken-Blöcke früherer Antworten fallen dabei weg, wenn sich etwas geändert hat. → { verlauf, map } oder { leck } */
 function verlaufNeu(o, verlauf, map) {
@@ -221,7 +230,8 @@ export async function auftragFahren(o) {
         if (NUR_AUF_ANWEISUNG.has(ruf.name) && !verlangtLoeschen(o.frage)) { melde('Nicht möglich: das schlägt die App nur vor, wenn die Person es ausdrücklich verlangt.', ''); continue; }
         if (vorschlaege.length >= MAX_VORSCHLAEGE) { melde(`Mehr als ${MAX_VORSCHLAEGE} Vorschläge in einem Auftrag nimmt die App nicht an.`, ''); continue; }
         const unbekannt = [];
-        const klar = (t) => { if (o.modus !== 'maske') return String(t ?? ''); const z = o.tor.zurueck(String(t ?? ''), map); unbekannt.push(...z.offen); return z.text.trim(); };
+        // „offen“ nach „Maske“: der Verlauf kennt noch Platzhalter – bekannte kommen zurück, sonst stünden sie auf der Karte
+        const klar = (t) => { const x = String(t ?? ''); if (o.modus !== 'maske') return x.replace(/⟦[A-Z][A-Z0-9_]*-\d+⟧/g, (m) => (Object.hasOwn(map, m) ? o.tor.zurueck(m, map).text : m)); const z = o.tor.zurueck(x, map); unbekannt.push(...z.offen, ...falschGeklammert(x, map, verlauf)); return z.text.trim(); };
         const nr = `V${(o.vorschlagZahl || 0) + vorschlaege.length + 1}`;
         const bau = VORSCHLAG_BAU[ruf.name];
         if (!bau) { melde('Dieses Werkzeug gibt es nicht.', ''); continue; }

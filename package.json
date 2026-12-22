@@ -33,6 +33,8 @@
     "test:karten": "npm run build:web && node --test --test-concurrency=1 tools/native/test-karten.mjs",
     "test:karten-gegenprobe": "npm run build:web && node tools/native/gegenprobe-karten.mjs",
     "test:bibliothek-gegenprobe": "npm run build:web && node tools/native/gegenprobe-bibliothek-neu.mjs",
+    "test:text-aendern": "npm run build:web && node --test --test-concurrency=1 tools/native/test-text-aendern.mjs",
+    "test:text-aendern-gegenprobe": "npm run build:web && node tools/native/gegenprobe-text-aendern.mjs",
     "test:copilot": "npm run build:web && node tools/native/ki-kern-nachziehen.mjs && node --test --test-concurrency=1 tools/native/test-copilot-maske.mjs tools/native/test-copilot.mjs",
     "test:copilot-gegenprobe": "npm run build:web && node tools/native/gegenprobe-copilot.mjs",
     "test:speichern-still": "npm run build:web && node --test --test-concurrency=1 tools/native/test-speichern-still.mjs",
