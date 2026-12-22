@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {root} from './prepare-web.mjs';
 const WWW=join(root,'www'),JS='native/native-karten.js',CSS='native/native-karten.css',BJS='native/native-bibliothek.js',BCSS='native/native-bibliothek.css',CP='native/pro-copilot.js',CPC='native/pro-copilot.css';
 const FAELLE=[
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNO', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQ', gruen: true },
   { name: 'große Karten wie 1.0.30', teil: 'A', datei: CSS, alt: 'grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));', neu: 'grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));' },
   { name: 'ganzer Schirm bleibt 1200 px schmal', teil: 'A', datei: CSS, alt: 'html.wpp-neu #sc-bib { max-width: 128rem; padding-bottom: 4.5rem; }', neu: '' },
   { name: '„0 Felder“ wieder unter dem Bild', teil: 'B', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok-info > .dok-meta:not(.wpp-dok-zeile):not(.wpp-dok-brief),', neu: '' },
@@ -16,7 +16,7 @@ const FAELLE=[
   { name: '⚠ ohne Wirkung', teil: 'C', datei: JS, alt: "(k.querySelector('.dok-pruefung[data-pruefung=\"warnung\"]') || k.querySelector('[data-pdf-rest]'))?.click();", neu: '' },
   { name: '⚠ unter 24 px', teil: 'C', datei: CSS, alt: 'z-index: 2; width: 1.625rem; height: 1.625rem; padding: 0; margin: 0;', neu: 'z-index: 2; width: 1.25rem; height: 1.25rem; padding: 0; margin: 0;' },
   { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-inline-end: 5.875rem; }', neu: '' },
-  { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'const VERZUG = 200,', neu: 'const VERZUG = 0,' },
+  { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'VERZUG = 200,', neu: 'VERZUG = 0,' },
   { name: 'große Kachel nur aus dem kleinen Bild', teil: 'D', datei: JS, alt: "i.src = e.url; i.dataset.scharf = 'ja';", neu: "i.dataset.scharf = 'ja';" },
   { name: 'Raster verschiebt sich', teil: 'D', datei: JS, alt: "k.style.marginBottom = (a.height - h) + 'px';", neu: '' },
   { name: 'große Kachel ragt aus dem Fenster', teil: 'D', datei: JS, alt: 'Math.max(rand, Math.min(a.left + a.width / 2 - b / 2, innerWidth - rand - b))', neu: '(a.left + a.width / 2 - b / 2)' },
@@ -44,6 +44,12 @@ const FAELLE=[
   { name: 'Handy: ✦ rückt nicht in die Lücke', teil: 'N', datei: CP, alt: "if (innerWidth > 600 || b.dataset.klein", neu: "if (true || b.dataset.klein" },
   { name: '✦ über dem Sortier-Menü', teil: 'M', datei: BJS, alt: "classList.toggle('wpp-menue-offen', !!menue && !menue.hidden)", neu: "classList.remove('wpp-menue-offen')" },
   { name: 'Handy: auf „⋯“ losgelassen bleibt ✦ darauf liegen', teil: 'N', datei: CP, alt: 'schreib(KNOPF, knopfLage); knopfEinpassen();', neu: 'schreib(KNOPF, knopfLage);' },
+  { name: 'Kachel breiter als die Seite (210/260)', teil: 'O', datei: CSS, alt: 'aspect-ratio: 210 / 297;', neu: 'aspect-ratio: 210 / 260;' },
+  { name: 'große Kachel mindestens 300 px breit', teil: 'P', datei: JS, alt: 'MIN_BREIT = 184', neu: 'MIN_BREIT = 300' },
+  { name: 'große Kachel rechnet mit fester Fußhöhe', teil: 'P', datei: JS, alt: 'for (let i = 0; i < 3; i++) masse(', neu: 'for (let i = 0; i < 0; i++) masse(' },
+  { name: 'Sicherungs-Hinweis am Handy wieder hoch', teil: 'Q', datei: BJS, alt: 'toastLage(); sichKurz();', neu: 'toastLage();' },
+  { name: '„Auch nach Bedeutung suchen?“ lang am Handy', teil: 'Q', datei: BCSS, alt: '.wpp-bed-angebot.wpp-schmal .wpp-bed-lang { display: none; }', neu: '' },
+  { name: 'Trefferzahl auf dem Namen', teil: 'Q', datei: CSS, alt: '.dok-name { padding-inline-end: 3rem; }', neu: '.dok-name { padding-inline-end: 0; }' },
   { name: 'Querseite am Handy abgeschnitten', teil: 'O', datei: CSS, alt: 'border-radius: 3px; background-size: contain; }', neu: 'border-radius: 3px; background-size: cover; }' },
   { name: 'Querseite am Tablet abgeschnitten', teil: 'O', datei: CSS, alt: '0 0; background-size: contain; }', neu: '0 0; background-size: cover; }' },
   { name: 'Menü breit wie der alte Kasten', teil: 'G', datei: BJS, alt: 'Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16)', neu: 'Math.min(344, innerWidth - 16)' },
