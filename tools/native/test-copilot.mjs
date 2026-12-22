@@ -1205,20 +1205,22 @@ teil('N', 'Mikrofon: vorhandene Spracheingabe schreibt ins Feld (gestellte Erken
 
 teil('O', 'Vorlesen: Lautsprecher-Einstellungen wirken, ab Werk nicht automatisch, „automatisch“ liest; ohne Stimme ehrlich aus', async (t) => {
   const url = await server(t), b = await browser(t);
-  for (const mitStimme of [true, false]) {
+  // „netz“ (Windows): es gibt nur eine Stimme aus dem Netz – sie schickte den Text hinaus, darum wie ohne Stimme
+  for (const [mitStimme, plattform] of [[true, 'android'], [true, 'windows'], [false, 'android'], ['netz', 'windows']]) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
-    await page.addInitScript((mitStimme) => {
+    await page.addInitScript(([mitStimme, plattform]) => {
       const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.29' });
-      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plattform, Plugins: { WorkflowFiles: f } };
       window.__gesprochen = [];
-      const stimmen = mitStimme ? [{ name: 'Probe-Stimme Deutsch', lang: 'de-DE', voiceURI: 'probe-de' }, { name: 'Probe Voice', lang: 'en-US', voiceURI: 'probe-en' }] : [];
+      const netz = { name: 'Netz-Stimme Deutsch', lang: 'de-DE', voiceURI: 'netz-de', localService: false, default: true };
+      const stimmen = mitStimme === true ? [netz, { name: 'Probe-Stimme Deutsch', lang: 'de-DE', voiceURI: 'probe-de', localService: true, default: true }, { name: 'Probe Voice', lang: 'en-US', voiceURI: 'probe-en', localService: true }] : mitStimme === 'netz' ? [netz] : [];
       window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => stimmen, speak: (u) => { window.__gesprochen.push({ text: u.text, rate: u.rate, pitch: u.pitch, volume: u.volume, voice: u.voice && u.voice.name, lang: u.lang }); setTimeout(() => u.onend && u.onend(), 20); }, cancel() {}, addEventListener() {} }, configurable: true });
-    }, mitStimme);
+    }, [mitStimme, plattform]);
     await page.goto(url); await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
     await claudeStellen(page, [textAntwort('Die Nachzahlung beträgt 84,20 Euro.')]);
     await oeffnen(page); await schluesselEintragen(page);
-    if (!mitStimme) {
+    if (mitStimme !== true) {
       await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]');
       assert.ok(await page.isVisible('[data-keine-stimme]'), 'ohne Stimme: ehrlicher Hinweis');
       await page.click('[data-tafel="laut"] [data-c="tafel-zu"]'); await page.click('[data-tafel="einst"] [data-c="tafel-zu"]');
@@ -1230,7 +1232,7 @@ teil('O', 'Vorlesen: Lautsprecher-Einstellungen wirken, ab Werk nicht automatisc
     assert.deepEqual(await page.evaluate(() => window.__gesprochen), [], 'ab Werk nicht automatisch');
     await page.click('[data-c="vorlesen"]');
     let g = await page.evaluate(() => window.__gesprochen);
-    assert.equal(g.length, 1); assert.match(g[0].text, /84,20/); assert.equal(g[0].rate, 1); assert.equal(g[0].lang, 'de-DE');
+    assert.equal(g.length, 1); assert.match(g[0].text, /84,20/); assert.equal(g[0].rate, 1); assert.equal(g[0].lang, 'de-DE'); assert.equal(g[0].voice, 'Probe-Stimme Deutsch', 'nie die Netz-Stimme, obwohl sie die Vorgabe ist');
     await page.click('[data-c="t-einst"]'); await page.click('[data-c="t-laut"]');
     assert.deepEqual(await page.$$eval('#cp-stimme option', l => l.map(o => o.value)), ['', 'probe-de'], 'Stimmen der Sprache');
     await page.selectOption('#cp-stimme', 'probe-de');

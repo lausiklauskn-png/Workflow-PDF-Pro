@@ -77,7 +77,7 @@
     B.merken = function () { if (!B.el || !B.fid) return; B.werte[B.fid].jetzt = B.el.value; if (!B.nachlauf && B.alt && B.alt.isConnected) B.alt.value = B.el.value; };
     B.auf = function (feld) { // Brücke für dieses Feld (neu oder gewandert)
       B.merken(); var fid = feld.closest('.feld').dataset.id, st = stelleVon(feld), w = B.werte[fid] = B.werte[fid] || { start: feld.value, jetzt: feld.value }, r = feld.getBoundingClientRect();
-      B.fid = fid; B.alt = feld; if (window.__ohneBruecke) return;
+      B.fid = fid; B.alt = feld;
       var el = document.createElement(feld.tagName === 'TEXTAREA' ? 'textarea' : 'input'); if (feld.type && el.tagName === 'INPUT') el.type = feld.type;
       ['inputmode', 'enterkeyhint', 'autocapitalize', 'autocomplete', 'autocorrect', 'spellcheck', 'lang', 'dir', 'aria-label'].forEach(function (a) { if (feld.hasAttribute(a)) el.setAttribute(a, feld.getAttribute(a)); });
       el.className = 'wpp-bruecke'; el.tabIndex = -1; el.dataset.keinUe = '';
@@ -128,7 +128,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wacheStellen); else wacheStellen();
   window.WPPCursorMerken = function (id) {
-    var S = window.__wfpdf.S; if (!S.doc || S.doc.id !== id) return function () {};
+    var S = window.__wfpdf.S; if (!S.doc || S.doc.id !== id || window.__ohneBruecke) return function () {}; // __ohneBruecke: nur Gegenprobe, die GANZE Brücke (auch ihr Schluss setzt den Fokus zurück)
     if (bruecke && bruecke.id !== id) bruecke.schluss();
     if (bruecke) { bruecke.n++; bruecke.nachlauf = false; clearTimeout(bruecke.uhr); } else bruecke = brueckeAuf(id);
     var B = bruecke, zu = false;
@@ -231,21 +231,29 @@
     var schlechtFolge = 0, seitGenau = 0, ecken = opt.ecken || new Map();
     var gelesen = function () { var q = arguments[0], b = q && q.width, h = q && q.height; return einmal.apply(null, arguments).then(function (r) { eckenMerken(ecken, r && r.data, b, h); return r; }); };
     w.recognize = function () { return gelesen.apply(null, arguments); };
+    // Schrift der Seite (native-ocr-schrift.js): eine kyrillische Seite liest rus+deu, nie „Genau“ (nur lateinisch)
+    var SCH = window.WPPOcrSchrift && opt.erzeugen ? window.WPPOcrSchrift.begleiter(opt.erzeugen) : null, setzen = typeof w.setParameters === 'function' ? w.setParameters.bind(w) : null;
+    if (SCH && setzen) w.setParameters = function (p) { var a = arguments; return SCH.parameter(p).then(function () { return setzen.apply(null, a); }); };
+    var schriftPruefen = function (q, r, eintrag) { return SCH ? SCH.nachsehen(q, r).then(function (e) { if (e.kyrillisch) { eintrag.schrift = 'kyrillisch'; eintrag.leser = (e.r.data && e.r.data.leser) || eintrag.leser; } return e; }) : Promise.resolve({ r: r, kyrillisch: false }); };
     var einmal = function () {
       var args = arguments;
       if (!an() && !opt.immer) return Promise.reject(new Error('Texterkennung aus (Knopf OCR)'));
       if (opt.halt && gehalten && kernLiest()) return Promise.reject(new Error('Texterkennung wartet (Text ändern)'));
       var nimm = function (leser) { return mitLeser(leser, function () { return lesen.apply(null, args); }); };
       var eintrag = { leser: 'tesseract' }; stand.seiten.push(eintrag);
-      if (!paddleDa()) { stand.schnell++; return nimm('tesseract'); }
+      return (SCH ? SCH.zuerst(args[0]) : Promise.resolve(null)).then(function (kyr) { if (kyr) { eintrag.schrift = 'kyrillisch'; stand.schnell++; schlechtFolge = 0; seitGenau = 0; return kyr; } return seite(args, nimm, eintrag); });
+    };
+    var seite = function (args, nimm, eintrag) {
+      if (!paddleDa()) { stand.schnell++; return nimm('tesseract').then(function (r) { return schriftPruefen(args[0], r, eintrag); }).then(function (e) { return e.r; }); }
       if (nurGenau() || direktGenau(schlechtFolge, seitGenau)) {
         eintrag.leser = 'paddle'; eintrag.direkt = !nurGenau(); if (eintrag.direkt) { stand.direkt++; seitGenau++; }
         stand.genau++; zeileZusatz(L('genau', 'accurate'));
-        return nimm('paddle').then(function (r) { eintrag.wirklich = r && r.data && r.data.leser; zeileZusatz(''); return r; });
+        return nimm('paddle').then(function (r) { eintrag.wirklich = r && r.data && r.data.leser; return schriftPruefen(args[0], r, eintrag); }).then(function (e) { zeileZusatz(''); return e.r; });
       }
       stand.schnell++;
       var tinte = tinteAnteil(args[0]);
-      return nimm('tesseract').then(function (r) {
+      return nimm('tesseract').then(function (r) { return schriftPruefen(args[0], r, eintrag); }).then(function (e) {
+        var r = e.r; if (e.kyrillisch) { schlechtFolge = 0; seitGenau = 0; return r; }
         var bad = schlecht(r && r.data, tinte); eintrag.schlecht = bad;
         schlechtFolge = bad ? schlechtFolge + 1 : 0; seitGenau = 0;
         if (!bad || (!an() && !opt.immer)) return r;
@@ -261,7 +269,7 @@
     if (ende) w.terminate = function () {
       var a = arguments;
       var fertig = opt.nachher ? Promise.resolve().then(function () { return opt.nachher(ecken); }).catch(function (e) { console.warn('Textschicht', e); }) : Promise.resolve();
-      return fertig.then(function () { return ende.apply(null, a); });
+      return fertig.then(function () { return SCH ? SCH.ende() : null; }).then(function () { return ende.apply(null, a); });
     };
     w.__wppOcr = true;
     return w;
@@ -274,12 +282,14 @@
     if (!T || T.__wppOcr || typeof T.createWorker !== 'function') return T;
     var erzeugen = T.createWorker; roh = function () { return erzeugen.apply(T, arguments); };
     T.createWorker = function () {
-      if (!vomKern()) return erzeugen.apply(T, arguments);
+      var alle = Array.prototype.slice.call(arguments), mit = function (sprachen, beiFehler) { return erzeugen.call(T, sprachen, alle[1], Object.assign({}, alle[2], { errorHandler: beiFehler })); };
+      // Stapel prüfen, Copilot, Scanner lesen mit „deu“: auch dort nach der Schrift sehen. Der Prüfkern (mehrere Sprachen) bleibt, wie er ist.
+      if (!vomKern()) return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) { return alle[0] === 'deu' && window.WPPOcrSchrift ? window.WPPOcrSchrift.umhuellen(w, mit) : w; });
       if (gehalten) return Promise.reject(new Error('Texterkennung wartet (Text ändern)'));
       if (!an()) { stand.abgewiesen++; return Promise.reject(new Error('Texterkennung aus (Knopf OCR)')); }
       var vorher = lauf(), offen = window.__wfpdf && window.__wfpdf.S && window.__wfpdf.S.doc ? window.__wfpdf.S.doc.id : null;
       return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) {
-        return hybridHuelle(w, { halt: true, nachher: function (ecken) {
+        return hybridHuelle(w, { halt: true, erzeugen: mit, nachher: function (ecken) {
           // Welche Datei las der Kern? __wfpdfScanText trägt die Kennung nach jeder fertigen Seite.
           var jetzt = lauf(); if (!jetzt.id) return null;
           var neu = jetzt.id !== vorher.id ? jetzt.n : jetzt.n - vorher.n;
@@ -307,8 +317,10 @@
 
   /* ---------- Unsichtbare Textschicht ---------- */
   var OCR_LEER = 20; // wie der Kern: weniger Zeichen in der Textebene = gescannte Seite
-  // Helvetica (WinAnsi) kann nur diese Zeichen; alles andere wird „?“ (nur in der unsichtbaren Schicht).
+  // Helvetica (WinAnsi) kann nur diese Zeichen. Kyrillisches bekommt Noto Sans des Kerns (sonst stünde „?????“ in der PDF); was auch sie nicht
+  // kann, wird „?“ (nur in der unsichtbaren Schicht).
   var winAnsi = function (t) { return String(t).normalize('NFC').replace(/[^\x20-\x7e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '?'); };
+  var KYR = /\p{Script=Cyrillic}/u, kyrText = function (t) { return String(t).normalize('NFC').replace(/[^\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Common}]/gu, '?'); };
   /* Wörter des Kerns ([text, x %, y %, b %, h %] der angezeigten Seite, Maßstab 1) über die Matrix der Seite
      (doc.pages[i].t, wie der Export) zurück in PDF-Koordinaten; gedrehte Seiten bekommen gedrehten Text. */
   function wortLage(it, seite, ecken) {
@@ -333,6 +345,10 @@
   }
   function seitenTextZeichen(items) { return (items || []).reduce(function (n, a) { return n + String(a[0] || '').trim().length; }, 0); }
   function textschicht(id, ecken) { return id ? window.WPPDateiFolge(id, function () { return textschichtSchreiben(id, ecken); }) : Promise.resolve(null); }
+  async function kyrSchrift(dok) {
+    try { var U = window.WFP && window.WFP.Uebersetzung, b = U && U.schriftLaden ? await U.schriftLaden('vendor/') : null; if (!b || !window.fontkit) return null; dok.registerFontkit(window.fontkit); return await dok.embedFont(b, { subset: true }); }
+    catch (e) { console.warn('Schrift für die Textschicht', e); return null; }
+  }
   async function textschichtSchreiben(id, ecken) {
     var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
     if (!DB || !Lib || !id) return null;
@@ -342,15 +358,16 @@
     if (!rec || !d || !bytes || !Array.isArray(rec.seiten) || !rec.ocr || !Array.isArray(rec.ocr.erkannt)) return null;
     var dok; try { dok = await Lib.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch (e) { return null; }
     if (dok.isEncrypted) return null;
-    var seiten = dok.getPages(), schrift = null, geschrieben = [], woerter = 0;
+    var seiten = dok.getPages(), schrift = null, latein = null, kyrillisch = null, geschrieben = [], woerter = 0;
     // Schon eingefügte Seiten (gleiche Kennung, gleicher Text) nicht doppelt schreiben
     var schon = new Set(((d.wppOcr && d.wppOcr.seiten) || []));
     for (var k = 0; k < rec.ocr.erkannt.length; k++) {
       var i = rec.ocr.erkannt[k], items = rec.seiten[i], info = (d.pages || [])[i];
       if (schon.has(i) || !seiten[i] || !info || !info.t || !items || seitenTextZeichen(items) < 1) continue;
-      schrift = schrift || await dok.embedFont(Lib.StandardFonts.Helvetica);
+      latein = latein || await dok.embedFont(Lib.StandardFonts.Helvetica);
+      if (!kyrillisch && !window.__kyrNurFragezeichen && items.some(function (it) { return KYR.test(it[0]); })) kyrillisch = await kyrSchrift(dok);
       for (var j = 0; j < items.length; j++) {
-        var text = winAnsi(items[j][0]).trim(); if (!text) continue;
+        var k0 = kyrillisch && KYR.test(items[j][0]), text = (k0 ? kyrText : winAnsi)(items[j][0]).trim(); if (!text) continue; schrift = k0 ? kyrillisch : latein;
         var ek = ecken && ecken.get(items[j].slice(0, 5).join('|')), lage = wortLage(items[j], info, ek);
         // Die Ecken bleiben im Seitentext (sechstes Feld, nur auf schiefen Seiten): Markieren und Suchtreffer sitzen damit auf der Zeile
         if (ek && !window.__texteOhneEcken) items[j] = items[j].slice(0, 5).concat([[].concat.apply([], ek).map(r2)]); if (!lage || !(lage.breite > 0)) continue;
@@ -470,7 +487,7 @@
       pdf = await window.pdfjsLib.getDocument({ data: S.bytes.slice(0) }).promise;
       var ecken = new Map(), p = await pdf.getPage(i + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(1800 / v1.width, 2600 / v1.height) }), c = document.createElement('canvas'); // Maße wie im Kern (scanTextLesen)
       c.width = Math.round(vp.width); c.height = Math.round(vp.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: x, viewport: vp }).promise;
-      w = hybridHuelle(await roh('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }), { immer: true, ecken: ecken });
+      w = hybridHuelle(await roh('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }), { immer: true, ecken: ecken, erzeugen: function (sprachen, beiFehler) { return roh(sprachen, 1, { errorHandler: beiFehler, workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }); } });
       await w.setParameters({ user_defined_dpi: String(Math.round(72 * vp.scale)), debug_file: '/dev/null' });
       var r = await w.recognize(c, {}, { blocks: true, text: false }), items = [];
       (r.data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (pa) { (pa.lines || []).forEach(function (li) { (li.words || []).forEach(function (wo) {

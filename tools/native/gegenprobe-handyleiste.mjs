@@ -12,7 +12,7 @@ const FAELLE = [
   { name: 'Verbund-Karte wieder mit cover', teil: 'A', datei: 'native/pro-verbund.html', alt: 'content="width=device-width, initial-scale=1', neu: 'content="viewport-fit=cover, width=device-width, initial-scale=1' },
   { name: 'Leiste unten ohne sicheren Rand', teil: 'D', datei: 'native/native-dokument.js', alt: "(rand + drunter) + 'px + var(--sicher-unten, 0px))'", neu: "(rand + drunter) + 'px + 0px)'", grund: /env\(\) 48: Abstand/ },
   { name: 'Ränder doppelt gerechnet', teil: 'D', datei: 'assets/style.css', alt: '--sicher-unten:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))', neu: '--sicher-unten:calc(env(safe-area-inset-bottom,0px) + var(--safe-area-inset-bottom,0px))', grund: /nicht doppelt/ },
-  { name: 'Eingebettet doppelt eingerückt', teil: 'D', datei: 'assets/style.css', alt: ':root[data-sicher="aussen"]', neu: ':root[data-sicher="nie"]', grund: /eingebettet/ },
+  { name: 'Eingebettet doppelt eingerückt', teil: 'D', datei: 'assets/style.css', alt: ':root[data-sicher="aussen"]{', neu: ':root[data-sicher="nie"]{', grund: /eingebettet/ },
   { name: 'Dokument endet unter der Leiste', teil: 'D', datei: 'native/native-dokument.js', alt: "'calc(' + h + 'px + var(--sicher-unten, 0px))'", neu: "h + 'px'", grund: /das Dokument endet/ },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;

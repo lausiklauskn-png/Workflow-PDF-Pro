@@ -205,3 +205,16 @@ jobs:
           curl -fsS "$B/aktuell-android.json.sig" | cmp - hoch/aktuell-android.json.sig
           curl -fsS "$B/Workflow-PDF-Pro-$v.apk" | sha256sum | grep -q "$(sha256sum "hoch/Workflow-PDF-Pro-$v.apk" | cut -d' ' -f1)"
           echo "Auch auf dem Update-Server: $B/Workflow-PDF-Pro-$v.apk"
+  web-version:
+    # Web-Version derselben Fassung anstoßen (eigener Ablauf web-version.yml). Scheitert sie, bleibt diese Veröffentlichung gültig.
+    needs: publish
+    if: inputs.veroeffentlichen != 'nein'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Web-Version (PWA) ausliefern lassen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: gh workflow run web-version.yml --repo "$GITHUB_REPOSITORY" --ref main -f "tag=$RELEASE_TAG" || echo "::warning::Web-Version ließ sich nicht anstoßen – von Hand starten (Web-Version (PWA) ausliefern, Tag $RELEASE_TAG)"

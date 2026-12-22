@@ -53,6 +53,7 @@ const FAELLE = [
   { name: 'Streifen mit falschem Anschluss', teil: 'M', datei: JS, alt: 'if (davor) t.set(davor, 0);', neu: '' },
   { name: 'große Vorschaubilder bleiben', teil: 'M', schalter: { grosseVorschau: true } },
   { name: 'gezeigte Seite aus dem kleinen Bild', teil: 'M', datei: JS, alt: "p._vk = null; if (ST().ansicht === 'ergebnis') { SC().zeichne(); return; }", neu: '' },
+  { name: 'Tafel rückt nach dem Ändern des Fensters erst Bilder später nach', teil: 'N', datei: 'native/native-dokument.js', alt: 'if (gast && unter) leisteLage();', neu: '' },
   { name: 'keine Speichergrenze', teil: 'M', schalter: { ohneGrenze: true } },
   { name: 'gröber, aber nicht gesagt', teil: 'M', datei: JS, alt: "dateiName() + '.pdf', knappText()]", neu: "dateiName() + '.pdf']" }
 ];

@@ -80,6 +80,7 @@
     a2: ['Unter „Billing“ Guthaben aufladen (z. B. 5 €). Ohne Guthaben antwortet Claude nicht.', 'Add credit under “Billing” (e.g. €5). Without credit Claude will not answer.', 'Пополните баланс в «Billing» (например, 5 €). Без баланса Claude не отвечает.', 'أضف رصيدًا في «Billing» (مثلاً 5 €). بدون رصيد لا يجيب Claude.'],
     a3: ['Unter „API Keys“ auf „Create Key“ tippen und den Schlüssel kopieren (beginnt mit „sk-ant-“).', 'Under “API Keys” tap “Create Key” and copy it (starts with “sk-ant-”).', 'В «API Keys» нажмите «Create Key» и скопируйте ключ (начинается с «sk-ant-»).', 'في «API Keys» اضغط «Create Key» وانسخ المفتاح (يبدأ بـ «sk-ant-»).'],
     a4: ['Hier einfügen und speichern. Die App speichert ihn verschlüsselt auf diesem Gerät; er erscheint nie wieder ganz.', 'Paste here and save. The app stores it encrypted on this device; it is never shown in full again.', 'Вставьте сюда и сохраните. Приложение хранит его зашифрованным на этом устройстве; полностью он больше не показывается.', 'الصقه هنا واحفظه. يحفظه التطبيق مشفّرًا على هذا الجهاز؛ ولن يظهر كاملاً مرة أخرى.'],
+    a4_web: ['Hier einfügen und speichern. In der Web-Version gilt er nur, bis du das Fenster schließt oder neu lädst; er wird nirgends abgelegt.', 'Paste here and save. In the web version it is only valid until you close or reload the window; it is not stored anywhere.', 'Вставьте сюда и сохраните. В веб-версии он действует, только пока вы не закроете или не обновите окно; он нигде не сохраняется.', 'الصقه هنا واحفظه. في نسخة الويب يسري فقط حتى تغلق النافذة أو تعيد تحميلها؛ ولا يُحفظ في أي مكان.'],
     e_titel: ['Copilot · Einstellungen', 'Copilot · Settings', 'Копилот · Настройки', 'المساعد · الإعدادات'], anbieter: ['Anbieter', 'Provider', 'Поставщик', 'المزوّد'],
     zwei: ['Zwei Schlüssel – wählen', 'Two keys – choose', 'Два ключа — выбрать', 'مفتاحان – اختر'],
     schl: ['Schlüssel', 'Key', 'Ключ', 'المفتاح'], keiner: ['noch keiner', 'none yet', 'пока нет', 'لا يوجد بعد'], aendern: ['Ändern', 'Change', 'Изменить', 'تغيير'],
@@ -297,7 +298,7 @@
       <form class="cp-form" data-cform="schluessel"><input type="password" name="schluessel" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API-Schlüssel" placeholder="${esc(T('s_feld'))}">
       <label class="cp-haken"><input type="checkbox" data-pwzeigen><span>${esc(T('s_zeigen'))}</span></label>
       <span class="cp-kn"><a href="${esc(a.schluesselSeite)}" target="_blank" rel="noopener" data-schluessel-seite>${esc(T('s_holen'))}</a><button type="button" class="cp-info" data-c="anleitung" aria-expanded="${Z.anleitung}" aria-label="${esc(T('s_wie'))}" title="${esc(T('s_wie'))}">i</button></span>
-      ${Z.anleitung ? `<ol class="cp-anleitung" data-anleitung><li>${esc(T('a1'))}</li><li>${esc(T('a2'))}</li><li>${esc(T('a3'))}</li><li>${esc(T('a4'))}</li></ol>` : ''}
+      ${Z.anleitung ? `<ol class="cp-anleitung" data-anleitung><li>${esc(T('a1'))}</li><li>${esc(T('a2'))}</li><li>${esc(T('a3'))}</li><li>${esc(T(window.WPPWeb ? 'a4_web' : 'a4'))}</li></ol>` : ''}
       ${a.eu ? '' : `<label class="cp-haken"><input type="checkbox" name="eu" ${e.euOk ? 'checked' : ''}><span>${esc(T('s_eu'))}</span></label>`}
       <div class="cp-kn"><button class="cp-k" type="submit">${esc(T('speichern'))}</button><button class="cp-k hell" type="button" data-c="tafel-zu">${esc(T('abbrechen'))}</button></div>
       <span class="cp-meld" id="cp-meld" role="status">${esc(Z.meld)}</span></form></div>`;
@@ -339,7 +340,7 @@
       ${regler('tempo', 0.5, 2, 0.1)}${regler('hoehe', 0.5, 2, 0.1)}${regler('lautst', 0, 1, 0.1)}
       <div class="cp-ez"><label for="cp-autolesen">${esc(T('auto_vorlesen'))}</label><input type="checkbox" id="cp-autolesen" data-claut="auto" ${e.auto ? 'checked' : ''}></div>`
       : `<p class="cp-spur rot" data-keine-stimme>${esc(keineStimme())}</p>`}
-      ${SP.android() ? `<p class="cp-spur">${esc(T('stimme_lokal'))}</p>` : ''}
+      <p class="cp-spur">${esc(T('stimme_lokal'))}</p>
       <div class="cp-kn">${st.length ? `<button class="cp-k hell" data-c="laut-probe" aria-pressed="${liest}">${esc(T(liest ? 'anhalten' : 'probe'))}</button>` : ''}${SP.android() ? `<button class="cp-k hell" data-c="stimme-holen">${esc(T('stimme_holen'))}</button>` : ''}<button class="cp-k" data-c="tafel-zu">${esc(T('fertig'))}</button></div></div>`;
   }
   /** Ausnahmen gelten ab Werk nur im offenen Dokument. */

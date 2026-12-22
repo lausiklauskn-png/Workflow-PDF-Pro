@@ -8,9 +8,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
+const S = 'native/native-stapel.css', M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
 const faelle = [
-  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
+  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,D1,D2,D3,D4,D5,E1,E2,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
   ['fremder QR-Code zählt als Trennblatt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: qr.treffer > 0.3,'],
   ['Trennblatt wird nie erkannt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: false,'],
   ['kein Vorschlag ohne Trennblatt', 'B3', M, "schnitte: Object.fromEntries([...v.schnitte.entries()]", "schnitte: Object.fromEntries([...v.schnitte.entries()].filter(([, art]) => art === 'sicher')"],
@@ -38,6 +38,32 @@ const faelle = [
   ['Stapel-Brief ohne gemerkten Text (Kern erkennt erneut)', 'B6', M, "      await DB().put('texte', { id: d.id, v: 1, seiten: st });", ''],
   ['Prüfkern liest geputzt (Lesekern lässt ihn nicht aus)', 'B7', 'native/native-lesekern.js', 'auslassen: function () { var j = vomPruefkern();', 'auslassen: function () { var j = false;'],
   ['Pro-Anschluss prüft beim Öffnen zusätzlich', 'B7', M, '  knopf(); scannerAnbinden();', "  knopf(); scannerAnbinden(); { const o = W().oeffneDok; W().oeffneDok = async (id, ...r) => { const x = await o(id, ...r); const d = await WFP.DB.get('docs', id), b = await WFP.DB.getFile(id); if (d && b) WFP.Eingang.pruefen(d.name + '.pdf', b); return x; }; }"],
+  ['Verwerfen lässt PDF und Seiten liegen', 'D1', M, "au.delete(id); da.delete(id); se.delete(bereichVon(id)); erg.wert.push(id);", "au.delete(id); erg.wert.push(id);"],
+  ['Verwerfen trotz Nein', 'D1', M, "+ bleibt)) return [];", "+ bleibt)) void 0;"],
+  ['Verwerfen ohne Rückfrage', 'D1', M, "export async function verwerfen(ids, { fragen = true } = {}) {", "export async function verwerfen(ids, { fragen = false } = {}) {"],
+  ['Verwerfen löscht auch das Dokument der Bibliothek', 'D1', M, "  const weg = await S1.verwerfen(l.map(a => a.id));", "  for (const a of l) if (a.docId) await DB().del('files', a.docId);\n  const weg = await S1.verwerfen(l.map(a => a.id));"],
+  ['Verworfenes kommt durch ein spätes Merken wieder', 'D1', M, "erg.wert = !!da && !FERTIG.has(da.stand); if (erg.wert) au.put(a);", "erg.wert = true; au.put(a);"],
+  ['Abgelegtes lässt sich verwerfen („Zurückholen“ weg)', 'D2', M, "VERWERFBAR = new Set(['bereit',", "VERWERFBAR = new Set(['abgelegt', 'bereit',"],
+  ['Rückfrage verschweigt die letzte Kopie', 'D2', M, "if (!await DB().get('docs', a.docId)) letzte++;", "await DB().get('docs', a.docId);"],
+  ['Nicht Lesbares ohne „Verwerfen“', 'D2', M, "wegKnopf(fehler.map(a => a.id)));", "'');"],
+  ['Nach dem Ablegen bleibt die PDF liegen', 'D3', M, "au.put(schlank(a)); da.delete(a.id); se.delete(bereichVon(a.id));", "au.put(schlank(a)); se.delete(bereichVon(a.id));"],
+  ['Nach dem Ablegen bleiben die Seitentexte liegen', 'D3', M, "au.put(schlank(a)); da.delete(a.id); se.delete(bereichVon(a.id));", "au.put(schlank(a)); da.delete(a.id);"],
+  ['Abgelegter Auftrag behält gelesenen Text', 'D3', M, "au.put(schlank(a)); da.delete(a.id);", "au.put(a); da.delete(a.id);"],
+  ['Beim Start wird nicht aufgeräumt', 'D4', M, "const sauber = S1.aufraeumen()", "const sauber = Promise.resolve()"],
+  ['Aufräumen nimmt den offenen Stapel mit', 'D4', M, "if (!FERTIG.has(a.stand)) offen.add(a.id); else", "if (!FERTIG.has(a.stand)) void 0; else"],
+  ['ⓘ in den Einstellungen verschweigt den lesbaren Suchindex', 'D5', 'native/native-einstellungen.js', "      if (satz) { const p", "      if (false) { const p"],
+  ['Dialog „Tresor & Ablage“ verschweigt den lesbaren Suchindex', 'D5', 'native/native-vault.js', "'klartext','notice'])", "'notice'])"],
+  ['Ohne Ordner: verschweigt, dass auch die PDFs lesbar liegen', 'D5', 'native/native-vault.js', "klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),", "klartext:()=>t('klartext'),"],
+  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Будет удалена рабочая копия: страницы, распознанный текст и ваше разделение.'", "'The working copy is deleted: the pages, the recognised text and your split.'"],
+  ['Leiste wird vor dem Lesen gesucht (zwei gleichzeitige Aufrufe → zwei Leisten)', 'E2', M, "  const alle = await S1.alle().catch(() => []);\n  let el = document.getElementById('wppStapelLeiste');", "  let el = document.getElementById('wppStapelLeiste');\n  const alle = await S1.alle().catch(() => []);"],
+  ['Knöpfe wieder 44 px hoch', 'E1', S, "min-height: 1.75rem; min-width: 0; padding: .1875rem", "min-height: 44px; min-width: 0; padding: .1875rem"],
+  ['Leiste wieder als gelber Kasten', 'E1', S, "padding: .125rem .5rem; background: var(--flaeche, #fff);", "padding: .125rem .5rem; background: #fff7e6;"],
+  ['Lange Wörter am Handy (zweite Reihe)', 'E1', S, ".wpp-st-lang { display: none; } .wpp-st-kurz { display: inline; }", ""],
+  ['Seite im Scrollband nur daumengroß (Stil des Seitenrasters gewinnt)', 'E1', S, ".wpp-band .wpp-seite-bild { position: relative; display: block; width: 100%;", ".wpp-seite-bild { position: relative; display: block; width: 100%;"],
+  ['Erklärung offen statt hinter ⓘ', 'E1', M, "${termine ? info(L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')) : ''}", "<p>${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>"],
+  ['Text läuft bei 280 px unter den Knopf', 'E1', S, ".wpp-brief-nr { flex: 1 1 6.5rem;", ".wpp-brief-nr { flex: 1 1 0;"],
+  ['Russischer Text fehlt', 'E1', 'native/native-texte.js', "'Все верны'", "'All correct'"],
+  ['Grund des Kerns bleibt deutsch', 'E1', M, "L(w, GRUND[w] || w.replace", "(w || w.replace"],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
 const nur = process.env.NUR_FALL;
