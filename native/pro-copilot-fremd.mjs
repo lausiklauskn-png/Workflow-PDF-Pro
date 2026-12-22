@@ -196,7 +196,7 @@ const kennzeichen = (x) => FREMDE_ZEILE.test(x) || ADRESSEN.some((r) => passt(r,
 function fremderTeil(t, genau) {
   if (!genau && !istDeutsch(t)) return t;
   const z = t.split('\n'), art = z.map((x) => { if (kyrillisch(x) || arabisch(x)) return 'schrift'; const { n } = zaehlen(x), f = Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([k, y]) => (MIT_REGELN.has(k) ? y : y - 2))); return n.de >= 2 && n.de >= f ? 'de' : f >= 2 && f > n.de || (n.de < 2 && kennzeichen(x)) ? 'fremd' : ''; });
-  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const { n } = zaehlen(t); if (Math.max(...Object.entries(n).filter(([k]) => k !== 'de').map(([, y]) => y)) > Math.max(1, n.de * 1.5)) return t; }
+  if (genau && !art.includes('fremd') && !art.includes('de') && !istDeutsch(t)) { const w = new Set(zaehlen(t).w), z = (k) => [...w].filter((x) => LISTE[k].has(x)).length; if (Math.max(...Object.keys(LISTE).filter((k) => k !== 'de').map(z)) >= Math.max(3, z('de') * 1.5 + 1)) return t; }   // verschiedene Wörter: „in“ zehnmal macht keinen Text fremd
   const nah = (i, w) => art.slice(Math.max(0, i - 6), i + 7).some((a) => w.includes(a));
   // Zeile mit fremder Schrift in deutschem Umfeld: ihre lateinischen Wörter klein, dann hält sie keine Regel für einen Namen
   return z.map((x, i) => (art[i] === 'schrift' ? (nah(i, ['fremd']) && !istDeutsch(x) ? x : x.replace(/(?<![\p{L}\p{N}-])\p{Script=Latin}+(?![\p{N}-])/gu, (w) => (w.length > 2 ? w.toLocaleLowerCase('de') : w))) : art[i] !== 'de' && nah(i, ['fremd']) ? x : art[i] === '' && nah(i, ['schrift']) && !/\p{L}{3}/u.test(x) ? x : null)).filter((x) => x !== null).join('\n');
