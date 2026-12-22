@@ -144,6 +144,8 @@ test('Datenbank-Schutz', async t => {
       aus.mitten = []; for (let k = 0; k < 24; k++) { const nr = 'm' + k; await neu(nr); const m = await get(nr); m.folderId = 'o'; const a = D.aendern('docs', nr, d => { d.pruefung = 1; }); for (let w = 0; w < k * 3; w++) await null; if (k % 4 === 3) await new Promise(r => setTimeout(r, 0)); const b = D.put('docs', m); await Promise.all([a, b]); if ((await get(nr)).folderId !== 'o') aus.mitten.push(k); }
       // Zwischen put und Sichern: der Stand, der gerade geschrieben wird, zählt
       await neu('schreibt'); const w = await get('schreibt'); w.name = 'W'; await D.put('docs', w); const gesichert = sichern(); await D.aendern('docs', 'schreibt', d => { d.folderId = 'o'; }); await gesichert; z = await get('schreibt'); aus.schreibt = [z.name, z.folderId];
+      // Lesen steht an, dann läuft das Sichern los: gelesen wird der neue Stand, nicht noch einmal der alte
+      await neu('liest'); const li = await get('liest'); li.name = 'L'; await D.put('docs', li); const les = [get('liest'), D.all('docs')], si = sichern(); aus.liest = [(await les[0]).name, (await les[1]).find(x => x.id === 'liest').name]; await si;
       // Gelöscht, während die Änderung unterwegs ist: kommt nicht wieder
       await neu('weg'); const l = D.del('docs', 'weg'), a = D.aendern('docs', 'weg', d => { d.name = 'x'; }); await Promise.all([l, a]); aus.weg = (await get('weg')) || null;
       // Der zurückgegebene Datensatz ist eine Kopie; das Objekt in fn bleibt nicht mit der Datenbank verbunden
@@ -154,7 +156,7 @@ test('Datenbank-Schutz', async t => {
       await neu('hinter'); const h = D.aendern('docs', 'hinter', d => { d.name = 'Hintergrund'; }); await sichern(); await h; aus.hinter = tresor ? await new Promise(ja => { const o = indexedDB.open('WorkflohPDF1'); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').get('hinter'); r.onsuccess = () => { o.result.close(); ja(r.result.name); }; }; }) : 'Hintergrund';
       return aus;
     });
-    assert.deepEqual(e, { fehlt: [null, null], falsch: [null, 'A'], wurf: ['erfunden', 'A'], danach: 'geht noch', zwei: ['Z', 'o'], drei: 'o', vier: ['o', 1], mitten: [], schreibt: ['W', 'o'], weg: null, kopie: 'K', datei: [3, 4], hinter: 'Hintergrund' }, ort);
+    assert.deepEqual(e, { fehlt: [null, null], falsch: [null, 'A'], wurf: ['erfunden', 'A'], danach: 'geht noch', zwei: ['Z', 'o'], drei: 'o', vier: ['o', 1], mitten: [], schreibt: ['W', 'o'], liest: ['L', 'L'], weg: null, kopie: 'K', datei: [3, 4], hinter: 'Hintergrund' }, ort);
     await page.close();
   });
 

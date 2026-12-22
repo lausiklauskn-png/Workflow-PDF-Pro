@@ -253,7 +253,7 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   assert.ok(!schneiden(m.l, m.s) && m.fl.l >= m.l.r, 'links: die Fläche beginnt rechts der Leiste (Leiste ' + m.l.r + ', Fläche ' + m.fl.l + ')');
   assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1'))).breit.seite, 'l', 'gemerkt');
   await foto(page, 'leiste-links-1280x800');
-  await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf); await page.evaluate(id => window.__wfpdf.oeffneDok(id), await page.evaluate(() => window.__wfpdf.S.docs[0] && window.__wfpdf.S.docs[0].id));
+  await page.reload(); await page.waitForFunction(() => window.WPPDokument && window.__wfpdf && window.__wfpdf.S.docs.length); await page.evaluate(id => window.__wfpdf.oeffneDok(id), await page.evaluate(() => window.__wfpdf.S.docs[0] && window.__wfpdf.S.docs[0].id));
   await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length); await page.waitForTimeout(500);
   assert.equal(await page.getAttribute('#wppWzLeiste', 'data-leiste'), 'l', 'nach dem Neuladen weiter links');
   // nach unten
