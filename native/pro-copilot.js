@@ -442,7 +442,18 @@
     if (Z.umfang === 'seiten' && o.art === 'dokument' && seitenWahl(o).nrs.size) return 'seiten';
     return '';
   }
+  /* Neu zeichnen tauscht die Knöpfe aus. Liegt gerade ein Finger oder die Maustaste im Fenster, wartet es bis nach dem Tipp (höchstens DRUCK_MS),
+     sonst träfe der Tipp einen Knopf, den es nicht mehr gibt, und ginge verloren (Fund B5, 22.12.2026). */
+  const DRUCK_MS = 1500; let druck = null;
+  function druckEnde() { if (!druck) return; const d = druck; druck = null; clearTimeout(d.frist); clearTimeout(d.uhr); if (d.offen) zeichnen(); }
+  function druckBinden(o) {
+    o.addEventListener('pointerdown', ev => { if (druck) druckEnde(); druck = { id: ev.pointerId, offen: false, frist: setTimeout(druckEnde, DRUCK_MS), uhr: 0 }; }, true);
+    // der Klick kommt gleich nach dem Loslassen; seine Aufgabe zeichnet selbst
+    o.addEventListener('click', () => { if (!druck) return; const offen = druck.offen; clearTimeout(druck.frist); clearTimeout(druck.uhr); druck = null; if (offen) setTimeout(zeichnen, 0); }, true);
+    for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, ev => { if (druck && ev.pointerId === druck.id) { clearTimeout(druck.uhr); druck.uhr = setTimeout(druckEnde, 80); } }, true);
+  }
   function zeichnen() {
+    if (druck) { druck.offen = true; return; }
     const o = $('cp'); if (!o) return;
     const kl = Z.groesse === 'klein', off = ort(), k = K, modus = k ? k.modus.lesen() : 'maske', e = k ? k.einst.lesen() : null, a = k ? anbieter() : null;
     o.className = `cp ${Z.groesse}`; o.dataset.groesse = Z.groesse; o.setAttribute('dir', spr() === 'ar' ? 'rtl' : 'ltr'); o.setAttribute('lang', spr()); o.setAttribute('aria-label', T('titel'));
@@ -540,6 +551,7 @@
       <div class="cp-eing"><button type="button" class="cp-m" id="cp-klammer" data-c="bild">${I.klammer}</button><input type="file" id="cp-bilddatei" accept="image/*" multiple hidden><textarea id="cp-feld" rows="1"></textarea><button type="button" class="cp-m" id="cp-mikro">${I.mik}</button><button type="button" class="cp-s" id="cp-senden" data-c="senden">${I.send}</button></div>
       <div class="cp-fuss" id="cp-fuss"></div>`;
     document.body.appendChild(o);
+    druckBinden(o);
     o.addEventListener('pointerdown', ev => { if (ev.target.closest('[data-c="fund-auswahl"]')) ev.preventDefault(); });   // die Markierung im Text bleibt stehen
     o.addEventListener('click', klick); o.addEventListener('change', wechsel); o.addEventListener('submit', absenden); o.addEventListener('input', laufend); o.addEventListener('change', laufend);
     mikroAnhaengen();

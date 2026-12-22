@@ -244,3 +244,16 @@ verdeckt“, geht nichts hinaus. Regel für Änderungen: **nie `⟦WORT-n⟧` in
   ändert dann nur diese Seiten (`ausserhalb`), alles eines Auftrags hat ein Rückgängig. Das Seitenraster kennt keine Auswahl, darum wählt man im Copilot.
 - **Tastatur/Linie:** am Android-Gerät setzt der Copilot nicht mehr von selbst den Fokus; ein Feld, das beim Umzeichnen verschwindet, wird vorher abgemeldet.
 - Proben `tools/native/test-copilot-maske.mjs` (11), Gegenprobe in `gegenprobe-copilot.mjs` (`NUR_PROBE=1`). Nicht am Gerät, nur erfundene Briefe.
+
+### Nach der dritten Abnahme (22.12.2026, für 1.0.32)
+
+- **Persönliche Felder** (`istPersoenlich`, `stueck.ganz`): der ganze Wert wird verdeckt, bevor Freigaben gelten; lesbar bleibt nur ein Feld, dessen Wert genau freigegeben ist. Dazu Vermieter,
+  Mieter, Ansprechpartner, Unterzeichner, Kind 1 …, ein altes Datum ohne Beschriftung. „Name des Produkts“, „Ort der Veranstaltung“ bleiben lesbar.
+- **Anschriftblock ohne Herr/Frau** (`namenAmAnschriftfeld`): ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in der Zeile, c/o-Person, zweiter Name, „Nachname,
+  Vorname“, Ziffern als Verleser. Firmen und Behörden (`istFirma`) bleiben lesbar.
+- **„Meine Angaben“ im Text:** Datum auch „01. Jan. 1980“ und „01011980“; der eigene Ort in einem Behördennamen und ein Betrag wie die eigene PLZ bleiben lesbar (`werteLesbar`).
+  Gewöhnliche Feldwerte („3“, „ledig“) sind nur im Feld verdeckt (`nurHier`).
+- **Verlauf:** wird die Maske strenger, beginnt er neu; sonst geht er vor jeder Frage noch einmal durch die Maske, aber nur Texte, in denen ein seither bekannter Wert stehen könnte
+  (`verlaufNeu`, `koennteStehen`).
+- **Tippen:** zeichnet sich das Fenster neu, während ein Finger darauf liegt, wartet das bis nach dem Tipp (höchstens 1,5 s).
+- Proben `test-copilot` 1–7. Grenze: ein Wort über einer Anschrift, das nach keiner Firma aussieht („Musterhausen“), wird als Name verdeckt.

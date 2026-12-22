@@ -11,7 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { ebnen, geklebteNamen, namenTrennen, nummernFinden } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, geklebteNamen, nummernFinden, istFirma, nurHier, nurHierWeg, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -117,10 +117,36 @@ const NW = "\\p{Lu}[\\p{Ll}ß]+(?:[-'’]\\p{Lu}?[\\p{Ll}ß]+)*";
 const NAME_ZEILE = new RegExp(`^(?:(?:Herrn?|Frau|Familie|Eheleute)[ \\t]+)?(?:(?:Dr|Prof|Dipl)\\.[ \\t-]*(?:Ing\\.)?[ \\t]*)*(${NW}(?:[ \\t]+(?:\\p{Lu}\\.|von|van|de|zu|der|und|${NW})){0,3}[ \\t]+${NW})$`, 'u');
 /** Steht in dieser Zeile nur ein Name (zwei bis fünf Wörter, keine Firma, kein Formularwort)? */
 export function nameAusZeile(z) { const m = NAME_ZEILE.exec(z.trim()); if (!m || FIRMA_WORT.test(z)) return ''; return m[1].split(/\s+/).some((w) => KEIN_NAME.test(w) || FIRMA_ENDE.test(w)) ? '' : m[1]; }
-const HAUSNR = /^(?:⟦m\d+⟧|\p{Lu}[\p{L}ß.'-]*(?:[ -][\p{L}ß.'-]+){0,4}[ \t]+\d{1,4}[ \t]?[a-zA-Z]?(?:[ \t]?[-/][ \t]?\d{1,4}[a-zA-Z]?)?)[ \t]*$/u, PLZ_ORT = /^(?:D-)?\d{5}(?:[ \t]+\p{Lu}|[ \t]*$)/u;
+
+/* Namen am Anschriftfeld, auch ohne Herr/Frau: ein bis vier großgeschriebene Wörter über Straße und PLZ/Ort oder davor in derselben Zeile; dazu die
+ * c/o-Person und ein zweiter Name darüber. Was nach einer Firma oder Behörde heißt (istFirma), bleibt lesbar. Ziffern im Wort sind Verleser („Testfe1d“). */
+const AW = "(?:\\p{Lu}[\\p{Ll}ß01|]+(?:[-'’]\\p{Lu}?[\\p{Ll}ß01|]+)*|\\p{Lu}\\.|\\p{Lu}{2,}(?:-\\p{Lu}{2,})*)", ANREDE = '(?:(?:Herrn?|Frau|Familie|Fam\\.|Eheleute|An)[ \\t]+)*(?:(?:Dr|Prof|Dipl)\\.[ \\t-]*(?:Ing\\.|med\\.|jur\\.)?[ \\t]*)*', PART = '(?:von|van|de|zu|der|den|und|u\\.|&)';
+const ANSCHRIFT_NAME = new RegExp(`^(${ANREDE}(?:c[/.]o\\.?:?[ \\t]*|z\\.[ \\t]?Hd\\.[ \\t]*|bei[ \\t]+)?${ANREDE})(${AW}(?:,?[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,4})[ \\t]*,?[ \\t]*$`, 'u');
+const KEIN_ANSCHRIFTNAME = /^(?:Einschreiben|Persönlich|Vertraulich|Lieferadresse|Rechnungsadresse|Kontakt|Kunde|Kundin|Mieter|Vermieter|Eigentümer|Versicherter?|Patient(?:in)?|Wohnhaft|Name|Vorname|Nachname|Straße|Ort|PLZ|Telefon|Unterschrift|Hinweis|Objekt|Wohnung|Baustelle|Treffpunkt|Zählerstand|Abteilung|Zentrale|Hauptsitz|Postfach|Ladung|Einladung|Kündigung|Erinnerung|Gutschrift|Quittung|Lieferschein|Mietvertrag|Kaufvertrag|Termin|Ihr|Unsere?|Bei|Nach|Von|Vom|Für|Bitte|Wir|Sie|Es|Und|Oder|Auch|Adressat|Zustelladresse)$/iu;
+const STRASSE_Z = "(?:⟦m\\d+⟧|\\p{Lu}[\\p{L}ß.'-]*(?:[ -][\\p{L}ß.'-]+){0,4}[ \\t]+[\\dOIl]{1,4}[ \\t]?[a-zA-Z]?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?)?)", PLZ_Z = '(?:(?:D-)?(?=[\\dOIl]*\\d)[\\dOIl]{5}(?!\\d)|⟦m\\d+⟧)';
+const Z_STRASSE = new RegExp(`^${STRASSE_Z}[ \\t]*,?[ \\t]*$`, 'u'), Z_PLZ = new RegExp(`^${PLZ_Z}(?:[ \\t]+(?:\\p{Lu}|⟦m)|[ \\t]*$)`, 'u'), Z_BEIDES = new RegExp(`^${STRASSE_Z}[ \\t]*[·•|,–—-][ \\t]*${PLZ_Z}`, 'u');
+const EINZEILIG = new RegExp(`(?<![\\p{L}\\p{N}⟧_-])((?:c[/.]o[ \\t]*)?)(${AW}(?:[ \\t]+(?:${PART}[ \\t]+)*${AW}){0,3})(?=([ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)(?:(?:c[/.]o[ \\t]*)?${AW}(?:[ \\t]+${AW}){0,3}(?:[ \\t]*[·•|,–—][ \\t]*|[ \\t]+-[ \\t]+)){0,2}${STRASSE_Z}[ \\t]*[·•|,–—-]?[ \\t]*${PLZ_Z}(?!\\p{L}))`, 'gu');
+/** Führende Anrede- und Formularwörter ab, Rest ist der Name; '' = keiner. */
+function anschriftName(n, fest) {
+  const w = n.split(/[ \t]+/); while (w.length && (KEIN_NAME.test(w[0]) || KEIN_ANSCHRIFTNAME.test(w[0]))) w.shift();
+  const x = w.join(' '); if (!/\p{L}{3}/u.test(x) || w.some((y) => KEIN_NAME.test(y) || KEIN_ANSCHRIFTNAME.test(y)) || istFirma(x) || FIRMA_EIGEN.test(x) || fest.some((f) => f.includes(x.toLocaleLowerCase('de')))) return '';
+  return x;
+}
+const FIRMA_EIGEN = /(?<!\p{L})(?:firma|praxis|schule|verein|team|service|center|zentrum|postfach|abteilung|energie|versicherung|stadtwerke|bank|verwaltung|amt|kasse)(?!\p{L})/iu;
+function namenAmAnschriftfeld(text0, merker, fest, istAnschrift) {
+  // schon verdeckte Teile zählen nur als Straße oder PLZ/Ort, wenn sie das sind
+  const text = text0.replace(/⟦m(\d+)⟧/g, (m, n) => (istAnschrift(Number(n)) ? m : `⟦n${n}⟧`)), z = text.split('\n'), tun = (i) => { const m = ANSCHRIFT_NAME.exec(z[i].trim()); if (!m) return false; const n = anschriftName(m[2], fest); if (n) z[i] = z[i].replace(n, () => merker(n.replace(/,$/, ''), 'NAME')); return true; };
+  for (let i = 1; i < z.length; i++) {
+    const hier = z[i].trim(); let k = i + 1; while (k < z.length && k < i + 3 && !z[k].trim()) k++;
+    if (!(Z_BEIDES.test(hier) || (Z_STRASSE.test(hier) && k < z.length && Z_PLZ.test(z[k].trim())))) continue;
+    // bis zu vier Zeilen darüber (Name, c/o, zweiter Name, Zusatz); eine einzelne Leerzeile (Texterkennung) darf dazwischen liegen
+    for (let j = i - 1, n = 0, leer = 0; j >= 0 && n < 4; j--) { const q = z[j].trim(); if (!q) { if (++leer > 1) break; continue; } n++; if (/⟦[mn]\d+⟧/.test(q)) continue; if (n > 1 && !/[ \t]/.test(q)) continue; if (!tun(j) && n > 1) break; }
+  }
+  return z.join('\n').replace(EINZEILIG, (m, co, n) => { const x = anschriftName(n, fest); return x ? co + n.replace(x, () => merker(x, 'NAME')) : m; }).replace(/⟦n(\d+)⟧/g, '⟦m$1⟧');
+}
 
 /** Verdeckt, was die gepinnte Maske nicht kennt. merker(klar, art) liefert das eigene Zeichen. */
-export function eigeneFunde(text, merker, firmen = []) {
+export function eigeneFunde(text, merker, firmen = [], istAnschrift = () => true) {
   let t = text; const fest = firmen.map((f) => f.toLocaleLowerCase('de'));
   // E-Mail, auch „name (at) …“ und mit Leerzeichen um das @
   t = t.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+[ \t]?(?:@|\((?:at|@)\)|\[(?:at|@)\])[ \t]?[\p{L}\p{N}-]+(?:[ \t]?(?:\.|\((?:punkt|dot)\)|\[(?:punkt|dot)\])[ \t]?[\p{L}\p{N}-]+)*[ \t]?(?:\.|\((?:punkt|dot)\)|\[(?:punkt|dot)\])[ \t]?[a-z]{2,}(?![\p{L}\p{N}])/giu, (m) => merker(m, 'MAIL'));
@@ -145,13 +171,7 @@ export function eigeneFunde(text, merker, firmen = []) {
       let j = i + 1; while (j < z.length && !z[j].trim()) j++; if (j >= z.length) break;
       z[j] = z[j].replace(/(?<![^\s])[A-Za-zÄÖÜ0-9][A-Za-zÄÖÜ0-9./-]*(?![^\s])(?![ \t]?(?:€|EUR|Euro|%))/gu, (w) => ((w.match(/\d/g) || []).length >= 4 && !DATUM_TEIL.test(w) && !/^(?:19|20)\d{2}$/.test(w) ? merker(w, 'NUMMER') : w)); }
     t = z.join('\n'); }
-  // Name im Anschriftfeld: Zeile nur aus einem Namen, darunter Straße mit Hausnummer und PLZ/Ort; auch einzeilig „Name · Straße 1 · 12345 Ort“
-  { const z = t.split('\n');
-    for (let i = 0; i + 1 < z.length; i++) { const a = z[i].trim(), n = nameAusZeile(a); if (!n || fest.some((f) => f.includes(a.toLocaleLowerCase('de')))) continue;
-      const folge = z.slice(i + 1, i + 5).map((x) => x.trim()).filter(Boolean);
-      if ((folge[0] && HAUSNR.test(folge[0]) && folge[1] && PLZ_ORT.test(folge[1])) || (folge[1] && HAUSNR.test(folge[1]) && folge[2] && PLZ_ORT.test(folge[2]) && !PLZ_ORT.test(folge[0]))) z[i] = z[i].replace(n, () => merker(n, 'NAME')); }
-    t = z.join('\n').replace(new RegExp(`(^|\\n)([ \\t]*(?:(?:Herrn?|Frau|Familie|Eheleute)[ \\t]+)?)((?!(?:Herrn?|Frau|Familie|Eheleute)[ \\t])${NW}(?:[ \\t]+${NW}){1,2})([ \\t]*[·•|,–—-][ \\t]*)(?=[^\\n]{3,60}\\d[a-z]?[ \\t]*[·•|,–—-][ \\t]*(?:D-)?\\d{5})`, 'gu'), (m, a, b, n, d) => (nameAusZeile(n) && !fest.some((f) => f.includes(n.toLocaleLowerCase('de'))) ? a + b + merker(n, 'NAME') + d : m)); }
-  return t;
+  return namenAmAnschriftfeld(t, merker, fest, istAnschrift);
 }
 
 /** Namen in einer Empfängerzeile (aus der Privaten Akte, src/ki.ts empfaengerNamen): „An“, „z. Hd.“, „Empfänger:“ + 2–3 Großwörter. */
@@ -187,11 +207,23 @@ export function strassenVerdecken(text, merker) {
  * einem Doppelnamen nach der Anrede darf nie nur die erste Hälfte verdeckt sein („Frau ⟦NAME-1⟧-Lüdenscheidt“). */
 const DOPPELNAME = /((?<![\p{L}])(?:Herrn?|Frau|Familie|Eheleute)[ \t]+(?:(?:Dr|Prof)\.[ \t]*(?:med\.[ \t]*|jur\.[ \t]*)?)*)((?:\p{Lu}[\p{Ll}ß]+[ \t]+){0,2}\p{Lu}[\p{Ll}ß]+(?:-\p{Lu}[\p{Ll}ß]+)+)(?![\p{L}\p{N}-])/gu;
 
+/** Könnte einer dieser Werte im Text stehen? Großzügig: ein Wort zählt schon mit seinem Anfang oder Ende (Verleser, Beugung), eine Nummer ohne
+ *  Gliederung, ein Datum immer. Nur zum Überspringen, nie zum Verdecken. Das Verzeichnis eines Textes wird einmal gebaut. */
+export function textVerzeichnis(text) {
+  const g = ebnen(text).toLocaleLowerCase('de'), enden = new Set();
+  for (const t of new Set([...g.split(/[^\p{L}\p{N}]+/u), ...falten(ebnen(text)).toLocaleLowerCase('de').split(/[^\p{L}\p{N}]+/u), ...g.split(/[^\p{L}]+/u)])) if (t.length >= 3) { enden.add('v' + t.slice(0, 3)); enden.add('v' + t.slice(0, 4)); enden.add('h' + t.slice(-3)); enden.add('h' + t.slice(-4)); }
+  return { enden, nr: g.replace(/[^\p{L}\p{N}]/gu, '') };
+}
+export function koennteStehen(v, werte) {
+  return werte.some((roh) => { const w = ebnen(roh).toLocaleLowerCase('de').trim();
+    if ((w.match(/\d/g) || []).length >= 4) return /^\d{4}-\d{2}-\d{2}$|^\d{1,2}[./-]\s?\d{1,2}[./-]\s?\d{2,4}$/.test(w) || v.nr.includes(w.replace(/[^\p{L}\p{N}]/gu, ''));
+    return w.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 3).some((x) => { const n = x.length >= 6 ? 4 : 3; return [x, falten(x).toLocaleLowerCase('de')].some((y) => v.enden.has('v' + y.slice(0, n)) || v.enden.has('h' + y.slice(-n))); }); });
+}
 /** Tor: profil = { eintraege, personen, stellen, nieVerdecken }. ausnahmen = false: ohne Haken zählt nicht (Verbesserungen, die an die Bausitzung gehen). */
 export function torBauen(p, profil, { ausnahmen = true } = {}) {
   const eintraege = (profil.eintraege || []).map((e) => (ausnahmen ? e : { ...e, an: true, dok: [] }));
   const anWorte = (docId) => eintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => [e.text, ...e.gelesen]);
-  function verdecken(text, map0, docId = null, { zeigen = false, eigen = false } = {}) {
+  function verdecken(text, map0, docId = null, { zeigen = false, eigen = false, ganz = [] } = {}) {
     let map = { ...(map0 || {}) };
     const st = [];                                                                        // eigene Zeichen ⟦m1⟧ … → { klar, tok | offen }
     const zahl = {}; for (const k of Object.keys(map)) { const m = /^⟦([A-Z][A-Z0-9_]*)-(\d+)⟧$/.exec(k); if (m) zahl[m[1]] = Math.max(zahl[m[1]] || 0, +m[2]); }
@@ -199,16 +231,22 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const zeichen = (x) => { st.push(x); return `⟦m${st.length}⟧`; };
     const klarVon = (s) => s.replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] ? st[n - 1].klar : m));
     const merker = (klar, art, wert) => { const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
-    let t = namenTrennen(ocrUmlauteZusammen(ebnen(text)));
-    t = t.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
+    const rein = (x) => ocrUmlauteZusammen(ebnen(x));
+    const fremde = (x) => x.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
+    let t = fremde(rein(text));
+    // ganz: Feldwerte, die nur ganz verdeckt hinausgehen – außer genau diesen Wert hat die Person freigegeben
+    for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     const muster = eintraegeMuster(eintraege, docId);
     const mitMuster = (s, tun) => (muster ? s.replace(muster.re, (...a) => { const m = { 0: a[0], groups: a[a.length - 1] }, x = muster.treffer(m); return x && muster.gilt(x, a[0]) ? tun(x, a[0]) : a[0]; }) : s);
     t = mitMuster(t, (x, s) => (!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s));
     t = aehnlicheVerdecken(t, eintraege, docId, merker);
     const an = anWorte(docId); t = geklebteNamen(t, [...an.filter((w) => !/\d/.test(w)), ...(profil.personen || [])], (m, name) => merker(m, 'PERSON', name)); const istAn = (w) => an.some((a) => gleichWort(a, w));
-    const firmen = [...new Set((profil.stellen || []).filter((s) => !istAn(s)))];
+    const firmen = [...new Set([...(profil.stellen || []).filter((s) => !istAn(s)), ...werteLesbar(t, profil.werte || [])])];
+    t = dateiNamen(t, merker);
+    // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
+    { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
-    t = eigeneFunde(t, merker, firmen);
+    t = eigeneFunde(t, merker, firmen, (n) => /^⟦(?:ADRESSE|ORT|PLZ)-/.test((st[n - 1] || {}).tok || ''));
     const str = strassenVerdecken(t, merker); t = str.text;
     const fs = firmenSchuetzen([...firmen, ...str.lesbar]);
     const geschuetzt = fs.schuetzen(t);
@@ -226,14 +264,16 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const pruef = ein(roh, () => '⟦·⟧');
     let leck = r.leck;
     if (!leck && muster) mitMuster(pruef.replace(/⟦[^⟦⟧]*⟧/g, (m) => '⟦' + ' '.repeat(Math.max(0, m.length - 2)) + '⟧'), (x, s) => { if (x.an && selbstVerdecken(x.e)) leck = leck || s; return s; });
-    if (!leck) leck = leckSuchen(pruef, aus);
+    if (!leck) leck = leckSuchen(firmenSchuetzen(firmen).schuetzen(pruef), aus);
     return { text: ein(roh, (x) => (zeigen ? `\uE000${x.klar}\uE001` : x.klar)), map: aus, leck, pruef };
   }
   return {
     verdecken,
+    /** Was das Profil kennt – für den Verlauf: nur ein neuer Wert macht einen alten Text noch einmal prüfenswert. */
+    bekannt: () => [...anWorte(null), ...(profil.personen || []), ...(profil.werte || []).map((x) => x.wert)],
     zurueck(text, map) { const r = zurueckfuehren(p, text, map), fremd = [];
       // eigene Zeichen oder erfundene Klammern, die das Modell schreibt, kommen nie in ein Dokument (offen → der Vorschlag wird abgelehnt)
-      const t = ohneMarke(r.text).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
+      const t = ohneMarke(nurHierWeg(r.text)).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
       return { text: t, offen: [...r.offen, ...fremd] }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
   };
