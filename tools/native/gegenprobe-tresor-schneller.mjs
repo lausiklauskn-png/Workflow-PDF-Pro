@@ -26,7 +26,7 @@ const FAELLE = [
   { name: 'Zwischenplatz voll: gilt trotzdem als gesichert', teil: 'H', datei: DB, alt: '        if (!await gemerkt) await schreibeJetzt();', neu: '        await gemerkt;', soll: ['aufgelöst erst, wenn es im Tresor steht'] },
   { name: 'Wenig Speicher: trotzdem gesammelt', teil: 'H', datei: DB, alt: ' && !await sammeln.knapp();', neu: ';', soll: ['unter 2 GB frei'] },
   { name: 'Schlüssel verloren: still gelöscht', teil: 'I', datei: NV, alt: "verloren.push({id:x.id,name:doc?.name||x.id,zeit:x.zeit});continue;", neu: "weg.push([x.id,x.stempel]);continue;", soll: ['nativeVerloren'] },
-  { name: 'Schlüssel verloren: ungefragt durch neuen ersetzt', teil: 'I', datei: Z, alt: "if (!unlesbar(error) || (await wartend()).length) throw error;", neu: "if (!unlesbar(error)) throw error;", soll: ['nichts ungefragt ersetzt'] },
+  { name: 'Schlüssel verloren: ungefragt durch neuen ersetzt', teil: 'I', datei: Z, alt: "if (!unlesbar(error) || (await wartend()).length) throw error;", neu: "if (!unlesbar(error)) throw error;", soll: ['Schlüssel ungefragt ersetzt'] },
   { name: 'App liest den alten Stand', teil: 'J', datei: DB, alt: '        if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));\n', neu: '', soll: ['eins'] },
   { name: 'Veraltete Vektoren gelten weiter', teil: 'J', datei: DB, alt: "          if (store === 'vektoren') return list.filter(r => !dNahe(vektorVon(r.id)));\n", neu: '', soll: ['vek'] },
   { name: 'Löschen lässt den Zwischenstand liegen', teil: 'J', datei: DB, alt: "void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs')", neu: "} if (store === 'docs')", soll: ['Zwischenplatz wird nicht leer'] },
