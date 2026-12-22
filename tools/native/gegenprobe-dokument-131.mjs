@@ -28,6 +28,7 @@ const FAELLE = [
   { name: 'Zurück schließt das ganze Dokument', teil: '3', datei: DOK, von: "if (!ra || location.hash === '#dok'", zu: "if (true || location.hash === '#dok'" },
   { name: 'Doppeltipp springt nicht zur Seite', teil: '3', datei: DOK, von: 'zu(); if (nach >= 0) zuSeite(nach); return;', zu: 'zu(); return;' },
   { name: 'Unterleiste und Editor zusammen', teil: '4', alt: { beideLeisten: true } },
+  { name: 'Hinweis „Tippe auf die Stelle“ bleibt nach dem Setzen', teil: '4', alt: { platzHinweisBleibt: true } },
   { name: 'Reihe der Feldarten immer dazu', teil: '4', alt: { feldZeileDazu: true } },
   { name: 'Eingabefelder wieder hoch', teil: '4', datei: DCSS, von: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 1.75rem; height: 1.75rem;', zu: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 38px;' },
   { name: 'dicker roter Schieber', teil: '4', datei: DCSS, von: '.ed-fuss .wfsch-griff { top: 2px;', zu: '.wpp-nichts { top: 2px;' }

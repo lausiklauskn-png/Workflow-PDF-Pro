@@ -183,7 +183,9 @@ test('4 Feld-Editor: kompakt (28-px-Zeilen), schmaler Schieber, nie zusammen mit
     const da = () => page.evaluate(() => { const f = document.getElementById('edFuss'), u = document.getElementById('wppUnter'); return { fuss: getComputedStyle(f).display !== 'none' && f.getBoundingClientRect().height > 0, unter: !!u, h: f.getBoundingClientRect().height, summe: f.getBoundingClientRect().height + (u ? u.getBoundingClientRect().height : 0) }; });
     // Textfeld aus der offenen Unterleiste „Markieren“ (die blieb bisher stehen) und setzen
     await markierenAn(page, zeiger); await zeiger.auf('#wppUnter [data-werkzeug="text"]'); await page.waitForTimeout(400); let d = await da(); assert.ok(d.fuss && !d.unter, was + ': beim Setzen nur der Editor ' + JSON.stringify(d));
-    const z = await zeilen(page); await zeiger.tipp(z[5].l + 40, z[5].y); await page.waitForSelector('#eigLabel'); await page.waitForTimeout(400);
+    const z = await zeilen(page); const hinweis = () => page.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('an') ? t.textContent : ''; }); assert.match(await hinweis(), /Tippe auf die Stelle/, was);
+    await zeiger.tipp(z[5].l + 40, z[5].y); await page.waitForSelector('#eigLabel'); await page.waitForTimeout(400);
+    assert.equal(await hinweis(), '', was + ': Feld gesetzt, Hinweis weg');
     d = await da(); assert.ok(d.fuss && !d.unter, was + ': gewähltes Feld: nur der Editor'); assert.ok(d.h <= (lage[0] < 600 ? 160 : 100), was + ': kompakt (' + d.h + ')');
     const m = await page.evaluate(() => [...document.querySelectorAll('#edFuss input:not([type=checkbox]), #edFuss select, #edFuss button')].filter(x => x.offsetHeight).map(x => x.offsetHeight)); assert.ok(m.length >= 5 && m.every(h => h >= 24 && h <= 30), was + ': 28-px-Zeilen ' + m);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#edFuss .eig, #edFuss .eigenschaften button')].every(x => x.getBoundingClientRect().right <= innerWidth + 1)), was + ': nichts ragt hinaus');

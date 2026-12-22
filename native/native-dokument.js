@@ -165,10 +165,13 @@
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
      setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
-  var felderAn = false, feldGrund = '||';
+  var felderAn = false, feldGrund = '||', platzSatz = '';
+  document.addEventListener('pointerdown', function () { var s = S(), t = $('toast'); if (s && s.platzieren && t && t.classList.contains('an')) platzSatz = t.textContent; }, true);
   function felderZeigen() {
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
+    // „Tippe auf die Stelle im Dokument …“ gilt nur, solange gesetzt wird: ist das Feld da (oder abgebrochen), geht der Hinweis
+    if (platzSatz && s && !s.platzieren) { var tt = $('toast'); if (tt && tt.textContent === platzSatz && !alt('platzHinweisBleibt')) tt.classList.remove('an'); platzSatz = ''; }
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
     var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
     var fuellen = s && s.modus === 'ausfuellen';
