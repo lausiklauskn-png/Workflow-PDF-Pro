@@ -31,8 +31,16 @@ export function wertRe(wert) {
   if (w.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return null;   // zu kurz für den Fließtext; in Feldern gilt der ganze Wert
   return new RegExp(`(?<![\\p{L}\\p{N}])${w.split(/[\s,]+/).map(R).join('[\\s,]+')}(?![\\p{L}\\p{N}])`, 'giu');
 }
+/** Zu gewöhnlich, um ihn überall im Text zu suchen („3“, „2026“, „ledig“, „nein“): verdeckt nur dort, wo er als Feldwert steht –
+ *  sonst wäre „Seite 3“ überall verdeckt. */
+const ALLGEMEIN = /^(?:ja|nein|keine?|deutsch|deutschland|männlich|weiblich|divers|verheiratet|geschieden|verwitwet|katholisch|evangelisch|vollzeit|teilzeit)$/iu;
+export const istAllgemein = (w) => { const k = String(w).replace(/[^\p{L}\p{N}]/gu, ''); return /^\d*$/.test(k) ? k.length <= 4 : k.length <= 3 || /^\p{Ll}+$/u.test(String(w).trim()) || ALLGEMEIN.test(String(w).trim()); };
+const NUR_HIER = '\uE010';
+/** Wert für die Zuordnung: ein gewöhnlicher bekommt ein Zeichen, damit ihn niemand sonst im Text sucht; nurHierWeg nimmt es auf dem Rückweg ab. */
+export const nurHier = (w) => (istAllgemein(w) ? NUR_HIER + w + NUR_HIER : w);
+export const nurHierWeg = (t) => String(t).replace(/\uE010/g, '');
 /** Werte aus „Meine Angaben“ überall verdecken. werte: [{ wert, art }]. */
-export function werteVerdecken(t, werte, merke) { for (const x of [...werte].sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
+export function werteVerdecken(t, werte, merke) { for (const x of werte.filter((y) => !istAllgemein(y.wert)).sort((a, b) => b.wert.length - a.wert.length)) { const re = wertRe(x.wert); if (re) t = t.replace(re, (m) => merke(m, x.art)); } return t; }
 /** Sagt die Beschriftung oder die Feldart, dass hier etwas Persönliches steht? Dann geht der Wert nur ganz verdeckt hinaus. */
 export const istPersoenlich = (label, typ = '') => /^(?:email|tel|kdnr)$/.test(typ) || /(?:name|vorname|nachname|antragsteller|versicherte|patient|kontoinhaber|inhaber|geb(?:oren|urt|\.)|geschlecht|familienstand|staatsangeh|konfession|religion|anschrift|adresse|stra(?:ß|ss)e|hausnr|hausnummer|wohn|plz|postleitzahl|(?<!\p{L})ort(?!\p{L})|iban|(?<!\p{L})bic(?!\p{L})|konto|bankverb|steuer|idnr|(?<!\p{L})id(?!\p{L})|sozialvers|rentenvers|krankenvers|versicherung|versicherten|kunden|mitglied|vertrag|aktenzeichen|(?<!\p{L})az(?!\p{L})|ausweis|pass|telefon|(?<!\p{L})tel(?!\p{L})|handy|mobil|(?<!\p{L})fax(?!\p{L})|e-?mail|name|фамилия|имя|адрес|телефон|рожд|الاسم|العنوان|الهاتف|الميلاد|address|birth|phone|street|city|surname)/iu.test(String(label || ''));
 const luhn = (s) => { let n = 0; [...s.replace(/\D/g, '')].reverse().forEach((z, i) => { let d = +z; if (i % 2) { d *= 2; if (d > 9) d -= 9; } n += d; }); return n % 10 === 0; };

@@ -18,7 +18,7 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { dateiNamen, ebnen, geklebteNamen, istFirma, istPersoenlich, nachSchnitt, nummernFinden, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, geklebteNamen, istFirma, istPersoenlich, nachSchnitt, nummernFinden, nurHier, nurHierWeg, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -187,7 +187,7 @@ function torBauen(p, profil) {
     verdecken(text, map0, ganz = []) {
       const mapA = { ...(map0 || {}) }, merkeA = merker(mapA);
       // ganze Feldwerte, dann die gespeicherten Angaben (Firmen davor schützen: „Stadtwerke Musterstadt“ bleibt lesbar)
-      let anfang = String(text); for (const g of ganz) if (g.trim()) anfang = anfang.split(`„${g}“`).join(`„${merkeA(g, 'ANGABE')}“`);
+      let anfang = String(text); for (const g of ganz) if (g.trim()) anfang = anfang.split(`„${g}“`).join(`„${merkeA(nurHier(g), 'ANGABE')}“`);
       anfang = fs.zurueck(werteVerdecken(fs.schuetzen(anfang), profil.werte || [], merkeA));
       const vor = strassenVerdecken(anfang, mapA), map = { ...vor.map }, merke = merker(map);
       const nummern = { text: geklebteNamen(dateiNamen(nummernFinden(vor.text, merke), merke), basis.personen, (m, name) => merke(name, 'PERSON')) };
@@ -209,7 +209,7 @@ function torBauen(p, profil) {
     },
     zurueck(text, map) { const r = zurueckfuehren(p, text, map), fremd = [];
       // eigene Zeichen oder erfundene Klammern, die das Modell schreibt, kommen nie in ein Dokument (offen → der Vorschlag wird abgelehnt)
-      const t = ohneMarke(r.text).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
+      const t = ohneMarke(nurHierWeg(r.text)).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
       return { text: t, offen: [...r.offen, ...fremd] }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
   };
@@ -736,7 +736,7 @@ function gespraech() {
       if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return { ok: false, grund: NICHT_ZURUECK };
       try { await e.zurueck(); } catch (err) { return { ok: false, grund: err && err.message ? err.message : String(err) }; }
       e.karte.stand = 'zurueck'; e.karte.rueck = false; e.zurueck = null; return { ok: true }; },
-    werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI()).some((f) => gleich(f, wert)) })),
+    werIstWer: () => Object.entries(map).map(([token, w]) => [token, nurHierWeg(w)]).map(([token, wert]) => ({ token, wert, frei: listeLesen(FREI()).some((f) => gleich(f, wert)) })),
     gesehen: () => protokoll.slice().reverse().map((p) => ({ frage: p.frage, modus: p.modus, eur: p.eur, schritte: p.schritte, geaendert: p.geaendert || [] })),
     hinter: (token) => map[token] || '',
     /** Für die Probe: die Zuordnung bleibt auf dem Gerät, die Probe prüft nur, dass sie existiert. */
