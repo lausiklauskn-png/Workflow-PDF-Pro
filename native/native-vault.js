@@ -127,7 +127,7 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(doc&&!await original.get('docs',id)){
         for(let i=0;i<100&&!window.PDFLib;i++)await new Promise(r=>setTimeout(r,100));   // beim Start lädt pdf-lib vielleicht noch
-        const seiten=(await PDFLib.PDFDocument.load(x.inhalt.bytes,{ignoreEncryption:true,updateMetadata:false})).getPages().map((p,i)=>doc.pages?.[i]||{w:p.getWidth(),h:p.getHeight()});
+        let seiten=doc.pages||[];try{seiten=(await PDFLib.PDFDocument.load(x.inhalt.bytes,{ignoreEncryption:true,updateMetadata:false})).getPages().map((p,i)=>doc.pages?.[i]||{w:p.getWidth(),h:p.getHeight()});}catch{/* nicht zu lesen: Seitenliste des Dokuments; eine einzelne Datei hält nie die ganze Ablage zu */}
         const d={...doc,id,name:doc.name+' '+t('kopie'),pages:seiten,fields:(doc.fields||[]).filter(f=>(f.page||0)<seiten.length)};delete d.wppOcr;
         await kopieAblegen(d,x.inhalt.bytes,x.inhalt.texte);
       }

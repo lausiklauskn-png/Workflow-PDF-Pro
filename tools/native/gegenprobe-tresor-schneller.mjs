@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLM', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMN', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -33,6 +33,7 @@ const FAELLE = [
   { name: 'Mehrere Stände je Dokument (gelöschte Seiten bleiben)', teil: 'K', datei: Z, alt: 's.put({ key: key(id), vaultId, id, stempel,', neu: "s.put({ key: key(id) + '|' + stempel, vaultId, id, stempel,", soll: ['ein Eintrag je Dokument'] },
   { name: 'Striche im Klartext', teil: 'L', datei: D, alt: 'var g = siegel(); return g ? g.merken(', neu: 'var g = null; return g ? g.merken(', soll: ['versiegelt'] },
   { name: 'Geänderte PDF lesbar auf der Platte', teil: 'M', datei: Z, alt: "s.put({ key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), ...x });", neu: "s.put({ key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), ...x, klar: inhalt.bytes });", soll: ['nirgends lesbar'] },
+  { name: 'Nicht lesbare Datei hält die Ablage zu', teil: 'N', datei: NV, alt: '}catch{/* nicht zu lesen: Seitenliste', neu: '}catch(e){throw e;/* nicht zu lesen: Seitenliste', soll: ['Timeout'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

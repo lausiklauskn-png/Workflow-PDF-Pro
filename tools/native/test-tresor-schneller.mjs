@@ -46,6 +46,11 @@ test('Tresor schneller', async t => {
   const namen = page => page.evaluate(() => window.WFP.DB.all('docs').then(l => l.map(d => d.name).sort()));
   const beiLeer = async page => { for (let i = 0; i < 60; i++) { if (!(await platz(page)).length) return; await page.waitForTimeout(100); } assert.fail('Zwischenplatz wird nicht leer: ' + JSON.stringify((await platz(page)).map(x => x.id))); };
 
+  /* Ein anderes Gerät hat dieselbe Datei im Tresor geändert */
+  const anderesGeraet = (page, id) => page.evaluate(id => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = async () => { const db = o.result, hol = () => new Promise(r => { const q = db.transaction('k').objectStore('k').get('files|' + id); q.onsuccess = () => r(q.result); });
+        const x = await window.WFPVaultCodec.decode(new Blob([(await hol()).data])), p = await PDFLib.PDFDocument.load(x.bytes); p.setTitle('Vom anderen Geraet'); const data = new Uint8Array(await window.WFPVaultCodec.encode({ id, bytes: await p.save() }).arrayBuffer()), hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
+        const t = db.transaction('k', 'readwrite'); t.objectStore('k').put({ data, hash }, 'files|' + id); t.oncomplete = () => { db.close(); ja(); }; }; }), id);
+
   await t.test('A Ein Strich: sofort verschlüsselt zwischengelegt, kein Lesen und kein Schreiben der Datei im Tresor; nach 10 s Ruhe in einem Zug hinein, Platz leer', async () => {
     const g = await geraet(), page = await g.starten(); try {
       const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page);
@@ -76,13 +81,18 @@ test('Tresor schneller', async t => {
       await g.toeten(); page = await g.starten(); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb'], 'beide Striche wieder da'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb']); await beiLeer(page); assert.deepEqual(await namen(page), ['Musterbrief']);
       // anderes Gerät ändert dieselbe Datei im Tresor, während hier etwas wartet
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => document.querySelector('.pm-lage')); await strich(page, 30, 'Rosa');
-      await page.evaluate(id => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = async () => { const db = o.result, hol = () => new Promise(r => { const q = db.transaction('k').objectStore('k').get('files|' + id); q.onsuccess = () => r(q.result); });
-        const x = await window.WFPVaultCodec.decode(new Blob([(await hol()).data])), p = await PDFLib.PDFDocument.load(x.bytes); p.setTitle('Vom anderen Geraet'); const data = new Uint8Array(await window.WFPVaultCodec.encode({ id, bytes: await p.save() }).arrayBuffer()), hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
-        const t = db.transaction('k', 'readwrite'); t.objectStore('k').put({ data, hash }, 'files|' + id); t.oncomplete = () => { db.close(); ja(); }; }; }), id);
+      await anderesGeraet(page, id);
       await g.toeten(); page = await g.starten();
       assert.deepEqual(await namen(page), ['Musterbrief', 'Musterbrief (nicht gesicherter Stand)']); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb'], 'der Stand vom anderen Gerät bleibt');
       const kopie = await page.evaluate(() => window.WFP.DB.all('docs').then(l => l.find(d => /nicht gesichert/.test(d.name)).id)); assert.deepEqual(await farben(page, kopie), ['Blau', 'Gelb', 'Rosa'], 'der eigene Stand liegt daneben'); await beiLeer(page);
       await page.waitForFunction(() => /eigene Kopie daneben/.test(document.getElementById('toast').textContent)); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('N Eine einzelne nicht lesbare Datei im Zwischenplatz hält nie die ganze Ablage zu', async () => {
+    const g = await geraet(); let page = await g.starten(); try {
+      const id = await einlesen(page); await page.evaluate(id => window.WFP.DB.dateiMitText(id, new TextEncoder().encode('kein PDF'), { id, seiten: [] }), id); assert.equal((await platz(page)).length, 1); await anderesGeraet(page, id);
+      await g.toeten(); page = await g.starten(); assert.deepEqual(await namen(page), ['Musterbrief', 'Musterbrief (nicht gesicherter Stand)'], 'die Ablage geht auf, der Stand liegt daneben'); await beiLeer(page);
     } finally { await g.ende(); }
   });
 
