@@ -43,7 +43,8 @@ const faelle = [
   ['onnxruntime-Fäden aus der .mjs-Datei (Android blockiert sie)', PL, "var pfade = ort.env.wasm.numThreads > 1", "var pfade = false"],
   ['Windows: keine COOP/COEP-Kopfzeilen in der Hülle', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Opener-Policy": "same-origin",', '"X-Probe": "aus",'],
   ['Windows: COEP require-corp statt credentialless (fremde Inhalte blockiert)', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Embedder-Policy": "credentialless"', '"Cross-Origin-Embedder-Policy": "require-corp"'],
-  ['onnxruntime-.mjs immer als Blob (Windows-CSP blockt ihn)', PL, "if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;", ''],
+  ['onnxruntime-.mjs immer als Blob (Windows-CSP blockt ihn)', PL, "if (eigene) { innereAlsBlob(t); return basis + DATEIEN.ortOrdner; }", ''],
+  ['Windows: Rechenfäden holen ihre Datei selbst (WebView2 liefert sie nicht, „Genau“ hängt)', PL, 'if (String(u) === ziel) u =', 'if (false) u ='],
   ['Fast leere Seite: Papier wird schwarz (Schwarz-Grenze ohne Deckel)', K, 'while (lo < P.schwarzBis && (n2 += hist[lo]) < grenze) lo++;', 'while (lo < 255 && (n2 += hist[lo]) < grenze) lo++;'],
   ['Schrift: Höhe aus dem umschließenden Kasten (alter Befund)', K, "if (art === 'lines' || art === 'words') schriftAn(o);", "if (art === 'lines' || art === 'words') o.schrift = null;"],
   ['Schrift: Winkel nicht zurückgerechnet', K, 'o.schrift.winkel += winkel;', ''],
@@ -53,6 +54,11 @@ const faelle = [
   ['bbox geändert (Fassung 3 darf nur ergänzen)', K, 'b.y0 = Math.min(e[0][1], e[1][1], e[2][1], e[3][1]);', 'b.y0 = e[0][1];'],
   ['PaddleOCR: kurze Zeilen mit dem schwankenden Winkel des Zeilenfinders', PL, 'return seite == null ||', 'return true ||'],
   ['PaddleOCR: Schrift achsenparallel statt entlang der Zeile', PL, 'winkel: a * 180 / Math.PI, hoehe: v1 - v0,', 'winkel: 0, hoehe: v1 - v0,'],
+  ['Ausfall: „Genau“ versucht es auf jeder Seite wieder', 'native/native-lesekern.js', "if (!P || ausfall) return null;", 'if (!P) return null;'],
+  ['Ausfall: „Abbrechen“ wartet auf „Genau“', 'native/native-stapel.mjs', 'window.WFPLesekern?.abbrechen?.();', ''],
+  ['Ausfall: Abbrechen zählt als Scheitern', 'native/native-lesekern.js', 'if (h === halt) {', 'if (true) {'],
+  ['Ausfall: abgebrochene Seite bleibt grob gelesen', 'native/native-stapel.mjs', 'if (h !== window.WFPLesekern?.abgebrochen?.() &&', 'if (false &&'],
+  ['Ausfall: Einstellungen schweigen', 'native/native-lesekern.js', "(ausfall && w === 'genau' ?", '(false ?'],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;
