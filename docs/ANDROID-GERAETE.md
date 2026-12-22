@@ -62,7 +62,7 @@ Kontakte, `scheduleAtFixedRate`, Klartext-Verkehr (abgeschaltet), Keystore-Grenz
 
 | Probe | Was | Wo |
 |---|---|---|
-| `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB |
+| `NativeGeraeteTest` | echtes Tippen, Copilot, Scanner, Tastatur, während geklappt, gedreht, verkleinert, Schrift/Sprache umgestellt wird; dieselbe Activity, dieselbe Seite | jeder Zweig: API 35. Freigabeprüfung: dazu API 31, 36, 37, Klappgerät, 16 KB. Einzelne Geräte: Eingabe `geraete` in `android-geraete.yml` |
 | `tools/native/test-fenster.mjs` | Lesestelle, Tippen, Falz im Browser | jeder Zweig, Job `fenster` |
 | `tools/native/test-geraete-layout.mjs` | 22 Fenstergrößen × 7 Ansichten, unter 1 Minute | jeder Zweig, Job `fenster` |
 | (Gerätelauf für einen Zweig) | „Vollständige native Android-Freigabeprüfung“ von Hand auf dem Zweig starten | GitHub Actions |
