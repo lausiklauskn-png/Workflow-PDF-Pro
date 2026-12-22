@@ -6,7 +6,7 @@
    Start entscheidet: Whisper (Wahl „Auf dem Gerät“ und Stufe da) oder die bisherige Erkennung (Android: native-speech.js, sonst Browser).
    Vorbild Oberfläche und Verhalten: Mein Mixarium neu/spracherkennung.mjs und denkt() in neu/app.mjs. */
 import { STUFEN_FOLGE, STUFEN, stufenName, ladeGroesse, mb, speicherUrteil, wegFuer, GOOGLE_VORZUG, probesatz, trefferquote,
-  stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, rechenStand, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe, freigeben, ABLAGE } from './sprachkern/spracherkennung.mjs';
+  stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, rechenStand, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe, freigeben, ABLAGE, STILLE_SCHWELLE } from './sprachkern/spracherkennung.mjs';
 import { nativAndroid, paket, holen, umziehen, vorhanden, entfernen, eintragen, andereApps, geladenVon, hfUrl, paketGroesse, mikroErlaubnis, weiterNachStart,
   WHISPER_ORDNER, BEDEUTUNG_ORDNER } from './sprachkern/modellablage.mjs';
 import { text, fuelle } from './sprachkern/sprache.mjs';
@@ -131,11 +131,28 @@ W.addEventListener('wpp-sprachpaket-fehlt', (ev) => {
   malen();
 });
 for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { letzterTipp = Date.now(); }, true);
+/* Aufnahme mit sicherem Ende (Befund WPP-B7, 22.12.2026). Der gepinnte Sprachkern (aufnehmen) verschluckt einen Stopp, der kommt, bevor das Mikrofon offen
+   ist: sein Ende tut nichts, solange noch kein Ton läuft, und danach blieb das Mikrofon AN und nichts wurde je fertig. Hier: Stopp vor dem Öffnen
+   beendet sofort (leerer Ton = „nichts gehört“), und ein Mikrofon, das dann noch aufgeht, wird im selben Augenblick wieder geschlossen.
+   Solange noch kein Ton ankommt, steht „Mikrofon startet …“ statt „Ich höre zu …“ – was man vorher sagt, hört niemand. */
+let tonStand = { laeuft: false, gehoert: false };   /* laeuft = Ton kommt wirklich an, gehoert = lauter als Ruhe (für die Proben: WPPSprache.aufnahme) */
+function aufnehmenSicher(o = {}) {
+  const st = tonStand = { laeuft: false, gehoert: false }, medien = navigator.mediaDevices; let zu = false, offen = false, leer;
+  const vorher = new Promise((gut) => { leer = () => gut({ audio: new Float32Array(0), rate: 16000, sek: 0 }); });
+  const balken = balkenJetzt(), uhr = setTimeout(() => { if (balken && !balken.hidden) { balken.classList.add('wpp-sr-startet'); denkt('start', () => (balken.hidden ? null : balken), L('Mikrofon startet …', 'Microphone is starting …')); } }, 250);
+  const startet = () => { clearTimeout(uhr); if (balken) balken.classList.remove('wpp-sr-startet'); denkt('start', null, ''); };
+  const kern = aufnehmen({ ...o,
+    medien: medien && { getUserMedia: async (c) => { const strom = await medien.getUserMedia(c); if (zu) { strom.getTracks().forEach((t) => t.stop()); throw new DOMException('beendet', 'AbortError'); } offen = true; return strom; } },
+    beiPegel: (p) => { if (!st.laeuft) { st.laeuft = true; startet(); } if (p >= STILLE_SCHWELLE) st.gehoert = true; o.beiPegel?.(p); } });
+  const fertig = Promise.race([kern.fertig, vorher]).finally(() => { startet(); st.laeuft = false; });
+  kern.fertig.catch(() => {});   /* nach einem frühen Stopp wartet niemand mehr darauf */
+  return { fertig, stopp: () => { zu = true; if (offen) kern.stopp(); else leer(); } };
+}
 const mikro = (wo) => mikroErlaubnis({ wo, schluessel: WEITER, vorher: freigeben });
 function whisperKlasse() {
   const e = E();
   const phase = { laedt: L('Modell lädt …', 'Model is loading …'), erkennt: L('Modell erkennt …', 'Model is recognising …') };
-  return geraetErkennung({ stufe: e.stufe, beiPhase: (p) => denkt('diktat', balkenJetzt, phase[p] || '') });
+  return geraetErkennung({ stufe: e.stufe, aufnahme: aufnehmenSicher, beiPhase: (p) => denkt('diktat', balkenJetzt, phase[p] || '') });
 }
 let laufend = null;   /* die gerade hörende Erkennung (Sprachwahl am Mikrofon bricht sie ab) */
 class WahlErkennung {
@@ -157,12 +174,15 @@ class WahlErkennung {
       if (typeof this[n] === 'function') this[n](ev);
     };
     if (!geraet) { i.start(); return; }
-    (async () => { if (!(await mikro('diktat'))) { this._i = null; this.onerror?.({ error: 'not-allowed' }); this.onend?.(); return; } if (this._i === i) i.start(); })();
+    this._wartet = true;   /* Android fragt die Erlaubnis ab, das Mikrofon ist noch zu */
+    (async () => { const darf = await mikro('diktat'); if (this._i !== i) return; this._wartet = false;   /* inzwischen gestoppt: nie mehr aufmachen */
+      if (!darf) { this._i = null; this.onerror?.({ error: 'not-allowed' }); this.onend?.(); return; } i.start(); })();
   }
   /* Der Kern beendet eine Aufnahme nach 8 s ohne Text von selbst – Whisper liefert erst NACH dem Sprechen Text. Darum hört Whisper
      nur auf einen Tipp (Stopp/Mikrofon) und auf seine eigene Ruhe-Erkennung (1,4 s), nicht auf den Zeitgeber des Kerns. */
-  stop() { if (!this._i) return; if (this._geraet && Date.now() - letzterTipp > 1500) return; this._i.stop(); }
-  abort() { if (this._i) this._i.abort(); }
+  stop() { if (!this._i) return; if (this._geraet && Date.now() - letzterTipp > 1500) return; if (this._wartet) return this._vorbei('no-speech'); this._i.stop(); }
+  abort() { if (!this._i) return; if (this._wartet) return this._vorbei(''); this._i.abort(); }
+  _vorbei(fehler) { this._i = null; this._wartet = false; if (laufend === this) laufend = null; if (fehler) this.onerror?.({ error: fehler }); this.onend?.(); }
 }
 if (Original || E().weg === 'geraet') W.SpeechRecognition = WahlErkennung;
 function benutzt(k) { if (!kennt(k)) return; const e = E(); if (e.zuletzt[0] === k) return; e.zuletzt = [k, ...e.zuletzt.filter((x) => x !== k)].slice(0, 4); sichern(e); }
@@ -443,7 +463,7 @@ async function testLos(w) {
   if (!stufen.length) return;
   if (!(await mikro('testfeld'))) { meldung = L('Ohne Mikrofon-Erlaubnis geht es nicht.', 'It does not work without microphone permission.'); malen(); return; }
   T.laeuft = 'hoert'; malen();
-  aufn = aufnehmen({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Luft holen beendet nichts) */
+  aufn = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Luft holen beendet nichts) */
   let ton;
   try { ton = await aufn.fertig; } catch (e) { T.laeuft = ''; aufn = null; meldung = L('Mikrofon ging nicht', 'Microphone did not work') + ': ' + String((e && e.message) || e).slice(0, 80); malen(); return; }
   aufn = null; T.laeuft = 'rechnet'; malen();
@@ -600,6 +620,7 @@ const STIL = `
 :is(#wppSprache,#wppSpracheKi) .wpp-sr-karte dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0 0 6px;font-size:.86em}
 :is(#wppSprache,#wppSpracheKi) .wpp-sr-karte dt{color:var(--pro-leise)}:is(#wppSprache,#wppSpracheKi) .wpp-sr-karte dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 :is(#wppSprache,#wppSpracheKi) .wpp-sr-karten > .wpp-sr-hin{grid-column:1/-1}
+[data-wfs].wpp-sr-startet .wfs-status{display:none}
 .wpp-denkt{display:inline-flex;align-items:center;gap:8px;font-size:.88em;color:var(--pro-tinte,inherit);min-width:0}
 .wpp-denkt span{font-variant-numeric:tabular-nums}
 .wpp-punkte{position:relative;flex:none;width:18px;height:18px;animation:wpp-denkt-drehen 1.1s linear infinite}
@@ -636,5 +657,5 @@ stand().then(malen, () => {});
 /* Nach einem Neustart während der Mikrofon-Frage (Android baut die App dabei manchmal neu auf): Testfeld wieder öffnen. */
 const weiter = weiterNachStart({ schluessel: WEITER });
 if (weiter && weiter.wo === 'testfeld') { testNachStart = true; setTimeout(() => document.getElementById('btnEinst')?.click(), 800); }
-W.WPPSprache = Object.freeze({ stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE, sprechSprache, letzte: () => letzte,
+W.WPPSprache = Object.freeze({ stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE, sprechSprache, letzte: () => letzte, aufnahme: () => ({ ...tonStand }),
   zeigeIn, setzen: sprechSetzen, gewaehlt: () => { const e = E(); return e.weg === 'android' && !androidDa ? 'google' : e.weg; } });

@@ -1576,7 +1576,7 @@
       var ra = $('wppSeiten'); if (!ra || location.hash === '#dok' || !$('sc-ed').classList.contains('on') || alt('rasterNurFertig')) return;
       e.stopImmediatePropagation(); history.pushState({ ed: 1 }, '', '#dok'); ra.fertig();
     }, true);
-    window.addEventListener('resize', function () { niedrigPruefen(); leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
+    window.addEventListener('resize', function () { niedrigPruefen(); leisteBauen(); angeordnet === kopfKlasse() || anordnen(); if (gast && unter) leisteLage(); /* Tafel des Scanners im selben Bild an ihren Platz: rechnet das Gerät gerade, läge sie sonst lange auf der Seitenleiste */ spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
     new MutationObserver(function () { leisteBauen(); titelZeigen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

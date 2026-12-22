@@ -19,9 +19,25 @@ Lädt das russische Modell nicht oder dauert es zu lange (20 s Laden, 120 s Lese
 
 **Englisch** braucht nichts Eigenes: „Schnell“ mit `deu` 0,4 % Zeichenfehler, mit `deu+eng` 0,3 %, gleiche Zeit.
 
-@@MESSUNG@@
+## Gemessen (22.12.2026)
 
-**Grenzen:** Nur erfundene, gesetzte Briefe, keine echten Scans, nicht am Gerät. Handschrift, Griechisch und Arabisch werden nicht erkannt. Eine fast leere,
+Chromium auf vier Kernen, sonst nichts am Laufen, ein Durchgang je Zeile; erfundene Briefe 1800 px breit, verrauscht, leicht unscharf, 0,6° schief.
+Zeichenfehler · Sekunden für die erste Seite · Folgeseite.
+
+| Seite | „Schnell“ vorher | „Schnell“ jetzt | „Genau“ gewählt, vorher | „Genau“ gewählt, jetzt |
+|---|---|---|---|---|
+| deutsch | 0,3 % · 2,4 · 1,7 | 0,3 % · 2,1 · 1,7 | 0,3 % · 6,2 · 6,0 | 0,3 % · 6,7 · 7,3 |
+| englisch | 0,4 % · 2,2 · 2,3 | 0,4 % · 2,3 · 2,5 | – | – |
+| russisch | 90,9 % · 9,4 · 9,2 | 0,3 % · 5,3 · 2,5 | 90,9 % · 5,4 · 5,6 | 0,3 % · 7,9 · 1,7 |
+| gemischt | 58,3 % · 8,9 · 8,4 | 0,2 % · 5,1 · 2,0 | 58,3 % · 6,6 · 7,4 | 0,2 % · 9,9 · 2,1 |
+| deutsch, eine russische Zeile | 5,0 % · 2,5 · 1,9 | 0,2 % · 5,0 · 2,4 | 6,9 % · 7,3 · 6,1 | 0,2 % · 8,3 · 7,8 |
+
+Einzelmessungen schwanken um einige Zehntelsekunden. Dass deutsche und englische Seiten keine zusätzliche Arbeit bekommen, prüft Probe C ohne Uhr: kein
+Versuch, keine zweite Arbeitskraft, Wort für Wort dasselbe Ergebnis. Eine blasse russische Seite (nur „Schnell“): 90,0 % → 0,4 %.
+
+## Grenzen
+
+Nur erfundene, gesetzte Briefe, keine echten Scans, nicht am Gerät. Handschrift, Griechisch und Arabisch werden nicht erkannt. Eine fast leere,
 stark verrauschte Seite liest Tesseract in jeder Sprache schlecht und langsam (12–40 s); das war vorher so und liegt im Lesekern. Eine einzelne sehr kurze
 kyrillische Zeile (unter sieben Buchstaben) löst keinen Versuch aus.
 

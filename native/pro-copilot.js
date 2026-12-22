@@ -637,7 +637,7 @@
       nächste Lücke zwischen zwei Zeilen (meist unter einer halben Zeile; ganz unten am Rand, wo es nicht tiefer kann, etwas mehr); während des Rollens bleibt es, wo es ist. Gilt auch, wo es hingezogen wurde. */
   const KEIN = { x: 0, y: 0 }; let rollt = 0, versatz = KEIN;
   function inDieLuecke(b) {
-    if (b.dataset.klein || !document.querySelector('#sc-bib.on') || b.dataset.fasst) return KEIN;
+    if (!document.querySelector('#sc-bib.on') || b.dataset.fasst) return KEIN;
     const r = b.getBoundingClientRect(), Q = [];
     for (const e of document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross) > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 130 && q.top < r.bottom + 130) Q.push(q); }
     if (!Q.length) return KEIN;
@@ -694,6 +694,8 @@
   }
   const trifft = (k, H, rand = 2) => H.some((q) => q.right > k.left - rand && q.left < k.right + rand && q.bottom > k.top - rand && q.top < k.bottom + rand);
   function freiePlatz(b, x0, y0, H) {
+    // Bibliothek: lieber klein in der Nähe als groß irgendwo oben (niedriges Fenster, zweizeiliger Sicherungs-Hinweis: ✦ sprang neben die Ordner)
+    const nah = document.querySelector('#sc-bib.on') && !document.querySelector('dialog[open], #modals .dlg, .scan') ? 125 : Infinity; let weit = null;
     for (const klein of [false, true]) {
       if (klein) b.dataset.klein = 'ja';
       b.style.transform = 'translate(0,0)'; const r = b.getBoundingClientRect();
@@ -704,8 +706,11 @@
         const kosten = Math.abs(dy - ys) + 2 * Math.abs(dx - xs); if (best && kosten >= best.k) continue;
         if (!trifft({ left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy }, H, 4)) best = { x: Math.round(dx), y: Math.round(dy), k: kosten };
       }
+      if (best && !klein && best.k > nah) { weit = best; continue; }
+      if (best && weit && best.k > nah) break;
       if (best) return best;
     }
+    if (weit) { delete b.dataset.klein; return weit; }
     return null;   // nirgends frei: klein am alten Platz
   }
   /** Oberkante der höchsten Fußzeile, deren sichtbare Knöpfe das Rechteck k überdecken; null = nichts überdeckt. */

@@ -74,7 +74,7 @@ dabei nicht überschrieben. Das Verschlüsseln selbst ist offen.
 B2 3-Brief-Stapel mit echter Texterkennung, B3 Prüfen (abgewählter Schnitt, nichts ohne Bestätigung, Korrektur im Text, lesbare Kopie
 als ZIP, Zurückholen), B4 lesbare Kopie in Ordner (`_2`, aus = keine Datei), B5 automatisch nach Eingang und Scanner, Einzelbrief still,
 Original unverändert, Handy 390 px, D1–D5 Verwerfen, Leeren nach dem Ablegen, Aufräumen beim Start, vier Sprachen, E1 Aussehen in jeder Ansicht (280/360/1333 px, DE/EN/RU/AR), E2 eine Leiste, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
-Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 54 Sabotagen und eine Kontrolle.
+Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 55 Sabotagen und eine Kontrolle.
 
 ## Grenzen (benannt)
 

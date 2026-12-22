@@ -13,6 +13,8 @@ const FAELLE = [
   { name: 'Schrift ohne festen Platz (Kopf rückt)', teil: 'A', datei: C, alt: "height: .875rem; padding-inline-start: .5rem;", neu: "padding-inline-start: .5rem;", soll: ['nichts rückt'] },
   { name: 'Schrift mit Fläche', teil: 'A', datei: C, alt: ".wpp-dok-speicher { flex: 1 1 1.5rem;", neu: ".wpp-dok-speicher { background: #fff3cd; flex: 1 1 1.5rem;", soll: ['kleine Schrift neben der Unterzeile'] },
   { name: '360 px: Wort abgeschnitten statt Zeichen', teil: 'A', datei: D, alt: "if (wort && b.scrollWidth > b.clientWidth) {", neu: "if (false) {", soll: ['360 px: kleine Schrift neben der Unterzeile'] },
+  { name: 'Kurzform auch, wo das Wort passt', teil: 'A', datei: D, alt: "if (wort && b.scrollWidth > b.clientWidth) {", neu: "if (wort) {", soll: ['1000 px'] },
+  { name: 'Kurzform nach fester Breite statt nach Platz', teil: 'A2', datei: D, alt: "if (wort && b.scrollWidth > b.clientWidth) {", neu: "if (wort && innerWidth < 420) {", soll: ['px, Schrift +'] },
   { name: 'jedes kurze Schreiben zeigt etwas', teil: 'B', datei: NV, alt: "melden('laeuft');},1200);", neu: "melden('laeuft');},0);", soll: ['kurzes Schreiben bleibt still'] },
   { name: 'Fehler beim Schreiben wird nicht gesagt', teil: 'C', datei: NV, alt: "if(nichtGespeichert){const p=", neu: "if(false){const p=", soll: ['nativeNichtGespeichert'] },
   { name: 'gesperrte Ablage behauptet „nicht gespeichert“', teil: 'C', datei: NV, alt: "nichtGespeichert=nichtGespeichert||schreibt;", neu: "nichtGespeichert=true;", soll: ['nur gesperrt: kein falscher Fehler'] },
