@@ -19,7 +19,7 @@ import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLes
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
 import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt, zeilenAusStuecken } from './pro-copilot-vorbereiten.mjs';
 import { maskeBauen, satz } from './pro-copilot-uebersetzen.mjs';
-import { istDeutsch, spracheOhneRegeln } from './pro-copilot-fremd.mjs';
+import { spracheFragen as fragenNoetig } from './pro-copilot-sprache.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -343,8 +343,8 @@ async function dokStandZurueck(st, nachher) {
 // ── Sprachen, in denen die Maske Namen nicht sicher erkennt: vor dem Senden fragen, nie still senden (HS-WPP, 1.0.33) ────────────────
 const spracheOk = new Set();   // Kennung der Sprache → in dieser Sitzung zugestimmt
 async function spracheFragen(texte) {
-  for (const x of texte) { const k = spracheOhneRegeln(ebnen(String(x || ''))); if (!k || spracheOk.has(k) || (/^(?!ar)[a-z]{2}$/.test(k) && istDeutsch(ebnen(String(x))))) continue;
-    if (!(SCHL() && SCHL().trotzdemSenden) || await SCHL().trotzdemSenden(satz('frage', document.documentElement.lang || 'de')) !== true) return false; spracheOk.add(k); }
+  for (const x of texte) { const k = fragenNoetig(ebnen(String(x || ''))); if (!k || spracheOk.has(k)) continue;
+    if (!(SCHL() && SCHL().trotzdemSenden) || await SCHL().trotzdemSenden(satz('frage', document.documentElement.lang || 'de')) !== true) return false; if (k !== 'unklar') spracheOk.add(k); }   // „unklar“ kann jede Sprache sein: gilt nur für diesen Text
   return true;
 }
 /** Was ein Werkzeug liest, geht erst nach dieser Frage weiter; ohne Ja bleibt das Stück zurück. */
