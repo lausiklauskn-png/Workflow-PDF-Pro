@@ -21,11 +21,16 @@
  *   ÜBER der Stelle, reicht der Platz nicht daneben, nie auf der Markierung; sie geht beim Weiterarbeiten von selbst, und ein Strich, der auf
  *   ihr beginnt, gilt dem Blatt darunter. Notizen sind ein Notizzettel mit Stift links vor der Zeile (≥ 24 px), auch an Markierungen; Maus
  *   darüber zeigt den Text, Tipp öffnet ihn, ✓ „Notiz fertig“ speichert und schließt.
+ * Fassung 5 (Befund Datei-Organizer, 22.12.2026): endet oder beginnt ein Zug im Leeren (neben, über oder unter dem Text), gilt er bis zum Ende
+ *   bzw. ab dem Anfang der Zeile statt nur für das erste Wort.
+ * Fassung 6 (HS-WPP, 22.12.2026): schiefe Scans. Ein Stück darf als sechstes Feld die vier Ecken der Schrift tragen – [text, x, y, w, h,
+ *   [x0,y0, x1,y1, x2,y2, x3,y3]] in % der Seite, oben links, oben rechts, unten rechts, unten links (aus dem Lesekern Fassung 3). Auswahl,
+ *   Vorschau und gespeicherte QuadPoints liegen dann auf der Zeile. Stücke ohne das Feld gelten wie bisher.
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 4, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 6, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -45,10 +50,43 @@
       var t = s[0], x = +s[1], y = +s[2], w = +s[3], h = +s[4], n = Math.max(1, t.length);
       if (!(w > 0 && h > 0)) return;
       var re = /\S+/g, m;
-      while ((m = re.exec(t))) out.push({ text: m[0], x: x + w * m.index / n, y: y, w: Math.max(0.3, w * m[0].length / n), h: h });
+      var e = !window.__markOhneEcken && Array.isArray(s[5]) && s[5].length === 8 && s[5].every(isFinite) ? eckenAus(s[5]) : null;
+      while ((m = re.exec(t))) {
+        if (!e) { out.push({ text: m[0], x: x + w * m.index / n, y: y, w: Math.max(0.3, w * m[0].length / n), h: h }); continue; }
+        var te = teilEcken(e, m.index / n, (m.index + m[0].length) / n); out.push(Object.assign({ text: m[0], e: te }, kastenUm(te)));
+      }
     });
     return out;
   }
+  /* ---------- Schiefe Zeilen: Ecken e = [[x, y] oben links, oben rechts, unten rechts, unten links] in % der Seite. verh = Höhe/Breite der Seite,
+     weil Prozent in x und y verschieden lang sind. */
+  function eckenAus(f) { return [[f[0], f[1]], [f[2], f[3]], [f[4], f[5]], [f[6], f[7]]]; }
+  function teilEcken(e, a, b) { var p = function (u, v, k) { return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k]; }; return [p(e[0], e[1], a), p(e[0], e[1], b), p(e[3], e[2], b), p(e[3], e[2], a)]; }
+  function kastenUm(e) { var xs = e.map(function (p) { return p[0]; }), ys = e.map(function (p) { return p[1]; }), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys); return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y }; }
+  function winkelVon(e, verh) { return Math.atan2((e[1][1] - e[0][1]) * verh, e[1][0] - e[0][0]); }
+  /* Drehung, die die Zeilen der Seite waagerecht legt (Median der Wörter mit Ecken, nach Länge); null = die Seite ist gerade */
+  function geradeRechnen(ws, verh) {
+    var l = ws.filter(function (w) { return w.e; }).map(function (w) { return [winkelVon(w.e, verh), w.w]; }).sort(function (a, b) { return a[0] - b[0]; }), halb = l.reduce(function (n, x) { return n + x[1]; }, 0) / 2, a = 0;
+    l.some(function (x) { halb -= x[1]; a = x[0]; return halb <= 0; }); if (Math.abs(a) < 0.0008) return null;
+    var c = Math.cos(a), s = Math.sin(a);
+    return { hin: function (p) { var y = p[1] * verh; return [p[0] * c + y * s, (-p[0] * s + y * c) / verh]; }, zurueck: function (p) { var y = p[1] * verh; return [p[0] * c - y * s, (p[0] * s + y * c) / verh]; } };
+  }
+  function rechteck(r) { return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]; }
+  /* Rahmen → Stil in %: gerade wie bisher, schief um die Mitte gedreht. rand = Zugabe in % ringsum */
+  function lageCss(r, verh, rx, ry) {
+    rx = rx || 0; ry = ry || 0; verh = verh || 1.414;
+    if (!r.e) return 'left:' + (r.x - rx) + '%;top:' + (r.y - ry) + '%;width:' + (r.w + 2 * rx) + '%;height:' + (r.h + 2 * ry) + '%';
+    var a = winkelVon(r.e, verh), b = Math.hypot(r.e[1][0] - r.e[0][0], (r.e[1][1] - r.e[0][1]) * verh), h = Math.hypot(r.e[3][0] - r.e[0][0], (r.e[3][1] - r.e[0][1]) * verh) / verh;
+    var cx = (r.e[0][0] + r.e[2][0]) / 2, cy = (r.e[0][1] + r.e[2][1]) / 2;
+    return 'left:' + r2(cx - b / 2 - rx) + '%;top:' + r2(cy - h / 2 - ry) + '%;width:' + r2(b + 2 * rx) + '%;height:' + r2(h + 2 * ry) + '%;transform:rotate(' + r2(a * 180 / Math.PI) + 'deg)';
+  }
+  /* Wörter einer Zeile → ein Rahmen, der ihr folgt */
+  function umschliessen(ws, verh) {
+    var g = geradeRechnen(ws, verh), q = ws.map(function (w) { return kastenUm((w.e || rechteck(w)).map(g ? g.hin : function (p) { return p; })); });
+    var x0 = Math.min.apply(null, q.map(function (k) { return k.x; })), y0 = Math.min.apply(null, q.map(function (k) { return k.y; })), r = { x: x0, y: y0, w: Math.max.apply(null, q.map(function (k) { return k.x + k.w; })) - x0, h: Math.max.apply(null, q.map(function (k) { return k.y + k.h; })) - y0 };
+    return g ? schraeg(r, g) : r;
+  }
+  function schraeg(r, g) { var e = rechteck(r).map(g.zurueck).map(function (p) { return [r2(p[0]), r2(p[1])]; }), k = kastenUm(e); return { x: r2(k.x), y: r2(k.y), w: r2(k.w), h: r2(k.h), e: e }; }
   function schneidet(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
   /* Auswahl wie in einem Lesegerät: vom Wort am Anfang des Zugs bis zum Wort am Ende, in Lesereihenfolge; gezeichnet je Zeile ein Rahmen. */
   function zeilen(ws) {
@@ -66,12 +104,40 @@
     ws.forEach(function (w, i) { var dx = Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), dy = Math.max(w.y - p.y, 0, p.y - (w.y + w.h)), d = dx * dx + dy * dy * 4; if (d < bd) { bd = d; best = i; } });
     return bd < 9 ? best : null; // höchstens ~3 % daneben
   }
-  function auswahl(ws, von, bis) {
+  /* Ein Punkt im Leeren (mehr als ~3 % neben dem nächsten Wort), wie in einem Lesegerät: neben einer Zeile ihr Anfang oder Ende, in einer
+     Lücke das zuletzt überstrichene Wort; darunter das Ende der Zeile darüber, darüber der Anfang der Zeile darunter. Nie eine Zeile, die
+     der Zug nicht erreicht hat. */
+  function imLeeren(z, p, andere) {
+    var mitte = function (l) { return l.y + l.h / 2; }, l = null;
+    z.forEach(function (x) { if (Math.abs(mitte(x) - p.y) <= x.h * 0.9 && (!l || Math.abs(mitte(x) - p.y) < Math.abs(mitte(l) - p.y))) l = x; });
+    if (!l) {
+      var drunter = z.filter(function (x) { return mitte(x) > p.y; }), drueber = z.filter(function (x) { return mitte(x) <= p.y; });
+      if (p.y > andere.y ? drueber.length : !drunter.length) { l = drueber[drueber.length - 1]; return l.ws[l.ws.length - 1]; }
+      return drunter[0].ws[0];
+    }
+    var links = l.ws.filter(function (w) { return w.x + w.w / 2 <= p.x; }), rechts = l.ws.filter(function (w) { return w.x + w.w / 2 > p.x; });
+    if (!links.length) return rechts[0]; if (!rechts.length) return links[links.length - 1];
+    var vorwaerts = Math.abs(andere.y - p.y) > l.h * 0.9 ? andere.y < p.y : andere.x < p.x; // der Zug kommt von vorn: das Wort vor der Lücke
+    return vorwaerts ? links[links.length - 1] : rechts[0];
+  }
+  /* Streift ein Zug, der im Leeren beginnt und endet, überhaupt Text? */
+  function streift(ws, a, b) {
+    for (var i = 0; i <= 100; i++) { var x = a.x + (b.x - a.x) * i / 100, y = a.y + (b.y - a.y) * i / 100; if (ws.some(function (w) { return x >= w.x && x <= w.x + w.w && y >= w.y - w.h * 0.3 && y <= w.y + w.h * 1.3; })) return true; }
+    return false;
+  }
+  function auswahl(ws, von, bis, verh) {
+    var g = ws.some(function (w) { return w.e; }) ? geradeRechnen(ws, verh || 1.414) : null; if (!g) return auswahlGerade(ws, von, bis);
+    // Schiefe Seite: auf der geradegelegten Seite wählen, sonst zerfiele eine Zeile in Stufen
+    var pkt = function (p) { var q = g.hin([p.x, p.y]); return { x: q[0], y: q[1] }; };
+    return auswahlGerade(ws.map(function (w) { return Object.assign({ text: w.text }, kastenUm((w.e || rechteck(w)).map(g.hin))); }), pkt(von), bis ? pkt(bis) : bis).map(function (r) { return Object.assign(schraeg(r, g), { text: r.text }); });
+  }
+  function auswahlGerade(ws, von, bis) {
     if (!ws.length) return [];
     var z = zeilen(ws), folge = []; z.forEach(function (l) { l.ws.forEach(function (w) { folge.push(w); }); });
     var a = naechstes(folge, von), b = naechstes(folge, bis || von);
-    if (a == null && b == null) return [];
-    if (a == null) a = b; if (b == null) b = a;
+    if (a == null && b == null && !(bis && streift(ws, von, bis))) return [];
+    if (window.__markNurErstesWort) { if (a == null) a = b; if (b == null) b = a; if (a == null) return []; } // nur Gegenprobe: alter Stand
+    if (a == null) a = folge.indexOf(imLeeren(z, von, bis || von)); if (b == null) b = folge.indexOf(imLeeren(z, bis || von, von));
     var lo = Math.min(a, b), hi = Math.max(a, b), gewaehlt = folge.slice(lo, hi + 1);
     return zeilen(gewaehlt).map(function (l) {
       var x0 = Math.min.apply(null, l.ws.map(function (w) { return w.x; })), x1 = Math.max.apply(null, l.ws.map(function (w) { return w.x + w.w; }));
@@ -83,6 +149,7 @@
   function zuPdf(t, X, Y) { var a = t[0], b = t[1], c = t[2], d = t[3], e = t[4], f = t[5], det = a * d - b * c; return [(d * (X - e) - c * (Y - f)) / det, (-b * (X - e) + a * (Y - f)) / det]; }
   function zuAnzeige(t, x, y) { return [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]; }
   function quad(seite, r) {
+    if (r.e) { var q = [0, 1, 3, 2].map(function (i) { return zuPdf(seite.t, r.e[i][0] / 100 * seite.w, r.e[i][1] / 100 * seite.h); }); return q[0].concat(q[1], q[2], q[3]); }
     var X = r.x / 100 * seite.w, Y = r.y / 100 * seite.h, W = r.w / 100 * seite.w, H = r.h / 100 * seite.h;
     var ol = zuPdf(seite.t, X, Y), or = zuPdf(seite.t, X + W, Y), ul = zuPdf(seite.t, X, Y + H), ur = zuPdf(seite.t, X + W, Y + H);
     return ol.concat(or, ul, ur); // QuadPoints: oben links, oben rechts, unten links, unten rechts (wie Acrobat)
@@ -91,7 +158,14 @@
     var xs = [], ys = [];
     for (var i = 0; i < 8; i += 2) { var p = zuAnzeige(seite.t, q[i], q[i + 1]); xs.push(p[0]); ys.push(p[1]); }
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-    return { x: r2(x0 / seite.w * 100), y: r2(y0 / seite.h * 100), w: r2((x1 - x0) / seite.w * 100), h: r2((y1 - y0) / seite.h * 100) };
+    var aus = { x: r2(x0 / seite.w * 100), y: r2(y0 / seite.h * 100), w: r2((x1 - x0) / seite.w * 100), h: r2((y1 - y0) / seite.h * 100) };
+    // schiefe Markierung (eigene und fremde): Ecken entlang der langen Kante; senkrechte Schrift bleibt beim Kasten
+    var a = Math.atan2(ys[1] - ys[0], xs[1] - xs[0]); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+    if (Math.abs(a) > 0.0008 && Math.abs(a) < 0.7 && !window.__markOhneEcken) {
+      var c = Math.cos(a), s = Math.sin(a), us = xs.map(function (x, i) { return x * c + ys[i] * s; }), vs = xs.map(function (x, i) { return -x * s + ys[i] * c; }), u0 = Math.min.apply(null, us), u1 = Math.max.apply(null, us), v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
+      aus.e = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(function (p) { return [r2((p[0] * c - p[1] * s) / seite.w * 100), r2((p[0] * s + p[1] * c) / seite.h * 100)]; });
+    }
+    return aus;
   }
   function farbeVon(rgb) {
     if (!rgb || rgb.length < 3) return FARBEN[0];
@@ -308,14 +382,14 @@
             var b = document.createElement('button'); b.type = 'button'; b.className = 'pm-marke'; b.dataset.markId = m.id; b.dataset.art = m.art; b.dataset.farbe = m.farbe;
             b.setAttribute('aria-label', (m.art === 'Highlight' ? 'Markierung ' + m.farbe : 'Unterstreichung') + (S.modus === 'radieren' ? ' entfernen' : ' bearbeiten'));
             b.tabIndex = S.modus === 'radieren' || !S.modus ? 0 : -1;
-            b.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + r.w + '%;height:' + r.h + '%';
+            b.style.cssText = lageCss(r, verh(i));
             if (geht.has(m.id)) b.dataset.geht = '';
             l.appendChild(b);
           });
           if (hatNotiz(m) && !window.__markOhneZettel) markenZettel(nz, el, i, m, belegt, geht.has(m.id));
         });
         // Striche, die noch in der Warteschlange stehen: sofort zu sehen
-        auftraege.forEach(function (a) { if (a.offen && a.offen.seite === i && !window.__markOffenUnsichtbar) a.offen.rahmen.forEach(function (r) { l.appendChild(balken(r, a.offen.art, a.offen.farbe, true)); }); });
+        auftraege.forEach(function (a) { if (a.offen && a.offen.seite === i && !window.__markOffenUnsichtbar) a.offen.rahmen.forEach(function (r) { l.appendChild(balken(r, a.offen.art, a.offen.farbe, true, i)); }); });
       });
       vorschau();
     }
@@ -332,13 +406,14 @@
     function markenZettel(nz, el, i, m, belegt, geht) {
       var ws = textZeilen.get(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info) return;
       if (!ws) { stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }); return; }
-      var r = notizLage(info, { x: z.x, y: z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
+      var r = notizLage(info, { x: z.x, y: z.e ? (z.e[0][1] + z.e[3][1]) / 2 : z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
       for (var n = 0; n < 40; n++) { var trifft = belegt.find(function (b) { return Math.abs(b.x - r.x) < 6 && Math.abs(b.y + b.h / 2 - r.y - r.h / 2) < hoch; }); if (!trifft) break; r.y = trifft.y + trifft.h / 2 + hoch - r.h / 2 + 0.01; } // zwei Notizen an einer Zeile: untereinander
       belegt.push(r); nz.appendChild(zettel(m, r, geht));
     }
-    function balken(r, art, farbe, offen) {
+    function verh(i) { var s = o.seitenInfo()[i]; return s && s.w ? s.h / s.w : 1.414; }
+    function balken(r, art, farbe, offen, i) {
       var v = document.createElement('i'); v.className = 'pm-vorschau'; v.dataset.art = art; v.dataset.farbe = farbe; if (offen) v.dataset.offen = '';
-      v.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + r.w + '%;height:' + r.h + '%'; return v;
+      v.style.cssText = lageCss(r, verh(i)); return v;
     }
     /* Notiz → Stelle: kurzer Strich NUR im Rand (vom Symbol bis vor den Text), dazu ein Punkt unter dem Wort. Nie durch den Text –
        dort sah er aus wie eine Durchstreichung (Abnahme). */
@@ -396,7 +471,7 @@
     function vorschau() {
       vorschauWeg(); if (!zug || !zug.ws || zug.k !== kennung()) return;
       var el = seiteVon(zug.i); if (!el) return; var l = lage(el);
-      auswahl(zug.ws, zug.von, zug.bis).forEach(function (r) { l.appendChild(balken(r, zug.modus === 'kopieren' ? 'Kopieren' : zug.art, zug.farbe)); });
+      auswahl(zug.ws, zug.von, zug.bis, verh(zug.i)).forEach(function (r) { l.appendChild(balken(r, zug.modus === 'kopieren' ? 'Kopieren' : zug.art, zug.farbe, false, zug.i)); });
     }
     function zieh(e) {
       if (ueberLeiste && ueberLeiste.id === e.pointerId && Math.hypot(e.clientX - ueberLeiste.x, e.clientY - ueberLeiste.y) > 8) {
@@ -413,7 +488,7 @@
         if (z.zettelId && Math.hypot(e.clientX - z.x, e.clientY - z.y) < 8) { bearbeiten(z.zettelId); return; }
         await z.wsP; if (kennung() !== z.k) return;
         if (!z.ws.length) { o.meldung('Auf dieser Seite ist noch kein Text erkannt. Erst „OCR“ einschalten, dann markieren.'); return; }
-        var rahmen = auswahl(z.ws, z.von, z.bis); if (!rahmen.length) return;
+        var rahmen = auswahl(z.ws, z.von, z.bis, verh(z.i)); if (!rahmen.length) return;
         if (z.modus === 'kopieren') { kopieren(rahmen.map(function (r) { return r.text; }).join('\n')); return; }
         var m = neueMarke(z.i, rahmen, z.art, z.farbe), fertigP = ablegen(m); // nicht darauf warten: der nächste Strich darf sofort kommen
         if (zug === z && S.modus === 'markieren' && !window.__markOhneLeiste) blattAuf(m, { kurz: true, fertig: fertigP, x: e.clientX, finger: z.finger });
@@ -743,5 +818,5 @@
   }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, zettelSvg: zettelSvg, binden: binden });
+  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, umschliessen: umschliessen, lageCss: lageCss, teilEcken: teilEcken, kastenUm: kastenUm, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, zettelSvg: zettelSvg, binden: binden });
 })();

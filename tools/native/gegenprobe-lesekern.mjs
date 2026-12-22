@@ -45,6 +45,14 @@ const faelle = [
   ['Windows: COEP require-corp statt credentialless (fremde Inhalte blockiert)', 'windows/src-tauri/tauri.conf.json', '"Cross-Origin-Embedder-Policy": "credentialless"', '"Cross-Origin-Embedder-Policy": "require-corp"'],
   ['onnxruntime-.mjs immer als Blob (Windows-CSP blockt ihn)', PL, "if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;", ''],
   ['Fast leere Seite: Papier wird schwarz (Schwarz-Grenze ohne Deckel)', K, 'while (lo < P.schwarzBis && (n2 += hist[lo]) < grenze) lo++;', 'while (lo < 255 && (n2 += hist[lo]) < grenze) lo++;'],
+  ['Schrift: Höhe aus dem umschließenden Kasten (alter Befund)', K, "if (art === 'lines' || art === 'words') schriftAn(o);", "if (art === 'lines' || art === 'words') o.schrift = null;"],
+  ['Schrift: Winkel nicht zurückgerechnet', K, 'o.schrift.winkel += winkel;', ''],
+  ['Schrift: Ecken bleiben auf der geputzten Seite', K, 'o.schrift.ecken = o.schrift.ecken.map(function (e) { return pkt(e[0], e[1]); });', ''],
+  ['Schrift fehlt in data.woerter', K, 'zeile: z, schrift: schriftKopie(w.schrift) });', 'zeile: z });'],
+  ['data.winkel fehlt', K, 'erg.data.winkel = r.gedreht ? r.winkel : 0;', ''],
+  ['bbox geändert (Fassung 3 darf nur ergänzen)', K, 'b.y0 = Math.min(e[0][1], e[1][1], e[2][1], e[3][1]);', 'b.y0 = e[0][1];'],
+  ['PaddleOCR: kurze Zeilen mit dem schwankenden Winkel des Zeilenfinders', PL, 'return seite == null ||', 'return true ||'],
+  ['PaddleOCR: Schrift achsenparallel statt entlang der Zeile', PL, 'winkel: a * 180 / Math.PI, hoehe: v1 - v0,', 'winkel: 0, hoehe: v1 - v0,'],
   ['Pin: Lesekern in der Kopie geändert, nicht neu gepinnt', K, 'kachel: 16,', 'kachel: 24,'],
 ];
 const nur = process.env.NUR_FALL;

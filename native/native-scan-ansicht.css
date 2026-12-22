@@ -14,7 +14,7 @@
 .wpp-sa-befund[data-scan-befund="erkannt"] { color: #15803d; }
 .wpp-sa-luecke { flex: 1 1 0; }
 .wpp-sa-kopf .wpp-dok-zoom { display: flex; align-items: center; gap: .25rem; flex: none; }
-.wpp-sa-kopf .wpp-dok-prozent { border: 0; background: none; font: inherit; min-width: 3.25rem; white-space: nowrap; text-align: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+.wpp-sa-kopf .wpp-dok-prozent { border: 0; background: none; font: inherit; min-width: 3.25rem; min-height: 1.75rem; white-space: nowrap; text-align: center; cursor: pointer; font-variant-numeric: tabular-nums; }
 /* Fläche */
 .wpp-scan > .scan-haupt { flex: 1 1 auto; min-height: 0; display: flex; position: relative; background: #2b2f36; }
 .wpp-scan .scan-buehne { position: static; flex: 1 1 auto; height: auto; min-height: 0; padding: 0; align-self: stretch; margin: 0 calc(var(--wpp-pl-r, 0px) + var(--wpp-unter-r, 0px)) calc(var(--wpp-pl-u, 0px) + var(--wpp-unter-u, 0px)) calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px)); }
@@ -23,12 +23,13 @@
 .wpp-scan[data-ansicht="ergebnis"] .scan-bild { touch-action: pan-x pan-y; }
 /* Die Tafeln des Kerns bleiben im Fenster (er zeichnet und bedient sie), zu sehen ist nur, was die Leiste öffnet */
 .wpp-scan > .scan-fuss, .wpp-scan > .scan-leiste, .wpp-scan .scan-werkzeug { display: none; }
-.wpp-scan.wpp-sa-folge > .scan-leiste { display: flex; position: relative; flex: none; border-top: 1px solid #dfe2e8; padding: .375rem .5rem; margin: 0 var(--wpp-pl-r, 0px) var(--wpp-pl-u, 0px) var(--wpp-pl-l, 0px); }
+.wpp-scan.wpp-sa-folge > .scan-leiste { display: flex; position: relative; flex: none; border-top: 1px solid #dfe2e8; padding: .375rem .5rem; margin: 0 calc(var(--wpp-pl-r, 0px) + var(--wpp-unter-r, 0px)) calc(var(--wpp-pl-u, 0px) + var(--wpp-unter-u, 0px)) calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px)); min-width: 0; }
+.wpp-scan.wpp-sa-folge .scan-buehne { margin-bottom: 0; }
 .wpp-scan.wpp-sa-text .scan-werkzeug { display: flex; position: absolute; z-index: 3; top: .5rem; bottom: .5rem; right: calc(var(--wpp-pl-r, 0px) + .25rem); width: min(20rem, calc(100% - var(--wpp-pl-r, 0px) - var(--wpp-pl-l, 0px) - .5rem)); height: max-content; max-height: calc(100% - 1rem); overflow: auto; box-sizing: border-box; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.2); }
 .wpp-scan.wpp-sa-text .scan-werkzeug > :not(.scan-gruppe:has([data-sprache])) { display: none; }
 /* Tafeln der Unterleiste */
 .wpp-unter.gast { padding: .5rem; }
-.wpp-sa-tafel { display: grid; gap: .5rem; min-width: 0; font-size: .8125rem; color: #16181d; }
+.wpp-sa-tafel { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; font-size: .8125rem; color: #16181d; }
 .wpp-sa-reihe { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
 .wpp-unter .wpp-sa-k { width: auto !important; padding: 0 .5rem !important; }
 .wpp-unter .wpp-sa-k span { display: inline !important; }
@@ -39,7 +40,7 @@
 .wpp-sa-chip small { display: block; font-size: .6875rem; font-weight: 400; color: #555b66; }
 .wpp-sa-regler { display: grid; grid-template-columns: 5.5rem minmax(7rem, 1fr) 2.25rem; align-items: center; gap: .5rem; }
 .wpp-sa-regler output { text-align: end; font-variant-numeric: tabular-nums; color: #555b66; }
-.wpp-sa-regler input { width: 100%; accent-color: var(--rot, #E0231B); }
+.wpp-sa-regler input { width: 100%; height: 1.75rem; margin: 0; accent-color: var(--rot, #E0231B); }
 .wpp-sa-feld { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: .5rem; }
 .wpp-sa-feld input, .wpp-sa-feld select { height: 1.75rem; min-width: 0; width: 100%; box-sizing: border-box; padding: 0 .5rem; border: 1px solid #dfe2e8; border-radius: .375rem; font: inherit; background: #fff; }
 .wpp-sa-wort { width: 5.5rem; }
@@ -62,3 +63,14 @@ body.scan-offen #cp-stern { display: none !important; }
 .wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k { height: auto; min-height: 1.75rem; justify-content: center; }
 .wpp-sa-tafel[data-tafel="ausgabe"] .wpp-sa-k.haupt { min-height: 2rem; }
 @media (min-width: 901px) { .wpp-unter.gast { width: 22rem; box-sizing: border-box; } }
+.wpp-sa-ist { color: #555b66; margin-top: -.25rem; }
+.wpp-sa-ist[hidden] { display: none; }
+.wpp-scan .scan-daumen-k { display: flex; gap: .25rem; }
+.wpp-scan .scan-daumen-k button { min-width: 1.75rem; min-height: 1.75rem; }
+/* Niedriges Fenster (quer am Handy, geteilter Bildschirm): Tafeln neben das Bild und rollbar statt darunter */
+.wpp-unter.gast { max-height: calc(100dvh - 16px); overflow-y: auto; box-sizing: border-box; }
+@media (max-height: 460px) { .wpp-scan > .scan-kopf { min-height: 2.25rem; } .scan.wpp-scan .scan-leer { padding: .5rem; } .scan.wpp-scan .scan-leer p { margin: 0 0 .5rem; font-size: .8125rem; } .wpp-unter.gast { width: min(22rem, 46vw); } .wpp-sa-feld, .wpp-sa-regler { grid-template-columns: 4.75rem minmax(0, 1fr); } .wpp-sa-regler { grid-template-columns: 4.75rem minmax(0, 1fr) 2rem; } }
+@media (max-width: 340px) { .wpp-sa-regler { grid-template-columns: 4.25rem minmax(0, 1fr) 2rem; }  .wpp-sa-kopf, .wpp-scan > .scan-kopf { gap: .25rem; } .wpp-sa-kopf .wpp-dok-prozent { min-width: 2.75rem; padding: 0; } }
+@media (max-height: 460px) { .wpp-scan .scan-daumen { flex-direction: row; } .wpp-scan .scan-daumen-bild { width: 36px; height: 47px; } .wpp-scan .scan-plus { height: 55px; } }
+/* sehr niedrig: die Leiste zeigt nur die Symbole (Name in title/aria-label), dann passen alle Gruppen ohne Rollen */
+@media (max-height: 340px) { .wpp-wzleiste.gast:not(.unten):not(.zu):not(.breit) .wpp-wz-wort { display: none; } .wpp-wzleiste.gast:not(.unten):not(.zu):not(.breit) .wpp-werkzeug { height: 1.625rem; min-height: 0; } }

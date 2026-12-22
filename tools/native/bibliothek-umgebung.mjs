@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {resolve,join,extname} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
+import {readFileSync} from 'node:fs';
 import {root} from './prepare-web.mjs';
+export const VERSION=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;   // die gestellte App meldet den wirklichen Stand
 
 export const WWW=resolve(process.env.WWW||join(root,'www'));
 export async function umgebung(t,{www=WWW}={}){
@@ -40,21 +42,21 @@ export async function umgebung(t,{www=WWW}={}){
     if(method==='recoveryInfo')return {exists:false};
     if(method==='tresorZustand')return {gewaehlt:fx.tresorOffen,offen:fx.tresorOffen};
     if(method==='tresorFach')return {fach:a.fach,eintraege:a.fach==='bookledgerpro'?[{id:'b1',name:'Rechnung Muster 2026.pdf',auszug:'Rechnung Muster',schreiber:'bookledgerpro'}]:[]};
-    if(method==='check')return {status:'current',version:'1.0.29',installiert:'1.0.29'};
+    if(method==='check')return {status:'current',version:VERSION,installiert:VERSION};
     return {};
   }
   const names=['tresorFach','state','migration','choose','unlock','lock','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','ordnerOeffnen','tresorZustand','tresorEinziehen','tresorVerzeichnis','tresorSperren','tresorVerbinden'];
-  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale}={}){
-    const page=await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+  async function seite({app=true,lang='de',breite=1280,hoehe=800,vorher=null,ohneWarten=false,locale,kontext=null}={}){
+    const page=kontext?await kontext.newPage():await browser.newPage({viewport:{width:breite,height:hoehe},deviceScaleFactor:1,...(locale?{locale}:{})});/* locale: Sprache des Browsers (Datumsfelder tt.mm.jjjj) */const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
     await page.exposeFunction('__vaultCall',call);
-    await page.addInitScript(([app,names,lang,vorher])=>{
+    await page.addInitScript(([app,names,lang,vorher,VERSION])=>{
       try{if(lang!=='de')localStorage.setItem('wfpdf_sprache_v1',JSON.stringify({lang}));if(vorher)for(const [k,v] of Object.entries(vorher))localStorage.setItem(k,v);}catch(_){}
       if(!app)return;
       const wrap=list=>Object.fromEntries(list.map(m=>[m,async a=>{try{return await __vaultCall(m,a);}catch(e){throw{code:'UNKNOWN'};}}]));
       const files={};for(const m of ['begin','append','finish','abort','save','share','print','openLink'])files[m]=async()=>({});
-      files.appInfo=async()=>({version:'1.0.29'});
+      files.appInfo=async()=>({version:VERSION});
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:files,WorkflowVault:wrap(names),WorkflowUpdates:wrap(['check','openDownload'])}};
-    },[app,names,lang,vorher]);
+    },[app,names,lang,vorher,VERSION]);
     await page.goto(url);
     await page.waitForFunction(app=>window.__wfpdf&&(!app||window.WFPDemo?.aktiv||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
     if(!ohneWarten)await page.waitForSelector('#wppLeiste .wpp-k',{timeout:15000});
@@ -76,3 +78,34 @@ export async function dokumenteEinlesen(page,namen){
   await page.waitForTimeout(300);
 }
 export const NAMEN=['Grundsteuerbescheid 2026','Kfz-Versicherung Beitrag','Kontoauszug November','Nebenkosten Musterstadt','Lohnsteuerbescheinigung','Hausrat Police','Depotauszug Q3','Mietvertrag Anlage'];
+
+/* 50 erfundene Dokumente, wie sie bei jemandem zu Hause liegen: 1–9 Seiten, Briefe mit Datum/Absender, Fristen, zwei verdächtige, einige ungeprüft. */
+const ABSENDER=['Stadtwerke Musterstadt','Musterversicherung AG','Finanzamt Beispielhausen','Praxis Dr. Beispiel','Autohaus Muster GmbH','Hausverwaltung Beispiel & Partner'];
+const ARTEN=['Jahresabrechnung Strom','Beitragsrechnung Hausrat','Einkommensteuerbescheid','Befundbericht','Rechnung Inspektion','Nebenkostenabrechnung','Kontoauszug','Mietvertrag Garage','Kündigungsbestätigung','Lohnabrechnung'];
+export async function fuenfzig(page,n=50){
+  await page.waitForFunction(()=>window.PDFLib&&window.WPPDocAendern);
+  await page.evaluate(async([n,ABSENDER,ARTEN])=>{
+    const {PDFDocument,StandardFonts,rgb}=PDFLib;const files=[];
+    for(let i=0;i<n;i++){
+      const pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica),fett=await pdf.embedFont(StandardFonts.HelveticaBold),seiten=1+(i*7)%9;
+      for(let s=0;s<Math.min(seiten,3);s++){const p=pdf.addPage([595,842]);
+        p.drawRectangle({x:50,y:770,width:130,height:26,color:rgb([.1,.5,.75,.2,.6,.3][i%6],[.35,.2,.3,.55,.35,.3][i%6],[.6,.2,.1,.35,.1,.55][i%6])});
+        p.drawText(ABSENDER[i%6],{x:50,y:745,size:10,font:f});p.drawText(ARTEN[i%10]+' '+(i+1),{x:50,y:640,size:17,font:fett});
+        for(let z=0;z<18+(i%5)*3;z++)p.drawText('Erfundener Beispieltext aus Musterstadt, Zeile '+(z+1)+'. Vielen Dank'.repeat(1+(z*3+i)%3),{x:50,y:605-z*17,size:10.5,font:f});}
+      files.push(new File([await pdf.save()],ARTEN[i%10]+' '+(2020+i%7)+' – '+ABSENDER[i%6]+' '+(i+1)+'.pdf',{type:'application/pdf'}));}
+    await window.__wfpdf.importDateien(files,null,{});
+  },[n,ABSENDER,ARTEN]);
+  await page.waitForFunction(n=>document.querySelectorAll('#dokGitter > .dok').length>=n,n,{timeout:120000});
+  await page.waitForFunction(()=>!document.querySelector('#dokGitter .dok-pruefung.laeuft'),null,{timeout:120000}).catch(async e=>{   // 22.12.2026 einmal hängen geblieben (1 von über 80, nicht nachgestellt): beim nächsten Mal steht der Zustand dabei
+    const z=await page.evaluate(()=>{const P=window.__wfpdf.eingang.PRUEF;return {laeuft:[...(P.laufend.keys?.()||[])].length,stand:[...P.stand.entries()].slice(0,4),marken:[...document.querySelectorAll('#dokGitter .dok-pruefung.laeuft')].map(x=>x.closest('.dok').dataset.id+' '+x.textContent.trim()).slice(0,4),toast:document.getElementById('toast')?.textContent};});
+    throw new Error('Prüfung beim Einlesen hängt: '+JSON.stringify(z)+' – '+e.message);});
+  await page.evaluate(async ABSENDER=>{
+    const docs=[...window.__wfpdf.S.docs];
+    for(const d of docs){const i=(+/(\d+)$/.exec(d.name)[1])-1,tag=new Date(Date.UTC(2026,11,20-i,10));
+      await window.WPPDocAendern(d.id,x=>{x.createdAt=tag.toISOString();x.updatedAt=tag.toISOString();
+        x.briefkopf={datum:{wert:new Date(Date.UTC(2026,10,28-i,10)).toISOString().slice(0,10),stufe:'sicher'},absender:{wert:ABSENDER[i%6],stufe:'sicher'},wichtigkeit:{stufe:[0,1,2,3][i%4]}};
+        x.pruefung=i===3||i===20?{stand:'warnung',funde:[]}:i%9===4?null:{stand:'sauber',funde:[]};});}
+    const w=window.__wfpdf;w.EINST.sortierung='erstellt';w.einstSpeichern();w.suche.zeichneBibliothek();
+  },ABSENDER);
+  await page.waitForTimeout(400);
+}

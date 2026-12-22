@@ -30,6 +30,14 @@ const FAELLE = [
   { name: 'roter Rahmen (widerspricht „an“)', teil: 'B', datei: 'native/native-ocr.js', alt: 'border:2px solid var(--linie,#dfe2e8);', neu: 'border:1.5px solid var(--rot,#E0231B);' },
   { name: 'Lampe wieder klein (9 px)', teil: 'B', datei: 'native/native-ocr.js', alt: 'width:11px;height:11px;', neu: 'width:9px;height:9px;' },
   { name: 'Rahmen wechselt mit dem Zustand', teil: 'B', datei: 'native/native-ocr.js', alt: "'.wpp-ocr-knopf:hover{background:#fff}',", neu: "'.wpp-ocr-knopf:hover{background:#fff}','.wpp-ocr-knopf[aria-pressed=\"false\"]{border-color:#c62828}'," },
+  { name: 'Textschicht auf schiefen Seiten waagerecht (Ecken der Schrift nicht benutzt)', teil: 'G', datei: 'native/native-ocr.js', alt: 'if (window.__wppOcrOhneEcken ||', neu: 'if (true ||' },
+  { name: 'Textschicht zu klein (Größe nur aus der Höhe des Kastens)', teil: 'G', datei: 'native/native-ocr.js', alt: 'Math.min(Math.max(lage.breite / b1, lage.hoehe), Math.max(2, lage.hoehe * 2))', neu: 'Math.min(lage.breite / b1, Math.max(2, lage.hoehe))' },
+  { name: 'Ecken nicht im Seitentext', teil: 'H', datei: 'native/native-ocr.js', alt: 'if (ek && !window.__texteOhneEcken)', neu: 'if (false)' },
+  { name: 'Markieren auf schiefen Seiten mit geraden Kästen (alter Stand)', teil: 'H', datei: 'native/pro-markieren.js', alt: "var e = !window.__markOhneEcken && Array.isArray(s[5])", neu: "var e = false && Array.isArray(s[5])" },
+  { name: 'Auswahl ohne Geradelegen: Nachbarzeilen kommen mit', teil: 'H', datei: 'native/pro-markieren.js', alt: 'if (!g) return auswahlGerade(ws, von, bis);', neu: 'if (true) return auswahlGerade(ws, von, bis);' },
+  { name: 'QuadPoints bleiben achsenparallel', teil: 'H', datei: 'native/pro-markieren.js', alt: '    if (r.e) { var q = [0, 1, 3, 2]', neu: '    if (false) { var q = [0, 1, 3, 2]' },
+  { name: 'Suchtreffer gerade statt auf der Zeile', teil: 'H', datei: 'native/native-dokument.js', alt: "if (!m || !se || m.art === 'feld'", neu: "if (true || !se || m.art === 'feld'" },
+  { name: 'Winkel der Textschicht im PDF nicht gelesen', teil: 'H', datei: 'native/native-dokument.js', alt: 'if (Math.abs(a) > 0.0008 && Math.abs(a) < 0.7) it.push(', neu: 'if (false) it.push(' },
   { name: 'Lampe immer grün', teil: 'B', datei: 'native/native-ocr.js', alt: "var LAMPE = { an: '#3f9b5a', aus: '#c62828' };", neu: "var LAMPE = { an: '#3f9b5a', aus: '#3f9b5a' };" },
 ];
 
@@ -37,8 +45,8 @@ async function kopie(fall) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-ocr-gp-'));
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
-  for (const e of await readdir(join(WWW, 'native'))) if (!['native-ocr.js', 'native-lesekern.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
-  for (const rel of ['index.html', 'native/native-ocr.js', 'native/native-lesekern.js']) {
+  for (const e of await readdir(join(WWW, 'native'))) if (!['native-ocr.js', 'native-lesekern.js', 'pro-markieren.js', 'native-dokument.js'].includes(e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  for (const rel of ['index.html', 'native/native-ocr.js', 'native/native-lesekern.js', 'native/pro-markieren.js', 'native/native-dokument.js']) {
     let s = await readFile(join(WWW, rel), 'utf8');
     if (fall.datei === rel) {
       const vorher = s; s = typeof fall.alt === 'string' ? s.replace(fall.alt, fall.neu) : s.replace(fall.alt, fall.neu);

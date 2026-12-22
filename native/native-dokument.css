@@ -296,7 +296,12 @@
 .wpp-dok-symbole { display: inline-flex; gap: .25rem; align-items: center; }
 /* Texterkennung läuft: statt der Unterzeile, keine eigene Zeile */
 .wpp-dok-titel .wpp-ocr-zeile { margin: 0; min-height: 0; font-size: .6875rem; font-weight: 500; gap: 4px; white-space: nowrap; overflow: hidden; }
-.wpp-dok-titel:has(> .wpp-ocr-zeile:not([hidden])) > .wpp-dok-unter { display: none; }
+.wpp-dok-titel:has(> .wpp-ocr-zeile:not([hidden])) > .wpp-dok-zeile2 { display: none; }
+/* „speichert …“ / „gespeichert ✓“ (Tresor): der freie Rest hinter der Unterzeile, keine Fläche, nichts rückt; zu eng (360 px) → nur „…“ / „✓“ */
+.wpp-dok-zeile2 { display: flex; align-items: center; min-width: 0; }
+.wpp-dok-zeile2 > .wpp-dok-unter { flex: 0 1 auto; min-width: 0; }
+.wpp-dok-speicher { flex: 1 1 1.5rem; min-width: 1.5rem; box-sizing: border-box; height: .875rem; padding-inline-start: .5rem; font-size: .6875rem; line-height: .875rem; color: #555b66; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.wpp-dok-speicher[data-stand="fehler"] { color: #9a1b1b; font-weight: 600; }
 @media (max-width: 600px) {
   .wpp-dok-pfad > .wpp-dok-krume, .wpp-dok-pfad > .wpp-dok-sep { display: none; }
   .wpp-dok-kopf .wpp-dok-zoom { display: none; }
@@ -351,3 +356,27 @@
   .ed-fuss .eig:has(#eigWert) { order: 3; flex: 1 1 100% !important; }
   .ed-fuss .eig-haken { margin-inline-end: auto; }
 }
+
+/* ---------- Sehr niedriges Fenster (unter 420 px: Handy quer, geteilter Bildschirm): eine schmale Kopfzeile, Leiste nur mit Symbolen ---------- */
+.wpp-appkopf { display: none; }
+html.wpp-niedrig header.kopf { display: none; }
+html.wpp-niedrig.wpp-appkopf-auf header.kopf { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 45; box-shadow: 0 6px 18px rgba(20,24,33,.2); }
+html.wpp-niedrig #sc-ed.on { height: 100vh; height: 100dvh; }
+html.wpp-niedrig .wpp-dok-kopf { min-height: 2.125rem; padding-top: calc(1px + env(safe-area-inset-top, 0px)); padding-bottom: 1px; }
+html.wpp-niedrig.wpp-demo .wpp-dok-kopf { box-shadow: inset 0 0 0 3px #E0231B; } /* der App-Kopf trägt sonst den Rahmen der Demo */
+html.wpp-niedrig .wpp-appkopf { display: inline-flex; }
+html.wpp-niedrig .wpp-dok-kopf .wpp-rund { width: 1.75rem; height: 1.75rem; }
+html.wpp-niedrig .wpp-dok-kopf .ed-such { height: 1.75rem; }
+html.wpp-niedrig .wpp-dok-unter { display: none; }
+html.wpp-niedrig .wpp-dok-titel { flex-direction: row; align-items: center; gap: .5rem; }
+html.wpp-niedrig .wpp-dok-pfad { flex: 1 1 auto; }
+html.wpp-niedrig .wpp-dok-titel .wpp-ocr-zeile { flex: 0 1 auto; min-width: 0; }
+/* Leiste: Wörter nur noch für Vorlesen und title, 6 Symbole untereinander passen ab 280 px Höhe */
+html.wpp-niedrig .wpp-wzleiste:not(.zu) { padding: 0 3px 3px; border-radius: .75rem; gap: 0; }
+html.wpp-niedrig .wpp-wzleiste:not(.zu):not(.unten) { width: 3.25rem; }
+html.wpp-niedrig .wpp-wzleiste .wpp-wz-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.wpp-niedrig .wpp-wzleiste .wpp-werkzeug.wpp-werkzeug, html.wpp-niedrig .wpp-wzleiste.unten .wpp-leiste-werkzeuge [data-gruppe] { width: 2.75rem; height: 1.8125rem; }
+html.wpp-niedrig .wpp-wzleiste .wpp-leiste-fuss { display: none; }
+html.wpp-niedrig .wpp-wzleiste:not(.zu) .wpp-leiste-kopf .wpp-leiste-griff { height: 1.5rem; }
+html.wpp-niedrig .wpp-wzleiste:not(.zu) .wpp-leiste-klapp { width: 1.5rem; height: 1.5rem; }
+html.wpp-niedrig .wpp-wzleiste .wpp-wz-lampe { top: .1875rem; right: .375rem; }
