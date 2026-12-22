@@ -33,7 +33,7 @@ public final class NativeStartBildTest {
         String stand = InstrumentationRegistry.getArguments().getString("stand"); Assume.assumeTrue("nur im Messlauf", stand != null);
         File ordner = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(), "tasten"); ordner.mkdirs(); List<Object[]> bilder = new ArrayList<>(); StringBuilder folge = new StringBuilder(); int altBilder = 0; String zuletzt = ""; long altMs = 0, vorher = 0;
         android.app.UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation(); boolean[] weiter = {true};
-        for (int runde = 1; runde <= 3; runde++) {
+        for (int runde = 1; runde <= Integer.parseInt(InstrumentationRegistry.getArguments().getString("runden", "3")); runde++) {
             final List<Object[]> hier = new ArrayList<>(); weiter[0] = true; long t0 = SystemClock.uptimeMillis();
             Thread foto = new Thread(() -> { while (weiter[0]) { long t = SystemClock.uptimeMillis() - t0; Bitmap b = ui.takeScreenshot(); if (b != null) { Bitmap s = b.copy(Bitmap.Config.ARGB_8888, false); b.recycle(); hier.add(new Object[]{t, balken(s), kachel(s), Bitmap.createScaledBitmap(s, s.getWidth() * 3 / 10, s.getHeight() * 3 / 10, true)}); s.recycle(); } } });
             foto.start(); try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) { Thread.sleep(9000); weiter[0] = false; foto.join(); }

@@ -16,6 +16,7 @@ fahren(){
   mkdir -p "$raus/$1"; for b in $(adb shell run-as "$app" ls files/tasten 2>/dev/null | tr -d '\r'); do adb exec-out run-as "$app" cat "files/tasten/$b" > "$raus/$1/$b"; convert "$raus/$1/$b" -quality 60 "$raus/$1/${b%.png}.jpg" 2>/dev/null || cp "$raus/$1/$b" "$raus/$1/${b%.png}.jpg"
     echo "BILD-ANFANG $lauf-${b%.png}.jpg"; base64 -w 900 "$raus/$1/${b%.png}.jpg" | sed 's/^/BILD /'; echo "BILD-ENDE"; done
 }
+if [ -z "${NUR_START:-}" ]; then
 haupt="$(adb shell dumpsys webviewupdate | sed -nE 's/.*Current WebView package.*, ([0-9]+)\..*/\1/p' | head -1)"; echo "Mitgelieferte WebView: $haupt"
 [ "${haupt:-0}" -ge 120 ] && fahren mitgeliefert
 neu="$(python3 -c "import json;print(json.load(open('work/webview-runtime/manifest.json'))['provider']['version'].split('.')[0])")"
@@ -27,13 +28,21 @@ handy(){ timeout 300 adb shell am instrument -w -r -e class de.familyprojekt.wor
   grep -E 'Seite liegt unter|Unterleiste ganz|Timed out|^OK' "$raus/handy-$1.txt" | head -3; grep -q '^OK (' "$raus/handy-$1.txt"; }
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; sleep 3
 echo "== NativeHandyleisteTest neuer Stand"; if handy neu; then echo "HANDY neu gruen"; else echo "HANDY neu ROT"; rot=1; fi
+fi
+python3 tools/native/webview-runtime.py install work/webview-runtime >/dev/null || rot=1
 # Start Bild für Bild: 1.0.32 (Gegenprobe, dort ist der alte Kopf zu sehen) gegen den neuen Stand
-startbild(){ adb shell run-as "$app" rm -rf files/tasten; adb logcat -c
-  timeout 200 adb shell am instrument -w -r -e stand "$1" -e class de.familyprojekt.workflowpdf.pro.NativeStartBildTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/start-$1.txt" 2>&1
+# Je Start vorher die App-Daten leeren: nur beim allerersten Öffnen (nichts im Zwischenspeicher) stand der alte Kopf auf den Bildern.
+startbild(){ local n gut=0; for n in 1 2 3 4; do startbild1 "$1" "$n" && gut=$((gut+1)); done; echo "STARTBILD $1: $gut von 4 Starts ohne alten Kopf"; [ $gut = 4 ]; }
+startbild1(){ adb shell pm clear "$app" >/dev/null; adb logcat -c
+  timeout 200 adb shell am instrument -w -r -e stand "$1$2" -e runden 1 -e class de.familyprojekt.workflowpdf.pro.NativeStartBildTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/start-$1$2.txt" 2>&1
   timeout 30 adb logcat -d -v time WFP-Geraete:I '*:S' | sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p'
-  mkdir -p "$raus/start"; for b in $(adb shell run-as "$app" ls files/tasten 2>/dev/null | tr -d '\r' | head -8); do adb exec-out run-as "$app" cat "files/tasten/$b" > "$raus/start/$b"; convert "$raus/start/$b" -quality 60 "$raus/start/${b%.png}.jpg" 2>/dev/null || cp "$raus/start/$b" "$raus/start/${b%.png}.jpg"
+  mkdir -p "$raus/start"; for b in $(adb shell run-as "$app" ls files/tasten 2>/dev/null | tr -d '\r' | head -4); do adb exec-out run-as "$app" cat "files/tasten/$b" > "$raus/start/$b"; convert "$raus/start/$b" -quality 60 "$raus/start/${b%.png}.jpg" 2>/dev/null || cp "$raus/start/$b" "$raus/start/${b%.png}.jpg"
     echo "BILD-ANFANG $lauf-${b%.png}.jpg"; base64 -w 900 "$raus/start/${b%.png}.jpg" | sed 's/^/BILD /'; echo "BILD-ENDE"; done
-  if grep -q '^OK (' "$raus/start-$1.txt"; then echo "STARTBILD $1 gruen"; else echo "STARTBILD $1 ROT"; sed -n '/^There w/,$p' "$raus/start-$1.txt" | head -6 | cut -c1-900; return 1; fi; }
+  if grep -q '^OK (' "$raus/start-$1$2.txt"; then echo "STARTBILD $1$2 gruen"; else echo "STARTBILD $1$2 ROT"; sed -n '/^There w/,$p' "$raus/start-$1$2.txt" | head -6 | cut -c1-900; return 1; fi; }
 einbauen android/app/build/outputs/apk/alt/app-alt.apk && { startbild alt && echo "Gegenprobe Start entgangen"; }
 einbauen android/app/build/outputs/apk/debug/app-debug.apk && { startbild neu || rot=1; }
+# Welche Farbe verlangt die App für die Tasten, und wer zeichnet sie? (Android 15, dunkles System: blass)
+adb shell cmd uimode night yes; adb shell am start -n "$app/de.familyprojekt.workflowpdf.pro.MainActivity" >/dev/null; sleep 6
+echo "== Tasten dunkel"; adb shell dumpsys window | grep -iE "appearance|LIGHT_NAV|NavigationBar0|Taskbar|mNavigationBarColor" | sort -u | head -20 | cut -c1-300; adb shell dumpsys statusbar 2>/dev/null | grep -iE "appearance|nav" | head -8 | cut -c1-300
+adb shell am force-stop "$app"; adb shell cmd uimode night no
 exit $rot
