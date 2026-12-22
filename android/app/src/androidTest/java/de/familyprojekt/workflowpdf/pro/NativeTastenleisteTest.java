@@ -111,10 +111,15 @@ public final class NativeTastenleisteTest {
     private void tippen() throws Exception {
         // „Ausfüllen“ ist ein Umschalter: nur antippen, wenn noch keine Eingabefelder da sind
         js("document.querySelector('#seiten input')||document.getElementById('mAusfuellen').click();true"); warte("Boolean(document.querySelector('#seiten input'))", 15);
+        // Die Tastatur muss wirklich offen sein, sonst misst der Fall nichts: höchstens dreimal tippen, dann ist es ein Mangel.
+        for (int mal = 0; mal < 3 && !tastaturOffen(); mal++) {
         String p = js("(()=>{const e=document.querySelector('#seiten input');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] o = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(o)); String[] xy = p.split(",");
         sh("input tap " + (o[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (o[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
+        }
+        if (!tastaturOffen()) mangel("Tastatur ging nicht auf");
     }
+    private boolean tastaturOffen() { boolean[] o = {false}; instr.runOnMainSync(() -> o[0] = app.getWindow().getDecorView().getRootWindowInsets().isVisible(WindowInsets.Type.ime())); return o[0]; }
     private void tastaturZu() throws Exception {
         js("document.activeElement.blur();true"); instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0)); Thread.sleep(900);
     }
