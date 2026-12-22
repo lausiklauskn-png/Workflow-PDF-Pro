@@ -30,3 +30,6 @@ android/capacitor-cordova-android-plugins/
 
 # Python-Zwischenstände
 __pycache__/
+
+# Web-Version (npm run build:pwa)
+www-pwa*/

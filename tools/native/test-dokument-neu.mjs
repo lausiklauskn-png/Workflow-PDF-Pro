@@ -1704,11 +1704,11 @@ test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und
   const url = await server(t), b = await browser(t), T = 'Mara Testfeld wohnt in der Musterstrasse 12', schlecht = [];
   const drosseln = process.env.DROSSEL ? process.env.DROSSEL.split(',').map(Number) : [1, 4], takte = process.env.TAKT ? process.env.TAKT.split(',').map(Number) : [40, 90];
   let laeufe = 0;
-  for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
+  lauf: for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
     const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page); await bescheid(page, 3, 'Erfundenes-Formular');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
     for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of was === 'rueck' && !process.env.TAKT ? [...takte, 200] : takte) { const r = await weitertippen(page, was, T, takt, schlecht.length ? 2000 : 15000); laeufe++; // schon rot: nicht jedes Mal die ganze Frist
-      const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
+      const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); if (schlecht.length >= 3 && !process.env.ZAHLEN) break lauf; } // eindeutig rot: nicht noch fünf Minuten weiter
     // Fest, nicht nach der Uhr: „Rückgängig“ ist getippt, die Datei wird noch geschrieben, da kommt der erste Buchstabe. (Auf langsamen Rechnern
     // traf der Takt oben diese Lücke nicht immer, dann blieb die Gegenprobe grün.)
     if (dr === drosseln[0]) {

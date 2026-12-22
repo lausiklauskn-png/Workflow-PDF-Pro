@@ -121,6 +121,48 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
   return { ctx, page };
 }
 
+/* „Fertig“ erst tippen, wenn wirklich Ton ankommt und lauter als Ruhe ist (WPPSprache.aufnahme), nicht nach fester Zeit: unter Last war das
+   Mikrofon nach 600 ms noch zu (Befund WPP-B7, 22.12.2026). */
+const tonDa = (page) => page.waitForFunction(() => { const a = window.WPPSprache.aufnahme(); return a.laeuft && a.gehoert; }, null, { timeout: 15000 });
+
+test('Stopp, bevor das Mikrofon offen ist: es geht nicht auf oder sofort wieder zu, der Balken schließt, danach geht das Diktat normal', async () => {
+  const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
+  const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  try {
+    for (const wo of ['Mikrofon öffnet langsam', 'Erlaubnis-Abfrage dauert', 'Sprachwechsel in der Abfrage', 'Testfeld']) {
+      const { ctx, page } = await seite(browser, url, { android: true, weg: 'geraet' }), fehler = []; page.on('pageerror', (e) => fehler.push(e.message));
+      await page.waitForFunction(() => /vorhanden/.test(document.querySelector('#wppSprache .wpp-sr-zeile[data-st="klein"]')?.textContent || ''));
+      /* Gestellte Langsamkeit: 900 ms, bis das Mikrofon aufgeht bzw. die Erlaubnis da ist. Gezählt werden geöffnete und geschlossene Mikrofone. */
+      await page.evaluate((erlaubnis) => {
+        const m = navigator.mediaDevices, o = m.getUserMedia.bind(m), x = window.mik = { langsam: 900, auf: 0, zu: 0, fragen: 0, offen: () => x.auf - x.zu }, warte = () => new Promise((r) => setTimeout(r, x.langsam));
+        m.getUserMedia = async (c) => { if (!erlaubnis) await warte(); const st = await o(c); x.auf++; for (const t of st.getTracks()) { const stop = t.stop.bind(t); t.stop = () => { x.zu++; stop(); }; } return st; };
+        const P = window.Capacitor.Plugins.ModellAblage, e = P.checkPermissions; P.checkPermissions = async () => { x.fragen++; if (erlaubnis) await warte(); return e(); };
+      }, /Abfrage/.test(wo));
+      const nachher = async () => { await page.waitForTimeout(1300); assert.equal(await page.evaluate(() => window.mik.offen()), 0, wo + ': kein Mikrofon bleibt offen'); };
+      if (wo === 'Testfeld') {
+        await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache [data-sr="los"][data-weg="geraet"]'); await page.click('#wppSprache [data-sr="stopp"]');
+        await page.waitForSelector('#wppSprache [data-sr="los"][data-weg="geraet"]', { timeout: 3000 }); assert.match(await page.locator('#wppSprache .wpp-sr-karte[data-weg="klein"]').innerText(), /Nur Ruhe gehört/, wo); await nachher();
+      } else {
+        await page.click('#bibMic'); const balken = page.locator('[data-wfs]').first();
+        if (wo === 'Mikrofon öffnet langsam') { await page.waitForSelector('[data-wfs] .wpp-denkt', { timeout: 800 }); assert.match(await balken.innerText(), /Mikrofon startet/, 'sagt, dass es noch nicht hört'); assert.doesNotMatch(await balken.innerText(), /Ich h.*re zu/); }
+        if (wo === 'Sprachwechsel in der Abfrage') {
+          await page.click('.wpp-sr-lang'); await page.click('.wpp-sr-liste [data-sp="en"]'); await tonDa(page);
+          assert.deepEqual(await page.evaluate(() => [window.mik.auf, window.mik.fragen]), [1, 2], 'nur die neue Aufnahme macht das Mikrofon auf'); await page.click('.wfs-fertig');
+          await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 }); assert.equal(await page.evaluate(() => window.WPPSprache.letzte().lang), 'en-US'); await nachher();
+        } else {
+          await page.click('.wfs-fertig'); await page.waitForFunction(() => document.querySelector('[data-wfs]').hidden, null, { timeout: 500 });
+          await nachher(); assert.equal(await page.evaluate(() => window.fix.fertig || ''), '', 'nichts Erfundenes'); assert.match(await page.evaluate(() => window.fix.meldung), /Nichts geh/);
+          if (/Abfrage/.test(wo)) assert.equal(await page.evaluate(() => window.mik.auf), 0, 'nach dem Stopp nie mehr geöffnet');
+        }
+        /* danach ganz normal: Whisper gilt nicht als kaputt, der nächste Versuch schreibt */
+        await page.evaluate(() => { window.mik.langsam = 0; window.fix.fertig = ''; }); await page.click('#bibMic'); await tonDa(page); assert.match(await balken.innerText(), /Ich h.*re zu/); await page.click('.wfs-fertig');
+        await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 }); assert.equal(await page.evaluate(() => window.fix.fertig), 'Hallo Welt aus Whisper', wo); assert.equal(await page.evaluate(() => window.fix.google.length), 0); await nachher();
+      }
+      assert.deepEqual(fehler, [], wo); await ctx.close();
+    }
+  } finally { await browser.close(); s.close(); }
+});
+
 test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => {
   const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
   const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}),
@@ -180,14 +222,14 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="geraet"]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.evaluate(() => window.WPPSprache.bereit('de-DE')), true);
     await page.click('#bibMic');
-    await page.waitForTimeout(600);
+    await tonDa(page);
     await page.click('.wfs-fertig');      /* Stopp mit dem Finger: die Aufnahme endet, Whisper rechnet */
     await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.fix.fertig), 'Hallo Welt aus Whisper');
     assert.equal(await page.evaluate(() => window.fix.google.length), 0, 'Google wurde nicht gefragt');
     /* Whisper bekommt die gewählte Sprache */
     await page.click('#wppSprache [data-sr="sprech"][data-sp="ar"]');
-    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForTimeout(600); await page.click('.wfs-fertig');
+    await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await tonDa(page); await page.click('.wfs-fertig');
     await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 });
     assert.deepEqual(await page.evaluate(() => window.WPPSprache.letzte()), { weg: 'geraet', lang: 'ar-SA' }, 'Whisper rechnet mit Arabisch');
     await page.click('#wppSprache [data-sr="sprech"][data-sp="auto"]');

@@ -36,6 +36,10 @@
     direkt: ['Direkt mit Claude', 'Directly with Claude', 'Напрямую с Claude', 'مباشرة مع Claude'], kopieren: ['Kopieren', 'Copy', 'Копировать', 'نسخ'],
     weiteres: ['Weiteres', 'More', 'Прочее', 'المزيد'],
     // Zustände
+    // Web-Version (window.WPPWeb): dort gibt es weder Tresor noch Ablageordner, die Dokumente liegen im Speicher des Browsers
+    ablageWeb: ['Speicher', 'Storage', 'Память', 'التخزين'], webOrt: ['in diesem Browser', 'in this browser', 'в этом браузере', 'في هذا المتصفح'],
+    spWeb: ['Deine Dokumente liegen im Speicher dieses Browsers auf dem Gerät, nicht im Netz. Ein anderer Browser oder ein anderes Gerät sieht sie nicht. Wer die Browserdaten löscht, löscht sie mit.', 'Your documents are in this browser’s storage on the device, not online. Another browser or another device does not see them. Clearing the browser data deletes them too.', 'Ваши документы лежат в памяти этого браузера на устройстве, а не в сети. Другой браузер или другое устройство их не видит. Если очистить данные браузера, они тоже будут удалены.', 'مستنداتك في تخزين هذا المتصفح على الجهاز، وليست على الشبكة. لا يراها متصفح آخر أو جهاز آخر. ومن يحذف بيانات المتصفح يحذفها معها.'],
+    spWebAlle: ['Alle Apps dieser Internetadresse belegen zusammen {n}.', 'All apps at this web address take up {n} together.', 'Все приложения этого интернет-адреса вместе занимают {n}.', 'تشغل كل التطبيقات على عنوان الويب هذا معًا {n}.'],
     ablageOffen: ['Ablage?', 'Storage?', 'Хранилище?', 'التخزين؟'],
     ablageGut: ['Ablage ✓', 'Storage ✓', 'Хранилище ✓', 'التخزين ✓'],
     tresorGut: ['Tresor ✓', 'Vault ✓', 'Сейф ✓', 'الخزنة ✓'],
@@ -183,7 +187,7 @@
   function beschriften() {
     const g = gebaut; if (!g) return; const l = idx() + '';
     if (g.lang === l) return; g.lang = l;
-    for (const a of ABSCHNITTE) g.sek[a.k].titel.textContent = t(a.k);
+    for (const a of ABSCHNITTE) g.sek[a.k].titel.textContent = t(a.k === 'ablage' && window.WPPWeb ? 'ablageWeb' : a.k);
     g.zurueck.title = t('zurueck'); g.zurueck.setAttribute('aria-label', t('zurueck'));
     g.zu.title = t('zu'); g.zu.setAttribute('aria-label', t('zu'));
     g.dlg.setAttribute('aria-label', t('titel'));
@@ -373,6 +377,7 @@
     else if (fragen && !tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
     const ts = tresorStand?.art;
     if (!ts) setzen('ablage', '…', 'neutral');
+    else if (ts === 'ablage' && window.WPPWeb) setzen('ablage', t('webOrt'), 'neutral');
     else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');
     else if (ts === 'ohneTresor') setzen('ablage', t('ablageGut'), 'gut');
     else if (ts === 'verbunden') setzen('ablage', t('tresorGut'), 'gut');
@@ -563,7 +568,8 @@
     try { frei = Number((await window.Capacitor.Plugins.WorkflowFiles.speicher({})).frei); } catch { /* nur Android nennt es (navigator.storage.quota ist ein fester Wert, kein freier Platz) */ }
     const vorrat = Number(e.usageDetails?.caches) || 0, dok = Math.max(0, (Number(e.usage) || 0) - vorrat - (Number(e.usageDetails?.serviceWorkerRegistrations) || 0));
     if (frei >= 0 && frei < 3e9) teile.push(t('spWenig'));
-    teile.push(t(frei >= 0 ? 'spFrei' : 'spDok', { n: groesse(dok), f: groesse(frei) })); if (vorrat > 2e7) teile.push(t('spVorrat', { m: groesse(vorrat) }));
+    if (window.WPPWeb) teile.push(t('spWeb'), t('spWebAlle', { n: groesse(Number(e.usage) || 0) }));   // der Browser nennt nur die Summe der ganzen Adresse
+    else teile.push(t(frei >= 0 ? 'spFrei' : 'spDok', { n: groesse(dok), f: groesse(frei) })); if (!window.WPPWeb && vorrat > 2e7) teile.push(t('spVorrat', { m: groesse(vorrat) }));
     if (nativ) { teile.push(t('spApp')); if (window.Capacitor?.Plugins?.WorkflowVault && !window.WFPDemo?.aktiv) teile.push(t('spOrdner')); }
     else { let ja = false; try { ja = await navigator.storage.persisted(); } catch { /* nein */ } teile.push(t(ja ? 'spJa' : 'spNein')); }
     if (!window.WFPNativeVault?.aktiv?.()) { SATZ.set(sp, teile.join(' ')); sp.textContent = teile.join(' '); }

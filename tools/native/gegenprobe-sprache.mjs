@@ -22,6 +22,14 @@ const faelle = [
   ['Testfeld und Modelle kein Unterblatt', 'native/native-sprache.mjs', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:static;'],
   ['Modelle stehen offen in der Liste', 'native/native-sprache.mjs', "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\" ${V.modelle ? '' : 'hidden'}>", "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\">"],
   ['„Android“ auch ohne Android-App wählbar', 'native/native-sprache.mjs', `data-weg="android" \${androidDa ? '' : 'disabled'}`, 'data-weg="android"'],
+  /* Stopp, bevor das Mikrofon offen ist (WPP-B7, 22.12.2026) */
+  ['Diktat: Stopp vor dem Öffnen verschluckt, Mikrofon bleibt an', 'native/native-sprache.mjs', 'aufnahme: aufnehmenSicher, ', ''],
+  ['Testfeld: „Fertig“ vor dem Öffnen verschluckt', 'native/native-sprache.mjs', 'aufn = aufnehmenSicher({ maxSek: 60,', 'aufn = aufnehmen({ maxSek: 60,'],
+  ['Spät geöffnetes Mikrofon wird nicht geschlossen', 'native/native-sprache.mjs', 'if (zu) { strom.getTracks().forEach((t) => t.stop());', 'if (zu) {'],
+  ['Stopp in der Erlaubnis-Abfrage verschluckt', 'native/native-sprache.mjs', "if (this._wartet) return this._vorbei('no-speech'); ", ''],
+  ['Nach dem Stopp in der Abfrage geht das Mikrofon doch auf', 'native/native-sprache.mjs', 'if (this._i !== i) return; this._wartet = false;', 'this._wartet = false;'],
+  ['Sprachwechsel in der Abfrage lässt die alte Aufnahme laufen', 'native/native-sprache.mjs', "if (this._wartet) return this._vorbei(''); ", ''],
+  ['„Ich höre zu“, obwohl das Mikrofon noch zu ist', 'native/native-sprache.mjs', '[data-wfs].wpp-sr-startet .wfs-status{display:none}', ''],
   /* Klaus 22.12.2026: Sprache am Mikrofon, Testfeld „Android“, Felder und Notizen */
   ['Mikrofon ohne Sprachwahl', 'native/native-sprache.mjs', "h.balken.insertBefore(chip, h.balken.querySelector('.wfs-fertig'));", ''],
   ['Neue Sprache: alte Aufnahme läuft weiter', 'native/native-sprache.mjs', '      if (laufend) laufend.abort();\n', ''],

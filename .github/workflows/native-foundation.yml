@@ -149,6 +149,36 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Knopf OCR im gebündelten App-Stand
         run: npm run test:ocr-knopf
+  web-version:
+    # Web-Version (PWA, docs/WEB-VERSION.md): Trennung von Workflow PDF Basic auf derselben Adresse, Offline, Update, Bedienung.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Web-Version neben Basic
+        run: npm run test:web-version
+  web-version-gegenprobe:
+    # Jede Sabotage muss die Probe rot machen; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Web-Version
+        run: npm run test:web-version-gegenprobe
   ocr-knopf-gegenprobe:
     # Jede Sabotage (alter Stand, ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04
