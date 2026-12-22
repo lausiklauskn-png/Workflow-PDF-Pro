@@ -30,6 +30,8 @@
   const words={
     check:['Auf Updates prüfen','Check for updates','Проверить обновления','البحث عن تحديثات'],
     hint:['Prüft die öffentlichen Veröffentlichungen auf GitHub. Dabei wird eine Verbindung zu GitHub aufgebaut; Dokumente gehen nicht mit.','Checks the public releases on GitHub. This connects to GitHub; documents are not sent.','Проверяет публичные выпуски на GitHub. Устанавливается соединение с GitHub; документы не передаются.','يتحقق من الإصدارات العامة على GitHub. يتصل بـ GitHub؛ لا تُرسل المستندات.'],
+    // Android mit eingetragenem Schlüssel: gefragt wird family-projekt.de; GitHub nur, wenn dieser Weg nicht eingerichtet ist (sw=false), nicht bei Netzfehlern
+    hintServer:['Fragt den Server des Betreibers (family-projekt.de), ob es eine neuere Version gibt. Dokumente gehen nicht mit. „Neue Version herunterladen“ öffnet die Seite bei GitHub.','Asks the operator’s server (family-projekt.de) whether there is a newer version. Documents are not sent. “Download new version” opens the page on GitHub.','Спрашивает сервер разработчика (family-projekt.de), есть ли новая версия. Документы не передаются. «Загрузить новую версию» открывает страницу на GitHub.','يسأل خادم المشغّل (family-projekt.de) عن وجود إصدار أحدث. لا تُرسل المستندات. يفتح «تنزيل الإصدار الجديد» الصفحة على GitHub.'],
     checking:['Prüfung läuft …','Checking …','Проверка …','جارٍ التحقق …'],
     download:['Neue Version herunterladen','Download new version','Загрузить новую версию','تنزيل الإصدار الجديد'],
     failed:['Updateprüfung gerade nicht möglich. Verbindung prüfen und später erneut versuchen.','Unable to check for updates right now. Check the connection and try again later.','Проверка обновлений сейчас невозможна. Проверьте соединение и повторите позже.','تعذّر التحقق من التحديثات الآن. تحقق من الاتصال وأعد المحاولة لاحقاً.'],
@@ -114,7 +116,7 @@
     const P=window.ProBedienung,stand=box.querySelector('#stUpdatesStand'),knoepfe=box.querySelector('.pro-knoepfe');
     knoepfe.replaceChildren();
     const k=(text,tipp,haupt)=>{const b=P?P.knopf(text,{beiTipp:tipp,haupt}):Object.assign(document.createElement('button'),{type:'button',className:'knopf',textContent:text,onclick:tipp});knoepfe.append(b);return b;};
-    const pruefen=k(t('check'),()=>void pruefe(box),false);pruefen.id='stUpdates';pruefen.title=t('hint');pruefen.disabled=busy;
+    const pruefen=k(t('check'),()=>void pruefe(box),false);pruefen.id='stUpdates';pruefen.title=t(sw?'hintServer':'hint');pruefen.disabled=busy;
     stand.textContent=busy?t('checking'):fehler?fehler:result?(P?P.versionSatz(result.installiert,result.status==='available'?result.version:undefined):result.version):'';
     if(result?.status==='available'&&!busy){const d=k(t('download'),async()=>{try{await api.openDownload();}catch{stand.textContent=t('openFailed');}},true);d.id='stUpdatesLaden';}
   }
