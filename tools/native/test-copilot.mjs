@@ -306,6 +306,21 @@ teil('H', 'Ein Schlüssel für alles: Klartext des Kerns wird übernommen und ve
   await page.evaluate(() => window.WPPKiSchluessel.weg('anthropic')); assert.deepEqual([await paket(page), await gilt(page)], [false, ['', '']]); assert.deepEqual(fehler, []);
 });
 
+teil('f', 'Zwei verschiedene Schlüssel: beide bleiben und gelten an ihrer Stelle, einmal wird gefragt (nur die letzten vier Zeichen); erst die Wahl löscht den anderen', async (t) => {
+  const url = await server(t), b = await browser(t), zwei = PROBE_SCHLUESSEL.slice(0, -4) + 'Kern';
+  const lage = page => page.evaluate(async () => [(JSON.parse(localStorage.getItem('wfpdf_einst_v1')).schluessel || {}).anthropic || '', window.__wfpdf.EINST.schluessel.anthropic || '', await window.WPPKiSchluessel.wert('anthropic') || '']);
+  const neu = async page => { await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPKiSchluessel && window.WPPCopilot); await page.evaluate(() => window.WPPKiSchluessel.bereit()); };
+  for (const [wahl, bleibt, breite] of [['copilot', PROBE_SCHLUESSEL, 1280], ['kern', zwei, 360]]) {
+    const { page, fehler } = await appSeite(b, url, breite, 760); await page.evaluate(w => window.WPPKiSchluessel.setzen('anthropic', w), PROBE_SCHLUESSEL);
+    await page.evaluate(w => { const e = JSON.parse(localStorage.getItem('wfpdf_einst_v1')); e.schluessel = { anthropic: w }; localStorage.setItem('wfpdf_einst_v1', JSON.stringify(e)); }, zwei); await neu(page);
+    assert.deepEqual(await lage(page), [zwei, zwei, PROBE_SCHLUESSEL], 'beide bleiben'); await page.waitForSelector('.wpp-zwei-schluessel'); const h = await page.evaluate(() => document.documentElement.outerHTML); assert.ok(!h.includes(zwei) && !h.includes(PROBE_SCHLUESSEL), 'nie der ganze Schlüssel'); const s = await page.textContent('.wpp-zwei-schluessel'); assert.match(s, /Anthropic/); assert.match(s, /Kern/); assert.ok(s.includes(PROBE_SCHLUESSEL.slice(-4)));
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wpp-zwei-schluessel button')].every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 24; })));
+    await page.click('[data-zwei="spaeter"]'); await neu(page); await page.waitForTimeout(1800); assert.equal(!!await page.$('.wpp-zwei-schluessel'), false, 'von selbst nur einmal'); assert.deepEqual(await lage(page), [zwei, zwei, PROBE_SCHLUESSEL]);
+    await page.evaluate(() => void window.WPPKiSchluessel.fragen('anthropic')); await page.click(`[data-zwei="${wahl}"]`); await page.waitForFunction(() => !window.WPPKiSchluessel.konflikt('anthropic')); await page.waitForTimeout(300); assert.deepEqual((await lage(page)).slice(1), [bleibt, bleibt]);
+    await neu(page); await page.evaluate(() => window.WPPKiSchluessel.bereit()); assert.deepEqual(await lage(page), ['', bleibt, bleibt], 'nach dem Neustart nur noch der gewählte, verschlüsselt'); assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
 teil('b', 'Schlüssel geht nie verloren: Verschlüsseln geht nicht, Geheimnis des Geräts weg, Paket beschädigt', async (t) => {
   const url = await server(t), b = await browser(t), kern = JSON.stringify({ anbieter: 'anthropic', schluessel: { anthropic: PROBE_SCHLUESSEL, mistral: 'erfunden-mistral-1' }, modell: {}, uebModell: {} });
   const bereit = page => page.evaluate(() => window.WPPKiSchluessel.bereit()), klar = page => page.evaluate(() => (JSON.parse(localStorage.getItem('wfpdf_einst_v1') || '{}').schluessel || {})), gilt = page => page.evaluate(() => Object.assign({}, window.__wfpdf.EINST.schluessel));

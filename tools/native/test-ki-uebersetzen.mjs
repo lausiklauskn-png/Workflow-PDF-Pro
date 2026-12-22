@@ -9,6 +9,7 @@ import { root } from './prepare-web.mjs';
 // Ohne WWW die Quelle, mit WWW=<Bündel> der Copilot-Ordner darin (Gegenprobe)
 const B = process.env.WWW && join(resolve(process.env.WWW), 'native'), ORT = B ? join(B, readdirSync(B).find((e) => /^copilot-[0-9a-f]{12}$/.test(e))) : join(root, 'native');
 const { maskeBauen, stuecke, satz, uebrig } = await import(pathToFileURL(join(ORT, 'pro-copilot-uebersetzen.mjs')).href);
+const { spracheOhneRegeln } = await import(pathToFileURL(join(ORT, 'pro-copilot-fremd.mjs')).href);
 globalThis.window = globalThis; const laut = console.log; console.log = () => {}; vm.runInThisContext(readFileSync(join(ORT, 'ki-kern/25_pseudonym.js'), 'utf8')); console.log = laut;
 const P = globalThis.SbkimPseudonym;
 const SEITE = ['Stadtwerke Musterstadt GmbH', 'Frau', 'Mara Testfeld', 'Lindenweg 12', '54321 Musterstadt', 'Ihre Kundennummer: 4711 0815 99', 'Sehr geehrte Frau Testfeld,',
@@ -76,4 +77,13 @@ test('K Englische Vorlage: ebenso', async () => {
   const r = await bauen({ text: [EN.join('\n')] }).verdecken(EN, { zweck: 'seite', dok: 'en', von: 'en', nach: 'de' }); assert.equal(r.sperre, '');
   nichts(r.texte, ['Olivia', 'Sampleton', 'Baker', 'NW1', '1984', '4711', '7946', 'Mockford']); const t = r.texte.join('\n');
   for (const x of ['3 September 2026', '£48.20', '15 October 2026', 'Sample Energy Ltd']) assert.ok(t.includes(x), 'bleibt lesbar: ' + x + '\n' + t); assert.deepEqual(await r.zurueck(r.texte), EN);
+});
+const OHNE = { ar: ['السيدة المحترمة فاطمة حسن', 'شارع النيل 5، القاهرة', 'يرجى الدفع حتى 3 أكتوبر', 'رقم العقد 471122'], nl: ['Geachte mevrouw Van Fictief,', 'wij danken u voor uw betaling van het bedrag aan de gemeente.'] };
+const MIT = { uk: ['Шановна пані Олено Петрівно Коваленко!', 'вул. Шевченка, буд. 5, 01001 Київ', 'Просимо сплатити рахунок до 3 жовтня.'], pl: ['Szanowna Pani Anno Kowalska,', 'ul. Lipowa 5, 00-950 Warszawa', 'prosimy o wpłatę do 3 października'], tr: ['Sayın Ayşe Yılmaz,', 'Atatürk Caddesi No: 5, 34000 İstanbul', 'Lütfen faturanızı ödeyiniz.'], fr: ['Chère Madame Claire Dupont,', '12 rue des Lilas, 75011 Paris', 'nous vous prions de régler la facture.'] };
+test('L Sprache ohne Regeln: Frage je Dokument einmal, ohne Ja geht nichts hinaus, mit Ja sind Nummern trotzdem verdeckt; Sprachen mit Regeln ohne Frage', async () => {
+  for (const [k, t] of Object.entries(OHNE)) { const r = await bauen({ text: [t.join('\n')] }).verdecken(t, { zweck: 'seite', dok: k }); assert.equal(r.sperre, satz('sprache'), k); assert.deepEqual(r.texte, []);
+    const gefragt = [], M = (ja) => bauen({ text: [t.join('\n')], um: { fragen: async (s) => { gefragt.push(s); return ja; } } }); assert.ok((await M(false).verdecken(t, { dok: k })).sperre); const m = M(true); for (let i = 0; i < 2; i++) { const x = await m.verdecken(t, { dok: k }); assert.equal(x.sperre, ''); nichts(x.texte, ['471122']); assert.deepEqual(await x.zurueck(x.texte), t); } assert.deepEqual(gefragt, [satz('frage'), satz('frage')], 'ein Nein, ein Ja für beide Seiten'); }
+  for (const [k, t] of Object.entries(MIT)) { const r = await bauen({ text: [t.join('\n')], um: { fragen: async () => assert.fail('Frage bei ' + k) } }).verdecken(t, { zweck: 'seite', dok: k }); assert.equal(r.sperre, '', k); nichts(r.texte, ['Олено', 'Коваленко', 'Шевченка', 'Київ', 'Kowalsk', 'Lipowa', 'Warszawa', 'Ayşe', 'Yılmaz', 'Atatürk', 'İstanbul', 'Claire', 'Dupont', 'Lilas', 'Paris']); assert.deepEqual(await r.zurueck(r.texte), t, k); }
+  for (const t of [SEITE, RU, EN, ['Rechnung 2026'], ['Café Zürich', 'Señor-Rossi-Straße 5'], ['Sehr geehrter Herr Yılmaz,', 'Ihre Rechnung für Frau Kovačević ist bezahlt.']]) assert.equal(spracheOhneRegeln(t.join('\n')), '', t[0]);
+  const m = ['Sehr geehrte Damen und Herren, bitte überweisen Sie den Betrag an die Mutter des Kindes فاطمة حسن bis zum 3. Oktober 2026.'], r = await bauen({ text: m }).verdecken(m, { zweck: 'seite', dok: 'mix', von: 'de', nach: 'en' }); assert.equal(r.sperre, ''); assert.doesNotMatch(r.texte[0], /\p{Script=Arabic}/u); assert.deepEqual(await r.zurueck(r.texte), m);
 });

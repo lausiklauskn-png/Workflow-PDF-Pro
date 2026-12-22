@@ -62,7 +62,9 @@ async function schluesselHolen(anbieter) {
 }
 const schluessel = {
   async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter);
-    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}) }; },
+    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}), zwei: SCHL() ? SCHL().konflikt(anbieter) : null }; },
+  /** Zwei verschiedene Schlüssel (Kern und Copilot): Frage zeigen → true, wenn gewählt wurde. */
+  waehlen: (anbieter = einstLesen().anbieter) => (SCHL() ? SCHL().fragen(anbieter) : Promise.resolve(false)),
   async speichern(roh, anbieter = einstLesen().anbieter) {
     const f = anbieterVon(anbieter).schluesselForm(roh);
     if (!f.ok) return f;
@@ -721,6 +723,7 @@ const fassung = () => String((document.querySelector('meta[name="wfp-version"]')
 // ── Maske für „Mit KI übersetzen“ (WFP.kiMaske, native-ki-anschluss.js) – immer an, auch wenn das Gespräch auf „offen“ steht ─────────────
 const uebersetzen = maskeBauen({ pseudonym: pseudonymisierer, profil: async () => { await angabenLaden(); return profilBauen(); }, dokText: texteVon,
   frei: (wert, docId) => maskenZeilen(profilStand(), profilAuto()).some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, wert))),
+  fragen: (text) => (SCHL() && SCHL().trotzdemSenden ? SCHL().trotzdemSenden(text) : Promise.resolve(false)),
   sprache: () => document.documentElement.lang || 'de', atem: () => new Promise((r) => setTimeout(r, 0)) });
 
 const api = {
