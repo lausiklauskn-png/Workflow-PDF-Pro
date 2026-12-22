@@ -22,7 +22,7 @@ test('A Bündel: native-ocr.js nach dem Lesekern-Anschluss, vor app.js; Anker im
   assert.match(kern, /async function ocrWorkerHolen\(\)/); assert.match(kern, /w = await ocrWorkerHolen\(\)/); assert.match(kern, /window\.__wfpdfScanText = \{ id: d\.id/);
   assert.match(kern, /window\.__wfpdf = \{[^\n]*\bS\b[^\n]*oeffneDok/, 'Kern stellt S und oeffneDok bereit');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.0.31');
+  assert.equal(pkg.version, '1.0.32');
   assert.match(await readFile(join(root, 'android/app/build.gradle'), 'utf8'), /versionCode 32\b[\s\S]*versionName "1\.0\.31"/);
 });
 
