@@ -394,6 +394,31 @@ test('Datenbank-Schutz', async t => {
     assert.deepEqual(fehler, []); await page.close();
   });
 
+  await t.test('M Tresor: Striche und offener Notiztext sind vor dem Sperren gespeichert; beendet mit gesperrter Ablage: nachgetragen erst nach dem Entsperren', async () => {
+    const { page, fehler } = await seite(ORTE[1][1]), id = await dokument(page, 'Muster striche'); await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id && window.WPPDokument.marker && document.querySelector('.pm-lage'), id);
+    const marken = () => page.evaluate(async id => { const d = await window.WFP.DB.get('docs', id); return (await window.WFPMarkieren.lesen(await window.WFP.DB.getFile(id), d.pages)).map(m => m.farbe).sort(); }, id);
+    // Jede Rechnung dauert 700 ms (altes Tablet): beim Sperren stehen zwei Striche noch in der Schlange
+    await page.evaluate(() => { const L = PDFLib.PDFDocument, l = L.load; L.load = async function () { await new Promise(r => setTimeout(r, 700)); return l.apply(L, arguments); }; for (const [y, f] of [[10, 'Gelb'], [20, 'Rosa']]) void window.WPPDokument.marker.markieren(0, [{ x: 10, y, w: 30, h: 2, text: 'Erfunden' }], 'Highlight', f); });
+    let beimSperren = null; u.fx.ueber = { state: () => TRESOR, lock: () => { beimSperren = [...u.fx.records].filter(([k]) => JSON.parse(k)[1] === id && JSON.parse(k)[0] === 'files').map(([, v]) => (v.data.toString('latin1').match(/wpp-mark-/g) || []).length)[0]; u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; return {}; } };
+    await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined, null, { timeout: 40000 });
+    assert.equal(beimSperren, 2, 'beide Striche stehen vor dem Sperren in der Datei im Tresor');
+    // Nicht mehr Gespeichertes (App beendet) wartet, solange gesperrt ist, und kommt nach dem Entsperren
+    await page.evaluate(([id]) => new Promise(ja => { const o = indexedDB.open('WPPStricheNotstand1'); o.onsuccess = () => { const t = o.result.transaction('schritte', 'readwrite'), s = t.objectStore('schritte'), e = (ablage, farbe, nr) => ({ ablage, sitzung: 'erfunden', k: id, op: { rein: [{ id: 'wpp-mark-probe' + nr, seite: 0, art: 'Highlight', farbe, rahmen: [{ x: 10, y: 30 + nr, w: 30, h: 2, text: 'Erfunden' }] }] }, wo: [], seiten: null }); s.add(e('vault-probe', 'Blau', 1)); s.add(e('andere-ablage', 'Orange', 2)); t.oncomplete = () => { o.result.close(); ja(); }; }; }), [id]);
+    const zahl = () => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPStricheNotstand1'); o.onsuccess = () => { const r = o.result.transaction('schritte').objectStore('schritte').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => x.ablage)); }; }; }));
+    // Beim Entsperren verbindet sich die Ablage kurz neu: genau dann liest das Nachtragen und bekäme keine Kennung
+    // (als Startskript: die App lädt sich nach dem Entsperren manchmal selbst neu)
+    await page.addInitScript(() => { if (!sessionStorage.__neu) return; const q = navigator.locks.query.bind(navigator.locks); navigator.locks.query = async () => { const v = window.WFPNativeVault, kurz = () => new Promise(r => setTimeout(r, 10)), erg = await q(); if (sessionStorage.__neu === '1' && v) { while (v.gate.blocked || v.gate.fault || !v.aktiv()) await kurz(); sessionStorage.__neu = '2'; void v.boot(); for (let i = 0; i < 20000 && v.aktiv(); i++) await null; for (let i = 0; i < 300 && v.aktiv(); i++) await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } return erg; }; }); await page.evaluate(() => { sessionStorage.__neu = '1'; });
+    await page.reload(); await page.waitForFunction(() => window.WFPNativeVault && window.WPPDokument?.marker); await page.waitForTimeout(1500);
+    assert.deepEqual(await zahl(), ['vault-probe', 'andere-ablage'], 'gesperrt: nichts nachgetragen, nichts gelöscht');
+    u.fx.ueber = { state: () => TRESOR }; await page.evaluate(() => window.WFPNativeVault.boot()); await bereit(page); for (let i = 0; i < 80 && (await zahl()).length > 1; i++) await page.waitForTimeout(100);
+    assert.deepEqual(await zahl(), ['andere-ablage'], 'die fremde Ablage bleibt liegen' + await page.evaluate(() => { const b = document.getElementById('wppGeblieben'); return b ? ' – ' + b.innerText : ''; })); assert.ok(await page.evaluate(() => sessionStorage.__neu === '2'), 'Neuverbinden gestellt'); assert.deepEqual(await marken(), ['Blau', 'Gelb', 'Rosa'], 'nach dem Entsperren nachgetragen');
+    // App ohne eingerichtete Ablage (ab Werk): dort heißt sie leer, nachgetragen wird genauso
+    await page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPStricheNotstand1'); o.onsuccess = () => { const t = o.result.transaction('schritte', 'readwrite'); t.objectStore('schritte').add({ ablage: '', sitzung: 'erfunden', k: 'gibtEsNicht', op: { rein: [] }, wo: [], seiten: [] }); t.oncomplete = () => { o.result.close(); ja(); }; }; }));
+    u.fx.ueber = { state: () => ({ configured: false }), migration: () => ({}) }; await page.evaluate(() => { for (const n of ['files', 'docs', 'texte']) indexedDB.open('WorkflohPDF1').onsuccess = e => { const d = e.target.result; if (d.objectStoreNames.contains(n)) d.transaction(n, 'readwrite').objectStore(n).clear(); d.close(); }; }); await page.reload();
+    for (let i = 0; i < 60 && (await zahl()).length > 1; i++) await page.waitForTimeout(100); assert.deepEqual(await zahl(), ['andere-ablage'], 'ohne Ablage nachgetragen'); u.fx.ueber = null;
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
   await t.test('E Tempo bei 500 Dokumenten (Vorschaubild 30 KB, 40 Felder): eine Angabe ändern ohne spürbare Verzögerung', async () => {
     const { page } = await seite({ app: false });
     const m = await page.evaluate(async () => {

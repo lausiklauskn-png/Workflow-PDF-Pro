@@ -730,17 +730,86 @@
 
   /* ---------- Markieren / Radieren ---------- */
   var marker = null, farbKasten = null;
-  function stueckeVon(i) {
-    var s = S(), d = s.doc, pdf = s.pdf;
-    return window.WFP.DB.get('texte', d.id).then(function (rec) {
+  /* id = Dokument (ohne: das offene). Ist dessen PDF gerade ersetzt oder zu, kommt der Text aus der gespeicherten Datei – ein Strich darf daran nicht scheitern. */
+  function stueckeVon(i, id) {
+    var DB = window.WFP.DB, k = id || S().doc.id;
+    var ausDatei = async function () { var b = await DB.getFile(k); if (!b) throw new Error('Datei fehlt'); var p = await window.pdfjsLib.getDocument({ data: b.slice(0) }).promise; try { return await seitenStuecke(p, i); } finally { try { p.destroy(); } catch (_) {} } };
+    var ausPdf = function () { var s = S(), pdf = s && s.doc && s.doc.id === k ? s.pdf : null; return pdf ? seitenStuecke(pdf, i).then(function (st) { var t = S(); if (t.doc && t.doc.id === k && t.pdf !== pdf && !st.length) return ausDatei(); return st; }, ausDatei) : ausDatei(); };
+    return DB.get('texte', k).then(function (rec) {
       var da = rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length ? rec.seiten[i] : null;
       // Der Kern hebt zu PDF-Text keinen Winkel auf (z. B. ein in Pro erkannter, schiefer Scan aus einem anderen Gerät): dann aus der Textschicht
-      if (da && (da.some(function (it) { return it[5]; }) || !pdf || (rec.ocr && (rec.ocr.erkannt || []).indexOf(i) >= 0))) return da;
-      if (da) return seitenStuecke(pdf, i).then(function (st) { return st.some(function (it) { return it[5]; }) ? st : da; }, function () { return da; });
-      // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
-      return seitenStuecke(pdf, i);
+      if (da && (da.some(function (it) { return it[5]; }) || (rec.ocr && (rec.ocr.erkannt || []).indexOf(i) >= 0))) return da;
+      if (da) return ausPdf().then(function (st) { return st.some(function (it) { return it[5]; }) ? st : da; }, function () { return da; });
+      // sonst die Textschicht der PDF – dieselbe Rechnung wie seitenText im Kern
+      return ausPdf();
     });
   }
+  /* Notstand der Markierungen (pro-markieren.js, Fassung 7): angenommene, noch nicht gespeicherte Schritte in einer kleinen Browser-Datenbank, je
+     Ablage und Sitzung – wie der Notstand des Tresors (vault-notstand.js) unverschlüsselt im App-Speicher, bis der Schritt in der Datei steht.
+     Eine zweite, noch laufende Sitzung (zweites Fenster) behält ihre eigenen: sie hält eine Sperre (navigator.locks). */
+  var stricheNotstand = (function () {
+    if (!window.indexedDB) return null;
+    var NAME = 'WPPStricheNotstand1', sitzung = Date.now().toString(36) + Math.random().toString(36).slice(2), auf = null, L = navigator.locks;
+    // Solange die Ablage zu ist oder neu verbunden wird, meldet sie keine Kennung: dann gilt die zuletzt offene, sonst fände das Nachtragen nichts
+    var zuletzt = '', zu = function () { var v = window.WFPNativeVault; return !!v && (v.gate.blocked || v.gate.fault); };
+    var ablage = function () { if (zu()) return zuletzt; var v = window.WFPNativeVault, a = v && v.aktiv && v.aktiv(); return (zuletzt = a ? a.id : ''); };
+    var oeffnen = function () { return auf || (auf = new Promise(function (ja, nein) { var r = indexedDB.open(NAME, 1); r.onupgradeneeded = function () { r.result.createObjectStore('schritte', { keyPath: 'nr', autoIncrement: true }); };
+      r.onsuccess = function () { var db = r.result; db.onversionchange = db.onclose = function () { try { db.close(); } catch (_) {} auf = null; }; ja(db); }; r.onerror = function () { auf = null; nein(r.error); }; })); };
+    var tx = async function (art, tun) { var db = await oeffnen(); return new Promise(function (ja, nein) { var t = db.transaction('schritte', art), aus; tun(t.objectStore('schritte'), function (w) { aus = w; }); t.oncomplete = function () { ja(aus); }; t.onerror = t.onabort = function () { nein(t.error); }; }); };
+    if (L) L.request('wpp-striche-' + sitzung, function () { return new Promise(function () {}); }).catch(function () {});
+    return {
+      merken: function (e) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung }, e)); r.onsuccess = function () { aus(r.result); }; }); },
+      druck: function (nr, d) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, { druck: d })); }; }); },
+      weg: function (nr) { return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
+      // Dokument gelöscht: seine Schritte gleich mit
+      wegVon: function (k) { return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
+      lesen: async function () {
+        var l = await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; }), da = new Set();
+        if (L && L.query) (await L.query()).held.forEach(function (x) { da.add(x.name); });
+        while (zu()) await new Promise(function (r) { setTimeout(r, 200); }); var hier = ablage();
+        return l.filter(function (e) { return e.ablage === hier && e.sitzung !== sitzung && !da.has('wpp-striche-' + e.sitzung); });
+      }
+    };
+  })();
+  function stricheMitLoeschen() {
+    var DB = window.WFP && window.WFP.DB; if (!DB || !DB.del || DB.del.__wppStriche || !stricheNotstand) return;
+    var del = DB.del; DB.del = async function (fach, id) { var r = await del.apply(DB, arguments); if (fach === 'docs' && id) await stricheNotstand.wegVon(id).catch(function (e) { console.warn('Notstand der Markierungen', e); }); return r; };
+    for (var x in del) DB.del[x] = del[x]; DB.del.__wppStriche = true;
+  }
+  /* Nach dem Start, sobald die Ablage offen ist: was beim letzten Mal nicht mehr gespeichert wurde */
+  async function stricheNachtragen() {
+    if (!marker || !marker.nachtragen) return;
+    // Eine gesperrte oder nicht erreichbare Ablage weist das Lesen ab oder lässt es warten: erst wenn sie offen ist, stimmt auch ihre Kennung (ohne eigene Ablage: leer)
+    for (;;) { try { await window.WFP.DB.get('docs', 'bereit'); var v = window.WFPNativeVault; if (!v || (!v.gate.blocked && !v.gate.fault)) break; } catch (_) {} await new Promise(function (r) { setTimeout(r, 1500); }); }
+    // pdf-lib kommt nach dem Start: ohne sie schlug das Nachtragen fehl und der Strich war weg (Befund Probe V4)
+    while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
+    stricheMitLoeschen();
+    try { nachgetragen(await marker.nachtragen()); } catch (e) { console.warn('Markierungen nachtragen', e); }
+  }
+  function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
+  /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
+     auf welcher Seite. Weg ist es erst nach „Verwerfen“; „Später“ schließt nur, beim nächsten Start kommt es wieder. */
+  var geblieben = new Map();
+  async function gebliebenZeigen(liste) {
+    liste.forEach(function (x) { geblieben.set(x.nr, x); });
+    var zeilen = new Map(); for (var x of Array.from(geblieben.values())) {
+      var d = await window.WFP.DB.get('docs', x.k).catch(function () { return null; }), z = '„' + (d && d.name || '?') + '“' + (x.seiten.length ? ' · ' + T('Seite') + ' ' + x.seiten.map(function (i) { return i + 1; }).filter(function (n, i, l) { return l.indexOf(n) === i; }).join(', ') : '');
+      zeilen.set(z + x.grund, [z, x.grund, (zeilen.get(z + x.grund) || [0, 0, 0])[2] + 1]);
+    }
+    var f = $('wppGeblieben'); if (f) f.remove(); if (!geblieben.size) return;
+    f = document.createElement('div'); f.id = 'wppGeblieben'; f.className = 'wpp-geblieben'; f.setAttribute('role', 'alertdialog'); f.setAttribute('aria-label', T('Nicht gespeicherte Markierungen')); f.dataset.keinUe = '';
+    f.innerHTML = '<b>' + esc(T('Nicht gespeicherte Markierungen')) + '</b><ul>' + Array.from(zeilen.values()).map(function (z) { return '<li><strong>' + esc(z[0]) + (z[2] > 1 ? ' (' + z[2] + ')' : '') + '</strong><span>' + esc(T(z[1])) + '</span></li>'; }).join('') + '</ul><p>' + esc(T('Sie bleiben vorgemerkt, bis du sie verwirfst.')) + '</p>' +
+      '<div><button type="button" class="wpp-pille28 wpp-rand" data-gb-nochmal>' + esc(T('Noch einmal versuchen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-weg>' + esc(T('Verwerfen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-spaeter>' + esc(T('Später')) + '</button></div>';
+    document.body.appendChild(f);
+    var nr = function () { var l = Array.from(geblieben.keys()); geblieben.clear(); f.remove(); return l; };
+    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(nachgetragen).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
+    f.querySelector('[data-gb-weg]').onclick = function () { marker.verwerfen(nr()).catch(function (e) { console.warn('Markierungen verwerfen', e); }); };
+    f.querySelector('[data-gb-spaeter]').onclick = function () { f.remove(); };
+  }
+  // Vor dem Sperren oder Wechseln der Ablage (native-vault.js) und im Hintergrund: erst die Striche und den offenen Notiztext
+  window.WPPStricheSichern = function () { return marker && marker.sichern ? marker.sichern() : Promise.resolve(); };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') window.WPPStricheSichern().catch(function () {}); });
+  window.addEventListener('pagehide', function () { window.WPPStricheSichern().catch(function () {}); });
   function seitenStuecke(pdf, i) {
     return pdf.getPage(i + 1).then(function (p) {
       var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
@@ -817,7 +886,7 @@
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
-      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
+      stuecke: stueckeVon, notstand: stricheNotstand, geblieben: gebliebenZeigen, speichern: bytesAblegen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
@@ -1331,7 +1400,7 @@
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
-    kopfBauen(); leisteBauen(); markBinden(); fundeBeobachten();
+    kopfBauen(); leisteBauen(); markBinden(); fundeBeobachten(); stricheMitLoeschen(); stricheNachtragen();
     new MutationObserver(function () { if (!alt('wechselSpaet')) wechselPruefen(); spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) { if (!alt('wechselSpaet')) wechselPruefen(); spaeter(nachZeichnen); } else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); niedrigPruefen(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag

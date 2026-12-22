@@ -287,6 +287,11 @@ function sprechHtml(e) {
   const paket = e.weg === 'android' && fehlt.length ? `<small class="wpp-sr-hin" data-sr-paket>${esc(fuelle(L('Android auf dem Gerät: Sprachpaket fehlt für {0} – dort erkennt Google.', 'Android on the device: language pack missing for {0} – Google recognises there.'), fehlt.map(sprachName).join(', ')))}</small>` : '';
   return `<div class="wpp-sr-sprechkopf">${L('Sprache beim Sprechen', 'Language when speaking')}</div><div class="wpp-sr-wahl wpp-sr-sprech" role="radiogroup" aria-label="${esc(L('Sprache beim Sprechen', 'Language when speaking'))}">${wahl}${weitere}</div>${paket}`;
 }
+/* Einmal gefragt (HS-WPP 22.12.2026): „Google“ steht gespeichert – oft nur, weil frühere Fassungen die Vorgabe mitgespeichert haben –, und das System kann
+   Sprache selbst erkennen. Nichts wird von selbst umgestellt; ruhige Zeile im Kasten, bis hier eine Erkennung gewählt ist, danach nie wieder. */
+const einmalFaellig = (e) => androidDa && systemGeraet && e.weg === 'google' && !e.vorgabe && !e.gefragt;
+const einmalHtml = (e) => !einmalFaellig(e) ? '' : `<div class="wpp-sr-frage" data-sr-einmal role="group" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}"><p>${esc(L('Dein Gerät kann Sprache selbst erkennen, ohne Internet.', 'Your device can recognise speech itself, without the internet.'))}</p>
+    <span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="einmal" data-weg="android">${L('Android nehmen', 'Use Android')}</button><button type="button" class="pro-knopf" data-sr="einmal" data-weg="google">${L('Bei Google bleiben', 'Stay with Google')}</button></span></div>`;
 function obenHtml(V) {
   const e = E(), sp = sprechSprache(kurzSprache()), k = sp.split('-')[0], weg = wegFuer(sp, e, da[e.stufe]);
   const wahl = `<div class="wpp-sr-wahl" role="radiogroup" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}">
@@ -294,7 +299,7 @@ function obenHtml(V) {
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'android' && androidDa}" data-sr="weg" data-weg="android" ${androidDa ? '' : 'disabled'}>Android</button>
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'geraet'}" data-sr="weg" data-weg="geraet" ${irgendeine() ? '' : 'disabled'}>${L('Auf dem Gerät', 'On the device')}</button></div>
     ${irgendeine() ? '' : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`;
-  const sprechen = sprechHtml(e);
+  const sprechen = einmalHtml(e) + sprechHtml(e);
   const spZeile = e.weg === 'geraet' ? `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${esc(fuelle(L('Für {0}', 'For {0}'), sprachName(k)))}<small>${esc(weg === 'geraet' ? L('auf dem Gerät', 'on the device') : 'Google' + (GOOGLE_VORZUG.has(k) && !e.jeSprache[k] ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : ''))}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="sprache">${L('Umschalten', 'Switch')}</button></span></div>` : '';
   const geraet = `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${L('Dieses Gerät', 'This device')}<small>${esc(urteilText(speicherUrteil(e.stufe, gb()), gb()))}</small></span></div>`;
   const ablage = !nativ ? '' : `<div class="wpp-sr-zeile" data-sr-teil="ablage"><span class="wpp-sr-name">${L('Ablage', 'Storage place')}<small>${ab.gewaehlt ? esc(fuelle(L('„{0}“ auf {1}', '“{0}” on {1}'), WHISPER_ORDNER, ab.ort || '?')) : L('Speicher dieser App', 'This app’s storage')}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="ablage" ${laedt ? 'disabled' : ''}>${ab.gewaehlt ? L('Ändern', 'Change') : L('Ablage wählen', 'Choose place')}</button></span></div>`
@@ -310,7 +315,7 @@ function obenHtml(V) {
   const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${V.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="alles-zu" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
     + STUFEN_FOLGE.map((x) => stufeZeile(x)).join('') + ablage + spZeile + geraet + '</div>';
   /* Im Copilot steht alles gleich da, ohne ein weiteres Fenster: Stufen mit Herunterladen, Ablage, Sprache; das Testfeld klappt darunter auf */
-  if (V.art === 'copilot') return wahl + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + `<div class="wpp-sr-sprechkopf">${L('Modelle auf dem Gerät', 'Models on the device')}</div>` + STUFEN_FOLGE.map((x) => stufeZeile(x, true)).join('') + geraet + ablage + spZeile + sprechen + testKnopf;
+  if (V.art === 'copilot') return wahl + einmalHtml(e) + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + `<div class="wpp-sr-sprechkopf">${L('Modelle auf dem Gerät', 'Models on the device')}</div>` + STUFEN_FOLGE.map((x) => stufeZeile(x, true)).join('') + geraet + ablage + spZeile + sprechHtml(e) + testKnopf;
   return wahl + sprechen + modellZeile + modelle + (meldung ? `<p class="wpp-sr-meldung" role="status">${esc(meldung)}</p>` : '') + testKnopf;
 }
 /* Je Sprache und Stufe gemessen (22.12.2026, Rechner, dieselben Modelle int8 mit transformers.js 4.3.2): falsche Wörter je 100, je 40 Aufnahmen aus
@@ -532,8 +537,9 @@ async function stufeWeg(x) {
 function tun(a, b, V) {
   const e = E();
   if (a === 'sprech') sprechSetzen(b.dataset.sp);
-  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; e.vorgabe = false; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
-  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; e.vorgabe = false; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; } else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
+  else if (a === 'einmal') { e.gefragt = true; if (b.dataset.weg === 'android') { e.weg = 'android'; e.paketFehlt = {}; } kaputt = false; sichern(e); malen(); }
+  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
+  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; } else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
     meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : w === 'android' ? L('Spracherkennung: Android', 'Speech recognition: Android') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufe4(w)); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);
   else if (a === 'frage-nein') { T.frage = ''; malen(); }

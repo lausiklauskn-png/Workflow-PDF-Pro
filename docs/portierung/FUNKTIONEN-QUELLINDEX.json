@@ -445,763 +445,823 @@
   },
   {
     "source": "assets/app.js",
-    "line": 1167,
+    "line": 1172,
     "function": "markeErneuern",
     "parameters": "id"
   },
   {
     "source": "assets/app.js",
-    "line": 1179,
+    "line": 1184,
     "function": "pruefKnopfBinden",
     "parameters": "wo, id"
   },
   {
     "source": "assets/app.js",
-    "line": 1191,
+    "line": 1199,
     "function": "pruefungNachholen",
     "parameters": "ids"
   },
   {
     "source": "assets/app.js",
-    "line": 1217,
+    "line": 1225,
     "function": "pruefLeiste",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1260,
+    "line": 1268,
     "function": "pruefenKnopf",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1272,
+    "line": 1280,
     "function": "allePruefen",
     "parameters": "ids"
   },
   {
     "source": "assets/app.js",
-    "line": 1303,
+    "line": 1311,
     "function": "pruefMarke",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 1321,
+    "line": 1329,
     "function": "edPruefungZeigen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1328,
+    "line": 1336,
     "function": "pruefBerichtText",
     "parameters": "d, kopf, zeit, tun"
   },
   {
     "source": "assets/app.js",
-    "line": 1353,
+    "line": 1361,
     "function": "kiEntferntHtml",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 1359,
+    "line": 1367,
     "function": "pruefDialog",
     "parameters": "id"
   },
   {
     "source": "assets/app.js",
-    "line": 1395,
+    "line": 1405,
     "function": "zuB64",
     "parameters": "u8"
   },
   {
     "source": "assets/app.js",
-    "line": 1396,
+    "line": 1406,
     "function": "ausB64",
     "parameters": "b"
   },
   {
     "source": "assets/app.js",
-    "line": 1397,
+    "line": 1407,
     "function": "standDatei",
     "parameters": "doc, bytes"
   },
   {
     "source": "assets/app.js",
-    "line": 1401,
+    "line": 1411,
     "function": "staendeEinlesen",
     "parameters": "dateien, opt = {}"
   },
   {
     "source": "assets/app.js",
-    "line": 1427,
+    "line": 1437,
     "function": "speichernDialog",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1443,
+    "line": 1453,
     "function": "importDateien",
     "parameters": "dateien, ordnerName, opt"
   },
   {
     "source": "assets/app.js",
-    "line": 1488,
+    "line": 1498,
     "function": "scanStarten",
     "parameters": "ziel, start"
   },
   {
     "source": "assets/app.js",
-    "line": 1523,
+    "line": 1533,
     "function": "oeffneDok",
-    "parameters": "id, fund"
+    "parameters": "id, fund, opt"
   },
   {
     "source": "assets/app.js",
-    "line": 1561,
+    "line": 1545,
+    "function": "dateiNachsehen",
+    "parameters": "id, b"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1551,
+    "function": "oeffneLauf",
+    "parameters": "nr, id, fund"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1601,
     "function": "imDokSuchen",
     "parameters": "q, stumm"
   },
   {
     "source": "assets/app.js",
-    "line": 1594,
+    "line": 1634,
     "function": "autoPruefen",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 1608,
+    "line": 1655,
     "function": "ocrHinweis",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1614,
+    "line": 1661,
     "function": "ocrWorkerHolen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1620,
+    "line": 1667,
     "function": "scanTextPruefen",
     "parameters": "d, bytes"
   },
   {
     "source": "assets/app.js",
-    "line": 1626,
+    "line": 1673,
     "function": "scanTextLesen",
     "parameters": "d, bytes"
   },
   {
     "source": "assets/app.js",
-    "line": 1668,
+    "line": 1715,
     "function": "funde_neu_zeichnen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1672,
+    "line": 1719,
     "function": "zeichneSuchZahl",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1677,
+    "line": 1724,
     "function": "springeZuFund",
     "parameters": "i"
   },
   {
     "source": "assets/app.js",
-    "line": 1687,
+    "line": 1734,
     "function": "fundMarken",
     "parameters": "fund"
   },
   {
     "source": "assets/app.js",
-    "line": 1693,
+    "line": 1740,
     "function": "zeichneFunde",
     "parameters": "i, lage"
   },
   {
     "source": "assets/app.js",
-    "line": 1707,
+    "line": 1754,
     "function": "schliesseEditor",
     "parameters": "ohneHistory"
   },
   {
     "source": "assets/app.js",
-    "line": 1718,
+    "line": 1766,
+    "function": "gespeichertSein",
+    "parameters": ""
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1770,
+    "function": "nachtragen",
+    "parameters": "d, von, stand"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1777,
     "function": "speichern",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1719,
+    "line": 1784,
     "function": "speichernJetzt",
-    "parameters": ""
+    "parameters": "sofort"
   },
   {
     "source": "assets/app.js",
-    "line": 1725,
+    "line": 1785,
+    "function": "speichernLauf",
+    "parameters": "sofort"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1786,
+    "function": "dokSchreiben",
+    "parameters": "d, sofort"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1805,
+    "function": "notstandSichern",
+    "parameters": "d"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1806,
     "function": "notstandSchreiben",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1729,
+    "line": 1807,
     "function": "notstandErledigt",
     "parameters": "id, stand"
   },
   {
     "source": "assets/app.js",
-    "line": 1732,
+    "line": 1810,
     "function": "notstandEinspielen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1743,
+    "line": 1827,
+    "function": "tippStelle",
+    "parameters": ""
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1834,
+    "function": "tippZurueck",
+    "parameters": "t"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1842,
+    "function": "seitenAnpassen",
+    "parameters": "bw"
+  },
+  {
+    "source": "assets/app.js",
+    "line": 1854,
     "function": "seitenBreite",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1744,
+    "line": 1855,
     "function": "zeichneSeiten",
-    "parameters": ""
+    "parameters": "neu"
   },
   {
     "source": "assets/app.js",
-    "line": 1764,
+    "line": 1878,
     "function": "seiteRendern",
     "parameters": "i"
   },
   {
     "source": "assets/app.js",
-    "line": 1775,
+    "line": 1891,
     "function": "zoom",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 1777,
+    "line": 1893,
     "function": "feldText",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 1781,
+    "line": 1897,
     "function": "qrSvg",
     "parameters": "text"
   },
   {
     "source": "assets/app.js",
-    "line": 1785,
+    "line": 1901,
     "function": "zeichneFelder",
     "parameters": "i"
   },
   {
     "source": "assets/app.js",
-    "line": 1796,
+    "line": 1914,
     "function": "feldGr",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 1797,
+    "line": 1915,
     "function": "schriftAnpassen",
     "parameters": "f, ziel, el"
   },
   {
     "source": "assets/app.js",
-    "line": 1817,
+    "line": 1935,
     "function": "feldAnText",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 1841,
+    "line": 1959,
     "function": "feldElement",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 1888,
+    "line": 2006,
     "function": "linkZiel",
     "parameters": "typ, v"
   },
   {
     "source": "assets/app.js",
-    "line": 1903,
+    "line": 2021,
     "function": "linkFeld",
     "parameters": "f, inp, el"
   },
   {
     "source": "assets/app.js",
-    "line": 1925,
+    "line": 2043,
     "function": "nrGleich",
     "parameters": "a, b"
   },
   {
     "source": "assets/app.js",
-    "line": 1926,
+    "line": 2044,
     "function": "dokeMitNummer",
     "parameters": "art, nr"
   },
   {
     "source": "assets/app.js",
-    "line": 1930,
+    "line": 2048,
     "function": "nummerOeffnen",
     "parameters": "art, nr"
   },
   {
     "source": "assets/app.js",
-    "line": 1945,
+    "line": 2063,
     "function": "ziehen",
     "parameters": "e, f, el, art"
   },
   {
     "source": "assets/app.js",
-    "line": 1987,
+    "line": 2105,
     "function": "markiere",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1992,
+    "line": 2110,
     "function": "feldVorlagen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 1993,
+    "line": 2111,
     "function": "vorlageVon",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 2001,
+    "line": 2119,
     "function": "vorlageMerken",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 2014,
+    "line": 2132,
     "function": "vorlageLoeschen",
     "parameters": "id"
   },
   {
     "source": "assets/app.js",
-    "line": 2021,
+    "line": 2139,
     "function": "feldSetzen",
     "parameters": "seite, e, lage"
   },
   {
     "source": "assets/app.js",
-    "line": 2034,
+    "line": 2152,
     "function": "vorlageSetzen",
     "parameters": "v, seite, e, lage"
   },
   {
     "source": "assets/app.js",
-    "line": 2045,
+    "line": 2163,
     "function": "platzierenStart",
     "parameters": "t"
   },
   {
     "source": "assets/app.js",
-    "line": 2053,
+    "line": 2171,
     "function": "zeichneModus",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2061,
+    "line": 2179,
     "function": "zeichneBand",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2073,
+    "line": 2191,
     "function": "zeichneFuss",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2134,
+    "line": 2252,
     "function": "unterschreiben",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 2166,
+    "line": 2284,
     "function": "zuschneiden",
     "parameters": "c"
   },
   {
     "source": "assets/app.js",
-    "line": 2176,
+    "line": 2294,
     "function": "feldLoeschen",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 2181,
+    "line": 2299,
     "function": "erkannterText",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2196,
+    "line": 2314,
     "function": "seiteDialog",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2206,
+    "line": 2324,
     "function": "dateienAnhaengen",
     "parameters": "files, id"
   },
   {
     "source": "assets/app.js",
-    "line": 2216,
+    "line": 2334,
     "function": "seitenAnhaengen",
     "parameters": "teile, id, sonst"
   },
   {
     "source": "assets/app.js",
-    "line": 2221,
+    "line": 2339,
     "function": "anhangLauf",
     "parameters": "teile, id, sonst"
   },
   {
     "source": "assets/app.js",
-    "line": 2272,
+    "line": 2390,
     "function": "seiteZuschneiden",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2313,
+    "line": 2431,
     "function": "erkennenDialog",
     "parameters": "ids"
   },
   {
     "source": "assets/app.js",
-    "line": 2352,
+    "line": 2470,
     "function": "erkanntesEintragen",
     "parameters": "vorher, d"
   },
   {
     "source": "assets/app.js",
-    "line": 2365,
+    "line": 2483,
     "function": "erkenneViele",
     "parameters": "ids, mitKi"
   },
   {
     "source": "assets/app.js",
-    "line": 2389,
+    "line": 2507,
     "function": "typAusLabel",
     "parameters": "f"
   },
   {
     "source": "assets/app.js",
-    "line": 2403,
+    "line": 2521,
     "function": "inhaltUebernehmen",
     "parameters": "felder, items, ctx, W, H"
   },
   {
     "source": "assets/app.js",
-    "line": 2435,
+    "line": 2553,
     "function": "kiSeitenBild",
     "parameters": "p, vp, c, kand, seite"
   },
   {
     "source": "assets/app.js",
-    "line": 2457,
+    "line": 2575,
     "function": "erkenneDok",
     "parameters": "d, bytes, mitKi, melde, rein"
   },
   {
     "source": "assets/app.js",
-    "line": 2560,
+    "line": 2678,
     "function": "formatText",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 2567,
+    "line": 2685,
     "function": "ausgabeBytes",
     "parameters": "doc, bytes, m"
   },
   {
     "source": "assets/app.js",
-    "line": 2579,
+    "line": 2697,
     "function": "ordnerAusgabe",
     "parameters": "o"
   },
   {
     "source": "assets/app.js",
-    "line": 2633,
+    "line": 2751,
     "function": "exportDialog",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2689,
+    "line": 2807,
     "function": "jobLesen",
     "parameters": "id"
   },
   {
     "source": "assets/app.js",
-    "line": 2700,
+    "line": 2818,
     "function": "stammOrdner",
     "parameters": "q"
   },
   {
     "source": "assets/app.js",
-    "line": 2705,
+    "line": 2823,
     "function": "abkoemmling",
     "parameters": "x, o"
   },
   {
     "source": "assets/app.js",
-    "line": 2706,
+    "line": 2824,
     "function": "ergebnisOrdner",
     "parameters": "d, schluessel, zusatz"
   },
   {
     "source": "assets/app.js",
-    "line": 2718,
+    "line": 2836,
     "function": "uebersetzenStart",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2743,
+    "line": 2861,
     "function": "beispieleLaden",
     "parameters": "nur"
   },
   {
     "source": "assets/app.js",
-    "line": 2763,
+    "line": 2881,
     "function": "ueEinlesen",
     "parameters": "dateien, ordnerName"
   },
   {
     "source": "assets/app.js",
-    "line": 2775,
+    "line": 2893,
     "function": "ueFotoAblegen",
     "parameters": "bytes"
   },
   {
     "source": "assets/app.js",
-    "line": 2793,
+    "line": 2911,
     "function": "chromeTabAdresse",
     "parameters": "l"
   },
   {
     "source": "assets/app.js",
-    "line": 2817,
+    "line": 2935,
     "function": "chromeHinweis",
     "parameters": "url, kopiert"
   },
   {
     "source": "assets/app.js",
-    "line": 2828,
+    "line": 2946,
     "function": "inChromeOeffnen",
     "parameters": "l, vorher"
   },
   {
     "source": "assets/app.js",
-    "line": 2855,
+    "line": 2973,
     "function": "chromeTabKnoepfe",
     "parameters": "el, lage, vorher"
   },
   {
     "source": "assets/app.js",
-    "line": 2870,
+    "line": 2988,
     "function": "zurueckBand",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2878,
+    "line": 2996,
     "function": "chromeTabRueckweg",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 2900,
+    "line": 3018,
     "function": "originalVon",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 2915,
+    "line": 3033,
     "function": "dateiGroesse",
     "parameters": "id"
   },
   {
     "source": "assets/app.js",
-    "line": 2917,
+    "line": 3035,
     "function": "teilPlanZeigen",
     "parameters": "dl, g, zu"
   },
   {
     "source": "assets/app.js",
-    "line": 2942,
+    "line": 3060,
     "function": "teileAnlegen",
     "parameters": "d, plan"
   },
   {
     "source": "assets/app.js",
-    "line": 2970,
+    "line": 3088,
     "function": "uebersetzenDialog",
     "parameters": "ids, alleGewaehlt, opt"
   },
   {
     "source": "assets/app.js",
-    "line": 3046,
+    "line": 3164,
     "function": "uebersetzerErzeugen",
     "parameters": "weg, von, nach, mitRueck, knopf, zu, ids"
   },
   {
     "source": "assets/app.js",
-    "line": 3082,
+    "line": 3200,
     "function": "felderUebersetzen",
     "parameters": "felder, uebersetzer, mitLabel"
   },
   {
     "source": "assets/app.js",
-    "line": 3096,
+    "line": 3214,
     "function": "rueckwegMoeglich",
     "parameters": "d"
   },
   {
     "source": "assets/app.js",
-    "line": 3098,
+    "line": 3216,
     "function": "rueckwegDialog",
     "parameters": "id, opt"
   },
   {
     "source": "assets/app.js",
-    "line": 3133,
+    "line": 3251,
     "function": "rueckwegLaufen",
     "parameters": "d, src, von, nach, uebersetzer, weg"
   },
   {
     "source": "assets/app.js",
-    "line": 3169,
+    "line": 3287,
     "function": "messen",
     "parameters": "docs"
   },
   {
     "source": "assets/app.js",
-    "line": 3191,
+    "line": 3309,
     "function": "uebersetzeViele",
     "parameters": "ids, von, nach, hin, zurueck, weg"
   },
   {
     "source": "assets/app.js",
-    "line": 3299,
+    "line": 3417,
     "function": "spracheWaehlen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3321,
+    "line": 3439,
     "function": "spracheingabe",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3329,
+    "line": 3447,
     "function": "spracheKnopf",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3357,
+    "line": 3475,
     "function": "dauerStand",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3358,
+    "line": 3476,
     "function": "dauerBitten",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3365,
+    "line": 3483,
     "function": "sicherungErinnerung",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3377,
+    "line": 3495,
     "function": "sicherungDialog",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3440,
+    "line": 3558,
     "function": "einstellungen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3494,
+    "line": 3612,
     "function": "installHinweis",
     "parameters": "fertig"
   },
   {
     "source": "assets/app.js",
-    "line": 3520,
+    "line": 3638,
     "function": "videoFuer",
     "parameters": "lang, hoch, teil"
   },
   {
     "source": "assets/app.js",
-    "line": 3528,
+    "line": 3646,
     "function": "erklaervideo",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3603,
+    "line": 3721,
     "function": "hilfe",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3641,
+    "line": 3759,
     "function": "start",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3762,
+    "line": 3880,
     "function": "geteiltUebernehmen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3792,
+    "line": 3910,
     "function": "weiterNachNeuladen",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3805,
+    "line": 3923,
     "function": "scanDirektstart",
     "parameters": ""
   },
   {
     "source": "assets/app.js",
-    "line": 3817,
+    "line": 3935,
     "function": "oeffnenMitEmpfangen",
     "parameters": ""
   },
@@ -1573,43 +1633,49 @@
   },
   {
     "source": "assets/db.js",
-    "line": 68,
+    "line": 72,
+    "function": "mitFrist",
+    "parameters": "p"
+  },
+  {
+    "source": "assets/db.js",
+    "line": 78,
     "function": "dbAendern",
     "parameters": "db, store, id, fn"
   },
   {
     "source": "assets/db.js",
-    "line": 77,
+    "line": 92,
     "function": "dokSetzen",
     "parameters": "S, db, id, fn"
   },
   {
     "source": "assets/eingang.js",
-    "line": 63,
+    "line": 67,
     "function": "skript",
     "parameters": "src"
   },
   {
     "source": "assets/eingang.js",
-    "line": 71,
+    "line": 75,
     "function": "bereit",
     "parameters": ""
   },
   {
     "source": "assets/eingang.js",
-    "line": 85,
+    "line": 89,
     "function": "markiert",
     "parameters": "A, bytes, befunde"
   },
   {
     "source": "assets/eingang.js",
-    "line": 100,
+    "line": 104,
     "function": "pruefen",
     "parameters": "name, bytes, opt"
   },
   {
     "source": "assets/eingang.js",
-    "line": 124,
+    "line": 128,
     "function": "wasTun",
     "parameters": "kennung"
   },
@@ -2377,217 +2443,253 @@
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 715,
+    "line": 718,
+    "function": "stueckLage",
+    "parameters": "it, vp"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 722,
+    "function": "punkt",
+    "parameters": "a, b"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 736,
     "function": "wortKaesten",
     "parameters": "items, vp"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 732,
+    "line": 747,
+    "function": "stueckKaesten",
+    "parameters": "items, vp"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 755,
     "function": "tinteIm",
     "parameters": "c, k"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 744,
+    "line": 770,
+    "function": "geradeGedreht",
+    "parameters": "c, grad"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 781,
     "function": "seiteLesen",
     "parameters": "doc, nr"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 745,
+    "line": 782,
     "function": "scanSeitenLesen",
     "parameters": "doc, leer, melde, hinweise, stand, o"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 808,
+    "line": 861,
     "function": "versteckteWoerter",
     "parameters": "fehlt, kaesten, tinte"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 814,
+    "line": 870,
+    "function": "nurZiffern",
+    "parameters": "versteckt, unsichtbar"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 878,
+    "function": "gedrehtGegenlesen",
+    "parameters": "c, versteckt, kaesten"
+  },
+  {
+    "source": "assets/pruefer-anhang.js",
+    "line": 890,
     "function": "aehnlich",
     "parameters": "a, b"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 824,
+    "line": 900,
     "function": "vergleiche",
     "parameters": "textebene, bildzeilen"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 844,
+    "line": 920,
     "function": "gegenlesen",
     "parameters": "doc, seiten, gesamt, leer, melde, hinweise, stand, o"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 896,
+    "line": 983,
     "function": "pdfTextPruefen",
     "parameters": "b, melde, hinweise, stand, o"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 942,
+    "line": 1029,
     "function": "htmlPruefen",
     "parameters": "b, melde, hinweise, stand"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 987,
+    "line": 1074,
     "function": "lsbBytes",
     "parameters": "d, n, kanaele, anzahl"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 996,
+    "line": 1083,
     "function": "lsbDruckbar",
     "parameters": "x"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 997,
+    "line": 1084,
     "function": "lsbTextOk",
     "parameters": "t"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 999,
+    "line": 1086,
     "function": "bildpunkteLesen",
     "parameters": "d, w, h"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1018,
+    "line": 1105,
     "function": "verdachtPruefen",
     "parameters": "name, bytes"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1020,
+    "line": 1107,
     "function": "melde",
     "parameters": "k, satz, box"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1021,
+    "line": 1108,
     "function": "aus",
     "parameters": "geprueft, grund"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1092,
+    "line": 1179,
     "function": "wasTun",
     "parameters": "kennung"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1103,
+    "line": 1190,
     "function": "marken",
     "parameters": "befunde"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1114,
+    "line": 1201,
     "function": "markieren",
     "parameters": "bytes, befunde"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1150,
+    "line": 1237,
     "function": "dateitextPruefen",
     "parameters": "text, melde, hinweise, stand"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1173,
+    "line": 1260,
     "function": "ungeprueft",
     "parameters": "stand, satz"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1193,
+    "line": 1280,
     "function": "zahlOpt",
     "parameters": "x"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1194,
+    "line": 1281,
     "function": "optionen",
     "parameters": "opt"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1204,
+    "line": 1291,
     "function": "soll",
     "parameters": "o, stand"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1210,
+    "line": 1297,
     "function": "melden",
     "parameters": "o, nr"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1214,
+    "line": 1301,
     "function": "pruefe",
     "parameters": "name, bytes, opt"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1217,
+    "line": 1304,
     "function": "melde",
     "parameters": "k, satz, box, daten"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1279,
+    "line": 1366,
     "function": "vonB64",
     "parameters": "s"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1286,
+    "line": 1373,
     "function": "vonQP",
     "parameters": "s, wort"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1296,
+    "line": 1383,
     "function": "dekod",
     "parameters": "b, cs"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1299,
+    "line": 1386,
     "function": "kopfWort",
     "parameters": "s"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1304,
+    "line": 1391,
     "function": "kopfTeilen",
     "parameters": "roh"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1310,
+    "line": 1397,
     "function": "dateiname",
     "parameters": "k"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1317,
+    "line": 1404,
     "function": "ausMail",
     "parameters": "roh"
   },
   {
     "source": "assets/pruefer-anhang.js",
-    "line": 1319,
+    "line": 1406,
     "function": "teil",
     "parameters": "x, tiefe"
   },

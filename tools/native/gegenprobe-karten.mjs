@@ -57,6 +57,7 @@ const FAELLE=[
   { name: 'Kopf und Leiste rollen nach einer Bildschirmhöhe weg (Kern)', teil: 'F', datei: CSS, alt: 'html.wpp-neu body:has(#sc-bib.on) { height: auto; min-height: 100%; }', neu: '' },
   { name: 'Auswahl-Leiste unter dem Kopf (1.0.30)', teil: 'F', datei: CSS, alt: 'top: calc(var(--wpp-kopf-h, 3rem) + .25rem); z-index: 20;', neu: 'top: 0; z-index: 5;' },
   { name: 'Auswahl-Leiste zweizeilig', teil: 'F', datei: CSS, alt: 'z-index: 20; display: flex; flex-wrap: nowrap;', neu: 'z-index: 20; display: flex; flex-wrap: wrap; max-width: 20rem;' },
+  { name: 'Auswahl-Leiste starr (CI: 3 px über)', teil: 'F', datei: CSS, alt: '  html.wpp-neu .wahl-leiste:not([hidden]) { gap: .1875rem; padding-inline: .375rem; }\n  html.wpp-neu .wahl-leiste .knopf { padding: 0 .25rem; }\n  html.wpp-neu .wahl-leiste .knopf:has(> .wpp-wl-zeichen):not(.wpp-wl-eigen) { flex: 0 1 2.125rem; padding: 0; }\n', neu: '' },
   { name: 'Erklärsatz steht in der Leiste', teil: 'F', datei: CSS, alt: 'html.wpp-neu .wahl-leiste .wahl-tipp { display: none; }', neu: '' },
   { name: '„Prüfen (0)“ steht da', teil: 'F', datei: JS, alt: 'if (!z) { if (b) b.remove(); continue; }', neu: '' },
   { name: 'zweite Leiste „für die Auswahl“', teil: 'F', datei: BCSS, alt: '[data-pruef-alle-ende])) { display: none !important; }', neu: '[data-pruef-alle-ende], [data-arbeit-wahl])) { display: none !important; }' },

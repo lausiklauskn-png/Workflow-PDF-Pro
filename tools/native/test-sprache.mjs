@@ -231,6 +231,27 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
       await ctx.close();
     }
 
+    /* 3a3. Gespeichertes „Google“ (HS-WPP 22.12.2026): nichts stellt sich um; EIN ruhiger Hinweis im Kasten, bis gewählt ist, danach nie wieder */
+    const gemerkt = () => page.evaluate(() => JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')));
+    for (const [geraet, gespeichert, da] of [[true, 'google', true], [false, 'google', false], [true, 'android', false], [true, null, false]]) {
+      ({ ctx, page } = await seite(browser, url, { android: true, speech: true, geraet, weg: gespeichert }));
+      if (da) await page.waitForSelector('#wppSprache [data-sr-einmal]', { timeout: 5000 }); else await page.waitForTimeout(500);
+      assert.equal(await page.locator('#wppSprache [data-sr-einmal]').count(), da ? 1 : 0, 'Hinweis nur bei gespeichertem Google und Erkennung auf dem Gerät: ' + [geraet, gespeichert]);
+      await ctx.close();
+    }
+    for (const [tipp, danach] of [['[data-sr=einmal][data-weg=android]', 'android'], ['[data-sr=einmal][data-weg=google]', 'google'], ['[data-sr=weg][data-weg=google]', 'google']]) {
+      ({ ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true, weg: 'google' }));
+      const h = page.locator('#wppSprache [data-sr-einmal]'); await h.waitFor({ timeout: 5000 });
+      assert.equal((await h.locator('p').innerText()).trim(), 'Dein Gerät kann Sprache selbst erkennen, ohne Internet.');
+      assert.deepEqual(await h.locator('button').allInnerTexts(), ['Android nehmen', 'Bei Google bleiben']);
+      assert.equal((await gemerkt()).weg, 'google', 'nichts von selbst umgestellt');
+      await page.click('#wppSprache ' + tipp); assert.equal(await h.count(), 0, 'nach der Antwort weg'); assert.equal((await gemerkt()).weg, danach);
+      assert.equal(await page.locator('#wppSprache [data-sr=weg][aria-checked=true]').getAttribute('data-weg'), danach);
+      if (danach === 'android') await page.click('#wppSprache [data-sr=weg][data-weg=google]');
+      await page.click('#wppSprache [data-sr=sprech][data-sp=en]'); assert.equal(await h.count(), 0, 'nie wieder'); assert.equal((await gemerkt()).gefragt, true, 'gemerkt, auch über einen Neustart');
+      await ctx.close();
+    }
+
     /* 3b. Klaus 09.12.2026: dritte Wahl „Android“ (wie in den anderen Pro-Apps) – Reihenfolge Google · Android · Auf dem Gerät;
        das Mikrofon startet Androids Erkennung mit der gewählten Art, ohne Whisper */
     ({ ctx, page } = await seite(browser, url, { android: true, speech: true }));

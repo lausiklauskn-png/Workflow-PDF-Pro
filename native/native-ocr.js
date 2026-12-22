@@ -142,7 +142,7 @@
     // Der Dokumentname im Kopf ebenso: der Kern setzt beim Zeichnen den gelesenen Namen ein, die letzten Zeichen kämen weg
     var nameEl = document.getElementById('edName'), getippt = null, nameStelle = null, nameTippt = function () { getippt = nameEl.value; nameStelle = stelleVon(nameEl); }; if (nameEl) nameEl.addEventListener('input', nameTippt);
     try {
-    try { await w.oeffneDok(id); } finally { history.pushState = push; if (nameEl) nameEl.removeEventListener('input', nameTippt); }
+    try { await w.oeffneDok(id, null, { auffrischen: true }); } finally { history.pushState = push; if (nameEl) nameEl.removeEventListener('input', nameTippt); }
     var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) return;
     var spaet = [], name = getippt != null && (getippt.trim() || 'Dokument') !== neu.name;
     if (name) { var ns = stelleVon(nameEl), imNamen = document.activeElement === nameEl; nameEl.value = getippt; if (imNamen) stelleSetzen(nameEl, nameStelle || ns); } // sofort, vor der nächsten Taste
