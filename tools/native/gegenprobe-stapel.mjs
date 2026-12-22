@@ -33,7 +33,7 @@ const faelle = [
   ['Original wird verändert', 'B5', M, "await window.WPPDocAendern(a.docId, x => { x.folderId = o.id;", "await DB().putFile(d.id, new Uint8Array(pdfs[0])); await window.WPPDocAendern(a.docId, x => { x.folderId = o.id;"],
   ['Zurückholen entfernt nichts', 'B3,B5', M, "for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }", ''],
   ['Android-Zurück schließt nicht', 'B5', M, "      const p = document.getElementById('wppStapel'); if (p) { p.zu(); return true; }", ''],
-  ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>', '<script defer src=\"assets/stapel.js?v=2\"></script>']", "'<script defer src=\"assets/lesekern-anschluss.js?v=1\"></script>']"],
+  ['Kern-Werkzeug doppelt geladen', 'A1,B0', 'tools/native/prepare-web.mjs', " '<script defer src=\"assets/stapel.js?v=4\"></script>',", ''],
   ['Einstellungen brechen ab (Kern fragt abschnittHtml)', 'B0', 'native/native-lesekern.js', "abschnittHtml: function () { return ''; }, binden: function () {}, ", ''],
   ['Stapel-Brief ohne gemerkten Text (Kern erkennt erneut)', 'B6', M, "      await DB().put('texte', { id: d.id, v: 1, seiten: st });", ''],
   ['Prüfkern liest geputzt (Lesekern lässt ihn nicht aus)', 'B7', 'native/native-lesekern.js', 'auslassen: function () { var j = vomPruefkern();', 'auslassen: function () { var j = false;'],
