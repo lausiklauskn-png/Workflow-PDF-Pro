@@ -63,7 +63,7 @@ public final class NativeGeraeteTest {
         s.onActivity(a -> app = a);
         warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPCopilot&&window.WPPDokument&&window.WFPNativeFiles)", 90);
         js("localStorage.setItem('wpp_ocr_v1','aus');window.__marke='geblieben';window.__fertig=0;(async()=>{const {PDFDocument,StandardFonts}=PDFLib,pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica);"
-            + "for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);p.drawText('Erfundene Seite '+(i+1),{x:60,y:760,size:18,font:f});pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:600,width:240,height:28});}"
+            + "for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);p.drawText('Erfundene Seite '+(i+1),{x:60,y:760,size:18,font:f});pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:300,width:240,height:28});}"
             + "await __wfpdf.importDateien([new File([await pdf.save()],'Falzprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
         warte("window.__fertig===1&&document.getElementById('sc-ed').classList.contains('on')&&document.querySelectorAll('#seiten>.seite').length===3", 60);
         Thread.sleep(800);
@@ -131,6 +131,7 @@ public final class NativeGeraeteTest {
             String danach = js("(" + feld + ")?.value");
             pruefe(name + ": Getipptes „" + wert + "“ ist " + danach, ("\"" + wert + "\"").equals(danach));
             pruefe(name + ": Cursor nicht mehr im Feld", "true".equals(js("document.activeElement===(" + feld + ")")));
+            pruefe(name + ": Feld nicht im Bild", "true".equals(js("(()=>{const r=(" + feld + ").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.height>0})()")));
             pruefe(name + ": Seite/Zoom " + js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom"), ("\"" + seiteUndZoom + "\"").equals(js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom")));
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
@@ -144,7 +145,7 @@ public final class NativeGeraeteTest {
             starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500);
             js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
             String feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; antippen(feld); Thread.sleep(600);
-            String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht auf Seite 2, einmal vergrößert
+            String soll = "2/1.25"; Log.i("WFP-Geraete", "Start " + zustand());   // das Feld Name1 steht unten auf Seite 2 (oben wäre mit Tastatur noch Seite 1 im Bild), einmal vergrößert
             warte("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom==='" + soll + "'", 5);
             reihe(s, "Formular", feld, soll); urteil();
         }

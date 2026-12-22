@@ -8,4 +8,4 @@ jobs:
   klapp:
     uses: ./.github/workflows/android-geraete.yml
     with:
-      nur_klapp: true
+      geraete: '[{"api":"36","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"handy","abbild":"google_apis_ps16k"}]'
