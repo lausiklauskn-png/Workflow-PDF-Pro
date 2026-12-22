@@ -12,7 +12,7 @@ import { root } from './prepare-web.mjs';
 
 const DOKS = ['Zqa Vex', 'Zqb Vex'], ORDNER = 'Zqo Vex', STAPEL = 'Zqs Vex.pdf';
 // gleich in allen Sprachen: Marken, Kürzel, Fachwörter
-const GLEICH = /^(OCR|PDF|\+ ?PDF|ZIP|HTML|QR(-Code)?|Copilot|Workflow( Pro| PDF Pro)?|Work|flow|Pro|Version [\d.]+|Mycel|SBKIM.*|Google|Android|Tab|DE|EN|RU|AR|Deutsch|English|Русский|العربية|\W*)$/;
+const GLEICH = /^(OCR|PDF( …)?|\+ ?PDF|ZIP|HTML|QR(-Code)?|Copilot|Workflow( Pro| PDF Pro)?|Work|flow|Pro|Version [\d.]+|Mycel|SBKIM.*|Google|Android|Tab|DE|EN|RU|AR|Deutsch|English|Русский|العربية|\W*)$/;
 const GLEICH_JE = { en: /^(Text|Name|Filter|Zoom|Form|Orange|Stapel|Version|Scan|Foto|Demo|Video|OCR.*|Container|Tools?|Status)$/, ru: /^$/, ar: /^$/ };
 const DEUTSCH = /[äöüßÄÖÜ]|(^|[^\p{L}])(der|das|und|nicht|Seiten?|von|für|ist|zum|zur|eine?[nmr]?|auf|aus|löschen|Dokumente?|Ordner|wird|werden|oder|mit|Bibliothek|Datei(en)?|Feld(er|ern)?|Anderen|antworten|geprüft|Breite|Stapel|Briefe?)(?=$|[^\p{L}])/u;
 
