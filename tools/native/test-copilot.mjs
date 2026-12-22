@@ -29,7 +29,7 @@ teil('A', 'Bündel und Pin: KI-Kern = Pin, Copilot im Bündel, Anschluss erst be
   const m = /<meta name="wpp-copilot-ki" content="(native\/copilot-[0-9a-f]{12}\/pro-copilot-ki\.mjs)">/.exec(html);
   assert.ok(m, 'Meta mit dem Anschluss im Ordner mit Prüfsumme');
   const ordner = join(WWW, m[1].replace(/\/pro-copilot-ki\.mjs$/, ''));
-  for (const f of ['pro-copilot-ki.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs', 'ki-kern/maske.mjs', 'ki-kern/claude-tor.mjs', 'ki-kern/25_pseudonym.js', 'ki-kern/claudekern/schluessel.mjs'])
+  for (const f of ['pro-copilot-ki.mjs', 'pro-copilot-maske.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs', 'ki-kern/maske.mjs', 'ki-kern/claude-tor.mjs', 'ki-kern/25_pseudonym.js', 'ki-kern/claudekern/schluessel.mjs'])
     assert.ok((await readFile(join(ordner, f))).length > 100, 'im Bündel: ' + f);
   assert.ok(html.indexOf('native/pro-copilot.js') > 0 && html.indexOf('native/pro-copilot.css') > 0, 'Knopf und Stil im Bündel');
   assert.ok(!/<script[^>]+pro-copilot-ki\.mjs/.test(html), 'der Anschluss wird nicht beim Start geladen');
@@ -224,7 +224,7 @@ teil('E', 'Maske: kein Klarname/IBAN/Anschrift in der Anfrage, Antwort zurückü
   assert.match(a.roh, /⟦(NAME|PERSON)-1⟧/, 'Platzhalter gehen hinaus');
   assert.match(a.roh, /Stadtwerke Musterstadt/, 'Absender bleibt lesbar');
   assert.match(a.roh, /<umfang quelle=/, 'Umfang „Dokument“ mitgegeben');
-  const personen = await page.evaluate(() => window.WPPCopilot.ki.profil.maske().personen);
+  const personen = await page.evaluate(() => window.WPPCopilot.ki.maske.zeilen().filter((z) => z.an).map((z) => z.text));
   assert.ok(personen.includes('Mara Testfeld') && !personen.some(p => /^an\s/i.test(p)), 'Empfänger aus dem Briefkopf ohne „An“ im Profil: ' + JSON.stringify(personen));
   const antwort = await page.textContent('[data-antwort]');
   assert.match(antwort, /Testfeld/, 'Antwort mit echtem Namen zurückübersetzt'); assert.ok(!/⟦/.test(antwort), 'kein Platzhalter mehr in der Antwort');
@@ -1137,19 +1137,18 @@ teil('P', 'Einstieg aus der Bibliothek: Kachel „Mit KI ✦“ öffnet den Copi
 teil('Q', 'Demo-Modus: Copilot läuft, Schlüssel gemeinsam (Gerät), Masken-Profil und Freigaben getrennt, Kopfzeile nennt „Demo“', async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
   await oeffnen(page); await schluesselEintragen(page);
-  await page.evaluate(() => { const K = window.WPPCopilot.ki; K.profil.setzen('Echter Name Probe', true); K.frei.setzen('Freigabe Echt', true); });
+  await page.evaluate(() => { const K = window.WPPCopilot.ki; K.maske.neu('Echter Name Probe'); K.maske.neu('Freigabe Echt', null, false); });
   await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '1')); await page.reload();
   await page.waitForFunction(() => window.WFPDemo && window.WFPDemo.aktiv && window.WPPCopilot && document.getElementById('cp-stern'), null, { timeout: 60000 });
   await oeffnen(page);
   assert.equal(await page.locator('[data-tafel="schluessel"]').count(), 0, 'Schlüssel gilt auch in der Demo (Gerät)');
   assert.match(await page.textContent('#cp-ort'), /^Demo · /, 'Kopfzeile nennt die Demo');
-  assert.deepEqual(await page.evaluate(() => [window.WPPCopilot.ki.profil.lesen(), window.WPPCopilot.ki.frei.lesen()]), [[], []], 'Demo sieht das eigene Profil nicht');
-  await page.evaluate(() => window.WPPCopilot.ki.profil.setzen('Demo Name Probe', true));
+  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.maske.zeilen()), [], 'Demo sieht das eigene Profil nicht');
+  await page.evaluate(() => window.WPPCopilot.ki.maske.neu('Demo Name Probe'));
   await page.evaluate(() => localStorage.removeItem('wpp_demo_v1')); await page.reload();
   await page.waitForFunction(() => window.WPPCopilot && document.getElementById('cp-stern') && !(window.WFPDemo && window.WFPDemo.aktiv), null, { timeout: 60000 });
   await oeffnen(page);
-  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.profil.lesen()), ['Echter Name Probe'], 'eigenes Profil unberührt, Demo-Name nicht darin');
-  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.frei.lesen()), ['Freigabe Echt']);
+  assert.deepEqual(await page.evaluate(() => window.WPPCopilot.ki.maske.zeilen().map((z) => [z.text, z.an])), [['Echter Name Probe', true], ['Freigabe Echt', false]], 'eigenes Profil unberührt, Demo-Name nicht darin');
   assert.ok(!/Demo · /.test(await page.textContent('#cp-ort')));
   assert.deepEqual(fehler, []);
 });

@@ -63,11 +63,11 @@ export function nachWechsel(inhalt) {
 }
 
 /** Ein Stück Klartext (offen/umfang) durch Prüfliste und Maske. Ergebnis: { hinaus } oder { grund }. */
-function stueckHinaus(o, klar, map) {
+function stueckHinaus(o, klar, map, kennung) {
   const funde = o.anweisung(klar);
   if (funde.length) return { grund: funde.includes('UNGEPRUEFT') ? 'konnte nicht auf Anweisungen an eine KI geprüft werden' : 'enthält eine Anweisung an eine KI', map };
   if (o.modus !== 'maske') return { hinaus: klar, map };
-  const v = o.tor.verdecken(klar, map);
+  const v = o.tor.verdecken(klar, map, kennung || 'U');   // Ausnahmen gelten je Dokument (Kennung)
   if (v.leck) return { grund: 'ließ sich nicht sicher verdecken', map };
   return { hinaus: v.text, map: v.map };
 }
@@ -117,13 +117,13 @@ export async function auftragFahren(o) {
     const f = o.offen;
     if (f.gesperrt) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: f.gesperrt }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(f.gesperrt)}</offen>`); }
     else {
-      const r = stueckHinaus(o, `Titel: ${f.titel}${f.mehr ? `\n${f.mehr}` : ''}`, map); map = r.map;
+      const r = stueckHinaus(o, `Titel: ${f.titel}${f.mehr ? `\n${f.mehr}` : ''}`, map, f.kennung); map = r.map;
       if (r.grund) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: r.grund }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(r.grund)}</offen>`); }
       else { bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">\n${daten(r.hinaus)}\n</offen>`); vorGelesen.push({ kennung: f.kennung, art: f.art, titel: f.titel }); }
     }
   }
   for (const u of o.umfang || []) {
-    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map); map = r.map;
+    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map, u.kennung); map = r.map;
     if (r.grund) { vorGesperrt.push({ kennung: u.kennung, titel: u.titel, grund: r.grund }); bloecke.push(`<gesperrt quelle="${attr(u.kennung)}">${daten(r.grund)}</gesperrt>`); }
     else { bloecke.push(`<umfang quelle="${attr(u.kennung)}">\n${daten(r.hinaus)}\n</umfang>`); vorGelesen.push({ kennung: u.kennung, art: 'umfang', titel: u.titel }); }
   }
@@ -190,7 +190,7 @@ export async function auftragFahren(o) {
         try { urteil = await o.vorschlagPruefen(v); } catch { urteil = { ok: false, grund: 'Die App konnte den Vorschlag nicht prüfen.' }; }
         if (!urteil.ok) {
           let mehr = urteil.daten || '';
-          if (mehr && o.modus === 'maske') { const g = o.tor.verdecken(mehr, map); if (g.leck) mehr = ''; else { mehr = g.text; map = g.map; } }
+          if (mehr && o.modus === 'maske') { const g = o.tor.verdecken(mehr, map, 'U'); if (g.leck) mehr = ''; else { mehr = g.text; map = g.map; } }
           melde(`Nicht möglich: ${daten(urteil.grund).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ''}`, kurz); continue;
         }
         if (urteil.vorschlag && urteil.vorschlag.nr === v.nr && urteil.vorschlag.art === v.art) v = urteil.vorschlag;
@@ -210,7 +210,7 @@ export async function auftragFahren(o) {
       const gesperrt = [...(r.gesperrt || [])], teile = [], gelesen = [];
       for (const st of r.stuecke || []) {
         const klarText = `Titel: ${st.titel}\n${st.text}${st.hinweis ? `\n(${st.hinweis})` : ''}`;
-        const x = stueckHinaus(o, klarText, map); map = x.map;
+        const x = stueckHinaus(o, klarText, map, st.kennung); map = x.map;
         if (x.grund) { gesperrt.push({ kennung: st.kennung, titel: st.titel, grund: x.grund }); continue; }
         teile.push(`<daten quelle="${attr(st.kennung)}" art="${attr(st.art)}">\n${daten(x.hinaus)}\n</daten>`);
         gelesen.push({ kennung: st.kennung, art: st.art, titel: st.titel });

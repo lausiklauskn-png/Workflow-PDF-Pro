@@ -115,7 +115,7 @@ export async function prepareWeb(out = join(root, 'www')) {
   // Anschluss erst beim ersten Öffnen über <meta name="wpp-copilot-ki">.
   await kiKernPruefen();
   const copilot = new Map();
-  for (const name of ['pro-copilot-ki.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs']) copilot.set(name, await readFile(join(root, 'native', name)));
+  for (const name of ['pro-copilot-ki.mjs', 'pro-copilot-maske.mjs', 'pro-copilot-lauf.mjs', 'pro-copilot-werkzeuge.mjs']) copilot.set(name, await readFile(join(root, 'native', name)));
   for (const name of kiKernZiele) copilot.set('ki-kern/' + name, await readFile(join(root, 'native/ki-kern', name)));
   const copilotOrdner = 'copilot-' + digest(Buffer.concat([...copilot.keys()].sort().map(n => Buffer.concat([Buffer.from(n), copilot.get(n)])))).slice(0, 12);
   for (const [name, bytes] of copilot) adapters.set(copilotOrdner + '/' + name, bytes);

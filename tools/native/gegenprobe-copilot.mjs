@@ -8,13 +8,13 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
+const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ADEGJKLMNOPQRSTUVW', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: klar, map };", neu: 'return { hinaus: klar, map };' },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
-  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: KI, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger:?)\\s+/i, '')", neu: '' },
+  { name: 'Empfänger aus dem Briefkopf mit „An“ im Profil', teil: 'E', datei: MASKE, alt: ".replace(/^\\s*(?:an|z\\.\\s?hd\\.?|zu händen|empfänger)\\s+/i, '')", neu: '' },
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
   { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      const tag', neu: 'const anweisung = () => [];\n      const tag' },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: KI, alt: "alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);", neu: 'alle[anbieter] = f.wert;' },
@@ -104,7 +104,7 @@ const FAELLE = [
   { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
   { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
-  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: KI, alt: 'const vor = strassenVerdecken(text, map0), map = vor.map;', neu: 'const vor = { text, map: map0, lesbar: [] }, map = vor.map;' },
+  { name: 'Abnahme 2: Straßen im Fließtext nicht verdeckt', teil: 'W', datei: MASKE, alt: 'const str = strassenVerdecken(t, merker);', neu: 'const str = { text: t, lesbar: [] };' },
   { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: KI, alt: 'if (woerter.some((w) => KEINE_STRASSE.has(w))) { lesbar.push(ganz); return ganz; }', neu: '' },
   { name: 'Abnahme 2: Gegenfälle nicht vor dem Kern geschützt', teil: 'W', datei: KI, alt: 'const fsH = vor.lesbar.length ? firmenSchuetzen([...firmen, ...vor.lesbar]) : fs;', neu: 'const fsH = fs;' },
   { name: 'Abnahme 2: Begrüßung ohne Werkzeugliste', teil: 'W', datei: UI, alt: "${K ? leerWerkzeuge() : ''}</p>", neu: '</p>' },
@@ -113,6 +113,43 @@ const FAELLE = [
   { name: 'Abnahme 2: „einzeln ›“ bei 360 abgeschnitten', teil: 'W', datei: CSS, alt: '.cp-vleiste { display: flex; gap: .375rem; flex-wrap: wrap; align-items: center; }\n.cp-vleiste .cp-k { white-space: nowrap; flex: 0 0 auto; }', neu: '.cp-vleiste { display: flex; gap: .375rem; align-items: center; }\n.cp-vleiste .cp-k { }' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen des Kerns (console.error) in der Konsole', teil: 'W', datei: UI, alt: 'if (a.length === 1 && abgebrochenesZeichnen(a[0])) return; return', neu: 'return' },
   { name: 'Abnahme 2: abgebrochenes Zeichnen in der Konsole', teil: 'W', datei: UI, alt: "window.addEventListener('unhandledrejection', (ev) => {", neu: "window.addEventListener('unhandledrejection-aus', (ev) => {" },
+  // ── Maske, Profil, Auge, Seiten-Umfang (test-copilot-maske.mjs) ──
+  ...[
+    { name: 'Maske: Kontrolle unverändert grün', teil: 'ABCDEFGHJ', gruen: true },
+    { name: 'Maske: eigene Zeichen zählen als „schon verdeckt“ (Befund in 1.0.30)', teil: 'C', datei: MASKE, alt: 'return `⟦m${st.length}⟧`; };', neu: 'return `⟦FREI-${st.length}⟧`; };', auch: [['const klarVon = (s) => s.replace(/⟦m(\\d+)⟧/g', 'const klarVon = (s) => s.replace(/⟦FREI-(\\d+)⟧/g'], ['const ein = (s, wie) => s.replace(/⟦m(\\d+)⟧/g', 'const ein = (s, wie) => s.replace(/⟦FREI-(\\d+)⟧/g'], ['.replace(/⟦(?!m\\d+⟧)/g', '.replace(/⟦(?!FREI-\\d+⟧)/g'], ['(?<!⟦m\\d+)⟧', '(?<!⟦FREI-\\d+)⟧'], ["if (r.schonPseudonymisiert) return { text: ''", "if (false) return { text: ''"]] },
+    { name: 'Maske: fremde ⟦…⟧ im Dokument nicht entschärft', teil: 'C', datei: MASKE, alt: ': `‹${x}›`)', neu: ': m)', auch: [[".replace(/⟦(?!m\\d+⟧)/g, '‹')", ''], [".replace(/(?<!⟦m\\d+)⟧/g, '›')", ''], ["if (r.schonPseudonymisiert) return { text: ''", "if (false) return { text: ''"]] },
+    { name: 'Maske: keine eigenen Funde (Versichertennummer, Karten, Nummern)', teil: 'A', datei: MASKE, alt: 't = eigeneFunde(t, merker, firmen);', neu: '' },
+    { name: 'Maske: Beträge werden mit verdeckt', teil: 'A', datei: MASKE, alt: "if (n > 0 && (DATUM_TEIL.test(m[2])", neu: "if (false && (DATUM_TEIL.test(m[2])", auch: [["((w.match(/\\d/g) || []).length >= 4 && !DATUM_TEIL.test(w)", "((w.match(/\\d/g) || []).length >= 3"]] },
+    { name: 'Maske: Tabellenkopf übersehen', teil: 'A', datei: MASKE, alt: "|| !(z[i].match(NR_KOPF) || []).length) continue;", neu: '|| true) continue;' },
+    { name: 'Maske: Name im Anschriftfeld übersehen', teil: 'A', datei: MASKE, alt: 'const a = z[i].trim(), n = nameAusZeile(a);', neu: "const a = z[i].trim(), n = '';" },
+    { name: 'Müller-Thurgau: kürzester Eintrag gewinnt', teil: 'B', datei: MASKE, alt: "l.sort((a, b) => b.w.replace(/[\\s-]/g, '').length - a.w.replace(/[\\s-]/g, '').length", neu: "l.sort((a, b) => a.w.replace(/[\\s-]/g, '').length - b.w.replace(/[\\s-]/g, '').length" },
+    { name: 'Müller-Thurgau: Trennung am Zeilenende übersehen', teil: 'B', datei: MASKE, alt: "join('(?:[ \\\\t]*-\\\\s*|\\\\s+)')", neu: "join('(?:-|[ ])')" },
+    { name: 'Müller-Thurgau: Ausnahme wirkt nicht', teil: 'B', datei: MASKE, alt: '!x.an ? zeichen({ klar: s, offen: true })', neu: 'false ? zeichen({ klar: s, offen: true })' },
+    { name: 'Doppelname nur halb verdeckt', teil: 'B', datei: MASKE, alt: "t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));", neu: '' },
+    { name: 'Korrektur vergisst den Verleser', teil: 'D', datei: MASKE, alt: 'gelesen: aehnlich ? [...z.gelesen, z.text] : z.gelesen', neu: 'gelesen: z.gelesen' },
+    { name: 'ähnliche Schreibweisen bleiben offen', teil: 'D', datei: MASKE, alt: 't = aehnlicheVerdecken(t, eintraege, docId, merker);', neu: '' },
+    { name: 'Entferntes kommt von selbst wieder', teil: 'D', datei: MASKE, alt: '|| p.weg.some((x) => gleichWort(x, w));', neu: ';' },
+    { name: '„Kontakt www.…“ wird übernommen', teil: 'D', datei: MASKE, alt: "if (/www\\.|https?:|@|", neu: 'if (/§§§|', auch: [['/^(?:Kontakt|Telefon', '/^(?:Telefon']] },
+    { name: 'Umrechnen gibt alles frei', teil: 'E', datei: MASKE, alt: "text: w, an: true, quelle: 'selbst' }); if (e && !da", neu: "text: w, an: false, quelle: 'selbst' }); if (e && !da" },
+    { name: 'unklare Angabe gilt als lesbar', teil: 'E', datei: MASKE, alt: 'an: e.an !== false, dok', neu: 'an: e.an === true, dok' },
+    { name: 'Ausnahme gilt in jedem Dokument', teil: 'E', datei: MASKE, alt: 'e.an !== false && !(docId && e.dok.includes(docId))', neu: 'e.an !== false && !e.dok.length' },
+    { name: 'Leck-Prüfung kennt Ausnahmen nicht (Fehlalarm)', teil: 'E', datei: MASKE, alt: "const pruef = ein(roh, () => '⟦·⟧');", neu: 'const pruef = ein(roh, (x) => x.klar);' },
+    { name: 'Ordner gleichen Namens macht lesbar', teil: 'E', datei: MASKE, alt: '.filter((s) => !istAn(s)))];', neu: ')];', auch: [['...firmen])].filter((w) => !istAn(w)) };', '...firmen])] };'], ["!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s", "!x.an ? zeichen({ klar: s, offen: true }) : s"], ['t = aehnlicheVerdecken(t, eintraege, docId, merker);', '']] },
+    { name: 'Dokument der Ausnahme kommt nicht im Lauf an', teil: 'F', datei: KI, alt: 'k ? zurueckKenn.get(k) || null : startDoc', neu: 'null' },
+    { name: 'Haken umgekehrt', teil: 'F', datei: UI, alt: "K.maske.haken(e.closest('[data-zeile]').dataset.zeile, e.checked,", neu: "K.maske.haken(e.closest('[data-zeile]').dataset.zeile, !e.checked," },
+    { name: 'übernommene Zeile ohne ✕', teil: 'F', datei: UI, alt: '<button type="button" class="cp-kb cp-chip" data-c="m-weg"', neu: '<button type="button" ${z.quelle === \'empfaenger\' ? \'data-x\' : \'data-c\'}="m-weg" class="cp-kb cp-chip"' },
+    { name: 'Eingabezeile bleibt in den Einstellungen', teil: 'F', datei: UI, alt: 'e.hidden = weg;', neu: '' },
+    { name: 'Hinzufügen verliert den Fokus (Tastatur springt)', teil: 'F', datei: UI, alt: 'if (n) { n.focus({ preventScroll: true });', neu: 'if (false) {' },
+    { name: 'Auge: Freigabe wirkt nur in der Anzeige', teil: 'G', datei: UI, alt: 'K.maske.fund(f.wert, f.an, f.docId); return vorschauRechnen();', neu: "f.nur = 1; if (!f.an) { const i = Z.vor.stuecke[0]; i.text = i.text.replace(/⟦IBAN-1⟧/, '\\uE000' + f.wert + '\\uE001'); } return zeichnen();" },
+    { name: 'Auge: offene Stelle nicht gekennzeichnet', teil: 'G', datei: MASKE, alt: '(zeigen ? `\\uE000${x.klar}\\uE001` : x.klar)', neu: 'x.klar' },
+    { name: 'Umfang Seiten: andere Seiten lesbar', teil: 'H', datei: KI, alt: 'const erlaubt = (docId, nr) => !nurSeiten', neu: 'const erlaubt = (docId, nr) => true || !nurSeiten' },
+    { name: 'Umfang Seiten: ganzes Dokument geht mit', teil: 'H', datei: UI, alt: "u === 'seite' ? [o.seite] : nrs);", neu: "u === 'seite' ? [o.seite] : null);" },
+    { name: 'Umfang Seiten: Ändern außerhalb erlaubt', teil: 'H', datei: KI, alt: 'if (ausserhalb(v)) return', neu: 'if (false) return' },
+    { name: 'Dokumentliste: gleiche Namen nicht zu unterscheiden', teil: 'H', datei: UI, alt: '<small>${esc(dokZusatz(d))}</small>', neu: '<small></small>' },
+    { name: 'eigenes Zahnrad (Sonne)', teil: 'J', datei: UI, alt: "get rad() { return svgVon('einst'); }", neu: "rad: '<svg viewBox=\"0 0 24 24\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1\"/></svg>'" },
+    { name: 'Tablet: Öffnen holt die Tastatur', teil: 'J', datei: UI, alt: "&& matchMedia('(pointer:fine)').matches && !/Android/i.test(navigator.userAgent)", neu: '' },
+    { name: 'Feld verschwindet ohne Abmelden', teil: 'J', datei: UI, alt: ' alt.blur();', neu: ' window.__nichts = 1;' },
+  ].map((f) => ({ ...f, probe: 'test-copilot-maske.mjs' })),
 ];
 
 async function kopie(fall) {
@@ -142,7 +179,7 @@ const nur = process.env.NUR_FALL || '';
 const SPEICHER_GRENZE_MB = 1500;
 function fallFahren(fall, ziel) {
   return new Promise((fertig) => {
-    const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native', fall.probe || 'test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     const gruppeWeg = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* schon weg */ } };
     const frist = setTimeout(gruppeWeg, 900000);
@@ -158,13 +195,13 @@ function fallFahren(fall, ziel) {
  *  sonst „spec“, dann fehlte der Grund (CI #133: Kontrolle rot, Protokoll leer). */
 function roteTeile(out = '') {
   return [...out.matchAll(/^not ok \d+ - (.*)\n  ---\n([\s\S]*?)\n  \.\.\./gm)].map(([, name, y]) => {
-    const f = y.match(/^  error: (?:\|-?\n((?:    .*\n?|\n)+)|(.*))/m), ort = y.slice(Math.max(0, y.indexOf('  stack:'))).match(/test-copilot\.mjs:\d+/);
+    const f = y.match(/^  error: (?:\|-?\n((?:    .*\n?|\n)+)|(.*))/m), ort = y.slice(Math.max(0, y.indexOf('  stack:'))).match(/test-copilot(?:-maske)?\.mjs:\d+/);
     const mehr = ['expected', 'actual'].map((k) => (y.match(new RegExp(`^  ${k}: .*(?:\\n    .*)*`, 'm')) || [''])[0].trim()).filter(Boolean).join(' · ');
     return { name, meldung: [((f && (f[1] || f[2])) || '').trim(), mehr, ort && ort[0]].filter(Boolean).join('\n').slice(0, 2000) };
   });
 }
 let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
-for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
+for (const fall of FAELLE.filter(f => (!nur || f.name.includes(nur)) && (!process.env.NUR_PROBE || f.probe))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
