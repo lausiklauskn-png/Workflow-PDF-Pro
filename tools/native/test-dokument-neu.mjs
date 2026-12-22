@@ -1651,3 +1651,88 @@ test('ZH Strich und sofort ins Feld: beim Neuzeichnen nach dem Speichern bleiben
     assert.deepEqual(fehler, []); await page.close();
   }
 });
+
+/* Weitertippen, während die Seiten neu entstehen: echte Tasten, Takt je Zeichen. was = anhaengen · ordnen · rueck · strich; gibt Anzeige, Speicher und Datenbank */
+async function weitertippen(page, was, text, takt) {
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', y: 20 }, { id: 'f2', y: 30 }].map(f => ({ label: 'Erfunden ' + f.id, type: 'text', geprueft: true, value: '', page: 0, x: 10, w: 70, h: 4, ...f })); await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); });
+  await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input').length === 2); await page.waitForTimeout(400);
+  const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
+  if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
+  const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
+  // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
+  let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
+  if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });
+  else await page.evaluate(({ was, id, n }) => { const W = window.WPPDokument, fertig = () => { window.__fertig = true; };
+    if (was === 'ordnen') W.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück').then(fertig);
+    if (was === 'rueck') { document.querySelector('#toast [data-rueckgaengig]').onclick(); }
+    if (was === 'strich') W.marker.markieren(0, [{ x: 10, y: 60, w: 30, h: 2 }]).then(fertig); }, { was, id, n });
+  await (tippen || page.keyboard.type(text, { delay: takt }));
+  await page.waitForFunction(({ was, n }) => was === 'anhaengen' ? window.__wfpdf.S.doc.pages.length === n + 1 : was === 'rueck' ? /Probe zurück/.test(document.getElementById('toast').textContent) : window.__fertig, { was, n }, { timeout: 60000 }); await page.waitForTimeout(1100);
+  return page.evaluate(async id => { const w = f => f.find(x => x.id === 'f1').value, a = document.activeElement; return { anzeige: document.querySelector('.feld[data-id="f1"] input').value, speicher: w(window.__wfpdf.S.doc.fields), datenbank: w((await WFP.DB.get('docs', id)).fields), imFeld: !!a.closest('.feld') && a.closest('.feld').dataset.id, stelle: a.selectionStart, bruecke: !!document.querySelector('.wpp-bruecke') }; }, id);
+}
+test('ZI Weitertippen mit echten Tasten beim Anhängen, Ordnen, Rückgängig und nach einem Strich: kein Zeichen fehlt, weder angezeigt noch gespeichert', { skip: !teil('ZI'), timeout: 600000 }, async t => {
+  const url = await server(t), b = await browser(t), T = 'Mara Testfeld wohnt in der Musterstrasse 12', schlecht = [];
+  const drosseln = process.env.DROSSEL ? process.env.DROSSEL.split(',').map(Number) : [1, 4], takte = process.env.TAKT ? process.env.TAKT.split(',').map(Number) : [40, 90];
+  let laeufe = 0;
+  for (const [w, h] of [[360, 740], [1280, 800]]) for (const dr of drosseln) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), cdp = await page.context().newCDPSession(page); await bescheid(page, 3, 'Erfundenes-Formular');
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: dr });
+    for (const was of ['anhaengen', 'ordnen', 'rueck', 'strich']) for (const takt of takte) { const r = await weitertippen(page, was, T, takt); laeufe++;
+      const soll = { anzeige: T, speicher: T, datenbank: T, imFeld: 'f1', stelle: T.length, bruecke: false }; if (JSON.stringify(r) !== JSON.stringify(soll)) schlecht.push([w, 'Drossel ' + dr, was, takt + ' ms', JSON.stringify(r)].join(' · ')); }
+    assert.deepEqual(fehler, []); await page.close();
+  }
+  if (process.env.ZAHLEN) console.log('ZI', schlecht.length + ' von ' + laeufe + ' schlecht\n' + schlecht.join('\n'));
+  assert.deepEqual(schlecht, [], schlecht.length + ' von ' + laeufe);
+});
+
+test('ZJ Brücke beim Weitertippen: Tab und Tipp ins andere Feld, Tipp woanders hin, Dokumentwechsel, zusammensetzende Eingabe, mitten im Wort, Zoom 40 %', { skip: !teil('ZJ'), timeout: 600000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h, { touch: true }), tipp = await finger(page), cdp = await page.context().newCDPSession(page);
+    await bescheid(page, 2, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id); await bescheid(page, 3, 'Erfundenes-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id);
+    // jedes Neuöffnen hält, bis die Probe es freigibt (die Lücke ist dann beliebig lang)
+    await page.evaluate(() => { const o = window.__wfpdf.oeffneDok, W = window.__wfpdf; window.__halten = false; W.oeffneDok = async (...a) => { if (window.__halten) { window.__halten = false; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; } return o(...a); }; });
+    const vorbereiten = async (extra = {}) => { await page.evaluate(async ({ A, extra }) => { const W = window.__wfpdf; await W.oeffneDok(A); const S = W.S; S.doc.fields = [{ id: 'f1', y: 20, ...extra }, { id: 'f2', y: 32 }].map(f => ({ label: 'Erfunden ' + f.id, type: 'text', geprueft: true, value: '', page: 0, x: 10, w: 70, h: 5, ...f })); await WFP.DB.put('docs', S.doc); await W.oeffneDok(A); }, { A, extra }); await page.waitForFunction(() => document.querySelectorAll('#seiten.ausfuellen .feld input, #seiten.ausfuellen .feld textarea').length === 2); await page.waitForTimeout(400); };
+    const mitte = sel => page.evaluate(sel => { const e = document.querySelector(sel); if (e.closest('.feld')) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + Math.min(15, r.width / 2), y: r.top + r.height / 2 }; }, sel);
+    const start = async (n = 'f1') => { await page.evaluate(n => { const i = document.querySelector('.feld[data-id="' + n + '"] input, .feld[data-id="' + n + '"] textarea'); i.scrollIntoView({ block: 'center' }); i.focus(); }, n); };
+    const oeffnen = async A => { await page.evaluate(A => { window.__halten = true; window.__neu = window.WPPDocNeuOeffnen(A); }, A); await page.waitForFunction(() => window.__haengt); };
+    const frei = async () => { await page.evaluate(async () => { window.__weiter(); await window.__neu; }); await page.waitForTimeout(700); };
+    const stand = () => page.evaluate(async A => { const a = document.activeElement, f = a.closest('.feld'), w = l => l.map(x => x.value); return { fokus: f ? f.dataset.id : a.id || a.tagName, stelle: f ? a.selectionStart : null, datenbank: w((await WFP.DB.get('docs', A)).fields), anzeige: [...document.querySelectorAll('.feld input, .feld textarea')].map(x => x.value), rest: document.querySelectorAll('.wpp-bruecke').length }; }, A);
+    // Tab ins nächste Feld, mitten in der Lücke
+    await vorbereiten(); await start(); await page.keyboard.type('Mara'); await oeffnen(A); await page.keyboard.type(' Test'); await page.keyboard.press('Tab'); await page.keyboard.type('Musterstadt'); await frei();
+    assert.deepEqual(await stand(), { fokus: 'f2', stelle: 11, datenbank: ['Mara Test', 'Musterstadt'], anzeige: ['Mara Test', 'Musterstadt'], rest: 0 }, w + ': Tab');
+    // Tipp ins andere Feld, während die Lücke offen ist
+    await vorbereiten(); await start(); await page.keyboard.type('Mara'); await oeffnen(A); await page.keyboard.type('X'); let p = await mitte('.feld[data-id="f2"] input'); await tipp(p.x, p.y); await page.keyboard.type('Musterweg'); await frei();
+    assert.deepEqual(await stand(), { fokus: 'f2', stelle: 9, datenbank: ['MaraX', 'Musterweg'], anzeige: ['MaraX', 'Musterweg'], rest: 0 }, w + ': Tipp ins andere Feld');
+    // Tipp auf den Namen im Kopf: Text gespeichert, der Fokus bleibt beim Namen
+    await vorbereiten(); await start(); await page.keyboard.type('Mara'); await oeffnen(A); await page.keyboard.type(' T'); p = await mitte('#edName'); await tipp(p.x, p.y); await frei();
+    assert.deepEqual(await stand(), { fokus: 'edName', stelle: null, datenbank: ['Mara T', ''], anzeige: ['Mara T', ''], rest: 0 }, w + ': woanders hingetippt');
+    // Dokumentwechsel in der Lücke: der Text gehört zu A, B bleibt unberührt
+    await vorbereiten(); const feldB = await page.evaluate(async B => JSON.stringify((await WFP.DB.get('docs', B)).fields), B); await start(); await page.keyboard.type('Mara');
+    // hier hält das Lesen der Datei von A mitten im Öffnen: öffnet der Nutzer jetzt B, gibt der Kern das Öffnen von A auf
+    await page.evaluate(A => { const D = WFP.DB, g = D.getFile; D.getFile = async function (id) { if (id === A) { D.getFile = g; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; } return g.apply(D, arguments); }; window.__neu = window.WPPDocNeuOeffnen(A); }, A); await page.waitForFunction(() => window.__haengt);
+    await page.keyboard.type(' Testfeld'); await page.evaluate(B => window.__wfpdf.oeffneDok(B), B); await page.evaluate(async () => { window.__weiter(); await window.__neu; }); await page.waitForTimeout(700);
+    const r = await stand(); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.id), B); assert.deepEqual(r.datenbank, ['Mara Testfeld', ''], w + ': Text steht im Datensatz von A'); assert.equal(r.rest, 0);
+    assert.equal(await page.evaluate(async B => JSON.stringify((await WFP.DB.get('docs', B)).fields), B), feldB, w + ': B unberührt');
+    // mitten im Wort, mehrzeilig
+    await vorbereiten({ mehrzeilig: true, h: 10 }); await start(); await page.keyboard.type('Mata'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await oeffnen(A); await page.keyboard.press('Backspace'); await page.keyboard.type('is'); await page.keyboard.press('Enter'); await frei();
+    { const s = await stand(); assert.equal(s.datenbank[0], 'Mis\nta', w + ': mitten im Wort, Umbruch'); assert.equal(s.anzeige[0], 'Mis\nta'); assert.equal(s.stelle, 4); assert.equal(s.fokus, 'f1'); }
+    // zusammensetzende Eingabe (Wortvorschläge der Tastatur): Text sofort im neuen Feld, das Wort wird zu Ende geschrieben
+    await vorbereiten(); await start(); await page.keyboard.type('Mara '); await oeffnen(A); const komp = x => cdp.send('Input.imeSetComposition', { text: x, selectionStart: x.length, selectionEnd: x.length }); for (const x of ['T', 'Te', 'Tes']) { await komp(x); await page.waitForTimeout(50); }
+    await frei(); let k = await stand(); assert.equal(k.anzeige[0], 'Mara Tes', w + ': angefangenes Wort ist schon zu sehen'); assert.equal(k.rest, 1, w + ': solange das Wort entsteht, bleibt die Brücke');
+    await komp('Testf'); await page.waitForTimeout(100); assert.equal((await stand()).anzeige[0], 'Mara Testf'); await cdp.send('Input.insertText', { text: 'Testfeld ' }); await page.waitForTimeout(700); await page.keyboard.type('wohnt'); await page.waitForTimeout(600);
+    assert.deepEqual(await stand(), { fokus: 'f1', stelle: 19, datenbank: ['Mara Testfeld wohnt', ''], anzeige: ['Mara Testfeld wohnt', ''], rest: 0 }, w + ': zusammensetzende Eingabe');
+    // Pause mitten im zusammengesetzten Wort: nach 1,5 s übernimmt das Feld, nichts doppelt
+    await vorbereiten(); await start(); await oeffnen(A); await komp('Mus'); await frei(); await page.waitForTimeout(1700); k = await stand(); assert.deepEqual([k.fokus, k.rest, k.anzeige[0]], ['f1', 0, 'Mus'], w + ': Pause'); await page.keyboard.type('ter'); await page.waitForTimeout(600); assert.equal((await stand()).datenbank[0], 'Muster');
+    assert.deepEqual(fehler, []); await page.close();
+  }
+  // unter 50 % Zoom: Strich gespeichert, der Kern zeichnet in zwei Schritten (~0,3 s)
+  for (const takt of [40, 90]) { const { page, fehler } = await appSeite(b, url); await bescheid(page, 3, 'Erfundenes-Formular');
+    await page.evaluate(() => { const W = window.WPPDokument, z = window.__wfpdf.oeffneDok; window.__klein = () => { window.__wfpdf.S.zoom = 0.4; window.dispatchEvent(new Event('resize')); }; window.__klein(); }); await page.waitForTimeout(600);
+    const alt = await page.evaluate(() => { const m = window.WPPDokument.marker.markieren; return !!m; }); assert.ok(alt);
+    await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [{ id: 'f1', label: 'Erfunden', type: 'text', geprueft: true, value: '', page: 0, x: 10, y: 20, w: 70, h: 5 }]; await WFP.DB.put('docs', S.doc); await window.WPPDocNeuOeffnen(S.doc.id); window.__klein(); }); await page.waitForTimeout(700);
+    assert.ok(await zoom(page) < 0.5); await page.evaluate(() => { document.querySelector('.feld input').focus({ preventScroll: true }); });
+    const T = 'Mara Testfeld wohnt in der Musterstrasse 12', tippen = page.keyboard.type(T, { delay: takt }); await page.waitForTimeout(takt * 3); await page.evaluate(() => window.WPPDokument.marker.markieren(0, [{ x: 10, y: 60, w: 30, h: 2 }])); await tippen; await page.waitForTimeout(1000);
+    assert.deepEqual(await page.evaluate(async () => [document.querySelector('.feld input').value, (await WFP.DB.get('docs', window.__wfpdf.S.doc.id)).fields[0].value, !!document.activeElement.closest('.feld')]), [T, T, true], '40 % Zoom, ' + takt + ' ms'); assert.deepEqual(fehler, []); await page.close(); }
+});

@@ -16,6 +16,26 @@
   const JE_DOK = 60, GESAMT = 4000, ENDE = 3, DOKS_MAX = 300, LABEL_MAX = 200;
   const SPEICHER = 'wpp_netz_v1';   // nur: an/aus und mit Ausschnitt (nie Inhalt)
   const W = window;
+  /* Wörter des Kastens und der Gründe: de · en · ru · ar */
+  const TX = {
+    titel: ['Im Netz antworten', 'Answer in the network', 'Отвечать в сети', 'الإجابة في الشبكة'],
+    info: ['Andere Arbeitsplätze im Mycel dürfen fragen. Öffentlich antwortet Workflow PDF Pro nur mit dem Dateinamen und vergleicht auch nur mit ihm. Im eigenen Netz (Chefcode) kann es auf Wunsch den Seitentext mitvergleichen und einen kurzen Ausschnitt zeigen. Die Dateien selbst gehen nie hinaus.',
+      'Other workplaces in the Mycel may ask. Publicly, Workflow PDF Pro answers only with the file name and compares only with that. In your own network (boss code) it can also compare the page text and show a short excerpt if you wish. The files themselves never leave the device.',
+      'Другие рабочие места в Мицелии могут спрашивать. В открытой сети Workflow PDF Pro отвечает только именем файла и сравнивает только с ним. В своей сети (код руководителя) по желанию учитывается и текст страниц и показывается короткий отрывок. Сами файлы никогда не передаются.',
+      'يمكن لأماكن العمل الأخرى في الميسيليوم أن تسأل. في الشبكة العامة يجيب Workflow PDF Pro باسم الملف فقط ويقارن به فقط. في شبكتك الخاصة (رمز المدير) يمكنه عند الرغبة مقارنة نص الصفحات أيضًا وعرض مقتطف قصير. الملفات نفسها لا تخرج أبدًا.'],
+    an: ['Anderen antworten', 'Answer others', 'Отвечать другим', 'الإجابة للآخرين'],
+    ausschnitt: ['Mit Ausschnitt antworten (nur im eigenen Netz)', 'Answer with an excerpt (own network only)', 'Отвечать с отрывком (только в своей сети)', 'الإجابة مع مقتطف (في الشبكة الخاصة فقط)'],
+    standAus: ['○ Antwortet nicht', '○ Not answering', '○ Не отвечает', '○ لا يجيب'],
+    standAusschnitt: ['● Antwortet mit Ausschnitt · {n} Dokument(e)', '● Answering with excerpts · {n} document(s)', '● Отвечает с отрывком · документов: {n}', '● يجيب مع مقتطف · المستندات: {n}'],
+    standNamen: ['● Antwortet mit Dateinamen · {n} Dokument(e)', '● Answering with file names · {n} document(s)', '● Отвечает именами файлов · документов: {n}', '● يجيب بأسماء الملفات · المستندات: {n}'],
+    keinMycel: ['Das Mycel ist nicht geladen.', 'The mycelium is not loaded.', 'Мицелий не загружен.', 'الميسيليوم غير محمّل.'],
+    keinMatch: ['Modul 04 (Treffer) ist nicht geladen.', 'Module 04 (matches) is not loaded.', 'Модуль 04 (совпадения) не загружен.', 'الوحدة 04 (المطابقات) غير محمّلة.'],
+    keinModell: ['Erst in der Bibliothek „Suche nach Bedeutung“ einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.', 'First turn on “Search by meaning” in the library (loads the language model). Without the model this app cannot compare questions.', 'Сначала включите в библиотеке «Поиск по смыслу» (загрузится языковая модель). Без модели приложение не может сравнивать вопросы.', 'فعّل أولًا «البحث بالمعنى» في المكتبة (تنزيل النموذج اللغوي). من دون النموذج لا يستطيع التطبيق مقارنة الأسئلة.'],
+    nurEigen: ['Mit Ausschnitt nur im eigenen Netz (Chefcode).', 'Excerpts only in your own network (boss code).', 'С отрывком – только в своей сети (код руководителя).', 'المقتطف في الشبكة الخاصة فقط (رمز المدير).'],
+    anmelden: ['Anmelden im Netz fehlgeschlagen.', 'Signing in to the network failed.', 'Не удалось войти в сеть.', 'فشل تسجيل الدخول إلى الشبكة.'],
+    nichtAn: ['Antworten ließ sich nicht einschalten.', 'Answering could not be turned on.', 'Не удалось включить ответы.', 'تعذّر تفعيل الإجابة.']
+  };
+  const t = k => TX[k][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String((W.document && document.documentElement.lang) || 'de').slice(0, 2)))];
   const rdv = () => W.SbkimRendezvous || null;
   const eigen = () => !!(W.ProChefcode && typeof W.ProChefcode.imEigenenNetz === 'function' ? W.ProChefcode.imEigenenNetz(rdv()) : (rdv() && rdv()._meta && rdv()._meta.network === 'eigen'));
   const txt = v => (v === undefined || v === null ? '' : String(v));
@@ -163,11 +183,11 @@
 
   async function an({ mitAusschnitt = false } = {}) {
     const r = rdv(), m = W.SbkimMatch, e = embed();
-    if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: 'Das Mycel ist nicht geladen.' };
-    if (!m || typeof m.setLocalCorpus !== 'function' || typeof m.queryLocal !== 'function') return { ok: false, grund: 'Modul 04 (Treffer) ist nicht geladen.' };
+    if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: t('keinMycel') };
+    if (!m || typeof m.setLocalCorpus !== 'function' || typeof m.queryLocal !== 'function') return { ok: false, grund: t('keinMatch') };
     if (!e || typeof e.embedPassage !== 'function' || typeof e.embedQuery !== 'function')
-      return { ok: false, grund: 'Erst in der Bibliothek „Suche nach Bedeutung“ einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.' };
-    if (mitAusschnitt && !eigen()) return { ok: false, grund: 'Mit Ausschnitt nur im eigenen Netz (Chefcode).' };
+      return { ok: false, grund: t('keinModell') };
+    if (mitAusschnitt && !eigen()) return { ok: false, grund: t('nurEigen') };
     if (lauf.an) aus();
     lauf = { an: false, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
@@ -175,10 +195,10 @@
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       r.configure({ prepareCorpus: korpus, match: mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : null });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
-      if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || 'Anmelden im Netz fehlgeschlagen.' }; }
+      if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || t('anmelden') }; }
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
       lauf.an = !!(res && res.ok);
-      if (!lauf.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
+      if (!lauf.an) { aus(); return { ok: false, grund: (res && res.reason) || t('nichtAn') }; }
       // Erst NACH enableAnswering: Modul 23 legt dort einmal eine feste Liste aus prepareCorpus ab (ensureAnswerCorpus). Die Funktion
       // ersetzt sie, damit jede Frage den aktuellen Stand liest (neue Dokumente ohne Aus/An).
       m.setLocalCorpus(korpus);
@@ -200,18 +220,18 @@
   const gemerkt = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch { return {}; } };
   function kasten() {
     const B = W.ProBedienung;
-    const k = B.kasten('wpp-netz', 'Im Netz antworten', { erklaerung: 'Andere Arbeitsplätze im Mycel dürfen fragen. Öffentlich antwortet Workflow PDF Pro nur mit dem Dateinamen und vergleicht auch nur mit ihm. Im eigenen Netz (Chefcode) kann es auf Wunsch den Seitentext mitvergleichen und einen kurzen Ausschnitt zeigen. Die Dateien selbst gehen nie hinaus.' });
+    const k = B.kasten('wpp-netz', t('titel'), { erklaerung: t('info') });
     const el = k.element; el.id = 'wppNetz'; el.dataset.keinUe = '';
     const rumpf = el.querySelector('.pro-kasten-rumpf') || el;
     const zeile = document.createElement('p'); zeile.className = 'pro-zustand'; zeile.dataset.netzStand = '';
     const schalter = (name, text) => { const l = document.createElement('label'); l.className = 'pro-schalter'; const c = document.createElement('input'); c.type = 'checkbox'; c.dataset[name] = ''; l.append(c, ' ' + text); return { l, c }; };
-    const s1 = schalter('netzAn', 'Anderen antworten'), s2 = schalter('netzAusschnitt', 'Mit Ausschnitt antworten (nur im eigenen Netz)');
+    const s1 = schalter('netzAn', t('an')), s2 = schalter('netzAusschnitt', t('ausschnitt'));
     const meldung = document.createElement('p'); meldung.className = 'hinweis'; meldung.dataset.netzMeldung = ''; meldung.setAttribute('role', 'status');
     rumpf.append(zeile, s1.l, s2.l, meldung);
     const zeichnen = () => {
       const s = stand();
       s1.c.checked = s.an; s2.c.checked = s.an && s.mitAusschnitt; s2.c.disabled = !s.eigen;
-      zeile.textContent = s.an ? ('● Antwortet' + (s.mitAusschnitt ? ' mit Ausschnitt' : ' mit Dateinamen') + ' · ' + s.anzahl + ' Dokument(e)') : '○ Antwortet nicht';
+      zeile.textContent = s.an ? t(s.mitAusschnitt ? 'standAusschnitt' : 'standNamen').replace('{n}', String(s.anzahl)) : t('standAus');
     };
     const schalten = async () => {
       meldung.textContent = '';

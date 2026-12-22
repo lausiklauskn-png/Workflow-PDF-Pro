@@ -496,9 +496,9 @@
   function cpKastenEinsetzen() {
     const nach = document.getElementById('wppTexterkennung') || document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
     if (!nach || document.getElementById('wppCopilotEinst') || !window.ProBedienung) return;
-    if (!kastenCp) {
+    if (!kastenCp || kastenCp.lang !== document.documentElement.lang) {   // nach einem Sprachwechsel neu
       const i = ['de', 'en', 'ru', 'ar'].indexOf(spr()), w = k => EK[k][i < 0 ? 1 : i];
-      kastenCp = window.ProBedienung.kasten('copilot', w('titel'), { erklaerung: w('info') });
+      kastenCp = { ...window.ProBedienung.kasten('copilot', w('titel'), { erklaerung: w('info') }), lang: document.documentElement.lang };
       kastenCp.element.id = 'wppCopilotEinst'; kastenCp.element.dataset.keinUe = '';
       kastenCp.rumpf.innerHTML = `<button type="button" class="knopf" data-cp-einst-auf>${esc(w('knopf'))} ›</button>`;
       kastenCp.element.addEventListener('click', ev => { if (!ev.target.closest('[data-cp-einst-auf]')) return; auf({ tafel: 'einst' }); });   // der Copilot liegt über allem, die Einstellungen der App bleiben offen

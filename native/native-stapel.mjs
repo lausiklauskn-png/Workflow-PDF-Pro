@@ -20,7 +20,8 @@ const ORIGINALE = 'Stapel – Originale';
 const W = () => window.__wfpdf;
 const DB = () => window.WFP && window.WFP.DB;
 const spr = () => String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
-const L = (de, en) => spr() === 'de' ? de : en;
+// RU/AR aus dem gemeinsamen Wörterbuch (native-texte.js); fehlt dort ein Satz, steht Englisch
+const L = (de, en) => window.WPPTexte ? window.WPPTexte.L(de, en) : spr() === 'de' ? de : en;
 const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = z => Math.round(z * 100) / 100;
 const tagText = iso => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '';

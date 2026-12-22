@@ -45,23 +45,26 @@
 
   /* Einstellungen: Kasten „Texterkennung“ (nach „Spracherkennung“, sonst nach Sicherung). Erklärung nur hinter ⓘ. */
   var spr = function () { return String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase(); };
-  var L = function (de, en) { return spr() === 'de' ? de : en; };
+  var L = function (de, en, ru, ar) { return { de: de, ru: ru, ar: ar }[spr()] || en; };
   var kasten = null;
   function malen() {
     if (!kasten) return;
     var w = wahl();
-    kasten.rumpf.innerHTML = '<div class="wpp-ocr-wahl" role="radiogroup" aria-label="' + L('Texterkennung', 'Text recognition') + '">'
-      + [['genau', L('Genau (PaddleOCR)', 'Accurate (PaddleOCR)')], ['schnell', L('Schnell (Tesseract)', 'Fast (Tesseract)')]].map(function (o) {
-        return '<label><input type="radio" name="wppOcr" value="' + o[0] + '"' + (w === o[0] ? ' checked' : '') + ' data-ocr-wahl> ' + o[1] + (o[0] === VORGABE ? ' <em>· ' + L('ab Werk', 'default') + '</em>' : '') + '</label>';
-      }).join('') + '</div><p class="wpp-ocr-lizenz">' + L('Auf dem Gerät, ohne Netz. Lizenzen: PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – Texte liegen in der App unter native/lesekern/ und vendor/tesseract/.', 'On the device, no network. Licences: PaddleOCR models (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – texts are in the app under native/lesekern/ and vendor/tesseract/.') + '</p>';
+    kasten.rumpf.innerHTML = '<div class="wpp-ocr-wahl" role="radiogroup" aria-label="' + L('Texterkennung', 'Text recognition', 'Распознавание текста', 'التعرّف على النص') + '">'
+      + [['genau', L('Genau (PaddleOCR)', 'Accurate (PaddleOCR)', 'Точно (PaddleOCR)', 'دقيق (PaddleOCR)')], ['schnell', L('Schnell (Tesseract)', 'Fast (Tesseract)', 'Быстро (Tesseract)', 'سريع (Tesseract)')]].map(function (o) {
+        return '<label><input type="radio" name="wppOcr" value="' + o[0] + '"' + (w === o[0] ? ' checked' : '') + ' data-ocr-wahl> ' + o[1] + (o[0] === VORGABE ? ' <em>· ' + L('ab Werk', 'default', 'по умолчанию', 'افتراضي') + '</em>' : '') + '</label>';
+      }).join('') + '</div><p class="wpp-ocr-lizenz">' + L('Auf dem Gerät, ohne Netz. Lizenzen: PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – Texte liegen in der App unter native/lesekern/ und vendor/tesseract/.', 'On the device, no network. Licences: PaddleOCR models (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – texts are in the app under native/lesekern/ and vendor/tesseract/.', 'На устройстве, без сети. Лицензии: модели PaddleOCR (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0) – тексты лежат в приложении в native/lesekern/ и vendor/tesseract/.', 'على الجهاز، من دون شبكة. التراخيص: نماذج PaddleOCR (Apache-2.0)، وONNX Runtime Web (MIT)، وTesseract (Apache-2.0) – النصوص موجودة في التطبيق ضمن native/lesekern/ وvendor/tesseract/.') + '</p>';
   }
   function einsetzen() {
     var nach = document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
     if (!nach || document.getElementById('wppTexterkennung') || !window.ProBedienung) return;
-    if (!kasten) {
-      kasten = window.ProBedienung.kasten('texterkennung', L('Texterkennung', 'Text recognition'), { erklaerung: L(
+    if (!kasten || kasten.lang !== spr()) {   // nach einem Sprachwechsel neu
+      kasten = window.ProBedienung.kasten('texterkennung', L('Texterkennung', 'Text recognition', 'Распознавание текста', 'التعرّف على النص'), { erklaerung: L(
         'Wie die App Text in Scans und Fotos liest, auf diesem Gerät, ohne Netz. Vorher werden die Seiten geputzt (Farbmuster weg, Papier ausgeglichen, gerade gezogen); dein gespeichertes Bild bleibt unverändert. Genau (PaddleOCR): deutlich weniger Lesefehler, braucht etwas länger und mehr Speicher. Schnell (Tesseract): der bisherige Leser. Kyrillische Schrift liest immer Tesseract. Klappt PaddleOCR einmal nicht, liest Tesseract dieselbe Seite.',
-        'How the app reads text in scans and photos, on this device, without a network. Pages are cleaned first (colour patterns removed, paper evened out, straightened); your saved image stays unchanged. Accurate (PaddleOCR): far fewer reading errors, takes a little longer and more memory. Fast (Tesseract): the previous reader. Cyrillic is always read by Tesseract. If PaddleOCR fails, Tesseract reads the same page.') });
+        'How the app reads text in scans and photos, on this device, without a network. Pages are cleaned first (colour patterns removed, paper evened out, straightened); your saved image stays unchanged. Accurate (PaddleOCR): far fewer reading errors, takes a little longer and more memory. Fast (Tesseract): the previous reader. Cyrillic is always read by Tesseract. If PaddleOCR fails, Tesseract reads the same page.',
+        'Как приложение читает текст на сканах и фото: на этом устройстве, без сети. Сначала страницы очищаются (убирается цветной узор, выравнивается фон, исправляется наклон); сохранённое изображение не меняется. Точно (PaddleOCR): намного меньше ошибок, немного дольше и больше памяти. Быстро (Tesseract): прежний способ. Кириллицу всегда читает Tesseract. Если PaddleOCR не справится, ту же страницу прочитает Tesseract.',
+        'كيف يقرأ التطبيق النص في المسح الضوئي والصور، على هذا الجهاز ومن دون شبكة. تُنظَّف الصفحات أولًا (إزالة النقوش الملوّنة، وتسوية لون الورق، وتعديل الميل)؛ وتبقى صورتك المحفوظة كما هي. دقيق (PaddleOCR): أخطاء أقل بكثير، ويحتاج وقتًا وذاكرة أكثر قليلًا. سريع (Tesseract): القارئ السابق. الكتابة السيريلية يقرؤها Tesseract دائمًا. إذا فشل PaddleOCR مرة، يقرأ Tesseract الصفحة نفسها.') });
+      kasten = { element: kasten.element, rumpf: kasten.rumpf, lang: spr() };
       kasten.element.id = 'wppTexterkennung'; kasten.element.dataset.keinUe = '';
       kasten.element.addEventListener('change', function (ev) { if (ev.target.matches('[data-ocr-wahl]')) { window.WFPLesekern.waehlen(ev.target.value); malen(); } });
     }

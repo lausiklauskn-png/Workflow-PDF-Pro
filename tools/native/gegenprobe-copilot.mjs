@@ -142,7 +142,7 @@ const nur = process.env.NUR_FALL || '';
 const SPEICHER_GRENZE_MB = 1500;
 function fallFahren(fall, ziel) {
   return new Promise((fertig) => {
-    const c = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', '--test-name-pattern=^[' + fall.teil + '] ', join(root, 'tools/native/test-copilot.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     const gruppeWeg = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* schon weg */ } };
     const frist = setTimeout(gruppeWeg, 900000);
@@ -154,6 +154,15 @@ function fallFahren(fall, ziel) {
     c.on('close', (status) => { clearTimeout(frist); clearInterval(messen); gruppeWeg(); fertig({ status, stdout: out, spitzeMb: Math.round(spitze / 1024) }); });
   });
 }
+/** Durchgefallene Teile mit ganzer Fehlermeldung aus der TAP-Ausgabe. Der Reporter steht oben fest: Node ab 23 schreibt ohne Terminal
+ *  sonst „spec“, dann fehlte der Grund (CI #133: Kontrolle rot, Protokoll leer). */
+function roteTeile(out = '') {
+  return [...out.matchAll(/^not ok \d+ - (.*)\n  ---\n([\s\S]*?)\n  \.\.\./gm)].map(([, name, y]) => {
+    const f = y.match(/^  error: (?:\|-?\n((?:    .*\n?|\n)+)|(.*))/m), ort = y.slice(Math.max(0, y.indexOf('  stack:'))).match(/test-copilot\.mjs:\d+/);
+    const mehr = ['expected', 'actual'].map((k) => (y.match(new RegExp(`^  ${k}: .*(?:\\n    .*)*`, 'm')) || [''])[0].trim()).filter(Boolean).join(' · ');
+    return { name, meldung: [((f && (f[1] || f[2])) || '').trim(), mehr, ort && ort[0]].filter(Boolean).join('\n').slice(0, 2000) };
+  });
+}
 let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
 for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let ziel;
@@ -161,8 +170,8 @@ for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   const t0 = Date.now();
   const r = await fallFahren(fall, ziel);
   const rot = r.status !== 0;
-  const grund = ((r.stdout || '').match(/error: '?([^\n]*)/) || [])[1] || '';
-  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
+  const rote = roteTeile(r.stdout), grund = rote.length ? `${rote[0].name.slice(0, 1)}: ${rote[0].meldung.replace(/\s+/g, ' ')}` : `ohne Meldung (Status ${r.status})`;
+  if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) { durch++; for (const x of rote) console.log(`      durchgefallen: ${x.name}\n${x.meldung.replace(/^/gm, '        ')}`); if (!rote.length) console.log((r.stdout || '').slice(-3000)); } }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });

@@ -46,7 +46,8 @@ async function zu(page) { await page.evaluate(() => document.getElementById('edZ
 test('A Bündel: Kern mit DB.aendern, Hülle schreibt nirgends einen ganzen Dokument-Datensatz', { skip: !!process.env.TEIL && !process.env.TEIL.includes('A') }, async () => {
   assert.match(await readFile(join(WWW, 'assets/db.js'), 'utf8'), /window\.WFP\.dbAendern = dbAendern/, 'Kern ab 1.2.5');
   for (const f of (await readdir(join(root, 'native'))).filter(f => /\.m?js$/.test(f) && f !== 'vault-db.js')) {
-    const q = (await readFile(join(root, 'native', f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    // Einzige Ausnahme: native-vault.js spielt den Notstand ein, bevor irgendjemand liest – dort IST der ganze Datensatz gemeint (eingespielt bzw. neue Kopie)
+    const q = (await readFile(join(root, 'native', f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace("gebunden.put('docs',x.record)", '').replace("gebunden.put('docs',d)", '');
     assert.equal(/\bput\(\s*'docs'/.test(q), false, f + ": DB.put('docs', …) schriebe den ganzen Datensatz – WPPDocAendern nehmen");
   }
 });
@@ -206,29 +207,38 @@ test('Datenbank-Schutz', async t => {
     const { page, fehler } = await seite(opt); const anderes = await dokument(page, 'Muster anderes');
     for (const wie of ['ordnen', 'anhaengen', 'rueckgaengig', 'neuOeffnen', 'wechseln']) {
       const id = await dokument(page, 'Muster ' + wie);
-      await page.evaluate(id => window.WFP.DB.aendern ? window.WFP.DB.aendern('docs', id, d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; }) : window.WFP.DB.get('docs', id).then(d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; return window.WFP.DB.put('docs', d); }), id);
+      await page.evaluate(id => window.WPPDocAendern(id, d => { d.fields = [0, 1].map(i => ({ id: 'f' + i, page: 0, type: 'text', label: 'Feld ' + i, x: 20, y: 30 + 10 * i, w: 40, h: 4, value: '', geprueft: true })); }), id);
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea');
-      // alle 4 ms ein Zeichen, solange das Eingabefeld in der Seite steht und zum offenen Dokument gehört: jedes davon muss gespeichert sein.
-      // (Nach S.doc = neues Dokument, aber vor dem Neuzeichnen nimmt der Kern noch Zeichen ins alte Feld an: benannte Lücke des Kerns, oeffneDok.)
+      // Getippt wird wie vom Nutzer: jede Taste landet dort, wo der Fokus steht (Feld oder Brücke .wpp-bruecke), an der Schreibstelle – alle 4 ms, auch
+      // während das alte Feld aus der Seite verschwindet und fünfmal danach. „soll“ zählt jede Taste, auch eine, die ins Leere ginge.
+      // Dazu f1: hierhin schreibt ein Programm ohne Fokus (Diktat, Ankreuzen), solange das alte Feld in der Seite steht; da hilft keine Brücke.
+      // (Beim Wechsel nur, solange S.doc noch dieses Dokument ist: danach nimmt der Kern bis zum Neuzeichnen Zeichen ins alte Feld an, benannte Lücke, oeffneDok.)
       const e = await page.evaluate(async ([wie, id, anderes]) => {
         const P = window.WPPDokument, feld = () => document.querySelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea');
         const anhang = [{ quelle: 0, dreh: 0 }, { qKey: anderes, quelle: 0, dreh: 0 }], weiter = f => window.WPPDocNeuOeffnen ? window.WPPDocNeuOeffnen(f) : window.__wfpdf.oeffneDok(f);
         const zurueck = wie === 'rueckgaengig'; let wieder = null;
         if (zurueck) { await P.seitenMitRueck(anhang, id, 'angehängt', 'zurückgesetzt'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#toast [data-rueckgaengig]').click(); wieder = () => /zurückgesetzt/.test(document.getElementById('toast').textContent); }
-        const el = feld(); el.focus(); let n = 0; const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); }, 4);
+        const el = feld(); el.focus(); let n = 0; let soll = ''; const el1 = document.querySelector('#seiten .feld[data-id="f1"] input, #seiten .feld[data-id="f1"] textarea'); const taste = () => { const c = 'abcdefghij'[n++ % 10], z = document.activeElement; soll += c;
+          if (el1.isConnected) { el1.value += c; el1.dispatchEvent(new Event('input', { bubbles: true })); }
+          if (!z || !(z.classList.contains('wpp-bruecke') || z.closest('#seiten .feld[data-id="f0"]'))) return;   // ins Leere
+          z.setRangeText(c, z.selectionStart, z.selectionEnd, 'end'); z.dispatchEvent(new InputEvent('input', { bubbles: true, data: c, inputType: 'insertText' })); };
+        while (n < 12) taste();   // die Mindestzahl gleich, nicht nach der Uhr: unter Last käme der Zeitgeber zu selten
+        const uhr = setInterval(() => { if (window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } taste(); }, 4);
         if (!zurueck) await new Promise(r => setTimeout(r, 60));
         if (wie === 'ordnen') await P.seitenAnwenden([{ quelle: 0, dreh: 90 }], id);
         else if (wie === 'anhaengen') await P.seitenAnwenden(anhang, id);
         else if (zurueck) while (!wieder()) await new Promise(r => setTimeout(r, 5));
         else if (wie === 'neuOeffnen') await weiter(id);
         else await window.__wfpdf.oeffneDok(anderes);
-        clearInterval(uhr); await new Promise(r => setTimeout(r, 700));
-        return { getippt: el.value, zeichen: n, stelle: [document.activeElement.closest?.('.feld')?.dataset.id || null, document.activeElement.selectionStart], sichtbar: wie === 'wechseln' ? el.value : feld().value, offen: window.__wfpdf.S.doc.id };
+        clearInterval(uhr); if (wie !== 'wechseln') for (let i = 0; i < 5; i++) taste();
+        await new Promise(r => setTimeout(r, 700));
+        return { getippt: soll, diktat: el1.value, zeichen: n, stelle: [document.activeElement.closest?.('.feld')?.dataset.id || null, document.activeElement.selectionStart], sichtbar: wie === 'wechseln' ? soll : feld().value, offen: window.__wfpdf.S.doc.id };
       }, [wie, id, anderes]);
       assert.ok(e.zeichen > 10, `${wie}: es wurde getippt (${e.zeichen})`); assert.equal(e.offen, wie === 'wechseln' ? anderes : id);
-      const wert = (await inDb(page, id)).fields.find(f => f.id === 'f0').value;
+      const wert = (await inDb(page, id)).fields.find(f => f.id === 'f0').value, diktat = (await inDb(page, id)).fields.find(f => f.id === 'f1').value;
       assert.equal(wert.length - e.getippt.length, 0, `${ort}, ${wie}: gespeichert ${wert.length} von ${e.getippt.length} getippten Zeichen`); assert.equal(wert, e.getippt); assert.equal(e.sichtbar, e.getippt, `${ort}, ${wie}: auch zu sehen`);
-      if (wie === 'ordnen' || wie === 'neuOeffnen') assert.deepEqual(e.stelle, ['f0', e.getippt.length], `${ort}, ${wie}: der Cursor bleibt im Feld hinter dem letzten Zeichen`);
+      assert.equal(diktat, e.diktat, `${ort}, ${wie}: ohne Fokus geschrieben ${diktat.length} von ${e.diktat.length} Zeichen gespeichert`);
+      if (wie !== 'wechseln') assert.deepEqual(e.stelle, ['f0', e.getippt.length], `${ort}, ${wie}: der Cursor bleibt im Feld hinter dem letzten Zeichen`);
       await zu(page); assert.equal((await inDb(page, id)).fields[0].value, e.getippt, `${ort}, ${wie}: auch nach dem Schließen`);
     }
     assert.deepEqual((await inDb(page, anderes)).fields, [], 'das andere Dokument bleibt unberührt');
@@ -277,6 +287,74 @@ test('Datenbank-Schutz', async t => {
     assert.deepEqual([await striche(), await seiten()], [3, 2], ort + ': alle Striche nach dem Ordnen');
     await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
     assert.deepEqual([await striche(), await seiten()], [3, 1], ort + ': alle Striche nach dem Rückgängig'); await zu(page); await neuLaden(page); assert.deepEqual([await striche(), await seiten()], [3, 1], ort + ': nach dem Neuladen');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('K Tresor: tippen, dann ist die App weg (Hintergrund, beendet, abgestürzt, neu geladen) – kein Zeichen fehlt; sichtbar wird nicht je Taste in den Tresor geschrieben', async () => {
+    const { page, fehler } = await seite(ORTE[1][1]);
+    // Plötzliches Ende: die Seite erfährt nichts davon (weder pagehide noch visibilitychange), wie bei einem Absturz
+    await page.addInitScript(() => { for (const art of ['pagehide', 'beforeunload', 'visibilitychange']) window.addEventListener(art, e => { if (window.__absturz) e.stopImmediatePropagation(); }, true); });
+    const ende = async absturz => { if (absturz) await page.evaluate(() => { window.__absturz = true; }); await page.reload(); await bereit(page); };
+    const imTresor = id => page.evaluate(async id => { const r = new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; return [d.name, d.fields[0]?.value, d.folderId || null]; }, id);
+    const stand = async id => { const d = await inDb(page, id); return d && [d.name, d.fields[0]?.value, d.folderId || null]; };
+    const notstand = () => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPTresorNotstand1'); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => x.id)); }; }; }));
+    const sichern = () => page.evaluate(() => window.WFPNativeVault.withStorage(s => s.flush()));
+    const auf = async name => { const id = await dokument(page, name); await page.evaluate(id => window.WPPDocAendern(id, d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; }), id);
+      await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea'); await page.waitForFunction(id => !window.__wfpdf.eingang.PRUEF.laufend.has(id), id); await page.waitForTimeout(500); await sichern(); return id; };
+    // tippt n Zeichen ohne Pause (die 0,35-s-Uhr des Kerns läuft nie ab) und tut danach etwas, ohne die Seite noch einmal zu fragen
+    const tippen = (n, abstand, was) => page.evaluate(async ([n, abstand, was]) => { const el = document.querySelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea'); el.focus();
+      for (let i = 0; i < n; i++) { el.value += 'abcdefghij'[i % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 30)); }
+      if (abstand) await new Promise(r => setTimeout(r, abstand));
+      if (was === 'hintergrund') { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); }
+      return el.value; }, [n, abstand, was]);
+    await page.reload(); await bereit(page);
+
+    for (const ms of [0, 50, 200]) { // HS-WPP: 9 von 9 verloren
+      const id = await auf('Muster hinten ' + ms), text = await tippen(40, ms, 'hintergrund'); await page.waitForTimeout(1500);
+      assert.equal((await imTresor(id))[1], text, `Hintergrund ${ms} ms nach dem letzten Zeichen: steht im Tresor`); await ende(true); assert.equal((await stand(id))[1], text, `Hintergrund ${ms} ms: nach dem Neustart`);
+      assert.deepEqual(await notstand(), [], 'Notstand aufgeräumt');
+    }
+    // Hintergrund und sofort beendet, der Tresor ist langsam: das Schreiben wird nicht mehr fertig
+    let id = await auf('Muster langsam'); const langsam = () => page.evaluate(() => { const V = window.Capacitor.Plugins.WorkflowVault, b = V.begin; V.begin = async a => { await new Promise(r => setTimeout(r, 1500)); return b(a); }; });
+    await langsam(); let text = await tippen(20, 0, 'hintergrund'); await page.waitForTimeout(60); await ende(true); assert.equal((await stand(id))[1], text, 'langsamer Tresor, im Hintergrund beendet'); assert.equal((await imTresor(id))[1], text, 'langsamer Tresor: beim Start in den Tresor nachgetragen');
+    // Neuladen ohne Hintergrund, gleich nach dem letzten Zeichen
+    id = await auf('Muster neuladen'); await langsam(); text = await tippen(20, 0, ''); await ende(false); assert.equal((await stand(id))[1], text, 'neu geladen ohne Hintergrund');
+    // Absturz, während die App sichtbar ist: Text, Name und Ordner, 0,6 s nach der letzten Änderung (die Uhr des Kerns ist abgelaufen)
+    id = await auf('Muster absturz'); const anderes = await dokument(page, 'Muster verschoben'); await sichern(); const schreiben = u.fx.gefragt.begin;
+    text = await tippen(20, 0, ''); await page.fill('#edName', 'Absturz benannt'); await page.evaluate(id => window.WPPDocAendern(id, d => { d.folderId = 'ordnerProbe'; }), anderes); await page.waitForTimeout(600);
+    assert.equal(u.fx.gefragt.begin, schreiben, 'sichtbar: gesammelt, nichts wird je Taste in den Tresor geschrieben'); assert.equal((await imTresor(id))[1], '', 'noch nicht im Tresor');
+    await ende(true); assert.deepEqual([await stand(id), (await stand(anderes))[2]], [['Absturz benannt', text, null], 'ordnerProbe'], 'Absturz in der sichtbaren App'); assert.deepEqual([(await imTresor(id))[1], await notstand()], [text, []], 'nachgetragen und aufgeräumt');
+    // Bedingungen von HS-WPP. imTresorAendern: ein zweites Gerät bzw. eine zurückgeholte Sicherung schreibt in dieselbe Ablage, an der App vorbei
+    const imTresorAendern = (id, neu) => page.evaluate(async ([id, neu]) => { const r = new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; await r.save('probe', 'docs', { ...d, ...neu }); }, [id, neu]);
+    const ausTresorLoeschen = (id, fach) => page.evaluate(([id, fach]) => window.Capacitor.Plugins.WorkflowVault.remove({ location: 'probe', store: fach, id }), [id, fach]);
+    const benennen = (id, name) => page.evaluate(([id, name]) => window.WPPDocAendern(id, d => { d.name = name; }), [id, name]);
+    // 1 Im Tresor steht inzwischen etwas anderes: es bleibt, der eigene Stand wird eine Kopie mit Hinweis (auch wenn das andere älter ist)
+    id = await auf('Muster zwei Geräte'); text = await tippen(12, 0, ''); await page.waitForTimeout(600); await imTresorAendern(id, { name: 'Vom zweiten Gerät', updatedAt: '2020-01-01T00:00:00.000Z' });
+    const datei = await page.evaluate(async id => (await window.WFP.DB.getFile(id)).length, id); await ende(true);
+    assert.deepEqual(await stand(id), ['Vom zweiten Gerät', '', null], 'der andere Stand im Tresor bleibt');
+    const kopie = await page.evaluate(async id => { const d = (await window.WFP.DB.all('docs')).filter(x => x.id !== id && x.id.startsWith(id)); return { n: d.length, id: d[0]?.id, name: d[0]?.name, wert: d[0]?.fields[0].value, datei: d[0] && (await window.WFP.DB.getFile(d[0].id)).length }; }, id);
+    assert.deepEqual({ ...kopie, id: 0 }, { n: 1, id: 0, name: 'Muster zwei Geräte (nicht gesicherter Stand)', wert: text, datei }, 'der eigene Stand liegt als Kopie daneben'); assert.equal((await imTresor(kopie.id))[1], text, 'die Kopie steht im Tresor');
+    await page.waitForFunction(() => /„Vom zweiten Gerät“: inzwischen anderswo geändert/.test(document.getElementById('toast')?.textContent || ''), null, { timeout: 5000 }); assert.deepEqual(await notstand(), [], 'Kopie: aufgeräumt');
+    // 2 Im Tresor gelöscht (die Datei ist noch da oder auch weg) und hier gelöscht: kommt nicht wieder
+    const weg = 'ganzNeu'; await page.evaluate(async ([id, von]) => { const D = window.WFP.DB, d = JSON.parse(JSON.stringify(await D.get('docs', von))); await D.putFile(id, await D.getFile(von)); await D.put('docs', { ...d, id, name: 'Gleich weg' }); await D.del('docs', id); }, [weg, id]);   // der Kern löscht erst den Datensatz, dann die Datei: das Ende kommt dazwischen
+    const fern = await dokument(page, 'Muster fern'), fern2 = await dokument(page, 'Muster fern2'); await sichern(); await benennen(fern, 'x'); await benennen(fern2, 'x'); await ausTresorLoeschen(fern, 'docs'); await ausTresorLoeschen(fern2, 'docs'); await ausTresorLoeschen(fern2, 'files');
+    await ende(true); assert.deepEqual([await stand(fern), await stand(fern2), await stand(weg), await notstand()], [null, null, null, []], 'Gelöschtes kommt nicht wieder');
+    // … ein ganz neues Dokument dagegen schon: seine Datei ist da, sein Datensatz war nur gesammelt
+    const frisch = await dokument(page, 'Muster frisch'); await ende(true); assert.equal((await stand(frisch))[0], 'Muster frisch', 'neues Dokument');
+    // 3 Eine andere Ablage und die Demo spielen nichts ein und lassen den Eintrag liegen
+    await page.evaluate(async id => { const d = JSON.parse(JSON.stringify(await window.WFP.DB.get('docs', id))); await window.WFPVaultNotstand.create('andere-ablage').merken({ ...d, name: 'fremd' }, 'z', [null]); }, frisch);
+    await benennen(frisch, 'Vor der Demo'); await page.evaluate(() => { localStorage.setItem('wpp_demo_v1', '1'); localStorage.setItem('WPP-Demo-v1:wpp_demo_bestand_v1', '1'); }); await ende(true);
+    assert.deepEqual([await page.evaluate(() => window.WFPDemo.aktiv), await stand(frisch), (await notstand()).length], [true, null, 2], 'Demo: nichts eingespielt, beides liegt noch');
+    // 4 Gesperrte Ablage: nichts eingespielt, nichts gelöscht; erst nach dem Entsperren
+    await page.evaluate(() => localStorage.setItem('wpp_demo_v1', '0')); u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; await page.reload(); await page.waitForFunction(() => window.WFPNativeVault && document.documentElement.dataset.wfpVaultLocked !== undefined); await page.waitForTimeout(800);
+    assert.equal((await notstand()).length, 2, 'gesperrt: liegt noch'); u.fx.ueber = { state: () => TRESOR }; await page.evaluate(() => window.WFPNativeVault.boot()); await bereit(page);
+    assert.deepEqual([(await stand(frisch))[0], (await imTresor(frisch))[0], await notstand(), await page.evaluate(async () => (await window.WFP.DB.all('docs')).filter(d => /fremd/.test(d.name)).length)], ['Vor der Demo', 'Vor der Demo', [frisch], 0], 'nach dem Entsperren eingespielt, nur der Eintrag der anderen Ablage bleibt');
+    // 5 Sperren schreibt vorher alles und leert den Notstand
+    await benennen(frisch, 'Vor dem Sperren'); assert.equal((await notstand()).length, 2); u.fx.ueber = { state: () => TRESOR, lock: () => { u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; return {}; } };
+    await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined); assert.equal((await notstand()).length, 1, 'gesperrt: Notstand dieser Ablage leer');
+    // Beleg: der Arbeitsindex des Kerns hält dieselben Angaben unverschlüsselt, auch gesperrt. Wird das je anders, muss der Notstand genauso behandelt werden.
+    const index = await page.evaluate(id => new Promise(ja => { const o = indexedDB.open('WorkflohPDF1'); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').get(id); r.onsuccess = () => { o.result.close(); ja(r.result && r.result.name); }; }; }), frisch); assert.equal(index, 'Vor dem Sperren', 'Arbeitsindex: unverschlüsselt, auch gesperrt');
+    u.fx.ueber = { state: () => TRESOR }; assert.equal((await imTresor(frisch))[0], 'Vor dem Sperren', 'vor dem Sperren geschrieben');
     assert.deepEqual(fehler, []); await page.close();
   });
 

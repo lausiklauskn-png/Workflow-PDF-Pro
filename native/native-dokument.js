@@ -22,6 +22,8 @@
   var alt = function (k) { return !!(window.__dokAlt && window.__dokAlt[k]); };
   var K = function () { return window.__wfpdf; };
   var S = function () { return K() && K().S; };
+  /* Text in der Sprache der App, für Teile mit data-kein-ue (Wörterbuch: native-texte.js und der Kern) */
+  var T = function (s) { return window.WFP && WFP.Sprache ? WFP.Sprache.T(s) : s; };
   var ZMIN = 0.25, ZMAX = 3, SCHWELLE = 6, LEISTE_KEY = 'wpp_werkzeugleiste_v1';
   var schmal = function () { return window.innerWidth <= 600; };
   var klasse = function () { return schmal() ? 'schmal' : 'breit'; };
@@ -126,7 +128,7 @@
   var pilleUhr = 0;
   function pille() {
     var pl = $('wppDokPille'); if (pl) return pl;
-    pl = document.createElement('div'); pl.id = 'wppDokPille'; pl.className = 'wpp-dok-pille'; pl.dataset.keinUe = '';
+    pl = document.createElement('div'); pl.id = 'wppDokPille'; pl.className = 'wpp-dok-pille';
     var ed = $('sc-ed'); (ed || document.body).appendChild(pl);
     pl.addEventListener('focusin', function () { clearTimeout(pilleUhr); pl.classList.add('an'); });
     pl.addEventListener('focusout', function () { pilleZeigen(); });
@@ -148,8 +150,8 @@
     if (kopfKlasse() === 'breit') {
       // Unterzeile klein: Briefdatum · Absender (wenn erkannt), sonst nur die Seitenzahl
       var k = d.briefkopf || {}, tag = k.datum && k.datum.wert ? new Date(k.datum.wert) : null;
-      var bz = [tag && !isNaN(tag) ? tag.toLocaleDateString('de-DE') : '', k.absender && k.absender.wert ? k.absender.wert : ''];
-      kopf.querySelector('[data-dok-unter]').textContent = bz.concat([n + (n === 1 ? ' Seite' : ' Seiten')]).filter(Boolean).join(' · ');
+      var bz = [tag && !isNaN(tag) ? tag.toLocaleDateString({ en: 'en-GB', ru: 'ru-RU', ar: 'ar' }[document.documentElement.lang] || 'de-DE') : '', k.absender && k.absender.wert ? k.absender.wert : ''];
+      kopf.querySelector('[data-dok-unter]').textContent = bz.concat([T(n + (n === 1 ? ' Seite' : ' Seiten'))]).filter(Boolean).join(' · ');
       kopf.querySelector('[data-dok-unter]').dataset.keinUe = '';
     }
     zoomZeigen();
@@ -187,7 +189,7 @@
   function zoomZeigen() {
     if (!kopf) return; var t = Math.round(aktZoom() * 100) + ' %';
     kopf.querySelector('[data-dok-prozent]').textContent = t; var pz = kopf.querySelector('[data-dok-pz]');
-    if (pz) { var s = S(), n = s && s.doc ? s.doc.pages.length : 0; pz.textContent = $('wppDokPille') ? n + (n === 1 ? ' Seite' : ' Seiten') + ' · ' + t : ' · ' + t; }
+    if (pz) { var s = S(), n = s && s.doc ? s.doc.pages.length : 0; pz.textContent = $('wppDokPille') ? T(n + (n === 1 ? ' Seite' : ' Seiten')) + ' · ' + t : ' · ' + t; }
   }
   /* „Breite“: die Seite füllt die freie Fläche (der Kern begrenzt die Grundbreite auf 920 px). */
   function breiteZoom() { var fl = $('edFlaeche'); var w = Math.max(100, fl.clientWidth - 24); return clamp(w / Math.min(w, 920), ZMIN, ZMAX); }
@@ -436,7 +438,7 @@
     var setz = function (id, an) { var b = leiste.querySelector('[data-gruppe="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
     setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
-    if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten'); }
+    if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', T(an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten')); }
     var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
     unterMalen(); felderZeigen();
   }
@@ -582,7 +584,7 @@
     unter.dataset.keinUe = ''; unter.dataset.gruppe = id; unter.dataset.klasse = klasse(); unter.dir = spr() === 3 ? 'rtl' : 'ltr';
     var h = '';
     if (id === 'markieren') {
-      h += window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" style="background:' + f.css + '"></button>'; }).join('');
+      h += window.WFPMarkieren.FARBEN.map(function (f) { return '<button type="button" class="wpp-farbe" data-farbe="' + f.name + '" aria-label="' + esc(T(f.name)) + '" title="' + esc(T(f.name)) + '" style="background:' + f.css + '"></button>'; }).join('');
       h += '<i class="wpp-unter-strich"></i>' + unterKnopf('unterstreichen', false, ' data-unterstreichen');
     }
     h += g.unter.map(function (u) { return unterKnopf(u, ['radieren', 'kopieren', 'notiz', 'filter'].indexOf(u) >= 0 ? false : null); }).join('');
@@ -744,17 +746,17 @@
   function filterZeigen() {
     var f = $('wppFilter'); if (f) { f.remove(); unterMalen(); return; }
     if (!marker) return;
-    f = document.createElement('div'); f.id = 'wppFilter'; f.className = 'wpp-filter'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Markierungen filtern'); f.dataset.keinUe = '';
+    f = document.createElement('div'); f.id = 'wppFilter'; f.className = 'wpp-filter'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', T('Markierungen filtern')); f.dataset.keinUe = '';
     document.body.appendChild(f);
     var malen = function () {
       var z = marker.zaehlen(), aus = marker.verborgen(), farbe = function (k) { var x = window.WFPMarkieren.FARBEN.find(function (q) { return q.name === k; }); return x ? x.css : k === 'Notizen' ? '#fff' : '#fff'; };
-      f.innerHTML = '<div class="wpp-filter-kopf"><b>Markierungen</b><button type="button" class="wpp-k22" data-filter-zu aria-label="Schließen" title="Schließen">×</button></div>' +
+      f.innerHTML = '<div class="wpp-filter-kopf"><b>' + esc(T('Markierungen')) + '</b><button type="button" class="wpp-k22" data-filter-zu aria-label="' + esc(T('Schließen')) + '" title="' + esc(T('Schließen')) + '">×</button></div>' +
         marker.KATEGORIEN.map(function (k) {
           var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz"></i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
-          return '<div class="wpp-filter-zeile" data-filter-kat="' + k + '"><label><input type="checkbox" data-filter-zeigen' + (aus.indexOf(k) < 0 ? ' checked' : '') + '>' + muster + '<span>' + (FILTER_WORT[k] || k) + '</span><small data-filter-n>(' + z[k] + ')</small></label>' +
-            '<button type="button" class="wpp-k28 wpp-rand" data-filter-hoch aria-label="' + k + ': vorige" title="Vorige"' + (z[k] ? '' : ' disabled') + '>▲</button><button type="button" class="wpp-k28 wpp-rand" data-filter-runter aria-label="' + k + ': nächste" title="Nächste"' + (z[k] ? '' : ' disabled') + '>▼</button>' +
-            '<button type="button" class="wpp-k28 wpp-rand" data-filter-weg aria-label="Alle ' + k + ' löschen" title="Alle dieser Art löschen"' + (z[k] ? '' : ' disabled') + '>' + svg(P.weg, '#9a1b1b', 16) + '</button></div>';
-        }).join('') + '<button type="button" class="wpp-pille28 wpp-rand wpp-filter-alle" data-filter-alle' + (marker.marken.length ? '' : ' disabled') + '>Alle Markierungen löschen</button>';
+          return '<div class="wpp-filter-zeile" data-filter-kat="' + k + '"><label><input type="checkbox" data-filter-zeigen' + (aus.indexOf(k) < 0 ? ' checked' : '') + '>' + muster + '<span>' + esc(T(FILTER_WORT[k] || k)) + '</span><small data-filter-n>(' + z[k] + ')</small></label>' +
+            '<button type="button" class="wpp-k28 wpp-rand" data-filter-hoch aria-label="' + esc(T(k + ': vorige')) + '" title="' + esc(T('Vorige')) + '"' + (z[k] ? '' : ' disabled') + '>▲</button><button type="button" class="wpp-k28 wpp-rand" data-filter-runter aria-label="' + esc(T(k + ': nächste')) + '" title="' + esc(T('Nächste')) + '"' + (z[k] ? '' : ' disabled') + '>▼</button>' +
+            '<button type="button" class="wpp-k28 wpp-rand" data-filter-weg aria-label="' + esc(T('Alle ' + k + ' löschen')) + '" title="' + esc(T('Alle dieser Art löschen')) + '"' + (z[k] ? '' : ' disabled') + '>' + svg(P.weg, '#9a1b1b', 16) + '</button></div>';
+        }).join('') + '<button type="button" class="wpp-pille28 wpp-rand wpp-filter-alle" data-filter-alle' + (marker.marken.length ? '' : ' disabled') + '>' + esc(T('Alle Markierungen löschen')) + '</button>';
       f.querySelector('[data-filter-zu]').onclick = function () { f.remove(); unterMalen(); };
       f.querySelectorAll('[data-filter-kat]').forEach(function (zeile) {
         var k = zeile.dataset.filterKat;
@@ -834,6 +836,8 @@
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
     var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr;
+    // ab hier sind die Eingabefelder auf der Seite veraltet (neue Feld-Objekte, dann neue Seiten): Getipptes nimmt die Brücke auf
+    var cursor = window.WPPCursorMerken(d.id); try {
     if (offen) offen.fields = umlegen(offen.fields || []);
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
@@ -845,6 +849,7 @@
     // Neu öffnen wie native-ocr.js: ohne neuen Eintrag im Verlauf
     await window.WPPDocNeuOeffnen(d.id);
     miniSchluessel = '';
+    } finally { cursor(); }
   }
   async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
     var DB = window.WFP.DB, L = window.PDFLib, thumb = d.thumb;
@@ -972,7 +977,7 @@
             '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas>' +
             '<span class="wpp-seite-knoepfe"><button type="button" class="wpp-k28 wpp-rand" data-seite-drehen aria-label="Seite ' + (k + 1) + ' um 90° drehen" title="Drehen">' + svg(P.drehen, null, 16) + '</button>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-seite-weg aria-label="Seite ' + (k + 1) + ' löschen" title="Löschen">' + svg(P.weg, null, 16) + '</button></span></div>' +
-            '<small><b>' + (k + 1) + '</b> ' + esc(fremdName) + 'S. ' + (p.quelle + 1) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small></div>';
+            '<small><b>' + (k + 1) + '</b> ' + esc(fremdName) + (window.WPPTexte ? WPPTexte.seiteKurz(p.quelle + 1) : 'S. ' + (p.quelle + 1)) + (p.dreh ? ' · ' + p.dreh + '°' : '') + '</small></div>';
         }).join('') + '</div>';
       m.querySelectorAll('[data-seite-karte]').forEach(function (karte) {
         var key = karte.dataset.zfId, p = plan.find(function (x) { return schluessel(x) === key; });
@@ -1078,7 +1083,7 @@
     var malen = function () {
       var q = m.querySelector('[data-zf-wahl-suche]').value.trim().toLowerCase();
       m.querySelector('[data-zf-wahl]').innerHTML = docs.filter(function (d) { return !q || d.name.toLowerCase().indexOf(q) >= 0; }).map(function (d) {
-        return '<li><span class="zf-name">' + esc(d.name) + '</span><small>' + d.pages.length + ' S.</small><button type="button" class="zf-klein" data-zf-wahl-dok="' + esc(d.id) + '">＋ ganz</button></li>'; }).join('') || '<li>Nichts gefunden.</li>';
+        return '<li><span class="zf-name">' + esc(d.name) + '</span><small>' + d.pages.length + (d.pages.length === 1 ? ' Seite' : ' Seiten') + '</small><button type="button" class="zf-klein" data-zf-wahl-dok="' + esc(d.id) + '">＋ ganz</button></li>'; }).join('') || '<li>Nichts gefunden.</li>';
       m.querySelectorAll('[data-zf-wahl-dok]').forEach(function (b) { b.onclick = function () { waehlen(b.dataset.zfWahlDok); b.textContent = '✓ drin'; b.disabled = true; }; });
     };
     m.querySelector('[data-zf-wahl-suche]').oninput = malen; var zu = function () { m.remove(); if (fertig) fertig(); };
@@ -1192,7 +1197,7 @@
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
-    new MutationObserver(function () { leisteBauen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    new MutationObserver(function () { leisteBauen(); titelZeigen(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     // OCR-Knopf der Kopfleiste und Moduswechsel des Kerns: nach jedem Tipp den Zustand der Werkzeuge nachziehen
     document.addEventListener('click', function () { setTimeout(werkzeugeZeigen, 0); }, true);
     document.addEventListener('pointerup', function () { setTimeout(felderZeigen, 0); }, true);
@@ -1213,10 +1218,10 @@
   };
   function ausgabeZeileHtml() {
     var s = S(), d = s && s.doc; if (d && ausgabe.docId !== d.id) ausgabe = { form: 'fest', text: true, docId: d.id };
-    return '<div class="wpp-ausgabe-wahl" role="group" aria-label="So weitergeben" data-ausgabe-wahl>' +
-      '<span class="wpp-aw-segment" role="radiogroup" aria-label="Form"><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="fest">Fest</button><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="ausfuellbar">Ausfüllbar</button></span>' +
-      '<label class="wpp-aw-text"><input type="checkbox" data-ausgabe-text> Text durchsuchbar</label>' +
-      '<button type="button" class="wpp-aw-info" data-ausgabe-info aria-label="Erklärung" title="Fest: Einträge stehen fest auf der Seite. Ausfüllbar: echte Formularfelder (auch ein leeres Unterschriftsfeld), die andere weiter ausfüllen können. Text durchsuchbar: die unsichtbare Textschicht der Texterkennung geht mit.">ⓘ</button></div>';
+    return '<div class="wpp-ausgabe-wahl" role="group" aria-label="' + esc(T('So weitergeben')) + '" data-ausgabe-wahl>' +
+      '<span class="wpp-aw-segment" role="radiogroup" aria-label="' + esc(T('Form')) + '"><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="fest">' + esc(T('Fest')) + '</button><button type="button" class="wpp-aw" role="radio" data-ausgabe-form="ausfuellbar">' + esc(T('Ausfüllbar')) + '</button></span>' +
+      '<label class="wpp-aw-text"><input type="checkbox" data-ausgabe-text> ' + esc(T('Text durchsuchbar')) + '</label>' +
+      '<button type="button" class="wpp-aw-info" data-ausgabe-info aria-label="' + esc(T('Erklärung')) + '" title="' + esc(T('Fest: Einträge stehen fest auf der Seite. Ausfüllbar: echte Formularfelder (auch ein leeres Unterschriftsfeld), die andere weiter ausfüllen können. Text durchsuchbar: die unsichtbare Textschicht der Texterkennung geht mit.')) + '">ⓘ</button></div>';
   }
   function ausgabeZeileMalen(z) {
     if (!z) return; z.querySelectorAll('[data-ausgabe-form]').forEach(function (b) { var an = b.dataset.ausgabeForm === ausgabe.form; b.setAttribute('aria-pressed', String(an)); b.setAttribute('aria-checked', String(an)); });
@@ -1230,9 +1235,9 @@
     ausgabeZeileMalen(z);
     var s = S(), d = s && s.doc; if (!d) return;
     var af = z.querySelector('[data-ausgabe-form="ausfuellbar"]');
-    if (!(d.fields || []).length && !alt('ausfuellbarImmer')) { af.disabled = true; af.title = GRUND.felder; if (ausgabe.form === 'ausfuellbar') ausgabe.form = 'fest'; }
+    if (!(d.fields || []).length && !alt('ausfuellbarImmer')) { af.disabled = true; af.title = T(GRUND.felder); if (ausgabe.form === 'ausfuellbar') ausgabe.form = 'fest'; }
     var o = window.WPPOcr && window.WPPOcr.ohneTextschicht ? await window.WPPOcr.ohneTextschicht(d, s.bytes) : { grund: 'keine' };
-    if (!o.bytes && !alt('textImmerFrei')) { c.disabled = true; ausgabe.text = true; var l = c.closest('label'); l.title = GRUND[o.grund] || ''; l.dataset.grund = o.grund; l.classList.add('aus'); }
+    if (!o.bytes && !alt('textImmerFrei')) { c.disabled = true; ausgabe.text = true; var l = c.closest('label'); l.title = T(GRUND[o.grund] || ''); l.dataset.grund = o.grund; l.classList.add('aus'); }
     ausgabeZeileMalen(z);
   }
   function herkunftAnschliessen() {
@@ -1352,7 +1357,7 @@
       document.body.appendChild(ablage);
     }
     var n = zfInhalt().length;
-    ablage.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7h4a2 2 0 012 2v4"/></svg><span>Hier loslassen: Zusammenführen</span>' + (n ? '<small>' + n + ' im Container</small>' : '');
+    ablage.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7h4a2 2 0 012 2v4"/></svg><span>' + esc(T('Hier loslassen: Zusammenführen')) + '</span>' + (n ? '<small>' + esc(T(n + ' im Container')) + '</small>' : '');
     ablage.hidden = false; ablage.removeAttribute('data-ueber');
   }
   function ueberAblage(x, y) { if (!ablage || ablage.hidden) return false; var r = ablage.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }

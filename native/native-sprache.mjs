@@ -17,7 +17,9 @@ const MODELL = { klein: 'Whisper base', mittel: 'Whisper small', gross: 'Whisper
 const SPRACHEN = [['de', 'de-DE'], ['en', 'en-US'], ['ru', 'ru-RU'], ['ar', 'ar-SA'], ['tr', 'tr-TR'], ['pl', 'pl-PL'], ['uk', 'uk-UA'], ['fr', 'fr-FR'],
   ['es', 'es-ES'], ['it', 'it-IT'], ['pt', 'pt-PT'], ['fa', 'fa-IR'], ['ps', 'ps-AF'], ['zh', 'zh-CN']];
 const spr = () => String(document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
-const L = (de, en) => text(spr(), de, en);
+/* Russisch und Arabisch: native-sprache-texte.js (der Sprachkern hat dafür keine Tabelle) */
+const L = (de, en) => W.WPPSpracheTexte?.[spr()]?.[de] ?? text(spr(), de, en);
+const stufe4 = (x) => L(stufenName(x, 'de'), stufenName(x, 'en'));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sprachName = (k) => { try { return new Intl.DisplayNames([spr()], { type: 'language' }).of(k) || k; } catch { return k; } };
 const kurzSprache = () => (SPRACHEN.find(([k]) => k === spr()) || SPRACHEN[0])[1];
@@ -153,7 +155,7 @@ const tSprache = () => T.sprache || sprechSprache(kurzSprache());
 const tSatz = () => (T.eigen != null ? T.eigen : probesatz(tSprache(), T.nr, 'kueche'));
 
 function stufeZeile(x) {
-  const e = E(), u = speicherUrteil(x, gb()), n = stufenName(x, spr()), jetzt = e.weg === 'geraet' && e.stufe === x;
+  const e = E(), u = speicherUrteil(x, gb()), n = stufe4(x), jetzt = e.weg === 'geraet' && e.stufe === x;
   const marke = x === 'mittel' ? ` <em class="wpp-sr-marke">· ${L('empfohlen', 'recommended')}</em>` : u === 'knapp' || u === 'zu-wenig' ? ` <em class="wpp-sr-marke warn">· ${u === 'knapp' ? L('knapp', 'tight') : L('zu wenig Speicher', 'too little memory')}</em>` : '';
   const unter = laedt && laedt.stufe === x ? fuelle(L('wird geladen: {0} %', 'loading: {0} %'), Math.round(laedt.anteil * 100))
     : da[x] && ABLAGE.unter[x] ? (ab.von[x] ? fuelle(L('vorhanden (von {0} geladen) · {1} MB', 'available (loaded by {0}) · {1} MB'), ab.von[x], mb(platz[x])) : fuelle(L('vorhanden · {0} MB', 'available · {0} MB'), mb(platz[x])))
@@ -190,8 +192,8 @@ function obenHtml() {
   /* Testfeld klein (HS-WPP nach Klaus' Fotos): eine Zeile „Erkennung testen ›“, das Testfeld selbst geht als Unterblatt auf */
   const testKnopf = `<div class="wpp-sr-zeile wpp-sr-testzeile"><button type="button" class="wpp-sr-testknopf" data-sr="test" aria-expanded="${T.offen}" aria-haspopup="dialog">${L('Erkennung testen', 'Test recognition')} <span aria-hidden="true">›</span></button></div>`;
   /* Modelle klein (HS-WPP): eine Zeile „Modelle auf dem Gerät ›“ mit kurzem Stand; Stufen, Ablage, Gerät stehen im Unterblatt */
-  const geladen = STUFEN_FOLGE.filter((x) => da[x]).map((x) => stufenName(x, spr()));
-  const stand = laedt ? fuelle(L('{0} wird geladen', '{0} is loading'), stufenName(laedt.stufe, spr())) : geladen.length ? fuelle(L('{0} geladen', '{0} loaded'), geladen.join(', ')) : L('keins geladen', 'none loaded');
+  const geladen = STUFEN_FOLGE.filter((x) => da[x]).map((x) => stufe4(x));
+  const stand = laedt ? fuelle(L('{0} wird geladen', '{0} is loading'), stufe4(laedt.stufe)) : geladen.length ? fuelle(L('{0} geladen', '{0} loaded'), geladen.join(', ')) : L('keins geladen', 'none loaded');
   const modellZeile = `<div class="wpp-sr-zeile wpp-sr-modellzeile"><button type="button" class="wpp-sr-testknopf" data-sr="modelle" aria-expanded="${T.modelle}" aria-haspopup="dialog">${L('Modelle auf dem Gerät', 'Models on the device')} <span aria-hidden="true">›</span></button><small class="wpp-sr-hin">${esc(stand)}</small></div>`;
   const modelle = `<div class="wpp-sr-modelle wpp-sr-blatt" role="dialog" aria-label="${esc(L('Modelle auf dem Gerät', 'Models on the device'))}" ${T.modelle ? '' : 'hidden'}><div class="wpp-sr-blattkopf"><button type="button" class="wpp-sr-rund" data-sr="modelle" aria-label="${esc(L('Zurück', 'Back'))}" title="${esc(L('Zurück', 'Back'))}">‹</button><b>${L('Modelle auf dem Gerät', 'Models on the device')}</b><button type="button" class="wpp-sr-rund" data-sr="alles-zu" aria-label="${esc(L('Schließen', 'Close'))}" title="${esc(L('Schließen', 'Close'))}">×</button></div>`
     + STUFEN_FOLGE.map(stufeZeile).join('') + ablage + spZeile + geraet + '</div>';
@@ -213,7 +215,7 @@ function kartenHtml() {
   const folge = (E().weg === 'geraet' ? [...geladen, 'google'] : ['google', ...geladen]);
   const zahl = (ms) => (ms / 1000).toFixed(1).replace('.', spr() === 'en' ? '.' : ',') + ' s';
   return folge.map((w) => { const r = T.karten.find((x) => x.weg === w); if (!r) return '';
-    const name = w === 'google' ? 'Google' : stufenName(w, spr());
+    const name = w === 'google' ? 'Google' : stufe4(w);
     const zeilen = r.text == null ? `<p class="wpp-sr-leer">${esc(r.hinweis || '')}</p>` : `<p class="wpp-sr-text" dir="auto">${esc(r.text || '—')}</p>
       <dl><dt>${L('Dauer', 'Time')}</dt><dd>${r.ms != null ? zahl(r.ms) : '—'}</dd><dt>${L('Trefferquote', 'Match rate')}</dt><dd>${r.quote != null ? Math.round(r.quote * 100) + ' %' : '—'}</dd>
       ${r.kerne ? `<dt>${L('Kerne', 'Cores')}</dt><dd>${r.kerne}${r.kerne === 1 ? ' · ' + esc(L('mehr lässt das Gerät nicht zu', 'the device allows no more')) : ''}${r.hinten ? '' : ' · ' + esc(L('im Vordergrund', 'in the foreground'))}</dd>` : ''}
@@ -249,7 +251,7 @@ function bauen() {
 function einsetzen() {
   const backup = document.getElementById('stSicherung');
   if (!backup || document.getElementById('wppSprache')) return;
-  if (!kasten) kasten = bauen(); if (!kasten) return;
+  if (!kasten || kasten.lang !== spr()) { kasten = bauen(); if (kasten) kasten = Object.assign({ ...kasten }, { lang: spr() }); } if (!kasten) return;   // nach einem Sprachwechsel neu
   backup.parentElement.after(kasten.element);
   malen(); stand().then(malen, malen);
 }
@@ -294,7 +296,7 @@ async function testLos(w) {
   aufn = null; T.laeuft = 'rechnet'; malen();
   const ort = () => test.querySelector('.wpp-sr-los');
   for (const x of stufen) {
-    const n = stufenName(x, spr());
+    const n = stufe4(x);
     try {
       if (geladeneStufe() !== x) { denkt('test', ort, fuelle(L('{0}: Modell lädt …', '{0}: model is loading …'), n)); await stufeLaden(x); }
       denkt('test', ort, fuelle(L('{0}: Modell erkennt …', '{0}: model is recognising …'), n));
@@ -335,7 +337,7 @@ async function ablageWaehlen() {
   try { await eintragen(nativ, WHISPER_ORDNER, APP); await eintragen(nativ, BEDEUTUNG_ORDNER, APP); } catch { meldung = L('In den Ordner lässt sich nicht schreiben.', 'Cannot write to the folder.'); malen(); return; }
   const c = await cache(); let um = 0;
   for (const x of STUFEN_FOLGE) {
-    const p = paket(x), n = stufenName(x, spr());
+    const p = paket(x), n = stufe4(x);
     try { const e = await mitFortschritt(fuelle(L('{0} zieht um …', 'Moving {0} …'), n), (fort) => umziehen(nativ, p, { app: APP, cache: c, fortschritt: (a, g, t) => fort(a, fuelle(L('{0} zieht um: {1} von {2} MB', 'Moving {0}: {1} of {2} MB'), n, mb(g), mb(t))) }));
       if (e === 'umgezogen' || e === 'vorhanden') um++;
     } catch (f) { meldung = f && f.name === 'PinFehler' ? L('Die Datei im App-Speicher stimmt nicht mit der Prüfsumme überein; sie bleibt dort.', 'The file in the app storage does not match the checksum; it stays there.') : L('Umzug hat nicht geklappt.', 'Moving failed.'); }
@@ -347,7 +349,7 @@ async function ablageWaehlen() {
 }
 async function stufeHolen(x) {
   if (laedt || !STUFEN[x]) return;
-  const u = speicherUrteil(x, gb()), n = stufenName(x, spr());
+  const u = speicherUrteil(x, gb()), n = stufe4(x);
   const frage = fuelle(ab.gewaehlt ? L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den gewählten Ordner, falls die Stufe dort noch fehlt. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into the chosen folder if the level is not there yet. This happens once; afterwards it works without a network.')
     : L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den Speicher dieser App. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into this app’s storage. This happens once; afterwards it works without a network.'), n, mb(ladeGroesse(x)), MODELL[x])
     + '\n\n' + urteilText(u, gb()) + (u === 'zu-wenig' ? ' · ' + L('Die Erkennung kann scheitern; dann bleibt Google.', 'Recognition may fail; Google remains.') : '');
@@ -372,7 +374,7 @@ async function stufeHolen(x) {
   malen();
 }
 async function stufeWeg(x) {
-  const n = stufenName(x, spr());
+  const n = stufe4(x);
   if (ABLAGE.unter[x]) {
     const andere = await andereApps(nativ, WHISPER_ORDNER, APP).catch(() => []);
     if (!W.confirm(andere.length ? fuelle(L('Wird auch von {0} benutzt. Trotzdem löschen?', 'Also used by {0}. Delete anyway?'), andere.join(', ')) : fuelle(L('{0} löschen? Gibt {1} MB frei.', 'Delete {0}? Frees {1} MB.'), n, mb(platz[x])))) return;
@@ -388,7 +390,7 @@ function tun(a, b) {
   if (a === 'sprech') { e.sprech = b.dataset.sp; T.sprache = ''; T.karten = []; sichern(e); malen(); }
   else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
   else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; if (w === 'google') e.weg = 'google'; else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
-    meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufenName(w, spr())); malen(); }
+    meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufe4(w)); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);
   else if (a === 'loeschen') stufeWeg(b.dataset.st);
   else if (a === 'sprache') { const k = kurzSprache().split('-')[0]; e.jeSprache[k] = wegFuer(kurzSprache(), e, da[e.stufe]) === 'geraet' ? 'google' : 'geraet'; sichern(e); malen(); }

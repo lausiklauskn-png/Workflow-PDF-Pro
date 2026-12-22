@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKL', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
   { name: 'Kästen im Kasten (Rand bleibt)', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }', neu: '' },
-  { name: 'Knöpfe 40 px', teil: 'B', datei: CSS, alt: '  height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;', neu: '  height: 2.5rem; min-height: 0; padding: 0 .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;' },
+  { name: 'Knöpfe 40 px', teil: 'B', datei: CSS, alt: '  height: auto; min-height: 1.75rem; padding: .25rem .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;', neu: '  height: auto; min-height: 2.5rem; padding: .25rem .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;' },
   { name: 'Chips 28 px', teil: 'B', datei: CSS, alt: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem;', neu: '.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.75rem;' },
   { name: 'Abschnittszeilen 60 px', teil: 'B', datei: CSS, alt: 'gap: .5rem; height: 2.25rem; padding: 0 .375rem; margin: 0;', neu: 'gap: .5rem; height: 3.75rem; padding: 0 .375rem; margin: 0;' },
   { name: 'offener Abschnitt nicht gemerkt', teil: 'B', datei: JS, alt: "try { if (k) localStorage.setItem(MERK, k); else localStorage.removeItem(MERK); }", neu: 'try { void k; }' },
@@ -35,7 +35,7 @@ const FAELLE = [
   { name: 'Arabisch: Zeile links nach rechts', teil: 'E', datei: CSS, alt: '.wpp-es-tipp:hover {', neu: '.wpp-es-tipp { direction: ltr; }\n.wpp-es-tipp:hover {' },
   { name: 'Unterblatt ohne ×', teil: 'G', datei: JS, alt: '    kopf.append(zurueck, platz, zu); d.prepend(kopf);', neu: '    kopf.append(zurueck, platz); d.prepend(kopf);' },
   { name: 'Unterblatt: Erklärsätze offen', teil: 'G', datei: JS, alt: 'const ERKLAERT = 70;', neu: 'const ERKLAERT = 9999;' },
-  { name: 'Unterblatt: Knöpfe 40 px', teil: 'G', datei: CSS, alt: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: 1.75rem;', neu: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: 2.5rem;' },
+  { name: 'Unterblatt: Knöpfe 40 px', teil: 'G', datei: CSS, alt: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 1.75rem;', neu: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 2.5rem;' },
   { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
   // („Kasten im Kasten“ in Unterblättern: keines der Fenster hat heute einen Pro-Kasten – die Probe wacht trotzdem darüber, eine Sabotage träfe nichts.)
   { name: 'Unterblatt: Sprachen nicht als Chips', teil: 'G', datei: CSS, alt: '.wpp-ub .sprach-liste .wahl { width: auto;', neu: '.wpp-ub .sprach-liste .wahl { width: auto; min-height: 2.5rem !important;' },
@@ -67,11 +67,22 @@ const FAELLE = [
   { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
   { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
   { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
+  { name: 'Sprachen: Netz-Kasten deutsch', teil: 'K', datei: NETZ, alt: "'Answer in the network'", neu: "'Im Netz antworten'" },
+  { name: 'Sprachen: „Belegt: …“ kommt nicht zur Sprachschicht', teil: 'K', datei: JS, alt: /    for \(const b of \[kopf, liste, fuss, alt,[^\n]*\n/, neu: '' },
+  { name: 'Sprachen: Texterkennung in RU englisch', teil: 'K', datei: LESE, alt: "ru: ru, ar: ar }[spr()] || en", neu: "ar: ar }[spr()] || en" },
+  { name: 'Sprachen: ein Satz der Spracherkennung fehlt', teil: 'K', datei: SPR, alt: "['Umschalten', ", neu: "['Umschalten!', " },
+  { name: 'Sprachen: „Wo liegt was?“ in AR deutsch', teil: 'K', datei: WO, alt: 'ru:RU,ar:AR}', neu: 'ru:RU}' },
+  { name: 'Sprachen: breite Schrift schiebt das ⓘ aus dem Bild', teil: 'K', datei: CSS, alt: '.dlg.wpp-einst .native-verbund-eintrag { display: inline-flex; flex-wrap: wrap;', neu: '.dlg.wpp-einst .native-verbund-eintrag { display: inline-flex;' },
+  { name: 'Sprachen: breite Schrift schneidet lange Knöpfe ab', teil: 'K', datei: CSS, alt: /line-height: 1\.2; white-space: normal; flex-shrink: 0;/g, neu: 'line-height: 1.2; white-space: nowrap;' },
+  { name: 'Sprachen: nach dem Wechsel alte Kästen', teil: 'K', datei: JS, alt: "sprachWechsel = !!gebaut;", neu: '' },
+  { name: 'Hintergrund: Eingabe nicht gesichert', teil: 'L', datei: ANG, alt: "    var f = formular(); if (!f || laeuft || nebenbei || !ungesichert()) return;", neu: '    return;' },
+  { name: 'Hintergrund: „Abbrechen“ lässt die Person stehen', teil: 'L', datei: ANG, alt: "var z = zwischen; zwischen = null; if (!z) return;", neu: 'zwischen = null; return;' },
+  { name: 'Hintergrund: Formular klappt zu', teil: 'L', datei: ANG, alt: "zwischen = war; basis = text;", neu: "zwischen = war; basis = text; offen = null; await malen();" },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG, NETZ, LESE, SPR, WO];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

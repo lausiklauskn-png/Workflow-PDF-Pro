@@ -16,6 +16,9 @@ const seed=(id='family-a',data=pdfBytes,name='A.pdf',mime='application/pdf')=>({
   vertrag:{vertrag:'familienakte-uebergabe/1',id,quelle:'familienakte',ziel:'workflow-pdf-pro',dokumentId:'family-doc-'+id,name,mime,groesse:data.length,sha256:sha(data)}});
 
 test('Pro collaboration with durable ordinary library and exact outgoing versions',async t=>{
+  // NUR_FALL: die Gegenprobe fährt nur den Fall, den sie treffen will. Sonst laufen unter jeder Sabotage alle mit; zwei davon warten dann je
+  // 30 s ins Leere, und auf langsamen Rechnern riss die Gesamtgrenze der Gegenprobe (CI #136).
+  if(process.env.NUR_FALL){const alle=t.test.bind(t);t.test=(name,...rest)=>name===process.env.NUR_FALL?alle(name,...rest):Promise.resolve();}
   const base=process.env.WFP_TEST_BUNDLE||join(root,'www');
   const server=createServer(async(req,res)=>{try{
     const path=resolve(base,'.'+new URL(req.url,'http://localhost').pathname),file=path===base?join(path,'index.html'):path;

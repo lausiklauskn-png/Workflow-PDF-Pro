@@ -50,6 +50,10 @@ function waechter(port) {
     }; window.WPPDocAendern.__waechter = true;
   }, 5);
 }
+// Teile, die selbst zwischen Demo und eigenem Bestand umschalten bzw. einen leeren eigenen Bestand voraussetzen: in der Demo nicht fahrbar, wird gesagt
+const OHNE = { demo: { copilot: { nur: ['NUR', 'ABCDEFGHIJKLMNOPRTUVX'], warum: 'S (Angaben: eigener Bestand leer) und Q (schaltet selbst in die Demo)' },
+  'dokument-neu': { nur: ['NUR_TEIL', 'A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,R,S,T,U,V,W,X,Y,Z,ZA,ZB,ZC'], warum: 'Q (schaltet selbst in die Demo)' },
+  'bibliothek-neu': { weg: '^(C|G|M|O|U) ', warum: 'C, G, M, O (Tresor- und Netz-Kacheln gibt es in der Demo nicht) und U (setzt selbst eine DEMO-Marke)' } } };
 const meldungen = [];
 const server = createServer((req, res) => { try { meldungen.push(JSON.parse(decodeURIComponent(req.url.slice(2)))); } catch { /* fremde Anfrage */ } res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.end(); });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -69,7 +73,8 @@ await writeFile(join(ziel, 'index.html'), html);
 let rot = 0;
 for (const p of PROBEN) {
   meldungen.length = 0;
-  const { status, aus } = await new Promise(ja => { const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, `tools/native/test-${p}.mjs`)], { env: { ...process.env, WWW: ziel, FOTOS: '' } }); let aus = ''; c.stdout.on('data', d => { aus += d; }); c.stderr.on('data', d => { aus += d; }); c.on('close', status => ja({ status, aus })); });
+  const o = (OHNE[ORT] || {})[p], ohne = o && !(o.nur && process.env[o.nur[0]]) ? o : null; if (ohne) console.log(`       ${ORT} · ${p}: ohne ${ohne.warum}`);
+  const { status, aus } = await new Promise(ja => { const c = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', ...(ohne && ohne.weg ? ['--test-skip-pattern=' + ohne.weg] : []), join(root, `tools/native/test-${p}.mjs`)], { env: { ...process.env, ...(ohne && ohne.nur ? { [ohne.nur[0]]: ohne.nur[1] } : {}), WWW: ziel, FOTOS: '' } }); let aus = ''; c.stdout.on('data', d => { aus += d; }); c.stderr.on('data', d => { aus += d; }); c.on('close', status => ja({ status, aus })); });
   const abw = meldungen.filter(m => m.ab.length), arten = new Map();
   for (const m of abw) { const k = m.ab.map(x => x.split(':')[0]).join('+') + '  ' + m.wer; if (!arten.has(k)) arten.set(k, { n: 0, m }); arten.get(k).n++; }
   const f = [...aus.matchAll(/^\s*not ok \d+ - ([^\n]*)/gm)].map(x => x[1].slice(0, 110));

@@ -153,13 +153,13 @@
     personFuer: personFuer, personName: personName, wert: wert, platzhalter: platzhalter, ungesichert: ungesichert, sichern: sichern, verwerfen: verwerfen, ibanGueltig: ibanGueltig, steuerIdGueltig: steuerIdGueltig });
 
   /* ---------- Kasten in den Einstellungen ---------- */
-  var kasten = null, offen = null, meld = '', basis = '', laeuft = null, gescheitert = false;
+  var kasten = null, offen = null, meld = '', basis = '', laeuft = null, gescheitert = false, nebenbei = null, zwischen = null;   // zwischen: Stand vor dem Sichern im Hintergrund { id, alt, platz }
   var toast = function (text, rueck) { var k = window.__wfpdf; if (k && k.dlg && k.dlg.toast) k.dlg.toast(text, rueck ? { text: T('rueck'), tun: rueck } : undefined); };
   var formular = function () { return kasten ? kasten.element.querySelector('form[data-ang-form]') : null; };
   var inhalt = function (f) { return JSON.stringify(ausForm(f)); };
   /** Steht im offenen Formular etwas, das noch nicht gespeichert ist? Eine neue Person ohne jede Angabe zählt nicht. */
   function ungesichert() {
-    var f = formular(); if (!f || inhalt(f) === basis) return false; if (offen !== 'neu') return true;
+    var f = formular(); if (!f) return false; if (zwischen) return true; if (inhalt(f) === basis) return false; if (offen !== 'neu') return true;
     var p = ausForm(f); return p.frei.length > 0 || ANGABEN.some(function (a) { return p[a[0]]; });
   }
   function hinweis(text) { var f = formular(), e = f && f.querySelector('[data-ang-hinweis]'); if (e) e.textContent = text; }
@@ -169,14 +169,39 @@
     var f = formular(); if (!f) return Promise.resolve(true);
     laeuft = (async function () {
       try {
+        if (nebenbei) await nebenbei;
         var p = ausForm(f), d = await lesen(), i = d.personen.findIndex(function (x) { return x.id === p.id; });
         if (i >= 0) d.personen[i] = p; else d.personen.push(p);
-        await schreiben(d); gescheitert = false; offen = null; meld = T('gespeichert'); await malen(); return true;
+        await schreiben(d); gescheitert = false; zwischen = null; offen = null; meld = T('gespeichert'); await malen(); return true;
       } catch (e) { gescheitert = true; hinweis(T('fehler')); return false; } finally { laeuft = null; }
     })();
     return laeuft;
   }
-  function verwerfen() { offen = null; gescheitert = false; meld = ''; var f = formular(); if (f) f.remove(); }
+  /* App geht in den Hintergrund: Android darf sie dort beenden. Ungespeichertes gleich sichern; das Formular bleibt, wie es ist.
+     „Abbrechen“/„Verwerfen“ danach stellt den Stand davor wieder her. */
+  function imHintergrund() {
+    var f = formular(); if (!f || laeuft || nebenbei || !ungesichert()) return;
+    var p = ausForm(f), text = inhalt(f); if (zwischen && text === basis) return;
+    nebenbei = (async function () {
+      try {
+        var d = await lesen(), i = d.personen.findIndex(function (x) { return x.id === p.id; });
+        var war = zwischen || { id: p.id, alt: i >= 0 ? d.personen[i] : null, platz: i };
+        if (i >= 0) d.personen[i] = p; else d.personen.push(p);
+        await schreiben(d); zwischen = war; basis = text;
+      } catch (e) { /* bleibt ungesichert; der nächste Weg meldet es */ } finally { nebenbei = null; }
+    })();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') imHintergrund(); });
+  window.addEventListener('pagehide', imHintergrund);
+  async function verwerfen() {
+    var f = formular(); offen = null; gescheitert = false; meld = ''; if (f) f.remove();
+    if (nebenbei) await nebenbei;
+    var z = zwischen; zwischen = null; if (!z) return;
+    try {
+      var d = await lesen(), i = d.personen.findIndex(function (x) { return x.id === z.id; });
+      if (i >= 0) { if (z.alt) d.personen[i] = z.alt; else d.personen.splice(i, 1); await schreiben(d); }
+    } catch (e) { toast(T('fehler')); }
+  }
   function personForm(p) {
     var r = Object.keys(ROLLEN).map(function (k) { return '<option value="' + k + '"' + (p.rolle === k ? ' selected' : '') + '>' + esc(ROLLEN[k][spr()]) + '</option>'; }).join('');
     var h = '<form class="wpp-ang-form" data-ang-form="' + esc(p.id) + '"><label class="wpp-ang-z"><span>' + esc(T('rolle')) + '</span><select name="rolle">' + r + '</select></label>';
@@ -219,8 +244,9 @@
     if (kasten && !kasten.element.isConnected && !laeuft && !gescheitert && ungesichert()) sichern().then(function (gut) { toast(T(gut ? 'gesichert' : 'offen')); });
     var nach = document.getElementById('wppTexterkennung') || document.getElementById('wppSprache') || (document.getElementById('stSicherung') || {}).parentElement;
     if (!nach || document.getElementById('wppAngaben') || !window.ProBedienung) return;
-    if (!kasten) {
+    if (!kasten || (kasten.lang !== spr() && !gescheitert && !laeuft && !nebenbei)) {   // nach einem Sprachwechsel neu
       kasten = window.ProBedienung.kasten('angaben', T('titel'), { erklaerung: T('info') });
+      kasten = { element: kasten.element, rumpf: kasten.rumpf, lang: spr() }; offen = null; meld = '';
       kasten.element.id = 'wppAngaben'; kasten.element.dataset.keinUe = '';
       kasten.element.addEventListener('click', async function (ev) {
         var b = ev.target.closest('[data-ang]'); if (!b || b.dataset.ang === 'speichern') return;
@@ -229,12 +255,12 @@
         if ((a === 'auf' || a === 'neu') && ungesichert()) { var war = offen; if (!(await sichern())) return; if (a === 'auf' && war === b.dataset.id) return; offen = null; meld = ''; }
         if (a === 'auf') { offen = offen === b.dataset.id ? null : b.dataset.id; return malen(); }
         if (a === 'neu') { offen = 'neu'; return malen(); }
-        if (a === 'abbrechen') { offen = null; return malen(); }
+        if (a === 'abbrechen') { await verwerfen(); return malen(); }
         if (a === 'entfernen') {
           var weg = ausForm(b.closest('form')), platz;   // samt eben geänderter Felder: „Rückgängig“ bringt alles zurück
           try { var d = await lesen(); platz = d.personen.findIndex(function (p) { return p.id === weg.id; }); d.personen = d.personen.filter(function (p) { return p.id !== weg.id; }); await schreiben(d); }
           catch (e) { hinweis(T('fehler')); return; }
-          offen = null; await malen();
+          offen = null; zwischen = null; await malen();
           toast(T('entfernt'), async function () {
             try { var j = await lesen(); if (!j.personen.some(function (p) { return p.id === weg.id; })) { j.personen.splice(Math.max(0, platz), 0, weg); await schreiben(j); } } catch (e) { toast(T('fehler')); }
           });
