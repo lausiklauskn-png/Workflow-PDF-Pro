@@ -133,6 +133,7 @@ test('2 Notiz: Zettel mit Stift ≥ 24 px links vor der Zeile, verdeckt keinen T
     assert.deepEqual((await gespeichert(page)).map(m => m.notiz), ['Erfundene Notiz zur Marke'], was + ': ✓ speichert');
     await zeiger.auf('#wppUnter [data-werkzeug="notiz"]'); await page.waitForTimeout(200); z = await zeilen(page); await zeiger.tipp(z[8].l + (z[8].r - z[8].l) * 0.8, z[8].y);
     await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 10000 }); await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene freie Notiz'); await zeiger.auf('#pmBlatt [data-pm-fertig]'); await page.waitForTimeout(100); await ruhe(page);
+    await page.waitForFunction(() => document.querySelectorAll('.pm-notiz').length === 2, null, { timeout: 5000 }).catch(() => {}); // der Zettel an der Marke braucht den Seitentext und wird unter Last einen Moment später gezeichnet; gezählt wird unten
     z = await zeilen(page); const s = await rect(page, '#seiten > .seite[data-i="0"]');
     const zettel = await page.evaluate(() => [...document.querySelectorAll('.pm-notiz')].map(n => { const r = n.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, stift: n.querySelectorAll('svg path').length >= 4, marke: n.dataset.zuMarke != null }; }).sort((a, b) => a.t - b.t));
     assert.equal(zettel.length, 2, was); assert.deepEqual(zettel.map(n => n.marke), [true, false], was);

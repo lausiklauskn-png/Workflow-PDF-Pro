@@ -22,8 +22,8 @@ test('A Bündel: native-ocr.js nach dem Lesekern-Anschluss, vor app.js; Anker im
   assert.match(kern, /async function ocrWorkerHolen\(\)/); assert.match(kern, /w = await ocrWorkerHolen\(\)/); assert.match(kern, /window\.__wfpdfScanText = \{ id: d\.id/);
   assert.match(kern, /window\.__wfpdf = \{[^\n]*\bS\b[^\n]*oeffneDok/, 'Kern stellt S und oeffneDok bereit');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.0.31');
-  assert.match(await readFile(join(root, 'android/app/build.gradle'), 'utf8'), /versionCode 32\b[\s\S]*versionName "1\.0\.31"/);
+  assert.equal(pkg.version, '1.0.32');
+  assert.match(await readFile(join(root, 'android/app/build.gradle'), 'utf8'), /versionCode 33\b[\s\S]*versionName "1\.0\.32"/);
 });
 
 function server(t) {
@@ -127,7 +127,7 @@ test('C An: erfundener 4-Seiten-Scan bekommt beim Öffnen eine unsichtbare Texts
   await scanEinlesen(page, 'Erfundener-Scan-vier-Seiten', ['gut', 'gut', 'gut', 'gut']);
   await offen(page);
   // Fortschritt: eine benannte Zeile mit drei Punkten
-  await page.waitForFunction(() => { const z = document.getElementById('wppOcrZeile'); return z && !z.hidden && /Texterkennung · Seite \d von 4/.test(z.textContent) && z.querySelectorAll('.wpp-ocr-punkte i').length === 3; }, null, { timeout: 60000 });
+  await page.waitForFunction(() => { const z = document.getElementById('wppOcrZeile'); return z && !z.hidden && /Text wird gelesen, Seite \d von 4/.test(z.textContent) && z.querySelectorAll('.wpp-ocr-punkte i').length === 3; }, null, { timeout: 60000 });
   await foto(page, 'ocr-lauf-1280x800');
   assert.equal(await laufFertig(page, 4, 150000), 1, 'Textschicht eingefügt');
   const text = await textebene(page);
@@ -300,7 +300,10 @@ test('H Schiefer Scan: Markierung und Suchtreffer sitzen auf der Zeile (1,5° un
   const punkt = (seite, p) => page.evaluate(([seite, p]) => { const el = document.querySelector('#seiten > .seite[data-i="' + seite + '"]'), fl = document.getElementById('edFlaeche'); let r = el.getBoundingClientRect(); const f = fl.getBoundingClientRect(); fl.scrollTop += r.top + p[1] / 100 * r.height - (f.top + f.height / 2); r = el.getBoundingClientRect(); return [r.left + p[0] / 100 * r.width, r.top + p[1] / 100 * r.height]; }, [seite, p]);
   const soll = await page.evaluate(() => window.__soll);
   const strich = async (seite, von, bis) => {
-    await page.evaluate(() => window.WPPDokument.marker.modus('markieren')); const a = await punkt(seite, von); await page.waitForTimeout(150); const z = await page.evaluate(([s, p]) => { const r = document.querySelector('#seiten > .seite[data-i="' + s + '"]').getBoundingClientRect(); return [r.left + p[0] / 100 * r.width, r.top + p[1] / 100 * r.height]; }, [seite, bis]);
+    await page.evaluate(() => window.WPPDokument.marker.modus('markieren'));
+    // Die Suche rollt weich zu ihrem Treffer; läuft das noch, wandert die Seite zwischen Messen und Strich weiter (CI: zwei Zeilen daneben). Erst Ruhe abwarten
+    const ruhig = () => page.evaluate(async () => { const fl = document.getElementById('edFlaeche'); for (let alt = -1, n = 0; n < 4;) { n = fl.scrollTop === alt ? n + 1 : 0; alt = fl.scrollTop; await new Promise(r => setTimeout(r, 80)); } });
+    await ruhig(); const a = await punkt(seite, von); await ruhig(); assert.deepEqual((await punkt(seite, von)).map(Math.round), a.map(Math.round), 'die Seite steht still'); const z = await page.evaluate(([s, p]) => { const r = document.querySelector('#seiten > .seite[data-i="' + s + '"]').getBoundingClientRect(); return [r.left + p[0] / 100 * r.width, r.top + p[1] / 100 * r.height]; }, [seite, bis]);
     const alte = await page.evaluate(() => window.WPPDokument.marker.marken.map(m => m.id)), vor = alte.length; await page.mouse.move(a[0], a[1]); await page.mouse.down(); await page.mouse.move(z[0], z[1], { steps: 6 });
     const vorschau = await page.evaluate(() => [...document.querySelectorAll('.pm-vorschau')].map(v => v.style.transform)); await page.mouse.up(); await page.evaluate(() => window.WPPDokument.marker.ruhe());
     await page.waitForFunction(n => window.WPPDokument.marker.marken.length === n + 1, vor, { timeout: 15000 }); await page.waitForTimeout(300);

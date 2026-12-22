@@ -1,19 +1,19 @@
 // Scan-Ansicht im neuen Design (native-scan-ansicht.js, 1.0.31): Bild bekommt die Fläche, Bedienung in der Werkzeugleiste des Dokuments,
 // Ausgabe aus dem Originalfoto, gleichmäßiger Untergrund. Nur erfundene Testdaten (scan-foto.mjs). WWW=<Ordner> prüft ein anderes Bündel,
-// SCAN_ALT='{"…":true}' setzt Gegenprobe-Schalter, TEIL=BC nur diese Teile, FOTOS=1 legt Fotos in docs/vorschau/1.0.31/ ab.
+// SCAN_ALT='{"…":true}' setzt Gegenprobe-Schalter, TEIL=BC nur diese Teile, FOTOS=1 legt Fotos in docs/vorschau/1.0.32/ ab.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 import { umgebung, WWW } from './bibliothek-umgebung.mjs';
-import { SCAN_FOTO } from './scan-foto.mjs';
+import { SCAN_FOTO, SCAN_EINZUG } from './scan-foto.mjs';
 
-const ORT = join(root, 'docs/vorschau/1.0.31'), MASSE = [[360, 740], [1000, 700], [2000, 1125]];
+const ORT = join(root, 'docs/vorschau/1.0.32'), MASSE = [[360, 740], [1000, 700], [2000, 1125]];
 const foto = async (page, name) => { if (!process.env.FOTOS) return; await mkdir(ORT, { recursive: true }); await page.screenshot({ path: join(ORT, name + '.png') }); };
 const G = id => `#wppWzLeiste [data-gruppe="${id}"]`, U = '#wppUnter.gast ';
 async function start(u, [breite, hoehe], o = {}) {
-  const r = await u.seite({ breite, hoehe, locale: 'de-DE', ...o }); await r.page.evaluate(SCAN_FOTO);
+  const r = await u.seite({ breite, hoehe, locale: 'de-DE', ...o }); await r.page.evaluate(SCAN_FOTO); await r.page.evaluate(SCAN_EINZUG);
   await r.page.evaluate(s => { window.__scanAlt = s; }, JSON.parse(process.env.SCAN_ALT || '{}'));
   if (o.auf !== false) { await r.page.evaluate(() => window.__wfpdf.dlg.scanStarten('neu')); await r.page.waitForSelector('.scan.wpp-scan', { timeout: 5000 }); } return r;
 }
@@ -142,5 +142,40 @@ test('Scan-Ansicht', async t => {
       const b = await kasten(page, '.scan-buehne'), r = await kasten(page, '.scan-bild'); assert.ok(r.o >= b.o - 1 && r.u <= b.u + 1, m + ' Blatt ganz zu sehen: ' + [r.o, r.u, b.o, b.u]);
       await page.click(U + '[data-scan="folge"]'); await page.evaluate(() => WPPDokument.unterZu()); }
     assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('K Serie von selbst gerade: 0°, ±1,5°, ±3°, Spalten, Zeichnung, leer; Vorschau und PDF gleich, Textebene passt; unsichere Seiten anspringen', async () => {
+    const { page, fehler } = await start(u, MASSE[0]);
+    const L = [[0, 'text'], [1.5, 'text'], [-1.5, 'text'], [3, 'text'], [-3, 'text'], [0.8, 'spalten'], [-2.2, 'spalten'], [2, 'zeichnung'], [0, 'leer'], [7, 'text']];
+    await page.evaluate(async L => { const l = []; for (let i = 0; i < L.length; i++) l.push(await scanEinzug({ grad: L[i][0], art: L[i][1], nr: i + 1 })); await WFP.Scanner.hinzu(l); }, L); await page.waitForTimeout(400);
+    const r = await page.evaluate(() => WFP.Scanner.zustand().seiten.map(s => { const c = WFP.Scanner.seiteRechnen(s, 150, true).canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height), SP = WFPSeitePutzen; const ecke = Math.min(...[[2, 2], [c.width - 3, 2], [2, c.height - 3], [c.width - 3, c.height - 3]].map(([x, y]) => d.data[(y * c.width + x) * 4])); return { grad: WPPScanAnsicht.winkelVon(s), stand: s.wppAuto.stand, ms: s.wppAuto.ms, rest: SP.winkelSchaetzen(SP.hintergrund(SP.grauAus(d, true))), ecke, unsicher: WPPScanAnsicht.unsicher(s), ganz: s.ecken[0].join() === '0,0' }; }));
+    L.forEach(([grad, art], i) => { const x = r[i], n = `Seite ${i + 1} (${grad}°, ${art})`; assert.ok(x.ganz, n + ': das Blatt füllt das Bild'); assert.ok(x.ecke > 235, n + ': Rand mit Papierton ' + x.ecke);
+      if (art === 'zeichnung' || art === 'leer' || grad === 7) assert.equal(x.grad, 0, n + ' nicht gedreht'); else { assert.ok(Math.abs(x.grad - grad) <= 0.2, n + ' gemessen ' + x.grad); assert.ok(Math.abs(x.rest) <= 0.2, n + ' Restwinkel ' + x.rest); } assert.equal(x.unsicher, grad === 7, n + ' unsicher: ' + x.stand); });
+    if (process.env.FOTOS) console.log('# ms je Seite ' + r.map(x => x.ms).join(' '));
+    await page.evaluate(() => { WFP.Scanner.zustand().ansicht = 'ergebnis'; WFP.Scanner.zeichne(); }); await page.waitForTimeout(400); assert.match(await page.textContent('[data-scan-befund]'), /Schräg/); await page.evaluate(() => { const z = WFP.Scanner.zustand(); z.akt = 3; z.ansicht = 'ergebnis'; WFP.Scanner.zeichne(); }); await page.waitForTimeout(400); await foto(page, 'scan-gerade-360');
+    assert.match(await page.textContent('[data-scan-unsicher]'), /1/); await page.click('[data-scan-unsicher]'); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => WFP.Scanner.zustand().akt), 9, 'springt zur unsicheren Seite'); await foto(page, 'scan-gerade-unsicher-360');
+    await page.click('[data-scan-passt]'); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten.filter(WPPScanAnsicht.unsicher).length), 0, '„Passt“ nimmt den Hinweis weg'); assert.equal(await page.isHidden('[data-scan-unsicher]'), true);
+    // Textebene: die Zeilen im PDF laufen waagerecht und liegen auf der Schrift
+    const p = await page.evaluate(async () => { const z = WFP.Scanner.zustand(); z.seiten = [z.seiten[3]]; z.akt = 0; z.durchsuchbar = true; const b = await WPPScanAnsicht.pdfBauen(() => {}), d = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, s = await d.getPage(1), v = s.getViewport({ scale: 1 }), t = (await s.getTextContent()).items.filter(x => x.str.length > 25).map(x => ({ w: Math.atan2(x.transform[1], x.transform[0]) * 180 / Math.PI, y: v.height - x.transform[5], x: x.transform[4], b: x.width, s: x.str })); return { t, grad: WPPScanAnsicht.letzte.seiten[0].grad }; });
+    assert.ok(Math.abs(p.grad - 3) < 0.2); assert.ok(p.t.length >= 6 && p.t.every(x => Math.abs(x.w) < 0.35), 'Textebene waagerecht ' + JSON.stringify(p.t.map(x => x.w.toFixed(2)))); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('L „Gerade ziehen“: Haken, Feinregler mit Hilfsraster nur beim Ziehen, für alle; Raster an den Ecken; Foto mit Tisch bleibt an seinen Ecken', async () => {
+    const { page, fehler } = await start(u, MASSE[1]); await page.evaluate(async () => { await WFP.Scanner.hinzu([await scanEinzug({ grad: 2 }), await scanEinzug({ grad: -1, nr: 2 })]); }); await page.evaluate(() => { const z = WFP.Scanner.zustand(); z.akt = 0; z.ansicht = 'ergebnis'; WFP.Scanner.zeichne(); }); await page.waitForTimeout(400);
+    const w = i => page.evaluate(i => WPPScanAnsicht.winkelVon(WFP.Scanner.zustand().seiten[i]), i), R = U + '[data-scan-winkel]', bild = () => page.evaluate(() => document.querySelector('.scan-buehne img[data-ergebnis]').src.length + document.querySelector('.scan-buehne img[data-ergebnis]').src.slice(2000, 2400));
+    await auf(page, 'seite'); assert.equal(await page.isChecked(U + '[data-scan-gerade]'), true, 'ab Werk an'); assert.ok(Math.abs(+await page.inputValue(R) + 2) < 0.21, 'Regler zeigt die Korrektur'); const vorher = await bild();
+    await page.evaluate(r => { const i = document.querySelector(r); i.value = '-3'; i.dispatchEvent(new Event('input')); }, R); assert.ok(await page.$('.wpp-sa-raster'), 'Raster beim Ziehen'); assert.match(await page.evaluate(() => document.querySelector('.scan-buehne img[data-ergebnis]').style.transform), /rotate\(-(0\.9|1)/); await foto(page, 'scan-raster-winkel'); assert.ok(Math.abs(await w(0) - 2) < 0.2, 'beim Ziehen wird noch nichts gerechnet');
+    await page.evaluate(r => document.querySelector(r).dispatchEvent(new Event('change')), R); await page.waitForTimeout(500); assert.equal(await w(0), 3); assert.equal(await page.$('.wpp-sa-raster'), null, 'Raster weg nach dem Loslassen'); assert.notEqual(await bild(), vorher, 'Vorschau neu gerechnet'); assert.ok(Math.abs(await w(1) + 1) < 0.2, 'andere Seite unberührt');
+    await page.click(U + '[data-scan="alle"]'); await page.waitForTimeout(500); assert.equal(await w(1), 3, 'für alle'); await page.uncheck(U + '[data-scan-gerade]'); await page.waitForTimeout(400); assert.equal(await w(0), 0, 'Haken aus'); assert.equal(await page.isDisabled(R), true); await page.check(U + '[data-scan-gerade]'); await page.waitForTimeout(400); assert.ok(Math.abs(await w(0) - 2) < 0.2, 'wieder von selbst');
+    await hinzu(page, { kante: 2400, name: 'tisch.jpg' }); await page.evaluate(() => WPPDokument.unterZu()); assert.equal(await page.evaluate(() => WFP.Scanner.zustand().seiten[2].ecken[0][0] > 20), true, 'Tisch bleibt draußen'); assert.ok(await page.evaluate(() => { const s = WFP.Scanner.zustand().seiten[2]; s.wppGerade = { grad: 3 }; const c = WFP.Scanner.seiteRechnen(s, 100, true).canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; s.wppGerade = undefined; return Math.min(...[[1, 1], [c.width - 2, c.height - 2], [c.width - 2, 1], [1, c.height - 2]].map(([x, y]) => d[(y * c.width + x) * 4])); }) > 220, 'gedreht: Ecken aus Papierton, kein Tisch');
+    const g = await kasten(page, '.scan-griff[data-ecke="0"]'), mx = (g.l + g.r) / 2, my = (g.o + g.u) / 2; await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx + 12, my + 8, { steps: 3 }); assert.ok(await page.$('.wpp-sa-linien'), 'Hilfsraster beim Ziehen der Ecke'); await foto(page, 'scan-raster-ecken'); await page.mouse.up(); assert.equal(await page.$('.wpp-sa-linien'), null, 'danach weg'); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('M Speicher: Streifen rechnen Punkt für Punkt gleich; nur die gezeigte Seite hält eine große Vorschau; viele große Fotos → gröber und gesagt', async () => {
+    const { page, fehler } = await start(u, MASSE[1]); const gleich = await page.evaluate(() => { const o = []; for (const [b, h] of [[1400, 2000], [900, 1290]]) for (const m of ['farbe', 'grau', 'original']) { const mk = () => { const d = new Uint8ClampedArray(b * h * 4); let r = 5; for (let i = 0; i < d.length; i++) { r = (r * 16807) % 2147483647; d[i] = 120 + r % 130; } return { data: d, width: b, height: h }; }, op = { schaerfe: 60, hell: 5, kontrast: 10 }, x = mk(), y = mk(), alt = window.__scanAlt; WFP.ScanBild.filtern(x, m, op); window.__scanAlt = { ohneStreifen: true }; WFP.ScanBild.filtern(y, m, op); window.__scanAlt = alt; o.push(x.data.every((v, i) => v === y.data[i])); } return o; }); assert.deepEqual(gleich, [true, true, true, true, true, true]);
+    await hinzu(page, { kante: 4032, name: 'a.jpg' }, { kante: 4032, name: 'b.jpg', nr: 2 }, { kante: 2400, name: 'c.jpg', nr: 3 }); await page.waitForTimeout(400); const v = await page.evaluate(() => WFP.Scanner.zustand().seiten.map(s => s._v ? s._v.height : 0)); assert.ok(v[0] <= 200 && v[1] <= 200, 'Vorschaubilder klein: ' + v);
+    await page.evaluate(() => { const z = WFP.Scanner.zustand(); z.akt = 0; z.ansicht = 'ergebnis'; WFP.Scanner.zeichne(); }); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => document.querySelector('.scan-buehne img[data-ergebnis]').naturalHeight) > 900, 'gezeigte Seite wieder scharf');
+    await page.evaluate(() => { const z = WFP.Scanner.zustand(); z.durchsuchbar = false; Object.defineProperty(navigator, 'deviceMemory', { configurable: true, get: () => 8 }); }); await page.evaluate(() => WPPScanAnsicht.pdfBauen(() => {})); let l = await page.evaluate(() => WPPScanAnsicht.letzte.seiten); assert.deepEqual(l.slice(0, 2).map(x => [x.dpi, x.knapp]), [[300, false], [300, false]]);
+    await page.evaluate(() => Object.defineProperty(navigator, 'deviceMemory', { configurable: true, get: () => 2 })); await page.evaluate(() => WPPScanAnsicht.ausgeben('laden')); l = await page.evaluate(() => WPPScanAnsicht.letzte.seiten); assert.ok(l[0].knapp && l[0].dpi >= 150 && l[0].dpi < 300, 'gröber: ' + l[0].dpi); assert.match(await page.textContent('#toast'), /Speicher reicht.*dpi/, 'und gesagt'); assert.deepEqual(fehler, []); await page.close();
   });
 });

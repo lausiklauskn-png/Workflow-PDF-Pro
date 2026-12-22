@@ -15,6 +15,7 @@ import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 import { pruefen as kernPruefen } from './stapel-kern-nachziehen.mjs';
 import { pruefen as blattPruefen } from './trennblatt-erzeugen.mjs';
+import { warteBis } from './warten.mjs';
 
 const sha = b => createHash('sha256').update(b).digest('hex');
 // Nur für die Gegenprobe (tools/native/gegenprobe-stapel.mjs): STAPEL_NUR=B3,C führt nur diese Fälle aus. In der CI nie gesetzt.
@@ -390,7 +391,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     // Der Knopf „OCR“ legt danach die Textschicht in die PDF (native-ocr.js): DB.putFile wirft dabei das Fach „texte“ kurz weg und
     // setzt es gleich wieder ein. In diesem Fenster las die Probe ins Leere (CI 21.12.2026: „reading 'seiten'“) – erst nach der
     // Textschicht lesen.
-    await page.waitForFunction(id => window.WPPOcr?.stand?.schichten?.length >= 1 && WFP.DB.get('texte', id).then(r => !!(r && r.seiten)), sid, { timeout: 30000 }).catch(() => {});
+    await warteBis(page, id => window.WPPOcr?.stand?.schichten?.length >= 1 && WFP.DB.get('texte', id).then(r => !!(r && r.seiten)), sid, { frist: 30000 });
     const text = await page.evaluate(async id => ((await WFP.DB.get('texte', id))?.seiten || []).flat().map(i => i[0]).join(' '), sid);
     assert.match(text, /Einkommensteuer/, 'erkannter Text gemerkt');
     assert.deepEqual(fehler, []);

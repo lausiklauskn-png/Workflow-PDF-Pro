@@ -22,7 +22,7 @@
   'use strict';
   const SCHALTER = 'wpp_demo_v1', ZURUECK = 'wpp_demo_zuruecksetzen_v1', PREFIX = 'WPP-Demo-v1:', BESTAND = 'wpp_demo_bestand_v1';
   // Datenbanken der App (Kern, Kern-Stapel, Pro-Stapel, Pro-Übergaben). Modell-Vorräte (Cache, OPFS) bleiben gemeinsam.
-  const DATENBANKEN = ['WorkflohPDF1', 'WorkflohPDFStapel1', 'WPPStapel1', 'WorkflowProTransfers1'];
+  const DATENBANKEN = ['WorkflohPDF1', 'WorkflohPDFStapel1', 'WPPStapel1', 'WorkflowProTransfers1', 'WPPStricheNotstand1'];
   // Daten-Schlüssel, die zu einem Bestand gehören (Notstand der Felder, zuletzt offenes Dokument, Sicherungs-Erinnerung, Netz).
   const SCHLUESSEL = ['wfpdf_notstand_v1', 'wfpdf_weiter_v1', 'wfpdf_sicherung_zuletzt', 'wfpdf_sicherung_spaeter', 'wfpdf_netz_v1', 'wpp_netz_v1', 'wpp_sr_weiter_v1', BESTAND];
   // Container „Zusammenführen“ der Dokumentansicht (native-dokument.js): Liste mit Dokument-Kennungen dieses Bestands

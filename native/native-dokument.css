@@ -275,7 +275,11 @@ html.wpp-niedrig .wpp-unter.spalte { width: 3.75rem; } html.wpp-niedrig .wpp-unt
 .wpp-f-unter { border: 0; border-bottom: 2px solid #1d4ed8; border-radius: 0; height: .75rem; }
 .wpp-f-notiz { border: 0; } .wpp-f-notiz svg { display: block; width: 100%; height: 100%; }
 .wpp-filter-alle { align-self: flex-start; margin-top: 4px; color: #9a1b1b; }
-@media print { .wpp-filter { display: none !important; } }
+@media print { .wpp-filter, .wpp-geblieben { display: none !important; } }
+/* Markierungen, die sich nicht speichern ließen */
+.wpp-geblieben { position: fixed; z-index: 60; left: 50%; bottom: calc(5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: min(24rem, calc(100vw - 16px)); max-height: 60vh; overflow: auto; background: #fff; color: #16181d; border: 1px solid #c62828; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.24); padding: 10px 12px; font-family: Inter, system-ui, sans-serif; font-size: .8125rem; line-height: 1.35; }
+.wpp-geblieben ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; } .wpp-geblieben li { overflow-wrap: anywhere; } .wpp-geblieben li span { display: block; }
+.wpp-geblieben p { margin: 0 0 8px; color: #555b66; } .wpp-geblieben > div { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Handy: „Seite x von N“ als kurze Pille beim Blättern (Klaus über HS-WPP); Tipp darauf = Seite eingeben. */
 .wpp-dok-pille { position: fixed; left: 50%; top: 4rem; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; height: 2rem; padding: 0 .75rem; border-radius: 999px; background: rgba(22, 24, 29, .86); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); opacity: 0; pointer-events: none; transition: opacity .18s ease; }
 .wpp-dok-pille.an { opacity: 1; pointer-events: auto; }

@@ -20,6 +20,9 @@
   // Fassung 4 (Dokumentansicht 1.0.30): zusätzlich die Fassung vor der Textschicht („‹id›~vorOcr“, native-ocr.js) je Dokument.
   // Nur wenn es eine gibt – ältere Apps kennen das Stück nicht und würden es sonst als PDF einlesen; so lehnen sie sauber ab.
   const MAGIE4 = 'WFPDF-SICHERUNG-4\n', VOR_OCR = '~vorOcr';
+  // Fassung 5 (Text ändern, 1.0.31): zusätzlich die Fassung vor der ersten Textänderung („‹id›~vorText“, pro-text-aendern.js) – nur, wenn es eine gibt.
+  // Eigene Marke: 1.0.30 kennt das Stück nicht und hielte es für das PDF selbst.
+  const MAGIE5 = 'WFPDF-SICHERUNG-5\n', VOR_TEXT = '~vorText';
   const A = { KOPF: 1, DOK: 2, DATEI: 3, BYTES: 4, SCHLUSS: 5, AUSGANG: 6 };
   const enc = new TextEncoder(), dec = new TextDecoder();
   const subtle = () => welt.crypto.subtle;
@@ -56,9 +59,10 @@
     // A distinct format makes that limitation explicit before partial import.
     const ordner = await db.all('folders'), docs = await db.all('docs');
     const mitVorOcr = !welt.__sicherungOhneVorOcr && docs.some(d => d && d.wppOcr && d.wppOcr.vorOcr);
-    const fassung=mitVorOcr?4:payloads.length||quittungen.some(r=>r.kind==='ausgang'||r.vertrag)?3:FASSUNG;
+    const mitVorText = !welt.__sicherungOhneVorText && docs.some(d => d && d.wppText);
+    const fassung=mitVorText?5:mitVorOcr?4:payloads.length||quittungen.some(r=>r.kind==='ausgang'||r.vertrag)?3:FASSUNG;
     const kopf = JSON.stringify({ art: ART, fassung, erstellt: jetzt.toISOString(), kdf: 'PBKDF2-SHA256', runden: RUNDEN, salz: b64(salz) });
-    const kopfBytes = enc.encode((fassung===4?MAGIE4:fassung===3?MAGIE3:MAGIE) + kopf + '\n'), kopfHash = new Uint8Array(await subtle().digest('SHA-256', kopfBytes));
+    const kopfBytes = enc.encode((fassung===5?MAGIE5:fassung===4?MAGIE4:fassung===3?MAGIE3:MAGIE) + kopf + '\n'), kopfHash = new Uint8Array(await subtle().digest('SHA-256', kopfBytes));
     const key = await schluessel(pw, salz);
     let n = 0;
     async function stueck(art, inhalt) {
@@ -78,15 +82,25 @@
     // „Meine Angaben“ (native-angaben.js) im verschlüsselten Kopfstück – Passwort der Sicherung, nicht das Gerätegeheimnis (sonst auf
     // einem neuen Gerät nicht lesbar). Ältere Leser übergehen das Feld.
     await json(A.KOPF, { ordner, docs: docs.length, ...(angaben && Array.isArray(angaben.personen) && angaben.personen.length ? { angaben } : {}), ...(quittungen.length ? { proQuittungen: { version: 1, rows: quittungen } } : {}) });
-    let mitDatei = 0, ohne = 0, originale = 0;
+    const mitRest = []; let mitDatei = 0, ohne = 0, originale = 0;
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i]; fort(i, docs.length, d.name);
       let b = await alsBytes(await db.getFile(d.id));
       if (!b) { ohne++; continue; }
-      await json(A.DOK, d); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
+      // Gelöschte Seiten sollen auch nicht in der Sicherung stecken (native-pdf-rein.js); hier liest das Tor der Ablage, nicht WFP.DB.getFile
+      const rein = welt.WPPPdfRein, aus = rein ? await rein.ausgabe(d, b) : null; if (aus) b = await alsBytes(aus.bytes);
+      let vb = null; if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null; vb = v && await alsBytes(v.bytes); if (vb && rein) { if (aus.bereinigt || !await rein.vorOcrPasst(d, vb)) vb = null; else { const v2 = await rein.ausgabe({ ...d, pdfRest: undefined }, vb, true); vb = v2.grund ? null : await alsBytes(v2.bytes); } } }   // die Fassung vor der Texterkennung nur, wenn sie selbst sauber ist
+      // Original vor „Text ändern“ wie ~vorOcr: nie mit herausgenommenen Seiten, nur wenn es selbst sauber ist. Ohne passendes Original geht auch der Vermerk nicht mit.
+      let vt = null; if (mitVorText && d.wppText) { const v = db.get ? await db.get('files', d.id + VOR_TEXT) : null; vt = v && await alsBytes(v.bytes); if (vt && rein) { if (aus.bereinigt || !await rein.vorOcrPasst(d, vt)) vt = null; else { const v3 = await rein.ausgabe({ ...d, pdfRest: undefined }, vt, true); vt = v3.grund ? null : await alsBytes(v3.bytes); } } }
+      // Der Vermerk „hier kann noch etwas stecken“ reist mit (d.pdfRest)
+      const raus = d.wppOcr && d.wppOcr.vorOcr && !vb && rein ? { ...d, wppOcr: { ...d.wppOcr, vorOcr: false } } : { ...d }; if (aus && aus.grund && !(raus.pdfRest && raus.pdfRest.grund === aus.grund)) raus.pdfRest = { grund: aus.grund, zeit: jetzt.toISOString() }; if (!vt) delete raus.wppText;
+      if (aus && aus.grund) mitRest.push(d.name || ''); await json(A.DOK, raus); await datei(d.id, 'datei', '', b); b = null; mitDatei++;
       const o = db.get ? await db.get('files', d.id + ORIGINAL) : null, ob = o && await alsBytes(o.bytes);
-      if (ob) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
-      if (mitVorOcr && d.wppOcr && d.wppOcr.vorOcr) { const v = db.get ? await db.get('files', d.id + VOR_OCR) : null, vb = v && await alsBytes(v.bytes); if (vb) await datei(d.id, 'vorOcr', '', vb); }
+      // Eine Datei aus dem Eingang trägt alle Seiten: fehlt inzwischen eine, bleibt sie draußen (ein Foto gehört zu einer Seite, native-dokument.js)
+      const altes = ob && rein && d.quelle !== 'foto' && (aus.bereinigt || await rein.mehrSeiten(d, ob));
+      if (ob && !altes) { await datei(d.id, 'original', welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(o.name) : o.name, ob); originale++; }
+      if (vb) await datei(d.id, 'vorOcr', '', vb);
+      if (vt) await datei(d.id, 'vorText', '', vt);
       await new Promise(r => setTimeout(r, 0));   // Atempause: die Oberfläche bleibt bedienbar
     }
     for(const meta of payloads) {
@@ -98,14 +112,14 @@
     }
     fort(docs.length, docs.length, '');
     await json(A.SCHLUSS, { docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, stuecke: n + 1, ...(fassung>=3?{ausgaenge:payloads.length}:{}) });
-    return { erstellt: jetzt.toISOString(), docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale };
+    return { erstellt: jetzt.toISOString(), docs: mitDatei, ordner: ordner.length, ohneDatei: ohne, originale, mitRest: mitRest.length };
   }
 
   /* Lesen: `lies(von, bis)` gibt Bytes der Datei (await). Je fertigem Dokument `beiDok({doc, bytes, original})`. */
   async function istFassung2(lies) { const a = await lies(0, MAGIE.length); return dec.decode(a) === MAGIE; }
-  async function istGestreamt(lies) { const text=dec.decode(await lies(0,MAGIE.length));return text===MAGIE||text===MAGIE3||text===MAGIE4; }
+  async function istGestreamt(lies) { const text=dec.decode(await lies(0,MAGIE.length));return text===MAGIE||text===MAGIE3||text===MAGIE4||text===MAGIE5; }
   async function oeffnen(pw, lies, groesse, beiDok, { beiKopf = () => {}, beiAusgang = null, fort = () => {}, signal = null } = {}) {
-    const magie=dec.decode(await lies(0,MAGIE.length)),fassung=magie===MAGIE?2:magie===MAGIE3?3:magie===MAGIE4?4:0;
+    const magie=dec.decode(await lies(0,MAGIE.length)),fassung=magie===MAGIE?2:magie===MAGIE3?3:magie===MAGIE4?4:magie===MAGIE5?5:0;
     if(!fassung)throw new Error('keine-sicherung');
     let pos = MAGIE.length, kopfText = '';
     { // Kopfzeile bis \n (höchstens 4 KB)
@@ -150,6 +164,7 @@
         const d = j(); if (!offen?.doc || d.id !== offen.doc.id) throw new Error('beschaedigt');
         datei = { art: d.art, name: d.name, bytes: new Uint8Array(d.groesse), pos: 0 };
         if (d.art === 'vorOcr') { if (fassung < 4) throw new Error('beschaedigt'); offen.vorOcr = datei.bytes; }
+        else if (d.art === 'vorText') { if (fassung < 5) throw new Error('beschaedigt'); offen.vorText = datei.bytes; }
         else if (d.art === 'original') offen.original = { name: welt.WFP?.Sicherung?.originalName ? welt.WFP.Sicherung.originalName(d.name) : d.name, bytes: datei.bytes }; else offen.bytes = datei.bytes;
       } else if (art === A.BYTES) {
         if (!datei || datei.pos + inhalt.length > datei.bytes.length) throw new Error('beschaedigt');
@@ -163,7 +178,7 @@
     return { erstellt: kopf.erstellt, ordner, schluss, proQuittungen, angaben };
   }
 
-  const API = { MAGIE, MAGIE3, MAGIE4, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
+  const API = { MAGIE, MAGIE3, MAGIE4, MAGIE5, ART, FASSUNG, RUNDEN, STUECK, verschliessen, oeffnen, istFassung2, istGestreamt };
   welt.WFPSicherung2 = API;
   if (typeof document === 'undefined' || !welt.Capacitor?.isNativePlatform?.()) return;
   if (welt.WFPDemo?.aktiv) return; // Demo-Modus: keine Sicherung (native/native-demo.js)
@@ -175,6 +190,7 @@
     holt: ['Hole Dokument {i} von {n} zurück …', 'Restoring document {i} of {n} …', 'Восстановление документа {i} из {n} …', 'استعادة المستند {i} من {n} …'],
     schluessel: ['Schlüssel wird berechnet …', 'Deriving key …', 'Вычисление ключа …', 'جارٍ حساب المفتاح …'],
     gesichert: ['Gesichert: {d} Dokument(e) in {o} Ordner(n), Datei „{name}“.', 'Backed up: {d} document(s) in {o} folder(s), file “{name}”.', 'Сохранено: документов {d}, папок {o}, файл «{name}».', 'تم النسخ: {d} مستند في {o} مجلد، الملف «{name}».'],
+    mitRest: [' In {n} PDF(s) kann noch etwas Gelöschtes stecken – Datei nicht weitergeben.', ' {n} PDF(s) may still contain deleted content – do not share the file.', ' В PDF ({n}) могло остаться удалённое – не передавайте файл.', ' قد يبقى محتوى محذوف في {n} من ملفات PDF – لا تشارك الملف.'],
     ohneDatei: [' {n} Dokument(e) hatten keine Datei und fehlen darin.', ' {n} document(s) had no file and are missing.', ' У {n} документов нет файла, они не включены.', ' {n} مستند بلا ملف ولم يُضمَّن.'],
     nichtGespeichert: ['Die Datei wurde nicht gespeichert (Speichern abgebrochen).', 'The file was not saved (saving cancelled).', 'Файл не сохранён (сохранение отменено).', 'لم يُحفظ الملف (أُلغي الحفظ).'],
     zurueck: ['{d} Dokument(e) dazu, {s} schon da{o}.', '{d} document(s) added, {s} already present{o}.', 'Добавлено документов: {d}, уже было: {s}{o}.', 'أُضيف {d} مستند، موجود مسبقاً {s}{o}.'],
@@ -249,6 +265,7 @@
       let ort = await files.sicherungsOrt().catch(() => null);
       if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg).catch(err => { e.textContent = meldung(err); return null; }); if (!ort?.gewaehlt) { if (!e.textContent) e.textContent = t('nichtGespeichert'); return; } }
     }
+    if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen((welt.__wfpdf?.S?.docs || []).map(d => d.id), 'sichern')) return;
     const jetzt = new Date(), name = dateiname(jetzt), l = lauf(dlg, e);
     l.text(t('schluessel'));
     let id = null, offset = 0, gespeichert = false;
@@ -269,7 +286,7 @@
       if (gespeichert) {
         try { localStorage.setItem('wfpdf_sicherung_zuletzt', r.erstellt); } catch (_) {}
         const z = dlg.querySelector('[data-sich-zuletzt]'); if (z) z.textContent = 'Letzte Sicherung: ' + jetzt.toLocaleDateString('de-DE') + '.';
-        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : ''));
+        l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : '') + (r.mitRest ? t('mitRest', { n: r.mitRest }) : ''));
         void ortZeile(dlg);
         welt.__wfpdf?.dlg?.sicherungErinnerung?.();
       } else l.ende('abgebrochen', t('nichtGespeichert'));
@@ -291,11 +308,13 @@
       await store.run(async ctx=>{
         const added=[];
         try {
-          const restored=await oeffnen(pw, lies, f.size, async ({ doc, bytes, original, vorOcr }) => {
+          const restored=await oeffnen(pw, lies, f.size, async ({ doc, bytes, original, vorOcr, vorText }) => {
             if (!bytes) return;
+            if (!vorText) delete doc.wppText;   // Vermerk ohne Original (ältere Sicherung): „Original zurück“ gibt es dann nicht
             const r = await SI.zusammenfuehren(ctx.db, { ordner: erst ? ordner : [], docs: [doc], dateien: new Map([[doc.id, bytes]]), originale: new Map(original ? [[doc.id, original]] : []) });
             // Fassung vor der Textschicht nur zu einem neu dazugekommenen Dokument (gleiche Kennung = derselbe Eintrag, nichts überschreiben)
             if (vorOcr && r.dazu) await ctx.db.put('files', { id: doc.id + VOR_OCR, bytes: vorOcr });
+            if (vorText && r.dazu) await ctx.db.put('files', { id: doc.id + VOR_TEXT, bytes: vorText, texte: null, seiten: (doc.pages || []).length });
             erst = false; dazu += r.dazu; schonDa += r.schonDa; ordnerDazu += r.ordnerDazu;
           }, { signal: l.signal, beiKopf: k => { ordner = k.ordner; }, fort: (i, n) => l.text(t('holt', { i, n }), i, n),
             beiAusgang:async value=>{if(await store.writePayload(ctx,value,value.bytes))added.push(value.payloadId);}

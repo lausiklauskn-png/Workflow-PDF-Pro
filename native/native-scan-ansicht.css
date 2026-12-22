@@ -74,3 +74,8 @@ body.scan-offen #cp-stern { display: none !important; }
 @media (max-height: 460px) { .wpp-scan .scan-daumen { flex-direction: row; } .wpp-scan .scan-daumen-bild { width: 36px; height: 47px; } .wpp-scan .scan-plus { height: 55px; } }
 /* sehr niedrig: die Leiste zeigt nur die Symbole (Name in title/aria-label), dann passen alle Gruppen ohne Rollen */
 @media (max-height: 340px) { .wpp-wzleiste.gast:not(.unten):not(.zu):not(.breit) .wpp-wz-wort { display: none; } .wpp-wzleiste.gast:not(.unten):not(.zu):not(.breit) .wpp-werkzeug { height: 1.625rem; min-height: 0; } }
+/* Hilfsraster beim Drehen und beim Ziehen der Ecken: nur Anzeige */
+.wpp-sa-raster { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(29,78,216,.38) 0 1px, transparent 1px 1.5rem), repeating-linear-gradient(90deg, rgba(29,78,216,.38) 0 1px, transparent 1px 1.5rem); }
+.wpp-sa-linien { fill: none; stroke: rgba(29,78,216,.45); stroke-width: 1; pointer-events: none; }
+.wpp-sa-befund[data-scan-befund="schief"] { color: #9a5a00; font-weight: 600; }
+.wpp-sa-kopf [data-scan-unsicher] { flex: none; display: inline-flex; align-items: center; gap: .125rem; border-color: #e8b04a; background: #fff7e6; color: #7a4700; font-weight: 600; }

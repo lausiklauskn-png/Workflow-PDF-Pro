@@ -117,7 +117,7 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
-        delete d.wppOcr;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
+        delete d.wppOcr;delete d.wppText;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
       }
       kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
     }
@@ -133,7 +133,9 @@
   // Hintergrund geht in den Tresor (Android beendet eine App im Hintergrund ohne Vorwarnung).
   // Zweimal: was zwischen dem ersten Schreiben und dem Schließen des Tors noch hineinkommt (ein Import läuft zu Ende), bliebe sonst gesammelt
   // liegen, und seine Uhr liefe erst nach dem Sperren ab.
-  async function pause(){const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
+  // Zuerst die Markierungen, die noch in ihrer Schlange stehen (höchstens 15 s; danach hält sie ihr Notstand bis zum nächsten Öffnen).
+  const stricheZuerst=()=>gate.blocked||gate.fault||!window.WPPStricheSichern?null:Promise.race([window.WPPStricheSichern().catch(()=>{}),new Promise(r=>setTimeout(r,15000))]);
+  async function pause(){await stricheZuerst();const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')jetztSchreiben();});
   window.addEventListener('pagehide',jetztSchreiben);

@@ -10,6 +10,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 import { umgebung, dokumenteEinlesen, WWW, VERSION } from './bibliothek-umgebung.mjs';
+import { warteBis } from './warten.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 // Browser auf Deutsch (wie Klaus' Geräte): Datumsfelder zeigen dann tt.mm.jjjj statt mm/dd/yyyy. Chromium nimmt die Sprache der
@@ -412,7 +413,7 @@ test('Einstellungen neu', async t => {
     const auf = async () => { await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'angaben'); await page.waitForSelector('#wppAngaben [data-ang="neu"], ' + F); };
     const neu = async v => { await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector(F); await page.fill(F + '[name="vorname"]', v); };
     const weg = () => page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst'), null, { timeout: 5000 });
-    const erwarte = async (soll, wie) => { await page.waitForFunction(async n => (await window.WPPAngaben.lesen()).personen.length === n, soll.length, { timeout: 3000 }).catch(() => {}); assert.deepEqual(await namen(), soll, wie); };
+    const erwarte = async (soll, wie) => { await warteBis(page, async n => (await window.WPPAngaben.lesen()).personen.length === n, soll.length, { frist: 10000 }).catch(() => {}); /* was wirklich da ist, zeigt der Vergleich */ assert.deepEqual(await namen(), soll, wie); };
     // Der Fuß-Knopf „Speichern“ nimmt die Person mit
     await auf(); await neu('Mara'); await page.fill(F + '[name="frei_wert_0"]', 'erfunden 1'); await page.click('.wpp-es-fuss [data-ok]'); await weg(); await erwarte(['Mara'], 'Fuß „Speichern“');
     assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[0].frei[0]?.wert), 'erfunden 1', 'Inhalt ohne Bezeichnung bleibt');

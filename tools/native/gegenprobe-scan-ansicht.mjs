@@ -4,9 +4,9 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', DOK = 'native/native-dokument.js', DCSS = 'native/native-dokument.css';
+const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', GER = 'native/native-scan-gerade.js', DOK = 'native/native-dokument.js', DCSS = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLM', gruen: true },
   { name: 'altes Scan-Fenster', teil: 'B', schalter: { altesFenster: true } },
   { name: 'Fuß des Kerns wieder zu sehen', teil: 'B', datei: CSS, alt: '.wpp-scan > .scan-fuss, .wpp-scan > .scan-leiste,', neu: '.wpp-scan > .scan-leiste,' },
   { name: 'Tafel liegt über dem Bild', teil: 'B', datei: DOK, alt: "gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);", neu: '' },
@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'Qualität nicht gemerkt', teil: 'E', datei: JS, alt: 'merken({ dpi: d });', neu: '' },
   { name: '„Durchsuchbar“ folgt dem OCR-Schalter nicht', teil: 'E', datei: JS, alt: 'return !window.WPPOcr || window.WPPOcr.an();', neu: 'return true;' },
   { name: 'Textebene fehlt', teil: 'E', datei: JS, alt: 'if (st.durchsuchbar && s.ocr) s.ocr.zeilen', neu: 'if (false) s.ocr.zeilen' },
-  { name: 'Fehler beim Fertigstellen verliert den Scan', teil: 'F', datei: JS, alt: "try { if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b); await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen(); }", neu: "SC().schliessen(); try { await o.fertig(b, { name: s.name, id: null }); }" },
+  { name: 'Fehler beim Fertigstellen verliert den Scan', teil: 'F', datei: JS, alt: "try { if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b); await o.fertig(b, { name: s.name, id: s.abgelegt || null }); SC().schliessen();", neu: "SC().schliessen(); try { await o.fertig(b, { name: s.name, id: null });" },
   { name: 'Leiste bleibt beim Scanner', teil: 'F', datei: JS, alt: /window\.WPPDokument\.leisteGast\(null\);/g, neu: '' },
   { name: 'Stapel erfährt nichts vom Scan', teil: 'F', datei: JS, alt: 'if (s.seiten.length > 1 && !s.abgelegt) await ablegen(b);', neu: '' },
   { name: '× verwirft ohne Frage', teil: 'G', datei: JS, alt: 's.wppStand !== standJetzt() && !await', neu: 'false && !await' },
@@ -40,10 +40,24 @@ const FAELLE = [
   { name: 'niedrig: Leiste mit Wörtern, unten abgeschnitten', teil: 'J', datei: CSS, alt: '@media (max-height: 340px)', neu: '@media (max-height: 34px)' },
   { name: 'niedrig: Blatt angeschnitten', teil: 'J', datei: JS, alt: 'Math.min(1, (b.clientHeight - 8) / rh)', neu: '1' },
   { name: 'Reihenfolge unter der Tafel', teil: 'J', datei: CSS, alt: 'calc(var(--wpp-pl-u, 0px) + var(--wpp-unter-u, 0px)) calc(var(--wpp-pl-l, 0px) + var(--wpp-unter-l, 0px)); min-width: 0; }', neu: 'var(--wpp-pl-u, 0px) var(--wpp-pl-l, 0px); }' },
-  { name: 'Tafel wächst unter den Rand', teil: 'J', datei: DOK, alt: 'if (tafel.offsetHeight !== unterHoch) requestAnimationFrame(unterLage);', neu: '' }
+  { name: 'Tafel wächst unter den Rand', teil: 'J', datei: DOK, alt: 'if (tafel.offsetHeight !== unterHoch) requestAnimationFrame(unterLage);', neu: '' },
+  { name: 'Serie bleibt schief', teil: 'K', schalter: { schief: true } },
+  { name: 'Textblock gilt als Blatt (Einzugscan)', teil: 'K', schalter: { randRaten: true } },
+  { name: 'gerade in die falsche Richtung', teil: 'K', datei: GER, alt: 'a = grad * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);\n    return [[0, 0]', neu: 'a = -grad * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);\n    return [[0, 0]' },
+  { name: 'Zeichnung wird gedreht', teil: 'K', datei: GER, alt: 'SCHARF = 1.25', neu: 'SCHARF = 0.5' },
+  { name: 'zu steile Seite ohne Hinweis', teil: 'K', datei: GER, alt: 'steil(beide[0].g) || steil(beide[1].g)', neu: 'false' },
+  { name: 'Rand der gedrehten Seite nicht gefüllt', teil: 'L', datei: GER, alt: 'd[q] = t[0]; d[q + 1] = t[1]; d[q + 2] = t[2];', neu: '' },
+  { name: 'Ecken ohne Raster', teil: 'L', datei: JS, alt: 'eckenRaster(b);', neu: '' },
+  { name: 'Regler wirkt nicht aufs Bild', teil: 'L', datei: JS, alt: 'winkelNeu(p, { grad: Math.round(-i.value * 100) / 100 });', neu: '' },
+  { name: '„Für alle“ tot', teil: 'L', datei: JS, alt: 'winkelNeu(x, g && Object.assign({}, g));', neu: '' },
+  { name: 'Streifen mit falschem Anschluss', teil: 'M', datei: JS, alt: 'if (davor) t.set(davor, 0);', neu: '' },
+  { name: 'große Vorschaubilder bleiben', teil: 'M', schalter: { grosseVorschau: true } },
+  { name: 'gezeigte Seite aus dem kleinen Bild', teil: 'M', datei: JS, alt: "p._vk = null; if (ST().ansicht === 'ergebnis') { SC().zeichne(); return; }", neu: '' },
+  { name: 'keine Speichergrenze', teil: 'M', schalter: { ohneGrenze: true } },
+  { name: 'gröber, aber nicht gesagt', teil: 'M', datei: JS, alt: "dateiName() + '.pdf', knappText()]", neu: "dateiName() + '.pdf']" }
 ];
 async function kopie(f) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-sa-gp-')), echt = [JS, CSS, DOK, DCSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-sa-gp-')), echt = [JS, CSS, GER, DOK, DCSS];
   for (const e of await readdir(WWW)) if (e !== 'native') await symlink(join(WWW, e), join(ziel, e)); await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   for (const rel of echt) { let s = await readFile(join(WWW, rel), 'utf8'); if (f.datei === rel) { const v = s; s = s.replace(f.alt, f.neu); if (s === v) throw new Error('toter Anker: ' + f.name); } await writeFile(join(ziel, rel), s); }
