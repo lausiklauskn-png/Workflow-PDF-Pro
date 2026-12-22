@@ -204,3 +204,9 @@ endet mit dem Umschalten (Neuladen). Die Kopfzeile nennt „Demo · …“. Prob
 - **Konsole:** `RenderingCancelledException` nach schnellen Änderungen wird still abgefangen (nur diese).
 - Probe Teil W, Gegenprobe 12 Fälle „Abnahme 2: …“ (der Kern schreibt abgebrochenes Zeichnen selbst mit `console.error` – nur genau diese Meldung wird still).
 
+### Wackelnde Kontrolle (CI #133, 22.12.2026)
+
+- **Ursache (unter gemischter Last nachgestellt, ✦ auf „Ausgabe“/„KI ✦“ bzw. „Seiten“):** Teil W las nach festen 500 ms die Lage, während die Werkzeugleiste gerade erschien. Bei der nächsten Messung (nach unter 0,1 s) war ✦ frei; ein Bild-Zähler in der Seite fand unter Last keine Überdeckung über mehr als ein Bild. Kein App-Fehler. Ob der CI-Lauf genau daran fiel, ist nicht belegt: sein Protokoll nannte keinen Grund.
+- `stehtStill` (W und T) wartet, bis alles 300 ms und 10 Bilder lang unverändert steht, und liest im selben Augenblick, was unter ✦ liegt. Bleibt ✦ liegen, bleibt es rot.
+- **Loch geschlossen:** der Schritt „Bibliothek“ in W maß in Wahrheit den Editor (der Kern öffnet ein einzeln eingelesenes PDF). Jetzt `still: true` und die Zusicherung, dass der Editor zu ist.
+- Die Gegenprobe nennt Teil, Meldung und Zeile (`--test-reporter=tap`; Node 24 schrieb sonst „spec“, dann blieb der Grund leer), bei roter Kontrolle ganz. `DROSSEL=4` drosselt den Browser für wackelnde Teile.
