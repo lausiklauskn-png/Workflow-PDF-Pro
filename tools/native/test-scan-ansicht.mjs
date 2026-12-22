@@ -126,4 +126,21 @@ test('Scan-Ansicht', async t => {
     await auf(page, 'seite'); await page.click(U + '[data-scan="ecken"]'); await page.waitForSelector('.scan-griff'); await page.click(U + '[data-scan="ganz"]'); await page.waitForTimeout(200); assert.ok(await page.evaluate(() => { const s = WFP.Scanner.zustand(), p = s.seiten[s.akt]; return p.ecken[0][0] === 0 && p.manuell; })); await page.click(U + '[data-scan="weg"]'); await page.waitForTimeout(300); assert.deepEqual(await namen(), ['b.jpg']); assert.deepEqual(fehler, []); await page.close();
     const r = await start(u, MASSE[0], { lang: 'ru' }); await hinzu(r.page, {}); for (const id of ['aufnahme', 'seite', 'bild', 'ausgabe']) { await auf(r.page, id); const l = await r.page.evaluate(() => [...document.querySelectorAll('#wppUnter button, #wppUnter label > span, #wppWzLeiste [data-gruppe]')].map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(x => /[a-zäöü]{4}/i.test(x))); assert.deepEqual(l, [], id); const o = await kasten(r.page, '#wppUnter'); assert.ok(o.l >= 0 && o.r <= 360); } await r.page.close();
   });
+
+  await t.test('J Kleine Fenster: Pfeile und „Durchsuchbar“ ab 24 px, Format in eigener Zeile, 653×280 und 280×653 alles erreichbar', async () => {
+    const { page, fehler } = await start(u, MASSE[0]); await hinzu(page, { kante: 1000 }); await passt(page); // kleines Foto: „Das Foto gibt n dpi her“ kommt als Zeile dazu
+    for (const [width, height] of [[360, 740], [653, 280], [280, 653]]) { const m = width + '×' + height; await page.setViewportSize({ width, height }); await page.waitForTimeout(600);
+      for (const id of ['aufnahme', 'seite', 'bild', 'text', 'ausgabe']) { const k = await kasten(page, G(id)); assert.ok(k && k.o >= 0 && k.u <= height && k.h >= 24, m + ' Gruppe ' + id + ' ganz im Fenster'); }
+      await auf(page, 'ausgabe'); await page.waitForFunction(x => /KB|MB/.test(document.querySelector(x).textContent), U + '[data-scan-groesse="300"]'); await page.waitForTimeout(250);
+      const [h, f, i] = await page.evaluate(u => ['.wpp-sa-haken', 'select[data-scan-format]', '[data-scan-format-ist]'].map(x => { const r = document.querySelector(u + x).getBoundingClientRect(); return { o: r.top, u: r.bottom, b: r.width, h: r.height }; }), U); // in einem Zug: die Tafel kann nachrücken
+      assert.ok(h.h >= 24, m + ' Durchsuchbar ' + h.h);
+      assert.ok(i.o >= f.u - 5 && i.b > 100, m + ' Format in eigener Zeile unter dem Feld'); assert.match(await page.textContent(U + '[data-scan-format-ist]'), /→ A4.*A5/); assert.equal(await page.isHidden(U + '[data-scan-grenze]'), false, 'Hinweis auf kleines Foto'); const tafel = await kasten(page, '#wppUnter'); assert.ok(tafel.o >= 0 && tafel.u <= height + 1, m + ' Tafel ganz im Fenster ' + tafel.u);
+      await page.locator(U + '[data-scan="zip"]').scrollIntoViewIfNeeded(); const z = await kasten(page, U + '[data-scan="zip"]'); assert.ok(z.u <= height && z.r <= width, m + ' letzter Knopf erreichbar');
+      await auf(page, 'bild'); assert.equal(await page.evaluate(() => { const e = document.getElementById('wppUnter'); return e.scrollWidth > e.clientWidth + 1; }), false, m + ' Bild-Tafel nicht seitlich abgeschnitten');
+      await auf(page, 'seite'); await page.click(U + '[data-scan="folge"]'); await page.waitForTimeout(500);
+      const u0 = await kasten(page, '#wppUnter'); for (const s of ['data-links', 'data-rechts']) { const p = await kasten(page, `.scan-leiste [${s}="0"]`); assert.ok(p.h >= 24 && p.b >= 24, m + ' Pfeil ' + p.b + '×' + p.h); assert.ok(p.u <= height && (p.u <= u0.o + 1 || p.r <= u0.l + 1), m + ' Pfeil nicht verdeckt'); }
+      const b = await kasten(page, '.scan-buehne'), r = await kasten(page, '.scan-bild'); assert.ok(r.o >= b.o - 1 && r.u <= b.u + 1, m + ' Blatt ganz zu sehen: ' + [r.o, r.u, b.o, b.u]);
+      await page.click(U + '[data-scan="folge"]'); await page.evaluate(() => WPPDokument.unterZu()); }
+    assert.deepEqual(fehler, []); await page.close();
+  });
 });
