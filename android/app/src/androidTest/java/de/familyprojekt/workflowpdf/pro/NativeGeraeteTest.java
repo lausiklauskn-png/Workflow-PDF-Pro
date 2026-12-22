@@ -79,9 +79,12 @@ public final class NativeGeraeteTest {
         if (!an) { sh("settings delete global display_features"); return; }
         Matcher m = Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(sh("wm size")); assertTrue(m.find()); int x = Integer.parseInt(m.group(1)) / 2;
         sh("settings put global display_features fold-[" + x + ",0," + x + "," + m.group(2) + "]-half-opened"); Thread.sleep(700);
-        Log.i("WFP-Geraete", "FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
-        pruefe("Falz kommt nicht bei der Seite an", bis("document.documentElement.dataset.wppFalz==='senkrecht'", 5));
-        if ("true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
+    }
+    /** Erst wenn unsere App vorn ist: im Hintergrund hört sie den Fensterdienst absichtlich nicht (Falz.java, onStop). Nach dem Aufklappen ist der Falz weg. */
+    private void falzPruefen(String wann, boolean an) throws Exception {
+        Log.i("WFP-Geraete", wann + " FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        pruefe(wann + ": Falz " + (an ? "kommt nicht bei der Seite an" : "bleibt nach dem Aufklappen stehen"), bis(an ? "document.documentElement.dataset.wppFalz==='senkrecht'" : "!document.documentElement.dataset.wppFalz", 5));
+        if (an && "true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
@@ -124,7 +127,7 @@ public final class NativeGeraeteTest {
             sh("input text " + buchstabe); wert += buchstabe;
             if (weg == 0) schritt.hin.los(); else schritt.zurueck.los();
             Thread.sleep(1600);
-            gleicheActivity(s, name);
+            gleicheActivity(s, name); if (schritt.name.equals("halb geklappt")) falzPruefen(name, weg == 0);
             String danach = js("(" + feld + ")?.value");
             pruefe(name + ": Getipptes „" + wert + "“ ist " + danach, ("\"" + wert + "\"").equals(danach));
             pruefe(name + ": Cursor nicht mehr im Feld", "true".equals(js("document.activeElement===(" + feld + ")")));
@@ -164,9 +167,9 @@ public final class NativeGeraeteTest {
                 sh("am start -a android.settings.SETTINGS"); Thread.sleep(900); schritt.hin.los(); Thread.sleep(1200);
                 android.app.ActivityManager m = (android.app.ActivityManager) app.getSystemService(android.content.Context.ACTIVITY_SERVICE); int t = app.getTaskId();
                 m.getAppTasks().stream().filter(a -> a.getTaskInfo().taskId == t).findFirst().orElseThrow().moveToFront(); Thread.sleep(1500);
-                gleicheActivity(s, "Scanner · " + schritt.name);
+                gleicheActivity(s, "Scanner · " + schritt.name); boolean halb = schritt.name.equals("halb geklappt"); if (halb) falzPruefen("Scanner · " + schritt.name, true);
                 pruefe("Scanner · " + schritt.name + ": aufgenommene Seite weg", "1".equals(js("WFP.Scanner.zustand()?.seiten?.length")));
-                bild("Scanner-" + schritt.name.replaceAll("[^A-Za-z0-9]+", "-")); schritt.zurueck.los(); Thread.sleep(1000); gleicheActivity(s, "Scanner · " + schritt.name + " zurück");
+                bild("Scanner-" + schritt.name.replaceAll("[^A-Za-z0-9]+", "-")); schritt.zurueck.los(); Thread.sleep(1000); gleicheActivity(s, "Scanner · " + schritt.name + " zurück"); if (halb) falzPruefen("Scanner · " + schritt.name + " zurück", false);
             }
             urteil();
         }
