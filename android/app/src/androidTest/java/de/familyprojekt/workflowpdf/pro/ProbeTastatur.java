@@ -17,7 +17,7 @@ import android.view.inputmethod.InputConnection;
  *  (setComposingText), bis Feld oder Schreibmarke wechseln. Sie gehört nur zum Prüf-Paket.
  *  Grund (gemessen 22.12.2026, Emulator API 35): „input text“ schickt die Taste an der Tastatur vorbei. Baut das System in derselben Zehntelsekunde um,
  *  schreibt die Tastatur des Emulators (LatinIME) ihren alten Wortstand nach, und die Schreibmarke steht eine Stelle zu weit links – im Formular, im
- *  Copilot und ebenso in einem nackten Feld ohne Code der App (zusammen rund 100 von 1800 Tasten). Mit dieser Tastatur, die bei Tasten still bleibt:
+ *  Copilot und ebenso in einem nackten Feld ohne Code der App (zusammen 122 von 2220 Tasten). Mit dieser Tastatur, die bei Tasten still bleibt:
  *  0 von 360. */
 public final class ProbeTastatur extends InputMethodService {
     static final String KENNUNG = "de.familyprojekt.workflowpdf.pro.ProbeTastatur", TIPPEN = "de.familyprojekt.PROBE_TIPPEN";
