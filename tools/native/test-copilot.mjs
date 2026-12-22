@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir, readdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
+import { ortStellen } from './ablage-stellen.mjs';
 import { root } from './prepare-web.mjs';
 import { pruefen as kiKernPruefen } from './ki-kern-nachziehen.mjs';
 
@@ -77,6 +78,7 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, o = {}) {
     window.Capacitor = { isNativePlatform: () => o.nativ !== false, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } };
     if (o.vorher && !sessionStorage.getItem('probe_vorher')) { for (const [k, v] of Object.entries(o.vorher)) localStorage.setItem(k, v); sessionStorage.setItem('probe_vorher', '1'); }
   }, o);
+  if (o.ort) await page.addInitScript(ortStellen, o.ort);
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.WPPCopilot && window.PDFLib && document.getElementById('cp-stern'), null, { timeout: 60000 });
   await page.waitForTimeout(300);
@@ -833,6 +835,47 @@ teil('U', 'Dokumentansicht (#117): Markieren (selbst, echte PDF-Anmerkung, Rück
   assert.deepEqual(zf, { offen: true, n: 3 }, 'Container mit 2 + 1 Seiten');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.docs.length), 2, 'Originale unverändert, kein Dokument entfernt');
   assert.equal(await datei(), vorZusammen);
+  assert.deepEqual(fehler, []);
+});
+
+for (const ort of ['browser', 'tresor']) teil('X', `Rückgängig stellt das Dokument in der DATENBANK her, auch nach dem Neuladen (${ort}): Seite löschen, Reihenfolge, Feld ausfüllen, mit meinen Angaben, neues Textfeld, neues Feld`, async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { ort });
+  await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
+  assert.equal(await page.evaluate(() => window.WFPNativeVault?.aktiv?.()?.location || ''), ort === 'tresor' ? 'probe' : '');
+  let plan = []; await claudeStellen(page, (body) => { const w = plan.shift(); return w ? werkzeugAntwort(w[0], w[1]) : textAntwort('Erledigt.'); });
+  await page.evaluate(() => window.__wfpdf.dlg.einstellungen());
+  await page.waitForFunction(() => document.querySelector('#wppEsRumpf-angaben #wppAngaben') && window.WPPEinstellungen?.oeffnen('angaben') && !document.getElementById('wppEsRumpf-angaben').hidden);
+  await page.click('#wppAngaben [data-ang="neu"]'); await page.fill('#wppAngaben form [name="vorname"]', 'Mara'); await page.fill('#wppAngaben form [name="name"]', 'Testfeld'); await page.click('#wppAngaben [data-ang="speichern"]'); await page.waitForSelector('#wppAngaben [data-ang-meld]');
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  // vier gleich große Seiten, je ein Feld auf Seite 1, 2 und 4; das auf Seite 1 ist ausgefüllt
+  const id = await page.evaluate(async () => { const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+    for (const n of ['Eins', 'Zwei', 'Drei', 'Vier']) pdf.addPage([595, 842]).drawText('Blatt ' + n + ' - erfundenes Musterschreiben mit Vorname: und Ort: zum Ausfuellen', { x: 60, y: 760, size: 12, font });
+    const [d] = await window.__wfpdf.importDateien([new File([await pdf.save()], 'Vier Seiten.pdf', { type: 'application/pdf' })], null, { still: true });
+    await window.WPPDocAendern(d.id, x => { x.fields = [0, 1, 3].map(i => ({ id: 'f' + i, page: i, type: 'text', label: 'Feld ' + (i + 1), x: 20, y: 40 + i, w: 30, h: 2.5, value: i ? '' : 'Eintrag', geprueft: true })); }); return d.id; });
+  const auf = async () => { await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => window.WPPDokument?.marker && document.querySelectorAll('#seiten .seite').length === 4); await page.waitForTimeout(200); await oeffnen(page); };
+  const inDb = () => page.evaluate(async id => { const D = window.WFP.DB, d = await D.get('docs', id), pdf = await pdfjsLib.getDocument({ data: (await D.getFile(id)).slice(0) }).promise, blatt = [];
+    for (let i = 1; i <= pdf.numPages; i++) blatt.push((await (await pdf.getPage(i)).getTextContent()).items.map(x => x.str).join('').match(/Blatt (\w+)/)[1]); pdf.destroy();
+    return { blatt: blatt.join(' '), seiten: d.pages.map(p => [Math.round(p.w), Math.round(p.h), p.rot || 0]), felder: d.fields.map(f => [f.id, f.page, f.type, f.value, f.x, f.y, f.w, f.h]) }; }, id);
+  await auf(); await schluesselEintragen(page); const vorher = await inDb(); assert.equal(vorher.blatt, 'Eins Zwei Drei Vier');
+  for (const [name, werkzeug, frage] of [
+    ['Seite 1 löschen', ['seiten_loeschen_vorschlagen', { seiten: [1] }], 'Entferne die erste Seite'],
+    ['Reihenfolge 2, 1, 3, 4', ['seiten_ordnen_vorschlagen', { reihenfolge: [2, 1, 3, 4] }], 'Tausche die Seiten'],
+    ['leeres Feld ausfüllen', ['felder_vorschlagen', { werte: [{ feld: 'F2', wert: 'Vom Copilot' }] }], 'Fülle das Feld'],
+    ['mit meinen Angaben', ['angaben_ausfuellen', { zuordnung: [{ feld: 'F2', angabe: 'VORNAME' }], neu: [{ seite: 1, bei_text: 'Ort:', angabe: 'NAME' }] }], 'Fülle mit meinen Angaben aus'],
+    ['neues Textfeld', ['textfeld_vorschlagen', { text: 'Zusammenfassung erfunden' }], 'Schreib eine Zusammenfassung'],
+    ['neues Feld', ['feld_anlegen_vorschlagen', { seite: 1, bei_text: 'Ort:', typ: 'text', wert: 'Musterstadt' }], 'Lege ein Feld an'],
+  ]) {
+    plan = [werkzeug]; await fragen(page, frage);
+    await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"], [data-vleiste] [data-c="alle"]');
+    if (!(await page.$('[data-karte="V1"][data-stand="erledigt"]'))) { await page.click('[data-vleiste] [data-c="alle"]'); await page.waitForSelector('[data-karte="V1"][data-stand="erledigt"]', { timeout: 20000 }); }
+    assert.notDeepEqual(await inDb(), vorher, `${ort}, ${name}: steht in der Datenbank`);
+    await page.click('[data-vleiste] [data-c="alle-zurueck"]'); await page.waitForSelector('[data-karte="V1"][data-stand="zurueck"]', { timeout: 20000 });
+    assert.deepEqual(await inDb(), vorher, `${ort}, ${name}: Rückgängig in der Datenbank`);
+    await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => !window.__wfpdf.S.doc);
+    await page.evaluate(async () => { await window.WFPNativeVault?.withStorage?.(s => s.flush()); }); await page.reload();
+    await page.waitForFunction(id => window.__wfpdf && window.WPPCopilot && window.PDFLib && document.getElementById('cp-stern') && window.__wfpdf.S.docs.some(d => d.id === id), id, { timeout: 60000 }); await page.waitForTimeout(300);
+    assert.deepEqual(await inDb(), vorher, `${ort}, ${name}: nach dem Neuladen wie vorher`); await auf();
+  }
   assert.deepEqual(fehler, []);
 });
 

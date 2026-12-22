@@ -8,7 +8,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHI', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJ', gruen: true },
   { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
   { name: 'Kern: gelöschtes Dokument wird wieder angelegt', teil: 'D', datei: K, alt: "const d = r.result; if (!d) return;", neu: "const d = r.result || { id };", soll: ['Browser', 'Demo'] },
   { name: 'Hülle schreibt den ganzen Datensatz, den sie vorher gelesen hat', teil: 'CI', datei: O, alt: "var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', id) || {}), r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { Object.assign(x, JSON.parse(ganz)); fn(x); });", soll: ['Browser', 'Tresor', 'Demo'].flatMap(o => [`${o}: Textschicht nimmt den Ordner nicht zurück`, `${o}: Datei ablegen`]) },
@@ -21,6 +21,9 @@ const FAELLE = [
   { name: 'Seiten: Felder als Kopie umgelegt (weiter Getipptes landet im alten Feld)', teil: 'H', datei: D, alt: "if (offen) offen.fields = umlegen(offen.fields || []);", neu: "if (offen) offen.fields = umlegen(k(offen.fields || []));", soll: ['Browser, ordnen: gespeichert'] },
   { name: 'Rückgängig der Seiten legt neue Felder an', teil: 'H', datei: D, alt: "if (!f) return n; Object.keys(f)", neu: "return n; Object.keys(f)", soll: ['Browser, rueckgaengig: gespeichert'] },
   { name: 'Neu öffnen trägt weiter Getipptes nicht nach', teil: 'H', datei: O, alt: "if (!alt || !neu || neu === alt", neu: "if (true || !alt || !neu || neu === alt", soll: ['Zeichen'] },
+  { name: 'Stand für Rückgängig vor den wartenden Strichen festgehalten', teil: 'J', datei: D, alt: "var vorher = alt('standVorDerFolge') ? await standSichern() : null", neu: "var vorher = await standSichern()", soll: ['Browser: alle Striche nach dem Rückgängig', 'Tresor: alle Striche nach dem Rückgängig'] },
+  { name: 'Seiten ordnen wartet nicht auf angenommene Striche', teil: 'J', datei: D, alt: "&& !alt('standVorDerFolge')) await marker.ruhe();", neu: "&& false) await marker.ruhe();", soll: ['alle Striche nach dem Ordnen'] },
+  { name: 'Cursor geht beim Neuöffnen verloren', teil: 'H', datei: O, alt: "i.focus({ preventScroll: true });", neu: "", soll: ['der Cursor bleibt im Feld'] },
   { name: 'Tresor: ändern = lesen und schreiben getrennt', teil: 'D', datei: G, alt: "if (method === 'aendern' && typeof target.aendern !== 'function')", neu: "if (method === 'aendern')", soll: ['Tresor'] },
   { name: 'Tresor: ein Wurf in fn sperrt die Ablage', teil: 'D', datei: G, alt: "try { return fn(d); } catch (error) { wurf = { error }; return false; }", neu: "return fn(d);", soll: ['VAULT_RECOVERY_REQUIRED'] },
   { name: 'Tresor: gelöschtes Dokument wird wieder angelegt', teil: 'BD', datei: V, alt: "if (!jetzt) return null; const d = structuredClone(jetzt);", neu: "const d = structuredClone(jetzt || { id });", soll: ['Tresor: verloren gegangen: loeschen'] },

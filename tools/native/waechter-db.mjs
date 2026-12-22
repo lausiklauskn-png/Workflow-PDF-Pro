@@ -10,6 +10,7 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
+import { ortStellen } from './ablage-stellen.mjs';
 
 const ORT = process.env.ORT || 'browser', PROBEN = process.argv.slice(2), WWW = join(root, 'www'), N = 'native/native-ocr.js';
 if (!['browser', 'tresor', 'demo'].includes(ORT) || !PROBEN.length) { console.error('ORT=browser|tresor|demo und mindestens eine Probe'); process.exit(2); }
@@ -49,29 +50,6 @@ function waechter(port) {
     }; window.WPPDocAendern.__waechter = true;
   }, 5);
 }
-/* läuft in der Seite vor allen anderen Skripten: gestellte Ablage bzw. leere Demo */
-function ortStellen(ort) {
-  if (ort === 'demo') { localStorage.setItem('wpp_demo_v1', '1'); localStorage.setItem('WPP-Demo-v1:wpp_demo_bestand_v1', '1'); return; }
-  if (ort !== 'tresor') return;
-  const auf = new Promise((ja, nein) => { const r = indexedDB.open('ProbeTresor', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
-  const tx = async (m, f) => { const db = await auf; return new Promise((ja, nein) => { const t = db.transaction('k', m), q = f(t.objectStore('k')); t.oncomplete = () => ja(q.result); t.onerror = () => nein(t.error); }); };
-  const key = a => a.store + '|' + a.id, karten = new Map(); let nr = 0;
-  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
-  const st = { configured: true, internal: false, location: 'probe', id: 'vault-probe', folder: 'Erfundene Ablage', unlocked: true, reachable: true };
-  const V = {
-    state: async () => st, migration: async () => ({ location: null }), recoveryInfo: async () => ({ exists: false }), tresorZustand: async () => ({ gewaehlt: false, offen: false }),
-    list: async a => ({ ids: (await tx('readonly', s => s.getAllKeys())).filter(k => k.startsWith(a.store + '|')).map(k => k.slice(a.store.length + 1)) }),
-    info: async a => { const x = await tx('readonly', s => s.get(key(a))); return x ? { exists: true, size: x.data.length, hash: x.hash } : { exists: false }; },
-    read: async a => ({ data: b64((await tx('readonly', s => s.get(key(a)))).data.subarray(a.offset, a.offset + 262144)) }),
-    begin: async a => { const ticket = 't' + (++nr); karten.set(ticket, { a, teile: [] }); return { ticket }; },
-    append: async a => { karten.get(a.ticket).teile.push(Uint8Array.from(atob(a.data), c => c.charCodeAt(0))); return { ok: true }; },
-    finish: async a => { const k = karten.get(a.ticket); karten.delete(a.ticket); const data = new Uint8Array(await new Blob(k.teile).arrayBuffer()), hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(x => x.toString(16).padStart(2, '0')).join(''); await tx('readwrite', s => s.put({ data, hash }, key(k.a))); return { saved: true, size: data.length, hash }; },
-    abort: async () => ({}), remove: async a => { await tx('readwrite', s => s.delete(key(a))); return { saved: true }; }
-  };
-  if (!window.Capacitor) { const f = {}; for (const m of ['begin', 'append', 'finish', 'abort', 'save', 'share', 'print', 'openLink']) f[m] = async () => ({}); f.appInfo = async () => ({ version: '1.0.30' }); window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { WorkflowFiles: f } }; }
-  window.Capacitor.Plugins.WorkflowVault = new Proxy(V, { get: (t, k) => t[k] || (typeof k === 'string' && k !== 'then' ? undefined : undefined) });
-}
-
 const meldungen = [];
 const server = createServer((req, res) => { try { meldungen.push(JSON.parse(decodeURIComponent(req.url.slice(2)))); } catch { /* fremde Anfrage */ } res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.end(); });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -97,6 +75,7 @@ for (const p of PROBEN) {
   const f = [...aus.matchAll(/^\s*not ok \d+ - ([^\n]*)/gm)].map(x => x[1].slice(0, 110));
   console.log(`${status || abw.length || !meldungen.length ? 'ROT  ' : 'GRÜN '} ${ORT} · ${p}: ${(aus.match(/# pass (\d+)/) || [])[1]} grün, ${(aus.match(/# fail (\d+)/) || [])[1]} rot · ${meldungen.length} Speicherungen geprüft, ${abw.length} Abweichungen`);
   for (const x of f) console.log('       rot: ' + x);
+  if (process.env.WARUM) for (const x of aus.matchAll(/^\s*error: (?:\|-)?([^]*?)\n\s*code:/gm)) if (!/subtests? failed/.test(x[1])) console.log('         warum: ' + x[1].replace(/\s+/g, ' ').slice(0, 260));
   for (const [k, a] of arten) console.log(`       ${a.n}× ${k}\n          „${a.m.name}“ ${a.m.ab.join(' | ').slice(0, 420)}`);
   if (status || abw.length || !meldungen.length) rot++;
 }

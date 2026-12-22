@@ -789,7 +789,16 @@
     var d = s.doc; seitenArbeit = true;
     try { return await window.WPPDateiFolge(d.id, function () { if (s.doc !== d && !alt('ohneKennung')) throw new Error(GEWECHSELT); return tun(s, d); }); } finally { seitenArbeit = false; }
   }
-  function seitenAnwenden(plan, id) { return seitenSperre(id, function (s, d) { return seitenRechnen(plan, s, d); }); }
+  function seitenAnwenden(plan, id) { return seitenMitStand(plan, id); }
+  /* Seiten ändern und den Stand davor liefern: { vor, danach } für „Rückgängig“. Erst sind alle angenommenen Striche gespeichert, dann wird der
+     Stand IN der Dateifolge festgehalten – vorher fehlte ihm der letzte Strich, und „Rückgängig“ nahm ihn mit weg (Befund Abnahme 21.12.2026). */
+  async function seitenMitStand(plan, id) {
+    if (marker && marker.ruhe && S().doc && S().doc.id === id && !alt('standVorDerFolge')) await marker.ruhe();
+    return seitenSperre(id, async function (s, d) {
+      var vor = await standSichern(); await seitenRechnen(plan, s, d);
+      return { vor: vor, danach: s.doc && s.doc.id === id ? standJetzt() : null };
+    });
+  }
   /* Vollständiger Stand vor einer Seitenänderung: Datei, Seiten, Felder, Vorschaubild, Seitentext – bis zum Dokumentwechsel im Speicher. */
   var letzterStand = null;
   async function standSichern() {
@@ -808,9 +817,9 @@
   /* Seiten ändern und „Rückgängig“ anbieten: der Hinweis (7 s) und danach der Knopf im Seitenraster setzen genau den Stand davor zurück. */
   async function seitenMitRueck(plan, id, text, zurueckText) {
     var s = S(); if (!s.doc || s.doc.id !== id) throw new Error(GEWECHSELT);
-    var vor = await standSichern(); await seitenAnwenden(plan, id);
-    if (!S().doc || S().doc.id !== id) return;
-    letzterStand = { vor: vor, danach: standJetzt(), text: zurueckText };
+    var vorher = alt('standVorDerFolge') ? await standSichern() : null, st = await seitenMitStand(plan, id);
+    if (!st.danach || !S().doc || S().doc.id !== id) return;
+    letzterStand = { vor: vorher || st.vor, danach: st.danach, text: zurueckText };
     meldung(text, alt('ohneRueckFertig') && zurueckText === 'Seiten zurückgesetzt.' ? undefined : seitenRueck);
   }
   function seitenRueck() {

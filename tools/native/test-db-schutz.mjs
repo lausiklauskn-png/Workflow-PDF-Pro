@@ -213,7 +213,7 @@ test('Datenbank-Schutz', async t => {
         const anhang = [{ quelle: 0, dreh: 0 }, { qKey: anderes, quelle: 0, dreh: 0 }], weiter = f => window.WPPDocNeuOeffnen ? window.WPPDocNeuOeffnen(f) : window.__wfpdf.oeffneDok(f);
         const zurueck = wie === 'rueckgaengig'; let wieder = null;
         if (zurueck) { await P.seitenMitRueck(anhang, id, 'angehängt', 'zurückgesetzt'); await new Promise(r => setTimeout(r, 400)); document.querySelector('#toast [data-rueckgaengig]').click(); wieder = () => /zurückgesetzt/.test(document.getElementById('toast').textContent); }
-        const el = feld(); let n = 0; const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); }, 4);
+        const el = feld(); el.focus(); let n = 0; const uhr = setInterval(() => { if (!el.isConnected || window.__wfpdf.S.doc?.id !== id) { clearInterval(uhr); return; } el.value += 'abcdefghij'[n++ % 10]; el.dispatchEvent(new Event('input', { bubbles: true })); }, 4);
         if (!zurueck) await new Promise(r => setTimeout(r, 60));
         if (wie === 'ordnen') await P.seitenAnwenden([{ quelle: 0, dreh: 90 }], id);
         else if (wie === 'anhaengen') await P.seitenAnwenden(anhang, id);
@@ -221,11 +221,12 @@ test('Datenbank-Schutz', async t => {
         else if (wie === 'neuOeffnen') await weiter(id);
         else await window.__wfpdf.oeffneDok(anderes);
         clearInterval(uhr); await new Promise(r => setTimeout(r, 700));
-        return { getippt: el.value, zeichen: n, sichtbar: wie === 'wechseln' ? el.value : feld().value, offen: window.__wfpdf.S.doc.id };
+        return { getippt: el.value, zeichen: n, stelle: [document.activeElement.closest?.('.feld')?.dataset.id || null, document.activeElement.selectionStart], sichtbar: wie === 'wechseln' ? el.value : feld().value, offen: window.__wfpdf.S.doc.id };
       }, [wie, id, anderes]);
       assert.ok(e.zeichen > 10, `${wie}: es wurde getippt (${e.zeichen})`); assert.equal(e.offen, wie === 'wechseln' ? anderes : id);
       const wert = (await inDb(page, id)).fields.find(f => f.id === 'f0').value;
       assert.equal(wert.length - e.getippt.length, 0, `${ort}, ${wie}: gespeichert ${wert.length} von ${e.getippt.length} getippten Zeichen`); assert.equal(wert, e.getippt); assert.equal(e.sichtbar, e.getippt, `${ort}, ${wie}: auch zu sehen`);
+      if (wie === 'ordnen' || wie === 'neuOeffnen') assert.deepEqual(e.stelle, ['f0', e.getippt.length], `${ort}, ${wie}: der Cursor bleibt im Feld hinter dem letzten Zeichen`);
       await zu(page); assert.equal((await inDb(page, id)).fields[0].value, e.getippt, `${ort}, ${wie}: auch nach dem Schließen`);
     }
     assert.deepEqual((await inDb(page, anderes)).fields, [], 'das andere Dokument bleibt unberührt');
@@ -260,6 +261,20 @@ test('Datenbank-Schutz', async t => {
     await gelesen(page); assert.equal(await page.evaluate(() => window.__gelesen), 'Muster stapel', 'angehalten beim Original'); await nutzer(id, { name: 'Neu', wert: 'Mara' }); assert.equal(await fertig(page), 'ok');
     assert.deepEqual(await stand(id), ['Neu', 'Mara', 'stapel-originale'], ort + ': Stapel, Original'); await halter(page, false, 1, 'native-stapel'); await page.evaluate(() => { window.__fertig = window.WPPStapel.zurueckholen('auftragProbe', { fragen: false }).then(String, e => String(e)); });
     await gelesen(page); await nutzer(id, { name: 'Neuer', wert: 'Mara T' }); assert.equal(await fertig(page), 'true'); assert.deepEqual(await stand(id), ['Neuer', 'Mara T', null], ort + ': Stapel, Zurückholen'); assert.equal((await inDb(page, id)).stapelAufgeteilt, undefined);
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  for (const [ort, opt] of ORTE) await t.test(`J ${ort}: Striche malen, sofort Seiten ordnen, Rückgängig – kein Strich fehlt, auch nach dem Neuladen`, async () => {
+    const { page, fehler } = await seite(opt), id = await dokument(page, 'Muster striche'); const anderes = await dokument(page, 'Muster anhang');
+    await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id && window.WPPDokument.marker && document.querySelector('#seiten .seite'), id); await page.waitForTimeout(400);
+    const striche = () => page.evaluate(async id => (await window.WFPMarkieren.lesen(await window.WFP.DB.getFile(id), (await window.WFP.DB.get('docs', id)).pages)).length, id), seiten = () => inDb(page, id).then(d => d.pages.length);
+    // langsames Gerät: jede Rechnung am PDF dauert 120 ms länger
+    await page.evaluate(() => { const L = PDFLib.PDFDocument, load = L.load; L.load = async function () { await new Promise(r => setTimeout(r, 120)); return load.apply(L, arguments); }; });
+    await page.evaluate(async ([id, anderes]) => { const m = window.WPPDokument.marker; for (let i = 0; i < 3; i++) { void m.markieren(0, [{ x: 10, y: 10 + i * 10, w: 30, h: 2, text: 'erfunden' }], 'Highlight', 'Gelb'); await new Promise(r => setTimeout(r, 15)); }
+      await window.WPPDokument.seitenMitRueck([{ quelle: 0, dreh: 0 }, { qKey: anderes, quelle: 0, dreh: 0 }], id, 'Probe geordnet.', 'Probe zurückgesetzt.'); }, [id, anderes]);
+    assert.deepEqual([await striche(), await seiten()], [3, 2], ort + ': alle Striche nach dem Ordnen');
+    await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+    assert.deepEqual([await striche(), await seiten()], [3, 1], ort + ': alle Striche nach dem Rückgängig'); await zu(page); await neuLaden(page); assert.deepEqual([await striche(), await seiten()], [3, 1], ort + ': nach dem Neuladen');
     assert.deepEqual(fehler, []); await page.close();
   });
 

@@ -362,11 +362,6 @@ async function stelleFinden(d, seite, text) {
   for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text }));
   return null;
 }
-/** Stand eines Dokuments vor einer Seiten-Änderung: Datei, Seitentext, Seiten und Felder – für „Rückgängig“. */
-async function dokStand(d) {
-  const S = W().S; let rec = null; try { rec = await DB().get('texte', d.id); } catch { rec = null; }
-  return { id: d.id, bytes: S.bytes ? S.bytes.slice(0) : await DB().getFile(d.id), rec: rec ? JSON.parse(JSON.stringify(rec)) : null, pages: JSON.parse(JSON.stringify(d.pages || [])), fields: JSON.parse(JSON.stringify(d.fields || [])), thumb: d.thumb };
-}
 const gleicheBytes = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 /** Rückgängig der Seiten: nur, wenn die Datei seit der Änderung unverändert ist (sonst wäre auf altem Stand gerechnet), und in der
  *  Dateifolge der Dokumentansicht (WPPDateiFolge), damit kein anderes Schreiben dazwischen kommt. */
@@ -375,11 +370,11 @@ async function dokStandZurueck(st, nachher) {
   const tun = async () => {
     if (nachher && !gleicheBytes(await DB().getFile(st.id), nachher)) throw new Error('Das Dokument wurde inzwischen geändert. Es wurde nichts zurückgenommen.');
     await window.WPPDateiMitText(DB(), st.id, st.bytes, st.rec);
+    const wann = new Date().toISOString();   // in derselben Folge: Datei und Dokument gehören zusammen
+    if (!await window.WPPDocAendern(st.id, (x) => { x.pages = klon(st.pages); x.fields = klon(st.fields); x.thumb = st.thumb; x.updatedAt = wann; if (st.wppOcr) x.wppOcr = klon(st.wppOcr); else delete x.wppOcr; })) throw new Error('Das Dokument gibt es nicht mehr.');
   };
   if (typeof window.WPPDateiFolge === 'function') await window.WPPDateiFolge(st.id, tun); else await tun();
   if (w.suche && w.suche.TEXTE) w.suche.TEXTE.delete(st.id);
-  const wann = new Date().toISOString();
-  if (!await window.WPPDocAendern(st.id, (x) => { x.pages = klon(st.pages); x.fields = klon(st.fields); x.thumb = st.thumb; x.updatedAt = wann; })) throw new Error('Das Dokument gibt es nicht mehr.');
   if (w.S.doc && w.S.doc.id === st.id) await window.WPPDocNeuOeffnen(st.id);
 }
 
@@ -585,11 +580,12 @@ function gespraech() {
           if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Markierung ließ sich nicht entfernen.'); };
       } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
         // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
-        const d = offenesDok(), n = d.pages.length, stand = await dokStand(d);
+        const d = offenesDok(), n = d.pages.length;
         let plan;
         if (v.art === 'seiten') { const dreh = new Map(v.drehen.map((x) => [x.seite, x.grad])); plan = (v.reihenfolge || [...Array(n).keys()].map((i) => i + 1)).map((q) => ({ quelle: q - 1, dreh: dreh.get(q) || 0 })); }
         else { const weg = new Set(v.seiten); plan = [...Array(n).keys()].filter((i) => !weg.has(i + 1)).map((i) => ({ quelle: i, dreh: 0 })); }
-        await window.WPPDokument.seitenAnwenden(plan, d.id);   // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument
+        // #127: verlangt die Kennung, wirft bei einem anderen offenen Dokument; liefert den Stand davor, festgehalten in der Dateifolge
+        const { vor: stand } = await window.WPPDokument.seitenAnwenden(plan, d.id);
         const nachher = await DB().getFile(d.id);                // Stand danach: Rückgängig nur, solange er gilt
         e.nach = { id: d.id, stand: await standVon(d.id) };
         e.zurueck = async () => { await dokStandZurueck(stand, nachher); };

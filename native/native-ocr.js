@@ -61,14 +61,21 @@
   window.WPPDocNeuOeffnen = async function (id) {
     var w = window.__wfpdf, S = w.S, alt = S.doc && S.doc.id === id ? S.doc : null, push = history.pushState;
     if (location.hash === '#dok') history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
+    var tippt = document.activeElement, tippFeld = alt && tippt && tippt.closest && tippt.closest('#seiten .feld') && 'value' in tippt ? tippt.closest('.feld').dataset.id : null;
     try { await w.oeffneDok(id); } finally { history.pushState = push; }
-    var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) return;
+    var feldEl = function (fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; };
+    var cursor = function () { // wer gerade tippt, behält Feld und Schreibstelle
+      var i = tippFeld && S.doc && S.doc.id === id && (document.activeElement === document.body || !document.activeElement) ? feldEl(tippFeld) : null; if (!i || !document.getElementById('sc-ed').classList.contains('on')) return;
+      try { i.focus({ preventScroll: true }); if (tippt.selectionStart != null) i.setSelectionRange(tippt.selectionStart, tippt.selectionEnd); } catch (_) {}
+    };
+    var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) { cursor(); return; }
     var spaet = [], name = alt.name !== neu.name;
     (alt.fields || []).forEach(function (f) { var n = (neu.fields || []).find(function (y) { return y.id === f.id; }); if (n && n.value !== f.value) spaet.push([n.id, f.value]); });
-    if (!spaet.length && !name) return;
+    if (!spaet.length && !name) { cursor(); return; }
     await window.WPPDocAendern(id, function (x) { if (name) x.name = alt.name; spaet.forEach(function (p) { var n = (x.fields || []).find(function (y) { return y.id === p[0]; }); if (n) n.value = p[1]; }); });
     if (name && document.getElementById('edName')) document.getElementById('edName').value = alt.name;
-    spaet.forEach(function (p) { document.querySelectorAll('#seiten .feld').forEach(function (el) { if (el.dataset.id !== String(p[0])) return; var i = el.querySelector('input,textarea'); if (i && typeof p[1] === 'string') i.value = p[1]; }); });
+    spaet.forEach(function (p) { var i = feldEl(p[0]); if (i && typeof p[1] === 'string') i.value = p[1]; });
+    cursor();
   };
   window.WPPDateiFolge = function (id, tun) {
     if (window.__dateiOhneFolge) return Promise.resolve().then(tun);
