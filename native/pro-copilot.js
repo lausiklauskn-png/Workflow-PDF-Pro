@@ -240,6 +240,7 @@
         const d = document.createElement('div'); d.className = 'cp-vorschau' + (hell ? ' erledigt' : r.neu ? ' neu' : ''); d.dataset.vorschau = nr; d.dataset.typ = r.typ || '';
         d.style.cssText = `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
         d.textContent = `${TYP_ICO[r.typ] || ''} ${r.text || ''}`.trim(); if (r.typAlt) d.title = `${r.typAlt} → ${r.typ}`;
+        if (r.typ === 'druck') { const hoch = el.clientHeight * r.h / 100; d.style.fontSize = hoch / 1.1 + 'px'; d.style.lineHeight = hoch + 'px'; d.style.minWidth = r.w + '%'; /* deckt die alte Zeile ganz */ if (r.winkel) d.style.transform = `rotate(${r.winkel}deg)`; }   // so stünde die Zeile dann da
         ebene.appendChild(d);
       }
     }
@@ -249,6 +250,7 @@
     felder_vorschlagen: ['Felder', 'fields', 'поля', 'الحقول'], angaben_ausfuellen: ['Meine Angaben', 'my details', 'мои данные', 'بياناتي'],
     textfeld_vorschlagen: ['Textfeld', 'text box', 'текстовое поле', 'مربع نص'], feld_anlegen_vorschlagen: ['neue Felder', 'new fields', 'новые поля', 'حقول جديدة'],
     einordnen_vorschlagen: ['Name und Ordner', 'name and folder', 'имя и папка', 'الاسم والمجلد'], bild_verbessern_vorschlagen: ['Bild verbessern', 'improve image', 'улучшить изображение', 'تحسين الصورة'],
+    text_aendern_vorschlagen: ['Gedruckten Text ändern', 'edit printed text', 'изменить печатный текст', 'تعديل النص المطبوع'], notiz_vorschlagen: ['Notiz', 'note', 'заметка', 'ملاحظة'],
     markieren_vorschlagen: ['Markieren', 'highlight', 'выделение', 'تمييز'], pdf_entwerfen: ['neues PDF', 'new PDF', 'новый PDF', 'PDF جديد'],
     termin_vorschlagen: ['Frist', 'deadline', 'срок', 'موعد'], uebersetzung_vorschlagen: ['Übersetzen', 'translate', 'перевод', 'ترجمة'],
     trennstelle_vorschlagen: ['Trennstellen', 'split points', 'места разделения', 'نقاط الفصل'], seiten_ordnen_vorschlagen: ['Seiten ordnen', 'order pages', 'порядок страниц', 'ترتيب الصفحات'],

@@ -11,7 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
+import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
 import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken, wertRe } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
@@ -297,6 +297,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     for (const [k, w] of Object.entries(map)) if (typeof w === 'string' && /^⟦(?:NAME|PERSON)-/.test(k) && /[А-Яа-яЁёء-ي]/.test(w)) gelernt.set(nurHierWeg(w), 'NAME');
     for (let n = 0; n < 2; n++) { const l = new Map(fremdeFunde(t, 'auto').map((x) => [x.wert, x.art])); for (const [w, art] of l) if (art !== 'NAME' || !/ /.test(w) || w.length < 60) gelernt.set(w, art);
       for (const [w, art] of gelernt) { if (!l.has(w)) l.set(w, art); if (art === 'NAME') for (const f of namensFormen(t, w)) if (!l.has(f)) l.set(f, 'NAME'); }
+      for (const x of bekannteFunde(t, [...gelernt].map(([wert, art]) => ({ wert, art })))) if (!l.has(x.wert)) l.set(x.wert, x.art);   // GROSS, lateinisch geschrieben, andere Vorwahl
       const neu = werteVerdecken(t, [...l].map(([wert, art]) => ({ wert, art })), merker); if (neu === t) break; t = neu; }
     return t;
   }
