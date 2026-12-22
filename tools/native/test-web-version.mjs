@@ -147,7 +147,8 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   assert.equal(await p.locator('#updateFahne').isVisible(), false, 'aktuell: kein Fähnchen');
   const neu = await spaeter(t);
   // Kaputte Auslieferung: alte Fassung läuft weiter, auch nach Neuladen
-  u.f.pwa = neu; u.f.holen.length = 0; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
+  const pfade = () => [...new Set(u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')))].sort(), { modelle } = await swListen(PWA), modelleVorher = pfade().filter(x => x in modelle);
+  assert.ok(modelleVorher.includes('vendor/tesseract/lang/deu.traineddata')); u.f.pwa = neu; u.f.holen.length = 0; u.f.verfaelschen.set('assets/db.js', Buffer.from('kaputt')); u.f.verfaelschen.set('native/native.css', Buffer.from('kaputt'));
   await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
   assert.equal(await ver(p), VERSION); await p.reload(); await u.fertig(p); assert.equal(await ver(p), VERSION, 'nie halb neu'); u.f.verfaelschen.clear();
   // Fähnchen kommt von selbst (kurz nach dem Start) und führt um
@@ -158,7 +159,10 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   assert.equal(await ver(p), '9.9.9'); assert.equal(await ver(zweit), '9.9.9', 'das zweite Fenster zieht mit');
   await p.waitForFunction(() => window.__wfpdf.S.doc?.name === 'Update Muster getippt', null, { timeout: 10000 });
   assert.deepEqual((await namen(p)), ['Update Muster getippt', 'Zweites Muster']);
-  const geholt = [...new Set(u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')))].sort(); assert.ok(geholt.includes('native/native.css') && !geholt.some(x => /traineddata|app\.js|pdf\.min/.test(x)) && geholt.length < 8, 'nur Geändertes geladen: ' + geholt);
+  const geholt = pfade().filter(x => !(x in modelle));
+  assert.deepEqual(geholt.filter(x => !['index.html', 'native/native.css', 'sw.js', 'version.json'].includes(x)), [], 'nur Geändertes geladen'); assert.ok(geholt.includes('native/native.css'));
+  // Modelle dürfen dazukommen (die Prüfung beim Öffnen liest das Dokument zum ersten Mal), ein schon geladenes nie ein zweites Mal
+  assert.deepEqual(pfade().filter(x => modelleVorher.includes(x)), [], 'kein Modell zweimal geladen');
   u.f.aus = true; await p.reload(); await u.fertig(p); assert.equal(await ver(p), '9.9.9'); assert.equal((await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.status))), 200, 'das Modell liegt noch da'); u.f.aus = false;
   const a = await abzug(u, k); u.f.aus = true; assert.equal(Object.keys(a).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'alte Schale weg');
   // ohne Netz: ⟳ sagt es und lässt alles, wie es ist
