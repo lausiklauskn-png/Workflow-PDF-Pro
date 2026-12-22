@@ -191,6 +191,7 @@
 
 /* ---------- 6 Gruppen: ihre Werkzeuge gehören zur Leiste (Klaus über HS-WPP, 1.0.33) ----------
    Handy: in der Leiste an Stelle der Gruppen, gleich breit, rollt in sich. Tablet: zweite schmale Spalte daneben; unten angedockt eine Reihe darüber. */
+.wpp-unter, .wpp-wzleiste { scroll-padding-bottom: var(--sicher-unten, 0px); } /* so liest native-dokument.js den Rand in Pixeln */
 .wpp-unter { position: fixed; z-index: 31; display: flex; align-items: center; gap: 2px; padding: 4px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
 .wpp-unter[hidden] { display: none; }
 .wpp-unter.gast { gap: 6px; flex-wrap: wrap; }

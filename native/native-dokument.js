@@ -535,13 +535,13 @@
     if (u) {
       /* Unten (Klaus: alle drei Ränder, auch am Handy): waagerecht, über der Systemleiste (safe-area), am Handy über dem Container. */
       var drunter = 0; if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('untenUnterContainer')) drunter = Math.max(0, innerHeight - zfEl.getBoundingClientRect().top);
-      leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + env(safe-area-inset-bottom, 0px))';
+      leiste.style.bottom = alt('ohneSafeArea') ? (rand + drunter) + 'px' : 'calc(' + (rand + drunter) + 'px + var(--sicher-unten, 0px))';
       var lw = leiste.offsetWidth, mitte = clamp(p.oben == null ? 50 : p.oben, 8, 92) / 100 * innerWidth;
       leiste.style.left = Math.round(clamp(mitte - lw / 2, 4, Math.max(4, innerWidth - lw - 4))) + 'px';
     } else {
       /* Höhe: ab Werk oben bündig 8 px unter dem Dokumentkopf; sonst die gemerkte Höhe (8–92 %). Nie über Container (Handy unten),
          „Feld setzen“-Zeile oder Tastatur: was unten belegt ist, schiebt die Leiste nach oben; reicht es nicht, rollt sie (max. freier Platz). */
-      var vv = window.visualViewport, sichtUnten = vv ? vv.offsetTop + vv.height : innerHeight, unten = sichtUnten;
+      var vv = window.visualViewport, sichtUnten = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, innerHeight - (parseFloat(getComputedStyle(leiste).scrollPaddingBottom) || 0)), unten = sichtUnten;
       var fuss = gast ? null : $('edFuss'); if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) unten = Math.min(unten, fuss.getBoundingClientRect().top);
       if (!gast && zfEl && !zfEl.hidden && klasse() === 'schmal' && !alt('leisteUeberContainer')) unten = Math.min(unten, zfEl.getBoundingClientRect().top);
       unten -= 6;
@@ -557,7 +557,7 @@
     ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-pl-l', !frei && !u && p.seite === 'l' ? b + 'px' : '0px');
     ed.style.setProperty('--wpp-raster-l', !u && p.seite === 'l' ? (b + mini) + 'px' : '0px'); // links steht die Leiste hinter den Seitenbildern
-    ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + env(safe-area-inset-bottom, 0px))' : '0px');
+    ed.style.setProperty('--wpp-pl-u', !frei && u ? 'calc(' + h + 'px + var(--sicher-unten, 0px))' : '0px');
     var bw = Math.round(fl.clientWidth); if (bw !== lageMessen.breite) { lageMessen.breite = bw; window.dispatchEvent(new Event('resize')); }
     if (unter) { if (zu && (gast || alt('einklappenBeendet'))) { unterZu(); if (marker && marker.aktiv && !gast) markModus(null); } else unterLage(); } else if (!gast) unterPlatz(0);
   }
@@ -732,9 +732,11 @@
       /* Neben der Leiste läge sie auf den ersten Zeilen, die man dann nicht markieren kann.
          Darum an den unteren Rand (über Container, „Feld setzen“ und Tastatur), und das Dokument endet darüber. */
       var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight;
+      // Handy-Tasten: --sicher-unten (native.css) als Pixel über scroll-padding gelesen; bei offener Tastatur zählt nur der höhere Rand
+      var frei = boden; boden = Math.min(boden, innerHeight - (parseFloat(getComputedStyle(unter).scrollPaddingBottom) || 0)); frei -= boden;
       unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
       unter.style.left = Math.round(fr.left + (fr.width - uw) / 2) + 'px'; unter.style.top = Math.round(boden - uh - 4) + 'px';
-      unterPlatz(uh + 8); return;
+      unterPlatz(uh + 8 + Math.round(frei)); return;
     }
     if (unten) {
       var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, x0 = fr.left, x1 = fr.right;

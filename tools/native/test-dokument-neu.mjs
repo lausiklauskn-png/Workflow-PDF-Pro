@@ -920,7 +920,7 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     assert.ok(m.w > m.h, w + ': waagerecht'); assert.ok(m.l >= 0 && m.r <= w && m.b <= h, w + ': ganz im Bild');
     assert.ok(m.gruppen.length === 8 && m.gruppen.every(Boolean), w + ': Griff, alle 6 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
     assert.ok(m.flB <= m.t + 1, w + ': das Dokument endet über der Leiste (Fläche ' + m.flB + ', Leiste ' + m.t + ')');
-    assert.match(m.boden, /safe-area-inset-bottom/, w + ': über der Systemleiste (safe-area)');
+    assert.match(m.boden, /--sicher-unten/, w + ': über der Systemleiste (safe-area)');
     assert.ok(!m.quer, w + ': kein seitliches Rollen');
     assert.equal(m.richtung, 'runter', w + ': offenes Dreieck ▽ zum Rand');
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_werkzeugleiste_v1')))[w > 600 ? 'breit' : 'schmal'].seite, 'u', w + ': gemerkt');
