@@ -37,7 +37,7 @@ async function app(b, url, [breite, hoehe]) {
     for (const k of Object.keys(alt)) window[k] = true;
     // Bremse: hält die ERSTE Rechnung eines Schritts an, bis die Probe weiterlässt (Wechsel mitten im Schritt)
     window.__bremsen = () => { const L = window.PDFLib.PDFDocument, load = L.load; let los; const tor = new Promise(r => { los = r; }); window.__gebremst = 0;
-      L.load = async function () { window.__gebremst++; await tor; return load.apply(L, arguments); }; window.__weiter = () => { L.load = load; los(); }; };
+      L.load = async function () { if (/pdf-rein/.test(new Error().stack)) return load.apply(L, arguments); /* die Bereinigung beim Lesen ist kein Schritt */ window.__gebremst++; await tor; return load.apply(L, arguments); }; window.__weiter = () => { L.load = load; los(); }; };
   }, ALT);
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument && window.WFPMarkieren, null, { timeout: 60000 });

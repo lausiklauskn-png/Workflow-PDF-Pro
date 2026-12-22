@@ -780,6 +780,8 @@
   /* Nach dem Start, sobald die Ablage offen ist: was beim letzten Mal nicht mehr gespeichert wurde */
   async function stricheNachtragen() {
     if (!marker || !marker.nachtragen) return;
+    // Erst wenn alle Skripte liefen: native-vault.js kommt nach diesem. Sonst fragte es manchmal noch die Browser-Datenbank, fand „keine Ablage“ und trug nichts nach
+    if (document.readyState !== 'complete') await new Promise(function (r) { window.addEventListener('load', r, { once: true }); });
     // Eine gesperrte oder nicht erreichbare Ablage weist das Lesen ab oder lässt es warten: erst wenn sie offen ist, stimmt auch ihre Kennung (ohne eigene Ablage: leer)
     for (;;) { try { await window.WFP.DB.get('docs', 'bereit'); var v = window.WFPNativeVault; if (!v || (!v.gate.blocked && !v.gate.fault)) break; } catch (_) {} await new Promise(function (r) { setTimeout(r, 1500); }); }
     try { await marker.nachtragen(); } catch (e) { console.warn('Markierungen nachtragen', e); }

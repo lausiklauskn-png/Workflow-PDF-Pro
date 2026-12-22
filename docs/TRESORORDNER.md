@@ -392,3 +392,34 @@ Proben (Behälter, kein Gerät): `tools/native/test-arbeitsplatz.mjs` 7 grün (A
 `tools/native/gegenprobe-arbeitsplatz.mjs`. Die Android-Klassen wurden lokal gegen Android 14 (Robolectric android-all) mit kleinen
 Capacitor-/AndroidX-Hüllen übersetzt; Gradle nur in der CI. ⚠ Nicht am Gerät, kein echter USB-Speicher, Windows ohne Sicherungsort
 und ohne Umzug (benannte Lücke).
+
+## Schneller speichern: verschlüsselter Zwischenplatz (1.0.33, Klaus/HS-WPP 22.12.2026)
+Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er „gespeichert“ war. Jetzt:
+- **Prüfwert statt Vorab-Lesen:** Ob die Datei noch die ist, auf der gerechnet wurde, sagt der Prüfwert ihres Tresor-Datensatzes (`istStand`,
+  `vault-gate.js`). Unbekannt → wie bisher ganz lesen und vergleichen.
+- **Zwischenplatz** (`native/vault-zwischen.js`, Browser-Datenbank `WPPTresorZwischen1`): Die geänderte PDF mit ihrem Seitentext liegt sofort
+  AES-GCM-verschlüsselt da und geht nach 10 s Ruhe, spätestens nach 60 s, in EINEM Journal-Eintrag mit den Datensätzen in den Tresor; außerdem sofort
+  bei Speichern, Schließen, Hintergrund, Sperren, Ablagewechsel und vor jedem anderen Schreiben. Ein Eintrag je Dokument, der neueste ersetzt den
+  vorigen – gelöschte Seiten überleben hier nicht. Der Journal-Code ist unverändert.
+- **Schlüssel:** 32 zufällige Byte, in der Hülle doppelt verpackt (innen Ablage-Schlüssel, außen Androids Schlüsselspeicher bzw. DPAPI;
+  `DocumentVault.zwischenSchluessel`, Rust `zwischen_schluessel`). Herausgegeben nur bei entsperrter Ablage, im WebView nicht auslesbar eingelesen.
+  Ist der Zwischenplatz leer (Sperren, Hintergrund, Wechsel), wird er weggeworfen. Grenze: solange die Ablage offen ist, liegt er im
+  Arbeitsspeicher der App, wie das offene Dokument auch.
+- **Direkt wie bisher** gehen: Dateien über 50 MB, bei weniger als 2 GB freiem Gerätespeicher, wenn der Zwischenplatz nicht schreiben kann, und in
+  Hüllen ohne `zwischenSchluessel`.
+
+| Es passiert | Folge |
+|---|---|
+| Absturz vor dem Zwischenplatz | der letzte Schritt fehlt, die Datei ist heil (angenommene Striche hält ihr eigener, jetzt versiegelter Notstand) |
+| Absturz danach oder mitten im Schreiben | nach dem Entsperren eingespielt; schon Geschriebenes wird am Prüfwert erkannt |
+| Tresor inzwischen anderswo geändert | nichts überschrieben, der eigene Stand wird eine Kopie mit Hinweis |
+| Sperren, Schreiben scheitert | trotzdem gesperrt; der Dialog nennt Dokument und Uhrzeit, nach dem Entsperren nachgetragen |
+| Ablagewechsel, Schreiben scheitert | kein Wechsel, mit Grund |
+| Schlüssel verloren | der Tresor gilt; Dokument und Uhrzeit werden genannt, gelöscht erst auf Tipp |
+
+**Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
+unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
+
+Proben `tools/native/test-tresor-schneller.mjs` (der Browser wird mit SIGKILL beendet und mit demselben Profil neu gestartet; gestellte Ablage),
+Gegenprobe `gegenprobe-tresor-schneller.mjs`, CI-Job `tresor-schneller`; Rust `windows/core/tests/vault.rs`; Android `NativeDocumentVaultTest`
+(Emulator, nur CI). Nicht am Gerät gemessen.
