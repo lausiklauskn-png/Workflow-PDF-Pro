@@ -183,7 +183,19 @@ public final class NativeGeraeteTest {
             pruefe(ort + " " + i + ": dunkle Linie im Bild " + linie, linie.isEmpty());
             if ("Vollbild".equals(ort)) pruefe(ort + " " + i + ": Web-Ansicht wird nicht kleiner, Eingabe läge darunter (" + offen + ")", auf[1] < vorher[1] - 100);
         }
+        // Schnelle Wechsel wie im Copilot (Feld verschwindet, während die Tastatur noch aufgeht; Hinweis WPP-B4): Tastatur auf und zu, ohne zu warten.
+        for (int pause : new int[]{0, 40, 90, 160, 260, 400}) {
+            tastatur(true); Thread.sleep(pause); tastatur(false); Thread.sleep(pause); tastatur(true); Thread.sleep(pause); js("document.activeElement.blur();true"); tastatur(false);
+            Thread.sleep(1500); String linie = dunkleLinie();
+            pruefe(ort + " schnell " + pause + " ms: Rest im Fensterrahmen " + zustand(), java.util.Arrays.equals(rahmen(), vorher));
+            pruefe(ort + " schnell " + pause + " ms: dunkle Linie im Bild " + linie, linie.isEmpty());
+        }
         bild(ort + "-Tastatur-zu");
+    }
+    private void tastatur(boolean auf) throws Exception {
+        if (auf) js("document.getElementById('cp-feld').focus();true");
+        instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); android.view.inputmethod.InputMethodManager m = (android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if (auf) { w.requestFocus(); m.showSoftInput(w, 0); } else m.hideSoftInputFromWindow(w.getWindowToken(), 0); });
     }
     /** Bildschirmfoto: schmale dunkle Zeilen fast über die ganze Fensterbreite, mit hellen Zeilen darüber und darunter. Leer = keine. */
     private String dunkleLinie() throws Exception {
