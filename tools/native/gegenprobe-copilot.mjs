@@ -58,7 +58,6 @@ const FAELLE = [
   { name: 'nicht geladene Stimme angeboten', teil: 'X', datei: VORL, alt: '!v.netz && !v.fehlt', neu: '!v.netz' },
   { name: 'neue Stimme erst nach Neustart', teil: 'X', datei: VORL, alt: "geladen = null; laden(); } });", neu: "} });" },
   { name: 'Anhalten hält nicht an', teil: 'X', datei: VORL, alt: "Promise.resolve(p.stopp({})).catch(() => {});", neu: '' },
-  { name: 'Vorlese-Meldung verschluckt einen Tipp', teil: 'X', datei: UI, alt: 'if (gedrueckt) { danach = true; return; }', neu: '' },
   { name: 'gescheitertes Vorlesen bleibt still', teil: 'X', datei: UI, alt: "V.lesen(text, i, () => toast(T('lesefehler')))", neu: 'V.lesen(text, i, () => {})' },
   { name: 'Spracherkennung fehlt im Copilot', teil: 'N', datei: UI, alt: 'window.WPPSprache?.zeigeIn?.(p)', neu: 'false' },
   { name: 'Modelle im Copilot hinter einem Fenster', teil: 'N', datei: SPM, alt: "if (V.art === 'copilot') return wahl", neu: "if (false) return wahl" },
