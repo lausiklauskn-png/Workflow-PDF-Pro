@@ -1,7 +1,7 @@
 // „Text ändern“ (WPP-B4, 22.12.2026): Zeile antippen, schreiben, ✓ – der alte Text ist aus der Datei heraus (nicht abgedeckt), der neue steht an
 // derselben Stelle, alles andere ist Bildpunkt für Bildpunkt gleich. Geprüft wird die AUSGEGEBENE Datei, unabhängig von der Eigenprüfung der App:
 // neu gezeichnet und gelesen mit pdf.js, dazu jeder Datenstrom der Datei ausgepackt. Prüfdateien (nur Erfundenes): muster-text/erzeugen.py.
-// WWW=<Ordner> prüft ein anderes Bündel · TEXT_ALT='{"nurDecken":true}' Gegenprobe-Schalter · NUR_TEIL=A,B · FOTOS=1 → docs/vorschau/1.0.31/.
+// WWW=<Ordner> prüft ein anderes Bündel · TEXT_ALT='{"nurDecken":true}' Gegenprobe-Schalter · NUR_TEIL=A,B · FOTOS=1 → docs/vorschau/1.0.33/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -12,7 +12,7 @@ import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 import { textkernPruefen } from './textkern-pins.mjs';
 
-const WWW = resolve(process.env.WWW || join(root, 'www')), ALT = process.env.TEXT_ALT ? JSON.parse(process.env.TEXT_ALT) : null, FOTOS = process.env.FOTOS ? join(root, 'docs/vorschau/1.0.31') : null;
+const WWW = resolve(process.env.WWW || join(root, 'www')), ALT = process.env.TEXT_ALT ? JSON.parse(process.env.TEXT_ALT) : null, FOTOS = process.env.FOTOS ? join(root, 'docs/vorschau/1.0.33') : null;
 const teil = (k, name, fn) => test(k + ' ' + name, { skip: !!process.env.NUR_TEIL && !process.env.NUR_TEIL.split(',').includes(k), timeout: 400000 }, fn);
 if (FOTOS) await mkdir(FOTOS, { recursive: true });
 function server(t) {

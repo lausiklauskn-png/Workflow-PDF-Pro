@@ -1,4 +1,4 @@
-# „Text ändern“ (für 1.0.32, WPP-B4 für Klaus über HS-WPP, 22.12.2026)
+# „Text ändern“ (für 1.0.33, WPP-B4 für Klaus über HS-WPP, 22.12.2026)
 
 Klaus tippt eine Zeile an, sie wird zu bearbeitbarem Text in möglichst gleicher Schrift, der alte Text verschwindet. Werkzeug: Dokument → **Ausfüllen → Text ändern**. Jede Zeile ist zart umrandet; Tipp → schreiben an Ort und Stelle, ✓ oder Enter, × oder Esc. Leer lassen löscht die Zeile. Ein Tipp auf eine andere Zeile übernimmt, was geschrieben ist. Geänderte Zeilen lassen sich jederzeit wieder ändern.
 
@@ -35,7 +35,7 @@ Jeder Schritt hat „Rückgängig“ (Hinweis, Leiste, Strg+Z; bis 20 Schritte, 
 
 ## Zustand der Texterkennung
 
-Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text erkannt ✓ (alle 5 Seiten)“ · „Noch nicht gelesen – jetzt lesen“ (Knopf, schaltet OCR ein) · „2 von 5 nicht gelesen – jetzt lesen“ · während des Lesens „Text wird gelesen, Seite 2 von 5“. DE/EN/RU/AR (`textStand` in `native/native-ocr.js`).
+Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text erkannt ✓ (alle 5 Seiten)“ · „Noch nicht gelesen – jetzt lesen“ (Knopf, schaltet OCR ein) · „2 von 5 nicht gelesen – jetzt lesen“ · während des Lesens „Text wird gelesen, Seite 2 von 5“. Am Handy (bis 600 px) die Kurzform „T✓“ bzw. der Knopf „Text lesen“. DE/EN/RU/AR (`textStand` in `native/native-ocr.js`).
 
 ## Grenzen
 
@@ -51,4 +51,4 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 14 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node), Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.31/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, 15 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node), Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.

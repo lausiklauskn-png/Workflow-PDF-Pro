@@ -401,6 +401,7 @@
      Steht dauerhaft unter dem Namen: „Text erkannt ✓ (alle 5 Seiten)“ · „Text schon enthalten“ · „noch nicht gelesen – jetzt lesen“ (Knopf);
      während des Lesens zeigt die Zeile darüber „Text wird gelesen, Seite 2 von 5“. */
   var W4T = {
+    kurzDa: ['T✓', 'T✓', 'Т✓', 'ن✓'], kurzOffen: ['Text lesen', 'Read text', 'Прочитать', 'اقرأ النص'], kurzLeer: ['kein Text', 'no text', 'нет текста', 'لا نص'],
     liest: ['Text wird gelesen', 'Reading text', 'Текст читается', 'جارٍ قراءة النص'], seite: ['Seite {0} von {1}', 'page {0} of {1}', 'страница {0} из {1}', 'صفحة {0} من {1}'],
     alle: ['Text erkannt ✓ (alle {0} Seiten)', 'Text recognised ✓ (all {0} pages)', 'Текст распознан ✓ (все страницы: {0})', 'تم التعرّف على النص ✓ (كل الصفحات: {0})'], eine: ['Text erkannt ✓', 'Text recognised ✓', 'Текст распознан ✓', 'تم التعرّف على النص ✓'],
     teils: ['Text erkannt ✓ ({0} gelesen, Rest enthalten)', 'Text recognised ✓ ({0} read, rest included)', 'Текст распознан ✓ ({0} прочитано, остальное есть)', 'تم التعرّف ✓ ({0} مقروءة والباقي موجود)'],
@@ -428,7 +429,7 @@
     if (window.__standAlt) st = { art: 'enthalten', text: '' }; // nur Gegenprobe
     var merk = d.id + ':' + st.art + ':' + rec.seiten.map(function (it) { return it ? it.length : 0; }); if (merk !== standMerk) { standMerk = merk; document.dispatchEvent(new CustomEvent('wpp:textstand', { detail: { id: d.id, art: st.art } })); }
     if (alt && alt.tagName === tag && alt.dataset.stand === st.art && alt.textContent === st.text) return;
-    var el = document.createElement(tag); el.className = 'wpp-text-stand'; el.dataset.stand = st.art; el.dataset.dok = d.id; el.dataset.keinUe = ''; el.textContent = st.text; el.title = st.text;
+    var el = document.createElement(tag); el.className = 'wpp-text-stand'; el.dataset.stand = st.art; el.dataset.dok = d.id; el.dataset.keinUe = ''; el.textContent = st.text; el.title = st.text; el.dataset.kurz = W4(st.art === 'offen' ? 'kurzOffen' : st.art === 'leer' ? 'kurzLeer' : 'kurzDa');
     if (tag === 'BUTTON') { el.type = 'button'; el.onclick = function () { if (!an()) { setzen(true); beschriften(); } void nachtraeglich(); }; }
     if (alt) alt.replaceWith(el); else { var u = titel.querySelector(':scope > .wpp-dok-unter'); if (u) u.after(el); else titel.appendChild(el); }
   }
