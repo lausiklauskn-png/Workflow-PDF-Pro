@@ -49,6 +49,9 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, opt = {}) {
     window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
     window.__geoeffnet = 0; window.open = () => { window.__geoeffnet++; return {}; };
     try { if (!sessionStorage.getItem('probe-start')) { sessionStorage.setItem('probe-start', '1'); localStorage.setItem('wpp_ocr_v1', 'aus'); for (const [k, v] of Object.entries(vorher || {})) localStorage.setItem(k, v); } } catch (_) {}
+    // Nur Gegenprobe: der Kern merkt sich seit 1.2.8 selbst Feld und Schreibstelle (tippStelle) und deckte damit fehlende Riegel der Hülle zu.
+    // Hier findet er nichts: document.activeElement ist für genau diese Funktion leer.
+    if (alt && alt.__ohneKern) { const g = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement').get; window.__kernGefragt = 0; Object.defineProperty(document, 'activeElement', { configurable: true, get() { if (/\btippStelle\b/.test(new Error().stack || '')) { window.__kernGefragt++; return null; } return g.call(document); } }); }
     if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, { alt: ALT, vorher: opt.vorher || null });
   await page.goto(url);
@@ -1668,10 +1671,7 @@ async function weitertippen(page, was, text, takt, frist = 15000) {
   const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
   if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
   const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
-  await page.evaluate(() => { if (typeof window.__ohneKernFokus === 'function') { HTMLElement.prototype.focus = window.__ohneKernFokus; window.__ohneKernFokus = true; } });
-  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false;
-    // Nur Gegenprobe: auch der Kern (1.2.8, tippZurueck) darf den Cursor nicht mehr zurücksetzen, sonst deckt er die fehlende Brücke zu
-    if (window.__ohneKernFokus === true) { const f = HTMLElement.prototype.focus; window.__ohneKernFokus = f; HTMLElement.prototype.focus = function (o) { if (this.closest('#seiten .feld')) return; return f.call(this, o); }; } });
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
   // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
   let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
   if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });
