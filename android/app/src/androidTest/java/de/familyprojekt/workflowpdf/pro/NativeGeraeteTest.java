@@ -126,6 +126,16 @@ public final class NativeGeraeteTest {
         String p = js("(()=>{const e=" + feld + ";e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] ort = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(ort));
         String[] xy = p.split(","); sh("input tap " + (ort[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (ort[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
+        if (tastatur) tastaturSichtbar();
+    }
+    /** Getippt wird erst, wenn die Tastatur steht: auf einem ausgelasteten Rechner geht sie erst nach Sekunden auf. Kommt sie gar nicht, ist das ein Fehler. */
+    private void tastaturSichtbar() throws Exception {
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); AtomicReference<Boolean> da = new AtomicReference<>(false);
+        do {
+            instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); da.set(i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())); });
+            if (da.get()) { Thread.sleep(300); return; } Thread.sleep(150);
+        } while (System.nanoTime() < ende);
+        fail("Feld angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
     }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
         String wert = ""; int n = 0;
