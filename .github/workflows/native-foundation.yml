@@ -418,8 +418,14 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Dokumentansicht
         run: npm run test:dokument-neu-gegenprobe
+<<<<<<< HEAD
+  text-aendern:
+    # „Text ändern“ (native/pro-text-*.js): alter Text aus der ausgegebenen Datei heraus, neuer an der Stelle, Rest pixelgleich; Scans, Notweg,
+    # Zustand der Texterkennung, 360/1280 px. Die Gegenprobe läuft als eigener Job.
+=======
   dokument-131-gegenprobe:
     # Gerätetest 1.0.30 (Farbleiste an der Stelle, Notizzettel, Rückweg aus dem Seitenraster, Feld-Editor): jede Sabotage muss rot sein.
+>>>>>>> origin/claude/wpp-1.0.31
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -431,8 +437,27 @@ jobs:
       - run: npm ci
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
+<<<<<<< HEAD
+      - name: Text ändern im gebündelten App-Stand
+        run: npm run test:text-aendern
+  text-aendern-gegenprobe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Text ändern
+        run: npm run test:text-aendern-gegenprobe
+=======
       - name: Gegenprobe Dokumentansicht
         run: npm run test:dokument-131-gegenprobe
+>>>>>>> origin/claude/wpp-1.0.31
   copilot:
     # Copilot ✦ (native/pro-copilot.*, KI-Kern gepinnt aus Familienakte/Private Akte): gestellter Claude-Server – Maske vor dem Senden,
     # Rückübersetzung, Schleuse, Kopier-Weg, Schlüssel nie im DOM/Speicher/Protokoll, Fenstergrößen per Symbol, überall erreichbar, 360/1280 px,

@@ -1194,9 +1194,9 @@ teil('X', 'Vorlesen in der Android-App: eigenes Plugin (Androids Sprachausgabe),
   await fragen(page, 'Wie viel?'); assert.equal(await page.isDisabled('[data-c="vorlesen"]'), false);
   await page.click('[data-c="vorlesen"]'); r = await page.evaluate(() => window.__tts.rufe.at(-1)); assert.match(r[1].text, /84,20/); assert.equal(r[1].stimme, 'de-a-lokal', '„Automatisch“ = beste Stimme vom Gerät');
   assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'true');
-  await page.click('[data-c="vorlesen"]'); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  await page.click('[data-c="vorlesen"]'); await page.waitForSelector('[data-c="vorlesen"][aria-pressed="false"]', { timeout: 5000 });
   await page.evaluate(() => { window.__tts.fehler = true; }); await page.click('[data-c="vorlesen"]');
-  await page.waitForFunction(() => /Vorlesen hat nicht geklappt/.test(document.getElementById('toast').textContent)); assert.equal(await page.getAttribute('[data-c="vorlesen"]', 'aria-pressed'), 'false');
+  await page.waitForFunction(() => /Vorlesen hat nicht geklappt/.test(document.getElementById('toast').textContent)); await page.waitForSelector('[data-c="vorlesen"][aria-pressed="false"]', { timeout: 5000 });
   assert.deepEqual(fehler, []);
 });
 
@@ -1275,8 +1275,8 @@ teil('Y', 'Maske dicht auf jedem Weg: Freigabe und Straßen mehrfach, fremde Pla
 
 teil('Z', 'Zweite Sicherung: hält die gepinnte Maske einen Text für schon verdeckt, geht nichts hinaus', async (t) => {
   const url = await server(t), b = await browser(t), { page } = await appSeite(b, url), anfragen = await claudeStellen(page, [textAntwort('Gut.')]);
-  // gestellt: die Maske bekommt trotz allem drei Platzhalter zu sehen
-  await page.route('**/pro-copilot-maske.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('const geschuetzt = fs.schuetzen(t);', "const geschuetzt = fs.schuetzen(t) + ' ⟦NAME-1⟧ ⟦NAME-2⟧ ⟦NAME-3⟧';"); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
+  // gestellt: der Kern meldet trotz allem „schon verdeckt“ (seit FA ca42808 entschärft er fremde Platzhalter selbst)
+  await page.route('**/pro-copilot-maske.mjs', async (r) => { const a = await r.fetch(), q = await a.text(), n = q.replace('let r = imKern(geschuetzt, basis);', 'let r = { ...imKern(geschuetzt, basis), text: t, schonPseudonymisiert: true };'); assert.notEqual(n, q); await r.fulfill({ response: a, body: n }); });
   await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
   await page.fill('#cp-feld', 'Schreib an Frau Mara Testfeld'); await page.click('#cp-senden'); await page.waitForSelector('[data-meldung]'); assert.match(await page.textContent('[data-meldung]'), /Ein Teil des Textes.*nichts hinaus/); assert.equal(anfragen.length, 0);
 });
@@ -1438,10 +1438,62 @@ teil('6', 'Langes Gespräch: alte Texte gehen nur dann noch einmal durch die Mas
 
 teil('7', 'Tipp geht nicht verloren, wenn sich das Fenster mitten im Drücken neu zeichnet; langes Halten hält es nicht auf', async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await briefOeffnen(page); await oeffnen(page); await schluesselEintragen(page);
-  const mitte = async (sel) => { const r = await (await page.waitForSelector(sel)).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; }, neu = () => page.evaluate(() => { const k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); return k.isConnected; });
+  const mitte = async (sel) => { let alt = ''; for (let i = 0; i < 100; i++) { const r = await page.evaluate((sel) => new Promise((ok) => requestAnimationFrame(() => { const e = document.querySelector(sel), q = e && e.getBoundingClientRect(); ok(q && q.width ? [q.left + q.width / 2, q.top + q.height / 2] : null); })), sel); if (r && String(r) === alt) return r; alt = String(r); await page.waitForTimeout(50); } throw new Error('kein ruhiger Knopf ' + sel); }, neu = () => page.evaluate(() => { const k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); return k.isConnected; });
   let p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); assert.equal(await neu(), true, 'Knopf bleibt unter dem Finger'); await page.mouse.up(); await page.waitForSelector('[data-tafel="einst"]', { timeout: 3000 });
   // Loslassen daneben: kein Klick, das aufgeschobene Zeichnen kommt trotzdem
   p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); await page.evaluate(() => { window.__k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); }); await page.mouse.move(p[0], 5); await page.mouse.up(); await page.waitForFunction(() => !window.__k.isConnected, null, { timeout: 2000 });
   // langes Halten: nach der Obergrenze wird gezeichnet
   p = await mitte('[data-c="t-einst"]'); await page.mouse.move(...p); await page.mouse.down(); await page.evaluate(() => { window.__k = document.querySelector('[data-c="t-einst"]'); window.WPPCopilot.neu(); }); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => window.__k.isConnected), true); await page.waitForFunction(() => !window.__k.isConnected, null, { timeout: 3000 }); await page.mouse.up(); assert.deepEqual(fehler, []);
+});
+
+/* Nach der Messung an 1.0.31 (22.12.2026): Sonderstriche, Tabellen, kurze Vornamen, Dateinamen, falsch geklammerte Platzhalter, zu viel verdeckt */
+teil('8', 'Maske 1.0.32: besondere Bindestriche und Ziffern × Doppelname, Telefon, IBAN, Datum, Kundennummer; das Original bleibt', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ki_profil_v1: JSON.stringify(['Mara Müller-Lüdtke']) } });
+  await page.evaluate(() => window.WPPAngaben.schreiben({ v: 1, personen: [{ id: 'p1', rolle: 'ich', vorname: 'Jo', name: 'Wolken-Stein', telefon: '0431-1234567', geburtsdatum: '1980-02-01', versicherungsnr: '12-010280-T-123' }] }));
+  let plan = []; const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.')), seit = (n) => anfragen.slice(n).map((a) => a.roh).join('\n');
+  const id = await briefOeffnen(page, ['Bescheid', 'Inhalt'], 'Vorgang'); await oeffnen(page); await schluesselEintragen(page); await umfang(page, 'dokument');
+  const text = async (zeilen, frage = 'Lies') => { await page.click('[data-c="neu"]').catch(() => {}); await seitentext(page, id, zeilen); const n = anfragen.length; await lauf(page, frage); return JSON.stringify(anfragen.slice(n).map((a) => a.body.messages)); };
+  for (const c of ['-', '\u2010', '\u2011', '\u2012', '\u2013', '\u2015', '\u2212', '\ufe63', '\uff0d']) { const u = 'U+' + c.codePointAt(0).toString(16);
+    const r = await text([`Heute kam Mara Müller${c}Lüdtke, dazu Jo Wolken${c}Stein.`, `Frau Sabine Kowalzik${c}Brandt schreibt.`, `Telefon 0431${c}7654321 und 0431${c}1234567`, `Konto DE89${c}3704${c}0044${c}0532${c}0130${c}00`, `geboren am 01${c}02${c}1980, Nummer 12${c}010280${c}T${c}123`, `Kunden${c}Nr.: 778812`, `Geöffnet 10${c}12 Uhr, E${c}Bike.`]);
+    assert.doesNotMatch(r, /gesperrt/, u + ' nicht gesperrt'); for (const [was, re] of [['Doppelname', /Lüdtke|Wolken|Brandt|Kowalzik/], ['Telefon', /7654321|1234567/], ['IBAN', /3704|0532/], ['Datum', /1980/], ['Nummer', /010280|778812/]]) assert.doesNotMatch(r, re, `${u} ${was}`); assert.ok(r.includes(`Geöffnet 10${c}12 Uhr, E${c}Bike.`), u + ': übriger Text Zeichen für Zeichen'); }
+  let r = await text(['Telefon ０４３１ ７６５４３２１', 'Handy ٠١٧١ ٢٣٤٥٦٧٨', 'Vermerk:\u2028Frau Sabine Kowalzik\u2029ENDE', 'Mitglied\tKV\tA123456780']); assert.doesNotMatch(r, /７６５|٢٣٤|Kowalzik|A123456780/, 'Vollbreite, arabische Ziffern, Zeilentrenner, Tabulator');
+  // der Vorschlag trägt die Originalzeichen ins Dokument, und die Stelle im Dokument wird gefunden
+  r = await text(['Vertrag mit Mara Müller\u2011Lüdtke vom Mai.']); const tok = (r.match(/Vertrag mit (⟦[A-Z]+-\d+⟧)/) || [])[1]; assert.ok(tok, r);
+  plan = [werkzeugAntwort('textfeld_vorschlagen', { seite: 1, text: `Für ${tok}` })]; await lauf(page, 'Schreib ein Textfeld'); assert.ok((await page.evaluate(async (id) => JSON.stringify((await window.WFP.DB.get('docs', id)).fields), id)).includes('Für Mara Müller\u2011Lüdtke'), 'Original im Vorschlag');
+  assert.deepEqual(fehler, []);
+});
+
+teil('9', 'Maske 1.0.32: Tabellen, Name unter „Name:“, kurze Vornamen, Kontakte, Anschriftblock, Dateinamen; was lesbar bleibt', async (t) => {
+  const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url, 1280, 800, { vorher: { wpp_ki_profil_v1: JSON.stringify(['Jo Müller-Lüdtke', 'Li Testfeld', 'Mara']), wpp_ki_frei_v1: JSON.stringify(['Pepe']) } });
+  let plan = []; const anfragen = await claudeStellen(page, () => plan.shift() || textAntwort('Gut.')), seit = (n) => anfragen.slice(n).map((a) => a.roh).join('\n');
+  const id = await briefOeffnen(page, ['Bescheid', 'Inhalt'], 'Vorgang'); await oeffnen(page); await schluesselEintragen(page); await umfang(page, 'dokument');
+  const text = async (zeilen, frage = 'Lies') => { await page.click('[data-c="neu"]').catch(() => {}); await seitentext(page, id, zeilen); const n = anfragen.length; await lauf(page, frage); assert.ok(anfragen[n], 'gesendet: ' + zeilen.join(' / ') + ' ' + await page.evaluate(() => (document.querySelector('[data-meldung]') || {}).textContent)); return anfragen[n].body.messages[0].content; };
+  // Tabellen mit jedem Trenner
+  for (const s of ['\t', ';', ' | ', ', ', ' ', '    ']) { const r = await text([['Name', 'Vorname', 'Geburtsdatum', 'Betrag'], ['Kowalzik', 'Lena', '03.04.1980', '890,00'], ['Li', 'Bo', '01.02.1990', '20,00']].map((z) => z.join(s))); assert.doesNotMatch(r, /Kowalzik|Lena|1980|1990|(?<!\p{L})(?:Li|Bo)(?!\p{L})/u, `Tabelle mit ${JSON.stringify(s)}: ${r}`); assert.match(r, /Vorname[\s\S]*890,00[\s\S]*20,00/, 'Kopf und Beträge lesbar'); }
+  for (const [zeilen, weg, bleibt] of [
+    [['Name Vorname Geburtsdatum Kundennummer', 'Müller Lena 01.02.1980 778812', 'Lena Maria Kowalzik 03.04.1980 1.890,00'], /Lena|Kowalzik|1980|778812/, /1\.890,00/],
+    [['"Name";"Geburtsdatum (TT.MM.JJJJ)"', '"Lena Kowalzik";"03.04.1980"'], /Kowalzik|1980/, /TT\.MM\.JJJJ/], [['| Name | Betrag |', '|---|---|', '| Lena Kowalzik | 20,00 |', '| Catering | 30,00 |'], /Kowalzik/, /Catering \| 30,00/],
+    [['Wohnung  Name des Mieters  Geburtsdatum', 'EG links  Lena Kowalzik  03.04.1980'], /Kowalzik|1980/, /EG links/], [['First name;Last name;Date of birth', 'Lena;Kowalzik;03/04/1980'], /Lena|Kowalzik|1980/], [['Notfallkontakt;Bearbeiter;Telefon', 'Lena Kowalzik;Bo Asbeck;0171 2345678'], /Kowalzik|Asbeck|2345678/],
+    [['Ort;Kontakt', 'Turnhalle;Lena Kowalzik'], /Kowalzik/, /Turnhalle/], [['Pos Name Menge Preis', '1 Druckerpapier 2 11,90'], /⟦/, /1 Druckerpapier 2 11,90/], [['Kunde;Bemerkung', 'Die Ware kam heute an;ok', 'Nordlicht GmbH;ok'], /⟦/, /Die Ware kam heute an;ok/], [['Name, Anschrift und Datum fehlen, bitte ergänzen.', 'Danke Ihnen'], /⟦/, /Danke Ihnen/],
+    [['Name:', 'Lena', 'Kowalzik', 'Datum: heute'], /Lena|Kowalzik/, /Datum: heute/], [['Hallo Jo Müller-Lüdtke, Li Testfeld und Testfeld, Li!'], /Jo |Lüdtke|Li |, Li/], [['Tel 0171.2345678', 'Konto de89 3704 0044 0532 0130 00'], /2345678|3704/], [['Kowalzik Lena', 'Lindenweg 12', '12345 Musterstadt'], /Kowalzik|Lena/], [['Hier wohnt Kolja Sandbank, Lindenweg 12, 12345 Musterstadt.'], /Sandbank/, /Hier wohnt/], [['Jan Asbeck', 'Kolja Sandbank', 'Lindenweg 12, 12345 Musterstadt'], /Asbeck|Sandbank/], [['Stadtwerke Musterstadt', 'Lindenweg 12', '12345 Musterstadt'], /Lindenweg/, /Stadtwerke Musterstadt/],
+    [['Anbei die Datei Brief_Frau_Lena_Kowalzik_2026 von heute.'], /Kowalzik|Lena/, /Brief_Frau_/],
+    [['Stellplatz 20,00 EUR', 'Catering 12.10.2026'], /⟦/, /Stellplatz 20,00 EUR[\s\S]*Catering 12\.10\.2026/],
+  ]) { const r = await text(zeilen); assert.doesNotMatch(r, weg, 'weg: ' + zeilen.join(' / ') + ' → ' + r); if (bleibt) assert.match(r, bleibt, 'bleibt: ' + zeilen.join(' / ') + ' → ' + r); }
+  // E-Mail als Ganzes: der Rückweg schreibt sie wie im Dokument
+  let r = await text(['Mail mara.m@beispiel.de']); const mail = (r.match(/Mail (⟦MAIL-\d+⟧)/) || [])[1]; assert.ok(mail, r); plan = [textAntwort('Schreib an ' + mail)]; await lauf(page, 'Wohin?'); assert.match(await page.textContent('#cp-gespraech'), /Schreib an mara\.m@beispiel\.de/, 'Mail unverändert zurück');
+  // Freigabe öffnet nur genau den freigegebenen Wert
+  r = await text(['Name;Vorname', 'Kowalzik;Pepe']); assert.match(r, /;Pepe/, 'freigegeben bleibt lesbar'); assert.doesNotMatch(r, /Kowalzik/);
+  // Dateiname mit einem Wort, das ein Name sein könnte: Lage, Umfang, Übersicht; im Text bleibt eine Sache lesbar
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.name = 'Rechnung_Kowalzik_2026.pdf'; }); await window.WPPDocNeuOeffnen(id); }, id); plan = [werkzeugAntwort('uebersicht', {})]; await page.click('[data-c="neu"]'); await seitentext(page, id, ['Inhalt']); let n = anfragen.length; await lauf(page, 'Übersicht'); assert.doesNotMatch(seit(n), /Kowalzik/, 'Dateiname'); assert.match(seit(n), /Rechnung_⟦[A-Z]+-\d+⟧_2026\.pdf/);
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.name = 'Brief_Frau_Jana_Distelkamp.pdf'; }); await window.WPPDocNeuOeffnen(id); }, id); r = await text(['Heute kam Jana Distelkamp vorbei.']); assert.doesNotMatch(r, /Distelkamp/, 'Name aus dem Dateinamen gilt im Text');
+  await page.evaluate(async (id) => { await window.WPPDocAendern(id, (x) => { x.name = 'Vorgang'; }); await window.WPPDocNeuOeffnen(id); }, id);
+  // Falsch geklammerter Platzhalter: abgelehnt, nie umgewandelt; stand die Form schon im Brief, darf sie bleiben
+  const tk = async (zeilen) => { const x = await text(zeilen); return (x.match(/⟦([A-Z]+)-(\d+)⟧/) || []).slice(1); }, vorschlag = async (inhalt) => { plan = [werkzeugAntwort('textfeld_vorschlagen', { seite: 1, text: inhalt })]; n = anfragen.length; await lauf(page, 'Schreib ein Textfeld'); return JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); }, imDok = async () => page.evaluate(async (id) => JSON.stringify((await window.WFP.DB.get('docs', id)).fields), id);
+  const [art, nr] = await tk(['Sehr geehrte Frau Sabine Kowalzik,']); for (const x of [`[${art}-${nr}]`, `<${art}-${nr}>`, `⟦${art}-${nr}`]) { assert.match(await vorschlag('Hallo ' + x), /Diese Platzhalter kennt die App nicht/, 'abgelehnt ' + x); assert.ok(!(await imDok()).includes('Hallo'), 'nichts im Dokument ' + x); }
+  const [a2, n2] = await tk(['Sehr geehrte Frau Sabine Kowalzik,', 'Muster: [Name 1]']); assert.equal(a2 + n2, 'NAME1'); await vorschlag('Muster [Name 1]'); assert.ok((await imDok()).includes('Muster [Name 1]'), 'Form aus dem Brief bleibt');
+  // fremde Klammern ⟪…⟫ (intern nie benutzt): bleiben, wie sie dastehen, und werden nie zum Platzhalter
+  { const x = await text(['Sehr geehrte Frau Sabine Kowalzik,', 'Vorlage ⟪NAME-1⟫ und ⟪wichtig⟫.', 'Kolja Sandbank', 'Lindenweg 12', '12345 Musterstadt']); assert.match(x, /Vorlage ⟪NAME-1⟫ und ⟪wichtig⟫\./, 'fremde Klammern: ' + x); plan = [textAntwort('Dort steht ⟪NAME-1⟫ und ⟪wichtig⟫.')]; await lauf(page, 'Was steht da?'); assert.match(await page.textContent('#cp-gespraech'), /Dort steht ⟪NAME-1⟫ und ⟪wichtig⟫/, 'auch auf dem Rückweg'); }
+  // Maske → offen: Karten zeigen echte Werte
+  await tk(['Sehr geehrte Frau Sabine Kowalzik,']); await maskeOffen(page); await vorschlag(`Sehr geehrte Frau ⟦${art}-1⟧`); assert.ok((await imDok()).includes('Sehr geehrte Frau Sabine Kowalzik'), 'offen: zurückgeführt: ' + await imDok());
+  assert.deepEqual(fehler, []);
 });

@@ -170,7 +170,7 @@
   function loeschenMit(DB) {
     // Wer ein Dokument löscht, löscht auch seine Fassung vor der Textschicht (der Kern kennt sie nicht).
     if (!DB || !DB.del || DB.del.__wppVorOcr) return;
-    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(function () { return del.call(DB, 'files', id + VOR); }).catch(function () {}); return r; };
+    var del = DB.del; DB.del = function (store, id) { var r = del.apply(DB, arguments); if (store === 'files' && id && String(id).indexOf('~') < 0) Promise.resolve(r).then(function () { return del.call(DB, 'files', id + VOR); }).then(function () { return del.call(DB, 'files', id + '~vorText'); }).catch(function () {}); return r; }; // ~vorText: Fassung vor der ersten Textänderung (pro-text-aendern.js)
     DB.del.__wppVorOcr = true;
   }
   async function ohneTextschicht(doc, bytes) {
@@ -387,14 +387,51 @@
     z.hidden = !textJetzt;
     z.querySelector('.wpp-ocr-zeile-t').textContent = textJetzt ? textJetzt + (zusatz ? ' · ' + zusatz : '') : '';
   }
-  function zeileZeigen(t) { textJetzt = t || ''; malen(); }
+  function zeileZeigen(t) { textJetzt = t || ''; malen(); if (!t) standBald(); }
   function zeileZusatz(t) { zusatz = t || ''; malen(); }
   // Der Kern schreibt seinen Stand in #edOcr („Text wird erkannt … Seite x von n“); die Zeile übernimmt ihn.
   function kernStand() {
     var el = document.getElementById('edOcr'); if (!el) return;
     if (el.hidden || !el.textContent) { if (!/Textschicht|text layer/.test(textJetzt)) zeileZeigen(''); return; }
     var m = /(\d+)\D+(\d+)\s*$/.exec(el.textContent);
-    zeileZeigen(L('Texterkennung', 'Text recognition') + (m ? ' · ' + L('Seite ', 'page ') + m[1] + L(' von ', ' of ') + m[2] : ''));
+    zeileZeigen(W4('liest') + (m ? ', ' + W4('seite', m[1], m[2]) : ''));
+  }
+
+  /* ---------- Zustand im Titel (Klaus, 22.12.2026: „ob der Text gelesen ist, sieht man nicht“ – der Punkt allein sagt nichts) ----------
+     Steht dauerhaft unter dem Namen: „Text erkannt ✓ (alle 5 Seiten)“ · „Text schon enthalten“ · „noch nicht gelesen – jetzt lesen“ (Knopf);
+     während des Lesens zeigt die Zeile darüber „Text wird gelesen, Seite 2 von 5“. */
+  var W4T = {
+    kurzDa: ['T✓', 'T✓', 'Т✓', 'ن✓'], kurzOffen: ['Text lesen', 'Read text', 'Прочитать', 'اقرأ النص'], kurzLeer: ['kein Text', 'no text', 'нет текста', 'لا نص'],
+    liest: ['Text wird gelesen', 'Reading text', 'Текст читается', 'جارٍ قراءة النص'], seite: ['Seite {0} von {1}', 'page {0} of {1}', 'страница {0} из {1}', 'صفحة {0} من {1}'],
+    alle: ['Text erkannt ✓ (alle {0} Seiten)', 'Text recognised ✓ (all {0} pages)', 'Текст распознан ✓ (все страницы: {0})', 'تم التعرّف على النص ✓ (كل الصفحات: {0})'], eine: ['Text erkannt ✓', 'Text recognised ✓', 'Текст распознан ✓', 'تم التعرّف على النص ✓'],
+    teils: ['Text erkannt ✓ ({0} gelesen, Rest enthalten)', 'Text recognised ✓ ({0} read, rest included)', 'Текст распознан ✓ ({0} прочитано, остальное есть)', 'تم التعرّف ✓ ({0} مقروءة والباقي موجود)'],
+    da: ['Text schon enthalten', 'Text already included', 'Текст уже есть', 'النص موجود بالفعل'], nicht: ['Noch nicht gelesen – jetzt lesen', 'Not read yet – read now', 'Не прочитано – прочитать', 'لم يُقرأ النص بعد – اقرأ الآن'],
+    fehlt: ['{0} von {1} nicht gelesen – jetzt lesen', '{0} of {1} not read – read now', 'Не прочитано: {0} из {1} – прочитать', '{0} من {1} صفحات لم تُقرأ – اقرأ الآن'], leer: ['Kein Text gefunden', 'No text found', 'Текст не найден', 'لم يُعثر على نص']
+  };
+  function W4(k) { var i = { de: 0, en: 1, ru: 2, ar: 3 }[String(document.documentElement.lang || 'de').slice(0, 2)], a = arguments; return W4T[k][i == null ? 1 : i].replace(/\{(\d)\}/g, function (m, n) { return a[+n + 1]; }); }
+  /* seiten: [{ zeichen, erkannt }] → { art: gelesen|enthalten|offen|leer, text } */
+  function textStand(seiten) {
+    var n = seiten.length, offen = 0, gelesen = 0, voll = 0, eigen = 0;
+    seiten.forEach(function (s) { if (s.erkannt) { gelesen++; if (s.zeichen) voll++; } else if (s.zeichen >= OCR_LEER) eigen++; else offen++; });
+    if (offen === n) return { art: 'offen', text: W4('nicht') }; if (offen) return { art: 'offen', text: W4('fehlt', offen, n) };
+    if (gelesen && !voll && !eigen) return { art: 'leer', text: W4('leer') };
+    if (gelesen) return { art: 'gelesen', text: eigen ? W4('teils', gelesen) : n === 1 ? W4('eine') : W4('alle', n) };
+    return { art: 'enthalten', text: W4('da') };
+  }
+  var standUhr = 0, standNr = 0, standMerk = ''; function standBald() { clearTimeout(standUhr); standUhr = setTimeout(standZeigen, 120); }
+  async function standZeigen() {
+    var titel = document.querySelector('#wppDokKopf .wpp-dok-titel'), S = window.__wfpdf && window.__wfpdf.S, d = S && S.doc, nr = ++standNr; if (!titel) return;
+    var alt = titel.querySelector(':scope > .wpp-text-stand'), ed = document.getElementById('sc-ed'); if (!d || !ed || !ed.classList.contains('on')) { if (alt) alt.remove(); return; }
+    if (alt && alt.dataset.dok !== d.id) alt.remove(); // nie den Zustand des vorigen Dokuments zeigen
+    var rec = await window.WFP.DB.get('texte', d.id).catch(function () { return null; }); if (nr !== standNr || !S.doc || S.doc.id !== d.id) return; alt = titel.querySelector(':scope > .wpp-text-stand');
+    if (!rec || !Array.isArray(rec.seiten) || rec.seiten.length !== (d.pages || []).length) { if (alt) alt.remove(); return; } // noch nicht erfasst
+    var erk = new Set((rec.ocr && rec.ocr.erkannt) || []), st = textStand(rec.seiten.map(function (it, i) { return { zeichen: seitenTextZeichen(it), erkannt: erk.has(i) }; })), tag = st.art === 'offen' ? 'BUTTON' : 'SPAN';
+    if (window.__standAlt) st = { art: 'enthalten', text: '' }; // nur Gegenprobe
+    var merk = d.id + ':' + st.art + ':' + rec.seiten.map(function (it) { return it ? it.length : 0; }); if (merk !== standMerk) { standMerk = merk; document.dispatchEvent(new CustomEvent('wpp:textstand', { detail: { id: d.id, art: st.art } })); }
+    if (alt && alt.tagName === tag && alt.dataset.stand === st.art && alt.textContent === st.text) return;
+    var el = document.createElement(tag); el.className = 'wpp-text-stand'; el.dataset.stand = st.art; el.dataset.dok = d.id; el.dataset.keinUe = ''; el.textContent = st.text; el.title = st.text; el.dataset.kurz = W4(st.art === 'offen' ? 'kurzOffen' : st.art === 'leer' ? 'kurzLeer' : 'kurzDa');
+    if (tag === 'BUTTON') { el.type = 'button'; el.onclick = function () { if (!an()) { setzen(true); beschriften(); } void nachtraeglich(); }; }
+    if (alt) alt.replaceWith(el); else { var u = titel.querySelector(':scope > .wpp-dok-unter'); if (u) u.after(el); else titel.appendChild(el); }
   }
 
   /* ---------- Knopf ---------- */
@@ -492,11 +529,13 @@
     new MutationObserver(function () { einsetzen(); }).observe(document.body || document.documentElement, { childList: true, subtree: true });
     var mq = window.matchMedia && window.matchMedia(SCHMAL);
     if (mq && mq.addEventListener) mq.addEventListener('change', platzieren);
+    var stelle = function () { var ed = document.getElementById('sc-ed'); if (!ed) return false; new MutationObserver(standBald).observe(ed, { attributes: true, attributeFilter: ['class'] }); var b = document.getElementById('seiten'); if (b) new MutationObserver(standBald).observe(b, { childList: true }); new MutationObserver(standBald).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); return true; };
+    if (!stelle()) { var t2 = setInterval(function () { if (stelle()) clearInterval(t2); }, 300); }
     var beob = function () { var el = document.getElementById('edOcr'); if (!el) return false; new MutationObserver(kernStand).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); return true; };
     if (!beob()) { var t = setInterval(function () { if (beob()) clearInterval(t); }, 300); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
 
   window.WPPOcr = { an: an, setzen: function (w) { setzen(w); beschriften(); }, stand: stand, schlecht: schlecht, tinteAnteil: tinteAnteil, direktGenau: direktGenau, hybridHuelle: hybridHuelle,
-    textschicht: textschicht, ohneTextschicht: ohneTextschicht, sha: sha, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
+    textStand: textStand, standZeigen: standZeigen, loeschenMit: loeschenMit, textschicht: textschicht, ohneTextschicht: ohneTextschicht, sha: sha, wortLage: wortLage, nachtraeglich: nachtraeglich, LAMPE: LAMPE, GRENZEN: { SCHLECHT_AB: SCHLECHT_AB, SCHLECHT_ANTEIL: SCHLECHT_ANTEIL, GENAU_AB: GENAU_AB, PROBE_ALLE: PROBE_ALLE } };
 })();

@@ -127,7 +127,7 @@ test('C An: erfundener 4-Seiten-Scan bekommt beim Öffnen eine unsichtbare Texts
   await scanEinlesen(page, 'Erfundener-Scan-vier-Seiten', ['gut', 'gut', 'gut', 'gut']);
   await offen(page);
   // Fortschritt: eine benannte Zeile mit drei Punkten
-  await page.waitForFunction(() => { const z = document.getElementById('wppOcrZeile'); return z && !z.hidden && /Texterkennung · Seite \d von 4/.test(z.textContent) && z.querySelectorAll('.wpp-ocr-punkte i').length === 3; }, null, { timeout: 60000 });
+  await page.waitForFunction(() => { const z = document.getElementById('wppOcrZeile'); return z && !z.hidden && /Text wird gelesen, Seite \d von 4/.test(z.textContent) && z.querySelectorAll('.wpp-ocr-punkte i').length === 3; }, null, { timeout: 60000 });
   await foto(page, 'ocr-lauf-1280x800');
   assert.equal(await laufFertig(page, 4, 150000), 1, 'Textschicht eingefügt');
   const text = await textebene(page);
