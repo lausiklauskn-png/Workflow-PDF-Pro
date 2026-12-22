@@ -61,8 +61,6 @@
     nichtsOffen: ['Alle Dokumente sind geprüft.', 'All documents are checked.', 'Все документы проверены.', 'تم فحص كل المستندات.'],
     keineDoks: ['Noch keine Dokumente.', 'No documents yet.', 'Документов пока нет.', 'لا توجد مستندات بعد.'],
     beschreibung: ['Mit Beschreibung', 'With description', 'С описанием', 'مع الوصف'],
-    dokMehr: ['Mehr zu „{t}“: bearbeiten, Ordner, Kopie, Teilen, Löschen, Prüfung', 'More for “{t}”: edit, folder, copy, share, delete, check', 'Ещё для «{t}»: правка, папка, копия, отправить, удалить, проверка', 'المزيد لـ «{t}»: تحرير، مجلد، نسخة، مشاركة، حذف، فحص'],
-    dokWeniger: ['Weniger zu „{t}“', 'Less for “{t}”', 'Меньше для «{t}»', 'أقل لـ «{t}»'],
     ordnerWahl: ['Ordner: {o} · {n} – Ordner wählen', 'Folder: {o} · {n} – choose folder', 'Папка: {o} · {n} – выбрать папку', 'المجلد: {o} · {n} – اختيار مجلد'],
     ordnerSuchen: ['Ordner suchen', 'Search folders', 'Искать папку', 'بحث في المجلدات'],
     ordnerMehr: ['Ordner „{o}“: umbenennen, löschen', 'Folder “{o}”: rename, delete', 'Папка «{o}»: переименовать, удалить', 'المجلد «{o}»: إعادة تسمية، حذف'],
@@ -70,7 +68,6 @@
     ordnerAusgeben: ['Ordner ausgeben', 'Export folder', 'Выгрузить папку', 'تصدير المجلد'],
     ordnerLoeschen: ['Löschen', 'Delete', 'Удалить', 'حذف'],
     ordnerZu: ['Ordnerliste schließen', 'Close folder list', 'Закрыть список папок', 'إغلاق قائمة المجلدات'],
-    nichtGeprueft: ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد']
   };
   const t = (k, o = {}) => String((T[k] || [k])[idx()] ?? T[k][0]).replace(/\{(\w+)\}/g, (_, n) => o[n] ?? '');
   /* Zeichen (Strichgrafiken aus Klaus' Entwurf, 24er Raster). */
@@ -588,7 +585,7 @@
       sortChip.addEventListener('click', ev => { ev.stopPropagation(); const b = sortBox(); if (!b) return; b.open = !b.open; sortLage(); sortBeschriften(); });
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
       sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
-      s.append(sortChip, sortPfeil); z.append(wahlChip, zuletztOrt, s);
+      s.append(sortPfeil, sortChip); z.append(wahlChip, zuletztOrt, s);
       document.addEventListener('click', ev => { const b = sortBox(); if (b && b.open && !b.contains(ev.target) && !sortChip.contains(ev.target)) { b.open = false; sortBeschriften(); } });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
     }
@@ -601,7 +598,8 @@
   function sortBeschriften() {
     if (!sortChip) return;
     const b = sortBox(), sel = b?.querySelector('[data-sort]');
-    const art = sel ? (sel.selectedOptions[0]?.textContent || '').trim() : '';
+    const art = sel ? (SORT_WORT[sel.value]?.[idx()] || (sel.selectedOptions[0]?.textContent || '').trim()) : '';
+    kastenOrdnen(b);
     // Am Handy nur das Zeichen „⇅“ (der Name nennt die Sortierung, der Text steht im aufgeklappten Kasten).
     const text = schmal() ? '' : t('sortieren') + ': ' + art;
     neuWenn(sortChip, text, () => sortChip.replaceChildren(zeichen(P.sort, 2), ...(text ? [el('span', 'wpp-sort-t', text)] : []), el('span', 'wpp-sort-pfeilchen', '▾')));
@@ -610,6 +608,33 @@
     attr(sortPfeil, 'aria-label', t('richtung')); attr(sortPfeil, 'title', t('richtung'));
     attr(sortPfeil, 'aria-pressed', sortAb()); if (sortPfeil.hidden !== sucheAn()) sortPfeil.hidden = sucheAn();
     if (sortChip.parentElement.hidden !== !b) sortChip.parentElement.hidden = !b;
+  }
+  /* Der aufgeklappte Kasten: je Angabe eine Zeile, Wort links, Feld rechts in einer Flucht. Die Felder des Kerns werden nur umgehängt. */
+  const SORT_WORT = { name: ['Name', 'Name', 'Имя', 'الاسم'], neu: ['Geändert', 'Changed', 'Изменено', 'التعديل'], erstellt: ['Datum', 'Date', 'Дата', 'التاريخ'],
+    groesse: ['Größe', 'Size', 'Размер', 'الحجم'], seiten: ['Seiten', 'Pages', 'Страницы', 'الصفحات'], brief: ['Brief', 'Letter', 'Письмо', 'الرسالة'] };
+  const KASTEN = { sort: ['Sortieren nach', 'Sort by', 'Сортировать по', 'الترتيب حسب'], thema: ['Thema', 'Topic', 'Тема', 'الموضوع'], von: ['Erstellt von', 'Created from', 'Создано с', 'أُنشئ من'], bis: ['bis', 'to', 'по', 'إلى'],
+    leer: ['TT.MM.JJJJ', 'DD/MM/YYYY', 'ДД.ММ.ГГГГ', 'يوم/شهر/سنة'] };
+  function kastenOrdnen(b) {
+    if (!b) return; const w = k => KASTEN[k][idx()];
+    const zeile = (e, k) => {   // Label des Kerns: der Text davor wird ein Wort links
+      let s = e.querySelector(':scope > .wpp-sk-wort'); if (!s) { for (const x of [...e.childNodes]) if (x.nodeType === 3) x.remove(); s = el('span', 'wpp-sk-wort'); s.dataset.keinUe = ''; e.prepend(s); e.classList.add('wpp-sk-zeile'); }
+      if (s.textContent !== w(k)) s.textContent = w(k);
+    };
+    const so = b.querySelector('[data-sort]')?.closest('label'), th = b.querySelector('[data-thema]'), thz = th?.closest('label'); if (so) zeile(so, 'sort'); if (thz) zeile(thz, 'thema');
+    // „Thema“ nur, wenn es Themen gibt (außer „alle“ und „ohne Thema“) – oder gerade danach gefiltert ist
+    if (thz) { const nichts = !th.value && ![...th.options].some(o => o.value && o.value !== '-'); if (thz.hidden !== nichts) thz.hidden = nichts; }
+    const zr = b.querySelector('.zeitraum');
+    if (zr && !zr.querySelector('.wpp-sk-zeile')) {
+      for (const k of ['von', 'bis']) {
+        const feldD = zr.querySelector('[data-' + k + ']'); if (!feldD) continue;
+        const l = el('label', 'sortier wpp-sk-zeile'), h = el('span', 'wpp-sk-datum'), leer = el('span', 'wpp-sk-leer'); leer.setAttribute('aria-hidden', 'true'); leer.dataset.keinUe = '';
+        const stand = () => h.classList.toggle('wpp-sk-ohne', !feldD.value);
+        feldD.addEventListener('keydown', () => h.classList.add('tippt')); feldD.addEventListener('blur', () => { h.classList.remove('tippt'); stand(); }); feldD.addEventListener('input', stand);
+        h.append(feldD, leer); l.append(h); l.dataset.wppZr = k; const weg = zr.querySelector(':scope > [data-datumweg]'); weg ? weg.before(l) : zr.append(l); stand();
+      }
+      for (const x of [...zr.childNodes]) if (!x.dataset?.wppZr && !x.matches?.('[data-datumweg]')) x.remove();   // Texte und Kalender-Zeichen des Kerns
+    }
+    if (zr) for (const l of zr.querySelectorAll('[data-wpp-zr]')) { zeile(l, l.dataset.wppZr); const x = l.querySelector('.wpp-sk-leer'); if (x.textContent !== w('leer')) x.textContent = w('leer'); }
   }
   function sortLage() {
     const b = sortBox(); if (!b || !b.open || !sortChip) return;
@@ -630,22 +655,8 @@
     for (const k of karten.reverse()) { g.insertBefore(k, anker); if (soll) k.dataset.wppGedreht = '1'; else delete k.dataset.wppGedreht; }
   }
 
-  /* ---------- Karten: Kartenfuß (Bearbeiten, Ordner, Kopie, Teilen, Löschen) und „Noch nicht geprüft“ erst auf „⋯“ ---------- */
-  function kartenAnpassen() {
-    const g = $('dokGitter'); if (!g) return;
-    for (const k of g.querySelectorAll(':scope > .dok')) {
-      if (k.querySelector(':scope > .wpp-dok-mehr')) continue;
-      const n = (k.querySelector('.dok-name')?.textContent || '').trim();
-      const b = el('button', 'wpp-dok-mehr'); b.type = 'button'; b.dataset.keinUe = ''; b.setAttribute('aria-expanded', 'false');
-      b.append(el('span', null, '⋯')); b.setAttribute('aria-label', t('dokMehr', { t: n })); b.title = b.getAttribute('aria-label');
-      if (k.querySelector('.dok-pruefung.offen')) { const p = el('i', 'wpp-dok-offen'); p.setAttribute('aria-hidden', 'true'); b.append(p); b.setAttribute('aria-label', b.getAttribute('aria-label') + ' – ' + t('nichtGeprueft')); }
-      b.addEventListener('click', ev => { ev.stopPropagation(); const auf = !k.classList.contains('wpp-auf'); k.classList.toggle('wpp-auf', auf); b.setAttribute('aria-expanded', String(auf)); b.setAttribute('aria-label', auf ? t('dokWeniger', { t: n }) : t('dokMehr', { t: n })); });
-      k.append(b);
-      // Die ganze Karte (Name, Angaben) öffnet das Dokument – nicht nur das kleine Bild (Handy-Zeilen).
-      const info = k.querySelector('.dok-info');
-      if (info && !info.dataset.wppAuf) { info.dataset.wppAuf = '1'; info.addEventListener('click', ev => { if (ev.target.closest('button, a, input, select, .dok-akt, [data-fundzeilen]')) return; k.querySelector('.dok-bild[data-auf]')?.click(); }); }
-    }
-  }
+  /* ---------- Karten: native-karten.js (Kacheln, „⋯“, Vorschau, Auswahl-Leiste) ---------- */
+  const kartenAnpassen = () => window.WPPKarten?.anpassen();
 
   /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
   let chip = null, angebot = null, spaeter = false, gesucht = false, uhr = null;
@@ -758,7 +769,7 @@
   /* ---------- Bereiche der Bibliothek abgleichen (nach jedem Zeichnen des Kerns) ---------- */
   function lageDerBibliothek() {
     const h = document.documentElement;
-    let bild = zeig.bilder; try { if (window.WFP?.Bild?.filterAn?.()) bild = true; } catch { /* ohne */ }
+    let bild = zeig.bilder;   // ist nur der Foto-Filter an, steht statt der ganzen Zeile „Nur beschriebene Fotos ✕“ über den Karten (native-karten.js)
     const bl = $('bildLeiste'); if (bl && /laeuft|laedt|beschreibt/.test(bl.dataset.bildZustand || '')) bild = true;
     h.classList.toggle('wpp-zeig-bilder', bild);
     const pa = $('pruefAlle');

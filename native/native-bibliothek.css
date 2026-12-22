@@ -96,7 +96,6 @@ html.wpp-neu header.kopf { gap: .375rem; min-height: 4rem; padding-left: 1.25rem
 .wpp-feld-reset:hover { color: var(--ink, #16181d); }
 @media (max-width: 600px) {
   .wpp-sort-t { max-width: 5.5rem; }
-  .wpp-sort-chip { padding: 0 .5rem; gap: .25rem; }
   .wpp-feld { left: .5rem; right: .5rem; width: auto; }
   .wpp-feld-raster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -115,14 +114,26 @@ html.wpp-neu #sc-bib .import-leiste { display: none !important; }
 .wpp-ordner-zeile > #ordnerLeiste { flex: 1 1 0; min-width: 0; margin: 0; }   /* rollt waagerecht (Schieber des Kerns), „Sortieren“ bleibt in der Zeile */
 .wpp-sort { display: flex; align-items: center; gap: .25rem; flex: none; }
 .wpp-sort[hidden] { display: none; }
-.wpp-sort-chip, .wpp-sort-pfeil { position: relative; height: 1.75rem; display: inline-flex; align-items: center; gap: .375rem; padding: 0 .75rem; margin: 0;
-  border: 1px solid var(--linie, #dfe2e8); border-radius: 99px; background: #fff; color: var(--ink, #16181d); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
-.wpp-sort-pfeil { width: 1.75rem; padding: 0; justify-content: center; }
+.wpp-sort { height: 1.75rem; gap: 0; border: 1px solid var(--linie, #dfe2e8); border-radius: 99px; background: #fff; box-sizing: border-box; }   /* EINE Pille: Richtung | Sortieren */
+.wpp-sort-chip, .wpp-sort-pfeil { height: 1.625rem; display: inline-flex; align-items: center; gap: .375rem; padding: 0 .625rem 0 .5rem; margin: 0;
+  border: 0; border-radius: 0 99px 99px 0; background: none; color: var(--ink, #16181d); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
+.wpp-sort-pfeil { width: 1.875rem; padding: 0; justify-content: center; border-radius: 99px 0 0 99px; border-inline-end: 1px solid var(--linie, #dfe2e8); }
+[dir="rtl"] .wpp-sort-chip { border-radius: 99px 0 0 99px; } [dir="rtl"] .wpp-sort-pfeil { border-radius: 0 99px 99px 0; }
 .wpp-sort-pfeil[hidden] { display: none; }
-.wpp-sort-pfeil[aria-pressed="true"] { border-color: var(--rot, #E0231B); color: #b71a13; }
+.wpp-sort-pfeil[aria-pressed="true"] { color: #b71a13; }
 .wpp-sort-chip svg, .wpp-sort-pfeil svg { width: .875rem; height: .875rem; flex: none; }
 .wpp-sort-t { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .wpp-sort-chip:focus-visible, .wpp-sort-pfeil:focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: 2px; }
+/* Kasten: Wort links, Feld rechts – alle Felder gleich breit (12 rem), 28 px */
+.wpp-sk-zeile { display: grid !important; grid-template-columns: minmax(0, 1fr) 12rem; align-items: center; gap: .5rem; margin: 0 !important; font-size: .8125rem !important; }
+.wpp-sk-zeile[hidden] { display: none !important; }
+html.wpp-neu .sortier-inhalt .wpp-sk-zeile select, html.wpp-neu .sortier-inhalt .wpp-sk-zeile input { width: 100%; min-width: 0; height: 1.75rem; min-height: 0; margin: 0; padding: 0 .5rem; box-sizing: border-box; border: 1px solid var(--linie, #dfe2e8); border-radius: 8px; background: #fff; font: inherit; color: inherit; text-align: start; }
+html.wpp-neu .sortier-inhalt .zeitraum { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; }
+html.wpp-neu .sortier-inhalt [data-datumweg] { align-self: flex-end; height: 1.75rem; }
+.wpp-sk-datum { position: relative; display: block; }
+.wpp-sk-leer { display: none; position: absolute; inset-inline-start: .5rem; top: 0; line-height: 1.75rem; color: var(--ink2, #555b66); pointer-events: none; }
+.wpp-sk-datum.wpp-sk-ohne:not(.tippt) .wpp-sk-leer { display: block; }
+.wpp-sk-datum.wpp-sk-ohne:not(.tippt) input::-webkit-datetime-edit { color: transparent; }
 /* Der Sortier-Kasten des Kerns (SORTIERUNG, Thema, Zeitraum) klappt unter dem Chip auf; zu ist er unsichtbar. */
 html.wpp-neu #ordnerAktionen .sortier-box > summary { display: none; }
 html.wpp-neu #ordnerAktionen .sortier-box:not([open]) { display: none; }
@@ -161,9 +172,9 @@ html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }   /* 6 px zur Trefferlist
 /* Die Zeile „Suche nach Bedeutung“ des Kerns nur, solange sie lädt, einordnet oder einen Fehler meldet; sonst unsichtbar. */
 html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }
 
-/* Bildbeschreibung und Prüfen-Leiste nur, wenn ihre Kachel sie zeigt – Läufe, Ergebnis und Auswahl stehen immer da. */
+/* Bildbeschreibung und Prüfen-Leiste nur, wenn ihre Kachel sie zeigt – Läufe und Ergebnis stehen immer da; „Prüfen (n)“ für die Auswahl steht in der Auswahl-Leiste. */
 html.wpp-neu:not(.wpp-zeig-bilder) #bildZeilen { display: none !important; }
-html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle:not(:has([data-pruef-alle-lauf], [data-einordnen-lauf], [data-pruef-alle-ende], [data-arbeit-wahl])) { display: none !important; }
+html.wpp-neu:not(.wpp-zeig-pruefen) #pruefAlle:not(:has([data-pruef-alle-lauf], [data-einordnen-lauf], [data-pruef-alle-ende])) { display: none !important; }
 
 /* Halter für Teile, die nur im Feld zu sehen sind */
 #wppHalter { display: none !important; }
@@ -189,39 +200,11 @@ html.wpp-neu .wpp-ordner-zeile > .wfsch { display: none !important; }
 @media (max-width: 600px) {
   html.wpp-neu .wpp-ordner-zeile { align-items: flex-start; }
   html.wpp-neu .wpp-ordner-zeile > #ordnerLeiste { flex-wrap: wrap; overflow: visible; row-gap: 0; }
-  .wpp-sort-chip { width: 2.75rem; padding: 0; justify-content: center; }
+  .wpp-sort-chip { width: 2rem; padding: 0; justify-content: center; }
   .wpp-sort-chip .wpp-sort-pfeilchen { display: none; }
-  .wpp-sort { padding-top: .5rem; }
 }
 
-/* Karten: kleiner (Tablet ≈ 4 Spalten, Bild 110 px), Kartenfuß und Prüfstand erst auf „⋯“; ein Fund bleibt immer zu sehen */
-html.wpp-neu #dokGitter { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; }
-html.wpp-neu #dokGitter .dok-bild { aspect-ratio: auto; height: 6.875rem; }
-html.wpp-neu #dokGitter .dok-info { padding: .5rem 2.5rem .5rem .625rem; }
-html.wpp-neu #dokGitter .dok-name { font-size: .8125rem; }
-html.wpp-neu #dokGitter .dok-meta { font-size: .6875rem; }
-html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-akt,
-html.wpp-neu #dokGitter .dok:not(.wpp-auf) .dok-pruefung:not(.warn):not(.laeuft) { display: none; }
-.wpp-dok-mehr { position: absolute; right: .375rem; bottom: .375rem; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink2, #555b66); font-size: 1.25rem; line-height: 1; cursor: pointer; z-index: 2; }
-.wpp-dok-mehr:hover, .wpp-dok-mehr[aria-expanded="true"] { background: var(--grund, #f4f5f8); color: var(--ink, #16181d); }
-.wpp-dok-mehr:focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: -2px; }
-.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .25rem); transform: translateY(-50%); width: .5rem; height: .5rem; border-radius: 50%; background: #e8870b; }   /* neben dem „⋯“, nicht daran */
-@media (min-width: 601px) { html.wpp-neu #dokGitter .dok.wpp-auf .dok-akt { padding-right: 2.25rem; } }   /* Platz für das „⋯“ unten rechts */
-@media (max-width: 600px) {
-  html.wpp-neu #dokGitter { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-  html.wpp-neu #dokGitter .dok { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 3.25rem; }
-  html.wpp-neu #dokGitter .dok-bild { width: 2.25rem; height: 3rem; flex: none; margin: .125rem 0 .125rem .5rem; border-radius: 3px; background-size: cover; }
-  html.wpp-neu #dokGitter .dok-bild .marken { display: none; }
-  html.wpp-neu #dokGitter .dok-info { flex: 1 1 0; min-width: 0; padding: .125rem 6rem .125rem .625rem; }   /* zweizeiliger Name bleibt ≤ 56 px */
-  html.wpp-neu #dokGitter .dok-name { font-size: .875rem; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
-  html.wpp-neu #dokGitter .dok-akt { flex-basis: 100%; }
-  .wpp-dok-mehr { top: 50%; bottom: auto; transform: translateY(-50%); }
-  html.wpp-neu #dokGitter .dok-info { padding-right: 4.5rem; }
-  html.wpp-neu #dokGitter .dok-haken { top: 50%; transform: translateY(-50%); right: 2.5rem; }
-  .wpp-dok-offen { top: -.25rem; right: .625rem; transform: none; }   /* über dem „⋯“: links daneben sitzt am Handy der Auswahl-Kreis (dort immer zu sehen) */
-  html.wpp-neu #dokGitter .dok .treffer-zahl.dok-treffer { top: .25rem; right: 4.5rem; }
-  html.wpp-neu #dokGitter .dok-hoch { display: none; }
-}
+/* Karten: native-karten.css */
 
 /* „Überall suchen“ (Tresor/Netz) als kleine Gruppe unter den Karten */
 html.wpp-neu #wppUeberall { margin-top: .75rem; font-size: .875rem; }
@@ -247,7 +230,7 @@ html.wpp-neu body.wpp-ocr-z2 #app { padding-top: 0; }
 html.wpp-neu body .ordner-chip { min-height: 0; height: 1.75rem; border: 0; box-shadow: inset 0 0 0 1px var(--linie, #dfe2e8); padding: 0 .75rem; line-height: 1.75rem; font-size: .8125rem; display: inline-flex; align-items: center; }
 html.wpp-neu body .ordner-chip.on { box-shadow: inset 0 0 0 1.5px var(--rot, #E0231B); }
 html.wpp-neu body .ordner-leiste { gap: .375rem; }
-@media (max-width: 600px) { html.wpp-neu body .ordner-leiste { row-gap: .375rem; } .wpp-sort { padding-top: 0; } }
+@media (max-width: 600px) { html.wpp-neu body .ordner-leiste { row-gap: .375rem; } }
 
 /* ---------- Ordnerzeile: EINE Zeile + Ordner-Blatt (Klaus 21.12.2026, auch bei 50+ Ordnern) ---------- */
 html.wpp-neu .wpp-ordner-zeile { flex-wrap: nowrap; align-items: center; margin-bottom: .375rem; }   /* 6 px bis zur Suche */

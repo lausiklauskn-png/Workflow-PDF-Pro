@@ -76,3 +76,32 @@ export async function dokumenteEinlesen(page,namen){
   await page.waitForTimeout(300);
 }
 export const NAMEN=['Grundsteuerbescheid 2026','Kfz-Versicherung Beitrag','Kontoauszug November','Nebenkosten Musterstadt','Lohnsteuerbescheinigung','Hausrat Police','Depotauszug Q3','Mietvertrag Anlage'];
+
+/* 50 erfundene Dokumente, wie sie bei jemandem zu Hause liegen: 1–9 Seiten, Briefe mit Datum/Absender, Fristen, zwei verdächtige, einige ungeprüft. */
+const ABSENDER=['Stadtwerke Musterstadt','Musterversicherung AG','Finanzamt Beispielhausen','Praxis Dr. Beispiel','Autohaus Muster GmbH','Hausverwaltung Beispiel & Partner'];
+const ARTEN=['Jahresabrechnung Strom','Beitragsrechnung Hausrat','Einkommensteuerbescheid','Befundbericht','Rechnung Inspektion','Nebenkostenabrechnung','Kontoauszug','Mietvertrag Garage','Kündigungsbestätigung','Lohnabrechnung'];
+export async function fuenfzig(page,n=50){
+  await page.waitForFunction(()=>window.PDFLib&&window.WPPDocAendern);
+  await page.evaluate(async([n,ABSENDER,ARTEN])=>{
+    const {PDFDocument,StandardFonts,rgb}=PDFLib;const files=[];
+    for(let i=0;i<n;i++){
+      const pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica),fett=await pdf.embedFont(StandardFonts.HelveticaBold),seiten=1+(i*7)%9;
+      for(let s=0;s<Math.min(seiten,3);s++){const p=pdf.addPage([595,842]);
+        p.drawRectangle({x:50,y:770,width:130,height:26,color:rgb([.1,.5,.75,.2,.6,.3][i%6],[.35,.2,.3,.55,.35,.3][i%6],[.6,.2,.1,.35,.1,.55][i%6])});
+        p.drawText(ABSENDER[i%6],{x:50,y:745,size:10,font:f});p.drawText(ARTEN[i%10]+' '+(i+1),{x:50,y:640,size:17,font:fett});
+        for(let z=0;z<18+(i%5)*3;z++)p.drawText('Erfundener Beispieltext aus Musterstadt, Zeile '+(z+1)+'. Vielen Dank'.repeat(1+(z*3+i)%3),{x:50,y:605-z*17,size:10.5,font:f});}
+      files.push(new File([await pdf.save()],ARTEN[i%10]+' '+(2020+i%7)+' – '+ABSENDER[i%6]+' '+(i+1)+'.pdf',{type:'application/pdf'}));}
+    await window.__wfpdf.importDateien(files,null,{});
+  },[n,ABSENDER,ARTEN]);
+  await page.waitForFunction(n=>document.querySelectorAll('#dokGitter > .dok').length>=n,n,{timeout:120000});
+  await page.waitForFunction(()=>!document.querySelector('#dokGitter .dok-pruefung.laeuft'),null,{timeout:120000});
+  await page.evaluate(async ABSENDER=>{
+    const docs=[...window.__wfpdf.S.docs];
+    for(const d of docs){const i=(+/(\d+)$/.exec(d.name)[1])-1,tag=new Date(Date.UTC(2026,11,20-i,10));
+      await window.WPPDocAendern(d.id,x=>{x.createdAt=tag.toISOString();x.updatedAt=tag.toISOString();
+        x.briefkopf={datum:{wert:new Date(Date.UTC(2026,10,28-i,10)).toISOString().slice(0,10),stufe:'sicher'},absender:{wert:ABSENDER[i%6],stufe:'sicher'},wichtigkeit:{stufe:[0,1,2,3][i%4]}};
+        x.pruefung=i===3||i===20?{stand:'warnung',befunde:[]}:i%9===4?null:{stand:'sauber',befunde:[]};});}
+    const s=document.querySelector('#ordnerAktionen [data-sort]');s.value='erstellt';s.dispatchEvent(new Event('change'));
+  },ABSENDER);
+  await page.waitForTimeout(400);
+}
