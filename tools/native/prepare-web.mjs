@@ -145,7 +145,7 @@ export async function prepareWeb(out = join(root, 'www')) {
   // „Genau“, Kasten „Texterkennung“) und native/native-stapel.mjs (Eingang-WorkflowPDF, Pro-Scanner, Android-Dienst):
   // sonst würde Tesseract doppelt umhüllt und es gäbe zwei Werkzeuge. Die Dateien bleiben im Bündel (der Service Worker des
   // Kerns legt sie vorab ab); app.js fragt WFP.Stapel und WFPLesekern nur, wenn vorhanden.
-  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=3"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=2"></script>',
+  for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=3"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=3"></script>',
     '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=4"></script>',
     // PDF ohne Reste: in der App rechnet native/pro-pdf-rein.js (neuere Fassung, vor app.js). Der Anschluss des Kerns (assets/pdf-rein-anschluss.js)
     // bleibt: app.js ruft WFP.PdfRein beim Einlesen, Anhängen und Ausgeben ohne Prüfung auf; er nimmt window.WFPPdfRein, wie es da ist.
