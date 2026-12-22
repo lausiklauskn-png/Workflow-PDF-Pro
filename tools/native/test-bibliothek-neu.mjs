@@ -21,7 +21,9 @@ async function feldAuf(page) { if (!(await page.evaluate(() => WPPBibliothek.off
 /* Lange drücken (0,6 s), dann in Schritten ziehen – wie ein Finger. */
 async function ziehen(page, von, nach, { lang = true } = {}) {
   await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]'); await page.waitForTimeout(200);   // Kacheln, die später kommen, sind da
-  const a = await page.locator(von).first().boundingBox(), b = typeof nach === 'string' ? await page.locator(nach).first().boundingBox() : nach;
+  // Kurz nach dem Start zeichnet sich die Leiste noch einmal neu: wer genau dann misst, hält ein ersetztes Element (null, gemessen 25 von 432 unter Last) – neu messen
+  const lage = async sel => { for (let i = 0; i < 20; i++) { const r = await page.locator(sel).first().boundingBox(); if (r) return r; await page.waitForTimeout(50); } assert.fail('nicht zu sehen: ' + sel); };
+  const a = await lage(von), b = typeof nach === 'string' ? await lage(nach) : nach;
   const x1 = a.x + a.width / 2, y1 = a.y + a.height / 2, x2 = b.x + (b.width ?? 0) * (b.dx ?? 0.5), y2 = b.y + (b.height ?? 0) / 2;
   await page.mouse.move(x1, y1); await page.mouse.down(); if (lang) await page.waitForTimeout(600);
   for (let i = 1; i <= 12; i++) { await page.mouse.move(x1 + (x2 - x1) * i / 12, y1 + (y2 - y1) * i / 12); await page.waitForTimeout(16); }

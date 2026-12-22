@@ -21,7 +21,7 @@ const FAELLE = [
   { name: 'Einstellungen nicht im Feld', teil: 'C', datei: JS, alt: "'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];", neu: "'hilfe', 'video', 'neu', 'install', 'demo'];" },
   { name: 'Aktivität verliert die Lampen beim Neuzeichnen', teil: 'C', datei: JS, alt: '    if (!feld || feld.hidden) return;\n    retten();', neu: '    if (!feld || feld.hidden) return;' },
   { name: 'Handy: alle fünf Kacheln', teil: 'D', datei: JS, alt: 'if (schmal() && ids.length > 3) {', neu: 'if (false) {' },
-  { name: '280 px: Name unter der Kachel', teil: 'D', datei: JS, alt: 'const zuBreit = () => nameUnter() || kopf', neu: 'const zuBreit = () => kopf' },
+  { name: '280 px: Name unter der Kachel', teil: 'D', datei: JS, alt: 'const zuBreit = () => (nameUnter() && kids.filter(k => !k.hidden).length > 2) || kopf', neu: 'const zuBreit = () => kopf' },
   { name: 'Handy: Wörter unter den Kacheln', teil: 'D', datei: CSS, alt: '.wpp-leiste .wpp-k-wort, .wpp-leiste .wpp-ocr-knopf .wpp-ocr-wort { display: none; }', neu: '' },
   { name: 'Handy: Kacheln wieder 44 groß (über die Maße)', teil: 'D', datei: CSS, alt: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.5rem; height: 2.5rem; }', neu: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.75rem; height: 2.75rem; }' },
   { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: KCSS, alt: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 1.75rem; height: 1.5rem;', neu: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 2.75rem; height: 2.75rem;' },

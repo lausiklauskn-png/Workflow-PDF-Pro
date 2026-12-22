@@ -329,7 +329,7 @@
     const kopf = document.querySelector('header.kopf');
     // Sehr schmal (Klapphandy außen, 280 px): auch der Name „Workflow“ darf nicht unter der ersten Kachel liegen – dann tritt eine Kachel ins Feld zurück
     const nameUnter = () => { const n = $('wppMarkeName'); if (!n || !n.offsetWidth) return false; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect(), b = leiste.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1; };
-    const zuBreit = () => nameUnter() || kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
+    const zuBreit = () => (nameUnter() && kids.filter(k => !k.hidden).length > 2) || kopf.scrollWidth > kopf.clientWidth + 1 || (mehr.getBoundingClientRect().right > innerWidth + 1);
     for (const k of [...kids].reverse()) {
       if (!zuBreit()) break;
       if (k.hidden || (k.dataset.wppK === 'ocr' && kids.filter(x => !x.hidden).length > 1)) continue;
@@ -829,6 +829,7 @@
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });
     new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    document.fonts?.ready?.then(() => passen());   // mit der endgültigen Schrift noch einmal messen
     let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { passen(); lage(); sortBeschriften(); }, 120); });
     document.addEventListener('change', ev => { if (ev.target.matches?.('#wppUeberall [data-pro-ue-quelle]')) chipZeigen(); });
   }
