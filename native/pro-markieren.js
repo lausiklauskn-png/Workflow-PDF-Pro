@@ -17,11 +17,15 @@
  * Fassung 3 (Abnahme HS-WPP, 21.12.2026): jeder Schritt ist ein Auftrag und trägt die Kennung SEINES Dokuments. Eine Warteschlange
  *   arbeitet sie der Reihe nach ab; schnelle Striche gehen nicht verloren und sind sofort zu sehen. Vor dem Speichern wird geprüft, ob noch
  *   dasselbe Dokument mit demselben Stand offen ist. Rückgängig (Hinweis und Strg+Z) gilt nur für das Dokument, zu dem der Schritt gehört.
+ * Fassung 4 (Klaus' Gerätetest 1.0.30, 22.12.2026): nach dem Strich steht die kleine Leiste (Farben, Unterstreichen, Notiz, Löschen) direkt
+ *   ÜBER der Stelle, reicht der Platz nicht daneben, nie auf der Markierung; sie geht beim Weiterarbeiten von selbst, und ein Strich, der auf
+ *   ihr beginnt, gilt dem Blatt darunter. Notizen sind ein Notizzettel mit Stift links vor der Zeile (≥ 24 px), auch an Markierungen; Maus
+ *   darüber zeigt den Text, Tipp öffnet ihn, ✓ „Notiz fertig“ speichert und schließt.
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 3;
+  var FASSUNG = 4;
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -148,15 +152,27 @@
     });
     return { bytes: await doc.save({ useObjectStreams: false }), ids: ids };
   }
-  /* Notiz (Klaus: am RAND der Seite, nicht über Text, mit kurzem Strich zur Stelle): /Text-Anmerkung, Symbol am linken bzw. rechten Rand,
-     die Stelle steht als /WPPAnker [x% y%] darin (andere Programme zeigen das Notiz-Symbol am Rand und den Text). */
+  /* Notiz (Klaus: am RAND der Seite, links vor der Textzeile, nie über Text): /Text-Anmerkung; die Stelle steht als /WPPAnker [x% y%] darin
+     (andere Programme zeigen das Symbol am Rand und den Text). Nur wenn links kein Platz ist, rechts. */
   var NOTIZ_PT = 16;
   function notizLage(info, anker, woerter) {
-    var links = anker.x < 50, br = NOTIZ_PT / info.w * 100, hh = NOTIZ_PT / info.h * 100;
-    var textL = 100, textR = 0; (woerter || []).forEach(function (w) { if (Math.abs(w.y - anker.y) < 15) { textL = Math.min(textL, w.x); textR = Math.max(textR, w.x + w.w); } });
-    var x = links ? Math.max(0.5, Math.min(2, textL - br - 1)) : Math.min(100 - br - 0.5, Math.max(98 - br, textR + 1));
+    var br = NOTIZ_PT / info.w * 100, hh = NOTIZ_PT / info.h * 100, luft = 7 / info.w * 100;
+    var textL = 100, textR = 0; (woerter || []).forEach(function (w) { if (w.y < anker.y + hh && w.y + w.h > anker.y - hh) { textL = Math.min(textL, w.x); textR = Math.max(textR, w.x + w.w); } });
+    if (textL > textR) { textL = 10; textR = 90; } // keine Zeile auf dieser Höhe
+    var links = textL >= br + luft || textL >= 100 - textR, x = links ? Math.max(0, textL - br - luft) : Math.min(100 - br, textR + luft);
     if (window.__markNotizMitte) x = anker.x; // nur Gegenprobe: Notiz über dem Text
     return { x: x, y: Math.max(0, Math.min(100 - hh, anker.y - hh / 2)), w: br, h: hh, links: links };
+  }
+  /* Notizzettel mit Stift – in der App als SVG, im PDF dieselbe Form als Erscheinungsbild (24er-Raster). Kein Farbkästchen: das sah aus wie
+     eine Markierung (Klaus). Die Farbe steht nur als Streifen oben. */
+  function zettelSvg(css) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" data-kein-strich><path d="M3 1.5H14L18 5.5V22.5H3Z" fill="#fff" stroke="#16181d" stroke-width="1.5" stroke-linejoin="round"/><path d="M3.7 2.2H13.7V5.8H3.7Z" fill="' + css + '"/><path d="M14 1.5V5.5H18" fill="none" stroke="#16181d" stroke-width="1.2"/>' +
+      '<path d="M6 9.5H15M6 13H12.5M6 16.5H10" stroke="#555b66" stroke-width="1.3" stroke-linecap="round"/><path d="M20.3 9L23 11.7L14 20.7L10.4 21.6L11.3 18Z" fill="#1d4ed8" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>';
+  }
+  function zettelAp(w, h, rgb) {
+    var P = function (x, y) { return zahl(x * w / 24) + ' ' + zahl(h - y * h / 24); }, weg = function (l) { return l.map(function (p, i) { return P(p[0], p[1]) + (i ? ' l' : ' m'); }).join(' '); }, d = zahl(w / 24 * 1.4);
+    return '1 J 1 j ' + d + ' w 1 1 1 rg 0.09 0.09 0.11 RG ' + weg([[3, 1.5], [14, 1.5], [18, 5.5], [18, 22.5], [3, 22.5]]) + ' h B ' + rgb.map(zahl).join(' ') + ' rg ' + weg([[3.7, 2.2], [13.7, 2.2], [13.7, 5.8], [3.7, 5.8]]) + ' h f ' +
+      weg([[14, 1.5], [14, 5.5], [18, 5.5]]) + ' S 0.33 0.36 0.4 RG ' + [[9.5, 15], [13, 12.5], [16.5, 10]].map(function (z) { return weg([[6, z[0]], [z[1], z[0]]]) + ' S'; }).join(' ') + ' 0.11 0.31 0.85 rg ' + weg([[20.3, 9], [23, 11.7], [14, 20.7], [10.4, 21.6], [11.3, 18]]) + ' h f';
   }
   function notizDict(L, ctx, page, info, m, f, id) {
     var r = m.rahmen && m.rahmen[0] || notizLage(info, m.anker, m.woerter), X = r.x / 100 * info.w, Y = r.y / 100 * info.h;
@@ -166,8 +182,7 @@
       M: L.PDFString.of(pdfDatum(new Date())), Contents: L.PDFHexString.fromText(m.notiz || ''), P: page.ref, Open: false };
     if (m.anker) dict.WPPAnker = [Math.round(m.anker.x * 100) / 100, Math.round(m.anker.y * 100) / 100];
     if (!window.__markOhneAp) {
-      var w = rect[2] - rect[0], h = rect[3] - rect[1], c = f.rgb.map(zahl).join(' ');
-      var ap = c + ' rg 0.2 0.2 0.2 RG 0.8 w 0.5 0.5 ' + zahl(w - 1) + ' ' + zahl(h - 1) + ' re B 0.2 0.2 0.2 rg ' + [0.3, 0.5, 0.7].map(function (k) { return zahl(w * 0.2) + ' ' + zahl(h * k) + ' ' + zahl(w * 0.6) + ' 0.8 re f'; }).join(' ');
+      var w = rect[2] - rect[0], h = rect[3] - rect[1], ap = zettelAp(w, h, f.rgb);
       dict.AP = { N: ctx.register(ctx.stream(ap, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, w, h] })) };
     }
     return dict;
@@ -282,15 +297,12 @@
       els.forEach(function (el) {
         var i = +el.dataset.i, l = lage(el); l.dataset.modus = S.modus || '';
         l.querySelectorAll(':scope > :not(.pm-flaeche)').forEach(function (x) { x.remove(); }); // die Tippfläche bleibt: an ihr hängt der Finger
+        var nz = notizen(el); nz.textContent = ''; var belegt = [];
         da.filter(function (m) { return m.seite === i && !S.verborgen.has(kategorie(m)); }).forEach(function (m) {
           if (m.art === 'Text') {
             var r = m.rahmen[0]; if (!r) return;
-            var n = document.createElement('button'); n.type = 'button'; n.className = 'pm-notiz'; n.dataset.markId = m.id; n.dataset.farbe = m.farbe;
-            n.setAttribute('aria-label', 'Notiz: ' + (m.notiz || 'leer')); n.title = m.notiz || 'Notiz';
-            n.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + Math.max(r.w, 2) + '%;height:' + Math.max(r.h, 1.4) + '%';
-            if (geht.has(m.id)) n.dataset.geht = '';
             if (m.anker) l.appendChild(strich(i, r, m.anker));
-            l.appendChild(n); return;
+            nz.appendChild(zettel(m, r, geht.has(m.id))); belegt.push(r); return;
           }
           m.rahmen.forEach(function (r) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'pm-marke'; b.dataset.markId = m.id; b.dataset.art = m.art; b.dataset.farbe = m.farbe;
@@ -300,11 +312,29 @@
             if (geht.has(m.id)) b.dataset.geht = '';
             l.appendChild(b);
           });
+          if (hatNotiz(m) && !window.__markOhneZettel) markenZettel(nz, el, i, m, belegt, geht.has(m.id));
         });
         // Striche, die noch in der Warteschlange stehen: sofort zu sehen
         auftraege.forEach(function (a) { if (a.offen && a.offen.seite === i && !window.__markOffenUnsichtbar) a.offen.rahmen.forEach(function (r) { l.appendChild(balken(r, a.offen.art, a.offen.farbe, true)); }); });
       });
       vorschau();
+    }
+    /* Notizzettel: eigene Schicht OHNE Multiplizieren (sonst schiene das Symbol im PDF durch). Mindestens 24 px; er wächst vom Text weg. */
+    function notizen(el) { var n = el.querySelector(':scope > .pm-notizen'); if (!n) { n = document.createElement('div'); n.className = 'pm-notizen'; el.appendChild(n); } return n; }
+    function hatNotiz(m) { return m.art !== 'Text' && m.notizGesetzt && !!m.notiz; }
+    function zettel(m, r, geht) {
+      var n = document.createElement('button'); n.type = 'button'; n.className = 'pm-notiz'; n.dataset.markId = m.id; n.dataset.farbe = m.farbe; if (m.art !== 'Text') n.dataset.zuMarke = '';
+      n.setAttribute('aria-label', 'Notiz: ' + (m.notiz || 'leer')); n.innerHTML = zettelSvg((FARBEN.find(function (f) { return f.name === m.farbe; }) || FARBEN[0]).css);
+      n.style.cssText = (r.x + r.w / 2 < 50 ? 'right:' + r2(100 - r.x - r.w) : 'left:' + r.x) + '%;top:' + r2(r.y + r.h / 2) + '%;width:' + r.w + '%;';
+      if (geht) n.dataset.geht = '';
+      return n;
+    }
+    function markenZettel(nz, el, i, m, belegt, geht) {
+      var ws = textZeilen.get(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info) return;
+      if (!ws) { stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }); return; }
+      var r = notizLage(info, { x: z.x, y: z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
+      for (var n = 0; n < 40; n++) { var trifft = belegt.find(function (b) { return Math.abs(b.x - r.x) < 6 && Math.abs(b.y + b.h / 2 - r.y - r.h / 2) < hoch; }); if (!trifft) break; r.y = trifft.y + trifft.h / 2 + hoch - r.h / 2 + 0.01; } // zwei Notizen an einer Zeile: untereinander
+      belegt.push(r); nz.appendChild(zettel(m, r, geht));
     }
     function balken(r, art, farbe, offen) {
       var v = document.createElement('i'); v.className = 'pm-vorschau'; v.dataset.art = art; v.dataset.farbe = farbe; if (offen) v.dataset.offen = '';
@@ -333,19 +363,20 @@
     // Speichern zeichnet die Seiten neu: ein laufender Strich findet sein neues Seitenelement wieder
     function seiteVon(i) { return o.seitenElemente().find(function (el) { return +el.dataset.i === i; }) || null; }
     function punkt(el, e) { var r = el.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100 }; }
-    var zug = null, zugEnde = [], endeKette = Promise.resolve();
+    var zug = null, ueberLeiste = null, zugEnde = [], endeKette = Promise.resolve();
     function zugWeg() { zug = null; vorschauWeg(); zugEnde.splice(0).forEach(function (f) { f(); }); }
     function vorschauWeg() { o.seitenElemente().forEach(function (el) { el.querySelectorAll('.pm-vorschau:not([data-offen])').forEach(function (x) { x.remove(); }); }); }
     function los(e) {
       if (zug && zug.id != null && zug.id !== e.pointerId) { zugWeg(); return; } // zweiter Finger = Spreizen, kein Strich
-      var mk = e.target.closest && e.target.closest('.pm-marke, .pm-notiz');
+      if (blatt && blatt.kurz && blatt.contains(e.target)) { if (S.modus === 'markieren' || S.modus === 'kopieren') ueberLeiste = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+      var mk = e.target.closest && e.target.closest('.pm-marke, .pm-notiz'), zt = mk && mk.classList.contains('pm-notiz') ? mk : null;
       if (mk && (!S.modus || S.modus === 'radieren' || (S.modus === 'notiz' && mk.classList.contains('pm-notiz')))) {
         e.preventDefault(); e.stopPropagation();
-        if (S.modus === 'radieren') radieren(mk.dataset.markId); else bearbeiten(mk.dataset.markId, mk);
+        if (S.modus === 'radieren') { if (zt && zt.dataset.zuMarke != null) aendernUI(mk.dataset.markId, { notiz: '' }); else radieren(mk.dataset.markId); } else bearbeiten(mk.dataset.markId, mk);
         return;
       }
       if (!S.modus || S.modus === 'radieren') return;
-      var l = e.target.closest && e.target.closest('.pm-lage');
+      var l = zt ? lage(zt.closest('.pm-notizen').parentElement) : e.target.closest && e.target.closest('.pm-lage');
       // Liegt gerade ein Hinweis („Markiert · Rückgängig“) über der Zeile, gilt der Strich trotzdem dem Blatt darunter (nur sein Knopf nicht)
       if (!l && e.target.closest && e.target.closest('[role="status"]') && !e.target.closest('button, a')) { var unten = document.elementsFromPoint(e.clientX, e.clientY).find(function (x) { return x.closest('.pm-lage'); }); l = unten && unten.closest('.pm-lage'); }
       if (!l) return;
@@ -353,8 +384,13 @@
       e.preventDefault();
       var k = kennung(); if (k == null) return;
       if (S.modus === 'notiz') { var pt = punkt(el, e); stuecke(i).then(function (st) { if (kennung() === k) notizNeu(i, pt, woerter(st)); }); return; }
+      strichAn(l, e, zt && zt.dataset.markId);
+    }
+    /* zettelId: der Finger steht auf einem Notizzettel – ohne Ziehen öffnet er die Notiz, sonst ist es ein Strich */
+    function strichAn(l, e, zettelId) {
+      var el = l.parentElement, i = +el.dataset.i, k = kennung(); if (k == null) return;
       try { (l.querySelector(':scope > .pm-flaeche') || l).setPointerCapture(e.pointerId); } catch (_) {}
-      var z = zug = { id: e.pointerId, i: i, k: k, modus: S.modus, art: S.unter ? 'Underline' : 'Highlight', farbe: S.farbe, von: punkt(el, e), bis: punkt(el, e), ws: null };
+      var z = zug = { id: e.pointerId, i: i, k: k, modus: S.modus, art: S.unter ? 'Underline' : 'Highlight', farbe: S.farbe, von: punkt(el, e), bis: punkt(el, e), ws: null, x: e.clientX, y: e.clientY, zettelId: zettelId || null, finger: e.pointerType !== 'mouse' };
       z.wsP = stuecke(i).then(function (s) { z.ws = woerter(s); vorschau(); return z.ws; });
     }
     function vorschau() {
@@ -362,15 +398,25 @@
       var el = seiteVon(zug.i); if (!el) return; var l = lage(el);
       auswahl(zug.ws, zug.von, zug.bis).forEach(function (r) { l.appendChild(balken(r, zug.modus === 'kopieren' ? 'Kopieren' : zug.art, zug.farbe)); });
     }
-    function zieh(e) { if (!zug || zug.id !== e.pointerId) return; var el = seiteVon(zug.i); if (el) zug.bis = punkt(el, e); vorschau(); }
+    function zieh(e) {
+      if (ueberLeiste && ueberLeiste.id === e.pointerId && Math.hypot(e.clientX - ueberLeiste.x, e.clientY - ueberLeiste.y) > 8) {
+        // Ein Strich, der auf der kleinen Leiste beginnt, gilt dem Blatt darunter
+        var u = ueberLeiste; ueberLeiste = null; blattZu();
+        var unten = window.__markLeisteStoert ? null : document.elementsFromPoint(u.x, u.y).find(function (x) { return x.closest('.pm-lage'); });
+        if (unten) strichAn(unten.closest('.pm-lage'), { pointerId: u.id, clientX: u.x, clientY: u.y, pointerType: e.pointerType });
+      }
+      if (!zug || zug.id !== e.pointerId) return; var el = seiteVon(zug.i); if (el) zug.bis = punkt(el, e); vorschau(); }
     function ende(e) {
+      if (ueberLeiste && ueberLeiste.id === e.pointerId) ueberLeiste = null;
       if (!zug || zug.id !== e.pointerId) return;
       var z = zug, fertig = async function () {
+        if (z.zettelId && Math.hypot(e.clientX - z.x, e.clientY - z.y) < 8) { bearbeiten(z.zettelId); return; }
         await z.wsP; if (kennung() !== z.k) return;
         if (!z.ws.length) { o.meldung('Auf dieser Seite ist noch kein Text erkannt. Erst „OCR“ einschalten, dann markieren.'); return; }
         var rahmen = auswahl(z.ws, z.von, z.bis); if (!rahmen.length) return;
         if (z.modus === 'kopieren') { kopieren(rahmen.map(function (r) { return r.text; }).join('\n')); return; }
-        markieren(z.i, rahmen, z.art, z.farbe); // nicht darauf warten: der nächste Strich darf sofort kommen
+        var m = neueMarke(z.i, rahmen, z.art, z.farbe), fertigP = ablegen(m); // nicht darauf warten: der nächste Strich darf sofort kommen
+        if (zug === z && S.modus === 'markieren' && !window.__markOhneLeiste) blattAuf(m, { kurz: true, fertig: fertigP, x: e.clientX, finger: z.finger });
       };
       endeKette = endeKette.then(fertig).catch(function (x) { console.error(x); }).then(function () { if (zug === z) zugWeg(); });
       z.id = null; // Finger ist weg; die Vorschau bleibt, bis der Auftrag in der Schlange steht
@@ -506,8 +552,10 @@
       return fehlt.length ? mehrereEinfuegen(bytes, seiten, fehlt) : { bytes: null };
     }
 
-    function markieren(i, rahmen, art, farbe) {
-      var m = { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen };
+    function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen }; }
+    function markieren(i, rahmen, art, farbe) { return ablegen(neueMarke(i, rahmen, art, farbe)); }
+    function ablegen(m) {
+      var i = m.seite;
       return auftrag({ offen: m, wo: [i], bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.markiert++;
@@ -551,31 +599,86 @@
           if (zeigen) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
         } });
     }
-    /* Kleine Leiste an einer Markierung oder Notiz (Farbe, Art, Notiz, Entfernen). Am Handy als Blatt über dem Dokument, nie über der Zeile. */
-    var blatt = null;
+    /* Kleine Leiste an einer Markierung oder Notiz. Kurz (nach dem Strich, Tipp auf eine Markierung ohne Notiz): Farben, Art, Notiz, Löschen.
+       Mit Notiz: dazu das Textfeld und ✓ „Notiz fertig“; am Handy als Blatt über dem Dokument, damit die Tastatur Platz hat. */
+    var blatt = null, hinweis = null;
     function blattZu() { if (blatt) { blatt.remove(); blatt = null; } }
-    function bearbeiten(id, an, neu) {
-      if (blatt) blatt.schliessen(); var m = markeVon(id); if (!m) return;
-      var her = { m: m, k: kennung(), seiten: o.seitenInfo(), druck: abdruckVon(o.bytes()) }; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
-      blatt = document.createElement('div'); blatt.className = 'pm-blatt'; blatt.id = 'pmBlatt'; blatt.setAttribute('role', 'dialog'); blatt.setAttribute('aria-label', m.art === 'Text' ? 'Notiz' : 'Markierung'); blatt.dataset.markId = id;
-      var farbe = FARBEN.map(function (f) { return '<button type="button" class="pm-farbe" data-pm-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" aria-pressed="' + (f.name === m.farbe) + '" style="background:' + f.css + '"></button>'; }).join('');
-      var art = m.art === 'Text' ? '' : '<button type="button" class="pm-k" data-pm-art aria-label="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '" title="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '">' + (m.art === 'Highlight' ? 'U̲' : '▮') + '</button>';
-      blatt.innerHTML = '<div class="pm-blatt-zeile">' + farbe + art + '<button type="button" class="pm-k pm-weg" data-pm-weg aria-label="Entfernen" title="Entfernen">🗑</button><button type="button" class="pm-k" data-pm-zu aria-label="Schließen" title="Schließen">×</button></div>' +
-        '<textarea class="pm-notiztext" data-pm-notiz rows="' + (m.art === 'Text' ? 3 : 2) + '" placeholder="' + (m.art === 'Text' ? 'Notiz' : 'Notiz zur Markierung') + '" aria-label="Notiz">' + esc(m.notizGesetzt ? m.notiz : '') + '</textarea>';
-      document.body.appendChild(blatt);
-      var r = an ? an.getBoundingClientRect() : { left: 20, top: 100, bottom: 120, width: 0 }, bw = blatt.offsetWidth, bh = blatt.offsetHeight;
-      if (innerWidth <= 600) { var unten = r.top > innerHeight / 2; blatt.classList.add('pm-blatt-handy'); blatt.style.top = unten ? '8px' : (innerHeight - bh - 8) + 'px'; }
-      else { blatt.style.left = Math.max(4, Math.min(innerWidth - bw - 4, r.left)) + 'px'; blatt.style.top = (r.bottom + bh + 8 < innerHeight ? r.bottom + 6 : Math.max(4, r.top - bh - 6)) + 'px'; }
-      var q = function (s) { return blatt.querySelector(s); }, tx = q('[data-pm-notiz]'), notizVorher = tx.value;
-      blatt.querySelectorAll('[data-pm-farbe]').forEach(function (b) { b.onclick = function () { var f = b.dataset.pmFarbe; blattZu(); aendernUI(id, tx.value !== notizVorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); /* ohne neue Notiz bleibt die alte stehen */ }; });
-      if (q('[data-pm-art]')) q('[data-pm-art]').onclick = function () { blattZu(); aendernUI(id, { art: m.art === 'Highlight' ? 'Underline' : 'Highlight' }, her); };
-      q('[data-pm-weg]').onclick = function () { blattZu(); radieren(id); };
-      var schliessen = function () { var v = tx.value; blattZu(); if (v !== notizVorher) aendernUI(id, { notiz: v }, her); };
-      q('[data-pm-zu]').onclick = schliessen;
-      tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && m.art !== 'Text') { e.preventDefault(); schliessen(); } if (e.key === 'Escape') { e.stopPropagation(); schliessen(); } });
-      blatt.schliessen = schliessen; blatt.k = her.k;
-      if (neu || m.art === 'Text') tx.focus({ preventScroll: true });
+    function bearbeiten(id, an, neu) { var m = markeVon(id); if (m) blattAuf(m, { kurz: !neu && m.art !== 'Text' && !hatNotiz(m), an: an, neu: neu }); else if (blatt) blatt.schliessen(); }
+    /* Freie Fläche des Dokuments (ohne Kopf und Leisten) */
+    function flaeche() { var f = wurzelEl && wurzelEl.parentElement ? wurzelEl.parentElement.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight }; return { l: Math.max(0, f.left), t: Math.max(0, f.top), r: Math.min(innerWidth, f.right), b: Math.min(innerHeight, f.bottom) }; }
+    /* Die markierte Stelle in Bildschirmpunkten (alle Zeilen); eine Notiz: ihr Zettel */
+    function stelle(m) {
+      var el = seiteVon(m.seite); if (!el) return null;
+      if (m.art === 'Text') { var n = el.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'); if (n) { var q = n.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; } }
+      var s = el.getBoundingClientRect(), ra = m.rahmen || [], min = function (f) { return Math.min.apply(null, ra.map(f)); }, max = function (f) { return Math.max.apply(null, ra.map(f)); }; if (!ra.length) return null;
+      return { l: s.left + min(function (r) { return r.x; }) / 100 * s.width, r: s.left + max(function (r) { return r.x + r.w; }) / 100 * s.width, t: s.top + min(function (r) { return r.y; }) / 100 * s.height, b: s.top + max(function (r) { return r.y + r.h; }) / 100 * s.height };
     }
+    /* Über der Stelle beim Zeiger · kein Platz: rechts, links daneben · über dem Kopf · zuletzt darunter. Nie auf der Markierung. */
+    function stellen() {
+      if (!blatt) return; var z = stelle(blatt.m), f = flaeche(), bw = blatt.offsetWidth, bh = blatt.offsetHeight, ab = blatt.finger ? 12 : 6;
+      if (!z) { if (blatt.kurz) blattZu(); return; }
+      if (blatt.kurz && (z.b < f.t || z.t > f.b)) { blattZu(); return; } // aus dem Bild gerollt
+      if (!blatt.kurz && innerWidth <= 600) { blatt.classList.add('pm-blatt-handy'); blatt.style.left = ''; blatt.style.top = (z.t > innerHeight / 2 ? 8 : innerHeight - bh - 8) + 'px'; blatt.dataset.lage = 'blatt'; return; }
+      var el = seiteVon(blatt.m.seite).getBoundingClientRect(), zx = blatt.zx == null ? (z.l + z.r) / 2 : el.left + blatt.zx * el.width;
+      var x = Math.max(f.l + 4, Math.min(f.r - bw - 4, zx - bw / 2)), y, wo, mitte = Math.max(f.t + 2, Math.min(f.b - bh - 2, (Math.max(z.t, f.t) + Math.min(z.b, f.b)) / 2 - bh / 2));
+      if (window.__markLeisteDrunter) { y = z.b + 6; wo = 'unter'; }
+      else if (z.t - ab - bh >= f.t) { y = z.t - ab - bh; wo = 'ueber'; }
+      else if (z.r + 8 + bw <= f.r) { x = z.r + 8; y = mitte; wo = 'rechts'; }
+      else if (z.l - 8 - bw >= f.l) { x = z.l - 8 - bw; y = mitte; wo = 'links'; }
+      else if (z.t - ab - bh >= 4) { y = z.t - ab - bh; wo = 'ueber'; }
+      else { y = Math.min(innerHeight - bh - 4, z.b + ab); wo = 'unter'; }
+      blatt.style.left = Math.round(x) + 'px'; blatt.style.top = Math.round(y) + 'px'; blatt.dataset.lage = wo;
+    }
+    function blattAuf(m, q) {
+      if (blatt) blatt.schliessen(); hinweisWeg();
+      var her = { m: m, k: kennung(), seiten: o.seitenInfo(), druck: abdruckVon(o.bytes()) }, id = m.id; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
+      var da = q.fertig || Promise.resolve(), b = blatt = document.createElement('div'), text = m.art === 'Text';
+      b.className = 'pm-blatt' + (q.kurz ? ' pm-kurz' : ''); b.id = 'pmBlatt'; b.setAttribute('role', q.kurz ? 'toolbar' : 'dialog'); b.setAttribute('aria-label', text ? 'Notiz' : 'Markierung'); b.dataset.markId = id;
+      b.m = m; b.k = her.k; b.kurz = !!q.kurz; b.finger = !!q.finger;
+      var sr = seiteVon(m.seite), zr = q.an ? q.an.getBoundingClientRect() : null, zx = q.x != null ? q.x : zr ? zr.left + zr.width / 2 : null; if (sr && zx != null) { sr = sr.getBoundingClientRect(); b.zx = (zx - sr.left) / sr.width; }
+      var kn = function (cls, daten, wort, zeichen) { return '<button type="button" class="pm-k' + cls + '" ' + daten + ' aria-label="' + wort + '" title="' + wort + '">' + zeichen + '</button>'; };
+      var farbe = FARBEN.map(function (f) { return '<button type="button" class="pm-farbe" data-pm-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" aria-pressed="' + (f.name === m.farbe) + '" style="background:' + f.css + '"></button>'; }).join('');
+      var artWort = function () { return her.m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung'; }, artZeichen = function () { return her.m.art === 'Highlight' ? 'U̲' : '▮'; };
+      b.innerHTML = '<div class="pm-blatt-zeile">' + farbe + (text ? '' : kn('', 'data-pm-art', artWort(), artZeichen())) + (q.kurz ? kn('', 'data-pm-notiz-auf', 'Notiz dazu', zettelSvg('#ffe066')) : kn(' pm-fertig', 'data-pm-fertig', 'Notiz fertig', '✓')) +
+        kn(' pm-weg', 'data-pm-weg', 'Entfernen', '🗑') + (q.kurz ? '' : kn('', 'data-pm-zu', 'Schließen', '×')) + '</div>' +
+        (q.kurz ? '' : '<textarea class="pm-notiztext" data-pm-notiz rows="' + (text ? 3 : 2) + '" placeholder="' + (text ? 'Notiz' : 'Notiz zur Markierung') + '" aria-label="Notiz">' + esc(m.notizGesetzt ? m.notiz : '') + '</textarea>');
+      document.body.appendChild(b); stellen();
+      var s = function (x) { return b.querySelector(x); }, tx = s('[data-pm-notiz]'), vorher = tx ? tx.value : '', schliessen;
+      b.querySelectorAll('[data-pm-farbe]').forEach(function (k) { k.onclick = function () {
+        var f = k.dataset.pmFarbe;
+        if (tx) { blattZu(); aendernUI(id, tx.value !== vorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); /* ohne neue Notiz bleibt die alte stehen */ return; }
+        if (f === her.m.farbe) return;
+        aendernUI(id, { farbe: f }, her); neuerStand({ farbe: f });
+        b.querySelectorAll('[data-pm-farbe]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === k)); });
+      }; });
+      // Kurze Leiste bleibt nach der Farbwahl stehen; die Wahl gilt auch für die nächsten Striche
+      function neuerStand(neu) { her = Object.assign({}, her, { m: Object.assign({}, her.m, neu) }); b.m = her.m; if (!q.fertig) return; if (neu.farbe) S.farbe = neu.farbe; if (neu.art) S.unter = neu.art === 'Underline'; if (o.wahlGeaendert) o.wahlGeaendert(); }
+      if (s('[data-pm-art]')) s('[data-pm-art]').onclick = function () {
+        var art = her.m.art === 'Highlight' ? 'Underline' : 'Highlight'; if (tx) blattZu();
+        aendernUI(id, tx && tx.value !== vorher ? { art: art, notiz: tx.value } : { art: art }, her); if (tx) return;
+        neuerStand({ art: art }); this.textContent = artZeichen(); this.title = artWort(); this.setAttribute('aria-label', artWort());
+      };
+      s('[data-pm-weg]').onclick = function () { blattZu(); da.then(function () { if (kennung() === her.k) radieren(id); }); };
+      if (s('[data-pm-notiz-auf]')) s('[data-pm-notiz-auf]').onclick = function () { da.then(function () { if (kennung() !== her.k) return; var stand = markeVon(id); if (stand) blattAuf(Object.assign({}, stand, { farbe: her.m.farbe, art: her.m.art }), { neu: true, x: q.x, an: q.an }); }); };
+      schliessen = function () { var v = tx ? tx.value : ''; if (blatt === b) blattZu(); else b.remove(); if (tx && v !== vorher && !window.__markNotizVerwerfen) aendernUI(id, { notiz: v }, her); };
+      if (s('[data-pm-zu]')) s('[data-pm-zu]').onclick = schliessen; if (s('[data-pm-fertig]')) s('[data-pm-fertig]').onclick = schliessen;
+      b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === tx && !e.shiftKey && !text) { e.preventDefault(); schliessen(); } if (e.key === 'Escape') { e.stopPropagation(); schliessen(); } });
+      b.schliessen = schliessen;
+      if (tx && (q.neu || text)) tx.focus({ preventScroll: true });
+    }
+    /* Maus oder Tastatur auf dem Notizzettel: der Text steht sofort daneben */
+    function hinweisWeg() { if (hinweis) { hinweis.remove(); hinweis = null; } }
+    function hinweisAuf(n) {
+      hinweisWeg(); var m = markeVon(n.dataset.markId); if (blatt || !m || !m.notiz || window.__markOhneHinweis) return;
+      hinweis = document.createElement('div'); hinweis.className = 'pm-hinweis'; hinweis.id = 'pmHinweis'; hinweis.setAttribute('role', 'tooltip'); hinweis.dataset.keinUe = ''; hinweis.dir = 'auto'; hinweis.textContent = m.notiz;
+      document.body.appendChild(hinweis); var r = n.getBoundingClientRect(), h = hinweis.offsetHeight, w = hinweis.offsetWidth;
+      hinweis.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left)) + 'px'; hinweis.style.top = (r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    }
+    document.addEventListener('pointerover', function (e) { var n = e.pointerType === 'mouse' && e.target.closest && e.target.closest('.pm-notiz'); if (n) hinweisAuf(n); else hinweisWeg(); }, true);
+    document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('.pm-notiz:focus-visible')) hinweisAuf(e.target); });
+    document.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('.pm-notiz')) hinweisWeg(); });
+    // Tastatur (Enter/Leertaste): Zettel und Markierung öffnen wie mit einem Tipp – der Zeiger geht über pointerdown
+    document.addEventListener('click', function (e) { var n = e.detail === 0 && e.target.closest && e.target.closest('.pm-notiz, .pm-marke'); if (n) { if (S.modus === 'radieren') radieren(n.dataset.markId); else { bearbeiten(n.dataset.markId, n); var k = blatt && !blatt.contains(document.activeElement) && blatt.querySelector('button'); if (k) k.focus(); } } });
     // Tipp daneben schließt das Blatt (und speichert die Notiz)
     document.addEventListener('pointerdown', function (e) { if (blatt && !e.target.closest('#pmBlatt') && !(e.target.closest && e.target.closest('.pm-marke, .pm-notiz'))) blatt.schliessen(); }, true);
     /* Filter je Farbe (nur Anzeige): ausgeblendete Kategorien zeichnet die Seite nicht – solange etwas ausgeblendet ist, zeichnet pdf.js die
@@ -618,7 +721,11 @@
     });
     // Zeichnet die App ihre Seiten neu, kommt die Schicht im selben Takt zurück – sonst träfe ein schneller Strich ins Leere
     var wurzelEl = document.querySelector(o.seitenWurzel || '#seiten');
-    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); }).observe(wurzelEl, { childList: true });
+    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); if (blatt && blatt.kurz) stellen(); hinweisWeg(); }).observe(wurzelEl, { childList: true });
+    // Die kurze Leiste folgt der Stelle (Neuzeichnen, Rollen); wer mit dem Rad weiterblättert oder tippt, arbeitet weiter: sie geht
+    document.addEventListener('scroll', function () { hinweisWeg(); if (blatt && blatt.kurz) stellen(); }, true);
+    ['wheel', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (blatt && blatt.kurz && e.key !== 'Tab' && !blatt.contains(e.target)) blattZu(); }, { capture: true, passive: true }); });
+    window.addEventListener('resize', function () { if (blatt && blatt.kurz) stellen(); });
     window.addEventListener('popstate', function () { if (blatt) blatt.schliessen(); });
     S.stand = { markiert: 0, radiert: 0, geaendert: 0, notizen: 0, kopiert: null };
     return {
@@ -635,5 +742,5 @@
   }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, binden: binden });
+  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, zettelSvg: zettelSvg, binden: binden });
 })();

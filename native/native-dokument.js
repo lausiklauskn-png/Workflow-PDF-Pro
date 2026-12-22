@@ -165,13 +165,19 @@
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
      setzt oder eines gewählt ist (dann stehen dort seine Eigenschaften). Sonst gehört die Höhe dem Dokument (Klaus über HS-WPP). */
-  var felderAn = false;
+  var felderAn = false, feldGrund = '||';
   function felderZeigen() {
     var ed = $('sc-ed'), s = S(); if (!ed) return;
     var vorher = ed.classList.contains('wpp-felder-an');
     // Die Zeile „Feld setzen“ des Kerns nur bei „Felder setzen“, beim Setzen oder mit gewähltem Feld; beim Ausfüllen nur für einen QR-Inhalt
     var gew = s && s.sel && s.doc ? s.doc.fields.find(function (f) { return f.id === s.sel; }) : null;
     var fuellen = s && s.modus === 'ausfuellen';
+    /* Unterleiste ODER Feld-Editor, nie beide (Klaus' Gerätetest 1.0.30: zusammen der halbe Bildschirm). Was zuletzt gewählt wurde, gilt:
+       ein neu gewähltes Feld oder „Feld setzen“ schließt die Unterleiste; eine geöffnete Unterleiste blendet den Editor aus, bis sie zu ist. */
+    var grund = s && s.doc ? [felderAn && !fuellen ? 1 : '', s.platzieren || '', gew && (!fuellen || gew.type === 'qr') ? gew.id : ''].join('|') : '||', neu = grund !== feldGrund && grund.split('|').some(function (x, i) { return x && x !== feldGrund.split('|')[i]; });
+    feldGrund = grund;
+    if (unter && !alt('beideLeisten')) { if (neu) { if (marker && marker.aktiv) { marker.modus(null); } unterZu(); } else if (grund !== '||') { ed.classList.remove('wpp-felder-an'); if (vorher) { zfLage(); spaeter(leisteLage); } return; } }
+    ed.classList.toggle('wpp-feld-allein', !!gew && !felderAn && !(s && s.platzieren) && !alt('feldZeileDazu'));
     ed.classList.toggle('wpp-felder-an', alt('feldZeileImmer') || !!((felderAn && !fuellen) || (s && s.platzieren) || (gew && (!fuellen || gew.type === 'qr'))));
     if (vorher !== ed.classList.contains('wpp-felder-an')) { zfLage(); spaeter(leisteLage); }
   }
@@ -560,7 +566,7 @@
   }
   /* ---------- Gruppen und Unterleiste ---------- */
   var unter = null, offeneGruppe = null;
-  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); offeneGruppe = null; }
+  function unterZu() { var fz = $('wppFilter'); if (fz) fz.remove(); if (unter) { unter.remove(); unter = null; } unterPlatz(0); if (leiste) leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); if (offeneGruppe) spaeter(felderZeigen); offeneGruppe = null; }
   function gruppe(id) {
     var s = S(); if (!s || !s.doc) return;
     var war = offeneGruppe === id; menueZu();
@@ -568,7 +574,7 @@
     unterZu();
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
     if (id === 'ocr') { werkzeug('ocr'); return; }
-    if (id === 'seiten') { werkzeug('seiten'); return; }
+    if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
     unterZeigen(id);
@@ -600,7 +606,7 @@
       unter.querySelectorAll('[data-farbe]').forEach(function (b) { b.onclick = function () { marker.farbe(b.dataset.farbe); marker.unterstreichen(false); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); }; });
       unter.querySelector('[data-unterstreichen]').onclick = function () { marker.unterstreichen(!marker.unterstreichen()); if (marker.aktiv !== 'markieren') markModus('markieren'); unterMalen(); };
     }
-    unterMalen(); unterLage();
+    unterMalen(); felderZeigen(); unterLage(); // erst den Editor ausblenden, dann die Lage rechnen – sonst rutschte die Leiste nach
   }
   function unterMalen() {
     if (!unter) return;
@@ -619,6 +625,11 @@
     var unten = leiste.classList.contains('unten'), fl = $('edFlaeche'), fr = fl.getBoundingClientRect();
     // neben dem Container bleibt am geteilten Bildschirm wenig Breite: dann nur Symbole (Name in title/aria-label)
     unter.dataset.klasse = klasse() === 'schmal' || (offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && fr.width < 420) ? 'schmal' : 'breit';
+    /* Am geteilten Bildschirm nur EINE Zeile (Klaus' Gerätetest, 1000 px): bricht sie um, zeigen die Knöpfe nur ihr Symbol. */
+    if (unter.dataset.klasse === 'breit' && offeneGruppe !== 'ausgabe' && (unten || unterUnten()) && !alt('unterZweizeilig')) {
+      unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; var kn = unter.querySelectorAll('button');
+      if (kn.length && kn[kn.length - 1].getBoundingClientRect().top > kn[0].getBoundingClientRect().bottom) unter.dataset.klasse = 'schmal';
+    }
     if (!unten && unterUnten()) {
       /* Neben der Leiste läge sie auf den ersten Zeilen, die man dann nicht markieren kann.
          Darum an den unteren Rand (über Container, „Feld setzen“ und Tastatur), und das Dokument endet darüber. */
@@ -729,7 +740,7 @@
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
-      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung,
+      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung, wahlGeaendert: function () { unterMalen(); },
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
@@ -752,7 +763,7 @@
       var z = marker.zaehlen(), aus = marker.verborgen(), farbe = function (k) { var x = window.WFPMarkieren.FARBEN.find(function (q) { return q.name === k; }); return x ? x.css : k === 'Notizen' ? '#fff' : '#fff'; };
       f.innerHTML = '<div class="wpp-filter-kopf"><b>' + esc(T('Markierungen')) + '</b><button type="button" class="wpp-k22" data-filter-zu aria-label="' + esc(T('Schließen')) + '" title="' + esc(T('Schließen')) + '">×</button></div>' +
         marker.KATEGORIEN.map(function (k) {
-          var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz"></i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
+          var muster = k === 'Unterstrichen' ? '<i class="wpp-f-muster wpp-f-unter"></i>' : k === 'Notizen' ? '<i class="wpp-f-muster wpp-f-notiz">' + window.WFPMarkieren.zettelSvg('#ffe066') + '</i>' : '<i class="wpp-f-muster" style="background:' + farbe(k) + '"></i>';
           return '<div class="wpp-filter-zeile" data-filter-kat="' + k + '"><label><input type="checkbox" data-filter-zeigen' + (aus.indexOf(k) < 0 ? ' checked' : '') + '>' + muster + '<span>' + esc(T(FILTER_WORT[k] || k)) + '</span><small data-filter-n>(' + z[k] + ')</small></label>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-filter-hoch aria-label="' + esc(T(k + ': vorige')) + '" title="' + esc(T('Vorige')) + '"' + (z[k] ? '' : ' disabled') + '>▲</button><button type="button" class="wpp-k28 wpp-rand" data-filter-runter aria-label="' + esc(T(k + ': nächste')) + '" title="' + esc(T('Nächste')) + '"' + (z[k] ? '' : ' disabled') + '>▼</button>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-filter-weg aria-label="' + esc(T('Alle ' + k + ' löschen')) + '" title="' + esc(T('Alle dieser Art löschen')) + '"' + (z[k] ? '' : ' disabled') + '>' + svg(P.weg, '#9a1b1b', 16) + '</button></div>';
@@ -975,7 +986,7 @@
         '<p class="wpp-seiten-stand" data-seiten-stand role="status"></p><div class="wpp-raster-gitter" data-seiten-gitter data-zf-ziel="gitter" aria-label="Seiten – gedrückt halten und ziehen zum Umsortieren">' +
         sicht.map(function (p, k) {
           var key = schluessel(p), fremdName = p.qKey !== d.id ? p.name + ' · ' : '';
-          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
+          return '<div class="wpp-seite-karte' + (p.qKey !== d.id ? ' neu' : '') + '" data-seite-karte="' + esc(p.qKey === d.id ? p.quelle : key) + '" data-zf-id="' + esc(key) + '" tabindex="0" title="' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + ' – ' + esc(T('Doppeltippen öffnet die Seite')) + '" aria-label="' + (k + 1) + ': ' + esc(fremdName + 'Seite ' + (p.quelle + 1)) + (p.dreh ? ', ' + p.dreh + '°' : '') + '">' +
             '<div class="wpp-seite-bild"><canvas data-bild="' + esc(key) + '" style="transform:rotate(' + p.dreh + 'deg)"></canvas>' +
             '<span class="wpp-seite-knoepfe"><button type="button" class="wpp-k28 wpp-rand" data-seite-drehen aria-label="Seite ' + (k + 1) + ' um 90° drehen" title="Drehen">' + svg(P.drehen, null, 16) + '</button>' +
             '<button type="button" class="wpp-k28 wpp-rand" data-seite-weg aria-label="Seite ' + (k + 1) + ' löschen" title="Löschen">' + svg(P.weg, null, 16) + '</button></span></div>' +
@@ -1015,18 +1026,29 @@
         var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });
         zfZusammenfuehren(liste).then(function (ok) { if (ok) { zu(); } });
       };
-      m.querySelector('[data-seiten-ok]').onclick = async function () {
-        var b = this, behalten = plan.filter(function (p) { return !p.weg; });
-        if (!behalten.length) return;
-        if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); return; }
-        b.disabled = true; b.textContent = 'Wird übernommen …';
-        try { await seitenMitRueck(behalten, d.id, 'Seiten übernommen.', 'Seiten zurückgesetzt.'); zu(true); } catch (e) { console.error(e); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
-      };
+      m.querySelector('[data-seiten-ok]').onclick = function () { fertig(); };
       if (fokus) { var f = m.querySelector('[data-zf-id="' + fokus + '"]'); if (f) f.focus(); }
     };
     // Schließen nimmt auch den Hinweis „Seite gelöscht · Rückgängig“ mit; nach „Fertig“ steht dort schon „Seiten übernommen · Rückgängig“ (bleibt)
     var zu = function (fertig) { m.remove(); if (fertig !== true) rueckWeg(); werkzeugeZeigen(); };
-    m.schliessen = zu;
+    /* Zurück zur Einzelansicht: „Fertig“, zweiter Tipp auf „Seiten“, Zurück-Geste oder Doppeltipp auf eine Seite (springt dorthin) – alle
+       übernehmen, was geändert wurde (mit „Rückgängig“); nur × und Esc verwerfen. */
+    var laeuft = false;
+    var fertig = async function (ziel) {
+      if (laeuft) return; var behalten = plan.filter(function (p) { return !p.weg; }), nach = ziel ? behalten.indexOf(ziel) : -1; if (!behalten.length) return;
+      if (behalten.length === d.pages.length && behalten.every(function (p, k) { return p.qKey === d.id && p.quelle === k && !p.dreh; })) { zu(); if (nach >= 0) zuSeite(nach); return; }
+      var b = m.querySelector('[data-seiten-ok]'); laeuft = true; b.disabled = true; b.textContent = 'Wird übernommen …';
+      try { await seitenMitRueck(behalten, d.id, 'Seiten übernommen.', 'Seiten zurückgesetzt.'); zu(true); if (nach >= 0 && S().doc && S().doc.id === d.id) zuSeite(nach); }
+      catch (e) { console.error(e); b = m.querySelector('[data-seiten-ok]'); b.disabled = false; b.textContent = 'Fertig'; m.querySelector('[data-seiten-stand]').textContent = '⚠️ ' + (e.message || e); }
+      laeuft = false;
+    };
+    m.schliessen = zu; m.fertig = function () { return fertig(); };
+    var tippK = '', tippZ = 0;
+    m.addEventListener('click', function (e) {
+      var karte = e.target.closest('[data-seite-karte]'); if (!karte || e.target.closest('button') || alt('rasterNurFertig')) { tippK = ''; return; }
+      var t = Date.now(), k = karte.dataset.zfId; if (k === tippK && t - tippZ < 450) { tippK = ''; fertig(plan.find(function (p) { return schluessel(p) === k; })); } else { tippK = k; tippZ = t; }
+    });
+    m.addEventListener('keydown', function (e) { var karte = e.key === 'Enter' && e.target.matches('[data-seite-karte]') && e.target; if (karte) { e.preventDefault(); fertig(plan.find(function (p) { return schluessel(p) === karte.dataset.zfId; })); } });
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
     malen();
     var erster = m.querySelector('[data-seiten-ok]'); if (erster) erster.focus();
@@ -1196,6 +1218,12 @@
     kopfBauen(); leisteBauen(); markBinden();
     new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
     new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    /* Zurück-Geste im Seitenraster: zurück zur Einzelansicht, nicht in die Bibliothek. Dieser Zuhörer steht vor dem des Kerns; der Eintrag
+       „Dokument“ im Verlauf wird gleich wieder angelegt. */
+    window.addEventListener('popstate', function (e) {
+      var ra = $('wppSeiten'); if (!ra || location.hash === '#dok' || !$('sc-ed').classList.contains('on') || alt('rasterNurFertig')) return;
+      e.stopImmediatePropagation(); history.pushState({ ed: 1 }, '', '#dok'); ra.fertig();
+    }, true);
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
