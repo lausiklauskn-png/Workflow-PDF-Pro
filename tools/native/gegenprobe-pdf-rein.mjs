@@ -12,7 +12,7 @@ const FAELLE = [
   { name: 'alte Datei bleibt in der Ablage', teil: 'B', datei: HUELLE, alt: "await DB.put('files', { id: id, bytes: neu });", neu: '' },
   { name: 'alte Dateien bleiben betroffen', teil: 'B', datei: REIN, alt: 'r.bytes = neu; r.geaendert = true;', neu: '' },
   { name: 'unterschriebene PDF wird angefasst', teil: 'B', datei: REIN, alt: "return nichts('unterschrieben'); }", neu: '}' },
-  { name: 'Fehler beim Aufräumen verhindert das Speichern', teil: 'C', datei: REIN, alt: 'catch (e) { melden(e); } return', neu: 'catch (e) { throw e; } return' },
+  { name: 'Fehler beim Aufräumen verhindert das Speichern', teil: 'C', datei: REIN, alt: '} catch (e) { melden(e); }\n', neu: '} catch (e) { throw e; }\n' },
   { name: 'Fehler beim Aufräumen wird verschwiegen', teil: 'C', datei: HUELLE, alt: 'window.WFPPdfRein.beiFehler = warnen;', neu: '' },
   { name: 'Link hält die gelöschte Seite fest', teil: 'D', datei: REIN, alt: '    verweiseKappen(doc, L, bericht, streng);\n', neu: '' },
   { name: 'Lesezeichen-Titel bleibt', teil: 'D', datei: REIN, alt: 'if (tot(f.d) || f.neu', neu: 'if (f.neu' },
