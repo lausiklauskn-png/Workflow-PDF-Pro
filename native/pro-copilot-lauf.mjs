@@ -11,6 +11,7 @@
 // statt einer festen Kette der Akte; Platzhalter werden in jedem Eingabefeld „frage“ vor dem Suchen zurückgeführt. Rechnung,
 // Grenzen, Bilder, Ablehnung, Ausweichen (fallback) und Runden wie dort. Kein Netz, kein DOM.
 import { KEINE_KOSTEN, PREISE, eurVon, kostenAusAntwort, kostenPlus } from './ki-kern/claudekern/kosten.mjs';
+import { nachSchnitt, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { NUR_AUF_ANWEISUNG, VORSCHLAG_BAU, aktiveWerkzeuge, eingabePruefen, istLesend, istVorschlag, istWerkzeug, verlangtLoeschen } from './pro-copilot-werkzeuge.mjs';
 
 export const MAX_VORSCHLAEGE = 12;
@@ -63,13 +64,16 @@ export function nachWechsel(inhalt) {
 }
 
 /** Ein Stück Klartext (offen/umfang) durch Prüfliste und Maske. Ergebnis: { hinaus } oder { grund }. */
-function stueckHinaus(o, klar, map, kennung) {
+function stueckHinaus(o, klar0, map, kennung, schnitt = {}) {
+  // Erst verdecken, dann kürzen: ein halbes Kennzeichen am Schnitt erkennt keine Maske.
+  const vor = schnitt.max ? vorSchnitt(klar0, schnitt.max) : { text: String(klar0), hinten: false }, klar = vor.text, art = { max: schnitt.max || 0, vorne: Boolean(schnitt.vorne), hinten: vor.hinten || Boolean(schnitt.hinten) };
+  const fertig = (t) => { const k = nachSchnitt(t, art), z = schnitt.eng ? k.replace(/\s+/g, ' ').trim() : k; return schnitt.max && k.length < t.length ? `${z}\n… (gekürzt)` : z; };
   const funde = o.anweisung(klar);
   if (funde.length) return { grund: funde.includes('UNGEPRUEFT') ? 'konnte nicht auf Anweisungen an eine KI geprüft werden' : 'enthält eine Anweisung an eine KI', map };
-  if (o.modus !== 'maske') return { hinaus: klar, map };
+  if (o.modus !== 'maske') return { hinaus: fertig(klar), map };
   const v = o.tor.verdecken(klar, map, kennung || 'U');   // Ausnahmen gelten je Dokument (Kennung)
   if (v.leck) return { grund: 'ließ sich nicht sicher verdecken', map };
-  return { hinaus: v.text, map: v.map };
+  return { hinaus: fertig(v.text), map: v.map };
 }
 
 /** Fährt einen Auftrag. Wirft nicht: jedes Ende steht im Ergebnis und im Protokoll.
@@ -112,7 +116,7 @@ export async function auftragFahren(o) {
   if (!bilder.every(bildGueltig)) return schluss('fehler', { meldung: 'Ein Bild ließ sich nicht mitgeben (Art oder Größe passt nicht).' });
 
   // Was offen ist und was die Person als Umfang mitgibt: wie jedes Stück durch Prüfliste und Maske.
-  const vorGelesen = [], vorGesperrt = [], bloecke = [];
+  const vorGelesen = [], vorGesperrt = [], bloecke = [], bloeckeZu = [];   // bloeckeZu: Kennung je Block (Ausnahmen gelten je Dokument)
   if (o.offen) {
     const f = o.offen;
     if (f.gesperrt) { vorGesperrt.push({ kennung: f.kennung, titel: f.titel, grund: f.gesperrt }); bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">gesperrt: ${daten(f.gesperrt)}</offen>`); }
@@ -122,13 +126,24 @@ export async function auftragFahren(o) {
       else { bloecke.push(`<offen quelle="${attr(f.kennung)}" art="${attr(f.art)}">\n${daten(r.hinaus)}\n</offen>`); vorGelesen.push({ kennung: f.kennung, art: f.art, titel: f.titel }); }
     }
   }
+  while (bloeckeZu.length < bloecke.length) bloeckeZu.push(o.offen ? o.offen.kennung : 'U');
   for (const u of o.umfang || []) {
-    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map, u.kennung); map = r.map;
+    bloeckeZu.push(u.kennung);
+    const r = stueckHinaus(o, `Titel: ${u.titel}\n${u.text}`, map, u.kennung, { max: u.max }); map = r.map;
     if (r.grund) { vorGesperrt.push({ kennung: u.kennung, titel: u.titel, grund: r.grund }); bloecke.push(`<gesperrt quelle="${attr(u.kennung)}">${daten(r.grund)}</gesperrt>`); }
     else { bloecke.push(`<umfang quelle="${attr(u.kennung)}">\n${daten(r.hinaus)}\n</umfang>`); vorGelesen.push({ kennung: u.kennung, art: 'umfang', titel: u.titel }); }
   }
+  // Namen, die erst der mitgegebene Text verrät („Frau …“ im Brief), gelten auch für Frage und Titel: beide noch einmal mit der vollen Zuordnung.
+  if (o.modus === 'maske' && (o.umfang || []).length) {
+    const f = o.tor.verdecken(String(o.frage).trim(), map);
+    if (f.leck) return schluss('leck', { meldung: `„${f.leck}“ ließ sich in der Frage nicht verdecken. So geht nichts hinaus.` });
+    frageHinaus = f.text; map = f.map;
+    for (let i = 0; i < bloecke.length; i++) { const x = o.tor.verdecken(bloecke[i], map, bloeckeZu[i] || 'U', true); if (x.leck) return schluss('leck', { meldung: 'Ein Teil des Textes ließ sich nicht verdecken. So geht nichts hinaus.' }); bloecke[i] = x.text; map = x.map; }
+  }
   const vorText = bloecke.join('\n');
-  const kopf = `<lage>${attr(o.lage || '')} · Was die App dir zeigt: ${o.modus === 'maske' ? 'durch die Maske (Platzhalter)' : 'offen (Klartext)'}</lage>`;
+  // Die Lage nennt das offene Dokument beim Namen: auch sie geht nur verdeckt hinaus, sonst gar nicht.
+  const lageR = o.lage ? stueckHinaus(o, String(o.lage), map, o.offen && o.offen.kennung) : { hinaus: '', map }; map = lageR.map;
+  const kopf = `<lage>${attr(lageR.hinaus || '')} · Was die App dir zeigt: ${o.modus === 'maske' ? 'durch die Maske (Platzhalter)' : 'offen (Klartext)'}</lage>`;
   const frageText = `${kopf}${vorText ? `\n${vorText}` : ''}\n\n${frageHinaus}`;
   verlauf.push({ role: 'user', content: bilder.length
     ? [...bilder.map((b) => ({ type: 'image', source: { type: 'base64', media_type: b.typ, data: b.daten } })), { type: 'text', text: frageText }]
@@ -191,7 +206,9 @@ export async function auftragFahren(o) {
         if (!urteil.ok) {
           let mehr = urteil.daten || '';
           if (mehr && o.modus === 'maske') { const g = o.tor.verdecken(mehr, map, 'U'); if (g.leck) mehr = ''; else { mehr = g.text; map = g.map; } }
-          melde(`Nicht möglich: ${daten(urteil.grund).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ''}`, kurz); continue;
+          let grund = String(urteil.grund || '');   // kann zurückgeführte Angaben enthalten (Beschriftung, Name): wieder verdecken
+          if (o.modus === 'maske') { const g = o.tor.verdecken(grund, map); if (g.leck) grund = 'Die App nimmt diesen Vorschlag so nicht an.'; else { grund = g.text; map = g.map; } }
+          melde(`Nicht möglich: ${daten(grund).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ''}`, kurz); continue;
         }
         if (urteil.vorschlag && urteil.vorschlag.nr === v.nr && urteil.vorschlag.art === v.art) v = urteil.vorschlag;
         vorschlaege.push(v);
@@ -205,12 +222,13 @@ export async function auftragFahren(o) {
       const eingabeText = eingabe.frage || eingabe.kennung || (eingabe.seite ? `Seite ${eingabe.seite}` : '');
       let r;
       try { r = await o.ausfuehrer[name](eingabe, { modus: o.modus, signal: o.signal }); }
-      catch (e) { fehler(`Das ging nicht: ${daten(e instanceof Error ? e.message : String(e)).slice(0, 300)}`); schritt({ werkzeug: name, eingabe: eingabeText, gelesen: [], gesperrt: [], hinausZeichen: 0, hinaus: '' }); continue; }
+      catch { fehler('Das ging nicht.'); schritt({ werkzeug: name, eingabe: eingabeText, gelesen: [], gesperrt: [], hinausZeichen: 0, hinaus: '' }); continue; }
 
       const gesperrt = [...(r.gesperrt || [])], teile = [], gelesen = [];
       for (const st of r.stuecke || []) {
-        const klarText = `Titel: ${st.titel}\n${st.text}${st.hinweis ? `\n(${st.hinweis})` : ''}`;
-        const x = stueckHinaus(o, klarText, map, st.kennung); map = x.map;
+        // Ausschnitt (Suche): Titel und Text getrennt, sonst fiele mit dem Rand der Titel weg
+        const kopf = `Titel: ${st.titel}`, teilen = st.vorne || st.hinten, x = teilen ? stueckHinaus(o, st.text, map, st.kennung, st) : stueckHinaus(o, `${kopf}\n${st.text}${st.hinweis ? `\n(${st.hinweis})` : ''}`, map, st.kennung, st); map = x.map;
+        if (teilen && !x.grund) { const k = stueckHinaus(o, kopf, map, st.kennung); map = k.map; x.hinaus = `${k.grund ? 'Titel: (nicht gezeigt)' : k.hinaus}\n${x.hinaus}`; }
         if (x.grund) { gesperrt.push({ kennung: st.kennung, titel: st.titel, grund: x.grund }); continue; }
         teile.push(`<daten quelle="${attr(st.kennung)}" art="${attr(st.art)}">\n${daten(x.hinaus)}\n</daten>`);
         gelesen.push({ kennung: st.kennung, art: st.art, titel: st.titel });

@@ -616,7 +616,7 @@
   const bereit = () => { const e = K.einst.lesen(), a = anbieter(); return Boolean(Z.schluessel && Z.schluessel.da && (a.eu || e.euOk)); };
   function zu() { Z.auf = false; const o = $('cp'); if (o) o.hidden = true; if (window.WPPCopilotSprache) window.WPPCopilotSprache.aus(); knopfZeichnen(); const b = $('cp-stern'); if (b && !b.hidden) b.focus({ preventScroll: true }); }
   /* Markierter Text: beim Öffnen und laufend gemerkt (ein Tipp auf ✦ hebt die Markierung am Handy oft auf). */
-  function merkeAuswahl() { try { const s = String(getSelection() || '').trim(); const node = getSelection().anchorNode; if (s.length >= 2 && !(node && node.parentElement && node.parentElement.closest('#cp'))) Z.auswahl = s.slice(0, 40000); } catch { /* ohne Auswahl */ } }
+  function merkeAuswahl() { try { const s = String(getSelection() || '').trim(); const node = getSelection().anchorNode; if (s.length >= 2 && !(node && node.parentElement && node.parentElement.closest('#cp'))) Z.auswahl = s; } catch { /* ohne Auswahl */ } }
   document.addEventListener('selectionchange', () => { merkeAuswahl(); });
 
   let knopfLage = lies(KNOPF);
@@ -792,11 +792,11 @@
   /** Umfang als Textstücke (Klartext, bleibt bis zur Maske auf dem Gerät). */
   async function umfangStuecke(o) {
     const u = umfangJetzt(o), w = window.__wfpdf, S = w && w.S;
-    if (u === 'auswahl') return [{ titel: o.art === 'dokument' ? `${o.titel} · ${T('u_auswahl')}` : T('u_auswahl'), text: Z.auswahl, docId: o.docId }];
+    if (u === 'auswahl') return [{ titel: o.art === 'dokument' ? `${o.titel} · ${T('u_auswahl')}` : T('u_auswahl'), text: Z.auswahl, docId: o.docId, max: 40000 }];
     if (u === 'seite' || u === 'dokument' || u === 'seiten') { const d = S.doc, nrs = u === 'seiten' ? [...seitenWahl(o).nrs].sort((a, b) => a - b) : null; const l = await K.dokText(d, u === 'seite' ? [o.seite] : nrs);
-      return [{ titel: `${d.name}${u === 'seite' ? ` · ${T('seite_von', o.seite, o.seiten)}` : nrs ? ` · ${T('seiten_kurz')} ${seitenText(nrs)}` : ''}`, docId: d.id, text: l.map(p => `— ${T('u_seite')} ${p.nr}${p.hinweis ? ` (${p.hinweis})` : ''} —\n${p.text}`).join('\n\n').slice(0, 40000) }]; }
+      return [{ titel: `${d.name}${u === 'seite' ? ` · ${T('seite_von', o.seite, o.seiten)}` : nrs ? ` · ${T('seiten_kurz')} ${seitenText(nrs)}` : ''}`, docId: d.id, text: l.map(p => `— ${T('u_seite')} ${p.nr}${p.hinweis ? ` (${p.hinweis})` : ''} —\n${p.text}`).join('\n\n'), max: 40000 }]; }
     if (u === 'mehrere') { const aus = []; for (const id of [...Z.mehr].slice(0, 12)) { const d = (S.docs || []).find(x => x.id === id); if (!d) continue; const l = await K.dokText(d, null, 2);
-      aus.push({ titel: d.name, docId: d.id, text: l.map(p => `— ${T('u_seite')} ${p.nr}${p.hinweis ? ` (${p.hinweis})` : ''} —\n${p.text}`).join('\n\n').slice(0, 12000) }); } return aus; }
+      aus.push({ titel: d.name, docId: d.id, text: l.map(p => `— ${T('u_seite')} ${p.nr}${p.hinweis ? ` (${p.hinweis})` : ''} —\n${p.text}`).join('\n\n'), max: 12000 }); } return aus; }
     return [];
   }
   async function senden() {

@@ -19,7 +19,7 @@ const FOTOS = process.env.FOTOS === '1' ? join(root, 'docs/vorschau/1.0.31') : n
 const ordner = join(WWW, 'native', (await readdir(join(WWW, 'native'))).find((n) => /^copilot-[0-9a-f]{12}$/.test(n)));
 const laden = (() => { let p; return () => p || (p = (async () => { globalThis.window = globalThis; const log = console.log; console.log = () => {}; vm.runInThisContext(await readFile(join(ordner, 'ki-kern/25_pseudonym.js'), 'utf8')); console.log = log; return { P: globalThis.SbkimPseudonym, M: await import(pathToFileURL(join(ordner, 'pro-copilot-maske.mjs')).href) }; })()); })();
 const LEER = { eintraege: [], stellen: [], nieVerdecken: [] };
-async function maske(text, eintraege = [], o = {}) { const { P, M } = await laden(); const l = eintraege.map((e, i) => M.eintragSauber({ id: 'e' + i, ...e })); return M.torBauen(P, { ...LEER, ...(o.profil || {}), eintraege: l }, o.wie || {}).verdecken(text, o.map || {}, o.dok || null); }
+async function maske(text, eintraege = [], o = {}) { const { P, M } = await laden(); const l = eintraege.map((e, i) => M.eintragSauber({ id: 'e' + i, ...e })); return M.torBauen(P, { ...LEER, ...(o.profil || {}), eintraege: l }, o.wie || {}).verdecken(text, o.map || {}, o.dok || null, { eigen: !!o.eigen }); }
 const weg = (r, l) => { for (const x of l) assert.ok(!r.text.includes(x), `verdeckt: ${x}\n${r.text}`); };
 const da = (r, l) => { for (const x of l) assert.ok(r.text.includes(x), `lesbar: ${x}\n${r.text}`); };
 
@@ -92,7 +92,8 @@ teil('C', 'Drei Ausnahmen, drei Straßen oder drei Platzhalter in einem Stück: 
   const geheim = ['3456 7890', 'Mustermann', '987654'];
   let r = await maske('Weinhof, Weinhof, Weinhof, Weinhof.' + REST, [{ text: 'Weinhof', an: false }]); assert.equal(r.leck, null); weg(r, geheim); da(r, ['Weinhof, Weinhof, Weinhof, Weinhof.']);
   r = await maske('Am Alten Markt 7 und In der Au 14b und Am Hohen Ufer 3 und Im Winkel 9.' + REST); weg(r, [...geheim, 'Alten Markt', 'Hohen Ufer']);
-  r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧\./, 'bekannte Platzhalter bleiben');
+  r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^‹NAME-1› und ‹NAME-1› und ‹IBAN-1›\./, 'aus Dokument oder Frage sind Platzhalter immer fremd, auch mit bekannter Nummer');
+  r = await maske('⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧.' + REST, [], { eigen: true, map: { '⟦NAME-1⟧': 'Klara Kiesel', '⟦IBAN-1⟧': 'DE99 1111 2222 3333 4444 55' } }); weg(r, geheim); assert.match(r.text, /^⟦NAME-1⟧ und ⟦NAME-1⟧ und ⟦IBAN-1⟧\./, 'im zweiten Durchgang bleiben die eigenen');
   r = await maske('⟦PSEUDONYMISIERT v1⟧\n⟦NAME-7⟧ ⟦NAME-8⟧ ⟦NAME-9⟧' + REST); weg(r, geheim); assert.doesNotMatch(r.text, /⟦NAME-[789]⟧|⟦PSEUDO/, 'fremde Platzhalter im Dokument sind entschärft');
 });
 

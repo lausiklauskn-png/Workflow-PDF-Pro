@@ -11,6 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
+import { ebnen, geklebteNamen, namenTrennen, nummernFinden } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -23,8 +24,8 @@ export const gleichWort = (a, b) => String(a).replace(/[\s-]+/g, ' ').trim().toL
 export const NUR_NUMMER = (w) => (w.match(/\d/g) || []).length >= 4 && !/\p{L}{4,}/u.test(w);
 export function eintragSauber(e) {
   if (!e || typeof e !== 'object' || typeof e.text !== 'string') return null;
-  const text = e.text.replace(/\s+/g, ' ').trim().slice(0, 200); if (text.length < 2) return null;
-  const wl = (l) => [...new Set((Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x !== text))].slice(0, 20);
+  const text = ebnen(e.text).replace(/\s+/g, ' ').trim().slice(0, 200); if (text.length < 2) return null;
+  const wl = (l) => [...new Set((Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').map((x) => ebnen(x).replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x !== text))].slice(0, 20);
   return { id: String(e.id || ''), text, gelesen: wl(e.gelesen), an: e.an !== false, dok: [...new Set((Array.isArray(e.dok) ? e.dok : []).filter((x) => typeof x === 'string'))].slice(-200), quelle: String(e.quelle || 'selbst') };
 }
 /** Wird dieser Eintrag in diesem Dokument verdeckt? Nur ein ausdrückliches „ohne Haken“ macht lesbar. */
@@ -128,8 +129,8 @@ export function eigeneFunde(text, merker, firmen = []) {
   // Karten: 13–19 Ziffern mit stimmender Prüfziffer, oder hinter einem Karten-Wort (auch teilweise verdeckt gedruckt)
   t = t.replace(/((?<![\p{L}])(?:\p{L}{0,12}-?Karten?(?:[ -]?(?:Nummer|Nr\.?))?|\p{L}{0,12}-?Cards?(?:[ -]?(?:Nummer|No\.?|Nr\.?))?|Visa)[ \t]*[:.]?[ \t]*)((?:[\dxX*•]{4}[ -]?){2,4}[\dxX*•]{0,4})(?![\dxX*•])/giu, (m, w, z) => { const k = z.replace(/[ -]+$/, ''); return (k.match(/\d/g) || []).length >= 4 ? w + merker(k, 'KARTE') + z.slice(k.length) : m; });
   t = t.replace(/(?<![\p{L}\p{N}.,/-])\d(?:[ -]?\d){12,18}(?![\p{L}\p{N}]|[.,]\d)/gu, (m) => (luhn(m) ? merker(m, 'KARTE') : m));
-  // Versichertennummer (Krankenversicherung): ein Buchstabe und neun Ziffern, auch gegliedert
-  t = t.replace(/(?<![\p{L}\p{N}])[A-Z][ ]?\d{3}[ ]?\d{3}[ ]?\d{3}(?![\p{L}\p{N}])/gu, (m) => merker(m, 'KVNR'));
+  // Versicherten- und Kartennummern in jeder Gliederung (pro-copilot-vorbereiten.mjs)
+  t = nummernFinden(t, merker);
   t = t.replace(GEBURT_RE, (m, w, d) => w + merker(d, 'GEBURTSDATUM'));
   // Telefon ohne Feldwort und mit Gliederung („04321 / 98 76-54“): beginnt mit 0 oder +Land, mindestens acht Ziffern; kein Datum, keine Zahlenreihe
   t = t.replace(/(?<![\p{L}\p{N}.,/-]|\d )(?:\+\d{2}[ ]?(?:\(0\)[ ]?)?|\(?0)\d{1,5}\)?[ ]?[/-]?[ ]?\d(?:[ /-]{0,3}\d){3,11}(?![\p{L}\p{N}]|[.,/-]\d)/gu, (m) => ((m.match(/\d/g) || []).length >= 8 && !/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(m.trim()) && /\d{3}/.test(m) ? merker(m, 'TELEFON') : m));
@@ -162,7 +163,7 @@ export function empfaengerNamen(text, stellen = []) {
 }
 /** Empfänger aus einem Briefkopf → Name für das Profil, oder '' wenn die Zeile keiner ist („Kontakt www.…“); Vorsilben wie „PLZ/Ort:“ fallen weg. */
 export function empfaengerSauber(roh) {
-  let z = String(roh || '').split(/\n|,/)[0].replace(/\s+/g, ' ').trim();
+  let z = ebnen(roh || '').split(/\n|,/)[0].replace(/\s+/g, ' ').trim();
   z = z.replace(/^(?:[\p{L}./ -]{2,24}:)\s*/u, '').replace(/^\s*(?:an|z\.\s?hd\.?|zu händen|empfänger)\s+/i, '').replace(/^\s*(?:herrn?|frau|familie|eheleute)\s+/i, '').trim();
   if (/www\.|https?:|@|\.(?:de|com|org|net|eu)\b/i.test(z) || /^(?:Kontakt|Telefon|Tel|Fax|Internet|E-?Mail|Datum|Seite|Betreff|Rechnung|Bescheid|Kunden|PLZ|Ort)(?![\p{Ll}])/iu.test(z)) return '';
   if (z.length < 3 || FIRMA_WORT.test(z) || !/\p{L}{2,}/u.test(z)) return '';
@@ -190,7 +191,7 @@ const DOPPELNAME = /((?<![\p{L}])(?:Herrn?|Frau|Familie|Eheleute)[ \t]+(?:(?:Dr|
 export function torBauen(p, profil, { ausnahmen = true } = {}) {
   const eintraege = (profil.eintraege || []).map((e) => (ausnahmen ? e : { ...e, an: true, dok: [] }));
   const anWorte = (docId) => eintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => [e.text, ...e.gelesen]);
-  function verdecken(text, map0, docId = null, { zeigen = false } = {}) {
+  function verdecken(text, map0, docId = null, { zeigen = false, eigen = false } = {}) {
     let map = { ...(map0 || {}) };
     const st = [];                                                                        // eigene Zeichen ⟦m1⟧ … → { klar, tok | offen }
     const zahl = {}; for (const k of Object.keys(map)) { const m = /^⟦([A-Z][A-Z0-9_]*)-(\d+)⟧$/.exec(k); if (m) zahl[m[1]] = Math.max(zahl[m[1]] || 0, +m[2]); }
@@ -198,13 +199,13 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const zeichen = (x) => { st.push(x); return `⟦m${st.length}⟧`; };
     const klarVon = (s) => s.replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] ? st[n - 1].klar : m));
     const merker = (klar, art, wert) => { const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
-    let t = ocrUmlauteZusammen(String(text));
-    t = t.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›');
+    let t = namenTrennen(ocrUmlauteZusammen(ebnen(text)));
+    t = t.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
     const muster = eintraegeMuster(eintraege, docId);
     const mitMuster = (s, tun) => (muster ? s.replace(muster.re, (...a) => { const m = { 0: a[0], groups: a[a.length - 1] }, x = muster.treffer(m); return x && muster.gilt(x, a[0]) ? tun(x, a[0]) : a[0]; }) : s);
     t = mitMuster(t, (x, s) => (!x.an ? zeichen({ klar: s, offen: true }) : selbstVerdecken(x.e) ? merker(s, NUR_NUMMER(x.e.text) ? 'NUMMER' : 'PERSON', x.e.text) : s));
     t = aehnlicheVerdecken(t, eintraege, docId, merker);
-    const an = anWorte(docId), istAn = (w) => an.some((a) => gleichWort(a, w));
+    const an = anWorte(docId); t = geklebteNamen(t, [...an.filter((w) => !/\d/.test(w)), ...(profil.personen || [])], (m, name) => merker(m, 'PERSON', name)); const istAn = (w) => an.some((a) => gleichWort(a, w));
     const firmen = [...new Set((profil.stellen || []).filter((s) => !istAn(s)))];
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
     t = eigeneFunde(t, merker, firmen);
@@ -215,7 +216,7 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
     const basis = { personen, stellen: firmen, nieVerdecken: [...new Set([...(profil.nieVerdecken || []), ...firmen])].filter((w) => !istAn(w)) };
     const personWoerter = new Set(personen.flatMap((n) => n.toLocaleLowerCase('de').split(/\s+/)).filter((x) => x.length >= 3));
     let r = maskieren(p, geschuetzt, basis, map);
-    if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: '⟦…⟧', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
+    if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
     const lesbar = r.unsicher.filter((u) => !u.toLocaleLowerCase('de').split(/\s+/).some((x) => personWoerter.has(x)));
     if (lesbar.length) r = maskieren(p, geschuetzt, { ...basis, nieVerdecken: [...basis.nieVerdecken, ...lesbar] }, map);
     const roh = fs.zurueck(ohneMarke(r.text));
@@ -230,7 +231,10 @@ export function torBauen(p, profil, { ausnahmen = true } = {}) {
   }
   return {
     verdecken,
-    zurueck(text, map) { const r = zurueckfuehren(p, text, map); return { text: ohneMarke(r.text), offen: r.offen }; },
+    zurueck(text, map) { const r = zurueckfuehren(p, text, map), fremd = [];
+      // eigene Zeichen oder erfundene Klammern, die das Modell schreibt, kommen nie in ein Dokument (offen → der Vorschlag wird abgelehnt)
+      const t = ohneMarke(r.text).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });
+      return { text: t, offen: [...r.offen, ...fremd] }; },
     pruefen: (antwort, klar, map, gesendet) => rueckwegPruefen(antwort, klar, map, gesendet).filter((x) => x.stufe !== 'ok' && x.kennung !== 'PLATZHALTER-UEBRIG' && x.kennung !== 'PLATZHALTER-FEHLT').map((x) => x.satz),
   };
 }

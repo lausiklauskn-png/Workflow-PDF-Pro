@@ -17,6 +17,7 @@ import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
+import { ebnen, istFirma, nachSchnitt, namenTrennen, vorSchnitt } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -46,7 +47,7 @@ const einstSchreiben = (teil) => { const e = { ...einstLesen(), ...teil }; schre
 const modusLesen = () => (lesen(MODUS) === 'offen' ? 'offen' : 'maske');
 const tagLesen = () => tagesStandLesen(lesen(TAG), tagVon(new Date()));
 const gleich = (a, b) => String(a).replace(/\s+/g, ' ').trim().toLocaleLowerCase('de') === String(b).replace(/\s+/g, ' ').trim().toLocaleLowerCase('de');
-const listeLesen = (k) => { const l = lesen(k); return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && x.trim().length >= 2).slice(0, 200) : []; };
+const listeLesen = (k) => { const l = lesen(k); return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && x.trim().length >= 2).map((x) => ebnen(x)).slice(0, 200) : []; };
 /** Euro mit Cent; unter 10 Cent drei Nachkommastellen (wie die Private Akte). */
 const eurGenau = (eur) => { const e = Math.max(0, Number.isFinite(eur) ? eur : 0), n = e < 0.1 ? 3 : 2; return `${e.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })} €`; };
 
@@ -127,7 +128,7 @@ async function pseudonymisierer() { if (!window.SbkimPseudonym) { try { await sk
  * „Meine Angaben“), jede mit Haken = verdeckt, änderbar und entfernbar; Absender (Firmen) und Ordner bleiben lesbar. Rechnung: pro-copilot-maske.mjs. */
 let ANGABEN_MASKE = [];
 const PROFIL2_ROH = 'wpp_ki_maske_v2', PROFIL2 = () => imBestand(PROFIL2_ROH);
-async function angabenLaden() { try { const a = window.WPPAngaben ? await window.WPPAngaben.lesen() : null; ANGABEN_MASKE = a ? a.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '']).filter((x) => x && x.length >= 3) : []; } catch { ANGABEN_MASKE = []; } }
+async function angabenLaden() { try { const a = window.WPPAngaben ? await window.WPPAngaben.lesen() : null; ANGABEN_MASKE = a ? a.personen.flatMap((p) => [[p.vorname, p.name].filter(Boolean).join(' '), p.vorname || '', p.name || '']).filter((x) => x && x.length >= 3) : []; } catch { ANGABEN_MASKE = []; } }
 const profilStand = () => profilLesen(lesen(PROFIL2()), { profil: listeLesen(PROFIL()), frei: listeLesen(FREI()) });
 function profilAuto() {
   const w = W(), docs = (w && w.S && w.S.docs) || [];
@@ -135,9 +136,11 @@ function profilAuto() {
     ...docs.map((d) => empfaengerSauber(d.briefkopf && d.briefkopf.empfaenger && d.briefkopf.empfaenger.wert)).filter(Boolean).map((text) => ({ text, quelle: 'empfaenger' }))];
 }
 function profilBauen() {
-  const w = W(), docs = (w && w.S && w.S.docs) || [], ordner = (w && w.S && w.S.ordner) || [];
-  const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => String(x).split(/\n|,/)[0].trim()))].filter((s) => s.length >= 3);
-  return { eintraege: maskenZeilen(profilStand(), profilAuto()), stellen, nieVerdecken: [...new Set(ordner.map((o) => String(o.name || '').trim()).filter((t) => t.length >= 3))] };
+  const w = W(), docs = (w && w.S && w.S.docs) || [];
+  const eintraege = maskenZeilen(profilStand(), profilAuto()), bekannt = eintraege.flatMap((e) => [e.text, ...e.gelesen]);
+  const stellen = [...new Set(docs.map((d) => d.briefkopf && d.briefkopf.absender && d.briefkopf.absender.wert).filter(Boolean).map((x) => ebnen(x).split(/\n|,|·|•|\|/)[0].trim()))];
+  // Lesbar bleiben von selbst nur erkennbare Firmen und Behörden; Privatpersonen als Absender und Ordnernamen hebeln die Maske nicht aus.
+  return { eintraege, stellen: stellen.filter((s) => istFirma(s, bekannt)), nieVerdecken: [] };
 }
 const profilAendern = (tun) => { const neu = tun(profilStand()); schreiben(PROFIL2(), neu); return neu; };
 const zeileVon = (id) => maskenZeilen(profilStand(), profilAuto()).find((z) => z.id === id);
@@ -212,7 +215,6 @@ async function dokText(d, seiten = null, ocrMax = OCR_SEITEN) {
   return aus;
 }
 const seitenBlock = (l) => l.map((p) => `— Seite ${p.nr}${p.hinweis ? ` (${p.hinweis})` : ''} —\n${p.text}`).join('\n\n');
-const kuerzen = (t, n = LESE_ZEICHEN) => (t.length > n ? `${t.slice(0, n)}\n… (gekürzt)` : t);
 
 // ── Was gerade offen ist ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Sichtbare Seite im Dokument: die Seite, deren Mitte der Mitte des Fensters am nächsten ist. */
@@ -223,7 +225,7 @@ export function sichtbareSeite() {
   return best + 1;
 }
 /** Markierter Text im Dokument (Auswahl), falls die Person etwas markiert hat. */
-export function auswahlText() { try { const s = String(getSelection() || '').trim(); return s.length >= 2 ? s.slice(0, LESE_ZEICHEN) : ''; } catch { return ''; } }
+export function auswahlText() { try { const s = String(getSelection() || '').trim(); return s.length >= 2 ? s: ''; } catch { return ''; } }
 
 // ── Ändern: nur aus bestaetigen() (Tipp auf „Übernehmen“) ────────────────────────────────────────────────────────────────
 const offenesDok = () => { const w = W(); return w && w.S && w.S.doc && document.getElementById('sc-ed')?.classList.contains('on') ? w.S.doc : null; };
@@ -315,8 +317,8 @@ function bildMessen() {
 /** Beschriftung auf einer Seite finden (gespeicherte Textstücke des Kerns, Lage in % der Seite) → Platz für ein neues Feld rechts daneben. */
 async function platzNeben(d, seite, text) {
   let r = null; try { r = await DB().get('texte', d.id); } catch { r = null; }
-  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = String(text).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
-  const it = items.find((i) => String(i[0]).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
+  const items = (r && r.seiten && r.seiten[seite - 1]) || [], such = ebnen(text).toLocaleLowerCase('de').replace(/\s+/g, ' ').trim();
+  const it = items.find((i) => ebnen(i[0]).toLocaleLowerCase('de').replace(/\s+/g, ' ').includes(such));
   if (!it) return null;
   const x = Math.min(92, (+it[1] || 0) + (+it[3] || 0) + 1), h = Math.max(2.2, +it[4] || 2.2);
   return { x, y: Math.max(0, (+it[2] || 0) - 0.3), w: Math.max(8, Math.min(32, 98 - x)), h };
@@ -342,7 +344,7 @@ async function stelleFinden(d, seite, text) {
   return null;
 }
 async function stelleSuchen(d, seite, text) {
-  const norm = (w) => String(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const norm = (w) => ebnen(w).toLocaleLowerCase('de').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const ziel = String(text).split(/\s+/).map(norm).filter(Boolean); if (!ziel.length) return null;
   const ws = await seitenWoerter(d, seite);
   for (let i = 0; i + ziel.length <= ws.length; i++) if (ziel.every((z, j) => norm(ws[i + j].text) === z)) return ws.slice(i, i + ziel.length).map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, ...(w.e ? { e: w.e } : {}) }));   // e = Ecken auf schiefen Seiten
@@ -371,7 +373,7 @@ function gespraech() {
   let angaben = null, person = null;
   // Schutz beim Dokumentwechsel (HS-WPP 21.12.2026): jeder Vorschlag gehört zu dem Dokument, das beim Start des Auftrags offen war.
   // Ist inzwischen ein anderes offen, wird nichts geändert (auch nicht beim „Rückgängig“ oder wenn die Antwort spät kommt).
-  let startDoc = null, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
+  let startDoc = null, verlaufOffen = false, nurSeiten = null;   // nurSeiten: Umfang „Seiten …“ – nur diese Seiten des offenen Dokuments lesen und ändern
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
   const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
   const erlaubt = (docId, nr) => !nurSeiten || nurSeiten.docId !== docId || nurSeiten.nrs.includes(nr);
@@ -416,20 +418,20 @@ function gespraech() {
     async dokument_lesen(e) {
       const d = dokVon(e.kennung); if (!d) return { stuecke: [], gesperrt: [], leer: `Kein Dokument mit der Kennung ${e.kennung}.` };
       const l = await dokText(d, nurSeiten && nurSeiten.docId === d.id ? nurSeiten.nrs : null);
-      return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${nurSeiten && nurSeiten.docId === d.id ? `Seiten ${nurSeiten.nrs.join(', ')}` : `${l.length} Seiten`}, Ordner ${ordnerName(d.folderId)})`, text: kuerzen(seitenBlock(l)) }], gesperrt: [] };
+      return { stuecke: [{ kennung: e.kennung, art: 'dokument', titel: `${d.name} (${nurSeiten && nurSeiten.docId === d.id ? `Seiten ${nurSeiten.nrs.join(', ')}` : `${l.length} Seiten`}, Ordner ${ordnerName(d.folderId)})`, text: seitenBlock(l), max: LESE_ZEICHEN }], gesperrt: [] };
     },
     async suchen(e) {
-      const woerter = String(e.frage).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
+      const woerter = ebnen(e.frage).toLocaleLowerCase('de').split(/\s+/).filter((x) => x.length >= 2);
       if (!woerter.length) return { stuecke: [], gesperrt: [], leer: 'Keine Suchwörter.' };
       const treffer = [];
       for (const d of docs()) {
-        const t = ((await texteVon(d.id)) || []).join('\n'), heu = `${d.name}\n${ordnerName(d.folderId)}\n${t}`.toLocaleLowerCase('de');
+        const t = ((await texteVon(d.id)) || []).join('\n'), heu = ebnen(`${d.name}\n${ordnerName(d.folderId)}\n${t}`).toLocaleLowerCase('de');
         const zahl = woerter.filter((x) => heu.includes(x)).length; if (!zahl) continue;
         const i = Math.max(0, t.toLocaleLowerCase('de').indexOf(woerter.find((x) => t.toLocaleLowerCase('de').includes(x)) || '\u0000'));
-        treffer.push({ d, zahl, aus: t ? t.slice(Math.max(0, i - 120), i + 220).replace(/\s+/g, ' ') : '' });
+        treffer.push({ d, zahl, aus: t ? t.slice(Math.max(0, i - 520), i + 620) : '', vorne: i > 520, hinten: i + 620 < t.length });
       }
       treffer.sort((a, b) => b.zahl - a.zahl);
-      return { stuecke: treffer.slice(0, 12).map((x) => ({ kennung: kennung(x.d.id), art: 'treffer', titel: `${x.d.name} · Ordner ${ordnerName(x.d.folderId)}`, text: x.aus || '(Treffer im Namen)' })), gesperrt: [], leer: 'Nichts gefunden.' };
+      return { stuecke: treffer.slice(0, 12).map((x) => ({ kennung: kennung(x.d.id), art: 'treffer', titel: `${x.d.name} · Ordner ${ordnerName(x.d.folderId)}`, text: x.aus || '(Treffer im Namen)', vorne: x.vorne, hinten: x.hinten, eng: true })), gesperrt: [], leer: 'Nichts gefunden.' };
     },
     async uebersicht() {
       const w = W(), l = docs().slice(0, 150);
@@ -439,7 +441,7 @@ function gespraech() {
     },
     async felder_lesen() {
       const d = W() && W().S && W().S.doc; if (!d) return { stuecke: [], gesperrt: [], leer: 'Gerade ist kein Dokument offen.' };
-      const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : JSON.stringify(String(x.value ?? ''))}`).filter((x, i) => erlaubt(d.id, ((d.fields[i] || {}).page || 0) + 1));
+      const f = (d.fields || []).map((x, i) => `F${i + 1} · Seite ${(x.page || 0) + 1} · ${x.type} · „${x.label || ''}“ = ${x.type === 'check' ? (x.value ? 'angehakt' : 'leer') : x.type === 'unterschrift' ? '(Unterschrift)' : `„${String(x.value ?? '').replace(/\r\n?/g, '\n')}“`}`).filter((x, i) => erlaubt(d.id, ((d.fields[i] || {}).page || 0) + 1));
       return { stuecke: [{ kennung: kennung(d.id), art: 'felder', titel: `Formularfelder in ${d.name}`, text: f.join('\n') || 'Das Dokument hat keine Formularfelder.' }], gesperrt: [] };
     },
     async bild_pruefen() {
@@ -449,14 +451,16 @@ function gespraech() {
     async stapel_lesen() {
       const st = await offenerStapel(); if (!st) return { stuecke: [], gesperrt: [], leer: 'In „Stapel prüfen“ ist gerade kein Stapel offen.' };
       const seiten = await window.WPPStapel.seiten(st.a.id) || [];
-      const zeilen = seiten.map((x, i) => `— Seite ${i + 1}${i ? ` · Schnitt davor: ${st.spalten[i] || 'kein'}` : ''} —\n${((x && x.zeilen) || []).map((z) => z.text).join('\n').slice(0, 1500)}`);
-      return { stuecke: [{ kennung: 'STAPEL', art: 'stapel', titel: `Stapel ${st.a.name} (${seiten.length} Seiten)`, text: kuerzen(zeilen.join('\n\n')) }], gesperrt: [] };
+      // je Seite ein Stück: erst verdecken, dann auf 1500 Zeichen kürzen
+      const max = 26, stuecke = seiten.slice(0, max).map((x, i) => ({ kennung: 'STAPEL', art: 'stapel', titel: `Stapel ${st.a.name} (${seiten.length} Seiten)`,
+        text: `— Seite ${i + 1}${i ? ` · Schnitt davor: ${st.spalten[i] || 'kein'}` : ''} —\n${((x && x.zeilen) || []).map((z) => z.text).join('\n')}`, max: 1500, ...(i === max - 1 && seiten.length > max ? { hinweis: `gekürzt: ${seiten.length - max} weitere Seiten` } : {}) }));
+      return { stuecke, gesperrt: [] };
     },
   };
   // ── Vorschläge: prüfen (ändert nichts), als Karte zeigen, erst nach dem Tipp ausführen ──
   const karten = new Map();
   const dokZu = (k) => (k ? dokVon(k) : offenesDok());
-  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name));
+  const ordnerFinden = (name) => ((W() && W().S.ordner) || []).find((o) => gleich(o.name, name) || gleich(namenTrennen(ebnen(o.name)), namenTrennen(ebnen(name))));
   async function vorschlagPruefen(v) {
     if (anDok(v)) { if (v.docId === undefined) v.docId = startDoc; const o = offenesDok(); if (!v.docId || !o || o.id !== v.docId) return { ok: false, grund: v.docId ? GEWECHSELT : 'Gerade ist kein Dokument offen.' }; }
     if (ausserhalb(v)) return { ok: false, grund: SEITEN_GRUND() };
@@ -646,17 +650,18 @@ function gespraech() {
       startDoc = offenesDok() ? offenesDok().id : null; nurSeiten = o.seiten && o.seiten.nrs && o.seiten.nrs.length ? o.seiten : null;
       try { angaben = ANG() ? await ANG().lesen() : null; } catch { angaben = null; }
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
-      const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
+      const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k, eigen = false) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc, { eigen }) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
+      if (modus === 'maske' && verlaufOffen) { verlauf = []; verlaufOffen = false; }   // Klartext aus „offen“ geht nach dem Umschalten nicht noch einmal mit
       const tag = tagLesen();
       const offen = o.offen ? { kennung: kennung(o.offen.docId), art: o.offen.art || 'dokument', titel: o.offen.titel, ...(o.offen.mehr ? { mehr: o.offen.mehr } : {}) } : undefined;
-      const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text }));
+      const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
       const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
       const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
-      verlauf = r.verlauf; map = r.map; vorschlagZahl += r.vorschlaege.length;
+      verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; vorschlagZahl += r.vorschlaege.length;
       const eur = eurVon(r.kosten.usd); schreiben(TAG, tagesStandPlus(tagLesen(), eur));
       protokoll.push(r.protokoll);
       const sp = spur(r.protokoll.schritte);
@@ -676,7 +681,7 @@ function gespraech() {
     /** Was jetzt hinausginge, durch die Maske – nur Anzeige, nichts wird gesendet. In \uE000…\uE001 stehen Stellen, die ohne Haken offen bleiben. */
     async vorschau(frage, umfang = []) {
       const t = await tor(); if (!t) return null; let m = { ...map }; const hier = offenesDok() ? offenesDok().id : null, aus = [];
-      for (const u of [...(String(frage || '').trim() ? [{ titel: '', text: String(frage), docId: hier }] : []), ...umfang]) { const v = t.verdecken(u.titel ? `${u.titel}\n${u.text}` : u.text, m, u.docId || null, { zeigen: true }); m = v.map; aus.push({ docId: u.docId || null, text: v.leck ? '' : v.text, leck: v.leck }); }
+      for (const u of [...(String(frage || '').trim() ? [{ titel: '', text: String(frage), docId: hier }] : []), ...umfang]) { const vor = u.max ? vorSchnitt(u.text, u.max).text : u.text, v = t.verdecken(u.titel ? `${u.titel}\n${vor}` : vor, m, u.docId || null, { zeigen: true }); m = v.map; aus.push({ docId: u.docId || null, text: v.leck ? '' : v.text, leck: v.leck }); }
       return { stuecke: aus, wert: (token) => m[token] || '' };
     },
     werIstWer: () => Object.entries(map).map(([token, wert]) => ({ token, wert, frei: !maskenProfil.istAn(wert, offenesDok() ? offenesDok().id : null) })),
@@ -699,12 +704,12 @@ const kopie = {
     if (mitMaske && !t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So wird nichts kopiert.' };
     const hier = offenesDok() ? offenesDok().id : null;
     let map = {}; const zurueckgehalten = [], teile = [];
-    const teil = (x, docId) => { if (!mitMaske) return { text: x, pruef: x, leck: null }; const v = t.verdecken(x, map, docId); map = v.map; return { text: v.text, pruef: v.pruef, leck: v.leck }; };
+    const teil = (x, docId, max = 0) => { const vor = max ? vorSchnitt(x, max) : { text: x, hinten: false }, kurz = (s) => nachSchnitt(s, { max, hinten: vor.hinten }); if (!mitMaske) return { text: kurz(vor.text), pruef: kurz(vor.text), leck: null }; const v = t.verdecken(vor.text, map, docId); map = v.map; return { text: kurz(v.text), pruef: v.pruef, leck: v.leck }; };
     const w = klar ? teil(klar, hier) : { text: '', pruef: '', leck: null };
     if (w.leck) return { ok: false, grund: `„${w.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` };
     for (const u of o.umfang || []) {
       if (anweisung(`Titel: ${u.titel}\n${u.text}`).length) { zurueckgehalten.push(u.titel); continue; }
-      const r = teil(u.text, u.docId); if (r.leck) { zurueckgehalten.push(u.titel); continue; }
+      const r = teil(u.text, u.docId, u.max); if (r.leck) { zurueckgehalten.push(u.titel); continue; }
       teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef });
     }
     const heute = new Date().toISOString().slice(0, 10), id = `K${Date.now().toString(36).toUpperCase()}`;
@@ -758,7 +763,8 @@ const api = {
       const t = await tor(false); if (!t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.' };
       let m = {}; const zeilen = [];
       for (const [i, x] of l.entries()) { const v = t.verdecken(x.text, m); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So geht nichts hinaus.` }; m = v.map;
-        zeilen.push(`${i + 1}. [${x.ort} · Fassung ${x.fassung || '?'} · ${new Date(x.zeit).toLocaleDateString('de-DE')}]\n   ${v.text.replace(/\n/g, '\n   ')}`); }
+        const o = t.verdecken(x.ort || '', m), ort = o.leck ? 'Ansicht' : o.text; if (!o.leck) m = o.map;   // der Ort nennt Dokument und Ordner beim Namen
+        zeilen.push(`${i + 1}. [${ort} · Fassung ${x.fassung || '?'} · ${new Date(x.zeit).toLocaleDateString('de-DE')}]\n   ${v.text.replace(/\n/g, '\n   ')}`); }
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
         'Bitte: je Punkt prüfen, Vorschau zeigen, nach meinem Ja bauen; Proben mit erfundenen Daten; nichts ausgeben ohne mein Wort.'].join('\n') };
     } },
