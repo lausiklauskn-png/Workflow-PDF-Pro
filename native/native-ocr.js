@@ -219,8 +219,10 @@
     opt = opt || {};
     if (!w || w.__wppOcr) return w;
     var lesen = w.recognize.bind(w), ende = typeof w.terminate === 'function' ? w.terminate.bind(w) : null;
-    var schlechtFolge = 0, seitGenau = 0;
-    w.recognize = function () {
+    var schlechtFolge = 0, seitGenau = 0, ecken = new Map();
+    var gelesen = function () { var q = arguments[0], b = q && q.width, h = q && q.height; return einmal.apply(null, arguments).then(function (r) { eckenMerken(ecken, r && r.data, b, h); return r; }); };
+    w.recognize = function () { return gelesen.apply(null, arguments); };
+    var einmal = function () {
       var args = arguments;
       if (!an() && !opt.immer) return Promise.reject(new Error('Texterkennung aus (Knopf OCR)'));
       var nimm = function (leser) { return mitLeser(leser, function () { return lesen.apply(null, args); }); };
@@ -248,7 +250,7 @@
     };
     if (ende) w.terminate = function () {
       var a = arguments;
-      var fertig = opt.nachher ? Promise.resolve().then(opt.nachher).catch(function (e) { console.warn('Textschicht', e); }) : Promise.resolve();
+      var fertig = opt.nachher ? Promise.resolve().then(function () { return opt.nachher(ecken); }).catch(function (e) { console.warn('Textschicht', e); }) : Promise.resolve();
       return fertig.then(function () { return ende.apply(null, a); });
     };
     w.__wppOcr = true;
@@ -266,13 +268,13 @@
       if (!an()) { stand.abgewiesen++; return Promise.reject(new Error('Texterkennung aus (Knopf OCR)')); }
       var vorher = lauf(), offen = window.__wfpdf && window.__wfpdf.S && window.__wfpdf.S.doc ? window.__wfpdf.S.doc.id : null;
       return Promise.resolve(erzeugen.apply(T, arguments)).then(function (w) {
-        return hybridHuelle(w, { nachher: function () {
+        return hybridHuelle(w, { nachher: function (ecken) {
           // Welche Datei las der Kern? __wfpdfScanText trägt die Kennung nach jeder fertigen Seite.
           var jetzt = lauf(); if (!jetzt.id) return null;
           var neu = jetzt.id !== vorher.id ? jetzt.n : jetzt.n - vorher.n;
           if (neu <= 0) return null;
           zeileZeigen(L('Textschicht wird eingefügt', 'Adding text layer'));
-          return textschicht(jetzt.id || offen).then(function (e) { zeileZeigen(''); return e; }, function (e) { zeileZeigen(''); throw e; });
+          return textschicht(jetzt.id || offen, ecken).then(function (e) { zeileZeigen(''); return e; }, function (e) { zeileZeigen(''); throw e; });
         } });
       });
     };
@@ -298,17 +300,29 @@
   var winAnsi = function (t) { return String(t).normalize('NFC').replace(/[^\x20-\x7e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '?'); };
   /* Wörter des Kerns ([text, x %, y %, b %, h %] der angezeigten Seite, Maßstab 1) über die Matrix der Seite
      (doc.pages[i].t, wie der Export) zurück in PDF-Koordinaten; gedrehte Seiten bekommen gedrehten Text. */
-  function wortLage(it, seite) {
+  function wortLage(it, seite, ecken) {
     var t = seite.t, W = seite.w, H = seite.h;
     var det = t[0] * t[3] - t[1] * t[2]; if (!det) return null;
     var inv = function (vx, vy) { return [(t[3] * (vx - t[4]) - t[2] * (vy - t[5])) / det, (-t[1] * (vx - t[4]) + t[0] * (vy - t[5])) / det]; };
     var x0 = it[1] / 100 * W, y0 = it[2] / 100 * H, bw = it[3] / 100 * W, bh = it[4] / 100 * H;
-    var p = inv(x0, y0 + bh * 0.8), q = inv(x0 + bw, y0 + bh * 0.8), o = inv(x0, y0);
+    // Schiefe Seite: der Kasten ist achsenparallel und zu hoch, die Ecken der Schrift (Lesekern Fassung 3) liegen auf dem Wort
+    var e = ecken ? ecken.map(function (a) { return [a[0] / 100 * W, a[1] / 100 * H]; }) : [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]];
+    var auf = function (a, b, k) { return inv(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); };
+    var p = auf(e[0], e[3], 0.8), q = auf(e[1], e[2], 0.8), o = inv(e[0][0], e[0][1]);
     return { x: p[0], y: p[1], breite: Math.hypot(q[0] - p[0], q[1] - p[1]), hoehe: Math.hypot(o[0] - p[0], o[1] - p[1]) * 1.25, winkel: Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI };
   }
+  /* Der Kern hebt je Wort nur [text, x %, y %, b %, h %] auf. Die Ecken der Schrift merkt sich die Hülle beim Lesen, Schlüssel = genau dieser Eintrag. */
+  var r2 = function (v) { return Math.round(v * 100) / 100; };
+  function eckenMerken(ziel, data, w, h) {
+    if (window.__wppOcrOhneEcken || !data || !data.woerter || !(w > 0 && h > 0)) return;
+    data.woerter.forEach(function (o) {
+      if (!o.schrift || Math.abs(o.schrift.winkel) < 0.05) return; var b = o.bbox;
+      ziel.set([o.text, r2(b.x0 / w * 100), r2(b.y0 / h * 100), r2((b.x1 - b.x0) / w * 100), r2((b.y1 - b.y0) / h * 100)].join('|'), o.schrift.ecken.map(function (e) { return [e[0] / w * 100, e[1] / h * 100]; }));
+    });
+  }
   function seitenTextZeichen(items) { return (items || []).reduce(function (n, a) { return n + String(a[0] || '').trim().length; }, 0); }
-  function textschicht(id) { return id ? window.WPPDateiFolge(id, function () { return textschichtSchreiben(id); }) : Promise.resolve(null); }
-  async function textschichtSchreiben(id) {
+  function textschicht(id, ecken) { return id ? window.WPPDateiFolge(id, function () { return textschichtSchreiben(id, ecken); }) : Promise.resolve(null); }
+  async function textschichtSchreiben(id, ecken) {
     var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
     if (!DB || !Lib || !id) return null;
     var rec = await DB.get('texte', id).catch(function () { return null; });
@@ -326,10 +340,16 @@
       schrift = schrift || await dok.embedFont(Lib.StandardFonts.Helvetica);
       for (var j = 0; j < items.length; j++) {
         var text = winAnsi(items[j][0]).trim(); if (!text) continue;
-        var lage = wortLage(items[j], info); if (!lage || !(lage.breite > 0)) continue;
+        var ek = ecken && ecken.get(items[j].slice(0, 5).join('|')), lage = wortLage(items[j], info, ek);
+        // Die Ecken bleiben im Seitentext (sechstes Feld, nur auf schiefen Seiten): Markieren und Suchtreffer sitzen damit auf der Zeile
+        if (ek && !window.__texteOhneEcken) items[j] = items[j].slice(0, 5).concat([[].concat.apply([], ek).map(r2)]); if (!lage || !(lage.breite > 0)) continue;
         var b1 = schrift.widthOfTextAtSize(text, 1) || 1;
-        var groesse = Math.max(1, Math.min(lage.breite / b1, Math.max(2, lage.hoehe)));
+        // Größe aus der Breite, in den Grenzen der gemessenen Höhe (ohne Unterlängen ist der Kasten nur ~0,7 Schriftgrößen hoch: die Höhe allein
+        // machte das Wort zu klein und zu kurz); den Rest gleicht die Laufweite aus – Anfang und Ende liegen genau auf dem Wort.
+        var groesse = Math.max(1, Math.min(Math.max(lage.breite / b1, lage.hoehe), Math.max(2, lage.hoehe * 2)));
+        seiten[i].pushOperators(Lib.pushGraphicsState(), Lib.setCharacterSqueeze(Math.max(30, Math.min(300, lage.breite / (b1 * groesse) * 100))));
         seiten[i].drawText(text, { x: lage.x, y: lage.y, size: groesse, font: schrift, opacity: 0, rotate: Lib.degrees(lage.winkel) });
+        seiten[i].pushOperators(Lib.popGraphicsState());
         woerter++;
       }
       geschrieben.push(i);

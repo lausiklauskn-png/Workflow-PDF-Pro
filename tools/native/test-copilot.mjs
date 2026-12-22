@@ -105,7 +105,7 @@ async function briefOeffnen(page, zeilen = BRIEF, name = 'Jahresabrechnung-2026'
 async function umfang(page, u) { if (!(await page.$('[data-umfang-menue]'))) await page.click('[data-c="umfang-menue"]'); await page.click(`[data-umfang-menue] [data-c="${u === 'seitenbild' ? 'seitenbild' : 'u-' + u}"]`); }
 async function wegKopie(page) { if ((await page.getAttribute('[data-c="weg-um"]', 'data-weg')) !== 'kopie') await page.click('[data-c="weg-um"]'); }
 async function maskeOffen(page) { if ((await page.getAttribute('[data-c="maske-um"]', 'data-modus')) !== 'offen') await page.click('[data-c="maske-um"]'); }
-async function oeffnen(page) { await page.click('#cp-stern'); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen && document.querySelector('#cp:not([hidden])'), null, { timeout: 30000 }); await page.waitForTimeout(100); }
+async function oeffnen(page) { await page.click(await page.locator('#wppWzLeiste.gast [data-gruppe="ki"]').count() ? '#wppWzLeiste.gast [data-gruppe="ki"]' : '#cp-stern'); /* im Scanner steht KI ✦ in der Werkzeugleiste */ await page.waitForFunction(() => window.WPPCopilot.zustand.geladen && document.querySelector('#cp:not([hidden])'), null, { timeout: 30000 }); await page.waitForTimeout(100); }
 async function schluesselEintragen(page) {
   await page.waitForSelector('[data-tafel="schluessel"]');
   await page.fill('[data-cform="schluessel"] input[name="schluessel"]', PROBE_SCHLUESSEL);
@@ -719,7 +719,7 @@ teil('T', '✦ weicht Fußzeilen aus: bei 360 und 1280 px überdeckt ✦ in den 
     await page.evaluate(() => document.getElementById('wppStapelLeiste').remove()); await ruhig(page);
     // Toast: steht immer im Dokument; nur sichtbar ausweichen
     assert.deepEqual(await rechteck(page), ab, `${w} px: unsichtbarer Toast verschiebt ✦ nicht`);
-    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);
+    await page.evaluate(() => window.__wfpdf.dlg.toast('Dokument eingelesen und in den Ordner Versicherungen gelegt.', { text: 'Rückgängig', tun() {} })); await page.waitForTimeout(700);   // lang: reicht am Handy bis unter ✦ (seit 1.0.31 ganz am Rand)
     assert.deepEqual(await ueberdeckt(page), [], `${w} px: ✦ überdeckt den Toast nicht`);
     await page.evaluate(() => document.getElementById('toast').classList.remove('an')); await page.waitForTimeout(700);
     assert.deepEqual(await rechteck(page), ab, `${w} px: nach dem Toast zurück`);
@@ -939,7 +939,9 @@ const UNTER_STERN = () => {
   const b = document.getElementById('cp-stern'); if (!b || b.hidden) return [];
   const k = b.getBoundingClientRect(), sicht = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; } return true; };
   return [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=checkbox], [role=switch]')]
-    .filter((e) => !e.closest('#cp, #cp-stern')).filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > k.left && r.left < k.right && r.bottom > k.top && r.top < k.bottom && sicht(e); })
+    // Kacheln der Bibliothek zählen seit 1.0.31 nicht (Klaus' Fotos 22.12.2026: lieber über einer Kachel als mitten im Text); dafür prüft
+    // test-karten Teil M: ✦ steht dort unten rechts, nie auf Hinweis oder Menü, und die letzte Reihe lässt sich freirollen
+    .filter((e) => !e.closest('#cp, #cp-stern, #dokGitter > .dok')).filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > k.left && r.left < k.right && r.bottom > k.top && r.top < k.bottom && sicht(e); })
     // nur, was man antippen könnte: an einem Punkt unter ✦ liegt es obenauf (nicht unter einem Blatt oder Dialog)
     .filter((e) => { const r = e.getBoundingClientRect(), x0 = Math.max(r.left, k.left), x1 = Math.min(r.right, k.right), y0 = Math.max(r.top, k.top), y1 = Math.min(r.bottom, k.bottom);
       for (const [x, y] of [[(x0 + x1) / 2, (y0 + y1) / 2], [x0 + 1, y0 + 1], [x1 - 1, y1 - 1]]) { const o = document.elementsFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1)).find((n) => !n.closest('#cp, #cp-stern')); if (o && (o === e || e.contains(o) || o.contains(e))) return true; } return false; })

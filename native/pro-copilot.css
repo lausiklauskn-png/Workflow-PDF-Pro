@@ -12,6 +12,9 @@
 .cp-stern[data-nah="ja"] > span, .cp-stern[data-fasst="ja"] > span { transform: scale(1.4); }
 .cp-stern:focus-visible > span { outline: 3px solid var(--blau, #1d4ed8); outline-offset: 2px; }
 
+/* Handy, Bibliothek: ✦ sitzt schmal in der freien Spalte rechts neben „⋯“ (native-karten.css), sichtbar weiter 32 px, Tippfläche 36 */
+@media (max-width: 600px) { body:has(#sc-bib.on) .cp-stern:not([data-klein="ja"]) { right: calc(.25rem + env(safe-area-inset-right, 0px)); width: 2.25rem; padding: .125rem; } }
+
 /* Fenster */
 .cp { position: fixed; z-index: var(--cp-z); right: calc(1rem + env(safe-area-inset-right, 0px)); bottom: calc(1rem + var(--unten-frei, 0px) + env(safe-area-inset-bottom, 0px));
   width: min(27.5rem, calc(100vw - 1rem)); height: min(38rem, calc(100dvh - 2rem)); display: flex; flex-direction: column; gap: .375rem;
@@ -178,3 +181,6 @@
 /* Kein freier Platz (Abnahme 2): ✦ dockt verkleinert an (24 px), bleibt antippbar */
 .cp-stern[data-klein="ja"] { width: 1.5rem; height: 1.5rem; padding: 0; }   /* Tippfläche 24 px (WCAG-Minimum) */
 .cp-stern[data-klein="ja"] > span { width: 1.5rem; height: 1.5rem; font-size: .875rem; }
+
+/* Große Kachel, offenes „⋯“ oder Sortier-Menü in der Bibliothek (native-karten.js, native-bibliothek.js): ✦ tritt solange zurück */
+html:is(.wpp-karte-offen, .wpp-menue-offen) #cp-stern { visibility: hidden; }

@@ -33,6 +33,12 @@ const FAELLE = [
   { name: 'Eingabefelder wieder hoch', teil: '4', datei: DCSS, von: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 1.75rem; height: 1.75rem;', zu: '.ed-fuss .eig input:not([type="checkbox"]), .ed-fuss .eig select, .ed-fuss .eig textarea { min-height: 38px;' },
   { name: 'Zusammenführen mit festem Namen', teil: '5', datei: DOK, von: 'window.PDFLib, PROGRAMM());', zu: "window.PDFLib, 'Workflow PDF Pro');" },
   { name: 'Anmerkungen mit festem Namen', teil: '5', datei: MARK, von: "o.programm() : o.programm) || PROGRAMM;", zu: "'' : '') || PROGRAMM;" },
+  { name: 'Kontrolle 6', teil: '6', gruen: true },
+  { name: 'niedrig: beide Köpfe wie bisher', teil: '6', alt: { nieNiedrig: true } },
+  { name: 'niedrig: Kopf springt beim Tippen', teil: '6', alt: { niedrigBeimTippen: true } },
+  { name: 'niedrig: App-Kopf lässt sich nicht holen', teil: '6', datei: DOK, von: 'onclick = function () { appKopf(true); };', zu: 'onclick = function () {};' },
+  { name: 'niedrig: App-Kopf bleibt nach dem Tipp ins Dokument', teil: '6', datei: DOK, von: "e.target.closest('#sc-ed, #wppWzLeiste')) appKopf(false);", zu: "false) appKopf(false);" },
+  { name: 'niedrig: Leiste mit Wörtern angeschnitten', teil: '6', datei: DCSS, von: 'html.wpp-niedrig .wpp-wzleiste .wpp-werkzeug.wpp-werkzeug,', zu: '.wpp-nichts,' },
   { name: 'dicker roter Schieber', teil: '4', datei: DCSS, von: '.ed-fuss .wfsch-griff { top: 2px;', zu: '.wpp-nichts { top: 2px;' }
 ];
 
