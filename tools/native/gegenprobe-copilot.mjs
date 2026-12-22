@@ -42,6 +42,8 @@ const FAELLE = [
   { name: 'Trennstelle wird nicht gesetzt', teil: 'M', datei: KI, alt: "if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);", neu: '' },
   { name: 'Mikrofon nicht angeschlossen', teil: 'N', datei: UI, alt: '\n    mikroAnhaengen();', neu: '' },
   { name: 'Vorlesen ab Werk automatisch', teil: 'O', datei: VORL, alt: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: false }", neu: "VORGABE = { stimme: '', sprache: '', tempo: 1, hoehe: 1, lautst: 1, auto: true }" },
+  { name: 'Vorlesen mit einer Netz-Stimme (Windows, Browser)', teil: 'O', datei: VORL, alt: 'v.localService === true', neu: 'true' },
+  { name: 'Vorlesen nennt die Stimme nicht, der Browser wählt selbst', teil: 'O', datei: VORL, alt: 'u.voice = v;', neu: 'if (e.stimme || !v.default) u.voice = v;', grund: /nie die Netz-Stimme/ },
   { name: 'Tempo wird nicht angewendet', teil: 'O', datei: VORL, alt: 'u.rate = e.tempo;', neu: 'u.rate = 1;' },
   { name: 'Kachel „Mit KI ✦“ nicht angeschlossen', teil: 'P', datei: BIB, alt: "window.WPPCopilot.auf(sel && sel.size ? { docIds: [...sel] } : {});", neu: "toast(t('kiBald'));" },
   { name: 'Demo teilt das Masken-Profil', teil: 'Q', datei: KI, alt: "const imBestand = (k) => (demo() ?", neu: "const imBestand = (k) => (false ?" },

@@ -73,7 +73,7 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 | Sicherung | die des Kerns. Die Sicherung der App (`.wfps`) lässt sich im Web nicht einlesen. |
 | Spracherkennung | „Browser“ statt „Google“: Chrome schickt den Ton an Google, Safari an Apple. „Android“ entfällt. |
 | Texterkennung „Genau“ | rechnet mit einem Kern, weil GitHub Pages die nötigen Kopfzeilen nicht schickt. Ab Werk „Schnell“. |
-| Vorlesen | nur Stimmen vom Gerät. Chrome bietet auch Netz-Stimmen an („Google Deutsch“), die den Text hinausschickten; sie sind ausgeblendet. |
+| Vorlesen | nur Stimmen vom Gerät, wie in Android und Windows. Chrome bietet auch Netz-Stimmen an („Google Deutsch“), die den Text hinausschickten; sie sind ausgeblendet. |
 | Teilen aus anderen Apps | geht, sobald die Web-Version installiert ist |
 
 ## Proben

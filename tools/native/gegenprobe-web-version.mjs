@@ -35,7 +35,7 @@ const FAELLE = [
   { name: 'Meine Angaben: Versprechen der App im Web', teil: 'F', datei: 'native/native-angaben.js', alt: "T(window.WPPWeb ? 'info_web' : 'info')", neu: "T('info')" },
   { name: 'Teilen wird nicht angenommen', teil: 'G', datei: SW, alt: "r.method === 'POST' && pfad === 'teilen-empfang'", neu: 'false' },
   { name: 'Geteiltes liegt im Vorrat von Basic', teil: 'G', datei: SW, alt: "const GETEILT = VORSATZ + 'workfloh-pdf-geteilt'", neu: "const GETEILT = 'workfloh-pdf-geteilt'" },
-  { name: 'Vorlesen mit Netz-Stimme', teil: 'V', datei: 'native/native-vorlesen.js', alt: '!window.WPPWeb || v.localService === true', neu: 'true' },
+  { name: 'Vorlesen mit Netz-Stimme', teil: 'V', datei: 'native/native-vorlesen.js', alt: 'v.localService === true', neu: 'true' },
   { name: 'Datenschutz ohne Pro-Abschnitt', teil: 'V', datei: 'native/web/datenschutz.html', alt: 'Bilder werden nicht verdeckt', neu: '' },
   { name: 'Web-Zweig auch in der App (Einstellungen)', teil: 'I', www: true, datei: 'native/native-einstellungen.js', alt: "ts === 'ablage' && window.WPPWeb", neu: "ts === 'ablage'" },
   { name: 'Web-Zweig auch in der App (Spracherkennung)', teil: 'I', www: true, datei: 'native/native-sprache.mjs', alt: 'const WEB = !!W.WPPWeb', neu: 'const WEB = true' },

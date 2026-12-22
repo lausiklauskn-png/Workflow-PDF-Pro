@@ -34,8 +34,9 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && plugin() && horcht) { geladen = null; laden(); } });
 
   /* ---------- gemeinsam ---------- */
-  /* Web-Version (window.WPPWeb): Chrome bietet auch Netz-Stimmen an („Google Deutsch“) – die schickten den Text mit den echten Namen hinaus. Nur Stimmen vom Gerät. */
-  const alle = () => (plugin() ? stimmenA : (synth()?.getVoices() || []).filter(v => !window.WPPWeb || v.localService === true));
+  /* Browser und Windows: es gibt auch Netz-Stimmen („Google Deutsch“ in Chrome) – die schickten den Text mit den echten Namen hinaus. Nur, was der Browser
+     ausdrücklich als Stimme vom Gerät meldet; sonst wird nicht vorgelesen und der Copilot sagt, dass keine Stimme da ist. Android: VorleseText.erlaubt. */
+  const alle = () => (plugin() ? stimmenA : (synth()?.getVoices() || []).filter(v => v.localService === true));
   const sprache = () => einst().sprache || app();
   const stimmen = () => { const l = sprache(), a = alle(), eigene = a.filter(v => kurz(v.lang) === l); return eigene; };
   const sprachen = () => [...new Set(alle().map(v => kurz(v.lang)))].map(k => [k, sprachName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
@@ -58,7 +59,7 @@
         .catch(f => { if (lauf !== meins) return; lauf = null; fehler?.(String(f?.message || f)); melden(); });
     } else {
       const u = new SpeechSynthesisUtterance(t.slice(0, 8000));
-      u.lang = v.lang || CODE[l] || l; if (window.WPPWeb || e.stimme || !v.default) u.voice = v;   // im Web immer nennen: sonst wählt der Browser selbst, auch eine Netz-Stimme
+      u.lang = v.lang || CODE[l] || l; u.voice = v;   // immer nennen: sonst wählt der Browser selbst, auch eine Netz-Stimme
       u.rate = e.tempo; u.pitch = e.hoehe; u.volume = e.lautst;
       u.onend = u.onerror = () => { if (lauf === meins) { lauf = null; melden(); } };
       synth().speak(u);
