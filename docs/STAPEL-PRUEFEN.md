@@ -37,6 +37,16 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung, 09.12.2026.
    Bibliothek und gewählte Dateien bleiben; steht das Dokument nicht mehr in der Bibliothek, sagt die Rückfrage, dass es die letzte Kopie in der App
    ist. Ein laufender Stapel wird erst abgebrochen, dann verworfen. Abgelegtes ist nicht verwerfbar (dafür gibt es „Zurückholen“).
 
+## Aussehen (22.12.2026)
+
+Maße wie die Einstellungen: Knopf 28 px, Hauptknopf 32 px, rundes Zeichen 28 px, Schritt-Chips 24 px, nie eine Tippfläche unter 24 px. Der Spalt
+zwischen zwei Seiten ist kein Knopf, sondern die Fläche zum Trennen, und bleibt 44 px hoch. Keine farbigen Kästen; je Brief ein Kasten, sonst Linien;
+Erklärungen hinter ⓘ. Bis 600 px stehen kurze Wörter in den Knöpfen („PDF …“, „Trennung stimmt“, „Container“), der volle Name bleibt in `title` und
+Vorlese-Name; so stehen die Knöpfe bei 280 und 360 px in einer Reihe. „Verwerfen“ ist der Mülleimer (breit mit Wort). „1 Trennen“ in den Schritten führt
+beim Einordnen zurück. Die Seite füllt im Scrollband wieder die Breite (der gleichnamige Stil des Seitenrasters machte sie daumengroß).
+Alle Texte DE/EN/RU/AR (`native-texte.js`); Gründe des gepinnten Kerns werden nur in der Anzeige übersetzt. Ordner-Vorschläge („Steuern & Behörden“)
+bleiben deutsch, sie sind Ordnernamen. Die Leiste gibt es genau einmal, auch bei gleichzeitigen Aufrufen. Fotos: `docs/vorschau/1.0.33/stapel-*`.
+
 ## Was wo liegt (Zwischenspeicher)
 
 `WPPStapel1` liegt **unverschlüsselt** im App-Speicher, auch mit Tresor: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text. Nach dem
@@ -63,8 +73,8 @@ dabei nicht überschrieben. Das Verschlüsseln selbst ist offen.
 `npm run test:stapel` (CI-Job `stapel`): A1 Herkunft (Byte ändern → rot), A2 Trennblatt, B1 Trennblatt erkannt / fremder QR nicht,
 B2 3-Brief-Stapel mit echter Texterkennung, B3 Prüfen (abgewählter Schnitt, nichts ohne Bestätigung, Korrektur im Text, lesbare Kopie
 als ZIP, Zurückholen), B4 lesbare Kopie in Ordner (`_2`, aus = keine Datei), B5 automatisch nach Eingang und Scanner, Einzelbrief still,
-Original unverändert, Handy 390 px, D1–D5 Verwerfen, Leeren nach dem Ablegen, Aufräumen beim Start, vier Sprachen, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
-Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 45 Sabotagen und eine Kontrolle.
+Original unverändert, Handy 390 px, D1–D5 Verwerfen, Leeren nach dem Ablegen, Aufräumen beim Start, vier Sprachen, E1 Aussehen in jeder Ansicht (280/360/1333 px, DE/EN/RU/AR), E2 eine Leiste, C Masse 31 PDFs / 120 Seiten mit Abbrechen und Fortsetzen.
+Gegenprobe: `WFP_CHROMIUM=… node tools/native/gegenprobe-stapel.mjs` – 54 Sabotagen und eine Kontrolle.
 
 ## Grenzen (benannt)
 

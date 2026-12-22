@@ -8,9 +8,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
+const S = 'native/native-stapel.css', M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
 const faelle = [
-  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,D1,D2,D3,D4,D5,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
+  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,D1,D2,D3,D4,D5,E1,E2,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
   ['fremder QR-Code zählt als Trennblatt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: qr.treffer > 0.3,'],
   ['Trennblatt wird nie erkannt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: false,'],
   ['kein Vorschlag ohne Trennblatt', 'B3', M, "schnitte: Object.fromEntries([...v.schnitte.entries()]", "schnitte: Object.fromEntries([...v.schnitte.entries()].filter(([, art]) => art === 'sicher')"],
@@ -54,7 +54,16 @@ const faelle = [
   ['ⓘ in den Einstellungen verschweigt den lesbaren Suchindex', 'D5', 'native/native-einstellungen.js', "      if (satz) { const p", "      if (false) { const p"],
   ['Dialog „Tresor & Ablage“ verschweigt den lesbaren Suchindex', 'D5', 'native/native-vault.js', "'klartext','notice'])", "'notice'])"],
   ['Ohne Ordner: verschweigt, dass auch die PDFs lesbar liegen', 'D5', 'native/native-vault.js', "klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),", "klartext:()=>t('klartext'),"],
-  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Удалить стопку?'", "'Discard stack?'"],
+  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Удалить пачку?'", "'Discard stack?'"],
+  ['Leiste wird vor dem Lesen gesucht (zwei gleichzeitige Aufrufe → zwei Leisten)', 'E2', M, "  const alle = await S1.alle().catch(() => []);\n  let el = document.getElementById('wppStapelLeiste');", "  let el = document.getElementById('wppStapelLeiste');\n  const alle = await S1.alle().catch(() => []);"],
+  ['Knöpfe wieder 44 px hoch', 'E1', S, "min-height: 1.75rem; min-width: 0; padding: .1875rem", "min-height: 44px; min-width: 0; padding: .1875rem"],
+  ['Leiste wieder als gelber Kasten', 'E1', S, "padding: .125rem .5rem; background: var(--flaeche, #fff);", "padding: .125rem .5rem; background: #fff7e6;"],
+  ['Lange Wörter am Handy (zweite Reihe)', 'E1', S, ".wpp-st-lang { display: none; } .wpp-st-kurz { display: inline; }", ""],
+  ['Seite im Scrollband nur daumengroß (Stil des Seitenrasters gewinnt)', 'E1', S, ".wpp-band .wpp-seite-bild { position: relative; display: block; width: 100%;", ".wpp-seite-bild { position: relative; display: block; width: 100%;"],
+  ['Erklärung offen statt hinter ⓘ', 'E1', M, "${termine ? info(L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')) : ''}", "<p>${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>"],
+  ['Text läuft bei 280 px unter den Knopf', 'E1', S, ".wpp-brief-nr { flex: 1 1 6.5rem;", ".wpp-brief-nr { flex: 1 1 0;"],
+  ['Russischer Text fehlt', 'E1', 'native/native-texte.js', "'Все верны'", "'All correct'"],
+  ['Grund des Kerns bleibt deutsch', 'E1', M, "L(w, GRUND[w] || w.replace", "(w || w.replace"],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
 const nur = process.env.NUR_FALL;

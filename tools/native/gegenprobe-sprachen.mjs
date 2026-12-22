@@ -17,7 +17,7 @@ const FAELLE = [
   { name: 'Zustand (geprüft) halb deutsch', datei: TEXTE, alt: /\['Zustand \(\{\}\): Prüfbericht/g, neu: "['Zustand weg ({}): Prüfbericht", grund: 'Prüfbericht' },
   { name: '„S. 1“ im Seitenraster', datei: DOK, alt: "(window.WPPTexte ? WPPTexte.seiteKurz(p.quelle + 1) : 'S. ' + (p.quelle + 1))", neu: "'S. ' + (p.quelle + 1)", grund: 'S. 1' },
   { name: 'Russisch fällt auf Englisch zurück', datei: TEXTE, alt: 'if (t === k || ', neu: 'if (true || ', grund: 'englischer Resttext' },
-  { name: 'Stapel: Knöpfe abgeschnitten (360)', datei: CSS, alt: /flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px;([\s\S]*?)flex: 1 1 11rem; min-width: 0; ([\s\S]*?)\.wpp-stapel-liste li \.knopf \{ flex: none; \}/, neu: 'align-items: center; justify-content: space-between; gap: 8px;$1$2', grund: 'Knöpfe abgeschnitten' }
+  { name: 'Stapel: Knöpfe abgeschnitten (360)', datei: CSS, alt: /flex-wrap: wrap; (align-items: center; gap: \.25rem \.5rem;[\s\S]*?\.wpp-stapel-liste li \.wpp-st-text \{ flex: )1 1 8rem;/, neu: '$10 0 100%;', grund: 'Knöpfe abgeschnitten' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-spr-gp-')); if (f.gruen) return { ziel, www: WWW };
