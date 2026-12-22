@@ -49,6 +49,9 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, opt = {}) {
     window.Capacitor = { isNativePlatform: () => true, Plugins: { WorkflowFiles: f } };
     window.__geoeffnet = 0; window.open = () => { window.__geoeffnet++; return {}; };
     try { if (!sessionStorage.getItem('probe-start')) { sessionStorage.setItem('probe-start', '1'); localStorage.setItem('wpp_ocr_v1', 'aus'); for (const [k, v] of Object.entries(vorher || {})) localStorage.setItem(k, v); } } catch (_) {}
+    // Nur Gegenprobe: der Kern merkt sich seit 1.2.8 selbst Feld und Schreibstelle (tippStelle) und deckte damit fehlende Riegel der Hülle zu.
+    // Hier findet er nichts: document.activeElement ist für genau diese Funktion leer.
+    if (alt && alt.__ohneKern) { const g = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement').get; window.__kernGefragt = 0; Object.defineProperty(document, 'activeElement', { configurable: true, get() { if (/\btippStelle\b/.test(new Error().stack || '')) { window.__kernGefragt++; return null; } return g.call(document); } }); }
     if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, { alt: ALT, vorher: opt.vorher || null });
   await page.goto(url);
@@ -81,7 +84,7 @@ async function foto(page, name) {
   await page.screenshot({ path: join(ziel, name + '.png') });
 }
 
-/* 6 Gruppen (OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
+/* 7 Gruppen (OCR · Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe · KI): Werkzeug über seine Gruppe und die Unterleiste aufrufen */
 const GRUPPE = { radieren: 'markieren', text: 'ausfuellen', ausfuellen: 'ausfuellen', bearbeiten: 'ausfuellen', felder: 'ausfuellen', unterschrift: 'ausfuellen', erkennen: 'ausfuellen', teilen: 'ausgabe', weiterleiten: 'ausgabe', drucken: 'ausgabe', pdf: 'ausgabe', mehr: 'ausgabe' };
 async function wz(page, id) {
   // Handy (1.0.33): die Werkzeuge stehen IN der Leiste an Stelle der Gruppen – erst „‹ Zurück“, dann die andere Gruppe
@@ -168,7 +171,7 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   await page.evaluate(() => { window.__kern2 = []; for (const id of ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden']) document.getElementById(id).addEventListener('click', e => { window.__kern2.push(id); if (id === 'edErkennen' || id === 'edZuschneiden') e.stopImmediatePropagation(); }, true); });
   await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForSelector('#wppUnter[data-gruppe="ausfuellen"]');
   const unterA = await page.$$eval('#wppUnter [data-werkzeug]', bs => bs.map(x => x.dataset.werkzeug));
-  assert.deepEqual(unterA, ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Text ändern, Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
+  assert.deepEqual(unterA, ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'], 'Gruppe Ausfüllen: Felder bearbeiten, Ausfüllen, Felder setzen, Felder erkennen, Unterschrift, Text');
   for (const w of ['bearbeiten', 'ausfuellen', 'erkennen']) { if (!(await page.isVisible('#wppUnter[data-gruppe="ausfuellen"]'))) await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.click('#wppUnter [data-werkzeug="' + w + '"]'); await page.waitForTimeout(100); }
   await page.click('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seiten-zuschneiden]'); await page.click('#wppSeiten [data-seiten-zuschneiden]'); await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(() => window.__kern2), ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden'], 'Felder bearbeiten, Ausfüllen, Felder erkennen (Leiste) und Zuschneiden (Seiten) = Wege des Kerns');
@@ -246,7 +249,7 @@ test('C Werkzeugleiste: rechts angeheftet ohne Überdeckung, ziehen nach links/u
   let m = await lage();
   assert.equal(m.d, 'r', 'ab Werk rechts'); assert.ok(!schneiden(m.l, m.s) && m.fl.r <= m.l.l, 'rechts: Seite und Fläche enden vor der Leiste');
   const werkzeuge = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.textContent.trim()));
-  assert.deepEqual(werkzeuge, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], '6 Gruppen wie in der Vorschau');
+  assert.deepEqual(werkzeuge, ['OCR', 'Text ändern', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], '7 Gruppen, „Text ändern“ direkt unter OCR');
   const g = await rect(page, '[data-leiste-griff]');
   // Ziehen: unter 6 px bleibt es ein Tipp
   await page.mouse.move(g.l + g.w / 2, g.t + g.h / 2); await page.mouse.down(); await page.mouse.move(g.l + g.w / 2 - 4, g.t + g.h / 2); await page.mouse.up();
@@ -477,7 +480,7 @@ test('G Lage 360 und 1280: kein seitliches Rollen, Leiste verdeckt keinen Text (
     assert.ok(eintrag >= 36 && eintrag <= 40, w + ': Werkzeug-Eintrag ~40 px (' + eintrag + ')');
     if (w === 360) {
       const handy = await page.$$eval('#wppWzLeiste [data-gruppe]', bs => bs.map(b => b.querySelector('.wpp-wz-wort').textContent.trim()));
-      assert.deepEqual(handy, ['OCR', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 6 Gruppen');
+      assert.deepEqual(handy, ['OCR', 'Text ändern', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe', 'KI ✦'], 'Handy: dieselben 7 Gruppen');
       assert.match(await page.textContent('[data-dok-unter]'), /^\s*2 Seiten · 100 %\s*$/, 'Handy: unter dem Namen nur „2 Seiten · 100 %“');
       // Seite nur als kurze Pille beim Blättern (~1,2 s); Tipp darauf → Seite eingeben und springen
       assert.equal(await page.isVisible('#wppDokPille.an'), false, 'Handy: Seiten-Pille ohne Blättern unsichtbar');
@@ -920,7 +923,7 @@ test('N Leiste unten an Tablet und Handy: waagerecht, über der Systemleiste, Un
     await foto(page, 'leiste-unten-' + w + 'x' + h);
     assert.equal(m.d, 'u', w + ': nach unten gezogen → unten angeheftet');
     assert.ok(m.w > m.h, w + ': waagerecht'); assert.ok(m.l >= 0 && m.r <= w && m.b <= h, w + ': ganz im Bild');
-    assert.ok(m.gruppen.length === 8 && m.gruppen.every(Boolean), w + ': Griff, alle 6 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
+    assert.ok(m.gruppen.length === 9 && m.gruppen.every(Boolean), w + ': Griff, alle 7 Gruppen und ▽ ganz zu sehen ' + JSON.stringify(m.gruppen));
     assert.ok(m.flB <= m.t + 1, w + ': das Dokument endet über der Leiste (Fläche ' + m.flB + ', Leiste ' + m.t + ')');
     assert.match(m.boden, /--sicher-unten/, w + ': über der Systemleiste (safe-area)');
     assert.ok(!m.quer, w + ': kein seitliches Rollen');
@@ -1431,7 +1434,7 @@ test('Z Werkzeugleiste: „Markieren“ nur unterlegt, wenn offen; breite Stufe 
     await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); await page.mouse.move(5, 200);
     const br = await page.evaluate(() => { const l = document.getElementById('wppWzLeiste').getBoundingClientRect(), g = [...document.querySelectorAll('#wppWzLeiste [data-gruppe]')]; return { l: l.left, r: l.right, t: l.top, b: l.bottom, fl: document.getElementById('edFlaeche').getBoundingClientRect().bottom,
       text: g.filter(x => { const b = x.querySelector('[data-wz-beschr]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 20 && r.left >= l.left && r.right <= l.right + 1 && r.bottom <= l.bottom + 1 && b.scrollWidth <= b.clientWidth + 1; }).length }; });
-    assert.equal(br.text, 6, wo + ': sechs Beschreibungen ganz zu sehen'); assert.ok(br.l >= 0 && br.r <= w && br.b <= h, wo + ': breite Stufe im Bild');
+    assert.equal(br.text, 7, wo + ': sieben Beschreibungen ganz zu sehen'); assert.ok(br.l >= 0 && br.r <= w && br.b <= h, wo + ': breite Stufe im Bild');
     if (seite === 'u') { await foto(page, 'leiste-unten-breit-' + w + 'x' + h); if (w > 600) assert.ok(br.fl <= br.t + 1, wo + ': das Dokument endet über der breiten Leiste'); }
     assert.deepEqual(await klein(), [], wo + ': breite Stufe ≥ 24 px');
     await page.click('[data-leiste-breiter]'); await page.waitForTimeout(400); const wieder = await rect(page, '#wppWzLeiste'); assert.ok(Math.abs(wieder.w - vor.w) < 2 && Math.abs(wieder.h - vor.h) < 2, wo + ': zurück zur schmalen Stufe');
@@ -1668,10 +1671,7 @@ async function weitertippen(page, was, text, takt, frist = 15000) {
   const id = await page.evaluate(() => window.__wfpdf.S.doc.id), n = await page.evaluate(() => window.__wfpdf.S.doc.pages.length);
   if (was === 'rueck') { await page.evaluate(({ id, n }) => window.WPPDokument.seitenMitRueck([...Array(n).keys()].reverse().map(q => ({ quelle: q, dreh: 0 })), id, 'Probe', 'Probe zurück'), { id, n }); await page.waitForTimeout(500); }
   const anhang = was === 'anhaengen' ? await page.evaluate(async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); return Array.from(await d.save()); }) : null;
-  await page.evaluate(() => { if (typeof window.__ohneKernFokus === 'function') { HTMLElement.prototype.focus = window.__ohneKernFokus; window.__ohneKernFokus = true; } });
-  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false;
-    // Nur Gegenprobe: auch der Kern (1.2.8, tippZurueck) darf den Cursor nicht mehr zurücksetzen, sonst deckt er die fehlende Brücke zu
-    if (window.__ohneKernFokus === true) { const f = HTMLElement.prototype.focus; window.__ohneKernFokus = f; HTMLElement.prototype.focus = function (o) { if (this.closest('#seiten .feld')) return; return f.call(this, o); }; } });
+  await page.evaluate(() => { const i = document.querySelector('.feld[data-id="f1"] input'); i.scrollIntoView({ block: 'center' }); i.focus(); window.__fertig = false; });
   // „Rückgängig“ gilt nur ohne spätere Eingaben (Stand geändert = abgelehnt): dort beginnt das Tippen erst nach dem Tipp darauf
   let tippen = null; if (was !== 'rueck') { tippen = page.keyboard.type(text, { delay: takt }); await page.waitForTimeout(takt * 2); }
   if (was === 'anhaengen') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(anhang) });

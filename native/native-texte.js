@@ -29,6 +29,10 @@
     ['Zustand ({}): Prüfbericht und Briefkopf zuklappen', 'Status ({1}): hide check report and letterhead', 'Состояние ({1}): скрыть отчёт проверки и шапку письма', 'الحالة ({1}): إخفاء تقرير الفحص وترويسة الرسالة'],
     ['wird geprüft', 'being checked', 'проверяется', 'قيد الفحص'], ['Verdächtiger Inhalt', 'Suspicious content', 'Подозрительное содержимое', 'محتوى مشبوه'], ['geprüft', 'checked', 'проверено', 'تم الفحص'],
     ['geprüft, mit Herkunft', 'checked, with origin', 'проверено, с происхождением', 'تم الفحص، مع بيانات المصدر'], ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد'], ['nicht ganz geprüft', 'not fully checked', 'проверено не полностью', 'لم يكتمل الفحص'],
+    ['nicht aufgeräumt', 'not cleaned', 'не очищено', 'لم يُنظَّف'],
+    // Weitergeben „Als Bilder“
+    ['Fertig als Bilder.', 'Ready as images.', 'Готово, как изображения.', 'جاهز كصور.'], ['Jetzt teilen', 'Share now', 'Поделиться сейчас', 'مشاركة الآن'],
+    ['⚠️ Weitergeben fehlgeschlagen: Auch als Bilder ließ sich das PDF nicht aufräumen.', '⚠️ Sharing failed: the PDF could not be cleaned as images either.', '⚠️ Не удалось передать: PDF не удалось очистить даже как изображения.', '⚠️ فشلت المشاركة: تعذّر تنظيف ملف PDF حتى كصور.'],
     // Seitenraster: Gerade ziehen
     ['Gerade ziehen', 'Straighten', 'Выровнять', 'تعديل الاستقامة'], ['Seite {} gerade ziehen', 'Straighten page {1}', 'Выровнять страницу {1}', 'تعديل استقامة الصفحة {1}'],
     ['Schräge Scan-Seiten gerade ziehen – mit Rückgängig', 'Straighten tilted scanned pages – can be undone', 'Выровнять наклонённые сканы – можно отменить', 'تعديل استقامة الصفحات الممسوحة المائلة – يمكن التراجع'],

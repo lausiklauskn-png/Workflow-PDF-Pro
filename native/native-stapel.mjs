@@ -584,15 +584,23 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
   }
   let kopien = 0, kopieText = '';
   if (opt.kopie) {
-    const dateien = [];
+    const dateien = [], bauen = [];
     for (let k = 0; k < briefe.length; k++) {
       const b = briefe[k], z = b.seiten.map(i => seiten[i] && seiten[i].ocr ? seiten[i].zeilen : null);
       const name = nameSaeubern(opt.namen && opt.namen[k] || lesbarName({ datum: b.datum, absender: b.absender, titel: b.titel, scan: a.angelegt.slice(0, 24) }));
       const stich = b.termine.filter(t => t.an).map(t => L('Termin ', 'Date ') + t.datum);
-      dateien.push({ name, bytes: await lesbareKopie(pdfs[k], { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()) });
+      bauen.push(async roh => lesbareKopie(roh, { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()));
+      dateien.push({ name, bytes: await bauen[k](pdfs[k]) });
     }
-    // Lesbare Kopien gehen hinaus: wie beim Teilen fragen, wenn in einem Brief noch etwas stecken kann. Ein Nein lässt nur die Kopien weg.
-    if (window.WPPPdfRein && !await window.WPPPdfRein.fragen(ids)) { dateien.length = 0; kopieText = L('Lesbare Kopien nicht gespeichert.', 'Readable copies not saved.'); }
+    // Lesbare Kopien gehen hinaus: wie beim Teilen fragen, wenn in einem Brief noch etwas stecken kann. Ein Nein lässt nur die Kopien weg,
+    // „Als Bilder ausgeben“ baut die betroffenen Briefe neu als Bild (der erkannte Text kommt wieder darunter).
+    const P = window.WPPPdfRein; let wahl = true;
+    if (P) {
+      const l = []; for (let k = 0; k < ids.length; k++) l.push({ id: ids[k], name: briefe[k].titel, doc: await DB().get('docs', ids[k]), bytes: pdfs[k], m: 'original' });
+      wahl = await P.frageAusgabe(l);
+      if (wahl === 'bilder') for (const e of P.verdaechtig(l)) { const k = l.indexOf(e), r = await window.WFP.ausgabeAlsBilder(e.doc, pdfs[k], 'original'); dateien[k].bytes = await bauen[k](r.bytes); }
+    }
+    if (!wahl) { dateien.length = 0; kopieText = L('Lesbare Kopien nicht gespeichert.', 'Readable copies not saved.'); }
     else if (opt.ordner) {
       const belegt = []; try { for await (const n of opt.ordner.keys()) belegt.push(n); } catch (_) {}
       for (const f of dateien) { const n = eindeutigerName(f.name, belegt); belegt.push(n); const fh = await opt.ordner.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); kopien++; }

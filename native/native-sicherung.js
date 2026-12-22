@@ -265,7 +265,8 @@
       let ort = await files.sicherungsOrt().catch(() => null);
       if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg).catch(err => { e.textContent = meldung(err); return null; }); if (!ort?.gewaehlt) { if (!e.textContent) e.textContent = t('nichtGespeichert'); return; } }
     }
-    if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen((welt.__wfpdf?.S?.docs || []).map(d => d.id), 'sichern')) return;
+    // Nennt der Dialog des Kerns die Betroffenen schon (ab 1.2.9), wird nicht noch einmal gefragt
+    if (welt.WPPPdfRein && !dlg.querySelector('[data-rest-hinweis]') && !await welt.WPPPdfRein.fragen((welt.__wfpdf?.S?.docs || []).map(d => d.id), 'sichern')) return;
     const jetzt = new Date(), name = dateiname(jetzt), l = lauf(dlg, e);
     l.text(t('schluessel'));
     let id = null, offset = 0, gespeichert = false;

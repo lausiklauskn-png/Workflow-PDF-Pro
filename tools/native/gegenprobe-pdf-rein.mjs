@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', MARK = 'native/pro-markieren.js', SICH = 'native/native-sicherung.js', STAPEL = 'native/native-stapel.mjs', echt = [REIN, HUELLE, DOK, MARK, SICH, STAPEL];
+const WWW = join(root, 'www'), REIN = 'native/pro-pdf-rein.js', HUELLE = 'native/native-pdf-rein.js', DOK = 'native/native-dokument.js', MARK = 'native/pro-markieren.js', SICH = 'native/native-sicherung.js', STAPEL = 'native/native-stapel.mjs', KARTEN = 'native/native-karten.js', echt = [REIN, HUELLE, DOK, MARK, SICH, STAPEL, KARTEN];
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', gruen: true },
   { name: 'Speichern räumt nicht auf (Stand 1.0.30)', teil: 'A', datei: REIN, alt: 'API.letzter = reinigen(this, L);', neu: '{};' },
@@ -35,13 +35,27 @@ const FAELLE = [
   { name: 'zwei Meldungen statt einer', teil: 'N', datei: DOK, alt: "P.still++; return Promise", neu: 'P.still += 0; return Promise' },
   { name: 'Warnung fehlt in der Meldung', teil: 'N', datei: DOK, alt: "return g ? text + ' ' + P.satz(g, id) : text;", neu: 'return text;' },
   { name: 'Rückgängig lässt den Vermerk stehen', teil: 'N', datei: DOK, alt: 'window.WPPPdfRein.restVon(d.id) !== st.pdfRest', neu: 'false', /* neuLesen räumt den Vermerk beim Neuöffnen ebenfalls weg: beide Wege aus */ mehr: [{ datei: HUELLE, alt: 'var frei = !r.grund && d && d.pdfRest ?', neu: 'var frei = false ?' }] },
-  { name: 'Teilen ohne Frage', teil: 'N', datei: HUELLE, alt: "if (!await fragen(ids)) throw", neu: 'if (false) throw' },
-  { name: 'Herunterladen ohne Frage', teil: 'N', datei: HUELLE, alt: "document.addEventListener('click', wacheKnopf, true);", neu: '' },
-  { name: 'Sichern ohne Frage', teil: 'O', datei: SICH, alt: "if (welt.WPPPdfRein && !await welt.WPPPdfRein.fragen(", neu: 'if (false && !await welt.WPPPdfRein.fragen(' },
+  { name: 'Teilen ohne Frage', teil: 'O', datei: HUELLE, alt: "if (!await fragen(ids)) throw", neu: 'if (false) throw' },
+  { name: 'Herunterladen ohne Frage', teil: 'O', datei: HUELLE, alt: "document.addEventListener('click', wacheKnopf, true);", neu: '' },
+  { name: 'Sichern ohne Frage', teil: 'O', datei: SICH, alt: "if (welt.WPPPdfRein && !dlg.", neu: 'if (false && !dlg.' },
+  { name: 'Sichern fragt doppelt', teil: 'O', datei: SICH, alt: "!dlg.querySelector('[data-rest-hinweis]') && ", neu: '' },
   { name: 'Vermerk reist nicht mit der Sicherung', teil: 'N', datei: SICH, alt: ': { ...d }; if (aus && aus.grund &&', neu: ': { ...d, pdfRest: undefined }; if (false && aus.grund &&' },
   { name: 'Kern führt den Vermerk, die App schreibt daneben', teil: 'N', datei: HUELLE, alt: 'if (kernFragt()) { await window.WFP.pdfRestMerken(id, grund); return; }', neu: '' },
   { name: 'getrennter Brief ohne Vermerk', teil: 'S', datei: STAPEL, alt: 'if (d && window.WFPPdfRein && window.WPPPdfRein &&', neu: 'if (false &&' },
-  { name: 'lesbare Kopien ohne Frage', teil: 'S', datei: STAPEL, alt: 'if (window.WPPPdfRein && !await window.WPPPdfRein.fragen(ids))', neu: 'if (false)' },
+  { name: 'lesbare Kopien ohne Frage', teil: 'S', datei: STAPEL, alt: 'wahl = await P.frageAusgabe(l);', neu: '' },
+  { name: 'lesbare Kopien: „Als Bilder“ ohne Wirkung', teil: 'S', datei: STAPEL, alt: "if (wahl === 'bilder') for", neu: 'if (false) for' },
+  { name: 'lesbare Kopien: auch der saubere Brief wird Bild', teil: 'S', datei: STAPEL, alt: 'of P.verdaechtig(l))', neu: 'of l)' },
+  { name: 'Weitergeben ohne Frage', teil: 'U', datei: DOK, alt: "if (rein && !alt('ohneRestFrage')) {", neu: 'if (false) {' },
+  { name: 'Weitergeben mit dem eigenen Fenster statt dem des Kerns', teil: 'U', datei: HUELLE, alt: "if (!kernFragt() || typeof W.pdfRestFrage", neu: "if (true || typeof W.pdfRestFrage" },
+  { name: 'Weitergeben: Größe fehlt', teil: 'U', datei: HUELLE, alt: ".filter(function (e) { return e.doc && e.bytes; }));", neu: '.filter(function () { return false; }));' },
+  { name: 'Weitergeben: „Als Bilder“ ohne Wirkung', teil: 'U', datei: DOK, alt: "r = await alsBilder(d, bytes, r, bedarf);", neu: '' },
+  { name: 'Unterschriftsfeld an der Lage der alten Seite', teil: 'U', datei: DOK, alt: "alt('sigAlteLage') ? null : maße", neu: 'null' },
+  { name: 'Arabisch als Bilder über den Exporter des Kerns', teil: 'U', datei: DOK, alt: "if (bedarf === 'arabisch' && ausgabe.form === 'fest') r = await W", neu: 'if (false) r = await W' },
+  { name: 'Beim Teilen Hinweis und Frage', teil: 'N', datei: HUELLE, alt: '|| beimLesen && kernFragt()', neu: '' },
+  { name: 'neu gebaute, saubere Ausgabe fragt trotzdem', teil: 'V', datei: HUELLE, alt: "if (e.neu && (g === 'angehaengt' || g === 'unterschrieben')) g = '';", neu: '' },
+  { name: 'unterschriebenes Original geht ohne Frage hinaus', teil: 'V', datei: HUELLE, alt: "if (e.neu && (g === 'angehaengt'", neu: "if ((g === 'angehaengt'" },
+  { name: 'Marke fehlt auf der Karte', teil: 'U', datei: KARTEN, alt: "&& k.querySelector('[data-pdf-rest]') ? 'rest'", neu: "&& false ? 'rest'" },
+  { name: 'Marke fehlt im Dokumentkopf', teil: 'U', datei: DOK, alt: "&& kopf.querySelector('#edPruefung [data-pdf-rest]')) st", neu: '&& false) st' },
   { name: 'Vermerk der Kopie geht beim Lesen verloren', teil: 'T', datei: HUELLE, alt: 'vorher: d && d.pdfRest && d.pdfRest.grund || geerbt(d) || undefined', neu: 'vorher: undefined' },
   { name: 'Übersetzung erbt den Vermerk nicht', teil: 'R', datei: HUELLE, alt: '|| geerbt(d) ||', neu: '||' },
   { name: 'entfernte Notiz bleibt als Objekt in der Datei', teil: 'L', datei: MARK, alt: 'weg0.forEach(function (x) { doc.context.delete(x); });', neu: '' }
@@ -116,7 +130,7 @@ const NATIV = [
   ['Hinweis nicht abschaltbar', '!API.hinweis || ', ''],
   ['Hinweis bei jedem Lesen', 'gewarnt[s] = true;', ''],
   ['Rückmeldung an die App fehlt', 'if (API.melden) API.melden(grund', 'if (false) API.melden(grund'],
-  ['Grund nach dem ersten Lesen vergessen', "sagen(m.slice(z.length + 1), id); return b;", 'return b;']
+  ['Grund nach dem ersten Lesen vergessen', "sagen(m.slice(z.length + 1), id, null, false, true); return b;", 'return b;']
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {

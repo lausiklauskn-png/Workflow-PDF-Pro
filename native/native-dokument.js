@@ -185,9 +185,9 @@
   window.addEventListener('wpp:speichern', speicherZeigen);
   function zustandZeigen() {
     if (!kopf) return; var b = kopf.querySelector('[data-dok-zustand]'), m = kopf.querySelector('#edPruefung [data-pruefung]');
-    var st = m ? m.dataset.pruefung : '', sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });
+    var st = m ? m.dataset.pruefung : ''; if (st !== 'warnung' && kopf.querySelector('#edPruefung [data-pdf-rest]')) st = 'rest'; var sichtbar = Array.from(kopf.querySelectorAll('[data-dok-chips] > *')).some(function (x) { return !x.hidden; });
     b.dataset.zustand = st || 'leer'; b.hidden = !sichtbar;
-    var wort = { laeuft: 'wird geprüft', warnung: 'Verdächtiger Inhalt', sauber: 'geprüft', herkunft: 'geprüft, mit Herkunft', offen: 'noch nicht geprüft', ungeprueft: 'nicht ganz geprüft' }[st] || '';
+    var wort = { laeuft: 'wird geprüft', warnung: 'Verdächtiger Inhalt', rest: 'nicht aufgeräumt', sauber: 'geprüft', herkunft: 'geprüft, mit Herkunft', offen: 'noch nicht geprüft', ungeprueft: 'nicht ganz geprüft' }[st] || '';
     b.setAttribute('aria-label', 'Zustand' + (wort ? ' (' + wort + ')' : '') + ': Prüfbericht und Briefkopf ' + (kopf.classList.contains('wpp-zustand-auf') ? 'zuklappen' : 'zeigen'));
   }
   /* „Feld setzen“ (Fuß des Kerns) nur, wenn man in der Leiste „Ausfüllen“ oder „Felder setzen“ gewählt hat – oder gerade ein Feld
@@ -260,12 +260,17 @@
     if (z >= 0.5) { s.zoom = z * 1.2; $('zMinus').click(); s.zoom = z; cursor(); lageHolen(l); return Promise.resolve(); }
     s.zoom = 0.6; $('zMinus').click(); cursor(); return zoomSetzen(z, true).then(function () { cursor(); lageHolen(l); });
   }
-  /* Doppeltipp wie im PDF-Leser: vergrößert auf das Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. */
-  function doppel() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
+  /* Doppeltipp auf eine Textzeile: Text ändern (pro-text-aendern.js, Klaus über HS-WPP 1.0.33). Daneben wie im PDF-Leser: vergrößert auf das
+     Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. e = Stelle des Tipps; ohne (Finger lagen auseinander) nur Zoom. */
+  function doppel(e) {
+    var W = window.WPPText, s = S(); if (!e || !W || !W.doppelTipp || felderAn || !s || s.platzieren || (marker && marker.aktiv) || alt('doppelNurZoom')) { doppelZoom(); return; }
+    W.doppelTipp(e.clientX, e.clientY).then(function (ja) { if (!ja) doppelZoom(); }, function (f) { console.warn('Doppeltipp', f); doppelZoom(); });
+  }
+  function doppelZoom() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
   function gesten(fl) {
-    var finger = new Map(), spreiz = null, tipp = 0, steuer = 'button,input,select,textarea,a,label,.feld,.fund,.pm-lage[data-modus] *';
+    var finger = new Map(), spreiz = null, tipp = 0, tippWo = null, steuer = 'button,input,select,textarea,a,label,.feld,.wpp-ta-lage,.pm-lage[data-modus] *';
     var abstand = function () { var p = Array.from(finger.values()); return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(); });
+    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(e); });
     fl.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'touch') return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (finger.size === 2 && !alt('ohneSpreizen')) spreiz = { d: abstand(), z: aktZoom(), f: 1 };
@@ -277,7 +282,7 @@
     var los = function (e) {
       if (!finger.has(e.pointerId)) return; finger.delete(e.pointerId);
       if (spreiz && finger.size < 2) { var z = spreiz.z * spreiz.f; spreiz = null; $('seiten').style.transform = ''; zoomSetzen(z); finger.clear(); tipp = 0; return; }
-      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(); } else tipp = t; }
+      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
     };
     fl.addEventListener('pointerup', los, true); fl.addEventListener('pointercancel', los, true);
   }
@@ -386,12 +391,13 @@
     { id: 'uebersetzen', wort: 'Übersetzen', d: P.uebersetzen, c: '#0f766e' },
     { id: 'anhaengen', wort: 'Seite anhängen', d: P.anhaengen, c: '#555b66' }
   ];
-  /* 6 Gruppen (Klaus' Ja über HS-WPP, Vorbild klickbare Vorschau „Workflow PDF Pro 1.0.30“): OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI ✦.
+  /* 7 Gruppen (Klaus' Ja über HS-WPP, Vorbild klickbare Vorschau „Workflow PDF Pro 1.0.30“; „Text ändern“ direkt unter OCR seit 1.0.33): OCR · Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe · KI ✦.
      Tipp auf eine Gruppe mit Unterwerkzeugen öffnet direkt daneben eine kleine Unterleiste (28-px-Knöpfe, am Handy nur Symbole). */
   var GRUPPEN = [
     { id: 'ocr', d: P.ocr, c: '#15803d' },
+    { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' },
     { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'kopieren', 'notiz', 'filter', 'text'] },
-    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
+    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
     { id: 'seiten', d: P.seiten, c: '#555b66' },
     { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
     { id: 'ki', d: P.ki, c: '#e8870b' }
@@ -418,7 +424,7 @@
     filter: [['Filter', 'Farben zeigen, springen, löschen'], ['Filter', 'Show colours, jump, delete'], ['Фильтр', 'Цвета: показ, переход, удал.'], ['تصفية', 'إظهار الألوان والانتقال والحذف']],
     unterstreichen: [['Unterstreichen', ''], ['Underline', ''], ['Подчеркнуть', ''], ['تسطير', '']],
     ausgabe: [['Ausgabe', 'teilen, drucken, speichern'], ['Output', 'Share, print, save'], ['Вывод', 'Поделиться, печать, сохр.'], ['إخراج', 'مشاركة وطباعة وحفظ']],
-    ki: [['KI ✦', 'Copilot (kommt bald)'], ['AI ✦', 'Copilot (coming soon)'], ['ИИ ✦', 'Копилот (скоро)'], ['ذكاء ✦', 'المساعد (قريبًا)']],
+    ki: [['KI ✦', 'Copilot fragen'], ['AI ✦', 'Ask the copilot'], ['ИИ ✦', 'Спросить копилота'], ['ذكاء ✦', 'اسأل المساعد']],
     mehr: [['Mehr', 'weitere Werkzeuge'], ['More', 'More tools'], ['Ещё', 'Другие инструменты'], ['المزيد', 'أدوات أخرى']],
     speichern: [['Speichern', ''], ['Save', ''], ['Сохранить', ''], ['حفظ', '']],
     bearbeiten: [['Felder bearbeiten', 'Felder verschieben, ändern'], ['Edit fields', 'Move and change fields'], ['Правка полей', 'Двигать, менять поля'], ['تحرير الحقول', 'نقل الحقول وتغييرها']],
@@ -498,18 +504,18 @@
     if (gast) { leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { var z = (gast.zustand && gast.zustand(b.dataset.gruppe)) || {}; if (z.an == null) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(!!z.an)); if (z.aus) { b.setAttribute('aria-disabled', 'true'); b.title = z.aus; } else b.removeAttribute('aria-disabled'); }); return; }
     var m = marker && marker.aktiv;
     var setz = function (id, an) { var b = leiste.querySelector('[data-gruppe="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
-    setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
+    setz('markieren', !!m); setz('textaendern', !!(window.WPPText && window.WPPText.an)); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', T(an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten')); }
-    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen') || (window.WPPText && window.WPPText.an));
+    var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
     unterMalen(); tabMalen(); felderZeigen();
   }
   /* Eingeklappt bleibt das gewählte Werkzeug aktiv – der Tab zeigt sein Zeichen (Klaus über HS-WPP, 1.0.33). */
   function gewaehlt() {
     var s = S(); if (gast || !s || !s.doc) return null; var m = marker && marker.aktiv;
     if (m === 'markieren') { var f = window.WFPMarkieren.FARBEN.find(function (x) { return x.name === marker.farbe(); }); return marker.unterstreichen() ? { id: 'unterstreichen', d: P.unterstreichen, c: '#1d4ed8' } : { id: 'markieren', d: P.markieren, c: '#16181d', bg: f && f.css }; }
+    if (window.WPPText && window.WPPText.an) return { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' };
     if (m) return { id: m, d: P[m], c: m === 'radieren' ? '#c62828' : '#16181d' };
-    if (window.WPPText && window.WPPText.an) return { id: 'textaendern', d: P.textaendern || P.text, c: '#1d4ed8' };
     var id = s.platzieren === 'unterschrift' ? 'unterschrift' : s.platzieren === 'text' ? 'text' : s.platzieren || felderAn ? 'felder' : s.modus === 'ausfuellen' ? 'ausfuellen' : null;
     return id ? { id: id, d: P[id], c: '#1d4ed8' } : null;
   }
@@ -667,10 +673,10 @@
     var s = S(); if (!s || !s.doc) return; if (!alt('wechselSpaet')) wechselPruefen();
     var war = offeneGruppe === id; menueZu();
     if (marker && marker.aktiv && id !== 'markieren') markModus(null);
-    if (window.WPPText && window.WPPText.an && id !== 'ausfuellen') window.WPPText.setzen(false);
+    if (window.WPPText && window.WPPText.an && id !== 'textaendern') window.WPPText.setzen(false);
     unterZu();
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
-    if (id === 'ocr') { werkzeug('ocr'); return; }
+    if (id === 'ocr' || id === 'textaendern') { werkzeug(id); return; }
     if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
@@ -1642,13 +1648,13 @@
     });
     tausch.forEach(function (_, wRef) { var m = /^(\d+) (\d+) R$/.exec(wRef); if (m) ctx.delete(L.PDFRef.of(+m[1], +m[2])); });
   }
-  async function sigFelder(bytes, d) {
-    var L = window.PDFLib, pdf = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), ctx = pdf.context, seiten = pdf.getPages();
+  async function sigFelder(bytes, d, maße) {
+    var L = window.PDFLib, pdf = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), ctx = pdf.context, seiten = pdf.getPages(), lage = maße || d.pages;
     feldWidgetZusammen(pdf);
     var leer = alt('ohneSig') ? [] : (d.fields || []).filter(function (f) { return f.type === 'unterschrift' && !f.value; });
     var namen = new Set(form.getFields().map(function (x) { return x.getName(); }));
     leer.forEach(function (f) {
-      var info = d.pages[f.page], page = seiten[f.page]; if (!info || !page) return;
+      var info = lage[f.page], page = seiten[f.page]; if (!info || !page) return;
       var inv = window.WFP.Export.invert(info.t), W = info.w, H = info.h;
       var u = f.x / 100 * W, v = f.y / 100 * H, bw = f.w / 100 * W, bh = f.h / 100 * H;
       var ecken = [inv(u, v), inv(u + bw, v), inv(u, v + bh), inv(u + bw, v + bh)];
@@ -1681,6 +1687,18 @@
     if (!arabSchrift) { var r = await fetch('native/schriften/NotoSansArabic-Regular.ttf'); if (!r.ok) throw new Error('Arabische Schrift lädt nicht (' + r.status + ')'); arabSchrift = new Uint8Array(await r.arrayBuffer()); }
     return arabSchrift;
   }
+  /* „Als Bilder ausgeben“: gebaut vom Kern, Seiten neu als Bild (nachweislich saubere bleiben). Danach stehen gedrehte Seiten aufrecht,
+     darum Maße und Lage der Unterschriftsfelder neu aus der fertigen Datei. Arabisch kann der Kern nicht schreiben: dort das schon ausgefüllte PDF zu Bildern. */
+  async function alsBilder(d, bytes, fertig, bedarf) {
+    var W = window.WFP, r;
+    if (bedarf === 'arabisch' && ausgabe.form === 'fest') r = await W.ausgabeAlsBilder(Object.assign({}, d, { fields: [] }), fertig, 'original');
+    else if (ausgabe.form === 'ausfuellbar') {
+      r = await W.ausgabeAlsBilder(d, bytes, 'ausfuellbar'); var pdf = await window.pdfjsLib.getDocument({ data: r.bytes.slice(0) }).promise, maße = [];
+      try { for (var n = 1; n <= pdf.numPages; n++) { var v = (await pdf.getPage(n)).getViewport({ scale: 1 }); maße.push({ w: v.width, h: v.height, t: v.transform.slice() }); } } finally { pdf.destroy(); }
+      return sigFelder(r.bytes, d, alt('sigAlteLage') ? null : maße);
+    } else r = await W.ausgabeAlsBilder(d, bytes, 'fest');
+    return r.bytes;
+  }
   async function weitergeben(wie) {
     var s = S(), d = s && s.doc; if (!d || !s.bytes) return;
     herkunftAnschliessen();
@@ -1700,12 +1718,20 @@
         if (ausgabe.form === 'ausfuellbar' && !alt('ausfuellbarFest')) r = await sigFelder((await window.WFP.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes, d);
         else r = werte ? (await window.WFP.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
       } finally { if (create) fk.create = create; }
-      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
+      var name = String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf', rein = window.WPPPdfRein, bilder = false;
+      if (rein && !alt('ohneRestFrage')) {
+        var wahl = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!wahl) return;
+        if (wahl === 'bilder') { r = await alsBilder(d, bytes, r, bedarf); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
+      }
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
       var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (_) {}
-      if (window.WPPPdfRein && (window.WPPPdfRein.kernFragt() || !teilbar) && !await window.WPPPdfRein.fragen([d.id])) return;   // sonst fragt die Wache am Teilen
-      if (teilbar) { await navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); return; }
+      if (teilbar) {
+        var teilen = function () { return navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); };
+        // Bilder bauen dauert: im Browser ist der Tipp dann verbraucht, ein neuer teilt die fertige Datei
+        try { await teilen(); } catch (e) { if (!bilder || !e || e.name !== 'NotAllowedError') throw e; K().dlg.toast('Fertig als Bilder.', { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); }
+        return;
+      }
       var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     } catch (e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
   }
@@ -1751,6 +1777,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();
