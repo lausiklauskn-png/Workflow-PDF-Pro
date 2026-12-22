@@ -834,6 +834,8 @@
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
     var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr;
+    // ab hier sind die Eingabefelder auf der Seite veraltet (neue Feld-Objekte, dann neue Seiten): Getipptes nimmt die Brücke auf
+    var cursor = window.WPPCursorMerken(d.id); try {
     if (offen) offen.fields = umlegen(offen.fields || []);
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
@@ -845,6 +847,7 @@
     // Neu öffnen wie native-ocr.js: ohne neuen Eintrag im Verlauf
     await window.WPPDocNeuOeffnen(d.id);
     miniSchluessel = '';
+    } finally { cursor(); }
   }
   async function seitenRechnen(plan, s, d, basis, teile) { // basis: Datei von d, wenn es nicht (mehr) offen ist; teile: { qKey: Bytes } neuer Seiten, die in keinem Dokument liegen
     var DB = window.WFP.DB, L = window.PDFLib, thumb = d.thumb;
