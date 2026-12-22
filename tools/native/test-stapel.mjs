@@ -110,7 +110,7 @@ const HELFER = () => {
 };
 
 async function umgebung(t) {
-  const base = join(root, 'www');
+  const base = resolve(process.env.WWW || join(root, 'www'));
   const server = createServer(async (req, res) => {
     try {
       const path = resolve(base, '.' + new URL(req.url, 'http://localhost').pathname); if (path !== base && !path.startsWith(base + '/')) throw Error();
