@@ -9,7 +9,7 @@ const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLM', gruen: true },
   { name: 'altes Scan-Fenster', teil: 'B', schalter: { altesFenster: true } },
   { name: 'Fuß des Kerns wieder zu sehen', teil: 'B', datei: CSS, alt: '.wpp-scan > .scan-fuss, .wpp-scan > .scan-leiste,', neu: '.wpp-scan > .scan-leiste,' },
-  { name: 'Tafel liegt über dem Bild', teil: 'B', datei: DOK, alt: "if (gast) gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);", neu: '' },
+  { name: 'Tafel liegt über dem Bild', teil: 'B', datei: DOK, alt: "gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);", neu: '' },
   { name: 'ohne Seite nicht ausgegraut', teil: 'B', datei: JS, alt: 'aus = !p || !p.ecken, w = el', neu: 'aus = false, w = el' },
   { name: '✦ schwebt über dem Scan', teil: 'B', datei: CSS, alt: 'body.scan-offen #cp-stern { display: none !important; }', neu: '' },
   { name: 'Eckgriffe dick wie im Kern', teil: 'B', datei: CSS, alt: '.wpp-scan .scan-griff { background: none; border: 0; box-shadow: none; }', neu: '' },

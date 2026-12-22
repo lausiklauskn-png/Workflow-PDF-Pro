@@ -15,10 +15,10 @@ body:has(.native-pdf-view) .toast { z-index: 10001; }
 #nativeFileStatus { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); inset-inline: 12px; padding: 12px; background: #fff3cd; color: #222; border: 1px solid #897332; z-index: 20000; }
 
 #nativeImportStatus{position:fixed;z-index:100;bottom:1rem;left:1rem;right:1rem;padding:.75rem;background:var(--papier,#fff);color:var(--text,#17202a);border:1px solid currentColor;border-radius:.5rem;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
-#nativeIncoming{position:fixed;z-index:101;bottom:max(1rem,env(safe-area-inset-bottom));inset-inline:1rem;padding:.75rem;background:var(--papier,#fff);color:var(--text,#17202a);border:1px solid currentColor;border-radius:.5rem;max-height:45dvh;overflow:auto;overflow-wrap:anywhere}
+#nativeIncoming{position:fixed;z-index:101;bottom:max(1rem,env(safe-area-inset-bottom));inset-inline:1rem;padding:.75rem;background:var(--papier,#fff);color:var(--text,#17202a);border:1px solid currentColor;border-radius:.5rem;max-height: 45vh; max-height: 45dvh;overflow:auto;overflow-wrap:anywhere}
 #nativeIncoming p{margin:.25rem 0 .5rem}#nativeIncoming button{margin-inline-end:.5rem}
 #nativeNichtGespeichert{color:#9a1b1b;font-weight:600}
-.native-vault-dialog{max-width:36rem;width:calc(100% - 2rem);max-height:85dvh;overflow:auto;border:1px solid #888;border-radius:.5rem;padding:1rem;color:var(--text,#17202a);background:var(--papier,#fff)}
+.native-vault-dialog{max-width:36rem;width:calc(100% - 2rem);max-height: 85vh; max-height: 85dvh;overflow:auto;border:1px solid #888;border-radius:.5rem;padding:1rem;color:var(--text,#17202a);background:var(--papier,#fff)}
 .native-vault-dialog::backdrop{background:#0009}.native-vault-dialog button{margin:.4rem .4rem .4rem 0}
 .native-pro-dialog{overflow-wrap:anywhere}.native-pro-list{list-style:none;padding:0}.native-pro-list li{border-bottom:1px solid #8886;padding:.5rem 0}.native-pro-list p{margin:.25rem 0}.native-pro-list label{display:flex;align-items:baseline;gap:.5rem}
 #nativeProStatus{position:fixed;z-index:102;bottom:1rem;inset-inline:1rem;padding:.75rem;background:var(--papier,#fff);color:var(--text,#17202a);border:1px solid #888;border-radius:.5rem}
@@ -40,7 +40,7 @@ header.kopf .marke .marke-sub { flex-basis:100%; }
 @media (max-width:600px) { html[data-wpp-update] .wpp-kopf-version { display:none; } .wpp-update-fahne .wpp-fahne-lang { display:none; } .wpp-update-fahne .wpp-fahne-kurz { display:inline;margin-inline-end:3px; } }
 header.kopf .pro-schrift-knopf { height:32px; }
 .native-verbund-eintrag{display:inline-flex;align-items:center;gap:.25rem}
-.native-verbund-karte{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;display:flex;flex-direction:column;background:var(--papier,#fff);color:var(--text,#17202a)}
+.native-verbund-karte{position:fixed;inset:0;width:100vw;max-width:none;height: 100vh; height: 100dvh;max-height:none;margin:0;padding:0;border:0;display:flex;flex-direction:column;background:var(--papier,#fff);color:var(--text,#17202a)}
 .native-verbund-karte:not([open]){display:none}
 .native-verbund-karte::backdrop{background:#0009}
 .native-verbund-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid #8886}

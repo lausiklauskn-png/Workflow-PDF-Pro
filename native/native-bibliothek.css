@@ -1,3 +1,5 @@
+/* Bis zum Umbau nur die Grundfarbe, kein alter Kopf des Kerns (native-demo.js setzt und sichert es ab) */
+html[data-wpp-start] { background: #f4f5f8; } html[data-wpp-start] body { visibility: hidden; }
 /* Neue Bibliotheksansicht (Klaus' Entwurf 21.12.2026, Stufen 1–4): native/native-bibliothek.js.
    Maße verbindlich nach Familienakte „Feste Höhen und Maße“ + „Handy kompakt“ (Grundlage WCAG 2.2, Mindestziel 24×24 – nicht 44):
    Knopf 28 (Schrift 13), Hauptknopf 32, Symbolknopf 28×28, Suchfeld 32, Chip 22, Zeilen 36/52, Lücke 6, in Listen/Leisten nichts
