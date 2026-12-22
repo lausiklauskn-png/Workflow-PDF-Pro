@@ -256,3 +256,36 @@ fn fremder_name_mit_umlaut_an_der_schnittgrenze_bringt_den_tresor_nicht_zum_abst
         assert_eq!(std::fs::read(root.join(f)).unwrap(), b"fremde Datei", "fremde Datei muss liegen bleiben: {f}");
     }
 }
+
+/// Zwischenplatz: derselbe Schlüssel nach Neustart, nur entsperrt; verdorben wird es gesagt, verworfen gibt es einen neuen.
+#[test]
+fn zwischen_schluessel_nur_entsperrt_und_ehrlich_verloren() {
+    let dir = temp("zwischen");
+    let (app, folder) = (dir.join("app"), dir.join("ziel"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let neu = || DocumentVault::new(&app.join("prefs"), "z", &app.join("cache"), Arc::new(Fake)).unwrap();
+    let mut a = neu();
+    let candidate = a.inspect(&folder).unwrap();
+    a.initialize(candidate, "Erfundenes Passwort 2026", true).unwrap();
+    let k = a.zwischen_schluessel(false).unwrap().to_vec();
+    assert_eq!(k.len(), 32);
+    assert_eq!(a.zwischen_schluessel(false).unwrap().to_vec(), k);
+    drop(a);
+    let mut b = neu();
+    assert_eq!(b.zwischen_schluessel(false).unwrap().to_vec(), k, "nach dem Neustart derselbe");
+    b.lock().unwrap();
+    assert_eq!(b.zwischen_schluessel(false).unwrap_err().vault_code(), "VAULT_LOCKED");
+    b.unlock("Erfundenes Passwort 2026", true).unwrap();
+    assert_eq!(b.zwischen_schluessel(false).unwrap().to_vec(), k, "nach dem Entsperren wieder da");
+    drop(b);
+    let datei = std::fs::read_dir(app.join("prefs")).unwrap().map(|e| e.unwrap().path()).find(|p| std::fs::read_to_string(p).map(|t| t.contains("zwischen")).unwrap_or(false)).unwrap();
+    let mut werte: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&datei).unwrap()).unwrap();
+    werte["zwischen"] = json!("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    std::fs::write(&datei, werte.to_string()).unwrap();
+    let mut c = neu();
+    assert_eq!(c.zwischen_schluessel(false).unwrap_err().vault_code(), "VAULT_ZWISCHEN_VERLOREN");
+    let frisch = c.zwischen_schluessel(true).unwrap().to_vec();
+    assert_ne!(frisch, k);
+    c.zwischen_schluessel_weg().unwrap();
+    assert_ne!(c.zwischen_schluessel(false).unwrap().to_vec(), frisch, "weggeworfen: ein neuer");
+}

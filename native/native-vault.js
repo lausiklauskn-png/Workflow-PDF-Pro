@@ -41,9 +41,14 @@
   words.kopieHinweis=['inzwischen anderswo geändert. Dein letzter Stand liegt als eigene Kopie daneben.','changed elsewhere in the meantime. Your last version is kept next to it as a copy.','изменено в другом месте. Ваша последняя версия сохранена рядом как копия.','عُدِّل في مكان آخر. حُفظت نسختك الأخيرة بجانبه كنسخة منفصلة.'];
   words.nichtGespeichert=['Nicht gespeichert: Die letzte Änderung steht noch nicht im Tresor.','Not saved: the last change is not in the vault yet.','Не сохранено: последнее изменение ещё не в хранилище.','لم يُحفظ: آخر تغيير ليس في الخزنة بعد.'];
   words.uebernahme=['Übernahme in die neue Ablage wird fortgesetzt … ','Resuming the transfer to the new storage … ','Перенос в новое хранилище продолжается … ','يُستأنف النقل إلى مساحة التخزين الجديدة … '];
+  words.wartetNoch=['Noch nicht im Tresor: {n}. Liegt verschlüsselt auf diesem Gerät und wird nach dem Entsperren nachgetragen.','Not in the vault yet: {n}. It is stored encrypted on this device and will be added after unlocking.','Ещё не в хранилище: {n}. Хранится на устройстве в зашифрованном виде и будет добавлено после разблокировки.','لم يصل إلى الخزنة بعد: {n}. محفوظ مشفّرًا على هذا الجهاز وسيُضاف بعد إلغاء القفل.'];
+  words.verlorenTitel=['Änderung nicht mehr lesbar','Change can no longer be read','Изменение больше не читается','لم يعد التغيير مقروءًا'];
+  words.verloren=['Diese Änderung stand noch nicht im Tresor und lässt sich nicht mehr entschlüsseln, weil der Geräteschlüssel fehlt. Es gilt der Stand im Tresor, er ist unversehrt.','This change was not in the vault yet and can no longer be decrypted because the device key is missing. The version in the vault applies and is intact.','Это изменение ещё не попало в хранилище и больше не расшифровывается: нет ключа устройства. Действует версия в хранилище, она цела.','لم يصل هذا التغيير إلى الخزنة بعد ولم يعد فكّ تشفيره ممكنًا لأن مفتاح الجهاز مفقود. تسري النسخة الموجودة في الخزنة وهي سليمة.'];
+  words.verlorenOk=['Verstanden, Rest löschen','Understood, delete the rest','Понятно, удалить остаток','فهمت، احذف البقية'];
+  words.wechselErst=['Erst muss alles gespeichert sein. Das hat nicht geklappt, darum ist nichts umgezogen.','Everything must be saved first. That did not work, so nothing was moved.','Сначала всё должно быть сохранено. Это не удалось, поэтому ничего не перенесено.','يجب حفظ كل شيء أولًا. لم ينجح ذلك، لذلك لم يُنقل شيء.'];
   const t=key=>words[key][Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang))];
   const language=()=>document.documentElement.lang||'de';
-  let active=null,needed=null,panel=null,operation=false,gebunden=null;
+  let active=null,needed=null,panel=null,operation=false,gebunden=null,platz=null,verloren=[];
   // Klaus 22.12.2026 (Gerätetest 1.0.30): kein Balken mehr. Gespeichert wird still; dauert es länger als 1,2 s, steht im Dokumentkopf klein
   // „speichert …“, danach kurz „gespeichert ✓“ (native-dokument.js, Ereignis wpp:speichern), in der Bibliothek nichts. Ein Fehler sperrt die
   // Ablage und öffnet deren Dialog; er sagt dazu, wenn eine Änderung nicht gespeichert wurde.
@@ -97,11 +102,54 @@
       }
     }
     await local.commit(changes);
-    const notstand=WFPVaultNotstand.create(state.id);
-    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    const notstand=WFPVaultNotstand.create(state.id);platz=platzFuer(state);await knappMessen();
+    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    if(platz)await zwischenEinspielen();
     await notstandEinspielen(notstand);
     return gebunden;
   }
+  // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt
+  const platzFuer=state=>typeof api.zwischenSchluessel==='function'&&typeof api.zwischenSchluesselWeg==='function'?WFPVaultZwischen.create({bridge:api,location:state.location,vaultId:state.id}):null;
+  // Unter 2 GB frei darf die WebView den App-Speicher räumen (docs/SICHERUNG-UND-HINTERGRUND.md): dann nichts zwischenlegen
+  let knapp=false;
+  async function knappMessen(){try{const frei=Number((await window.Capacitor.Plugins.WorkflowFiles.speicher({})).frei);knapp=frei>=0&&frei<2e9;}catch{knapp=false;}}
+  setInterval(()=>{if(active)void knappMessen();},60000);
+  /* Geänderte Dateien, die beim letzten Mal nicht mehr in den Tresor kamen. Dieselben Regeln wie beim Notstand der Datensätze: schon geschrieben oder
+     im Tresor gelöscht → weg; beruht auf dem Stand im Tresor → einspielen; sonst eigene Kopie. Nicht mehr zu entschlüsseln → sagen (verlorenZeigen). */
+  async function zwischenEinspielen(){
+    const da=await platz.lesen(),kopien=[],weg=[];let n=0;verloren=[];
+    if(!da.length)return;
+    for(const x of da){
+      const doc=await original.get('docs',x.id),ref=(await original.get('files',x.id))?.__wfpVault?.hash||null,basis=Array.isArray(x.basis)?x.basis:[];
+      if(!x.inhalt){verloren.push({id:x.id,name:doc?.name||x.id,zeit:x.zeit});continue;}
+      if(!ref&&!basis.includes(null)||!doc&&ref===null||ref===await WFPVaultMigration.hash({id:x.id,bytes:x.inhalt.bytes})){weg.push([x.id,x.stempel]);continue;}
+      if(basis.includes(ref)){await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);n++;continue;}
+      const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
+      if(doc&&!await original.get('docs',id)){
+        for(let i=0;i<100&&!window.PDFLib;i++)await new Promise(r=>setTimeout(r,100));   // beim Start lädt pdf-lib vielleicht noch
+        const seiten=(await PDFLib.PDFDocument.load(x.inhalt.bytes,{ignoreEncryption:true,updateMetadata:false})).getPages().map((p,i)=>doc.pages?.[i]||{w:p.getWidth(),h:p.getHeight()});
+        const d={...doc,id,name:doc.name+' '+t('kopie'),pages:seiten,fields:(doc.fields||[]).filter(f=>(f.page||0)<seiten.length)};delete d.wppOcr;
+        await kopieAblegen(d,x.inhalt.bytes,x.inhalt.texte);
+      }
+      if(doc)kopien.push(doc.name);weg.push([x.id,x.stempel]);
+    }
+    if(n||kopien.length)await gebunden.schreibeJetzt();
+    if(weg.length)await platz.weg(weg);
+    kopienSagen(kopien);
+  }
+  // Eigene Kopie eines Stands, der nicht mehr auf den Tresor passt: Datei, Text, Datensatz
+  async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte);await gebunden.put('docs',d);}
+  function kopienSagen(kopien){if(!kopien.length)return;const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
+  const wannText=zeit=>new Date(zeit).toLocaleString(['de-DE','en-GB','ru-RU','ar'][Math.max(0,['de','en','ru','ar'].indexOf(language()))],{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+  const liste=l=>l.map(x=>'„'+x.name+'“ ('+wannText(x.zeit)+')').join(', ');
+  /* Der Geräteschlüssel ist weg (App-Daten auf ein anderes Gerät übertragen, Schlüsselspeicher geleert): nennen, was fehlt; gelöscht erst auf Tipp */
+  function verlorenZeigen(){
+    if(!verloren.length||document.getElementById('nativeVerloren'))return;const p=platz,d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeVerloren';d.dataset.keinUe='';
+    const h=document.createElement('h2'),wer=document.createElement('p'),text=document.createElement('p'),a=document.createElement('div');h.textContent=t('verlorenTitel');wer.textContent=liste(verloren);text.textContent=t('verloren');a.className='pro-knoepfe';
+    d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await p.verwerfen(verloren.map(x=>x.id));verloren=[];d.close();d.remove();},true);d.showModal();
+  }
+  async function wartende(state){const p=state?.id&&platzFuer(state);if(!p)return[];const l=[];for(const x of await p.wartend())l.push({...x,name:(await original.get('docs',x.id))?.name||x.id});return l;}
+  const stricheOffen=async()=>(await window.WPPStricheOffen?.())||0;
   /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest; erst hier, also nur
      bei entsperrter Ablage. Nie etwas Neueres überschreiben: eingespielt wird nur auf den Stand, auf dem der Notstand beruht. Steht im Tresor
      etwas anderes (zweites Gerät, zurückgeholte Sicherung), bleibt das, und der Notstand wird eine eigene Kopie mit Hinweis. Im Tresor
@@ -117,13 +165,13 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
-        delete d.wppOcr;await gebunden.putFile(id,await gebunden.getFile(x.id));if(texte)await gebunden.put('texte',{...texte,id});await gebunden.put('docs',d);
+        delete d.wppOcr;await kopieAblegen(d,await gebunden.getFile(x.id),texte);
       }
       kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
     }
     if(n||kopien.length)await gebunden.schreibeJetzt();
     if(weg.length)await notstand.weg(weg).catch(()=>{});
-    if(kopien.length){const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
+    kopienSagen(kopien);
   }
   // Die Seite wird verlassen (Neuladen, Fenster zu): ab jetzt sofort schreiben. Bleibt sie doch (Rückfrage, Rücksprung), sammelt sie weiter.
   let verlaesst=false;
@@ -137,7 +185,8 @@
   const stricheZuerst=()=>gate.blocked||gate.fault||!window.WPPStricheSichern?null:Promise.race([window.WPPStricheSichern().catch(()=>{}),new Promise(r=>setTimeout(r,15000))]);
   async function pause(){await stricheZuerst();const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')jetztSchreiben();});
+  // Hintergrund: gelöscht wird im Zwischenplatz erst, was bestätigt im Tresor steht; ist er dann leer, geht auch der Schlüssel weg
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void gebunden?.schreibeJetzt().then(()=>gebunden.aufraeumen(stricheOffen)).catch(()=>{});});
   window.addEventListener('pagehide',jetztSchreiben);
   document.addEventListener('click',event=>{if(event.target?.closest?.('#edSpeichern,#edZurueck'))setTimeout(jetztSchreiben,80);},true);
   async function sourceState(){
@@ -177,7 +226,7 @@
     }
     gate.resume(bound);
     delete document.documentElement.dataset.wfpVaultLocked;
-    panel?.close();panel?.remove();panel=null;
+    panel?.close();panel?.remove();panel=null;verlorenZeigen();
     return gate.db;
   }
   // Knöpfe aus der gemeinsamen Bedien-Datei (flach, ein farbiger nächster Schritt); ohne sie wie bisher.
@@ -210,6 +259,8 @@
       panel.oncancel=event=>{event.preventDefault();controller.abort();cancel.disabled=true;};
       try{
         document.activeElement?.blur();await Promise.resolve();await pause();
+        // Kein Wechsel, solange nicht alles bestätigt im alten Tresor steht (pause meldet einen Fehler nur, hier zählt er)
+        const alt=gebunden;if(active){try{await alt.schreibeJetzt();if(gate.fault)throw Error('VAULT_WRITE_UNCONFIRMED');}catch{throw Error('VAULT_WECHSEL_ERST');}}
         const source=old||original;
         const prefInfo=await api.info({location:state.location,store:'settings',id:'workflow-preferences-v1'});
         const hasDocs=(await source.keys('docs')).length>0;
@@ -220,6 +271,7 @@
           preferences:restorePreferences?undefined:WFPVaultPreferences.snapshot(),
           progress:(done,total,finishing)=>{text.textContent=t('writing')+' '+done+' / '+total;lauf?.schritt(done,total);if(finishing)cancel.disabled=true;}});
         if(restorePreferences)WFPVaultPreferences.restore((await records.load(state.location,'settings','workflow-preferences-v1')).record);
+        await alt?.aufraeumen(stricheOffen).catch(()=>{});   // in der alten Ablage bleibt nichts zurück, auch kein Schlüssel
         gate.resume(await attach(state));await Promise.resolve();await pause();
         // User-visible state is rebuilt only after durable data and queued writes.
         location.reload();
@@ -227,7 +279,7 @@
         if(error.message==='VAULT_MIGRATION_CANCELLED')lauf?.abgebrochen();else lauf?.fehler();
         if(error.message==='VAULT_MIGRATION_CANCELLED'){gate.resume(old||original);text.textContent=t('cancelled');}
         else if(error.message==='VAULT_MIGRATION_CONFLICT'){gate.resume(old||original);text.textContent=t('conflict');}
-        else {status('error');text.textContent=t('failed');}
+        else {status('error');text.textContent=t(error.message==='VAULT_WECHSEL_ERST'?'wechselErst':'failed');}
         actions.replaceChildren();button(actions,'unlock',async()=>{await boot();});
       }finally{operation=false;}
     },true);
@@ -254,6 +306,7 @@
       const wanted=needed||active?.state;
       if(wanted?.configured&&P){const z=ortZeile({...wanted,unlocked:false},note);if(z){z.id='nativeAblageOrt';ablage.append(z);}}
       text.textContent=t('blocked');if(nichtGespeichert){const p=document.createElement('p');p.id='nativeNichtGespeichert';p.setAttribute('role','alert');p.textContent=t('nichtGespeichert');ablage.append(p);}ablage.append(text,note,actions);
+      void wartende(wanted).then(l=>{if(!l.length||!ablage.isConnected)return;const p=document.createElement('p');p.id='nativeWartetNoch';p.setAttribute('role','status');p.textContent=t('wartetNoch').replace('{n}',liste(l));text.after(p);}).catch(()=>{});
       {const m=window.WFPWoLiegtWas?.meldung(error);if(m)note.textContent=m;}
       button(actions,'unlock',async()=>{
         const wanted=needed||active?.state;
@@ -304,7 +357,7 @@
         button(actions,'recovery',async()=>{const answer=await api.createRecovery({location:active.state.location,language:language()});if(answer?.created)show({exists:true,createdAt:answer.createdAt});});
       }
       // Sperren nur, wenn die Ablage offen ist (Leitfaden § 1.4: Unnötiges verschwindet).
-      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await pause();await active.journal.tail;await api.lock();await boot();});
+      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await pause();await active.journal.tail;await gebunden?.aufraeumen(stricheOffen).catch(()=>{});await api.lock();platz?.vergessen();await boot();});
       const fuss=document.createElement('div');fuss.className='pro-knoepfe';panel.append(fuss);
       window.WFPProVerbund?.append(panel,fuss);
       // Gemeinsamer Tresorordner (Schritt D1): eigener Abschnitt „Tresor (alle Pro-Apps)“, nur bei entsperrter Ablage.
@@ -344,6 +397,8 @@
   };
   const withStorage=work=>gate.stable(()=>work({db:gate.db,state:active?.state||null,
     records,journal:active?.journal||null,flush:()=>gebunden?.schreibeJetzt()||Promise.resolve()}));
-  window.WFPNativeVault=Object.freeze({manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage});
+  window.WFPNativeVault=Object.freeze({manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
+    // Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz, null = keiner
+    siegel:()=>platz&&gebunden&&active?{merken:(wert,ablegen)=>gebunden.siegeln(wert,'striche',ablegen),auf:x=>platz.entsiegeln(x,'striche')}:null});
   void boot().catch(error=>{status('error');void manage(true,error);});
 })();

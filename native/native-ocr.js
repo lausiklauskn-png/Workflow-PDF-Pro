@@ -36,6 +36,7 @@
      schreibt ihn hier gleich darüber: erst die Datei, dann den Text (überschreiben, nie löschen), dann die Vektoren weg (die Bedeutungssuche
      ordnet neu ein). Ohne Text (rec = null) bleibt es beim Weg des Kerns. Gegenprobe-Schalter window.__dateiAltLoeschen = alter Weg. */
   async function dateiMitText(DB, id, bytes, rec) {
+    if (DB.dateiMitText && !window.__dateiAltLoeschen) return DB.dateiMitText(id, bytes, rec);   // Tresor: ein Zug, gesammelt und verschlüsselt zwischengelegt (vault-db.js)
     if (!rec || window.__dateiAltLoeschen) { await DB.putFile(id, bytes); if (rec) await DB.put('texte', rec); return; }
     await DB.put('files', { id: id, bytes: bytes });
     await DB.put('texte', rec);

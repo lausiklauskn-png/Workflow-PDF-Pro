@@ -414,6 +414,29 @@ final class DocumentVault {
         if (!edit.commit()) throw failure("VAULT_UNAVAILABLE");
         clearActive(); active = p;
     }
+    /**
+     * Schlüssel für den Zwischenplatz geänderter Dateien (vault-zwischen.js): Bevor eine geänderte PDF in den Tresor geht, liegt sie verschlüsselt im
+     * App-Speicher. Der Schlüssel ist zufällig und steht hier nur doppelt verpackt: innen mit dem Schlüssel der Ablage, außen mit dem Schlüssel aus
+     * Androids Schlüsselspeicher, der das Gerät nicht verlässt. Auspacken geht also nur bei entsperrter Ablage auf diesem Gerät.
+     * Lässt sich ein vorhandener nicht auspacken: VAULT_ZWISCHEN_VERLOREN; erst zwischenSchluessel(true) legt dann einen neuen an.
+     */
+    byte[] zwischenSchluessel(boolean neu) throws Exception {
+        Place p = require(); byte[] aad = bytes(logical(p, "zwischen")); String alt = prefs.getString("zwischen", null);
+        if (alt != null && !neu) try {
+            byte[] value = un64(alt); SecretKey device = deviceKey(false); if (device == null || value.length < 12 + 16) throw new GeneralSecurityException("DEVICE_KEY");
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.DECRYPT_MODE, device, new GCMParameterSpec(128, value, 0, 12)); cipher.updateAAD(aad);
+            byte[] key = VaultCrypto.open(p.key, cipher.doFinal(value, 12, value.length - 12), aad); if (key.length != VaultCrypto.KEY) throw new GeneralSecurityException("LENGTH");
+            return key;
+        } catch (GeneralSecurityException | IllegalArgumentException error) { throw failure("VAULT_ZWISCHEN_VERLOREN"); }
+        byte[] key = VaultCrypto.random(VaultCrypto.KEY);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, deviceKey(true)); cipher.updateAAD(aad);
+        byte[] sealed = cipher.doFinal(VaultCrypto.seal(p.key, key, aad)), value = new byte[12 + sealed.length];
+        System.arraycopy(cipher.getIV(), 0, value, 0, 12); System.arraycopy(sealed, 0, value, 12, sealed.length);
+        if (!prefs.edit().putString("zwischen", b64(value)).commit()) throw failure("VAULT_UNAVAILABLE");
+        return key;
+    }
+    /** Zwischenplatz leer: Schlüssel wegwerfen, damit auch Reste auf dem Datenträger nicht mehr zu lesen sind. Geht auch gesperrt. */
+    void zwischenSchluesselWeg() throws Exception { if (prefs.contains("zwischen") && !prefs.edit().remove("zwischen").commit()) throw failure("VAULT_UNAVAILABLE"); }
     private void clearActive() { if (active != null && active.key != null) Arrays.fill(active.key, (byte) 0); active = null; }
     boolean configured() { return prefs.contains("tree"); }
     /** Ganzer Pfad der Ablage im Speicher (Teil hinter „Speicher:“ der Dokument-Kennung), Leitfaden § 5. */
@@ -434,7 +457,7 @@ final class DocumentVault {
         SharedPreferences next=context.getSharedPreferences(preferences,Context.MODE_PRIVATE);
         if (identity().equals(next.getString("id", "")) && prefs.getLong("revision",0)<next.getLong("revision",0)) throw failure("VAULT_DAMAGED");
         SharedPreferences.Editor editor=next.edit().clear();
-        for(String key:new String[]{"tree","root","id","label","remember"})if(prefs.contains(key))editor.putString(key,prefs.getString(key,null));
+        for(String key:new String[]{"tree","root","id","label","remember","zwischen"})if(prefs.contains(key))editor.putString(key,prefs.getString(key,null));
         editor.putLong("revision",prefs.getLong("revision",0));
         if(!editor.commit())throw failure("VAULT_UNAVAILABLE");
         SharedPreferences previous=prefs;prefs=next;previous.edit().clear().commit();

@@ -632,6 +632,37 @@ impl DocumentVault {
         Ok(())
     }
 
+    /// Schlüssel für den Zwischenplatz geänderter Dateien (vault-zwischen.js), wie DocumentVault.zwischenSchluessel in Android: zufällig, innen mit
+    /// dem Schlüssel der Ablage, außen mit DPAPI verpackt. Auspacken geht nur bei entsperrter Ablage für diesen Windows-Nutzer.
+    pub fn zwischen_schluessel(&mut self, neu: bool) -> Result<Zeroizing<Vec<u8>>> {
+        let p = self.require()?;
+        let aad = p.logical("zwischen");
+        if let (Some(alt), false) = (self.prefs.string("zwischen"), neu) {
+            let key = B64.decode(alt).ok()
+                .and_then(|value| self.device.unprotect(&value, aad.as_bytes()).ok())
+                .and_then(|value| crypto::open(p.key().ok()?, &value, aad.as_bytes()).ok())
+                .filter(|key| key.len() == 32);
+            return key.ok_or_else(|| fail("VAULT_ZWISCHEN_VERLOREN"));
+        }
+        let key = Zeroizing::new(crypto::random(32));
+        let sealed = crypto::seal(p.key()?, &key, aad.as_bytes())?;
+        let value = B64.encode(self.device.protect(&sealed, aad.as_bytes())?);
+        self.prefs.commit(|m| {
+            m.insert("zwischen".into(), json!(value));
+        }).map_err(|_| fail("VAULT_UNAVAILABLE"))?;
+        Ok(key)
+    }
+
+    /// Zwischenplatz leer: Schlüssel wegwerfen, damit auch Reste auf dem Datenträger nicht mehr zu lesen sind. Geht auch gesperrt.
+    pub fn zwischen_schluessel_weg(&mut self) -> Result<()> {
+        if self.prefs.string("zwischen").is_none() {
+            return Ok(());
+        }
+        self.prefs.commit(|m| {
+            m.remove("zwischen");
+        }).map_err(|_| fail("VAULT_UNAVAILABLE"))
+    }
+
     /// Übernahme in einen neuen Namensraum (VaultLocations.adopt).
     pub fn rehome(&mut self, namespace: &str) -> Result<()> {
         if self.transferring() {
@@ -644,7 +675,7 @@ impl DocumentVault {
         let copy = self.prefs.values().clone();
         next.commit(|m| {
             m.clear();
-            for key in ["tree", "root", "id", "label", "remember"] {
+            for key in ["tree", "root", "id", "label", "remember", "zwischen"] {
                 if let Some(value) = copy.get(key) {
                     m.insert(key.into(), value.clone());
                 }

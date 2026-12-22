@@ -176,4 +176,20 @@ public final class NativeDocumentVaultTest {
         try{a.read("files","x",0,previous);fail("Old pointer read different bytes");}catch(IOException expected){assertEquals("VAULT_RECORD_CHANGED",expected.getMessage());}
         assertArrayEquals(new byte[]{4,5,6},a.read("files","x",0,a.info("files","x").getString("hash")));
     }
+    /** Zwischenplatz: derselbe Schlüssel nach Neustart, nur entsperrt, je Ablage eigen; verworfen gibt es einen neuen, verdorben wird es gesagt. */
+    @Test public void zwischenSchluesselNurEntsperrtUndEhrlichVerloren() throws Exception {
+        reset();DocumentVault a=fresh("z");a.initialize(a.inspect(tree()),PASSWORD,true);
+        byte[] k=a.zwischenSchluessel(false);assertEquals(32,k.length);assertArrayEquals(k,a.zwischenSchluessel(false));a.closeWorking();
+        DocumentVault wieder=new DocumentVault(context(),"test-vault-z","test-workflow-vault-z");assertArrayEquals("nach dem Neustart derselbe",k,wieder.zwischenSchluessel(false));
+        android.content.SharedPreferences p=context().getSharedPreferences("test-vault-z",0);String verpackt=p.getString("zwischen","");
+        assertFalse("nie im Klartext",verpackt.contains(android.util.Base64.encodeToString(k,android.util.Base64.NO_WRAP)));
+        wieder.lock();
+        try{wieder.zwischenSchluessel(false);fail("gesperrt ausgepackt");}catch(IOException e){assertEquals("VAULT_LOCKED",e.getMessage());}
+        wieder.unlock(PASSWORD,true);assertArrayEquals("nach dem Entsperren wieder da",k,wieder.zwischenSchluessel(false));
+        char[] c=verpackt.toCharArray();c[20]=c[20]=='A'?'B':'A';p.edit().putString("zwischen",new String(c)).commit();
+        DocumentVault kaputt=new DocumentVault(context(),"test-vault-z","test-workflow-vault-z");
+        try{kaputt.zwischenSchluessel(false);fail("verdorben angenommen");}catch(IOException e){assertEquals("VAULT_ZWISCHEN_VERLOREN",e.getMessage());}
+        byte[] neu=kaputt.zwischenSchluessel(true);assertFalse(Arrays.equals(k,neu));assertArrayEquals(neu,kaputt.zwischenSchluessel(false));
+        kaputt.zwischenSchluesselWeg();assertFalse("weggeworfen: ein neuer",Arrays.equals(neu,kaputt.zwischenSchluessel(false)));
+    }
 }

@@ -745,7 +745,8 @@
     });
   }
   /* Notstand der Markierungen (pro-markieren.js, Fassung 7): angenommene, noch nicht gespeicherte Schritte in einer kleinen Browser-Datenbank, je
-     Ablage und Sitzung – wie der Notstand des Tresors (vault-notstand.js) unverschlüsselt im App-Speicher, bis der Schritt in der Datei steht.
+     Ablage und Sitzung, bis der Schritt in der Datei steht. Mit Tresor verschlüsselt (Text der Markierung, Notizen: derselbe Schlüssel wie im Zwischenplatz,
+     vault-zwischen.js), ohne Tresor wie alles andere im App-Speicher. Nicht mehr zu entschlüsselnde Schritte fallen beim Lesen weg.
      Eine zweite, noch laufende Sitzung (zweites Fenster) behält ihre eigenen: sie hält eine Sperre (navigator.locks). */
   var stricheNotstand = (function () {
     if (!window.indexedDB) return null;
@@ -754,15 +755,25 @@
     var oeffnen = function () { return auf || (auf = new Promise(function (ja, nein) { var r = indexedDB.open(NAME, 1); r.onupgradeneeded = function () { r.result.createObjectStore('schritte', { keyPath: 'nr', autoIncrement: true }); };
       r.onsuccess = function () { var db = r.result; db.onversionchange = db.onclose = function () { try { db.close(); } catch (_) {} auf = null; }; ja(db); }; r.onerror = function () { auf = null; nein(r.error); }; })); };
     var tx = async function (art, tun) { var db = await oeffnen(); return new Promise(function (ja, nein) { var t = db.transaction('schritte', art), aus; tun(t.objectStore('schritte'), function (w) { aus = w; }); t.oncomplete = function () { ja(aus); }; t.onerror = t.onabort = function () { nein(t.error); }; }); };
+    var siegel = function () { var v = window.WFPNativeVault; return v && v.siegel ? v.siegel() : null; };
+    var sicher = function (wert, ablegen) { var g = siegel(); return g ? g.merken(wert, function (geheim) { return ablegen({ geheim: geheim }); }) : ablegen(wert); };
     if (L) L.request('wpp-striche-' + sitzung, function () { return new Promise(function () {}); }).catch(function () {});
     return {
-      merken: function (e) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung }, e)); r.onsuccess = function () { aus(r.result); }; }); },
-      druck: function (nr, d) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, { druck: d })); }; }); },
+      merken: function (e) { return sicher(e, function (x) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung }, x)); r.onsuccess = function () { aus(r.result); }; }); }); },
+      druck: function (nr, d) { return sicher({ druck: d }, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, x.geheim ? { geheimDruck: x.geheim } : x)); }; }); }); },
+      zahl: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier && e.geheim; }).length; },
       weg: function (nr) { return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
       lesen: async function () {
         var l = await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; }), hier = ablage(), da = new Set();
         if (L && L.query) (await L.query()).held.forEach(function (x) { da.add(x.name); });
-        return l.filter(function (e) { return e.ablage === hier && e.sitzung !== sitzung && !da.has('wpp-striche-' + e.sitzung); });
+        l = l.filter(function (e) { return e.ablage === hier && e.sitzung !== sitzung && !da.has('wpp-striche-' + e.sitzung); });
+        var g = siegel(), aus = [], weg = [];
+        for (var e of l) {
+          if (!e.geheim) { aus.push(e); continue; }
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); weg.push(e.nr); }
+        }
+        if (weg.length) await this.weg(weg);
+        return aus;
       }
     };
   })();
@@ -775,6 +786,7 @@
   }
   // Vor dem Sperren oder Wechseln der Ablage (native-vault.js) und im Hintergrund: erst die Striche und den offenen Notiztext
   window.WPPStricheSichern = function () { return marker && marker.sichern ? marker.sichern() : Promise.resolve(); };
+  window.WPPStricheOffen = function () { return stricheNotstand ? stricheNotstand.zahl() : Promise.resolve(0); };
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') window.WPPStricheSichern().catch(function () {}); });
   window.addEventListener('pagehide', function () { window.WPPStricheSichern().catch(function () {}); });
   function seitenStuecke(pdf, i) {
@@ -819,7 +831,8 @@
     var s = S(), d = s.doc, DB = window.WFP.DB, basis = quelle || s.bytes, offen = function () { return !!s.doc && (s.doc.id === d.id || alt('ablegenOhnePruefung')); };
     if (!d || basis !== s.bytes) throw new Error(GEWECHSELT);
     return window.WPPDateiFolge(d.id, async function () {
-      if (!gleicheBytes(await DB.getFile(d.id), basis)) throw new Error(GEWECHSELT);
+      // Der Prüfwert reicht, wenn er bekannt ist (Tresor); sonst die ganze Datei lesen und vergleichen
+      if (!(DB.istStand && await DB.istStand(d.id, basis)) && !gleicheBytes(await DB.getFile(d.id), basis)) throw new Error(GEWECHSELT);
       var rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
       await window.WPPDateiMitText(DB, d.id, bytes, rec);
       if (offen()) s.bytes = bytes;

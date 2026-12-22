@@ -434,6 +434,11 @@ impl Host {
             "beginBatch" => self.with_vault(|l| { l.get(location)?.begin_batch()?; Ok(json!({"started": true})) }),
             "commitBatch" => self.with_vault(|l| { l.get(location)?.commit_batch()?; Ok(json!({"saved": true})) }),
             "abortBatch" => self.with_vault(|l| { l.get(location)?.abort_batch(); Ok(json!({"aborted": true})) }),
+            "zwischenSchluessel" => self.with_vault(|l| {
+                let key = l.get(location)?.zwischen_schluessel(o["neu"].as_bool() == Some(true))?;
+                Ok(json!({"schluessel": B64.encode(&key[..])}))
+            }),
+            "zwischenSchluesselWeg" => self.with_vault(|l| { l.get(location)?.zwischen_schluessel_weg()?; Ok(json!({"weg": true})) }),
             "setPrimary" => self.with_vault(|l| { l.select(location)?; l.state(None) }),
             "volumes" => Ok(json!({"items": win::volumes()})),
             "lock" => self.with_vault(|l| { l.lock()?; l.state(None) }),

@@ -43,6 +43,10 @@ public final class ProVaultPlugin extends Plugin {
     @PluginMethod public void beginBatch(PluginCall call){work(call,()->{vault(call).beginBatch();return new JSONObject().put("started",true);});}
     @PluginMethod public void commitBatch(PluginCall call){work(call,()->{vault(call).commitBatch();return new JSONObject().put("saved",true);});}
     @PluginMethod public void abortBatch(PluginCall call){work(call,()->{vault(call).abortBatch();return new JSONObject().put("aborted",true);});}
+    /** Schlüssel des Zwischenplatzes, nur bei entsperrter Ablage (DocumentVault.zwischenSchluessel). */
+    @PluginMethod public void zwischenSchluessel(PluginCall call){work(call,()->{byte[] key=vault(call).zwischenSchluessel(Boolean.TRUE.equals(call.getBoolean("neu",false)));
+        try{return new JSONObject().put("schluessel",Base64.encodeToString(key,Base64.NO_WRAP));}finally{Arrays.fill(key,(byte)0);}});}
+    @PluginMethod public void zwischenSchluesselWeg(PluginCall call){work(call,()->{vault(call).zwischenSchluesselWeg();return new JSONObject().put("weg",true);});}
     @PluginMethod public void setPrimary(PluginCall call){work(call,()->{locations.select(call.getString("location"));return locations.state(null);});}
     @PluginMethod public void volumes(PluginCall call){work(call,()->{
         JSONArray out=new JSONArray();StorageManager storage=(StorageManager)getContext().getSystemService(Context.STORAGE_SERVICE);
