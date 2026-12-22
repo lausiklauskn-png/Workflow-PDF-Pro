@@ -51,6 +51,7 @@ const FAELLE = [
   { name: 'Strich weg: Zug erst im Notstand, wenn der Text da ist', teil: 'VE', datei: JS, von: 'if (zm && !z.ws) {', zu: 'if (false) {' },
   { name: 'Strich weg: Lesen scheitert dauerhaft, nur eine Meldung', teil: 'VE', datei: JS, von: 'if (!zm) {', zu: 'if (true) {' },
   { name: 'Strich weg: Notiztext im Hintergrund nicht gespeichert', teil: 'VE', datei: JS, von: 'if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe();', zu: 'return ruhe();' },
+  { name: 'Notiz weg: beim Wechsel des Dokuments wird die letzte Fassung verworfen', teil: 'VE', alt: { __markNotizVerwerfen: true } },
   { name: 'Strich fremd: zweite Farbe verloren', teil: 'VE', alt: { __markFremdEinmal: true } },
   { name: 'Strich löschen wartet und verfällt beim Wechsel', teil: 'VE', datei: JS, von: 'blattZu(); radierenM(her.m, her); entWeg(); };', zu: 'blattZu(); entWeg(); da.then(function () { if (kennung() === her.k) radieren(id); }); };' },
   { name: 'Kontrolle E', teil: 'E', gruen: true },
