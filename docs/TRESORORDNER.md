@@ -407,15 +407,13 @@ Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er 
   Arbeitsspeicher der App, wie das offene Dokument auch.
 - **Während der Tresor schreibt**, liest die App den gesammelten Stand ohne Warten (`vault-db.js`, `fremd`): der nächste Strich wartet nicht auf den
   vorigen. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher erst danach.
-- **Verwaiste Fassungen** (`~vorOcr`, `~vorText`, `~original` ohne ihr Dokument; bis 1.0.32 blieben sie beim Löschen manchmal liegen) räumt die App einmal nach dem
-  Start weg: nur bei vollständig geladener, nicht leerer Bibliothek und nur, was eine Minute später noch immer kein Dokument hat.
 - **Eine nicht lesbare Datei** im Zwischenplatz hält die Ablage nie zu; ihr Stand wird als Kopie abgelegt.
 - **Dieselbe Ablage erneut freigegeben** („Ordner erneut freigeben …“, „Ordner wählen“) behält den Schlüssel; ist sie unter zwei Orten bekannt, gibt es
   trotzdem nur einen, und „weggeworfen“ gilt für beide (`VaultLocations`).
 - **Tresor zu** (gesperrt, Entsperren gescheitert): nichts wird lesbar abgelegt. Ein Strich bleibt dann im Arbeitsspeicher, der Dialog sagt es
   (`#nativeNurImSpeicher`), und nach dem Entsperren derselben Ablage wird er versiegelt.
 - **Zwei Fenster:** wer den Schlüssel im Speicher hat, hält eine gemeinsame Sperre (`navigator.locks`); weggeworfen wird er nur, wenn kein anderes
-  Fenster ihn hält.
+  Fenster ihn hält. Eingespielt wird beim Start nacheinander, nie zugleich. Den Eintrag eines anderen Fensters ersetzt keines, der eigene liegt daneben.
 - **Reihenfolge:** Es zählt der Aufruf, nicht, wessen Prüfwert zuerst gerechnet ist. Löschen räumt nach einem noch laufenden Schreiben desselben
   Dokuments noch einmal nach.
 - **Direkt wie bisher** gehen: Dateien über 50 MB, bei weniger als 2 GB freiem Gerätespeicher, wenn der Zwischenplatz nicht schreiben kann, und in
@@ -437,7 +435,7 @@ umgestellt. Neu ist nur, was außerhalb liegt, im App-Speicher:
 
 | Wo | Inhalt |
 |---|---|
-| IndexedDB `WPPTresorZwischen1`, Fach `dateien` | `key` = Ablage-Kennung + „\|“ + Dokument-Kennung (also ein Eintrag je Dokument), `vaultId`, `id`, `stempel`, `basis` (Prüfwerte der Tresor-Datei, auf denen der Stand beruhen darf; `null` = es gab noch keine), `zeit`, `iv` (12 Byte), `daten` = AES-256-GCM über den Datensatz `{bytes, texte}` (WFPKV1); mitgeprüft: Ablage, Dokument, Stempel, Basis |
+| IndexedDB `WPPTresorZwischen1`, Fach `dateien` | `key` = Ablage-Kennung + „\|“ + Dokument-Kennung (ein Eintrag je Dokument; liegt dort der eines anderen Fensters, mit angehängter Sitzung daneben), `sitzung`, `vaultId`, `id`, `stempel`, `basis` (Prüfwerte der Tresor-Datei, auf denen der Stand beruhen darf; `null` = es gab noch keine), `zeit`, `iv` (12 Byte), `daten` = AES-256-GCM über den Datensatz `{bytes, texte}` (WFPKV1); mitgeprüft: Ablage, Dokument, Stempel, Basis |
 | IndexedDB `WPPStricheNotstand1`, Fach `schritte` | `ablage`, `sitzung`, `k` (Dokument) offen; der Schritt in `geheim`, der Abdruck seiner Seiten (erkennt vertauschte Seiten) in `geheimDruck`, gleiches Verfahren, gleicher Schlüssel |
 | Einstellungen der Hülle, Eintrag `zwischen` | der Schlüssel: 32 zufällige Byte, AES-GCM mit dem Ablage-Schlüssel, darüber Android Keystore bzw. DPAPI; an die Ablage gebunden |
 
@@ -457,6 +455,14 @@ Wartendes bleibt dann liegen und wird in 1.0.32 nicht gesehen. Die nächste neue
 geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. Feste Probe
 `tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
 verloren, 1.0.32 rührt Wartendes nicht an.
+
+**Grenze bei zwei Fenstern:** Sind beide offen und malen beide im selben Dokument, bevor der Tresor geschrieben ist, gilt im Tresor der Stand des Fensters, das
+zuletzt schreibt; der Strich des anderen fehlt dann. Auch 1.0.32 verlor in diesem Fall einen der beiden. Nach einem Absturz sind beide da (einer als Kopie), ebenso,
+wenn der Strich beim Öffnen des zweiten Fensters schon wartete.
+
+**Grenzen beim Einspielen (nach 1.0.33 zu beheben, zusammen mit „nur ein Fenster je Ablage“):** Bricht das Einspielen mehrmals hintereinander ab, kommt je Abbruch
+eine weitere ganze PDF je Dokument in den Zwischenplatz; nach dem nächsten vollständigen Start ist er leer. Hängt ein Fenster mitten im Einspielen, wartet das
+zweite (und ein erneutes Entsperren) ohne Hinweis, bis das erste geschlossen ist. Ohne Einspielen darf nie geöffnet werden.
 
 **Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
 Stand. Verloren geht dabei nichts.

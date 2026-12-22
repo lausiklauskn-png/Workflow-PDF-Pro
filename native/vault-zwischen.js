@@ -9,7 +9,7 @@
   'use strict';
   // Name einstellbar (window.WPPSpeicherNamen vor dem Laden, docs/UEBERNAHME-ANDERE-APPS.md): Apps am selben Ursprung teilen sich sonst die Datenbank
   const NAME = (g.WPPSpeicherNamen || {}).zwischen || 'WPPTresorZwischen1', VERLOREN = 'VAULT_ZWISCHEN_VERLOREN';
-  const utf8 = new TextEncoder();
+  const utf8 = new TextEncoder(), SITZUNG = Date.now().toString(36) + Math.random().toString(36).slice(2);
   function create({ bridge, location, vaultId }) {
     let auf = null, schluessel = null, halten = null;
     /* Zwei Fenster, ein Schlüssel: wer ihn im Speicher hat, hält eine gemeinsame Sperre; weggeworfen wird er nur, wenn kein anderes Fenster sie hält */
@@ -47,10 +47,12 @@
       // ein Eintrag je Dokument: der neueste Stand ersetzt den vorigen (gelöschte Seiten überleben hier nicht)
       async merken(id, stempel, basis, inhalt) {
         const x = await zu(inhalt, zusatz(id, stempel, basis));
-        await tx('readwrite', s => { s.put({ key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), ...x }); });
+        const satz = { key: key(id), vaultId, id, stempel, basis, zeit: Date.now(), sitzung: SITZUNG, ...x };
+        // Liegt dort der Eintrag eines anderen Fensters oder ein noch nicht eingespielter, bleibt er: der eigene kommt daneben
+        await tx('readwrite', s => { const r = s.get(key(id)); r.onsuccess = () => { const daneben = key(id) + '|' + SITZUNG; if (r.result && r.result.sitzung !== SITZUNG) satz.key = daneben; else s.delete(daneben); s.put(satz); }; });
       },
       // paare [Kennung, Stempel]; Stempel null = in jedem Fall (Dokument gelöscht)
-      weg: paare => tx('readwrite', s => { for (const [id, stempel] of paare) { const r = s.get(key(id)); r.onsuccess = () => { if (r.result && (stempel === null || r.result.stempel === stempel)) s.delete(key(id)); }; } }),
+      weg: paare => tx('readwrite', s => { for (const [id, stempel] of paare) { const r = s.openCursor(g.IDBKeyRange.bound(key(id), key(id) + '\uffff')); r.onsuccess = () => { const c = r.result; if (!c) return; if (c.value.id === id && (stempel === null || c.value.stempel === stempel)) c.delete(); c.continue(); }; } }),
       /* Alles, was von dieser Ablage noch wartet, mit Inhalt; inhalt = null: nicht mehr zu entschlüsseln (Schlüssel verloren oder Daten verdorben) */
       async lesen() {
         const aus = [];
@@ -58,18 +60,11 @@
           let inhalt = null; try { inhalt = await aufmachen(x, zusatz(x.id, x.stempel, x.basis)); } catch (error) { if (!unlesbar(error)) throw error; }
           aus.push({ id: x.id, stempel: x.stempel, basis: x.basis, zeit: x.zeit, inhalt });
         }
-        return aus;
+        return aus.sort((a, b) => a.zeit - b.zeit);
       },
-      /* Einspielen beim Start: immer nur ein Fenster, und keines, solange ein anderes den Zwischenplatz benutzt (sonst nach einem Absturz zwei Kopien).
-         Eigene Sperren der vorigen Seite sind nach einem Neuladen gleich weg, darum wird kurz gewartet. Hängt das andere Fenster, geht es ohne weiter;
-         was wartet, bleibt liegen. */
-      einspielen(tun, nochMehr = async () => 0) {
-        if (!L) return tun();
-        const frei = async () => { for (let i = 0; i < 15; i++) { if (await L.request(SPERRE, { mode: 'exclusive', ifAvailable: true }, x => !!x)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
-        const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 15000);
-        return L.request(SPERRE + '|einspielen', { mode: 'exclusive', signal: ab.signal }, async () => { clearTimeout(uhr); if (((await wartend()).length || await nochMehr()) && await frei()) await tun(); })
-          .catch(error => { clearTimeout(uhr); if (error?.name !== 'AbortError') throw error; });
-      },
+      /* Einspielen beim Start: zwei Fenster nacheinander, nie zugleich (sonst nach einem Absturz zwei Kopien). Übersprungen wird es nie: das zweite
+         Fenster zeigte sonst einen Stand ohne den wartenden Strich und überschriebe ihn (Nachprüfung 22.12.2026) */
+      einspielen: tun => (L ? L.request(SPERRE + '|einspielen', { mode: 'exclusive' }, tun) : tun()),
       /** Was wartet, ohne den Schlüssel: für den Hinweis beim Sperren */
       wartend,
       /** Genanntes Unlesbares nach Bestätigung löschen: nur genau diese Stände [Kennung, Stempel], Neueres bleibt. Einen neuen Schlüssel holt erst das
