@@ -319,7 +319,8 @@
     if (b.parentElement !== z) z.append(b);
     const sp = $('stSpeicher'), P = window.ProBedienung;
     if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {
-      const box = document.createElement('div'); box.append(sp);
+      const box = document.createElement('div'), satz = window.WFPNativeVault?.klartext?.(); box.append(sp);
+      if (satz) { const p = el('p', 'hinweis', satz); p.dataset.keinUe = ''; p.dataset.wppEsKlartext = ''; box.append(p); }   // was trotz Tresor lesbar im App-Speicher liegt
       const i = P.info('wpp-es-ablage', box); i.inhalt.dataset.wppEsAblageInfo = ''; x.info.prepend(i.knopf); x.rumpf.append(i.inhalt);
     }
     if (!b.dataset.wppEsName) b.dataset.wppEsName = b.textContent;

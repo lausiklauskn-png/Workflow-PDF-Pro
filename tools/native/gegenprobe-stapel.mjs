@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const M = 'native/native-stapel.mjs', T = 'native/native-tresorordner.js';
 const faelle = [
-  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
+  ['Kontrolle (ohne Fehler)', 'A1,A2,B0,B1,B2,B3,B4,B5,B6,B7,D1,D2,D3,D4,D5,C', M, "const FASSUNG = 1;", "const FASSUNG = 1;"],
   ['fremder QR-Code zählt als Trennblatt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: qr.treffer > 0.3,'],
   ['Trennblatt wird nie erkannt', 'B1', M, 'trennblatt: qr.gefunden,', 'trennblatt: false,'],
   ['kein Vorschlag ohne Trennblatt', 'B3', M, "schnitte: Object.fromEntries([...v.schnitte.entries()]", "schnitte: Object.fromEntries([...v.schnitte.entries()].filter(([, art]) => art === 'sicher')"],
@@ -38,6 +38,23 @@ const faelle = [
   ['Stapel-Brief ohne gemerkten Text (Kern erkennt erneut)', 'B6', M, "      await DB().put('texte', { id: d.id, v: 1, seiten: st });", ''],
   ['Prüfkern liest geputzt (Lesekern lässt ihn nicht aus)', 'B7', 'native/native-lesekern.js', 'auslassen: function () { var j = vomPruefkern();', 'auslassen: function () { var j = false;'],
   ['Pro-Anschluss prüft beim Öffnen zusätzlich', 'B7', M, '  knopf(); scannerAnbinden();', "  knopf(); scannerAnbinden(); { const o = W().oeffneDok; W().oeffneDok = async (id, ...r) => { const x = await o(id, ...r); const d = await WFP.DB.get('docs', id), b = await WFP.DB.getFile(id); if (d && b) WFP.Eingang.pruefen(d.name + '.pdf', b); return x; }; }"],
+  ['Verwerfen lässt PDF und Seiten liegen', 'D1', M, "au.delete(id); da.delete(id); se.delete(bereichVon(id)); erg.wert.push(id);", "au.delete(id); erg.wert.push(id);"],
+  ['Verwerfen trotz Nein', 'D1', M, "+ bleibt)) return [];", "+ bleibt)) void 0;"],
+  ['Verwerfen ohne Rückfrage', 'D1', M, "export async function verwerfen(ids, { fragen = true } = {}) {", "export async function verwerfen(ids, { fragen = false } = {}) {"],
+  ['Verwerfen löscht auch das Dokument der Bibliothek', 'D1', M, "  const weg = await S1.verwerfen(l.map(a => a.id));", "  for (const a of l) if (a.docId) await DB().del('files', a.docId);\n  const weg = await S1.verwerfen(l.map(a => a.id));"],
+  ['Verworfenes kommt durch ein spätes Merken wieder', 'D1', M, "erg.wert = !!da && !FERTIG.has(da.stand); if (erg.wert) au.put(a);", "erg.wert = true; au.put(a);"],
+  ['Abgelegtes lässt sich verwerfen („Zurückholen“ weg)', 'D2', M, "VERWERFBAR = new Set(['bereit',", "VERWERFBAR = new Set(['abgelegt', 'bereit',"],
+  ['Rückfrage verschweigt die letzte Kopie', 'D2', M, "if (!await DB().get('docs', a.docId)) letzte++;", "await DB().get('docs', a.docId);"],
+  ['Nicht Lesbares ohne „Verwerfen“', 'D2', M, "wegKnopf(fehler.map(a => a.id)));", "'');"],
+  ['Nach dem Ablegen bleibt die PDF liegen', 'D3', M, "au.put(schlank(a)); da.delete(a.id); se.delete(bereichVon(a.id));", "au.put(schlank(a)); se.delete(bereichVon(a.id));"],
+  ['Nach dem Ablegen bleiben die Seitentexte liegen', 'D3', M, "au.put(schlank(a)); da.delete(a.id); se.delete(bereichVon(a.id));", "au.put(schlank(a)); da.delete(a.id);"],
+  ['Abgelegter Auftrag behält gelesenen Text', 'D3', M, "au.put(schlank(a)); da.delete(a.id);", "au.put(a); da.delete(a.id);"],
+  ['Beim Start wird nicht aufgeräumt', 'D4', M, "const sauber = S1.aufraeumen()", "const sauber = Promise.resolve()"],
+  ['Aufräumen nimmt den offenen Stapel mit', 'D4', M, "if (!FERTIG.has(a.stand)) offen.add(a.id); else", "if (!FERTIG.has(a.stand)) void 0; else"],
+  ['ⓘ in den Einstellungen verschweigt den lesbaren Suchindex', 'D5', 'native/native-einstellungen.js', "      if (satz) { const p", "      if (false) { const p"],
+  ['Dialog „Tresor & Ablage“ verschweigt den lesbaren Suchindex', 'D5', 'native/native-vault.js', "'klartext','notice'])", "'notice'])"],
+  ['Ohne Ordner: verschweigt, dass auch die PDFs lesbar liegen', 'D5', 'native/native-vault.js', "klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),", "klartext:()=>t('klartext'),"],
+  ['Rückfrage auf Russisch fehlt', 'D5', 'native/native-texte.js', "'Удалить стопку?'", "'Discard stack?'"],
   ['Herkunft: ein Byte im Kern geändert', 'A1', 'native/stapel-kern/erkennung.mjs', 'export const TRENNBLATT_SCHWELLE = 0.85;', 'export const TRENNBLATT_SCHWELLE = 0.86;'],
 ];
 const nur = process.env.NUR_FALL;

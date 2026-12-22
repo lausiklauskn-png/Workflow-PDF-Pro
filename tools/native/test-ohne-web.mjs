@@ -153,6 +153,9 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       await page.evaluate(()=>__wfpdf.dlg.einstellungen());await abschnitt(page,'ablage');
       assert.equal(await page.textContent('#stSpeicher'),'Ablage von Workflow PDF Pro: SD-Karte/Privat Brain Pro Hauptablageordner/Workflow PDF Pro');
       await page.click('#stNativeVault');await page.waitForSelector('#nativeTresorordner[data-zustand]');
+      // Ehrlich hinter ⓘ, auch mit Tresor: der Suchindex liegt lesbar im App-Speicher – aber nicht „nichts ist verschlüsselt“ (das gilt nur ohne Ordner)
+      const ehrlich=await page.evaluate(()=>[document.querySelector('.native-vault-dialog').textContent,WFPNativeVault.klartext()]);
+      for(const s of ehrlich){assert.match(s,/Nicht verschlüsselt ist der Suchindex/);assert.doesNotMatch(s,/Auch die PDFs liegen lesbar/,'mit gewähltem Ordner sind die PDFs verschlüsselt');}
       const ort=await page.evaluate(()=>({a:document.querySelector('#nativeAblageOrt .pro-zustand')?.textContent,ap:document.querySelector('#nativeAblageOrt .pro-pfad')?.textContent,
         h:document.querySelector('#nativeTresorordner h3')?.textContent,t:document.querySelector('#nativeTresorordnerOrt .pro-zustand')?.textContent,tp:document.querySelector('#nativeTresorordnerOrt .pro-pfad')?.textContent,
         haupt:[...document.querySelectorAll('.native-vault-dialog [data-pro-haupt]')].map(b=>b.textContent)}));

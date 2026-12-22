@@ -21,6 +21,9 @@
     regrant:['Ordner erneut freigeben …','Grant folder access again …','Снова разрешить доступ к папке …','السماح بالوصول إلى المجلد مجدداً …'],
     lock:['Ablage sperren','Lock storage','Заблокировать хранилище','قفل التخزين'],
     close:['Schließen','Close','Закрыть','إغلاق'],
+    // Ehrlich (HS-WPP 22.12.2026): was NICHT im Tresor verschlüsselt ist. Steht auch hinter dem ⓘ des Abschnitts „Tresor & Ablage“ (native-einstellungen.js).
+    ohneAblage:['Solange du keinen Ordner gewählt hast, ist nichts verschlüsselt: Auch die PDFs liegen lesbar im Speicher der App.','As long as you have not chosen a folder, nothing is encrypted: the PDFs, too, lie readable in the app’s storage.','Пока вы не выбрали папку, ничего не зашифровано: PDF тоже лежат в памяти приложения в читаемом виде.','ما دمت لم تختر مجلدًا فلا شيء مشفر: ملفات PDF أيضًا تبقى مقروءة في تخزين التطبيق.'],
+    klartext:['Nicht verschlüsselt ist der Suchindex: Damit die App schnell findet, liegen Namen der Dokumente, kleine Vorschaubilder, ausgefüllte Werte und der Text der Seiten lesbar im Speicher der App – auch mit Tresor und auch, wenn er gesperrt ist. Ebenso ein Stapel, den du noch nicht abgelegt oder verworfen hast. Schütze das Gerät darum mit einer Bildschirmsperre.','The search index is not encrypted: so that the app finds things quickly, document names, small preview images, filled-in values and the text of the pages lie readable in the app’s storage – even with a vault, and even while it is locked. The same goes for a stack you have not yet filed or discarded. So protect the device with a screen lock.','Поисковый индекс не зашифрован: чтобы приложение быстро находило нужное, названия документов, маленькие изображения предпросмотра, заполненные значения и текст страниц лежат в памяти приложения в читаемом виде – даже с сейфом и даже когда он заперт. То же относится к стопке, которую вы ещё не сохранили и не отклонили. Поэтому защитите устройство блокировкой экрана.','فهرس البحث غير مشفر: لكي يجد التطبيق بسرعة، تبقى أسماء المستندات وصور المعاينة الصغيرة والقيم المعبأة ونص الصفحات مقروءة في تخزين التطبيق، حتى مع الخزنة وحتى عندما تكون مقفلة. وينطبق ذلك أيضًا على رزمة لم تحفظها أو تتجاهلها بعد. لذلك احمِ الجهاز بقفل الشاشة.'],
     notice:['PDFs, Originale, Felder und Übersetzungsstände werden übernommen. Alte Ordner und Sicherungen bleiben erhalten. API-Schlüssel und Netzidentitäten bleiben auf diesem Gerät.','PDFs, originals, fields and translation progress are transferred. Old folders and backups are retained. API keys and network identities stay on this device.','PDF, оригиналы, поля и ход перевода будут перенесены. Старые папки и резервные копии сохранятся. Ключи API и сетевые идентификаторы останутся на устройстве.','تُنقل ملفات PDF والأصول والحقول وتقدم الترجمة. تُحفظ المجلدات والنسخ الاحتياطية القديمة. تبقى مفاتيح API وهويات الشبكة على هذا الجهاز.'],
     confirm:['Übernahme starten und diesen Tresor verwenden','Transfer and use this vault','Перенести и использовать это хранилище','بدء النقل واستخدام هذه الخزنة'],
     cancel:['Abbrechen','Cancel','Отмена','إلغاء'],
@@ -241,7 +244,7 @@
     kopf.className='pro-kasten-kopf';h.textContent=t('title');kopf.append(h);
     text.id='nativeAblageZeile';actions.className='pro-knoepfe';
     // Erklärungen nur hinter ⓘ, zugeklappt (Leitfaden § 1.2).
-    const erklaerung=document.createElement('div');for(const k of ['info','notice']){const p=document.createElement('p');p.textContent=t(k);erklaerung.append(p);}
+    const erklaerung=document.createElement('div');for(const k of ['info',...(active||locked?[]:['ohneAblage']),'klartext','notice']){const p=document.createElement('p');p.textContent=t(k);erklaerung.append(p);}
     const i=P?P.info('wpp-tresor-ablage',erklaerung):null;
     if(i)kopf.append(i.knopf);
     panel.append(kopf);if(i)panel.append(i.inhalt);else panel.append(erklaerung);
@@ -344,6 +347,6 @@
   };
   const withStorage=work=>gate.stable(()=>work({db:gate.db,state:active?.state||null,
     records,journal:active?.journal||null,flush:()=>gebunden?.schreibeJetzt()||Promise.resolve()}));
-  window.WFPNativeVault=Object.freeze({manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage});
+  window.WFPNativeVault=Object.freeze({klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage});
   void boot().catch(error=>{status('error');void manage(true,error);});
 })();
