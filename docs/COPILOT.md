@@ -289,3 +289,5 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 - Wirft der Kern, geht nichts hinaus und das Fenster sagt es ruhig.
 - **Diagnosen:** Codes mit Punkt („F32.1“) auch ohne das Wort „Diagnose“.
 - Proben `test-copilot-maske` K, Gegenprobe +12.
+
+**Sehr lange Werte (Befund BookLedgerPro, 22.12.2026, 1.0.33):** aus einem Wert ab etwa 5000 Zeichen wurde ein Suchmuster, das der Browser ablehnt („Stack overflow“); die Maske ließ dann gar nichts mehr hinaus. Werte über 300 Zeichen sucht sie jetzt ohne Muster (`langesMuster`, benimmt sich in `replace()` wie eins), verdeckt in Stücken von 200 Zeichen. Ein Wort ohne Zwischenraum von mehr als 600 Zeichen wird ganz verdeckt (es bremste die Maske auf 40 s). Dabei gefunden und geschlossen: Profileinträge über 200 Zeichen wurden abgeschnitten und dann nicht verdeckt; Nummern mit Klammern („+49 (0) …“) fand das eigene Muster nicht; die Fehlermeldung trug den Wert ins Protokoll. Probe `test-copilot-maske` L.

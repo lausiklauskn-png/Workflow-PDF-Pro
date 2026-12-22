@@ -95,6 +95,8 @@
 .wpp-leiste-fuss [hidden] { display: none; }
 .wpp-wz-text { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .wpp-wz-wort { font-size: .6875rem; line-height: 1.1; white-space: nowrap; }
+.wpp-wzleiste [data-gruppe="textaendern"] .wpp-wz-wort { display: block; white-space: normal; text-align: center; }
+.wpp-wzleiste[data-klasse="schmal"]:not(.breit) [data-gruppe="textaendern"] .wpp-wz-wort { max-width: 2.75rem; }
 /* Stufe „breit“: Symbol + Wort + eine kurze Beschreibung (Klaus über HS-WPP) */
 .wpp-wzleiste.breit { width: 15rem; align-items: stretch; padding: 0 .375rem .375rem; }
 .wpp-wzleiste.breit .wpp-leiste-werkzeuge { align-items: stretch; }
@@ -189,7 +191,7 @@
 .wpp-wzleiste.unten.zu { width: 4.75rem !important; height: 1.5rem; border-radius: .75rem .75rem 0 0; border-bottom: 0; border-right: 1px solid #dfe2e8; }
 .wpp-wzleiste.unten.zu .wpp-leiste-klapp { width: 4.75rem; height: 1.5rem; }
 
-/* ---------- 6 Gruppen: ihre Werkzeuge gehören zur Leiste (Klaus über HS-WPP, 1.0.33) ----------
+/* ---------- 7 Gruppen: ihre Werkzeuge gehören zur Leiste (Klaus über HS-WPP, 1.0.33) ----------
    Handy: in der Leiste an Stelle der Gruppen, gleich breit, rollt in sich. Tablet: zweite schmale Spalte daneben; unten angedockt eine Reihe darüber. */
 .wpp-unter, .wpp-wzleiste { scroll-padding-bottom: var(--sicher-unten, 0px); } /* so liest native-dokument.js den Rand in Pixeln */
 .wpp-unter { position: fixed; z-index: 31; display: flex; align-items: center; gap: 2px; padding: 4px; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 6px 18px rgba(20,24,33,.18); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
@@ -287,7 +289,7 @@ html.wpp-niedrig .wpp-unter.spalte { width: 3.75rem; } html.wpp-niedrig .wpp-unt
 .wpp-dok-pille .wpp-dok-seite input { width: 2rem; height: 1.5rem; border-color: transparent; background: rgba(255, 255, 255, .16); color: #fff; }
 .wpp-dok-pille .wpp-dok-wort { display: inline; }
 #sc-ed:not(.on) ~ .wpp-dok-pille, #sc-ed:not(.on) .wpp-dok-pille { display: none; }
-/* Unten angeheftet (Tablet und Handy, Klaus über HS-WPP): waagerecht – Griff links, die 6 Gruppen, ▽ rechts. */
+/* Unten angeheftet (Tablet und Handy, Klaus über HS-WPP): waagerecht – Griff links, die 7 Gruppen, ▽ rechts. */
 .wpp-wzleiste.unten:not(.zu) { align-items: center; gap: 2px; }
 .wpp-wzleiste.unten:not(.zu) .wpp-leiste-kopf { display: contents; }
 .wpp-wzleiste.unten:not(.zu) .wpp-leiste-griff { order: 0; flex: none; width: 1.5rem; height: 2.5rem; }
@@ -325,6 +327,9 @@ html.wpp-niedrig .wpp-unter.spalte { width: 3.75rem; } html.wpp-niedrig .wpp-unt
 .wpp-aw-info:hover, .wpp-aw-info:focus-visible { background: #f4f5f8; }
 /* Die Seitenbeschriftung des Kerns („Seite 1 / 2“) steht 20 px über der Seite – über der ersten ist dafür Platz, statt unter dem Kopf. */
 #sc-ed.on #seiten { padding-top: 1.25rem; }
+/* Vergrößerte Seite breiter als das Fenster: der Behälter wächst mit. Der Kern zentriert, dabei lag der linke Teil links vom Rollbereich und war nicht
+   zu erreichen (Befund beim Heranzoomen an eine Zeile, 1.0.33). */
+#sc-ed.on #seiten { width: max-content; min-width: 100%; }
 
 /* ---------- Eine Dokumentzeile (Klaus über HS-WPP): Zurück · Bibliothek / Ordner / Titel · Zustand · Zoom · Seite · Suche · Symbole ---------- */
 .wpp-dok-pfad { display: flex; align-items: center; gap: .25rem; min-width: 0; white-space: nowrap; }

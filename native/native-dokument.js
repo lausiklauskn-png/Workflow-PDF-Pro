@@ -260,12 +260,17 @@
     if (z >= 0.5) { s.zoom = z * 1.2; $('zMinus').click(); s.zoom = z; cursor(); lageHolen(l); return Promise.resolve(); }
     s.zoom = 0.6; $('zMinus').click(); cursor(); return zoomSetzen(z, true).then(function () { cursor(); lageHolen(l); });
   }
-  /* Doppeltipp wie im PDF-Leser: vergrößert auf das Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. */
-  function doppel() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
+  /* Doppeltipp auf eine Textzeile: Text ändern (pro-text-aendern.js, Klaus über HS-WPP 1.0.33). Daneben wie im PDF-Leser: vergrößert auf das
+     Doppelte der Breite, ein zweiter Doppeltipp zurück auf „Breite“. e = Stelle des Tipps; ohne (Finger lagen auseinander) nur Zoom. */
+  function doppel(e) {
+    var W = window.WPPText, s = S(); if (!e || !W || !W.doppelTipp || felderAn || !s || s.platzieren || (marker && marker.aktiv) || alt('doppelNurZoom')) { doppelZoom(); return; }
+    W.doppelTipp(e.clientX, e.clientY).then(function (ja) { if (!ja) doppelZoom(); }, function (f) { console.warn('Doppeltipp', f); doppelZoom(); });
+  }
+  function doppelZoom() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
   function gesten(fl) {
-    var finger = new Map(), spreiz = null, tipp = 0, steuer = 'button,input,select,textarea,a,label,.feld,.fund,.pm-lage[data-modus] *';
+    var finger = new Map(), spreiz = null, tipp = 0, tippWo = null, steuer = 'button,input,select,textarea,a,label,.feld,.wpp-ta-lage,.pm-lage[data-modus] *';
     var abstand = function () { var p = Array.from(finger.values()); return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(); });
+    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(e); });
     fl.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'touch') return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (finger.size === 2 && !alt('ohneSpreizen')) spreiz = { d: abstand(), z: aktZoom(), f: 1 };
@@ -277,7 +282,7 @@
     var los = function (e) {
       if (!finger.has(e.pointerId)) return; finger.delete(e.pointerId);
       if (spreiz && finger.size < 2) { var z = spreiz.z * spreiz.f; spreiz = null; $('seiten').style.transform = ''; zoomSetzen(z); finger.clear(); tipp = 0; return; }
-      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(); } else tipp = t; }
+      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
     };
     fl.addEventListener('pointerup', los, true); fl.addEventListener('pointercancel', los, true);
   }
@@ -386,12 +391,13 @@
     { id: 'uebersetzen', wort: 'Übersetzen', d: P.uebersetzen, c: '#0f766e' },
     { id: 'anhaengen', wort: 'Seite anhängen', d: P.anhaengen, c: '#555b66' }
   ];
-  /* 6 Gruppen (Klaus' Ja über HS-WPP, Vorbild klickbare Vorschau „Workflow PDF Pro 1.0.30“): OCR · Markieren · Ausfüllen · Seiten · Ausgabe · KI ✦.
+  /* 7 Gruppen (Klaus' Ja über HS-WPP, Vorbild klickbare Vorschau „Workflow PDF Pro 1.0.30“; „Text ändern“ direkt unter OCR seit 1.0.33): OCR · Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe · KI ✦.
      Tipp auf eine Gruppe mit Unterwerkzeugen öffnet direkt daneben eine kleine Unterleiste (28-px-Knöpfe, am Handy nur Symbole). */
   var GRUPPEN = [
     { id: 'ocr', d: P.ocr, c: '#15803d' },
+    { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' },
     { id: 'markieren', d: P.markieren, c: '#d4a000', bg: '#fff8d6', unter: ['radieren', 'kopieren', 'notiz', 'filter', 'text'] },
-    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['textaendern', 'bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
+    { id: 'ausfuellen', d: P.ausfuellen, c: '#1d4ed8', unter: ['bearbeiten', 'ausfuellen', 'felder', 'erkennen', 'unterschrift', 'text'] },
     { id: 'seiten', d: P.seiten, c: '#555b66' },
     { id: 'ausgabe', d: P.teilen, c: '#0f766e', unter: ['teilen', 'weiterleiten', 'drucken', 'pdf', 'mehr'] },
     { id: 'ki', d: P.ki, c: '#e8870b' }
@@ -497,7 +503,7 @@
     if (gast) { leiste.querySelectorAll('[data-gruppe]').forEach(function (b) { var z = (gast.zustand && gast.zustand(b.dataset.gruppe)) || {}; if (z.an == null) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(!!z.an)); if (z.aus) { b.setAttribute('aria-disabled', 'true'); b.title = z.aus; } else b.removeAttribute('aria-disabled'); }); return; }
     var m = marker && marker.aktiv;
     var setz = function (id, an) { var b = leiste.querySelector('[data-gruppe="' + id + '"]'); if (b) b.setAttribute('aria-pressed', String(!!an)); };
-    setz('markieren', !!m); setz('seiten', !!$('wppSeiten'));
+    setz('markieren', !!m); setz('textaendern', !!(window.WPPText && window.WPPText.an)); setz('seiten', !!$('wppSeiten'));
     var o = leiste.querySelector('[data-gruppe="ocr"]');
     if (o) { var an = !(window.WPPOcr && !window.WPPOcr.an()); o.dataset.an = an ? 'ja' : 'nein'; o.setAttribute('aria-pressed', String(an)); o.setAttribute('aria-label', T(an ? 'Texterkennung ausschalten' : 'Texterkennung einschalten')); }
     var s = S(); setz('ausfuellen', felderAn || (s && s.modus === 'ausfuellen'));
@@ -507,6 +513,7 @@
   function gewaehlt() {
     var s = S(); if (gast || !s || !s.doc) return null; var m = marker && marker.aktiv;
     if (m === 'markieren') { var f = window.WFPMarkieren.FARBEN.find(function (x) { return x.name === marker.farbe(); }); return marker.unterstreichen() ? { id: 'unterstreichen', d: P.unterstreichen, c: '#1d4ed8' } : { id: 'markieren', d: P.markieren, c: '#16181d', bg: f && f.css }; }
+    if (window.WPPText && window.WPPText.an) return { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' };
     if (m) return { id: m, d: P[m], c: m === 'radieren' ? '#c62828' : '#16181d' };
     var id = s.platzieren === 'unterschrift' ? 'unterschrift' : s.platzieren === 'text' ? 'text' : s.platzieren || felderAn ? 'felder' : s.modus === 'ausfuellen' ? 'ausfuellen' : null;
     return id ? { id: id, d: P[id], c: '#1d4ed8' } : null;
@@ -665,10 +672,10 @@
     var s = S(); if (!s || !s.doc) return; if (!alt('wechselSpaet')) wechselPruefen();
     var war = offeneGruppe === id; menueZu();
     if (marker && marker.aktiv && id !== 'markieren') markModus(null);
-    if (window.WPPText && window.WPPText.an && id !== 'ausfuellen') window.WPPText.setzen(false);
+    if (window.WPPText && window.WPPText.an && id !== 'textaendern') window.WPPText.setzen(false);
     unterZu();
     if (war) { if (id === 'markieren' && marker && marker.aktiv) markModus(null); werkzeugeZeigen(); return; }
-    if (id === 'ocr') { werkzeug('ocr'); return; }
+    if (id === 'ocr' || id === 'textaendern') { werkzeug(id); return; }
     if (id === 'seiten') { var ra = $('wppSeiten'); if (ra) { if (!alt('rasterNurFertig')) ra.fertig(); } else werkzeug('seiten'); return; }
     if (id === 'ki') { meldung(wort('ki') + ': ' + beschr('ki')); var c = kopf && kopf.querySelector('[data-copilot-platz]'); if (c) c.hidden = false; return; }
     if (id === 'markieren') { felderAn = false; markModus(alt('markierenAus') ? null : 'markieren'); }
@@ -1694,6 +1701,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, breiteZoom: breiteZoom, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

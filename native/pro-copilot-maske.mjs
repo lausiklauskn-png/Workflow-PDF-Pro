@@ -11,7 +11,7 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, keineAnschrift, kontaktFinden, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, keineAnschrift, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -24,7 +24,7 @@ export const gleichWort = (a, b) => String(a).replace(/[\s-]+/g, ' ').trim().toL
 export const NUR_NUMMER = (w) => (w.match(/\d/g) || []).length >= 4 && !/\p{L}{4,}/u.test(w);
 export function eintragSauber(e) {
   if (!e || typeof e !== 'object' || typeof e.text !== 'string') return null;
-  const text = ebnen(e.text).replace(/\s+/g, ' ').trim().slice(0, 200); if (text.length < 2) return null;
+  const text = ebnen(e.text).replace(/\s+/g, ' ').trim().slice(0, 200000); if (text.length < 2) return null;
   const wl = (l) => [...new Set((Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').map((x) => ebnen(x).replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x !== text))].slice(0, 20);
   return { id: String(e.id || ''), text, gelesen: wl(e.gelesen), an: e.an !== false, dok: [...new Set((Array.isArray(e.dok) ? e.dok : []).filter((x) => typeof x === 'string'))].slice(-200), quelle: String(e.quelle || 'selbst') };
 }
@@ -35,7 +35,7 @@ const TRENN = '(?:-[ \\t]*\\n[ \\t]*)?';                                     // 
 const wortMuster = (w) => [...w].map(R).join(/^\p{L}+$/u.test(w) ? TRENN : '');
 /** Muster eines Werts: Wörter mit Leerzeichen, Bindestrich oder Zeilenwechsel dazwischen; Nummern mit beliebiger Gliederung. */
 export function wertMuster(wert) {
-  if (NUR_NUMMER(wert)) return [...wert.replace(/[^\p{L}\p{N}]/gu, '')].map(R).join('[\\s./-]{0,3}');
+  if (NUR_NUMMER(wert)) return [...wert.replace(/[^\p{L}\p{N}]/gu, '')].map(R).join(LUECKE);
   return wert.split(/[\s-]+/).filter(Boolean).map(wortMuster).join('(?:[ \\t]*-\\s*|\\s+)');
 }
 /** Alle Einträge als EIN Muster, längster zuerst. Ausnahmen nur für die ganze Wortgruppe („Müller“ ohne Haken öffnet „Müller-Lüdenscheidt“ nicht). */
@@ -199,12 +199,17 @@ export function koennteStehen(v, werte) {
 export function torBauen(p, profil0, { ausnahmen = true } = {}) {
   // Text und gespeicherte Werte in derselben Suchform (Bindestriche, Ziffern); hinaus und in die Zuordnung geht das Original (mitOriginal)
   const f = (l) => (l || []).map((x) => suchform(x)), profil = { ...profil0, personen: f(profil0.personen), stellen: f(profil0.stellen), nieVerdecken: f(profil0.nieVerdecken), werte: (profil0.werte || []).map((x) => ({ ...x, wert: suchform(x.wert) })), dateinamen: (profil0.dateinamen || []).map((x) => suchform(ebnen(x))) };
-  const eintraege = (profil.eintraege || []).map((e) => ({ ...e, text: suchform(e.text), gelesen: f(e.gelesen), ...(ausnahmen ? {} : { an: true, dok: [] }) }));
+  // Werte über LANG Zeichen gehen nie in ein Muster (es sprengte den Stapel, dann ginge gar nichts mehr hinaus), sie werden ohne gesucht: werteVerdecken
+  const kurz = (l) => l.filter((x) => x.length <= LANG), lange = (l, art) => l.filter((x) => x.length > LANG).map((wert) => ({ wert, art }));
+  profil.werte = [...profil.werte, ...lange(profil.personen, 'PERSON')]; for (const k of ['personen', 'stellen', 'nieVerdecken', 'dateinamen']) profil[k] = kurz(profil[k]);
+  const alleEintraege = (profil.eintraege || []).map((e) => ({ ...e, text: suchform(e.text), gelesen: f(e.gelesen), ...(ausnahmen ? {} : { an: true, dok: [] }) }));
+  const eintraege = alleEintraege.map((e) => ({ ...e, text: e.text.length > LANG ? kurz(e.gelesen)[0] || '' : e.text, gelesen: kurz(e.gelesen) })).filter((e) => e.text), langeEintraege = (docId) => alleEintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => lange([e.text, ...e.gelesen], 'PERSON'));
   const anWorte = (docId) => eintraege.filter((e) => eintragAn(e, docId)).flatMap((e) => [e.text, ...e.gelesen]);
   function verdecken(text, map0, docId = null, wie = {}) {
     const e = ocrUmlauteZusammen(ebnen(text)).replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (wie.eigen && Object.hasOwn(map0 || {}, m) ? m : `‹${x}›`));
     // Wirft hier etwas, geht nichts hinaus und die Person bekommt die ruhige Meldung
-    try { return mitOriginal(e, map0, (such, map1) => inSuchform(such, map1, docId, wie)); } catch (f) { console.warn('Maske', f && f.message); return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' }; }
+    try { return mitOriginal(e, map0, (such, map1) => inSuchform(such, map1, docId, wie)); } catch (f) { console.warn('Maske', f && f.name);   // nie die Meldung: ein Muster trüge den Wert ins Protokoll
+      return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' }; }
   }
   function inSuchform(text, map0, docId, { zeigen = false, eigen = false, ganz = [] }) {
     let map = { ...(map0 || {}) };
@@ -216,7 +221,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     const merker = (klar, art, wert) => { const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
     const rein = (x) => suchform(ocrUmlauteZusammen(ebnen(x))), istFrei = (w) => eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, w) || (NUR_NUMMER(x) && x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase() === w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()))), merke = (k, art, wert) => (istFrei(k) ? k : merker(k, art, wert)), bleibt = [];
     const fremde = (x) => x.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
-    let t = titelImText(fremde(rein(text)), profil.dateinamen, merke);
+    let t = fremde(rein(text)); for (const x of langeEintraege(docId)) t = t.replace(langesMuster(x.wert), (m) => merker(m, x.art));
+    t = titelImText(riesenWorte(werteVerdecken(t, (profil.werte || []).filter((x) => x.wert.length > LANG), merker), merker), profil.dateinamen, merke);
     // ganz: Feldwerte, die nur ganz verdeckt hinausgehen – außer genau diesen Wert hat die Person freigegeben
     for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     t = kontaktFinden(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke).replace(/\t/g, ' '), merke);

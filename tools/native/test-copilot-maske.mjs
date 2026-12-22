@@ -275,3 +275,17 @@ teil('K', 'Zweite Prüfung (für 1.0.33): Spalten aus der Lage, Lücken in Tabel
   // wirft der Kern, geht nichts hinaus – ohne Fehler nach außen
   const F = M.torBauen(new Proxy(P, { get() { throw new Error('gestellt'); } }), { ...LEER, eintraege: [] }), warn = console.warn; console.warn = () => {}; try { r = F.verdecken('Frau Mara Testfeld', {}); } finally { console.warn = warn; } assert.equal(r.text, ''); assert.equal(r.leck, 'Ein Teil des Textes', 'Fehler im Kern');
 });
+
+teil('L', 'Sehr lange Werte und Wörter (Befund BookLedgerPro, 22.12.2026): kein Abbruch, nichts unverdeckt, Rückweg Zeichen für Zeichen, schnell', async () => {
+  const { P, M } = await laden(), misch = 'aB3ßЖ-é7.ي/k2', lang = (b, n) => b.repeat(Math.ceil(n / b.length)).slice(0, n), sauber = (l) => l.map((t, i) => M.eintragSauber({ id: 'e' + i, text: t }));
+  for (const n of [100, 299, 301, 5000, 40000]) for (const [art, w0] of [['gemischt', lang(misch, n)], ['Nummer mit Lücken', lang('DE12 3456 ', n).trim()], ['Klammern', lang('Q(a[17', n)], ['Zeichenpaare', lang('😀a9Z', n - (n % 5))], ['Wörter', lang('Sandmoor Lio ', n).trim()], ['ein Wort', lang('Zq', n)]]) {
+    const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), text = `Betreff: Angaben zu ${w}. Sehr geehrte Frau Mustermann, bitte zahlen.`;
+    for (const [weg, tor] of [['Meine Angaben', M.torBauen(P, { ...LEER, eintraege: [], werte: [{ wert: w, art: 'NUMMER' }] })], ['Profil', M.torBauen(P, { ...LEER, eintraege: sauber([w]) })], ['Person', M.torBauen(P, { ...LEER, eintraege: [], personen: [w] })]]) {
+      if (weg === 'Person' && n < 300) continue; const t0 = Date.now(), r = tor.verdecken(text), was = `${weg}, ${art}, ${n} Zeichen`; assert.ok(!r.leck, was + ': geht hinaus'); assert.ok(Date.now() - t0 < 3000, was + ': schnell'); const kern = w.replace(/[^\p{L}\p{N}]/gu, '');
+      if (kern.length > 30) assert.ok(!r.text.replace(/⟦[^⟧]*⟧/g, '').replace(/[^\p{L}\p{N}]/gu, '').includes(kern.slice(8, 24)), was + ': nichts unverdeckt: ' + r.text.slice(0, 160)); assert.equal(tor.zurueck(r.text, r.map).text, text, was + ': Rückweg'); }
+  }
+  // Riesenwort ohne Eintrag (eingebettete Datei im Text): ganz verdeckt, der Name daneben auch; Fließtext in Chinesisch bleibt lesbar
+  const r = await maske(`Brief an Erika Mustermann. ${lang('QmFzZTY0x9', 40000)} Ende`, [{ text: 'Erika Mustermann' }]); weg(r, ['QmFz', 'Mustermann']); da(r, ['Brief an', 'Ende']); assert.ok(!r.leck); da(await maske('文'.repeat(700)), ['文'.repeat(700)]);
+  // Fällt doch einmal etwas um, steht der Wert nicht im Protokoll
+  const log = [], alt = console.warn; console.warn = (...a) => log.push(a.join(' ')); try { const k = M.torBauen({ ...P, pseudonymize: () => { throw new Error('Geheimwert'); } }, { ...LEER }); const x = k.verdecken('Brief an Tjark Sandmoor'); assert.equal(x.text, ''); assert.ok(log.length && !log.join().includes('Geheimwert'), log.join()); } finally { console.warn = alt; }
+});

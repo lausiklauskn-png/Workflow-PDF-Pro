@@ -234,7 +234,7 @@ test('6 Niedriges Fenster (unter 420 px): eine schmale Kopfzeile, App-Kopf auf T
         kopfKnoepfe: [...document.querySelectorAll('#wppDokKopf button')].filter(x => x.offsetWidth).map(x => { const q = x.getBoundingClientRect(); return { l: q.left, r: q.right, w: q.width, h: q.height }; }) }; });
     let m = await mass();
     assert.ok(m.app === 0 && m.dok.t === 0 && m.dok.h <= 38, was + ': nur eine schmale Zeile (' + m.app + ' + ' + m.dok.h + ')'); assert.ok(Math.abs(m.fl.t - m.dok.b) <= 1 && Math.abs(m.fl.b - lage[1]) <= 1 && m.seite <= 0, was + ': das Dokument füllt den Rest');
-    assert.ok(m.leiste.t >= m.dok.b && m.leiste.b <= lage[1] && !m.rollt, was + ': Leiste ganz im Bild ' + JSON.stringify(m.leiste)); assert.equal(m.gruppen.length, 6); assert.ok(m.gruppen.every(g => g.min >= 24 && g.name && g.b <= m.leiste.b), was + ': 6 Werkzeuge ≥ 24 px, mit Namen');
+    assert.ok(m.leiste.t >= m.dok.b && m.leiste.b <= lage[1] && !m.rollt, was + ': Leiste ganz im Bild ' + JSON.stringify(m.leiste)); assert.equal(m.gruppen.length, 7); assert.ok(m.gruppen.every(g => g.min >= 24 && g.name && g.b <= m.leiste.b), was + ': 6 Werkzeuge ≥ 24 px, mit Namen');
     assert.ok(m.kopfKnoepfe.every((k, i) => k.l >= 0 && k.r <= lage[0] && k.h >= 23.9 && (!i || k.l >= m.kopfKnoepfe[i - 1].r - 0.5)), was + ': Kopf-Knöpfe im Bild, ohne Überdeckung');
     await page.waitForFunction(() => !document.getElementById('toast').classList.contains('an'), null, { timeout: 10000 }).catch(() => {}); await foto(page, 'niedrig-' + name);
     // App-Kopf holen: er liegt darüber, das Dokument rutscht nicht; sein Feld geht auf; ein Tipp ins Dokument klappt ihn weg
