@@ -563,6 +563,10 @@ test('B Stapel prüfen im App-Stand', async t => {
       await rundgang(page, async n => { ansichten.push(n);
         if (process.env.FOTOS) { await mkdir(process.env.FOTOS, { recursive: true }); await page.screenshot({ path: join(process.env.FOTOS, `stapel-${n}-${lang}-${w}x${hh}.png`) }); }
         assert.deepEqual(await messen(page), [], `${wo} ${n}`);
+        // Ganz nach unten gerollt liegt ✦ auf keiner Zeile (sonst bliebe ihr Ende verdeckt)
+        if (!['leiste', 'wort'].includes(n)) { const unter = await page.evaluate(async () => { const r = document.querySelector('#wppStapel :is(.wpp-stapel-rumpf, .wpp-band, .wpp-briefe)'), oben = r.scrollTop, s = document.querySelector('.cp-stern'); r.scrollTop = r.scrollHeight; await new Promise(f => setTimeout(f, 400));
+          const l = [...r.querySelectorAll('li, label, figcaption, p')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom), a = { letzte: Math.max(...l), stern: s ? s.getBoundingClientRect().top : null }; r.scrollTop = oben; return a; });
+          assert.ok(unter.stern !== null, wo + ' ' + n + ': ✦ gefunden'); assert.ok(unter.letzte <= unter.stern, `${wo} ${n}: letzte Zeile endet bei ${Math.round(unter.letzte)}, ✦ beginnt bei ${Math.round(unter.stern)}`); }
         if (n === 'liste') { await page.click('#wppStapel [data-stapel-info]'); assert.ok(await page.locator('.wpp-stapel-erkl').isVisible(), wo + ': ⓘ zeigt die Erklärung'); assert.deepEqual(await messen(page), [], `${wo} ${n} mit Erklärung`); await page.click('#wppStapel [data-stapel-info]'); assert.equal(await page.locator('.wpp-stapel-erkl').count(), 0); }
         if (lang !== 'de') { const t = await worte(page); assert.doesNotMatch(t, /[äöüÄÖÜß]|\b(Brief|Briefe|Seite|Seiten|Ordner|Stapel|Schnitt|Wort|Datei|von|und)\b/, `${wo} ${n}: deutscher Rest`); if (lang !== 'en') assert.doesNotMatch(t, /[A-Za-z]{3}/, `${wo} ${n}: englischer Rest: ${(t.match(/.{0,30}[A-Za-z]{3}.{0,30}/) || [''])[0]}`); }
       });
