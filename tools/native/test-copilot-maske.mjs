@@ -134,6 +134,7 @@ teil('E', 'Haken und Ausnahmen: nur in diesem Dokument, immer, alte Einstellunge
   p = M.aendern.immer(p, p.eintraege[0], true, 'dokA'); assert.equal(p.eintraege[0].an, false); p = M.aendern.haken(p, p.eintraege[0], true, 'dokA'); assert.ok(M.eintragAn(p.eintraege[0], 'dokA') && M.eintragAn(p.eintraege[0], 'dokB'));
   // Firma oder Ordner gleichen Namens macht einen angehakten Eintrag nicht lesbar
   r = await maske('Kieselhof Nord schreibt', [{ text: 'Kieselhof Nord' }], { profil: { stellen: ['Kieselhof Nord'], nieVerdecken: ['Kieselhof Nord'] } }); weg(r, ['Kieselhof']);
+  r = await maske('Quellbach zahlt 5 Euro', [{ text: 'Quellbach' }], { profil: { stellen: ['Quellbach'] } }); weg(r, ['Quellbach']); // ein Wort allein: hier greift kein zweiter Schutz
 });
 
 // ── Browser ──
@@ -275,3 +276,61 @@ teil('K', 'Zweite Prüfung (für 1.0.33): Spalten aus der Lage, Lücken in Tabel
   // wirft der Kern, geht nichts hinaus – ohne Fehler nach außen
   const F = M.torBauen(new Proxy(P, { get() { throw new Error('gestellt'); } }), { ...LEER, eintraege: [] }), warn = console.warn; console.warn = () => {}; try { r = F.verdecken('Frau Mara Testfeld', {}); } finally { console.warn = warn; } assert.equal(r.text, ''); assert.equal(r.leck, 'Ein Teil des Textes', 'Fehler im Kern');
 });
+
+teil('L', 'Sehr lange Werte und Wörter (Befund BookLedgerPro, 22.12.2026): kein Abbruch, nichts unverdeckt, Rückweg Zeichen für Zeichen, schnell', async () => {
+  const { P, M } = await laden(), misch = 'aB3ßЖ-é7.ي/k2', lang = (b, n) => b.repeat(Math.ceil(n / b.length)).slice(0, n), sauber = (l) => l.map((t, i) => M.eintragSauber({ id: 'e' + i, text: t }));
+  const V = await import(pathToFileURL(join(ordner, 'pro-copilot-vorbereiten.mjs')).href); assert.doesNotThrow(() => assert.equal(V.wertRe('a'.repeat(12540)).test('x'), false), 'kleinster Fall: ein Wort mit 12540 Zeichen'); assert.equal(V.wertRe('Ab'.repeat(6000)).test('q ' + 'Ab'.repeat(6000) + '.'), true);
+  for (const n of [100, 299, 301, 5000, 40000]) for (const [art, w0] of [['gemischt', lang(misch, n)], ['Nummer mit Lücken', lang('DE12 3456 ', n).trim()], ['Klammern', lang('Q(a[17', n)], ['Zeichenpaare', lang('😀a9Z', n - (n % 5))], ['Wörter', lang('Sandmoor Lio ', n).trim()], ['ein Wort', lang('Zq', n)]]) {
+    const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), text = `Betreff: Angaben zu ${w}. Sehr geehrte Frau Mustermann, bitte zahlen.`;
+    for (const [weg, tor] of [['Meine Angaben', M.torBauen(P, { ...LEER, eintraege: [], werte: [{ wert: w, art: 'NUMMER' }] })], ['Profil', M.torBauen(P, { ...LEER, eintraege: sauber([w]) })], ['Person', M.torBauen(P, { ...LEER, eintraege: [], personen: [w] })]]) {
+      if (weg === 'Person' && n < 300) continue; const t0 = Date.now(), r = tor.verdecken(text), was = `${weg}, ${art}, ${n} Zeichen`; assert.ok(!r.leck, was + ': geht hinaus'); assert.ok(Date.now() - t0 < 3000, was + ': schnell'); const kern = w.replace(/[^\p{L}\p{N}]/gu, '');
+      if (kern.length > 30) assert.ok(!r.text.replace(/⟦[^⟧]*⟧/g, '').replace(/[^\p{L}\p{N}]/gu, '').includes(kern.slice(8, 24)), was + ': nichts unverdeckt: ' + r.text.slice(0, 160)); assert.equal(tor.zurueck(r.text, r.map).text, text, was + ': Rückweg'); }
+  }
+  // Riesenwort ohne Eintrag (eingebettete Datei im Text): ganz verdeckt, der Name daneben auch; Fließtext in Chinesisch bleibt lesbar
+  const r = await maske(`Brief an Erika Mustermann. ${lang('QmFzZTY0x9', 40000)} Ende`, [{ text: 'Erika Mustermann' }]); weg(r, ['QmFz', 'Mustermann']); da(r, ['Brief an', 'Ende']); assert.ok(!r.leck); da(await maske('文'.repeat(700)), ['文'.repeat(700)]);
+  // Fällt doch einmal etwas um, steht der Wert nicht im Protokoll
+  const log = [], alt = console.warn; console.warn = (...a) => log.push(a.join(' ')); try { const k = M.torBauen({ ...P, pseudonymize: () => { throw new Error('Geheimwert'); } }, { ...LEER }); const x = k.verdecken('Brief an Tjark Sandmoor'); assert.equal(x.text, ''); assert.ok(log.length && !log.join().includes('Geheimwert'), log.join()); } finally { console.warn = alt; }
+});
+
+teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-Haus 4“ verdeckt; Beträge, Jahre und gewöhnliche Wörter bleiben', async () => {
+  for (const [vor, x] of [['Ich wohne ', 'Alter Markt 5'], ['Termin im ', 'Ernst-Reuter-Haus 4'], ['', 'Neuer Wall 12'], ['Lieferung an ', 'Hohe Bleichen 7a'], ['', 'Karl-Marx-Straße 5']]) { const r = await maske(vor + x + ' bitte notieren'); weg(r, [x]); da(r, ['bitte notieren', vor]); }
+  da(await maske('Im Quartal 4\n12345 Musterstadt'), ['Im Quartal 4']);   // die Zahl ist keine Hausnummer, auch wenn darunter ein Ort steht
+  // Telefonnummern mit Klammern, ohne das Wort „Tel.“ davor und mit Eintrag oder ohne (stand in 1.0.32 lesbar)
+  for (const x of ['+49 (0) 4321 987654', '+49 (0)4321 / 98 76 54', '(04321) 987654', '0049 (0) 171 2345678', '+49(0)171-2345678']) for (const l of [[], [{ text: x }]]) { const r = await maske(`Bitte notieren: ${x}, danke.`, l); assert.ok(!/\d{4}/.test(r.text.replace(/⟦[^⟧]*⟧/g, '')), r.text); da(r, ['Bitte notieren', 'danke']); }
+  for (const x of ['Bitte 0 43 21 98 76 54 anrufen', 'Bitte +49 [0] 4321 987654 anrufen', 'Tel. 04321/\n987654', 'Telefon: 04321\n987654']) { const r = await maske(x); assert.ok(!/\d{4}|98 76/.test(r.text.replace(/⟦[^⟧]*⟧/g, '')), r.text); }
+  for (const x of ['Datum 01-12-2026', 'Datum 01/12/2026', 'Miete 01/2026 500,00 EUR', 'Rechnung 2026-001234', 'Beleg 0123456789']) { const r = await maske(x); assert.ok(!r.leck, x); da(r, [x]); }
+  // Zahl oder Punkt direkt vor der Nummer (Befund Familienbüro, 22.12.2026), auch wenn sie in „Meine Angaben“ steht
+  const nackt = (r) => r.text.replace(/⟦[^⟧]*⟧/g, '');
+  for (const vor of ['Lindenweg 12 ', 'Zimmer 5 ', '12.03.2027 ', '10:30 ', 'am 01-12-2026 ', 'Fon.', 'Nr.']) for (const x of ['(04321) 987654', '+49 (0) 4321 987654', '04321 987654', '0049 4321 987654', '(0 43 21) 98 76 54', '0 43 21 / 98 76 54']) for (const werte of [[], [{ wert: x, art: 'TELEFON' }]]) {
+    const r = await maske(`Bitte ${vor}${x} notieren`, [], { profil: { werte } }); assert.ok(!r.leck && !/4321|43 21|98 ?76/.test(nackt(r)), `vor der Nummer „${vor}“: ${r.text}`); da(r, ['notieren', ...(/Linden/.test(vor) ? [] : [vor.trim()])]); }
+  for (const x of ['Bitte (0 43 21) 98 76 54 anrufen', '(0 43 21) 98 76 54']) assert.ok(!/43 21|98 76/.test(nackt(await maske(x))), `Zweiergruppen: ${x}`);
+  for (const x of ['am 01-12-2026', '01/2026 02/2026', 'Miete 01/2026 02/2026 500,00 EUR', '01-2026 02-2026 03-2026', '01 12 2026', 'Pos. 01 02 03 04 05 06', '1.234,56 EUR', '12 500 EUR', '0 12 34 56 78 EUR', 'von 08:00 bis 16:30 Uhr', '08:00 08:30 09:00', '01.12.2026 - 31.12.2026']) { const r = await maske(x); assert.equal(r.text, x, `Datum, Betrag, Uhrzeit bleibt: ${x} → ${r.text}`); }
+  // Name in Großbuchstaben über der Anschrift und noch einmal weiter unten: an beiden Stellen gleich behandelt, nichts gesperrt
+  { const r = await maske('TJARK SANDMOOR\nLindenweg 12\n24103 Kiel\n\nRechnung an TJARK SANDMOOR'), f = await maske('CAFE AM MARKT\nLindenweg 12\n24103 Kiel\n\nBon 12 CAFE AM MARKT'); assert.ok(!r.leck && !f.leck); weg(r, ['SANDMOOR', 'Lindenweg']); da(f, ['Bon 12 CAFE AM MARKT']); weg(f, ['Lindenweg']); }
+  for (const x of ['Neuer Markt 2027 startet', 'Neuer Tarif 5 gilt', 'Hoher Betrag 200 Euro', 'Reihenhaus 2 verkauft', 'Haus 4', 'Krankenhaus 3 Tage', 'Alter 45 Jahre']) da(await maske(x), [x]);
+});
+
+/* ---------- Fremdsprachige Briefe (Befund WPP-B3, Auftrag HS-WPP 22.12.2026, 1.0.33) ---------- */
+const FREMD = {
+  ru: [`Соколова Мария Ивановна\nул. Ленина, д. 5, кв. 12\n190000 г. Санкт-Петербург\n\nУважаемая Мария Ивановна Соколова!\nВаш паспорт 4510 123456 и телефон +7 912 345-67-89 записаны.\nДата рождения: 12.03.1980. Счёт 40817810099910004312.\nПросим Соколову оплатить 1500 рублей до 15.01.2027.\nС уважением, Петров А.С.`, ['Соколов', 'Мария', 'Ивановн', 'Ленина', '4510', '912', '12.03.1980', '4081', 'Петров'], ['1500 рублей до 15.01.2027', 'Просим', 'записаны']],
+  en: [`James Mockford\n221 Baker Street\nLondon NW1 6XE\n\nDear Mr Mockford,\nyour account number 12345678 is overdue. Please pay £84.20 by 15 January 2027.\nCall us on +44 20 7946 0958. Your date of birth is 3 March 1975.\nYours sincerely,\nEmily Hartwood\nNorth Energy Ltd`, ['James', 'Mockford', 'Baker', 'NW1', '12345678', '7946', 'March 1975', 'Hartwood'], ['£84.20 by 15 January 2027', 'is overdue', 'North Energy Ltd']],
+  ar: [`السيد أحمد منصور المحترم\nشارع النيل، عمارة 5\n\nعزيزي السيد أحمد منصور،\nنرجو منكم دفع مبلغ 1500 جنيه قبل 15.01.2027.\nرقم الحساب: 1234567890، الهاتف: +20 100 123 4567\nتاريخ الميلاد: ١٢/٠٣/١٩٨٠ رقم جواز السفر: A12345678\nالاسم: فاطمة الزهراء بنت خالد\nمع التحية،\nليلى حداد`, ['أحمد', 'منصور', 'النيل', '1234567890', '100 123', '١٩٨٠', '12345678', 'فاطمة', 'خالد', 'ليلى', 'حداد'], ['نرجو منكم دفع مبلغ 1500 جنيه قبل 15.01.2027', 'عزيزي السيد', 'المحترم']],
+};
+const BRIEF_DE = 'Sehr geehrte Frau Testfeld,\nbitte zahlen Sie 84,20 Euro bis zum 15.01.2027.\nMit freundlichen Grüßen\nStadtwerke Musterstadt';
+
+teil('N', 'Russische, englische und arabische Briefe, gemischt mit Deutsch: Namen, Anschriften, Nummern verdeckt, Beträge und Fristen lesbar, zurück Zeichen für Zeichen; der Name auch allein in der Frage; deutsche Texte unverändert', async () => {
+  const { P, M } = await laden(), neu = () => M.torBauen(P, { ...LEER, eintraege: [] }), nackt = (t) => t.replace(/⟦[^⟧]*⟧/g, '⟦⟧');
+  const alle = { ...FREMD, gemischt: [[BRIEF_DE, ...Object.values(FREMD).map((x) => x[0])].join('\n\n'), ['Testfeld', ...Object.values(FREMD).flatMap((x) => x[1])], ['84,20 Euro bis zum 15.01.2027', 'Stadtwerke Musterstadt', ...Object.values(FREMD).flatMap((x) => x[2])]] };
+  for (const [k, [text, geheim, lesbar]] of Object.entries(alle)) {
+    const t = neu(), r = t.verdecken(text), n = nackt(r.text); assert.ok(!r.leck, `${k}: gesperrt wegen ${r.leck}`); for (const g of geheim) assert.ok(!n.includes(g), `${k} lesbar: ${g} – ${n}`); for (const l of lesbar) assert.ok(r.text.includes(l), `${k} verdeckt zu viel: ${l} – ${r.text}`);
+    assert.equal(t.zurueck(r.text, r.map).text, text, k + ': Rückweg Zeichen für Zeichen');
+    // Name allein, in anderer Beugung oder mit vorangestelltem Buchstaben – auch in einem neuen Tor (nächste Frage), nur mit der Zuordnung
+    for (const tor of [t, neu()]) for (const [spr, frage, g] of [['ru', 'Напиши Марии Соколовой коротко', 'Соколов'], ['en', 'Antworte Mockford auf Deutsch', 'Mockford'], ['ar', 'اكتب رسالة لأحمد', 'أحمد']]) if (k === spr || k === 'gemischt') { const q = tor.verdecken(frage, r.map); assert.ok(!q.leck && !nackt(q.text).includes(g), `${k} · Frage: ${q.text}`); }
+  }
+  for (const x of ['James Mockford, 221 Baker Street, London NW1 6XE', 'Can you write a letter to James Mockford?', 'Schreib an Mrs Mockford', 'Best,\nJames Mockford\nThis is for you and your team']) { const n = nackt(neu().verdecken(x).text); assert.ok(!/Mockford|Baker|NW1/.test(n), 'kurz: ' + n); }
+  // Deutsches bleibt, wie es ist – auch mit englischen Wörtern darin
+  for (const x of ['Ihr Account wurde aktualisiert. Der Service ist online, bitte nehmen Sie den Code.', 'Name: Rechnung\nOrder vom 12.03.2026\nTeam Support', 'Die Firma Baker Street GmbH liefert.', 'Betreff: Your Order\nDie Lieferung kommt morgen, bitte seien Sie zu Hause.', 'Dear Customer,\nplease pay £84.20 to the bank', 'Мама мыла раму. Оплатите 1500 рублей до 15.01.2027.', 'عزيزي العميل، نرجو دفع 1500 جنيه']) { const r = neu().verdecken(x); assert.ok(!r.leck); assert.equal(r.text, x, 'bleibt lesbar: ' + r.text); }
+  // lange Seiten
+  for (const [k, x] of Object.entries(FREMD)) { const lang = (x[0] + '\n').repeat(Math.ceil(30000 / x[0].length)), t0 = performance.now(), r = neu().verdecken(lang), ms = performance.now() - t0; assert.ok(!r.leck && ms < 4000, `${k}: 30000 Zeichen in ${Math.round(ms)} ms`); }
+});
+

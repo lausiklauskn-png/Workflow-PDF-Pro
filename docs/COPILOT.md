@@ -290,6 +290,10 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 - **Diagnosen:** Codes mit Punkt („F32.1“) auch ohne das Wort „Diagnose“.
 - Proben `test-copilot-maske` K, Gegenprobe +12.
 
+**Sehr lange Werte (Befund BookLedgerPro, 22.12.2026, 1.0.33):** aus einem Wert ab etwa 5000 Zeichen wurde ein Suchmuster, das der Browser ablehnt („Stack overflow“); die Maske ließ dann gar nichts mehr hinaus. Werte über 300 Zeichen sucht sie jetzt ohne Muster (`langesMuster`, benimmt sich in `replace()` wie eins), verdeckt in Stücken von 200 Zeichen. Ein Wort ohne Zwischenraum von mehr als 600 Zeichen wird ganz verdeckt (es bremste die Maske auf 40 s). Dabei gefunden und geschlossen: Profileinträge über 200 Zeichen wurden abgeschnitten und dann nicht verdeckt; Nummern mit Klammern („+49 (0) …“) fand das eigene Muster nicht; die Fehlermeldung trug den Wert ins Protokoll. Probe `test-copilot-maske` L.
+
+**Telefonnummern hinter einer Zahl (Befund Familienbüro, 22.12.2026, 1.0.33):** stand direkt vor der Nummer eine Zahl („Zimmer 5 +49 (0) 4321 …“, „12.03.2027 +49 (0) …“) oder ein Punkt ohne Leerzeichen („Fon.+49 …“, „Nr.(0 43 21) …“), blieb sie lesbar; „(0 43 21) 98 76 54“ ohne Stichwort auch. Jetzt sucht `telefonFinden` (`pro-copilot-maske.mjs`) alle Schreibweisen an einer Stelle. „01-12-2026“, „01/2026 02/2026“, Beträge, Uhrzeiten und Zahlenreihen („01 02 03 04 05“) bleiben lesbar; hinter einem Datum wird weitergesucht, und Datum und Nummer zusammen gelten nicht mehr zufällig als Kartennummer. Probe `test-copilot-maske` M, Gegenprobe +7.
+
 ## Ein Schlüssel und die Maske für „Mit KI übersetzen“ (WPP-B3 für HS-WPP, 22.12.2026, für 1.0.33)
 
 **Schlüssel (`native/native-ki-anschluss.js`, Kern byte-gleich).** Je Anbieter ein Schlüssel für Copilot und Kern, eingetragen an einer der beiden Stellen. In der App liegt er
@@ -312,3 +316,6 @@ Grenzen: Ein Name ganz ohne Kennzeichen (keine Anrede, keine Beschriftung, nicht
 russischen und englischen Regeln noch nicht. „Mit KI erkennen“ schickt ein Bild der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, nicht am Gerät.
 
 **Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-ki-uebersetzen.mjs` (A–K), `test-copilot` H, b, c, d, e.
+
+**Fremdsprachige Briefe im Gespräch (Befund WPP-B3, 22.12.2026, 1.0.33):** russischer, englischer und arabischer Text ging im Copilot fast unverdeckt hinaus. Das Tor (`torBauen`, `fremdVerdecken`) nimmt jetzt für jedes Stück die Funde aus `pro-copilot-fremd.mjs` (`fremdeFunde(text, 'auto')`: englische Teile findet es selbst), dazu alle Namen, die ein früheres Stück verraten hat, in jeder Form (`namensFormen`: russisch gebeugt, arabisch mit „و“, „ل“ …). Das gilt für Frage, Umfang, Werkzeug-Ergebnisse, Verlauf, Vorschau und Kopier-Weg. Gegenkontrolle: steht nach dem Verdecken noch ein Fund da, geht nichts hinaus. Der Kopier-Weg verdeckt jetzt in zwei Durchgängen wie das Gespräch. 60.000 Zeichen brauchen unter 0,5 s, deutsche Briefe ändern sich nicht. Grenze: ein Name ohne jedes Kennzeichen, den kein Brief verrät, bleibt lesbar. Proben `test-copilot-maske` N, `test-copilot` f, Gegenprobe +9.
+
