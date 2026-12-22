@@ -1,0 +1,11 @@
+{
+  "_": "Maske: Namen, Anschriften, Geburtsdaten und Nummern in fremdsprachigen Vorlagen finden. Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "fassung": 1,
+  "pfade": [
+    "native/pro-copilot-fremd.mjs"
+  ],
+  "dateien": {
+    "native/pro-copilot-fremd.mjs": "f33f3a00a4e1ff9f4105cbf2d1a9119e10f56dc9527933b29f36b2afcccd71e2"
+  }
+}

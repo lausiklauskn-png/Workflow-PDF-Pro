@@ -306,6 +306,37 @@ teil('H', 'Ein Schlüssel für alles: Klartext des Kerns wird übernommen und ve
   await page.evaluate(() => window.WPPKiSchluessel.weg('anthropic')); assert.deepEqual([await paket(page), await gilt(page)], [false, ['', '']]); assert.deepEqual(fehler, []);
 });
 
+teil('k', 'Zwei verschiedene Schlüssel: beide bleiben und gelten an ihrer Stelle, einmal wird gefragt (nur die letzten vier Zeichen); erst die Wahl löscht den anderen', async (t) => {
+  const url = await server(t), b = await browser(t), zwei = PROBE_SCHLUESSEL.slice(0, -4) + 'Kern';
+  const lage = page => page.evaluate(async () => [(JSON.parse(localStorage.getItem('wfpdf_einst_v1')).schluessel || {}).anthropic || '', window.__wfpdf.EINST.schluessel.anthropic || '', await window.WPPKiSchluessel.wert('anthropic') || '']);
+  const neu = async page => { await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WPPKiSchluessel && window.WPPCopilot); await page.evaluate(() => window.WPPKiSchluessel.bereit()); };
+  for (const [wahl, bleibt, breite] of [['copilot', PROBE_SCHLUESSEL, 1280], ['kern', zwei, 360]]) {
+    const { page, fehler } = await appSeite(b, url, breite, 760); await page.evaluate(w => window.WPPKiSchluessel.setzen('anthropic', w), PROBE_SCHLUESSEL);
+    await page.evaluate(w => { const e = JSON.parse(localStorage.getItem('wfpdf_einst_v1')); e.schluessel = { anthropic: w }; localStorage.setItem('wfpdf_einst_v1', JSON.stringify(e)); }, zwei); await neu(page);
+    assert.deepEqual(await lage(page), [zwei, zwei, PROBE_SCHLUESSEL], 'beide bleiben'); await page.waitForSelector('.wpp-zwei-schluessel'); const h = await page.evaluate(() => document.documentElement.outerHTML); assert.ok(!h.includes(zwei) && !h.includes(PROBE_SCHLUESSEL), 'nie der ganze Schlüssel'); const s = await page.textContent('.wpp-zwei-schluessel'); assert.match(s, /Anthropic/); assert.match(s, /Kern/); assert.ok(s.includes(PROBE_SCHLUESSEL.slice(-4)));
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wpp-zwei-schluessel button')].every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 24; })));
+    await page.click('[data-zwei="spaeter"]'); await neu(page); await page.waitForTimeout(1800); assert.equal(!!await page.$('.wpp-zwei-schluessel'), false, 'von selbst nur einmal'); assert.deepEqual(await lage(page), [zwei, zwei, PROBE_SCHLUESSEL]);
+    await page.evaluate(() => void window.WPPKiSchluessel.fragen('anthropic')); await page.click(`[data-zwei="${wahl}"]`); await page.waitForFunction(() => !window.WPPKiSchluessel.konflikt('anthropic')); await page.waitForTimeout(300); assert.deepEqual((await lage(page)).slice(1), [bleibt, bleibt]);
+    await neu(page); await page.evaluate(() => window.WPPKiSchluessel.bereit()); assert.deepEqual(await lage(page), ['', bleibt, bleibt], 'nach dem Neustart nur noch der gewählte, verschlüsselt'); assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
+teil('g', 'Mit KI übersetzen, von Anfang bis Ende mit dem Kern (ab 1.2.14): hinaus nur Platzhalter, Übersetzung und Gegenprobe mit echten Angaben; Sprache ohne Regeln: ohne Ja geht nichts hinaus', async (t) => {
+  const url = await server(t), b = await browser(t); const { page, fehler } = await appSeite(b, url);
+  if (!/kiMaske/.test(await (await page.request.get(url + 'assets/app.js')).text())) return t.skip('Kern vor 1.2.14');
+  const anfragen = await claudeStellen(page, (body) => { const l = JSON.parse(body.messages.at(-1).content).t; return textAntwort(JSON.stringify({ t: l.map(x => 'EN ' + x) })); });
+  const uebersetzen = async (id) => { await page.evaluate(id => void window.__wfpdf.dlg.uebersetzenDialog([id], false, { nach: 'en' }), id); await page.waitForSelector('[data-weg="ki"]:not([disabled])'); await page.click('[data-weg="ki"]'); };
+  const id = await briefOeffnen(page); await page.evaluate(w => window.WPPKiSchluessel.setzen('anthropic', w), PROBE_SCHLUESSEL); await uebersetzen(id);
+  await page.waitForFunction(() => [...document.querySelectorAll('.dlg button')].some(x => /^Senden|Verdeckt senden/.test(x.textContent.trim()))); assert.match(await page.evaluate(() => [...document.querySelectorAll('.dlg')].at(-1).textContent), /verdeckt/i); await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(x => /^Senden|Verdeckt senden/.test(x.textContent.trim())).click());
+  await page.waitForFunction(() => window.__wfpdf.S.docs.filter(d => d.uebersetzung).length >= 2, null, { timeout: 90000 });
+  assert.ok(anfragen.length >= 2, 'Hinweg und Gegenprobe'); for (const a of anfragen) for (const x of [KLARNAME, 'Testfeld', 'Lindenweg', '3704', '12345']) assert.ok(!a.roh.includes(x), `„${x}“ ging hinaus: ${a.roh.slice(-900)}`); assert.ok(anfragen[0].roh.includes('84,20') && /⟦[A-Z]+-\d+⟧/.test(anfragen[0].roh));
+  const texte = await page.evaluate(async () => { const aus = []; for (const d of window.__wfpdf.S.docs.filter(d => d.uebersetzung)) { const pdf = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(d.id)).slice(0) }).promise; aus.push((await (await pdf.getPage(1)).getTextContent()).items.map(x => x.str).join(' ').replace(/\s+/g, ' ')); } return aus; });
+  for (const x of texte) { assert.match(x, /EN /); assert.match(x, /Testfeld/); assert.match(x, /DE89/); assert.doesNotMatch(x, /⟦|⟧/); }
+  // Niederländischer Brief: Frage, „Nicht senden“, nichts geht hinaus
+  const vor = anfragen.length, nl = await briefOeffnen(page, ['Geachte mevrouw Van Fictief,', 'wij danken u voor uw betaling van het bedrag aan de gemeente.', 'Het geld is niet met deze brief naar uw rekening overgemaakt.'], 'Brief-nl'); await uebersetzen(nl);
+  await page.waitForSelector('.wpp-ki-sprache', { timeout: 60000 }); assert.match(await page.textContent('.wpp-ki-sprache'), /nicht zuverlässig/); await page.click('[data-sprache="nein"]'); await page.waitForFunction(() => /nichts hinaus/.test(document.body.textContent), null, { timeout: 30000 }); assert.equal(anfragen.length, vor); assert.deepEqual(fehler, []);
+});
+
 teil('b', 'Schlüssel geht nie verloren: Verschlüsseln geht nicht, Geheimnis des Geräts weg, Paket beschädigt', async (t) => {
   const url = await server(t), b = await browser(t), kern = JSON.stringify({ anbieter: 'anthropic', schluessel: { anthropic: PROBE_SCHLUESSEL, mistral: 'erfunden-mistral-1' }, modell: {}, uebModell: {} });
   const bereit = page => page.evaluate(() => window.WPPKiSchluessel.bereit()), klar = page => page.evaluate(() => (JSON.parse(localStorage.getItem('wfpdf_einst_v1') || '{}').schluessel || {})), gilt = page => page.evaluate(() => Object.assign({}, window.__wfpdf.EINST.schluessel));
