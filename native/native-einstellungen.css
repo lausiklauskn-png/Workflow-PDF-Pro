@@ -204,5 +204,8 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
 .wpp-ub-datei-name { flex: 1 1 auto; min-width: 0; font-size: .8125rem; color: var(--es-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }
 
+/* „Speicher fast voll“ über der Bibliothek: ruhig, wie die Erinnerung des Kerns */
+.wpp-speicher-hinweis .knopf { min-height: 1.75rem; }
+
 /* Das rohe Fenster des Kerns ist nie zu sehen: sichtbar erst, wenn native-einstellungen.js es umgebaut hat (html.wpp-es-da = das Modul läuft) */
 html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }

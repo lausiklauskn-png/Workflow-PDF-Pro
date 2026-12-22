@@ -36,7 +36,11 @@ const faelle = [
   ['Diktat im Feld wird nicht gespeichert', 'native/native-sprache.mjs', "if (fertig) x.dispatchEvent(new Event('change', { bubbles: true }));", ''],
   ['Empfehlung für zu kleine Stufe fehlt', 'native/native-sprache.mjs', "fuelle(zuKlein ? L(", "fuelle(false ? L("],
   ['Messung nicht als künstlich benannt', 'native/native-sprache.mjs', 'Gemessen mit künstlichen Stimmen und erfundenen Sätzen.', 'Gemessen.'],
-  ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';", "  if (e.weg !== 'geraet') e.weg = 'google';"],
+  ['Groß ohne Ablage ohne Frage geladen', 'native/native-sprache.mjs', "if (nativ && !ab.gewaehlt && x !== 'klein' && !trotzdem)", 'if (false)'],
+  ['Nach der Ordnerwahl geht es nicht weiter', 'native/native-sprache.mjs', 'if (!da[x]) stufeHolen(x); }); }', '}); }'],
+  ['Vorgabe nicht „Android“, obwohl auf dem Gerät erkannt wird', 'native/native-sprache.mjs', 'if (r?.geraet) { systemGeraet = true;', 'if (false) { systemGeraet = true;'],
+  ['Vorgabe wird als Wahl gespeichert', 'native/native-sprache.mjs', 'JSON.stringify(e.vorgabe ? { ...e, weg: undefined } : e)', 'JSON.stringify(e)'],
+  ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android' && e.weg !== 'google') {", "  if (e.weg !== 'geraet' && e.weg !== 'google') {"],
   ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
 ];
 const nur = process.env.NUR_FALL;

@@ -71,14 +71,14 @@ function server() {
 const FAKE_TRANSFORMERS = `export const env={backends:{onnx:{wasm:{}}}};
 export async function pipeline(){const f=async()=>({text:'Hallo Welt aus Whisper'});f.dispose=async()=>{};return f;}`;
 
-async function seite(browser, url, { android = false, weg = 'google', breite = 1000, speech = false } = {}) {
+async function seite(browser, url, { android = false, weg = 'google', breite = 1000, speech = false, geraet = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, permissions: ['microphone'] });
   await ctx.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE_TRANSFORMERS }));
   const page = await ctx.newPage();
   await page.goto(url);
   const stufen = JSON.parse(JSON.stringify((await import('../../native/sprachkern/spracherkennung.mjs')).STUFEN));
-  await page.evaluate(({ android, weg, stufen, speech }) => {
-    localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg, stufe: 'klein', jeSprache: {} }));
+  await page.evaluate(({ android, weg, stufen, speech, geraet }) => {
+    localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ ...(weg ? { weg } : {}), stufe: 'klein', jeSprache: {} }));
     const f = window.fix = { google: [], plugin: [] };
     /* „Google“ = die bisherige Erkennung der App (Android: native-speech.js), hier gestellt */
     window.SpeechRecognition = class { start() { f.google.push(this.lang); setTimeout(() => { this.onspeechstart?.(); const e = [{ transcript: 'Für 4 Personen 250 Gramm Mehl', confidence: 0 }]; e.isFinal = true; this.onresult?.({ resultIndex: 0, results: [e] }); }, 50); setTimeout(() => this.onend?.(), 120); } stop() {} abort() {} };
@@ -99,11 +99,12 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
     if (android && speech) {
       const l = []; f.starts = [];
       window.Capacitor.Plugins.WorkflowSpeech = {
+        available: async () => ({ available: true, geraet }),
         addListener: async (n, cb) => { l.push(cb); f.ruf = (ev) => { for (const c of l) c(ev); }; return { remove() {} }; },
         start: async (o) => { f.starts.push(o); setTimeout(() => { if (f.paketFehlt && o.art === 'android' && f.paketFehlt === o.language) { for (const cb of l) { cb({ id: o.id, kind: 'error', error: 'language-unavailable' }); cb({ id: o.id, kind: 'end' }); } return; } for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
         stop: async () => ({}) };
     }
-  }, { android, weg, stufen, speech });
+  }, { android, weg, stufen, speech, geraet });
   for (const p of ['native/pro-bedienung.css']) await page.addStyleTag({ url: '/' + p });
   for (const p of ['native/pro-bedienung.js', 'assets/sprechen.js', ...(speech ? ['native/native-speech.js'] : [])]) await page.addScriptTag({ url: '/' + p });
   const v = await page.evaluate(() => fetch('/index.html').then((r) => r.text()));
@@ -202,6 +203,33 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.click('#wppSprache .wpp-sr-modellzeile [data-sr="modelle"]');   /* Ablage und Stufen stehen im Unterblatt „Modelle auf dem Gerät“ */
     assert.match(await page.locator('#wppSprache .wpp-sr-modelle').innerText(), /Lege einen Ordner „KI-Modelle“ an und wähle ihn\. Alle Apps wählen denselben\./);
     await ctx.close();
+
+    /* 3a. Ohne Ablage: bei Mittel und Groß erst die Frage nach dem Ordner (HS-WPP 22.12.2026), bei Klein nicht; Ablage gewählt → lädt gleich dorthin */
+    ({ ctx, page } = await seite(browser, url, { android: true }));
+    await page.evaluate(() => { const A = window.Capacitor.Plugins.ModellAblage; let g = false; const w = A.wahl; A.wahl = async () => { g = true; return w(); }; A.stand = async () => ({ gewaehlt: g, ort: g ? 'SD-Karte' : '' }); A.info = async () => ({ da: false, groesse: 0 }); window.fix.fragen = []; window.confirm = (m) => { window.fix.fragen.push(m); return false; }; return window.WPPSprache.stand(); });
+    await page.click('#wppSprache .wpp-sr-modellzeile [data-sr="modelle"]');
+    await page.click('#wppSprache [data-sr="laden"][data-st="gross"]');
+    assert.match(await page.locator('#wppSprache .wpp-sr-frage').innerText(), /Groß braucht 1085 MB.*„KI-Modelle“.*kann sonst der Speicher dieser App geräumt werden, auch deine Dokumente/s);
+    assert.deepEqual(await page.locator('#wppSprache .wpp-sr-frage button').allInnerTexts(), ['Ablage wählen', 'In die App laden', 'Abbrechen']);
+    assert.equal(await page.evaluate(() => window.fix.fragen.length), 0, 'noch nichts geladen');
+    await page.click('#wppSprache [data-sr="frage-nein"]'); assert.equal(await page.locator('#wppSprache .wpp-sr-frage').count(), 0);
+    await page.click('#wppSprache [data-sr="laden"][data-st="gross"]'); await page.click('#wppSprache [data-sr="frage-trotzdem"]');
+    assert.match(await page.evaluate(() => window.fix.fragen.at(-1)), /in den Speicher dieser App/);
+    await page.click('#wppSprache [data-sr="laden"][data-st="klein"]'); assert.equal(await page.locator('#wppSprache .wpp-sr-frage').count(), 0, 'Klein: keine Frage'); assert.equal(await page.evaluate(() => window.fix.fragen.length), 2);
+    await page.click('#wppSprache [data-sr="laden"][data-st="mittel"]'); await page.click('#wppSprache [data-sr="frage-ablage"]');
+    await page.waitForFunction(() => window.fix.fragen.length === 3, null, { timeout: 10000 }); assert.match(await page.evaluate(() => window.fix.fragen.at(-1)), /Mittel laden\?.*in den gewählten Ordner/s, 'nach der Ordnerwahl gleich weiter');
+    await ctx.close();
+
+    /* 3a2. Vorgabe: hat das System eine Erkennung auf dem Gerät, ist „Android“ ab Werk an; Gespeichertes bleibt; die Vorgabe selbst wird nie gespeichert */
+    for (const [geraet, gespeichert, soll] of [[true, null, 'android'], [false, null, 'google'], [true, 'google', 'google'], [false, 'android', 'android']]) {
+      ({ ctx, page } = await seite(browser, url, { android: true, speech: true, geraet, weg: gespeichert }));
+      await page.waitForFunction((w) => document.querySelector('#wppSprache [data-sr="weg"][aria-checked="true"]')?.dataset.weg === w, soll, { timeout: 5000 });
+      await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig); assert.equal(await page.evaluate(() => window.fix.starts.at(-1).art), soll, 'Mikrofon nimmt die Vorgabe');
+      await page.click('#wppSprache [data-sr="sprech"][data-sp="en"]');
+      assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_spracherkennung_v1'))).weg ?? null, gespeichert, 'Vorgabe nicht als Wahl gespeichert');
+      if (!gespeichert) { await page.click('#wppSprache [data-sr="weg"][data-weg="google"]'); assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('wpp_spracherkennung_v1'))).weg, 'google', 'getippt = gewählt'); }
+      await ctx.close();
+    }
 
     /* 3b. Klaus 09.12.2026: dritte Wahl „Android“ (wie in den anderen Pro-Apps) – Reihenfolge Google · Android · Auf dem Gerät;
        das Mikrofon startet Androids Erkennung mit der gewählten Art, ohne Whisper */

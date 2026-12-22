@@ -45,10 +45,13 @@ function sprechSprache(vorgabe) {
 const kuerzel = (lang) => String(lang || '').slice(0, 2).toLowerCase();
 
 /* ---------- Einstellung (nur dieses Gerät) ---------- */
+let systemGeraet = false;   /* Androids Erkennung auf dem Gerät vorhanden (ProSpeechPlugin.available) */
 function E() {
   let e = null; try { e = JSON.parse(localStorage.getItem(MERK) || 'null'); } catch { /* privat */ }
   if (!e || typeof e !== 'object') e = {};
-  if (e.weg !== 'geraet' && e.weg !== 'android') e.weg = 'google';
+  /* Vorgabe (HS-WPP 22.12.2026, wie Familienakte und Private Akte): „Android“, wenn das System eine Erkennung auf dem Gerät hat – dann geht weniger
+     hinaus –, sonst Google. Eine Vorgabe wird nie gespeichert; was schon gespeichert ist, bleibt, wie es ist. */
+  if (e.weg !== 'geraet' && e.weg !== 'android' && e.weg !== 'google') { e.weg = systemGeraet ? 'android' : 'google'; Object.defineProperty(e, 'vorgabe', { value: true, writable: true, enumerable: false }); }
   if (!STUFEN[e.stufe]) e.stufe = 'mittel';
   if (!e.jeSprache || typeof e.jeSprache !== 'object') e.jeSprache = {};
   if (e.sprech !== 'auto' && e.sprech !== 'dok' && !kennt(e.sprech)) e.sprech = 'auto';   /* „Sprache beim Sprechen“ (HS-WPP 21.12.2026) */
@@ -56,13 +59,14 @@ function E() {
   if (!e.paketFehlt || typeof e.paketFehlt !== 'object') e.paketFehlt = {};   /* Android „auf dem Gerät“: Sprachpaket fehlt → Google */
   return e;
 }
-const sichern = (e) => { try { localStorage.setItem(MERK, JSON.stringify(e)); } catch { /* nur dieses Mal */ } };
+const sichern = (e) => { try { localStorage.setItem(MERK, JSON.stringify(e.vorgabe ? { ...e, weg: undefined } : e)); } catch { /* nur dieses Mal */ } };
 
 /* ---------- Stand ---------- */
 const nativ = nativAndroid();                         /* nur in der Android-APK: Ordnerwahl und gemeinsame Ablage */
 /* Wahl „Android“ (Klaus 09.12.2026, wie in den anderen Pro-Apps): die Spracherkennung des Systems, wo möglich auf dem Gerät.
    Nur in der Android-App (Plugin WorkflowSpeech); sonst ausgegraut. native-speech.js fragt beim Start, welche Art gemeint ist. */
 const androidDa = nativ && !!W.Capacitor?.Plugins?.WorkflowSpeech;
+if (androidDa) Promise.resolve(W.Capacitor.Plugins.WorkflowSpeech.available?.({})).then((r) => { if (r?.geraet) { systemGeraet = true; malen(); } }, () => {});
 const ab = { gewaehlt: false, ort: '', von: {}, bedeutung: '' };
 const da = { klein: false, mittel: false, gross: false }, platz = {};
 let laedt = null, meldung = '', kaputt = false;
@@ -85,7 +89,7 @@ async function stand() {
   if (ab.gewaehlt) { try { ab.bedeutung = await vorhanden(nativ, paket('bedeutung')); } catch { ab.bedeutung = ''; } } else ab.bedeutung = '';
   e.bedeutungAblage = ab.bedeutung === 'ja';
   if (e.bedeutungAblage && nativ) W.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
-  if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; else e.weg = 'google'; }
+  if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; else { e.weg = systemGeraet ? 'android' : 'google'; Object.defineProperty(e, 'vorgabe', { value: true, writable: true, enumerable: false }); } }
   sichern(e);
 }
 const bereit = (sprache) => { const e = E(); return !kaputt && wegFuer(sprache, e, da[e.stufe]) === 'geraet'; };
@@ -252,7 +256,7 @@ for (const [z, n, o] of [[document, 'scroll', { capture: true, passive: true }],
 /* ---------- Kasten in den Einstellungen ---------- */
 /* EIN Kasten, zwei Orte (HS-WPP 22.12.2026): in den Einstellungen und direkt im Copilot (⚙ › Mikrofon). Beide zeigen denselben Zustand und rufen
    dieselben Wege; eine Ansicht hält nur ihre Teile und was gerade aufgeklappt ist. */
-const T = { sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
+const T = { frage: '', sprache: '', nr: 0, eigen: null, laeuft: '', karten: [] };
 const ANSICHT = { einst: null, copilot: null };
 let aktiv = null;   /* die Ansicht, in der zuletzt getippt wurde: dort stehen Fortschritt und Aufnahme-Balken */
 const imBild = () => Object.values(ANSICHT).filter((v) => v && document.contains(v.element));
@@ -270,7 +274,9 @@ function stufeZeile(x, knapp) {   /* knapp: im Copilot eine schlanke Zeile „Kl
     ? (jetzt ? `<span class="wpp-sr-an">✓ ${L('in Gebrauch', 'in use')}</span>` : `<button type="button" class="pro-knopf" data-sr="nehmen" data-st="${x}">${L('Nehmen', 'Use')}</button>`)
       + `<button type="button" class="pro-knopf wpp-sr-muell" data-sr="loeschen" data-st="${x}" aria-label="${esc(weg)}" title="${esc(weg)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>`
     : `<button type="button" class="pro-knopf" data-sr="laden" data-st="${x}" ${laedt ? 'disabled' : ''}>${L('Herunterladen', 'Download')}</button>`;
-  return `<div class="wpp-sr-zeile" data-st="${x}"><span class="wpp-sr-name">${esc(n)}${marke}<small>${knapp === true ? '· ' : ''}${esc(unter)}</small></span><span class="wpp-sr-knoepfe">${knoepfe}</span></div>`;
+  const frage = T.frage !== x ? '' : `<div class="wpp-sr-frage" role="group" aria-label="${esc(n)}"><p>${esc(fuelle(L('{0} braucht {1} MB. Am besten liegt das Modell in einem Ordner „KI-Modelle“: Alle Apps benutzen es dann gemeinsam, und dieser App bleibt mehr Platz. Wird der Gerätespeicher sehr voll, kann sonst der Speicher dieser App geräumt werden, auch deine Dokumente darin.', '{0} needs {1} MB. The model is best kept in a folder “KI-Modelle”: all apps then share it, and this app keeps more space. If the device storage gets very full, this app’s storage may otherwise be cleared, including your documents in it.'), n, mb(ladeGroesse(x))))}</p>
+    <span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-pro-haupt data-sr="frage-ablage" data-st="${x}">${L('Ablage wählen', 'Choose place')}</button><button type="button" class="pro-knopf" data-sr="frage-trotzdem" data-st="${x}">${L('In die App laden', 'Load into the app')}</button><button type="button" class="pro-knopf" data-sr="frage-nein">${L('Abbrechen', 'Cancel')}</button></span></div>`;
+  return `<div class="wpp-sr-zeile" data-st="${x}"><span class="wpp-sr-name">${esc(n)}${marke}<small>${knapp === true ? '· ' : ''}${esc(unter)}</small></span><span class="wpp-sr-knoepfe">${frage ? '' : knoepfe}</span>${frage}</div>`;
 }
 function sprechHtml(e) {
   const d = dokSprache(), f = folge(), mehr = [...f.zuletzt, e.sprech].filter((k, i, a) => kennt(k) && !VORN.includes(k) && a.indexOf(k) === i);
@@ -483,9 +489,11 @@ async function ablageWaehlen() {
   meldung = um ? fuelle(L('Ablage gewählt. {0} Modell(e) liegen jetzt dort.', 'Place chosen. {0} model(s) are there now.'), um) : L('Ablage gewählt. Im Speicher dieser App lag kein Modell zum Umziehen; was du ab jetzt herunterlädst, kommt in den Ordner.', 'Place chosen. There was no model in this app’s storage to move; what you download from now on goes into the folder.');
   malen();
 }
-async function stufeHolen(x) {
+async function stufeHolen(x, trotzdem = false) {
   if (laedt || !STUFEN[x]) return;
   const u = speicherUrteil(x, gb()), n = stufe4(x);
+  /* Große Modelle im App-Speicher machen es wahrscheinlicher, dass die WebView ihn bei vollem Gerät räumt – samt Dokumenten (docs/SICHERUNG-UND-HINTERGRUND.md) */
+  if (nativ && !ab.gewaehlt && x !== 'klein' && !trotzdem) { T.frage = x; malen(); return; }
   const frage = fuelle(ab.gewaehlt ? L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den gewählten Ordner, falls die Stufe dort noch fehlt. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into the chosen folder if the level is not there yet. This happens once; afterwards it works without a network.')
     : L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den Speicher dieser App. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into this app’s storage. This happens once; afterwards it works without a network.'), n, mb(ladeGroesse(x)), MODELL[x])
     + '\n\n' + urteilText(u, gb()) + (u === 'zu-wenig' ? ' · ' + L('Die Erkennung kann scheitern; dann bleibt Google.', 'Recognition may fail; Google remains.') : '');
@@ -524,10 +532,13 @@ async function stufeWeg(x) {
 function tun(a, b, V) {
   const e = E();
   if (a === 'sprech') sprechSetzen(b.dataset.sp);
-  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
-  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; } else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
+  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidDa) return; if (b.dataset.weg === 'android') e.paketFehlt = {}; e.weg = b.dataset.weg; e.vorgabe = false; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
+  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; e.vorgabe = false; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; } else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
     meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : w === 'android' ? L('Spracherkennung: Android', 'Speech recognition: Android') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufe4(w)); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);
+  else if (a === 'frage-nein') { T.frage = ''; malen(); }
+  else if (a === 'frage-trotzdem') { T.frage = ''; malen(); stufeHolen(b.dataset.st, true); }
+  else if (a === 'frage-ablage') { const x = b.dataset.st; if (nativ && !laedt) ablageWaehlen().then(() => { if (!ab.gewaehlt) return; T.frage = ''; malen(); if (!da[x]) stufeHolen(x); }); }   /* abgebrochen: die Frage bleibt stehen */
   else if (a === 'loeschen') stufeWeg(b.dataset.st);
   else if (a === 'sprache') { const sp = sprechSprache(kurzSprache()), k = kuerzel(sp); e.jeSprache[k] = wegFuer(sp, e, da[e.stufe]) === 'geraet' ? 'google' : 'geraet'; sichern(e); malen(); }
   else if (a === 'ablage') { if (nativ && !laedt) ablageWaehlen(); }
@@ -586,6 +597,8 @@ const STIL = `
 #wppSpracheKi{border:0;padding:0;margin:0;background:transparent}
 #wppSpracheKi .pro-kasten-kopf>h3{font-size:.9375rem}
 #wppSpracheKi .pro-knopf{min-height:1.75rem;font-size:.8125rem;padding:0 .625rem}
+:is(#wppSprache,#wppSpracheKi) .wpp-sr-frage{flex:1 0 100%;padding:6px 8px;border-radius:8px;background:var(--pro-flaeche2);font-size:.86em}
+:is(#wppSprache,#wppSpracheKi) .wpp-sr-frage p{margin:0 0 6px;overflow-wrap:anywhere}
 #wppSpracheKi .wpp-sr-zeile{padding:3px 0;min-height:2.25rem}
 #wppSpracheKi .wpp-sr-zeile[data-st] small{display:inline;margin-inline-start:.375rem}
 #wppSpracheKi .wpp-sr-wahl .pro-knopf{min-height:1.5rem;border-radius:999px}

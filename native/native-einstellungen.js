@@ -78,6 +78,8 @@
     spApp: ['Sie liegen im Speicher dieser App und bleiben dort. Weg sind sie, wenn du die App deinstallierst oder ihre Daten löschst. Sind auf dem Gerät weniger als etwa 2 GB frei, können sie auch so verloren gehen.', 'They are in this app’s storage and stay there. They are gone if you uninstall the app or clear its data. If less than about 2 GB is free on the device, they can also be lost.', 'Они лежат в памяти этого приложения и остаются там. Они пропадут, если удалить приложение или его данные. Если на устройстве свободно менее примерно 2 ГБ, они тоже могут пропасть.', 'هي في تخزين هذا التطبيق وتبقى فيه. تضيع إذا أزلت التطبيق أو مسحت بياناته. وإذا بقي على الجهاز أقل من نحو 2 غيغابايت فقد تضيع أيضًا.'],
     spOrdner: ['Sicher liegen sie in einem eigenen Ordner: „Wo arbeitest du?“', 'They are safe in a folder of their own: “Where do you work?”', 'Надёжно они лежат в отдельной папке: «Где вы работаете?»', 'تكون آمنة في مجلد خاص بها: «أين تعمل؟»'],
     spWenig: ['⚠ Auf dem Gerät ist wenig Platz frei.', '⚠ There is little free space on the device.', '⚠ На устройстве мало свободного места.', '⚠ المساحة المتاحة على الجهاز قليلة.'],
+    spVoll: ['Der Gerätespeicher ist fast voll (noch {f} frei). Dann kann der Speicher dieser App geräumt werden, auch deine Dokumente.', 'The device storage is almost full ({f} left). This app’s storage may then be cleared, including your documents.', 'Память устройства почти заполнена (свободно {f}). Тогда память этого приложения может быть очищена вместе с вашими документами.', 'تخزين الجهاز ممتلئ تقريبًا (بقي {f}). عندها قد يُمسح تخزين هذا التطبيق، بما فيه مستنداتك.'],
+    spSichern: ['Jetzt sichern', 'Back up now', 'Сохранить копию', 'احفظ نسخة الآن'], spWaehlen: ['Ablage wählen', 'Choose storage', 'Выбрать хранилище', 'اختيار مكان التخزين'],
     spJa: ['Der Browser hat zugesagt, sie nicht von selbst zu löschen.', 'The browser has promised not to delete them on its own.', 'Браузер обещал не удалять их сам.', 'وعد المتصفح بألا يحذفها من تلقاء نفسه.'],
     spNein: ['Der Browser darf sie löschen, wenn auf dem Gerät kaum noch Platz ist. Sichere sie darum ab und zu unter „Sicherung“.', 'The browser may delete them when the device is almost full. So back them up now and then under “Backup”.', 'Браузер может удалить их, если на устройстве почти нет места. Поэтому время от времени сохраняйте их в разделе «Резервная копия».', 'قد يحذفها المتصفح إذا أوشكت مساحة الجهاز على النفاد، لذلك احفظ نسخة منها من حين لآخر في «النسخ الاحتياطي».'],
   });
@@ -529,6 +531,26 @@
     if (zweites && wunsch) { const k = wunsch; wunsch = ''; oeffnen(k); }
   }
   const groesse = b => { const g = b / 1e9, z = b < 1e9 ? b / 1e6 : g; return z.toLocaleString(['de-DE', 'en-GB', 'ru-RU', 'ar'][idx()], { maximumFractionDigits: z < 100 ? 1 : 0 }) + ' ' + (b < 1e9 ? ['MB', 'MB', 'МБ', 'ميغابايت'] : ['GB', 'GB', 'ГБ', 'غيغابايت'])[idx()]; };
+  /* Ruhiger Hinweis über der Bibliothek, höchstens einmal je Woche (HS-WPP 22.12.2026): Dokumente nur im App-Speicher und weniger als 3 GB frei.
+     Quelle und wie sicher die Aussage ist: docs/SICHERUNG-UND-HINTERGRUND.md („App-Speicher auf Android“). */
+  const VOLL = 'wpp_speicher_hinweis_v1', WOCHE = 7 * 864e5;
+  /* Abschnitt öffnen und seinen Knopf tippen; die Pro-Kästen kommen erst nach dem Öffnen dazu */
+  function oeffnenUndTippen(k, id) { window.WPPEinstellungen.zeigen(k); let n = 0; const u = setInterval(() => { const b = $(id); if (b || ++n > 40) clearInterval(u); if (b) b.click(); }, 50); }
+  async function speicherHinweis() {
+    const P = window.Capacitor?.Plugins, ort = $('sicherungErinnerung'); if (!window.Capacitor?.isNativePlatform?.() || window.WFPDemo?.aktiv || !ort || $('wppSpeicherHinweis') || !ort.parentElement.getClientRects().length) return;   // nur, wenn die Bibliothek zu sehen ist – sonst wäre die Woche verbraucht
+    try {
+      if (Date.now() - (Number(localStorage.getItem(VOLL)) || 0) < WOCHE || !window.__wfpdf?.S?.docs?.length) return;
+      if (!P?.WorkflowFiles?.speicher || !P.WorkflowVault || window.WFPNativeVault?.aktiv?.() || (await P.WorkflowVault.state({})).configured !== false) return;
+      const frei = Number((await P.WorkflowFiles.speicher({})).frei); if (!(frei >= 0 && frei < 3e9) || $('wppSpeicherHinweis')) return;
+      const b = el('div', 'sicherung-erinnerung wpp-speicher-hinweis'); b.id = 'wppSpeicherHinweis'; b.setAttribute('role', 'status');
+      const knopf = (text, tun, art = '') => { const k = el('button', 'knopf klein' + art, text); k.type = 'button'; k.addEventListener('click', () => { b.remove(); tun(); }); return k; };
+      const zu = knopf('×', () => {}); zu.setAttribute('aria-label', t('zu')); zu.title = t('zu');
+      b.append(el('span', '', t('spVoll', { f: groesse(frei) })), knopf(t('spSichern'), () => { oeffnenUndTippen('sicherung', 'stSicherung'); }, ' rot'), knopf(t('spWaehlen'), () => { oeffnenUndTippen('ablage', 'stNativeVault'); }), zu);
+      ort.before(b); localStorage.setItem(VOLL, String(Date.now()));
+    } catch { /* ohne Angabe kein Hinweis */ }
+  }
+  setTimeout(speicherHinweis, 5000); setInterval(speicherHinweis, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(speicherHinweis, 1500); });
   const SATZ = new WeakMap();
   async function speicherSatz() {
     const sp = $('stSpeicher'); if (!sp || window.WFPNativeVault?.aktiv?.()) return;

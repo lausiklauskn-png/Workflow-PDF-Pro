@@ -569,4 +569,23 @@ test('Einstellungen neu', async t => {
     ({ page, fehler } = await u.seite({ app: false, locale: 'de-DE' })); s = await lies(page);
     assert.match(s, /^Deine Dokumente belegen/); assert.match(s, /Der Browser (hat zugesagt, sie nicht von selbst zu löschen|darf sie löschen, wenn auf dem Gerät kaum noch Platz ist)/); assert.deepEqual(fehler, []); await page.close();
   });
+
+  for (const breite of [360, 1000]) await t.test(`P ${breite} px Speicher fast voll: ruhiger Hinweis über der Bibliothek, einmal je Woche, nur wenn Dokumente nur im App-Speicher liegen`, async () => {
+    const auf = async (frei, { doks = true, vorher = {}, state = null } = {}) => { u.fx.ueber = state ? { state } : null; const { page, fehler } = await u.seite({ breite, hoehe: 800, locale: 'de-DE', vorher });
+      await page.evaluate((frei) => { window.Capacitor.Plugins.WorkflowFiles.speicher = async () => ({ frei }); }, frei); if (doks) { await dokumenteEinlesen(page, ['Musterbrief']);
+        if (await page.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1800); assert.equal(await page.evaluate(() => localStorage.getItem('wpp_speicher_hinweis_v1')), vorher.wpp_speicher_hinweis_v1 || null, 'im Dokument: nichts, auch nicht als gezeigt gemerkt'); await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); } }
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(2200); return { page, fehler, da: await page.locator('#wppSpeicherHinweis').count() }; };
+    try {
+      let r = await auf(1.8e9); assert.equal(r.da, 1, 'unter 3 GB: Hinweis'); const h = r.page.locator('#wppSpeicherHinweis');
+      assert.match(await h.innerText(), /^Der Gerätespeicher ist fast voll \(noch 1,8 GB frei\)\. Dann kann der Speicher dieser App geräumt werden, auch deine Dokumente\./); assert.ok(await sichtbar(r.page, '#wppSpeicherHinweis'));
+      assert.deepEqual(await h.locator('button').allInnerTexts(), ['Jetzt sichern', 'Ablage wählen', '×']);
+      assert.ok(await r.page.evaluate(() => [...document.querySelectorAll('#wppSpeicherHinweis, #wppSpeicherHinweis *')].every(e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; })), 'ganz im Bild');
+      if (process.env.FOTOS) await r.page.screenshot({ path: join(root, 'docs/vorschau/1.0.32', `speicher-fast-voll-${breite}.png`) });
+      await h.locator('button', { hasText: 'Ablage wählen' }).click(); await r.page.waitForSelector('.native-vault-dialog'); assert.equal(await r.page.locator('#wppSpeicherHinweis').count(), 0);
+      const wann = Number(await r.page.evaluate(() => localStorage.getItem('wpp_speicher_hinweis_v1'))); assert.ok(Date.now() - wann < 60000, 'gemerkt'); assert.deepEqual(r.fehler, []); await r.page.close();
+      r = await auf(1.8e9); await r.page.click('#wppSpeicherHinweis button.rot'); await r.page.waitForSelector('#siErstellen'); await r.page.close();
+      for (const [was, frei, opt] of [['genug Platz', 3.5e9, {}], ['vor drei Tagen gezeigt', 1.8e9, { vorher: { wpp_speicher_hinweis_v1: String(Date.now() - 3 * 864e5) } }], ['keine Dokumente', 1.8e9, { doks: false }]]) { r = await auf(frei, opt); assert.equal(r.da, 0, was + ': kein Hinweis'); await r.page.close(); }
+      r = await auf(1.8e9, { vorher: { wpp_speicher_hinweis_v1: String(Date.now() - 8 * 864e5) } }); assert.equal(r.da, 1, 'nach acht Tagen wieder'); await r.page.close();
+    } finally { u.fx.ueber = null; }
+  });
 });
