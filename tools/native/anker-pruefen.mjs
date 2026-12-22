@@ -70,13 +70,15 @@ for (const f of readdirSync(join(root, 'tools/native')).filter(n => /^gegenprobe
   const quelle = readFileSync(join(root, 'tools/native', f), 'utf8');
   let faelle; try { faelle = listeAuswerten(quelle); } catch (e) { console.log(`?    ${f}: Liste nicht auswertbar (${e.message})`); ohneListe.push(f); continue; }
   if (!faelle) { ohneListe.push(f); continue; }
+  // Verlangt die Gegenprobe selbst genau EIN Vorkommen, ist auch ein mehrdeutiger Anker tot (übersehen bei „Cursor geht beim Neuöffnen verloren“)
+  const genauEiner = /split\(fall\.alt\)\.length\s*!==\s*2/.test(quelle);
   for (const fall of faelle) for (const [d, a] of anker(fall)) {
     if (a === '' || a === undefined) continue;
     if (typeof a === 'string' && a.length < 6) continue;   // „Kontrolle“-Fälle ersetzen oft eine kurze Zeile durch sich selbst
     gesamt++;
-    const z = datei(d), lebt = z ? steht(a, z[1]) : irgendwo(a);
+    const z = datei(d), mehrfach = genauEiner && z && typeof a === 'string' && z[1].split(a).length > 2, lebt = !mehrfach && (z ? steht(a, z[1]) : irgendwo(a));
     const name = Array.isArray(fall) ? fall[0] : fall.name;
-    if (!lebt) { tot++; console.log(`TOT  ${f}: „${name}“ – ${z ? z[0] : d}: ${String(a).slice(0, 90).replace(/\n/g, '⏎')}`); }
+    if (!lebt) { tot++; console.log(`TOT  ${f}: „${name}“ – ${z ? z[0] : d}${mehrfach ? ' (steht mehrfach da)' : ''}: ${String(a).slice(0, 90).replace(/\n/g, '⏎')}`); }
     else if (liste) console.log(`ok   ${f}: „${name}“`);
   }
 }
