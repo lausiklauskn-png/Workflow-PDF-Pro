@@ -3,7 +3,7 @@
 //   • Einstellungen, Grenzen, Tagesstand (kosten.mjs, gepinnt aus der Familienakte).
 //   • Schlüssel: verschlüsselt (AES-GCM, HKDF aus einem Geheimnis dieses Geräts; schluessel.mjs gepinnt) – in der App über Neustart und
 //     Update, in der Web-Fassung (PWA, geteilte Adresse) nur bis zum Schließen. Nie im Klartext, in keiner Meldung, nie im DOM.
-//     Steht im Kern noch ein Klartext-Schlüssel von Anthropic (Einstellungen › KI), bietet das Fenster EINMAL auf Tipp „übernehmen?“ an.
+//     Derselbe Schlüssel gilt für „Mit KI übersetzen“ und „Mit KI erkennen“ des Kerns (native-ki-anschluss.js).
 //   • Tor: Maske der Familienakte (maske.mjs, claude-tor.mjs, firmenSchuetzen, rueckweg – alles gepinnt) mit der Ergänzung der
 //     Privaten Akte (Empfängerzeile = Name; zwei Großwörter allein = lesbar, außer sie gehören zu einem Namen).
 //   • Schleuse: Prüfliste des Kerns (assets/pruefer-mail.js, unverändert). Ohne Liste geht nichts hinaus.
@@ -12,12 +12,13 @@
 //   • Kopier-Weg: derselbe Weg durch Maske und Schleuse, ohne Netz; Antwort zurück mit Rückweg-Prüfung.
 import { ANBIETER, anbieterVon } from './ki-kern/claudekern/anbieter.mjs';
 import { GRENZEN_VORGABE, eurText, eurVon, grenzenLesen, kostenAusAntwort, tagVon, tagesStandLesen, tagesStandPlus, PREISE, istModell } from './ki-kern/claudekern/kosten.mjs';
-import { auf, istPaket, schluesselEnde, zu } from './ki-kern/claudekern/schluessel.mjs';
+import { schluesselEnde } from './ki-kern/claudekern/schluessel.mjs';
 import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
 import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt, zeilenAusStuecken } from './pro-copilot-vorbereiten.mjs';
+import { maskeBauen } from './pro-copilot-uebersetzen.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -31,8 +32,7 @@ const schreiben = (k, w) => { try { localStorage.setItem(k, JSON.stringify(w)); 
 const demo = () => Boolean(window.WFPDemo && window.WFPDemo.aktiv);
 const imBestand = (k) => (demo() ? `${window.WFPDemo.PREFIX || 'WPP-Demo-v1:'}${k}` : k);
 const EINST = 'wpp_ki_einst_v1', MODUS = 'wpp_ki_modus_v1', TAG = 'wpp_ki_tag_v1', FREI_ROH = 'wpp_ki_frei_v1', PROFIL_ROH = 'wpp_ki_profil_v1',
-  FREI = () => imBestand(FREI_ROH), PROFIL = () => imBestand(PROFIL_ROH), GERAET = 'wpp_ki_geraet_v1', SCHLUESSEL = 'wpp_ki_schluessel_v1', VERB = 'wpp_ki_verbesserungen_v1', KERN_GEFRAGT = 'wpp_ki_kern_gefragt_v1';
-const KERN_EINST = 'wfpdf_einst_v1';
+  FREI = () => imBestand(FREI_ROH), PROFIL = () => imBestand(PROFIL_ROH), VERB = 'wpp_ki_verbesserungen_v1';
 export const API_URL = 'https://api.anthropic.com/v1/messages';
 const PRO = () => Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 
@@ -52,53 +52,23 @@ const listeLesen = (k) => { const l = lesen(k); return Array.isArray(l) ? l.filt
 const eurGenau = (eur) => { const e = Math.max(0, Number.isFinite(eur) ? eur : 0), n = e < 0.1 ? 3 : 2; return `${e.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })} €`; };
 
 // ── Schlüssel ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const sitzung = {};
-function geheimnis(anlegen) {
-  const v = lesen(GERAET);
-  if (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) return v;
-  if (!anlegen || !globalThis.crypto?.getRandomValues) return null;
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
-  return schreiben(GERAET, hex) ? hex : null;
-}
+/* Ein Schlüssel je Anbieter für Copilot, „Mit KI übersetzen“ und „Mit KI erkennen“: native-ki-anschluss.js hält und verschlüsselt ihn. */
 const NICHT_OFFEN = 'Der gespeicherte Schlüssel ließ sich nicht öffnen. Bitte neu eintragen.';
+const SCHL = () => window.WPPKiSchluessel;
 async function schluesselHolen(anbieter) {
-  if (sitzung[anbieter]) return { wert: sitzung[anbieter], dauerhaft: PRO() };
-  if (!PRO()) return { wert: null, dauerhaft: false };
-  const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];
-  if (!istPaket(paket)) return { wert: null, dauerhaft: true };
-  const hex = geheimnis(false);
-  if (!hex) return { wert: null, dauerhaft: true, fehler: NICHT_OFFEN };
-  try { sitzung[anbieter] = await auf(hex, `schluessel-${anbieter}`, paket); return { wert: sitzung[anbieter], dauerhaft: true }; }
-  catch { return { wert: null, dauerhaft: true, fehler: NICHT_OFFEN }; }
+  if (!SCHL()) return { wert: null, dauerhaft: false };
+  const wert = await SCHL().wert(anbieter);
+  return { wert, dauerhaft: SCHL().dauerhaft, ...(!wert && SCHL().fehler(anbieter) ? { fehler: NICHT_OFFEN } : {}) };
 }
-/** Klartext-Schlüssel von Anthropic in den Einstellungen des Kerns (Felderkennung/Übersetzung). Nur gelesen, nie angezeigt. */
-function kernSchluessel() { const k = lesen(KERN_EINST); const s = k && k.schluessel && typeof k.schluessel.anthropic === 'string' ? k.schluessel.anthropic.trim() : ''; return s; }
 const schluessel = {
-  async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter); const kern = anbieter === 'anthropic' && kernSchluessel();
-    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}),
-      kernDa: Boolean(kern), kernAngeboten: Boolean(kern) && !s.wert && lesen(KERN_GEFRAGT) !== true, kernGleich: Boolean(kern && s.wert && kern === s.wert) }; },
+  async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter);
+    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}) }; },
   async speichern(roh, anbieter = einstLesen().anbieter) {
     const f = anbieterVon(anbieter).schluesselForm(roh);
     if (!f.ok) return f;
-    sitzung[anbieter] = f.wert;
-    if (!PRO()) return { ok: true, dauerhaft: false };
-    try {
-      const hex = geheimnis(true); if (!hex) return { ok: true, dauerhaft: false };
-      const alle = lesen(SCHLUESSEL) || {};
-      alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);
-      return { ok: true, dauerhaft: schreiben(SCHLUESSEL, alle) };
-    } catch { return { ok: true, dauerhaft: false }; }
+    return { ok: true, dauerhaft: SCHL() ? await SCHL().setzen(anbieter, f.wert) : false };
   },
-  loeschen(anbieter = einstLesen().anbieter) { delete sitzung[anbieter]; const alle = lesen(SCHLUESSEL) || {}; delete alle[anbieter]; schreiben(SCHLUESSEL, alle); },
-  /** Den Klartext-Schlüssel des Kerns übernehmen (nur nach Tipp). Der Wert läuft nur durch speichern(), nie in die Oberfläche. */
-  async kernUebernehmen() { const s = kernSchluessel(); schreiben(KERN_GEFRAGT, true); if (!s) return { ok: false, grund: 'Im Kern steht kein Schlüssel von Anthropic.' }; return schluessel.speichern(s, 'anthropic'); },
-  kernNein() { schreiben(KERN_GEFRAGT, true); },
-  /** Klartext-Schlüssel im Kern entfernen – über den Weg der Kern-Einstellungen (EINST + einstSpeichern des Kerns). */
-  kernEntfernen() {
-    const w = W();
-    if (w && w.EINST && w.EINST.schluessel && typeof w.einstSpeichern === 'function') { w.EINST.schluessel.anthropic = ''; w.einstSpeichern(); return { ok: true }; }
-    return { ok: false, grund: 'Die Einstellungen des Kerns sind gerade nicht erreichbar.' };
-  },
+  async loeschen(anbieter = einstLesen().anbieter) { if (SCHL()) await SCHL().weg(anbieter); },
 };
 
 // ── Bote: der einzige Netzweg ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -632,7 +602,7 @@ function gespraech() {
         d.termine = [...(d.termine || []), t]; await dokSpeichern(d, ['termine']);
         e.zurueck = async () => { d.termine = (d.termine || []).filter((x) => x.id !== t.id); if (!d.termine.length) delete d.termine; await dokSpeichern(d, ['termine']); };
       } else if (v.art === 'uebersetzung') {
-        await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false);
+        await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false, v.sprache ? { nach: v.sprache } : undefined);   // die Sprache prüft und wählt der Dialog (Kern ab 1.2.14)
       } else if (v.art === 'trennstelle') {
         const st = await offenerStapel(), i = v.seite - 1, vorher = st.spalten[i];
         if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);
@@ -748,6 +718,11 @@ const VERBESSERUNG_WORT = /(?<![\p{L}\p{N}])(verbesser[\p{L}]*|ver[äa]nderung[\
 const verbesserungen = () => { const l = lesen(VERB); return Array.isArray(l) ? l.filter((x) => x && typeof x.text === 'string') : []; };
 const fassung = () => String((document.querySelector('meta[name="wfp-version"]') || {}).content || '');
 
+// ── Maske für „Mit KI übersetzen“ (WFP.kiMaske, native-ki-anschluss.js) – immer an, auch wenn das Gespräch auf „offen“ steht ─────────────
+const uebersetzen = maskeBauen({ pseudonym: pseudonymisierer, profil: async () => { await angabenLaden(); return profilBauen(); }, dokText: texteVon,
+  frei: (wert, docId) => maskenZeilen(profilStand(), profilAuto()).some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, wert))),
+  sprache: () => document.documentElement.lang || 'de', atem: () => new Promise((r) => setTimeout(r, 0)) });
+
 const api = {
   anbieter: ANBIETER.map((a) => ({ id: a.id, name: a.name, firma: a.firma, eu: a.eu, schluesselSeite: a.schluesselSeite, modelle: a.modelle, vorgabe: a.vorgabe })),
   preise: PREISE,
@@ -776,7 +751,7 @@ const api = {
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
         'Bitte: je Punkt prüfen, Vorschau zeigen, nach meinem Ja bauen; Proben mit erfundenen Daten; nichts ausgeben ohne mein Wort.'].join('\n') };
     } },
-  demo, gespraech, kopie, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
+  demo, gespraech, kopie, uebersetzen, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
 };
 window.WPPCopilotKI = api;
 export default api;

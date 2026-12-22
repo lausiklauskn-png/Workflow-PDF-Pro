@@ -52,7 +52,7 @@ mit Pin · Q4 Seite als Bild nur auf Tipp · Q5 Einstiege aus Werkzeugleiste (B2
 | Kosten: dieser Auftrag · heute · Grenze; Modellwahl gründlich/ausgewogen/günstig | Fußzeile, `kosten.mjs` | FA `kosten.ts` (gepinnt), PA `anbieter.ts` (gepinnt) |
 | Schlüssel: Passwortfeld, „anzeigen“, „Schlüssel bei Anthropic holen“, **Anleitung in 4 Schritten hinter ⓘ**, Form-Prüfung ohne Nennung, nur „… abcd“, Ändern/Entfernen, Einmal-Haken „kein EU-Anbieter“ | Tafel `schluessel`, `einst` | PA, FA `schluessel.ts` (gepinnt) |
 | Schlüssel verschlüsselt (AES-GCM, HKDF aus Gerätegeheimnis); App: bleibt über Neustart/Update; PWA: nur bis zum Schließen | `schluesselHolen`, `speichern` | PA |
-| Kern-Schlüssel: steht unter Einstellungen › KI ein Klartext-Schlüssel von Anthropic, einmal „Übernehmen?“ (nur auf Tipp), danach Knopf „Klartext-Schlüssel im Kern entfernen“ (über `EINST` + `einstSpeichern` des Kerns; Kern byte-gleich) | `kernUebernehmen`, `kernEntfernen` | WPP-eigen (Q1) |
+| Ein Schlüssel für alles: Copilot, „Mit KI übersetzen“ und „Mit KI erkennen“ benutzen denselben (`native-ki-anschluss.js`, letzter Abschnitt) | gebaut |
 | Verbesserungen für die App („Verbesserung: …“ bleibt auf dem Gerät, maskiert bündeln) | `verbesserungen` | PA |
 | ✦-Knopf zeigen (Einstellung), Spracherkennung und Vorlesen einstellen (Tafeln `sprache`, `laut`) | Tafel `einst` | PA |
 | DE/EN/RU/AR, Arabisch rechts-nach-links | `TX`, `T()` | WPP-eigen (PA/FA nur DE) |
@@ -289,3 +289,26 @@ Alles in der WPP-eigenen Vorschicht `native/pro-copilot-vorbereiten.mjs` (aufger
 - Wirft der Kern, geht nichts hinaus und das Fenster sagt es ruhig.
 - **Diagnosen:** Codes mit Punkt („F32.1“) auch ohne das Wort „Diagnose“.
 - Proben `test-copilot-maske` K, Gegenprobe +12.
+
+## Ein Schlüssel und die Maske für „Mit KI übersetzen“ (WPP-B3 für HS-WPP, 22.12.2026, für 1.0.33)
+
+**Schlüssel (`native/native-ki-anschluss.js`, Kern byte-gleich).** Je Anbieter ein Schlüssel für Copilot und Kern, eingetragen an einer der beiden Stellen. In der App liegt er
+verschlüsselt (`wpp_ki_schluessel_v1`, wie bisher). `EINST.schluessel` des Kerns ist dafür ein Zugriff: im Arbeitsspeicher der Wert, in `JSON.stringify` nur, was noch nicht sicher
+verschlüsselt liegt. Ein Klartext-Schlüssel von früher bekommt beim ersten Start ein Paket dazu und verschwindet erst, wenn das Paket nach einem Neustart wirklich wieder aufging.
+Geht etwas nicht (AES fehlt, Geheimnis des Geräts weg, Paket beschädigt), bleibt der Klartext stehen bzw. das Paket liegen. Lagen beim Kern und beim Copilot verschiedene Schlüssel
+desselben Anbieters, gilt der des Copiloten. Hat der Anbieter des Kerns keinen Schlüssel, stellt die App auf den um, der einen hat. Web-Fassung: Der Kern legt ab wie immer, der
+Schlüssel aus dem Copilot gilt auch dort nur bis zum Schließen. Die Knöpfe „Übernehmen?“ und „im Kern entfernen“ sind weg.
+
+**Maske (`WFP.kiMaske`, Schnittstelle Kern ab 1.2.14; `pro-copilot-uebersetzen.mjs`, `pro-copilot-fremd.mjs`).** `verdecken(texte, { zweck, dok, von, nach, felder })` →
+`{ texte, zurueck, sperre }`. Immer an, auch wenn das Gespräch auf „offen“ steht. Zwei Durchgänge: Zuerst lernt die App aus dem ganzen Dokument im Zusammenhang, was zu verdecken ist
+(nur im Speicher), dann wird jeder Absatz für sich verdeckt. So findet sie einen Namen auch allein in einem Absatz und im schon übersetzten Text der Gegenprobe. Bei Einträgen
+(`zweck: 'eintraege'`) sagt `felder`, was ein Wert ist; Persönliches geht nur ganz verdeckt hinaus, ohne `felder` wird gesperrt. Lädt die Maske nicht, wirft sie oder steht am Ende
+noch etwas Gelerntes lesbar da, geht nichts hinaus.
+
+**Russische und englische Vorlagen:** Der gepinnte Maskenkern kennt nur deutsche Briefe. Dafür gibt es eigene Regeln (Anrede, Vatersname in jeder Beugung, Initialen, Beschriftung,
+Grußformel, Anschrift, Geburtsdatum, Ausweis- und Vertragsnummern, Telefon).
+
+Grenzen: Ein Name ganz ohne Kennzeichen (keine Anrede, keine Beschriftung, nicht in „Meine Angaben“) kann lesbar bleiben, wie beim Copilot. Das Gespräch des Copiloten benutzt die
+russischen und englischen Regeln noch nicht. „Mit KI erkennen“ schickt ein Bild der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Texten geprüft, nicht am Gerät.
+
+**Auch neu:** „Ganzes Dokument übersetzen“ nennt dem Dialog die Sprache; Knopf „Kopieren“ unter jeder Antwort. Proben `test-ki-uebersetzen.mjs` (A–K), `test-copilot` H, b, c, d, e.
