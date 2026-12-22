@@ -7,7 +7,7 @@ Schmale Fassung, keine neuen Funktionen. Kern Workflow PDF Basic 1.2.6.
   sicher entfernen, bleibt es stehen, und die App sagt es vor dem Teilen, Herunterladen und Sichern. Ein unverändertes Original bleibt Byte für Byte.
 - **Markieren:** kein Strich geht beim schnellen Weiterarbeiten, Dokumentwechsel oder Beenden verloren.
 - **KI-Maske:** besondere Bindestriche, Tabellen mit Kopfzeile, sehr kurze Vornamen, verbogene Platzhalter, Dateinamen.
-- **Handy-Tasten:** Android hält die Seite über und neben den Tasten, der Statusleiste und der Aussparung.
+- **Handy-Tasten:** Die App hält Abstand zu Tasten, Statusleiste, Aussparung und Tastatur (`FensterRaender.java`, für alle Pro-Apps gedacht).
 
 ## Bekannte Grenzen
 - Schon geteilte PDFs und alte Sicherungen werden nicht geändert.
