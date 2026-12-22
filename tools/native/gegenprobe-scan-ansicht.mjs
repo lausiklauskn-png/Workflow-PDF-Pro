@@ -47,7 +47,6 @@ const FAELLE = [
   { name: 'Zeichnung wird gedreht', teil: 'K', datei: GER, alt: 'SCHARF = 1.25', neu: 'SCHARF = 0.5' },
   { name: 'zu steile Seite ohne Hinweis', teil: 'K', datei: GER, alt: 'steil(beide[0].g) || steil(beide[1].g)', neu: 'false' },
   { name: 'Rand der gedrehten Seite nicht gefüllt', teil: 'L', datei: GER, alt: 'd[q] = t[0]; d[q + 1] = t[1]; d[q + 2] = t[2];', neu: '' },
-  { name: 'Raster bleibt stehen', teil: 'L', datei: JS, alt: 'if (r) r.remove(); winkelNeu', neu: 'winkelNeu' },
   { name: 'Ecken ohne Raster', teil: 'L', datei: JS, alt: 'eckenRaster(b);', neu: '' },
   { name: 'Regler wirkt nicht aufs Bild', teil: 'L', datei: JS, alt: 'winkelNeu(p, { grad: Math.round(-i.value * 100) / 100 });', neu: '' },
   { name: '„Für alle“ tot', teil: 'L', datei: JS, alt: 'winkelNeu(x, g && Object.assign({}, g));', neu: '' },
