@@ -45,4 +45,7 @@ einbauen android/app/build/outputs/apk/debug/app-debug.apk && { startbild neu ||
 adb shell cmd uimode night yes; adb shell am start -n "$app/de.familyprojekt.workflowpdf.pro.MainActivity" >/dev/null; sleep 6
 echo "== Tasten dunkel"; adb shell dumpsys window | grep -iE "appearance|LIGHT_NAV|NavigationBar0|Taskbar|mNavigationBarColor" | sort -u | head -20 | cut -c1-300; adb shell dumpsys statusbar 2>/dev/null | grep -iE "appearance|nav" | head -8 | cut -c1-300
 adb shell am force-stop "$app"; adb shell cmd uimode night no
+adb shell run-as "$app" rm -rf files/tasten; adb logcat -c
+timeout 200 adb shell am instrument -w -r -e stand neu -e class de.familyprojekt.workflowpdf.pro.NativeTastenFarbeTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/farbe.txt" 2>&1; grep -q '^OK (' "$raus/farbe.txt" || { echo "FARBE nicht gemessen"; sed -n '/^There w/,$p' "$raus/farbe.txt" | head -12; }
+timeout 30 adb logcat -d -v time WFP-Geraete:I '*:S' | sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p'
 exit $rot
