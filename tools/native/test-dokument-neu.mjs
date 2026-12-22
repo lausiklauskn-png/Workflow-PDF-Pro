@@ -396,8 +396,9 @@ test('F Werkzeuge rufen die Wege des Kerns auf (Ausfüllen, Unterschrift, Teilen
   await wz(page, 'ausfuellen');
   assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Ausfüllen: Modus des Kerns');
   assert.equal(await fuss(), false, 'Ausfüllen: keine Zeile des Kerns');
-  await wz(page, 'ausfuellen');
-  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Ausfüllen noch einmal: zurück');
+  // „Eintragen“ ist vorgewählt (1.0.33): noch ein Tipp schaltet nicht aus, zurück führt „Ändern“
+  await wz(page, 'ausfuellen'); assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'ausfuellen', 'Eintragen noch einmal: bleibt an'); await wz(page, 'bearbeiten');
+  assert.equal(await page.evaluate(() => window.__wfpdf.S.modus), 'bearbeiten', 'Ändern: zurück');
   await wz(page, 'felder');
   assert.equal(await fuss(), true, 'Felder setzen: Zeile „Feld setzen“ da');
   assert.match(await page.textContent('#edFuss'), /Feld setzen/);
