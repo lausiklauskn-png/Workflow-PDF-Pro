@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
+const WWW = join(root, 'www'), K = 'assets/db.js', O = 'native/native-ocr.js', D = 'native/native-dokument.js', M = 'native/pro-markieren.js', S = 'native/native-stapel.mjs', V = 'native/vault-db.js', G = 'native/vault-gate.js', NV = 'native/native-vault.js', ALLE4 = 'umbenennen, einordnen, feldwert, loeschen';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJ', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDFGHIJK', gruen: true },
   { name: 'Kern ohne DB.aendern (liest und schreibt getrennt): alle vier Änderungen verloren', teil: 'B', datei: K, alt: "  const DB = {\n    aendern,", neu: "  const DB = {", soll: ['Browser', 'Demo'].map(o => `${o}: verloren gegangen: ${ALLE4}`) },
   { name: 'Kern: gelöschtes Dokument wird wieder angelegt', teil: 'D', datei: K, alt: "const d = r.result; if (!d) return;", neu: "const d = r.result || { id };", soll: ['Browser', 'Demo'] },
   { name: 'Hülle schreibt den ganzen Datensatz, den sie vorher gelesen hat', teil: 'CI', datei: O, alt: "var r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { fn(x); });", neu: "var ganz = JSON.stringify(await window.WFP.DB.get('docs', id) || {}), r = await window.WFP.dbAendern(window.WFP.DB, 'docs', id, function (x) { Object.assign(x, JSON.parse(ganz)); fn(x); });", soll: ['Browser', 'Tresor', 'Demo'].flatMap(o => [`${o}: Textschicht nimmt den Ordner nicht zurück`, `${o}: Datei ablegen`]) },
@@ -30,6 +30,14 @@ const FAELLE = [
   { name: 'Tresor: was während des Lesens dazukommt, wird übersehen', teil: 'D', datei: V, alt: "if (offen.has(id)) return eintragen(offen.get(id));\n            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));\n            if (zaehler.get(id) === n) return eintragen(jetzt);", neu: "const jetzt = await journal.read(() => local.get('docs', id)); return eintragen(jetzt);", soll: ['mitten'] },
   { name: 'Tresor: Lesen, das vor dem Sichern anstand, sieht den alten Stand', teil: 'D', datei: V, alt: "nahe = id => offen.get(id) || unterwegs.get(id);", neu: "nahe = id => offen.get(id);", soll: ['liest'] },
   { name: 'Tresor: Sichern wartet nicht auf laufendes Ändern', teil: 'D', datei: V, alt: 'if (wartend) return wartend.then(schreibeJetzt);', neu: '', soll: ['Hintergrund'] },
+  { name: 'Tresor: im Hintergrund wird weiter gesammelt', teil: 'K', datei: NV, alt: "sofort:()=>document.visibilityState==='hidden'||verlaesst,", neu: "", soll: ['Hintergrund 0 ms nach dem letzten Zeichen: steht im Tresor'] },
+  { name: 'Tresor: kein Notstand', teil: 'K', datei: NV, alt: "notstand,fehler:", neu: "notstand:null,fehler:", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
+  { name: 'Tresor: Notstand wird nicht eingespielt', teil: 'K', datei: NV, alt: "await notstandEinspielen(notstand);", neu: "", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
+  { name: 'Tresor: Notstand wird nicht aufgeräumt', teil: 'K', datei: V, alt: "notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))", neu: "null", soll: ['Notstand aufgeräumt'] },
+  { name: 'Tresor: alter Notstand überschreibt den neueren Stand im Tresor', teil: 'K', datei: NV, alt: "jetzt?String(jetzt.updatedAt||'')>String(x.record.updatedAt||''):", neu: "jetzt?false:", soll: ['Regeln beim Einspielen'] },
+  { name: 'Tresor: Notstand legt ein Dokument ohne Datei an', teil: 'K', datei: NV, alt: ":!(await original.get('files',x.id))", neu: ":false", soll: ['Regeln beim Einspielen'] },
+  { name: 'Tresor: Gelöschtes bleibt im Notstand', teil: 'K', datei: V, alt: "if (notstand) void notstand.weg([[id, null]]).catch(() => {});", neu: "", soll: ['Regeln beim Einspielen'] },
+  { name: 'Tresor: jede Speicherung sofort verschlüsselt geschrieben', teil: 'K', datei: NV, alt: "document.visibilityState==='hidden'||verlaesst", neu: "true", soll: ['nichts wird je Taste in den Tresor geschrieben'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

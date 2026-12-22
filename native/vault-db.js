@@ -15,6 +15,17 @@
     // Für aendern: je Kennung ein Zähler für jede Änderung am gesammelten Stand; wartend = ein aendern liest gerade
     const zaehler = new Map(); let wartend = null;
     const zaehlen = id => zaehler.set(id, (zaehler.get(id) || 0) + 1);
+    /* Ein Datensatz kommt zum Gesammelten. Aufgelöst wird das Versprechen erst, wenn er sicher liegt: im Notstand (vault-notstand.js), oder – die App
+       ist im Hintergrund oder die Seite wird verlassen (sammeln.sofort) – gleich im Tresor, denn dann läuft keine 10-s-Uhr mehr ab. */
+    const stempel = new WeakMap(), notstand = sammeln && sammeln.notstand; let nr = 0, sofortLauf = null;
+    const sofortSchreiben = () => sofortLauf || (sofortLauf = (async () => { try { while (offen.size) await schreibeJetzt(); } finally { sofortLauf = null; } })());
+    const aufnehmen = copy => {
+      offen.set(copy.id, copy); zaehlen(copy.id); stempel.set(copy, Date.now() + '-' + (++nr));
+      const gemerkt = notstand ? notstand.merken(copy, stempel.get(copy)).then(() => true, () => false) : Promise.resolve(true);
+      if (sammeln.sofort && sammeln.sofort()) return Promise.all([sofortSchreiben(), gemerkt]).then(() => {});
+      spaeterSchreiben();
+      return gemerkt.then(ja => (ja ? undefined : schreibeJetzt()));   // ohne Notstand lieber gleich in den Tresor
+    };
     const spaeterSchreiben = () => { clearTimeout(uhr); uhr = setTimeout(() => { void schreibeJetzt().catch(() => {}); }, sammeln.ruheMs || 10000); };
     const melden = (sammeln && sammeln.fehler) || (() => {});
     function schreibeJetzt() {
@@ -25,6 +36,7 @@
       for (const x of gehen) unterwegs.set(x.id, x);
       const r = journal.mutate(() => changes), da = () => { for (const x of gehen) if (unterwegs.get(x.id) === x) unterwegs.delete(x.id); };
       r.then(da, da);
+      if (notstand) r.then(() => notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))).catch(() => {});   // bleibt er liegen, spielt der nächste Start dasselbe noch einmal ein
       r.catch(error => { try { melden(error); } catch { /* Fehler bleibt im Journal */ } });
       return r;
     }
@@ -63,8 +75,7 @@
       put(store, record) {
         const copy = structuredClone(record);
         if (sammeln && store === 'docs' && copy && typeof copy.id === 'string' && copy.id) {
-          offen.set(copy.id, copy); zaehlen(copy.id); spaeterSchreiben();
-          return Promise.resolve(copy.id);
+          return aufnehmen(copy).then(() => copy.id);
         }
         vorher();
         return journal.mutate(() => [put(store, copy)]).then(() => copy.id);
@@ -82,8 +93,9 @@
             aus = d; return [put(store, structuredClone(d))];
           }).then(() => aus);
         }
-        const eintragen = jetzt => { if (!jetzt) return null; const d = structuredClone(jetzt); if (fn(d) === false) return null; offen.set(id, structuredClone(d)); zaehlen(id); spaeterSchreiben(); return d; };
-        if (!wartend && offen.has(id)) return Promise.resolve(eintragen(offen.get(id)));
+        const eintragen = jetzt => { if (!jetzt) return null; const d = structuredClone(jetzt); if (fn(d) === false) return null; const sicher = aufnehmen(structuredClone(d)); sicher.catch(() => {}); return { d, sicher }; };
+        const fertig = e => (e ? e.sicher.then(() => e.d) : null);   // „wartend“ endet mit dem Eintragen, sonst wartete das Schreiben auf sich selbst
+        if (!wartend && offen.has(id)) return Promise.resolve(fertig(eintragen(offen.get(id))));
         const lauf = (wartend || Promise.resolve()).then(async () => {
           for (;;) {
             if (offen.has(id)) return eintragen(offen.get(id));
@@ -92,9 +104,9 @@
           }
         });
         const ruhig = lauf.catch(() => {}).then(() => { if (wartend === ruhig) wartend = null; }); wartend = ruhig;
-        return lauf;
+        return lauf.then(fertig);
       },
-      del: (store, id) => { if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
+      del: (store, id) => { if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!offen.size) { clearTimeout(uhr); uhr = null; } if (notstand) void notstand.weg([[id, null]]).catch(() => {}); } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
       vektorenWeg: id => { vorher(); return journal.mutate(() => vectors(id)); },

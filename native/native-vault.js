@@ -90,9 +90,28 @@
       }
     }
     await local.commit(changes);
-    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    const notstand=WFPVaultNotstand.create(state.id);
+    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    await notstandEinspielen(notstand);
     return gebunden;
   }
+  /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest. Ein neuerer Stand im
+     Tresor gewinnt (dieselbe Ablage an einem anderen Gerät); ein Dokument ohne Datei wird nicht wieder angelegt. */
+  async function notstandEinspielen(notstand){
+    let da=[];try{da=await notstand.lesen();}catch{return;}
+    const weg=[];let n=0;
+    for(const x of da){
+      const jetzt=await original.get('docs',x.id);
+      if(jetzt?String(jetzt.updatedAt||'')>String(x.record.updatedAt||''):!(await original.get('files',x.id))){weg.push([x.id,x.stempel]);continue;}
+      await gebunden.put('docs',x.record);n++;
+    }
+    if(weg.length)await notstand.weg(weg).catch(()=>{});
+    if(n)await gebunden.schreibeJetzt();
+  }
+  // Die Seite wird verlassen (Neuladen, Fenster zu): ab jetzt sofort schreiben. Bleibt sie doch (Rückfrage, Rücksprung), sammelt sie weiter.
+  let verlaesst=false;
+  for(const art of ['beforeunload','pagehide'])window.addEventListener(art,()=>{verlaesst=true;setTimeout(()=>{verlaesst=false;},3000);},true);
+  window.addEventListener('pageshow',()=>{verlaesst=false;});
   // Gesammelter Arbeitsstand geht vor jedem Sperren/Wechseln, auf „Speichern“, beim Schließen des Dokuments und wenn die App in den
   // Hintergrund geht in den Tresor (Android beendet eine App im Hintergrund ohne Vorwarnung).
   async function pause(){try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}await gate.pause();}
