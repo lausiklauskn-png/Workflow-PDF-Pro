@@ -1,0 +1,23 @@
+name: Android-Geräte erkunden (nur Zweig claude/wpp-131-geraete)
+on:
+  push:
+    branches: [claude/wpp-131-geraete]
+    paths: ['.github/workflows/android-geraete-erkundung.yml']
+permissions:
+  contents: read
+jobs:
+  liste:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Abbilder, Plattformen und Geräteprofile des offiziellen SDK
+        run: |
+          S="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$S/sdkmanager" --list --channel=3 > alles.txt 2>/dev/null || true
+          "$S/sdkmanager" --list > stabil.txt 2>/dev/null || true
+          "$S/avdmanager" list device -c > geraete.txt 2>/dev/null || true
+          m(){ sed 's/%/%25/g' "$1" | tr -s ' ' | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g'; }
+          grep -oE 'system-images;android-(3[6-9]|4|[A-Z])[^ ]*x86_64|platforms;android-3[6-9][^ ]*|build-tools;3[6-9][^ ]*|emulator +\| [^|]*' stabil.txt | sort -u > a; grep -oE 'system-images;android-(3[7-9]|4|[A-Z])[^ ]*x86_64' alles.txt | sort -u > b
+          echo "::notice title=SDK stabil::$(m a)"
+          echo "::notice title=Abbilder alle Kanäle::$(m b)"
+          grep -iE 'fold|flip|tablet|desktop|resiz|pixel_(8|9|10|c|2)|7.6|8in|13.5' geraete.txt > c; echo "::notice title=Geräteprofile::$(m c)"
