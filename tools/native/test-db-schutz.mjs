@@ -419,6 +419,36 @@ test('Datenbank-Schutz', async t => {
     assert.deepEqual(fehler, []); await page.close();
   });
 
+  await t.test('N Tresor: Notiz-Entwurf – nach dem Speichern und beim Sperren aus dem App-Speicher weg, der Text steht im Tresor; Absturz: nachgetragen erst nach dem Entsperren', async () => {
+    const { page, fehler } = await seite(ORTE[1][1]);
+    const spion = () => {
+      // Text überall im Eintrag suchen: in Zeichenketten und in Bytes (UTF-8, UTF-16 in beiden Richtungen, Base64)
+      window.__klartext = w => { const da = t => /Entwurf|erfunden/i.test(t) || /RW50d3VyZ|VudHd1cm|FbnR3dXJm/.test(t), such = x => { if (x == null) return false; if (typeof x === 'string') return da(x); if (x instanceof ArrayBuffer) x = new Uint8Array(x); if (ArrayBuffer.isView(x)) { const b = new Uint8Array(x.buffer, x.byteOffset, x.byteLength), t = [...b].map(c => String.fromCharCode(c)).join(''); return da(t) || da(t.replace(/\0/g, '')); } return typeof x === 'object' && Object.values(x).some(such); }; return such(w); };
+      window.__geschrieben = 0; window.__offen = [];
+      for (const n of ['add', 'put']) { const f = IDBObjectStore.prototype[n]; IDBObjectStore.prototype[n] = function (v) { if (this.name === 'schritte') { window.__geschrieben++; if (window.__klartext(v)) window.__offen.push(Object.keys(v).join()); } return f.apply(this, arguments); }; }
+    };
+    await page.evaluate(spion); await page.addInitScript(spion); assert.ok(await page.evaluate(() => window.__klartext({ op: { neu: 'Entwurf x' } }) && window.__klartext(new TextEncoder().encode('Entwurf')) && window.__klartext(new Uint8Array([0, 69, 0, 110, 0, 116, 0, 119, 0, 117, 0, 114, 0, 102])) && window.__klartext(btoa('xEntwurf')) && !window.__klartext({ a: 'Muster' })), 'die Suche findet Klartext');
+    const id = await dokument(page, 'Muster entwurf'); await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(id => window.__wfpdf.S.doc?.id === id && window.WPPDokument.marker && document.querySelector('.pm-lage'), id);
+    const liegt = () => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPStricheNotstand1'); o.onsuccess = () => { const r = o.result.transaction('schritte').objectStore('schritte').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => [x.ablage, !!x.geheim && !window.__klartext(x)])); }; }; })); // [Ablage, versiegelt und ohne lesbaren Text]
+    const bis = async (soll, was) => { for (let i = 0; i < 120 && JSON.stringify(await liegt()) !== JSON.stringify(soll); i++) await page.waitForTimeout(50); assert.deepEqual(await liegt(), soll, was); }, notiz = () => page.evaluate(async id => (await window.WFPMarkieren.lesen(await window.WFP.DB.getFile(id), (await window.WFP.DB.get('docs', id)).pages))[0].notiz, id);
+    const auf = async () => { await page.click('.pm-marke, .pm-notiz'); if (await page.locator('#pmBlatt [data-pm-notiz-auf]').count()) await page.click('#pmBlatt [data-pm-notiz-auf]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]'); };
+    await page.evaluate(() => window.WPPDokument.marker.markieren(0, [{ x: 10, y: 10, w: 30, h: 3 }], 'Highlight', 'Gelb')); await page.evaluate(() => { window.WPPDokument.marker.modus(null); return window.WPPDokument.marker.ruhe(); }); await page.waitForTimeout(300);
+    // Speichern; getippt mit echten Tasten: jeder Schreibzugriff auf den Notstand wird mitgelesen, auch die Zwischenstände
+    await auf(); await page.focus('#pmBlatt [data-pm-notiz]'); await page.keyboard.type('Entwurf eins und noch viel mehr erfundener Text', { delay: 90 }); await page.waitForTimeout(800);
+    const mit = await page.evaluate(() => [window.__geschrieben, window.__offen]); assert.ok(mit[0] >= 3, 'mehrere Zwischenstände geschrieben: ' + mit[0]); assert.deepEqual(mit[1], [], 'mit Tresor nie Klartext, auch nicht beim Tippen'); await page.fill('#pmBlatt [data-pm-notiz]', 'Entwurf eins'); await bis([['vault-probe', true]], 'Entwurf liegt unter der Kennung der Ablage'); await page.click('#pmBlatt [data-pm-fertig]'); await page.evaluate(() => window.WPPDokument.marker.ruhe()); assert.deepEqual(await liegt(), [], 'nach dem Speichern weg'); assert.equal(await notiz(), 'Entwurf eins');
+    // Sperren bei offenem Notizfenster
+    await auf(); await page.fill('#pmBlatt [data-pm-notiz]', 'Entwurf zwei'); await bis([['vault-probe', true]], 'zweiter Entwurf');
+    let imTresor = null; u.fx.ueber = { state: () => TRESOR, lock: () => { imTresor = [...u.fx.records].filter(([k]) => JSON.parse(k)[1] === id && JSON.parse(k)[0] === 'files').map(([, v]) => v.data.toString('latin1'))[0]; u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; return {}; } };
+    await page.evaluate(() => window.WFPNativeVault.manage()); await page.waitForSelector('.native-vault-dialog [data-vault="lock"]'); assert.equal(await page.locator('#pmBlatt [data-pm-notiz]').count(), 1, 'Notizfenster noch offen');
+    await page.evaluate(() => document.querySelector('.native-vault-dialog [data-vault="lock"]').click()); /* ohne Zeiger: ein Tipp daneben schlösse das Notizfenster vorher */ await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined, null, { timeout: 40000 });
+    assert.deepEqual(await liegt(), [], 'beim Sperren weg'); const hex = Buffer.from('Entwurf zwei', 'utf16le').swap16().toString('hex').toUpperCase(); assert.ok(imTresor.toUpperCase().includes(hex), 'der Text steht vor dem Sperren in der Datei im Tresor'); await page.waitForTimeout(2500); assert.deepEqual(await liegt(), [], 'und kommt gesperrt nicht wieder');
+    // Absturz beim Schreiben, danach gesperrt gestartet
+    u.fx.ueber = { state: () => TRESOR }; await page.reload(); await bereit(page); await page.waitForFunction(() => window.WPPDokument?.marker); await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('.pm-marke, .pm-notiz'); await auf(); await page.fill('#pmBlatt [data-pm-notiz]', 'Entwurf drei'); await bis([['vault-probe', true]], 'dritter Entwurf'); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.WPPStricheSichern = () => Promise.resolve(); }); u.fx.ueber = { state: () => ({ ...TRESOR, unlocked: false }) }; await page.reload(); await page.waitForFunction(() => window.WFPNativeVault && window.WPPDokument?.marker); await page.waitForTimeout(1500); assert.deepEqual(await liegt(), [['vault-probe', true]], 'gesperrt: wartet');
+    u.fx.ueber = { state: () => TRESOR }; await page.evaluate(() => window.WFPNativeVault.boot()); await bereit(page); await bis([], 'nach dem Entsperren nachgetragen und weg'); assert.deepEqual(await page.evaluate(() => window.__offen), [], 'auch danach kein Klartext'); assert.equal(await notiz(), 'Entwurf drei'); u.fx.ueber = null;
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
   await t.test('E Tempo bei 500 Dokumenten (Vorschaubild 30 KB, 40 Felder): eine Angabe ändern ohne spürbare Verzögerung', async () => {
     const { page } = await seite({ app: false });
     const m = await page.evaluate(async () => {

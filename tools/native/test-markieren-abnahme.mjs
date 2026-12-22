@@ -38,7 +38,7 @@ async function app(b, url, [breite, hoehe]) {
     for (const k of Object.keys(alt)) window[k] = true;
     // Bremse: hält die ERSTE Rechnung eines Schritts an, bis die Probe weiterlässt (Wechsel mitten im Schritt)
     window.__bremsen = () => { const L = window.PDFLib.PDFDocument, load = L.load; let los; const tor = new Promise(r => { los = r; }); window.__gebremst = 0;
-      L.load = async function () { window.__gebremst++; await tor; return load.apply(L, arguments); }; window.__weiter = () => { L.load = load; los(); }; };
+      L.load = async function () { if (/pdf-rein/.test(new Error().stack)) return load.apply(L, arguments); /* die Bereinigung beim Lesen ist kein Schritt */ window.__gebremst++; await tor; return load.apply(L, arguments); }; window.__weiter = () => { L.load = load; los(); }; };
   }, ALT);
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument && window.WFPMarkieren, null, { timeout: 60000 });
@@ -498,6 +498,37 @@ test('V6 Notiz entfernt, App beendet, nachgetragen: ihr Text steht weder im Nots
   for (let i = 0; i < 60 && await notstand(page) < 1; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), 1); assert.ok(!(await page.evaluate(() => window.__schritte.join())).includes('Geheimwort'), 'nicht im Notstand');
   await page.reload(); await page.waitForFunction(() => window.WPPDokument?.marker && window.PDFLib, null, { timeout: 60000 }); for (let i = 0; i < 100 && await notstand(page); i++) await page.waitForTimeout(100);
   assert.equal(await notstand(page), 0); assert.deepEqual(await farbenIn(page, A), ['Rosa']); assert.equal(await reste(), 0, 'Notiztext aus der Datei weg'); assert.deepEqual(fehler, []);
+});
+test('E Notiz-Entwurf: beim Tippen höchstens alle 2 s im Notstand, EIN Eintrag; Absturz ohne Ereignis – nachgetragen; nach dem Speichern weg; inzwischen geändert – nichts überschrieben, vorgemerkt', teil('E'), async t => {
+  const url = await server(t), b = await browser(t), feld = '#pmBlatt [data-pm-notiz]';
+  for (const g of GROESSEN) {
+    const { page, cdp, fehler, ctx } = await app(b, url, g), bereit = () => page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument?.marker, null, { timeout: 60000 });
+    const eintraege = () => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPStricheNotstand1', 1); o.onsuccess = () => { const r = o.result.transaction('schritte').objectStore('schritte').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(e => e.op.aendern ? e.op.aendern.neu.notiz : '?')); }; }; }));
+    const bis = async (n, was) => { for (let i = 0; i < 100 && await notstand(page) !== n; i++) await page.waitForTimeout(50); assert.equal(await notstand(page), n, was); }, notiz = async id => (await gespeichert(page, id))[0].notiz;
+    const absturz = async () => { await page.evaluate(() => { window.WPPStricheSichern = () => Promise.resolve(); }); await page.reload(); await bereit(); }; // die App endet ohne jedes Ereignis
+    const auf = async name => { const id = await dokument(page, name); await oeffnen(page, id); await modus(page, 'markieren', 'Gelb'); const z = await zeilen(page); await strich(cdp, z[3]); await ruhe(page); await tippAuf(page, cdp, '#pmBlatt [data-pm-notiz-auf]'); await page.waitForSelector(feld); await page.focus(feld); assert.equal(await notstand(page), 0, name + ': ohne Eingabe kein Entwurf'); return id; };
+    // 1 Tippen ohne Pause: spätestens nach gut 2 s liegt der Stand da, immer nur EIN Eintrag; danach Pause, dann Absturz
+    const A = await auf('Erfunden-Entwurf'); let hoechstens = 0, text = '', erster = 0; const t0 = Date.now();
+    for (let i = 0; i < 26; i++) { await page.keyboard.type(String.fromCharCode(97 + i)); text += String.fromCharCode(97 + i); await page.waitForTimeout(150); const l = await eintraege(); hoechstens = Math.max(hoechstens, l.length); if (l.length && !erster) erster = Date.now() - t0; }
+    assert.ok(erster && erster < 3000, 'beim Weitertippen liegt der Entwurf nach ' + erster + ' ms'); assert.equal(hoechstens, 1, 'ein Entwurf, immer überschrieben');
+    await page.waitForTimeout(900); assert.deepEqual(await eintraege(), [text], 'nach einer Pause der ganze Text'); assert.equal(await notiz(A) === text, false, 'noch nicht in der Datei');
+    await absturz(); await bis(0, 'nachgetragen und weg'); await page.evaluate(() => window.WPPDokument.marker.ruhe()); assert.equal(await notiz(A), text, 'Notiztext nach dem Absturz da');
+    // 2 ✓: der Schritt löst den Entwurf ab, ohne Lücke; nach dem Speichern leer
+    const B = await auf('Erfunden-Fertig'); await page.keyboard.type('Erfunden halb'); await page.waitForTimeout(800); assert.deepEqual(await eintraege(), ['Erfunden halb']); await page.keyboard.type(' ganz'); await page.evaluate(() => window.__bremsen());
+    await page.evaluate(() => { window.__leer = 0; window.__lauf = (async () => { const o = await new Promise(r => { const q = indexedDB.open('WPPStricheNotstand1', 1); q.onsuccess = () => r(q.result); }); for (let i = 0; i < 60; i++) { const n = await new Promise(r => { const c = o.transaction('schritte').objectStore('schritte').count(); c.onsuccess = () => r(c.result); }); if (!n) window.__leer++; await new Promise(r => setTimeout(r, 5)); } o.close(); })(); });
+    await tippAuf(page, cdp, '#pmBlatt [data-pm-fertig]'); await page.evaluate(() => window.__lauf); assert.equal(await page.evaluate(() => window.__leer), 0, 'der Text lag die ganze Zeit im Notstand'); await bis(1, 'nur noch der Schritt'); assert.deepEqual(await eintraege(), ['Erfunden halb ganz']);
+    await page.evaluate(() => window.__weiter()); await ruhe(page); assert.equal(await notstand(page), 0, 'nach dem Speichern leer'); assert.equal(await notiz(B), 'Erfunden halb ganz');
+    // 3 Zurück auf den alten Text und Löschen: kein Entwurf bleibt
+    const C = await auf('Erfunden-Zurueck'); await page.keyboard.type('x'); await bis(1, 'Entwurf'); await page.keyboard.press('Backspace'); await bis(0, 'unverändert: weg'); await page.keyboard.type('weg damit'); await bis(1, 'Entwurf'); await tippAuf(page, cdp, '#pmBlatt [data-pm-weg]'); await ruhe(page); await page.waitForTimeout(900); assert.equal(await notstand(page), 0, 'mit der Markierung weg'); assert.equal((await gespeichert(page, C)).length, 0);
+    // 4 Die gespeicherte Notiz ist inzwischen eine andere: nicht überschreiben, nennen, liegen lassen; ebenso eine entfernte Markierung
+    for (const wie of ['anders', 'weg']) {
+      const D = await auf('Erfunden-' + wie); await page.keyboard.type('Entwurf erfunden'); await bis(1, 'Entwurf'); await page.waitForTimeout(700);
+      await page.evaluate(async ([id, wie]) => { const s = (await WFP.DB.get('docs', id)).pages, by = await WFP.DB.getFile(id), m = (await WFPMarkieren.lesen(by, s))[0]; await WFP.DB.putFile(id, wie === 'weg' ? (await WFPMarkieren.entfernen(by, s, m.id)).bytes : (await WFPMarkieren.aendern(by, s, m.id, { notiz: 'Neuer von woanders' })).bytes); }, [D, wie]);
+      await absturz(); const box = page.locator('#wppGeblieben'); await box.waitFor({ timeout: 15000 }); assert.match(await box.innerText(), new RegExp('Erfunden-' + wie + '[\\s\\S]*Seite 1[\\s\\S]*' + (wie === 'weg' ? 'gibt es nicht mehr' : 'inzwischen geändert'))); assert.equal(await notstand(page), 1, 'bleibt vorgemerkt');
+      if (wie === 'weg') assert.equal((await gespeichert(page, D)).length, 0); else assert.equal(await notiz(D), 'Neuer von woanders', 'nicht überschrieben'); await box.locator('[data-gb-weg]').click(); await bis(0, 'verworfen');
+    }
+    assert.deepEqual(fehler, []); await ctx.close();
+  }
 });
 /* Anmerkungen zählen, auch wenn PDFLib gebremst ist (pdf.js liest) */
 async function gespeichert2(page, id) { return page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, n = (await (await p.getPage(1)).getAnnotations()).length; p.destroy(); return n; }, id); }
