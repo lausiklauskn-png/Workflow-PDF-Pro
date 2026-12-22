@@ -184,10 +184,25 @@ test('Tresor schneller', async t => {
       await page.evaluate(() => { window.__reste = async (bytes, wort) => { const p = await PDFLib.PDFDocument.load(bytes), hex = [...wort].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').toUpperCase(); let n = 0; for (const [, o] of p.context.enumerateIndirectObjects()) if (o instanceof PDFLib.PDFRawStream) { try { const t = new TextDecoder('latin1').decode(PDFLib.decodePDFRawStream(o).decode()); if (t.includes(hex) || t.includes(wort)) n++; } catch { /* Bild */ } } return n; }; });
       const inhalt = () => page.evaluate(async GEHEIM => { const p = window.WFPVaultZwischen.create({ bridge: window.Capacitor.Plugins.WorkflowVault, location: 'probe', vaultId: 'vault-probe' }), l = await p.lesen(); return Promise.all(l.map(async x => ({ seiten: JSON.stringify(x.inhalt.texte), da: await window.__reste(x.inhalt.bytes, GEHEIM + '1'), weg: await window.__reste(x.inhalt.bytes, GEHEIM + '2') }))); }, GEHEIM);
       const texte = bytes => page.evaluate(async id => { const p = await window.pdfjsLib.getDocument({ data: (await window.WFP.DB.getFile(id)).slice(0) }).promise, aus = []; for (let i = 1; i <= p.numPages; i++) aus.push((await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join('')); return aus; }, id);
+      // Eine gelöschte Seite nimmt auch das aufgehobene Original mit (PDF ohne Reste, Fassung 7): alles steht gleich im Tresor. Danach zwei Striche: wieder EIN Eintrag
+      await beiLeer(page); await page.waitForFunction(() => document.querySelector('.pm-lage')); await strich(page, 20, 'Blau'); await strich(page, 30, 'Rosa');
       const e = await inhalt(); assert.equal(e.length, 1, 'ein Eintrag je Dokument, der neueste'); assert.ok(!e[0].seiten.includes(GEHEIM + '2'), 'Text der gelöschten Seite nicht im Eintrag'); assert.deepEqual([e[0].da, e[0].weg], [1, 0], 'auch nicht als Rest in der PDF');
       const t1 = await texte(); assert.equal(t1.length, 2); assert.ok(!t1.join().includes(GEHEIM + '2'));
       await g.toeten(); page = await g.starten(); assert.deepEqual(await texte(), t1); await flush(page); await beiLeer(page);
       assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('O Während der Tresor schreibt, wartet der nächste Strich nicht darauf; steht ein anderes Schreiben an, liest die App erst danach', async () => {
+    const g = await geraet(); let page = await g.starten(); try {
+      const id = await einlesen(page); await strich(page, 10, 'Gelb');
+      await page.evaluate(() => { window.__ablage = { halt: 'finish:files', ruf: [] }; void window.WFPNativeVault.withStorage(s => s.flush()); }); await page.waitForFunction(() => window.__ablage.steht);
+      const fertig = await Promise.race([strich(page, 20, 'Blau').then(() => true), page.waitForTimeout(8000).then(() => false)]); assert.equal(fertig, true, 'der zweite Strich ist gesichert, obwohl der Tresor noch am ersten schreibt');
+      assert.deepEqual(await farben(page, id), ['Blau', 'Gelb']); assert.equal((await platz(page)).length, 1);
+      await g.toeten(); page = await g.starten(); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb'], 'nach einem Absturz mitten darin beide da'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb']);
+      // Reihenfolge: gesammelte Datei wird gerade geschrieben, danach ersetzt sie jemand direkt – ein Lesen nach diesem Auftrag sieht den neuen Stand
+      const gleich = await page.evaluate(async id => { const DB = window.WFP.DB, b = await DB.getFile(id), t = await DB.get('texte', id), neu = new TextEncoder().encode('%PDF-neu'); await DB.dateiMitText(id, b, t); const f = window.WFPNativeVault.withStorage(s => s.flush()); await new Promise(r => setTimeout(r, 0)); const p = DB.put('files', { id, bytes: neu }); const x = await DB.get('files', id); await p; await f; const y = await DB.get('files', id); await DB.dateiMitText(id, b, t); return [x.bytes.length, y.bytes.length, neu.length]; }, id);
+      assert.deepEqual(gleich, [8, 8, 8], 'nach einem anderen Schreiben gilt dessen Stand'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
   });
 

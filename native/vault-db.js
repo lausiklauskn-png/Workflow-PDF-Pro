@@ -76,6 +76,10 @@
         throw new Error('VAULT_REFERENCE_DAMAGED');
       const geladen = (await records.load(ref.location, 'files', record.id, ref.hash)).record; marke(geladen.bytes, ref.hash); return geladen;
     }
+    /* Ohne Warten lesen: geht gerade nur Gesammeltes in den Tresor (fremd = 0), steht der gültige Stand schon hier oder unverändert im Index. Sonst wartete
+       ein Strich, bis die ganze Datei des vorigen geschrieben ist. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher nach ihm. */
+    let fremd = 0; const schreiben = build => { fremd++; const r = journal.mutate(build), da = () => { fremd--; }; r.then(da, da); return r; };
+    const docJetzt = async id => (nahe(id) ? structuredClone(nahe(id)) : await local.get('docs', id));
     // Gesammelte Datei und ihr Text, wie sie im Tresor stehen werden
     const dDatei = x => ({ id: x.id, bytes: marke(x.bytes.slice(), x.hash) });
     const dSicht = { files: dDatei, texte: x => (x.texte ? structuredClone(x.texte) : undefined) };
@@ -106,7 +110,7 @@
         }
         return store === 'docs' && (offen.size || unterwegs.size) ? [...new Set([...keys, ...unterwegs.keys(), ...offen.keys()])] : keys;
       }),
-      get: (store, id) => journal.read(async () => {
+      get: (store, id) => !fremd && platz && dSicht[store] && dNahe(id) ? Promise.resolve(dSicht[store](dNahe(id))) : !fremd && sammeln && store === 'docs' ? docJetzt(id) : journal.read(async () => {
         if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));
         if (platz && store === 'vektoren' && dNahe(vektorVon(id))) return undefined;
         const record = await local.get(store, id);
@@ -118,7 +122,7 @@
         if (sammeln && store === 'docs' && copy && typeof copy.id === 'string' && copy.id) {
           return aufnehmen(copy).then(() => copy.id);
         }
-        vorher(); const p = journal.mutate(() => [put(store, copy)]).then(() => copy.id);
+        vorher(); const p = schreiben(() => [put(store, copy)]).then(() => copy.id);
         return store === 'files' ? direktLauf(copy.id, p) : p;
       },
       /* Lesen, Ändern und Schreiben in einem Zug (Signatur wie DB.aendern im Kern 1.2.5): fn ändert eine Kopie des jetzigen Datensatzes, gibt sie
@@ -128,7 +132,7 @@
       aendern(store, id, fn) {
         if (!sammeln || store !== 'docs') {
           vorher(); let aus = null;
-          return journal.mutate(async () => {
+          return schreiben(async () => {
             const raw = await local.get(store, id); if (!raw) return [];
             const d = structuredClone(store === 'files' ? await materialize(raw) : raw); if (fn(d) === false) return [];
             aus = d; return [put(store, structuredClone(d))];
@@ -140,7 +144,7 @@
         const lauf = (wartend || Promise.resolve()).then(async () => {
           for (;;) {
             if (offen.has(id)) return eintragen(offen.get(id));
-            const n = zaehler.get(id), jetzt = await journal.read(() => local.get('docs', id));
+            const n = zaehler.get(id), jetzt = await (fremd ? journal.read(() => local.get('docs', id)) : docJetzt(id));
             if (zaehler.get(id) === n) return eintragen(jetzt);
           }
         });
@@ -153,7 +157,7 @@
         const x = { id, bytes: bytes.slice(), texte: texte ? { ...structuredClone(texte), id } : null, stempel: Date.now() + '-' + (++nr) };
         const sammelbar = platz && x.bytes instanceof Uint8Array && x.bytes.length <= GROSS && !await sammeln.knapp();
         x.hash = platz ? await sammeln.abdruck({ id, bytes: x.bytes }) : '';
-        if (!sammelbar) { vorher(); await direktLauf(id, journal.mutate(() => dateiSchritte(x))); return x.hash; }
+        if (!sammelbar) { vorher(); await direktLauf(id, schreiben(() => dateiSchritte(x))); return x.hash; }
         dOffen.set(id, x); const b = dBasisVon(id); b.catch(() => {});
         const gemerkt = derReihe(async () => platz.merken(id, x.stempel, await b, { bytes: x.bytes, texte: x.texte })).then(() => true, () => false);
         if (sammeln.sofort && sammeln.sofort()) { await Promise.all([sofortSchreiben(), gemerkt]); return x.hash; }
@@ -161,15 +165,15 @@
         if (!await gemerkt) await schreibeJetzt();   // Zwischenplatz voll oder ohne Schlüssel: gleich in den Tresor
         return x.hash;
       },
-      standVon: id => journal.read(async () => (dNahe(id) ? dNahe(id).hash : await refVon(id) || '')),
-      del: (store, id) => { if (platz && (store === 'docs' || store === 'files')) { dOffen.delete(id); dUnterwegs.delete(id); dBasis.delete(id); void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!voll()) { clearTimeout(uhr); uhr = null; seit = 0; } basis.delete(id); if (notstand) void derReihe(() => notstand.weg([[id, null]])).catch(() => {}); } vorher(); return journal.mutate(async () => [del(store, id), ...(store === 'files' ? [
+      standVon: id => !fremd && dNahe(id) ? Promise.resolve(dNahe(id).hash) : journal.read(async () => (dNahe(id) ? dNahe(id).hash : await refVon(id) || '')),
+      del: (store, id) => { if (platz && (store === 'docs' || store === 'files')) { dOffen.delete(id); dUnterwegs.delete(id); dBasis.delete(id); void derReihe(() => platz.weg([[id, null]])).catch(() => {}); } if (store === 'docs') { zaehlen(id); unterwegs.delete(id); offen.delete(id); if (!voll()) { clearTimeout(uhr); uhr = null; seit = 0; } basis.delete(id); if (notstand) void derReihe(() => notstand.weg([[id, null]])).catch(() => {}); } vorher(); return schreiben(async () => [del(store, id), ...(store === 'files' ? [
         ...(!String(id).endsWith('~original') ? [del('files', id + '~original')] : []), ...await derived(id)
       ] : [])]); },
-      vektorenWeg: id => { vorher(); return journal.mutate(() => vectors(id)); },
+      vektorenWeg: id => { vorher(); return schreiben(() => vectors(id)); },
       putFile(id, bytes) {
         const copy = structuredClone(bytes);
         vorher();
-        return direktLauf(id, journal.mutate(async () => [put('files', { id, bytes: copy }), ...await derived(id)]));
+        return direktLauf(id, schreiben(async () => [put('files', { id, bytes: copy }), ...await derived(id)]));
       },
       async getFile(id) { return (await db.get('files', id))?.bytes ?? null; },
       persist: () => journal.read(() => local.persist()),

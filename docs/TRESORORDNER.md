@@ -405,6 +405,9 @@ Ein Strich im Tresor las die ganze PDF einmal und schrieb sie zweimal, bevor er 
   `DocumentVault.zwischenSchluessel`, Rust `zwischen_schluessel`). Herausgegeben nur bei entsperrter Ablage, im WebView nicht auslesbar eingelesen.
   Ist der Zwischenplatz leer (Sperren, Hintergrund, Wechsel), wird er weggeworfen. Grenze: solange die Ablage offen ist, liegt er im
   Arbeitsspeicher der App, wie das offene Dokument auch.
+- **Während der Tresor schreibt**, liest die App den gesammelten Stand ohne Warten (`vault-db.js`, `fremd`): der nächste Strich wartet nicht auf den
+  vorigen. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher erst danach.
+- **Eine nicht lesbare Datei** im Zwischenplatz hält die Ablage nie zu; ihr Stand wird als Kopie abgelegt.
 - **Direkt wie bisher** gehen: Dateien über 50 MB, bei weniger als 2 GB freiem Gerätespeicher, wenn der Zwischenplatz nicht schreiben kann, und in
   Hüllen ohne `zwischenSchluessel`.
 
