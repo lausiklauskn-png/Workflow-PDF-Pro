@@ -1,0 +1,101 @@
+name: Start und Tasten 1.0.33 im Emulator
+# B1s claude/wpp-133-start mit FensterRaender: alter Kopf beim Start, dunkle Tasten auf Android 15, quer mit Tastatur. Nur Messung.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/wpp-133-start-messung-2]
+permissions:
+  contents: read
+concurrency:
+  group: start-messung-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bau:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync:android
+      - name: App und Probe bauen
+        working-directory: android
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests "*fenster*"
+      - name: Gegenprobe-App, Stand 1.0.32 (d925157)
+        run: |
+          mkdir -p android/app/build/outputs/apk/alt && cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/neu.apk
+          git fetch -q --unshallow origin
+          git rm -rq --cached native android/app/src/main; rm -rf native android/app/src/main
+          git checkout -q d92515794dabdef2873d97682bf377bcecfd65d0 -- native upstream tools/native capacitor.config.json android/app/src/main
+          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug)
+          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/alt/app-alt.apk; mv /tmp/neu.apk android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tasten-apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/alt/*.apk
+            android/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+  webview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      max-parallel: 1
+      matrix:
+        abbild: ['35', '37.0']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Neuere unveränderte WebView aus einem SDK-Abbild
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash tools/native/emulator-starten.sh ${{ matrix.abbild }} handy
+          python3 tools/native/webview-runtime.py collect work/webview-runtime
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: 'webview-${{ matrix.abbild }}', path: work/webview-runtime/, if-no-files-found: error, retention-days: 3 }
+  tasten:
+    needs: [bau, webview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { api: '35', abbild: '37.0', quelle: '37', bauart: handy, nurstart: '1' }
+          - { api: '36', abbild: '37.0', quelle: '37', bauart: handy, nurstart: '1' }
+          - { api: '31', abbild: '35', quelle: '35', bauart: handy, nurstart: '1' }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: tasten-apk, path: android/app/build/outputs/apk }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: 'webview-${{ matrix.abbild }}', path: work/webview-runtime }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Messen
+        env:
+          WEBVIEW_QUELLE: ${{ matrix.quelle }}
+          NUR_START: ${{ matrix.nurstart }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          which convert || sudo apt-get install -y imagemagick >/dev/null 2>&1 || true
+          bash tools/native/emulator-starten.sh ${{ matrix.api }} ${{ matrix.bauart }}
+          bash tools/native/run-tastenleiste.sh api${{ matrix.api }}
