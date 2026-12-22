@@ -13,7 +13,7 @@ const FAELLE=[
   { name: '„0 Felder“ wieder unter dem Bild', teil: 'B', datei: CSS, alt: 'html.wpp-neu #dokGitter .dok-info > .dok-meta:not(.wpp-dok-zeile):not(.wpp-dok-brief),', neu: '' },
   { name: 'Frist nicht an der Kachel', teil: 'B', datei: JS, alt: "s >= 2 ? t('stufe' + Math.min(3, s)) : ''].filter(Boolean).join(' · ') || '–'", neu: "''].filter(Boolean).join(' · ') || '–'" },
   { name: 'Absender breiter als die Kachel', teil: 'B', datei: CSS, alt: 'line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }', neu: 'line-height: 1.3; white-space: nowrap; width: max-content; margin: 0; }' },
-  { name: '⚠ ohne Wirkung', teil: 'C', datei: JS, alt: "k.querySelector('.dok-pruefung[data-pruefung=\"warnung\"]')?.click();", neu: '' },
+  { name: '⚠ ohne Wirkung', teil: 'C', datei: JS, alt: "(k.querySelector('.dok-pruefung[data-pruefung=\"warnung\"]') || k.querySelector('[data-pdf-rest]'))?.click();", neu: '' },
   { name: '⚠ unter 24 px', teil: 'C', datei: CSS, alt: 'z-index: 2; width: 1.625rem; height: 1.625rem; padding: 0; margin: 0;', neu: 'z-index: 2; width: 1.25rem; height: 1.25rem; padding: 0; margin: 0;' },
   { name: 'Handy: ⚠ auf dem Namen', teil: 'C', datei: CSS, alt: '  html.wpp-neu #dokGitter > .dok:has(> .wpp-dok-warn) .dok-info { padding-right: 7.5rem; }', neu: '' },
   { name: 'Kachel wächst sofort', teil: 'D', datei: JS, alt: 'const VERZUG = 200,', neu: 'const VERZUG = 0,' },

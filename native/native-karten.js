@@ -17,6 +17,7 @@
     mehr: ['Mehr zu „{t}“: Angaben, Ordner, Kopie, Teilen, Löschen, Prüfung', 'More for “{t}”: details, folder, copy, share, delete, check', 'Ещё для «{t}»: сведения, папка, копия, отправить, удалить, проверка', 'المزيد لـ «{t}»: التفاصيل، مجلد، نسخة، مشاركة، حذف، فحص'],
     weniger: ['Weniger zu „{t}“', 'Less for “{t}”', 'Меньше для «{t}»', 'أقل لـ «{t}»'],
     offen: ['noch nicht geprüft', 'not checked yet', 'ещё не проверено', 'لم يُفحص بعد'],
+    rest: ['Nicht aufgeräumt – ansehen', 'Not cleaned – view', 'Не очищено – посмотреть', 'لم يُنظَّف – عرض'],
     warnung: ['Verdächtiger Inhalt – Prüfbericht ansehen', 'Suspicious content – view check report', 'Подозрительное содержимое – открыть отчёт', 'محتوى مشبوه – عرض تقرير الفحص'],
     laeuft: ['Wird gelesen und geprüft', 'Being read and checked', 'Читается и проверяется', 'تجري القراءة والفحص'],
     vergroessern: ['Vergrößern', 'Enlarge', 'Увеличить', 'تكبير'],
@@ -69,12 +70,12 @@
     if (zeigBrief && !b) { b = el('div', 'dok-meta wpp-dok-brief'); b.dataset.keinUe = ''; z.after(b); }
     if (b) { const s = stufe(d), text = [d.briefkopf?.absender?.wert, s >= 2 ? t('stufe' + Math.min(3, s)) : ''].filter(Boolean).join(' · ') || '–'; textSetzen(b, text); attr(b, 'title', text === '–' ? '' : text); versteckt(b, !zeigBrief); b.toggleAttribute('data-frist', s >= 2); }
     // Prüfstand als Zeichen auf dem Bild
-    const p = k.querySelector('.dok-pruefung'), st = p?.dataset.pruefung || '';
+    const p = k.querySelector('.dok-pruefung:not([data-pdf-rest])'), ps = p?.dataset.pruefung || '', st = ps !== 'warnung' && k.querySelector('[data-pdf-rest]') ? 'rest' : ps;
     let w = k.querySelector(':scope > .wpp-dok-warn');
-    if (st === 'warnung' || st === 'laeuft') {
+    if (st === 'warnung' || st === 'laeuft' || st === 'rest') {
       if (!w) { w = el('button', 'wpp-dok-warn'); w.type = 'button'; w.dataset.keinUe = ''; k.append(w);
-        w.addEventListener('click', ev => { ev.stopPropagation(); k.querySelector('.dok-pruefung[data-pruefung="warnung"]')?.click(); }); }
-      if (w.dataset.stand !== st + idx()) { w.dataset.stand = st + idx(); w.replaceChildren(st === 'warnung' ? document.createTextNode('⚠\uFE0E') : el('span', 'pruef-dreh')); w.disabled = st !== 'warnung'; attr(w, 'aria-label', t(st)); attr(w, 'title', t(st)); }
+        w.addEventListener('click', ev => { ev.stopPropagation(); (k.querySelector('.dok-pruefung[data-pruefung="warnung"]') || k.querySelector('[data-pdf-rest]'))?.click(); }); }
+      if (w.dataset.stand !== st + idx()) { w.dataset.stand = st + idx(); w.replaceChildren(st !== 'laeuft' ? document.createTextNode('⚠\uFE0E') : el('span', 'pruef-dreh')); w.disabled = st === 'laeuft'; attr(w, 'aria-label', t(st)); attr(w, 'title', t(st)); }
     } else if (w) w.remove();
     // „⋯“
     let m = k.querySelector(':scope > .wpp-dok-mehr');
@@ -83,7 +84,7 @@
       // Die ganze Kachel (Name, Angaben) öffnet das Dokument – nicht nur das Bild.
       info.addEventListener('click', ev => { if (ev.target.closest('button, a, input, select, textarea, .dok-akt, .wpp-dok-blatt, [data-fundzeilen]')) return; k.querySelector('.dok-bild[data-auf]')?.click(); });
     }
-    const ungeprueft = st === 'offen'; let pt = m.querySelector('.wpp-dok-offen');
+    const ungeprueft = ps === 'offen'; let pt = m.querySelector('.wpp-dok-offen');
     if (ungeprueft && !pt) { pt = el('i', 'wpp-dok-offen'); pt.setAttribute('aria-hidden', 'true'); m.append(pt); } else if (!ungeprueft && pt) pt.remove();
     const auf = k.classList.contains('wpp-auf'), wort = auf ? t('weniger', { t: d.name }) : t('mehr', { t: d.name }) + (ungeprueft ? ' – ' + t('offen') : '');
     attr(m, 'aria-expanded', auf); attr(m, 'aria-label', wort); attr(m, 'title', wort);
