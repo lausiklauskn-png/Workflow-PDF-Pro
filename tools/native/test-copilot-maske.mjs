@@ -305,7 +305,35 @@ teil('M', 'Straßen ohne übliche Endung: „Alter Markt 5“, „Ernst-Reuter-H
     const r = await maske(`Bitte ${vor}${x} notieren`, [], { profil: { werte } }); assert.ok(!r.leck && !/4321|43 21|98 ?76/.test(nackt(r)), `vor der Nummer „${vor}“: ${r.text}`); da(r, ['notieren', ...(/Linden/.test(vor) ? [] : [vor.trim()])]); }
   for (const x of ['Bitte (0 43 21) 98 76 54 anrufen', '(0 43 21) 98 76 54']) assert.ok(!/43 21|98 76/.test(nackt(await maske(x))), `Zweiergruppen: ${x}`);
   for (const x of ['am 01-12-2026', '01/2026 02/2026', 'Miete 01/2026 02/2026 500,00 EUR', '01-2026 02-2026 03-2026', '01 12 2026', 'Pos. 01 02 03 04 05 06', '1.234,56 EUR', '12 500 EUR', '0 12 34 56 78 EUR', 'von 08:00 bis 16:30 Uhr', '08:00 08:30 09:00', '01.12.2026 - 31.12.2026']) { const r = await maske(x); assert.equal(r.text, x, `Datum, Betrag, Uhrzeit bleibt: ${x} → ${r.text}`); }
+  // Telefon ohne Vorwahl gespeichert (123456): Beträge mit Cent bleiben lesbar, die Nummer nicht
+  { const w = { profil: { werte: [{ wert: '123456', art: 'TELEFON' }] } }; for (const x of ['Miete 1.234,56 EUR', 'Summe 123.456,00', '1 234,56 €', 'Kontostand 1.234,56', 'Telefonkosten 1.234,56 EUR']) assert.equal((await maske(x, [], w)).text, x, 'Betrag bleibt: ' + x);
+    for (const x of ['Tel. 1.234,56', 'Kunden-Nr. 1.234,56', 'Konto 123.456,00', 'Ruf 12 34 56', 'bitte 123456 wählen', 'Rückruf 123 456 heute']) { const r = await maske(x, [], w); assert.ok(!r.leck && !/1.?2.?3.?4.?5.?6/.test(nackt(r)), 'Nummer verdeckt: ' + r.text); } }
   // Name in Großbuchstaben über der Anschrift und noch einmal weiter unten: an beiden Stellen gleich behandelt, nichts gesperrt
   { const r = await maske('TJARK SANDMOOR\nLindenweg 12\n24103 Kiel\n\nRechnung an TJARK SANDMOOR'), f = await maske('CAFE AM MARKT\nLindenweg 12\n24103 Kiel\n\nBon 12 CAFE AM MARKT'); assert.ok(!r.leck && !f.leck); weg(r, ['SANDMOOR', 'Lindenweg']); da(f, ['Bon 12 CAFE AM MARKT']); weg(f, ['Lindenweg']); }
   for (const x of ['Neuer Markt 2027 startet', 'Neuer Tarif 5 gilt', 'Hoher Betrag 200 Euro', 'Reihenhaus 2 verkauft', 'Haus 4', 'Krankenhaus 3 Tage', 'Alter 45 Jahre']) da(await maske(x), [x]);
 });
+
+/* ---------- Fremdsprachige Briefe (Befund WPP-B3, Auftrag HS-WPP 22.12.2026, 1.0.33) ---------- */
+const FREMD = {
+  ru: [`Соколова Мария Ивановна\nул. Ленина, д. 5, кв. 12\n190000 г. Санкт-Петербург\n\nУважаемая Мария Ивановна Соколова!\nВаш паспорт 4510 123456 и телефон +7 912 345-67-89 записаны.\nДата рождения: 12.03.1980. Счёт 40817810099910004312.\nПросим Соколову оплатить 1500 рублей до 15.01.2027.\nС уважением, Петров А.С.`, ['Соколов', 'Мария', 'Ивановн', 'Ленина', '4510', '912', '12.03.1980', '4081', 'Петров'], ['1500 рублей до 15.01.2027', 'Просим', 'записаны']],
+  en: [`James Mockford\n221 Baker Street\nLondon NW1 6XE\n\nDear Mr Mockford,\nyour account number 12345678 is overdue. Please pay £84.20 by 15 January 2027.\nCall us on +44 20 7946 0958. Your date of birth is 3 March 1975.\nYours sincerely,\nEmily Hartwood\nNorth Energy Ltd`, ['James', 'Mockford', 'Baker', 'NW1', '12345678', '7946', 'March 1975', 'Hartwood'], ['£84.20 by 15 January 2027', 'is overdue', 'North Energy Ltd']],
+  ar: [`السيد أحمد منصور المحترم\nشارع النيل، عمارة 5\n\nعزيزي السيد أحمد منصور،\nنرجو منكم دفع مبلغ 1500 جنيه قبل 15.01.2027.\nرقم الحساب: 1234567890، الهاتف: +20 100 123 4567\nتاريخ الميلاد: ١٢/٠٣/١٩٨٠ رقم جواز السفر: A12345678\nالاسم: فاطمة الزهراء بنت خالد\nمع التحية،\nليلى حداد`, ['أحمد', 'منصور', 'النيل', '1234567890', '100 123', '١٩٨٠', '12345678', 'فاطمة', 'خالد', 'ليلى', 'حداد'], ['نرجو منكم دفع مبلغ 1500 جنيه قبل 15.01.2027', 'عزيزي السيد', 'المحترم']],
+};
+const BRIEF_DE = 'Sehr geehrte Frau Testfeld,\nbitte zahlen Sie 84,20 Euro bis zum 15.01.2027.\nMit freundlichen Grüßen\nStadtwerke Musterstadt';
+
+teil('N', 'Russische, englische und arabische Briefe, gemischt mit Deutsch: Namen, Anschriften, Nummern verdeckt, Beträge und Fristen lesbar, zurück Zeichen für Zeichen; der Name auch allein in der Frage; deutsche Texte unverändert', async () => {
+  const { P, M } = await laden(), neu = () => M.torBauen(P, { ...LEER, eintraege: [] }), nackt = (t) => t.replace(/⟦[^⟧]*⟧/g, '⟦⟧');
+  const alle = { ...FREMD, gemischt: [[BRIEF_DE, ...Object.values(FREMD).map((x) => x[0])].join('\n\n'), ['Testfeld', ...Object.values(FREMD).flatMap((x) => x[1])], ['84,20 Euro bis zum 15.01.2027', 'Stadtwerke Musterstadt', ...Object.values(FREMD).flatMap((x) => x[2])]] };
+  for (const [k, [text, geheim, lesbar]] of Object.entries(alle)) {
+    const t = neu(), r = t.verdecken(text), n = nackt(r.text); assert.ok(!r.leck, `${k}: gesperrt wegen ${r.leck}`); for (const g of geheim) assert.ok(!n.includes(g), `${k} lesbar: ${g} – ${n}`); for (const l of lesbar) assert.ok(r.text.includes(l), `${k} verdeckt zu viel: ${l} – ${r.text}`);
+    assert.equal(t.zurueck(r.text, r.map).text, text, k + ': Rückweg Zeichen für Zeichen');
+    // Name allein, in anderer Beugung oder mit vorangestelltem Buchstaben – auch in einem neuen Tor (nächste Frage), nur mit der Zuordnung
+    for (const tor of [t, neu()]) for (const [spr, frage, g] of [['ru', 'Напиши Марии Соколовой коротко', 'Соколов'], ['en', 'Antworte Mockford auf Deutsch', 'Mockford'], ['ar', 'اكتب رسالة لأحمد', 'أحمد']]) if (k === spr || k === 'gemischt') { const q = tor.verdecken(frage, r.map); assert.ok(!q.leck && !nackt(q.text).includes(g), `${k} · Frage: ${q.text}`); }
+  }
+  for (const x of ['James Mockford, 221 Baker Street, London NW1 6XE', 'Can you write a letter to James Mockford?', 'Schreib an Mrs Mockford', 'Best,\nJames Mockford\nThis is for you and your team']) { const n = nackt(neu().verdecken(x).text); assert.ok(!/Mockford|Baker|NW1/.test(n), 'kurz: ' + n); }
+  // Deutsches bleibt, wie es ist – auch mit englischen Wörtern darin
+  for (const x of ['Ihr Account wurde aktualisiert. Der Service ist online, bitte nehmen Sie den Code.', 'Name: Rechnung\nOrder vom 12.03.2026\nTeam Support', 'Die Firma Baker Street GmbH liefert.', 'Betreff: Your Order\nDie Lieferung kommt morgen, bitte seien Sie zu Hause.', 'Dear Customer,\nplease pay £84.20 to the bank', 'Мама мыла раму. Оплатите 1500 рублей до 15.01.2027.', 'عزيزي العميل، نرجو دفع 1500 جنيه']) { const r = neu().verdecken(x); assert.ok(!r.leck); assert.equal(r.text, x, 'bleibt lesbar: ' + r.text); }
+  // lange Seiten
+  for (const [k, x] of Object.entries(FREMD)) { const lang = (x[0] + '\n').repeat(Math.ceil(30000 / x[0].length)), t0 = performance.now(), r = neu().verdecken(lang), ms = performance.now() - t0; assert.ok(!r.leck && ms < 4000, `${k}: 30000 Zeichen in ${Math.round(ms)} ms`); }
+});
+

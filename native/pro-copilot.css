@@ -92,7 +92,6 @@
 .cp-meld.gut { color: var(--ok, #15803d); }
 .cp-anleitung { margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; display: flex; flex-direction: column; gap: .25rem; }
 .cp-info { width: var(--cp-min); height: var(--cp-min); border-radius: 50%; border: 1px solid var(--linie, #dfe2e8); background: var(--flaeche, #fff); color: var(--blau, #1d4ed8); font-size: .75rem; cursor: pointer; padding: 0; }
-.cp-hinweis-kern { border: 1px solid var(--ki, #e8870b); background: var(--ki-h, #fff4e3); border-radius: .625rem; padding: .5rem; font-size: .875rem; display: flex; flex-direction: column; gap: .375rem; }
 .cp-gesehen { white-space: pre-wrap; font-size: .8125rem; background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .5rem; max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .cp-gesehen mark, .cp-ph { background: #fde047; color: #16181d; border-radius: .1875rem; padding: 0 .125rem; }
 .cp-gesehen mark[role="button"] { cursor: pointer; }
@@ -176,6 +175,8 @@
 .wpp-spalt.cp-vorschau-spalt { outline: 3px dashed var(--ki, #e8870b); outline-offset: 2px; }
 /* Vorschau der Werkzeuge aus der Dokumentansicht (#117): Markierung, Seite ordnen/drehen, Seite entfernen */
 .cp-vorschau[data-typ="mark"] { border: 1px dashed var(--ki, #e8870b); background: rgba(255, 224, 102, .55); padding: 0; }
+.cp-vorschau[data-typ="druck"] { min-height: 0; width: max-content !important; max-width: 100%; border-width: 1px; background: #fff; color: #16181d; white-space: nowrap; transform-origin: 0 0; padding: 0; }
+.cp-vorschau[data-typ="notiz"] { height: auto !important; background: #fff8e1; color: #16181d; padding: .25rem .375rem; border-width: 1px; white-space: pre-wrap; }
 .cp-vorschau[data-typ="seite"], .cp-vorschau[data-typ="weg"] { border-width: 3px; display: flex; align-items: flex-start; justify-content: flex-end; font-size: 1rem; font-weight: 600; padding: .5rem; background: rgba(232, 135, 11, .06); }
 .cp-vorschau[data-typ="weg"] { border-color: #c62828; background: rgba(198, 40, 40, .16); color: #8e0000; }
 

@@ -809,12 +809,12 @@
           if (zeigen) melden('Markierung geändert.', st);
         } });
     }
-    function notizNeu(i, anker, ws) {
-      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, rahmen: [notizLage(o.seitenInfo()[i], anker, ws)], notiz: '' };
+    function notizNeu(i, anker, ws, text) {
+      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, rahmen: [notizLage(o.seitenInfo()[i], anker, ws)], notiz: text || '' };
       return auftrag({ wo: [i], op: { rein: [m] }, bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.notizen++; schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], op: { weg: [m] }, bau: function (b, s) { return weg(b, s, [m]); } }, h)); });
-          if (zeigen) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
+          if (zeigen && !text) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
         } });
     }
     /* Kleine Leiste an einer Markierung oder Notiz. Kurz (nach dem Strich, Tipp auf eine Markierung ohne Notiz): Farben, Art, Notiz, Löschen.
@@ -959,6 +959,8 @@
       unterstreichen: function (j) { if (typeof j === 'boolean') S.unter = j; return S.unter; },
       neu: function () { stueckCache.clear(); textZeilen.clear(); return marken(); },
       zeichnen: zeichnen, markieren: markieren, radieren: radieren, rueckgaengig: rueckgaengig, aendern: aendernUI, bearbeiten: bearbeiten,
+      /* Notiz mit fertigem Text neben die Stelle anker {x, y} in % (Copilot); → Kennung */
+      notieren: function (i, anker, text) { return stuecke(i).catch(function () { return []; }).then(function (st) { return notizNeu(i, anker, woerter(st), text); }); },
       ruhe: ruhe, sichern: sichern, nachtragen: nachtragen, nochmal: nochmal, verwerfen: verwerfen, filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
       farbeLoeschen: function (kat) { return loeschenWo(function (m) { return kategorie(m) === kat; }, false, kat); },
       alleLoeschen: function () { return loeschenWo(function () { return true; }, true); },

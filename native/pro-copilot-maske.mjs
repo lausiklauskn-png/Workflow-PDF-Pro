@@ -11,7 +11,8 @@
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, werteLesbar, werteVerdecken, wertRe } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -218,6 +219,7 @@ export function koennteStehen(v, werte) {
 }
 /** Tor: profil = { eintraege, personen, stellen, nieVerdecken }. ausnahmen = false: ohne Haken zählt nicht (Verbesserungen, die an die Bausitzung gehen). */
 export function torBauen(p, profil0, { ausnahmen = true } = {}) {
+  const gelernt = new Map();   // Funde in fremdsprachigen Texten dieses Auftrags: Wert → Art
   // Text und gespeicherte Werte in derselben Suchform (Bindestriche, Ziffern); hinaus und in die Zuordnung geht das Original (mitOriginal)
   const f = (l) => (l || []).map((x) => suchform(x)), profil = { ...profil0, personen: f(profil0.personen), stellen: f(profil0.stellen), nieVerdecken: f(profil0.nieVerdecken), werte: (profil0.werte || []).map((x) => ({ ...x, wert: suchform(x.wert) })), dateinamen: (profil0.dateinamen || []).map((x) => suchform(ebnen(x))) };
   // Werte über LANG Zeichen gehen nie in ein Muster (es sprengte den Stapel, dann ginge gar nichts mehr hinaus), sie werden ohne gesucht: werteVerdecken
@@ -256,6 +258,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     t = dateiNamen(t, merker);
     // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
     { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
+    // russischer, arabischer, englischer Text: der gepinnte Kern kennt nur deutsche Briefe. Bekanntes aus früheren Stücken gilt auch hier.
+    t = fremdVerdecken(t, map, merker);
     // Straßen, die der Kern ohne PLZ nicht kennt, und lange Bindestrich-Ketten (dort rechnet er exponentiell)
     t = kettenVerdecken(strassenVorab(t, merke), merke);
     t = t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME'));
@@ -285,12 +289,22 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     let leck = r.leck;
     if (!leck && muster) mitMuster(pruef.replace(/⟦[^⟦⟧]*⟧/g, (m) => '⟦' + ' '.repeat(Math.max(0, m.length - 2)) + '⟧'), (x, s) => { if (x.an && selbstVerdecken(x.e)) leck = leck || s; return s; });
     if (!leck) leck = leckSuchen(fs.schuetzen(pruef), aus);
+    if (!leck) { const x = fremdeFunde(fs.schuetzen(pruef).replace(/⟦[^⟦⟧]*⟧/g, '⟦·⟧'), 'auto').find((y) => !istAllgemein(y.wert) && wertRe(y.wert)); if (x) leck = x.wert; }
     return { text: ein(roh, (x) => (zeigen ? `\uE000${x.klar}\uE001` : x.klar)), map: aus, leck, pruef };
+  }
+  /* Zwei Durchgänge: nach dem Verdecken kann ein Fund erst frei stehen. Was danach noch als Fund dasteht, meldet die Leck-Prüfung. */
+  function fremdVerdecken(t, map, merker) {
+    for (const [k, w] of Object.entries(map)) if (typeof w === 'string' && /^⟦(?:NAME|PERSON)-/.test(k) && /[А-Яа-яЁёء-ي]/.test(w)) gelernt.set(nurHierWeg(w), 'NAME');
+    for (let n = 0; n < 2; n++) { const l = new Map(fremdeFunde(t, 'auto').map((x) => [x.wert, x.art])); for (const [w, art] of l) if (art !== 'NAME' || !/ /.test(w) || w.length < 60) gelernt.set(w, art);
+      for (const [w, art] of gelernt) { if (!l.has(w)) l.set(w, art); if (art === 'NAME') for (const f of namensFormen(t, w)) if (!l.has(f)) l.set(f, 'NAME'); }
+      for (const x of bekannteFunde(t, [...gelernt].map(([wert, art]) => ({ wert, art })))) if (!l.has(x.wert)) l.set(x.wert, x.art);   // GROSS, lateinisch geschrieben, andere Vorwahl
+      const neu = werteVerdecken(t, [...l].map(([wert, art]) => ({ wert, art })), merker); if (neu === t) break; t = neu; }
+    return t;
   }
   return {
     verdecken,
     /** Was das Profil kennt – für den Verlauf: nur ein neuer Wert macht einen alten Text noch einmal prüfenswert. */
-    bekannt: () => [...anWorte(null), ...(profil.personen || []), ...(profil.werte || []).map((x) => x.wert)],
+    bekannt: () => [...gelernt.keys(), ...anWorte(null), ...(profil.personen || []), ...(profil.werte || []).map((x) => x.wert)],
     zurueck(text, map) { const r = zurueckfuehren(p, text, map), fremd = [];
       // eigene Zeichen oder erfundene Klammern, die das Modell schreibt, kommen nie in ein Dokument (offen → der Vorschlag wird abgelehnt)
       const t = ohneMarke(nurHierWeg(r.text)).replace(/⟦([^⟦⟧\n]*)⟧/g, (m) => { if (!r.offen.includes(m)) fremd.push(m); return /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(m) ? m : '…'; });

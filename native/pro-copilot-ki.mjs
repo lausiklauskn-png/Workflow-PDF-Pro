@@ -3,7 +3,7 @@
 //   • Einstellungen, Grenzen, Tagesstand (kosten.mjs, gepinnt aus der Familienakte).
 //   • Schlüssel: verschlüsselt (AES-GCM, HKDF aus einem Geheimnis dieses Geräts; schluessel.mjs gepinnt) – in der App über Neustart und
 //     Update, in der Web-Fassung (PWA, geteilte Adresse) nur bis zum Schließen. Nie im Klartext, in keiner Meldung, nie im DOM.
-//     Steht im Kern noch ein Klartext-Schlüssel von Anthropic (Einstellungen › KI), bietet das Fenster EINMAL auf Tipp „übernehmen?“ an.
+//     Derselbe Schlüssel gilt für „Mit KI übersetzen“ und „Mit KI erkennen“ des Kerns (native-ki-anschluss.js).
 //   • Tor: Maske der Familienakte (maske.mjs, claude-tor.mjs, firmenSchuetzen, rueckweg – alles gepinnt) mit der Ergänzung der
 //     Privaten Akte (Empfängerzeile = Name; zwei Großwörter allein = lesbar, außer sie gehören zu einem Namen).
 //   • Schleuse: Prüfliste des Kerns (assets/pruefer-mail.js, unverändert). Ohne Liste geht nichts hinaus.
@@ -12,12 +12,14 @@
 //   • Kopier-Weg: derselbe Weg durch Maske und Schleuse, ohne Netz; Antwort zurück mit Rückweg-Prüfung.
 import { ANBIETER, anbieterVon } from './ki-kern/claudekern/anbieter.mjs';
 import { GRENZEN_VORGABE, eurText, eurVon, grenzenLesen, kostenAusAntwort, tagVon, tagesStandLesen, tagesStandPlus, PREISE, istModell } from './ki-kern/claudekern/kosten.mjs';
-import { auf, istPaket, schluesselEnde, zu } from './ki-kern/claudekern/schluessel.mjs';
+import { schluesselEnde } from './ki-kern/claudekern/schluessel.mjs';
 import { MARKE } from './ki-kern/maske.mjs';
 import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { VON_SELBST, aendern, empfaengerSauber, eintragAn, gleichWort, profilLesen, torBauen, zeilen as maskenZeilen } from './pro-copilot-maske.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
 import { ebnen, istFirma, istPersoenlich, nachSchnitt, nurHierWeg, suchform, vorSchnitt, zeilenAusStuecken } from './pro-copilot-vorbereiten.mjs';
+import { maskeBauen, satz } from './pro-copilot-uebersetzen.mjs';
+import { istDeutsch, spracheOhneRegeln } from './pro-copilot-fremd.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -31,8 +33,7 @@ const schreiben = (k, w) => { try { localStorage.setItem(k, JSON.stringify(w)); 
 const demo = () => Boolean(window.WFPDemo && window.WFPDemo.aktiv);
 const imBestand = (k) => (demo() ? `${window.WFPDemo.PREFIX || 'WPP-Demo-v1:'}${k}` : k);
 const EINST = 'wpp_ki_einst_v1', MODUS = 'wpp_ki_modus_v1', TAG = 'wpp_ki_tag_v1', FREI_ROH = 'wpp_ki_frei_v1', PROFIL_ROH = 'wpp_ki_profil_v1',
-  FREI = () => imBestand(FREI_ROH), PROFIL = () => imBestand(PROFIL_ROH), GERAET = 'wpp_ki_geraet_v1', SCHLUESSEL = 'wpp_ki_schluessel_v1', VERB = 'wpp_ki_verbesserungen_v1', KERN_GEFRAGT = 'wpp_ki_kern_gefragt_v1';
-const KERN_EINST = 'wfpdf_einst_v1';
+  FREI = () => imBestand(FREI_ROH), PROFIL = () => imBestand(PROFIL_ROH), VERB = 'wpp_ki_verbesserungen_v1';
 export const API_URL = 'https://api.anthropic.com/v1/messages';
 const PRO = () => Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 
@@ -52,53 +53,25 @@ const listeLesen = (k) => { const l = lesen(k); return Array.isArray(l) ? l.filt
 const eurGenau = (eur) => { const e = Math.max(0, Number.isFinite(eur) ? eur : 0), n = e < 0.1 ? 3 : 2; return `${e.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n })} €`; };
 
 // ── Schlüssel ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const sitzung = {};
-function geheimnis(anlegen) {
-  const v = lesen(GERAET);
-  if (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) return v;
-  if (!anlegen || !globalThis.crypto?.getRandomValues) return null;
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
-  return schreiben(GERAET, hex) ? hex : null;
-}
+/* Ein Schlüssel je Anbieter für Copilot, „Mit KI übersetzen“ und „Mit KI erkennen“: native-ki-anschluss.js hält und verschlüsselt ihn. */
 const NICHT_OFFEN = 'Der gespeicherte Schlüssel ließ sich nicht öffnen. Bitte neu eintragen.';
+const SCHL = () => window.WPPKiSchluessel;
 async function schluesselHolen(anbieter) {
-  if (sitzung[anbieter]) return { wert: sitzung[anbieter], dauerhaft: PRO() };
-  if (!PRO()) return { wert: null, dauerhaft: false };
-  const alle = lesen(SCHLUESSEL) || {}, paket = alle[anbieter];
-  if (!istPaket(paket)) return { wert: null, dauerhaft: true };
-  const hex = geheimnis(false);
-  if (!hex) return { wert: null, dauerhaft: true, fehler: NICHT_OFFEN };
-  try { sitzung[anbieter] = await auf(hex, `schluessel-${anbieter}`, paket); return { wert: sitzung[anbieter], dauerhaft: true }; }
-  catch { return { wert: null, dauerhaft: true, fehler: NICHT_OFFEN }; }
+  if (!SCHL()) return { wert: null, dauerhaft: false };
+  const wert = await SCHL().wert(anbieter);
+  return { wert, dauerhaft: SCHL().dauerhaft, ...(!wert && SCHL().fehler(anbieter) ? { fehler: NICHT_OFFEN } : {}) };
 }
-/** Klartext-Schlüssel von Anthropic in den Einstellungen des Kerns (Felderkennung/Übersetzung). Nur gelesen, nie angezeigt. */
-function kernSchluessel() { const k = lesen(KERN_EINST); const s = k && k.schluessel && typeof k.schluessel.anthropic === 'string' ? k.schluessel.anthropic.trim() : ''; return s; }
 const schluessel = {
-  async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter); const kern = anbieter === 'anthropic' && kernSchluessel();
-    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}),
-      kernDa: Boolean(kern), kernAngeboten: Boolean(kern) && !s.wert && lesen(KERN_GEFRAGT) !== true, kernGleich: Boolean(kern && s.wert && kern === s.wert) }; },
+  async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter);
+    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}), zwei: SCHL() ? SCHL().konflikt(anbieter) : null }; },
+  /** Zwei verschiedene Schlüssel (Kern und Copilot): Frage zeigen → true, wenn gewählt wurde. */
+  waehlen: (anbieter = einstLesen().anbieter) => (SCHL() ? SCHL().fragen(anbieter) : Promise.resolve(false)),
   async speichern(roh, anbieter = einstLesen().anbieter) {
     const f = anbieterVon(anbieter).schluesselForm(roh);
     if (!f.ok) return f;
-    sitzung[anbieter] = f.wert;
-    if (!PRO()) return { ok: true, dauerhaft: false };
-    try {
-      const hex = geheimnis(true); if (!hex) return { ok: true, dauerhaft: false };
-      const alle = lesen(SCHLUESSEL) || {};
-      alle[anbieter] = await zu(hex, 'geraet', `schluessel-${anbieter}`, f.wert);
-      return { ok: true, dauerhaft: schreiben(SCHLUESSEL, alle) };
-    } catch { return { ok: true, dauerhaft: false }; }
+    return { ok: true, dauerhaft: SCHL() ? await SCHL().setzen(anbieter, f.wert) : false };
   },
-  loeschen(anbieter = einstLesen().anbieter) { delete sitzung[anbieter]; const alle = lesen(SCHLUESSEL) || {}; delete alle[anbieter]; schreiben(SCHLUESSEL, alle); },
-  /** Den Klartext-Schlüssel des Kerns übernehmen (nur nach Tipp). Der Wert läuft nur durch speichern(), nie in die Oberfläche. */
-  async kernUebernehmen() { const s = kernSchluessel(); schreiben(KERN_GEFRAGT, true); if (!s) return { ok: false, grund: 'Im Kern steht kein Schlüssel von Anthropic.' }; return schluessel.speichern(s, 'anthropic'); },
-  kernNein() { schreiben(KERN_GEFRAGT, true); },
-  /** Klartext-Schlüssel im Kern entfernen – über den Weg der Kern-Einstellungen (EINST + einstSpeichern des Kerns). */
-  kernEntfernen() {
-    const w = W();
-    if (w && w.EINST && w.EINST.schluessel && typeof w.einstSpeichern === 'function') { w.EINST.schluessel.anthropic = ''; w.einstSpeichern(); return { ok: true }; }
-    return { ok: false, grund: 'Die Einstellungen des Kerns sind gerade nicht erreichbar.' };
-  },
+  async loeschen(anbieter = einstLesen().anbieter) { if (SCHL()) await SCHL().weg(anbieter); },
 };
 
 // ── Bote: der einzige Netzweg ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -367,6 +340,20 @@ async function dokStandZurueck(st, nachher) {
 }
 
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Sprachen, in denen die Maske Namen nicht sicher erkennt: vor dem Senden fragen, nie still senden (HS-WPP, 1.0.33) ────────────────
+const spracheOk = new Set();   // Kennung der Sprache → in dieser Sitzung zugestimmt
+async function spracheFragen(texte) {
+  for (const x of texte) { const k = spracheOhneRegeln(ebnen(String(x || ''))); if (!k || spracheOk.has(k) || (/^(?!ar)[a-z]{2}$/.test(k) && istDeutsch(ebnen(String(x))))) continue;
+    if (!(SCHL() && SCHL().trotzdemSenden) || await SCHL().trotzdemSenden(satz('frage', document.documentElement.lang || 'de')) !== true) return false; spracheOk.add(k); }
+  return true;
+}
+/** Was ein Werkzeug liest, geht erst nach dieser Frage weiter; ohne Ja bleibt das Stück zurück. */
+const mitFrage = (ausfuehrer) => Object.fromEntries(Object.entries(ausfuehrer).map(([n, f]) => [n, async (...a) => {
+  const r = await f(...a); if (!r || !r.stuecke) return r; const stuecke = [], gesperrt = [...(r.gesperrt || [])];
+  for (const s of r.stuecke) { if (await spracheFragen([s.text])) stuecke.push(s); else gesperrt.push({ kennung: s.kennung, titel: s.titel, grund: 'Die Person hat diesen Text nicht freigegeben: In seiner Sprache verdeckt die Maske Namen nicht sicher.' }); }
+  return { ...r, stuecke, gesperrt };
+}]));
+
 function gespraech() {
   let verlauf = [], map = {}, protokoll = [], vorschlagZahl = 0;
   // „Mit meinen Angaben ausfüllen“: die Person (nur auf dem Gerät) – Vorname im Auftrag, sonst der gewählte Chip, sonst „ich“.
@@ -379,7 +366,7 @@ function gespraech() {
   const maskenStand = () => { const l = profilStand().eintraege; return { zu: [...l.flatMap((e) => [e.text, ...e.gelesen]), ...ANGABEN_MASKE.map(ebnen), ...ANGABEN_WERTE.map((x) => x.wert)], frei: l.flatMap((e) => (e.an === false ? [e.text] : (e.dok || []).map((d) => `${e.text}|${d}`))) }; };
   const strenger = (alt, neu) => Boolean(alt) && (alt.frei.some((x) => !neu.frei.includes(x) && !neu.frei.includes(x.split('|')[0])) || neu.zu.some((x) => !alt.zu.includes(x) && !neu.frei.some((f) => f.split('|')[0] === x)));
   const GEWECHSELT = 'Inzwischen ist ein anderes Dokument offen. Es wurde nichts geändert.';
-  const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'seiten', 'seiten_weg']);
+  const DOK_ARTEN = new Set(['textfeld', 'pdf', 'felder', 'feld_neu', 'angaben', 'markieren', 'drucktext', 'notiz', 'seiten', 'seiten_weg']);
   const erlaubt = (docId, nr) => !nurSeiten || nurSeiten.docId !== docId || nurSeiten.nrs.includes(nr);
   const SEITEN_GRUND = () => `Der Umfang ist auf die Seiten ${nurSeiten.nrs.join(', ')} begrenzt. Andere Seiten liest und ändert die App nicht.`;
   /** Berührt der Vorschlag nur Seiten aus dem gewählten Umfang? */
@@ -391,7 +378,7 @@ function gespraech() {
     if (v.art === 'angaben') return v.zuordnung.some((z) => !erlaubt(d.id, feldSeite(z.feld) + 1)) || v.neu.some((z) => !erlaubt(d.id, z.seite));
     if (v.art === 'seiten') return v.drehen.some((x) => !erlaubt(d.id, x.seite)) || (v.reihenfolge || []).some((q, i) => q !== i + 1 && !(erlaubt(d.id, q) && erlaubt(d.id, i + 1)));
     if (v.art === 'seiten_weg') return v.seiten.some((q) => !erlaubt(d.id, q));
-    return ['textfeld', 'markieren', 'feld_neu'].includes(v.art) && !erlaubt(d.id, v.seite || (v.seite = nurSeiten.nrs[0]));
+    return ['textfeld', 'markieren', 'drucktext', 'notiz', 'feld_neu'].includes(v.art) && !erlaubt(d.id, v.seite || (v.seite = nurSeiten.nrs[0]));
   }
   const anDok = (v) => DOK_ARTEN.has(v.art) && !(v.art === 'textfeld' && v.kennung);
   // Das offene Dokument zuerst: nach dem Öffnen ist S.doc beim Kern ein anderes Objekt als der Eintrag in S.docs (der kennt neue Felder noch nicht).
@@ -483,6 +470,11 @@ function gespraech() {
     else if (v.art === 'markieren') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.marker) return { ok: false, grund: 'Markieren ist in dieser Ansicht nicht bereit.' };
       const n = (d.pages && d.pages.length) || 1; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
       if (!(await stelleFinden(d, v.seite, v.text))) return { ok: false, grund: 'Diese Textstelle steht so nicht auf der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
+    else if (v.art === 'drucktext') { const d = offenesDok(), n = (d.pages && d.pages.length) || 1; if (!window.WPPText || !window.WPPText.probieren) return { ok: false, grund: 'Text ändern ist in dieser Ansicht nicht bereit.' }; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` };
+      // Steht im Dokument ein Verleser, nennt Claude die richtige Schreibweise (Profil der Maske): beide versuchen
+      let r = null; for (const t of [v.alt, ...maskenProfil.gelesene(String(v.alt))]) { r = await window.WPPText.probieren(v.seite - 1, t, v.neu); if (r.ok) { v.alt = t; break; } } if (!r.ok) return r; v.probe = r; }
+    else if (v.art === 'notiz') { const d = offenesDok(), n = (d.pages && d.pages.length) || 1; if (!window.WPPDokument || !window.WPPDokument.marker || !window.WPPDokument.marker.notieren) return { ok: false, grund: 'Notizen sind in dieser Ansicht nicht bereit.' }; if (v.seite > n) return { ok: false, grund: `Das Dokument hat nur ${n} Seiten.` }; if (!v.text.trim()) return { ok: false, grund: 'Der Text der Notiz ist leer.' };
+      if (!(await stelleFinden(d, v.seite, v.beiText))) return { ok: false, grund: 'Diese Textstelle steht so nicht auf der Seite. Nimm sie genau so, wie seite_lesen sie zeigt.' }; }
     else if (v.art === 'seiten' || v.art === 'seiten_weg') { const d = offenesDok(); if (!d) return { ok: false, grund: 'Gerade ist kein Dokument offen.' }; if (!window.WPPDokument || !window.WPPDokument.seitenAnwenden) return { ok: false, grund: 'Seiten lassen sich in dieser Ansicht nicht ändern.' };
       const n = (d.pages && d.pages.length) || 1;
       if (v.art === 'seiten') { if (!v.reihenfolge && !v.drehen.length) return { ok: false, grund: 'Es ist nichts angegeben.' };
@@ -518,6 +510,10 @@ function gespraech() {
     else if (v.art === 'markieren') { const dd = (docFuer(v) || offenesDok()); v.rahmen = await stelleFinden(dd, v.seite, v.text) || [];
       k.zeile = `Markieren (${v.unter ? 'unterstrichen' : v.farbe}) auf S. ${v.seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`;
       k.vorschau = { docId: dd.id, rechtecke: v.rahmen.map((x) => ({ seite: v.seite - 1, x: x.x, y: x.y, w: x.w, h: x.h, text: '', typ: 'mark' })) }; }
+    else if (v.art === 'drucktext') { const kz = (t) => `„${t.replace(/\s+/g, ' ').slice(0, 40)}${t.length > 40 ? '…' : ''}“`, l = v.probe.lage;
+      k.zeile = v.neu.trim() ? `Text auf S. ${v.seite}: ${kz(v.alt)} → ${kz(v.neu)}` : `Text auf S. ${v.seite} entfernen: ${kz(v.alt)}`; k.vorschau = { docId: (docFuer(v) || offenesDok()).id, rechtecke: [{ seite: v.seite - 1, x: l.x, y: l.y, w: l.b, h: l.h, winkel: l.winkel || 0, text: v.probe.neu, typ: 'druck' }] }; }
+    else if (v.art === 'notiz') { const dd = (docFuer(v) || offenesDok()), f = await stelleFinden(dd, v.seite, v.beiText) || []; v.rahmen = f;
+      k.zeile = `Notiz auf S. ${v.seite}: „${v.text.replace(/\s+/g, ' ').slice(0, 40)}${v.text.length > 40 ? '…' : ''}“`; k.vorschau = { docId: dd.id, rechtecke: [...f.map((x) => ({ seite: v.seite - 1, x: x.x, y: x.y, w: x.w, h: x.h, text: '', typ: 'mark' })), ...(f.length ? [{ seite: v.seite - 1, x: Math.min(f[0].x, 58), y: Math.min(94, f[0].y + f[0].h + 0.4), w: 40, h: Math.min(20, 2 * Math.ceil(v.text.length / 45) + 1), text: v.text, typ: 'notiz' }] : [])] }; }
     else if (v.art === 'seiten') { const dd = (docFuer(v) || offenesDok()), n = dd.pages.length, je = new Map(), dazu = (q, t) => je.set(q, [...(je.get(q) || []), t]);
       if (v.reihenfolge) v.reihenfolge.forEach((q, i) => { if (q !== i + 1) dazu(q, `→ Stelle ${i + 1}`); });
       v.drehen.forEach((x) => dazu(x.seite, `↻ ${x.grad}°`));
@@ -589,6 +585,14 @@ function gespraech() {
         if (!id) throw new Error('Die Markierung ließ sich nicht setzen.');
         e.zurueck = async () => { const mk = window.WPPDokument.marker; await mk.radieren(id);
           if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Markierung ließ sich nicht entfernen.'); };
+      } else if (v.art === 'drucktext') {
+        // Derselbe Weg wie „Text ändern“ von Hand: alter Text aus der Datei heraus, Original aufgehoben („Original zurück“).
+        const schritt = await window.WPPText.ersetzen(v.seite - 1, v.alt, v.neu);
+        e.zurueck = async () => { if (!(await window.WPPText.rueckgaengig(schritt, true))) throw new Error(NICHT_ZURUECK); };
+      } else if (v.art === 'notiz') {
+        const m = window.WPPDokument.marker, f = v.rahmen && v.rahmen[0] || (await stelleFinden(offenesDok(), v.seite, v.beiText))[0], id = await m.notieren(v.seite - 1, { x: f.x + 0.3, y: f.y + f.h / 2 }, v.text);
+        if (!id) throw new Error('Die Notiz ließ sich nicht setzen.');
+        e.zurueck = async () => { const mk = window.WPPDokument.marker; await mk.radieren(id); if ((mk.marken || []).some((x) => x.id === id)) throw new Error('Die Notiz ließ sich nicht entfernen.'); };
       } else if (v.art === 'seiten' || v.art === 'seiten_weg') {
         // Über seitenAnwenden der Dokumentansicht (#117): Originalseiten, Felder und Seitentext ziehen mit. Rückgängig: der ganze Stand von vorher.
         const d = offenesDok(), n = d.pages.length;
@@ -632,7 +636,7 @@ function gespraech() {
         d.termine = [...(d.termine || []), t]; await dokSpeichern(d, ['termine']);
         e.zurueck = async () => { d.termine = (d.termine || []).filter((x) => x.id !== t.id); if (!d.termine.length) delete d.termine; await dokSpeichern(d, ['termine']); };
       } else if (v.art === 'uebersetzung') {
-        await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false);
+        await W().dlg.uebersetzenDialog([dokVon(v.kennung).id], false, v.sprache ? { nach: v.sprache } : undefined);   // die Sprache prüft und wählt der Dialog (Kern ab 1.2.14)
       } else if (v.art === 'trennstelle') {
         const st = await offenerStapel(), i = v.seite - 1, vorher = st.spalten[i];
         if (v.wie === 'trennen' && vorher === 'kein') spaltKlick(st.p, i);
@@ -657,6 +661,7 @@ function gespraech() {
       try { angaben = ANG() ? await ANG().lesen() : null; } catch { angaben = null; }
       person = angaben && angaben.personen.length ? ANG().personFuer(angaben, frage, o.person) : null;
       const t0 = await tor(), t = t0 && { ...t0, verdecken: (x, m, k, eigen = false, ganz = []) => t0.verdecken(x, m, k ? zurueckKenn.get(k) || null : startDoc, { eigen, ganz }) }; if (modus === 'maske' && !t) return { ende: 'fehler', antwort: '', meldung: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.', hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
+      if (modus === 'maske' && !(await spracheFragen([frage, ...(o.umfang || []).map((u) => u.text)]))) return { ende: 'fehler', antwort: '', meldung: satz('sprache', document.documentElement.lang || 'de'), hinweise: [], gelesen: [], gesperrt: [], karten: [], eurText: eurGenau(0) };
       const anweisung = anweisungPruefer(await pruefliste());
       // Klartext aus dem alten Verlauf geht nicht noch einmal mit: nach „offen“ und wenn die Person mehr verdeckt als vorher
       const standJetzt = maskenStand(), neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || strenger(verlaufStand, standJetzt));
@@ -666,7 +671,7 @@ function gespraech() {
       const umfang = (o.umfang || []).map((u, i) => ({ kennung: u.docId ? kennung(u.docId) : `U${i + 1}`, titel: u.titel, text: u.text, max: u.max }));
       const aus = ausgeschaltet(e.werkzeuge).filter((n) => (JE_ANSICHT[o.ansicht || 'bib'] || []).includes(n));
       const lage = `${new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })} · Ansicht: ${o.ort || 'Bibliothek'}${nurSeiten ? ` · Umfang: nur Seiten ${nurSeiten.nrs.join(', ')} (andere Seiten nicht lesen, nicht ändern; Änderungen für alle diese Seiten zusammen vorschlagen)` : ''}${aus.length ? ` · ausgeschaltet: ${aus.join(', ')}` : ''}`;
-      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
+      const r = await auftragFahren({ bote: o.bote || boteVon(s.wert), modell: e.modell, modus, verlauf, verlaufMerk, map, frage, lage, ausfuehrer: modus === 'maske' ? mitFrage(ausfuehrer) : ausfuehrer, tor: t || { verdecken: (x, m) => ({ text: x, map: m, leck: null }), zurueck: (x) => ({ text: x, offen: [] }), pruefen: () => [] },
         anweisung, grenzeAuftragEur: e.grenzen.jeAuftragEur, tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur), weiter: o.weiter, aufSchritt: o.aufSchritt,
         vorschlagPruefen, vorschlagZahl, bilder: (o.bilder || []).slice(0, MAX_BILDER), offen, umfang, signal: o.signal, zuschnitt: { werkzeuge: werkzeugeFuer(o.ansicht || 'bib', e.werkzeuge) } });
       verlauf = r.verlauf; map = r.map; if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true; if (r.ende === 'fertig') verlaufStand = standJetzt; vorschlagZahl += r.vorschlaege.length;
@@ -710,6 +715,7 @@ const kopie = {
     const anweisung = anweisungPruefer(await pruefliste());
     const t = mitMaske ? await tor() : null;
     if (mitMaske && !t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So wird nichts kopiert.' };
+    if (mitMaske && !(await spracheFragen([klar, ...(o.umfang || []).map((u) => u.text)]))) return { ok: false, grund: satz('sprache', document.documentElement.lang || 'de') };
     const hier = offenesDok() ? offenesDok().id : null;
     let map = {}; const zurueckgehalten = [], teile = [];
     const teil = (x, docId, max = 0) => { const vor = max ? vorSchnitt(x, max) : { text: x, hinten: false }, kurz = (s) => nachSchnitt(s, { max, hinten: vor.hinten }); if (!mitMaske) return { text: kurz(vor.text), pruef: kurz(vor.text), leck: null }; const v = t.verdecken(vor.text, map, docId); map = v.map; return { text: kurz(v.text), pruef: v.pruef, leck: v.leck }; };
@@ -718,8 +724,10 @@ const kopie = {
     for (const u of o.umfang || []) {
       if (beideFassungen(anweisung, `Titel: ${u.titel}\n${u.text}`).length) { zurueckgehalten.push(u.titel); continue; }
       const r = teil(u.text, u.docId, u.max); if (r.leck) { zurueckgehalten.push(u.titel); continue; }
-      teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef });
+      teile.push({ kennung: `D${String(teile.length + 1).padStart(2, '0')}`, text: r.text, pruef: r.pruef, docId: u.docId });
     }
+    // Zweiter Durchgang wie im Gespräch: was erst eine spätere Unterlage als Namen verrät, steht in der Frage sonst noch lesbar
+    if (mitMaske) for (const x of [w, ...teile]) { if (!x.text) continue; const v = t.verdecken(x.text, map, x.docId || hier, { eigen: true }); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` }; x.text = v.text; x.pruef = v.pruef; map = v.map; }
     const heute = new Date().toISOString().slice(0, 10), id = `K${Date.now().toString(36).toUpperCase()}`;
     const rahmen = (feld) => [`Auftrag ${id} (${heute})`, 'Bearbeite die Unterlagen nach meinem Wunsch und antworte mit dem fertigen Text.', '',
       'Mein Wunsch:', w[feld] || '[Hier meinen Wunsch einfügen]', '',
@@ -747,6 +755,12 @@ const VERBESSERUNG_WOERTER = ['Verbesserung', 'Veränderung', 'Änderung', 'App 
 const VERBESSERUNG_WORT = /(?<![\p{L}\p{N}])(verbesser[\p{L}]*|ver[äa]nderung[\p{L}]*|[äa]nderung[\p{L}]*|app [äa]ndern)(?![\p{L}\p{N}])/iu;
 const verbesserungen = () => { const l = lesen(VERB); return Array.isArray(l) ? l.filter((x) => x && typeof x.text === 'string') : []; };
 const fassung = () => String((document.querySelector('meta[name="wfp-version"]') || {}).content || '');
+
+// ── Maske für „Mit KI übersetzen“ (WFP.kiMaske, native-ki-anschluss.js) – immer an, auch wenn das Gespräch auf „offen“ steht ─────────────
+const uebersetzen = maskeBauen({ pseudonym: pseudonymisierer, profil: async () => { await angabenLaden(); return profilBauen(); }, dokText: texteVon,
+  frei: (wert, docId) => maskenZeilen(profilStand(), profilAuto()).some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, wert))),
+  fragen: (text) => (SCHL() && SCHL().trotzdemSenden ? SCHL().trotzdemSenden(text) : Promise.resolve(false)),
+  sprache: () => document.documentElement.lang || 'de', atem: () => new Promise((r) => setTimeout(r, 0)) });
 
 const api = {
   anbieter: ANBIETER.map((a) => ({ id: a.id, name: a.name, firma: a.firma, eu: a.eu, schluesselSeite: a.schluesselSeite, modelle: a.modelle, vorgabe: a.vorgabe })),
@@ -776,7 +790,7 @@ const api = {
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
         'Bitte: je Punkt prüfen, Vorschau zeigen, nach meinem Ja bauen; Proben mit erfundenen Daten; nichts ausgeben ohne mein Wort.'].join('\n') };
     } },
-  demo, gespraech, kopie, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
+  demo, gespraech, kopie, uebersetzen, dokText, sichtbareSeite, auswahlText, OCR_SEITEN,
 };
 window.WPPCopilotKI = api;
 export default api;
