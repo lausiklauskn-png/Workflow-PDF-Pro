@@ -18,7 +18,7 @@ import { anweisungPruefer } from './ki-kern/claude-tor.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 import { auftragFahren, beideFassungen, spur, MAX_BILDER } from './pro-copilot-lauf.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istFirma, istPersoenlich, keineAnschrift, kontaktFinden, mitOriginal, nachSchnitt, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
+import { strassenVorab, kettenVerdecken, dateiNamen, ebnen, ganzeNamen, geklebteNamen, istFirma, istPersoenlich, keineAnschrift, kontaktFinden, mitOriginal, nachSchnitt, namenAmAnschriftfeld, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, suchform, tabellenVerdecken, titelImText, vorSchnitt, werteVerdecken } from './pro-copilot-vorbereiten.mjs';
 import { WERKZEUG_LISTE, GRUPPEN_TITEL, istAn, aktiveWerkzeuge, ausgeschaltet, werkzeugeFuer, JE_ANSICHT, selbstAn, ART_WERKZEUG } from './pro-copilot-werkzeuge.mjs';
 const SITZUNG_SELBST = new Set(); // „für diese Sitzung selbst ausführen“ – nur im Speicher
 
@@ -192,7 +192,7 @@ function torBauen(p, profil0) {
       const mapA = { ...(map0 || {}) }, merkeA = merker(mapA);
       // bekannte ganze Namen, gespeicherte Angaben (Firmen davor schützen: „Stadtwerke Musterstadt“ bleibt lesbar), Namen am Anschriftfeld
       let anfang = fs.schuetzen(String(text)); anfang = ganzeNamen(anfang, basis.personen, merkeA);
-      anfang = fs.zurueck(werteVerdecken(anfang, profil.werte, merkeA));
+      anfang = fs.zurueck(kettenVerdecken(strassenVorab(werteVerdecken(anfang, profil.werte, merkeA), merkeA), merkeA));
       anfang = namenAmAnschriftfeld(anfang, merkeA, firmen.map((f) => f.toLocaleLowerCase('de')), (x) => /^⟦(?:ADRESSE|ORT|PLZ)-/.test(x));
       const vor = strassenVerdecken(anfang, mapA), map = { ...vor.map }, merke = merker(map); vor.lesbar.push(...keineAnschrift(vor.text, basis.personen), ...bleibt);
       const nummern = { text: geklebteNamen(dateiNamen(nummernFinden(vor.text, merke), merke), basis.personen, (m, name) => merke(name, 'PERSON')) };

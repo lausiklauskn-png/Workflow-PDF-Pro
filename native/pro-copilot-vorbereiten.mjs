@@ -241,3 +241,10 @@ export function titelVerdecken(name, merke) {
   return name.split(/(⟦[^⟦⟧]*⟧)/).map((x, i) => (i % 2 ? x : x.replace(/\p{L}[\p{L}'’]*/gu, (w) => (w.length < 3 || TITEL_WORT.test(w) || istFirma(w) || w.split(/(?<=\p{Ll})(?=\p{Lu})/u).every((y) => TITEL_WORT.test(y)) ? w : merke(w, 'WORT', NUR_HIER + w + NUR_HIER))))).join('');
 }
 
+
+/** Straßen, die der Maskenkern ohne PLZ nicht kennt: „Karl-Marx-Straße 5“, „Berliner Straße 4a“, „Straße des 17. Juni 5“. Kein Betrag, Datum, keine Uhrzeit oder Einheit dahinter. */
+const STR_WORT = '(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|markt|stieg|steig|hof|berg|graben|wall|park)', HAUSNR = '(?!(?:19|20)\\d\\d(?!\\d))(?:Nr\\.?[ ]?)?\\d{1,4}(?:[ ]?[a-z](?![\\p{L}]))?(?:[ ]?[-/][ ]?\\d{1,4}[a-z]?)?(?![\\p{L}\\p{N}]|[.,:]\\d|\\.?[ ]?(?:€|(?:EUR|Euro|Uhr|km|m|qm|m²|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Punkte?|Stück|Personen|Prozent|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)(?!\\p{L})|%))';
+const STRASSE_VOR = new RegExp(`(?<![\\p{L}\\p{N}-])(?:(?=\\p{Lu})(?:[\\p{L}]+\\.?-){1,8}${STR_WORT}|(?=\\p{Lu})\\p{L}{3,}(?:e|er|en|es)[ ](?=\\p{Lu})(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)|(?=\\p{Lu})(?:straße|strasse|platz|allee|weg)[ ](?:des|der|vom)[ ](?:\\d{1,2}\\.[ ])?(?=\\p{Lu})\\p{L}+(?:[ -](?=\\p{Lu})\\p{L}+){0,2})[ ]?${HAUSNR}`, 'giu');
+export const strassenVorab = (t, merke) => t.replace(STRASSE_VOR, (m) => merke(m, 'ADRESSE'));
+/** Lange Bindestrich-Ketten („Ab-Ab-Ab-…“): der Straßen-Ausdruck des gepinnten Kerns rechnet daran exponentiell. Ab zwölf Strichen geht die Kette als Ganzes verdeckt hinaus. */
+export const kettenVerdecken = (t, merke) => t.replace(/\p{Lu}[\p{L}.-]*(?: \p{Lu}[\p{L}.-]*)*/gu, (m) => ((m.match(/-/g) || []).length >= 12 ? merke(m, 'WORT', NUR_HIER + m + NUR_HIER) : m));

@@ -154,6 +154,8 @@ const FAELLE = [
   { name: 'fremde ⟪…⟫ werden zum Platzhalter', teil: '9', datei: VOR, alt: "merker(x, 'NAME')) : m; }).replace(", neu: "merker(x, 'NAME')) : m; }).replace(/⟪([^⟪⟫\\n]*)⟫/g, '⟦$1⟧').replace(", grund: /fremde Klammern/ },
   { name: 'Tabellen nicht spaltenweise', teil: '9', datei: KI, alt: 'tabellenVerdecken(t, merke, bleibt)', neu: 't', grund: /Tabelle mit/ },
   { name: 'Tabellen: Sache unter „Name“ und Ort verdeckt', teil: '9', datei: KI, alt: ', ...bleibt);', neu: ');', grund: /bleibt: / },
+  { name: 'Straßen: Bindestrich-Straße ohne PLZ lesbar', teil: '9', datei: KI, alt: 'kettenVerdecken(strassenVorab(werteVerdecken(anfang, profil.werte, merkeA), merkeA), merkeA)', neu: 'kettenVerdecken(werteVerdecken(anfang, profil.werte, merkeA), merkeA)', grund: /Ossietzky/ },
+  { name: 'Straßen: Uhrzeit und Betrag gelten als Hausnummer', teil: '9', datei: VOR, alt: '(?![\\\\p{L}\\\\p{N}]|[.,:]\\\\d|', neu: '(?![\\\\p{L}\\\\p{N}]|', grund: /18:30|Stellplatz/ },
   { name: 'Tabellen: Warenliste gilt als Personen', teil: '9', datei: VOR, alt: 'if (ware) continue;', neu: 'if (ware) arten[arten.indexOf("name")] = "sicher";', grund: /Druckerpapier/ },
   { name: 'Name auf zwei Zeilen unter „Name:“', teil: '9', datei: KI, alt: 'kontaktFinden(nameUnterFeld(', neu: 'kontaktFinden(((x) => x)(', grund: /Name: / },
   { name: 'kurzer Vorname bleibt stehen', teil: '9', datei: KI, alt: 'anfang = ganzeNamen(anfang, basis.personen, merkeA);', neu: '', grund: /Hallo Jo/ },
