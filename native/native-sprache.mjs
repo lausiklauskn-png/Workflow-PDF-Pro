@@ -5,7 +5,7 @@
    Die Mikrofone des Kerns (assets/sprechen.js, WFSprechen) nehmen `window.SpeechRecognition`; hier steht davor eine Klasse, die beim
    Start entscheidet: Whisper (Wahl „Auf dem Gerät“ und Stufe da) oder die bisherige Erkennung (Android: native-speech.js, sonst Browser).
    Vorbild Oberfläche und Verhalten: Mein Mixarium neu/spracherkennung.mjs und denkt() in neu/app.mjs. */
-import { STUFEN_FOLGE, STUFEN, stufenName, ladeGroesse, mb, speicherUrteil, wegFuer, GOOGLE_VORZUG, probesatz, trefferquote,
+import { STUFEN_FOLGE, STUFEN, stufenName, ladeGroesse, mb, speicherUrteil, GOOGLE_VORZUG, probesatz, trefferquote,
   stufeDa, belegt, stufeLaden, stufeLoeschen, erkenne, rechenStand, aufnehmen, geraetErkennung, freigebenImHintergrund, geladeneStufe, freigeben, ABLAGE, STILLE_SCHWELLE } from './sprachkern/spracherkennung.mjs';
 import { nativAndroid, paket, holen, umziehen, vorhanden, entfernen, eintragen, andereApps, geladenVon, hfUrl, paketGroesse, mikroErlaubnis, weiterNachStart,
   WHISPER_ORDNER, BEDEUTUNG_ORDNER } from './sprachkern/modellablage.mjs';
@@ -23,7 +23,7 @@ const spr = () => String(document.documentElement.lang || 'de').slice(0, 2).toLo
 const WEB = !!W.WPPWeb, BROWSER = { de: 'Browser', en: 'Browser', ru: 'Браузер', ar: 'المتصفح' };
 const GOOGLE = () => (WEB ? BROWSER[spr()] || 'Browser' : 'Google');
 const L0 = (de, en) => W.WPPSpracheTexte?.[spr()]?.[de] ?? text(spr(), de, en);
-const L = (de, en) => (WEB && !de.includes('Hugging') ? L0(de, en).replace('erkennt wieder Google', 'erkennt wieder der Browser').replace('bleibt Google', 'bleibt der Browser').replace(', Google ', ', the browser ').replace('; Google ', '; the browser ').replaceAll('Google', GOOGLE()) : L0(de, en));
+const L = (de, en) => (WEB && !de.includes('Hugging') ? L0(de, en).replace(', Google ', ', the browser ').replace('; Google ', '; the browser ').replaceAll('Google', GOOGLE()) : L0(de, en));
 const stufe4 = (x) => L(stufenName(x, 'de'), stufenName(x, 'en'));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sprachName = (k) => { try { return new Intl.DisplayNames([spr()], { type: 'language' }).of(k) || k; } catch { return k; } };
@@ -77,7 +77,7 @@ if (androidDa) Promise.resolve(W.Capacitor.Plugins.WorkflowSpeech.available?.({}
 const androidGeht = () => androidDa && systemGeraet !== false;   /* wählbar; eine schon gespeicherte Wahl bleibt trotzdem stehen */
 const ab = { gewaehlt: false, ort: '', von: {}, bedeutung: '' };
 const da = { klein: false, mittel: false, gross: false }, platz = {};
-let laedt = null, meldung = '', kaputt = false;
+let laedt = null, meldung = '';
 const gb = () => { const n = Number(navigator.deviceMemory); return Number.isFinite(n) && n > 0 ? n : null; };
 /* Eigener Satz statt urteilText des Kerns: in der App steht nirgends „Browser“ (Leitfaden der Pro-Apps, Probe test-ohne-web). */
 const urteilText = (u, g) => u === 'unbekannt' ? L('Gerätespeicher: das Gerät nennt keinen Wert', 'Device memory: the device does not tell')
@@ -87,20 +87,29 @@ const irgendeine = () => STUFEN_FOLGE.some((x) => da[x]);
    SOFORT aus dem gemerkten Stand, weil der Kern Modul 03 jederzeit laden kann; stand() bestätigt oder nimmt es zurück. */
 if (nativ && E().bedeutungAblage && !W.SBKIM_MODEL_ROOT) W.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
 
+let standDa = false, fertigNachgesehen; const nachgesehen = new Promise((gut) => { fertigNachgesehen = gut; });   /* erstes Nachsehen, welche Modelle es gibt */
 async function stand() {
   if (nativ) { try { const s = await nativ.stand(); ab.gewaehlt = !!s.gewaehlt; ab.ort = s.ort || ''; } catch { ab.gewaehlt = false; } }
   ABLAGE.basis = ab.gewaehlt ? nativ.url(WHISPER_ORDNER) + '/' : ''; ABLAGE.unter = {}; ABLAGE.groesse = {};
   if (ab.gewaehlt) for (const x of STUFEN_FOLGE) { const p = paket(x);
     try { if ((await vorhanden(nativ, p)) === 'ja') { ABLAGE.unter[x] = p.unter; ABLAGE.groesse[x] = paketGroesse(p); ab.von[x] = await geladenVon(nativ, p); } } catch { /* Ordner nicht lesbar */ } }
   for (const x of STUFEN_FOLGE) { da[x] = await stufeDa(x); platz[x] = da[x] ? await belegt(x) : 0; }
-  const e = E();
   if (ab.gewaehlt) { try { ab.bedeutung = await vorhanden(nativ, paket('bedeutung')); } catch { ab.bedeutung = ''; } } else ab.bedeutung = '';
+  const e = E();   /* erst jetzt lesen: was inzwischen gewählt wurde, bleibt */
   e.bedeutungAblage = ab.bedeutung === 'ja';
   if (e.bedeutungAblage && nativ) W.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
-  if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; else { e.weg = vorgabeWeg(e); Object.defineProperty(e, 'vorgabe', { value: true, writable: true, enumerable: false }); } }
+  /* Eine andere geladene Stufe ja, aber nie von selbst weg von „Auf dem Gerät“: das hat jemand gewählt, damit nichts hinausgeht */
+  if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; }
   sichern(e);
 }
-const bereit = (sprache) => { const e = E(); return !kaputt && wegFuer(sprache, e, da[e.stufe]) === 'geraet'; };
+/* Wer hört zu? „Auf dem Gerät“ ist immer ausdrücklich gewählt: dann Whisper oder 'fehlt' (nur melden), nie von selbst Google. Ausnahmen, beide mit einem Tipp:
+   „Umschalten“ für eine Sprache (jeSprache) und „Diesmal Google“ für eine einzige Aufnahme. */
+function hoert(lang) {
+  if (zwinge) return zwinge; if (einmalGoogle) return 'google';
+  const e = E(); if (e.weg !== 'geraet') return W.WFPSprachArt(lang);
+  return e.jeSprache[kuerzel(lang)] === 'google' ? 'google' : da[e.stufe] ? 'geraet' : 'fehlt';
+}
+const bereit = (sprache) => !zwinge && hoert(sprache) === 'geraet';
 
 /* ---------- „Modell arbeitet“: drei drehende Punkte mit laufender Zeit, ohne Neuzeichnen (Vorbild denkt() in Mein Mixarium) ---------- */
 const DENK = new Map(); let denkUhr = null;
@@ -122,9 +131,10 @@ const balkenJetzt = () => [...document.querySelectorAll('[data-wfs]')].find((b) 
 /* ---------- Mikrofone der App: Wahl beim Start jeder Aufnahme ---------- */
 const Original = W.SpeechRecognition || W.webkitSpeechRecognition || null;   /* Android: native-speech.js (Androids Erkennung), sonst Browser */
 const RUFE = ['onresult', 'onerror', 'onend', 'onstart', 'onspeechstart', 'onspeechend', 'onsoundstart', 'onsoundend', 'onaudiostart', 'onaudioend', 'onnomatch'];
+let einmalGoogle = false, letzterKnopf = null;   /* „Diesmal Google“: gilt nur, solange dieser Tipp das Mikrofon startet */
 let letzterTipp = 0, zwinge = '', testOhnePaket = false, testStumm = false;   /* zwinge: Testfeld – 'google' oder 'android', egal was gewählt ist */
 const ersatzFuer = (e, lang) => !!(e.vorgabe && e.paketFehlt[kuerzel(lang)]);   /* fehlendes Sprachpaket: Google nur, solange „Android“ bloß Vorgabe ist */
-W.WFPSprachArt = (lang) => { if (zwinge) return zwinge; const e = E(); return androidDa && e.weg === 'android' && !ersatzFuer(e, lang || sprechSprache()) ? 'android' : 'google'; };
+W.WFPSprachArt = (lang) => { if (zwinge) return zwinge; if (einmalGoogle) return 'google'; const e = E(); return androidDa && e.weg === 'android' && !ersatzFuer(e, lang || sprechSprache()) ? 'android' : 'google'; };
 /* „Android“ ausdrücklich gewählt (auch im Testfeld): das Plugin nimmt NUR die Erkennung auf dem Gerät. Ohne diesen Schalter nähme es ohne Dienst still den
    Standarddienst, meist Google – und zwar auch dann, wenn der Tipp schneller ist als die Antwort von available(). */
 W.WFPSprachNurGeraet = () => zwinge === 'android' || (!zwinge && !E().vorgabe);
@@ -153,7 +163,12 @@ W.addEventListener('wpp-sprache-stumm', (ev) => {
   else { ev.preventDefault(); meldung = L('Androids Spracherkennung auf dem Gerät fehlt oder antwortet nicht. Du hast „Android“ gewählt, darum geht nichts an Google. Wähle in den Einstellungen der App unter „Spracherkennung“ „Google“ oder „Auf dem Gerät“.', 'Android’s on-device speech recognition is missing or does not respond. You chose “Android”, so nothing goes to Google. Choose “Google” or “On the device” in the app settings under “Speech recognition”.'); }
   malen(); hinweis(meldung);
 });
-function hinweis(t) { try { W.__wfpdf?.dlg?.toast?.(t); } catch { /* Meldung steht auch im Kasten */ } }
+function hinweis(t, aktion) { try { W.__wfpdf?.dlg?.toast?.(t, aktion); } catch { /* Meldung steht auch im Kasten */ } }
+/* Meldung mit Ausweg: ein Tipp auf „Diesmal Google“ startet dasselbe Mikrofon noch einmal, nur diese eine Aufnahme über Google; die Wahl bleibt. */
+function ausweg(t) {
+  const k = letzterKnopf;
+  hinweis(t, Original && k ? { text: fuelle(L('Diesmal {0}', 'This time {0}'), GOOGLE()), tun: () => { if (laufend || !k.isConnected) return; einmalGoogle = true; try { k.click(); } finally { einmalGoogle = false; } } } : undefined);
+}
 for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { letzterTipp = Date.now(); }, true);
 /* Aufnahme mit sicherem Ende (Befund WPP-B7, 22.12.2026). Der gepinnte Sprachkern (aufnehmen) verschluckt einen Stopp, der kommt, bevor das Mikrofon offen
    ist: sein Ende tut nichts, solange noch kein Ton läuft, und danach blieb das Mikrofon AN und nichts wurde je fertig. Hier: Stopp vor dem Öffnen
@@ -161,11 +176,15 @@ for (const ev of ['pointerdown', 'click', 'keydown']) document.addEventListener(
    Bricht der Kern NACH dem Öffnen ab (AudioContext, Quelle oder ScriptProcessor wirft), schließt er das Mikrofon ebenfalls nicht: das macht `raeumen`.
    Solange noch kein Ton ankommt, steht „Mikrofon startet …“ statt „Ich höre zu …“ – was man vorher sagt, hört niemand. */
 let tonStand = { laeuft: false, gehoert: false };   /* laeuft = Ton kommt wirklich an, gehoert = lauter als Ruhe (für die Proben: WPPSprache.aufnahme) */
+/* „Mikrofon startet …“ statt „Ich höre zu …“, bis wirklich zugehört wird; gibt das Ende der Anzeige zurück */
+function startAnzeige() {
+  const balken = balkenJetzt(), uhr = setTimeout(() => { if (balken && !balken.hidden) { balken.classList.add('wpp-sr-startet'); denkt('start', () => (balken.hidden ? null : balken), L('Mikrofon startet …', 'Microphone is starting …')); } }, 250);
+  return () => { clearTimeout(uhr); if (balken) balken.classList.remove('wpp-sr-startet'); denkt('start', null, ''); };
+}
 function aufnehmenSicher(o = {}) {
   const st = tonStand = { laeuft: false, gehoert: false }, medien = navigator.mediaDevices, Ton = W.AudioContext || W.webkitAudioContext; let zu = false, offen = false, leer, strom = null, ton = null;
   const vorher = new Promise((gut) => { leer = () => gut({ audio: new Float32Array(0), rate: 16000, sek: 0 }); });
-  const balken = balkenJetzt(), uhr = setTimeout(() => { if (balken && !balken.hidden) { balken.classList.add('wpp-sr-startet'); denkt('start', () => (balken.hidden ? null : balken), L('Mikrofon startet …', 'Microphone is starting …')); } }, 250);
-  const startet = () => { clearTimeout(uhr); if (balken) balken.classList.remove('wpp-sr-startet'); denkt('start', null, ''); };
+  const startet = startAnzeige();
   const raeumen = () => { strom?.getTracks().forEach((t) => t.stop()); ton?.close().catch(() => {}); };
   const kern = aufnehmen({ ...o, AC: Ton && function () { return (ton = new Ton()); },
     medien: medien && { getUserMedia: async (c) => { strom = await medien.getUserMedia(c); if (zu) { strom.getTracks().forEach((t) => t.stop()); throw new DOMException('beendet', 'AbortError'); } offen = true; return strom; } },
@@ -185,19 +204,32 @@ class WahlErkennung {
   constructor() { this.lang = kurzSprache(); this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this._i = null; this._geraet = false; }
   start() {
     if (this._i) throw new DOMException('Already started', 'InvalidStateError');
-    const lang = zwinge ? this.lang : sprechSprache(this.lang);   /* Testfeld: seine eigene Sprache */
-    const geraet = !zwinge && bereit(lang);
+    const lang = zwinge ? this.lang : sprechSprache(this.lang), weg = hoert(lang);   /* Testfeld: seine eigene Sprache */
     if (!zwinge) benutzt(kuerzel(lang));
-    const I = geraet ? whisperKlasse() : Original;
+    if (weg !== 'fehlt') { this._los(lang, weg); return; }
+    /* „Auf dem Gerät“ gewählt, kein Modell da: es geht kein Mikrofon auf, nur die Meldung. Ist gleich nach dem Start noch nicht nachgesehen, welche
+       Modelle es gibt, wird darauf gewartet (sonst hieße es fälschlich „kein Modell“). */
+    const platz = this._i = { stop() {}, abort() {} }; this._geraet = this._wartet = true; laufend = this;
+    const zu = startAnzeige();
+    Promise.race([nachgesehen, new Promise((gut) => setTimeout(gut, 8000))]).then(() => {
+      zu(); if (this._i !== platz) return;   /* inzwischen gestoppt */
+      this._i = null; this._geraet = this._wartet = false; if (laufend === this) laufend = null;
+      const jetzt = hoert(lang); if (jetzt !== 'fehlt') { this._los(lang, jetzt); return; }
+      this._vorbei('aborted'); ausweg(L('Für „Auf dem Gerät“ ist kein Modell geladen. Es wurde nichts aufgenommen. Lade in den Einstellungen unter „Spracherkennung“ ein Modell, oder wähle dort „Google“.', 'No model is loaded for “On the device”. Nothing was recorded. Load a model in the settings under “Speech recognition”, or choose “Google” there.'));
+    });
+  }
+  _los(lang, weg) {
+    const geraet = weg === 'geraet', I = geraet ? whisperKlasse() : Original;
     if (!I) { setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); }); return; }
     const i = this._i = new I(); this._geraet = geraet; laufend = this;
     for (const k of ['lang', 'continuous', 'interimResults', 'maxAlternatives']) try { i[k] = this[k]; } catch { /* nur lesbar */ }
     try { i.lang = lang; } catch { /* nur lesbar */ }
-    letzte = { weg: geraet ? 'geraet' : W.WFPSprachArt(lang), lang };
+    letzte = { weg, lang };
     for (const n of RUFE) i[n] = (ev) => {
       if (n === 'onend') { this._i = null; if (laufend === this) laufend = null; }
-      if (n === 'onerror' && geraet && ev && ev.error === 'geraet') { kaputt = true; meldung = L('Whisper ging hier nicht. Bis zum Neustart erkennt wieder Google.', 'Whisper did not work here. Until restart, Google recognises again.'); malen(); }
       if (typeof this[n] === 'function') this[n](ev);
+      /* Whisper scheitert: nichts geht von selbst an Google, auch beim nächsten Diktat nicht (HS-WPP 23.12.2026) */
+      if (n === 'onerror' && geraet && ev && ev.error === 'geraet') { meldung = L('Die Erkennung auf dem Gerät hat nicht geklappt. Es ging nichts an Google. Bitte noch einmal sprechen. Hilft das nicht: in den Einstellungen unter „Spracherkennung“ ein kleineres Modell oder „Google“ wählen.', 'Recognition on the device did not work. Nothing went to Google. Please speak again. If that does not help: choose a smaller model or “Google” in the settings under “Speech recognition”.'); malen(); ausweg(meldung); }
     };
     if (!geraet) { i.start(); return; }
     this._wartet = true;   /* Android fragt die Erlaubnis ab, das Mikrofon ist noch zu */
@@ -243,9 +275,10 @@ if (W.WFSprechen && !W.WFSprechen.wppSprachwahl) {
   W.WFSprechen.anhaengen = (opt) => {
     let neu = false, h = null;
     const feld = opt.feld || null;
+    opt.knopf?.addEventListener('click', () => { if (!zwinge) letzterKnopf = opt.knopf; }, true);   /* vor dem Start: für „Diesmal Google“ */
     h = vorher({ ...opt,
       /* Der Kern sagt beim ersten Mal „geht zur Erkennung an Google“ – das stimmt nur, wenn Google hört. */
-      sprache: () => (!zwinge && (bereit(sprechSprache()) || W.WFPSprachArt(sprechSprache()) === 'android') ? kurzSprache() : (opt.sprache ? opt.sprache() : kurzSprache())),
+      sprache: () => (hoert(sprechSprache()) !== 'google' && !zwinge ? kurzSprache() : (opt.sprache ? opt.sprache() : kurzSprache())),
       text: (t, fertig) => { if (neu) return; if (feld) { feld.dir = 'auto'; feld.dataset.wppDiktat = ''; } opt.text?.(t, fertig); } });
     if (!h || opt.ohneSprachwahl) return h;
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'wpp-sr-lang'; chip.dataset.keinUe = '';
@@ -345,15 +378,15 @@ const einmalFaellig = (e) => androidDa && systemGeraet && e.weg === 'google' && 
 const einmalHtml = (e) => !einmalFaellig(e) ? '' : `<div class="wpp-sr-frage" data-sr-einmal role="group" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}"><p>${esc(L('Dein Gerät kann Sprache selbst erkennen, ohne Internet.', 'Your device can recognise speech itself, without the internet.'))}</p>
     <span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="einmal" data-weg="android">${L('Android nehmen', 'Use Android')}</button><button type="button" class="pro-knopf" data-sr="einmal" data-weg="google">${L('Bei Google bleiben', 'Stay with Google')}</button></span></div>`;
 function obenHtml(V) {
-  const e = E(), sp = sprechSprache(kurzSprache()), k = sp.split('-')[0], weg = wegFuer(sp, e, da[e.stufe]);
+  const e = E(), sp = sprechSprache(kurzSprache()), k = sp.split('-')[0], weg = e.jeSprache[k] === 'google' ? 'google' : 'geraet';
   const wahl = `<div class="wpp-sr-wahl" role="radiogroup" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}">
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'google' || (e.weg === 'android' && !androidDa)}" data-sr="weg" data-weg="google">${GOOGLE()}</button>
     ${WEB ? '' : `<button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'android' && androidDa}" data-sr="weg" data-weg="android" ${androidGeht() ? '' : 'disabled'}>Android</button>`}
     <button type="button" class="pro-knopf" role="radio" aria-checked="${e.weg === 'geraet'}" data-sr="weg" data-weg="geraet" ${irgendeine() ? '' : 'disabled'}>${L('Auf dem Gerät', 'On the device')}</button></div>
     ${androidDa && !androidGeht() ? `<small class="wpp-sr-hin" data-sr-keindienst>${L('„Android“ geht hier nicht: Das Gerät hat keine eigene Spracherkennung, die antwortet.', '“Android” does not work here: the device has no speech recognition of its own that responds.')}</small>` : ''}
-    ${irgendeine() ? '' : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`;
+    ${irgendeine() ? '' : e.weg === 'geraet' && standDa ? `<small class="wpp-sr-hin" data-sr-keinmodell>${L('„Auf dem Gerät“ ist gewählt, aber kein Modell ist geladen. Bis dahin schreibt das Mikrofon nichts, und nichts geht an Google.', '“On the device” is chosen, but no model is loaded. Until then the microphone writes nothing, and nothing goes to Google.')}</small>` : `<small class="wpp-sr-hin">${L('„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.', '“On the device” becomes available once a level is loaded.')}</small>`}`;
   const sprechen = einmalHtml(e) + sprechHtml(e);
-  const spZeile = e.weg === 'geraet' ? `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${esc(fuelle(L('Für {0}', 'For {0}'), sprachName(k)))}<small>${esc(weg === 'geraet' ? L('auf dem Gerät', 'on the device') : GOOGLE() + (GOOGLE_VORZUG.has(k) && !e.jeSprache[k] ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : ''))}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="sprache">${L('Umschalten', 'Switch')}</button></span></div>` : '';
+  const spZeile = e.weg === 'geraet' ? `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${esc(fuelle(L('Für {0}', 'For {0}'), sprachName(k)))}<small>${esc((weg === 'geraet' ? L('auf dem Gerät', 'on the device') : GOOGLE()) + (weg === 'geraet' && GOOGLE_VORZUG.has(k) ? ' · ' + L('Whisper erkennt diese Sprache schwach', 'Whisper recognises this language poorly') : ''))}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="sprache">${L('Umschalten', 'Switch')}</button></span></div>` : '';
   const geraet = `<div class="wpp-sr-zeile"><span class="wpp-sr-name">${L('Dieses Gerät', 'This device')}<small>${esc(urteilText(speicherUrteil(e.stufe, gb()), gb()))}</small></span></div>`;
   const ablage = !nativ ? '' : `<div class="wpp-sr-zeile" data-sr-teil="ablage"><span class="wpp-sr-name">${L('Ablage', 'Storage place')}<small>${ab.gewaehlt ? esc(fuelle(L('„{0}“ auf {1}', '“{0}” on {1}'), WHISPER_ORDNER, ab.ort || '?')) : L('Speicher dieser App', 'This app’s storage')}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="ablage" ${laedt ? 'disabled' : ''}>${ab.gewaehlt ? L('Ändern', 'Change') : L('Ablage wählen', 'Choose place')}</button></span></div>`
     + (ab.gewaehlt ? '' : `<p class="wpp-sr-hin">${L('Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.', 'Create a folder “KI-Modelle” and choose it. All apps choose the same one.')}</p>`)
@@ -560,7 +593,7 @@ async function stufeHolen(x, trotzdem = false) {
   if (nativ && !ab.gewaehlt && x !== 'klein' && !trotzdem) { T.frage = x; malen(); return; }
   const frage = fuelle(ab.gewaehlt ? L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den gewählten Ordner, falls die Stufe dort noch fehlt. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into the chosen folder if the level is not there yet. This happens once; afterwards it works without a network.')
     : L('{0} laden? Lädt {1} MB von Hugging Face ({2}) in den Speicher dieser App. Das geschieht einmal; danach geht es ohne Netz.', 'Load {0}? Downloads {1} MB from Hugging Face ({2}) into this app’s storage. This happens once; afterwards it works without a network.'), n, mb(ladeGroesse(x)), MODELL[x])
-    + '\n\n' + urteilText(u, gb()) + (u === 'zu-wenig' ? ' · ' + L('Die Erkennung kann scheitern; dann bleibt Google.', 'Recognition may fail; Google remains.') : '');
+    + '\n\n' + urteilText(u, gb()) + (u === 'zu-wenig' ? ' · ' + L('Die Erkennung kann scheitern.', 'Recognition may fail.') : '');
   if (!W.confirm(frage)) return;
   laedt = { stufe: x, anteil: 0 }; meldung = ''; malen();
   const zeile = (a) => { laedt.anteil = a; for (const el of document.querySelectorAll(`:is(#wppSprache,#wppSpracheKi) .wpp-sr-zeile[data-st="${x}"] small`)) el.textContent = fuelle(L('wird geladen: {0} %', 'loading: {0} %'), Math.round(a * 100)); };
@@ -577,7 +610,7 @@ async function stufeHolen(x, trotzdem = false) {
     meldung = e === 'vorhanden' ? fuelle(L('{0} lag schon im Ordner und ist übernommen.', '{0} was already in the folder and has been taken over.'), n) : fuelle(L('{0} ist geladen und geprüft.', '{0} is loaded and verified.'), n);
   } catch (f) {
     laedt = null; await stand();
-    meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt. Google bleibt.', 'Loading failed. Google remains.');
+    meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt. Deine Wahl bleibt, wie sie war.', 'Loading failed. Your choice stays as it was.');
   }
   malen();
 }
@@ -596,16 +629,16 @@ async function stufeWeg(x) {
 function tun(a, b, V) {
   const e = E();
   if (a === 'sprech') sprechSetzen(b.dataset.sp);
-  else if (a === 'einmal') { e.gefragt = true; if (b.dataset.weg === 'android') { e.weg = 'android'; e.paketFehlt = {}; delete e.androidStumm; } kaputt = false; sichern(e); malen(); }
-  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidGeht()) return; if (b.dataset.weg === 'android') { e.paketFehlt = {}; delete e.androidStumm; } e.weg = b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); kaputt = false; sichern(e); malen(); }
-  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; delete e.androidStumm; } else { e.weg = 'geraet'; e.stufe = w; } kaputt = false; sichern(e);
+  else if (a === 'einmal') { e.gefragt = true; if (b.dataset.weg === 'android') { e.weg = 'android'; e.paketFehlt = {}; delete e.androidStumm; } sichern(e); malen(); }
+  else if (a === 'weg') { if (b.dataset.weg === 'geraet' && !irgendeine()) return; if (b.dataset.weg === 'android' && !androidGeht()) return; if (b.dataset.weg === 'android') { e.paketFehlt = {}; delete e.androidStumm; } e.weg = b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (e.weg === 'geraet' && !da[e.stufe]) e.stufe = STUFEN_FOLGE.find((x) => da[x]); sichern(e); malen(); }
+  else if (a === 'nehmen' || a === 'test-nehmen') { const w = a === 'nehmen' ? b.dataset.st : b.dataset.weg; e.vorgabe = false; e.gefragt = true; if (w === 'google') e.weg = 'google'; else if (w === 'android') { e.weg = 'android'; e.paketFehlt = {}; delete e.androidStumm; } else { e.weg = 'geraet'; e.stufe = w; } sichern(e);
     meldung = w === 'google' ? L('Spracherkennung: Google', 'Speech recognition: Google') : w === 'android' ? L('Spracherkennung: Android', 'Speech recognition: Android') : fuelle(L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'), stufe4(w)); malen(); }
   else if (a === 'laden') stufeHolen(b.dataset.st);
   else if (a === 'frage-nein') { T.frage = ''; malen(); }
   else if (a === 'frage-trotzdem') { T.frage = ''; malen(); stufeHolen(b.dataset.st, true); }
   else if (a === 'frage-ablage') { const x = b.dataset.st; if (nativ && !laedt) ablageWaehlen().then(() => { if (!ab.gewaehlt) return; T.frage = ''; malen(); if (!da[x]) stufeHolen(x); }); }   /* abgebrochen: die Frage bleibt stehen */
   else if (a === 'loeschen') stufeWeg(b.dataset.st);
-  else if (a === 'sprache') { const sp = sprechSprache(kurzSprache()), k = kuerzel(sp); e.jeSprache[k] = wegFuer(sp, e, da[e.stufe]) === 'geraet' ? 'google' : 'geraet'; sichern(e); malen(); }
+  else if (a === 'sprache') { const sp = sprechSprache(kurzSprache()), k = kuerzel(sp); e.jeSprache[k] = e.jeSprache[k] === 'google' ? 'geraet' : 'google'; sichern(e); malen(); }
   else if (a === 'ablage') { if (nativ && !laedt) ablageWaehlen(); }
   else if (a === 'bedeutung') { if (nativ && !laedt) bedeutungInAblage().then(async (r) => { await stand(); meldung = r === 'nichts' ? '' : L('Das Bedeutungsmodell liegt jetzt in der Ablage.', 'The meaning model is now in the storage place.'); malen(); },
     (f) => { meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt.', 'Loading failed.'); malen(); }); }
@@ -686,7 +719,7 @@ const STIL = `
 @media (prefers-reduced-motion:reduce){.wpp-punkte{animation-duration:3s}}`;
 const stil = document.createElement('style'); stil.dataset.wppSprache = ''; stil.textContent = STIL; document.head.append(stil);
 new MutationObserver(einsetzen).observe(document.documentElement, { childList: true, subtree: true });
-stand().then(malen, () => {});
+stand().catch(() => {}).then(() => { standDa = true; fertigNachgesehen(); malen(); });
 /* Nach einem Neustart während der Mikrofon-Frage (Android baut die App dabei manchmal neu auf): Testfeld wieder öffnen. */
 const weiter = weiterNachStart({ schluessel: WEITER });
 if (weiter && weiter.wo === 'testfeld') { testNachStart = true; setTimeout(() => document.getElementById('btnEinst')?.click(), 800); }
