@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-karten.mjs: jede Sabotage muss die Probe ROT machen; die Kontrolle (unverändertes Bündel) muss grün sein.
 // NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp,readdir,readFile,writeFile,symlink,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -91,7 +92,7 @@ async function kopie(f){const ziel=await mkdtemp(join(tmpdir(),'wpp-ka-gp-'));fo
   for(const rel of echt){let s=await readFile(join(WWW,rel),'utf8');if(rel===f.datei)for(const [alt,neu] of f.ersetze||[[f.alt,f.neu]]){const v=s;s=s.replace(alt,()=>neu);if(s===v)throw new Error('toter Anker');}await writeFile(join(ziel,rel),s);}return ziel;}
 const nur=process.env.NUR_FALL||'';let gefangen=0,durch=0,tot=0;
 for(const f of FAELLE.filter(x=>!nur||x.name.includes(nur))){let ziel;try{ziel=await kopie(f);}catch(e){console.log('TOT  ',f.name,'—',e.message);tot++;continue;}
-  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:f.gruen?1500000:600000}),rot=r.status!==0,grund=((r.stdout||'').match(/error: (?:'|\|-\n\s*)?([^\n]*)/)||[])[1]||'';
+  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',join(root,'tools/native/test-karten.mjs')],{env:{...process.env,WWW:ziel,FOTOS:'',TEIL:f.teil},encoding:'utf8',timeout:f.gruen?1500000:600000}),rot=r.status!==0,grund=rot?grundVon(r):'';
   if(f.gruen){console.log(rot?'ROT  ':'GRÜN ',f.name,rot?'— '+grund:'');if(rot)durch++;}else if(rot){gefangen++;console.log('ROT  ',f.name,'— gefangen:',grund.slice(0,140));}else{durch++;console.log('GRÜN ',f.name,'— DURCHGERUTSCHT');}
   await rm(ziel,{recursive:true,force:true});}
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`);process.exit(durch||tot?1:0);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Gegenprobe kompakter Listenkopf (Klaus 09.12.2026): je Fall wird die Änderung in einer Wegwerf-Kopie zurückgenommen;
 // tools/native/test-listenkopf.mjs muss dann rot werden. Braucht WFP_CHROMIUM wie die Probe. NUR_FALL=<Teil des Titels>.
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,13 +35,13 @@ for (const [titel, datei, alt, neu] of faelle) {
     const geaendert = text.replace(alt, neu);
     if (!titel.startsWith('Kontrolle') && geaendert === text) { console.log(`OHNE WIRKUNG   ${titel}`); durch++; continue; }
     writeFileSync(join(tmp, datei), geaendert);
-    let rot = false;
+    let warum = '', rot = false;
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      execFileSync('node', ['--test', join(tmp, 'tools/native/test-listenkopf.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
-    } catch { rot = true; }
+      execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, 'tools/native/test-listenkopf.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
+    } catch (e) { rot = true; warum = grundVon(e); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}`); if (rot) durch++; continue; }
-    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}`);
+    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? '  ← ' + warum : ''}`);
     rot ? gefangen++ : durch++;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

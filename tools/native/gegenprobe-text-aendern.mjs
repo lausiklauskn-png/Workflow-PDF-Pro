@@ -1,5 +1,6 @@
 // Gegenprobe zu test-text-aendern.mjs: jede Sabotage muss den genannten Teil rot machen. Sabotage = Schalter (window.__textAlt) oder eine
 // Ersetzung in einer Kopie des Bündels. NUR_FALL="…" fährt nur passende Fälle · NUR_ANKER=1 prüft nur, ob die Stellen noch da sind.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -40,10 +41,10 @@ const FAELLE = [
   { name: 'Scan: nach einer Änderung ist der Rest der Zeile nicht mehr antippbar (alter Stand)', teil: 'CC', schalter: { ganzeZeileWeg: true }, grund: /steht als eine ganze Zeile da/ },
   { name: 'Scan: beim zweiten Ändern bleibt das zuvor Eingesetzte stehen', teil: 'CC', schalter: { eigenesBleibt: true }, grund: /steht als eine ganze Zeile da|altes nicht mehr/ },
   { name: 'Scan: Schrift an zwei Wörtern geraten', teil: 'CC', schalter: { kurzRaten: true }, grund: /Schrift wie die Zeile/ },
-  { name: 'Scan schief: gelesene Wörter folgen der Neigung nicht', teil: 'CC', schalter: { woerterFlach: true }, grund: /scan-schief/ },
-  { name: 'Scan: neue Wörter stehen in der Suche am Ende der Seite', teil: 'CC', schalter: { woerterHinten: true }, grund: /Suche kennt beide/ },
-  { name: 'Scan: fremder Text nimmt die ganze Zeile mit', teil: 'CC', datei: TA, alt: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && drin(q, w));', neu: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && (drin(q, w) || (!q.eigen && hoehe(q, w))));', grund: /fremder Text/ },
-  { name: 'Scan: eingesetztes Wort lässt sich als Textschicht „berichtigen“', teil: 'CC', datei: TA, alt: 'if (weg.some((q) => q.echt)) throw', neu: 'if (false) throw', grund: /sichtbarer Text/ },
+  { name: 'Scan schief: gelesene Wörter folgen der Neigung nicht', teil: 'CD', schalter: { woerterFlach: true }, grund: /scan-schief/ },
+  { name: 'Scan: neue Wörter stehen in der Suche am Ende der Seite', teil: 'CE', schalter: { woerterHinten: true }, grund: /Suche kennt beide/ },
+  { name: 'Scan: fremder Text nimmt die ganze Zeile mit', teil: 'CE', datei: TA, alt: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && drin(q, w));', neu: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && (drin(q, w) || (!q.eigen && hoehe(q, w))));', grund: /fremder Text/ },
+  { name: 'Scan: eingesetztes Wort lässt sich als Textschicht „berichtigen“', teil: 'CE', datei: TA, alt: 'if (weg.some((q) => q.echt)) throw', neu: 'if (false) throw', grund: /sichtbarer Text/ },
   { name: 'Notweg ohne Frage', teil: 'G', datei: UI, alt: "if (!await frage(T('bildTitel')", neu: "if (false && !await frage(T('bildTitel')" },
   { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: TA, alt: 'await gedreht(U, c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(U, c, dreh) : jpg, [], r.satz' },
   { name: 'Suche findet weiter den alten Text', teil: 'D', datei: DOK, alt: 'recNeu ? Object.assign', neu: 'false ? Object.assign' },
@@ -116,7 +117,7 @@ for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
     let fehlt = false; for (const [d, a, n] of f.auch || []) { const x = await readFile(join(o, d), 'utf8'); if (x.split(a).length !== 2) { fehlt = true; break; } await writeFile(join(o, d), x.replace(a, () => n)); }
     if (fehlt) { console.log('TOT   ' + f.name + ' (auch)'); tot++; await rm(o, { recursive: true, force: true }); continue; } } else if (process.env.NUR_ANKER) continue;
   const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
-  const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = ((e && (e[1] || e[2])) || 'ohne Meldung').replace(/\s+/g, ' ').trim().slice(0, 150);
+  const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = rot ? grundVon(r) : '';
   if (/browserType.launch/.test(grund)) { console.log('KEIN BROWSER – Lauf ungültig (WFP_CHROMIUM setzen)'); process.exit(1); }
   if (f.gruen) { console.log((rot ? 'ROT   ' : 'GRÜN  ') + f.name + (rot ? ' — ' + grund : '')); if (rot) durch++; } else if (rot && f.grund && !f.grund.test(e ? e[0] : '')) { durch++; console.log('FALSCHER GRUND ' + f.name + ' — ' + grund); } else if (rot) { gefangen++; console.log(`gefangen ${f.name} — ${f.teil}: ${grund} (${Math.round((Date.now() - t0) / 1000)} s)`); } else { durch++; console.log('DURCHGERUTSCHT ' + f.name); }
   if (ziel !== join(root, 'www')) await rm(ziel, { recursive: true, force: true });

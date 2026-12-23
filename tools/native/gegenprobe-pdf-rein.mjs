@@ -1,4 +1,5 @@
 // Gegenprobe zu test-pdf-rein.mjs: jede Sabotage muss die Probe ROT machen; die Kontrolle grün. NUR_FALL="…" wählt.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -139,12 +140,12 @@ for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
   let lebt = true; for (const rel of echt) { let s = await readFile(join(WWW, rel), 'utf8'); for (const x of [f, ...(f.mehr || [])]) if (x.datei === rel) { const v = s; s = s.replace(x.alt, () => x.neu); lebt = lebt && s !== v; } await writeFile(join(ziel, rel), s); }
   if (!lebt) { console.log('TOT  ', f.name); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-pdf-rein.mjs')], { env: { ...process.env, WWW: ziel, TEIL: f.teil || '' }, encoding: 'utf8', timeout: 300000 }), rot = r.status !== 0, grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-pdf-rein.mjs')], { env: { ...process.env, WWW: ziel, TEIL: f.teil || '' }, encoding: 'utf8', timeout: 300000 }), rot = r.status !== 0, grund = rot ? grundVon(r) : '';
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund.slice(0, 140)); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });
 }
 for (const [liste, rel, env] of [[OHNE, REIN, 'REIN'], [NATIV, HUELLE, 'NATIV']]) { const quelle = await readFile(join(root, rel), 'utf8'), ziel = await mkdtemp(join(tmpdir(), 'wpp-rein-ohne-'));
   for (const [name, alt, neu] of liste.filter(f => !nur || f[0].includes(nur))) { const s = quelle.replace(alt, () => neu); if (s === quelle) { console.log('TOT  ', name); tot++; continue; } const datei = join(ziel, 'rein.js'); await writeFile(datei, s); if (spawnSync(process.execPath, ['--check', datei]).status) { console.log('TOT  ', name, '— nur ein Schreibfehler'); tot++; continue; }
-    const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-pdf-rein-faelle.mjs')], { env: { ...process.env, [env]: datei }, encoding: 'utf8', timeout: 120000 }), g = ((r.stdout || '').match(/not ok \d+ - ([^\n]*)/) || [])[1] || ''; if (r.status) { gefangen++; console.log('ROT  ', name, '— gefangen:', g.slice(0, 110)); } else { durch++; console.log('GRÜN ', name, '— DURCHGERUTSCHT'); } }
+    const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-pdf-rein-faelle.mjs')], { env: { ...process.env, [env]: datei }, encoding: 'utf8', timeout: 120000 }), g = r.status ? (((r.stdout || '').match(/not ok \d+ - ([^\n]*)/) || [])[1] || '').slice(0, 60) + ': ' + grundVon(r, 100) : ''; if (r.status) { gefangen++; console.log('ROT  ', name, '— gefangen:', g); } else { durch++; console.log('GRÜN ', name, '— DURCHGERUTSCHT'); } }
   await rm(ziel, { recursive: true, force: true }); }
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);

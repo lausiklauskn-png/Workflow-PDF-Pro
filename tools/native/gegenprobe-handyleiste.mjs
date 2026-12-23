@@ -1,4 +1,5 @@
 // Gegenprobe zu tools/native/test-handyleiste.mjs: jede Sabotage muss ROT werden, die Kontrolle grün bleiben. NUR_FALL="…" wählt aus.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,7 +25,7 @@ for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
   if (f.alt && neu === alt) { console.log('TOT  ', f.name); tot++; continue; } await writeFile(join(ziel, datei), neu);
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', join(root, 'tools/native/test-handyleiste.mjs')], { env: { ...process.env, WWW: ziel, TEIL: f.teil, FOTOS: '' }, encoding: 'utf8', timeout: 900000 });
   const rot = r.status !== 0, passt = !f.grund || f.grund.test(r.stdout);
-  if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name); if (rot) durch++; } else if (rot && passt) { gefangen++; console.log('ROT  ', f.name, '— gefangen'); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
+  if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grundVon(r) : ''); if (rot) durch++; } else if (rot && passt) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grundVon(r)); } else { durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— FALSCHER GRUND: ' + grundVon(r) : '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });
 }
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);

@@ -1,6 +1,7 @@
 // Gegenprobe zu tools/native/test-demo.mjs: jede Sabotage muss die Probe ROT machen (Kontrolle: unverändert grün).
 // Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur die geänderten Dateien echt) und fährt den zuständigen Teil.
 // NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -58,9 +59,9 @@ let gefangen = 0, durch = 0, tot = 0;
 for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', '--test-name-pattern=^' + fall.teil + ' ', join(root, 'tools/native/test-demo.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, encoding: 'utf8', timeout: 300000 });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=^' + fall.teil + ' ', join(root, 'tools/native/test-demo.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '' }, encoding: 'utf8', timeout: 300000 });
   const rot = r.status !== 0;
-  const m = (r.stdout || '').match(/error: (?:\|-\n\s*)?'?([^\n]*)/), grund = (m && m[1]) || '';
+  const grund = rot ? grundVon(r) : '';
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }

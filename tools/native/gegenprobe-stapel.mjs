@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Gegenprobe „Stapel prüfen“: je Fall wird in einer Wegwerf-Kopie ein Fehler eingebaut; tools/native/test-stapel.mjs muss dann
 // rot werden. Je Fall läuft nur die betroffene Probe (STAPEL_NUR), die Kontrolle alle. Braucht WFP_CHROMIUM. NUR_FALL=<Teil des Titels>.
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -84,8 +85,8 @@ for (const [titel, nurFall, datei, alt, neu] of faelle) {
     let rot = false, grund = '';
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      execFileSync('node', ['--test', join(tmp, nurFall === 'tresorordner' ? 'tools/native/test-tresorordner.mjs' : 'tools/native/test-stapel.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 900000, stdio: 'pipe', env: { ...process.env, STAPEL_NUR: nurFall } });
-    } catch (e) { rot = true; grund = String(e.stdout || e.stderr || e.message).match(/not ok \d+ - [^\n]*/g)?.slice(-2).join(' | ') || 'Bau rot'; }
+      execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, nurFall === 'tresorordner' ? 'tools/native/test-tresorordner.mjs' : 'tools/native/test-stapel.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 900000, stdio: 'pipe', env: { ...process.env, STAPEL_NUR: nurFall } });
+    } catch (e) { rot = true; grund = String(e.stdout || e.stderr || e.message).match(/not ok \d+ - [^\n]*/g)?.slice(-2).map(z => z.slice(0, 70)).join(' | ') || 'Bau rot'; grund += ': ' + grundVon(e); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}${rot ? ' – ' + grund : ''}`); if (rot) durch++; continue; }
     console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? ' – ' + grund : ''}`);
     rot ? gefangen++ : durch++;

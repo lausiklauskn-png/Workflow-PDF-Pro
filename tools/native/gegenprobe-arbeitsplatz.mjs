@@ -2,6 +2,7 @@
 // Gegenprobe „Ein Arbeitsplatz, zwei Fragen“ (Klaus 2026-12-03): je Fall wird eine Korrektur in einer Wegwerf-Kopie zurückgenommen;
 // tools/native/test-arbeitsplatz.mjs muss dann rot werden. Braucht WFP_CHROMIUM wie die Probe; JVM-Fälle zusätzlich TRESOR_JARS
 // (junit:hamcrest, mit „:“ getrennt) und ANDROID_ALL_JAR, sonst werden sie ausgelassen und so gemeldet. NUR_FALL=<Teil des Titels>.
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,15 +54,15 @@ for (const [titel, datei, alt, neu] of faelle) {
     const geaendert = text.replace(alt, neu);
     if (!titel.startsWith('Kontrolle') && geaendert === text) { console.log(`OHNE WIRKUNG   ${titel}`); durch++; continue; }
     writeFileSync(join(tmp, datei), geaendert);
-    let rot = false, ausgabe = '';
+    let warum = '', rot = false, ausgabe = '';
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      ausgabe = execFileSync('node', ['--test', join(tmp, 'tools/native/test-arbeitsplatz.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000 });
-    } catch (e) { rot = true; ausgabe = String(e.stdout || ''); }
+      ausgabe = execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, 'tools/native/test-arbeitsplatz.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000 });
+    } catch (e) { rot = true; ausgabe = String(e.stdout || ''); warum = grundVon(e); }
     // Ein Fall, den nur die JVM-Probe fangen kann, zählt ohne JVM nicht als Erfolg.
     if (!rot && !jvm && /# skipped [1-9]/.test(ausgabe)) { console.log(`AUSGELASSEN    ${titel} (nur JVM)`); ausgelassen++; continue; }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}`); if (rot) durch++; continue; }
-    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}`);
+    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? '  ← ' + warum : ''}`);
     rot ? gefangen++ : durch++;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

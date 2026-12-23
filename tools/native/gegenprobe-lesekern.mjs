@@ -3,6 +3,7 @@
 // tools/native/test-lesekern.mjs muss dann rot werden. Sabotagen am Lesekern werden in der Kopie neu gepinnt
 // (sonst wäre die Probe nur am Pin rot, nicht am Verhalten) – außer im Fall „Pin“. Braucht WFP_CHROMIUM wie die Probe.
 // NUR_FALL=<Teil des Titels>.
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,8 +79,8 @@ for (const [titel, datei, alt, neu] of faelle) {
     try {
       if (datei.startsWith('native/lesekern/') && !titel.startsWith('Pin')) execFileSync('node', [join(tmp, 'tools/native/lesekern-pins.mjs'), '--schreiben'], { stdio: 'pipe', cwd: tmp });
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      execFileSync('node', ['--test', join(tmp, 'tools/native/test-lesekern.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
-    } catch (e) { rot = true; grund = (String(e.stdout || '') + String(e.stderr || '')).split('\n').find(z => /error:|Error:/.test(z))?.trim().slice(0, 140) || ''; }
+      execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, 'tools/native/test-lesekern.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
+    } catch (e) { rot = true; grund = grundVon(e); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}${rot ? '  ' + grund : ''}`); if (rot) durch++; continue; }
     console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? '  ← ' + grund : ''}`);
     rot ? gefangen++ : durch++;

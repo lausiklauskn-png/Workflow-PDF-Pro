@@ -1,4 +1,5 @@
 // Gegenprobe zu test-scan-ansicht.mjs: jede Sabotage muss die Probe ROT machen. Schalter (SCAN_ALT) oder Bündelkopie. NUR_FALL="…" wählt.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -68,8 +69,8 @@ const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 const lauf = FAELLE.filter(f => !nur || f.name.includes(nur));
 for (const f of lauf) {
   let ziel; try { ziel = await kopie(f); } catch (e) { console.log('TOT  ', f.name, '—', e.message); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-scan-ansicht.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: f.teil, SCAN_ALT: JSON.stringify(f.schalter || {}) }, encoding: 'utf8', timeout: 600000 });
-  const rot = r.status !== 0, grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-scan-ansicht.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: f.teil, SCAN_ALT: JSON.stringify(f.schalter || {}) }, encoding: 'utf8', timeout: 600000 });
+  const rot = r.status !== 0, grund = rot ? grundVon(r) : '';
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; }
   else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund.slice(0, 140)); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
   await rm(ziel, { recursive: true, force: true });

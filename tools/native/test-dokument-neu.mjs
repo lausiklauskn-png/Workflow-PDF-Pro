@@ -168,6 +168,8 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   await page.evaluate(() => { window.__kern = []; for (const id of ['edSpeichern', 'edExport']) document.getElementById(id).addEventListener('click', () => window.__kern.push(id)); });
   await page.evaluate(() => { document.querySelector('[data-dok-speichern]').click(); document.querySelector('[data-dok-pdf]').click(); }); await page.waitForTimeout(200);
   assert.deepEqual(await page.evaluate(() => window.__kern), ['edSpeichern', 'edExport'], 'Speichern/PDF ausgeben = Knöpfe des Kerns');
+  // beide Dialoge kommen lassen, dann wegräumen: der zweite geht auf langsamen Rechnern erst nach den 0,2 s auf und läge sonst auf der Leiste
+  await page.waitForFunction(() => [...document.querySelectorAll('.dlg h2')].some(x => /[Gg]espeichert/.test(x.textContent)), null, { timeout: 20000 });
   await page.evaluate(() => { const m = document.getElementById('modals'); if (m) m.innerHTML = ''; document.querySelectorAll('.dlg, dialog[open]').forEach(x => x.remove && x.remove()); });
   // Alle Funktionen der Kern-Leiste über die Werkzeugleiste/Mehr erreichbar
   await page.evaluate(() => { window.__kern2 = []; for (const id of ['mBearbeiten', 'mAusfuellen', 'edErkennen', 'edZuschneiden']) document.getElementById(id).addEventListener('click', e => { window.__kern2.push(id); if (id === 'edErkennen' || id === 'edZuschneiden') e.stopImmediatePropagation(); }, true); });
@@ -201,6 +203,8 @@ test('B Leser (1280): eine Dokumentzeile (Pfad, Zustand, Symbole), Kern-Funktion
   const zoomBis = async (z) => { for (let k = 0; k < 50 && Math.abs(await zoom(page) - z) >= 0.02; k++) await page.waitForTimeout(100); await page.waitForTimeout(200); };
   await page.mouse.dblclick(mitte.l + mitte.w * 0.93, mitte.t + mitte.h / 2); await zoomBis(Math.min(3, breite * 2));
   assert.ok(Math.abs(await zoom(page) - Math.min(3, breite * 2)) < 0.02, 'Doppeltipp: doppelt so groß');
+  // Doppelt so groß liegt dieselbe Stelle mitten in der Seite, je nach Rollstelle auf einer Zeile (die ginge zu Recht zum Ändern auf): erst nach rechts rollen
+  const amRand = await page.evaluate(x => { const f = document.getElementById('edFlaeche'); f.scrollLeft = f.scrollWidth; const r = document.querySelector('#seiten > .seite').getBoundingClientRect(); return (x - r.left) / r.width; }, mitte.l + mitte.w * 0.93); assert.ok(amRand > 0.85, 'Tipp im leeren rechten Rand: ' + amRand);
   await page.mouse.dblclick(mitte.l + mitte.w * 0.93, mitte.t + mitte.h / 2); await zoomBis(breite);
   assert.ok(Math.abs(await zoom(page) - breite) < 0.02, 'zweiter Doppeltipp: zurück auf Breite');
   await page.click('[data-dok-kleiner]'); await page.click('[data-dok-kleiner]'); await page.waitForTimeout(200);
