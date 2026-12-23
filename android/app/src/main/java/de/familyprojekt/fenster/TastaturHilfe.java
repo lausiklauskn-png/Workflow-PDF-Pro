@@ -17,9 +17,10 @@ import androidx.core.view.WindowInsetsCompat;
 /**
  * Verbindet die Bildschirmtastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist (23.12.2026).
  *
- * Gemessen (Emulator, Android 16, 1.0.32 und 1.0.33, 4 von 360 Starts, nur beim erneuten Öffnen im laufenden Prozess): Das Feld hat den Fokus, aber die
- * WebView hat Android die Eingabe nicht gemeldet. Die Tastatur bleibt zu; beim zweiten Tipp geht sie auf, und alles Getippte landet im Nichts. Android sagt
- * das selbst: isAcceptingText() ist dann falsch, auch bei offener Tastatur. Dann wird die Verbindung EINMAL je Tipp neu verlangt.
+ * Gemessen (Emulator, Android 16 und 17, 1.0.32 und 1.0.33 gleich, nur beim erneuten Öffnen im laufenden Prozess, rund 3 von 100 Starts): Das Feld hat den
+ * Fokus, aber die WebView hat Android die Eingabe nicht gemeldet. Die Tastatur bleibt zu; beim zweiten Tipp geht sie auf, ist aber mit nichts verbunden.
+ * Buchstaben der Prüf-Tastatur verschwanden dann; die Google-Tastatur kam trotzdem durch, andere sind nicht geprüft. Android sagt den Zustand selbst:
+ * isAcceptingText() ist falsch, auch bei offener Tastatur. Dann wird die Verbindung EINMAL je Tipp neu verlangt.
  *
  * Eine gesunde Verbindung bleibt immer unberührt, sonst litte ein angefangenes Wort. Gezeigt wird die Tastatur nur, wenn sie seit dem Tipp nie zu sehen war
  * (sonst hat die Person sie geschlossen). Nie ohne Tipp auf ein beschreibbares Textfeld, nie mit angeschlossener Tastatur (DeX), außer Android soll die
