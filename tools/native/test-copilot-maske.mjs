@@ -536,6 +536,12 @@ teil('c', 'Name direkt über Straße und Ort, auch wenn der Nachname ein gewöhn
   for (const [x, ...weg] of [['Rechnung an: Berit  MAG\n\nZahlbar sofort', 'Berit', 'MAG'], ['Herr Anna-Lena\nMooskamp zahlt.', 'Anna-Lena', 'Mooskamp'], ['Dr. Anna-Lena\nWolf zahlt.', 'Anna-Lena', 'Wolf'], ['RA Oke\nWolf schreibt', 'Oke', 'Wolf'], ['Vet  MÜLLER / P. Sandkuhl\nVermieter / Mieterin', 'Vet', 'MÜLLER', 'Sandkuhl'], ['Vet  Heydekamp   Mag\nVermieter   Mieter', 'Vet', 'Heydekamp']]) { const k = rein(x); for (const w of weg) assert.ok(!k.includes(w), `Name geht weiter: ${w} lesbar in ${JSON.stringify(k)}`); }
   for (const x of ['Stadtwerke Husum', 'Finanzamt Kappeln', 'Rathaus', 'Alter Markt', 'Altes Rathaus', 'Ihre Rechnung', 'Zweite Mahnung', 'Neue Anschrift', 'Empfänger', 'Großer Markt', 'Hohes Haus', 'Nordlicht Energie', 'Küsten Reisen']) for (const o of ORTE) assert.ok(rein(`${x}\n${o}`).startsWith(x + '\n#'), `bleibt lesbar: ${x} über ${o}`);
 });
+teil('Q', 'Grußformel mit „i. A.“ am Briefende: geht hinaus, nur der Name ist verdeckt', async () => {
+  const { P, M } = await laden();
+  for (const gruss of ['Viele Grüße', 'Freundliche Grüße']) for (const [vor, nach] of [['Treffen um 14:30\n', ''], ['Rechnung Nr. 4711 vom 03.12.2026\n\n', ''], ['', '\n\nAm 03.12.2026 um 14:30 schrieb Ida Wiese:']]) {
+    const x = `${vor}${gruss}\ni. A. Peter Koch${nach}`, { r, ok } = zweiTexte(M, P, x); assert.ok(ok && !r.leck, 'Gruß gesperrt: ' + JSON.stringify([x, r.text, r.leck]));
+    assert.ok(r.text.includes(gruss), 'Gruß bleibt lesbar: ' + JSON.stringify(r.text)); assert.doesNotMatch(r.text, /Peter Koch|Ida Wiese/, 'Name am Gruß: ' + JSON.stringify(r.text)); }
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;

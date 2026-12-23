@@ -362,7 +362,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     let leck = r.leck && !pruef.includes(r.leck) ? null : r.leck;   // inzwischen verdeckt; unten wird der fertige Text noch einmal ganz geprüft
     if (!leck && muster) mitMuster(pruef.replace(/⟦[^⟦⟧]*⟧/g, (m) => '⟦' + ' '.repeat(Math.max(0, m.length - 2)) + '⟧'), (x, s) => { if (x.an && selbstVerdecken(x.e)) leck = leck || s; return s; });
     if (!leck) leck = leckSuchen(fs.schuetzen(pruef), Object.fromEntries(Object.entries(aus).filter(([, v]) => !titelNur(v) && !wortNur(v))));
-    if (!leck) { const x = fremdeFunde(fs.schuetzen(pruef).replace(/⟦[^⟦⟧]*⟧/g, '⟦·⟧'), 'auto').find((y) => !istAllgemein(y.wert) && !titelNur(y.wert) && wertRe(y.wert)); if (x) leck = x.wert; }
+    if (!leck) { const x = fremdeFunde(fs.schuetzen(pruef).replace(/⟦[^⟦⟧]*⟧/g, '⟦·⟧'), 'auto').find((y) => !istAllgemein(y.wert) && !titelNur(y.wert) && !wortNur(y.wert) && wertRe(y.wert)); if (x) leck = x.wert; }
     // Sicherung: kein Platzhalter geht hinaus, den die Zuordnung nicht kennt – im Rückweg bliebe er stehen oder bekäme später einen fremden Namen
     if ((ein(roh, () => '').match(/⟦[A-Z][A-Z0-9_]*-\d+⟧/g) || []).some((z) => !Object.hasOwn(aus, z))) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };
     return { text: ein(roh, (x) => (zeigen ? `\uE000${x.klar}\uE001` : x.klar)), map: aus, leck, pruef };
