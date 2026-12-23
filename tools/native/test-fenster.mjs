@@ -70,7 +70,8 @@ export async function oeffnen(u, alt = null) {
   for (const art of ['rollen', 'seitenzahl']) {
     const { page } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
     try {
-      if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
+      // Beim Öffnen zeichnet der Kern seit 1.0.33 nur noch einmal (ersterTipp). Der Riegel für ein zweites, spätes Zeichnen bleibt und wird hier mit der alten Reihenfolge geprüft.
+      await page.evaluate(a => Object.assign(window.__fensterAlt, { ohneVorab: true }, a), alt || {});
       await page.evaluate(art => { window.__p = { nach: 0, hin: 0 }; const fl = document.getElementById('edFlaeche');
         new MutationObserver(() => { if (window.__p.hin) { window.__p.nach++; return; } if (document.querySelectorAll('#seiten > .seite').length !== 3) return;
           requestAnimationFrame(() => { if (art === 'rollen') fl.scrollTop = 1400; else { const e = document.querySelector('[data-dok-seite]'); e.value = '3'; e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); } window.__p.hin = fl.scrollTop; }); }).observe(document.getElementById('seiten'), { childList: true }); }, art);
