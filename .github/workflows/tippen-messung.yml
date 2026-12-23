@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: neu, stand: 6427a2a433c94facdb20f396883db19f2f08e451 }
-          - { name: alt, stand: 89493c393cf39b71e298d3bee1535938d44fa3f0 }
+          - { name: neu, stand: 91083ba69e8b9e01c0d745c83a3609f153cefa7c }
+          - { name: alt, stand: 81d63168a2aaddee46026ae5fc87ea865823868a }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { ref: '${{ matrix.stand }}' }
