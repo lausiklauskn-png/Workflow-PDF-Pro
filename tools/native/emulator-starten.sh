@@ -41,7 +41,8 @@ adb="$ANDROID_HOME/platform-tools/adb"
 timeout 120 "$adb" wait-for-device || { tail -40 "$protokoll"; exit 1; }
 ende=$((SECONDS+420))
 until [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-  if [ $SECONDS -ge $ende ]; then echo "Emulator startet nicht (API $api, $bauart)"; tail -40 "$protokoll"; exit 1; fi; sleep 3
+  if [ $SECONDS -ge $ende ]; then echo "Emulator startet nicht (API $api, $bauart)"; tail -40 "$protokoll"; exit 1; fi
+  timeout 10 "$adb" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true; sleep 3   # so früh wie möglich, siehe fremde-dialoge.sh
 done
 # „boot_completed“ heißt noch nicht ruhig: erst wenn der Systemdienst 20 s derselbe Prozess bleibt, ist das Gerät benutzbar.
 vor=; ruhig=0; while [ $ruhig -lt 4 ]; do
@@ -50,4 +51,5 @@ vor=; ruhig=0; while [ $ruhig -lt 4 ]; do
 done
 for w in window_animation_scale transition_animation_scale animator_duration_scale; do "$adb" shell settings put global $w 0; done
 "$adb" shell input keyevent 82 || true
+ADB="$adb" bash "$(dirname "$0")/fremde-dialoge.sh"
 echo "Emulator bereit: API $("$adb" shell getprop ro.build.version.sdk | tr -d '\r'), $bauart, $("$adb" shell wm size | tr -d '\r'), nach $SECONDS s"

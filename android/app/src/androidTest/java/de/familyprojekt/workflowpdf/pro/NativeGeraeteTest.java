@@ -134,12 +134,14 @@ public final class NativeGeraeteTest {
         pruefe(wann + ": Seite neu geladen", "\"geblieben\"".equals(js("window.__marke||''")));
     }
     private int zweiteTipps;
+    /** Welches Fenster bekommt die Tipps? Ein Fehlerdialog einer fremden App lag am 23.12.2026 darüber und sah aus wie ein Fehler der App. */
+    private String obenauf() throws Exception { Matcher m = Pattern.compile("mCurrentFocus=(.*)").matcher(sh("dumpsys window")); String s = "unbekannt"; while (m.find()) if (!m.group(1).trim().equals("null")) s = m.group(1).trim(); return s; }
     /** Antippen, bis die Bildschirmtastatur steht. Bekannte Grenze der App (22./23.12.2026, auch in 1.0.32; im nackten Fenster nie): kurz nach dem Start geht sie
      *  selten erst beim zweiten Antippen auf. Das steht dann im Protokoll; öfter als einmal je Probe oder auch beim zweiten Mal nicht ist ein Fehler. */
     private void antippen(String feld) throws Exception {
         tipp(feld); if (tastaturSichtbar(8)) return;
         Log.i("WFP-Geraete", "BEKANNTE GRENZE Tastatur geht erst beim zweiten Antippen auf " + zustand()); if (++zweiteTipps > 1) fail("Tastatur schon zum zweiten Mal in dieser Probe erst beim zweiten Antippen " + zustand());
-        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
+        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand() + " · obenauf: " + obenauf());
     }
     /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
     private void tipp(String feld) throws Exception {
