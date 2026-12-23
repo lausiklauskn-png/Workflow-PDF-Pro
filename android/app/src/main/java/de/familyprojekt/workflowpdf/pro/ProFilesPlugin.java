@@ -30,6 +30,16 @@ public final class ProFilesPlugin extends Plugin {
     private static final class Transfer {
         File file; String name, mime; long size; boolean finished;
     }
+    /** Geteilte, gedruckte und gespeicherte Dateien liegen lesbar im Cache: beim Start und bei jeder Rückkehr in die App geht, was älter als ein Tag ist. */
+    private void reste() {
+        worker.execute(() -> {
+            Set<String> laufend = new HashSet<>(); for (Map.Entry<String, Transfer> t : transfers.entrySet()) if (!t.getValue().finished) laufend.add(t.getKey());
+            CacheReste.uebergaben(new File(getContext().getCacheDir(), "workflow-exports"), System.currentTimeMillis(), laufend);
+            transfers.values().removeIf(t -> t.finished && !t.file.exists());
+        });
+    }
+    @Override public void load() { reste(); }
+    @Override protected void handleOnResume() { super.handleOnResume(); reste(); }
     private interface Work { JSObject run() throws Exception; }
     private void work(PluginCall call, Work fn) {
         worker.submit(call, () -> {

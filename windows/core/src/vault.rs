@@ -22,6 +22,7 @@ use std::sync::Arc;
 use zeroize::Zeroizing;
 
 pub const FOLDER: &str = "Workflow PDF Pro";
+const PENDING: &str = "workflow-vault-pending";
 pub const HEADER: &str = "workflow-pdf-pro.tresor.json";
 pub const RECOVERY_PREFIX: &str = "workflow-pdf-pro.ersatz-";
 pub const SLOT_PREFIX: &str = "workflow-pdf-pro.kennwort-";
@@ -117,6 +118,11 @@ fn reachable_dir(path: &Path) -> Result<()> {
         Ok(meta) if meta.is_dir() => Ok(()),
         _ => Err(fail("VAULT_FOLDER_UNAVAILABLE")),
     }
+}
+
+/// Lesbare Schreibdateien, die ein Absturz liegen ließ, entfernen. Nur beim Start aufrufen, bevor es eine Ablage gibt: dann schreibt noch niemand.
+pub fn schreib_reste_entfernen(cache_dir: &Path) {
+    let _ = fs::remove_dir_all(cache_dir.join(PENDING));
 }
 
 impl DocumentVault {
@@ -783,7 +789,7 @@ impl DocumentVault {
                 return Err(fail("VAULT_INVALID_RECORD"));
             }
         }
-        let folder = self.cache_dir.join("workflow-vault-pending");
+        let folder = self.cache_dir.join(PENDING);
         fs::create_dir_all(&folder).map_err(|_| fail("VAULT_UNAVAILABLE"))?;
         let file = folder.join(format!("record-{}.tmp", uuid::Uuid::new_v4()));
         File::create(&file).map_err(|_| fail("VAULT_UNAVAILABLE"))?;

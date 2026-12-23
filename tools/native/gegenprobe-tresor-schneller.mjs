@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -45,7 +45,7 @@ const FAELLE = [
   { name: 'Tresor zu gilt als „kein Tresor“: Strich im Klartext', teil: 'R', datei: NV, alt: 'siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:', neu: 'siegel:()=>!active?null:', soll: ['nativeNurImSpeicher'] },
   { name: 'Tresor zu: Strich bleibt danach nur im Speicher', teil: 'R', datei: D, alt: 'sagen(); void nachlegen(this);', neu: 'sagen();', soll: ['nachversiegelt'] },
   { name: 'Tresor zu: der Person nicht gesagt', teil: 'R', datei: D, alt: 'v.nurImSpeicher(speicher.size + wartet.size)', neu: 'void 0', soll: ['nativeNurImSpeicher'] },
-  { name: 'Eingespielt bei wenig Speicher: Eintrag bleibt', teil: 'S', datei: NV, alt: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);weg.push([x.id,x.stempel]);n++;', neu: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);n++;', soll: ['Zwischenplatz wird nicht leer'] },
+  { name: 'Eingespielt bei wenig Speicher: Eintrag bleibt', teil: 'S', datei: NV, alt: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte,true);weg.push([x.id,x.stempel]);n++;', neu: 'await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte,true);n++;', soll: ['Zwischenplatz wird nicht leer'] },
   { name: 'Reihenfolge hängt am Prüfwert', teil: 'T', datei: DB, alt: "x.hashP.catch(() => {});\n", neu: "x.hashP.catch(() => {}); await x.hashP;\n", soll: ['der spätere Aufruf gilt'] },
   { name: 'Löschen räumt nach laufendem Schreiben nicht nach', teil: 'T', datei: 'native/native-ocr.js', alt: "String(id).indexOf('~') < 0 && folgen.has(id))", neu: "false)", soll: ['keine verwaiste Datei'] },
   { name: 'Löschhülle erst mit der ersten Textschicht', teil: 'T', datei: D, alt: 'window.WPPOcr.loeschenMit(DB); if (!DB', neu: 'void 0; if (!DB', soll: ['nichts bleibt'] },
@@ -64,6 +64,15 @@ const FAELLE = [
   { name: 'Zwei Einträge: der spätere überschreibt den früheren', teil: '3', datei: NV, alt: 'if(gesehen.has(x.id))await gebunden.schreibeJetzt();', neu: '', soll: ['nichts still verloren'] },
   { name: 'Zwei Fenster spielen zugleich ein', teil: '4', datei: NV, alt: 'if(platz)await platz.einspielen(alles);else await alles();', neu: 'await alles();', soll: ['keine Kopie'] },
   { name: 'Zwischenplatz wirft gleich: unbehandelter Seitenfehler', teil: 'H', datei: Z, alt: 'catch (error) { ab(error); }', neu: 'finally { /* nicht gefangen */ }', soll: ['kein unbehandelter Seitenfehler'] },
+  /* Nur ein Fenster je Ablage, Einspielen (1.0.34) */
+  { name: 'Zweites Fenster öffnet dieselbe Ablage', teil: '5', datei: NV, alt: 'if(!state.configured||!navigator.locks)return Promise.resolve();', neu: 'return Promise.resolve();', soll: ['nativeWarten'] },
+  { name: 'Sperre des Fensters nur geteilt', teil: '5', datei: NV, alt: "{mode:'exclusive'},()=>{ja();return bis;}", neu: "{mode:'shared'},()=>{ja();return bis;}", soll: ['nativeWarten'] },
+  { name: 'Gesperrte Ablage bleibt vergeben', teil: '5', datei: NV, alt: 'platz?.vergessen();loslassen();await boot();', neu: 'platz?.vergessen();await boot();', soll: ['gesperrt: freigegeben'] },
+  { name: 'Hinweis mit Knöpfen, die nichts tun', teil: '5', datei: NV, alt: "panel.dataset.wppUb='ohne';", neu: '', soll: ['trotzdem öffnen'] },
+  { name: 'Einspielen legt die Datei noch einmal ab', teil: '6', datei: NV, alt: 'x.inhalt.texte,true);weg.push', neu: 'x.inhalt.texte);weg.push', soll: ['1. Abbruch: ein Eintrag, nicht mehr'] },
+  { name: 'Kopie wird beim Einspielen noch einmal abgelegt', teil: '6', datei: NV, alt: 'await gebunden.dateiMitText(d.id,bytes,texte,true);', neu: 'await gebunden.dateiMitText(d.id,bytes,texte);', soll: ['Abbruch: ein Eintrag'] },
+  { name: 'Einspielen hängt ohne Hinweis', teil: '7', datei: NV, alt: "setTimeout(()=>wartenZeigen('oeffnenLange'),15000)", neu: '0', soll: ['nativeWarten'] },
+
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

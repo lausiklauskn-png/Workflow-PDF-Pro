@@ -71,13 +71,13 @@ function server() {
 const FAKE_TRANSFORMERS = `export const env={backends:{onnx:{wasm:{}}}};
 export async function pipeline(){const f=async()=>({text:'Hallo Welt aus Whisper'});f.dispose=async()=>{};return f;}`;
 
-async function seite(browser, url, { android = false, weg = 'google', breite = 1000, speech = false, geraet = false } = {}) {
+async function seite(browser, url, { android = false, weg = 'google', breite = 1000, speech = false, geraet = false, leer = false, traege = 0, bricht = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, permissions: ['microphone'] });
-  await ctx.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE_TRANSFORMERS }));
+  await ctx.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: bricht ? FAKE_TRANSFORMERS.replace("async()=>({text:'Hallo Welt aus Whisper'})", "async()=>{throw new Error('Speicher reicht nicht')}") : FAKE_TRANSFORMERS }));
   const page = await ctx.newPage();
   await page.goto(url);
   const stufen = JSON.parse(JSON.stringify((await import('../../native/sprachkern/spracherkennung.mjs')).STUFEN));
-  await page.evaluate(({ android, weg, stufen, speech, geraet }) => {
+  await page.evaluate(({ android, weg, stufen, speech, geraet, leer, traege }) => {
     localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ ...(weg ? { weg } : {}), stufe: 'klein', jeSprache: {} }));
     const f = window.fix = { google: [], plugin: [] };
     /* „Google“ = die bisherige Erkennung der App (Android: native-speech.js), hier gestellt */
@@ -87,10 +87,10 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
       const shaVon = (p) => { for (const s of Object.values(stufen)) for (const [d, [sha]] of Object.entries(s.dateien)) if (p.endsWith(d) && p.includes(s.modell.split('/')[1])) return sha; return ''; };
       const groesseVon = (p) => { for (const s of Object.values(stufen)) for (const [d, [, n]] of Object.entries(s.dateien)) if (p.endsWith(d) && p.includes(s.modell.split('/')[1])) return n; return 10; };
       window.Capacitor = { isNativePlatform: () => true, Plugins: { ModellAblage: {
-        stand: async () => ({ gewaehlt: true, ort: 'SD-Karte', binaer: true }),
+        stand: async () => { if (traege) await new Promise((g) => setTimeout(g, traege)); return { gewaehlt: true, ort: 'SD-Karte', binaer: true }; },
         wahl: async () => ({ ort: 'SD-Karte' }),
         /* nur die Stufe Klein liegt in der Ablage */
-        info: async ({ pfad }) => { f.plugin.push(pfad); const da = pfad.startsWith('Whisper-Sprachmodelle/Klein'); return { da, groesse: da ? groesseVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) : 0 }; },
+        info: async ({ pfad }) => { f.plugin.push(pfad); const da = !leer && pfad.startsWith('Whisper-Sprachmodelle/Klein'); return { da, groesse: da ? groesseVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) : 0 }; },
         pruefsumme: async ({ pfad }) => ({ sha256: shaVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) }),
         schreibeText: async () => {}, loeschen: async () => ({}), umbenennen: async () => ({ ok: true }),
         checkPermissions: async () => ({ mikrofon: 'granted' }), requestPermissions: async () => ({ mikrofon: 'granted' }) } } };
@@ -104,7 +104,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
         start: async (o) => { f.starts.push(o); setTimeout(() => { if (f.paketFehlt && o.art === 'android' && f.paketFehlt === o.language) { for (const cb of l) { cb({ id: o.id, kind: 'error', error: 'language-unavailable' }); cb({ id: o.id, kind: 'end' }); } return; } for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
         stop: async () => ({}) };
     }
-  }, { android, weg, stufen, speech, geraet });
+  }, { android, weg, stufen, speech, geraet, leer, traege });
   for (const p of ['native/pro-bedienung.css']) await page.addStyleTag({ url: '/' + p });
   for (const p of ['native/pro-bedienung.js', 'assets/sprechen.js', ...(speech ? ['native/native-speech.js'] : [])]) await page.addScriptTag({ url: '/' + p });
   const v = await page.evaluate(() => fetch('/index.html').then((r) => r.text()));
@@ -370,6 +370,56 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
   assert.ok(frist >= anlauf + 1500, `Frist im JavaScript (${frist}) deutlich länger als im Java (${anlauf})`);
   /* Java: App verlassen wird gemeldet, damit es nicht wie eine stumme Erkennung aussieht */
   assert.match(await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8'), /handleOnPause\(\)\{[^}]*event\(active,"error",null,"aborted",false\);finish\(active\);/);
+});
+
+/* HS-WPP 23.12.2026: „Auf dem Gerät“ ist immer ausdrücklich gewählt, damit nichts hinausgeht – also nie von selbst Google oder Android. */
+test('„Auf dem Gerät“ gewählt: ohne Modell und nach einem Fehler nur eine Meldung, Google nur auf „Diesmal Google“', async () => {
+  const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
+  const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const neu = async (o) => { const x = await seite(browser, url, { android: true, weg: 'geraet', ...o }); await mikZaehlen(x.page);
+    await x.page.evaluate(() => { window.fix.toast = []; window.fix.fertig = ''; window.fix.meldung = ''; window.__wfpdf = { dlg: { toast: (t, a) => window.fix.toast.push({ t, a: a?.text || '', tun: a?.tun }) } }; }); return x; };
+  const da = (page) => page.waitForFunction(() => /vorhanden/.test(document.querySelector('#wppSprache .wpp-sr-zeile[data-st="klein"]')?.textContent || ''));
+  const toast = (page, n) => page.waitForFunction((n) => window.fix.toast.length === n, n, { timeout: 15000 }).then(() => page.evaluate(() => window.fix.toast.map((x) => [x.t, x.a])));
+  const gewaehlt = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')).weg);
+  const zu = (page) => page.waitForFunction(() => document.querySelector('[data-wfs]').hidden);
+  try {
+    /* 1. Kein Modell: kein Mikrofon, kein Google, die Wahl bleibt gespeichert, der Kasten sagt es */
+    let { ctx, page } = await neu({ leer: true }); await page.waitForSelector('#wppSprache [data-sr-keinmodell]', { state: 'attached' });
+    assert.equal(await gewaehlt(page), 'geraet', 'Nachsehen ohne Fund ändert die Wahl nicht');
+    await page.click('#bibMic'); let t = await toast(page, 1); await zu(page); assert.match(t[0][0], /kein Modell geladen\. Es wurde nichts aufgenommen\..*Modell.*„Google“\.$/); assert.equal(t[0][1], 'Diesmal Google');
+    assert.deepEqual(await page.evaluate(() => [window.fix.google.length, window.mik.auf, window.fix.fertig, window.fix.meldung]), [0, 0, '', ''], 'nichts aufgenommen, nichts an Google');
+    /* „Diesmal Google“: genau diese eine Aufnahme, danach gilt wieder die Wahl */
+    await page.evaluate(() => window.fix.toast[0].tun()); await page.waitForFunction(() => window.fix.fertig); assert.equal(await page.evaluate(() => window.fix.google.length), 1); assert.equal(await gewaehlt(page), 'geraet'); await zu(page);
+    await page.click('#bibMic'); await toast(page, 2); await zu(page); assert.equal(await page.evaluate(() => window.fix.google.length), 1, 'nur einmal'); await ctx.close();
+
+    /* 2. Whisper scheitert beim Rechnen: Meldung mit Ausweg, nichts an Google; das nächste Diktat versucht es wieder auf dem Gerät */
+    ({ ctx, page } = await neu({ bricht: true })); await da(page);
+    for (const mal of [1, 2]) {
+      await page.click('#bibMic'); await tonDa(page); await page.click('.wfs-fertig'); t = await toast(page, mal); await zu(page);
+      assert.match(t[mal - 1][0], /hat nicht geklappt\. Es ging nichts an Google\./); assert.equal(t[mal - 1][1], 'Diesmal Google');
+      assert.deepEqual(await page.evaluate(() => [window.fix.google.length, window.mik.auf]), [0, mal], mal + '. Mal: auf dem Gerät, nicht Google');
+    }
+    assert.equal(await gewaehlt(page), 'geraet'); await ctx.close();
+
+    /* 3. Tipp, bevor nachgesehen ist, welche Modelle da sind: warten, dann Whisper. Früher ging genau dieses Diktat an Google */
+    ({ ctx, page } = await neu({ traege: 2500 })); assert.equal(await page.evaluate(() => window.WPPSprache.bereit('de-DE')), false, 'noch nicht nachgesehen');
+    await page.click('#bibMic'); await page.waitForSelector('[data-wfs].wpp-sr-startet'); await tonDa(page); await page.click('.wfs-fertig'); await page.waitForFunction(() => window.fix.fertig, null, { timeout: 15000 });
+    assert.deepEqual(await page.evaluate(() => [window.fix.fertig, window.fix.google.length, window.fix.toast.length]), ['Hallo Welt aus Whisper', 0, 0]); await ctx.close();
+    /* 3b. „Fertig“ beim Warten: danach geht kein Mikrofon mehr auf */
+    ({ ctx, page } = await neu({ traege: 1500 })); await page.click('#bibMic'); await page.click('.wfs-fertig'); await zu(page); await da(page); await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => [window.mik.auf, window.fix.google.length, window.fix.toast.length]), [0, 0, 0]); await ctx.close();
+
+    /* 4. Eine Sprache, die Whisper schwach erkennt (Paschtu): trotzdem auf dem Gerät, der Kasten sagt es; erst „Umschalten“ nimmt für sie Google */
+    ({ ctx, page } = await neu({})); await da(page); await page.evaluate(() => window.WPPSprache.setzen('ps')); assert.equal(await page.evaluate(() => window.WPPSprache.bereit('ps-AF')), true);
+    const zeile = page.locator('#wppSprache .wpp-sr-zeile', { has: page.locator('[data-sr="sprache"]') }); assert.match(await zeile.textContent(), /auf dem Gerät · Whisper erkennt diese Sprache schwach/);
+    await page.evaluate(() => document.querySelector('#wppSprache [data-sr="sprache"]').click()); assert.equal(await page.evaluate(() => window.WPPSprache.bereit('ps-AF')), false); assert.match(await zeile.textContent(), /Google/);
+    await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig); assert.deepEqual(await page.evaluate(() => window.fix.google), ['ps-AF']); await zu(page);
+    await page.evaluate(() => document.querySelector('#wppSprache [data-sr="sprache"]').click()); assert.equal(await page.evaluate(() => window.WPPSprache.bereit('ps-AF')), true, 'und wieder zurück'); await ctx.close();
+
+    /* 5. In der Android-App mit Androids Erkennung: auch dorthin nie von selbst; „Diesmal Google“ startet ausdrücklich Google */
+    ({ ctx, page } = await neu({ leer: true, speech: true, geraet: true })); await page.click('#bibMic'); await toast(page, 1); await zu(page); assert.equal(await page.evaluate(() => window.fix.starts.length), 0);
+    await page.evaluate(() => window.fix.toast[0].tun()); await page.waitForFunction(() => window.fix.starts.length === 1); assert.deepEqual(await page.evaluate(() => [window.fix.starts[0].art, window.fix.starts[0].nurGeraet]), ['google', false]); await ctx.close();
+  } finally { await browser.close(); s.close(); }
 });
 
 /* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp

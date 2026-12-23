@@ -35,7 +35,7 @@
 <p class="plattform"><b>Windows:</b> Unter „Google“ benutzt die App die Spracherkennung, die der eingebaute Windows-Baustein Microsoft WebView2 anbietet, falls er eine anbietet. Die Aufnahme kann dafür ins Netz gehen. Wohin, bestimmt dieser Baustein; es gelten die Bedingungen seines Anbieters.</p>
 </div>
 <ul>
-  <li><b>Auf dem Gerät (Whisper):</b> Die Erkennung rechnet auf dem Gerät, die Aufnahme verlässt es dabei nicht. Dafür lädt die App nach einem Tipp einmalig ein Modell (rund 77, 249 oder 1085 MB): den Programmteil von jsDelivr, die Modelldateien von Hugging Face. Dabei werden technische Daten wie die IP-Adresse an diese Anbieter übertragen. Scheitert Whisper oder ist die Sprache Paschtu, hört die Erkennung unter „Google“ zu.</li>
+  <li><b>Auf dem Gerät (Whisper):</b> Die Erkennung rechnet auf dem Gerät, die Aufnahme verlässt es dabei nicht. Dafür lädt die App nach einem Tipp einmalig ein Modell (rund 77, 249 oder 1085 MB): den Programmteil von jsDelivr, die Modelldateien von Hugging Face. Dabei werden technische Daten wie die IP-Adresse an diese Anbieter übertragen. Ist kein Modell geladen oder scheitert Whisper, sagt die App das und wechselt nicht von selbst zu „Google“. Sie bietet dann „Diesmal Google“ an; erst ein Tipp darauf schickt diese eine Aufnahme dorthin. Für einzelne Sprachen lässt sich in den Einstellungen auf „Google“ umschalten.</li>
 </ul>
 <h3>A4. Vorlesen</h3>
 <p>Antworten des Copiloten liest die App nur mit Stimmen vor, die als auf dem Gerät vorhanden gemeldet sind. Gibt es keine, wird nicht vorgelesen.</p>
