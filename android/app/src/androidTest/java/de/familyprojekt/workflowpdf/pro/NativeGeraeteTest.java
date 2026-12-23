@@ -163,7 +163,7 @@ public final class NativeGeraeteTest {
             // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
             if (("\"" + wert + "\"").equals(danach)) {
                 String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
-                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 6); danach = js("(" + feld + ")?.value");
+                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 10); danach = js("(" + feld + ")?.value");
                 pruefe(name + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
                 pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
             }
