@@ -3,12 +3,8 @@ name: Android-Geräte (Klappen, Drehen, Fenster, neue Android-Fassungen)
 # Läuft in der Freigabeprüfung (native-acceptance ruft ihn) und von Hand. Auf Zweigen läuft dieselbe Probe schlank mit API 35 in
 # android-foundation (dort ohne Klappsensor, mit gesetzter Fenstergröße).
 on:
-  workflow_call:
-    inputs:
-      geraete: { type: string, default: '', description: 'Leer = alle; sonst JSON-Liste, z. B. [{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]' }
-  workflow_dispatch:
-    inputs:
-      geraete: { type: string, default: '', description: 'Leer = alle; sonst JSON-Liste, z. B. [{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]' }
+  push:
+    branches: [claude/wpp-134-falz-messung]
 permissions:
   contents: read
 concurrency:
@@ -49,12 +45,12 @@ jobs:
   geraet:
     needs: geraete-bau
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         # Klappgeräte, Handy mit 16-KB-Seiten, Tablet; zum Nachfahren einzelner Geräte die Eingabe „geraete“.
-        include: ${{ fromJSON(inputs.geraete || '[{"api":"36","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"handy","abbild":"google_apis_ps16k"},{"api":"36","bauart":"tablet","abbild":"google_apis"}]') }}
+        include: [{ api: '37.0', bauart: klapp, abbild: google_apis }]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

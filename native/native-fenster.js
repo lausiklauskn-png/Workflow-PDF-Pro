@@ -89,5 +89,5 @@
   ['(horizontal-viewport-segments: 2)', '(vertical-viewport-segments: 2)'].forEach(function (q) { try { matchMedia(q).addEventListener('change', falz); } catch (_) { /* ohne */ } });
   function los() { falz(); if (!anbinden()) { var m = new MutationObserver(function () { if (anbinden()) m.disconnect(); }); m.observe(document.documentElement, { childList: true, subtree: true }); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los, { once: true }); else los();
-  window.WPPFenster = { get stelle() { return stelle; }, get imUmbau() { return imUmbau(); }, get falz() { return falzJetzt; }, teile: teile, vonAndroid: function (f) { android = f || null; falz(); } };
+  window.WPPFenster = { get stelle() { return stelle; }, get imUmbau() { return imUmbau(); }, get falz() { return falzJetzt; }, teile: teile, vonAndroid: function (f) { android = f || null; falz(); (window.__falzLog = window.__falzLog || []).push(Math.round(performance.now()) + " vonAndroid " + JSON.stringify(f) + " breite " + innerWidth + " -> " + falzJetzt); } };
 })();

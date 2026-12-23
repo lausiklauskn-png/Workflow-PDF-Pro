@@ -18,11 +18,13 @@ final class Falz {
     private final Activity activity; private final WebView web; private WindowInfoTrackerCallbackAdapter melder;
     private final Consumer<WindowLayoutInfo> hoerer = this::neu; private String stand = "null";
     Falz(Activity activity, WebView web) { this.activity = activity; this.web = web; ohneFolgen(() -> melder = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(activity))); }
-    void an() { if (melder != null) ohneFolgen(() -> melder.addWindowLayoutInfoListener(activity, androidx.core.content.ContextCompat.getMainExecutor(activity), hoerer)); }
-    void aus() { if (melder != null) ohneFolgen(() -> melder.removeWindowLayoutInfoListener(hoerer)); }
+    static void log(String t) { android.util.Log.i("WFP-Geraete", "FALZ-JAVA " + t); }
+    int meldungen;
+    void an() { log("an()"); if (melder != null) ohneFolgen(() -> melder.addWindowLayoutInfoListener(activity, androidx.core.content.ContextCompat.getMainExecutor(activity), hoerer)); }
+    void aus() { log("aus()"); if (melder != null) ohneFolgen(() -> melder.removeWindowLayoutInfoListener(hoerer)); }
     /** Der Falz ist eine Zugabe: ein Fehler darin (auch fehlende Klassen) darf die App nie aufhalten. */
     static boolean ohneFolgen(Runnable tun) { try { tun.run(); return true; } catch (Exception | LinkageError fehler) { return false; } }
-    private void neu(WindowLayoutInfo info) { ohneFolgen(() -> lesen(info)); }
+    private void neu(WindowLayoutInfo info) { meldungen++; log("Ereignis " + meldungen + " " + info + " Fenster " + web.getRootView().getWidth() + "x" + web.getRootView().getHeight()); ohneFolgen(() -> lesen(info)); }
     private void lesen(WindowLayoutInfo info) {
         String s = "null"; int[] ort = new int[2]; web.getLocationInWindow(ort);
         for (DisplayFeature f : info.getDisplayFeatures()) if (f instanceof FoldingFeature) {
@@ -33,7 +35,7 @@ final class Falz {
         stand = s; melden();
     }
     /** Auch nach jedem Laden der Seite: sie kennt den Stand sonst nicht. */
-    void melden() { web.evaluateJavascript("window.WPPFenster&&WPPFenster.vonAndroid(" + stand + ");true", null); }
+    void melden() { log("an Seite " + stand); web.evaluateJavascript("window.WPPFenster&&WPPFenster.vonAndroid(" + stand + ");true", null); }
     /** Fensterpunkte in CSS-Pixel der Seite. */
     static String teil(boolean senkrecht, int von, int bis, int seiteAb, float dichte) {
         return "{\"art\":\"" + (senkrecht ? "senkrecht" : "waagerecht") + "\",\"von\":" + Math.round((von - seiteAb) / dichte) + ",\"bis\":" + Math.round((bis - seiteAb) / dichte) + "}";

@@ -90,6 +90,7 @@ public final class NativeGeraeteTest {
     /** Erst wenn unsere App vorn ist: im Hintergrund hört sie den Fensterdienst absichtlich nicht (Falz.java, onStop). Nach dem Aufklappen ist der Falz weg. */
     private void falzPruefen(String wann, boolean an) throws Exception {
         Log.i("WFP-Geraete", wann + " FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        if (nurFalz) { if (an && !falzDa(5)) { fehlte = true; nachforschen(wann); } else Log.i("WFP-Geraete", "GUT " + stufen(wann)); return; }
         pruefe(wann + ": Falz " + (an ? "kommt nicht bei der Seite an" : "bleibt nach dem Aufklappen stehen"), bis(an ? "document.documentElement.dataset.wppFalz==='senkrecht'" : "!document.documentElement.dataset.wppFalz", 5));
         if (an && "true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
     }
@@ -146,7 +147,7 @@ public final class NativeGeraeteTest {
     }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
         String wert = ""; int n = 0;
-        for (Schritt schritt : schritte()) for (int weg = 0; weg < 2; weg++) {
+        for (Schritt schritt : nurFalz ? schritte().subList(0, 2) : schritte()) for (int weg = 0; weg < 2; weg++) {
             if (verschlucken && n == 6) return;   // Gegenprobe: drei Umbauten genügen
             String name = ort + " · " + schritt.name + (weg == 0 ? "" : " zurück"); String buchstabe = String.valueOf((char) ('a' + n++ % 26));
             if (verschlucken && n == 3) js("(()=>{const e=" + feld + ";e.addEventListener('input',()=>{e.value=e.value.slice(0,-1)},{once:true})})();true");
@@ -171,7 +172,37 @@ public final class NativeGeraeteTest {
             if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); }
         }
     }
-    private boolean verschlucken;
+    private boolean verschlucken, nurFalz;
+    private String stufen(String wann) throws Exception {
+        int[] m = new int[1]; instr.runOnMainSync(() -> m[0] = app.falz.meldungen);
+        return wann + " · SYSTEM features=" + sh("settings get global display_features") + " zustand=" + sh("cmd device_state print-state").replace('\n', ' ') + " wm=" + sh("wm size").replace('\n', ' ') + " · JAVA Ereignisse=" + m[0] + " · SEITE klasse=" + js("document.documentElement.dataset.wppFalz||'-'") + " falz=" + js("WPPFenster.falz") + " breite=" + js("innerWidth") + " log=" + js("JSON.stringify((window.__falzLog||[]).slice(-4))").replace("\\\"", "'");
+    }
+    private boolean falzDa(int s) throws Exception { return bis("document.documentElement.dataset.wppFalz==='senkrecht'", s); }
+    /** Falz fehlt: kommt er später, sieht ihn ein zweiter Zuhörer, hilft Neuanmelden? Noch im halb geklappten Zustand. */
+    private void nachforschen(String wo) throws Exception {
+        Log.i("WFP-Geraete", "FEHLT " + stufen(wo + " nach 5 s")); boolean spaet = falzDa(10); Log.i("WFP-Geraete", "SPAET " + spaet + " " + stufen(wo + " nach 15 s"));
+        if (spaet) return;
+        androidx.window.java.layout.WindowInfoTrackerCallbackAdapter zwei = new androidx.window.java.layout.WindowInfoTrackerCallbackAdapter(androidx.window.layout.WindowInfoTracker.getOrCreate(app));
+        androidx.core.util.Consumer<androidx.window.layout.WindowLayoutInfo> h = i -> Log.i("WFP-Geraete", "ZWEITER ZUHOERER " + i); instr.runOnMainSync(() -> zwei.addWindowLayoutInfoListener(app, Runnable::run, h)); Thread.sleep(2000); instr.runOnMainSync(() -> zwei.removeWindowLayoutInfoListener(h));
+        instr.runOnMainSync(() -> { app.falz.aus(); app.falz.an(); }); Log.i("WFP-Geraete", "NEU ANGEMELDET hilft=" + falzDa(4) + " " + stufen(wo));
+        if (!falzDa(1)) { sh("settings delete global display_features"); Thread.sleep(700); falzMelden(true); Log.i("WFP-Geraete", "NOCHMALS GEMELDET hilft=" + falzDa(4) + " " + stufen(wo)); }
+    }
+    @Test public void falzMessen() throws Exception {
+        nurFalz = true; int laeufe = 0, weg = 0, zyklen = 0, zweg = 0; long ende = System.nanoTime() + TimeUnit.MINUTES.toNanos(Integer.parseInt(InstrumentationRegistry.getArguments().getString("min", "50")));
+        while (System.nanoTime() < ende) {
+            zuruecksetzen(); sh("settings put secure show_ime_with_hard_keyboard 1"); pruefTastatur(); zweiteTipps = 0; maengel.clear(); laeufe++; fehlte = false;
+            try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+                starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
+                String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""), feld = "document.getElementById('cp-feld')"; antippen(feld);
+                reihe(s, "Copilot", feld, soll); if (fehlte) weg++;
+                Log.i("WFP-Geraete", "LAUF " + laeufe + (fehlte ? " FALZ FEHLTE" : " gut") + " Mängel " + maengel);
+                String hz = null; Matcher h = Pattern.compile("identifier=(\\d+), name='HALF_[A-Z]+'").matcher(sh("cmd device_state print-states")); if (h.find()) hz = h.group(1);
+                for (int k = 0; k < 4; k++) { zyklen++; sh("cmd device_state state " + hz); falzMelden(true); Thread.sleep(1600); if (!falzDa(5)) { zweg++; nachforschen("Zyklus " + laeufe + "." + k); } sh("cmd device_state state reset"); falzMelden(false); Thread.sleep(1200); }
+            } catch (Throwable x) { Log.i("WFP-Geraete", "LAUF " + laeufe + " ABGEBROCHEN " + String.valueOf(x).replace('\n', ' ')); }
+            Log.i("WFP-Geraete", "ZWISCHENSTAND Läufe " + laeufe + ", Falz fehlte " + weg + " · Zyklen " + zyklen + ", fehlte " + zweg);
+        }
+    }
+    private boolean fehlte;
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {

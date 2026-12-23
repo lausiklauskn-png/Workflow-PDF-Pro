@@ -20,11 +20,12 @@ if [ "$bauart" = klapp ]; then
 fi
 notiz "Gerät $lauf" "$raus/geraet.txt"
 adb logcat -c || true
-timeout 900 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
+adb logcat -G 32M; timeout 3900 adb shell am instrument -w -r -e min 50 -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest#falzMessen "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
 timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I > "$raus/logcat.txt" 2>&1 || true
 timeout 30 adb exec-out run-as "$app" sh -c 'cd files && tar cf - geraete 2>/dev/null' > "$raus/bilder.tar" 2>/dev/null || true
 sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' "$raus/logcat.txt" > "$raus/schritte.txt" || true
 notiz "Schritte $lauf" "$raus/schritte.txt"
+echo "=== MESSUNG"; grep -E "^(LAUF|FEHLT|SPAET|ZWEITER|NEU ANG|NOCHMALS|ZWISCHEN)" "$raus/schritte.txt" | cut -c1-1200; echo "=== UM DIE FEHLER"; timeout 60 adb logcat -d -v time WFP-Geraete:I | grep -E -B45 "FEHLT Copilot|FEHLT Zyklus" | cut -c1-700 | head -500; echo "=== ANDROID DAZU"; for t in $(timeout 60 adb logcat -d -v time WFP-Geraete:I '*:S' | grep -E "FEHLT (Copilot|Zyklus)" | cut -c7-11 | sort -u | head -4); do timeout 60 adb logcat -d -v time | grep -E "^..-.. $t" | grep -iE "fold|device_?state|posture|WindowExtens|WindowLayout|feature|config" | cut -c1-300 | tail -80; done; echo "=== ERSTER GUTER"; grep -E "^(GUT|FALZ-JAVA)" "$raus/schritte.txt" | head -30 | cut -c1-700
 bash tools/native/bekannte-grenze.sh "$raus/schritte.txt" "$lauf"
 # „am instrument“ endet auch bei roten Proben mit 0: Ergebnis selbst lesen.
 if grep -q '^OK (' "$raus/ergebnis.txt" && ! grep -qE 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$raus/ergebnis.txt"; then echo "Geräteprobe $lauf bestanden"; exit 0; fi

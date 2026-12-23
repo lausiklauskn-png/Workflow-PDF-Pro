@@ -12,7 +12,7 @@ public class MainActivity extends BridgeActivity {
     private static final String RECEIPT_STATE="workflow.incoming.intent";
     private android.content.Intent incomingReceipt;
     private boolean restoreIncoming;
-    private Falz falz;
+    Falz falz;
     private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(tastaturHilfe!=null)tastaturHilfe.beruehrt(e);return super.dispatchTouchEvent(e);}
     @Override public void onCreate(Bundle state) {
