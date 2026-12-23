@@ -36,22 +36,44 @@
     const M = inv(seite.t), aus = []; const pt = (x, y) => K().punkt(M, x, y);
     for (const r of reihen) { r.w.sort((a, b) => a.x - b.x); let akt = null; for (const a of r.w) { if (!akt || a.x - (akt[akt.length - 1].x + akt[akt.length - 1].b) > r.h * 2) { akt = []; aus.push(akt); } akt.push(a); } }
     return aus.map((ws) => { const h = Math.max(...ws.map((a) => a.h)), x1 = ws[0].x, x2 = Math.max(...ws.map((a) => a.x + a.b)), unten = ws.map((a) => a.y + a.h).sort((a, b) => a - b)[ws.length >> 1], gl = unten - h * 0.18, a = pt(x1, gl), e = pt(x2, gl), o = pt(x1, gl - h), l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, ux = (e[0] - a[0]) / l, uy = (e[1] - a[1]) / l, hoehe = Math.hypot(o[0] - a[0], o[1] - a[1]), p = (q) => q[0] * ux + q[1] * uy;
-      const woerter = ws.map((q) => ({ text: q.text, p1: p(pt(q.x, gl)), p2: p(pt(q.x + q.b, gl)), roh: q.roh }));
+      const woerter = ws.map((q) => ({ text: q.text, p1: p(pt(q.x, gl)), p2: p(pt(q.x + q.b, gl)), roh: q.roh, m: pt(q.x + q.b / 2, q.y + q.h / 2) }));
       return { text: ws.map((q) => q.text).join(' '), woerter, ux, uy, p1: p(a), p2: p(e), q: -a[0] * uy + a[1] * ux, hoehe }; });
   }
   const eckenVon = (z) => { const pk = (p, r) => [p * z.ux - r * z.uy, p * z.uy + r * z.ux]; return [pk(z.p1, z.q - z.hoehe * 0.24), pk(z.p2, z.q - z.hoehe * 0.24), pk(z.p2, z.q + z.hoehe * 0.86), pk(z.p1, z.q + z.hoehe * 0.86)]; };
   const deckt = (a, b) => { const am = [(a.p1 + a.p2) / 2, a.q + a.hoehe * 0.3], x = am[0] * a.ux - am[1] * a.uy, y = am[0] * a.uy + am[1] * a.ux, p = x * b.ux + y * b.uy, q = -x * b.uy + y * b.ux; return p > b.p1 - 1 && p < b.p2 + 1 && q > b.q - b.hoehe * 0.3 && q < b.q + b.hoehe; };
+  const punktAuf = (z, p, q) => [p * z.ux - q * z.uy, p * z.uy + q * z.ux], aufZeile = (z, m) => [m[0] * z.ux + m[1] * z.uy, -m[0] * z.uy + m[1] * z.ux];
+  /* Nach einer Änderung im Scan steht eine Zeile halb im Bild (alte Wörter) und halb als echter Text (neue Wörter). Sie bleibt EINE Zeile: art 'scan',
+     ihre eingesetzten Wörter tragen `echt`, `fest` ist Schrift und Größe des Eingesetzten; Richtung und Grundlinie sind die beim ersten Mal gemessenen.
+     Über fremdem echten Text (nicht von diesem Baustein) fallen nur die überdeckten Wörter weg, der Rest bleibt in Stücken antippbar. */
+  function mischen(sicht, dazu, gelesen) {
+    const stuecke = []; // Stück = ein eingesetzter Satz; erschlossene Leerzeichen (ohne Zeichen in der Datei) trennen
+    for (const z of sicht) { const eigen = z.art === 'text' && z.zeichen.every((c) => !c.g || K().eigen(c.g.lauf)); let s = null; for (const c of z.zeichen) { if (!c.g) { s = null; continue; } if (!s) stuecke.push(s = { z, eigen, c: [], p1: c.g.p, p2: c.g.p2 }); s.c.push(c); s.p2 = Math.max(s.p2, c.g.p2); } }
+    for (const s of stuecke) { s.woerter = []; let w = null; for (const c of s.c) { if (!c.u.trim()) { w = null; continue; } if (!w) s.woerter.push(w = { text: '', p1: c.g.p, p2: c.g.p2, echt: true }); w.text += c.u; w.p2 = Math.max(w.p2, c.g.p2); } }
+    const hoehe = (s, w) => { const q = aufZeile(s.z, w.m)[1]; return q > s.z.q - s.z.hoehe * 0.3 && q < s.z.q + s.z.hoehe; }, drin = (s, w) => { const p = aufZeile(s.z, w.m)[0]; return p > s.p1 - 1 && p < s.p2 + 1 && hoehe(s, w); };
+    const gruppen = dazu.map((z) => { const g = { zeilen: [z], w: [], s: new Set() }; let bruch = false; g.w = z.woerter.filter((w) => { const s = stuecke.find((q) => (gelesen || !q.eigen) && drin(q, w)); if (!s) { w.bruch = bruch; bruch = false; return true; } if (s.eigen) g.s.add(s); else bruch = true; return false; }); return g; });
+    // Textschicht der Datei: das Ersetzte ist dort schon heraus, das Eingesetzte liegt in der Lücke oder am Ende
+    if (!gelesen) for (const s of stuecke) if (s.eigen) for (const g of gruppen) { const z = g.zeilen[0], l = g.w.length ? g.w.map((w) => aufZeile(s.z, w.m)[0]) : null; if (!l || !g.w.some((w) => hoehe(s, w))) continue; const a = Math.min(...l), e = Math.max(...l), luft = z.hoehe * 3 + (z.p2 - z.p1) * 0.06; if (s.p1 < e + luft + rand(g.w, 1) && s.p2 > a - luft - rand(g.w, 0)) g.s.add(s); }
+    for (let k = 0; k < gruppen.length; k++) for (let j = gruppen.length - 1; j > k; j--) if ([...gruppen[j].s].some((s) => gruppen[k].s.has(s))) { const [b] = gruppen.splice(j, 1), a = gruppen[k]; a.zeilen.push(...b.zeilen); a.w.push(...b.w); b.s.forEach((s) => a.s.add(s)); j = gruppen.length; }
+    const aus = [], weg = new Set();
+    for (const g of gruppen) { if (!g.w.length) continue; // alles ersetzt: der echte Text allein genügt
+      if (!g.s.size) { let t = []; const fertig = () => { if (t.length) aus.push(t.length === g.zeilen[0].woerter.length ? g.zeilen[0] : Object.assign({}, g.zeilen[0], { woerter: t, text: t.map((w) => w.text).join(' '), p1: t[0].p1, p2: Math.max(...t.map((w) => w.p2)), ecken: undefined })); t = []; }; for (const w of g.w) { if (w.bruch) fertig(); t.push(w); } fertig(); continue; }
+      const st = [...g.s].sort((a, b) => b.p2 - b.p1 - a.p2 + a.p1), f = st[0].z, h = g.zeilen[0].hoehe, w = g.w.map((q) => { const m = aufZeile(f, q.m)[0], b = (q.p2 - q.p1) / 2; return Object.assign({}, q, { p1: m - b, p2: m + b }); }).sort((a, b) => a.p1 - b.p1);
+      for (const s of st.slice().sort((a, b) => a.p1 - b.p1)) { const m = (s.p1 + s.p2) / 2, d = (s.p2 - s.p1) / 2; let wo = 0, best = 1e9; for (let k = 0; k <= w.length; k++) { const l = k ? w[k - 1].p2 : null, r = k < w.length ? w[k].p1 : null; if (!gelesen && l !== null && r !== null && r - l < Math.max(h * 0.6, d * 0.6)) continue; const ab = Math.abs((l === null ? r - d : r === null ? l + d : (l + r) / 2) - m); if (ab < best) { best = ab; wo = k; } } w.splice(wo, 0, ...s.woerter.map((q) => Object.assign({}, q))); weg.add(s.z); }
+      const sch = f.schrift || {}; aus.push({ text: w.map((q) => q.text).join(' '), woerter: w, ux: f.ux, uy: f.uy, q: f.q, hoehe: h, p1: Math.min(...w.map((q) => q.p1)), p2: Math.max(...w.map((q) => q.p2)), art: 'scan', fest: { familie: sch.familie, fett: sch.fett, kursiv: sch.kursiv, groesse: f.hoehe } }); }
+    return { sicht: sicht.filter((z) => !weg.has(z)), dazu: aus };
+  }
+  const rand = (w, ende) => { const q = ende ? w[w.length - 1] : w[0]; return (q.p2 - q.p1) / 2; };
   /** Zeilen einer Seite: art 'text' (echter Text), 'scan' (Bild + gelesener Text), 'bild' (nur mit dem Notweg änderbar). woerter: Wörter der
    *  Texterkennung dieser Seite [[text, x %, y %, breite %, höhe %] …] der angezeigten Seite; gelesen: sie stammen aus der Texterkennung. */
   async function zeilenVon(bytes, i, seite, items, gelesen) {
     let sicht = [], versteckt = [], grund = null;
-    try { const A = await seiteVon(i, bytes); sicht = K().zeilen(A).map((z) => Object.assign(z, { art: z.unklar ? 'bild' : 'text' })); versteckt = K().zeilen(A, { auchUnsichtbar: true }).filter((z) => z.unsichtbar && !z.unklar); }
+    try { const A = await seiteVon(i, bytes); sicht = K().zeilen(A).map((z) => Object.assign(z, { art: z.unklar ? 'bild' : 'text' })); versteckt = K().zeilen(A, alt('ganzeZeileWeg') ? { auchUnsichtbar: true } : { nurUnsichtbar: true }).filter((z) => z.unsichtbar && !z.unklar); }
     catch (e) { if (/encrypt/i.test(e.message)) return { zu: true, zeilen: [], grund: 'verschlüsselt' }; grund = e.unsicher || e.message; }
     let dazu = [];
     if (grund) dazu = ocrZeilen(items, seite).map((z) => Object.assign(z, { art: 'bild' }));
     else if (gelesen) dazu = ocrZeilen(items, seite).map((z) => Object.assign(z, { art: 'scan' }));
-    else dazu = versteckt.map((z) => { const ws = []; let w = null; for (const c of z.zeichen) { if (!c.u.trim() || !c.g) { w = null; continue; } if (!w) { w = { text: '', p1: c.g.p, p2: c.g.p2 }; ws.push(w); } w.text += c.u; w.p2 = Math.max(w.p2, c.g.p2); } return Object.assign({}, z, { zeichen: undefined, woerter: ws, art: 'scan' }); });
-    dazu = dazu.filter((z) => !sicht.some((q) => deckt(z, q) || deckt(q, z)));
+    else dazu = versteckt.map((z) => { const ws = []; let w = null; for (const c of z.zeichen) { if (!c.u.trim() || !c.g) { w = null; continue; } if (!w) { w = { text: '', p1: c.g.p, p2: c.g.p2 }; ws.push(w); } w.text += c.u; w.p2 = Math.max(w.p2, c.g.p2); } for (const q of ws) q.m = punktAuf(z, (q.p1 + q.p2) / 2, z.q + z.hoehe * 0.3); return Object.assign({}, z, { zeichen: undefined, woerter: ws, art: 'scan' }); });
+    if (grund || alt('ganzeZeileWeg')) dazu = dazu.filter((z) => !sicht.some((q) => deckt(z, q) || deckt(q, z))); else ({ sicht, dazu } = mischen(sicht, dazu, gelesen));
     return { zeilen: sicht.concat(dazu).filter((z) => z.p2 - z.p1 > 1 && z.hoehe > 2), grund, zu: false };
   }
 
@@ -107,8 +129,8 @@
   }
   /* Fremde Textschicht: ihre Wörter liegen oft nicht genau über der Schrift (andere Breite, etwa bei fettem Druck). Anfang, Ende und Wortgrenzen
      aus den Schriftpunkten nehmen: gleich viele Lücken wie Wörter → genau, sonst gleichmäßig gestreckt und an die nächste Lücke gerückt. */
-  function anSchrift(z, kern, b, lage, sx, H) {
-    const p1 = z.p1 * sx - H * 0.3, sp = []; for (let o = 0; o < kern.length; o++) if (kern[o]) { const x = o % b, l = lage(x, (o - x) / b); if (l[0] < p1 || l[1] < z.qm - H * 0.3 || l[1] > z.qm + H * 0.95) continue; sp[Math.round(l[0] - p1)] = 1; }
+  function anSchrift(z, kern, b, lage, sx, H, von = -Infinity, bis = Infinity) {
+    const p1 = Math.max(von, z.p1 * sx - H * (von > -Infinity ? 3 : 0.3)), sp = []; for (let o = 0; o < kern.length; o++) if (kern[o]) { const x = o % b, l = lage(x, (o - x) / b); if (l[0] < p1 || l[0] > bis || l[1] < z.qm - H * 0.3 || l[1] > z.qm + H * 0.95) continue; sp[Math.round(l[0] - p1)] = 1; }
     const lauf = []; for (let k = 0, a = -1; k <= sp.length; k++) { if (sp[k]) { if (a < 0) a = k; } else if (a >= 0) { lauf.push([a + p1, k + p1]); a = -1; } } if (!lauf.length) return z;
     const zeile = [lauf[0]]; for (let k = 1; k < lauf.length; k++) { const g = lauf[k][0] - lauf[k - 1][1]; if (lauf[k][0] > z.p2 * sx && g > H * 0.75) break; zeile.push(lauf[k]); }
     const a = zeile[0][0], e = zeile[zeile.length - 1][1], f = (e - a) / ((z.p2 - z.p1) * sx); if (f < 0.6 || f > 1.45) return z;
@@ -117,13 +139,26 @@
     for (let k = 0; k + 1 < woerter.length; k++) { const m = (woerter[k].p2 + woerter[k + 1].p1) / 2 * sx, g = klar ? gross[k] : lk.filter((x) => Math.abs((x[0] + x[1]) / 2 - m) < H * 0.6).sort((x, y) => Math.abs((x[0] + x[1]) / 2 - m) - Math.abs((y[0] + y[1]) / 2 - m))[0]; if (g) { woerter[k].p2 = g[0] / sx; woerter[k + 1].p1 = g[1] / sx; } }
     woerter[0].p1 = a / sx; woerter[woerter.length - 1].p2 = e / sx; return Object.assign({}, z, { p1: a / sx, p2: e / sx, woerter });
   }
+  /* Zusammengesetzte Zeile: die Wörter aus dem Scan in Läufen zwischen den eingesetzten */
+  function laeufe(z) { const aus = []; z.woerter.forEach((w, k) => { if (w.echt) return; const l = aus[aus.length - 1]; if (l && l.k + l.w.length === k) l.w.push(w); else aus.push({ k, w: [w] }); }); return aus; }
+  function anSchriftGemischt(z, kern, b, lage, sx, H) {
+    const woerter = z.woerter.slice(); for (const l of laeufe(z)) { const vor = z.woerter[l.k - 1], nach = z.woerter[l.k + l.w.length], t = anSchrift(Object.assign({}, z, { woerter: l.w, p1: l.w[0].p1, p2: l.w[l.w.length - 1].p2 }), kern, b, lage, sx, H, vor ? vor.p2 * sx + H * 0.05 : undefined, nach ? nach.p1 * sx - H * 0.05 : undefined); t.woerter.forEach((w, k) => { woerter[l.k + k] = w; }); }
+    return Object.assign({}, z, { woerter, p1: Math.min(...woerter.map((w) => w.p1)), p2: Math.max(...woerter.map((w) => w.p2)) });
+  }
+  /* Schrift einer zusammengesetzten Zeile: am längsten Stück aus dem Scan gemessen; ist es kurz (zwei Wörter raten leicht falsch), die des Eingesetzten. Grundlinie steht fest. */
+  async function schriftGemischt(U, probe, b, h, lage, z, sx, sy, H, stil) {
+    const l = laeufe(z).sort((p, q) => q.w[q.w.length - 1].p2 - q.w[0].p1 - p.w[p.w.length - 1].p2 + p.w[0].p1)[0], text = l ? l.w.map((w) => w.text).join(' ') : ''; let r = null;
+    const genug = text.length >= (alt('kurzRaten') ? 8 : 20); if (genug) r = await schriftRaten(U, probe.fest, b, h, lage, text, l.w[0].p1 * sx, l.w[l.w.length - 1].p2 * sx, z.q * sy, H, stil);
+    if (!r) { const st = stil || { familie: z.fest.familie || 'sans', fett: !!z.fest.fett, kursiv: !!z.fest.kursiv }; r = { st, groesse: z.fest.groesse * sy, p: null, links: 0, w: 1 }; } else if (l.k) r.p = null;
+    return Object.assign(r, { q: z.q * sy, start: r.p === null ? z.woerter[0].p1 * sx : r.p + r.links });
+  }
   /* Bilddaten einer Zeile öffnen: aus dem Bild der Seite oder (Notweg) aus der gezeichneten Seite. bild: {b,h,lesen,schreiben}, zuBild: Seite → Bildpunkt */
   async function zeileImBild(U, bild, zuBild, z, neu, umfeld) {
-    let { m, sx, sy, H, x0, y0, b, h, zurueck, lage, px, probe } = ausschnitt(bild, zuBild, umfeld.fremd ? Object.assign({}, z, { p2: Math.max(z.p2, Math.min(umfeld.rechts, z.p2 + (z.p2 - z.p1) * 0.35)) }) : z); const woAlt = z.woerter; if (!probe.anzahl) throw K().unsicher('keine Schrift im Bild gefunden');
+    let { m, sx, sy, H, x0, y0, b, h, zurueck, lage, px, probe } = ausschnitt(bild, zuBild, umfeld.fremd && !(z.fest && z.woerter[z.woerter.length - 1].echt) ? Object.assign({}, z, { p2: Math.max(z.p2, Math.min(umfeld.rechts, z.p2 + (z.p2 - z.p1) * 0.35)) }) : z); const woAlt = z.woerter; if (!probe.anzahl) throw K().unsicher('keine Schrift im Bild gefunden');
     // Schiefer Scan: Neigung der Zeile aus den Schriftpunkten (schärfste Grundlinie), dann alle Lagen auf die geneigte Zeile umrechnen
-    const winkel = (q, f) => neigung(f.probe.fest, f.b, f.lage, q.p1 * f.sx, q.p2 * f.sx, q.q * f.sy, f.H), lang = umfeld.lang && z.p2 - z.p1 < z.hoehe * 14 ? umfeld.lang : null; let w0 = 0; try { w0 = lang ? winkel(lang, ausschnitt(bild, zuBild, lang)) : winkel(z, { probe, b, lage, sx, sy, H }); } catch { /* waagerecht */ } if (w0 && !alt('ohneNeigung')) { const co = Math.cos(w0), si = Math.sin(w0), ux = z.ux * co - z.uy * si, uy = z.ux * si + z.uy * co, pc = (z.p1 + z.p2) / 2, qc = z.q + z.hoehe * 0.3, cx = pc * z.ux - qc * z.uy, cy = pc * z.uy + qc * z.ux, dp = cx * ux + cy * uy - pc, dq = -cx * uy + cy * ux - qc; z = Object.assign({}, z, { ux, uy, p1: z.p1 + dp, p2: z.p2 + dp, q: z.q + dq, ecken: null, woerter: z.woerter.map((q) => Object.assign({}, q, { p1: q.p1 + dp, p2: q.p2 + dp })) }); umfeld = Object.assign({}, umfeld, { rechts: umfeld.rechts + dp }); const zz = z; lage = (x, y) => { const q = m(zurueck, x + x0 + 0.5, y + y0 + 0.5); return [(q[0] * zz.ux + q[1] * zz.uy) * sx, (-q[0] * zz.uy + q[1] * zz.ux) * sy]; }; }
-    if (umfeld.fremd && !alt('ohneSchriftbreite')) z = anSchrift(Object.assign({}, z, { qm: z.q * sy }), probe.fest, b, lage, sx, H);
-    const r = await schriftRaten(U, probe.fest, b, h, lage, z.text, z.p1 * sx, z.p2 * sx, z.q * sy, H, umfeld.stil) || { st: umfeld.stil || { familie: 'sans' }, groesse: H, q: z.q * sy, p: z.p1 * sx, links: 0, w: 0 };
+    const winkel = z.fest ? () => 0 : (q, f) => neigung(f.probe.fest, f.b, f.lage, q.p1 * f.sx, q.p2 * f.sx, q.q * f.sy, f.H), lang = umfeld.lang && z.p2 - z.p1 < z.hoehe * 14 ? umfeld.lang : null; let w0 = 0; try { w0 = lang ? winkel(lang, ausschnitt(bild, zuBild, lang)) : winkel(z, { probe, b, lage, sx, sy, H }); } catch { /* waagerecht */ } if (w0 && !alt('ohneNeigung')) { const co = Math.cos(w0), si = Math.sin(w0), ux = z.ux * co - z.uy * si, uy = z.ux * si + z.uy * co, pc = (z.p1 + z.p2) / 2, qc = z.q + z.hoehe * 0.3, cx = pc * z.ux - qc * z.uy, cy = pc * z.uy + qc * z.ux, dp = cx * ux + cy * uy - pc, dq = -cx * uy + cy * ux - qc; z = Object.assign({}, z, { ux, uy, p1: z.p1 + dp, p2: z.p2 + dp, q: z.q + dq, ecken: null, woerter: z.woerter.map((q) => Object.assign({}, q, { p1: q.p1 + dp, p2: q.p2 + dp })) }); umfeld = Object.assign({}, umfeld, { rechts: umfeld.rechts + dp }); const zz = z; lage = (x, y) => { const q = m(zurueck, x + x0 + 0.5, y + y0 + 0.5); return [(q[0] * zz.ux + q[1] * zz.uy) * sx, (-q[0] * zz.uy + q[1] * zz.ux) * sy]; }; }
+    if (umfeld.fremd && !alt('ohneSchriftbreite')) z = (z.fest ? anSchriftGemischt : anSchrift)(Object.assign({}, z, { qm: z.q * sy }), probe.fest, b, lage, sx, H);
+    const r = z.fest ? await schriftGemischt(U, probe, b, h, lage, z, sx, sy, H, umfeld.stil) : await schriftRaten(U, probe.fest, b, h, lage, z.text, z.p1 * sx, z.p2 * sx, z.q * sy, H, umfeld.stil) || { st: umfeld.stil || { familie: 'sans' }, groesse: H, q: z.q * sy, p: z.p1 * sx, links: 0, w: 0 };
     if (umfeld.nurSchrift) return r;
     // Nur die geänderten Wörter ersetzen; was davor steht, bleibt der Scan – dahinter auch, wenn das Neue in die Lücke passt
     const F = K().ttfLesen(await U.schrift(r.st)), breite = (t) => [...t].reduce((s, u) => s + F.breite(F.gid(u.codePointAt(0))), 0) * r.groesse, nw = neu.split(/ +/).filter(Boolean), aw = z.woerter, alles = !!umfeld.stil && nw.join(' ') === aw.map((q) => q.text).join(' '); let v = 0, hi = 0; while (!alles && v < nw.length && v < aw.length && nw[v] === aw[v].text) v++; while (!alles && hi < nw.length - v && hi < aw.length - v && nw[nw.length - 1 - hi] === aw[aw.length - 1 - hi].text) hi++;
@@ -132,14 +167,16 @@
     const grenze = hi ? aw[aw.length - hi].p1 * sx - lueck * 0.6 : umfeld.rechts * sx, w = breite(text); let th = 1, gr = r.groesse; const raum = grenze - start; if (text && w > raum) { const f = raum / w; th = Math.max(0.8, f); gr *= f / th; if (f / th < 0.75 || (f < 0.97 && !umfeld.eng)) throw K().zuLang(th, f / th); }
     const fehlt = [...text].filter((u) => u !== ' ' && !F.gid(u.codePointAt(0))); if (fehlt.length) throw Object.assign(new Error('Zeichen'), { zeichen: [...new Set(fehlt)] });
     let farbe = probe.farbe; if (v < aw.length || !aw.length) { const g = B().zeileLeeren(px, lage, p1, p2, r.q, alt('scanZuFlach') ? H * 0.7 : r.w ? r.groesse : H); if (g.anzahl) farbe = g.farbe; if (alt('scanNurDecken')) { /* Gegenprobe: Bild bleibt */ } else bild.schreiben(x0, y0, b, h, px.d, g.maske); }
-    const erst = v < aw.length && !v ? r.p + r.links - 0 : start, ort = [erst / sx, r.q / sy], satz = { text, x: ort[0] * z.ux - ort[1] * z.uy, y: ort[0] * z.uy + ort[1] * z.ux, ux: z.ux, uy: z.uy, groesse: gr / sy, th, farbe, stil: r.st };
+    const erst = v < aw.length && !v ? (z.fest ? r.start : r.p + r.links) : start, ort = [erst / sx, r.q / sy], satz = { text, x: ort[0] * z.ux - ort[1] * z.uy, y: ort[0] * z.uy + ort[1] * z.ux, ux: z.ux, uy: z.uy, groesse: gr / sy, th, farbe, stil: r.st };
     DIAG.neigung = w0 * 180 / Math.PI;
     const mitteAlt = (k) => (woAlt[k - 1].p2 + woAlt[k].p1) / 2, bAlt = v < woAlt.length ? { p1: v ? mitteAlt(v) : woAlt[0].p1 - z.hoehe * 0.25, p2: hi ? mitteAlt(woAlt.length - hi) : woAlt[woAlt.length - 1].p2 + z.hoehe * 0.3 } : { p1: woAlt[woAlt.length - 1].p2 + z.hoehe * 0.27, p2: woAlt[woAlt.length - 1].p2 + z.hoehe * 0.3 };
+    // Fremde Textschicht einer zusammengesetzten Zeile: nur ihre eigenen, geänderten Wörter gehen heraus (die eingesetzten liegen dort nicht)
+    if (z.fest && umfeld.fremd) { const g = woAlt.slice(v, woAlt.length - hi).filter((q) => !q.echt); if (g.length) Object.assign(bAlt, { p1: g[0].p1 + z.hoehe * 0.05, p2: g[g.length - 1].p2 - z.hoehe * 0.05 }); else Object.assign(bAlt, { p1: 1, p2: -1 }); }
     return { z, satz, bereichAlt: bAlt, bereich: { p1: p1 / sx, p2: p2 / sx }, ende: (start + w * th) / sx, schrift: r, v, hi, luft: 18 / sx };
   }
   /* Bereich der geneigten Zeile zurück auf die Achse der Erkennung (dort liegen ihre unsichtbaren Wörter) */
   const bereichAlt = (z, r) => r.bereichAlt;
-  function umfeldVon(a) { const r = a, z = a.z, lang = r.zeilen.filter((q) => q.art === z.art && q !== z && Math.abs(q.ux - z.ux) < 0.03 && q.p2 - q.p1 > z.p2 - z.p1).sort((q, w) => w.p2 - w.p1 - q.p2 + q.p1)[0] || null, // kurze Zeile: Neigung an der längsten der Seite messen
+  function umfeldVon(a) { const r = a, z = a.z, lang = r.zeilen.filter((q) => q.art === z.art && q !== z && !q.fest && Math.abs(q.ux - z.ux) < 0.03 && q.p2 - q.p1 > z.p2 - z.p1).sort((q, w) => w.p2 - w.p1 - q.p2 + q.p1)[0] || null, // kurze Zeile: Neigung an der längsten der Seite messen
        seite = a.seite; let rechts = Infinity, rand = z.p2; for (const q of r.zeilen) { if (q === z || Math.abs(q.ux - z.ux) > 0.03) continue; rand = Math.max(rand, q.p2); if (Math.abs(q.q - z.q) < z.hoehe * 0.7 && q.p1 > z.p2) rechts = Math.min(rechts, q.p1 - z.hoehe * 0.4); } const e = [[0, 0], [seite.w, 0], [0, seite.h], [seite.w, seite.h]].map((q) => K().punkt(inv(seite.t), ...q)).map((q) => q[0] * z.ux + q[1] * z.uy); return { rechts: Math.min(rechts, Math.max(rand, Math.max(...e) - 28)), lang, eng: a.eng, stil: a.stil, nurSchrift: a.nurSchrift, fremd: !a.gelesen && z.art === 'scan' }; }
   function bildUnter(A, z) {
     const mx = (z.p1 + z.p2) / 2, my = z.q + z.hoehe * 0.3, x = mx * z.ux - my * z.uy, y = mx * z.uy + my * z.ux, treffer = A.bilder.filter((b) => { const d = b.ctm[0] * b.ctm[3] - b.ctm[1] * b.ctm[2]; if (!d) return false; const q = K().punkt(inv(b.ctm), x, y); return q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1; });
@@ -148,7 +185,7 @@
   }
   async function rechnenScan(a, neu, U) {
     const A = await seiteVon(a.i, a.bytes), z = a.z, { b, bild, zuBild } = bildUnter(A, z), r = await zeileImBild(U, bild, zuBild, z, neu, umfeldVon(a));
-    await K().aufScan(A, Object.assign({}, z, bereichAlt(z, r)), new Map([[b, bild.objekt()]]), r.satz, U.schrift);
+    await K().aufScan(A, Object.assign({}, z, bereichAlt(z, r), z.fest && !alt('eigenesBleibt') ? { eigenWeg: [r.bereich.p1, r.bereich.p2] } : {}), new Map([[b, bild.objekt()]]), r.satz, U.schrift);
     const hinweise = neben(A.dok, a.z.text, neu), bytes = await A.dok.save(); await pruefen(U, a, bytes, r.satz.text, Object.assign({}, r.z, { text: '' }), r.ende, r.z.p1, r.luft); DIAG.letzterScan = { schrift: datei(r.schrift.st), guete: r.schrift.w, v: r.v, hi: r.hi, groesse: r.satz.groesse, farbe: r.satz.farbe };
     return { bytes, art: 'scan', scan: r, hinweise };
   }
@@ -203,8 +240,10 @@
   }
   /** Wörter der Texterkennung nach einer Änderung im Scan. */
   function woerterNeu(a, e) {
-    const seite = a.seite, items = a.woerter.filter((it) => !imBereich(it, seite, a.z, bereichAlt(a.z, e.scan))), t = e.scan.satz;
-    if (t.text) { const q = K().punkt(seite.t, t.x, t.y), h = t.groesse / seite.h * 100, b = (e.scan.ende - (t.x * t.ux + t.y * t.uy)) / seite.w * 100; let x = q[0] / seite.w * 100; for (const w of t.text.split(' ')) { const bw = b * (w.length + 0.3) / (t.text.length + 0.3); items.push([w, runden(x), runden(q[1] / seite.h * 100 - h * 0.8), runden(bw), runden(h)]); x += b * (w.length + 1) / (t.text.length + 0.3); } }
+    const seite = a.seite, weg = a.woerter.map((it) => imBereich(it, seite, a.z, bereichAlt(a.z, e.scan))), items = a.woerter.filter((it, k) => !weg[k]), t = e.scan.satz, neu = [];
+    if (t.text) { const q = K().punkt(seite.t, t.x, t.y), h = t.groesse / seite.h * 100, lang = e.scan.ende - (t.x * t.ux + t.y * t.uy), b = lang / seite.w * 100, q2 = K().punkt(seite.t, t.x + lang * t.ux, t.y + lang * t.uy), steig = alt('woerterFlach') ? 0 : (q2[1] - q[1]) / seite.h * 100; let x = q[0] / seite.w * 100, n = 0; for (const w of t.text.split(' ')) { const an = t.text.length + 0.3, bw = b * (w.length + 0.3) / an; neu.push([w, runden(x), runden(q[1] / seite.h * 100 - h * 0.8 + steig * (n + w.length / 2) / an), runden(bw), runden(h)]); x += b * (w.length + 1) / an; n += w.length + 1; } }
+    // an die Stelle der alten Wörter, nicht ans Ende der Seite: Suche und Vorlesen lesen der Reihe nach
+    const erst = weg.indexOf(true), letzt = a.z.woerter[a.z.woerter.length - 1], nach = letzt && letzt.roh ? items.indexOf(letzt.roh) + 1 : 0; items.splice(erst >= 0 && !alt('woerterHinten') ? erst : nach && !alt('woerterHinten') ? nach : items.length, 0, ...neu);
     return items;
   }
   /** Nur die Textschicht berichtigen (Verleser der Texterkennung): das Bild bleibt, der unsichtbare Text und die Wörter ändern sich. Steckt in der
@@ -212,7 +251,7 @@
   async function berichtigen(o, U) {
     const a = await auftrag(o), z = a.z, neu = sauber(o.neu); if (z.art === 'text') throw K().unsicher('sichtbarer Text, keine Textschicht');
     const nw = neu.split(/ +/).filter(Boolean), aw = z.woerter || []; let v = 0, hi = 0; while (v < nw.length && v < aw.length && nw[v] === aw[v].text) v++; while (hi < nw.length - v && hi < aw.length - v && nw[nw.length - 1 - hi] === aw[aw.length - 1 - hi].text) hi++;
-    const weg = aw.slice(v, aw.length - hi), text = nw.slice(v, nw.length - hi).join(' '); if (!weg.length && !text) return ergebnis(a, a.bytes, 'textschicht', { gleich: true, woerter: a.woerter });
+    const weg = aw.slice(v, aw.length - hi), text = nw.slice(v, nw.length - hi).join(' '); if (!weg.length && !text) return ergebnis(a, a.bytes, 'textschicht', { gleich: true, woerter: a.woerter }); if (weg.some((q) => q.echt)) throw K().unsicher('sichtbarer Text, keine Textschicht');
     const p1 = weg.length ? weg[0].p1 : v ? aw[v - 1].p2 + z.hoehe * 0.25 : z.p1, p2 = weg.length ? weg[weg.length - 1].p2 : Math.max(p1 + z.hoehe * 0.4 * text.length, hi ? aw[aw.length - hi].p1 - z.hoehe * 0.1 : 0), bereich = weg.length ? { p1: p1 - 0.2, p2: p2 + 0.2 } : { p1, p2: p1 };
     let bytes = a.bytes, geschichtet = false; const A = await seiteVon(a.i, a.bytes).catch((e) => { if (/encrypt/i.test(e.message)) throw e; return null; });
     if (A && A.laeufe.some((l) => l.z.tr === 3 || l.z.tr === 7 || l.z.alpha <= 0.02)) {

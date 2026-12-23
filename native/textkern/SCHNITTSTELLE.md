@@ -39,6 +39,10 @@ Dateien, Prüfsummen, Lizenzen, Liste der Apps: `HERKUNFT.json` (`node tools/nat
 - **`woerter`** aus der eigenen Texterkennung, danach `e.woerter` an ihrer Stelle ablegen (Suche, Copilot und Maske lesen sonst den alten Wortlaut).
 - **Vor dem Ändern** `unterschrieben(bytes)` fragen, **nach** jedem Wechsel des Dokuments die Zeilen neu holen: eine Zeile gehört zu genau diesen Bytes.
 
+## Teilweise geänderte Zeile am Scan (23.12.2026)
+
+Nach einer Änderung steht die Zeile halb im Bild und halb als echter Text. `zeilen()` liefert sie weiter als **eine** Zeile (`art: 'scan'`, ganzer Text), sie ist an jeder Stelle wieder änderbar; Grundlinie, Neigung, Schrift und Größe bleiben die der ersten Änderung. Erst wenn alles ersetzt ist, wird sie `art: 'text'`. **Aufrufe und Felder unverändert**; die App muss nur wie bisher `e.woerter` übernehmen und die Zeilen neu holen. `e.woerter` trägt die neuen Wörter jetzt an der Stelle der alten, nicht mehr am Ende der Liste. `berichtigen()` lehnt ein eingesetztes Wort ab (`.unsicher`), es ist sichtbarer Text. Fremder echter Text über einem Scan (nicht von diesem Baustein) bleibt eine eigene Zeile, daneben bleiben die Stücke des Scans antippbar.
+
 ## Fragen der Apps (gemessen 22.12.2026)
 
 - **Bloßes Seitenbild ohne PDF:** geht nicht (Fehler beim Lesen). Vorher in eine einseitige PDF legen: `PDFDocument.create()`, `embedJpg`/`embedPng`, Seite in der Größe des Bildes, `drawImage`, `save()`. JPEG und PNG gehen danach wie ein Scan (0,6–0,8 s je Änderung). Ein **durchsichtiges PNG** wird abgelehnt („Bildart nicht einzeln änderbar“): erst auf Weiß zeichnen und als JPEG einbetten.
