@@ -110,7 +110,9 @@ const FAELLE = [
   { name: 'Sicherung: Original geht nicht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: "if (vt) await datei(d.id, 'vorText', '', vt);", neu: '' },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
-for (const f of FAELLE.filter((x) => !nur || x.name.includes(nur))) {
+const [stueck, vonStuecken] = (process.env.STUECK || '1/1').split('/').map(Number);   // STUECK=2/3: jeder dritte Fall; alle Stücke zusammen sind alle Fälle
+if (!(stueck >= 1 && stueck <= vonStuecken)) throw new Error('STUECK=' + process.env.STUECK + ' gibt es nicht');
+for (const f of FAELLE.filter((x, i) => (!nur || x.name.includes(nur)) && i % vonStuecken === stueck - 1)) {
   let ziel = join(root, 'www');
   if (f.datei) { const t = await readFile(join(ziel, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name + ' (' + (t.split(f.alt).length - 1) + '×)'); tot++; continue; } if (process.env.NUR_ANKER) { for (const [d, a] of f.auch || []) if ((await readFile(join(ziel, d), 'utf8')).split(a).length !== 2) { console.log('TOT   ' + f.name + ' (auch)'); tot++; } continue; } const o = await mkdtemp(join(tmpdir(), 'wpp-ta-')); await cp(ziel, o, { recursive: true }); await writeFile(join(o, f.datei), t.replace(f.alt, () => f.neu)); ziel = o;
     // auch: zweiter Riegel, der die Stelle sonst deckt (ein Fall schaltet beide ab)

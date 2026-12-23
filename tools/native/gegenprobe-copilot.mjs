@@ -430,7 +430,9 @@ function roteTeile(out = '') {
   });
 }
 let gefangen = 0, durch = 0, tot = 0, speicherFaelle = 0;
-for (const fall of FAELLE.filter(f => (!nur || nur.split('|').some(n => f.name.includes(n))) && (!process.env.NUR_PROBE || f.probe))) {
+const [stueck, vonStuecken] = (process.env.STUECK || '1/1').split('/').map(Number);   // STUECK=2/3: jeder dritte Fall; alle Stücke zusammen sind alle Fälle
+if (!(stueck >= 1 && stueck <= vonStuecken)) throw new Error('STUECK=' + process.env.STUECK + ' gibt es nicht');
+for (const fall of FAELLE.filter((f, i) => (!nur || nur.split('|').some(n => f.name.includes(n))) && (!process.env.NUR_PROBE || f.probe) && i % vonStuecken === stueck - 1)) {
   let ziel;
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const t0 = Date.now();
