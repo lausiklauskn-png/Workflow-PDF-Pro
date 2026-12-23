@@ -254,7 +254,12 @@ test('Java: „Android“ nur mit wirklich vorhandenem Dienst, Schweigen wird ge
   const j = await lies('android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java');
   assert.match(j, /isOnDeviceRecognitionAvailable\(getContext\(\)\)&&dienstVorhanden\(\);/); assert.match(j, /long ANLAUF=3000;/);
   assert.match(j, /if\(geraet\)[^\n]*postDelayed\(\(\)->\{\s*if\(Objects\.equals\(active,id\)&&!antwortet\[0\]\)schweigt\(id\);\s*\},ANLAUF\);/);
-  assert.match(j, /void schweigt\(String id\)\{geraetStumm=true;event\(id,"error",null,"service-silent",false\);finish\(id\);\}/);
+  assert.match(j, /void schweigt\(String id\)\{geraetStumm=true;stumm\(id,"antwortet-nicht"\);finish\(id\);\}/); assert.match(j, /"error"\)\.put\("error","service-silent"\)\.put\("grund",grund\)/);
+  /* nurGeraet: ohne Dienst entsteht keine Erkennung, weder vor der Frage nach dem Mikrofon noch danach */
+  const start = j.slice(j.indexOf('public void start('), j.indexOf('@PermissionCallback')), ready = j.slice(j.indexOf('private void startReady('), j.indexOf('private void schweigt('));
+  assert.ok(start.indexOf('&&ohneDienst(call,id))return;') > 0 && start.indexOf('ohneDienst(') < start.indexOf('requestPermissionForAlias('), 'vor der Mikrofon-Frage');
+  assert.ok(ready.indexOf('if(ohneDienst(call,id))return;') > 0 && ready.indexOf('ohneDienst(') < ready.indexOf('SpeechRecognizer.create'), 'vor dem Anlegen der Erkennung');
+  assert.match(j, /if\(erlaubt\(Boolean\.TRUE\.equals\(call\.getBoolean\("nurGeraet",false\)\),"android"\.equals\(call\.getString\("art","google"\)\)&&aufDemGeraet\(\)\)\)return false;/);
   assert.match(j, /put\("geraet",!geraetStumm&&aufDemGeraet\(\)\)/);
   assert.match(j, /boolean geraet=android&&aufDemGeraet\(\);/, 'der Start fragt nicht nach geraetStumm: eine ausdrückliche Wahl wird wieder versucht');
 });
