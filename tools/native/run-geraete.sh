@@ -25,6 +25,7 @@ timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I > "$raus/
 timeout 30 adb exec-out run-as "$app" sh -c 'cd files && tar cf - geraete 2>/dev/null' > "$raus/bilder.tar" 2>/dev/null || true
 sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' "$raus/logcat.txt" > "$raus/schritte.txt" || true
 notiz "Schritte $lauf" "$raus/schritte.txt"
+bash tools/native/bekannte-grenze.sh "$raus/schritte.txt" "$lauf"
 # „am instrument“ endet auch bei roten Proben mit 0: Ergebnis selbst lesen.
 if grep -q '^OK (' "$raus/ergebnis.txt" && ! grep -qE 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$raus/ergebnis.txt"; then echo "Geräteprobe $lauf bestanden"; exit 0; fi
 sed -n '/^There w/,$p' "$raus/ergebnis.txt" | grep -vE '^INSTRUMENTATION_STATUS: (class|current|id|numtests|test)=|^INSTRUMENTATION_STATUS_CODE' | grep -vE '^\s+at (org\.junit|androidx|java|android)' | tail -80 > "$raus/fehler.txt"

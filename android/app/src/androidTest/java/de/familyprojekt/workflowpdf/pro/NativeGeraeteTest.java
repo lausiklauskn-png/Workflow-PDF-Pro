@@ -120,7 +120,6 @@ public final class NativeGeraeteTest {
         if (vorher != app) bis("Boolean(window.__wfpdf&&window.WPPCopilot)", 60);
         pruefe(wann + ": Seite neu geladen", "\"geblieben\"".equals(js("window.__marke||''")));
     }
-    /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
     private int zweiteTipps;
     /** Antippen, bis die Bildschirmtastatur steht. Bekannte Grenze der App (22./23.12.2026, auch in 1.0.32; im nackten Fenster nie): kurz nach dem Start geht sie
      *  selten erst beim zweiten Antippen auf. Das steht dann im Protokoll; öfter als einmal je Probe oder auch beim zweiten Mal nicht ist ein Fehler. */
@@ -129,6 +128,7 @@ public final class NativeGeraeteTest {
         Log.i("WFP-Geraete", "BEKANNTE GRENZE Tastatur geht erst beim zweiten Antippen auf " + zustand()); if (++zweiteTipps > 1) fail("Tastatur schon zum zweiten Mal in dieser Probe erst beim zweiten Antippen " + zustand());
         tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
     }
+    /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
     private void tipp(String feld) throws Exception {
         if (!"true".equals(js("Boolean(" + feld + ")"))) throw new AssertionError("Feld ist weg, Abbruch.\n" + String.join("\n", maengel));
         String p = js("(()=>{const e=" + feld + ";e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
