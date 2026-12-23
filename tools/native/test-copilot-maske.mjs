@@ -542,6 +542,15 @@ teil('Q', 'Grußformel mit „i. A.“ am Briefende: geht hinaus, nur der Name i
     const x = `${vor}${gruss}\ni. A. Peter Koch${nach}`, { r, ok } = zweiTexte(M, P, x); assert.ok(ok && !r.leck, 'Gruß gesperrt: ' + JSON.stringify([x, r.text, r.leck]));
     assert.ok(r.text.includes(gruss), 'Gruß bleibt lesbar: ' + JSON.stringify(r.text)); assert.doesNotMatch(r.text, /Peter Koch|Ida Wiese/, 'Name am Gruß: ' + JSON.stringify(r.text)); }
 });
+teil('d', 'Nummer mit Beschriftung unter zwei Beschriftungen („Vermieterin Mieterin⏎Steuer-ID …“): die Beschriftung ist kein Name, die Nummer geht verdeckt hinaus', async () => {
+  const { P, M } = await laden(), offen = [], fehler = [];
+  const NR = [[['Steuer-ID', 'Steuer-ID:', 'Steueridentifikationsnummer', 'IdNr.', 'Steuer-IdNr.', 'Steuernummer:', 'St.-Nr.'], ['12 345 678 901', '12345678901', '12.345.678.901', '21/815/08150']], [['SV-Nummer', 'Rentenversicherungsnummer'], ['65 170839 J 003']], [['Krankenversicherungsnummer'], ['A123456780', 'A 123 456 780']], [['USt-IdNr.'], ['DE 123 456 789']], [['IBAN'], ['DE89 3704 0044 0532 0130 00']], [['Kundennummer'], ['4711 22 33']], [['Telefon'], ['04321 987654']]];
+  for (const kopf of ['Vermieterin Mieterin', 'Käufer Verkäufer', 'Auftraggeber Auftragnehmer', 'Absender Empfänger', 'Name Vorname', 'Vermieter   Mieter', 'Mieterin']) for (const [worte, nummern] of NR) for (const w of worte) for (const n of nummern) for (const s of [' ', '\n', '\t']) {
+    const x = `${kopf}\n${w}${s}${n}`, { r, ok } = zweiTexte(M, P, x), k = r.text.replace(/⟦[^⟧]*⟧/g, '#'); if (!ok) fehler.push(JSON.stringify(x)); if ((k.match(/\d/g) || []).length) offen.push(`${JSON.stringify(x)} → ${JSON.stringify(r.text)}`); }
+  assert.deepEqual(offen.slice(0, 5), [], 'Nummer unter zwei Beschriftungen lesbar'); assert.deepEqual(fehler.slice(0, 5), [], 'Nummer: Rückweg oder gesperrt');
+  const v = (x) => zweiTexte(M, P, x).r.text.replace(/⟦[^⟧]*⟧/g, '#'); assert.equal(v('Vermieterin Mieterin\nSteuer-ID 12 345 678 901'), 'Vermieterin Mieterin\nSteuer-ID #', 'Beschriftung der Nummer bleibt lesbar');
+  assert.equal(v('Vermieterin Mieterin\nBerit Osterloh Steuer-ID 12 345 678 901'), 'Vermieterin Mieterin\n# Steuer-ID #', 'Name vor der Beschriftung'); assert.equal(v('Name Telefon\nBerit 04321 987654'), 'Name Telefon\n# #', 'Name und Telefon in Spalten');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
