@@ -68,8 +68,8 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
-        falz=new Falz(this,bridge.getWebView());
-        bridge.addWebViewListener(new com.getcapacitor.WebViewListener(){@Override public void onPageLoaded(WebView view){falz.melden();}});
+        // Messvariante: ohne Falz
+        bridge.addWebViewListener(new com.getcapacitor.WebViewListener(){@Override public void onPageLoaded(WebView view){if(falz!=null)falz.melden();}});
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (bridge == null) { moveTaskToBack(true); return; }
