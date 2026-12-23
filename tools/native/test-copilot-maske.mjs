@@ -553,6 +553,13 @@ teil('d', 'Nummer mit Beschriftung unter zwei Beschriftungen („Vermieterin Mie
   assert.equal(v('Vermieterin Mieterin\nBerit Osterloh Steuer-ID 12 345 678 901'), 'Vermieterin Mieterin\n# Steuer-ID #', 'Name vor der Beschriftung'); assert.equal(v('Name Telefon\nBerit 04321 987654'), 'Name Telefon\n# #', 'Name und Telefon in Spalten');
   assert.equal(v('Mieter: Taylor Swift'), 'Mieter: #', 'Nachname sieht aus wie eine Beschriftung');
 });
+teil('e', 'Namen unter den Rollen eines Vertrags („Käufer Verkäufer⏎Berit Wolf“), auch mit nur einem Leerzeichen, mehrere Zeilen und seltene Vornamen; Überschriften bleiben lesbar', async () => {
+  const { P, M } = await laden(), v = (x) => { const { r, ok } = zweiTexte(M, P, x); assert.ok(ok, 'unter der Rolle: Rückweg oder gesperrt: ' + JSON.stringify([x, r.text, r.leck])); return r.text.replace(/⟦[^⟧]*⟧/g, '#'); };
+  const KOPF = ['Käufer Verkäufer', 'Vermieterin Mieterin', 'Auftraggeber Auftragnehmer', 'Arbeitgeber Arbeitnehmer', 'Kreditgeber Kreditnehmer', 'Verpächter / Pächter', 'Käufer   Verkäufer', 'Käufer\tVerkäufer', 'Käuferin', 'Verkäufer:'];
+  for (const h of KOPF) { for (const n of ['Berit Wolf', 'BERIT WOLF', 'Wolf, Berit', 'Berit von Wolf', 'B. Wolf', 'Berit Wolf Oke Sandkuhl', 'Tjorven Brahmstedt', 'Berit Wolf   Oke Sandkuhl', 'Berit Wolf\nOke Sandkuhl', '\nBerit Wolf']) { const k = v(`${h}\n${n}`); assert.ok(k.startsWith(h + '\n') && !/\p{L}/u.test(k.slice(h.length)), `Name unter der Rolle lesbar: ${JSON.stringify(k)}`); }
+    assert.equal(v(`${h}\nBerit Wolf\nDer Preis beträgt 5 EUR.`), `${h}\n#\nDer Preis beträgt 5 EUR.`, 'der Satz darunter bleibt lesbar'); }
+  for (const x of ['Pflichten Rechte', 'Haftung Gewährleistung', 'Neue Fassung', 'Stadtwerke Husum', 'Allgemeine Bestimmungen', 'Übergabe Besitz', 'Gelesen Verstanden', 'Nordlicht Energie', 'Der Preis beträgt 5 EUR']) for (const h of ['Käufer Verkäufer', 'Arbeitgeber Arbeitnehmer']) assert.equal(v(`${h}\n${x}`), `${h}\n${x}`, 'unter der Rolle bleibt lesbar');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;

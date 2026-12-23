@@ -90,6 +90,20 @@ function unterschriften(text, merke) {
     for (const x of o) if (!LABEL_ALLES.test(x) && alleNamen(x)) { const p = z[i].lastIndexOf(x); if (p >= 0) z[i] = z[i].slice(0, p) + (GANZ.test(x) ? verdecke(x, merke) : merke(x, 'NAME')) + z[i].slice(p + x.length); } }
   return z.join('\n');
 }
+/** Rollen eines Vertrags in einer Zeile („Käufer Verkäufer“, „Auftraggeber:“), darunter die Namen, auch mehrere Zeilen („Berit Wolf⏎Oke Sandkuhl“) oder zwei
+ *  nebeneinander. Genau zwei Wörter gelten auch mit unbekanntem Vornamen; „Pflichten Rechte“ und „Neue Fassung“ bleiben lesbar. */
+const VERTRAGSROLLE = '(?:(?:ver)?käufer|(?:ver|unter|haupt)?mieter|(?:ver)?pächter|(?:arbeit|auftrag|kredit|darlehens|leasing|lizenz)(?:geber|nehmer)|(?:mit)?eigentümer|absender|empfänger|besteller|lieferant|gläubiger|schuldner|bürge|erwerber|veräußerer|schenker|beschenkter?|makler|kunde|kundin|unternehmer|verbraucher)(?:in|/-?in|\\(in\\))?';
+const ROLLEN_KOPF = new RegExp(`^[ \\t]*${VERTRAGSROLLE}(?:(?:[ ]*[/|,&][ ]*|[ ]+und[ ]+|:?[ \\t]+)${VERTRAGSROLLE})?[ \\t]*:?[ \\t]*$`, 'iu');
+const VERTRAGSWORT = /^(?:pflichten|rechte|übergabe|besitz|gelesen|verstanden|vereinbart|erhalten|einverstanden|leistung(?:en)?|gegenleistung|preis|gegenstand|bestimmungen|vereinbarungen|bedingungen|regelungen|angaben|mängel|zustand|wagen|fahrzeug|form|eigentum|schäden|gebraucht\p{L}*|gemeinsam\p{L}*|folgend\p{L}*|weiter\p{L}*|sonstig\p{L}*|allgemein\p{L}*|besonder\p{L}*|schriftlich\p{L}*|\p{L}+(?:liche|ische|ungen|barung|schaft|heit|keit))[rsnm]?$/iu;
+function unterRollen(text, merke) {
+  if (!/käufer|mieter|pächter|geber|nehmer|eigentümer|absender|empfänger|besteller|lieferant|gläubiger|schuldner|bürge|erwerber|veräußerer|schenk|makler|kund|verbraucher/i.test(text)) return text;
+  const z = text.split('\n'), name = (x) => { const w = x.split(/[ ,]+/).filter(Boolean), v = w.filter((y) => !NUR_ADEL.test(y)); return w.length > 1 && w.length < 7 && v.length > 1 && v.every((y) => /^\p{Lu}(?:[\p{L}'’-]+|\.)$/u.test(y) && !LABEL_ALLES.test(y) && !ROLLE.test(y) && !istFirma(y)) && (istVorname(v[0]) || (/,/.test(x) && istVorname(v[v.length - 1])) || (/^\p{Lu}\.$/u.test(v[0]) && istPerson(v[v.length - 1])) || (v.length === 2 && v.every((y) => istPerson(y) && !VERTRAGSWORT.test(y) && !/^\p{Lu}{1,2}$/u.test(y)))); };
+  for (let i = 0; i + 1 < z.length; i++) { if (z[i].length > 80 || !ROLLEN_KOPF.test(z[i])) continue;
+    for (let k = z[i + 1].trim() ? i + 1 : i + 2, n = 0; k < z.length && n < 4; k++, n++) { if (z[k].length > 200) break;
+      const t = z[k].split(/(\t+|[ ]{2,}|[ ]*[/|;][ ]*|[ ]+und[ ]+)/u); if (!t.some((x, j) => j % 2 === 0 && (/⟦/.test(x) || name(x.trim())))) break;
+      z[k] = t.map((x, j) => (j % 2 || !name(x.trim()) ? x : x.replace(x.trim(), (y) => merke(y, 'NAME')))).join(''); } }
+  return z.join('\n');
+}
 /** Die langen Muster der Beschriftungen nur dort, wo sie treffen können: Zeilen mit einem bekannten Vornamen bzw. mit „…name“. */
 function zeilenweise(z, eins, merke) {
   if ((z.match(/\p{Lu}[\p{L}-]+/gu) || []).some(istVorname)) z = z.replace(ROLLE_NAME, (m, a, n0, ab, ganz) => { const n = (ROLLE_PERSON.exec(n0) || [''])[0]; return n && !/^(?:familie|eheleute)/i.test(a) && !/^[ ]{0,2}\d/.test(ganz.slice(ab + a.length + n.length, ab + a.length + n.length + 4)) && istVorname(n.split(' ')[0]) ? eins(a + n, a, n) + n0.slice(n.length) : m; });
@@ -98,7 +112,7 @@ function zeilenweise(z, eins, merke) {
 export function namenImText(text, merke) {
   const text0 = text;
   const eins = (m, a, n) => { const w = n.split(' '); let k = w.length; while (k && !istPerson(w.slice(0, k).join(' '))) k--; const v = w.slice(0, k).join(' '); return v && GANZ.test(v) ? a + verdecke(v, merke) + n.slice(v.length) : m; };
-  text = unterschriften(text, merke).split('\n').map((z) => paare(z, merke)).join('\n');
+  text = unterRollen(unterschriften(text, merke), merke).split('\n').map((z) => paare(z, merke)).join('\n');
   return gruesse(text, merke)
     .replace(ANREDE, (m, a, n, mehr) => { const l = (n + mehr).split(/(,[ ](?:liebe[rs]?[ ])?|[ ](?:und|&)[ ](?:liebe[rs]?[ ])?)/iu);
       // ein einzelnes unbekanntes Wort („Liebe Klöppler,“): hier verdeckt, im übrigen Brief nicht gelernt; hinter einem Komma ohne „liebe“ nur ein sicherer Name („Hallo Berit, Az. …“)
