@@ -169,7 +169,32 @@ export async function bedienung(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
-const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz };
+/* Speicher: jedes Neuzeichnen (Drehen, Zoom, anderes Dokument) ersetzt die Seiten. Der Kern hielt die alten samt Blatt fest (Map mit dem Element als Schlüssel,
+   bis 1.0.32: rund 22 MB je Mal, 300 Drehungen = 7 GB). Nach dem Aufräumen darf höchstens ein Satz alter Blätter übrig sein. */
+export async function speicher(u, alt = null) {
+  const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
+  try {
+    await ANSICHTEN.dokument(page); await ruhe(page); const cdp = await page.context().newCDPSession(page);
+    await page.evaluate(halten => { window.__alt = []; window.__fest = []; new MutationObserver(l => { for (const m of l) for (const n of m.removedNodes) if (n.classList?.contains('seite')) { window.__alt.push(new WeakRef(n.querySelector('canvas'))); if (halten) window.__fest.push(n); } }).observe(document.getElementById('seiten'), { childList: true }); }, !!alt?.festhalten);
+    const gezeichnet = () => page.waitForFunction(() => { const c = document.querySelector('#seiten > .seite canvas'); return c && c.width > 300; }, null, { timeout: 30000 });
+    await cdp.send('Performance.enable');
+    /* Leinwände abgelöster Seiten, dazu DOM-Knoten und Zuhörer. Das Neuberechnen davor räumt die alte Schiebeleiste des Kerns weg (schieber.js: geht beim nächsten „resize“). */
+    const messen = async () => { await page.evaluate(() => dispatchEvent(new Event('resize'))); await page.waitForTimeout(500); for (let i = 0; i < 4; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(50); }
+      const o = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value])), b = await page.evaluate(() => { const da = window.__alt.map(w => w.deref()).filter(c => c && !c.isConnected && c.width * c.height > 0); return { ersetzt: window.__alt.length, blaetter: da.length, mb: Math.round(da.reduce((a, c) => a + c.width * c.height * 4, 0) / 1048576) }; });
+      return { ...b, knoten: o.Nodes, zuhoerer: o.JSEventListeners }; };
+    const pruefe = async (was, tun) => { for (let i = 0; i < 2; i++) await tun(i); const vor = await messen(); for (let i = 2; i < 10; i++) await tun(i); const n = await messen(), wo = `Speicher, ${was}: alte Seiten bleiben liegen ${JSON.stringify({ vor, n })}`;
+      assert.ok(n.ersetzt - vor.ersetzt >= 24, was + ': achtmal wirklich neu gezeichnet ' + wo); assert.ok(n.blaetter <= 3, wo); assert.ok(n.knoten - vor.knoten <= 30 && n.zuhoerer - vor.zuhoerer <= 8, wo); await page.evaluate(() => { window.__alt = []; }); };
+    const oeffne = async i => { await page.evaluate(i => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[i % 2].id), i); await page.waitForFunction(i => window.__wfpdf.S.doc?.id === window.__wfpdf.S.docs[i % 2].id && document.querySelectorAll('#seiten > .seite').length === 3, i); await gezeichnet(); await ruhe(page); };
+    await page.evaluate(() => { void window.WPPCopilot.auf({}); }); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen);
+    await pruefe('Fenstergröße', async i => { await umbauen(page, i % 2 ? 979 : 490, 739); await gezeichnet(); }); await page.evaluate(() => window.WPPCopilot.zu());
+    await pruefe('Zoom', async i => { await page.evaluate(i => document.getElementById(i % 2 ? 'zMinus' : 'zPlus').click(), i); await gezeichnet(); await page.waitForTimeout(120); });
+    await page.evaluate(async () => { const b = await window.WFP.DB.getFile(window.__wfpdf.S.doc.id); await window.__wfpdf.importDateien([new File([b], 'Zweites erfundenes Dokument.pdf', { type: 'application/pdf' })], null, {}); }); await page.waitForFunction(() => window.__wfpdf.S.docs.length === 2);
+    await pruefe('Dokument wechseln', oeffne);
+    await pruefe('Dokument schließen und öffnen', async i => { await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => !window.__wfpdf.S.doc); await page.waitForTimeout(150); await oeffne(i); });
+    assert.deepEqual(fehler, []);
+  } finally { await page.close(); }
+}
+const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz, speicher };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/], ['speicher', { festhalten: true }, /alte Seiten bleiben liegen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
