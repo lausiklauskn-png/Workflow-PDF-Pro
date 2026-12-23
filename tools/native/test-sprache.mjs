@@ -248,8 +248,17 @@ test('Weg „Android“: nach dem Stopp beginnt nichts neu, auch nicht über Goo
   assert.match(j, /\}else if\(id!=null\)\{cancelled\.add\(id\);/);
 });
 
-/* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp
-   während des Öffnens selbst lösen – darum wird diese Probe dann rot. */
+/* Abnahme API 31 (23.12.2026): Android nennt eine Erkennung auf dem Gerät, die es nicht gibt; dann kam weder Text noch Fehler. Wirklich ausgeführt wird
+   das am Emulator (NativeSpeechTest, API 31), hier nur, dass die Regeln im Java stehen. */
+test('Java: „Android“ nur mit wirklich vorhandenem Dienst, Schweigen wird gemeldet, nie von selbst Google', async () => {
+  const j = await lies('android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java');
+  assert.match(j, /isOnDeviceRecognitionAvailable\(getContext\(\)\)&&dienstVorhanden\(\);/); assert.match(j, /long ANLAUF=3000;/);
+  assert.match(j, /if\(geraet\)[^\n]*postDelayed\(\(\)->\{\s*if\(Objects\.equals\(active,id\)&&!antwortet\[0\]\)schweigt\(id\);\s*\},ANLAUF\);/);
+  assert.match(j, /void schweigt\(String id\)\{geraetStumm=true;event\(id,"error",null,"service-silent",false\);finish\(id\);\}/);
+  assert.match(j, /put\("geraet",!geraetStumm&&aufDemGeraet\(\)\)/);
+  assert.match(j, /boolean geraet=android&&aufDemGeraet\(\);/, 'der Start fragt nicht nach geraetStumm: eine ausdrückliche Wahl wird wieder versucht');
+});
+
 /* Android 12 (HS-WPP 23.12.2026): das System nennt eine Erkennung auf dem Gerät, sie liefert aber weder Text noch Fehler. */
 test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemerkt, ausdrücklich gewählt nur eine Meldung', async () => {
   const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
@@ -342,6 +351,8 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
   assert.match(await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8'), /handleOnPause\(\)\{[^}]*event\(active,"error",null,"aborted",false\);finish\(active\);/);
 });
 
+/* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp
+   während des Öffnens selbst lösen – darum wird diese Probe dann rot. */
 test('Ein Mikrofon geht nur über aufnehmenSicher auf', async () => {
   const { readdir } = await import('node:fs/promises'), funde = [];
   for (const n of (await readdir(join(root, 'native'))).filter((x) => /\.m?js$/.test(x))) {

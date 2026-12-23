@@ -20,6 +20,10 @@ const faelle = [
   ['Fehlendes Sprachpaket: kein Rückfall auf Google', 'native/native-speech.js', "if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){", 'if(false){'],
   ['Fehlendes Sprachpaket wird nicht gemerkt', 'native/native-sprache.mjs', ' && !ersatzFuer(e, lang || sprechSprache())', ''],
   ['Java meldet fehlendes Sprachpaket nicht', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', 'case 12:case 13:return "language-unavailable";', ''],
+  /* „Android“ schweigt (Abnahme API 31, 23.12.2026), Java-Teil */
+  ['Java wartet ewig auf die stumme Erkennung', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', 'if(Objects.equals(active,id)&&!antwortet[0])schweigt(id);', ''],
+  ['Java nimmt einen Dienst, den es nicht gibt', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', '&&dienstVorhanden();', ';'],
+  ['Java nennt die stumme Erkennung weiter als vorhanden', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', '!geraetStumm&&aufDemGeraet()', 'aufDemGeraet()'],
   ['Testfeld und Modelle kein Unterblatt', 'native/native-sprache.mjs', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:static;'],
   ['Modelle stehen offen in der Liste', 'native/native-sprache.mjs', "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\" ${V.modelle ? '' : 'hidden'}>", "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\">"],
   ['„Android“ auch ohne Android-App wählbar', 'native/native-sprache.mjs', `data-weg="android" \${androidDa ? '' : 'disabled'}`, 'data-weg="android"'],
