@@ -15,6 +15,8 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
 - **Mikrofon:** geht nach „Stopp“, bei einem Fehler beim Start und beim Verlassen des Testfelds immer aus.
 - **Vorlesen** nimmt auch unter Windows nur Stimmen, die auf dem Gerät liegen.
 - **Windows:** „Genau“ hängt nicht mehr; scheitert es einmal, liest die Sitzung mit „Schnell“ weiter.
+- **Speicher:** Beim Zoomen, Drehen und Wechseln des Dokuments werden alte Seiten wieder freigegeben (Kern 1.2.14). Bis 1.0.32 blieb je Neuzeichnen
+  ein Blatt von rund 20 MB liegen.
 - **Web-Version** ist gebaut, wird aber eigens ausgeliefert (`docs/WEB-VERSION.md`).
 
 ## Bekannte Grenzen
@@ -22,6 +24,10 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
   getrennt sind, und Lesefehler der Texterkennung bleiben zum Teil lesbar (`docs/COPILOT.md`).
 - Neben den Dokumenten im Tresor liegen Namen, Vorschaubilder, eingetragene Werte und gelesener Text unverschlüsselt im App-Speicher.
 - Schon geteilte PDFs und alte Sicherungen werden nicht geändert.
+- Tippen mit angeschlossener Tastatur genau im Augenblick einer Drehung kann im Emulator einen Buchstaben verlieren, auch in 1.0.32; beim Ziehen am
+  Fenster ging im Formular nichts verloren (641 Tasten). Copilot beim Ziehen: ohne Ergebnis.
+- Die Bildschirmtastatur geht im Formular und im Copilot selten erst beim zweiten Antippen auf.
+- Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
 - Handschrift, Griechisch und Arabisch erkennt die Texterkennung nicht.
 - Eingelesene Scan-PDFs und Stapel werden nicht von selbst gerade gezogen, nur neue Scans.
 - Unter Windows öffnet „Neue Version herunterladen“ nur die Seite; installiert wird von Hand.
