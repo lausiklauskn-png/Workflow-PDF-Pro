@@ -386,9 +386,13 @@ teil('T', 'Nachabnahme 1.0.33: Anschrift als Ganzes (St., Sankt, GROSS, plattdeu
   for (const n of [96, 97, 98, 99, 100, 147, 148, 197, 198, 199, 298]) for (const f of ['Frau Dr. Solveig Brahmstedt', 'Herrn Prof. Dr. Oke Heydekamp', 'Frau Dr. med. Berit Osterloh zahlt']) { const r = v(`${reihe(n)} ${f} ${reihe(200)}`); assert.ok(!r.leck && !/Solveig|Brahm|Oke|Heyde|Berit|Osterloh/.test(r.text), `Schnitt nach Titel bei ${n}: ${f}`); }
 });
 
+const ohneZuordnung = (r) => (r.text.match(/⟦[^⟧]*⟧/g) || []).filter((z) => !Object.hasOwn(r.map, z));
 teil('S', 'Zufallsvergleich mit 1.0.32: in 6000 erfundenen Texten ist nichts neu lesbar; die Meldungen aus der Prüfung der BookLedger-Maske', async () => {
   const { P, M } = await laden(), v = (x) => M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x), { korpus, lesbar } = await import('./maske-vergleich/korpus.mjs'), alt = JSON.parse(await readFile(join(root, 'tools/native/maske-vergleich/lesbar-1.0.32.json'), 'utf8')), l = korpus();
   assert.equal(l.length, alt.lesbar.length); let a = 0, n = 0, gesperrt = 0; const neu = [];
+  let t = null, davor = null; const falsch = [];   // je zwei Texte in einem Gespräch: nichts ohne Zuordnung, und zurück kommt genau das Original
+  l.forEach((x, i) => { if (i % 2 === 0) { t = M.torBauen(P, { ...LEER, eintraege: [] }); davor = null; } const r = t.verdecken(x.text, davor?.map || {}); if (!r.leck && (ohneZuordnung(r).length || t.zurueck(r.text, r.map).text !== x.text)) falsch.push(`${JSON.stringify(x.text)} → ${JSON.stringify(r.text)}`); if (davor && !davor.leck && !r.leck && t.zurueck(davor.text, r.map).text !== l[i - 1].text) falsch.push('nach dem zweiten Text: ' + JSON.stringify(davor.text)); davor = r; });
+  assert.deepEqual(falsch.slice(0, 5), [], 'Rückweg im Zufallsvergleich');
   l.forEach((x, i) => { const r = v(x.text), da = lesbar(r, x.geheim); if (r.leck) gesperrt++; x.geheim.forEach((g, k) => { const war = Math.floor(alt.lesbar[i] / 2 ** k) % 2 === 1; a += war; if (da.includes(g)) { n++; if (!war) neu.push(`${g}: ${JSON.stringify(x.text)} → ${JSON.stringify(r.text)}`); } }); });
   assert.deepEqual(neu.slice(0, 5), [], 'neu lesbar gegenüber 1.0.32'); assert.ok(n < a * 0.2, `insgesamt lesbar: ${n} statt ${a}`); assert.ok(gesperrt <= alt.gesperrt, `gesperrt: ${gesperrt} statt ${alt.gesperrt}`);
   for (const x of ['Name: Jorin\nMooskamp', 'Kontoinhaber: Henrike\nSandkuhl', 'Name: Jorin  MOOSKAMP', 'Kind: Mooskamp , Jorin', 'Versicherte: Jorin (Tjark) Mooskamp', 'Versicherte Person: Mooskamp', `Name: Jorin Mooskamp${' '.repeat(200)}\t03.04.1980`, 'Mooskamp , Jorin\nHauptstr. 12a\n25813 HUSUM', 'Fahrer | T. Mooskamp, Kunde:Sandkuhl', 'GEMA 120,00 EUR\tDr. Henrike (Tjark) Mooskamp zahlt.']) { const r = v(x); assert.ok(!r.leck && !/Jorin|Mooskamp|MOOSKAMP|Henrike|Sandkuhl|Tjark/.test(r.text), 'Name geht weiter: ' + JSON.stringify(r.text)); assert.equal(M.torBauen(P, { ...LEER, eintraege: [] }).zurueck(r.text, r.map).text.replace(/\t/g, ' '), x.replace(/\t/g, ' '), 'Rückweg ' + x); }
@@ -399,6 +403,20 @@ teil('S', 'Zufallsvergleich mit 1.0.32: in 6000 erfundenen Texten ist nichts neu
   const F = await import(pathToFileURL(join(ordner, 'pro-copilot-fremd.mjs')).href); assert.deepEqual(F.fremdeFunde('GEMA 120,00 EUR Dr. Oke Wolf', 'auto').filter((x) => x.art === 'ADRESSE'), [], 'bleibt lesbar: Betrag vor „Dr.“'); assert.ok(F.fremdeFunde('Dear Mr Mockford,\nplease write to 12 Main Dr, Springfield and pay', 'auto').some((x) => x.art === 'ADRESSE'), 'Drive bleibt eine Anschrift');
 });
 
+teil('U', 'Titel und Rückweg: jeder ausgegebene Platzhalter steht in der Zuordnung, und zurück kommt genau das Original – normal und GROSS, kurze und lange Zeile, zwei Texte im selben Gespräch', async () => {
+  const { P, M } = await laden(), tor = () => M.torBauen(P, { ...LEER, eintraege: [] }), F = ['Wert', 'Posten', 'Zelle'], viel = (n) => Array.from({ length: n }, (_, i) => F[i % 3]).join(' '), zwei = 'Frau Tilda Osterloh zahlt an Herrn Dr. Jorin Mooskamp.';
+  const fehler = [], offen = [], pruefe = (x, name) => { const t = tor(), e = t.verdecken(x), f = t.verdecken(zwei, e.map); if (e.leck || f.leck) fehler.push(`gesperrt (${e.leck || f.leck}): ${x.slice(-70)}`);
+    else if (ohneZuordnung(e).length || ohneZuordnung(f).length) fehler.push('ohne Zuordnung: ' + e.text.slice(-120)); else if (t.zurueck(e.text, f.map).text !== x || t.zurueck(f.text, f.map).text !== zwei) fehler.push('Rückweg: ' + t.zurueck(e.text, f.map).text.slice(-120));
+    if (name && new RegExp(name, 'i').test(e.text.replace(/⟦[^⟧]*⟧/g, ''))) offen.push(e.text.slice(-120)); };
+  for (const titel of ['', 'Dr.', 'Prof.', 'Prof. Dr. med.', 'Dr. med. dent.', 'Dr. rer. nat.', 'Dr. jur.', 'PD Dr.', 'Priv.-Doz. Dr.', 'Dipl.-Ing.', 'Dr.-Ing.', 'Dr. h. c.', 'Mag.', 'Dr']) for (const anrede of ['Frau', 'Herrn', '']) for (const name of ['Solveig Brahmstedt', 'Oke Koch', 'Heydekamp', 'H. Wolf']) for (const danach of ['', '\nAm Markt 3\n25813 Husum', ' zahlt.']) for (const gross of [false, true]) {
+    if (!titel && !anrede) continue; let x = [anrede, titel, name].filter(Boolean).join(' ') + danach; if (gross) x = x.toUpperCase(); pruefe(x, name.split(' ').pop()); if (danach === ' zahlt.') pruefe(`${viel(130)} ${x} ${viel(80)}`, name.split(' ').pop()); }
+  for (let n = 85; n < 320; n += 3) pruefe(`${viel(n)} Frau Dr. Solveig Brahmstedt ${viel(90)}`, 'Brahmstedt');
+  assert.deepEqual(fehler.slice(0, 5), [], 'Titel im Rückweg'); assert.deepEqual(offen.slice(0, 5), [], 'Name hinter dem Titel bleibt lesbar');
+  const t = tor(), a = t.verdecken('HERRN DR. OKE KOCH\nAM MARKT 3\n25813 HUSUM'), b = t.verdecken('Frau Solveig Brahmstedt zahlt.', a.map); assert.equal(t.zurueck(a.text, b.map).text, 'HERRN DR. OKE KOCH\nAM MARKT 3\n25813 HUSUM', 'kein fremder Name im ersten Text'); assert.match(a.text, /^HERRN DR\. ⟦/, 'Titel bleibt lesbar');
+  for (const x of ['C. H. BECK VERLAG', 'MED. VERSORGUNG', 'Dr. med. dent.', 'POL. KENNZEICHEN fehlt']) assert.equal(tor().verdecken(x).text, x, 'kein Name: ' + x);
+  { const t0 = performance.now(); tor().verdecken('Dr. '.repeat(10000)); assert.ok(performance.now() - t0 < 8000, 'viele Titel hintereinander: schnell'); }
+  assert.ok(tor().verdecken('Herrn Prof. Dr. Oke\nWolf wohnt hier').text.search(/Oke|Wolf/) < 0, 'Name über den Zeilenumbruch');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;

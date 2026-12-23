@@ -347,8 +347,11 @@ const FAELLE = [
   { name: "Name vor der Anschrift", teil: 'S', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke)", neu: "anschriftGanz(t, merke)", grund: /neu lesbar/ },
   { name: "Frist gilt als Geburtsdatum", teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "(/geburt|(?<!\\p{L})geb/iu.test(klar(/⟦[^⟧]+⟧/.exec(a)[0]) || '') ? a + merke(z, 'GEBURTSDATUM') : m)", neu: "a + merke(z, 'GEBURTSDATUM')", grund: /Frist oder Anrede/ },
   { name: "Zweite Telefonnummer hinter dem Tabulator", teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "(m, a, z) => a + merke(z, 'TELEFON'))\n    .replace(/(⟦(?:ORT", neu: "(m) => m)\n    .replace(/(⟦(?:ORT", grund: /zwei Nummern lesbar/ },
-  { name: '„Herr“ wird mitverdeckt', teil: 'T', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '(m) => nurAnrede.get(m) || m)', neu: '(m) => m)', grund: /Frist oder Anrede|Titel/ },
-  { name: '„Dr“ bleibt in der Zuordnung und sperrt den Brief', teil: 'T', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'nurAnrede.set(k, v); delete map[k];', neu: 'nurAnrede.set(k, v);', grund: /Titel lesbar/ },
+  { name: '„Herr“ wird mitverdeckt', teil: 'T', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '&& nurTitel(w)));', neu: '&& false));', grund: /Frist oder Anrede|Titel/ },
+  { name: '„Dr“ bleibt in der Zuordnung und sperrt den Brief', teil: 'T', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'filter(([t]) => !titel.has(t))', neu: 'filter(() => true)', auch: [['filter(([, v]) => !nurTitel(v))', 'filter(() => true)']], grund: /Titel lesbar/ },
+  { name: 'Titel verliert seine Zuordnung, der Platzhalter geht hinaus', teil: 'U', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '(m) => titel.get(m) ?? m)', neu: '(m) => m)', auch: [['.some((z) => !Object.hasOwn(aus, z))', '.some(() => false)']], grund: /Titel im Rückweg|ohne Zuordnung/ },
+  { name: 'Name hinter „DR. MED. DENT.“ bleibt lesbar', teil: 'U', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '(?:${T_KETTE})?|${T_KETTE})(?:(?:von', neu: ')(?:(?:von', grund: /hinter dem Titel/ },
+  { name: 'Nachname hinter Titel und Zeilenumbruch', teil: 'U', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "n.includes(' ') || KEIN_NAME.test(x) || KEIN_ANSCHRIFTNAME", neu: "true || n.includes(' ') || KEIN_NAME.test(x) || KEIN_ANSCHRIFTNAME", grund: /Zeilenumbruch/ },
   { name: 'Zeile „Vertragsnr.“ gilt als Nachname', teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '/^(?:\\p{L}+nr|person|', neu: '/^(?:person|', grund: /Vertragsnr|Policennr|Frist oder Anrede/ },
   { name: 'STRASSE DES FRIEDENS, ALLEE DER …', teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "beides('Straße|Strasse|Allee|", neu: "beides('Xx|", grund: /Straße der lesbar/ },
   { name: "Beschriftungen Besteller, Verfasser, Betroffene", teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "LABEL_PERSON = `besteller${IN}|", neu: "LABEL_PERSON = `", grund: /Beschriftung Besteller/ },
@@ -370,7 +373,7 @@ const FAELLE = [
   { name: 'N4: Nachnamen mit Firmenendung geschützt', teil: '4', datei: VOR, alt: 'const FIRMA_TEIL = /(?:kasse|', neu: 'const FIRMA_TEIL = /(?:bank|markt|bau|land|kreis|post|kasse|', grund: /N4/ },
   { name: 'N5: Schleuse sieht nur den rohen Text', teil: 'L', probe: 'test-copilot-maske.mjs', datei: LAUF, alt: 'const f = anweisung(text), e = ebnen(text);', neu: 'const f = anweisung(text), e = text;', grund: /N5/ },
   { name: 'N6: Name an Ziffern geklebt', teil: '4', datei: VOR, alt: '(?<=\\\\p{Ll}|\\\\d|(?<!\\\\p{L})\\\\p{Lu})', neu: '(?<=\\\\p{Ll})', grund: /N6/ },
-  { name: 'N1: Ort in einem Firmennamen sperrt das Dokument', teil: '4', datei: MASKE, alt: 'leckSuchen(fs.schuetzen(pruef), aus)', neu: 'leckSuchen(pruef, aus)', grund: /Firma mit Ort/ },
+  { name: 'N1: Ort in einem Firmennamen sperrt das Dokument', teil: '4', datei: MASKE, alt: 'leckSuchen(fs.schuetzen(pruef), Object', neu: 'leckSuchen(pruef, Object', grund: /Firma mit Ort/ },
 ];
 
 async function kopie(fall) {
