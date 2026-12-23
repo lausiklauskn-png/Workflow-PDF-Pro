@@ -1,0 +1,60 @@
+{
+ "version": "1.0.35",
+ "build": 36,
+ "source": {
+  "android": "a198e60e93aea076c7c69de290d624f8f9d33e97",
+  "windows": "a198e60e93aea076c7c69de290d624f8f9d33e97"
+ },
+ "pullRequest": [
+  152
+ ],
+ "recordedUtc": "2026-12-23T19:40:00Z",
+ "freigabe": "Klaus, 23.12.2026: „Ja, behebe die Lücke mit der Steuer-ID jetzt“; ausgelöst von HS-WPP.",
+ "inhalt": "Nur KI-Maske: Nummern mit Beschriftung unter zwei Beschriftungen und Namen unter Vertragsrollen gehen verdeckt hinaus; Web-Text zum Diktat. Kern 1.2.17. Einzelheiten: docs/FASSUNG-1.0.35.md.",
+ "releases": [
+  {
+   "tag": "v1.0.35",
+   "run": 51413588200,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.35.apk",
+     "bytes": 119454511,
+     "sha256": "da9c078c4baac4cdffc44b314b99b4fee58cbc7b6e337bd0836529d1de26e0f4",
+     "versionCode": 36,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.35",
+   "run": 51413591682,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.35-Setup.exe",
+     "bytes": 45471463,
+     "sha256": "97d69c29475a282a6b1f101d8c47836368d3cb1afd53cd083f3605237be5e666",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51407230185,
+  "windowsApp": 51407230047
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Anfragen an die KI"
+ ],
+ "bekannteLuecken": [
+  "Grenzen: docs/FASSUNG-1.0.35.md"
+ ],
+ "naechsteFreieFassung": "1.0.36"
+}
