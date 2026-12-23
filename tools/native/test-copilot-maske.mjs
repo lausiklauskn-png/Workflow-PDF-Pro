@@ -271,6 +271,7 @@ teil('K', 'Zweite Prüfung (für 1.0.33): Spalten aus der Lage, Lücken in Tabel
   assert.equal(V.ebnen('Mu\u200b\u0308hlbach'), 'Mühlbach', 'zerlegter Umlaut mit unsichtbarem Zeichen');
   // fremde Person über der eigenen Anschrift (steht als ein Wert in „Meine Angaben“)
   r = await maske('Kolja Sandbank\nLindenweg 12, 12345 Musterstadt', [], { profil: { werte: [{ wert: 'Lindenweg 12, 12345 Musterstadt', art: 'ADRESSE' }] } }); weg(r, ['Kolja', 'Sandbank', 'Lindenweg']);
+  r = await maske('Kolja\nLindenweg 12, 12345 Musterstadt', [], { profil: { werte: [{ wert: 'Lindenweg 12, 12345 Musterstadt', art: 'ADRESSE' }] } }); weg(r, ['Kolja', 'Lindenweg']);
   // derselbe Name in zwei Schreibweisen: jede kommt zurück, wie sie dasteht
   const { P, M } = await laden(), T = M.torBauen(P, { ...LEER, eintraege: [M.eintragSauber({ id: 'e', text: 'Mara Müller-Haus' })] }), satz = 'Mara Müller-Haus und Mara Müller\u2011Haus'; r = T.verdecken(satz, {}); weg(r, ['Müller']); assert.equal(T.zurueck(r.text, r.map).text, satz, 'zwei Schreibweisen');
   // wirft der Kern, geht nichts hinaus – ohne Fehler nach außen
@@ -420,6 +421,7 @@ teil('U', 'Titel und Rückweg: jeder ausgegebene Platzhalter steht in der Zuordn
   for (const x of ['C. H. BECK VERLAG', 'MED. VERSORGUNG', 'Dr. med. dent.', 'POL. KENNZEICHEN fehlt']) assert.equal(tor().verdecken(x).text, x, 'kein Name: ' + x);
   { const t0 = performance.now(); tor().verdecken('Dr. '.repeat(10000)); assert.ok(performance.now() - t0 < 8000, 'viele Titel hintereinander: schnell'); }
   assert.ok(tor().verdecken('Herrn Prof. Dr. Oke\nWolf wohnt hier').text.search(/Oke|Wolf/) < 0, 'Name über den Zeilenumbruch');
+  assert.ok(tor().verdecken('Herrn Prof. Dr. Kolborn\nWalden wohnt hier').text.search(/Kolborn|Walden/) < 0, 'unbekannter Name über den Zeilenumbruch');
 });
 teil('2', 'Zweimal verdeckt (Seite oder Dokument als Umfang): kein Platzhalter steht für einen anderen, die Antwort zeigt die echte Anschrift', async () => {
   const { P, M } = await laden(), { auftragFahren } = await import(pathToFileURL(join(ordner, 'pro-copilot-lauf.mjs')).href), W = 'Lindenweg 4a, 20415 Tönning';
