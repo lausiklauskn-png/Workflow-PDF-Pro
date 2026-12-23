@@ -172,6 +172,33 @@ public final class NativeGeraeteTest {
         }
     }
     private boolean verschlucken;
+    private String tastaturStand() throws Exception {
+        boolean[] b = new boolean[2]; instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); b[0] = i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()); b[1] = ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).isAcceptingText(); });
+        StringBuilder d = new StringBuilder(); for (String z : sh("dumpsys input_method").split("\\n")) if (z.matches(".*(mInputShown|mShowRequested|mShowExplicitlyRequested|mWindowVisible|mDecorViewVisible|mIsInputViewShown|mInShowWindow|mServedView=).*")) d.append(z.trim()).append(" | ");
+        return "offen=" + b[0] + " verbunden=" + b[1] + " aktiv=" + js("document.activeElement?.title||document.activeElement?.id||document.activeElement?.tagName").replace("\"", "") + " fokus=" + js("document.hasFocus()") + " eingriffe=" + de.familyprojekt.fenster.TastaturHilfe.erneuert + "/" + de.familyprojekt.fenster.TastaturHilfe.gezeigt + " imms: " + d.substring(0, Math.min(700, d.length()));
+    }
+    private boolean offenJetzt() { boolean[] b = new boolean[1]; instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); b[0] = i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()); }); return b[0]; }
+    /** MESSUNG: Systemschrift hin und zurück bei offener Tastatur. Bleibt sie offen? Kommt der nächste Buchstabe an? Abwechselnd ohne und mit Last. */
+    @Test public void schriftMessen() throws Exception {
+        int[][] n = new int[2][5]; long ende = System.nanoTime() + TimeUnit.MINUTES.toNanos(Integer.parseInt(InstrumentationRegistry.getArguments().getString("min", "45"))); int lauf = 0;
+        while (System.nanoTime() < ende) {
+            int last = lauf++ % 2; zuruecksetzen(); sh("settings put secure show_ime_with_hard_keyboard 1"); pruefTastatur(); zweiteTipps = 0; maengel.clear(); java.util.concurrent.atomic.AtomicBoolean weiter = new java.util.concurrent.atomic.AtomicBoolean(true); List<Thread> faeden = new ArrayList<>();
+            try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+                starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500); js("document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
+                String feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; antippen(feld); String wert = "";
+                if (last == 1) { sh("am start-activity --help"); for (int i = 0; i < 3; i++) { Thread t = new Thread(() -> { double x = 1; while (weiter.get()) x = Math.sin(x) + 1; if (x == 7) Log.i("x", "x"); }); t.start(); faeden.add(t); } }
+                for (int k = 0; k < 8; k++) {
+                    String was = k % 2 == 0 ? "1.3" : "1.0"; sh("settings put system font_scale " + was); Thread.sleep(1600); n[last][0]++;
+                    boolean auf = offenJetzt(); String t = String.valueOf((char) ('a' + k)); if (!auf) { n[last][1]++; Log.i("WFP-Geraete", "ZU lauf " + lauf + "." + k + " Schrift " + was + " Last " + last + " nach 1,6 s: " + tastaturStand()); }
+                    sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + t); boolean da = bis("(" + feld + ")?.value==='" + wert + t + "'", 10); boolean spaeter = offenJetzt();
+                    if (!auf && spaeter) n[last][2]++;
+                    if (da) wert += t; else if (!spaeter) n[last][3]++; else n[last][4]++;
+                    if (!da) { Log.i("WFP-Geraete", "FEHLT lauf " + lauf + "." + k + " Schrift " + was + " Last " + last + " " + (spaeter ? "TASTATUR OFFEN, BUCHSTABE WEG" : "Tastatur zu") + ": " + js("(" + feld + ")?.value") + " · " + tastaturStand()); antippen(feld); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + t); wert += t; Log.i("WFP-Geraete", "NACH EINEM TIPP da=" + bis("(" + feld + ")?.value==='" + wert + "'", 10)); }
+                }
+            } catch (Throwable x) { Log.i("WFP-Geraete", "ABGEBROCHEN lauf " + lauf + " " + String.valueOf(x).replace('\n', ' ')); } finally { weiter.set(false); for (Thread t : faeden) t.join(); }
+            for (int l = 0; l < 2; l++) Log.i("WFP-Geraete", "ZWISCHENSTAND Last " + l + ": Wechsel " + n[l][0] + ", nach 1,6 s zu " + n[l][1] + ", davon von selbst wieder offen " + n[l][2] + ", nicht getippt weil zu " + n[l][3] + ", offen und Buchstabe weg " + n[l][4] + " (Läufe " + lauf + ")");
+        }
+    }
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {
