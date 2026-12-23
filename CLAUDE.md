@@ -75,6 +75,8 @@
 
 **Web-Version (PWA), Berichtigung 22.12.2026:** „PWA über GitHub Pages“ in älteren Nachweisen war falsch, die Pro-App war im Web nie erreichbar (Pages baut main aus dem Wurzelordner ohne index.html). Den Weg baut `claude/wpp-133-web`.
 
+**1.0.34 zusammengesetzt (HS-WPP, 23.12.2026):** B4 Copilot-Maske, B6 Tastatur-Hilfe Fassung 2, B2 Markieren und aufgehobene Originale, B5 Fenster/„Auf dem Gerät“/Netz-Sperre; Kern 1.2.17 (Workflow-PDF #164, b04e838) mit Modul 23 aus Sage a759d24. In der Hülle dazu: Seiten von anderswo machen den alten Prüfbefund ungültig (`seitenAblegen(…, neueSeiten)` → `pruefung.ueberholt`, Probe ZC), die Bibliothek zählt solche Dokumente als offen; `MainActivity.onDestroy` zerstört die WebView ausdrücklich (nach `recreate` lief die alte weiter und hielt die Fenster-Sperre). Inhalt und Grenzen `docs/FASSUNG-1.0.34.md`.
+
 **Veröffentlicht 23.12.2026 als 1.0.33**/Build 34 Android + Windows aus eb9b815 (Kern 1.2.16; Inhalt und Grenzen `docs/FASSUNG-1.0.33.md`, Nachweis `docs/VEROEFFENTLICHUNG-1.0.33.json`, nicht erneut auslösen; nächste 1.0.34).
 
 **Veröffentlicht 22.12.2026 als 1.0.32**/Build 33 Android + Windows aus 7988066 (Abstand zu den Handy-Tasten, PDF ohne Reste Fassung 7, Striche, KI-Maske; Kern 1.2.6; Inhalt und Grenzen `docs/FASSUNG-1.0.32.md`, Nachweis `docs/VEROEFFENTLICHUNG-1.0.32.json`, nicht erneut auslösen; nächste 1.0.33). Nicht am Gerät.
