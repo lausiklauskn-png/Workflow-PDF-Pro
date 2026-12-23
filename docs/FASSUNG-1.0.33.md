@@ -29,6 +29,8 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
   und 500 ms nach der Drehung ging mit beiden Tastaturen nichts verloren (0 von 2112 Tasten). Samsungs Tastatur und echte Geräte: nicht gemessen.
 - Die Bildschirmtastatur geht im Formular und im Copilot selten erst beim zweiten Antippen auf.
 - Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
+- Lesbar bleiben wie in 1.0.32: ein Name mitten im Satz ohne Anrede („Mein Sohn heißt …“), außer er ist selbst eingetragen, und eine Rufnummer am
+  Satzende direkt hinter einem Datum, einer Zahl oder einem Komma ohne Leerzeichen.
 - Handschrift, Griechisch und Arabisch erkennt die Texterkennung nicht.
 - Eingelesene Scan-PDFs und Stapel werden nicht von selbst gerade gezogen, nur neue Scans.
 - Unter Windows öffnet „Neue Version herunterladen“ nur die Seite; installiert wird von Hand.
