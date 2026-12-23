@@ -10,6 +10,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
+import { warteOder } from './warten.mjs';
 
 const WWW = resolve(process.env.WWW || join(root, 'www'));
 const ALT = process.env.DOK_ALT ? JSON.parse(process.env.DOK_ALT) : null;
@@ -92,7 +93,7 @@ test('1 Farbleiste nach dem Strich: über dem Wort beim Zeiger, nie darauf, stö
     }
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.dispatchEvent(new Event('resize')); }); await page.waitForTimeout(400);
     let z = await zeilen(page); const q = z[6], x0 = q.l + 3, x1 = q.l + (q.r - q.l) * 0.5;
-    await zeiger.strich(x0, q.y, x1, q.y); await page.waitForSelector('#pmBlatt.pm-kurz', { timeout: 10000 });
+    await zeiger.strich(x0, q.y, x1, q.y); await warteOder(page, 'kurze Leiste nach dem Strich', () => { const b = document.getElementById('pmBlatt'); return b && b.classList.contains('pm-kurz') && b.getBoundingClientRect().width > 0 ? true : !document.querySelector('.pm-vorschau, [data-geht]') && window.WPPDokument.marker.marken.length + ' Markierungen, ' + (b ? 'Blatt „' + b.className + '“' : 'keine Leiste'); }, null, { mal: 50 });
     const pruefen = async wann => { // Leiste über der Marke, beim Zeiger, nicht auf der Marke
       const l = await rect(page, '#pmBlatt'), w = await zeilen(page), marke = { l: w[6].l, r: x1, t: w[6].t, b: w[6].b };
       assert.ok(l, was + wann + ': Leiste steht'); assert.ok(!schneiden(l, marke), was + wann + ': nicht auf der Markierung'); assert.ok(l.b <= marke.t + 1, was + wann + ': über dem Wort (' + l.b + ' / ' + marke.t + ')');
@@ -155,7 +156,7 @@ test('2 Notiz: Zettel mit Stift ≥ 24 px links vor der Zeile, verdeckt keinen T
       D.get = async function (f) { if (f === 'texte') { gelesen++; await new Promise(r => setTimeout(r, 800)); } return get.apply(D, arguments); }; window.WPPDokument.marker.neu(); const ab = performance.now(); while (performance.now() - ab < 1500) { aus.add(lage()); await new Promise(r => setTimeout(r, 16)); } D.get = get; aus.delete(soll); return { anders: [...aus], gelesen: gelesen > 0 }; });
     assert.deepEqual(weg, { anders: [], gelesen: true }, was + ': Zettel bleibt stehen, während der Seitentext neu gelesen wird');
     // Tipp öffnet zum Bearbeiten – auch im Modus „Markieren“ und ohne Werkzeug
-    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(450); /* Esc schließt die Spalte, die Seite wird breiter gezeichnet */ await steht(page, '.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 15000 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(450); /* Esc schließt die Spalte, die Seite wird breiter gezeichnet */ await steht(page, '.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await warteOder(page, 'Tipp auf den Zettel öffnet die Notiz (' + (m || 'ohne Werkzeug') + ')', () => { const f = document.querySelector('#pmBlatt [data-pm-notiz]'), b = document.getElementById('pmBlatt'); return f && f.getBoundingClientRect().width > 0 || (b ? 'Blatt „' + b.className + '“ ohne Notizfeld' : 'nichts geöffnet'); }, null, { mal: 80 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
     // Radieren auf dem Zettel einer Marke nimmt nur die Notiz, die Marke bleibt
     await page.evaluate(() => window.WPPDokument.marker.modus('radieren')); await page.waitForTimeout(150); await steht(page, '.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForTimeout(200); await ruhe(page);
     const g = await gespeichert(page); assert.deepEqual(g.map(m => m.art + ':' + m.notiz).sort(), ['Highlight:', 'Text:Erfundene freie Notiz'], was);
@@ -167,7 +168,7 @@ test('3 Seitenraster: zweiter Tipp auf „Seiten“, Zurück-Geste und Doppeltip
   const url = await server(t), b = await browser(t);
   for (const lage of LAGEN) {
     const { page, fehler, zeiger, ctx, was, name } = await app(b, url, lage); await bescheid(page, 5, 'Erfundener-Fuenfseiter');
-    const auf = async () => { await zeiger.auf('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seite-karte="4"]'); await page.waitForTimeout(300); }, zu = () => page.waitForFunction(() => !document.getElementById('wppSeiten'), null, { timeout: 15000 });
+    const auf = async () => { await zeiger.auf('#wppWzLeiste [data-gruppe="seiten"]'); await page.waitForSelector('#wppSeiten [data-seite-karte="4"]'); await page.waitForTimeout(300); }, zu = () => warteOder(page, 'Seitenraster geht zu', () => !document.getElementById('wppSeiten') || 'Raster steht noch, Hinweis „' + document.getElementById('toast').textContent + '“', null, { mal: 100 });
     const gedrueckt = () => page.evaluate(() => document.querySelector('#wppWzLeiste [data-gruppe="seiten"]').getAttribute('aria-pressed'));
     await auf(); assert.equal(await gedrueckt(), 'true', was); await foto(page, 'raster-' + name + '-' + lage[2]);
     await zeiger.auf('#wppWzLeiste [data-gruppe="seiten"]'); await zu(); assert.equal(await gedrueckt(), 'false', was);
@@ -178,7 +179,7 @@ test('3 Seitenraster: zweiter Tipp auf „Seiten“, Zurück-Geste und Doppeltip
     // Doppeltipp auf Seite 4: springt dorthin
     await auf(); await page.evaluate(() => document.querySelector('[data-seite-karte="3"]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(150);
     const k = await rect(page, '[data-seite-karte="3"] small'); for (let i = 0; i < 2; i++) { await zeiger.tipp(k.l + 20, k.t + k.h / 2); await page.waitForTimeout(60); }
-    await zu(); await page.waitForFunction(() => window.WPPDokument.jetzt === 3, null, { timeout: 5000 });
+    await zu(); await warteOder(page, 'Doppeltipp auf eine Karte springt zu ihrer Seite', () => window.WPPDokument.jetzt === 3 || 'steht auf Seite ' + (window.WPPDokument.jetzt + 1) + ' statt 4', null, { mal: 50 });
     // Gedreht und gelöscht, dann zweiter Tipp: übernommen, mit Rückgängig
     await auf(); await zeiger.auf('[data-seite-karte="0"] [data-seite-drehen]'); await page.waitForTimeout(100); await zeiger.auf('[data-seite-karte="1"] [data-seite-weg]'); await page.waitForTimeout(100);
     await zeiger.auf('#wppWzLeiste [data-gruppe="seiten"]'); await zu(); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => window.__wfpdf.S.doc.pages.length), 4, was + ': Änderung übernommen');

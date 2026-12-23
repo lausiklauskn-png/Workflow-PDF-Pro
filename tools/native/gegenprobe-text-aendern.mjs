@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const KERN = 'native/textkern/text-kern.js', BILD = 'native/textkern/text-bild.js', TA = 'native/textkern/text-aendern.js', UI = 'native/pro-text-aendern.js', OCR = 'native/native-ocr.js', DOK = 'native/native-dokument.js', CSS = 'native/pro-text-aendern.css', SICH = 'native/native-sicherung.js', MARK = 'native/pro-markieren.js', REIN = 'native/native-pdf-rein.js';
 const FAELLE = [
-  { name: 'Kontrolle', teil: '', gruen: true },
   { name: 'alter Weg: Kasten über dem alten Text', teil: 'B', schalter: { nurDecken: true } },
   { name: 'alter Weg: Prüfkern meldet unsichtbaren Text', teil: 'D', schalter: { nurDecken: true }, grund: /VERSTECKTER|versteckter/i },
   { name: 'alter Seiteninhalt bleibt als verwaistes Objekt', teil: 'B', datei: KERN, alt: 'if (!da.has(ref)) { ctx.delete(ref); n++; }', neu: 'if (false) { ctx.delete(ref); n++; }', auch: [['native/pro-pdf-rein.js', 'ab.forEach(function (x) { ctx.delete(x[0]);', 'ab.forEach(function (x) {']], grund: /verwaistes Objekt/ },
@@ -17,7 +16,7 @@ const FAELLE = [
   { name: 'eingebettete Schrift nie weiterbenutzt', teil: 'B', datei: KERN, alt: 'const da = !a.eigen && a.g.lauf.e === E', neu: 'const da = false && a.g.lauf.e === E' },
   { name: 'Teilschrift: fehlende Zeichen nicht geprüft', teil: 'B', datei: KERN, alt: "[...a.text].every((u) => u === ' ' || f.gesehen.has(u))", neu: 'true' },
   { name: 'rechtsbündiges Datum wandert', teil: 'B', datei: KERN, alt: "const lage = li ? 'links'", neu: "const lage = true ? 'links'" },
-  { name: 'Tabellenlinie begrenzt nicht', teil: 'B', datei: KERN, alt: 'if (a[0] >= p2 - 0.5) rechts = Math.min(rechts, a[0] - 1.5);', neu: '' },
+  { name: 'Tabellenlinie begrenzt nicht', teil: 'B', datei: KERN, alt: 'if (a[0] >= p2 - 0.5) rechts = Math.min(rechts, a[0] - 1.5);', neu: '', grund: /zu lang für die Tabellenzelle/ },
   { name: 'Tabellenzellen verschmelzen', teil: 'I', datei: KERN, alt: '(g.p - ende > g.hoehe * 0.2 && strichDazwischen(A, s, g, ende))', neu: 'false' },
   { name: 'Vorlesetext behält den alten Wortlaut', teil: 'C', datei: KERN, alt: "teil('ActualText'); teil('Alt'); teil('E');", neu: '' },
   { name: 'unsichtbare Kopie bleibt', teil: 'C', datei: KERN, alt: 'if (!sichtbar(g) ? Math.abs(q - zeile.q) < zeile.hoehe * 0.5 :', neu: 'if (!sichtbar(g) ? false :' },
@@ -58,7 +57,7 @@ const FAELLE = [
   { name: '„jetzt lesen“ tut nichts', teil: 'H', datei: OCR, alt: 'if (!an()) { setzen(true); beschriften(); } void nachtraeglich();', neu: '' },
   { name: 'Handy: Zeile wird nicht herangeholt', teil: 'V', schalter: { ohneHeran: true }, grund: /an Ort und Stelle/ },
   { name: 'Handy: Eingabe liegt auf der Werkzeugleiste', teil: 'V', schalter: { ueberLeiste: true }, datei: DOK, alt: "ed.style.setProperty('--wpp-pl-r', !frei && !u && p.seite !== 'l' ? b + 'px' : '0px');", neu: "ed.style.setProperty('--wpp-pl-r', '0px');", grund: /nichts über der Werkzeugleiste/ },
-  { name: 'Doppeltipp zoomt nur', teil: 'V', datei: DOK, alt: "|| alt('doppelNurZoom'))", neu: '|| true)', grund: /Timeout/ },
+  { name: 'Doppeltipp zoomt nur', teil: 'V', datei: DOK, alt: "|| alt('doppelNurZoom'))", neu: '|| true)', grund: /Doppeltipp öffnet die Zeile/ },
   { name: 'Doppeltipp neben der Schrift öffnet Text statt zu zoomen', teil: 'V', datei: UI, alt: 'if (!aufZeile(d.woerter, el, p)) return false; direkt', neu: 'direkt', grund: /daneben: Zoom/ },
   { name: 'einfacher Tipp öffnet schon', teil: 'V', datei: DOK, alt: 'else { tipp = t; tippWo', neu: 'else { doppel(e); tipp = t; tippWo', grund: /einfacher Tipp/ },
   { name: 'Zweite Meldung des Doppeltipps zoomt heraus', teil: 'V', schalter: { zweiterTippZoomt: true }, grund: /zweite Meldung/ },
@@ -69,10 +68,10 @@ const FAELLE = [
   { name: 'Schreibmarke immer am Ende', teil: 'V', datei: UI, alt: 'tipp ? zeichenBei(spiegel, el, tipp) : ', neu: '', grund: /Schreibmarke/ },
   { name: 'Ansicht bleibt nach dem Ändern vergrößert', teil: 'V', datei: UI, alt: 'if (!w) zoomZurueck();', neu: '', grund: /wieder wie vorher/ },
   { name: 'linker Rand der vergrößerten Seite nicht zu erreichen', teil: 'V', datei: 'native/native-dokument.css', alt: '#sc-ed.on #seiten { width: max-content; min-width: 100%; }', neu: '' , grund: /linke Rand|Werkzeugleiste/ },
-  { name: 'ungelesene Seite: Doppeltipp tut nichts', teil: 'W', schalter: { nurGelesen: true }, grund: /Timeout/ },
-  { name: 'eine Seite lesen: Fortschritt nicht zu sehen', teil: 'W', datei: UI, alt: "z.className = 'wpp-ta-liest';", neu: "z.className = 'wpp-nichts';", grund: /Timeout/ },
-  { name: 'Texterkennung liest beim Schreiben weiter: alter Text kommt zurück', teil: 'X', datei: OCR, alt: 'if (opt.halt && gehalten && kernLiest())', neu: 'if (false)', grund: /angehalten|kommt nicht zurück|liest sie nicht|Timeout/ },
-  { name: 'Texterkennung liest danach nicht weiter', teil: 'X', datei: OCR, alt: 'if (!gehalten && an() && !kernLiest()) void nachtraeglich();', neu: '', grund: /Timeout/ },
+  { name: 'ungelesene Seite: Doppeltipp tut nichts', teil: 'W', schalter: { nurGelesen: true }, grund: /es wird nicht gelesen/ },
+  { name: 'eine Seite lesen: Fortschritt nicht zu sehen', teil: 'W', datei: UI, alt: "z.className = 'wpp-ta-liest';", neu: "z.className = 'wpp-nichts';", grund: /an der Stelle steht nichts/ },
+  { name: 'Texterkennung liest beim Schreiben weiter: alter Text kommt zurück', teil: 'X', datei: OCR, alt: 'if (opt.halt && gehalten && kernLiest())', neu: 'if (false)', grund: /angehalten|kommt nicht zurück|liest sie nicht/ },
+  { name: 'Texterkennung liest danach nicht weiter', teil: 'X', datei: OCR, alt: 'if (!gehalten && an() && !kernLiest()) void nachtraeglich();', neu: '', grund: /liest nach dem Schreiben weiter/ },
   { name: 'Hinweis nach jedem Lesen', teil: 'Y', datei: UI, alt: 'if (localStorage.getItem(EINMAL)) return;', neu: '', grund: /nur beim ersten Mal/ },
   { name: 'Tipp daneben verwirft', teil: 'Y', datei: UI, alt: "dialog')) return; uebernehmen(); }, true);", neu: "dialog')) return; schliessen(); direktEnde(); }, true);", grund: /Tipp daneben/ },
   { name: 'niedriges Fenster: Leiste schneidet ab, statt zu rollen', teil: 'Z', datei: 'native/native-dokument.css', alt: 'gap: 1px; overflow-y: auto; overscroll-behavior: contain; font-family', neu: 'gap: 1px; overflow: clip; overscroll-behavior: contain; font-family', grund: /640×200/ },
@@ -109,6 +108,10 @@ const FAELLE = [
   { name: 'Sicherung: Original mit anderer Seitenzahl geht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: 'if (aus.bereinigt || !await rein.vorOcrPasst(d, vt)) vt = null; else { const v3', neu: '{ const v3', grund: /andere Seitenzahl/ },
   { name: 'Sicherung: Original geht nicht mit', probe: 'test-sicherung-vorocr.mjs', teil: '', datei: SICH, alt: "if (vt) await datei(d.id, 'vorText', '', vt);", neu: '' },
 ];
+/* Kontrolle: ohne Sabotage müssen die benutzten Teile grün sein, sonst zählt das Rot der Sabotagen nicht. Je Teil ein eigener Lauf mit eigener Frist –
+   die ganze Reihe in einem Lauf riss auf einem langsamen Rechner dessen Frist (22.12.2026) – und reihum auf die Stücke verteilt. */
+const benutzt = [...new Map(FAELLE.map((f) => [(f.probe || '') + f.teil, f])).values()];
+FAELLE.unshift(...benutzt.map((f) => ({ name: 'Kontrolle ' + (f.teil || f.probe), teil: f.teil, probe: f.probe, gruen: true })));
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 const [stueck, vonStuecken] = (process.env.STUECK || '1/1').split('/').map(Number);   // STUECK=2/3: jeder dritte Fall; alle Stücke zusammen sind alle Fälle
 if (!(stueck >= 1 && stueck <= vonStuecken)) throw new Error('STUECK=' + process.env.STUECK + ' gibt es nicht');
@@ -121,7 +124,7 @@ for (const f of FAELLE.filter((x, i) => (!nur || x.name.includes(nur)) && i % vo
   const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-text-aendern.mjs')], { env: { ...process.env, WWW: ziel, NUR_TEIL: f.teil, FOTOS: '', TEXT_ALT: f.schalter ? JSON.stringify(f.schalter) : '' }, encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26 });
   const rot = r.status !== 0, e = /^  error: (?:\|-?\n((?:    .*\n?)+)|(.*))/m.exec(r.stdout || ''), grund = rot ? grundVon(r) : '';
   if (/browserType.launch/.test(grund)) { console.log('KEIN BROWSER – Lauf ungültig (WFP_CHROMIUM setzen)'); process.exit(1); }
-  if (f.gruen) { console.log((rot ? 'ROT   ' : 'GRÜN  ') + f.name + (rot ? ' — ' + grund : '')); if (rot) durch++; } else if (rot && f.grund && !f.grund.test(e ? e[0] : '')) { durch++; console.log('FALSCHER GRUND ' + f.name + ' — ' + grund); } else if (rot) { gefangen++; console.log(`gefangen ${f.name} — ${f.teil}: ${grund} (${Math.round((Date.now() - t0) / 1000)} s)`); } else { durch++; console.log('DURCHGERUTSCHT ' + f.name); }
+  if (f.gruen) { console.log((rot ? 'ROT   ' : 'GRÜN  ') + f.name + (rot ? ' — ' + grund : '') + ` (${Math.round((Date.now() - t0) / 1000)} s)`); if (rot) durch++; } else if (rot && f.grund && !f.grund.test(e ? e[0] : '')) { durch++; console.log('FALSCHER GRUND ' + f.name + ' — ' + grund); } else if (rot) { gefangen++; console.log(`gefangen ${f.name} — ${f.teil}: ${grund} (${Math.round((Date.now() - t0) / 1000)} s)`); } else { durch++; console.log('DURCHGERUTSCHT ' + f.name); }
   if (ziel !== join(root, 'www')) await rm(ziel, { recursive: true, force: true });
 }
 console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);
