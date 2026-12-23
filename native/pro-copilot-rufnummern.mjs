@@ -25,12 +25,18 @@ const SATZENDE = new RegExp([
 // Beträge, Messwerte und Aktenzeichen mit Jahr sind keine Rufnummern; steht ein Betrag direkt dahinter, endet die Nummer davor.
 const T_KEINE = /^[ \t\u00a0]*(?:€|%|(?:Euro|EUR|kWh|km|kg|m³|m²|Stück)(?!\p{L}))/u;
 const T_VOR_BETRAG = (n) => { const v = n.replace(/[ \t\u00a0]\d{1,3}$/, ""); return v === n ? (/^\(?(?:0\d|\+[1-9]\d{0,2}\)?[ \u00a0-]?\()|\//.test(n) ? n : "") : /^\+?\d{1,3}(?:[ \u00a0]\d{3})+$/.test(v) ? "" : v; };
+// „Raum 312 04841 - 77 31 20“: Strich mit Leerzeichen hinter einer allein stehenden Zahl
+const NACH_ZAHL = new RegExp(`(?<=${T_ALLEIN}\\.?[ \\t\\u00a0]{1,2})0[1-9]\\d{1,3}[ ][-–][ ]\\d(?:[ ]?\\d){4,9}${T_ENDE}`, 'gu');
 // „Version 0123.45678“, „Artikel 0431.12345“: ohne Leerzeichen und hinter so einem Wort keine Rufnummer
 const T_KEIN_VOR = /(?<!\p{L})(?:Version|Ver|Artikel|Art|Modell|Typ|Teil|Bestell|Serien|Rechnung|Charge|Fassung|Code|Zeichnung|RE|KD)[-. :]{0,3}(?:(?:Nr|Nummer)\.?:?[ ]?)?$/iu;
-export function rufnummernFinden(text, merker) {
-  for (const re of [TELEFONE, SATZENDE]) text = text.replace(re, (m, ...a) => {
+const T_NUMMER_VOR = /(?<!\p{L})(?:Rechnungs|Kunden|Vertrags|Artikel|Bestell|Auftrags|Beleg|Serien|Vorgangs)nummer[ ]?:?[ ]?$/iu;   // „Rechnungsnummer: 0171234567“: verdeckt, aber als Nummer
+// nur Zeilen mit genug Ziffern ansehen: die Muster reichen nie über das Zeilenende
+export const rufnummernFinden = (text, merker) => (/\d/.test(text) ? text.split('\n').map((z) => (z.replace(/\D+/g, '').length >= 7 ? inZeile(z, merker) : z)).join('\n') : text);
+function inZeile(text, merker) {
+  for (const re of [TELEFONE, SATZENDE, NACH_ZAHL]) text = text.replace(re, (m, ...a) => {
     const ab = a.find((x) => typeof x === 'number'), danach = text.slice(ab + m.length, ab + m.length + 12), n = T_KEINE.test(danach) ? T_VOR_BETRAG(m) : m, z = n.replace(/\D/g, '').length;
     if (/^0\d+(?:\.\d+)*$/.test(m) && T_KEIN_VOR.test(text.slice(Math.max(0, ab - 30), ab))) return m;
+    if (/^0\d+$/.test(m) && T_NUMMER_VOR.test(text.slice(Math.max(0, ab - 30), ab))) return merker(m, 'NUMMER');
     return z >= 7 && z <= 17 && !/\/(?:19|20)\d\d$/.test(n) ? merker(n, 'TELEFON') + m.slice(n.length) : m; });
   return text;
 }
