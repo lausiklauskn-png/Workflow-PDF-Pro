@@ -3,39 +3,64 @@
   'use strict';
   if(!window.Capacitor?.isNativePlatform?.()||!Capacitor.Plugins.WorkflowSpeech)return;
   const api=Capacitor.Plugins.WorkflowSpeech,sessions=new Map();
+  /* „Android“ antwortet nicht (HS-WPP 23.12.2026): Android 12 nennt eine Erkennung auf dem Gerät, kann ihren Dienst aber nicht verbinden – kein Text, kein
+     Fehler, kein Rückruf. ProSpeechPlugin meldet das nach etwa 2,5 s als „service-silent“. Zweite Sicherung hier: so lange ohne jedes Ereignis, gezählt
+     erst, wenn der Start angenommen ist – die Erlaubnis-Abfrage zählt nicht. */
+  const STUMM_MS=5000;
   class NativeRecognition {
     lang='de-DE';interimResults=true;continuous=true;maxAlternatives=1;
     start(){
       if(this.id)throw new DOMException('Already started','InvalidStateError');
-      const id=this.id=crypto.randomUUID();sessions.set(id,this);this.art=window.WFPSprachArt?.(this.lang)||'google';this.zweit=false;this.aus=false;
-      Promise.resolve(api.start({id,language:this.lang,art:this.art})).catch(error=>{
+      this.art=window.WFPSprachArt?.(this.lang)||'google';this.zweit=false;this.aus=false;this.los(this.kennung());
+    }
+    kennung(){sessions.delete(this.id);clearTimeout(this.uhr);const id=this.id=crypto.randomUUID();sessions.set(id,this);this.lebt=this.gehoert=this.fehler=false;return id;}
+    los(id){
+      Promise.resolve(api.start({id,language:this.lang,art:this.art})).then(()=>{
+        if(this.id!==id||this.art!=='android'||this.lebt)return;
+        this.uhr=setTimeout(()=>this.stumm(id,false),STUMM_MS);
+      },error=>{
         if(this.id!==id)return;
         this.onerror?.({error:error?.message||'audio-capture'});this.end();
       });
     }
+    /* Einmal mit Google weiter – nur wenn native-sprache.mjs es erlaubt (dort steht, wann: „Android“ war nur Vorgabe) und niemand „Fertig“ getippt hat.
+       Zuerst bekommt die Aufnahme eine neue Kennung (Spätes von der alten zählt nicht mehr), dann geht die alte zu, erst danach hört Google zu. */
+    stumm(id,zu){
+      if(this.id!==id)return;
+      const darf=window.dispatchEvent(new CustomEvent('wpp-sprache-stumm',{cancelable:true,detail:{lang:this.lang}}))&&!this.aus;
+      const neu=this.kennung();this.zweit=true;
+      const alteZu=zu?Promise.resolve():Promise.resolve(api.stop({id,abort:true}));
+      if(!darf){alteZu.catch(()=>{});this.onerror?.({error:'aborted'});this.end();return;}
+      this.art='google';
+      alteZu.then(()=>{if(this.id!==neu)return;if(this.aus){this.end();return;}this.los(neu);},()=>{if(this.id!==neu)return;this.onerror?.({error:'audio-capture'});this.end();});
+    }
     stop(){this.aus=true;if(this.id)void api.stop({id:this.id,abort:false}).catch(()=>this.end());}
     abort(){if(this.id)void api.stop({id:this.id,abort:true}).catch(()=>{});this.end();}
-    end(){if(!this.id)return;sessions.delete(this.id);this.id=null;this.onend?.();}
+    end(){if(!this.id)return;clearTimeout(this.uhr);sessions.delete(this.id);this.id=null;this.onend?.();}
   }
   Promise.resolve(api.addListener('speech',event=>{
     const rec=sessions.get(event.id);if(!rec)return;
-    if(event.kind==='end'){rec.end();return;}
+    if(event.kind==='end'){
+      // Ende ohne Text und ohne Fehler, ohne dass jemand „Fertig“ getippt hat: „Android“ war stumm
+      if(rec.art==='android'&&!rec.zweit&&!rec.gehoert&&!rec.fehler&&!rec.aus){rec.stumm(rec.id,true);return;}
+      rec.end();return;
+    }
+    rec.lebt=true;clearTimeout(rec.uhr);
     if(event.kind==='result'){
       if(typeof event.text!=='string'||typeof event.final!=='boolean')return;
-      const result=[{transcript:event.text,confidence:0}];result.isFinal=event.final;
+      const result=[{transcript:event.text,confidence:0}];result.isFinal=event.final;if(event.text.trim())rec.gehoert=true;
       rec.onresult?.({resultIndex:0,results:[result]});return;
     }
     if(event.kind==='error'){
+      rec.fehler=true;
+      if(event.error==='service-silent'&&rec.art==='android'&&!rec.zweit){rec.stumm(rec.id,true);return;}
       // Android „auf dem Gerät“ ohne Sprachpaket für diese Sprache (HS-WPP 21.12.2026): ehrlich melden und einmal mit Google weiter
       if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){
         rec.zweit=true;
         // Schon auf „Fertig“ getippt: nie von selbst wieder zuhören (WPP-B7, 22.12.2026).
         // Testfeld „Android“ lehnt den Ersatz ab (preventDefault): dort darf kein Google-Text unter „Android“ stehen
         if(!window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{cancelable:true,detail:{lang:rec.lang}}))||rec.aus){rec.onerror?.({error:'language-unavailable'});rec.end();return;}
-        rec.art='google';
-        sessions.delete(rec.id);const id=rec.id=crypto.randomUUID();sessions.set(id,rec);
-        Promise.resolve(api.start({id,language:rec.lang,art:'google'})).catch(error=>{if(rec.id!==id)return;rec.onerror?.({error:error?.message||'audio-capture'});rec.end();});
-        return;
+        rec.art='google';rec.los(rec.kennung());return;
       }
       rec.onerror?.({error:event.error});return;
     }

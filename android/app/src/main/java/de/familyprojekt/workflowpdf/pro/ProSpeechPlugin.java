@@ -101,6 +101,7 @@ public final class ProSpeechPlugin extends Plugin {
         }else if(id!=null){cancelled.add(id);if(cancelled.size()>32)cancelled.remove(cancelled.iterator().next());}
         call.resolve();
     });}
-    @Override protected void handleOnPause(){getActivity().runOnUiThread(()->{if(active!=null)finish(active);});}
+    /** App verlassen: die Aufnahme endet, und das wird gesagt – sonst sähe es wie eine Erkennung aus, die nichts tut (native-speech.js). */
+    @Override protected void handleOnPause(){getActivity().runOnUiThread(()->{if(active!=null){event(active,"error",null,"aborted",false);finish(active);}});}
     @Override protected void handleOnDestroy(){getActivity().runOnUiThread(()->{if(active!=null)finish(active);cancelled.clear();});}
 }

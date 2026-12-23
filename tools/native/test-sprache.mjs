@@ -250,6 +250,88 @@ test('Weg „Android“: nach dem Stopp beginnt nichts neu, auch nicht über Goo
 
 /* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp
    während des Öffnens selbst lösen – darum wird diese Probe dann rot. */
+/* Android 12 (HS-WPP 23.12.2026): das System nennt eine Erkennung auf dem Gerät, sie liefert aber weder Text noch Fehler. */
+test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemerkt, ausdrücklich gewählt nur eine Meldung', async () => {
+  const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
+  const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}) });
+  /* art: was „Android“ tut; Google liefert immer einen Satz. log hält die Reihenfolge fest, offen zählt offene Mikrofone. */
+  const neu = async (weg, art, mehr = {}) => {
+    const { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true, weg });
+    await page.waitForFunction((w) => window.WPPSprache.E().weg === w, weg || 'android');
+    await page.evaluate(({ art, mehr }) => {
+      const P = window.Capacitor.Plugins.WorkflowSpeech, f = window.fix; f.log = []; f.offen = 0; f.meist = 0; f.art = art; f.fertig = ''; f.meldung = '';
+      window.__wfpdf = { dlg: { toast: (t) => f.log.push('hinweis: ' + t) } };
+      const offen = new Set(), zu = (id) => { if (offen.delete(id)) f.ruf({ id, kind: 'end' }); }, spaeter = (ms, id, ev) => setTimeout(() => { if (offen.has(id)) for (const e of ev) e.kind === 'end' ? zu(id) : f.ruf({ id, ...e }); }, ms);
+      P.start = async (o) => {
+        if (mehr.erlaubnis && o.art === 'android') await new Promise((g) => setTimeout(g, mehr.erlaubnis));
+        f.log.push('start ' + o.art); f.starts.push(o); offen.add(o.id); f.meist = Math.max(f.meist, offen.size);
+        if (o.art === 'google') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'result', text: 'Satz über Google', final: true }, { kind: 'end' }]);
+        else if (f.art === 'stumm') spaeter(2500, o.id, [{ kind: 'error', error: 'service-silent' }, { kind: 'end' }]);   /* so meldet es ProSpeechPlugin */
+        else if (f.art === 'sofortZu') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'end' }]);
+        else if (f.art === 'nichts gehört') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'error', error: 'no-speech' }, { kind: 'end' }]);
+        else if (f.art === 'App verlassen') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'error', error: 'aborted' }, { kind: 'end' }]);
+        else if (f.art === 'Paket fehlt') spaeter(50, o.id, [{ kind: 'error', error: 'language-unavailable' }, { kind: 'end' }]);
+        else if (f.art === 'langsam') { spaeter(1500, o.id, [{ kind: 'start' }]); spaeter(mehr.erlaubnis ? 2500 : 5500, o.id, [{ kind: 'result', text: 'Satz über Android', final: true }, { kind: 'end' }]); }
+        return { started: true };
+      };
+      P.stop = async (o) => { f.log.push(o.abort ? 'abbruch' : 'stopp'); if (!o.abort) { spaeter(2500, o.id, [{ kind: 'end' }]); return; } if (mehr.zuDauert) await new Promise((g) => setTimeout(g, mehr.zuDauert)); offen.delete(o.id); f.ruf({ id: o.id, kind: 'result', text: 'zu spät von Android', final: true }); f.ruf({ id: o.id, kind: 'end' }); };
+    }, { art, mehr });
+    return { ctx, page, log: () => page.evaluate(() => window.fix.log.map((x) => x.replace(/^(hinweis: .{0,42}).*/, '$1'))), merk: () => page.evaluate(() => { const e = JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')); return [e.weg ?? null, !!e.androidStumm]; }),
+      zu: () => page.waitForFunction(() => document.querySelector('[data-wfs]').hidden, null, { timeout: 9000 }), fertig: () => page.waitForFunction(() => window.fix.fertig, null, { timeout: 12000 }) };
+  };
+  const JETZT = 'hinweis: Androids Spracherkennung antwortet auf diese', NUR = 'hinweis: Androids Spracherkennung antwortet nicht. Du';
+  const kurz = (t) => t.slice(0, 51);
+  try {
+    /* 0. Der gemessene Fall: die App meldet „service-silent“ → Hinweis, Google, gemerkt; ausdrücklich gewählt: nur Hinweis */
+    let x = await neu('', 'stumm'); await x.page.click('#bibMic'); await x.fertig();
+    assert.deepEqual([await x.log(), await x.merk(), await x.page.evaluate(() => window.fix.meist)], [['start android', kurz(JETZT), 'start google'], [null, true], 1]); await x.ctx.close();
+    x = await neu('android', 'stumm'); await x.page.click('#bibMic'); await x.page.waitForFunction(() => window.fix.log.length > 1, null, { timeout: 9000 }); await x.zu(); await x.page.waitForTimeout(400);
+    assert.deepEqual([await x.log(), await x.merk(), await x.page.evaluate(() => window.fix.meldung)], [['start android', kurz(NUR)], ['android', false], '']); await x.ctx.close();
+    /* 1. Zweite Sicherung: nicht einmal die App meldet etwas → nach 5 s Hinweis, alte Aufnahme zu, DANN Google; nie zwei offen; Spätes von der alten zählt nicht */
+    x = await neu('', 'gar nichts', { zuDauert: 400 });
+    await x.page.click('#bibMic'); await x.page.waitForTimeout(3500); assert.deepEqual(await x.log(), ['start android'], 'erst nach etwa 5 s');
+    await x.fertig(); assert.equal(await x.page.evaluate(() => window.fix.fertig), 'Satz über Google');
+    assert.deepEqual(await x.log(), ['start android', kurz(JETZT), 'abbruch', 'start google']); assert.equal(await x.page.evaluate(() => window.fix.meist), 1, 'nie zwei Mikrofone offen');
+    assert.deepEqual(await x.merk(), [null, true], 'gemerkt, aber nicht als Wahl gespeichert'); assert.equal(await x.page.evaluate(() => window.WPPSprache.gewaehlt()), 'google');
+    assert.match(await x.page.locator('#wppSprache [data-sr-stumm]').textContent(), /nicht geantwortet, darum erkennt Google/); assert.equal(await x.page.locator('#wppSprache [data-sr-einmal]').count(), 0, 'kein „Dein Gerät kann es selbst“');
+    /* 1b. das nächste Diktat geht gleich über Google, ohne Wartezeit und ohne Hinweis */
+    await x.zu(); await x.page.evaluate(() => { window.fix.log = []; window.fix.fertig = ''; }); await x.page.click('#bibMic'); await x.fertig(); assert.deepEqual(await x.log(), ['start google']);
+    /* 1c. „Android“ ausdrücklich antippen setzt es zurück; bleibt es wieder stumm, geht nichts an Google, und die Wahl bleibt */
+    await x.zu(); await x.page.click('#wppSprache [data-sr="weg"][data-weg="android"]'); assert.deepEqual(await x.merk(), ['android', false]);
+    await x.page.evaluate(() => { window.fix.log = []; window.fix.fertig = ''; }); await x.page.click('#bibMic'); await x.zu();
+    await x.page.waitForTimeout(700); assert.deepEqual(await x.log(), ['start android', kurz(NUR), 'abbruch'], 'ausdrücklich gewählt: nur melden');
+    assert.deepEqual(await x.merk(), ['android', false], 'Wahl nicht umgestellt'); assert.deepEqual(await x.page.evaluate(() => [window.fix.fertig, window.fix.meldung]), ['', ''], 'kein Text, keine falsche Meldung „Mikrofon nicht erlaubt“');
+    /* 1d. Testfeld „Android“: sagt es, nichts von Google, nichts gemerkt */
+    await x.page.evaluate(() => { window.fix.log = []; }); await x.page.click('#wppSprache [data-sr="test"]'); await x.page.click('#wppSprache [data-sr="los"][data-weg="android"]');
+    await x.page.waitForFunction(() => /antwortet nicht/.test(document.querySelector('#wppSprache .wpp-sr-karte[data-weg="android"]').textContent), null, { timeout: 9000 });
+    assert.deepEqual(await x.log(), ['start android', 'abbruch']); assert.deepEqual(await x.merk(), ['android', false]); await x.ctx.close();
+
+    /* 2. Vorgabe, Ende ohne Text und ohne Fehler: gleich weiter, ohne Warten */
+    x = await neu('', 'sofortZu'); let t = Date.now(); await x.page.click('#bibMic'); await x.fertig(); assert.ok(Date.now() - t < 2500, 'nicht erst nach der Frist'); assert.deepEqual(await x.log(), ['start android', kurz(JETZT), 'start google']);
+    assert.deepEqual(await x.merk(), [null, true]); await x.ctx.close();
+    /* 2b. dasselbe bei ausdrücklicher Wahl: nur melden */
+    x = await neu('android', 'sofortZu'); await x.page.click('#bibMic'); await x.zu(); await x.page.waitForTimeout(400); assert.deepEqual(await x.log(), ['start android', kurz(NUR)]); assert.deepEqual(await x.merk(), ['android', false]); await x.ctx.close();
+
+    /* 3. „Fertig“, bevor etwas kam: nie von selbst weiter – auch nicht, wenn erst beim Schließen der alten getippt wird –, aber gemerkt */
+    x = await neu('', 'stumm'); await x.page.click('#bibMic'); await x.page.waitForTimeout(800); await x.page.click('.wfs-fertig'); await x.page.waitForFunction(() => window.fix.log.length >= 3, null, { timeout: 9000 }); await x.page.waitForTimeout(600);
+    assert.deepEqual(await x.log(), ['start android', 'stopp', kurz(JETZT)], 'nach „Fertig“ hört niemand mehr zu'); assert.deepEqual(await x.merk(), [null, true]); await x.ctx.close();
+    x = await neu('', 'gar nichts', { zuDauert: 1200 }); await x.page.click('#bibMic'); await x.page.waitForFunction(() => window.fix.log.includes('abbruch'), null, { timeout: 9000 }); await x.page.click('.wfs-fertig'); await x.page.waitForTimeout(1800);
+    assert.equal(await x.page.evaluate(() => window.fix.starts.length), 1, '„Fertig“ beim Wechsel: Google beginnt nicht'); await x.zu(); await x.ctx.close();
+
+    /* 4. Was KEIN stummes Android ist: langsamer Text, nichts gesprochen, App verlassen, lange Erlaubnis-Abfrage */
+    for (const [art, mehr, text] of [['langsam', {}, 'Satz über Android'], ['nichts gehört', {}, ''], ['App verlassen', {}, ''], ['langsam', { erlaubnis: 4500 }, 'Satz über Android']]) {
+      x = await neu('', art, mehr); await x.page.click('#bibMic'); if (text) await x.fertig(); else await x.zu(); await x.page.waitForTimeout(300);
+      assert.deepEqual([await x.log(), await x.merk(), await x.page.evaluate(() => window.fix.fertig)], [['start android'], [null, false], text], art); await x.ctx.close();
+    }
+
+    /* 5. Sprachpaket fehlt, „Android“ ausdrücklich gewählt: der Hinweis steht da, BEVOR Google zuhört – beim ersten und bei jedem weiteren Diktat */
+    x = await neu('android', 'Paket fehlt'); await x.page.click('#bibMic'); await x.fertig(); let l = await x.log(); assert.equal(l.length, 3); assert.match(l[1], /^hinweis: Für Deutsch fehlt Androids Sprachpaket/); assert.equal(l[2], 'start google');
+    await x.zu(); await x.page.evaluate(() => { window.fix.log = []; window.fix.fertig = ''; }); await x.page.click('#bibMic'); await x.fertig(); l = await x.log(); assert.match(l[0], /^hinweis: Android auf dem Gerät: Sprachpaket fehlt/); assert.deepEqual(l.slice(1), ['start google']); await x.ctx.close();
+  } finally { await browser.close(); s.close(); }
+  /* Java: App verlassen wird gemeldet, damit es nicht wie eine stumme Erkennung aussieht */
+  assert.match(await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8'), /handleOnPause\(\)\{[^}]*event\(active,"error",null,"aborted",false\);finish\(active\);/);
+});
+
 test('Ein Mikrofon geht nur über aufnehmenSicher auf', async () => {
   const { readdir } = await import('node:fs/promises'), funde = [];
   for (const n of (await readdir(join(root, 'native'))).filter((x) => /\.m?js$/.test(x))) {
