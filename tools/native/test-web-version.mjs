@@ -113,9 +113,10 @@ if (teil('C')) test('C Lässt sich der Speicher nicht trennen, startet die App n
 
 if (teil('D')) test('D Offline-Start; Modelle erst bei Bedarf, geprüft, danach ohne Netz', async t => {
   const u = await webUmgebung(t), k = await u.profil(), { modelle } = await swListen(PWA);
-  const p = await u.oeffne(k); await dokumenteEinlesen(p, ['Offline Muster']); await u.bedient(p);
+  const p = await u.oeffne(k); await u.bedient(p); await p.waitForTimeout(1500);
   const geholt = () => u.f.holen.map(x => x.p.replace('/Workflow-PDF-Pro/', '')).filter(x => x in modelle);
-  assert.deepEqual(geholt(), [], 'beim ersten Start kein Modell geladen');
+  assert.deepEqual(geholt(), [], 'beim ersten Start kein Modell geladen');   // vor dem Einlesen: danach holt die Prüfung auf versteckte Anweisungen mit Absicht die Texterkennung
+  await dokumenteEinlesen(p, ['Offline Muster']); assert.deepEqual(geholt().filter(x => !x.startsWith('vendor/tesseract/')), [], 'nach dem Einlesen höchstens die Texterkennung');
   u.f.aus = true; await p.reload(); await u.fertig(p); assert.deepEqual(await namen(p), ['Offline Muster']);
   await p.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await p.waitForSelector('#seiten canvas'); assert.deepEqual(p.__fehler, []);
   const neu = await u.oeffne(k); assert.equal(await neu.evaluate(() => document.querySelector('meta[name=wfp-version]').content), VERSION, 'auch ein neues Fenster startet ohne Netz'); await neu.close(); u.f.aus = false;
@@ -202,7 +203,8 @@ async function maskeWirkt(p, text) {
   const kern = await readFile(join(root, 'upstream/workflow-pdf/assets/app.js'), 'utf8'); assert.match(kern, /'Seiten als Bild an die KI senden\?'[\s\S]{0,420}\$\{JE_AUFTRAG\}/); assert.match(kern, /schluessel: EINST\.schluessel\[EINST\.anbieter\], modell: EINST\.uebModell\[EINST\.anbieter\], maske \}/, 'Übersetzen bekommt die Maske');
   const { spracheMitRegeln } = await import('../../native/pro-copilot-fremd.mjs'), namen = { en: 'Englisch', ru: 'Russisch', uk: 'Ukrainisch', pl: 'Polnisch', tr: 'Türkisch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch' }, regeln = /MIT_REGELN = new Set\(\[([^\]]+)\]/.exec(await readFile(join(root, 'native/pro-copilot-fremd.mjs'), 'utf8'))[1].match(/[a-z]{2}/g).filter(x => x !== 'de');
   assert.equal(typeof spracheMitRegeln, 'function'); assert.deepEqual([...regeln].sort(), Object.keys(namen).sort(), 'Sprachen mit Regeln'); assert.ok(text.includes('für Deutsch, ' + 'Englisch, Russisch, Ukrainisch, Polnisch, Türkisch, Französisch, Spanisch und Italienisch'));
-  assert.match(await readFile(join(root, 'native/pro-copilot-maske.mjs'), 'utf8'), /Ordner „\)\(\[\^“\\n\]\{1,200\}/, 'Ordnernamen gehen durch die Maske');
+  const namenVon = await p.evaluate(async () => { const r = await WFP.kiMaske.verdecken(['Ordner „Berit Osterloh“, Dokument „Osterloh Steuer 2026“, Ordner „Strom“'], { zweck: 'seiten', von: 'de', nach: 'en' }); return r.sperre ? 'Sperre: ' + r.sperre : r.texte.join(' '); });
+  assert.doesNotMatch(namenVon, /Berit|Osterloh/, 'Namen von Ordnern und Dokumenten gehen durch die Maske: ' + namenVon); assert.match(namenVon, /Steuer 2026“, Ordner „Strom“/, 'nur der Name ist verdeckt: ' + namenVon);
   const deutsch = await p.evaluate(async () => { if (!WFP.kiMaske) return ['ohne Maske']; const r = await WFP.kiMaske.verdecken(['Sehr geehrte Frau Mara Testfeld,', 'Ihre Kundennummer 4711998877 bei der Stadtwerke Musterstadt GmbH. Zahlen Sie bitte 84,20 EUR bis zum 15.01.2027.'], { zweck: 'seiten', von: 'de', nach: 'en' }); return r.sperre ? ['Sperre: ' + r.sperre] : r.texte; });
   assert.doesNotMatch(deutsch.join(' '), /Testfeld|4711998877|ohne Maske|Sperre/, deutsch.join(' ')); assert.match(deutsch.join(' '), /84,20 EUR/);
   const fremd = p.evaluate(async () => { const r = await WFP.kiMaske.verdecken(['Geachte mevrouw Testveld, wij hebben uw brief ontvangen en wij zullen u zo snel mogelijk een antwoord sturen. Met vriendelijke groet, de gemeente.'], { zweck: 'seiten', von: 'nl', nach: 'de' }); return [r.texte.length, !!r.sperre]; });
