@@ -41,7 +41,8 @@ public final class ProbeTastatur extends InputMethodService {
     @Override public void onUpdateSelection(int as, int ae, int s, int e, int ks, int ke) { super.onUpdateSelection(as, ae, s, e, ks, ke); if (!wort.isEmpty() && (ke < 0 || s != ke || e != ke)) { InputConnection v = getCurrentInputConnection(); if (v != null) v.finishComposingText(); wort = ""; } }
 
     /** Wie ein Mensch nach dem Umbau: getippt wird erst, wenn die Tastatur zu sehen ist, ein Feld hat und Android die Verbindung seit 1 s nicht mehr
-     *  erneuert hat. Mitten im Erneuern nimmt die alte Verbindung den Buchstaben noch an und wirft ihn weg. */
+     *  erneuert hat. Ohne diese Ruhe fehlte 2-mal ein gleich nach dem Umbau geschriebener Buchstabe (API 31 und 36). Vermutung, nicht belegt: die alte
+     *  Verbindung nahm ihn noch an; auf API 31 danach nicht wieder auszulösen (16 Runden mit, 16 ohne Ruhe). */
     private void schreibe(String t, long bis) {
         InputConnection v = getCurrentInputConnection();
         if (v == null || !isInputViewShown() || System.nanoTime() - verbunden < 1_000_000_000L) { if (System.nanoTime() < bis) faden.postDelayed(() -> schreibe(t, bis), 40); else Log.i("WFP-Geraete", "TASTATUR nicht zu sehen, nichts getippt: " + t); return; }
