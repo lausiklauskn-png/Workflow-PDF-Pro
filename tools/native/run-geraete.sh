@@ -19,6 +19,7 @@ if [ "$bauart" = klapp ]; then
   for a in fold unfold; do echo "== emu $a"; adb emu $a; sleep 4; adb shell cmd device_state print-state; adb shell dumpsys window displays | grep -m2 -E 'cur=|init='; adb shell dumpsys power | grep -m1 mWakefulness=; done >> "$raus/geraet.txt" 2>&1
 fi
 notiz "Gerät $lauf" "$raus/geraet.txt"
+bash tools/native/fremde-dialoge.sh
 adb logcat -c || true
 timeout 900 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
 timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I > "$raus/logcat.txt" 2>&1 || true
