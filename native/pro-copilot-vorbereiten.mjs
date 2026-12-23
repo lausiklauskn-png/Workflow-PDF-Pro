@@ -379,7 +379,7 @@ export function anredeNamen(text, merker) {
 }
 // „Berit Osterloh, geboren 03.04.1980“ ohne Anrede
 const NAME_GEBOREN = new RegExp(`(?<![\\p{L}\\p{N}-])(${A_WORT}(?:[ ]${A_WORT}){1,2})(?=,?[ ]\\(?(?:geb\\.|geboren|\\*)[ ]?(?:am[ ])?\\d)`, 'gu');
-const UMBRUCH_NIE = /^(?:Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Wir|Ich|Es|Er|Bitte|Am|Im|In|An|Auf|Mit|Für|Von|Vom|Zum|Zur|Bei|Nach|Wenn|Da|Hier|Hiermit|Diese[rs]?|Dieses|Guten|Hallo|Liebe[r]?|Danke|Vielen|Straße|Telefon|Tel|Geburtsdatum|Kundennummer|Vertragsnummer|Aktenzeichen|Zahlung|Miete|Strom|Euro|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Herrn?|Frau|Familie)$/u;
+const UMBRUCH_NIE = /^(?:Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Wir|Ich|Es|Er|Bitte|Am|Im|In|An|Auf|Mit|Für|Von|Vom|Zum|Zur|Bei|Nach|Wenn|Da|Hier|Hiermit|Diese[rs]?|Dieses|Guten|Hallo|Liebe[r]?|Danke|Vielen|Straße|Telefon|Tel|Geburtsdatum|Kundennummer|Vertragsnummer|Aktenzeichen|Az|Zahlung|Miete|Strom|Euro|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Herrn?|Frau|Familie)$/u;
 
 /** Feste Ausdrücke, die der gepinnte Kern für einen Namen hielte („Kind Krank“, „Mitgliedsnummer:“ im leeren Formular). */
 // ── Anschrift als Ganzes (Nachabnahme 1.0.33): Straße mit PLZ und Ort, in einer Zeile oder untereinander, auch GROSS und plattdeutsch ──────────────
@@ -443,7 +443,7 @@ export function namenWeiter(text, klar, merke) {
       return z + tr + n(a4); }); if (neu === text) break; text = neu; }
   return text;
 }
-export const festeAusdruecke = (t) => t.match(/(?<![\p{L}⟧])(?:(?:Kind|Vater) (?:Krank|Staat|Freibetrag|Zuschlag)|(?:Bundesa|A)gentur für Arbeit|Versicherte[rn]? Person)(?![\p{L}-])|(?<=(?<!\p{L})(?:Verm|M)ieter(?:in)?[ \t]{1,60})(?:Verm|M)ieter(?:in)?(?!\p{L})|(?<=(?<!\p{L})(?:Verk|K)äufer(?:in)?[ \t]{1,60})(?:Verk|K)äufer(?:in)?(?!\p{L})|(?<=^|\n)(?:\p{Lu}\p{Ll}+(?:nummer|datum)|(?:Vor|Nach|Zu|Familien|Geburts)name|(?:Geburts|Wohn)ort)(?=[ \t]*:)/gu) || [];
+export const festeAusdruecke = (t) => t.match(/(?<![\p{L}⟧])(?:(?:Kind|Vater) (?:Krank|Staat|Freibetrag|Zuschlag)|(?:Bundesa|A)gentur für Arbeit|Versicherte[rn]? Person)(?![\p{L}-])|(?<=^|\n)(?:\p{Lu}\p{Ll}+(?:nummer|datum)|(?:Vor|Nach|Zu|Familien|Geburts)name|(?:Geburts|Wohn)ort)(?=[ \t]*:)/gu) || [];
 /** „Name:“ und darunter Vor- und Nachname, jeder in seiner Zeile. */
 export function nameUnterFeld(text, merke) {
   const z = text.split('\n'), feld = /^(?:Vor- und (?:Nach|Zu)name|(?:Nachn|N)ame, ?Vorname|Vorname, ?(?:Nachn|N)ame|Name|Vorname|Nachname|Familienname|Antragsteller(?:\/?in)?|Versicherte[rn]?|Patient(?:\/?in)?|(?:Ver)?Mieter(?:\/?in)?|Kontoinhaber(?:\/?in)?|Ansprechpartner(?:\/?in)?)[ \t]*(:?)[ \t]*$/iu;
@@ -497,4 +497,4 @@ export const strassenVorab = (t, merke) => t.replace(STRASSE_VOR, (m) => merke(m
 /** Lange Bindestrich-Ketten („Ab-Ab-Ab-…“): der Straßen-Ausdruck des gepinnten Kerns rechnet daran exponentiell. Ab zwölf Strichen geht die Kette als Ganzes verdeckt hinaus. */
 export const kettenVerdecken = (t, merke) => t.replace(/\p{Lu}[\p{L}.-]*(?: \p{Lu}[\p{L}.-]*)*/gu, (m) => ((m.match(/-/g) || []).length >= 12 ? merke(m, 'WORT', NUR_HIER + m + NUR_HIER) : m));
 // für pro-copilot-namen.mjs
-export { A_ADEL, GROSS_ENDE, LABEL_ALLES, LABEL_ENDUNG, LABEL_SICHER, nieName, T_KETTE, W_NAME };
+export { A_ADEL, GROSS_ENDE, LABEL_ALLES, LABEL_ENDUNG, LABEL_PERSON, LABEL_SICHER, nieName, T_KETTE, W_NAME };
