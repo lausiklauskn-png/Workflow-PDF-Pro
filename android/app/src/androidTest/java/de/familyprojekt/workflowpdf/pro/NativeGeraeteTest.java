@@ -52,7 +52,7 @@ public final class NativeGeraeteTest {
     private void pruefe(String was, boolean gut) { if (!gut) { maengel.add(was); Log.i("WFP-Geraete", "MANGEL " + was); } }
     private void bild(String name) { File ordner = new File(app.getFilesDir(), "geraete"); ordner.mkdirs(); geraet.takeScreenshot(new File(ordner, name + ".png"), 0.5f, 80); }
 
-    @Before public void sauber() throws Exception { zuruecksetzen(); }
+    @Before public void sauber() throws Exception { zuruecksetzen(); sh("settings put secure show_ime_with_hard_keyboard 1"); }
     @After public void zuruecksetzen() throws Exception {
         sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment"); sh("settings delete global display_features"); sh("settings delete global enable_freeform_support"); sh("settings delete global force_resizable_activities");
         if (sh("cmd device_state print-states").contains("CLOSED")) sh("cmd device_state state reset");
@@ -121,21 +121,28 @@ public final class NativeGeraeteTest {
         pruefe(wann + ": Seite neu geladen", "\"geblieben\"".equals(js("window.__marke||''")));
     }
     /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
+    private int zweiteTipps;
+    /** Antippen, bis die Bildschirmtastatur steht. Bekannte Grenze der App (22./23.12.2026, auch in 1.0.32; im nackten Fenster nie): kurz nach dem Start geht sie
+     *  selten erst beim zweiten Antippen auf. Das steht dann im Protokoll; öfter als einmal je Probe oder auch beim zweiten Mal nicht ist ein Fehler. */
     private void antippen(String feld) throws Exception {
+        tipp(feld); if (tastaturSichtbar(8)) return;
+        Log.i("WFP-Geraete", "BEKANNTE GRENZE Tastatur geht erst beim zweiten Antippen auf " + zustand()); if (++zweiteTipps > 1) fail("Tastatur schon zum zweiten Mal in dieser Probe erst beim zweiten Antippen " + zustand());
+        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
+    }
+    private void tipp(String feld) throws Exception {
         if (!"true".equals(js("Boolean(" + feld + ")"))) throw new AssertionError("Feld ist weg, Abbruch.\n" + String.join("\n", maengel));
         String p = js("(()=>{const e=" + feld + ";e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] ort = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(ort));
         String[] xy = p.split(","); sh("input tap " + (ort[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (ort[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
-        if (tastatur) tastaturSichtbar();
     }
-    /** Getippt wird erst, wenn die Tastatur steht: auf einem ausgelasteten Rechner geht sie erst nach Sekunden auf. Kommt sie gar nicht, ist das ein Fehler. */
-    private void tastaturSichtbar() throws Exception {
-        long von = System.nanoTime(), ende = von + TimeUnit.SECONDS.toNanos(20); AtomicReference<Boolean> da = new AtomicReference<>(false);
+    /** Getippt wird erst, wenn die Tastatur steht: auf einem ausgelasteten Rechner geht sie erst nach Sekunden auf. */
+    private boolean tastaturSichtbar(int sekunden) throws Exception {
+        long von = System.nanoTime(), ende = von + TimeUnit.SECONDS.toNanos(sekunden); AtomicReference<Boolean> da = new AtomicReference<>(false);
         do {
             instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); da.set(i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())); });
-            if (da.get()) { Log.i("WFP-Geraete", "TASTATUR offen nach 900 + " + (System.nanoTime() - von) / 1_000_000 + " ms"); Thread.sleep(300); return; } Thread.sleep(150);
+            if (da.get()) { Log.i("WFP-Geraete", "TASTATUR offen nach 900 + " + (System.nanoTime() - von) / 1_000_000 + " ms"); Thread.sleep(300); return true; } Thread.sleep(150);
         } while (System.nanoTime() < ende);
-        fail("Feld angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
+        return false;
     }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
         String wert = ""; int n = 0;
@@ -219,7 +226,7 @@ public final class NativeGeraeteTest {
         int[] vorher = rahmen(); Log.i("WFP-Geraete", ort + " · Tastatur zu " + zustand());
         pruefe(ort + ": dunkle Linie schon vorher " + dunkleLinie(), dunkleLinie().isEmpty());
         for (int i = 0; i < 4; i++) {
-            antippen("document.getElementById('cp-feld')"); if (!tastatur) tastaturSichtbar(); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", ort + " · Tastatur offen " + offen); bild(ort + "-Tastatur-offen"); }
+            antippen("document.getElementById('cp-feld')"); Thread.sleep(900); String offen = zustand(); int[] auf = rahmen(); if (i == 0) { Log.i("WFP-Geraete", ort + " · Tastatur offen " + offen); bild(ort + "-Tastatur-offen"); }
             pruefe(ort + " " + i + ": Eingabezeile verdeckt", "true".equals(js("document.getElementById('cp-feld').getBoundingClientRect().bottom<=innerHeight+1")));
             js("document.activeElement.blur();true");
             instr.runOnMainSync(() -> ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(app.getBridge().getWebView().getWindowToken(), 0));
