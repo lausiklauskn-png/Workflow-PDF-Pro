@@ -41,6 +41,10 @@ Kern Workflow PDF Basic 1.2.16, Lesekern Fassung 3.
   wie „ACHTERN DIEK 12“. In beidem war 1.0.32 teils dichter.
 - Nach dem Zurücksetzen kann ein Buchstabe groß werden („KrankenVersicherungsnummer“); Namen und Zahlen ändern sich nicht.
 - Verträge mit der Unterschriftszeile „Vermieter … Mieter“ kann der Copilot ganz sperren (wie 1.0.32); es geht dann nichts hinaus.
+- Android 12, Umstellen der Systemschrift während des Schreibens: Die Bildschirmtastatur kann zugehen (Emulator, einmal); ein Tipp ins Feld öffnet sie
+  wieder, Getipptes bleibt stehen.
+- Klapphandy (Android 17, Emulator, einmal): Halb geklappt meldet Android den Falz gelegentlich nicht, der Copilot liegt dann über dem Knick.
+- Beim Übersetzen kann ein Name aus einer GROSS geschriebenen Anschrift in normaler Schreibung zurückkommen („Malte“ statt „MALTE“).
 - Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
 - Lesbar bleiben wie in 1.0.32: ein Name mitten im Satz ohne Anrede („Mein Sohn heißt …“), außer er ist selbst eingetragen, und eine Rufnummer am
   Satzende direkt hinter einem Datum, einer Zahl oder einem Komma ohne Leerzeichen.
