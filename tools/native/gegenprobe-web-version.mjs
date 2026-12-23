@@ -39,6 +39,14 @@ const FAELLE = [
   { name: 'Datenschutz ohne Pro-Abschnitt', teil: 'V', datei: 'native/web/datenschutz.html', alt: 'Bilder werden nicht verdeckt', neu: '' },
   { name: 'Web-Zweig auch in der App (Einstellungen)', teil: 'I', www: true, datei: 'native/native-einstellungen.js', alt: "ts === 'ablage' && window.WPPWeb", neu: "ts === 'ablage'" },
   { name: 'Web-Zweig auch in der App (Spracherkennung)', teil: 'I', www: true, datei: 'native/native-sprache.mjs', alt: 'const WEB = !!W.WPPWeb', neu: 'const WEB = true' },
+  { name: 'Datenschutz der App: beide Plattformen gemischt', teil: 'W', www: true, datei: 'native/native-datenschutz.js', alt: 'e.hidden = e.dataset.plattform !== p;', neu: 'e.hidden = false;' },
+  { name: 'Datenschutz der App ohne die Update-Abfrage', teil: 'W', www: true, datei: 'native/datenschutz-app.html', alt: 'höchstens einmal je Stunde, ', neu: '' },
+  { name: 'Copilot verschweigt den offenen Schlüssel im Web', teil: 'W', datei: 'native/pro-copilot.js', alt: "st.klartextWeb ? 'klartext_web' : 'sitzung'", neu: "'sitzung'" },
+  { name: 'Übersetzen mit KI ohne Maske (Web)', teil: 'V', datei: 'native/native-ki-anschluss.js', alt: 'W.kiMaske = {', neu: 'W.kiMaskeAus = {' },
+  { name: 'Übersetzen mit KI ohne Maske (App)', teil: 'W', www: true, datei: 'native/native-ki-anschluss.js', alt: 'W.kiMaske = {', neu: 'W.kiMaskeAus = {' },
+  { name: 'Fremde Sprache geht ohne Ja hinaus', teil: 'W', www: true, datei: 'native/native-ki-anschluss.js', alt: "return w === 'ja'; });", neu: 'return true; });' },
+  { name: 'Datenschutz verschweigt offene Stapel', teil: 'W', www: true, datei: 'native/datenschutz-app.html', alt: 'Ein Stapel, der noch nicht abgelegt oder verworfen ist', neu: 'Ein Stapel' },
+  { name: 'Datenschutz verschweigt, was lesbar bleibt', teil: 'V', datei: 'native/web/datenschutz.html', alt: 'Auch Angaben zu Gesundheit, Pflegegrad oder Religion können lesbar mitgehen', neu: 'Weiteres' },
   { name: '⟳ von Basic räumt wieder alles weg (bis Kern 1.2.13)', teil: 'B', basic: true, datei: 'upstream/workflow-pdf/assets/app.js', alt: "if (k.startsWith('workfloh-pdf-v')) await caches.delete(k);", neu: 'await caches.delete(k);' },
 ];
 const [nr, von] = (process.env.FALL_TEIL || '1/1').split('/').map(Number), wahl = FAELLE.filter((f, i) => f.gruen || ((!process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL)) && i % von === nr - 1));
@@ -46,7 +54,7 @@ let gefangen = 0, durch = 0, tot = 0;
 for (const f of wahl) {
   const dort = await mkdtemp(join(tmpdir(), 'wpp-web-gp-')); await cp(f.basic ? join(root, 'upstream/workflow-pdf') : f.www ? join(root, 'www') : ziel, dort, { recursive: true });
   if (f.datei) {
-    const datei = { [SW]: 'sw.js', 'native/web/datenschutz.html': 'impressum.html' }[f.datei] || (f.basic ? f.datei.replace('upstream/workflow-pdf/', '') : f.datei);   // daraus entstehen sw.js und impressum.html
+    const datei = { [SW]: 'sw.js', 'native/web/datenschutz.html': 'impressum.html', 'native/datenschutz-app.html': 'impressum.html' }[f.datei] || (f.basic ? f.datei.replace('upstream/workflow-pdf/', '') : f.datei);   // daraus entstehen sw.js und impressum.html
     const alt = await readFile(join(dort, datei), 'utf8'); if (alt.split(f.alt).length !== 2) { console.log('TOT  ', f.name); tot++; await rm(dort, { recursive: true }); continue; }
     const neu = Buffer.from(alt.replace(f.alt, () => f.neu)), h0 = digest(Buffer.from(alt)), h1 = digest(neu); await writeFile(join(dort, datei), neu);
     if (f.datei !== SW && !f.www && !f.basic) { const sw = await readFile(join(dort, 'sw.js'), 'utf8'); await writeFile(join(dort, 'sw.js'), sw.replaceAll(h0, h1)); }   // sonst fiele nur die Prüfsumme auf

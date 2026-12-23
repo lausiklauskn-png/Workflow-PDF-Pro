@@ -63,7 +63,7 @@ async function schluesselHolen(anbieter) {
 }
 const schluessel = {
   async stand(anbieter = einstLesen().anbieter) { const s = await schluesselHolen(anbieter);
-    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, ...(s.fehler ? { fehler: s.fehler } : {}), zwei: SCHL() ? SCHL().konflikt(anbieter) : null }; },
+    return { da: Boolean(s.wert), ende: s.wert ? schluesselEnde(s.wert) : '', dauerhaft: s.dauerhaft, klartextWeb: Boolean(SCHL()?.klartextWeb(anbieter)), ...(s.fehler ? { fehler: s.fehler } : {}), zwei: SCHL() ? SCHL().konflikt(anbieter) : null }; },
   /** Zwei verschiedene Schlüssel (Kern und Copilot): Frage zeigen → true, wenn gewählt wurde. */
   waehlen: (anbieter = einstLesen().anbieter) => (SCHL() ? SCHL().fragen(anbieter) : Promise.resolve(false)),
   async speichern(roh, anbieter = einstLesen().anbieter) {

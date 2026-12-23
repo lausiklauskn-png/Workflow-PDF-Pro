@@ -5,7 +5,7 @@
 import { readFile, writeFile, mkdir, rm, readdir, lstat } from 'node:fs/promises';
 import { join, dirname, resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { root, digest, prepareWeb } from './prepare-web.mjs';
+import { root, digest, prepareWeb, datenschutzText } from './prepare-web.mjs';
 
 export const ziel = join(root, 'www-pwa');
 export const BASIS = '/Workflow-PDF-Pro/';
@@ -13,7 +13,7 @@ export const VORSATZ = 'wpp-web:';
 /** Was die Web-Version nicht braucht: der Kern-Anschluss des Lesekerns samt zweiter Kopie der Modelle, das Stapel-Werkzeug des Kerns und
  *  sein Netz-Schalter (prepare-web lässt ihre Skripte weg), die Chrome-Fläche der App, Nachweise. */
 export const WEG = [/^assets\/lesekern\//, /^assets\/lesekern-anschluss\.js$/, /^assets\/stapel(\.js$|\/)/, /^assets\/netz\.js$/, /^assets\/pro-pdf-rein\.js$/,
-  /^native\/chrome\//, /^native\/pro-verbund\.html$/, /^native-bundle\.json$/, /^icons\/(icon-|favicon-|apple-)/, /^(sw\.js|manifest\.webmanifest)$/];
+  /^native\/chrome\//, /^native\/pro-verbund\.html$/, /^native\/native-datenschutz\.js$/, /^native-bundle\.json$/, /^icons\/(icon-|favicon-|apple-)/, /^(sw\.js|manifest\.webmanifest)$/];
 /** Erst beim ersten Gebrauch geladen (Service Worker, nach Prüfsumme abgelegt); alles andere ist die Schale. */
 export const NACHLADEN = [/^vendor\/tesseract\//, /^vendor\/scanic\//, /^native\/lesekern\/(modelle|onnxruntime)\//, /^native\/textkern\/schriften\//, /^native\/schriften\//, /^native\/demo\/.*\.pdf$/, /^beispiele\//];
 const trifft = (l, p) => l.some(r => r.test(p));
@@ -59,8 +59,9 @@ export async function preparePwa({ www = join(root, 'www'), out = ziel, version 
   let s = inhalt.get('sicherheit.html').toString('utf8'); s = einmal(s, '<meta charset="utf-8">', '<meta charset="utf-8">\n' + raum('')); inhalt.set('sicherheit.html', Buffer.from(s));
   let imp = inhalt.get('impressum.html').toString('utf8'); if (imp.split('Workfloh PDF').length !== 3) throw new Error('Web-Version: Anker geändert: impressum.html'); imp = imp.replaceAll('Workfloh PDF', 'Workflow PDF Pro');
   // Was Pro darüber hinaus tut (Copilot, Whisper, Vorlesen, Ablage): eigener Abschnitt der Hülle vor „5. API-Schlüssel“ des Kerns
-  imp = einmal(imp, '<h3>5. API-Schlüssel</h3>', '<p>Was Workflow PDF Pro darüber hinaus tut, steht unten unter <a href="#pro">Zusätzlich in Workflow PDF Pro</a>.</p>\n<h3>5. API-Schlüssel</h3>');
-  imp = einmal(imp, '</main>', (await web('datenschutz.html')).toString('utf8') + '</main>'); inhalt.set('impressum.html', Buffer.from(imp));
+  // Den Abschnitt der App (native/datenschutz-app.html, aus prepare-web) durch den der Web-Version ersetzen, samt seinem Skript
+  const app = imp.match(/<!--WPP-PRO-->[\s\S]*<!--\/WPP-PRO-->\n/), skript = imp.match(/\n<script defer src="native\/native-datenschutz\.js[^"]*"><\/script>/); if (!app || !skript) throw new Error('Web-Version: Anker geändert: Datenschutz der App');
+  imp = einmal(imp, app[0], datenschutzText((await web('datenschutz.html')).toString('utf8'), inhalt)); imp = einmal(imp, skript[0], ''); inhalt.set('impressum.html', Buffer.from(imp));
   // --- manifest ---
   const m = JSON.parse(await readFile(join(www, 'manifest.webmanifest'), 'utf8'));
   Object.assign(m, { name: 'Workflow PDF Pro', short_name: 'PDF Pro', id: BASIS, start_url: './', scope: './',

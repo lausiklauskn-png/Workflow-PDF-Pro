@@ -14,7 +14,9 @@ test('bundle contains the complete public runtime and unchanged protected files'
   for (const entry of receipt.files) {
     const bytes = await readFile(join(root, 'www', entry.path));
     assert.equal(digest(bytes), entry.sha256);
-    if (entry.path !== 'index.html') assert.equal(entry.sha256, entry.sourceSha256, entry.path);
+    if (!['index.html', 'impressum.html'].includes(entry.path)) assert.equal(entry.sha256, entry.sourceSha256, entry.path);
+    // Impressum: der Text des Kerns steht unverändert da, die Hülle hängt nur einen Verweis, ihren Abschnitt und ein Skript an
+    if (entry.path === 'impressum.html') assert.equal(bytes.toString('utf8').replace(/<!--WPP-PRO-->[\s\S]*<!--\/WPP-PRO-->\n/, '').replace(/\n<script defer src="native\/native-datenschutz\.js[^"]*"><\/script>/, '').replace(/<p>Was für Workflow PDF Pro zusätzlich[^\n]*\n/, ''), await readFile(join(root, 'upstream/workflow-pdf/impressum.html'), 'utf8'));
   }
   assert.ok(receipt.files.some(f => f.path === 'assets/schluesseltresor.js'));
   assert.ok(receipt.files.some(f => f.path === 'sw.js'));

@@ -71,7 +71,7 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:files,WorkflowVault:wrap(names),WorkflowUpdates:wrap(['check','openDownload','install'])}};
       // family-projekt.de (Klaus 01.12.2026): DoUpdates gestellt; 'leer' = kein Schlüssel im Manifest
       window.__srv={fragen:0,installiert:0};
-      if(srvArt)window.Capacitor.Plugins.DoUpdates={async pruefen(){__srv.fragen++;if(srvArt==='leer')throw{code:'UPDATE_NICHT_EINGERICHTET'};return {neu:'1.0.70',installiert:'1.0.6'};},async installieren(){__srv.installiert++;return {};}};
+      if(srvArt)window.Capacitor.Plugins.DoUpdates={async pruefen(){__srv.fragen++;if(srvArt==='leer')throw{code:'UPDATE_NICHT_EINGERICHTET'};if(srvArt==='netz')throw{code:'UPDATE_NETZ'};return {neu:'1.0.70',installiert:'1.0.6'};},async installieren(){__srv.installiert++;return {};}};
     },[app,vaultM,lang,srvArt]);
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(app=>window.__wfpdf&&window.PDFLib&&(!app||window.WFPNativeVault&&!WFPNativeVault.gate.blocked),app);
@@ -219,7 +219,13 @@ test('Pro-App: keine Web-Reste, Tresor & Ablage, Updates mit Version',async t=>{
       const b=await seite(true,'de',1100,'leer');
       await b.page.waitForSelector('#wppUpdateFahne[data-update="1.0.7"]',{timeout:15000});
       assert.equal(await b.page.evaluate(()=>window.__srv.fragen),1,'ohne Schlüssel einmal gefragt, dann GitHub');
+      const hinweis=async p=>{await p.evaluate(()=>window.WPPEinstellungen.zeigen('updates'));await p.waitForSelector('#stUpdates',{state:'attached'});return p.locator('#stUpdates').getAttribute('title');};
+      assert.match(await hinweis(b.page),/Veröffentlichungen auf GitHub/,'ohne Schlüssel: der Satz nennt GitHub');
       assert.deepEqual(b.errors,[]);await b.page.close();
+      // Der Satz am Knopf nennt, wer wirklich gefragt wird – in jeder Sprache; ein Netzfehler führt nicht heimlich zu GitHub
+      const saetze=new Set();fx.fragen=0;
+      for(const l of ['de','en','ru','ar']){const c=await seite(true,l,1100,l==='de'?'netz':'neu');await c.page.waitForFunction(()=>window.__srv.fragen>=1,null,{timeout:15000});const h=await hinweis(c.page);assert.match(h,/family-projekt\.de/,l);assert.match(h,/GitHub/,l+': der Knopf „Herunterladen“ öffnet GitHub');saetze.add(h);assert.deepEqual(c.errors,[]);await c.page.close();}
+      assert.equal(saetze.size,4,'vier Sprachen, vier Sätze');assert.equal(fx.fragen,0,'GitHub nie gefragt, auch nicht bei einem Netzfehler');
     });
     await t.test('Versionsnummer bei aktueller Fassung: kurze Meldung, keine Einstellungen, kein Laden',async()=>{
       fx.updates={status:'current',version:'1.0.6',installiert:'1.0.6'};fx.fragen=0;fx.installiert=0;fx.laden=0;

@@ -119,6 +119,7 @@
   }
   var bereit = new Promise(function (ok) { document.addEventListener('DOMContentLoaded', function () { starten().catch(function (e) { console.warn('KI-Schlüssel', e && e.name); }).then(ok); }); });
   window.WPPKiSchluessel = {
+    klartextWeb: function (a) { return !PRO && !!klar[a]; },   // Web: aus den Einstellungen des Kerns, liegt unverschlüsselt im Browser
     dauerhaft: PRO, bereit: function () { return bereit; },
     wert: async function (a) { await bereit; return streit[a] || text(werte[a]) || null; },   // für den Copilot
     fehler: function (a) { return !text(werte[a]) && fehler[a] === 'zu' ? 'zu' : ''; },

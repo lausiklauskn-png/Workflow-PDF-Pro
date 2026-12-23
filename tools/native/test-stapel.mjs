@@ -538,36 +538,42 @@ test('B Stapel prüfen im App-Stand', async t => {
   const ocrFuerRundgang = () => { const u = { 'Sehr geehrter Herr Mustermann,': [{ s: 19, l: 10 }] }; return [zeilenVon(BRIEF.strom, u), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)]; };
 
   /* Misst eine Ansicht: Maße, Reihen, Rand. Gibt Sätze zurück, was nicht stimmt. */
-  const messen = page => page.evaluate(() => {
+  /* Die Schrift ist überall verschieden breit (CI 22.12.2026: „Trennblatt drucken“ ragte bei 280 px hinaus, hier nicht). Darum misst die Probe mit einer
+     festen Schrift, die im Bündel liegt (Noto Sans des Kerns) – dort gelten Maße und „eine Reihe“ –, dazu mit der Schrift des Rechners und mit 0,05 und
+     0,1 em Laufweite: da darf ein Knopf in die nächste Reihe rutschen, aber nichts ragt hinaus, wird abgeschnitten oder schiebt die Seite. */
+  const messenAlle = async page => { const aus = []; for (const [art, css] of [['Noto Sans', 'font-family: ProbeNoto, sans-serif !important'], ['Schrift des Rechners', ''], ['+0,05 em', 'letter-spacing: .05em !important'], ['+0,1 em', 'letter-spacing: .1em !important'], ['Noto Sans +0,1 em', 'font-family: ProbeNoto, sans-serif !important; letter-spacing: .1em !important']]) {
+    await page.evaluate(async css => { let s = document.getElementById('probeSchrift'); if (!s) { s = document.createElement('style'); s.id = 'probeSchrift'; document.head.append(s); } s.textContent = `@font-face { font-family: ProbeNoto; src: url(vendor/fonts/NotoSans-Regular.ttf); } ${css ? `#wppStapel, #wppStapel *, #wppStapelLeiste, #wppStapelLeiste * { ${css}; }` : ''}`; await document.fonts.load('13px ProbeNoto'); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, css);
+    aus.push(...(await messen(page, art !== 'Noto Sans')).map(x => art + ': ' + x)); } await page.evaluate(() => document.getElementById('probeSchrift').remove()); return aus; };
+  const messen = (page, locker) => page.evaluate(locker => {
     const aus = [], wo = document.getElementById('wppStapel') || document.getElementById('wppStapelLeiste'), sicht = e => e.getClientRects().length > 0, name = e => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40), rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
     if (!wo) return ['keine Ansicht'];
     for (const b of wo.querySelectorAll('.knopf, .wpp-st-rund, .wpp-stapel-schritte button, .wpp-st-haken, .wpp-termin')) { if (!sicht(b)) continue; const r = b.getBoundingClientRect(), hh = r.height / rem;
-      const soll = b.matches('.knopf.rot') ? 32 : b.matches('.knopf, .wpp-st-rund') ? 28 : 0; if (soll && Math.abs(hh - soll) > 1) aus.push(`${name(b)}: ${hh} px statt ${soll}`); if (r.height < 24 || r.width < 24) aus.push(`${name(b)}: Tippfläche ${r.width}×${r.height}`);
+      const soll = b.matches('.knopf.rot') ? 32 : b.matches('.knopf, .wpp-st-rund') ? 28 : 0; if (soll && (locker ? hh < soll - 1 : Math.abs(hh - soll) > 1)) aus.push(`${name(b)}: ${hh} px statt ${soll}`); if (r.height < 24 || r.width < 24) aus.push(`${name(b)}: Tippfläche ${r.width}×${r.height}`);
       if (b.scrollWidth > b.clientWidth + 1) aus.push(`${name(b)}: abgeschnitten`); if (r.left < 0 || r.right > innerWidth + .5) aus.push(`${name(b)}: ragt hinaus`); }
-    for (const reihe of wo.querySelectorAll('.wpp-st-knoepfe, .wpp-stapel-wahl, .wpp-stapel-fuss, .wpp-stapel-kopf, .wpp-stapel-schritte')) { const m = [...reihe.children].filter(e => sicht(e) && e.matches('.knopf, .wpp-st-rund, li')).map(e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }); if (m.length && Math.max(...m) - Math.min(...m) > 3) aus.push(reihe.className + ': Knöpfe nicht in EINER Reihe'); }
+    for (const reihe of wo.querySelectorAll('.wpp-st-knoepfe, .wpp-stapel-wahl, .wpp-stapel-fuss, .wpp-stapel-kopf, .wpp-stapel-schritte')) { const m = [...reihe.children].filter(e => sicht(e) && e.matches('.knopf, .wpp-st-rund, li')).map(e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }); if (!locker && m.length && Math.max(...m) - Math.min(...m) > 3) aus.push(reihe.className + ': Knöpfe nicht in EINER Reihe'); }
     if (document.documentElement.scrollWidth > innerWidth || wo.scrollWidth > wo.clientWidth) aus.push('seitliches Schieben');
     for (const x of wo.querySelectorAll('.wpp-st-text, .wpp-brief-nr, .wpp-st-haken')) if (sicht(x) && x.scrollWidth > x.clientWidth + 1) aus.push('Text läuft in den Knopf: ' + x.textContent.trim().slice(0, 40));
     for (const x of wo.querySelectorAll('p, span')) if (sicht(x) && !x.children.length && x.textContent.trim().length > 70 && !x.closest('.wpp-termin, .wpp-stapel-erkl')) aus.push('Erklärung offen statt hinter ⓘ: ' + x.textContent.slice(0, 40));
     const l = document.querySelectorAll('[id="wppStapelLeiste"]'); if (l.length > 1) aus.push(l.length + ' Leisten'); if (l[0] && getComputedStyle(l[0]).backgroundColor !== 'rgb(255, 255, 255)') aus.push('Leiste farbig: ' + getComputedStyle(l[0]).backgroundColor);
     const bild = wo.querySelector('.wpp-band .wpp-seite-bild img'), band = wo.querySelector('.wpp-band'); if (bild && innerWidth < 700 && bild.getBoundingClientRect().width < band.clientWidth * .85) aus.push('Seite nicht in voller Breite: ' + bild.getBoundingClientRect().width);
     return aus;
-  });
+  }, !!locker);
   // Alles, was die App selbst schreibt (sichtbar, title, aria-label); Namen, Titel, Fristen und Feldinhalte sind Daten
   const worte = page => page.evaluate(() => { const wo = document.getElementById('wppStapel') || document.getElementById('wppStapelLeiste'), k = wo.cloneNode(true); k.querySelectorAll('h2, .wpp-termin span, .wpp-brief-felder option, small, .wpp-stapel-wort p, .wpp-stapel-liste .wpp-st-text').forEach(e => e.remove());
     return [k.textContent, wo.getAttribute('aria-label'), ...[...k.querySelectorAll('[title], [aria-label], [data-stapel-info]')].filter(e => !e.matches('.wpp-wort, [data-stapel-fehler]')).flatMap(e => [e.title, e.getAttribute('aria-label'), e.dataset.stapelInfo]), ...[...wo.querySelectorAll('.wpp-stapel-liste .wpp-st-text')].map(e => e.firstChild.textContent)].filter(Boolean).join('\n')
       .replace(/Scan 2026-12-22 Post\.pdf|Kaputt\.pdf|Probe Vertrag|Jahresabrechnung Strom 2026|Bescheid über Einkommensteuer 2025|Mitgliedsbescheinigung/g, '').replace(/\b(PDF|QR|Workflow|Pro|ZIP)\b/g, ''); });
 
   await t.test('E1 Neues Design: 28/32 px, Knöpfe in einer Reihe (280, 360, 1333 px), keine Farbkästen, Erklärung hinter ⓘ, Seite in voller Breite; Russisch und Arabisch ohne Rest', fall('E1 Neues'), async () => {
-    for (const [w, hh, lang] of [[360, 740, 'de'], [1333, 745, 'de'], [280, 653, 'de'], [360, 740, 'en'], [360, 740, 'ru'], [280, 653, 'ru'], [360, 740, 'ar']]) {
+    for (const [w, hh, lang] of [[360, 740, 'de'], [1333, 745, 'de'], [280, 653, 'de'], [360, 740, 'en'], [280, 653, 'en'], [360, 740, 'ru'], [280, 653, 'ru'], [360, 740, 'ar'], [280, 653, 'ar']]) {
       const { page, fehler } = await seite({ ocr: ocrFuerRundgang(), groesse: { width: w, height: hh }, lang, faktor: process.env.FOTOS ? 1.5 : 1 }), ansichten = [], wo = `${lang} ${w}`;
       await rundgang(page, async n => { ansichten.push(n);
         if (process.env.FOTOS) { await mkdir(process.env.FOTOS, { recursive: true }); await page.screenshot({ path: join(process.env.FOTOS, `stapel-${n}-${lang}-${w}x${hh}.png`) }); }
-        assert.deepEqual(await messen(page), [], `${wo} ${n}`);
+        assert.deepEqual(await messenAlle(page), [], `${wo} ${n}`);
         // Ganz nach unten gerollt liegt ✦ auf keiner Zeile (sonst bliebe ihr Ende verdeckt)
         if (!['leiste', 'wort'].includes(n)) { const unter = await page.evaluate(async () => { const r = document.querySelector('#wppStapel :is(.wpp-stapel-rumpf, .wpp-band, .wpp-briefe)'), oben = r.scrollTop, s = document.querySelector('.cp-stern'); r.scrollTop = r.scrollHeight; await new Promise(f => setTimeout(f, 400));
           const l = [...r.querySelectorAll('li, label, figcaption, p')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom), a = { letzte: Math.max(...l), stern: s ? s.getBoundingClientRect().top : null }; r.scrollTop = oben; return a; });
           assert.ok(unter.stern !== null, wo + ' ' + n + ': ✦ gefunden'); assert.ok(unter.letzte <= unter.stern, `${wo} ${n}: letzte Zeile endet bei ${Math.round(unter.letzte)}, ✦ beginnt bei ${Math.round(unter.stern)}`); }
-        if (n === 'liste') { await page.click('#wppStapel [data-stapel-info]'); assert.ok(await page.locator('.wpp-stapel-erkl').isVisible(), wo + ': ⓘ zeigt die Erklärung'); assert.deepEqual(await messen(page), [], `${wo} ${n} mit Erklärung`); await page.click('#wppStapel [data-stapel-info]'); assert.equal(await page.locator('.wpp-stapel-erkl').count(), 0); }
+        if (n === 'liste') { await page.click('#wppStapel [data-stapel-info]'); assert.ok(await page.locator('.wpp-stapel-erkl').isVisible(), wo + ': ⓘ zeigt die Erklärung'); assert.deepEqual(await messenAlle(page), [], `${wo} ${n} mit Erklärung`); await page.click('#wppStapel [data-stapel-info]'); assert.equal(await page.locator('.wpp-stapel-erkl').count(), 0); }
         if (lang !== 'de') { const t = await worte(page); assert.doesNotMatch(t, /[äöüÄÖÜß]|\b(Brief|Briefe|Seite|Seiten|Ordner|Stapel|Schnitt|Wort|Datei|von|und)\b/, `${wo} ${n}: deutscher Rest`); if (lang !== 'en') assert.doesNotMatch(t, /[A-Za-z]{3}/, `${wo} ${n}: englischer Rest: ${(t.match(/.{0,30}[A-Za-z]{3}.{0,30}/) || [''])[0]}`); }
       });
       assert.deepEqual(ansichten, ['leiste', 'liste', 'trennen', 'wort', 'einordnen', 'kopie', 'abgelegt']); assert.deepEqual(fehler, []); await page.close();
