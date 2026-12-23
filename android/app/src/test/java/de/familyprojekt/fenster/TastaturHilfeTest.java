@@ -16,4 +16,9 @@ public final class TastaturHilfeTest {
         assertTrue(TastaturHilfe.istTipp(2, 2, 90, 21)); assertFalse("gezogen", TastaturHilfe.istTipp(0, 60, 90, 21));
         assertFalse("lange gehalten", TastaturHilfe.istTipp(0, 0, 700, 21));
     }
+    /** Was die Abfragen wirklich finden, prüft tools/native/test-tastatur-rahmen.mjs im Browser an genau diesen Texten. */
+    @Test public void dieStelleStehtAlsZahlInDerAbfrage() {
+        String a = TastaturHilfe.anStelle(12.5f, 300f); assertTrue(a, a.contains("let x=12.5,y=300.0,"));
+        assertTrue("sieht in Rahmen hinein", a.contains("contentDocument") && TastaturHilfe.AKTIV.contains("contentDocument")); assertEquals(2, TastaturHilfe.FASSUNG);
+    }
 }
