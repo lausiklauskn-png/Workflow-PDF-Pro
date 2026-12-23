@@ -248,6 +248,17 @@ test('Weg „Android“: nach dem Stopp beginnt nichts neu, auch nicht über Goo
   assert.match(j, /\}else if\(id!=null\)\{cancelled\.add\(id\);/);
 });
 
+/* Abnahme API 31 (23.12.2026): Android nennt eine Erkennung auf dem Gerät, die es nicht gibt; dann kam weder Text noch Fehler. Wirklich ausgeführt wird
+   das am Emulator (NativeSpeechTest, API 31), hier nur, dass die Regeln im Java stehen. */
+test('Java: „Android“ nur mit wirklich vorhandenem Dienst, Schweigen wird gemeldet, nie von selbst Google', async () => {
+  const j = await lies('android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java');
+  assert.match(j, /isOnDeviceRecognitionAvailable\(getContext\(\)\)&&dienstVorhanden\(\);/); assert.match(j, /long ANLAUF=3000;/);
+  assert.match(j, /if\(geraet\)[^\n]*postDelayed\(\(\)->\{\s*if\(Objects\.equals\(active,id\)&&!antwortet\[0\]\)schweigt\(id\);\s*\},ANLAUF\);/);
+  assert.match(j, /void schweigt\(String id\)\{geraetStumm=true;event\(id,"error",null,"service-silent",false\);finish\(id\);\}/);
+  assert.match(j, /put\("geraet",!geraetStumm&&aufDemGeraet\(\)\)/);
+  assert.match(j, /boolean geraet=android&&aufDemGeraet\(\);/, 'der Start fragt nicht nach geraetStumm: eine ausdrückliche Wahl wird wieder versucht');
+});
+
 /* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp
    während des Öffnens selbst lösen – darum wird diese Probe dann rot. */
 test('Ein Mikrofon geht nur über aufnehmenSicher auf', async () => {
