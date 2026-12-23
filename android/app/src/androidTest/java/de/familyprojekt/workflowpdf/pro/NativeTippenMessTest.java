@@ -72,7 +72,7 @@ public final class NativeTippenMessTest {
     /** Frischer Start, einmal ins Feld tippen: geht die Tastatur des Systems auf? Nichts wird umgeschaltet. */
     @Test public void erstesAntippen() throws Exception {
         Assume.assumeTrue("nur im Messlauf", "erst".equals(InstrumentationRegistry.getArguments().getString("ort"))); java.util.TreeMap<String, int[]> z = new java.util.TreeMap<>();
-        for (int i = 0; i < 50; i++) for (String art : new String[]{"copilot", "nackt in der App", "eigenes Fenster"}) {
+        for (int i = 0; i < 45; i++) for (String art : new String[]{"Suchfeld sofort", "nackt sofort", "Suchfeld nach 8 s", "eigenes Fenster"}) {
             boolean e = art.startsWith("eigen"), da, zwei = false; String mehr = "";
             if (e) {
                 sh("am start -W -n " + in.getContext().getPackageName() + "/" + NacktesFenster.class.getName()); Thread.sleep(3500); g.click(g.getDisplayWidth() / 2, 300); da = offen(8);
@@ -83,10 +83,10 @@ public final class NativeTippenMessTest {
             js("localStorage.setItem('wpp_ocr_v1','aus');window.__fertig=0;(async()=>{const {PDFDocument}=PDFLib,pdf=await PDFDocument.create();for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:300,width:240,height:28});}await __wfpdf.importDateien([new File([await pdf.save()],'Tippprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
             warte("window.__fertig===1&&document.querySelectorAll('#seiten>.seite').length===3", 60); Thread.sleep(1500); js(MESSER);
                     js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30);
-                } else { s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPDokument&&window.WFPNativeFiles)", 90); js("(()=>{const n=document.createElement('textarea');n.id='nackt';n.style.cssText='position:fixed;left:20px;top:140px;width:200px;height:40px;z-index:99999;font-size:18px';document.body.append(n)})();true"); }
-                Thread.sleep(1300); js("window.__t=[];for(const t of ['pointerdown','pointerup','pointercancel','click','focusin','focusout','resize'])addEventListener(t,x=>__t.push(Math.round(performance.now()%100000)+' '+t+' '+(x.target?.id||x.target?.tagName||'')),true);true");
-                String feld = art.equals("copilot") ? "document.getElementById('cp-feld')" : "document.getElementById('nackt')"; String vorher = js("document.activeElement?.id||document.activeElement?.tagName"); antippen(feld); da = offen(8);
-                if (!da) { mehr = " vorher=" + vorher + " Seite " + js("__t.join(' | ')") + zeilen(); antippen(feld); zwei = offen(8); }
+                } else { s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPDokument&&window.WFPNativeFiles)", 90); if (art.startsWith("nackt")) js("(()=>{const n=document.createElement('textarea');n.id='nackt';n.style.cssText='position:fixed;left:20px;top:140px;width:200px;height:40px;z-index:99999;font-size:18px';document.body.append(n)})();true"); }
+                Thread.sleep(art.contains("8 s") ? 8000 : 1300); js("window.__t=[];for(const t of ['pointerdown','pointerup','pointercancel','click','focusin','focusout','resize'])addEventListener(t,x=>__t.push(Math.round(performance.now()%100000)+' '+t+' '+(x.target?.id||x.target?.tagName||'')),true);true");
+                String feld = art.startsWith("nackt") ? "document.getElementById('nackt')" : "document.getElementById('bibSuche')"; String vorher = js("document.activeElement?.id||document.activeElement?.tagName"); antippen(feld); da = offen(8);
+                if (!da) { boolean[] h = new boolean[3]; in.runOnMainSync(() -> { android.webkit.WebView w = app.getBridge().getWebView(); h[0] = w.hasFocus(); h[1] = w.hasWindowFocus(); h[2] = ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).isActive(w); }); mehr = " WebView Fokus=" + h[0] + " Fenster=" + h[1] + " aktiv=" + h[2] + " feld=" + js("(()=>{const e=" + feld + ",r=e.getBoundingClientRect();return [document.activeElement===e,Math.round(r.top),Math.round(r.width)].join()})()") + " vorher=" + vorher + " Seite " + js("__t.join(' | ')") + zeilen(); antippen(feld); zwei = offen(8); }
             }
             int[] k = z.computeIfAbsent(art, x -> new int[2]); k[0]++; if (!da) { k[1]++; Log.i("WFP-Geraete", "ZU " + i + " " + art + " zweiterTipp=" + zwei + mehr); }
         }
