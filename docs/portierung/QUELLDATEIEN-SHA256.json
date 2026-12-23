@@ -1,5 +1,5 @@
 {
-  "commit": "1bd33a4030a37599b1f42d0799f9b3fcf50d74ee",
+  "commit": "b04e8381bf78b45be62ecf7a85ce7f023227837c",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 171421,
-      "sha256": "b2c5723bc840dabd521b5483e8d186844f824e747b06726002b8e5e498b16c04"
+      "bytes": 172189,
+      "sha256": "2e04a083265f58f057a5b1c591b4ed566b8f898fca0baf3bea65b832bd0460c8"
     },
     {
       "path": "LICENSE",
@@ -158,8 +158,8 @@
     },
     {
       "path": "assets/netz.js",
-      "bytes": 15829,
-      "sha256": "4ce59758063bce662523d86e9f5f41dcf5f776b73ca9dbdb31bb030c1f295793"
+      "bytes": 17382,
+      "sha256": "a9e15bf5e5a69d556ddc19390e10e9b5ba08fb97ad26aa876d1cc00cd7a2655f"
     },
     {
       "path": "assets/pdf-rein-anschluss.js",
@@ -198,8 +198,8 @@
     },
     {
       "path": "assets/sbkim-init.js",
-      "bytes": 11845,
-      "sha256": "e5fa4565a5bd542ce71f57541415c7bd3e35cfa980646ab1a9f0f9a30529c1a0"
+      "bytes": 12102,
+      "sha256": "5dc76af6238997f4b6083d609198ede5d1b9b648f654619c0de92d9611165f3f"
     },
     {
       "path": "assets/scan-bild.js",
@@ -489,7 +489,7 @@
     {
       "path": "index.html",
       "bytes": 14289,
-      "sha256": "c302f35d20b1965a0804d55ac6c731362c326ef357026b8b08cf3e09fad630d2"
+      "sha256": "2da8bc9024b79441579a4890a8afd7bd94fdaefd0e88544e591ba2723e0761ef"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -563,8 +563,8 @@
     },
     {
       "path": "sbkim/23_rendezvous.js",
-      "bytes": 137872,
-      "sha256": "5aa8262638eeaf70f5e5563592a730f240a95ed80daf41a4df5d7d51824afb74"
+      "bytes": 140658,
+      "sha256": "494e2542ab082a4fcd1533ba5fb37cff30baa8c21237271d27a2a5398e4e0740"
     },
     {
       "path": "sbkim/23_rendezvous_ui.js",
@@ -589,7 +589,7 @@
     {
       "path": "sw.js",
       "bytes": 6862,
-      "sha256": "bb185c25d15dde158b0e6d54c9be3aa0b403a5d9672bcfb09f734ad71cc919bb"
+      "sha256": "bf9da68f32bd4eadbc0ab6d3fb3a0d063f384440d89166136207aeaad12a7714"
     },
     {
       "path": "tests/anhang-wechsel.mjs",
@@ -823,8 +823,8 @@
     },
     {
       "path": "tests/gegenprobe_netz.mjs",
-      "bytes": 4404,
-      "sha256": "dfa2a365cd042c25ad6f7960e7c7d1608092aede37c6cf2ee6d94282c5ef5c84"
+      "bytes": 5410,
+      "sha256": "aed3ba3b99c6dd7e46137aa71149cee420ac519f7c4a3c84b609216b7887f1d6"
     },
     {
       "path": "tests/gegenprobe_ordner.mjs",
@@ -984,7 +984,7 @@
     {
       "path": "tests/knoten.mjs",
       "bytes": 18724,
-      "sha256": "8b00db0fef0fcdfa9c85d0e9ce302322ab967464572687ad45c31210ec3f426a"
+      "sha256": "435860264f886a04441b36d94d867f8b803eaccd13817e429326d62bd5b94312"
     },
     {
       "path": "tests/kopfzeile-schrift.mjs",
@@ -1018,8 +1018,8 @@
     },
     {
       "path": "tests/netz.mjs",
-      "bytes": 13831,
-      "sha256": "e4e1f15b1b950b5955336ad4c218f12a873a1019c61c82eb1856b12a9dfea5d5"
+      "bytes": 18011,
+      "sha256": "bb13ec6fb300ccd75277039ec4ed426232d36750f2f9e819f5f397ecaad4d94f"
     },
     {
       "path": "tests/ordner.mjs",

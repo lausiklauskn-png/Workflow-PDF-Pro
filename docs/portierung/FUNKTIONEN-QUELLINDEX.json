@@ -2305,25 +2305,37 @@
   },
   {
     "source": "assets/netz.js",
-    "line": 177,
+    "line": 181,
+    "function": "darfAntworten",
+    "parameters": ""
+  },
+  {
+    "source": "assets/netz.js",
+    "line": 188,
+    "function": "riegeln",
+    "parameters": ""
+  },
+  {
+    "source": "assets/netz.js",
+    "line": 202,
     "function": "an",
     "parameters": "{ mitAusschnitt = false } = {}"
   },
   {
     "source": "assets/netz.js",
-    "line": 201,
+    "line": 227,
     "function": "aus",
     "parameters": ""
   },
   {
     "source": "assets/netz.js",
-    "line": 215,
+    "line": 241,
     "function": "abschnittHtml",
     "parameters": ""
   },
   {
     "source": "assets/netz.js",
-    "line": 226,
+    "line": 252,
     "function": "binden",
     "parameters": "d"
   },
@@ -7627,217 +7639,223 @@
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1388,
+    "line": 1394,
     "function": "done",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1420,
+    "line": 1439,
     "function": "repairAndReconnect",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1497,
+    "line": 1516,
     "function": "applyOpts",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1526,
+    "line": 1546,
     "function": "init",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1537,
+    "line": 1557,
     "function": "configure",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1544,
+    "line": 1564,
     "function": "bestaetigungAus",
     "parameters": "a"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1555,
+    "line": 1575,
     "function": "doAnnounce",
     "parameters": "own, ohneWarten"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1609,
+    "line": 1629,
     "function": "announce",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1624,
+    "line": 1644,
     "function": "connectAndAnnounce",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1658,
+    "line": 1678,
     "function": "discover",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1691,
+    "line": 1711,
     "function": "onEvent",
     "parameters": "ev"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1695,
+    "line": 1715,
     "function": "karteNehmen",
     "parameters": "ev, card"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1859,
+    "line": 1879,
     "function": "handshakeCard",
     "parameters": "card, opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1937,
+    "line": 1957,
     "function": "antwortOhneSig",
     "parameters": "a"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1942,
+    "line": 1962,
     "function": "zettelSignieren",
     "parameters": "zettel"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1953,
+    "line": 1973,
     "function": "zettelPruefen",
     "parameters": "a, erwartetVon"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1967,
+    "line": 1987,
     "function": "ergebnisseLesen",
     "parameters": "a"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 1983,
+    "line": 2003,
     "function": "resolveQueryMatch",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2005,
+    "line": 2025,
     "function": "ensureAnswerCorpus",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2018,
+    "line": 2038,
     "function": "qidSeen",
     "parameters": "qid"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2019,
+    "line": 2039,
     "function": "rememberQid",
     "parameters": "qid"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2023,
+    "line": 2043,
     "function": "forgetQid",
     "parameters": "qid"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2028,
+    "line": 2048,
     "function": "underRateLimit",
     "parameters": "unsigniert, ohneAufwand"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2039,
+    "line": 2062,
+    "function": "darfGeradeAntworten",
+    "parameters": ""
+  },
+  {
+    "source": "sbkim/23_rendezvous.js",
+    "line": 2070,
     "function": "enableAnswering",
     "parameters": "opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2067,
+    "line": 2102,
     "function": "onQuery",
     "parameters": "ev"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2071,
+    "line": 2106,
     "function": "frageNehmen",
     "parameters": "q"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2143,
+    "line": 2181,
     "function": "warmUpAnswerer",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2153,
+    "line": 2191,
     "function": "disableAnswering",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2159,
+    "line": 2197,
     "function": "askNode",
     "parameters": "target, text, opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2185,
+    "line": 2223,
     "function": "finish",
     "parameters": "res"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2196,
+    "line": 2234,
     "function": "onRes",
     "parameters": "ev"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2203,
+    "line": 2241,
     "function": "antwortNehmen",
     "parameters": "a"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2259,
+    "line": 2297,
     "function": "fetchAnswers",
     "parameters": "qids, opts"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2287,
+    "line": 2325,
     "function": "finish",
     "parameters": ""
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2300,
+    "line": 2338,
     "function": "onRes",
     "parameters": "ev"
   },
   {
     "source": "sbkim/23_rendezvous.js",
-    "line": 2304,
+    "line": 2342,
     "function": "antwortSammeln",
     "parameters": "a"
   },

@@ -2017,7 +2017,7 @@
   },
   {
     "source": "assets/netz.js",
-    "line": 221,
+    "line": 247,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-netz-an",
     "text": "",
@@ -2025,7 +2025,7 @@
   },
   {
     "source": "assets/netz.js",
-    "line": 222,
+    "line": 248,
     "tag": "input",
     "attributes": "type=\"checkbox\" data-netz-ausschnitt",
     "text": "",
