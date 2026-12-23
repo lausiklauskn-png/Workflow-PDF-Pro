@@ -222,7 +222,7 @@ test('Weg „Android“: nach dem Stopp beginnt nichts neu, auch nicht über Goo
   const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
   const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}) });
   try {
-    const { ctx, page } = await seite(browser, url, { android: true, speech: true, weg: 'android' });
+    const { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true, weg: '' }); await page.waitForFunction(() => window.WPPSprache.gewaehlt() === 'android');
     await page.evaluate(() => { const P = window.Capacitor.Plugins.WorkflowSpeech; window.fix.starts = []; window.fix.stopps = []; P.start = (o) => { window.fix.starts.push(o); return new Promise((g) => { window.fix.gestartet = g; }); }; P.stop = async (o) => { window.fix.stopps.push(o); }; });
     /* Stopp, während Android noch startet (Erlaubnis-Abfrage): geht mit derselben Kennung an die App, die den Start dann verwirft */
     await page.click('#bibMic'); await page.click('.wfs-fertig');
@@ -266,7 +266,7 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
         if (mehr.erlaubnis && o.art === 'android') await new Promise((g) => setTimeout(g, mehr.erlaubnis));
         f.log.push('start ' + o.art); f.starts.push(o); offen.add(o.id); f.meist = Math.max(f.meist, offen.size);
         if (o.art === 'google') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'result', text: 'Satz über Google', final: true }, { kind: 'end' }]);
-        else if (f.art === 'stumm') spaeter(2500, o.id, [{ kind: 'error', error: 'service-silent' }, { kind: 'end' }]);   /* so meldet es ProSpeechPlugin */
+        else if (f.art === 'stumm') spaeter(3000, o.id, [{ kind: 'error', error: 'service-silent' }, { kind: 'end' }]);   /* so meldet es ProSpeechPlugin */
         else if (f.art === 'sofortZu') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'end' }]);
         else if (f.art === 'nichts gehört') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'error', error: 'no-speech' }, { kind: 'end' }]);
         else if (f.art === 'App verlassen') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'error', error: 'aborted' }, { kind: 'end' }]);
@@ -324,10 +324,20 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
       assert.deepEqual([await x.log(), await x.merk(), await x.page.evaluate(() => window.fix.fertig)], [['start android'], [null, false], text], art); await x.ctx.close();
     }
 
-    /* 5. Sprachpaket fehlt, „Android“ ausdrücklich gewählt: der Hinweis steht da, BEVOR Google zuhört – beim ersten und bei jedem weiteren Diktat */
-    x = await neu('android', 'Paket fehlt'); await x.page.click('#bibMic'); await x.fertig(); let l = await x.log(); assert.equal(l.length, 3); assert.match(l[1], /^hinweis: Für Deutsch fehlt Androids Sprachpaket/); assert.equal(l[2], 'start google');
-    await x.zu(); await x.page.evaluate(() => { window.fix.log = []; window.fix.fertig = ''; }); await x.page.click('#bibMic'); await x.fertig(); l = await x.log(); assert.match(l[0], /^hinweis: Android auf dem Gerät: Sprachpaket fehlt/); assert.deepEqual(l.slice(1), ['start google']); await x.ctx.close();
+    /* 5. Sprachpaket fehlt. Nur Vorgabe: der Hinweis steht da, BEVOR Google zuhört, danach diese Sprache gleich über Google */
+    x = await neu('', 'Paket fehlt'); await x.page.click('#bibMic'); await x.fertig(); const l = await x.log(); assert.equal(l.length, 3); assert.match(l[1], /^hinweis: Für Deutsch fehlt Androids Sprachpaket/); assert.equal(l[2], 'start google');
+    await x.zu(); await x.page.evaluate(() => { window.fix.log = []; window.fix.fertig = ''; }); await x.page.click('#bibMic'); await x.fertig(); assert.deepEqual(await x.log(), ['start google']); await x.ctx.close();
+    /* 5b. Ausdrücklich gewählt: nur die Meldung, kein Start über Google – auch beim zweiten Diktat, und auch wenn eine frühere Fassung das Paket als fehlend gemerkt hat */
+    x = await neu('android', 'Paket fehlt'); await x.page.evaluate(() => localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify({ weg: 'android', paketFehlt: { de: true } })));
+    for (const mal of [1, 2]) {
+      await x.page.evaluate(() => { window.fix.log = []; }); await x.page.click('#bibMic'); await x.page.waitForFunction(() => window.fix.log.length > 1); await x.zu(); await x.page.waitForTimeout(500);
+      const m = await x.page.evaluate(() => window.fix.log); assert.equal(m.length, 2, mal + '. Diktat: ' + m); assert.equal(m[0], 'start android'); assert.match(m[1], /^hinweis: Für Deutsch fehlt .*darum geht nichts an Google\. Lade das Paket in den Android-Einstellungen .*„Google“ oder „Auf dem Gerät“\.$/);
+    }
+    assert.deepEqual(await x.page.evaluate(() => [window.fix.fertig, window.fix.meldung, window.WPPSprache.gewaehlt()]), ['', '', 'android']); assert.equal(await x.page.locator('#wppSprache [data-sr-paket]').count(), 0, 'kein „dort erkennt Google“'); await x.ctx.close();
   } finally { await browser.close(); s.close(); }
+  /* Zwei Fristen: die im Java meldet zuerst, die im JavaScript ist nur die zweite Sicherung – sonst lösen beide zugleich aus */
+  const frist = Number((await readFile(join(root, 'native/native-speech.js'), 'utf8')).match(/const STUMM_MS=(\d+);/)[1]), anlauf = Number((await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8')).match(/long ANLAUF=(\d+);/)[1]);
+  assert.ok(frist >= anlauf + 1500, `Frist im JavaScript (${frist}) deutlich länger als im Java (${anlauf})`);
   /* Java: App verlassen wird gemeldet, damit es nicht wie eine stumme Erkennung aussieht */
   assert.match(await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8'), /handleOnPause\(\)\{[^}]*event\(active,"error",null,"aborted",false\);finish\(active\);/);
 });
@@ -475,7 +485,7 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
 
     /* 3b. Klaus 09.12.2026: dritte Wahl „Android“ (wie in den anderen Pro-Apps) – Reihenfolge Google · Android · Auf dem Gerät;
        das Mikrofon startet Androids Erkennung mit der gewählten Art, ohne Whisper */
-    ({ ctx, page } = await seite(browser, url, { android: true, speech: true }));
+    ({ ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true }));
     assert.deepEqual(await page.locator('#wppSprache [data-sr="weg"]').allInnerTexts(), ['Google', 'Android', 'Auf dem Gerät']);
     assert.equal(await page.locator('#wppSprache [data-sr="weg"][data-weg="android"]').isDisabled(), false);
     assert.match(await page.locator('#wppSprache .pro-info-inhalt').first().textContent(), /Android: die Spracherkennung des Systems/);
@@ -492,7 +502,8 @@ test('Browser: Kasten, Testfeld, Wahl der Erkennung, Handy-Breite', async () => 
     await page.click('#wppSprache [data-sr="sprech"][data-sp="en"]');
     await page.evaluate(() => { window.fix.fertig = ''; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
     assert.deepEqual(await page.evaluate(() => { const s = window.fix.starts.at(-1); return [s.language, s.art]; }), ['en-US', 'android']);
-    /* Sprachpaket fehlt (Android 12+: Fehler 12/13): ehrlicher Hinweis, gleich mit Google weiter, danach für diese Sprache Google */
+    /* Sprachpaket fehlt (Android 12+: Fehler 12/13), „Android“ nur Vorgabe: ehrlicher Hinweis, gleich mit Google weiter, danach für diese Sprache Google */
+    await page.evaluate(() => { const e = JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')); delete e.weg; localStorage.setItem('wpp_spracherkennung_v1', JSON.stringify(e)); });
     await page.click('#wppSprache [data-sr="sprech"][data-sp="ru"]');
     await page.evaluate(() => { window.fix.fertig = ''; window.fix.paketFehlt = 'ru-RU'; window.fix.starts = []; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig);
     assert.deepEqual(await page.evaluate(() => window.fix.starts.map((s) => [s.language, s.art])), [['ru-RU', 'android'], ['ru-RU', 'google']], 'Rückfall Google');

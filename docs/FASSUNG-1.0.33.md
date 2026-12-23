@@ -13,6 +13,9 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
   Telefonnummern mit Klammern, acht Fremdsprachen. Kennt die Maske eine Sprache nicht, fragt der Copilot vor dem Senden.
 - **Notizen und Striche** werden sofort verschlüsselt zwischengelegt und gesammelt in den Tresor geschrieben.
 - **Mikrofon:** geht nach „Stopp“, bei einem Fehler beim Start und beim Verlassen des Testfelds immer aus.
+- **Diktat mit „Android“:** Nennt das Gerät eine eigene Erkennung, die nicht antwortet (Android 12), oder fehlt ihr Sprachpaket, macht die App mit Google
+  weiter und sagt das vorher am Mikrofon – aber nur, wenn „Android“ ab Werk eingestellt war. Wer „Android“ selbst gewählt hat, bekommt eine Meldung,
+  und die App wechselt nicht zu Google. Bis 1.0.32 ging das Diktat bei fehlendem Sprachpaket auch dann an Google.
 - **Vorlesen** nimmt auch unter Windows nur Stimmen, die auf dem Gerät liegen.
 - **Windows:** „Genau“ hängt nicht mehr; scheitert es einmal, liest die Sitzung mit „Schnell“ weiter.
 - **Erster Tipp:** Beim Öffnen werden die Seiten nur noch einmal gezeichnet, ein Tipp gleich danach trifft sein Feld.

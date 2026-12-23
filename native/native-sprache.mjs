@@ -122,13 +122,21 @@ const balkenJetzt = () => [...document.querySelectorAll('[data-wfs]')].find((b) 
 const Original = W.SpeechRecognition || W.webkitSpeechRecognition || null;   /* Android: native-speech.js (Androids Erkennung), sonst Browser */
 const RUFE = ['onresult', 'onerror', 'onend', 'onstart', 'onspeechstart', 'onspeechend', 'onsoundstart', 'onsoundend', 'onaudiostart', 'onaudioend', 'onnomatch'];
 let letzterTipp = 0, zwinge = '', testOhnePaket = false, testStumm = false;   /* zwinge: Testfeld – 'google' oder 'android', egal was gewählt ist */
-W.WFPSprachArt = (lang) => zwinge || (androidDa && E().weg === 'android' && !E().paketFehlt[kuerzel(lang || sprechSprache())] ? 'android' : 'google');
+const ersatzFuer = (e, lang) => !!(e.vorgabe && e.paketFehlt[kuerzel(lang)]);   /* fehlendes Sprachpaket: Google nur, solange „Android“ bloß Vorgabe ist */
+W.WFPSprachArt = (lang) => { if (zwinge) return zwinge; const e = E(); return androidDa && e.weg === 'android' && !ersatzFuer(e, lang || sprechSprache()) ? 'android' : 'google'; };
 W.WFPSprechSprache = (vorgabe) => (zwinge ? (vorgabe || kurzSprache()) : sprechSprache(vorgabe));
 let letzte = null;   /* zuletzt gestartet: { weg, lang } – für die Proben */
-/* Android „auf dem Gerät“ ohne Sprachpaket (native-speech.js meldet es und nimmt Google): ehrlich sagen, sich merken. */
+/* Android „auf dem Gerät“ ohne Sprachpaket (HS-WPP 23.12.2026, ersetzt den Beschluss vom 21.12.): war „Android“ nur Vorgabe, ehrlich sagen, merken, und
+   native-speech.js nimmt Google. Ausdrücklich gewählt: nichts geht an Google, nur die Meldung; das nächste Diktat versucht es wieder mit Android. */
 W.addEventListener('wpp-sprachpaket-fehlt', (ev) => {
   if (zwinge === 'android') { testOhnePaket = true; ev.preventDefault(); return; }   /* Testfeld „Android“: nichts von Google unter Androids Namen zeigen */
-  const lang = ev.detail?.lang || '', k = kuerzel(lang), e = E(); e.paketFehlt[k] = true; sichern(e);
+  const lang = ev.detail?.lang || '', k = kuerzel(lang), e = E();
+  if (!e.vorgabe) {
+    ev.preventDefault();
+    meldung = fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät. Du hast „Android“ gewählt, darum geht nichts an Google. Lade das Paket in den Android-Einstellungen (Spracherkennung auf dem Gerät), oder wähle in den Einstellungen der App unter „Spracherkennung“ „Google“ oder „Auf dem Gerät“.', 'Android’s on-device language pack for {0} is missing. You chose “Android”, so nothing goes to Google. Download the pack in Android settings (on-device speech recognition), or choose “Google” or “On the device” in the app settings under “Speech recognition”.'), sprachName(k));
+    malen(); hinweis(meldung); return;
+  }
+  e.paketFehlt[k] = true; sichern(e);
   meldung = fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät. Google erkennt diese Sprache, bis du das Paket in den Android-Einstellungen (Spracherkennung auf dem Gerät) lädst.', 'Android’s on-device language pack for {0} is missing. Google recognises this language until you download the pack in Android settings (on-device speech recognition).'), sprachName(k));
   malen(); hinweis(meldung);   /* auch am Mikrofon sagen, BEVOR Google zuhört – der Kasten steht nur in den Einstellungen */
 });
@@ -176,8 +184,6 @@ class WahlErkennung {
     const lang = zwinge ? this.lang : sprechSprache(this.lang);   /* Testfeld: seine eigene Sprache */
     const geraet = !zwinge && bereit(lang);
     if (!zwinge) benutzt(kuerzel(lang));
-    /* „Android“ gewählt, aber für diese Sprache fehlt das Paket: Google hört zu – das steht jedes Mal da, bevor es losgeht */
-    if (!zwinge && !geraet && androidDa) { const e = E(); if (e.weg === 'android' && !e.vorgabe && W.WFPSprachArt(lang) === 'google') hinweis(paketHinweis([kuerzel(lang)])); }
     const I = geraet ? whisperKlasse() : Original;
     if (!I) { setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); }); return; }
     const i = this._i = new I(); this._geraet = geraet; laufend = this;
@@ -319,14 +325,13 @@ function stufeZeile(x, knapp) {   /* knapp: im Copilot eine schlanke Zeile „Kl
     <span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-pro-haupt data-sr="frage-ablage" data-st="${x}">${L('Ablage wählen', 'Choose place')}</button><button type="button" class="pro-knopf" data-sr="frage-trotzdem" data-st="${x}">${L('In die App laden', 'Load into the app')}</button><button type="button" class="pro-knopf" data-sr="frage-nein">${L('Abbrechen', 'Cancel')}</button></span></div>`;
   return `<div class="wpp-sr-zeile" data-st="${x}"><span class="wpp-sr-name">${esc(n)}${marke}<small>${knapp === true ? '· ' : ''}${esc(unter)}</small></span><span class="wpp-sr-knoepfe">${frage ? '' : knoepfe}</span>${frage}</div>`;
 }
-const paketHinweis = (k) => fuelle(L('Android auf dem Gerät: Sprachpaket fehlt für {0} – dort erkennt Google.', 'Android on the device: language pack missing for {0} – Google recognises there.'), k.map(sprachName).join(', '));
 function sprechHtml(e) {
   const d = dokSprache(), f = folge(), mehr = [...f.zuletzt, e.sprech].filter((k, i, a) => kennt(k) && !VORN.includes(k) && a.indexOf(k) === i);
   const wahl = ['auto', ...(d || e.sprech === 'dok' ? ['dok'] : []), ...VORN, ...mehr].map((k) => `<button type="button" class="pro-knopf" role="radio" aria-checked="${e.sprech === k}" data-sr="sprech" data-sp="${k}"${k === 'auto' || k === 'dok' ? '' : ` lang="${k}" dir="auto"`}>${esc(sprechName(k))}</button>`).join('');
   const rest = SPRACHEN.map(([k]) => k).filter((k) => !VORN.includes(k) && !mehr.includes(k));
   const weitere = rest.length ? `<select class="wpp-sr-mehr" data-sr-feld="sprech" aria-label="${esc(L('Weitere Sprachen', 'More languages'))}"><option value="">${esc(L('Weitere Sprachen', 'More languages'))} …</option>${rest.map((k) => `<option value="${k}" lang="${k}">${esc(eigenName(k))}</option>`).join('')}</select>` : '';
   const fehlt = Object.keys(e.paketFehlt).filter((k) => e.paketFehlt[k]);
-  const paket = e.weg === 'android' && fehlt.length ? `<small class="wpp-sr-hin" data-sr-paket>${esc(paketHinweis(fehlt))}</small>`
+  const paket = e.weg === 'android' && e.vorgabe && fehlt.length ? `<small class="wpp-sr-hin" data-sr-paket>${esc(fuelle(L('Android auf dem Gerät: Sprachpaket fehlt für {0} – dort erkennt Google.', 'Android on the device: language pack missing for {0} – Google recognises there.'), fehlt.map(sprachName).join(', ')))}</small>`
     : e.vorgabe && systemGeraet && e.androidStumm ? `<small class="wpp-sr-hin" data-sr-stumm>${esc(L('Androids Spracherkennung hat auf diesem Gerät nicht geantwortet, darum erkennt Google.', 'Android’s speech recognition did not respond on this device, so Google recognises.'))}</small>` : '';
   return `<div class="wpp-sr-sprechkopf">${L('Sprache beim Sprechen', 'Language when speaking')}</div><div class="wpp-sr-wahl wpp-sr-sprech" role="radiogroup" aria-label="${esc(L('Sprache beim Sprechen', 'Language when speaking'))}">${wahl}${weitere}</div>${paket}`;
 }
