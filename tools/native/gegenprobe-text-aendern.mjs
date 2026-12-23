@@ -69,7 +69,7 @@ const FAELLE = [
   { name: 'Ansicht bleibt nach dem Ändern vergrößert', teil: 'V', datei: UI, alt: 'if (!w) zoomZurueck();', neu: '', grund: /wieder wie vorher/ },
   { name: 'linker Rand der vergrößerten Seite nicht zu erreichen', teil: 'V', datei: 'native/native-dokument.css', alt: '#sc-ed.on #seiten { width: max-content; min-width: 100%; }', neu: '' , grund: /linke Rand|Werkzeugleiste/ },
   { name: 'ungelesene Seite: Doppeltipp tut nichts', teil: 'W', schalter: { nurGelesen: true }, grund: /es wird nicht gelesen/ },
-  { name: 'eine Seite lesen: Fortschritt nicht zu sehen', teil: 'W', datei: UI, alt: "z.className = 'wpp-ta-liest';", neu: "z.className = 'wpp-nichts';", grund: /an der Stelle steht nichts/ },
+  { name: 'eine Seite lesen: Fortschritt nicht zu sehen', teil: 'W', datei: UI, alt: "z.className = 'wpp-ta-liest';", neu: "z.className = 'wpp-nichts';", grund: /Fortschritt an der getippten Stelle/ },
   { name: 'Texterkennung liest beim Schreiben weiter: alter Text kommt zurück', teil: 'X', datei: OCR, alt: 'if (opt.halt && gehalten && kernLiest())', neu: 'if (false)', grund: /angehalten|kommt nicht zurück|liest sie nicht/ },
   { name: 'Texterkennung liest danach nicht weiter', teil: 'X', datei: OCR, alt: 'if (!gehalten && an() && !kernLiest()) void nachtraeglich();', neu: '', grund: /liest nach dem Schreiben weiter/ },
   { name: 'Hinweis nach jedem Lesen', teil: 'Y', datei: UI, alt: 'if (localStorage.getItem(EINMAL)) return;', neu: '', grund: /nur beim ersten Mal/ },
