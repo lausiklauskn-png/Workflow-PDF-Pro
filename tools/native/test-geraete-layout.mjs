@@ -22,7 +22,9 @@ const pdf = (page, name, seiten) => page.evaluate(async ({ name, seiten }) => {
   await window.__wfpdf.importDateien([new File([await p.save()], name + '.pdf', { type: 'application/pdf' })], null, {});
 }, { name, seiten });
 const dokument = async page => { await pdf(page, 'Erfundener Bescheid Musterstadt mit langem Namen 2026', 3); await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on') && document.querySelectorAll('#seiten > .seite').length === 3, null, { timeout: 30000 }); };
-const copilot = page => page.evaluate(() => window.WPPCopilot.auf({})).then(() => page.waitForFunction(() => window.WPPCopilot.zustand.geladen));
+/* Nur anstoßen und auf den Zustand warten. Ein page.evaluate, das auf auf() wartet, meldete in der CI (Chromium 141) zweimal „Execution context was destroyed, most likely
+   because of a navigation“ – diesen Satz setzt Playwright für JEDEN Protokollfehler ein. Ob die Seite wirklich neu lädt, prüft jetzt lauf() selbst (Art „neu geladen“). */
+const copilot = async page => { await page.evaluate(() => { void window.WPPCopilot.auf({}); }); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen && document.querySelector('#cp [data-leiste]')); };
 /* Ansichten: je eine Vorbereitung. Neue Ansichten hier ergänzen. */
 export const ANSICHTEN = {
   bibliothek: page => dokumenteEinlesen(page, NAMEN),
@@ -101,11 +103,16 @@ async function lauf({ stoerung = null } = {}) {
   if (ordner) await mkdir(ordner, { recursive: true });
   try {
     await Promise.all(wahl('ANSICHT', Object.keys(ANSICHTEN)).map(async ansicht => {
-      const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800, vorher: { wpp_ocr_v1: 'aus' } }); await ANSICHTEN[ansicht](page); await page.waitForTimeout(700);
+      const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800, vorher: { wpp_ocr_v1: 'aus' } });
+      // Wächter: die App darf im Betrieb nie von selbst neu laden (Eingetipptes wäre weg). Das Zeichen im Fenster überlebt kein Neuladen.
+      const geladen = []; page.on('request', q => { if (q.isNavigationRequest() && q.frame() === page.mainFrame()) geladen.push(q.url()); }); page.on('crash', () => geladen.push('Seite abgestürzt'));
+      await page.evaluate(() => { window.__probeSeite = true; });
+      try { await ANSICHTEN[ansicht](page); } catch (e) { throw new Error(`Ansicht ${ansicht}: ${e.message} · neu geladen: ${geladen.join(', ') || 'nein'}`, { cause: e }); }
+      await page.waitForTimeout(700);
       if (stoerung) await page.evaluate(stoerung);
       for (const g of wahl('GROESSE', GROESSEN)) {
         const [width, height] = g.split('x').map(Number); await page.setViewportSize({ width, height }); await page.waitForTimeout(650);
-        const funde = await page.evaluate(messen); for (const f of funde) alle.push({ ansicht, groesse: g, ...f });
+        const funde = await page.evaluate(messen); if (geladen.length || !(await page.evaluate(() => window.__probeSeite === true))) funde.push({ art: 'neu geladen', was: 'seite', mass: geladen.join(', ') || 'Zeichen weg' }); for (const f of funde) alle.push({ ansicht, groesse: g, ...f });
         if (ordner && (funde.length || process.env.ALLE_FOTOS)) await page.screenshot({ path: join(ordner, ansicht + '-' + g + '.png') });
       }
       for (const m of fehler) alle.push({ ansicht, groesse: 'alle', art: 'skriptfehler', was: m, mass: '' });
@@ -116,6 +123,7 @@ async function lauf({ stoerung = null } = {}) {
 }
 /* Je Störung eine Art, die gefunden werden muss */
 const STOERUNGEN = [
+  ['neu geladen', () => { setTimeout(() => location.reload(), 0); }],
   ['überstand', () => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;top:0;left:0;width:calc(100vw + 60px);height:2px'; document.body.append(d); document.documentElement.style.overflowX = 'visible'; document.body.style.overflowX = 'visible'; }],
   ['angeschnitten', () => { const b = document.createElement('button'); b.id = 'stoer'; b.textContent = 'Knopf'; b.style.cssText = 'position:fixed;z-index:99999;right:-20px;top:40%;width:80px;height:40px'; document.body.append(b); }],
   ['klein', () => { const b = document.createElement('button'); b.id = 'stoer'; b.textContent = 'x'; b.style.cssText = 'position:fixed;z-index:99999;left:40%;top:40%;width:16px;height:16px;padding:0;min-width:0;min-height:0'; document.body.append(b); }],
@@ -135,7 +143,7 @@ if (process.argv[1]?.endsWith('test-geraete-layout.mjs')) {
     process.env.ANSICHT ||= 'bibliothek'; process.env.GROESSE ||= '360x740,975x740';
     const kontrolle = new Set((await lauf()).map(f => schluessel(f.ansicht, f.groesse, f)));
     for (const [art, stoerung] of STOERUNGEN) {
-      const neu = (await lauf({ stoerung })).filter(f => !kontrolle.has(schluessel(f.ansicht, f.groesse, f)) && f.art === art && (art === 'überstand' || f.was === '#stoer'));
+      const neu = (await lauf({ stoerung })).filter(f => !kontrolle.has(schluessel(f.ansicht, f.groesse, f)) && f.art === art && (art === 'überstand' || art === 'neu geladen' || f.was === '#stoer'));
       const gut = neu.length === 2; if (!gut) rot++; console.log((gut ? 'gefangen  ' : 'ENTGANGEN ') + art + ' (' + neu.length + ' von 2 Größen)');
     }
     const wieder = (await lauf()).filter(f => !kontrolle.has(schluessel(f.ansicht, f.groesse, f))); if (wieder.length) rot++; console.log(wieder.length ? 'Kontrolle wacklig ' + JSON.stringify(wieder) : 'Kontrolle: zweimal gleich');
