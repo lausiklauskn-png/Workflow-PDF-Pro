@@ -337,6 +337,28 @@ teil('g', 'Mit KI übersetzen, von Anfang bis Ende mit dem Kern (ab 1.2.14): hin
   await page.waitForSelector('.wpp-ki-sprache', { timeout: 60000 }); assert.match(await page.textContent('.wpp-ki-sprache'), /nicht zuverlässig/); await page.click('[data-sprache="nein"]'); await page.waitForFunction(() => /nichts hinaus/.test(document.body.textContent), null, { timeout: 30000 }); assert.equal(anfragen.length, vor); assert.deepEqual(fehler, []);
 });
 
+teil('l', 'Kern ab 1.2.14: „Einträge ins Original“ schickt nur verdeckte Einträge und setzt die echten ein; „Mit KI erkennen“ fragt bei jedem Auftrag und sagt, dass das Bild unverdeckt ist', async (t) => {
+  const url = await server(t), b = await browser(t); const { page, fehler } = await appSeite(b, url);
+  const anfragen = await claudeStellen(page, (body) => { const m = body.messages.at(-1).content; if (typeof m !== 'string') return textAntwort(JSON.stringify({ felder: [] })); return textAntwort(JSON.stringify({ t: JSON.parse(m).t.map(x => (x === 'Please reply by Friday' ? 'Bitte bis Freitag antworten' : x)) })); });
+  const id = await briefOeffnen(page); await page.evaluate(w => window.WPPKiSchluessel.setzen('anthropic', w), PROBE_SCHLUESSEL);
+  const ueb = await page.evaluate(async (id) => { const S = window.__wfpdf.S, feld = (id, label, type, value, y) => ({ id, page: 0, type, label, x: 30, y, w: 30, h: 2.5, value }), src = structuredClone(await window.WFP.DB.get('docs', id));
+    src.fields = [feld('n', 'Name', 'text', '', 10), feld('a', 'Straße und Hausnummer', 'text', '', 14), feld('g', 'Geburtsdatum', 'datum', '', 18), feld('b', 'Bemerkung', 'text', '', 22)]; await window.WFP.DB.put('docs', src);
+    const d = Object.assign(structuredClone(src), { id: 'uebersetzt', name: 'Brief [EN]', uebersetzung: { quelle: id, von: 'de', nach: 'en' }, fields: [['n', 'Name', 'text', 'Berit Osterloh'], ['a', 'Street and number', 'text', 'Fliederweg 9'], ['g', 'Date of birth', 'datum', '1980-04-03'], ['b', 'Remarks', 'text', 'Please reply by Friday']].map(([q, l, t, v], i) => Object.assign(feld('u' + q, l, t, v, 10 + 4 * i), { quellFeld: q })) });
+    await window.WFP.DB.put('docs', d); await window.WFP.DB.putFile('uebersetzt', (await window.WFP.DB.getFile(id)).slice(0)); S.docs.push(d); return d.id; }, id);
+  await page.evaluate(x => void window.__wfpdf.dlg.rueckwegDialog(x), ueb); await page.waitForSelector('[data-weg="ki"]'); assert.match(await page.textContent('[data-weg="ki"]'), /verdeckt/); await page.click('[data-weg="ki"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('.dlg button')].some(x => x.textContent.trim() === 'Senden')); assert.equal(anfragen.length, 0, 'vor dem Ja geht nichts hinaus'); await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(x => x.textContent.trim() === 'Senden').click());
+  await page.waitForFunction(() => window.__wfpdf.S.docs.some(d => d.ausgefuellt), null, { timeout: 60000 }); assert.ok(anfragen.length >= 1); const roh = anfragen.map(a => a.roh).join('\n');
+  for (const x of ['Berit', 'Osterloh', 'Fliederweg', '1980-04-03', '03.04.1980']) assert.ok(!roh.includes(x), `Eintrag „${x}“ ging hinaus: ${roh.slice(-700)}`); assert.match(roh, /⟦[A-Z]+-\d+⟧/); assert.match(roh, /Please reply by Friday/);
+  assert.deepEqual(await page.evaluate(() => window.__wfpdf.S.docs.find(d => d.ausgefuellt).fields.map(f => f.value)), ['Berit Osterloh', 'Fliederweg 9', '1980-04-03', 'Bitte bis Freitag antworten'], 'im Original stehen die echten Einträge');
+  // „Mit KI erkennen“ schickt ein Bild: das kann keine Maske verdecken. Darum steht es da und wird bei JEDEM Auftrag gefragt; Text geht keiner mit.
+  const vor = anfragen.length, erkennen = async (ja) => { await page.evaluate(x => void window.__wfpdf.dlg.erkennenDialog([x]), id); await page.waitForSelector('.dlg [data-ki]'); assert.match(await page.textContent('.dlg [data-ki]'), /unverdeckt/); await page.click('.dlg [data-ki]');
+    await page.waitForFunction(() => /Seiten als Bild an die KI senden/.test(document.body.textContent)); const f = await page.evaluate(() => [...document.querySelectorAll('.dlg')].at(-1).textContent); assert.match(f, /unverdeckt/); assert.match(f, /bei jedem Auftrag/);
+    await page.evaluate((w) => [...[...document.querySelectorAll('.dlg')].at(-1).querySelectorAll('button')].find(x => (w ? x.textContent.trim() === 'Senden' : x.textContent.trim() !== 'Senden')).click(), ja); };
+  await erkennen(false); await page.waitForTimeout(800); assert.equal(anfragen.length, vor, 'ohne Ja kein Bild hinaus');
+  for (const n of [1, 2]) { const v = anfragen.length; await erkennen(true); for (let k = 0; k < 300 && anfragen.length === v; k++) await page.waitForTimeout(100); assert.ok(anfragen.length > v, 'nach dem Ja geht das Bild hinaus'); await page.waitForTimeout(500); const ohneBild = JSON.stringify(anfragen.slice(v).map(a => a.body), (k, w) => (k === 'data' ? '' : w)); for (const x of [KLARNAME, 'Testfeld', 'Lindenweg', 'Osterloh', '3704']) assert.ok(!ohneBild.includes(x), `Text neben dem Bild (${n}): ${x}`); }
+  assert.deepEqual(fehler, []);
+});
+
 teil('b', 'Schlüssel geht nie verloren: Verschlüsseln geht nicht, Geheimnis des Geräts weg, Paket beschädigt', async (t) => {
   const url = await server(t), b = await browser(t), kern = JSON.stringify({ anbieter: 'anthropic', schluessel: { anthropic: PROBE_SCHLUESSEL, mistral: 'erfunden-mistral-1' }, modell: {}, uebModell: {} });
   const bereit = page => page.evaluate(() => window.WPPKiSchluessel.bereit()), klar = page => page.evaluate(() => (JSON.parse(localStorage.getItem('wfpdf_einst_v1') || '{}').schluessel || {})), gilt = page => page.evaluate(() => Object.assign({}, window.__wfpdf.EINST.schluessel));
@@ -589,6 +611,9 @@ teil('j', 'Ordnernamen gehen verdeckt hinaus (Übersicht, Suchen, Lesen, Liste d
   assert.ok(!/Osterloh|Kruthoff|Berit/.test(alles), 'Ordner lesbar: ' + (/.{60}(?:Osterloh|Kruthoff|Berit).{20}/.exec(alles) || [''])[0]);
   assert.match(alles, /Vorhandene Ordner:.{0,80}Ordner „⟦[^⟧]+⟧ ⟦[^⟧]+⟧“, Ordner „⟦/, 'Liste der Ordner mit Platzhaltern');
   await page.waitForFunction((id) => window.__wfpdf.S.docs.find((x) => x.id === id).folderId === 'oA', id); assert.ok(!/gibt es nicht/.test(JSON.stringify(anfragen.at(-1).body.messages.at(-1))), 'Ordner über den Platzhalter gefunden');
+  // Verbesserungen nennen Ordner im Satz, in der Ansicht und auch, wenn es den Ordner nicht mehr gibt
+  const vb = await page.evaluate(async () => { const V = window.WPPCopilot.ki.verbesserungen; V.merken('Bitte nach Berit Osterloh sortieren', 'Bibliothek · Oke Kruthoff'); V.merken('Knopf größer', 'Bibliothek · Tilda Heydekamp'); const r = await V.buendeln(); for (const x of V.liste()) V.loeschen(x.id); return r; });
+  assert.ok(vb.ok && !/Osterloh|Berit|Kruthoff|Heydekamp|Tilda/.test(vb.text), 'Ordner lesbar: Verbesserungen ' + (vb.text || vb.grund)); assert.match(vb.text, /Knopf größer/);
   // Lage in der Bibliothek: der offene Ordner
   await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); await page.evaluate(() => { window.__wfpdf.S.aktOrdner = 'oA'; });
   await fragen(page, 'Was ist hier'); const lage = (/Ansicht: ([^\\]{0,60})/.exec(anfragen.at(-1).roh.split('Was ist hier')[0].split('Ansicht').slice(-1).map((x) => 'Ansicht' + x)[0]) || [])[1]; assert.match(String(lage), /Ordner „⟦/, 'Ordner lesbar: Lage ' + lage);
@@ -1445,7 +1470,7 @@ teil('2', 'Maske, weitere Wege: Stapel lesen, Meine Angaben gleich nach dem Star
   // stapel_lesen: Schnitt bei 1500 Zeichen je Seite, Namen und Nummern
   await page.evaluate((IBAN) => { const s = { id: 's1', name: 'Post an Frau Mara Testfeld', stand: 'bereit' }, zeilen = (k) => [{ text: 'Sehr geehrte Frau Mara Testfeld,' }, { text: 'n '.repeat(Math.floor(k / 2)) }, { text: 'Konto ' + IBAN + ' und weiter '.repeat(300) }]; window.__stapelAlt = window.WPPStapel; window.WPPStapel = { auftraege: async () => [s], seiten: async () => [1440, 1448, 1456, 1464].map((k) => ({ zeilen: zeilen(k) })) };
     const d = document.createElement('div'); d.id = 'wppStapel'; d.innerHTML = '<div class="wpp-stapel-kopf"><h2>Post an Frau Mara Testfeld</h2></div><button data-spalt="1" aria-pressed="false"></button>'; d.style.cssText = 'position:fixed;inset:0;z-index:50'; document.body.append(d); }, IBAN);
-  await page.click('[data-c="neu"]'); const n = anfragen.length; plan = [werkzeugAntwort('stapel_lesen', {})]; await lauf(page, 'Prüfe die Trennstellen'); const roh = JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); assert.match(roh, /Seite 4 · Schnitt davor/, 'Stapel gelesen: ' + roh.slice(0, 300)); keinKlartext(roh, 'Stapel');
+  await page.click('[data-c="neu"]'); const n = anfragen.length; plan = [werkzeugAntwort('stapel_lesen', {})]; await lauf(page, 'Prüfe die Trennstellen'); const roh = JSON.stringify(anfragen[n + 1].body.messages.slice(-1)); assert.match(roh, /Seite 4 · Schnitt davor/, 'Stapel gelesen: ' + roh.slice(0, 300)); keinKlartext(roh, 'Stapel'); assert.doesNotMatch(roh, /Konto DE/, 'Stapel: angeschnittene Nummer');
   assert.deepEqual(fehler, []);
 });
 

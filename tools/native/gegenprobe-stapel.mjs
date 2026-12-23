@@ -62,6 +62,7 @@ const faelle = [
   ['Seite im Scrollband nur daumengroß (Stil des Seitenrasters gewinnt)', 'E1', S, ".wpp-band .wpp-seite-bild { position: relative; display: block; width: 100%;", ".wpp-seite-bild { position: relative; display: block; width: 100%;"],
   ['Erklärung offen statt hinter ⓘ', 'E1', M, "${termine ? info(L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')) : ''}", "<p>${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>"],
   ['Text läuft bei 280 px unter den Knopf', 'E1', S, ".wpp-brief-nr { flex: 1 1 6.5rem;", ".wpp-brief-nr { flex: 1 1 0;"],
+  ['Breite Schrift: Knöpfe ragen hinaus statt umzubrechen (Stand 1.0.33 vor der CI)', 'E1', S, "white-space: normal; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; flex: 0 1 auto; max-width: 100%;", "white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; flex: none;"],
   ['✦ verdeckt das Ende der letzten Zeile', 'E1', S, "{ padding-bottom: 5rem; }", "{ }"],
   ['Russischer Text fehlt', 'E1', 'native/native-texte.js', "'Все верны'", "'All correct'"],
   ['Grund des Kerns bleibt deutsch', 'E1', M, "L(w, GRUND[w] || w.replace", "(w || w.replace"],

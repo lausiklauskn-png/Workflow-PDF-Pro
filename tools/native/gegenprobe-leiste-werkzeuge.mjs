@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), JS = 'native/native-dokument.js', CSS = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFG', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGH', gruen: true },
+  { name: 'niedriges Fenster: Griff schmaler als 24 px', teil: 'H', datei: CSS, alt: '.wpp-leiste-kopf { width: calc(100% + 6px); margin-inline: -3px; }', neu: '.wpp-leiste-kopf { }' },
   { name: 'Handy: Werkzeuge wieder neben der Leiste (Unterleiste)', teil: 'A', datei: JS, alt: "function drin() { return !!unter && !gast && klasse() === 'schmal'; }", neu: 'function drin() { return false; }' },
   { name: 'Handy: Leiste wird breiter', teil: 'A', datei: CSS, alt: '.wpp-wzleiste.drin { overflow: hidden; }', neu: '.wpp-wzleiste.drin { overflow: hidden; width: 7rem !important; }' },
   { name: 'Handy: Gruppen bleiben darüber stehen', teil: 'A', datei: CSS, alt: '.wpp-wzleiste.drin > .wpp-leiste-werkzeuge, ', neu: '' },

@@ -1,12 +1,13 @@
 /* „Stapel prüfen“ (native/native-stapel.mjs) im neuen Design (HS-WPP 22.12.2026), Maße wie die Einstellungen, alles in rem (wächst mit A··A):
    Knopf 28 px, Hauptknopf 32 px, rundes Zeichen 28 px, Feld 28 px, Schritt-Chip 24 px; Tippfläche nie unter 24 px. Der Spalt zwischen zwei
    Seiten ist kein Knopf, sondern die Tippfläche zum Trennen: 44 px. Kästen nur je Brief, sonst Linien; Erklärungen hinter ⓘ. Bis 600 px
-   stehen kurze Wörter (.wpp-st-kurz) in den Knöpfen, damit sie auch bei 280 px in EINER Reihe bleiben. */
+   stehen kurze Wörter (.wpp-st-kurz) in den Knöpfen, damit sie auch bei 280 px in EINER Reihe bleiben. Reicht der Platz bei breiter Schrift
+   doch nicht (Schrift des Geräts, A··A), rutscht ein Knopf in die nächste Reihe; hinaus ragt nie etwas. */
 .wpp-stapel, .wpp-stapel-leiste { --st-linie: var(--linie, #dfe2e8); --st-leise: var(--ink2, #555b66); --st-rot: #b3261e; --st-gruen: #15803d; color: var(--ink, #16181d); font-size: .8125rem; line-height: 1.35; }
 .wpp-st-kurz { display: none; }
 @media (max-width: 600px) { .wpp-st-lang { display: none; } .wpp-st-kurz { display: inline; } }
 :is(.wpp-stapel, .wpp-stapel-leiste) .knopf { height: auto; min-height: 1.75rem; min-width: 0; padding: .1875rem .625rem; margin: 0; border: 1px solid var(--st-linie); border-radius: 6px; background: #fff; color: inherit;
-  font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; flex: none; cursor: pointer; }
+  font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.2; white-space: normal; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; flex: 0 1 auto; max-width: 100%; cursor: pointer; }
 :is(.wpp-stapel, .wpp-stapel-leiste) .knopf.rot { min-height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
 .wpp-stapel .knopf.ja { border-color: var(--st-gruen); color: var(--st-gruen); }
 .wpp-stapel .knopf:disabled { opacity: 1; background: var(--grund, #f4f5f8); border-color: var(--st-linie); color: var(--st-leise); cursor: default; }
@@ -17,11 +18,11 @@
 .wpp-stapel-i svg { width: 1.125rem !important; height: 1.125rem !important; }
 [dir="rtl"] .wpp-st-gruppe .wpp-st-rund[data-naechste-unsichere] svg, [dir="rtl"] .wpp-st-gruppe .wpp-st-rund[data-wort-naechstes] svg { transform: scaleX(-1); }
 :is(.wpp-stapel, .wpp-stapel-leiste) :is(button, label, input, select):focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: 2px; }
-.wpp-st-text { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.wpp-st-text { flex: 1 1000 auto; min-width: 3.5rem; margin: 0; overflow-wrap: anywhere; }
 .wpp-st-text small { display: block; font-size: .75rem; color: var(--st-leise); }
-.wpp-st-knoepfe { flex: none; display: inline-flex; align-items: center; gap: .375rem; max-width: 100%; margin-inline-start: auto; }
+.wpp-st-knoepfe { flex: 0 1 auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .375rem; max-width: 100%; margin-inline-start: auto; }
 .wpp-st-leise { margin: .375rem 0; color: var(--st-leise); }
-.wpp-st-haken { display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; white-space: nowrap; cursor: pointer; }
+.wpp-st-haken { display: inline-flex; align-items: center; gap: .375rem; min-height: 1.5rem; max-width: 100%; cursor: pointer; }
 .wpp-st-haken input, .wpp-termin input { width: 1rem; height: 1rem; margin: 0; flex: none; accent-color: var(--rot, #E0231B); }
 .wpp-stapel-fehler { color: var(--st-rot); }
 .wpp-stapel-erkl { margin: 0; padding: .25rem .625rem; border-inline-start: 2px solid var(--st-linie); color: var(--st-leise); font-size: .8125rem; line-height: 1.45; flex: 1 0 100%; box-sizing: border-box; }
@@ -39,7 +40,7 @@
 .wpp-stapel-kopf { flex: none; display: flex; align-items: center; gap: .375rem; padding: .375rem .5rem .375rem .75rem; border-bottom: 1px solid var(--st-linie); }
 [dir="rtl"] .wpp-stapel-kopf { padding: .375rem .75rem .375rem .5rem; }
 .wpp-stapel-kopf h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.0625rem; line-height: 1.75rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wpp-stapel-schritte { flex: none; display: flex; gap: .375rem; list-style: none; margin: 0; padding: .375rem .75rem .125rem; font-size: .75rem; }
+.wpp-stapel-schritte { flex: none; display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; margin: 0; padding: .375rem .75rem .125rem; font-size: .75rem; }
 .wpp-stapel-schritte li { display: inline-flex; align-items: center; height: 1.5rem; padding: 0 .625rem; border: 1px solid var(--st-linie); border-radius: 999px; color: var(--st-leise); white-space: nowrap; box-sizing: border-box; }
 .wpp-stapel-schritte li[aria-current] { border-color: var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); font-weight: 600; }
 .wpp-stapel-schritte button { height: 1.5rem; margin: 0 -.625rem; padding: 0 .625rem; border: 0; border-radius: 999px; background: none; color: var(--ink, #16181d); font: inherit; cursor: pointer; }
@@ -47,7 +48,7 @@
 .wpp-stapel-rumpf { overflow: auto; flex: 1 1 auto; min-height: 0; padding: .625rem .75rem; }
 .wpp-stapel-rumpf > * { max-width: 44rem; margin-inline: auto; }
 .wpp-stapel-rumpf h3 { margin-block: .75rem 0; font-size: .875rem; font-weight: 600; }
-.wpp-stapel-wahl { display: flex; align-items: center; gap: .375rem; }
+.wpp-stapel-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
 .wpp-stapel-liste { list-style: none; padding: 0; margin-block: 0 .5rem; }
 .wpp-stapel-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; min-height: 2.25rem; padding: .25rem 0; border-bottom: 1px solid var(--st-linie); box-sizing: border-box; }
 .wpp-stapel-liste li .wpp-st-text { flex: 1 1 8rem; }
