@@ -17,7 +17,7 @@
 <p>Nichts wird aufgenommen, bevor der Nutzer auf ein Mikrofon tippt. Mikrofone gibt es im Suchfeld und an weiteren Eingabefeldern.</p>
 <ul>
   <li><b>Browser (ab Werk):</b> Die Spracherkennung des Browsers hört zu. Je nach Browser geht die Aufnahme dazu an dessen Hersteller, bei Chrome an Google. Es gelten dessen Bedingungen.</li>
-  <li><b>Auf dem Gerät (Whisper):</b> Die Erkennung rechnet auf dem Gerät, die Aufnahme verlässt es dabei nicht. Dafür lädt die App nach einem Tipp einmalig ein Modell (rund 77, 249 oder 1085 MB): den Programmteil von jsDelivr, die Modelldateien von Hugging Face. Dabei werden technische Daten wie die IP-Adresse an diese Anbieter übertragen. Scheitert Whisper oder ist die Sprache Paschtu, hört wieder die Spracherkennung des Browsers.</li>
+  <li><b>Auf dem Gerät (Whisper):</b> Die Erkennung rechnet auf dem Gerät, die Aufnahme verlässt es dabei nicht. Dafür lädt die App nach einem Tipp einmalig ein Modell (rund 77, 249 oder 1085 MB): den Programmteil von jsDelivr, die Modelldateien von Hugging Face. Dabei werden technische Daten wie die IP-Adresse an diese Anbieter übertragen. Ist kein Modell geladen oder scheitert Whisper, sagt die App das und wechselt nicht von selbst zur Spracherkennung des Browsers. Sie bietet dann „Diesmal Browser“ an; erst ein Tipp darauf schickt diese eine Aufnahme dorthin. Für einzelne Sprachen lässt sich in den Einstellungen auf den Browser umschalten.</li>
 </ul>
 <h3>P3. Vorlesen</h3>
 <p>Antworten des Copiloten liest die App nur mit Stimmen vor, die der Browser als auf dem Gerät vorhanden meldet. Gibt es keine, wird nicht vorgelesen.</p>
