@@ -546,5 +546,27 @@ test('E Notiz-Entwurf: beim Tippen höchstens alle 2 s im Notstand, EIN Eintrag;
     assert.deepEqual(fehler, []); await ctx.close();
   }
 });
+test('B Notizblatt offen, Fenster schmaler, breiter, niedriger, Tastatur: Blatt ganz im Sichtbaren, dasselbe Feld, Fokus, Schreibmarke und Text bleiben; Ebene über --pm-ebene', teil('B'), async t => {
+  const url = await server(t), b = await browser(t), feld = '#pmBlatt [data-pm-notiz]';
+  for (const g of [[1280, 800], [360, 740]]) {
+    const { page, cdp, fehler, ctx } = await app(b, url, g), A = await dokument(page, 'Erfunden-Klappen'); await oeffnen(page, A); await modus(page, 'markieren', 'Gelb'); const z = await zeilen(page); await strich(cdp, z[3]); await ruhe(page); await tippAuf(page, cdp, '#pmBlatt [data-pm-notiz-auf]'); await page.waitForSelector(feld); await page.focus(feld);
+    let text = 'Erfundene Notiz'; await page.keyboard.type(text); await page.evaluate(f => { const x = document.querySelector(f); x.setSelectionRange(4, 7); window.__feld = x; }, feld);
+    const pruefen = async (was, tasten = 0) => { await page.waitForTimeout(700); /* die App zeichnet die Seiten nach */ const r = await page.evaluate(([f, tasten]) => { const x = document.querySelector(f), q = document.getElementById('pmBlatt').getBoundingClientRect(), v = window.visualViewport; return { im: q.left >= -0.5 && q.right <= innerWidth + 0.5 && q.top >= -0.5 && q.bottom <= innerHeight - tasten + 0.5, q: [q.left, q.top, q.right, q.bottom].map(Math.round), fenster: [innerWidth, innerHeight - tasten], v: [v.width, v.height], selbes: x === window.__feld, fokus: document.activeElement === x, marke: [x.selectionStart, x.selectionEnd], text: x.value }; }, [feld, tasten]);
+      assert.ok(r.im, g + ' ' + was + ': Blatt im Sichtbaren ' + JSON.stringify(r)); assert.deepEqual([r.selbes, r.fokus, r.marke, r.text], [true, true, [4, 7], text], g + ' ' + was + ': Feld, Fokus, Schreibmarke, Text'); };
+    for (const [breite, hoehe] of [[1280, 800], [360, 740], [740, 360], [1000, 420], [360, 740], [1280, 800], [640, 800], [412, 300], [1280, 800]]) { await page.setViewportSize({ width: breite, height: hoehe }); await pruefen(breite + '×' + hoehe); }
+    // Ebene: eine App mit eigener Dokumentebene (80) setzt nur die Variable
+    const oben = () => page.evaluate(f => { const q = document.querySelector(f).getBoundingClientRect(); return !!document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2).closest('#pmBlatt'); }, feld);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('pmBlatt')).zIndex), '40', 'ab Werk'); await page.evaluate(() => { const e = document.createElement('div'); e.id = 'ebene80'; e.style.cssText = 'position:fixed;inset:0;z-index:80'; document.body.append(e); }); assert.equal(await oben(), false, 'ohne die Variable darunter');
+    await page.evaluate(() => document.documentElement.style.setProperty('--pm-ebene', '90')); assert.equal(await oben(), true, 'mit --pm-ebene: 90 darüber'); await page.evaluate(() => { document.getElementById('ebene80').remove(); document.documentElement.style.removeProperty('--pm-ebene'); });
+    // weiterschreiben an derselben Stelle, dann speichern
+    await page.keyboard.type('XY'); text = text.slice(0, 4) + 'XY' + text.slice(7); assert.equal(await page.inputValue(feld), text); await tippAuf(page, cdp, '#pmBlatt [data-pm-fertig]'); await ruhe(page); assert.equal((await gespeichert(page, A))[0].notiz, text);
+    // Tastatur, die nur den sichtbaren Teil verkleinert (das Fenster selbst meldet nichts): das Blatt liegt vorher dort, wo sie aufgeht
+    await page.setViewportSize({ width: g[0], height: g[1] }); const C = await dokument(page, 'Erfunden-Tastatur'); await oeffnen(page, C); await modus(page, 'markieren', 'Gelb'); const zc = await zeilen(page), tief = Object.values(zc).filter(q => q && q.y < g[1] - 130);
+    await strich(cdp, g[0] < 600 ? zc[1] : tief[tief.length - 1]); await ruhe(page); await tippAuf(page, cdp, '#pmBlatt [data-pm-notiz-auf]'); await page.waitForSelector(feld); await page.focus(feld); text = 'Erfundene Notiz'; await page.keyboard.type(text); await page.evaluate(f => { const x = document.querySelector(f); x.setSelectionRange(4, 7); window.__feld = x; }, feld);
+    const unten = await page.evaluate(() => document.getElementById('pmBlatt').getBoundingClientRect().bottom); assert.ok(unten > g[1] - 320, g + ': Blatt liegt vorher im Bereich der Tastatur: ' + unten);
+    await page.evaluate(() => { const v = window.visualViewport; for (const [n, w] of [['height', () => innerHeight - 320], ['width', () => innerWidth], ['offsetTop', () => 0], ['offsetLeft', () => 0]]) Object.defineProperty(v, n, { configurable: true, get: w }); v.dispatchEvent(new Event('resize')); }); await pruefen('Tastatur auf', 320);
+    await page.evaluate(() => { const v = window.visualViewport; for (const n of ['height', 'width', 'offsetTop', 'offsetLeft']) delete v[n]; v.dispatchEvent(new Event('resize')); }); await pruefen('Tastatur zu'); await tippAuf(page, cdp, '#pmBlatt [data-pm-fertig]'); await ruhe(page); assert.equal((await gespeichert(page, C))[0].notiz, text); assert.deepEqual(fehler, []); await ctx.close();
+  }
+});
 /* Anmerkungen zählen, auch wenn PDFLib gebremst ist (pdf.js liest) */
 async function gespeichert2(page, id) { return page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise, n = (await (await p.getPage(1)).getAnnotations()).length; p.destroy(); return n; }, id); }

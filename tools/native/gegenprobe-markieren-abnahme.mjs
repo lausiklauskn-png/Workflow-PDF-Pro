@@ -63,6 +63,13 @@ const FAELLE = [
   { name: 'Entwurf geht, bevor der Schritt im Notstand liegt', teil: 'E', datei: JS, von: 'S.entwurfWeg = Promise.all([S.entwurfWeg].concat(S.schlange.concat(S.laufend).map(function (a) { return a.nr; }))).then(function () { return vergessen([alt]); });', zu: 'S.entwurfWeg = vergessen([alt]);', auch: [['a.nr = Promise.resolve().then(function () {', 'a.nr = new Promise(function (r) { setTimeout(r, 60); }).then(function () {']] },
   { name: 'Entwurf überschreibt eine inzwischen geänderte Notiz', teil: 'E', alt: { __markEntwurfBlind: true } },
   { name: 'Entwurf ohne Markierung fällt still weg', teil: 'E', datei: JS, von: 'if (x.vorher != null && !da) throw', zu: 'if (false) throw' },
+  { name: 'Kontrolle B', teil: 'B', gruen: true },
+  { name: 'Notizblatt bleibt beim Schmalerwerden stehen (Fassung 8)', teil: 'B', datei: JS, von: "if (!blatt || (blatt.kurz && e.target !== window)) return; blatt.rueckt", zu: 'if (!blatt || !blatt.kurz) return; blatt.rueckt', grund: /Blatt im Sichtbaren/ },
+  { name: 'Notizblatt: Tastatur nicht beachtet', teil: 'B', datei: JS, von: 'function sicht() { var v = window.visualViewport;', zu: 'function sicht() { var v = null;', grund: /Tastatur auf: Blatt/ },
+  { name: 'Notizblatt: nur auf das Fenster gehört, nicht auf den sichtbaren Teil', teil: 'B', datei: JS, von: "if (window.visualViewport) ['resize', 'scroll']", zu: "if (false) ['resize', 'scroll']", grund: /Tastatur auf: Blatt/ },
+  { name: 'Notizblatt: Form des Handys bleibt nach dem Aufklappen', teil: 'B', datei: JS, von: "blatt.classList.toggle('pm-blatt-handy', handy);", zu: "if (handy) blatt.classList.add('pm-blatt-handy');", grund: /ab Werk|Sichtbaren/ },
+  { name: 'Notizblatt beim Rücken neu gebaut', teil: 'B', datei: JS, von: 'blatt.rueckt = true; hinweisWeg(); stellen(); };', zu: "blatt.rueckt = true; var tn = blatt.querySelector('textarea'); if (tn) { var vn = tn.value; tn.replaceWith(tn.cloneNode(true)); blatt.querySelector('textarea').value = vn; } stellen(); };", grund: /Feld, Fokus/ },
+  { name: 'Ebene der Blätter fest', teil: 'B', datei: CSS, von: 'z-index: var(--pm-ebene, 40);', zu: 'z-index: 40;', grund: /darüber/ },
   { name: 'Kontrolle L', teil: 'L', gruen: true },
   { name: 'Zug ins Leere markiert nur das erste Wort (alter Stand)', teil: 'L', alt: { __markNurErstesWort: true } },
   { name: 'Zug unter den Absatz nimmt den nächsten Absatz mit', teil: 'L', datei: JS, von: 'if (p.y > andere.y ? drueber.length : !drunter.length)', zu: 'if (!drunter.length)' },
@@ -100,6 +107,7 @@ async function arbeiter() {
       // Eine rote Kontrolle ist nie erwartet: ganzer Grund (jeder rote Fall mit Meldung und Stelle, sonst das Ende der Ausgabe samt stderr)
       const teile = aus.split(/^(?=\s*(?:not )?ok \d)/m).filter(x => /^\s*not ok/.test(x)).map(x => x.split('\n').slice(0, 40).join('\n')); console.log((teile.length ? teile.join('\n') : aus.slice(-4000)).replace(/^/gm, '      | ')); console.log('      | Ende mit', c);
     }
+    else if (c && f.grund && !f.grund.test(grund)) { durch++; console.log('FALSCHER GRUND', f.name, '—', grund); }
     else if (c) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
     if (ziel) await rm(ziel, { recursive: true, force: true });
   }
