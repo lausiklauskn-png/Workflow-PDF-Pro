@@ -25,8 +25,12 @@ import androidx.core.view.WindowInsetsCompat;
  * Eine gesunde Verbindung bleibt immer unberührt, sonst litte ein angefangenes Wort. Gezeigt wird die Tastatur nur, wenn sie seit dem Tipp nie zu sehen war
  * (sonst hat die Person sie geschlossen). Nie ohne Tipp auf ein beschreibbares Textfeld, nie mit angeschlossener Tastatur (DeX), außer Android soll die
  * Bildschirmtastatur trotzdem zeigen.
+ *
+ * Fassung 2: findet das Feld auch in Rahmen (iframe) derselben Herkunft. In Rahmen fremder Herkunft kann die Seite nicht hineinsehen, dort hilft sie nicht.
  */
 public final class TastaturHilfe {
+    /** Für Apps, die diese Klasse übernehmen: welche Fassung sie haben. */
+    public static final int FASSUNG = 2;
     /** Für Messungen: AUS = wie bisher, KRANK = nur bei fehlender Verbindung (Vorgabe). Dazu gezählt, wie oft eingegriffen wurde. */
     public static final int AUS = 0, KRANK = 1; public static volatile int erneuert, gezeigt;
     public static volatile int modus = KRANK;
@@ -47,14 +51,14 @@ public final class TastaturHilfe {
         if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) { ab = 0; return; }
         if (e.getActionMasked() != MotionEvent.ACTION_UP || !istTipp(e.getRawX() - x0, e.getRawY() - y0, e.getEventTime() - ab, ViewConfiguration.get(app).getScaledTouchSlop())) return;
         final int nr = tippNr; int[] o = new int[2]; web.getLocationOnScreen(o); float d = app.getResources().getDisplayMetrics().density; gesehen = offen();
-        web.evaluateJavascript(BESCHREIBBAR + "(document.elementFromPoint(" + (e.getRawX() - o[0]) / d + "," + (e.getRawY() - o[1]) / d + "))", ja -> { if ("true".equals(ja) && nr == tippNr) warten(nr, NACH_TIPP); });
+        web.evaluateJavascript(anStelle((e.getRawX() - o[0]) / d, (e.getRawY() - o[1]) / d), ja -> { if ("true".equals(ja) && nr == tippNr) warten(nr, NACH_TIPP); });
     }
 
     private void warten(int nr, long rest) {
         if (nr != tippNr) return;
         if (offen()) gesehen = true;
         if (rest > 0) { faden.postDelayed(() -> warten(nr, rest - SCHRITT), SCHRITT); return; }
-        web.evaluateJavascript(BESCHREIBBAR + "(document.activeElement)", ja -> {
+        web.evaluateJavascript(AKTIV, ja -> {
             if (nr != tippNr || !darfHelfen("true".equals(ja), web.hasFocus() && web.hasWindowFocus(), tastaturAngeschlossen(), trotzdemZeigen())) return;
             boolean verbunden = imm.isAcceptingText(), zeigen = zeigen(offen(), gesehen);
             if (!verbunden) { erneuert++; imm.restartInput(web); }
@@ -67,7 +71,7 @@ public final class TastaturHilfe {
     private void umbau() { final int nr = ++umbauNr; if (modus != AUS) faden.postDelayed(() -> nachUmbau(nr), RUHE); }
     private void nachUmbau(int nr) {
         if (nr != umbauNr || !warOffen) return;   // Fenster noch nicht ruhig, oder hier war nie eine Bildschirmtastatur im Spiel
-        web.evaluateJavascript(BESCHREIBBAR + "(document.activeElement)", ja -> {
+        web.evaluateJavascript(AKTIV, ja -> {
             if (nr != umbauNr || !"true".equals(ja) || !web.hasFocus() || !web.hasWindowFocus() || !offen()) return;
             if (imm.isAcceptingText()) return;
             erneuert++; imm.restartInput(web); Log.i("WPP-Tastatur", "nach Umbau: Verbindung neu verlangt");
@@ -85,4 +89,16 @@ public final class TastaturHilfe {
     /** Nur Felder, für die Android wirklich eine Tastatur zeigt: nicht nur lesbar, nicht gesperrt, nicht inputmode=none, keine Haken, Regler oder Datumswähler. */
     static final String BESCHREIBBAR = "(e=>{e=e&&e.closest?e.closest('input,textarea,[contenteditable]'):null;if(!e||e.readOnly||e.disabled||e.inputMode==='none')return false;"
         + "return e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&/^(text|search|url|tel|email|password|number)$/.test(e.type)||e.isContentEditable===true})";
+    /** Inhalt eines Rahmens derselben Herkunft, höchstens drei ineinander; sonst null (contentDocument ist bei fremder Herkunft leer). */
+    private static final String RAHMEN = "const beschreibbar=" + BESCHREIBBAR + ",istRahmen=e=>!!e&&/^I?FRAME$/.test(e.tagName),innen=(e,tief)=>tief<3?e.contentDocument:null;";
+    /** Hat gerade ein beschreibbares Feld den Fokus, auch in einem Rahmen? */
+    static final String AKTIV = "(()=>{try{" + RAHMEN + "let e=document.activeElement,t=0;while(istRahmen(e)){const d=innen(e,t++);if(!d)return false;e=d.activeElement}return beschreibbar(e)}catch(_){return false}})()";
+    /** Steht an dieser Stelle der WebView (CSS-Punkte) ein beschreibbares Feld? Im Rahmen gilt dessen eigenes Maß: Rand, Innenabstand und Vergrößerung sind herausgerechnet. */
+    static String anStelle(float x, float y) {
+        return "(()=>{try{" + RAHMEN + "const v=window.visualViewport;let x=" + x + ",y=" + y + ",d=document,t=0;if(v){x=x/v.scale+v.offsetLeft;y=y/v.scale+v.offsetTop}"
+            + "for(;;){const e=d.elementFromPoint(x,y);if(!istRahmen(e))return beschreibbar(e);const i=innen(e,t++);if(!i)return false;"
+            + "const r=e.getBoundingClientRect(),s=d.defaultView.getComputedStyle(e),w=i.defaultView,l=parseFloat(s.paddingLeft),o=parseFloat(s.paddingTop),kx=r.width/e.offsetWidth,ky=r.height/e.offsetHeight;"
+            + "x=(x-r.left-(e.clientLeft+l)*kx)*w.innerWidth/((e.clientWidth-l-parseFloat(s.paddingRight))*kx);"
+            + "y=(y-r.top-(e.clientTop+o)*ky)*w.innerHeight/((e.clientHeight-o-parseFloat(s.paddingBottom))*ky);d=i}}catch(_){return false}})()";
+    }
 }
