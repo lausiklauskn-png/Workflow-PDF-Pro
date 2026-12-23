@@ -248,6 +248,33 @@ test('Weg „Android“: nach dem Stopp beginnt nichts neu, auch nicht über Goo
   assert.match(j, /\}else if\(id!=null\)\{cancelled\.add\(id\);/);
 });
 
+/* Abnahme API 31 (23.12.2026): Android nennt eine Erkennung auf dem Gerät, sie antwortet aber nie. Das Plugin meldet dann „geraet-stumm“. */
+test('Weg „Android“ antwortet nicht: dieselbe Aufnahme läuft mit Google weiter, ehrlich gesagt, und die Vorgabe wechselt', async () => {
+  const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
+  const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}) });
+  try {
+    for (const weg of [null, 'android']) {   /* Vorgabe · ausdrücklich gewählt */
+      const { ctx, page } = await seite(browser, url, { android: true, speech: true, weg, geraet: true });
+      await page.waitForFunction(() => window.WPPSprache.gewaehlt() === 'android');
+      await page.evaluate(() => { const P = window.Capacitor.Plugins.WorkflowSpeech, alt = P.start; window.fix.starts = [];
+        P.start = async (o) => { if (o.art !== 'android') return alt(o); window.fix.starts.push(o); setTimeout(() => { window.fix.ruf({ id: o.id, kind: 'error', error: 'geraet-stumm' }); window.fix.ruf({ id: o.id, kind: 'end' }); }, 40); return { started: true }; }; });
+      await page.click('#bibMic'); await page.waitForFunction(() => window.fix.fertig, null, { timeout: 5000 });
+      assert.equal(await page.evaluate(() => window.fix.fertig), 'Satz über google'); assert.deepEqual(await page.evaluate(() => window.fix.starts.map((x) => x.art)), ['android', 'google']);
+      const kasten = await page.locator('#wppSprache').textContent(); assert.match(kasten, /auf dem Gerät antwortet nicht\. Dieses Diktat läuft über Google\./); assert.doesNotMatch(kasten, /Sprachpaket fehlt/);
+      assert.deepEqual(await page.evaluate(() => window.WPPSprache.E().paketFehlt), {}, 'kein fehlendes Sprachpaket gemerkt');
+      assert.equal(await page.evaluate(() => window.WPPSprache.gewaehlt()), weg ? 'android' : 'google', 'Vorgabe wechselt, eine Wahl bleibt');
+      /* Testfeld: sagt es und zeigt nichts von Google unter „Android“ */
+      await page.evaluate(() => { window.fix.starts = []; }); await page.click('#wppSprache [data-sr="test"]'); await page.click('#wppSprache [data-sr="los"][data-weg="android"]');
+      await page.waitForFunction(() => /auf dem Gerät antwortet nicht/.test(document.querySelector('#wppSprache .wpp-sr-karte[data-weg="android"]').textContent), null, { timeout: 5000 });
+      assert.deepEqual(await page.evaluate(() => window.fix.starts.map((x) => x.art)), ['android'], 'Testfeld ohne Ersatz'); await ctx.close();
+    }
+  } finally { await browser.close(); s.close(); }
+  /* Java: meldet die Stille, ausgewertet am Emulator von NativeSpeechTest (API 31) */
+  const j = await lies('android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java');
+  assert.match(j, /if\(!Objects\.equals\(active,id\)\|\|antwortet\[0\]\)return;\s*geraetStumm=true;event\(id,"error",null,"geraet-stumm",false\);finish\(id\);/);
+  assert.match(j, /&&!geraetStumm&&SpeechRecognizer\.isOnDeviceRecognitionAvailable\(getContext\(\)\)&&dienstVorhanden\(\)/);
+});
+
 /* Eine Wahl des Mikrofons gibt es in der Hülle nicht. Wer sie einbaut oder ein Mikrofon an aufnehmenSicher vorbei öffnet, muss den Stopp
    während des Öffnens selbst lösen – darum wird diese Probe dann rot. */
 test('Ein Mikrofon geht nur über aufnehmenSicher auf', async () => {

@@ -11,6 +11,8 @@ window.WPPSpracheTexte = Object.freeze((() => {
     ['Für {0} fehlt Androids Sprachpaket auf dem Gerät. Google erkennt diese Sprache, bis du das Paket in den Android-Einstellungen (Spracherkennung auf dem Gerät) lädst.',
       'Для языка «{0}» на устройстве нет языкового пакета Android. Пока вы не загрузите его в настройках Android (распознавание речи на устройстве), этот язык распознаёт Google.',
       'حزمة لغة Android غير موجودة على الجهاز للغة {0}. يتعرّف Google على هذه اللغة إلى أن تنزّل الحزمة من إعدادات Android (التعرّف على الكلام على الجهاز).'],
+    ['Androids Erkennung auf dem Gerät antwortet nicht. Dieses Diktat läuft über Google.', 'Распознавание Android на устройстве не отвечает. Эта диктовка идёт через Google.', 'التعرّف على الكلام من Android على الجهاز لا يستجيب. يتم هذا الإملاء عبر Google.'],
+    ['Androids Erkennung auf dem Gerät antwortet nicht.', 'Распознавание Android на устройстве не отвечает.', 'التعرّف على الكلام من Android على الجهاز لا يستجيب.'],
     ['Mikrofon startet …', 'Микрофон включается …', 'يجري تشغيل الميكروفون …'], ['Modell lädt …', 'Модель загружается …', 'يجري تحميل النموذج …'], ['Modell erkennt …', 'Модель распознаёт …', 'النموذج يتعرّف …'],
     ['Whisper ging hier nicht. Bis zum Neustart erkennt wieder Google.', 'Whisper здесь не сработал. До перезапуска снова распознаёт Google.', 'لم يعمل Whisper هنا. حتى إعادة التشغيل يتولى Google التعرّف.'],
     ['empfohlen', 'рекомендуется', 'موصى به'], ['zu wenig Speicher', 'слишком мало памяти', 'الذاكرة قليلة جدًا'],

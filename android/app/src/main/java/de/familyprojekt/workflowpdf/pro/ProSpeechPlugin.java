@@ -15,6 +15,9 @@ public final class ProSpeechPlugin extends Plugin {
     private SpeechRecognizer recognizer;
     private String active;
     private final Set<String> cancelled=new LinkedHashSet<>();
+    /** So lange darf die Erkennung auf dem Gerät ganz ohne Rückruf bleiben. Danach gilt sie bis zum Neustart als stumm (siehe geraetAntwortet). */
+    static final long ANLAUF=3000;
+    private static volatile boolean geraetStumm;
     private void event(String id,String kind,String text,String error,boolean finalResult){
         JSObject data=new JSObject().put("id",id).put("kind",kind);
         if(text!=null)data.put("text",text).put("final",finalResult);if(error!=null)data.put("error",error);
@@ -50,13 +53,14 @@ public final class ProSpeechPlugin extends Plugin {
         try{
             // Wahl „Android“ (Klaus 09.12.2026, wie in den anderen Pro-Apps): die Spracherkennung des Systems, wo möglich auf dem Gerät.
             boolean android="android".equals(call.getString("art","google"));
-            active=id;recognizer=android?androidErkennung():SpeechRecognizer.createSpeechRecognizer(getContext());
+            boolean geraet=android&&aufDemGeraet();boolean[] antwortet={false};
+            active=id;recognizer=geraet?SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext()):SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(new RecognitionListener(){
-                private boolean current(){return Objects.equals(active,id);}
+                private boolean current(){antwortet[0]=true;return Objects.equals(active,id);}
                 private void simple(String kind){if(current())event(id,kind,null,null,false);}
                 @Override public void onReadyForSpeech(Bundle params){simple("start");}
                 @Override public void onBeginningOfSpeech(){simple("speechstart");}
-                @Override public void onRmsChanged(float rmsDb){}
+                @Override public void onRmsChanged(float rmsDb){antwortet[0]=true;}
                 @Override public void onBufferReceived(byte[] buffer){}
                 @Override public void onEndOfSpeech(){simple("speechend");}
                 private void text(Bundle results,boolean end){
@@ -72,15 +76,27 @@ public final class ProSpeechPlugin extends Plugin {
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,call.getString("language","de-DE")).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
             if(android)intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-            recognizer.startListening(intent);call.resolve(new JSObject().put("started",true));
+            recognizer.startListening(intent);
+            if(geraet)getActivity().getWindow().getDecorView().postDelayed(()->{
+                if(!Objects.equals(active,id)||antwortet[0])return;
+                geraetStumm=true;event(id,"error",null,"geraet-stumm",false);finish(id);   // native-speech.js nimmt dieselbe Aufnahme mit dem Standarddienst
+            },ANLAUF);
+            call.resolve(new JSObject().put("started",true));
         }catch(Exception failed){finish(id);call.reject("audio-capture");}
     }
     /** Hat das System eine Erkennung, die auf dem Gerät rechnet? Dann ist „Android“ die Vorgabe (native-sprache.mjs). */
-    private boolean aufDemGeraet(){return android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());}
-    /** Ab Android 12 die Erkennung auf dem Gerät, wenn das System sie hat; sonst der Standarddienst mit „offline bevorzugen“. */
-    private SpeechRecognizer androidErkennung(){
-        if(aufDemGeraet())return SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
-        return SpeechRecognizer.createSpeechRecognizer(getContext());
+    private boolean aufDemGeraet(){return android.os.Build.VERSION.SDK_INT>=31&&!geraetStumm&&SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())&&dienstVorhanden();}
+    /** isOnDeviceRecognitionAvailable sieht nur nach, ob im System ein Name eingetragen ist, nicht, ob es den Dienst gibt (Android 12, AOSP). Fehlt er, bleibt
+     *  die Erkennung stumm: Android 12 meldet den Fehler, bevor der Zuhörer angeschlossen ist (Abnahme API 31, 23.12.2026: Fehler 10, kein Rückruf).
+     *  Lässt sich der Name nicht lesen, gilt der Dienst als vorhanden; dann hilft ANLAUF. */
+    private boolean dienstVorhanden(){
+        try{
+            int name=getContext().getResources().getIdentifier("config_defaultOnDeviceSpeechRecognitionService","string","android");if(name==0)return true;
+            android.content.ComponentName dienst=android.content.ComponentName.unflattenFromString(getContext().getString(name));if(dienst==null)return true;
+            for(android.content.pm.ResolveInfo r:getContext().getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE),0))
+                if(r.serviceInfo!=null&&dienst.equals(new android.content.ComponentName(r.serviceInfo.packageName,r.serviceInfo.name)))return true;
+            return false;
+        }catch(RuntimeException unlesbar){return true;}
     }
     static String error(int code){
         switch(code){

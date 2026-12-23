@@ -125,7 +125,9 @@ W.WFPSprechSprache = (vorgabe) => (zwinge ? (vorgabe || kurzSprache()) : sprechS
 let letzte = null;   /* zuletzt gestartet: { weg, lang } – für die Proben */
 /* Android „auf dem Gerät“ ohne Sprachpaket (native-speech.js meldet es und nimmt Google): ehrlich sagen, sich merken. */
 W.addEventListener('wpp-sprachpaket-fehlt', (ev) => {
-  if (zwinge === 'android') { testOhnePaket = true; ev.preventDefault(); return; }   /* Testfeld „Android“: nichts von Google unter Androids Namen zeigen */
+  const stumm = !!ev.detail?.stumm; if (stumm) systemGeraet = false;   /* der Dienst antwortet nicht: bis zum Neustart nicht mehr die Vorgabe */
+  if (zwinge === 'android') { testOhnePaket = stumm ? 'stumm' : true; ev.preventDefault(); return; }   /* Testfeld „Android“: nichts von Google unter Androids Namen zeigen */
+  if (stumm) { meldung = L('Androids Erkennung auf dem Gerät antwortet nicht. Dieses Diktat läuft über Google.', 'Android’s on-device recognition does not respond. This dictation uses Google.'); malen(); return; }
   const lang = ev.detail?.lang || '', k = kuerzel(lang), e = E(); e.paketFehlt[k] = true; sichern(e);
   meldung = fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät. Google erkennt diese Sprache, bis du das Paket in den Android-Einstellungen (Spracherkennung auf dem Gerät) lädst.', 'Android’s on-device language pack for {0} is missing. Google recognises this language until you download the pack in Android settings (on-device speech recognition).'), sprachName(k));
   malen();
@@ -447,7 +449,7 @@ function systemEinmal(sprache, art) {
     goo = h; knopf.click();
     const uhr = setInterval(() => { if (h.laeuft()) { angefangen = true; if (!imBlick(V)) h.stop(); return; } if (!angefangen && !fertig && !fehler) { angefangen = true; return; }
       clearInterval(uhr); zwinge = ''; goo = null;
-      setTimeout(() => { h.balken.remove(); knopf.remove(); anker.remove(); gut(testOhnePaket ? { hinweis: fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät.', 'Android’s on-device language pack for {0} is missing.'), sprachName(kuerzel(sprache))) }
+      setTimeout(() => { h.balken.remove(); knopf.remove(); anker.remove(); gut(testOhnePaket ? { hinweis: testOhnePaket === 'stumm' ? L('Androids Erkennung auf dem Gerät antwortet nicht.', 'Android’s on-device recognition does not respond.') : fuelle(L('Für {0} fehlt Androids Sprachpaket auf dem Gerät.', 'Android’s on-device language pack for {0} is missing.'), sprachName(kuerzel(sprache))) }
         : wert ? { text: wert.trim(), ms: davor && letzte ? letzte - davor : null } : { hinweis: fehler || (art === 'android' ? L('Android hat nichts erkannt', 'Android recognised nothing') : L('Google hat nichts erkannt', 'Google recognised nothing')) }); }, 300); }, 250);
   });
 }

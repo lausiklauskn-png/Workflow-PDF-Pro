@@ -27,11 +27,12 @@
     }
     if(event.kind==='error'){
       // Android „auf dem Gerät“ ohne Sprachpaket für diese Sprache (HS-WPP 21.12.2026): ehrlich melden und einmal mit Google weiter
-      if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){
+      // ebenso, wenn sie gar nicht antwortet (geraet-stumm, ProSpeechPlugin)
+      if((event.error==='language-unavailable'||event.error==='geraet-stumm')&&rec.art==='android'&&!rec.zweit){
         rec.zweit=true;
         // Schon auf „Fertig“ getippt: nie von selbst wieder zuhören (WPP-B7, 22.12.2026).
         // Testfeld „Android“ lehnt den Ersatz ab (preventDefault): dort darf kein Google-Text unter „Android“ stehen
-        if(!window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{cancelable:true,detail:{lang:rec.lang}}))||rec.aus){rec.onerror?.({error:'language-unavailable'});rec.end();return;}
+        if(!window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{cancelable:true,detail:{lang:rec.lang,stumm:event.error==='geraet-stumm'}}))||rec.aus){rec.onerror?.({error:event.error});rec.end();return;}
         rec.art='google';
         sessions.delete(rec.id);const id=rec.id=crypto.randomUUID();sessions.set(id,rec);
         Promise.resolve(api.start({id,language:rec.lang,art:'google'})).catch(error=>{if(rec.id!==id)return;rec.onerror?.({error:error?.message||'audio-capture'});rec.end();});
