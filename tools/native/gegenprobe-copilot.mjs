@@ -396,6 +396,7 @@ const FAELLE = [
   { name: "Verbesserungen nennen Ordner im Satz", teil: 'j', datei: KI, alt: "t.verdecken(ordnerImText(x.text), m)", neu: "t.verdecken(x.text, m)", grund: /Ordner lesbar/ },
   { name: "Verbesserungen nennen einen gelöschten Ordner", teil: 'j', datei: KI, alt: "return m ? m[1] + ordnerForm(m[2]) : ort;", neu: "return ort;", grund: /Ordner lesbar/ },
   { name: "Zweite Beschriftung steckt im Fund der ersten", teil: 'X', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "pos = r.lastIndex = e.bis; }", neu: "pos = e.bis; r.lastIndex = e.bis + 40; }", grund: /Regel mehrere Beschriftungen/ },
+  { name: 'Zweimal verdeckt: Platzhalter steht für Platzhalter', teil: '2', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: '{ roh = roh.split(k).join(v); delete aus[k]; }', neu: '{ }', grund: /Platzhalter steht für Platzhalter/ },
   { name: 'Trennzeichen der Maske bleiben im Text', teil: 'P', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "return !x ? m : x.tok || wie(x); });", neu: "return !x || /^\\s+$/.test(x.klar || '') ? m : x.tok || wie(x); });", grund: /Trennzeichen im Text/ },
   { name: 'Trennzeichen der Maske gehen hinaus', teil: 'i', datei: MASKE, alt: "return !x ? m : x.tok || wie(x); });", neu: "return !x || /^\\s+$/.test(x.klar || '') ? m : x.tok || wie(x); });", grund: /Fenster nach|Anfragen|Protokoll|gespeichertes/ },
   { name: 'Lange Leerstrecke hält die Oberfläche an', teil: 'O', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 't = langesTeilen(festMerken(t), zeichen);', neu: '', grund: /Tempo/ },

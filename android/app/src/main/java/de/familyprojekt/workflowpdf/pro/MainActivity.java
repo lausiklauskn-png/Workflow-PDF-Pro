@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
     private android.content.Intent incomingReceipt;
     private boolean restoreIncoming;
     private Falz falz;
+    private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(tastaturHilfe!=null)tastaturHilfe.beruehrt(e);return super.dispatchTouchEvent(e);}
     @Override public void onCreate(Bundle state) {
         // Keep sanitized receipt state independent of Android's launch intent;
         // changing the latter disrupts Activity lifecycle/launch observers.
@@ -69,6 +71,7 @@ public class MainActivity extends BridgeActivity {
             }
         });
         falz=new Falz(this,bridge.getWebView());
+        tastaturHilfe=new de.familyprojekt.fenster.TastaturHilfe(this,bridge.getWebView());   // Tastatur geht nach dem Antippen selten nicht auf
         bridge.addWebViewListener(new com.getcapacitor.WebViewListener(){@Override public void onPageLoaded(WebView view){falz.melden();}});
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
