@@ -417,6 +417,11 @@ teil('U', 'Titel und Rückweg: jeder ausgegebene Platzhalter steht in der Zuordn
   { const t0 = performance.now(); tor().verdecken('Dr. '.repeat(10000)); assert.ok(performance.now() - t0 < 8000, 'viele Titel hintereinander: schnell'); }
   assert.ok(tor().verdecken('Herrn Prof. Dr. Oke\nWolf wohnt hier').text.search(/Oke|Wolf/) < 0, 'Name über den Zeilenumbruch');
 });
+teil('V', 'Besondere Leerzeichen, zerlegte Umlaute und unsichtbare Zeichen: verdeckt wie gewöhnlich geschrieben', async () => {
+  const { P, M } = await laden();
+  for (const x of ['IBAN DE89\u00a03704\u202f0044\u00a00532 0130 00', 'Frau Jana Mu\u0308ller', 'Frau Mu\u0308ller-Lu\u0308denscheidt', 'A\u00a0123\u2009456\u00a0780', 'Tel.\u00a00171\u202f234\u00a056\u200978', 'Am Alten\u00a0Markt\u20097, 25813\u00a0Husum', 'geboren\u00a0am\u200903.04.1980']) {
+    const r = M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x); assert.ok(!r.leck && !/DE89|3704|Jana|M\S*ller|denscheidt|456|0171|Markt|Husum|1980/.test(r.text), 'Sonderzeichen: ' + JSON.stringify(r.text)); }
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
