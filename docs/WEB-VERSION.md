@@ -79,7 +79,7 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
 ## Proben
 
 `npm run test:web-version` (A–J und V, echter Basic-Kern und eine erfundene Nachbar-App auf derselben Adresse) und `npm run test:web-version-gegenprobe`
-(39 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 375 Ansichten
+(40 Sabotagen), beide als CI-Jobs. V prüft den Datenschutz-Abschnitt gegen den Code, I die App ohne Web-Schalter, J den Anstoß. Einmalig verglichen: 375 Ansichten
 (Android, Windows, ohne Brücke; DE/EN/RU/AR) mit und ohne die Web-Zweige in `native/`: gleich bis auf das Vorlesen (Netz-Stimmen fallen überall weg).
 
 Bestehende Proben am Web-Bau (`WWW=www-pwa`): Markieren und „Stapel prüfen“ laufen unverändert. Andere stellen Voreinstellungen ohne Vorsatz in den
@@ -87,4 +87,4 @@ Speicher, bevor die Seite startet; die sieht die Web-Version zu Recht nicht. Mit
 Datenbank-Schutz grün, außer dem Fall „Tresor gesperrt“: Er greift vor dem Start in Sperren ein, und einen Tresor gibt es im Web nicht.
 
 **Nicht geprüft:** die echte Adresse auf GitHub, ein echtes Handy oder Tablet, Safari/iPhone und Firefox (gemessen nur in Chromium), Whisper im Web.
-Datenschutz: Der Pro-Abschnitt (`native/web/datenschutz.html`, eingesetzt beim Bau) ist ein Entwurf und wartet auf Klaus.
+Datenschutz: Der Pro-Abschnitt (`native/web/datenschutz.html`, eingesetzt beim Bau) darf so benutzt werden (Klaus, 23.12.2026); er liest ihn später.

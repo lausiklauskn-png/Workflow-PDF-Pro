@@ -467,6 +467,7 @@ teil('X', 'Jede Regel für sich: Beispiele, die nur die eine Regel fängt (Gegen
     ['Ort mit „St.“', 'Er wohnt in 66386 St. Ingbert.', /66386|Ingbert/], ['Beschriftung mitten in der Zeile', 'für Kunde: LIO WOLF', /LIO|WOLF/], ['mehrere Beschriftungen', 'Kunde Berit Osterloh\nMieter Oke\nFahrer Lio\nHalter Jorin', /Berit|Osterloh|Oke|Lio|Jorin/],
   ]) { const r = v(x); assert.ok(!r.leck && !weg.test(r.text), `Regel ${was}: ` + JSON.stringify(r.text)); }
   assert.equal(v('Fahrer: Kennzeichen: NF').text, 'Fahrer: Kennzeichen: NF', 'Regel leeres Formular');
+  assert.equal(v('Fahrer: Fahrzeug: NF').text, 'Fahrer: Fahrzeug: NF', 'Regel leeres Formular');
   for (const strasse of ['Alter Markt', 'Alte Schulstraße', 'Großer Kamp', 'Kleine Freiheit', 'Lange Reihe', 'Hohe Bleichen', 'Drei Eichen', 'Kahler Berg', 'Neuer Weg']) for (const f of ['Tilda Sandkuhl\n# 3\n25813 Husum', 'Tilda Sandkuhl, # 3, 25813 Husum', '# 3, 25813 Husum']) for (const gross of [false, true]) {
     let x = f.replace('#', strasse); if (gross) x = x.toUpperCase(); const r = v(x); assert.ok(!r.leck && !new RegExp(`${strasse.replace(' ', '|')}|Tilda|Sandkuhl|Husum`, 'i').test(r.text.replace(/⟦[^⟧]*⟧/g, '')), 'Straße aus zwei Wörtern: ' + JSON.stringify(r.text)); }
 });
@@ -541,6 +542,23 @@ teil('Q', 'Grußformel mit „i. A.“ am Briefende: geht hinaus, nur der Name i
   for (const gruss of ['Viele Grüße', 'Freundliche Grüße']) for (const [vor, nach] of [['Treffen um 14:30\n', ''], ['Rechnung Nr. 4711 vom 03.12.2026\n\n', ''], ['', '\n\nAm 03.12.2026 um 14:30 schrieb Ida Wiese:']]) {
     const x = `${vor}${gruss}\ni. A. Peter Koch${nach}`, { r, ok } = zweiTexte(M, P, x); assert.ok(ok && !r.leck, 'Gruß gesperrt: ' + JSON.stringify([x, r.text, r.leck]));
     assert.ok(r.text.includes(gruss), 'Gruß bleibt lesbar: ' + JSON.stringify(r.text)); assert.doesNotMatch(r.text, /Peter Koch|Ida Wiese/, 'Name am Gruß: ' + JSON.stringify(r.text)); }
+});
+teil('d', 'Nummer mit Beschriftung unter zwei Beschriftungen („Vermieterin Mieterin⏎Steuer-ID …“): die Beschriftung ist kein Name, die Nummer geht verdeckt hinaus', async () => {
+  const { P, M } = await laden(), offen = [], fehler = [];
+  const NR = [[['Steuer-ID', 'Steuer-ID:', 'Steueridentifikationsnummer', 'IdNr.', 'Steuer-IdNr.', 'Steuernummer:', 'St.-Nr.'], ['12 345 678 901', '12345678901', '12.345.678.901', '21/815/08150']], [['SV-Nummer', 'Rentenversicherungsnummer'], ['65 170839 J 003']], [['Krankenversicherungsnummer'], ['A123456780', 'A 123 456 780']], [['USt-IdNr.'], ['DE 123 456 789']], [['IBAN'], ['DE89 3704 0044 0532 0130 00']], [['Kundennummer'], ['4711 22 33']], [['Telefon'], ['04321 987654']]];
+  for (const kopf of ['Vermieterin Mieterin', 'Käufer Verkäufer', 'Auftraggeber Auftragnehmer', 'Absender Empfänger', 'Name Vorname', 'Vermieter   Mieter', 'Mieterin']) for (const [worte, nummern] of NR) for (const w of worte) for (const n of nummern) for (const s of [' ', '\n', '\t']) {
+    const x = `${kopf}\n${w}${s}${n}`, { r, ok } = zweiTexte(M, P, x), k = r.text.replace(/⟦[^⟧]*⟧/g, '#'); if (!ok) fehler.push(JSON.stringify(x)); if ((k.match(/\d/g) || []).length) offen.push(`${JSON.stringify(x)} → ${JSON.stringify(r.text)}`); }
+  assert.deepEqual(offen.slice(0, 5), [], 'Nummer unter zwei Beschriftungen lesbar'); assert.deepEqual(fehler.slice(0, 5), [], 'Nummer: Rückweg oder gesperrt');
+  const v = (x) => zweiTexte(M, P, x).r.text.replace(/⟦[^⟧]*⟧/g, '#'); assert.equal(v('Vermieterin Mieterin\nSteuer-ID 12 345 678 901'), 'Vermieterin Mieterin\nSteuer-ID #', 'Beschriftung der Nummer bleibt lesbar');
+  assert.equal(v('Vermieterin Mieterin\nBerit Osterloh Steuer-ID 12 345 678 901'), 'Vermieterin Mieterin\n# Steuer-ID #', 'Name vor der Beschriftung'); assert.equal(v('Name Telefon\nBerit 04321 987654'), 'Name Telefon\n# #', 'Name und Telefon in Spalten');
+  assert.equal(v('Mieter: Taylor Swift'), 'Mieter: #', 'Nachname sieht aus wie eine Beschriftung');
+});
+teil('e', 'Namen unter den Rollen eines Vertrags („Käufer Verkäufer⏎Berit Wolf“), auch mit nur einem Leerzeichen, mehrere Zeilen und seltene Vornamen; Überschriften bleiben lesbar', async () => {
+  const { P, M } = await laden(), v = (x) => { const { r, ok } = zweiTexte(M, P, x); assert.ok(ok, 'unter der Rolle: Rückweg oder gesperrt: ' + JSON.stringify([x, r.text, r.leck])); return r.text.replace(/⟦[^⟧]*⟧/g, '#'); };
+  const KOPF = ['Käufer Verkäufer', 'Vermieterin Mieterin', 'Auftraggeber Auftragnehmer', 'Arbeitgeber Arbeitnehmer', 'Kreditgeber Kreditnehmer', 'Verpächter / Pächter', 'Käufer   Verkäufer', 'Käufer\tVerkäufer', 'Käuferin', 'Verkäufer:'];
+  for (const h of KOPF) { for (const n of ['Berit Wolf', 'BERIT WOLF', 'Wolf, Berit', 'Berit von Wolf', 'B. Wolf', 'Berit Wolf Oke Sandkuhl', 'Tjorven Brahmstedt', 'Berit Wolf   Oke Sandkuhl', 'Berit Wolf\nOke Sandkuhl', '\nBerit Wolf']) { const k = v(`${h}\n${n}`); assert.ok(k.startsWith(h + '\n') && !/\p{L}/u.test(k.slice(h.length)), `Name unter der Rolle lesbar: ${JSON.stringify(k)}`); }
+    assert.equal(v(`${h}\nBerit Wolf\nDer Preis beträgt 5 EUR.`), `${h}\n#\nDer Preis beträgt 5 EUR.`, 'der Satz darunter bleibt lesbar'); }
+  for (const x of ['Pflichten Rechte', 'Haftung Gewährleistung', 'Neue Fassung', 'Stadtwerke Husum', 'Allgemeine Bestimmungen', 'Übergabe Besitz', 'Gelesen Verstanden', 'Nordlicht Energie', 'Der Preis beträgt 5 EUR']) for (const h of ['Käufer Verkäufer', 'Arbeitgeber Arbeitnehmer']) assert.equal(v(`${h}\n${x}`), `${h}\n${x}`, 'unter der Rolle bleibt lesbar');
 });
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });

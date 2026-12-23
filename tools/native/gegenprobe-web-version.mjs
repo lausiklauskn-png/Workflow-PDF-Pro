@@ -37,6 +37,7 @@ const FAELLE = [
   { name: 'Teilen wird nicht angenommen', teil: 'G', datei: SW, alt: "r.method === 'POST' && pfad === 'teilen-empfang'", neu: 'false' },
   { name: 'Geteiltes liegt im Vorrat von Basic', teil: 'G', datei: SW, alt: "const GETEILT = VORSATZ + 'workfloh-pdf-geteilt'", neu: "const GETEILT = 'workfloh-pdf-geteilt'" },
   { name: 'Vorlesen mit Netz-Stimme', teil: 'V', datei: 'native/native-vorlesen.js', alt: 'v.localService === true', neu: 'true' },
+  { name: 'Diktat geht ohne Modell von selbst an den Browser-Hersteller', teil: 'V', datei: 'native/native-sprache.mjs', alt: "da[e.stufe] ? 'geraet' : 'fehlt'", neu: "da[e.stufe] ? 'geraet' : 'google'" },
   { name: 'Datenschutz ohne Pro-Abschnitt', teil: 'V', datei: 'native/web/datenschutz.html', alt: 'Bilder werden nicht verdeckt', neu: '' },
   { name: 'Web-Zweig auch in der App (Einstellungen)', teil: 'I', www: true, datei: 'native/native-einstellungen.js', alt: "ts === 'ablage' && window.WPPWeb", neu: "ts === 'ablage'" },
   { name: 'Web-Zweig auch in der App (Spracherkennung)', teil: 'I', www: true, datei: 'native/native-sprache.mjs', alt: 'const WEB = !!W.WPPWeb', neu: 'const WEB = true' },
