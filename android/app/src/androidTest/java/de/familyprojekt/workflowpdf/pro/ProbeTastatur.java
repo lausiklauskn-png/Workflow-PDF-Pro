@@ -15,10 +15,11 @@ import android.view.inputmethod.InputConnection;
 
 /** Bildschirmtastatur der Geräteprobe. Sie schreibt wie eine echte Tastatur über die Eingabeverbindung und hält das angefangene Wort offen
  *  (setComposingText), bis Feld oder Schreibmarke wechseln. Sie gehört nur zum Prüf-Paket.
- *  Grund (gemessen 22.12.2026, Emulator API 35): „input text“ schickt die Taste an der Tastatur vorbei. Baut das System in derselben Zehntelsekunde um,
- *  schreibt die Tastatur des Emulators (LatinIME) ihren alten Wortstand nach, und die Schreibmarke steht eine Stelle zu weit links – im Formular, im
- *  Copilot und ebenso in einem nackten Feld ohne Code der App (zusammen 122 von 2220 Tasten). Mit dieser Tastatur, die bei Tasten still bleibt:
- *  0 von 360. */
+ *  Grund (gemessen 22./23.12.2026, Emulator API 35): „input text“ schickt die Taste an der Tastatur vorbei. Dreht das System in derselben
+ *  Zehntelsekunde, schreibt die Tastatur des Emulators (LatinIME) danach ihren alten Wortstand über das Wort: die Schreibmarke steht falsch oder
+ *  der letzte Buchstabe ist weg („abced“ wird wieder „abcd“; 60 von 60 mitgeschriebenen Fällen, die App schrieb dabei nichts). Es kommt auch in 1.0.32
+ *  und selten in einem nackten Fenster ohne Code der App vor. Mit dieser Tastatur, die bei fremden Tasten still bleibt: 0 von 360.
+ *  Bekannte Grenze der App, nicht behoben: Tippen mit angeschlossener Tastatur genau im Augenblick einer Drehung. */
 public final class ProbeTastatur extends InputMethodService {
     static final String KENNUNG = "de.familyprojekt.workflowpdf.pro.ProbeTastatur", TIPPEN = "de.familyprojekt.PROBE_TIPPEN";
     private final Handler faden = new Handler(Looper.getMainLooper()); private String wort = "";
