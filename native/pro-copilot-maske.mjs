@@ -333,6 +333,9 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     for (let k = 0; k < 3; k++) { const neu = umAnschrift(roh, merke, nameKlar); if (neu === roh) break; roh = neu; }
     const ein = (s, wie) => s.replace(/⟦m(\d+)⟧/g, (m, n) => { const x = st[n - 1]; return !x ? m : x.tok || wie(x); });
     const aus = { ...r.map }; for (const [k, v] of Object.entries(aus)) if (typeof v === 'string' && v.includes('⟦')) aus[k] = klarVon(fs.zurueck(v));
+    // Ein schon verdeckter Text läuft ein zweites Mal durch (Umfang, pro-copilot-lauf.mjs): aus „Anschrift: ⟦ADRESSE-2⟧“ darf kein ⟦ADRESSE-3⟧ mit dem
+    // Wert „⟦ADRESSE-2⟧“ werden – der Rückweg löst nur eine Ebene auf, die Antwort zeigte den Platzhalter statt der Anschrift.
+    for (const [k, v] of Object.entries(aus)) if (typeof v === 'string' && v !== k && !(map0 && Object.hasOwn(map0, k)) && /^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(v) && Object.hasOwn(aus, v)) { roh = roh.split(k).join(v); delete aus[k]; }
     // Leck-Prüfung mit den Ausnahmen: ausgenommene Stellen zählen als ⟦·⟧, alles andere muss verdeckt sein.
     const pruef = ein(roh, () => '⟦·⟧');
     let leck = r.leck && !pruef.includes(r.leck) ? null : r.leck;   // inzwischen verdeckt; unten wird der fertige Text noch einmal ganz geprüft

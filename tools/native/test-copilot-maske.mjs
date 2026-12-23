@@ -417,6 +417,16 @@ teil('U', 'Titel und Rückweg: jeder ausgegebene Platzhalter steht in der Zuordn
   { const t0 = performance.now(); tor().verdecken('Dr. '.repeat(10000)); assert.ok(performance.now() - t0 < 8000, 'viele Titel hintereinander: schnell'); }
   assert.ok(tor().verdecken('Herrn Prof. Dr. Oke\nWolf wohnt hier').text.search(/Oke|Wolf/) < 0, 'Name über den Zeilenumbruch');
 });
+teil('2', 'Zweimal verdeckt (Seite oder Dokument als Umfang): kein Platzhalter steht für einen anderen, die Antwort zeigt die echte Anschrift', async () => {
+  const { P, M } = await laden(), { auftragFahren } = await import(pathToFileURL(join(ordner, 'pro-copilot-lauf.mjs')).href), W = 'Lindenweg 4a, 20415 Tönning';
+  const kette = (m) => Object.entries(m).filter(([k, v]) => typeof v === 'string' && k !== v && /⟦[A-Z][A-Z0-9_]*-\d+⟧/.test(v));
+  for (const feld of ['Anschrift', 'Adresse', 'Straße', 'Lieferanschrift', 'Mietobjekt']) for (const wert of [W, 'Lindenweg 4a', 'LINDENWEG 4A, 20415 TÖNNING']) {
+    const kern = M.torBauen(P, { ...LEER, eintraege: [] }), tor = { ...kern, verdecken: (t, m, dok, eigen) => kern.verdecken(t, m, dok, { eigen: !!eigen }) }, text = `Frau Ida Wiese\n${feld}: ${wert}\nBitte melden Sie sich.`, hinaus = [];
+    const r = await auftragFahren({ bote: { async sende(q) { const x = JSON.stringify(q.messages); hinaus.push(x); const tok = (x.match(new RegExp(feld + ': (⟦[^⟧]*⟧(?:, ⟦[^⟧]*⟧)*)')) || [])[1]; return { content: [{ type: 'text', text: `Es ist ${tok}.` }], stop_reason: 'end_turn', usage: {} }; } }, modell: 'claude-opus-5-5', modus: 'maske', verlauf: [], verlaufMerk: new Map(), map: {}, frage: 'Wie ist die Anschrift?', lage: 'x', tor, anweisung: () => [], grenzeAuftragEur: 9, tagRestEur: 9, zuschnitt: { werkzeuge: [] }, umfang: [{ kennung: 'D1', titel: 'Scan.pdf', text }] });
+    assert.ok(hinaus.length && !/Lindenweg|Tönning|Wiese/i.test(hinaus.join('')), 'nichts lesbar hinaus: ' + feld); assert.deepEqual(kette(r.map), [], `${feld}: Platzhalter steht für Platzhalter`);
+    assert.equal(tor.zurueck((hinaus[0].match(new RegExp(feld + ': (⟦[^⟧]*⟧(?:, ⟦[^⟧]*⟧)*)')) || [])[1], r.map).text, wert, `${feld}: Rückweg`);
+  }
+});
 teil('V', 'Besondere Leerzeichen, zerlegte Umlaute und unsichtbare Zeichen: verdeckt wie gewöhnlich geschrieben', async () => {
   const { P, M } = await laden();
   for (const x of ['IBAN DE89\u00a03704\u202f0044\u00a00532 0130 00', 'Frau Jana Mu\u0308ller', 'Frau Mu\u0308ller-Lu\u0308denscheidt', 'A\u00a0123\u2009456\u00a0780', 'Tel.\u00a00171\u202f234\u00a056\u200978', 'Am Alten\u00a0Markt\u20097, 25813\u00a0Husum', 'geboren\u00a0am\u200903.04.1980']) {
