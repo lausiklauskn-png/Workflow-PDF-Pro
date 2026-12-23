@@ -465,9 +465,6 @@ daneben) bleiben. Ohne gewählte Ablage gilt die Sperre nicht.
 **Einspielen (1.0.34):** Der wartende Eintrag bleibt, wie er ist, bis er bestätigt im Tresor steht, und wird nicht noch einmal abgelegt: auch nach mehreren Abbrüchen
 liegt je Dokument eine PDF da. Dauert das Öffnen länger als 15 s, sagt es ein Hinweis; die Bibliothek bleibt zu. Ohne Einspielen wird nie geöffnet.
 
-**Verwaiste Fassungen (1.0.34):** `‹id›~original`, `~vorOcr`, `~vorText` ohne ihr Dokument (Reste eines unterbrochenen Löschens) gehen 5 s nach dem Öffnen weg, aber nur,
-wenn es weder den Datensatz noch die Datei `‹id›` gibt. Gesucht wird, bevor jemand schreibt. Ältere verschlüsselte Fassungen im Tresorordner räumt das nicht auf.
-
 **Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
 Stand. Verloren geht dabei nichts.
 
