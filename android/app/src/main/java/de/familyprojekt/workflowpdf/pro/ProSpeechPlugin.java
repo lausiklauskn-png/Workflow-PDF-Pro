@@ -25,7 +25,7 @@ public final class ProSpeechPlugin extends Plugin {
         SpeechRecognizer old=recognizer;recognizer=null;active=null;
         if(old!=null){old.cancel();old.destroy();}event(id,"end",null,null,false);
     }
-    @PluginMethod public void available(PluginCall call){call.resolve(new JSObject().put("available",SpeechRecognizer.isRecognitionAvailable(getContext())).put("geraet",aufDemGeraet()));}
+    @PluginMethod public void available(PluginCall call){call.resolve(new JSObject().put("available",SpeechRecognizer.isRecognitionAvailable(getContext())));}
     @PluginMethod public void start(PluginCall call){getActivity().runOnUiThread(()->{
         String id=call.getString("id");
         try{UUID.fromString(id);}catch(Exception bad){call.reject("SPEECH_INVALID_SESSION");return;}
@@ -75,11 +75,9 @@ public final class ProSpeechPlugin extends Plugin {
             recognizer.startListening(intent);call.resolve(new JSObject().put("started",true));
         }catch(Exception failed){finish(id);call.reject("audio-capture");}
     }
-    /** Hat das System eine Erkennung, die auf dem Gerät rechnet? Dann ist „Android“ die Vorgabe (native-sprache.mjs). */
-    private boolean aufDemGeraet(){return android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());}
     /** Ab Android 12 die Erkennung auf dem Gerät, wenn das System sie hat; sonst der Standarddienst mit „offline bevorzugen“. */
     private SpeechRecognizer androidErkennung(){
-        if(aufDemGeraet())return SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+        if(android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()))return SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
         return SpeechRecognizer.createSpeechRecognizer(getContext());
     }
     static String error(int code){

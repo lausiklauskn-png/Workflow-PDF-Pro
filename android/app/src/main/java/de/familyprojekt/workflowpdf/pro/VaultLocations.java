@@ -60,21 +60,6 @@ final class VaultLocations {
         if(previous!=null&&previous!=candidate)previous.closeWorking();
         return id;
     }
-    /** Schlüssel des Zwischenplatzes: eine Ablage, ein Schlüssel – auch wenn sie unter zwei Orten bekannt ist (neu freigegeben, umgehängt). */
-    byte[] zwischenSchluessel(String requested,boolean neu)throws Exception {
-        DocumentVault vault=get(requested);
-        if(!neu)for(DocumentVault other:gleiche(vault))vault.zwischenVon(other);
-        byte[] key=vault.zwischenSchluessel(neu);
-        if(neu)for(DocumentVault other:gleiche(vault))if(other!=vault)other.zwischenSchluesselWeg();
-        return key;
-    }
-    /** Weg heißt überall weg: sonst bliebe unter dem zweiten Ort eine Kopie, mit der sich Reste noch öffnen ließen. */
-    void zwischenSchluesselWeg(String requested)throws Exception { for(DocumentVault vault:gleiche(get(requested)))vault.zwischenSchluesselWeg(); }
-    private List<DocumentVault> gleiche(DocumentVault vault) {
-        List<DocumentVault> result=new ArrayList<>();result.add(vault);
-        for(DocumentVault other:locations.values())if(other!=vault&&!vault.identity().isEmpty()&&vault.identity().equals(other.identity()))result.add(other);
-        return result;
-    }
     JSONObject state(String requested)throws Exception {
         String id=requested==null?primary():requested;
         if(id==null)return new JSONObject().put("configured",false).put("internal",true);

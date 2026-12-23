@@ -12,11 +12,8 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!-- Kein Neustart im Betrieb: ALLE Umstellungen, die Android nennt, nimmt die Seite selbst (Klappen, Drehen, DeX, Systemschrift, fette
-             Schrift, Sprache). Fehlt eine, lädt die Seite neu und Getipptes ist weg (gemessen API 36, NativeGeraeteTest). docs/ANDROID-GERAETE.md -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|fontWeightAdjustment|touchscreen|colorMode|grammaticalGender|mcc|mnc"
-            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -96,7 +93,6 @@
         <package android:name="com.chrome.canary" />
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
-        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
 </manifest>
