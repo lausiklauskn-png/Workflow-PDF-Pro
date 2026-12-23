@@ -21,10 +21,10 @@ fi
 notiz "Gerät $lauf" "$raus/geraet.txt"
 adb logcat -c || true
 timeout 900 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
-timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I > "$raus/logcat.txt" 2>&1 || true
+timeout 30 adb logcat -d -v time '*:E' WPP-Tastatur:I WFP-Geraete:I ActivityManager:I > "$raus/logcat.txt" 2>&1 || true
 timeout 30 adb exec-out run-as "$app" sh -c 'cd files && tar cf - geraete 2>/dev/null' > "$raus/bilder.tar" 2>/dev/null || true
 sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' "$raus/logcat.txt" > "$raus/schritte.txt" || true
-notiz "Schritte $lauf" "$raus/schritte.txt"
+grep WPP-Tastatur "$raus/logcat.txt" | cut -c1-200; notiz "Schritte $lauf" "$raus/schritte.txt"
 bash tools/native/bekannte-grenze.sh "$raus/schritte.txt" "$lauf"
 # „am instrument“ endet auch bei roten Proben mit 0: Ergebnis selbst lesen.
 if grep -q '^OK (' "$raus/ergebnis.txt" && ! grep -qE 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$raus/ergebnis.txt"; then echo "Geräteprobe $lauf bestanden"; exit 0; fi
