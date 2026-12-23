@@ -611,6 +611,9 @@ teil('j', 'Ordnernamen gehen verdeckt hinaus (Übersicht, Suchen, Lesen, Liste d
   assert.ok(!/Osterloh|Kruthoff|Berit/.test(alles), 'Ordner lesbar: ' + (/.{60}(?:Osterloh|Kruthoff|Berit).{20}/.exec(alles) || [''])[0]);
   assert.match(alles, /Vorhandene Ordner:.{0,80}Ordner „⟦[^⟧]+⟧ ⟦[^⟧]+⟧“, Ordner „⟦/, 'Liste der Ordner mit Platzhaltern');
   await page.waitForFunction((id) => window.__wfpdf.S.docs.find((x) => x.id === id).folderId === 'oA', id); assert.ok(!/gibt es nicht/.test(JSON.stringify(anfragen.at(-1).body.messages.at(-1))), 'Ordner über den Platzhalter gefunden');
+  // Verbesserungen nennen Ordner im Satz, in der Ansicht und auch, wenn es den Ordner nicht mehr gibt
+  const vb = await page.evaluate(async () => { const V = window.WPPCopilot.ki.verbesserungen; V.merken('Bitte nach Berit Osterloh sortieren', 'Bibliothek · Oke Kruthoff'); V.merken('Knopf größer', 'Bibliothek · Tilda Heydekamp'); const r = await V.buendeln(); for (const x of V.liste()) V.loeschen(x.id); return r; });
+  assert.ok(vb.ok && !/Osterloh|Berit|Kruthoff|Heydekamp|Tilda/.test(vb.text), 'Ordner lesbar: Verbesserungen ' + (vb.text || vb.grund)); assert.match(vb.text, /Knopf größer/);
   // Lage in der Bibliothek: der offene Ordner
   await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); await page.evaluate(() => { window.__wfpdf.S.aktOrdner = 'oA'; });
   await fragen(page, 'Was ist hier'); const lage = (/Ansicht: ([^\\]{0,60})/.exec(anfragen.at(-1).roh.split('Was ist hier')[0].split('Ansicht').slice(-1).map((x) => 'Ansicht' + x)[0]) || [])[1]; assert.match(String(lage), /Ordner „⟦/, 'Ordner lesbar: Lage ' + lage);
