@@ -98,7 +98,7 @@ export function messen() {
 }
 const schluessel = (ansicht, g, f) => [ansicht, g, f.art, f.was].join(' | ');
 
-async function lauf({ stoerung = null } = {}) {
+async function lauf({ stoerung = null, bekannt = null } = {}) {
   const u = await umgebung(null, WWW ? { www: WWW } : {}), alle = [], ordner = process.env.FOTOS;
   if (ordner) await mkdir(ordner, { recursive: true });
   try {
@@ -107,12 +107,16 @@ async function lauf({ stoerung = null } = {}) {
       // Wächter: die App darf im Betrieb nie von selbst neu laden (Eingetipptes wäre weg). Das Zeichen im Fenster überlebt kein Neuladen.
       const geladen = []; page.on('request', q => { if (q.isNavigationRequest() && q.frame() === page.mainFrame()) geladen.push(q.url()); }); page.on('crash', () => geladen.push('Seite abgestürzt'));
       await page.evaluate(() => { window.__probeSeite = true; });
+      if (process.env.DROSSEL) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.DROSSEL) });   // langsamer Rechner
       try { await ANSICHTEN[ansicht](page); } catch (e) { throw new Error(`Ansicht ${ansicht}: ${e.message} · neu geladen: ${geladen.join(', ') || 'nein'}`, { cause: e }); }
       await page.waitForTimeout(700);
       if (stoerung) await page.evaluate(stoerung);
       for (const g of wahl('GROESSE', GROESSEN)) {
         const [width, height] = g.split('x').map(Number); await page.setViewportSize({ width, height }); await page.waitForTimeout(650);
-        const funde = await page.evaluate(messen); if (geladen.length || !(await page.evaluate(() => window.__probeSeite === true))) funde.push({ art: 'neu geladen', was: 'seite', mass: geladen.join(', ') || 'Zeichen weg' }); for (const f of funde) alle.push({ ansicht, groesse: g, ...f });
+        let funde = await page.evaluate(messen);
+        // Ein langsamer Rechner ist nach 650 ms noch mitten im Umbau: Funde, die nicht als bekannt gelten, bis zu 6 s nachmessen. Was stehen bleibt, ist ein Mangel.
+        for (let i = 0; i < 12 && bekannt && funde.some(f => !bekannt.has(schluessel(ansicht, g, f))); i++) { if (i === 0) console.log(`nachgemessen: ${ansicht} ${g}`); await page.waitForTimeout(500); funde = await page.evaluate(messen); }
+        if (geladen.length || !(await page.evaluate(() => window.__probeSeite === true))) funde.push({ art: 'neu geladen', was: 'seite', mass: geladen.join(', ') || 'Zeichen weg' }); for (const f of funde) alle.push({ ansicht, groesse: g, ...f });
         if (ordner && (funde.length || process.env.ALLE_FOTOS)) await page.screenshot({ path: join(ordner, ansicht + '-' + g + '.png') });
       }
       for (const m of fehler) alle.push({ ansicht, groesse: 'alle', art: 'skriptfehler', was: m, mass: '' });
@@ -148,7 +152,7 @@ if (process.argv[1]?.endsWith('test-geraete-layout.mjs')) {
     }
     const wieder = (await lauf()).filter(f => !kontrolle.has(schluessel(f.ansicht, f.groesse, f))); if (wieder.length) rot++; console.log(wieder.length ? 'Kontrolle wacklig ' + JSON.stringify(wieder) : 'Kontrolle: zweimal gleich');
   } else {
-    const alle = await lauf(), neu = alle.filter(f => !bekannt.has(schluessel(f.ansicht, f.groesse, f)));
+    const alle = await lauf({ bekannt }), neu = alle.filter(f => !bekannt.has(schluessel(f.ansicht, f.groesse, f)));
     if (process.env.BERICHT) await writeFile(process.env.BERICHT, JSON.stringify(alle, null, 1));
     const gruppen = new Map(); for (const f of neu) { const k = f.ansicht + ' · ' + f.art + ' · ' + f.was; gruppen.set(k, [...(gruppen.get(k) || []), f.groesse + ' (' + f.mass + ')']); }
     for (const [k, v] of [...gruppen].sort()) console.log('MANGEL ' + k + ': ' + v.slice(0, 5).join(', ') + (v.length > 5 ? ' … ' + v.length + ' Größen' : ''));
