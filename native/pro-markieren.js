@@ -35,6 +35,7 @@
  * Fassung 8 (Notiz-Entwurf, HS-WPP 22.12.2026): während des Schreibens liegt der Notiztext als EIN Entwurf im Notstand (nach 0,5 s Pause, beim
  *   Weitertippen alle 2 s, immer überschrieben). Endet die App ohne jedes Ereignis, trägt der nächste Start ihn nach; wurde die Notiz inzwischen
  *   geändert, bleibt er vorgemerkt. Braucht o.notstand.ersetzen(nr, { op }).
+ *   Dazu (23.12.2026): der Notizzettel bleibt stehen, während der Seitentext neu gelesen wird.
  */
 (function () {
   'use strict';
@@ -347,7 +348,7 @@
   function satz(text, dazu) { return Object.assign(new Error(text), { satz: true }, dazu); }
   function binden(o) {
     var S = { modus: null, farbe: 'Gelb', unter: false, marken: [], markenK: null, schlange: [], laufend: [], laeuft: false, schritte: [], verborgen: new Set(), geblieben: new Map() };
-    var stueckCache = new Map(), stueckK = null, textZeilen = new Map(); // textZeilen: Seite → Wörter, sobald geladen (für den Strich der Notiz)
+    var stueckCache = new Map(), stueckK = null, textZeilen = new Map(), zeilenAlt = new Map(); // textZeilen: Seite → Wörter, sobald geladen (für den Strich der Notiz)
     /* Kennung des offenen Dokuments; null = keins offen. Reicht die App nichts hinein, gilt das offene Dokument des Workflow-PDF-Kerns. */
     function kennung() {
       if (o.kennung) return o.kennung();
@@ -420,9 +421,15 @@
       if (geht) n.dataset.geht = '';
       return n;
     }
+    /* Wörter der Seite für Zettel und Strich. Werden sie neu gelesen (Seiten neu gezeichnet), gelten bis dahin die letzten: sonst verschwand der Zettel
+       auf langsamen Geräten für einen Augenblick, obwohl die Notiz gespeichert ist, und ein Tipp darauf ging ins Leere (CI 51224534515). */
+    function zeilenFuer(i) {
+      if (textZeilen.has(i)) return textZeilen.get(i);
+      stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {});
+      return window.__markZettelWeg ? null : zeilenAlt.get(i) || null;
+    }
     function markenZettel(nz, el, i, m, belegt, geht) {
-      var ws = textZeilen.get(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info) return;
-      if (!ws) { stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {}); return; }
+      var ws = zeilenFuer(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info || !ws) return;
       var r = notizLage(info, { x: z.x, y: z.e ? (z.e[0][1] + z.e[3][1]) / 2 : z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
       for (var n = 0; n < 40; n++) { var trifft = belegt.find(function (b) { return Math.abs(b.x - r.x) < 6 && Math.abs(b.y + b.h / 2 - r.y - r.h / 2) < hoch; }); if (!trifft) break; r.y = trifft.y + trifft.h / 2 + hoch - r.h / 2 + 0.01; } // zwei Notizen an einer Zeile: untereinander
       belegt.push(r); nz.appendChild(zettel(m, r, geht));
@@ -435,9 +442,8 @@
     /* Notiz → Stelle: kurzer Strich NUR im Rand (vom Symbol bis vor den Text), dazu ein Punkt unter dem Wort. Nie durch den Text –
        dort sah er aus wie eine Durchstreichung (Abnahme). */
     function strich(i, r, anker) {
-      var ws = textZeilen.get(i), y = r.y + r.h / 2, links = r.x + r.w / 2 < anker.x, x0 = links ? r.x + r.w : r.x, x1 = links ? x0 + 2 : x0 - 2, py = anker.y;
-      if (!ws) stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {});
-      else {
+      var ws = zeilenFuer(i), y = r.y + r.h / 2, links = r.x + r.w / 2 < anker.x, x0 = links ? r.x + r.w : r.x, x1 = links ? x0 + 2 : x0 - 2, py = anker.y;
+      if (ws) {
         ws.forEach(function (w) { if (w.y < y + 0.2 && w.y + w.h > y - 0.2) { if (links && w.x + w.w > x0) x1 = Math.min(x1, w.x - 0.4); if (!links && w.x < x0) x1 = Math.max(x1, w.x + w.w + 0.4); } });
         x1 = links ? Math.max(x0, x1) : Math.min(x0, x1);
         var wort = ws.find(function (w) { return anker.x >= w.x && anker.x <= w.x + w.w && anker.y >= w.y && anker.y <= w.y + w.h; }); if (wort) py = wort.y + wort.h;
@@ -458,7 +464,7 @@
       return textAlt.get(k + '#' + i) || [];
     }
     async function stuecke(i) {
-      var k = kennung(); if (k !== stueckK) { stueckCache.clear(); textZeilen.clear(); stueckK = k; }
+      var k = kennung(); if (k !== stueckK) { stueckCache.clear(); textZeilen.clear(); zeilenAlt.clear(); stueckK = k; }
       if (!stueckCache.has(i)) stueckCache.set(i, stueckeHolen(i, k).then(function (s) { if (stueckK === k) textZeilen.set(i, woerter(s)); return s; }));
       var p = stueckCache.get(i); p.catch(function () { if (stueckCache.get(i) === p) stueckCache.delete(i); }); // ein Lesefehler ist kein „kein Text“ und bleibt nicht gemerkt
       return p;
@@ -957,7 +963,7 @@
       modus: function (m) { S.modus = m || null; if (blatt) blatt.schliessen(); document.documentElement.dataset.pmModus = S.modus || ''; zeichnen(); },
       farbe: function (f) { if (f) S.farbe = f; return S.farbe; },
       unterstreichen: function (j) { if (typeof j === 'boolean') S.unter = j; return S.unter; },
-      neu: function () { stueckCache.clear(); textZeilen.clear(); return marken(); },
+      neu: function () { textZeilen.forEach(function (w, i) { zeilenAlt.set(i, w); }); stueckCache.clear(); textZeilen.clear(); return marken(); },
       zeichnen: zeichnen, markieren: markieren, radieren: radieren, rueckgaengig: rueckgaengig, aendern: aendernUI, bearbeiten: bearbeiten,
       /* Notiz mit fertigem Text neben die Stelle anker {x, y} in % (Copilot); → Kennung */
       notieren: function (i, anker, text) { return stuecke(i).catch(function () { return []; }).then(function (st) { return notizNeu(i, anker, woerter(st), text); }); },

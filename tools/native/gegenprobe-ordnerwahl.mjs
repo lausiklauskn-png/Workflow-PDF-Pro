@@ -2,6 +2,7 @@
 // Gegenprobe Ordnerwahl und Tresor-Schutz (Klaus 2026-11-03, gemeinsamer Tresor-Plan): je Korrektur wird sie in einer
 // Wegwerf-Kopie zurückgenommen, die zuständige Probe muss dann rot werden. JVM-Fälle brauchen javac/java und TRESOR_JARS
 // (junit-4.13.2.jar, hamcrest-core-1.3.jar); Web-Fälle WFP_CHROMIUM wie test-tresorordner.mjs. NUR_FALL=<Teil des Titels>.
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -57,7 +58,7 @@ for (const [art, titel, datei, alt, neu] of faelle) {
     const geaendert = text.replace(alt, neu);
     if (!titel.startsWith('Kontrolle') && geaendert === text) { console.log(`OHNE WIRKUNG   ${titel}`); durch++; continue; }
     writeFileSync(join(tmp, datei), geaendert);
-    let rot = false;
+    let warum = '', rot = false;
     try {
       if (art === 'jvm') {
         const jars = process.env.TRESOR_JARS; if (!jars) { console.error('TRESOR_JARS fehlt'); process.exit(2); }
@@ -74,11 +75,11 @@ for (const [art, titel, datei, alt, neu] of faelle) {
       } else {
         execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
         const probe = art === 'verbund' ? 'tools/native/test-pro-verbund.mjs' : 'tools/native/test-tresorordner.mjs';
-        execFileSync('node', ['--test', join(tmp, probe)], { stdio: 'pipe', cwd: tmp, timeout: 300000 });
+        execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, probe)], { stdio: 'pipe', cwd: tmp, timeout: 300000 });
       }
-    } catch { rot = true; }
+    } catch (e) { rot = true; warum = grundVon(e); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}`); if (rot) durch++; continue; }
-    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}`);
+    console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${rot ? '  ← ' + warum : ''}`);
     rot ? gefangen++ : durch++;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Gegenprobe Spracherkennung (Wahl „Android“, Klaus 09.12.2026): je Fall wird die Korrektur in einer Wegwerf-Kopie zurückgenommen;
 // tools/native/test-sprache.mjs muss dann rot werden. Braucht WFP_CHROMIUM wie die Probe. NUR_FALL=<Teil des Titels>, FALL_TEIL=2/4 (jeder vierte Fall, zum Aufteilen).
+import { grundVon } from './gp-grund.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,8 +80,8 @@ for (const [nr, [titel, datei, alt, neu]] of faelle.entries()) {
     let rot = false, wo = '';
     try {
       execFileSync('node', [join(tmp, 'tools/native/prepare-web.mjs')], { stdio: 'pipe', cwd: tmp });
-      execFileSync('node', ['--test', join(tmp, 'tools/native/test-sprache.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
-    } catch (e) { rot = true; wo = [...String(e.stdout || '').matchAll(/^(?:not ok \d+ - |✖ )(.{0,60})/gm)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i).join(' | '); }
+      execFileSync('node', ['--test', '--test-reporter=tap', join(tmp, 'tools/native/test-sprache.mjs')], { encoding: 'utf8', cwd: tmp, timeout: 400000, stdio: 'pipe' });
+    } catch (e) { rot = true; wo = grundVon(e, 120) + ' ← ' + [...String(e.stdout || '').matchAll(/^(?:not ok \d+ - |✖ )(.{0,60})/gm)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i).join(' | '); }
     if (titel.startsWith('Kontrolle')) { console.log(`${rot ? 'KONTROLLE ROT ' : 'KONTROLLE GRÜN'} ${titel}`); if (rot) durch++; continue; }
     console.log(`${rot ? 'GEFANGEN      ' : 'DURCHGERUTSCHT'} ${titel}${wo ? '   ← ' + wo : ''}`);
     rot ? gefangen++ : durch++;

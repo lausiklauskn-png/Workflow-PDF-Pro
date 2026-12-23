@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-web-version.mjs: jede Sabotage an der Web-Schicht muss ROT werden, die Kontrolle grün bleiben.
 // Gebaut wird je Fall eine eigene Web-Version in einem eigenen Ordner; www/ und www-pwa/ bleiben unberührt. NUR_FALL=… wählt, FALL_TEIL=1/3 teilt auf.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -59,8 +60,8 @@ for (const f of wahl) {
     const neu = Buffer.from(alt.replace(f.alt, () => f.neu)), h0 = digest(Buffer.from(alt)), h1 = digest(neu); await writeFile(join(dort, datei), neu);
     if (f.datei !== SW && !f.www && !f.basic) { const sw = await readFile(join(dort, 'sw.js'), 'utf8'); await writeFile(join(dort, 'sw.js'), sw.replaceAll(h0, h1)); }   // sonst fiele nur die Prüfsumme auf
   }
-  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', join(root, 'tools/native/test-web-version.mjs')], { env: { ...process.env, [f.basic ? 'BASIC' : f.www ? 'WWW' : 'PWA']: dort, TEIL: f.teil, SABOTAGE_SW: f.beide ? JSON.stringify([f.alt, f.neu]) : '' }, encoding: 'utf8', timeout: 240000 }), rot = r.status !== 0, s = Math.round((Date.now() - t0) / 1000) + ' s';
-  const grund = (/error: (?:\|-\n\s*)?(.{0,110})/.exec(r.stdout) || [])[1] || '';
+  const t0 = Date.now(), r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-web-version.mjs')], { env: { ...process.env, [f.basic ? 'BASIC' : f.www ? 'WWW' : 'PWA']: dort, TEIL: f.teil, SABOTAGE_SW: f.beide ? JSON.stringify([f.alt, f.neu]) : '' }, encoding: 'utf8', timeout: 240000 }), rot = r.status !== 0, s = Math.round((Date.now() - t0) / 1000) + ' s';
+  const grund = rot ? grundVon(r) : '';
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, s, rot ? r.stdout.slice(-1500) : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen', s, '·', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT', s); }
   await rm(dort, { recursive: true, force: true });
 }

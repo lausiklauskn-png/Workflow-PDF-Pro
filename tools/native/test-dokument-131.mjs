@@ -35,6 +35,7 @@ async function app(b, url, [breite, hoehe, art]) {
     try { localStorage.setItem('wpp_ocr_v1', 'aus'); } catch (_) {}
     if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, ALT);
+  if (process.env.DROSSEL) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.DROSSEL }); // langsames Gerät
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument && window.WFPMarkieren, null, { timeout: 60000 });
   const cdp = finger ? await ctx.newCDPSession(page) : null;
@@ -71,8 +72,14 @@ const zeilen = page => page.evaluate(async () => {
 const ruhe = async page => { await page.evaluate(() => window.WPPDokument.marker.ruhe()); await page.waitForFunction(() => !document.querySelector('.pm-vorschau, [data-geht]'), null, { timeout: 20000 }); await page.waitForTimeout(150); };
 const gespeichert = page => page.evaluate(async () => { const d = window.__wfpdf.S.doc; return (await WFPMarkieren.lesen(await WFP.DB.getFile(d.id), d.pages)).map(m => ({ id: m.id, art: m.art, farbe: m.farbe, notiz: m.notizGesetzt ? m.notiz : '', x: m.rahmen[0].x, y: m.rahmen[0].y, w: m.rahmen[0].w })); });
 async function foto(page, name) { if (!process.env.FOTOS) return; const ziel = join(root, 'docs/vorschau/1.0.31'); await mkdir(ziel, { recursive: true }); await page.waitForTimeout(300); await page.screenshot({ path: join(ziel, name + '.png') }); }
+/* Warten, bis nichts mehr rückt (Spalte auf oder zu, Seite neu gezeichnet): Lage der Seite, der Spalte und von sel viermal hintereinander gleich. Feste
+   Pausen reichten auf langsamen Rechnern nicht, der Tipp ging dann neben sein Ziel (CI 51224534515). Fehlt sel, wird das gesagt. */
+async function steht(page, sel = null) {
+  let vor = '', gleich = 0; for (let i = 0; i < 200 && gleich < 4; i++) { const j = await page.evaluate(sel => { const l = ['#seiten > .seite[data-i="0"]', '#wppUnter', '#edFlaeche', sel].map(s => { const e = s && document.querySelector(s), r = e && e.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : s === sel && sel ? 'fehlt' : '-'; }); return l.join('|') + (document.querySelector('.pm-vorschau, [data-geht]') ? '…' + performance.now() : ''); }, sel); gleich = j === vor && !j.endsWith('fehlt') ? gleich + 1 : 0; vor = j; await page.waitForTimeout(60); }
+  assert.ok(gleich >= 4, 'kommt nicht zur Ruhe oder fehlt: ' + (sel || 'Seite') + ' ' + vor);
+}
 /* „Markieren“ einschalten (Gruppe) */
-async function markierenAn(page, z) { await z.auf('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForSelector('#wppUnter[data-gruppe="markieren"]'); await page.waitForTimeout(400); }
+async function markierenAn(page, z) { await z.auf('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForSelector('#wppUnter[data-gruppe="markieren"]'); await page.waitForTimeout(400); await steht(page); }
 
 test('1 Farbleiste nach dem Strich: über dem Wort beim Zeiger, nie darauf, stört den nächsten Strich nicht; Werkzeuge in einer schmalen Spalte', teil('1'), async t => {
   const url = await server(t), b = await browser(t);
@@ -131,7 +138,7 @@ test('2 Notiz: Zettel mit Stift ≥ 24 px links vor der Zeile, verdeckt keinen T
     if (rand === 60) await foto(page, 'notizfenster-' + name + '-' + lage[2]);
     await zeiger.auf('#pmBlatt [data-pm-fertig]'); await page.waitForTimeout(100); assert.equal(await rect(page, '#pmBlatt'), null, was + ': ✓ schließt'); await ruhe(page);
     assert.deepEqual((await gespeichert(page)).map(m => m.notiz), ['Erfundene Notiz zur Marke'], was + ': ✓ speichert');
-    await zeiger.auf('#wppUnter [data-werkzeug="notiz"]'); await page.waitForTimeout(200); z = await zeilen(page); await zeiger.tipp(z[8].l + (z[8].r - z[8].l) * 0.8, z[8].y);
+    await zeiger.auf('#wppUnter [data-werkzeug="notiz"]'); await page.waitForTimeout(200); await steht(page); z = await zeilen(page); await zeiger.tipp(z[8].l + (z[8].r - z[8].l) * 0.8, z[8].y);
     await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 10000 }); await page.fill('#pmBlatt [data-pm-notiz]', 'Erfundene freie Notiz'); await zeiger.auf('#pmBlatt [data-pm-fertig]'); await page.waitForTimeout(100); await ruhe(page);
     await page.waitForFunction(() => document.querySelectorAll('.pm-notiz').length === 2, null, { timeout: 5000 }).catch(() => {}); // der Zettel an der Marke braucht den Seitentext und wird unter Last einen Moment später gezeichnet; gezählt wird unten
     z = await zeilen(page); const s = await rect(page, '#seiten > .seite[data-i="0"]');
@@ -143,10 +150,14 @@ test('2 Notiz: Zettel mit Stift ≥ 24 px links vor der Zeile, verdeckt keinen T
     if (rand === 60) await foto(page, 'notizzettel-' + name + '-' + lage[2]);
     if (lage[2] === 'maus') { for (const [sel, text] of [['.pm-notiz[data-zu-marke]', 'Erfundene Notiz zur Marke'], ['.pm-notiz:not([data-zu-marke])', 'Erfundene freie Notiz']]) { const r = await rect(page, sel); await page.mouse.move((r.l + r.r) / 2, (r.t + r.b) / 2); await page.waitForTimeout(80); assert.equal(await page.evaluate(() => (document.getElementById('pmHinweis') || {}).textContent), text, was + ': Maus darüber zeigt die Notiz'); }
       if (rand === 60) await foto(page, 'notiz-maus-' + name); await page.mouse.move(s.l + s.w / 2, z[12].y + 40); await page.waitForTimeout(80); assert.equal(await rect(page, '#pmHinweis'), null, was); }
+    // Die Seiten werden neu gezeichnet und der Seitentext kommt erst nach 0,8 s: der Zettel bleibt die ganze Zeit an seiner Stelle
+    const weg = await page.evaluate(async () => { const D = WFP.DB, get = D.get, lage = () => [...document.querySelectorAll('.pm-notiz')].map(n => { const r = n.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).sort().join(' '), soll = lage(), aus = new Set(); let gelesen = 0;
+      D.get = async function (f) { if (f === 'texte') { gelesen++; await new Promise(r => setTimeout(r, 800)); } return get.apply(D, arguments); }; window.WPPDokument.marker.neu(); const ab = performance.now(); while (performance.now() - ab < 1500) { aus.add(lage()); await new Promise(r => setTimeout(r, 16)); } D.get = get; aus.delete(soll); return { anders: [...aus], gelesen: gelesen > 0 }; });
+    assert.deepEqual(weg, { anders: [], gelesen: true }, was + ': Zettel bleibt stehen, während der Seitentext neu gelesen wird');
     // Tipp öffnet zum Bearbeiten – auch im Modus „Markieren“ und ohne Werkzeug
-    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(450); /* Esc schließt die Spalte, die Seite wird breiter gezeichnet */ await page.waitForSelector('.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 5000 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+    for (const m of ['markieren', null]) { await page.evaluate(m => window.WPPDokument.marker.modus(m), m); await page.waitForTimeout(450); /* Esc schließt die Spalte, die Seite wird breiter gezeichnet */ await steht(page, '.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForSelector('#pmBlatt [data-pm-notiz]', { timeout: 15000 }); assert.equal(await page.inputValue('#pmBlatt [data-pm-notiz]'), 'Erfundene Notiz zur Marke', was); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
     // Radieren auf dem Zettel einer Marke nimmt nur die Notiz, die Marke bleibt
-    await page.evaluate(() => window.WPPDokument.marker.modus('radieren')); await page.waitForTimeout(150); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForTimeout(200); await ruhe(page);
+    await page.evaluate(() => window.WPPDokument.marker.modus('radieren')); await page.waitForTimeout(150); await steht(page, '.pm-notiz[data-zu-marke]'); await zeiger.auf('.pm-notiz[data-zu-marke]'); await page.waitForTimeout(200); await ruhe(page);
     const g = await gespeichert(page); assert.deepEqual(g.map(m => m.art + ':' + m.notiz).sort(), ['Highlight:', 'Text:Erfundene freie Notiz'], was);
     assert.deepEqual(fehler, [], was); await ctx.close();
   }

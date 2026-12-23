@@ -1,6 +1,7 @@
 // Gegenprobe zu tools/native/test-markieren-abnahme.mjs: jede Sabotage muss die Probe ROT machen, die Kontrolle bleibt grün.
 // Schalter window.__mark… in native/pro-markieren.js oder eine Kopie des Bündels mit geänderter Datei (Verweise auf www/).
 // Die Fälle laufen zu dritt nebeneinander (GP_PARALLEL). NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -93,7 +94,7 @@ async function arbeiter() {
   for (let f; (f = offen.shift());) {
     let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
     const { c, aus } = await fahren({ NUR_TEIL: f.teil, MARK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
-    const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
+    const grund = c ? grundVon(aus) : '';
     if (f.gruen) {
       console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (!c) continue; durch++;
       // Eine rote Kontrolle ist nie erwartet: ganzer Grund (jeder rote Fall mit Meldung und Stelle, sonst das Ende der Ausgabe samt stderr)

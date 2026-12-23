@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-ocr-schrift.mjs und test-ocr-haenger.mjs: jede Sabotage muss die Probe ROT machen, und zwar aus dem erwarteten Grund (soll).
 // Je Fall eine Kopie des Bündels (Verweise auf www/, nur die geänderte Datei echt). NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -35,7 +36,7 @@ const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let k; try { k = await kopie(f); } catch (e) { console.log('TOT  ', f.name, '—', e.message); tot++; continue; }
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-ocr-schrift.mjs')], { env: { ...process.env, WWW: k.www, TEIL: f.teil }, encoding: 'utf8', timeout: 900000 });
-  const rot = r.status !== 0, aus = r.stdout || '', grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 150), passt = !f.soll || new RegExp(f.soll).test(aus.replace(/^#.*$/gm, ''));
+  const rot = r.status !== 0, aus = r.stdout || '', grund = rot ? grundVon(r) : '', passt = !f.soll || new RegExp(f.soll).test(aus.replace(/^#.*$/gm, ''));
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; } else if (rot && passt) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— FALSCHER GRUND: ' + grund : '— DURCHGERUTSCHT'); }
   await rm(k.ziel, { recursive: true, force: true });
 }

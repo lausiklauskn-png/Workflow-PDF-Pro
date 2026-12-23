@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-speichern-still.mjs: mit je einer Sabotage muss die Probe ROT werden, aus dem genannten Grund (soll).
 // Kontrolle: das unveränderte Bündel ist grün. NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,7 +37,7 @@ for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let ziel; try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-speichern-still.mjs')], { env: { ...process.env, WWW: ziel, TEIL: fall.teil, FOTOS: '' }, encoding: 'utf8', timeout: 600000 });
   const aus = (r.stdout || '') + (r.stderr || ''), rot = r.status !== 0, fehlt = (fall.soll || []).filter(x => !aus.includes(x));
-  const gruende = [...aus.matchAll(/error: [|'-]*\s*([^\n]*)/g)].map(x => x[1]).filter(x => !/subtests? failed/.test(x)).join(' · ').slice(0, 300);
+  const zeit = rot && /^ZEIT/.test(grundVon(r)) ? 'ZEIT ' : '', gruende = zeit + [...aus.matchAll(/error: [|'-]*\s*([^\n]*)/g)].map(x => x[1]).filter(x => !/subtests? failed/.test(x)).join(' · ').slice(0, 300);
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + gruende : ''); if (rot) durch++; }
   else if (rot && !fehlt.length) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', gruende); }
   else { durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— FALSCHER GRUND, erwartet: ' + fehlt.join(' · ') + ' — bekommen: ' + gruende : '— DURCHGERUTSCHT'); }

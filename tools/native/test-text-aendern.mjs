@@ -360,9 +360,9 @@ teil('BB', 'Schrift von Hand: die Auswahl zeigt, was erkannt wurde; andere Art, 
 
 /* Kette von Änderungen an EINER Zeile, nur über den Baustein; nach jedem Schritt: Zeilen, Bild außerhalb, Text der Datei */
 const KETTEN = { Ende: [[-2, 'neues'], [0, 'Xy']], Anfang: [[0, 'Xy'], [4, 'Abc'], [-1, 'zuletzt.']], Mitte: [[3, 'Abc'], [0, 'Neu'], [3, 'Def'], [-1, 'Schluss.'], [4, 'xyz']], Zweimal: [[-2, 'erst'], [-2, 'dann'], [1, 'ganz'], [1, 'anders']] };
-async function ketten(page, name, seite = 0) {
-  return page.evaluate(async ({ KETTEN, seite, name: name0 }) => { const s = __wfpdf.S, id = s.doc.id, rec = await WFP.DB.get('texte', id), gel = (rec.ocr && rec.ocr.erkannt || []).includes(seite), mass = s.doc.pages[seite], T = WFPTextAendern, U = WFPTextUmgebung.browser({ schriften: new URL('native/textkern/schriften/', location.href).href }), b0 = new Uint8Array(await WFP.DB.getFile(id)), start = { bytes: b0, w: gel ? rec.seiten[seite] : await T.woerterVon(b0, seite, U) }, aus = [];
-    const Z = async (st) => (await T.zeilen({ bytes: st.bytes, seite, mass, woerter: st.w, gelesen: gel })).zeilen; const z0 = await Z(start), lang = z0.filter((z) => z.text.split(' ').length > 6).sort((a, b) => b.p2 - b.p1 - a.p2 + a.p1).slice(0, 2);
+async function ketten(page, name, wieviel, seite = 0) {
+  return page.evaluate(async ({ KETTEN, seite, name: name0, wieviel }) => { const s = __wfpdf.S, id = s.doc.id, rec = await WFP.DB.get('texte', id), gel = (rec.ocr && rec.ocr.erkannt || []).includes(seite), mass = s.doc.pages[seite], T = WFPTextAendern, U = WFPTextUmgebung.browser({ schriften: new URL('native/textkern/schriften/', location.href).href }), b0 = new Uint8Array(await WFP.DB.getFile(id)), start = { bytes: b0, w: gel ? rec.seiten[seite] : await T.woerterVon(b0, seite, U) }, aus = [];
+    const Z = async (st) => (await T.zeilen({ bytes: st.bytes, seite, mass, woerter: st.w, gelesen: gel })).zeilen; const z0 = await Z(start), lang = z0.filter((z) => z.text.split(' ').length > 6).sort((a, b) => b.p2 - b.p1 - a.p2 + a.p1).slice(0, wieviel);
     for (const erst of lang) for (const [kette, schritte] of Object.entries(KETTEN)) { let st = start, zeile = erst, alle = z0, soll = erst.text.split(' ');
       for (const [wo, wort] of schritte) { const k = wo < 0 ? soll.length + wo : wo, vorher = soll.slice(), altWort = soll[k]; soll = soll.slice(); soll[k] = wort; const r = { kette, wo, zeile0: erst.text, soll: soll.join(' ') }; aus.push(r); let e;
         try { e = await T.aendern({ bytes: st.bytes, seite, zeile, neu: r.soll, mass, woerter: st.w, gelesen: gel, zeilen: alle, eng: true }, U); } catch (f) { r.fehler = f.unsicher || f.message + JSON.stringify(f); break; }
@@ -370,15 +370,19 @@ async function ketten(page, name, seite = 0) {
         r.aussen = (await window.PR.vergleich(st.bytes, e.bytes, seite, [0, y - (name0 === 'scan-schief' ? 14 : 6) - w, 9999, y + l.h / 100 * mass.h + (name0 === 'scan-schief' ? 14 : 5) + w])).aus; st = { bytes: e.bytes, w: e.woerter }; const neu = await Z(st); r.da = neu.filter((z) => z.text === r.soll).length; r.andere = neu.filter((z) => z.text !== r.soll).map((z) => z.text).sort().join('|') === z0.filter((z) => z.text !== erst.text).map((z) => z.text).sort().join('|');
         const datei = (await window.PR.text(st.bytes, seite)).map((x) => x.s).join(' '); r.neuDa = datei.includes(wort); if (!r.da || !r.andere) { r.zeilen = neu.map((z) => z.art + ':' + z.text); break; } zeile = neu.find((z) => z.text === r.soll); r.art = zeile.art; alle = neu; }
  }
-    return aus; }, { KETTEN, seite, name });
+    return aus; }, { KETTEN, seite, name, wieviel });
 }
-teil('CC', 'Scan: eine teilweise geänderte Zeile bleibt EINE Zeile und an jeder Stelle wieder änderbar (Ende, Anfang, Mitte, zweimal; schief; fremde Textschicht); außerhalb kein Bildpunkt anders', async (t) => {
-  for (const [name, ocr] of [['scan', 'an'], ['scan-schief', 'an'], ['scan-schicht', 'aus']]) { const { page, fehler } = await app(t, 1280, 900, { ocr }), id = await einlesen(page, name); if (ocr === 'an') await gelesen(page, id); await page.waitForTimeout(500);
-    const l = await ketten(page, name); let fest = null;
+async function kettenProbe(t, liste) {
+  for (const [name, ocr, wieviel] of liste) { const { page, fehler } = await app(t, 1280, 900, { ocr }), id = await einlesen(page, name); if (ocr === 'an') await gelesen(page, id); await page.waitForTimeout(500);
+    const l = await ketten(page, name, wieviel); let fest = null;
     for (const r of l) { const wo = `${name}, ${r.kette}: „${r.soll}“ `; assert.equal(r.fehler, undefined, wo + r.fehler); assert.equal(r.da, 1, wo + 'steht als eine ganze Zeile da: ' + JSON.stringify(r.zeilen)); assert.ok(r.andere, wo + 'andere Zeilen unverändert'); assert.equal(r.aussen, 0, wo + 'außerhalb der Zeile gleich'); assert.ok(r.neuDa && r.weg, wo + 'neues Wort in der Datei, altes nicht mehr'); if (r.schrift) assert.equal(r.schrift, 'LiberationSans-Regular', wo + 'Schrift wie die Zeile');
       if (r.lage) { if (fest && fest.kette === r.kette && fest.zeile === r.zeile0) assert.ok(r.lage.every((x, i) => Math.abs(x - fest.lage[i]) < (i < 2 ? 0.0015 : 0.05)), wo + 'dieselbe Grundlinie und Neigung wie beim ersten Mal ' + JSON.stringify([r.lage, fest.lage])); else fest = { kette: r.kette, zeile: r.zeile0, lage: r.lage }; } }
-    assert.equal(l.length, 28, name + ': alle Schritte gelaufen, sonst brach eine Kette ab: ' + JSON.stringify(l[l.length - 1]));
+    assert.equal(l.length, 14 * wieviel, name + ': alle Schritte gelaufen, sonst brach eine Kette ab: ' + JSON.stringify(l[l.length - 1]));
     assert.deepEqual(fehler, []); await page.close(); }
+}
+teil('CC', 'Scan: eine teilweise geänderte Zeile bleibt EINE Zeile und an jeder Stelle wieder änderbar (Ende, Anfang, Mitte, zweimal); außerhalb kein Bildpunkt anders', (t) => kettenProbe(t, [['scan', 'an', 2]]));
+teil('CD', 'Dasselbe auf dem schief eingelegten Scan und mit fremder Textschicht', (t) => kettenProbe(t, [['scan-schief', 'an', 1], ['scan-schicht', 'aus', 1]]));
+teil('CE', 'Scan mit der Hand: Ende ändern, dann den Anfang antippen und ändern; Suche, berichtigen, Notweg, fremder Text über dem Scan', async (t) => {
   // Mit der Hand: Ende ändern, dann den Anfang antippen und ändern; nur die Textschicht einer eingesetzten Stelle „berichtigen“ geht nicht still daneben
   const { page, fehler } = await app(t, 1280, 900, { ocr: 'an' }), id = await einlesen(page, 'scan'); await gelesen(page, id); await page.evaluate(async (id) => { window.__vorher = await window.PR.datei(); window.__w0 = (await WFP.DB.get('texte', id)).seiten[0]; }, id); await werkzeug(page); const erst = 'Ihr Antrag vom 12. November 2026 ist bei uns eingegangen.', zwei = 'Ihr Antrag vom 12. November 2026 ist bei neues eingegangen.', drei = 'Ihr Betrag vom 12. November 2026 ist bei neues eingegangen.';
   await aendern(page, erst, zwei); await page.waitForTimeout(300); assert.ok((await zeilen(page)).includes(zwei), 'nach dem Ende ist die ganze Zeile antippbar: ' + JSON.stringify(await zeilen(page))); await aendern(page, zwei, drei); await page.waitForTimeout(300); const z = await zeilen(page); assert.ok(z.includes(drei) && z.length === 7, JSON.stringify(z)); if (FOTOS) await page.screenshot({ path: join(FOTOS, 'text-scan-zweimal-1280x900.png') });

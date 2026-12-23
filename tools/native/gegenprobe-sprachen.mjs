@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-sprachen.mjs: je Fall fehlt eine Übersetzung oder ein Anschluss – die Probe muss ROT werden und den
 // erwarteten Text nennen. Kopie des Bündels je Fall (Verweise auf www/, nur die geänderte Datei echt). NUR_FALL="…" wie sonst.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,7 +34,7 @@ for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-sprachen.mjs')], { env: { ...process.env, WWW: k.www, FOTOS: '', NUR_SPRACHE: f.gruen ? '' : 'ru', NUR_BREITE: f.gruen ? '' : '360' }, encoding: 'utf8', timeout: 600000 });
   const rot = r.status !== 0, aus = String(r.stdout).replace(/\u00ad/g, ''), richtig = rot && aus.includes(f.grund || '');
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name); if (rot) schlecht++; }
-  else if (richtig) { gefangen++; console.log('ROT  ', f.name, '— gefangen'); }
+  else if (richtig) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grundVon(r)); }
   else { schlecht++; console.log(rot ? 'FALSCHER GRUND' : 'GRÜN  DURCHGERUTSCHT', f.name, (aus.match(/deutscher Resttext[^\n]*/) || [''])[0].slice(0, 300)); }
   await rm(k.ziel, { recursive: true, force: true });
 }

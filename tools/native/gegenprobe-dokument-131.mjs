@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-dokument-131.mjs: jede Sabotage muss die Probe ROT machen, die Kontrolle bleibt grün.
 // Schalter window.__dokAlt / window.__mark… oder eine Kopie des Bündels mit geänderter Datei. NUR_FALL="…" fährt nur passende Fälle.
+import { grundVon } from './gp-grund.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,7 @@ const FAELLE = [
   { name: 'oben eng: Leiste liegt auf dem Wort', teil: '1', datei: MARK, von: "if (z.t - ab - bh >= f.t) { y = z.t - ab - bh; wo = 'ueber'; }", zu: "if (true) { y = Math.max(f.t, z.t - ab - bh); wo = 'ueber'; }" },
   { name: 'Farbwahl gilt nicht für den nächsten Strich', teil: '1', datei: MARK, von: 'if (neu.farbe) S.farbe = neu.farbe;', zu: '' },
   { name: 'Werkzeuge keine schmale Spalte', teil: '1', alt: { spalteBreit: true } },
+  { name: 'Zettel verschwindet, während der Seitentext neu gelesen wird (alter Stand)', teil: '2', alt: { __markZettelWeg: true } },
   { name: 'Marke mit Notiz ohne Zettel', teil: '2', alt: { __markOhneZettel: true } },
   { name: 'Zettel liegt über dem Text', teil: '2', alt: { __markNotizMitte: true } },
   { name: 'Zettel nur 10 px', teil: '2', datei: MCSS, von: 'min-width: 24px;', zu: 'min-width: 10px;' },
@@ -51,7 +53,7 @@ async function kopie(f) {
   let neu = s.replace(f.von, () => f.zu); for (const [von, zu] of f.auch || []) { if (neu.split(von).length !== 2) throw new Error('toter Anker: ' + f.name); neu = neu.replace(von, () => zu); }
   await writeFile(join(ziel, 'native', f.datei), neu); return ziel;
 }
-const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-concurrency=1', join(root, 'tools/native/test-dokument-131.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.on('close', c => r({ c, aus })); });
+const fahren = env => new Promise(r => { let aus = ''; const p = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-dokument-131.mjs')], { env: { ...process.env, FOTOS: '', ...env } }); p.stdout.on('data', d => { aus += d; }); p.on('close', c => r({ c, aus })); });
 
 const nur = process.env.NUR_FALL || '', offen = FAELLE.filter(f => f.name.includes(nur));
 let gefangen = 0, durch = 0, tot = 0;
@@ -59,7 +61,7 @@ async function arbeiter() {
   for (let f; (f = offen.shift());) {
     let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
     const { c, aus } = await fahren({ NUR_TEIL: f.teil, DOK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
-    const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
+    const grund = c ? grundVon(aus) : '';
     if (f.gruen) { console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (c) durch++; }
     else if (c) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
     if (ziel) await rm(ziel, { recursive: true, force: true });

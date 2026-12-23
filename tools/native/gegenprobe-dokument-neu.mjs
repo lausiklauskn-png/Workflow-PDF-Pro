@@ -2,6 +2,7 @@
 // Sabotagen über Gegenprobe-Schalter (window.__dokAlt in native/native-dokument.js, window.__mark… in native/pro-markieren.js) und ein Bündel
 // ohne die Dokumentansicht. Ausgabe je Fall „gefangen“ oder „DURCHGERUTSCHT“; Rückgabe ≠ 0, wenn eine Sabotage durchrutscht oder die Kontrolle rot ist.
 // NUR_FALL=<Teil des Namens> fährt nur passende Fälle.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { cp, rm, readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -97,8 +98,8 @@ const FAELLE = [
   ['Abnahme: unten ohne breite Stufe', 'Z', { untenOhneBreit: true }]
 ];
 function lauf(env) {
-  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
-  return { ok: r.status === 0, rot: (r.stdout || '').split('\n').filter(z => /^not ok/.test(z)).map(z => z.replace(/^not ok \d+ - /, '')) };
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', probe], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 900000 });
+  return { ok: r.status === 0, rot: (r.stdout || '').split('\n').filter(z => /^not ok/.test(z)).map(z => z.replace(/^not ok \d+ - /, '').slice(0, 90) + ': ' + grundVon(r)) };
 }
 const nur = process.env.NUR_FALL;
 let durch = 0, gefangen = 0;
@@ -164,10 +165,10 @@ for (const [name, teil, datei, von, nach] of [
 // Sicherung ohne die Fassung vor der Textschicht (test-sicherung-vorocr.mjs)
 if (!nur || 'Sicherung ohne Fassung vor der Textschicht'.includes(nur)) {
   const probeS = join(root, 'tools/native/test-sicherung-vorocr.mjs');
-  const k = spawnSync(process.execPath, ['--test', probeS], { env: process.env, encoding: 'utf8', timeout: 900000 });
-  if (k.status !== 0) { console.log('KONTROLLE ROT: test-sicherung-vorocr'); process.exit(1); }
-  const r = spawnSync(process.execPath, ['--test', probeS], { env: { ...process.env, SICHERUNG_ALT: '1' }, encoding: 'utf8', timeout: 900000 });
-  if (r.status === 0) { durch++; console.log('DURCHGERUTSCHT: Sicherung ohne Fassung vor der Textschicht'); } else { gefangen++; console.log('gefangen: Sicherung ohne Fassung vor der Textschicht'); }
+  const k = spawnSync(process.execPath, ['--test', '--test-reporter=tap', probeS], { env: process.env, encoding: 'utf8', timeout: 900000 });
+  if (k.status !== 0) { console.log('KONTROLLE ROT: test-sicherung-vorocr: ' + grundVon(k)); process.exit(1); }
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', probeS], { env: { ...process.env, SICHERUNG_ALT: '1' }, encoding: 'utf8', timeout: 900000 });
+  if (r.status === 0) { durch++; console.log('DURCHGERUTSCHT: Sicherung ohne Fassung vor der Textschicht'); } else { gefangen++; console.log('gefangen: Sicherung ohne Fassung vor der Textschicht → ' + grundVon(r)); }
 }
 console.log(gefangen + ' gefangen · ' + durch + ' durchgerutscht');
 process.exit(durch ? 1 : 0);
