@@ -29,5 +29,7 @@ bash tools/native/bekannte-grenze.sh "$raus/schritte.txt" "$lauf"
 # „am instrument“ endet auch bei roten Proben mit 0: Ergebnis selbst lesen.
 if grep -q '^OK (' "$raus/ergebnis.txt" && ! grep -qE 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$raus/ergebnis.txt"; then echo "Geräteprobe $lauf bestanden"; exit 0; fi
 sed -n '/^There w/,$p' "$raus/ergebnis.txt" | grep -vE '^INSTRUMENTATION_STATUS: (class|current|id|numtests|test)=|^INSTRUMENTATION_STATUS_CODE' | grep -vE '^\s+at (org\.junit|androidx|java|android)' | tail -80 > "$raus/fehler.txt"
+# Bricht der Lauf ab, bevor eine Probe rot melden kann (App beendet, Zeitgrenze), steht dort nichts: dann Ende des Laufs und was Android dazu sagt.
+if [ ! -s "$raus/fehler.txt" ]; then { echo "Abbruch ohne rote Probe. Ende des Laufs:"; tail -12 "$raus/ergebnis.txt"; echo "Android dazu:"; grep -E 'Killing|has died|Force stopping|Process .* (exited|crash)|FATAL|ANR|lowmemory' "$raus/logcat.txt" | tail -25; } > "$raus/fehler.txt"; fi
 timeout 20 adb logcat -b crash -d 2>/dev/null | grep -E 'FATAL|signal|Process:|Exception|Abort|#0[0-5]' | tail -40 > "$raus/absturz.txt"; notiz "Absturz $lauf" "$raus/absturz.txt"
 notiz "Fehler $lauf" "$raus/fehler.txt"; cat "$raus/fehler.txt"; exit 1
