@@ -12,7 +12,7 @@
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
 import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, umAnschrift, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nurTitel, umAnschrift, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -253,7 +253,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     const zurueckMap = new Map(Object.entries(map).map(([k, v]) => [String(v), k]));
     const zeichen = (x) => { st.push(x); return `⟦m${st.length}⟧`; };
     const klarVon = (s) => s.replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] ? st[n - 1].klar : m));
-    const merker = (klar, art, wert) => { const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
+    const merker = (klar, art, wert) => { if (nurTitel(klar)) return klar; const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
     const rein = (x) => suchform(ocrUmlauteZusammen(ebnen(x))), istFrei = (w) => eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, w) || (NUR_NUMMER(x) && x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase() === w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()))), merke = (k, art, wert) => (istFrei(k) ? k : merker(k, art, wert)), bleibt = [];
     const fremde = (x) => x.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
     const nameKlar = (z) => { const m = /^⟦m(\d+)⟧$/.exec(z), x = m && st[m[1] - 1]; return m ? (x && /^⟦(?:NAME|PERSON)-/.test(x.tok || '') ? x.klar : null) : /^⟦(?:NAME|PERSON)-/.test(z) && typeof map[z] === 'string' ? map[z] : null; };
@@ -295,7 +295,9 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     const imKern = (x, pr) => { const k = maskieren(p, alsF(x), pr, map, { firmen: true });
        // Der Kern schreibt hinter eine verdeckte Diagnose ihre Gruppe („⟦ICD-1⟧ [Psyche]“): das verriete die Gesundheit und stünde nach dem Rückweg im Dokument
       const ohneGruppe = k.text.replace(/(⟦ICD-\d+⟧) \[(\p{L}[\p{L}/]*)\]/gu, (m, t, g) => (x.includes(`${k.map[t]} [${g}]`) ? m : t));
-      return { ...k, text: alsM(ohneGruppe), leck: k.leck && alsM(k.leck), map: Object.fromEntries(Object.entries(k.map).map(([t, w]) => [t, typeof w === 'string' ? alsM(w) : w])) }; };
+      // „Dr“ oder „Herr“ allein ist kein Fund: sofort zurück in den Text und nie in die Zuordnung. Sonst sperrte es jeden Brief mit einem zweiten „Dr.“
+      const titel = new Map(Object.entries(k.map).filter(([t, w]) => !Object.hasOwn(map0 || {}, t) && /^⟦(?:NAME|PERSON)-/.test(t) && typeof w === 'string' && nurTitel(w)));
+      return { ...k, text: alsM(ohneGruppe.replace(/⟦(?:NAME|PERSON)-\d+⟧/g, (m) => titel.get(m) ?? m)), leck: k.leck && !nurTitel(k.leck) ? alsM(k.leck) : null, map: Object.fromEntries(Object.entries(k.map).filter(([t]) => !titel.has(t)).map(([t, w]) => [t, typeof w === 'string' ? alsM(w) : w])) }; };
     let r = imKern(geschuetzt, basis);
     if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };   // darf nicht vorkommen: dann geht nichts hinaus
     // Netz: der Kern sieht auch den Text ohne unsere eigenen Funde. Nimmt eine unserer Regeln nur einen Teil eines Namens weg, erkennt er den Rest sonst nicht mehr.
@@ -315,9 +317,9 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
       if (st.length > 8999) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };
       r = imKern(ohneMarke(zweit), lesbar.length ? { ...basis, nieVerdecken: [...basis.nieVerdecken, ...lesbar] } : basis); if (r.schonPseudonymisiert) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' }; r = { ...r, leck: vorher.leck || r.leck }; }
     // Was der Kern halb fand, zu Ende führen; seine Nummern zuerst übernehmen
-    const nurAnrede = new Map(); map = r.map; for (const [k, v] of Object.entries(map)) if (/^⟦(?:NAME|PERSON)-/.test(k) && typeof v === 'string' && /^(?:Herrn?|Frau|Dr|Prof|Dipl|Ing|Familie|Eheleute)\.?$/i.test(v)) { nurAnrede.set(k, v); delete map[k]; }   // „Dr“ allein ist kein Fund: zurück in den Text und aus der Zuordnung, sonst sperrte es jeden Brief mit „Dr.“
+    map = r.map;
     for (const [k, v] of Object.entries(map)) { const m = /^⟦([A-Z][A-Z0-9_]*)-(\d+)⟧$/.exec(k); if (m) { zahl[m[1]] = Math.max(zahl[m[1]] || 0, +m[2]); if (typeof v === 'string') zurueckMap.set(klarVon(v), k); } }
-    const spaet = []; let roh = namenWeiter(fs.zurueck(ohneMarke(r.text)).replace(/⟦(?:NAME|PERSON)-\d+⟧/g, (m) => nurAnrede.get(m) || m).replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] && st[n - 1].tok) || m), nameKlar, (k, art, wert) => { spaet.push(k); return merke(k, art, wert); }); roh = umAnschrift(roh, (k, art) => { if (art === 'NAME') spaet.push(k); return merke(k, art); }, nameKlar);
+    const spaet = []; let roh = namenWeiter(fs.zurueck(ohneMarke(r.text)).replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] && st[n - 1].tok) || m), nameKlar, (k, art, wert) => { spaet.push(k); return merke(k, art, wert); }); roh = umAnschrift(roh, (k, art) => { if (art === 'NAME') spaet.push(k); return merke(k, art); }, nameKlar);
     const amSchnitt = Object.entries(map).flatMap(([k, v]) => (/^⟦(?:NAME|PERSON)-/.test(k) && typeof v === 'string' && / /.test(v) && !/[⟦\n]/.test(v) && roh.includes(v) ? [v] : []));   // ein ganzer Name über einem Schnitt
     const namen = [...new Set([...spaet, ...netz, ...amSchnitt])].filter((x) => x.length >= 3 && x.length <= LANG && !istFrei(x)).sort((a, b) => b.length - a.length);   // derselbe Name steht oft noch woanders
     if (namen.length) roh = roh.replace(new RegExp(`⟦[^⟦⟧]*⟧|(?<![\\p{L}\\p{N}])(?:${namen.flatMap((x) => [...new Set([x, x.toUpperCase(), x.toLowerCase().replace(/(?<!\p{L})\p{L}/gu, (y) => y.toUpperCase())])]).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu'), (m) => (m[0] === '⟦' ? m : merker(m, 'NAME', netz.includes(m) ? undefined : nurHier(m))));
@@ -326,10 +328,12 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     const aus = { ...r.map }; for (const [k, v] of Object.entries(aus)) if (typeof v === 'string' && v.includes('⟦')) aus[k] = klarVon(fs.zurueck(v));
     // Leck-Prüfung mit den Ausnahmen: ausgenommene Stellen zählen als ⟦·⟧, alles andere muss verdeckt sein.
     const pruef = ein(roh, () => '⟦·⟧');
-    let leck = r.leck && (!pruef.includes(r.leck) || /^(?:Herrn?|Frau|Dr|Prof|Dipl|Ing|Familie|Eheleute)\.?$/i.test(r.leck)) ? null : r.leck;   // inzwischen verdeckt; unten wird der fertige Text noch einmal ganz geprüft
+    let leck = r.leck && !pruef.includes(r.leck) ? null : r.leck;   // inzwischen verdeckt; unten wird der fertige Text noch einmal ganz geprüft
     if (!leck && muster) mitMuster(pruef.replace(/⟦[^⟦⟧]*⟧/g, (m) => '⟦' + ' '.repeat(Math.max(0, m.length - 2)) + '⟧'), (x, s) => { if (x.an && selbstVerdecken(x.e)) leck = leck || s; return s; });
-    if (!leck) leck = leckSuchen(fs.schuetzen(pruef), aus);
-    if (!leck) { const x = fremdeFunde(fs.schuetzen(pruef).replace(/⟦[^⟦⟧]*⟧/g, '⟦·⟧'), 'auto').find((y) => !istAllgemein(y.wert) && wertRe(y.wert)); if (x) leck = x.wert; }
+    if (!leck) leck = leckSuchen(fs.schuetzen(pruef), Object.fromEntries(Object.entries(aus).filter(([, v]) => !nurTitel(v))));
+    if (!leck) { const x = fremdeFunde(fs.schuetzen(pruef).replace(/⟦[^⟦⟧]*⟧/g, '⟦·⟧'), 'auto').find((y) => !istAllgemein(y.wert) && !nurTitel(y.wert) && wertRe(y.wert)); if (x) leck = x.wert; }
+    // Sicherung: kein Platzhalter geht hinaus, den die Zuordnung nicht kennt – im Rückweg bliebe er stehen oder bekäme später einen fremden Namen
+    if ((ein(roh, () => '').match(/⟦[A-Z][A-Z0-9_]*-\d+⟧/g) || []).some((z) => !Object.hasOwn(aus, z))) return { text: '', map: { ...(map0 || {}) }, leck: 'Ein Teil des Textes', pruef: '' };
     return { text: ein(roh, (x) => (zeigen ? `\uE000${x.klar}\uE001` : x.klar)), map: aus, leck, pruef };
   }
   /* Zwei Durchgänge: nach dem Verdecken kann ein Fund erst frei stehen. Was danach noch als Fund dasteht, meldet die Leck-Prüfung. */
