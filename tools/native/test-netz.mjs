@@ -6,6 +6,7 @@
 //     der Ausschnitt zeigt „Meier“, ≤ 200 Zeichen
 //   3 ein neues Dokument nach dem Einschalten wird ohne Aus/An gefunden (Korpus als Funktion, nach enableAnswering gesetzt)
 //   4 wechselt das Netz auf öffentlich, antwortet der Ausschnitt-Filter nichts
+//   6 gesperrte Ablage: keine Antwort, auch kein Dateiname; auch wenn mitten in einer Antwort gesperrt wird; danach wieder ohne Aus/An
 //   5 die Datenbank des Kerns bleibt auf ihrer Version (kein Versionssprung von außen)
 // Rückgabe 0 grün · 1 ROT.
 import { createServer } from 'node:http';
@@ -28,7 +29,7 @@ const SEITE = `<!doctype html><html lang="de"><head><meta charset="utf-8"></head
   window.SbkimEmbedding = { init: async () => {}, isReady: () => true, embedPassage: async s => { window.__eingebettet.push(s); return vec(s); }, embedQuery: async s => vec(s) };
   const meta = { network: 'eigen', answering: false };
   window.SbkimRendezvous = { _meta: meta, _prep: null, _match: null,
-    configure(o) { if ('prepareCorpus' in o) this._prep = o.prepareCorpus; if ('match' in o) this._match = o.match; },
+    configure(o) { if ('canAnswer' in o) { this._riegel = o.canAnswer; if (window.__ohneRiegel) throw Error('canAnswer unbekannt'); } if ('prepareCorpus' in o) this._prep = o.prepareCorpus; if ('match' in o) this._match = o.match; },
     connectAndAnnounce: async () => ({ ok: true }),
     // wie der Kanon (ensureAnswerCorpus): einmal eine feste Liste aus prepareCorpus ablegen
     enableAnswering: async function () { if (this._prep) window.SbkimMatch.setLocalCorpus(await this._prep()); meta.answering = true; return { ok: true }; },
@@ -113,6 +114,26 @@ try {
   await page.evaluate(() => { window.SbkimRendezvous._meta.network = 'oeffentlich'; });
   h = await frage('freundlichen Grüßen Hans Meier');
   ok('Netz auf öffentlich gewechselt: der Ausschnitt-Filter antwortet nichts', h.length === 0, JSON.stringify(h));
+
+  // 6 gesperrte Ablage (WPP-B5 für HS-WPP, 23.12.2026): gar keine Antwort, auch kein Dateiname; „keine“ = Modul 23 bekommt nichts, was es hinausgeben könnte
+  const antwort = q => page.evaluate(q => Promise.race([window.SbkimRendezvous.frage(q).then(l => l.map(x => x.label), e => 'Fehler: ' + e.message), new Promise(g => setTimeout(g, 1500, 'keine'))]), q);
+  const tor = (feld, v) => page.evaluate(([f, v]) => { window.WFPNativeVault ||= { gate: { blocked: false, fault: false, pausing: false } }; if (f) window.WFPNativeVault.gate[f] = v; }, [feld, v]);
+  for (const [netz, mitAusschnitt, q, findet] of [['oeffentlich', false, 'Mietvertrag Garage', /Mietvertrag Garage/], ['eigen', true, 'freundlichen Grüßen Hans Meier', /Schreiben Lieferung/]]) {
+    const wie = mitAusschnitt ? 'Eigenes Netz' : 'Öffentlich';
+    await tor(''); await page.evaluate(n => { window.SbkimRendezvous._meta.network = n; }, netz); await page.evaluate(m => window.WPPNetz.an({ mitAusschnitt: m }), mitAusschnitt);
+    let a = await antwort(q); ok(wie + ', Ablage offen: antwortet', Array.isArray(a) && a.some(x => findet.test(x)), JSON.stringify(a));
+    for (const [feld, was] of [['blocked', 'gesperrt'], ['fault', 'gestört'], ['pausing', 'wird gerade gesperrt']]) { await tor(feld, true); a = await antwort(q); ok(`${wie}, Ablage ${was}: keine Antwort, auch kein Dateiname`, a === 'keine', JSON.stringify(a)); await tor(feld, false); }
+    ok(wie + ', Ablage gesperrt: auch wer den Bestand direkt liest, bekommt nichts', await page.evaluate(async () => { window.WFPNativeVault.gate.blocked = true; const l = await window.WPPNetz.lesen(); window.WFPNativeVault.gate.blocked = false; return l.docs.length + l.stuecke.size; }) === 0);
+    ok(wie + ': der Riegel von Modul 23 (canAnswer) sagt dasselbe', JSON.stringify(await page.evaluate(() => { const G = window.WFPNativeVault.gate, f = window.SbkimRendezvous._riegel; if (typeof f !== 'function') return null; const l = [f()]; G.blocked = true; l.push(f()); G.blocked = false; return l; })) === '[true,false]');
+    a = await antwort(q); ok(wie + ', wieder offen: antwortet ohne Aus/An', Array.isArray(a) && a.some(x => findet.test(x)), JSON.stringify(a));
+    // mitten in einer laufenden Antwort gesperrt: beim Vergleichen der Frage, also nachdem der Bestand schon gelesen ist
+    await page.evaluate(() => { const E = window.SbkimEmbedding, f = E.embedQuery; window.__zurueck = () => { E.embedQuery = f; window.WFPNativeVault.gate.blocked = false; }; E.embedQuery = async s => { window.WFPNativeVault.gate.blocked = true; await new Promise(g => setTimeout(g, 50)); return f(s); }; });
+    a = await antwort(q); await page.evaluate(() => window.__zurueck()); ok(wie + ', während der Antwort gesperrt: keine Antwort', a === 'keine', JSON.stringify(a));
+    await page.evaluate(() => window.WPPNetz.aus()); ok(wie + ', aus: der Riegel ist zurückgenommen', await page.evaluate(() => window.SbkimRendezvous._riegel === null));
+    // eine Fassung von Modul 23, die canAnswer ablehnt: eingeschaltet und trotzdem dicht
+    await page.evaluate(() => { window.__ohneRiegel = true; }); r = await page.evaluate(m => window.WPPNetz.an({ mitAusschnitt: m }).catch(e => ({ ok: false, grund: e.message })), mitAusschnitt); await tor('blocked', true); a = await antwort(q); ok(wie + ', Modul 23 ohne Riegel: lässt sich einschalten und schweigt gesperrt', r.ok && a === 'keine', JSON.stringify([r, a]));
+    await tor('blocked', false); await page.evaluate(() => { window.__ohneRiegel = false; window.WPPNetz.aus(); });
+  }
 
   // 5 keine Versionssprünge
   ok('Die Datenbank des Kerns bleibt auf Version 3', (await version()) === 3);

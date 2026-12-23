@@ -25,7 +25,7 @@ public final class ProVaultPlugin extends Plugin {
     private final AtomicBoolean choosing=new AtomicBoolean();
     private VaultLocations locations;
     private ProTresorordner tresor;
-    @Override public void load(){worker.execute(()->{locations=new VaultLocations(getContext());tresor=new ProTresorordner(getContext());Freigaben.modellwahlNachher(getContext());});}
+    @Override public void load(){worker.execute(()->{CacheReste.schreibReste(new java.io.File(getContext().getCacheDir(),"workflow-vault-pending"));locations=new VaultLocations(getContext());tresor=new ProTresorordner(getContext());Freigaben.modellwahlNachher(getContext());});}
     private DocumentVault vault(PluginCall call)throws Exception{return locations.get(call.getString("location"));}
     private interface Work{JSONObject run()throws Exception;}
     private static String code(Exception error){
