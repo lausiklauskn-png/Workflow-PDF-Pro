@@ -353,3 +353,10 @@ der Seite, das keine Maske verdeckt; davor fragt der Kern. Nur mit erfundenen Te
 - „Einträge ins Original“ und „Mit KI erkennen“ mit dem echten Kern: `test-copilot` l. Beim Erkennen geht das Seitenbild unverdeckt hinaus; der Kern sagt das und fragt bei jedem Auftrag.
 - **Grenze:** Ein Name ganz ohne Beschriftung, Anrede oder Anschrift bleibt lesbar, wenn er nicht im Profil steht.
 - Proben `test-copilot-maske` P, Q, R, S und `test-copilot` i, j, l; Gegenproben dazu in `gegenprobe-copilot.mjs`.
+
+### Für 1.0.34: Rufnummern ohne Stichwort, Namen im Brief
+
+- **Rufnummern** (`native/pro-copilot-rufnummern.mjs`, Regeln aus Private Akte, PR #274): am Satzende hinter Datum oder Zahl („am 03.01.2027 0171 …“), ohne Leerzeichen davor („melden,0431 …“), mit Klammern und Schrägstrich. Gemessen an 2.864 Beispielen: 0 lesbar (vorher 745). Grenze: „Nr. 4711-0432198765“ bleibt lesbar.
+- **Namen** (`native/pro-copilot-namen.mjs`): unter dem Gruß (auch „i. A.“, „von“, zwei Unterschriften), in der Anrede („Lieber Phil,“), „Mein Sohn heißt …“, „Meine Tochter Berit ist …“, „RA Koch“, „Name: von Berg“, „ZOË DE VRIES“, Zeilen aus Beschriftung und Wert („Kunde | Berit | Mieter | Oke“). Rollen („Liebe Nachbarn“), Firmen und Überschriften („RÜCKGABE VON GERÄTEN“) bleiben lesbar.
+- Ein eigener Eintrag „Dr“ verdeckt auch den Namen dahinter; „Name“ steht nie in der Zuordnung (es sperrte den nächsten Text mit „Name:“); „Konto_2026_12_23.pdf“ bleibt lesbar.
+- Proben Y und Z in `test-copilot-maske`, 17 Gegenproben. Zufallsvergleich, 60.000 Texte gegen 1.0.33: nichts neu lesbar, 0 gesperrt, Rückweg 0 falsch.

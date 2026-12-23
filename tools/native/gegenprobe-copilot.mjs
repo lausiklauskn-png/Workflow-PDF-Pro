@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www');
-const KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', ANS = 'native/native-ki-anschluss.js', UEB = 'KI/pro-copilot-uebersetzen.mjs', FREMD = 'KI/pro-copilot-fremd.mjs', SPM = 'native/native-sprache.mjs';
+const RUF = 'KI/pro-copilot-rufnummern.mjs', NAMEN = 'KI/pro-copilot-namen.mjs', KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', ANS = 'native/native-ki-anschluss.js', UEB = 'KI/pro-copilot-uebersetzen.mjs', FREMD = 'KI/pro-copilot-fremd.mjs', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcdefgk', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
@@ -345,6 +345,23 @@ const FAELLE = [
   { name: "Anschrift als Ganzes", teil: 'T', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke)", neu: "t", grund: / lesbar: / },
   { name: "Ort mit „St.“ allein", teil: 'X', probe: 'test-copilot-maske.mjs', datei: VOR, alt: ".replace(AN_ORT_ALLEIN, (m, o) => merker(o, 'ORT'))", neu: "", grund: /Regel Ort mit/ },
   { name: '„Alter Markt 3“: das erste Wort der Straße bleibt lesbar', teil: 'X', probe: 'test-copilot-maske.mjs', datei: VOR, alt: '|${AN_EIGEN}[ ]', neu: '', grund: /Straße aus zwei/ },
+  { name: "Rufnummer am Satzende bleibt lesbar", teil: 'Y', probe: 'test-copilot-maske.mjs', datei: RUF, alt: "[TELEFONE, SATZENDE, NACH_ZAHL]", neu: "[TELEFONE]", grund: /Rufnummer lesbar/ },
+  { name: "Rufnummer in Klammern hinter einem Datum bleibt lesbar", teil: 'Y', probe: 'test-copilot-maske.mjs', datei: RUF, alt: "[TELEFONE, SATZENDE, NACH_ZAHL]", neu: "[SATZENDE, NACH_ZAHL]", grund: /Rufnummer lesbar/ },
+  { name: "„Version 0123.45678“ gilt als Rufnummer", teil: 'Y', probe: 'test-copilot-maske.mjs', datei: RUF, alt: "T_KEIN_VOR.test(", neu: "!T_KEIN_VOR.test(", grund: /keine Rufnummer/ },
+  { name: "Name unter dem Gruß", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: ".replace(GRUSS, (m, a, z) => a + zeileVerdecken(z, merke))", neu: "", grund: /Name lesbar/ },
+  { name: "Vorname in der Anrede", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "(i % 2 || !istPerson(x) ? x : verdecke(x, merke))).join(''); })", neu: "x).join(''); })", grund: /Name lesbar/ },
+  { name: "„Mein Sohn heißt …“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: ".replace(HEISST, eins)", neu: "", grund: /Name lesbar/ },
+  { name: "„Meine Tochter Berit ist krank“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: ".replace(VERWANDT_RE, eins)", neu: "", grund: /Name lesbar/ },
+  { name: "„RA Koch“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: ".replace(BERUF, eins)", neu: "", grund: /Name lesbar/ },
+  { name: "„Name: von Berg“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "return !n || n.split(", neu: "return true || n.split(", grund: /Name lesbar/ },
+  { name: "„ZOË DE VRIES“ ohne Anrede", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "return w.length < 2 ||", neu: "return true ||", grund: /Name lesbar/ },
+  { name: "Zeile aus Beschriftung und Wert", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "if (n < 2) return z;", neu: "return z;", grund: /Name lesbar/ },
+  { name: "Zwei Unterschriften nebeneinander", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "text = unterschriften(text, merke).split(", neu: "text = text.split(", grund: /Name lesbar/ },
+  { name: "Rollen gelten als Namen („Liebe Nachbarn“)", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "const gewoehnlich = (w) => ROLLE.test(w) ||", neu: "const gewoehnlich = (w) =>", grund: /bleibt lesbar/ },
+  { name: "Überschrift gilt als Name („RÜCKGABE VON GERÄTEN“)", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "&& UEBERSCHRIFT.test(x)", neu: "&& false", grund: /bleibt lesbar/ },
+  { name: "„Peter“ aus der Anschrift steht noch im Text", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "&& nameVorStrasse(v)) || []", neu: "&& false) || []", grund: /Name lesbar/ },
+  { name: "Name hinter dem eigenen Eintrag „Dr“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "(nurTitel(klar(z) || '') ? rest(m, a, n) : m)", neu: "m", grund: /eigener Eintrag/ },
+  { name: "Das Wort „Name“ sperrt den nächsten Text", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "(FELDWORT.test(klar) && !istEigen(klar))", neu: "false", grund: /sperrt den nächsten/ },
   { name: "Name vor der Anschrift", teil: 'S', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke)", neu: "anschriftGanz(t, merke)", grund: /neu lesbar/ },
   { name: "Frist gilt als Geburtsdatum", teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "(/geburt|(?<!\\p{L})geb/iu.test(klar(/⟦[^⟧]+⟧/.exec(a)[0]) || '') ? a + merke(z, 'GEBURTSDATUM') : m)", neu: "a + merke(z, 'GEBURTSDATUM')", grund: /Frist oder Anrede/ },
   { name: "Zweite Telefonnummer hinter dem Tabulator", teil: 'T', probe: 'test-copilot-maske.mjs', datei: VOR, alt: "(m, a, z) => a + merke(z, 'TELEFON'))\n    .replace(/(⟦(?:ORT", neu: "(m) => m)\n    .replace(/(⟦(?:ORT", grund: /zwei Nummern lesbar/ },
