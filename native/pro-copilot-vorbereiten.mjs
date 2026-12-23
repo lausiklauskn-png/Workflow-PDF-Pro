@@ -1,3 +1,10 @@
+// Vertrag von merke(klar, art, wert?) – für jede App, die diesen Baustein anschließt:
+//   klar  der Text, wie er an der Stelle steht. Er darf schon eigene Zeichen ⟦m1⟧ enthalten.
+//   art   'NAME', 'ADRESSE', 'ORT', 'NUMMER', 'TELEFON', 'GEBURTSDATUM' … – der Anfang des Platzhalters.
+//   wert  (darf fehlen, dann gilt klar) der KLARTEXT, unter dem die Zuordnung ihn ablegt, z. B. „Berit Osterloh“ für „Berit_Osterloh“. Er kann die
+//         Zeichen U+E010 („nur hier“) tragen. ⚠ wert ist NIE der Platzhalter und darf nie in den Text: wer ihn einsetzt, schickt den Namen hinaus.
+//   Rückgabe: was an die Stelle kommt, also ein Zeichen oder ein Platzhalter; klar selbst nur, wenn die Person den Wert freigegeben hat.
+//   Wer den dritten Parameter nicht kennt, lässt ihn weg: merke = (klar, art) => platzhalter(klar, art) – dann passt nur der Rückweg „mit Leerzeichen“ nicht.
 // Copilot ✦ · Text für die Maske vorbereiten (WPP-B4, 22.12.2026). Reine Rechnung, kein Netz, kein DOM. WPP-eigen, vor dem gepinnten Maskenkern.
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LEER = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, NICHTS = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, INTERN = /[\ue000\ue001\ue010-\ue013]/g;   // INTERN: Zeichen, die nur die Maske setzt
