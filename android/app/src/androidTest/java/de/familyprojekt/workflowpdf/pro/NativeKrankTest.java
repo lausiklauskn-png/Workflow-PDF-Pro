@@ -122,7 +122,7 @@ public final class NativeKrankTest {
         return false;
     }
     private static final String N1 = "document.getElementById('n1')", N2 = "document.getElementById('n2')", NAME = "document.querySelector('#seiten input[title=\"Name1\"]')", CP = "document.getElementById('cp-feld')";
-    private void felder() throws Exception { js("(()=>{for(const [k,o] of [['n1',90],['n2',170]]){const n=document.createElement('textarea');n.id=k;n.autocapitalize='off';n.style.cssText='position:fixed;left:20px;top:'+o+'px;width:240px;height:44px;z-index:99999;font-size:18px';document.body.append(n)}})();true"); }
+    private void felder() throws Exception { js("(()=>{for(const [k,o] of [['n1',10],['n2',190]]){const n=document.createElement('textarea');n.id=k;n.autocapitalize='off';n.style.cssText='position:fixed;top:50px;left:'+o+'px;width:160px;height:44px;z-index:99999;font-size:18px';document.body.append(n)}})();true"); }
     private boolean verbunden() { boolean[] b = new boolean[1]; instr.runOnMainSync(() -> b[0] = ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).isAcceptingText()); return b[0]; }
     private boolean offen() { boolean[] b = new boolean[1]; instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); b[0] = i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()); }); return b[0]; }
     /** Tipp, bei dem die WebView Android nichts melden kann; nach 450 ms ist der Dienst wieder da, die Meldung aber verpasst. */
@@ -151,10 +151,10 @@ public final class NativeKrankTest {
             krankerTipp(N2); Thread.sleep(3000); boolean v2 = verbunden(), o2 = offen(); taste("B"); boolean da = bis(N2 + ".value==='B'", 6); melde("5 Tastatur offen ohne Verbindung, Tipp ins andere Feld", an, da, "davor offen=" + o1 + " verbunden=" + v1 + " danach offen=" + o2 + " verbunden=" + v2 + " Buchstabe " + (da ? "da" : "FEHLT")); });
     }
     @Test public void c_gesund() throws Exception {
-        pruefTastatur(); je("2 gesund, 12 Tipps und 4 Umbauten", 5, (s, an) -> { String soll1 = "", soll2 = ""; boolean gut = true;
-            for (int i = 0; i < 12; i++) { boolean eins = i % 2 == 0; tippSchnell(eins ? N1 : N2); tastaturSichtbar(8); Thread.sleep(1400); String t = String.valueOf((char) ('A' + i)); taste(t); if (eins) soll1 += t; else soll2 += t; if (!bis(N1 + ".value==='" + soll1 + "'&&" + N2 + ".value==='" + soll2 + "'", 8)) { gut = false; break; }
+        pruefTastatur(); je("2 gesund, 12 Tipps und 4 Umbauten", 5, (s, an) -> { String soll1 = "", soll2 = ""; boolean gut = true; int[] tipps = {0};
+            for (int i = 0; i < 12; i++) { boolean eins = i % 2 == 0; tippSchnell(eins ? N1 : N2); tastaturSichtbar(8); tipps[0]++; Thread.sleep(1400); String t = String.valueOf((char) ('A' + i)); taste(t); if (eins) soll1 += t; else soll2 += t; if (!bis(N1 + ".value==='" + soll1 + "'&&" + N2 + ".value==='" + soll2 + "'", 8)) { gut = false; Log.i("WFP-Geraete", "STELLE " + i + " Taste " + t + " n1=" + wert(N1) + " n2=" + wert(N2) + " aktiv=" + js("document.activeElement?.id") + " offen=" + offen() + " verbunden=" + verbunden()); break; }
                 if (i == 3) geraet.setOrientationLeft(); if (i == 5) geraet.setOrientationNatural(); if (i == 7) sh("wm size 1080x1848"); if (i == 9) sh("wm size reset"); if (i % 2 == 1 && i > 2 && i < 10) Thread.sleep(1800); }
-            melde("2 gesund, 12 Tipps und 4 Umbauten", an, gut && de.familyprojekt.fenster.TastaturHilfe.erneuert == 0, "n1=" + wert(N1) + " n2=" + wert(N2)); });
+            melde("2 gesund, 12 Tipps und 4 Umbauten", an, gut && de.familyprojekt.fenster.TastaturHilfe.erneuert == 0, "Tipps " + tipps[0] + " n1=" + wert(N1) + " n2=" + wert(N2)); });
     }
     @Test public void d_selbstGeschlossen() throws Exception {
         pruefTastatur(); je("4 selbst geschlossen", 5, (s, an) -> { tippSchnell(N1); boolean auf = tastaturSichtbar(8); sh("input keyevent 4"); Thread.sleep(3000); boolean zu1 = !offen();
