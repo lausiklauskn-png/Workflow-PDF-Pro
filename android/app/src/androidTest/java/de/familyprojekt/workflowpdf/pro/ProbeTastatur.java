@@ -45,7 +45,7 @@ public final class ProbeTastatur extends InputMethodService {
      *  Verbindung nahm ihn noch an; auf API 31 danach nicht wieder auszulösen (16 Runden mit, 16 ohne Ruhe). */
     private void schreibe(String t, long bis) {
         InputConnection v = getCurrentInputConnection();
-        if (v == null || !isInputViewShown() || System.nanoTime() - verbunden < 1_000_000_000L) { if (System.nanoTime() < bis) faden.postDelayed(() -> schreibe(t, bis), 40); else Log.i("WFP-Geraete", "TASTATUR nicht zu sehen, nichts getippt: " + t); return; }
+        if (v == null || !isInputViewShown() || System.nanoTime() - verbunden < 1_000_000_000L) { if (System.nanoTime() < bis) faden.postDelayed(() -> schreibe(t, bis), 40); else Log.i("WFP-Geraete", "TASTATUR " + (isInputViewShown() ? "ohne ruhige Verbindung" : "nicht zu sehen") + ", nichts getippt: " + t); return; }
         wort += t; getippt = System.nanoTime(); Log.i("WFP-Geraete", "TASTATUR " + wort + " " + v.setComposingText(wort, 1));
     }
 }
