@@ -75,6 +75,8 @@
 
 **Web-Version (PWA), Berichtigung 22.12.2026:** „PWA über GitHub Pages“ in älteren Nachweisen war falsch, die Pro-App war im Web nie erreichbar (Pages baut main aus dem Wurzelordner ohne index.html). Den Weg baut `claude/wpp-133-web`.
 
+**1.0.35 (HS-WPP, 23.12.2026; Klaus: „Ja, behebe die Lücke mit der Steuer-ID jetzt“):** nur die Maske (`nummerWort`: die Beschriftung einer Nummer ist nie ein Name) und der Web-Text zum Diktat. Inhalt und Grenzen `docs/FASSUNG-1.0.35.md`.
+
 **Veröffentlicht 23.12.2026 als 1.0.34**/Build 35 Android + Windows aus a9a1f0f (Nachweis `docs/VEROEFFENTLICHUNG-1.0.34.json`, nicht erneut auslösen; nächste 1.0.35).
 
 **1.0.34 zusammengesetzt (HS-WPP, 23.12.2026):** B4 Copilot-Maske, B6 Tastatur-Hilfe Fassung 2, B2 Markieren und aufgehobene Originale, B5 Fenster/„Auf dem Gerät“/Netz-Sperre; Kern 1.2.17 (Workflow-PDF #164, b04e838) mit Modul 23 aus Sage a759d24. In der Hülle dazu: Seiten von anderswo machen den alten Prüfbefund ungültig (`seitenAblegen(…, neueSeiten)` → `pruefung.ueberholt`, Probe ZC), die Bibliothek zählt solche Dokumente als offen; `MainActivity.onDestroy` zerstört die WebView ausdrücklich (nach `recreate` lief die alte weiter und hielt die Fenster-Sperre). Inhalt und Grenzen `docs/FASSUNG-1.0.34.md`.

@@ -551,6 +551,7 @@ teil('d', 'Nummer mit Beschriftung unter zwei Beschriftungen („Vermieterin Mie
   assert.deepEqual(offen.slice(0, 5), [], 'Nummer unter zwei Beschriftungen lesbar'); assert.deepEqual(fehler.slice(0, 5), [], 'Nummer: Rückweg oder gesperrt');
   const v = (x) => zweiTexte(M, P, x).r.text.replace(/⟦[^⟧]*⟧/g, '#'); assert.equal(v('Vermieterin Mieterin\nSteuer-ID 12 345 678 901'), 'Vermieterin Mieterin\nSteuer-ID #', 'Beschriftung der Nummer bleibt lesbar');
   assert.equal(v('Vermieterin Mieterin\nBerit Osterloh Steuer-ID 12 345 678 901'), 'Vermieterin Mieterin\n# Steuer-ID #', 'Name vor der Beschriftung'); assert.equal(v('Name Telefon\nBerit 04321 987654'), 'Name Telefon\n# #', 'Name und Telefon in Spalten');
+  assert.equal(v('Mieter: Taylor Swift'), 'Mieter: #', 'Nachname sieht aus wie eine Beschriftung');
 });
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });

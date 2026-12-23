@@ -255,7 +255,7 @@ function zellen(z, tr) {
 /** Beschriftung einer Nummer („Steuer-ID“, „IdNr.“, „Kundennummer“, „IBAN“) ist nie ein Name, auch nicht in der Zeile unter „Vermieterin Mieterin“. Als Platzhalter
  *  weg, erkennt danach keine Regel mehr die Nummer dahinter. → [Name davor, Zwischenraum, Beschriftung] oder null. */
 const NUMMER_WORT = /^([^\n]*?)(^|[\s,;|]+)((?:(?:\p{L}[\p{L}.-]*)?(?:nummer|nr|kennzeichen|zeichen)|(?:\p{L}[\p{L}.]*-)?id(?:-?nr)?|(?:steuer|ust|umsatzsteuer|wirtschafts)-?id(?:-?nr)?|iban|bic|swift|bankverbindung|konto|telefon|tel|telefax|fax|mobil|handy|e-?mail)[.:]*)$/iu;
-export const nummerWort = (x) => { const t = String(x), kurz = t.replace(/\s+(?:[A-Z]|DE|AT|CH)$/, ''), m = NUMMER_WORT.exec(kurz); return m && (kurz === t || !m[1]) ? [m[1], m[2], m[3]] : null; };   // „USt-IdNr. DE“, „Versichertennummer A“: der Anfang der Nummer klebt mit daran
+export const nummerWort = (x) => { const t = String(x), kurz = t.replace(/\s+(?:[A-Z]|DE|AT|CH)$/, ''), m = NUMMER_WORT.exec(kurz); return m && (kurz === t || !m[1]) && !(m[1] && /^(?:Swift|Bic)$/.test(m[3])) ? [m[1], m[2], m[3]] : null; };   // „Taylor Swift“ ist ein Name   // „USt-IdNr. DE“, „Versichertennummer A“: der Anfang der Nummer klebt mit daran
 const istNameZelle = (t) => { const w = t.replace(/,/g, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 5 && w.every((x) => /^(?:\p{Lu}[\p{L}'’.-]*|von|van|de|der|den|zu|und|&)$/u.test(x)) && /^\p{Lu}/u.test(w[0]); };
 /** bleibt: sammelt, was der Maskenkern hier fälschlich für einen Namen hielte (Kopfzeile, „Turnhalle“ unter „Ort“, „Catering“ unter „Name“). */
 const istKopf = (l) => { const a = l.map(kopfArt); return !a.includes('') && a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y)); };
