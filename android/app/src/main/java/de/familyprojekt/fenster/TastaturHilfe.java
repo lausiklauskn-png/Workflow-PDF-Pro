@@ -15,18 +15,19 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 /**
- * Hilft nach, wenn die Bildschirmtastatur nach dem Antippen eines Textfelds nicht aufgeht (23.12.2026).
+ * Verbindet die Bildschirmtastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist (23.12.2026).
  *
- * Gemessen (Emulator, Android 16 und 17, auch mit 1.0.32): Das Feld hat den Fokus, aber die WebView hat Android keine Eingabeverbindung gegeben und die
- * Tastatur nie angefordert. In einem Fenster ohne Code der App kam das in 240 Starts nicht vor. Hier wird die Verbindung EINMAL je Tipp neu verlangt.
+ * Gemessen (Emulator, Android 16, 1.0.32 und 1.0.33, 4 von 360 Starts, nur beim erneuten Öffnen im laufenden Prozess): Das Feld hat den Fokus, aber die
+ * WebView hat Android die Eingabe nicht gemeldet. Die Tastatur bleibt zu; beim zweiten Tipp geht sie auf, und alles Getippte landet im Nichts. Android sagt
+ * das selbst: isAcceptingText() ist dann falsch, auch bei offener Tastatur. Dann wird die Verbindung EINMAL je Tipp neu verlangt.
  *
- * Nie: ohne Tipp auf ein beschreibbares Textfeld · wenn die Tastatur seit dem Tipp schon zu sehen war (dann hat die Person sie geschlossen) · mit
- * angeschlossener Tastatur (DeX), außer Android soll die Bildschirmtastatur trotzdem zeigen · öfter als einmal je Tipp oder Umbau.
- * Nach einem Umbau wird nur eine fehlende Verbindung erneuert; eine gesunde bleibt unberührt, sonst ginge ein angefangenes Wort verloren.
+ * Eine gesunde Verbindung bleibt immer unberührt, sonst litte ein angefangenes Wort. Gezeigt wird die Tastatur nur, wenn sie seit dem Tipp nie zu sehen war
+ * (sonst hat die Person sie geschlossen). Nie ohne Tipp auf ein beschreibbares Textfeld, nie mit angeschlossener Tastatur (DeX), außer Android soll die
+ * Bildschirmtastatur trotzdem zeigen.
  */
 public final class TastaturHilfe {
-    /** Für Messungen: AUS = wie bisher, KRANK = nur bei fehlender Verbindung (Vorgabe), IMMER = nach jedem Umbau erneuern. */
-    public static final int AUS = 0, KRANK = 1, IMMER = 2;
+    /** Für Messungen: AUS = wie bisher, KRANK = nur bei fehlender Verbindung (Vorgabe). Dazu gezählt, wie oft eingegriffen wurde. */
+    public static final int AUS = 0, KRANK = 1; public static volatile int erneuert, gezeigt;
     public static volatile int modus = KRANK;
     static final long NACH_TIPP = 650, RUHE = 700, SCHRITT = 50;
 
@@ -45,18 +46,19 @@ public final class TastaturHilfe {
         if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) { ab = 0; return; }
         if (e.getActionMasked() != MotionEvent.ACTION_UP || !istTipp(e.getRawX() - x0, e.getRawY() - y0, e.getEventTime() - ab, ViewConfiguration.get(app).getScaledTouchSlop())) return;
         final int nr = tippNr; int[] o = new int[2]; web.getLocationOnScreen(o); float d = app.getResources().getDisplayMetrics().density; gesehen = offen();
-        if (gesehen) return;
         web.evaluateJavascript(BESCHREIBBAR + "(document.elementFromPoint(" + (e.getRawX() - o[0]) / d + "," + (e.getRawY() - o[1]) / d + "))", ja -> { if ("true".equals(ja) && nr == tippNr) warten(nr, NACH_TIPP); });
     }
 
     private void warten(int nr, long rest) {
         if (nr != tippNr) return;
-        if (offen()) { gesehen = true; return; }
+        if (offen()) gesehen = true;
         if (rest > 0) { faden.postDelayed(() -> warten(nr, rest - SCHRITT), SCHRITT); return; }
         web.evaluateJavascript(BESCHREIBBAR + "(document.activeElement)", ja -> {
-            if (nr != tippNr || !darfHelfen("true".equals(ja), web.hasFocus() && web.hasWindowFocus(), offen(), gesehen, tastaturAngeschlossen(), trotzdemZeigen())) return;
-            boolean verbunden = imm.isAcceptingText(); if (!verbunden) imm.restartInput(web);
-            imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT); Log.i("WPP-Tastatur", "nachgeholfen nach Tipp, Verbindung war " + (verbunden ? "da" : "weg"));
+            if (nr != tippNr || !darfHelfen("true".equals(ja), web.hasFocus() && web.hasWindowFocus(), tastaturAngeschlossen(), trotzdemZeigen())) return;
+            boolean verbunden = imm.isAcceptingText(), zeigen = zeigen(offen(), gesehen);
+            if (!verbunden) { erneuert++; imm.restartInput(web); }
+            if (zeigen) { gezeigt++; imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT); }
+            if (!verbunden || zeigen) Log.i("WPP-Tastatur", "nach Tipp: Verbindung " + (verbunden ? "da" : "neu verlangt") + ", Tastatur " + (zeigen ? "gezeigt" : "unberührt"));
         });
     }
 
@@ -66,8 +68,8 @@ public final class TastaturHilfe {
         if (nr != umbauNr || !warOffen) return;   // Fenster noch nicht ruhig, oder hier war nie eine Bildschirmtastatur im Spiel
         web.evaluateJavascript(BESCHREIBBAR + "(document.activeElement)", ja -> {
             if (nr != umbauNr || !"true".equals(ja) || !web.hasFocus() || !web.hasWindowFocus() || !offen()) return;
-            boolean verbunden = imm.isAcceptingText(); if (verbunden && modus != IMMER) return;
-            imm.restartInput(web); Log.i("WPP-Tastatur", "Verbindung nach Umbau erneuert, war " + (verbunden ? "da" : "weg"));
+            if (imm.isAcceptingText()) return;
+            erneuert++; imm.restartInput(web); Log.i("WPP-Tastatur", "nach Umbau: Verbindung neu verlangt");
         });
     }
 
@@ -77,9 +79,8 @@ public final class TastaturHilfe {
     private boolean trotzdemZeigen() { try { return Settings.Secure.getInt(app.getContentResolver(), "show_ime_with_hard_keyboard", 0) == 1; } catch (RuntimeException e) { return false; } }
 
     static boolean istTipp(float dx, float dy, long ms, int spiel) { return ms >= 0 && ms < 500 && dx * dx + dy * dy <= (float) spiel * spiel; }
-    static boolean darfHelfen(boolean beschreibbar, boolean fokus, boolean offen, boolean schonGesehen, boolean angeschlossen, boolean trotzdem) {
-        return beschreibbar && fokus && !offen && !schonGesehen && (!angeschlossen || trotzdem);
-    }
+    static boolean darfHelfen(boolean beschreibbar, boolean fokus, boolean angeschlossen, boolean trotzdem) { return beschreibbar && fokus && (!angeschlossen || trotzdem); }
+    static boolean zeigen(boolean offen, boolean seitTippGesehen) { return !offen && !seitTippGesehen; }
     /** Nur Felder, für die Android wirklich eine Tastatur zeigt: nicht nur lesbar, nicht gesperrt, nicht inputmode=none, keine Haken, Regler oder Datumswähler. */
     static final String BESCHREIBBAR = "(e=>{e=e&&e.closest?e.closest('input,textarea,[contenteditable]'):null;if(!e||e.readOnly||e.disabled||e.inputMode==='none')return false;"
         + "return e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&/^(text|search|url|tel|email|password|number)$/.test(e.type)||e.isContentEditable===true})";
