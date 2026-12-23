@@ -1,0 +1,11 @@
+name: Erstes Antippen, Messung
+on:
+  push:
+    branches: [claude/wpp-133-erst-messung, claude/wpp-133-erst-1032]
+permissions:
+  contents: read
+jobs:
+  geraete:
+    uses: ./.github/workflows/android-geraete.yml
+    with:
+      geraete: '[{"api":"36","bauart":"handy","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]'
