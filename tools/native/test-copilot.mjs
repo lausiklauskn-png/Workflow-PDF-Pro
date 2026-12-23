@@ -1008,11 +1008,11 @@ for (const ort of ['browser', 'tresor']) teil('X', `Rückgängig stellt das Doku
 teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort ändert B nicht (byte-gleich), ruhiger Hinweis; Rückgängig nur im eigenen Dokument', async (t) => {
   const url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url);
   await page.evaluate(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
-  let freigabe = null, plan = [];
+  let freigabe = null, plan = [], spaetText = false;
   const anfragen = await claudeStellen(page, async (body) => {
     const z = JSON.stringify(body.messages.slice(-1));
     if (!/tool_result/.test(z) && plan.length) { const w = plan.shift(); if (w[2] === 'spaet') await new Promise((r) => { freigabe = r; }); return werkzeugAntwort(w[0], w[1]); }
-    return textAntwort('Fertig.'); });
+    if (spaetText) { spaetText = false; await new Promise((r) => { freigabe = r; }); } return textAntwort('Fertig.'); });
   const felderDok = (name) => page.evaluate(async (name) => { const { PDFDocument, StandardFonts } = PDFLib; const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
     const p = pdf.addPage([595, 842]); p.drawText('Antrag (erfunden) Name:', { x: 60, y: 760, size: 12, font }); p.drawText('Wichtig: 84,20 Euro', { x: 60, y: 700, size: 12, font });
     await window.__wfpdf.importDateien([new File([await pdf.save()], name + '.pdf', { type: 'application/pdf' })], null, {}); }, name);
@@ -1054,6 +1054,13 @@ teil('V', 'Dokumentwechsel: Auftrag in A, dann B öffnen – die späte Antwort 
   await page.click('#cp [data-vleiste] [data-c="alle-zurueck"]'); await page.waitForTimeout(500);
   assert.match(await page.textContent('#cp'), /Dafür bitte „Dokument A“ wieder öffnen/);
   assert.equal(await stand(ids['Dokument B']), vorB); assert.equal(await stand(ids['Dokument A']), mitMarke, 'A bleibt, bis es wieder offen ist');
+  // 4) Der Vorschlag steht schon, erst danach wird gewechselt: er bleibt und geht nach dem Zurückkehren ohne neue Anfrage
+  await oeffne(ids['Dokument A']); await page.click('#cp [data-c="neu"]'); freigabe = null; spaetText = true; plan = [['felder_vorschlagen', { werte: [{ feld: 'F1', wert: 'Späterer Wert' }] }]];
+  await page.fill('#cp-feld', 'Fülle das Feld'); await page.click('#cp-senden'); for (let i = 0; i < 50 && !freigabe; i++) await page.waitForTimeout(100); assert.ok(freigabe, 'Vorschlag ist angekommen');
+  await oeffne(ids['Dokument B']); freigabe(); await page.waitForFunction(() => !window.WPPCopilot.zustand.rechnet, null, { timeout: 20000 });
+  assert.equal(await stand(ids['Dokument B']), vorB, 'B bleibt byte-gleich, Vorschlag gehört zu A'); assert.equal(await page.locator('#cp [data-karte="V1"][data-stand="offen"]').count(), 1, 'Vorschlag bleibt nach dem Wechsel stehen');
+  const bisher = anfragen.length; await oeffne(ids['Dokument A']); await page.click('#cp [data-vleiste] [data-c="alle"]'); await page.waitForSelector('#cp [data-karte="V1"][data-stand="erledigt"]');
+  assert.match(await stand(ids['Dokument A']), /Späterer Wert/, 'nach dem Zurückkehren übernommen'); assert.equal(anfragen.length, bisher, 'keine neue Anfrage');
   assert.deepEqual(fehler, []);
 });
 

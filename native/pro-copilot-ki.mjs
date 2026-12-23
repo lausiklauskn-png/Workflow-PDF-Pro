@@ -567,7 +567,7 @@ function gespraech() {
   const NICHT_ZURUECK = 'Das Dokument wurde inzwischen geändert. Es wurde nichts zurückgenommen.';
   async function bestaetigen(nr) {
     const e = karten.get(nr); if (!e || e.karte.stand !== 'offen') return { ok: false, grund: 'Diese Karte ist schon erledigt.' };
-    const v = e.v, pr = await vorschlagPruefen(v); if (!pr.ok) return { ok: false, grund: pr.grund };
+    const v = e.v, pr = await vorschlagPruefen(v); if (!pr.ok) return { ok: false, grund: pr.grund, gewechselt: pr.grund === GEWECHSELT };
     try {
       if (v.art === 'textfeld') {
         const d = dokZu(v.kennung);
