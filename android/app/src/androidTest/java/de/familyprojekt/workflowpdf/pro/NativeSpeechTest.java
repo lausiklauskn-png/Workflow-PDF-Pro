@@ -56,4 +56,23 @@ public final class NativeSpeechTest {
             }
         }finally{provider(context,previous);}
     }
+    /** „Android“ ausdrücklich gewählt: der gestellte Standarddienst (meist Google) bekommt nichts zu hören, sein Text kommt nie an, und die App sagt es. Auf API 31
+     *  fehlt der Dienst auf dem Gerät, auf neueren Emulatoren sein Sprachpaket. Dass die Attrappe Text liefert, sobald sie gefragt wird, zeigen die Fälle oben. */
+    @Test public void ausdruecklichAndroidGehtNieAnDenStandarddienst()throws Exception{
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();String previous=Settings.Secure.getString(context.getContentResolver(),"voice_recognition_service");
+        try{
+            provider(context,new ComponentName(context,FixtureSpeechService.class).flattenToString());
+            try(ParcelFileDescriptor fd=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("pm grant "+context.getPackageName()+" android.permission.RECORD_AUDIO")){new FileInputStream(fd.getFileDescriptor()).read(new byte[128]);}
+            try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+                until(scenario,"Boolean(window.__wfpdf&&window.WFSprechen&&window.SpeechRecognition&&window.WPPSprache)");
+                eval(scenario,"localStorage.setItem('wpp_spracherkennung_v1',JSON.stringify({weg:'android'}));window.__speechTest={texts:[],errors:[],hinweise:[]};new MutationObserver(()=>{for(const e of document.querySelectorAll('.toast'))if(!__speechTest.hinweise.includes(e.textContent))__speechTest.hinweise.push(e.textContent);}).observe(document.body,{childList:true,subtree:true,characterData:true});true");
+                try{
+                    eval(scenario,"const box=document.createElement('div'),field=document.createElement('textarea'),button=document.createElement('button');box.append(field,button);document.body.append(box);window.__voiceTest=WFSprechen.anhaengen({knopf:button,nach:box,feld:field,sprache:()=> 'de-DE',text:(text,final)=>__speechTest.texts.push({text,final}),meldung:error=>__speechTest.errors.push(error)});button.click();true");
+                    until(scenario,"__speechTest.hinweise.some(t=>/geht nichts an Google|nothing goes to Google/.test(t))");
+                    Thread.sleep(2000);   // die Attrappe antwortet nach 0,4 s; hier darf auch danach nichts kommen
+                    assertEquals("Meldung ohne Text: "+eval(scenario,"JSON.stringify(__speechTest)"),"true",eval(scenario,"__speechTest.texts.length===0 && __speechTest.errors.length===0 && !__voiceTest.laeuft() && __voiceTest.balken.hidden && JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')).weg==='android'"));
+                }finally{eval(scenario,"localStorage.removeItem('wpp_spracherkennung_v1');true");}
+            }
+        }finally{provider(context,previous);}
+    }
 }
