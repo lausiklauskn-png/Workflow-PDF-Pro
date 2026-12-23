@@ -18,7 +18,7 @@ import static org.junit.Assert.*;
 /** MESSUNG: „input text“, dann sofort zurückdrehen (genau die Folge der Geräteprobe). Wo geht ein Buchstabe verloren: App oder auch nacktes Feld? */
 @RunWith(AndroidJUnit4.class)
 public final class NativeTippenMessTest {
-    private final android.app.Instrumentation in = InstrumentationRegistry.getInstrumentation(); private final UiDevice g = UiDevice.getInstance(in); private MainActivity app; private boolean eigen;
+    private final android.app.Instrumentation in = InstrumentationRegistry.getInstrumentation(); private final UiDevice g = UiDevice.getInstance(in); private MainActivity app; private boolean eigen, finger;
     private String sh(String b) throws Exception { return g.executeShellCommand(b).trim(); }
     private String js(String code) throws Exception { CountDownLatch f = new CountDownLatch(1); AtomicReference<String> w = new AtomicReference<>(); in.runOnMainSync(() -> app.getBridge().getWebView().evaluateJavascript(code, r -> { w.set(r); f.countDown(); })); assertTrue("WebView antwortet nicht", f.await(60, TimeUnit.SECONDS)); return w.get(); }
     private void warte(String code, int s) throws Exception { long e = System.nanoTime() + TimeUnit.SECONDS.toNanos(s); while (!"true".equals(js(code))) { if (System.nanoTime() > e) fail("Zeit abgelaufen: " + code); Thread.sleep(150); } }
@@ -42,6 +42,12 @@ public final class NativeTippenMessTest {
         if (eigen) { sh("am broadcast -a " + NacktesFenster.LEEREN); Thread.sleep(700); g.click(g.getDisplayWidth() / 2, 300); Thread.sleep(1200); return; }
         js("document.activeElement.blur();true"); Thread.sleep(700); js("(()=>{const e=" + feld + ";e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))})();true"); Thread.sleep(300); antippen(feld);
     }
+    /** Mit dem Finger auf die Taste der Systemtastatur (LatinIME, oberste Reihe), Lage aus der sichtbaren Kante der Web-Ansicht gerechnet. */
+    private boolean tippeTaste(int i) throws Exception {
+        int[] m = new int[4]; for (int v = 0; v < 60; v++) { in.runOnMainSync(() -> { android.view.View w = app.getBridge().getWebView(); int[] o = new int[2]; w.getLocationOnScreen(o); m[0] = o[0]; m[1] = o[1] + w.getHeight(); m[2] = w.getWidth(); android.graphics.Rect r = new android.graphics.Rect(); app.getWindow().getDecorView().getGlobalVisibleRect(r); m[3] = r.bottom; }); if (m[3] - m[1] > 350) break; Thread.sleep(100); }
+        if (m[3] - m[1] <= 350) { Log.i("WFP-Geraete", "KEINE TASTATUR " + java.util.Arrays.toString(m)); return false; }
+        int unten = m[3] - (m[3] > m[2] ? 126 : 0), x = m[0] + m[2] * (2 * i + 1) / 20, y = m[1] + 105 + (unten - m[1] - 105) / 8; sh("input tap " + x + " " + y); return true;
+    }
     private interface Tun { void los() throws Exception; }
     private void reihe(String wo, String feld, int minuten) throws Exception {
         String[] name = { "schmal", "schmal zurück", "quadratisch", "quadratisch zurück", "gedreht", "gedreht zurück", "gedreht", "gedreht zurück", "gedreht", "gedreht zurück", "gedreht", "gedreht zurück" };
@@ -50,15 +56,14 @@ public final class NativeTippenMessTest {
         while (System.nanoTime() < ende) {
             leeren(feld); String soll = ""; if (!wert(feld).isEmpty()) { Log.i("WFP-Geraete", "LEEREN misslungen: " + wert(feld)); continue; }
             for (int i = 0; i < name.length && System.nanoTime() < ende; i++) {
-                String b = String.valueOf((char) ('a' + i)); soll += b; int[] k = z.computeIfAbsent(name[i], x -> new int[4]); k[0]++;
-                Log.i("WFP-Geraete", "--- " + b + " " + name[i]); String aus = sh("input text " + b); tun[i < 4 ? i : 4 + i % 2].los(); Thread.sleep(1600);
+                if (finger && i >= 10) break; String b = finger ? "" + "qwertyuiop".charAt(i) : String.valueOf((char) ('a' + i)); soll += b; int[] k = z.computeIfAbsent(name[i], x -> new int[4]); k[0]++;
+                Log.i("WFP-Geraete", "--- " + b + " " + name[i]); String aus = ""; if (finger) { if (!tippeTaste(i)) { k[0]--; break; } } else aus = sh("input text " + b); tun[i < 4 ? i : 4 + i % 2].los(); Thread.sleep(1600);
                 String da = wert(feld);
-                if (!da.equals(soll)) {
+                if (finger) da = da.toLowerCase(java.util.Locale.ROOT); if (!da.equals(soll)) {
                     boolean gleich = da.length() == soll.length(); if (gleich) k[2]++; else k[1]++; Thread.sleep(6000); String spaeter = wert(feld); if (!gleich && spaeter.length() == soll.length()) k[3]++;
                     Log.i("WFP-Geraete", (gleich ? "VERSCHOBEN " : "VERLOREN ") + wo + " · " + name[i] + ": soll " + soll + " ist " + da + ", 6 s später " + spaeter + " input=[" + aus + "]");
-                    if (!gleich && spuren++ < 12) {
-                        if (!eigen) { String l = js("__l.slice(-40).join(' | ')"); for (int p = 0; p < l.length(); p += 3000) Log.i("WFP-Geraete", "SPUR " + l.substring(p, Math.min(l.length(), p + 3000))); }
-                        String[] l = sh("logcat -d -v time -t 900").split("\n"); int n = 0; for (String x : l) if (x.matches(".*(InputDispatcher|InputManager|WindowManager|InputMethod|LatinIME|TASTE|--- |ANR|ImeTracker|ImeAdapter|cr_Ime|Choreographer|input focus|Focus).*") && n++ < 70) Log.i("WFP-Geraete", "SYS " + x.substring(0, Math.min(230, x.length())));
+                    if (spuren++ < 40) {
+                        if (eigen) { int n = 0; String[] l = sh("logcat -d -v raw -s WFP-Nackt:I").split("\\n"); for (int q = Math.max(0, l.length - 1); q >= 0; q--) if (l[q].startsWith("SPUR ")) { Log.i("WFP-Geraete", l[q]); break; } } else { String l = js("__l.slice(-40).join(' | ')"); for (int p = 0; p < l.length(); p += 3000) Log.i("WFP-Geraete", "SPUR " + l.substring(p, Math.min(l.length(), p + 3000))); }
                     }
                     break;
                 }
@@ -70,8 +75,8 @@ public final class NativeTippenMessTest {
     }
     @Test public void zurueckdrehen() throws Exception {
         String ort = InstrumentationRegistry.getArguments().getString("ort"); int min = Integer.parseInt(InstrumentationRegistry.getArguments().getString("min", "30")); Assume.assumeTrue("nur im Messlauf", ort != null);
-        if (ort.equals("eigen")) {
-            eigen = true; sh("am start -W -n " + in.getContext().getPackageName() + "/" + NacktesFenster.class.getName()); Thread.sleep(4000);
+        if (ort.startsWith("eigen")) {
+            eigen = true; sh("am start -W -n " + in.getContext().getPackageName() + "/" + NacktesFenster.class.getName() + (ort.contains("langsam") ? " --ei bremse 700" : "")); Thread.sleep(4000);
             try { reihe("eigenes nacktes Fenster", "", min); } finally { sh("wm size reset"); g.setOrientationNatural(); g.unfreezeRotation(); } return;
         }
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
@@ -79,7 +84,7 @@ public final class NativeTippenMessTest {
             js("localStorage.setItem('wpp_ocr_v1','aus');window.__fertig=0;(async()=>{const {PDFDocument}=PDFLib,pdf=await PDFDocument.create();for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:300,width:240,height:28});}await __wfpdf.importDateien([new File([await pdf.save()],'Tippprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
             warte("window.__fertig===1&&document.querySelectorAll('#seiten>.seite').length===3", 60); Thread.sleep(1500); js(MESSER);
             in.runOnMainSync(() -> { Window w = app.getWindow(); Window.Callback alt = w.getCallback(); w.setCallback((Window.Callback) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Window.Callback.class}, (p, m, a) -> { if (m.getName().equals("dispatchKeyEvent")) { KeyEvent k = (KeyEvent) a[0]; Log.i("WFP-Geraete", "TASTE am Fenster " + (k.getAction() == 0 ? "ab " : "auf ") + k.getKeyCode()); } if (m.getName().equals("onWindowFocusChanged")) Log.i("WFP-Geraete", "TASTE Fokus " + a[0]); try { return m.invoke(alt, a); } catch (java.lang.reflect.InvocationTargetException x) { throw x.getCause(); } })); });
-            String feld;
+            String feld; if (ort.endsWith("finger")) { finger = true; ort = ort.replace("-finger", ""); }
             if (ort.equals("formular")) { js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500); js("document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();document.querySelector('#seiten input')||document.getElementById('mAusfuellen').click();true"); Thread.sleep(900); feld = "document.querySelector('#seiten input[title=\"Name1\"]')"; }
             else if (ort.equals("copilot")) { js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(800); feld = "document.getElementById('cp-feld')"; }
             else { js("(()=>{document.getElementById('edZurueck').click();const n=document.createElement('textarea');n.id='nackt';n.style.cssText='position:fixed;left:20px;top:140px;width:200px;height:40px;z-index:99999;font-size:18px';document.body.append(n)})();true"); Thread.sleep(1500); feld = "document.getElementById('nackt')"; }
