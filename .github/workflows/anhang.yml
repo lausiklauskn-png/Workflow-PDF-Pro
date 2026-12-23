@@ -1,0 +1,21 @@
+name: Anhang lesen
+on:
+  push:
+    branches: [claude/wpp-133-anhang-lesen]
+permissions:
+  actions: read
+jobs:
+  lesen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: android-foundation-reports
+          path: a
+          run-id: 51252694605
+          github-token: ${{ github.token }}
+      - run: |
+          find a -type f | grep -v '\.html\|\.css\|\.js' | head -60
+          for f in $(find a -name chooser.xml); do echo "== $f"; grep -oE '(text|package|resource-id)="[^"]+"' $f | uniq | head -60; done
+          for f in $(find a -iname '*logcat*' -size +0); do echo "== $f"; grep -E "ANR|not responding|Application Not|WindowManager.*Focus|Displayed|has died" $f | cut -c1-300 | head -60; done
