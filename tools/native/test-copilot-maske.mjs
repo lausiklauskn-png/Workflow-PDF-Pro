@@ -467,6 +467,7 @@ teil('X', 'Jede Regel für sich: Beispiele, die nur die eine Regel fängt (Gegen
     ['Ort mit „St.“', 'Er wohnt in 66386 St. Ingbert.', /66386|Ingbert/], ['Beschriftung mitten in der Zeile', 'für Kunde: LIO WOLF', /LIO|WOLF/], ['mehrere Beschriftungen', 'Kunde Berit Osterloh\nMieter Oke\nFahrer Lio\nHalter Jorin', /Berit|Osterloh|Oke|Lio|Jorin/],
   ]) { const r = v(x); assert.ok(!r.leck && !weg.test(r.text), `Regel ${was}: ` + JSON.stringify(r.text)); }
   assert.equal(v('Fahrer: Kennzeichen: NF').text, 'Fahrer: Kennzeichen: NF', 'Regel leeres Formular');
+  assert.equal(v('Fahrer: Fahrzeug: NF').text, 'Fahrer: Fahrzeug: NF', 'Regel leeres Formular');
   for (const strasse of ['Alter Markt', 'Alte Schulstraße', 'Großer Kamp', 'Kleine Freiheit', 'Lange Reihe', 'Hohe Bleichen', 'Drei Eichen', 'Kahler Berg', 'Neuer Weg']) for (const f of ['Tilda Sandkuhl\n# 3\n25813 Husum', 'Tilda Sandkuhl, # 3, 25813 Husum', '# 3, 25813 Husum']) for (const gross of [false, true]) {
     let x = f.replace('#', strasse); if (gross) x = x.toUpperCase(); const r = v(x); assert.ok(!r.leck && !new RegExp(`${strasse.replace(' ', '|')}|Tilda|Sandkuhl|Husum`, 'i').test(r.text.replace(/⟦[^⟧]*⟧/g, '')), 'Straße aus zwei Wörtern: ' + JSON.stringify(r.text)); }
 });
