@@ -324,7 +324,7 @@ const LABEL_FEST = new RegExp(`^(?:${LABEL_SICHER})$`, 'iu'), LABEL_U = new RegE
 const LABEL_KLEINNAME = new RegExp(`(^|[\t|;])((?:${LABEL_SICHER})|(?:${LABEL_PERSON}))([ \t]*[:=][ \t]*)(\\p{L}[\\p{L}'’-]{2,}(?: (?:${LABEL_UND} )?\\p{L}[\\p{L}'’-]{2,}){1,3})(?=[ \t]*(?:$|[\n\t|;]))`, 'gimu');
 const LABEL_ALLTAG = /^(?:der|die|das|den|dem|des|ein|eine[rnms]?|und|oder|nicht|noch|nur|auch|mit|ohne|für|von|vom|zum|zur|bei|nach|vor|auf|aus|über|unter|bis|seit|wie|als|wenn|dass|ist|sind|war|hat|haben|wird|werden|kann|muss|soll|bitte|siehe|oben|unten|hier|dort|alle|jede[rns]?|kein[er]?|neue[rns]?|alte[rns]?|erste[rns]?|zweite[rns]?|selbst|zahlt|ruft|meldet|kommt|wünscht|möchte|gesucht|geändert|bekannt|unbekannt|erforderlich|fehlt|folgt|offen|privat|gesetzlich|wohnhaft|verstorben|volljährig|minderjährig|the|and|for|with|not|see|above|below|please|new|old|same|none|unknown|required|missing|page|deutlich|leserlich|ausfüllen|eintragen|ankreuzen|unterschreiben|wechselt|vorhanden|anwesend|abwesend|ganze[rns]?|eigene[rns]?|zwei|drei|vier|fünf|sechs|heute|gestern|morgen|immer|krank|gesund|beide[rn]?|parteien|getrennt|gemeinsam|ledig|verheiratet|geschieden|verwitwet|allein|zuhause|weiblich|männlich|divers|erledigt|bezahlt|angerufen|informiert|persönlich|telefonisch|schriftlich)$/iu, LABEL_ENDUNG = /^\p{Ll}*(?:end|lich|isch|bar|los|iert|eien|ungen|tätig)$/u;
 const LABEL_KLEIN = new RegExp(`^${LABEL_WORT}$`, 'u');
-const LABEL_NICHT = /^(?:agentur|bundesagentur|gema|adac|dr|prof|dipl|steuer(?:-.+)?|iban|bic|tel|telefon|mobil|handy|fax|e-?mail|geb|geburtsdatum|geburtsort|\p{L}+(?:nummer|datum)|\p{L}+-(?:id|nr|nummer)|vor-?|nach-|zu-|familien-|geburts-|frist|fristen|edelstahl|aluminium|kunststoff|holz|metall|siehe|wie|unbekannt|keine?r?|ja|nein|privat|intern|extern|neu|alt|offen|bitte|folgt|diverse|team|support|service|info|hotline|online|monat|datum|ort|stempel|kopie|original|january|february|march|april|may|june|july|august|september|october|november|december|see|none|n\/a|unknown|page|date|the|your|our|department|office)$/iu;
+const LABEL_NICHT = /^(?:konto|karte|kasse|betrag|agentur|bundesagentur|gema|adac|dr|prof|dipl|steuer(?:-.+)?|iban|bic|tel|telefon|mobil|handy|fax|e-?mail|geb|geburtsdatum|geburtsort|\p{L}+(?:nummer|datum)|\p{L}+-(?:id|nr|nummer)|vor-?|nach-|zu-|familien-|geburts-|frist|fristen|edelstahl|aluminium|kunststoff|holz|metall|siehe|wie|unbekannt|keine?r?|ja|nein|privat|intern|extern|neu|alt|offen|bitte|folgt|diverse|team|support|service|info|hotline|online|monat|datum|ort|stempel|kopie|original|january|february|march|april|may|june|july|august|september|october|november|december|see|none|n\/a|unknown|page|date|the|your|our|department|office)$/iu;
 
 // ── Anrede und Name, was der gepinnte Kern nicht kennt (Abnahme 22.12.2026): Adelswort gleich hinter der Anrede, alles GROSS, Zeilenumbruch ──────
 const A_TITEL = '(?:(?:Dr|Prof|Dipl|Mag|Ing|med|jur|rer|nat|phil|h|c)\\.[ \\t]*(?:-[ ]?Ing\\.[ ]*)?)*', A_ADEL = '(?:von|vom|van|de|del|della|den|der|dem|di|da|dos|du|zu|zur|zum|ten|ter|la|le|al|el|bin)', A_WORT = "\\p{Lu}[\\p{Ll}ß]+(?:[-'’]\\p{Lu}?[\\p{Ll}ß]+)*";
@@ -373,13 +373,13 @@ const nieName = (x) => x.split('-').some((y) => KEIN_NAME.test(y) || KEIN_ANSCHR
 /** Die Namenswörter aus einem Fund des Kerns („Osterloh⇥Kind“ → Osterloh). */
 export const namensWorte = (x) => (x.replace(/⟦[^⟧]*⟧/g, ' ').match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}'’]{2,}(?:-\p{Lu}[\p{L}'’]+)*(?![\p{L}\p{N}]|[ ]?[:=])/gu) || []).filter((y) => !nieName(y) && !/^\p{Lu}{2,5}$/u.test(y));
 export function namenWeiter(text, klar, merke) {
-  const kein = nieName, n = (x) => merke(x, 'NAME');
+  const kein = nieName, n = (x) => merke(x, 'NAME', nurHier(x));   // nur hier: es könnte auch eine Sache sein, dann sperrte sie die nächsten Stücke
   for (let k = 0; k < 2; k++) { const neu = text.replace(WEITER, (m, z, adel, a1, kl, a2, zu, l2, a3, tr, a4, ab, ganz) => { const w = klar(z); if (!w || /\d/.test(w)) return m; const einzeln = !/[ ,\n]/.test(w.trim());
       if (a1) return kein(a1) ? m : z + adel + n(a1);
       if (a2) return kein(a2) || (!einzeln && !a3) ? m : z + kl + n(a2) + zu + (a3 ? l2 + (kein(a3) ? a3 : n(a3)) : '');
       if (tr === '-') return z + tr + n(a4); if (!einzeln || kein(a4)) return m; const rest = /^[^\n\t]*/.exec(ganz.slice(ab + m.length, ab + m.length + 200))[0]; if (/^[ ]?\d|^[ ](?:AG|GmbH|KG|OHG|eG|SE|e\.|für)(?!\p{L})/u.test(rest)) return m;
       if (/\n/.test(tr) && !/^[ ]*$|^[ ]{2,}|^[ ]*[,;|⟦]|^[ ]*(?:geb|\*)/.test(rest)) return m;                        // eine neue Zeile gehört nur dazu, wenn sie allein aus dem Wort besteht
-      if (/,/.test(tr) && !/^[ ]*$|^[ ]{2,}|^[ ]*[,;|.)⟦]|^[ ]*(?:geb|\*)/.test(rest)) return m;
+      if (/,/.test(tr) && !/^[ ]*$|^[ ]{2,}|^[ ]*[,;|.)]|^[ ]*(?:geb|\*)/.test(rest)) return m;
       return z + tr + n(a4); }); if (neu === text) break; text = neu; }
   return text;
 }
