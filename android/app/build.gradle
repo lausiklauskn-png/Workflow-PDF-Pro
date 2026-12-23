@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 34
         versionName "1.0.33"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner "de.familyprojekt.workflowpdf.pro.KrankRunner"
         // Messungen auf Zuruf gehören nicht zur Reihe (Messlauf.java); am instrument -e class … führt sie weiter aus
         testInstrumentationRunnerArguments notAnnotation: 'de.familyprojekt.workflowpdf.pro.Messlauf'
         aaptOptions {
