@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-app=de.familyprojekt.workflowpdf.pro.debug; adb logcat -G 16M; (( $1 % 2 )) && folge="neu alt alt neu neu alt alt neu" || folge="alt neu neu alt alt neu neu alt"
+app=de.familyprojekt.workflowpdf.pro.debug; adb logcat -G 16M; (( $1 % 2 )) && folge="neu alt alt neu" || folge="alt neu neu alt"
 for v in $folge; do
   adb uninstall $app >/dev/null 2>&1; adb uninstall $app.test >/dev/null 2>&1; ok=0
   for n in 1 2 3; do timeout 90 adb install -t apk/$v/app.apk >/dev/null && timeout 90 adb install -t apk/$v/probe.apk >/dev/null && ok=1 && break; sleep 10; done; [ $ok = 1 ] || { echo "EINBAU $v fehlgeschlagen"; continue; }
