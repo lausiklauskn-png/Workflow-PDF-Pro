@@ -302,6 +302,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     let u = kontaktFinden(unberuehrt.replace(/\t/g, ' '), mz); u = eigeneFunde(kettenVerdecken(strassenVorab(u, mz), mz), mz, firmen, (n) => { const x = st[n - 1] || {}; return !/^⟦(?:ADRESSE|ORT|PLZ)-/.test(x.tok || '') ? false : /\d.*(?<!\d)\d{5}(?!\d)/s.test(x.klar) ? 'ganz' : true; });
     u = langesTeilen(fs.schuetzen(strassenVerdecken(u, mz).text), zeichen);
     // In Stücken: der Kern rechnet auf sehr langen Texten im Quadrat. Die Stücke überlappen, damit kein Name an ihrer Grenze liegt.
+    if (u.length > 20000) u = [...new Set(u.split(/(?<=[\n;])/))].join('');   // was sich wiederholt (Kopfzeilen, Formulare), nur einmal ansehen
     const blicke = []; if (st.length <= 8999) for (let von = 0; von < u.length;) { let bis = Math.min(u.length, von + 1000); if (bis < u.length) { const k = Math.max(u.lastIndexOf('\n', bis), u.lastIndexOf(' ', bis)); if (k > von + 500) bis = k; }
       blicke.push(maskieren(p, alsF(u.slice(von, bis)), { ...basis, nieVerdecken: [...basis.nieVerdecken] }, {}, { firmen: true })); if (bis >= u.length) break; const z = u.indexOf(' ', bis - 200); von = z > 0 && z < bis ? z : bis; }
     const ersterBlick = { map: blicke.filter((b) => !b.schonPseudonymisiert).flatMap((b) => Object.entries(b.map).filter(([, w]) => !b.unsicher.includes(w))) }; st.length = stand;
