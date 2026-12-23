@@ -35,7 +35,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ModellAblagePlugin.class);
         super.onCreate(state);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this);   // Leisten, Handy-Tasten, Fensterleiste, Tastatur; Capacitors eigener Weg ist aus (insetsHandling)
-        de.familyprojekt.fenster.TastenStreifen.anwenden(this);   // Android 15, dunkles System: Tasten sonst kaum zu sehen
         if(bridge==null){if(!runtimeNotice)showRuntimeNotice();return;}
         // Leitfaden § 1.8 (Klaus 2026-10-29, wie BookLedgerPro): die WebView übernimmt sonst Androids Systemschrift (textZoom) und startet
         // größer als die PWA. Die App startet bei 100 %; größer macht man sie mit „A··A“ im Kopf (nur die Schrift wächst).
@@ -91,7 +90,6 @@ public class MainActivity extends BridgeActivity {
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration neu){
         super.onConfigurationChanged(neu);   // Capacitor setzt hier den Stil der Leisten neu, darum danach
-        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
     }
     @Override protected void load(){
         android.content.pm.PackageInfo provider=android.webkit.WebView.getCurrentWebViewPackage();

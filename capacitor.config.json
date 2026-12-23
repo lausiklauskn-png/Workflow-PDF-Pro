@@ -5,7 +5,6 @@
   "loggingBehavior": "none",
   "server": { "androidScheme": "https" },
   "android": {
-    "backgroundColor": "#F4F5F8",
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false,
     "resolveServiceWorkerRequests": true
