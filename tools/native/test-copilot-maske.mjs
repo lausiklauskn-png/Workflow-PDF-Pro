@@ -422,6 +422,20 @@ teil('V', 'Besondere Leerzeichen, zerlegte Umlaute und unsichtbare Zeichen: verd
   for (const x of ['IBAN DE89\u00a03704\u202f0044\u00a00532 0130 00', 'Frau Jana Mu\u0308ller', 'Frau Mu\u0308ller-Lu\u0308denscheidt', 'A\u00a0123\u2009456\u00a0780', 'Tel.\u00a00171\u202f234\u00a056\u200978', 'Am Alten\u00a0Markt\u20097, 25813\u00a0Husum', 'geboren\u00a0am\u200903.04.1980']) {
     const r = M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x); assert.ok(!r.leck && !/DE89|3704|Jana|M\S*ller|denscheidt|456|0171|Markt|Husum|1980/.test(r.text), 'Sonderzeichen: ' + JSON.stringify(r.text)); }
 });
+teil('W', 'Kurze Namen, die wie Titel aussehen („Phil“, „Pol“, „Mag“): verdeckt hinter Beschriftung, aus „Meine Angaben“, als eigener Eintrag und wieder im selben Text', async () => {
+  const { P, M } = await laden(), zwei = 'Sehr geehrter Herr Dr. phil. Koch, Dipl.-Ing. Wolf und Frau Dr. med. Mooskamp zahlen.', offen = [], fehler = [];
+  const lauf = (weg, x, name, profil = {}) => { const t = M.torBauen(P, { ...LEER, eintraege: [], ...profil }), r = t.verdecken(x), q = t.verdecken(zwei, r.map); if (r.leck || q.leck) fehler.push(`gesperrt, ${weg}: ${x} (${r.leck || q.leck})`); else if (ohneZuordnung(r).length || (weg !== 'Eintrag' && t.zurueck(r.text, q.map).text !== x)) fehler.push(`Rückweg, ${weg}: ${x} → ${r.text}`);
+    if (new RegExp(`(?<!\\p{L})${name}(?!\\p{L})`, 'iu').test(r.text.replace(/⟦[^⟧]*⟧/g, '⟦⟧'))) offen.push(`${weg}: ${JSON.stringify(x)} → ${JSON.stringify(r.text)}`); };
+  const saetze = ['# fehlt am Montag in der Schule.', 'Heute kommt # zu uns.', 'Frau # zahlt.', 'Herr # zahlt.', 'Sehr geehrte Frau #,', 'Sehr geehrter Herr Dr. #,'];
+  for (const n of ['Phil', 'Pol', 'Vet', 'Mag', 'Ing', 'Jur', 'Nat', 'Med', 'Dent', 'Hum', 'Mult', 'Agr', 'Rer', 'Doz', 'Priv', 'Rosa']) for (const name of [n, n.toUpperCase()]) {
+    for (const l of /^(?:MAG|ING)$/.test(name) ? ['Vorname: #'] : ['Kind: #', 'Vorname: #']) lauf('Beschriftung', l.replace('#', name), n);
+    for (const f of saetze) { const x = f.replace('#', name), a = name === n; if (a) lauf('Meine Angaben', x, n, { personen: [`${n} Osterloh`] }); lauf('Eintrag', x, n, { eintraege: [M.eintragSauber({ id: 'e1', text: n })] }); if (a) lauf('im selben Text', `${n} Osterloh\nFliederweg 9\n25813 Husum\n\n${x}`, n); if (/^(?:Frau|Herr|Sehr)/.test(x)) lauf('Anrede', x, n); } }
+  // Wer „Dr“, „Prof“ oder „Frau“ selbst einträgt, meint es so
+  for (const n of ['Dr', 'Prof', 'Frau']) lauf('Eintrag', `Heute kommt ${n} zu uns.`, n, { eintraege: [M.eintragSauber({ id: 'e1', text: n })] });
+  assert.match(M.torBauen(P, { ...LEER, eintraege: [] }).verdecken('Frau PROF zahlt.').text, /^Frau ⟦NAME-1⟧ zahlt\.$/, 'PROF ohne Punkt und ohne Namen ist der Name');
+  assert.deepEqual(offen.slice(0, 6), [], 'kurzer Name lesbar'); assert.deepEqual(fehler.slice(0, 6), [], 'kurzer Name: Rückweg oder gesperrt');
+  assert.match(M.torBauen(P, { ...LEER, eintraege: [] }).verdecken('Herrn Prof. Dr. phil. Phil Osterloh, Dr. med. dent. Oke Wolf').text, /^Herrn Prof\. Dr\. phil\. ⟦.*, Dr\. med\. dent\. ⟦/, 'Titelkette bleibt lesbar');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
