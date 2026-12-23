@@ -443,7 +443,7 @@ teil('X', 'Jede Regel für sich: Beispiele, die nur die eine Regel fängt (Gegen
     ['hinter der Beschriftung', 'Empfänger:\nBerit\nMooskamp\tGuten Tag', /Berit|Mooskamp/], ['hinter der Beschriftung', 'Absender | Wolf , Berit\tZahlbar bis 15.01.2027', /Wolf|Berit/],
     ['Adelswort', 'Herrn de la Cruz', /Cruz/], ['Adelswort', 'Frau ten Brink zahlt.', /Brink/], ['GROSS', 'FRÄULEIN BERIT OSTERLOH', /BERIT|OSTERLOH/], ['GROSS', 'FRAU BERIT HENRIKE TILDA OSTERLOH ZAHLT', /BERIT|TILDA|OSTERLOH/],
     ['Ort in GROSS', '25813 HUSUM', /HUSUM/], ['Beschriftung hinter einem Namen', 'Eltern Müller, Lio Rechnung an   Henrike Mooskamp', /Henrike|Mooskamp/],
-    ['Ort mit „St.“', 'Er wohnt in 66386 St. Ingbert.', /66386|Ingbert/], ['mehrere Beschriftungen', 'Kunde Berit Osterloh\nMieter Oke\nFahrer Lio\nHalter Jorin', /Berit|Osterloh|Oke|Lio|Jorin/],
+    ['Ort mit „St.“', 'Er wohnt in 66386 St. Ingbert.', /66386|Ingbert/], ['Beschriftung mitten in der Zeile', 'für Kunde: LIO WOLF', /LIO|WOLF/], ['mehrere Beschriftungen', 'Kunde Berit Osterloh\nMieter Oke\nFahrer Lio\nHalter Jorin', /Berit|Osterloh|Oke|Lio|Jorin/],
   ]) { const r = v(x); assert.ok(!r.leck && !weg.test(r.text), `Regel ${was}: ` + JSON.stringify(r.text)); }
   assert.equal(v('Fahrer: Kennzeichen: NF').text, 'Fahrer: Kennzeichen: NF', 'Regel leeres Formular');
   for (const strasse of ['Alter Markt', 'Alte Schulstraße', 'Großer Kamp', 'Kleine Freiheit', 'Lange Reihe', 'Hohe Bleichen', 'Drei Eichen', 'Kahler Berg', 'Neuer Weg']) for (const f of ['Tilda Sandkuhl\n# 3\n25813 Husum', 'Tilda Sandkuhl, # 3, 25813 Husum', '# 3, 25813 Husum']) for (const gross of [false, true]) {
