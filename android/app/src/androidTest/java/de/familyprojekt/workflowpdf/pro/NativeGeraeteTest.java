@@ -90,8 +90,21 @@ public final class NativeGeraeteTest {
     /** Erst wenn unsere App vorn ist: im Hintergrund hört sie den Fensterdienst absichtlich nicht (Falz.java, onStop). Nach dem Aufklappen ist der Falz weg. */
     private void falzPruefen(String wann, boolean an) throws Exception {
         Log.i("WFP-Geraete", wann + " FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        if (an && !bis("document.documentElement.dataset.wppFalz==='senkrecht'", 5)) {
+            // Der Falz ist über eine Systemeinstellung gestellt (display_features). Gemessen (API 37 klapp, 23.12.2026): 3 von 87 Mal meldet Android sie
+            // dieser App gar nicht, auch einem zweiten Zuhörer nicht. Nur dann einmal je Probe neu stellen. Hat Android gemeldet, ist es ein Mangel der App.
+            String android = falzVonAndroid(); Log.i("WFP-Geraete", wann + " FALZ FEHLT, Android meldet " + android);
+            if (!android.contains("FoldingFeature") && falzNeuGestellt++ == 0) { Log.i("WFP-Geraete", "FALZ NEU GESTELLT, Android hatte ihn nicht gemeldet"); sh("settings delete global display_features"); Thread.sleep(700); falzMelden(true); }
+        }
         pruefe(wann + ": Falz " + (an ? "kommt nicht bei der Seite an" : "bleibt nach dem Aufklappen stehen"), bis(an ? "document.documentElement.dataset.wppFalz==='senkrecht'" : "!document.documentElement.dataset.wppFalz", 5));
         if (an && "true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
+    }
+    private int falzNeuGestellt;
+    /** Was Androids Fensterdienst gerade meldet, an Falz.java vorbei. */
+    private String falzVonAndroid() throws Exception {
+        AtomicReference<String> info = new AtomicReference<>("nichts"); androidx.core.util.Consumer<androidx.window.layout.WindowLayoutInfo> h = i -> info.set(String.valueOf(i));
+        androidx.window.java.layout.WindowInfoTrackerCallbackAdapter zwei = new androidx.window.java.layout.WindowInfoTrackerCallbackAdapter(androidx.window.layout.WindowInfoTracker.getOrCreate(app));
+        instr.runOnMainSync(() -> zwei.addWindowLayoutInfoListener(app, Runnable::run, h)); Thread.sleep(1500); instr.runOnMainSync(() -> zwei.removeWindowLayoutInfoListener(h)); return info.get();
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
