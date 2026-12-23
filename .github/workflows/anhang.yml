@@ -7,15 +7,16 @@ permissions:
 jobs:
   lesen:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: '{native-acceptance-31-*,geraete-37.0-klapp-*}'
+          pattern: geraete-37.0-klapp-*
           path: a
-          run-id: 51274348021
+          run-id: 51299730331
           github-token: ${{ github.token }}
       - run: |
-          ls -R a | grep -v "\.png" | head -60
-          find a -name '*logcat*tippenImFormular*' -print0 | while IFS= read -r -d '' f; do echo "##F"; sed -n '1284,1455p' "$f" | grep -vE "SafeAreaInset|EGL|gralloc" | cut -c1-420; done
-          cd a/geraete-37.0-klapp-1; for f in $(find . -name logcat.txt); do echo "##K $f"; grep -nE "WFP-Geraete|WindowLayout|Folding|bounds|Bounds" $f | cut -c1-300 | head -90; done
+          cd a; find . -type f | head -40; L=$(find . -name logcat.txt | head -1)
+          echo "##W"; grep -nE "WFP-Geraete|WPP-|TestRunner|ANR in|Not Responding|isn.t responding|has died|FATAL|Killing|Capacitor/Console|crash" "$L" | cut -c1-420 | head -260
+          B=$(find . -name bilder.tar | head -1); mkdir b; tar xf "$B" -C b; find b -type f | head -60
+          sudo apt-get install -y -q imagemagick >/dev/null 2>&1; for f in $(find b -name '*.png' | head -40); do n=$(basename $f .png); identify $f | cut -c1-120; done
