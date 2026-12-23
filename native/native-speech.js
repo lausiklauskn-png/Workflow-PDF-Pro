@@ -15,7 +15,7 @@
     }
     kennung(){sessions.delete(this.id);clearTimeout(this.uhr);const id=this.id=crypto.randomUUID();sessions.set(id,this);this.lebt=this.gehoert=this.fehler=false;return id;}
     los(id){
-      Promise.resolve(api.start({id,language:this.lang,art:this.art})).then(()=>{
+      Promise.resolve(api.start({id,language:this.lang,art:this.art,nurGeraet:this.art==='android'&&window.WFPSprachNurGeraet?.()===true})).then(()=>{
         if(this.id!==id||this.art!=='android'||this.lebt)return;
         this.uhr=setTimeout(()=>this.stumm(id,false),STUMM_MS);
       },error=>{

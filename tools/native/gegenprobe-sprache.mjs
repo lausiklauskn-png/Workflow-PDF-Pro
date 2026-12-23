@@ -26,7 +26,7 @@ const faelle = [
   ['Java nennt die stumme Erkennung weiter als vorhanden', 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java', '!geraetStumm&&aufDemGeraet()', 'aufDemGeraet()'],
   ['Testfeld und Modelle kein Unterblatt', 'native/native-sprache.mjs', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:fixed;', '#wppSprache .wpp-sr-test:not([hidden]),#wppSprache .wpp-sr-blatt:not([hidden]){position:static;'],
   ['Modelle stehen offen in der Liste', 'native/native-sprache.mjs', "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\" ${V.modelle ? '' : 'hidden'}>", "aria-label=\"${esc(L('Modelle auf dem Gerät', 'Models on the device'))}\">"],
-  ['„Android“ auch ohne Android-App wählbar', 'native/native-sprache.mjs', `data-weg="android" \${androidDa ? '' : 'disabled'}`, 'data-weg="android"'],
+  ['„Android“ auch ohne Android-App wählbar', 'native/native-sprache.mjs', `data-weg="android" \${androidGeht() ? '' : 'disabled'}`, 'data-weg="android"'],
   /* Stopp, bevor das Mikrofon offen ist (WPP-B7, 22.12.2026) */
   ['Diktat: Stopp vor dem Öffnen verschluckt, Mikrofon bleibt an', 'native/native-sprache.mjs', 'aufnahme: aufnehmenSicher, ', ''],
   ['Testfeld: „Fertig“ vor dem Öffnen verschluckt', 'native/native-sprache.mjs', 'aufn = aufnehmenSicher({ maxSek: 60,', 'aufn = aufnehmen({ maxSek: 60,'],
@@ -76,6 +76,12 @@ const faelle = [
   ['Ausdrücklich „Android“, Sprachpaket fehlt: Google hört zu', 'native/native-sprache.mjs', '    ev.preventDefault();\n    meldung = fuelle(', '    meldung = fuelle('],
   ['Ausdrücklich „Android“, Paket früher als fehlend gemerkt: gleich Google', 'native/native-sprache.mjs', '!!(e.vorgabe && e.paketFehlt[', '!!(e.paketFehlt['],
   ['Android-Sprachpaket fehlt, keine Meldung am Mikrofon', 'native/native-sprache.mjs', 'malen(); hinweis(meldung); return;', 'malen(); return;'],
+  ['Ausdrücklich „Android“ ohne Dienst: Schalter „nur Gerät“ fehlt', 'native/native-sprache.mjs', "zwinge === 'android' || (!zwinge && !E().vorgabe);", 'false;'],
+  ['Schalter „nur Gerät“ geht nicht an die App', 'native/native-speech.js', ",nurGeraet:this.art==='android'&&window.WFPSprachNurGeraet?.()===true", ''],
+  ['Schalter „nur Gerät“ auch bei der Vorgabe', 'native/native-sprache.mjs', "zwinge === 'android' || (!zwinge && !E().vorgabe);", 'true;'],
+  ['„Android“ ohne Dienst weiter wählbar', 'native/native-sprache.mjs', 'androidDa && systemGeraet !== false;', 'androidDa;'],
+  ['„Android“ ohne Dienst: Wahl still umgestellt', 'native/native-sprache.mjs', 'else if (r) { systemGeraet = false; malen(); }', "else if (r) { systemGeraet = false; const x = E(); if (x.weg === 'android') { x.weg = 'google'; sichern(x); } malen(); }"],
+  ['„Android“ ohne Dienst: kein Grund genannt', 'native/native-sprache.mjs', '${androidDa && !androidGeht() ?', '${false ?'],
   ['Fristen für stummes Android: JavaScript nicht länger als Java', 'native/native-speech.js', 'STUMM_MS=5000', 'STUMM_MS=3000'],
   ['Testfeld „Android“ stumm: Google springt ein', 'native/native-sprache.mjs', 'if (zwinge) { testStumm = true; ev.preventDefault(); return; }', ''],
   ['„Android“ neu gewählt: bleibt als stumm gemerkt', 'native/native-sprache.mjs', "if (b.dataset.weg === 'android') { e.paketFehlt = {}; delete e.androidStumm; }", "if (b.dataset.weg === 'android') { e.paketFehlt = {}; }"],
@@ -87,7 +93,7 @@ const faelle = [
   ['Hinweis kommt immer wieder', 'native/native-sprache.mjs', " && !e.vorgabe && !e.gefragt &&", ' && !e.vorgabe &&'],
   ['Gespeichertes Google wird von selbst umgestellt', 'native/native-sprache.mjs', "if (r?.geraet) { systemGeraet = true;", "if (r?.geraet) { systemGeraet = true; const x = E(); if (x.weg === 'google') { x.weg = 'android'; sichern(x); }"],
   ['Wahl „Android“ wird vergessen', 'native/native-sprache.mjs', "  if (e.weg !== 'geraet' && e.weg !== 'android' && e.weg !== 'google') {", "  if (e.weg !== 'geraet' && e.weg !== 'google') {"],
-  ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems, wo möglich auf dem Gerät ohne Netz (sonst wie das Gerät es anbietet); nur in der Android-App. ', ''],
+  ['„Android“ fehlt in der Erklärung', 'native/native-sprache.mjs', 'Android: die Spracherkennung des Systems auf dem Gerät, ohne Netz; nur in der Android-App und nur, wenn das Gerät eine hat (ab Android 12). ', ''],
 ];
 const nur = process.env.NUR_FALL, [teil, teile] = (process.env.FALL_TEIL || '1/1').split('/').map(Number);
 let gefangen = 0, durch = 0;

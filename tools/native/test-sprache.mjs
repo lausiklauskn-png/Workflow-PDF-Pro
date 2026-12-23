@@ -99,7 +99,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
     if (android && speech) {
       const l = []; f.starts = [];
       window.Capacitor.Plugins.WorkflowSpeech = {
-        available: async () => ({ available: true, geraet }),
+        available: () => (geraet === 'nie' ? new Promise(() => {}) : Promise.resolve({ available: true, geraet })),
         addListener: async (n, cb) => { l.push(cb); f.ruf = (ev) => { for (const c of l) c(ev); }; return { remove() {} }; },
         start: async (o) => { f.starts.push(o); setTimeout(() => { if (f.paketFehlt && o.art === 'android' && f.paketFehlt === o.language) { for (const cb of l) { cb({ id: o.id, kind: 'error', error: 'language-unavailable' }); cb({ id: o.id, kind: 'end' }); } return; } for (const cb of l) { cb({ id: o.id, kind: 'result', text: 'Satz über ' + o.art, final: true }); cb({ id: o.id, kind: 'end' }); } }, 50); return { started: true }; },
         stop: async () => ({}) };
@@ -265,15 +265,17 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
   const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}) });
   /* art: was „Android“ tut; Google liefert immer einen Satz. log hält die Reihenfolge fest, offen zählt offene Mikrofone. */
   const neu = async (weg, art, mehr = {}) => {
-    const { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true, weg });
-    await page.waitForFunction((w) => window.WPPSprache.E().weg === w, weg || 'android');
+    const { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: !mehr.ohneDienst, weg });
+    await page.waitForFunction((w) => window.WPPSprache.E().weg === w, weg || (mehr.ohneDienst ? 'google' : 'android'));
     await page.evaluate(({ art, mehr }) => {
       const P = window.Capacitor.Plugins.WorkflowSpeech, f = window.fix; f.log = []; f.offen = 0; f.meist = 0; f.art = art; f.fertig = ''; f.meldung = '';
       window.__wfpdf = { dlg: { toast: (t) => f.log.push('hinweis: ' + t) } };
       const offen = new Set(), zu = (id) => { if (offen.delete(id)) f.ruf({ id, kind: 'end' }); }, spaeter = (ms, id, ev) => setTimeout(() => { if (offen.has(id)) for (const e of ev) e.kind === 'end' ? zu(id) : f.ruf({ id, ...e }); }, ms);
       P.start = async (o) => {
         if (mehr.erlaubnis && o.art === 'android') await new Promise((g) => setTimeout(g, mehr.erlaubnis));
-        f.log.push('start ' + o.art); f.starts.push(o); offen.add(o.id); f.meist = Math.max(f.meist, offen.size);
+        f.log.push('start ' + o.art); f.starts.push(o);
+        /* wie ProSpeechPlugin: „nur Gerät“ ohne Dienst → sofort stumm; ohne den Schalter nähme es still den Standarddienst */
+        if (mehr.ohneDienst && o.art === 'android') { setTimeout(() => { for (const e of o.nurGeraet ? [{ kind: 'error', error: 'service-silent' }, { kind: 'end' }] : [{ kind: 'result', text: 'heimlich Standarddienst', final: true }, { kind: 'end' }]) f.ruf({ id: o.id, ...e }); }, 20); return { started: true }; } offen.add(o.id); f.meist = Math.max(f.meist, offen.size);
         if (o.art === 'google') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'result', text: 'Satz über Google', final: true }, { kind: 'end' }]);
         else if (f.art === 'stumm') spaeter(3000, o.id, [{ kind: 'error', error: 'service-silent' }, { kind: 'end' }]);   /* so meldet es ProSpeechPlugin */
         else if (f.art === 'sofortZu') spaeter(50, o.id, [{ kind: 'start' }, { kind: 'end' }]);
@@ -288,7 +290,7 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
     return { ctx, page, log: () => page.evaluate(() => window.fix.log.map((x) => x.replace(/^(hinweis: .{0,42}).*/, '$1'))), merk: () => page.evaluate(() => { const e = JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')); return [e.weg ?? null, !!e.androidStumm]; }),
       zu: () => page.waitForFunction(() => document.querySelector('[data-wfs]').hidden, null, { timeout: 9000 }), fertig: () => page.waitForFunction(() => window.fix.fertig, null, { timeout: 12000 }) };
   };
-  const JETZT = 'hinweis: Androids Spracherkennung antwortet auf diese', NUR = 'hinweis: Androids Spracherkennung antwortet nicht. Du';
+  const JETZT = 'hinweis: Androids Spracherkennung antwortet auf diese', NUR = 'hinweis: Androids Spracherkennung auf dem Gerät fehlt oder';
   const kurz = (t) => t.slice(0, 51);
   try {
     /* 0. Der gemessene Fall: die App meldet „service-silent“ → Hinweis, Google, gemerkt; ausdrücklich gewählt: nur Hinweis */
@@ -343,6 +345,20 @@ test('„Android“ bleibt stumm: als Vorgabe einmal weiter mit Google und gemer
       const m = await x.page.evaluate(() => window.fix.log); assert.equal(m.length, 2, mal + '. Diktat: ' + m); assert.equal(m[0], 'start android'); assert.match(m[1], /^hinweis: Für Deutsch fehlt .*darum geht nichts an Google\. Lade das Paket in den Android-Einstellungen .*„Google“ oder „Auf dem Gerät“\.$/);
     }
     assert.deepEqual(await x.page.evaluate(() => [window.fix.fertig, window.fix.meldung, window.WPPSprache.gewaehlt()]), ['', '', 'android']); assert.equal(await x.page.locator('#wppSprache [data-sr-paket]').count(), 0, 'kein „dort erkennt Google“'); await x.ctx.close();
+    /* 6. Kein Dienst auf dem Gerät. Ausdrücklich „Android“: nur die Meldung, kein Text vom Standarddienst; die Wahl bleibt, ist aber ausgegraut mit Grund */
+    x = await neu('android', '', { ohneDienst: true }); await x.page.click('#bibMic'); await x.page.waitForFunction(() => window.fix.log.length > 1); await x.zu(); await x.page.waitForTimeout(400);
+    const m = await x.page.evaluate(() => window.fix.log); assert.equal(m.length, 2, String(m)); assert.equal(m[0], 'start android'); assert.match(m[1], /fehlt oder antwortet nicht\..*geht nichts an Google\..*„Google“ oder „Auf dem Gerät“\.$/);
+    assert.deepEqual(await x.page.evaluate(() => [window.fix.fertig, window.fix.starts[0].nurGeraet]), ['', true]); assert.deepEqual(await x.merk(), ['android', false], 'Wahl nicht still geändert');
+    const knopf = x.page.locator('#wppSprache [data-sr="weg"][data-weg="android"]'); assert.deepEqual([await knopf.isDisabled(), await knopf.getAttribute('aria-checked')], [true, 'true']);
+    assert.match(await x.page.locator('#wppSprache [data-sr-keindienst]').textContent(), /keine eigene Spracherkennung/); await x.ctx.close();
+    /* 6b. Vorgabe ohne Dienst: sofort Google, ohne Hinweis */
+    x = await neu('', '', { ohneDienst: true }); await x.page.click('#bibMic'); await x.fertig(); assert.deepEqual(await x.log(), ['start google']); await x.ctx.close();
+    /* 6c. Tipp, bevor available() geantwortet hat: der Schalter ist bei ausdrücklicher Wahl trotzdem gesetzt, bei der Vorgabe nie, im Testfeld „Android“ immer */
+    x = await neu('android', 'nichts gehört'); await x.page.click('#bibMic'); await x.zu(); await x.page.click('#wppSprache [data-sr="weg"][data-weg="google"]'); await x.page.click('#wppSprache [data-sr="test"]'); await x.page.click('#wppSprache [data-sr="los"][data-weg="android"]'); await x.page.waitForFunction(() => window.fix.starts.length === 2);
+    assert.deepEqual(await x.page.evaluate(() => window.fix.starts.map((o) => [o.art, o.nurGeraet])), [['android', true], ['android', true]]); assert.equal(await x.page.locator('#wppSprache [data-sr-keindienst]').count(), 0); await x.ctx.close();
+    x = await neu('', 'nichts gehört'); await x.page.click('#bibMic'); await x.zu(); assert.deepEqual(await x.page.evaluate(() => window.fix.starts.map((o) => [o.art, o.nurGeraet])), [['android', false]]); await x.ctx.close();
+    { const { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: 'nie', weg: 'android' }); await page.evaluate(() => { window.fix.starts = []; }); await page.click('#bibMic'); await page.waitForFunction(() => window.fix.starts.length === 1);
+      assert.deepEqual(await page.evaluate(() => [window.fix.starts[0].art, window.fix.starts[0].nurGeraet]), ['android', true], 'available() hat noch nicht geantwortet'); await ctx.close(); }
   } finally { await browser.close(); s.close(); }
   /* Zwei Fristen: die im Java meldet zuerst, die im JavaScript ist nur die zweite Sicherung – sonst lösen beide zugleich aus */
   const frist = Number((await readFile(join(root, 'native/native-speech.js'), 'utf8')).match(/const STUMM_MS=(\d+);/)[1]), anlauf = Number((await readFile(join(root, 'android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProSpeechPlugin.java'), 'utf8')).match(/long ANLAUF=(\d+);/)[1]);
@@ -557,7 +573,7 @@ test('Diktat-Sprache am Mikrofon, zuletzt benutzte oben, Testfeld „Android“,
   const s = await server(); const url = `http://127.0.0.1:${s.address().port}/`;
   const browser = await chromium.launch({ ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   try {
-    let { ctx, page } = await seite(browser, url, { android: true, speech: true, breite: 360 });
+    let { ctx, page } = await seite(browser, url, { android: true, speech: true, geraet: true, breite: 360 });
     /* Alle 14 Sprachen des Diktats sind wählbar, in ihrer eigenen Schrift */
     const alle = await page.$$eval('#wppSprache [data-sr="sprech"], #wppSprache .wpp-sr-mehr option', (l) => l.map((x) => x.dataset.sp || x.value).filter(Boolean));
     assert.deepEqual([...new Set(alle)].sort(), ['ar', 'auto', 'de', 'en', 'es', 'fa', 'fr', 'it', 'pl', 'ps', 'pt', 'ru', 'tr', 'uk', 'zh']);
