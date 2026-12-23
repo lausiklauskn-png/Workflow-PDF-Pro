@@ -27,6 +27,8 @@
   const SCHLUESSEL = ['wfpdf_notstand_v1', 'wfpdf_weiter_v1', 'wfpdf_sicherung_zuletzt', 'wfpdf_sicherung_spaeter', 'wfpdf_netz_v1', 'wpp_netz_v1', 'wpp_sr_weiter_v1', BESTAND];
   // Container „Zusammenführen“ der Dokumentansicht (native-dokument.js): Liste mit Dokument-Kennungen dieses Bestands
   SCHLUESSEL.push('wpp_zusammen_v1');
+  // Merkzettel „nach dem nächsten Start aufräumen“ (native-aufheben.js): Dokument-Kennungen dieses Bestands
+  SCHLUESSEL.push('wpp_aufraeumen_v1');
 
   let aktiv = false;
   try { aktiv = localStorage.getItem(SCHALTER) === '1'; } catch (_) { aktiv = false; }
