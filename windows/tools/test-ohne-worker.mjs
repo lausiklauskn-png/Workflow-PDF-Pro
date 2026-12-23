@@ -59,6 +59,7 @@ async function lauf(skript) {
 if (!process.env.GEGENPROBE) test('Windows ohne Service Worker: Wechsel von alt auf neu, vier Folgestarts, Meldung ohne Hülle', { timeout: 120000 }, () => lauf(SKRIPT));
 else for (const [name, alt, neu, grund] of [
   ['Skript fehlt', SKRIPT, '', /erster Start danach/], ['Worker bleibt angemeldet', 'r.unregister().catch(() => false)', 'false', /erster Start danach/], ['neuer Worker darf sich anmelden', 'ServiceWorkerContainer.prototype.register =', 'window.__egal =', /erster Start danach/],
-  ['löscht auch das Sprachmodell', "name.startsWith('workfloh-pdf-v')", 'true', /nur der alte Programm-Vorrat/], ['alter Vorrat bleibt liegen', 'const alle = await sw.getRegistrations();', 'const alle = await sw.getRegistrations(); if (!alle.length) return;', /liegen gebliebener/],
+  // Der alte Worker kann seinen Vorrat nach dem ersten Räumen noch einmal anlegen: dann fällt derselbe Fehler schon einen Schritt früher auf (Lauf 51307931805).
+  ['löscht auch das Sprachmodell', "name.startsWith('workfloh-pdf-v')", 'true', /nur der alte Programm-Vorrat/], ['alter Vorrat bleibt liegen', 'const alle = await sw.getRegistrations();', 'const alle = await sw.getRegistrations(); if (!alle.length) return;', /liegen gebliebener|nur der alte Programm-Vorrat ist weg/],
   ['läuft ohne Hülle still weiter', 'if (HUELLE.every((n) => window[n])) return;', 'return;', /ohne Hülle klare Meldung/]
 ]) test('Gegenprobe: ' + name, { timeout: 120000 }, async () => { assert.ok(SKRIPT.includes(alt), 'Anker'); await assert.rejects(lauf(alt === SKRIPT ? ' ' : SKRIPT.replace(alt, neu)), grund); });
