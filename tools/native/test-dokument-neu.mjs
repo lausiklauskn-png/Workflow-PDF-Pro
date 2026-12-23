@@ -54,6 +54,8 @@ async function appSeite(b, url, breite = 1280, hoehe = 800, opt = {}) {
     if (alt && alt.__ohneKern) { const g = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement').get; window.__kernGefragt = 0; Object.defineProperty(document, 'activeElement', { configurable: true, get() { if (/\btippStelle\b/.test(new Error().stack || '')) { window.__kernGefragt++; return null; } return g.call(document); } }); }
     if (alt) { window.__dokAlt = alt; for (const k of Object.keys(alt)) if (k.startsWith('__')) window[k] = true; }
   }, { alt: ALT, vorher: opt.vorher || null });
+  // Nur Gegenprobe: seit 1.2.8 trägt auch der Kern beim Neuöffnen nach, was währenddessen getippt wurde, und deckte damit den Riegel der Hülle zu
+  if (ALT && ALT.__kernTraegtNicht) await page.route(/\/assets\/app\.js/, async r => { const a = await r.fetch(), t = await a.text(), alt = 'nachtragen(d, vor, stand);'; if (t.split(alt).length !== 2) throw new Error('toter Anker im Kern: ' + alt); await r.fulfill({ response: a, body: t.replace(alt, 'false;') }); });
   await page.goto(url);
   await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPDokument && window.WFPMarkieren, null, { timeout: 60000 });
   await page.waitForTimeout(300);
@@ -1757,8 +1759,13 @@ test('ZJ Brücke beim Weitertippen: Tab und Tipp ins andere Feld, Tipp woanders 
     assert.deepEqual(await stand(), { fokus: 'edName', stelle: null, datenbank: ['Mara T', ''], anzeige: ['Mara T', ''], rest: 0 }, w + ': woanders hingetippt');
     // der Name im Kopf: mitten beim Tippen neu geöffnet, die Datei von A hängt beim Lesen
     await vorbereiten(); await page.evaluate(() => { const e = document.getElementById('edName'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
-    await page.evaluate(A => { const D = WFP.DB, g = D.getFile; D.getFile = async function (id) { if (id === A) { D.getFile = g; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false; } return g.apply(D, arguments); }; window.__neu = window.WPPDocNeuOeffnen(A); }, A); await page.waitForFunction(() => window.__haengt);
-    await page.keyboard.type('-Rechnung'); await page.evaluate(() => { window.__weiter(); return window.__neu; }); await page.keyboard.type('-2026', { delay: 30 }); await page.waitForTimeout(700); // Pause genau beim Zeichnen: danach muss alles noch dastehen
+    await page.evaluate(A => { const D = WFP.DB, g = D.getFile; D.getFile = async function (id) { if (id === A) { D.getFile = g; window.__haengt = true; await new Promise(r => { window.__weiter = r; }); window.__haengt = false;
+        // … und danach noch einmal: der Datensatz ist schon gelesen, das Neue aber noch nicht gezeichnet. Hier rettet kein Speichern mehr, nur Nachtragen
+        const l = D.get; D.get = async function (fach, k) { const x = await l.apply(D, arguments); if (fach === 'docs' && k === A) { D.get = l; window.__gelesen = true; await new Promise(r => { window.__weiter2 = r; }); } return x; }; } return g.apply(D, arguments); }; window.__gelesen = false; window.__neu = window.WPPDocNeuOeffnen(A); }, A); await page.waitForFunction(() => window.__haengt);
+    await page.keyboard.type('-Rech'); await page.evaluate(() => window.__weiter()); await page.waitForFunction(() => window.__gelesen); await page.keyboard.type('nung'); await page.evaluate(() => { window.__weiter2(); return window.__neu; }); await page.waitForTimeout(600);
+    // vor der nächsten Taste nachsehen: sie trüge den ganzen Namen aus dem Eingabefeld nach und verdeckte den Verlust
+    assert.deepEqual(await page.evaluate(async A => [document.getElementById('edName').value, window.__wfpdf.S.doc.name, (await WFP.DB.get('docs', A)).name], A), Array(3).fill('Erfundenes-A-Rechnung'), w + ': Name im Kopf, ohne weiterzutippen');
+    await page.keyboard.type('-2026', { delay: 30 }); await page.waitForTimeout(700); // Pause genau beim Zeichnen: danach muss alles noch dastehen
     assert.deepEqual(await page.evaluate(async A => [document.getElementById('edName').value, window.__wfpdf.S.doc.name, (await WFP.DB.get('docs', A)).name, document.activeElement.id], A), ['Erfundenes-A-Rechnung-2026', 'Erfundenes-A-Rechnung-2026', 'Erfundenes-A-Rechnung-2026', 'edName'], w + ': Name im Kopf');
     await page.evaluate(() => { const e = document.getElementById('edName'); e.value = 'Erfundenes-A'; e.dispatchEvent(new Event('input', { bubbles: true })); e.blur(); }); await page.waitForTimeout(500);
     // Dokumentwechsel in der Lücke: der Text gehört zu A, B bleibt unberührt

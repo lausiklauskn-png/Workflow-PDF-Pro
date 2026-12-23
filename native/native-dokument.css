@@ -431,6 +431,9 @@ html.wpp-niedrig .wpp-wzleiste .wpp-werkzeug.wpp-werkzeug, html.wpp-niedrig .wpp
 html.wpp-niedrig .wpp-wzleiste .wpp-leiste-fuss { display: none; }
 html.wpp-niedrig .wpp-wzleiste:not(.zu) .wpp-leiste-kopf .wpp-leiste-griff { height: 1.5rem; }
 html.wpp-niedrig .wpp-wzleiste:not(.zu) .wpp-leiste-klapp { width: 1.5rem; height: 1.5rem; }
+html.wpp-niedrig .wpp-wzleiste:not(.zu):not(.unten) .wpp-leiste-kopf { width: calc(100% + 6px); margin-inline: -3px; }   /* ganze 50 px der Leiste: Griff 26 + Einklappen 24 (vorher am Handy 20 breit, sonst ragte „Einklappen“ 4 px hinaus); Höhe bleibt */
+html.wpp-niedrig .wpp-wzleiste:not(.zu):not(.unten) .wpp-leiste-kopf .wpp-leiste-griff { min-width: 0; }
+html.wpp-niedrig .wpp-wzleiste:not(.zu):not(.unten) .wpp-leiste-griff svg { width: 20px; }
 html.wpp-niedrig .wpp-wzleiste .wpp-wz-lampe { top: .1875rem; right: .375rem; }
 /* Teilen mit Feldern: „Fest · Ausfüllbar“ am angetippten Knopf */
 .wpp-form-wahl { position: fixed; z-index: 1200; box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); display: grid; gap: 6px; padding: 8px; background: #fff; color: #16181d; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.24); font-family: Inter, system-ui, sans-serif; font-size: .8125rem; line-height: 1.3; }

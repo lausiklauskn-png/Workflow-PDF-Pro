@@ -100,3 +100,13 @@ if (teil('G')) test('G „Ausfüllen“ beginnt mit „Eintragen“, gemerkt wir
     await page.click('#wppUnter [data-werkzeug="bearbeiten"]'); await zu(); await ruhe(page); await page.click(knopf('ausfuellen')); await ruhe(page); assert.deepEqual(await gedrueckt(page), ['Felder bearbeiten'], b + ': die letzte Wahl gilt');
     assert.deepEqual(fehler, []); await page.close(); }
 });
+if (teil('H')) test('H Niedriges Fenster: Griff und „Einklappen“ mindestens 24 × 24 px und ganz in der Leiste; die Leiste wird nicht höher', async t => {
+  const u = await umgebung(t);
+  for (const seite of ['r', 'l', 'u']) { const { page, fehler } = await auf(u, [1280, 800], seite);
+    for (const [width, height] of [[653, 280], [740, 360], [751, 475], [882, 344], [360, 740], [360, 400], [360, 300], [280, 400]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(700);
+      const m = await page.evaluate(() => { const L = document.getElementById('wppWzLeiste'), l = L.getBoundingClientRect(), r = s => { L.querySelector(s).scrollIntoView({ block: 'nearest', inline: 'nearest' }); /* 280 px, unten: die Leiste rollt mit Absicht in sich */ const q = L.querySelector(s).getBoundingClientRect(), x = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return { w: q.width, h: q.height, innen: q.left >= l.left - .5 && q.right <= l.right + .5 && q.top >= l.top - .5 && q.bottom <= l.bottom + .5, frei: !!x && !!x.closest(s) }; };
+        return { niedrig: document.documentElement.classList.contains('wpp-niedrig'), hoch: l.height, griff: r('[data-leiste-griff]'), klapp: r('[data-leiste-klapp]') }; });
+      const wo = `${seite} ${width}×${height} ${JSON.stringify(m)}`; for (const k of [m.griff, m.klapp]) assert.ok(k.w >= 24 && k.h >= 24 && k.innen && k.frei, wo);
+      if (m.niedrig) assert.ok(m.hoch <= (seite === 'u' ? 34 : 224.5), 'nicht höher: ' + wo); if (height <= 400) assert.ok(m.niedrig, 'niedrig: ' + wo); }
+    assert.deepEqual(fehler, []); await page.close(); }
+});

@@ -1,4 +1,4 @@
-// Gegenprobe zu tools/native/test-ocr-schrift.mjs: jede Sabotage muss die Probe ROT machen, und zwar aus dem erwarteten Grund (soll).
+// Gegenprobe zu tools/native/test-ocr-schrift.mjs und test-ocr-haenger.mjs: jede Sabotage muss die Probe ROT machen, und zwar aus dem erwarteten Grund (soll).
 // Je Fall eine Kopie des Bündels (Verweise auf www/, nur die geänderte Datei echt). NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -21,6 +21,9 @@ const FAELLE = [
   { name: 'Stapel prüfen liest weiter nur Deutsch', teil: 'E', datei: O, alt: "return alle[0] === 'deu' && window.WPPOcrSchrift ? window.WPPOcrSchrift.umhuellen(w, mit) : w;", neu: 'return w;', soll: 'Stapel:' },
   { name: '„Text ändern“ (eine Seite) liest nur Deutsch', teil: 'E', datei: O, alt: 'ecken: ecken, erzeugen: function (sprachen, beiFehler)', neu: 'ecken: ecken, erzeugenNicht: function (sprachen, beiFehler)', soll: 'eine Seite:' },
   { name: 'Fehler des Sprachmodells wirft in die Seite', teil: 'F', datei: S, alt: 'Promise.resolve(erzeugen(SPRACHEN, function (e) { nein(new Error(String((e && e.message) || e))); }))', neu: 'Promise.resolve(erzeugen(SPRACHEN))', soll: 'strictly deep-equal|Failed to fetch' },
+  // test-ocr-haenger.mjs: „Genau“ antwortet nie
+  { name: 'Stapel gibt nach 100 s selbst auf, bevor „Genau“ aufgibt', probe: 'test-ocr-haenger.mjs', teil: 'C', datei: 'native/native-stapel.mjs', alt: 'const r = await w.recognize(c, {}, { blocks: true, text: false });', neu: "const r = await Promise.race([w.recognize(c, {}, { blocks: true, text: false }), new Promise((_, nein) => setTimeout(() => nein(new Error('Frist')), 100000))]);", soll: 'Text steht da|selbst auf|hing wirklich' },
+  { name: 'neue eigene Uhr eines Aufrufers fällt auf', probe: 'test-ocr-haenger.mjs', teil: 'A', datei: 'native/native-stapel.mjs', alt: 'const r = await w.recognize(c, {}, { blocks: true, text: false });', neu: "const r = await Promise.race([w.recognize(c, {}, { blocks: true, text: false }), uhr]);", soll: 'race' },
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-schrift-gp-')); if (f.gruen) return { ziel, www: WWW };
@@ -31,7 +34,7 @@ async function kopie(f) {
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0, tot = 0;
 for (const f of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   let k; try { k = await kopie(f); } catch (e) { console.log('TOT  ', f.name, '—', e.message); tot++; continue; }
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native/test-ocr-schrift.mjs')], { env: { ...process.env, WWW: k.www, TEIL: f.teil }, encoding: 'utf8', timeout: 900000 });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', join(root, 'tools/native', f.probe || 'test-ocr-schrift.mjs')], { env: { ...process.env, WWW: k.www, TEIL: f.teil }, encoding: 'utf8', timeout: 900000 });
   const rot = r.status !== 0, aus = r.stdout || '', grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 150), passt = !f.soll || new RegExp(f.soll).test(aus.replace(/^#.*$/gm, ''));
   if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grund : ''); if (rot) durch++; } else if (rot && passt) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', grund); } else { durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— FALSCHER GRUND: ' + grund : '— DURCHGERUTSCHT'); }
   await rm(k.ziel, { recursive: true, force: true });

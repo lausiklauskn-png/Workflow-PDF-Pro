@@ -41,5 +41,13 @@ Nur erfundene, gesetzte Briefe, keine echten Scans, nicht am Gerät. Handschrift
 stark verrauschte Seite liest Tesseract in jeder Sprache schlecht und langsam (12–40 s); das war vorher so und liegt im Lesekern. Eine einzelne sehr kurze
 kyrillische Zeile (unter sieben Buchstaben) löst keinen Versuch aus.
 
+## Fristen beim Lesen (geprüft 23.12.2026)
+
+„Genau“ gibt eine Seite nach 120 s selbst auf, dann liest „Schnell“ dieselbe Seite, und die Sitzung bleibt bei „Schnell“. Das greift nur, wenn kein Aufrufer
+vorher aufgibt (Fund im Datei-Organizer). Hier hat keiner, der „Genau“ bekommen kann, eine Frist: Öffnen, Stapel, „Text ändern“, Scanner, Übersetzung,
+Copilot. Eigene Uhren haben nur zwei, die nie „Genau“ bekommen: der Prüfkern (90 s je Bild, ohne Lesekern) und der Schrift-Versuch (20 s Laden, 120 s
+Lesen mit `rus+deu`; scheitert er, bleibt die erste Lesung). `halten()` („Text ändern“ wartet höchstens 120 s auf den Kern) bricht nichts ab, es liest dann
+selbst. Belegt mit einem „Genau“, dessen Modelldateien nie ankommen: `tools/native/test-ocr-haenger.mjs` (`ECHT=1` mit den echten 120 s).
+
 Proben `npm run test:ocr-schrift` (CI-Job `ocr-schrift`, echte Texterkennung, sechs Teile), Gegenprobe `npm run test:ocr-schrift-gegenprobe`
-(12 Sabotagen, jede mit erwartetem Grund, und eine Kontrolle). Scans: `tools/native/ocr-schrift-scans.mjs`.
+(14 Sabotagen, jede mit erwartetem Grund, und eine Kontrolle). Scans: `tools/native/ocr-schrift-scans.mjs`.

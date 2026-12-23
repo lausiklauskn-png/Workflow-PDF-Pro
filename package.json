@@ -22,7 +22,7 @@
     "test:stapel": "npm run build:web && node tools/native/stapel-kern-nachziehen.mjs && node tools/native/trennblatt-erzeugen.mjs --pruefen && node --test tools/native/test-stapel.mjs",
     "test:ocr-knopf": "npm run build:web && node --test --test-concurrency=1 tools/native/test-ocr-knopf.mjs",
     "test:ocr-knopf-gegenprobe": "npm run build:web && node tools/native/gegenprobe-ocr-knopf.mjs",
-    "test:ocr-schrift": "npm run build:web && node --test --test-concurrency=1 tools/native/test-ocr-schrift.mjs",
+    "test:ocr-schrift": "npm run build:web && node --test --test-concurrency=1 tools/native/test-ocr-schrift.mjs tools/native/test-ocr-haenger.mjs",
     "test:ocr-schrift-gegenprobe": "npm run build:web && node tools/native/gegenprobe-ocr-schrift.mjs",
     "test:dokument-neu": "npm run build:web && node --test --test-concurrency=1 tools/native/test-dokument-neu.mjs tools/native/test-dokument-131.mjs tools/native/test-sicherung-vorocr.mjs",
     "test:markieren": "npm run build:web && node --test --test-concurrency=1 tools/native/test-markieren-abnahme.mjs",
