@@ -1156,7 +1156,7 @@
   /* umlegen(felder) rechnet Seite und Lage der Felder um – erst hier, unmittelbar beim Schreiben, auf dem Stand von JETZT: vorher wurden die
      Felder vor dem langen Rechnen kopiert, und was inzwischen getippt war, fehlte. Geschrieben werden nur Seiten, Felder, Vorschaubild und
      der Vermerk der Textschicht. */
-  async function seitenAblegen(s, d, pages, umlegen, thumb) {
+  async function seitenAblegen(s, d, pages, umlegen, thumb, neueSeiten) {
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
     var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite, textAm = d.wppText;
@@ -1166,6 +1166,8 @@
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
       x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (textAm) x.wppText = k(textAm); else delete x.wppText; if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
+      // Seiten von anderswo hat die Prüfung nicht gesehen (Kern 1.2.17: befundUeberholt)
+      if (neueSeiten && x.pruefung && !alt('befundBleibt')) x.pruefung = Object.assign({}, x.pruefung, { ueberholt: true });
     });
     if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
@@ -1221,7 +1223,8 @@
     await window.WPPDateiMitText(DB, d.id, bytes, rec); if (originalWeg) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
     if (vorOcrWeg) try { await DB.del('files', d.id + '~vorOcr'); } catch (e) { console.error(e); }
     if (vorTextWeg) try { if (await DB.get('files', d.id + '~vorText')) await DB.del('files', d.id + '~vorText'); } catch (e) { console.error(e); }
-    await seitenAblegen(s, d, pages, umlegen, thumb);
+    if (fremd.size) try { var PR = window.__wfpdf.eingang.PRUEF; PR.angehaengt.set(d.id, (PR.angehaengt.get(d.id) || 0) + 1); PR.erneuert.delete(d.id); } catch (_) {} // eine gerade laufende Prüfung kennt sie auch nicht
+    await seitenAblegen(s, d, pages, umlegen, thumb, fremd.size > 0);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
      Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,

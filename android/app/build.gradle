@@ -7,8 +7,8 @@ android {
         applicationId "de.familyprojekt.workflowpdf.pro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 34
-        versionName "1.0.33"
+        versionCode 35
+        versionName "1.0.34"
         // -PpruefStarter=… nur für NativeTastaturHilfeTest (tools/native/run-tastatur-hilfe.sh)
         testInstrumentationRunner project.findProperty("pruefStarter") ?: "androidx.test.runner.AndroidJUnitRunner"
         // Messungen auf Zuruf gehören nicht zur Reihe (Messlauf.java); am instrument -e class … führt sie weiter aus

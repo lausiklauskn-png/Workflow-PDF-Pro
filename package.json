@@ -1,6 +1,6 @@
 {
   "name": "workflow-pdf-pro",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "type": "module",
   "description": "Workflow PDF Pro — lokal gebündelter unveränderter Workflow-PDF-Kern mit nativen Geräteadaptern",
@@ -50,7 +50,7 @@
     "test:speichern-still-gegenprobe": "npm run build:web && node tools/native/gegenprobe-speichern-still.mjs",
     "test:tresor-schneller": "npm run build:web && node --test --test-concurrency=1 tools/native/test-tresor-schneller.mjs tools/native/test-tresor-fassungen.mjs",
     "test:tresor-schneller-gegenprobe": "npm run build:web && node tools/native/gegenprobe-tresor-schneller.mjs",
-    "test:aufheben": "npm run build:web && node --test --test-concurrency=1 tools/native/test-aufheben.mjs",
+    "test:aufheben": "npm run build:web && node --test --test-concurrency=1 tools/native/test-aufheben.mjs tools/native/test-eingang-urfassung.mjs",
     "test:aufheben-gegenprobe": "npm run build:web && node tools/native/gegenprobe-aufheben.mjs",
     "test:db-schutz": "npm run build:web && node --test --test-concurrency=1 tools/native/test-db-schutz.mjs",
     "test:db-schutz-gegenprobe": "npm run build:web && node tools/native/gegenprobe-db-schutz.mjs",
