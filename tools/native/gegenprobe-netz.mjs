@@ -16,7 +16,8 @@ const FAELLE = [
   { name: 'Riegel von Modul 23 nicht gesetzt', datei: N, alt: 'riegel(r, () => !zu());', neu: '', soll: 'der Riegel von Modul 23' },
   { name: 'Riegel bleibt nach dem Ausschalten', datei: N, alt: 'if (r) riegel(r, null);', neu: '', soll: 'der Riegel ist zurückgenommen' },
   { name: 'Ohne Riegel lässt es sich nicht einschalten', datei: N, alt: 'try { r.configure({ canAnswer }); } catch { /* kennt ihn nicht */ }', neu: 'r.configure({ canAnswer });', soll: 'Modul 23 ohne Riegel' },
-  { name: 'Leere Antwort statt keiner', datei: N, alt: 'nie = () => new Promise(() => {});', neu: 'nie = () => [];', soll: 'keine Antwort, auch kein Dateiname' },
+  { name: 'Leere Antwort statt keiner', datei: N, alt: 'nie = () => new Promise(() => {});', neu: 'nie = () => [];', soll: 'Leitung, gesperrt: NICHTS geht hinaus' },
+  { name: 'Leitung: gesperrt nur keine Treffer', datei: N, alt: 'return istZu() ? nie() : h; };', neu: 'return istZu() ? [] : h; };', soll: 'Leitung, mitten in der Antwort gesperrt' },
   { name: 'Bestand wird auch gesperrt gelesen', datei: N, alt: 'if (!W.indexedDB || zu()) return', neu: 'if (!W.indexedDB) return', soll: 'auch wer den Bestand direkt liest' },
   { name: 'Gestörte Ablage gilt als offen', datei: N, alt: '(g.blocked || g.fault || g.pausing)', neu: '(g.blocked || g.pausing)', soll: 'Ablage gestört' },
   { name: 'Sperren im Gang gilt als offen', datei: N, alt: '(g.blocked || g.fault || g.pausing)', neu: '(g.blocked || g.fault)', soll: 'Ablage wird gerade gesperrt' },
@@ -25,7 +26,7 @@ const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0;
 for (const f of FAELLE.filter(x => !nur || x.name.includes(nur))) {
   const tmp = mkdtempSync(join(tmpdir(), 'wpp-netz-'));
   try {
-    for (const p of ['native', 'upstream/workflow-pdf/vendor/sbkim']) { mkdirSync(join(tmp, dirname(p)), { recursive: true }); cpSync(join(root, p), join(tmp, p), { recursive: true }); }
+    for (const p of ['native', 'upstream/workflow-pdf/vendor/sbkim', 'upstream/workflow-pdf/sbkim']) { mkdirSync(join(tmp, dirname(p)), { recursive: true }); cpSync(join(root, p), join(tmp, p), { recursive: true }); }
     if (f.datei) { const t = readFileSync(join(tmp, f.datei), 'utf8'); if (t.split(f.alt).length !== 2) { console.log('TOT   ' + f.name); durch++; continue; } writeFileSync(join(tmp, f.datei), t.replace(f.alt, () => f.neu)); }
     const r = spawnSync(process.execPath, [join(root, 'tools/native/test-netz.mjs')], { env: { ...process.env, WURZEL: tmp }, encoding: 'utf8', timeout: 180000 });
     const rote = [...String(r.stdout).matchAll(/^✗ ROT: (.*)$/gm)].map(m => m[1]);
