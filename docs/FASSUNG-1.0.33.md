@@ -15,6 +15,10 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
 - **Mikrofon:** geht nach „Stopp“, bei einem Fehler beim Start und beim Verlassen des Testfelds immer aus.
 - **Vorlesen** nimmt auch unter Windows nur Stimmen, die auf dem Gerät liegen.
 - **Windows:** „Genau“ hängt nicht mehr; scheitert es einmal, liest die Sitzung mit „Schnell“ weiter.
+- **Erster Tipp:** Beim Öffnen werden die Seiten nur noch einmal gezeichnet, ein Tipp gleich danach trifft sein Feld.
+- **Tastatur (Android):** Bleibt die Bildschirmtastatur nach dem Antippen eines Textfelds aus oder ist sie mit nichts verbunden, holt die App sie einmal
+  selbst. Bis 1.0.32 ging sie selten erst beim zweiten Tipp auf (Emulator: rund 3 von 100 schnellen Starts).
+- **Notizzettel** bleibt stehen, während die Seite neu gezeichnet wird.
 - **Speicher:** Beim Zoomen, Drehen und Wechseln des Dokuments werden alte Seiten wieder freigegeben (Kern 1.2.14). Bis 1.0.32 blieb je Neuzeichnen
   ein Blatt von rund 20 MB liegen.
 - **Web-Version** ist gebaut, wird aber eigens ausgeliefert (`docs/WEB-VERSION.md`).
@@ -27,7 +31,7 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
 - Taste genau im Augenblick einer Drehung: Mit der einfachen Tastatur des Emulators gehen Buchstaben verloren, in 1.0.33 öfter als in 1.0.32
   (Formular 25,5 % statt 10,0 %, Copilot 15,6 % statt 4,2 %). Mit der Google-Tastatur trat es nicht auf (0 von 375 Drehungen, Android 12 und 15),
   und 500 ms nach der Drehung ging mit beiden Tastaturen nichts verloren (0 von 2112 Tasten). Samsungs Tastatur und echte Geräte: nicht gemessen.
-- Die Bildschirmtastatur geht im Formular und im Copilot selten erst beim zweiten Antippen auf.
+- Tastatur-Hilfe: nur im Emulator geprüft, nicht mit Samsungs Tastatur. Warum die Verbindung selten fehlt, ist ungeklärt (auch in 1.0.32).
 - Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
 - Lesbar bleiben wie in 1.0.32: ein Name mitten im Satz ohne Anrede („Mein Sohn heißt …“), außer er ist selbst eingetragen, und eine Rufnummer am
   Satzende direkt hinter einem Datum, einer Zahl oder einem Komma ohne Leerzeichen.
