@@ -16,7 +16,11 @@ jobs:
           run-id: 51299730331
           github-token: ${{ github.token }}
       - run: |
-          cd a; find . -type f | head -40; L=$(find . -name logcat.txt | head -1)
-          echo "##W"; grep -nE "WFP-Geraete|WPP-|TestRunner|ANR in|Not Responding|isn.t responding|has died|FATAL|Killing|Capacitor/Console|crash" "$L" | cut -c1-420 | head -260
-          B=$(find . -name bilder.tar | head -1); mkdir b; tar xf "$B" -C b; find b -type f | head -60
-          sudo apt-get install -y -q imagemagick >/dev/null 2>&1; for f in $(find b -name '*.png' | head -40); do n=$(basename $f .png); identify $f | cut -c1-120; done
+          cd a; cat $(find . -name geraet.txt); echo "##V"; head -400 $(find . -name logcat.txt) | cut -c1-200 | grep -viE "libprocess|chromium" | head -60
+          mkdir b; tar xf "$(find . -name bilder.tar | head -1)" -C b; pip install -q pillow; python3 - <<'PY'
+          import glob,base64,io
+          from PIL import Image
+          for n in ('Scanner-halb-geklappt','Scanner-gedreht'):
+              im=Image.open(glob.glob('b/**/'+n+'.png',recursive=True)[0]).convert('RGB'); print('##G',n,im.size); im.thumbnail((900,900)); o=io.BytesIO(); im.save(o,'JPEG',quality=55); b=base64.b64encode(o.getvalue()).decode()
+              print('##B '+n); [print('B64:'+b[k:k+900]) for k in range(0,len(b),900)]; print('##E')
+          PY
