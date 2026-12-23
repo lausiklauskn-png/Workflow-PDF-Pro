@@ -270,21 +270,10 @@
       if(info.exists)WFPVaultPreferences.restore((await records.load(selected.location,'settings','workflow-preferences-v1',info.hash)).record);
       localStorage.setItem('wfp_native_preferences_loaded',selected.id);location.reload();return gate.db;
     }
-    const verwaist=await verwaisteDateien(bound).catch(()=>[]);   // bevor jemand schreibt: dann ist es kein halb eingelesenes Dokument
     gate.resume(bound);loslassen(selected.configured?selected.id:null);
     delete document.documentElement.dataset.wfpVaultLocked;
     panel?.close();panel?.remove();panel=null;verlorenZeigen();
-    if(verwaist.length)setTimeout(()=>void verwaisteWeg(verwaist),5000);
     return gate.db;
-  }
-  /* Aufgehobene Fassungen („‹id›~original“, „~vorOcr“, „~vorText“) ohne ihr Dokument: Reste eines Löschens, das nicht zu Ende kam. Weg nur, wenn es
-     weder den Datensatz noch die Datei des Dokuments gibt. */
-  async function verwaisteDateien(db){
-    const dateien=await db.keys('files'),da=new Set([...dateien,...await db.keys('docs')].map(String));
-    return dateien.map(String).filter(k=>{const m=/^(.+)~(?:original|vorOcr|vorText)$/.exec(k);return m&&!da.has(m[1]);});
-  }
-  async function verwaisteWeg(liste){
-    try{for(const k of liste){if(gate.blocked||gate.fault)return;if((await verwaisteDateien(gate.db)).includes(k))await gate.db.del('files',k);}}catch{/* Fehler meldet das Tor; der nächste Start versucht es wieder */}
   }
   // Knöpfe aus der gemeinsamen Bedien-Datei (flach, ein farbiger nächster Schritt); ohne sie wie bisher.
   function button(container,label,work,haupt=false){
@@ -334,8 +323,8 @@
         location.reload();
       }catch(error){
         if(error.message==='VAULT_MIGRATION_CANCELLED')lauf?.abgebrochen();else lauf?.fehler();
-        if(error.message==='VAULT_MIGRATION_CANCELLED'){gate.resume(old||original);text.textContent=t('cancelled');}
-        else if(error.message==='VAULT_MIGRATION_CONFLICT'){gate.resume(old||original);text.textContent=t('conflict');}
+        if(error.message==='VAULT_MIGRATION_CANCELLED'){gate.resume(old||original);loslassen(active?.state.id);text.textContent=t('cancelled');}
+        else if(error.message==='VAULT_MIGRATION_CONFLICT'){gate.resume(old||original);loslassen(active?.state.id);text.textContent=t('conflict');}
         else {status('error');text.textContent=t(error.message==='VAULT_WECHSEL_ERST'?'wechselErst':'failed');}
         actions.replaceChildren();button(actions,'unlock',async()=>{await boot();});
       }finally{operation=false;}

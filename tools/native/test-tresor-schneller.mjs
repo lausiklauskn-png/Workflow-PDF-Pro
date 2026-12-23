@@ -466,15 +466,6 @@ test('Tresor schneller', async t => {
     } finally { await g.ende(); }
   });
 
-  await t.test('8 Aufgehobene Fassungen ohne ihr Dokument gehen nach dem Öffnen weg; alles, wozu es noch etwas gibt, bleibt', async () => {
-    const g = await geraet(); let page = await g.starten(); try {
-      const id = await einlesen(page); await page.evaluate(async id => { const D = window.WFP.DB, b = new TextEncoder().encode('erfunden'); for (const k of [id + '~vorText', id + '~vorOcr', 'weg1~original', 'weg1~vorOcr', 'weg2~vorText', 'halb', 'halb~original', 'ohneAnhang', 'weg3~anderes']) await D.put('files', { id: k, bytes: b }); }, id); await flush(page);
-      await g.toeten(); page = await g.starten(); const da = () => page.evaluate(() => window.WFP.DB.keys('files').then(l => l.map(String).sort()));
-      for (let i = 0; i < 100 && (await da()).some(k => /^weg[12]/.test(k)); i++) await page.waitForTimeout(150);
-      assert.deepEqual(await da(), [id, id + '~vorOcr', id + '~vorText', 'halb', 'halb~original', 'ohneAnhang', 'weg3~anderes'].sort()); assert.equal(await imTresor(page, 'weg1~vorOcr'), null, 'auch im Tresor weg'); assert.deepEqual(g.fehler, []);
-    } finally { await g.ende(); }
-  });
-
   await t.test('M Auf dem Datenträger: nach Strich, Sperren und Beenden steht in den Dateien des Zwischenplatzes kein Klartext', async () => {
     const g = await geraet(), page = await g.starten(); try {
       await einlesen(page); await strich(page, 10, 'Gelb'); const e = await platz(page); assert.equal(e.length, 1); const probe = Buffer.from(e[0].roh.slice(100, 140)); await page.waitForTimeout(300);
