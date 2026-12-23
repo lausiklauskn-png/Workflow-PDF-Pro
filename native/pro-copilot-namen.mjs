@@ -65,3 +65,10 @@ export function titelRest(text, merke, klar) {
 /** „Peter Fliederweg 9“ geht als EINE Anschrift hinaus; steht „Peter“ noch einmal im Text, ist er dort ein Name. Eigenschafts- und Ortswörter („Alter“, „Husumer“) nicht. */
 const VOR_STRASSE = new RegExp(`^(\\p{Lu}\\p{Ll}{2,})(?:[ ]${W_NAME})?[ ](?=\\p{Lu}[\\p{L}-]*(?:straße|strasse|str\\.|weg|platz|allee|gasse|ring|damm|ufer|stieg|kamp|redder|twiete|chaussee)[ ]\\d)`, 'u');
 export const nameVorStrasse = (wert) => { const m = VOR_STRASSE.exec(wert); return m && !/(?:er|en|es|e)$/.test(m[1]) || (m && /^(?:Peter|Uwe|Anne|Oke|Antje|Silke|Heike|Elke|Silje|Helene|Marie|Sabine|Christine|Martine|Rainer|Werner|Günter|Dieter|Holger|Volker|Walter|Alexander|Jürgen|Torben|Sven|Karen|Maren|Helen|Johannes|Hannes)$/.test(m[1])) ? (istPerson(m[1]) ? m[1] : '') : ''; };
+/** Beschriftung einer Anschrift im Fund („Lieferadresse Fliederweg 9“, „Objekt“, „Sandkuhl, Baustelle“): [verdecken, bleibt, verdecken, …] oder null. */
+const AW = `(?:(?:liefer|rechnungs|wohn|post|haus|privat|abhol|versand|melde|absender|empfänger|zustell|firmen|heimat|besuchs|geschäfts|objekt|bau)?(?:adresse|anschrift)|(?:miet)?objekt|baustelle|einsatzort|wohnhaft|wohnort|standort|treffpunkt|firmensitz|wohnung|filiale|(?:liefer|verbrauchs|zähler|abnahme)stelle)`;
+const AW_VORN = new RegExp(`^((?:(?:die|der|das|den|dem|zur|zum|an|neue|alte|(?:mein|dein|sein|ihr|unser|eur)e?)[ ]){0,2}${AW}[ ]{0,3}:?(?:[ \\n\\t]+))(?=\\S)`, 'iu'), AW_HINTEN = new RegExp(`([ ]?,?[ \\n\\t]+${AW}[ ]{0,3}:?)$`, 'iu'), AW_GANZ = new RegExp(`^${AW}$`, 'iu');
+export function ohneAnschriftWort(wert) {
+  if (AW_GANZ.test(wert)) return ['', wert]; const v = AW_VORN.exec(wert), h = AW_HINTEN.exec(wert);
+  return v ? ['', v[1], wert.slice(v[1].length)] : h ? [wert.slice(0, h.index), h[1]] : null;
+}
