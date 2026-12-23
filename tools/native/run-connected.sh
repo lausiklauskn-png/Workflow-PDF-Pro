@@ -12,11 +12,12 @@ cd android || exit 1
 # in eine Datei schreiben und bei rotem Lauf die letzten Zeilen ins Job-Log geben.
 native_crash_log="${RUNNER_TEMP:-/tmp}/workflow-native-crash.txt"
 timeout 10 adb shell logcat -c >/dev/null 2>&1 || true
-adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W > "$native_crash_log" 2>&1 &
+adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W WFP-Geraete:I > "$native_crash_log" 2>&1 &
 native_logcat_pid=$!
 ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest
 native_test_status=$?
 kill "$native_logcat_pid" 2>/dev/null || true
+bash ../tools/native/bekannte-grenze.sh "$native_crash_log" "Android-Produktprobe"
 mkdir -p ../work/acceptance/appwechsel
 for file in chooser.xml chooser.png; do
   timeout 10 adb exec-out run-as de.familyprojekt.workflowpdf.pro.debug cat "files/$file" > "../work/acceptance/appwechsel/$file" || rm -f "../work/acceptance/appwechsel/$file"

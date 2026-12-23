@@ -52,11 +52,18 @@ public final class NativeGeraeteTest {
     private void pruefe(String was, boolean gut) { if (!gut) { maengel.add(was); Log.i("WFP-Geraete", "MANGEL " + was); } }
     private void bild(String name) { File ordner = new File(app.getFilesDir(), "geraete"); ordner.mkdirs(); geraet.takeScreenshot(new File(ordner, name + ".png"), 0.5f, 80); }
 
-    @Before public void sauber() throws Exception { zuruecksetzen(); }
+    @Before public void sauber() throws Exception { zuruecksetzen(); sh("settings put secure show_ime_with_hard_keyboard 1"); }
     @After public void zuruecksetzen() throws Exception {
         sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); sh("cmd uimode night no"); sh("settings delete secure font_weight_adjustment"); sh("settings delete global display_features"); sh("settings delete global enable_freeform_support"); sh("settings delete global force_resizable_activities");
         if (sh("cmd device_state print-states").contains("CLOSED")) sh("cmd device_state state reset");
-        geraet.setOrientationNatural(); geraet.unfreezeRotation();
+        geraet.setOrientationNatural(); geraet.unfreezeRotation(); if (tastatur) { sh("ime reset"); tastatur = false; }
+    }
+    private boolean tastatur;
+    /** Eigene Bildschirmtastatur für das Tippen, siehe ProbeTastatur: die des Emulators verschiebt beim Umbau selbst die Schreibmarke. */
+    private void pruefTastatur() throws Exception {
+        String t = instr.getContext().getPackageName() + "/" + ProbeTastatur.KENNUNG; tastatur = true; sh("ime enable " + t); sh("ime set " + t);
+        for (int i = 0; i < 50 && !t.equals(sh("settings get secure default_input_method")); i++) Thread.sleep(100);
+        assertEquals("Prüf-Tastatur nicht gewählt", t, sh("settings get secure default_input_method")); Thread.sleep(800);
     }
 
     private void starte(ActivityScenario<MainActivity> s) throws Exception {
@@ -113,17 +120,36 @@ public final class NativeGeraeteTest {
         if (vorher != app) bis("Boolean(window.__wfpdf&&window.WPPCopilot)", 60);
         pruefe(wann + ": Seite neu geladen", "\"geblieben\"".equals(js("window.__marke||''")));
     }
-    /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
+    private int zweiteTipps;
+    /** Antippen, bis die Bildschirmtastatur steht. Bekannte Grenze der App (22./23.12.2026, auch in 1.0.32; im nackten Fenster nie): kurz nach dem Start geht sie
+     *  selten erst beim zweiten Antippen auf. Das steht dann im Protokoll; öfter als einmal je Probe oder auch beim zweiten Mal nicht ist ein Fehler. */
     private void antippen(String feld) throws Exception {
+        tipp(feld); if (tastaturSichtbar(8)) return;
+        Log.i("WFP-Geraete", "BEKANNTE GRENZE Tastatur geht erst beim zweiten Antippen auf " + zustand()); if (++zweiteTipps > 1) fail("Tastatur schon zum zweiten Mal in dieser Probe erst beim zweiten Antippen " + zustand());
+        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
+    }
+    /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
+    private void tipp(String feld) throws Exception {
         if (!"true".equals(js("Boolean(" + feld + ")"))) throw new AssertionError("Feld ist weg, Abbruch.\n" + String.join("\n", maengel));
         String p = js("(()=>{const e=" + feld + ";e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return (r.left+r.width/2)*devicePixelRatio+','+(r.top+r.height/2)*devicePixelRatio})()").replace("\"", "");
         Thread.sleep(300); int[] ort = new int[2]; instr.runOnMainSync(() -> app.getBridge().getWebView().getLocationOnScreen(ort));
         String[] xy = p.split(","); sh("input tap " + (ort[0] + Math.round(Float.parseFloat(xy[0]))) + " " + (ort[1] + Math.round(Float.parseFloat(xy[1])))); Thread.sleep(900);
     }
+    /** Getippt wird erst, wenn die Tastatur steht: auf einem ausgelasteten Rechner geht sie erst nach Sekunden auf. */
+    private boolean tastaturSichtbar(int sekunden) throws Exception {
+        long von = System.nanoTime(), ende = von + TimeUnit.SECONDS.toNanos(sekunden); AtomicReference<Boolean> da = new AtomicReference<>(false);
+        do {
+            instr.runOnMainSync(() -> { androidx.core.view.WindowInsetsCompat i = androidx.core.view.ViewCompat.getRootWindowInsets(app.getWindow().getDecorView()); da.set(i != null && i.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())); });
+            if (da.get()) { Log.i("WFP-Geraete", "TASTATUR offen nach 900 + " + (System.nanoTime() - von) / 1_000_000 + " ms"); Thread.sleep(300); return true; } Thread.sleep(150);
+        } while (System.nanoTime() < ende);
+        return false;
+    }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
         String wert = ""; int n = 0;
         for (Schritt schritt : schritte()) for (int weg = 0; weg < 2; weg++) {
+            if (verschlucken && n == 6) return;   // Gegenprobe: drei Umbauten genügen
             String name = ort + " · " + schritt.name + (weg == 0 ? "" : " zurück"); String buchstabe = String.valueOf((char) ('a' + n++ % 26));
+            if (verschlucken && n == 3) js("(()=>{const e=" + feld + ";e.addEventListener('input',()=>{e.value=e.value.slice(0,-1)},{once:true})})();true");
             sh("input text " + buchstabe); wert += buchstabe;
             if (weg == 0) schritt.hin.los(); else schritt.zurueck.los();
             Thread.sleep(1600);
@@ -134,13 +160,22 @@ public final class NativeGeraeteTest {
             pruefe(name + ": Feld nicht im Bild", "true".equals(js("(()=>{const r=(" + feld + ").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.height>0})()")));
             pruefe(name + ": Seite/Zoom " + js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom"), ("\"" + seiteUndZoom + "\"").equals(js("document.querySelector('[data-dok-seite]')?.value+'/'+__wfpdf.S.zoom")));
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
+            // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
+            if (("\"" + wert + "\"").equals(danach)) {
+                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
+                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 10); danach = js("(" + feld + ")?.value");
+                pruefe(name + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
+                pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
+            }
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
             if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); }
         }
     }
+    private boolean verschlucken;
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {
+        pruefTastatur();   // vor dem Start der App, wie im Alltag
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("document.querySelector('[data-dok-groesser]').click();true"); Thread.sleep(500);
             js("__wfpdf.dlg?0:0;document.querySelector('#seiten>.seite[data-i=\"1\"]').scrollIntoView();true"); Thread.sleep(600);
@@ -151,11 +186,22 @@ public final class NativeGeraeteTest {
         }
     }
     @Test public void tippenImCopilotUeberstehtJedenUmbau() throws Exception {
+        pruefTastatur();
         try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
             starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
             String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
             reihe(s, "Copilot", feld, soll);
             pruefe("Copilot: am Ende geschlossen", "true".equals(js("WPPCopilot.zustand.auf"))); urteil();
+        }
+    }
+    /** Gegenprobe: verschluckt die Seite absichtlich einen einzigen Buchstaben, muss die Reihe es melden, und zwar nur dort. */
+    @Test public void verschluckterBuchstabeFaelltAuf() throws Exception {
+        pruefTastatur();
+        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+            starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
+            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
+            verschlucken = true; reihe(s, "Gegenprobe", feld, soll);
+            assertEquals("Genau der verschluckte Buchstabe fällt auf: " + maengel, 1, maengel.size()); assertTrue(maengel.get(0), maengel.get(0).contains("Getipptes"));
         }
     }
     @Test public void scannerUndFremdeAppImVordergrundUeberstehenUmbau() throws Exception {
