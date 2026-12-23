@@ -68,8 +68,33 @@ public final class NativeTippenMessTest {
         }
         StringBuilder t = new StringBuilder(); z.forEach((n, k) -> t.append(" · ").append(n).append(": ").append(k[1]).append(" verloren (").append(k[3]).append(" kamen später), ").append(k[2]).append(" verschoben von ").append(k[0])); Log.i("WFP-Geraete", "ERGEBNIS " + wo + t);
     }
+    private boolean offen(int sek) throws Exception { long e = System.nanoTime() + TimeUnit.SECONDS.toNanos(sek); do { if (sh("dumpsys input_method").contains("mInputShown=true")) return true; Thread.sleep(150); } while (System.nanoTime() < e); return false; }
+    /** Frischer Start, einmal ins Feld tippen: geht die Tastatur des Systems auf? Nichts wird umgeschaltet. */
+    @Test public void erstesAntippen() throws Exception {
+        Assume.assumeTrue("nur im Messlauf", "erst".equals(InstrumentationRegistry.getArguments().getString("ort"))); java.util.TreeMap<String, int[]> z = new java.util.TreeMap<>();
+        for (int i = 0; i < 50; i++) for (String art : new String[]{"copilot", "nackt in der App", "eigenes Fenster"}) {
+            boolean e = art.startsWith("eigen"), da, zwei = false; String mehr = "";
+            if (e) {
+                sh("am start -W -n " + in.getContext().getPackageName() + "/" + NacktesFenster.class.getName()); Thread.sleep(3500); g.click(g.getDisplayWidth() / 2, 300); da = offen(8);
+                if (!da) { mehr = zeilen(); g.click(g.getDisplayWidth() / 2, 300); zwei = offen(8); } sh("am broadcast -a " + NacktesFenster.ZU); Thread.sleep(1200);
+            } else try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+                if (art.equals("copilot")) {
+            s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPDokument&&window.WFPNativeFiles)", 90);
+            js("localStorage.setItem('wpp_ocr_v1','aus');window.__fertig=0;(async()=>{const {PDFDocument}=PDFLib,pdf=await PDFDocument.create();for(let i=0;i<3;i++){const p=pdf.addPage([595,842]);pdf.getForm().createTextField('Name'+i).addToPage(p,{x:60,y:300,width:240,height:28});}await __wfpdf.importDateien([new File([await pdf.save()],'Tippprobe.pdf',{type:'application/pdf'})],null,{});window.__fertig=1;})();true");
+            warte("window.__fertig===1&&document.querySelectorAll('#seiten>.seite').length===3", 60); Thread.sleep(1500); js(MESSER);
+                    js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30);
+                } else { s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.PDFLib&&window.WPPDokument&&window.WFPNativeFiles)", 90); js("(()=>{const n=document.createElement('textarea');n.id='nackt';n.style.cssText='position:fixed;left:20px;top:140px;width:200px;height:40px;z-index:99999;font-size:18px';document.body.append(n)})();true"); }
+                Thread.sleep(1300); js("window.__t=[];for(const t of ['pointerdown','pointerup','pointercancel','click','focusin','focusout','resize'])addEventListener(t,x=>__t.push(Math.round(performance.now()%100000)+' '+t+' '+(x.target?.id||x.target?.tagName||'')),true);true");
+                String feld = art.equals("copilot") ? "document.getElementById('cp-feld')" : "document.getElementById('nackt')"; String vorher = js("document.activeElement?.id||document.activeElement?.tagName"); antippen(feld); da = offen(8);
+                if (!da) { mehr = " vorher=" + vorher + " Seite " + js("__t.join(' | ')") + zeilen(); antippen(feld); zwei = offen(8); }
+            }
+            int[] k = z.computeIfAbsent(art, x -> new int[2]); k[0]++; if (!da) { k[1]++; Log.i("WFP-Geraete", "ZU " + i + " " + art + " zweiterTipp=" + zwei + mehr); }
+        }
+        z.forEach((n, k) -> Log.i("WFP-Geraete", "ERGEBNIS " + n + ": beim ersten Antippen zu " + k[1] + " von " + k[0]));
+    }
+    private String zeilen() throws Exception { int n = 0; for (String x : sh("logcat -d -v time -t 500").split("\n")) if (x.matches(".*(InputMethod|ImeTracker|ImeAdapter|cr_Ime|TASTE|InputDispatcher|ImeBackDispatcher|InsetsController|LatinIME|Focus).*") && n++ < 45) Log.i("WFP-Geraete", "SYS " + x.substring(0, Math.min(260, x.length()))); return ""; }
     @Test public void zurueckdrehen() throws Exception {
-        String ort = InstrumentationRegistry.getArguments().getString("ort"); int min = Integer.parseInt(InstrumentationRegistry.getArguments().getString("min", "30")); Assume.assumeTrue("nur im Messlauf", ort != null);
+        String ort = InstrumentationRegistry.getArguments().getString("ort"); int min = Integer.parseInt(InstrumentationRegistry.getArguments().getString("min", "30")); Assume.assumeTrue("nur im Messlauf", ort != null && !ort.equals("erst"));
         if (ort.equals("eigen")) {
             eigen = true; sh("am start -W -n " + in.getContext().getPackageName() + "/" + NacktesFenster.class.getName()); Thread.sleep(4000);
             try { reihe("eigenes nacktes Fenster", "", min); } finally { sh("wm size reset"); g.setOrientationNatural(); g.unfreezeRotation(); } return;

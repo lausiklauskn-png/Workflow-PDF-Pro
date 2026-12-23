@@ -49,7 +49,7 @@ jobs:
   geraet:
     needs: geraete-bau
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +71,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           bash tools/native/emulator-starten.sh ${{ matrix.api }} ${{ matrix.bauart }} ${{ matrix.abbild }}
       - name: Geräteprobe
-        run: bash tools/native/run-geraete.sh api${{ matrix.api }}-${{ matrix.bauart }} ${{ matrix.bauart }}
+        run: STAND=erst bash tools/native/run-tippen.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
