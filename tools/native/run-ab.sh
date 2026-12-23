@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Beide Fassungen abwechselnd auf demselben Emulator, je Block 7 min; ungerade Nummern beginnen mit der neuen, gerade mit der alten.
 set -uo pipefail
-app=de.familyprojekt.workflowpdf.pro.debug; sleep 30; adb logcat -G 16M; rot=0
+app=de.familyprojekt.workflowpdf.pro.debug; sleep 30; adb logcat -G 16M; rot=0; adb shell settings get secure default_input_method
 (( $2 % 2 )) && folge="neu alt alt neu neu alt" || folge="alt neu neu alt alt neu"
 for v in $folge; do
   adb uninstall $app >/dev/null 2>&1; adb uninstall $app.test >/dev/null 2>&1
