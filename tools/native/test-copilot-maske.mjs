@@ -436,6 +436,17 @@ teil('W', 'Kurze Namen, die wie Titel aussehen („Phil“, „Pol“, „Mag“
   assert.deepEqual(offen.slice(0, 6), [], 'kurzer Name lesbar'); assert.deepEqual(fehler.slice(0, 6), [], 'kurzer Name: Rückweg oder gesperrt');
   assert.match(M.torBauen(P, { ...LEER, eintraege: [] }).verdecken('Herrn Prof. Dr. phil. Phil Osterloh, Dr. med. dent. Oke Wolf').text, /^Herrn Prof\. Dr\. phil\. ⟦.*, Dr\. med\. dent\. ⟦/, 'Titelkette bleibt lesbar');
 });
+teil('X', 'Jede Regel für sich: Beispiele, die nur die eine Regel fängt (Gegenproben)', async () => {
+  const { P, M } = await laden(), v = (x) => M.torBauen(P, { ...LEER, eintraege: [] }).verdecken(x);
+  for (const [was, x, weg] of [
+    ['Name in der letzten Spalte', 'Objekt 4\tTilda Sandkuhl\nLindenweg 3\n25813 Husum', /Tilda|Sandkuhl/], ['Name vor der Anschrift', 'NAT MÜLLER, HERRN HEYDEKAMP, JORIN OP DE BARG 9, 66386 ST. INGBERT', /MÜLLER|HEYDEKAMP|JORIN/], ['zwei Zeilen unter „Name:“', 'Name:\nBERIT\nSTEIN', /BERIT|STEIN/],
+    ['hinter der Beschriftung', 'Empfänger:\nBerit\nMooskamp\tGuten Tag', /Berit|Mooskamp/], ['hinter der Beschriftung', 'Absender | Wolf , Berit\tZahlbar bis 15.01.2027', /Wolf|Berit/],
+    ['Adelswort', 'Herrn de la Cruz', /Cruz/], ['Adelswort', 'Frau ten Brink zahlt.', /Brink/], ['GROSS', 'FRÄULEIN BERIT OSTERLOH', /BERIT|OSTERLOH/], ['GROSS', 'FRAU BERIT HENRIKE TILDA OSTERLOH ZAHLT', /BERIT|TILDA|OSTERLOH/],
+    ['Ort in GROSS', '25813 HUSUM', /HUSUM/], ['Beschriftung hinter einem Namen', 'Eltern Müller, Lio Rechnung an   Henrike Mooskamp', /Henrike|Mooskamp/],
+    ['Ort mit „St.“', 'Er wohnt in 66386 St. Ingbert.', /66386|Ingbert/], ['mehrere Beschriftungen', 'Kunde Berit Osterloh\nMieter Oke\nFahrer Lio\nHalter Jorin', /Berit|Osterloh|Oke|Lio|Jorin/],
+  ]) { const r = v(x); assert.ok(!r.leck && !weg.test(r.text), `Regel ${was}: ` + JSON.stringify(r.text)); }
+  assert.equal(v('Fahrer: Kennzeichen: NF').text, 'Fahrer: Kennzeichen: NF', 'Regel leeres Formular');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;
