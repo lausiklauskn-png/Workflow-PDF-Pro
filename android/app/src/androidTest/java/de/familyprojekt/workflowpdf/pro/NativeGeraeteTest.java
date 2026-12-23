@@ -176,8 +176,13 @@ public final class NativeGeraeteTest {
     private String tastaturGrund(String ab, String t) throws Exception {
         String p = sh("logcat -d -v raw -s WFP-Geraete:I"), g = grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
         // Wer hat sie geschlossen? Android führt selbst Buch über Öffnen und Schließen, mit Grund (SoftInputShowHideReason).
-        String d = sh("dumpsys input_method"); int i = d.indexOf("mSoftInputShowHideHistory"); if (g.startsWith("TASTATUR ZU")) Log.i("WFP-Geraete", "ANDROID ZUR TASTATUR " + (i < 0 ? "führt keine Liste" : d.substring(i, Math.min(d.length(), i + 3500)).replace('\n', ' ')));
+        String d = sh("dumpsys input_method"); int i = d.indexOf("mSoftInputShowHideHistory"); if (g.startsWith("TASTATUR ZU")) Log.i("WFP-Geraete", "ANDROID ZUR TASTATUR " + (i < 0 ? "führt keine Liste" : letzte(d.substring(i), "SoftInputShowHideHistory #", 4)));
         return g;
+    }
+    /** Die letzten Einträge der Liste (älteste stehen vorn). */
+    static String letzte(String d, String marke, int n) {
+        int ab = d.lastIndexOf(marke), bis = Math.min(d.length(), ab + 700); if (ab < 0) return "leer"; for (int k = 1; k < n && d.lastIndexOf(marke, ab - 1) >= 0; k++) ab = d.lastIndexOf(marke, ab - 1);
+        return d.substring(ab, Math.min(bis, ab + 3500)).replaceAll("\\s+", " ");
     }
     static String grund(String protokoll, String t) {
         for (String z : protokoll.split("\n")) if (z.startsWith("TASTATUR ")) {
@@ -188,6 +193,7 @@ public final class NativeGeraeteTest {
         return "Rundruf kam bei der Prüf-Tastatur nicht an";
     }
     @Test public void gruendeWerdenUnterschieden() {
+        assertEquals("E #2: b E #3: c", letzte("Liste:\n E #1: a\n E #2: b\n E #3: c", "E #", 2)); assertEquals("leer", letzte("Liste:", "E #", 2));
         assertEquals("TASTATUR ZU, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste\nTASTATUR nicht zu sehen, nichts getippt: H", "H"));
         assertEquals("VERBINDUNG WEG, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR ohne ruhige Verbindung, nichts getippt: H", "H"));
         assertEquals("BUCHSTABE VERLOREN, obwohl getippt", grund("RUNDRUF 8 H\nTASTATUR H true", "H")); assertEquals("VERBINDUNG WEG, Eingabe abgelehnt", grund("RUNDRUF 8 H\nTASTATUR H false", "H"));
