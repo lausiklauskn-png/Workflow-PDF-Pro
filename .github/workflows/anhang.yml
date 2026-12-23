@@ -11,22 +11,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: android-foundation-reports
-          path: android-foundation-reports
-          run-id: 51252694605
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: native-acceptance-31-1
-          path: native-acceptance-31-1
-          run-id: 51252694593
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: native-acceptance-35-1
-          path: native-acceptance-35-1
-          run-id: 51252694593
+          pattern: '{native-acceptance-31-*,geraete-37.0-klapp-*}'
+          path: a
+          run-id: 51274348021
           github-token: ${{ github.token }}
       - run: |
-          for a in native-acceptance-31-1 native-acceptance-35-1; do find $a -name '*logcat*NativeSpeechTest*' -print0 | while IFS= read -r -d '' f; do echo "##S $f"; grep -vE "chromium|eglCodec|OpenGL|HostConnection|Compatibility|nativeloader" "$f" | cut -c1-300 | head -230; done; done
-          echo "##FOUNDATION"; find android-foundation-reports -name 'logcat*' -print0 | while IFS= read -r -d '' f; do grep -HE "ANR|not responding|Not Responding|mCurrentFocus|Changing focus|has died|am_anr|Displayed|ActivityTaskManager: START|Dialog" "$f" | sed 's/^[^:]*pro\.//' | cut -c1-330; done | sort -t: -k2 | head -200
+          ls a
+          find a -name '*logcat*tippenImFormular*' -print0 | while IFS= read -r -d '' f; do echo "##F $f"; grep -nE "WFP-Geraete|WPP-Tastatur|WFP-Tast|InputMethod|input_method|ProbeTast|IME|Broadcast|died|ANR|Killing|chromium|cr_|FATAL|am_|ActivityManager|ActivityTaskManager" "$f" | cut -c1-330 | tail -330; done
+          for d in a/geraete-37.0-klapp-*; do echo "##K $d"; grep -E "WFP-Geraete" $d/logcat.txt 2>/dev/null | head -60 | cut -c1-330; cat $d/schritte.txt | head -20; done
