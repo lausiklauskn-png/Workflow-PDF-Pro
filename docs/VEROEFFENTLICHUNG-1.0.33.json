@@ -1,0 +1,63 @@
+{
+ "version": "1.0.33",
+ "build": 34,
+ "source": {
+  "android": "eb9b815770d7ae9ef8d6adbbf26a44592b7844b2",
+  "windows": "eb9b815770d7ae9ef8d6adbbf26a44592b7844b2"
+ },
+ "pullRequest": [
+  146,
+  147,
+  148
+ ],
+ "recordedUtc": "2026-12-23T09:56:00Z",
+ "freigabe": "Klaus, 22./23.12.2026: 1.0.33 fertigstellen und melden, sobald sie draußen ist; ausgelöst von HS-WPP.",
+ "inhalt": "Text direkt auf der Seite ändern, Bibliothek mit schmalen Kacheln, Stapel prüfen im neuen Design, Kyrillisch, Copilot in der Werkzeugleiste, KI-Maske dichter, Diktat unter Android 12. Kern Workflow PDF Basic 1.2.16. Einzelheiten: docs/FASSUNG-1.0.33.md.",
+ "releases": [
+  {
+   "tag": "v1.0.33",
+   "run": 51296641593,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.33.apk",
+     "bytes": 119421435,
+     "sha256": "2dd38599108fcdbd77723b43d5abd22e24df7ddaba5c127dd7df72385aa63225",
+     "versionCode": 34,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.33",
+   "run": 51296645693,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.33-Setup.exe",
+     "bytes": 45406957,
+     "sha256": "580ad1e7b8f3650de0c28272bc1939fab3644a33905b05afa03bd773f5a4baa1",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51290878533,
+  "windowsApp": 51290878483
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Anfragen an die KI"
+ ],
+ "bekannteLuecken": [
+  "Maske: Steuer-ID hinter „Vermieterin Mieterin“ in der Zeile davor kann lesbar bleiben (Behebung geplant für 1.0.35)",
+  "weitere Grenzen: docs/FASSUNG-1.0.33.md"
+ ],
+ "naechsteFreieFassung": "1.0.34"
+}

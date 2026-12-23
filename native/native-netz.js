@@ -107,6 +107,14 @@
     }
     return aus;
   }
+  /** Wächter für Modul 23 (WPP-B5 für HS-WPP, 23.12.2026): ist die Ablage gesperrt, kommt gar keine Antwort – auch kein Dateiname und keine leere Antwort.
+      Der Arbeitsindex liegt auch gesperrt lesbar im App-Speicher; vorher wurde aus ihm weiter geantwortet. Gelesen wird er nur offen (lesen()), geprüft
+      wird noch einmal nach der Suche: gesperrt wird vielleicht mitten in einer Antwort. „Keine Antwort“ = das Versprechen bleibt offen, Modul 23 gibt dann nichts hinaus. */
+  function waechter(echt, istZu) {
+    const w = Object.create(echt || null), nie = () => new Promise(() => {});
+    w.queryLocal = async (frage, k, opts) => { const h = await echt.queryLocal(frage, k, opts); return istZu() ? nie() : h; };
+    return w;
+  }
   /** Antwort-Filter für Modul 23 (configure({match})): außerhalb eines eigenen Netzes nichts, sonst je Dokument ein Treffer mit Ausschnitt. */
   function antwortFilter(echt, { istEigen, texte }) {
     const f = Object.create(echt || null);
@@ -128,9 +136,11 @@
     return f;
   }
 
-  // ---------- Datenbank des Kerns: nur lesen ----------
+  /** Gesperrt, gestört, wird gerade gesperrt oder noch nicht geöffnet? Ohne Tresor-Hülle nie. */
+  const zu = () => { const g = W.WFPNativeVault && W.WFPNativeVault.gate; return !!g && !!(g.blocked || g.fault || g.pausing); };
+  // ---------- Datenbank des Kerns: nur lesen, nur bei offener Ablage ----------
   async function lesen() {
-    if (!W.indexedDB) return { docs: [], stuecke: new Map() };
+    if (!W.indexedDB || zu()) return { docs: [], stuecke: new Map() };
     try { if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some(x => x.name === DB_NAME)) return { docs: [], stuecke: new Map() }; } catch { /* weiter */ }
     const db = await new Promise((ok, no) => {
       const r = indexedDB.open(DB_NAME);   // ohne Version: nie ein Versionssprung von hier (Lehre V3 #34)
@@ -181,6 +191,10 @@
     return k;
   }
 
+  /** Modul 23 bekommt in Sage einen eigenen Riegel (configure({ canAnswer }), #1221), der auch kurz vor dem Absenden fragt. Eine Fassung ohne ihn übergeht die
+      Angabe; dicht ist es auch dann (waechter). Eigener Aufruf, damit eine Fassung, die ihn ablehnt, den Rest nicht verhindert. */
+  function riegel(r, canAnswer) { try { r.configure({ canAnswer }); } catch { /* kennt ihn nicht */ } }
+
   async function an({ mitAusschnitt = false } = {}) {
     const r = rdv(), m = W.SbkimMatch, e = embed();
     if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: t('keinMycel') };
@@ -193,7 +207,8 @@
     try {
       if (typeof e.init === 'function') await e.init();
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
-      r.configure({ prepareCorpus: korpus, match: mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : null });
+      r.configure({ prepareCorpus: korpus, match: waechter(mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : m, zu) });
+      riegel(r, () => !zu());
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
       if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || t('anmelden') }; }
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
@@ -210,6 +225,7 @@
     lauf.an = false; lauf.mitAusschnitt = false; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
     try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
+    if (r) riegel(r, null);
     try { if (m && typeof m.setLocalCorpus === 'function') m.setLocalCorpus(null); } catch { /* fail-soft */ }
     return { ok: true };
   }
@@ -258,12 +274,14 @@
   let versuche = 0;
   const wieder = () => {
     const g = gemerkt();
-    if (!g.an || lauf.an || versuche++ > 40) return;
+    if (!g.an || lauf.an) return;
+    if (zu()) { setTimeout(wieder, 3000); return; }   // erst nach dem Entsperren, das zählt nicht als Versuch
+    if (versuche++ > 40) return;
     if (rdv() && W.SbkimMatch && embed()) { an({ mitAusschnitt: !!g.mitAusschnitt }); return; }
     setTimeout(wieder, 3000);
   };
   addEventListener('load', () => setTimeout(wieder, 2000));
 
-  W.WPPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, lesen, an, aus, stand, einsetzen,
+  W.WPPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, waechter, lesen, an, aus, stand, einsetzen,
     JE_DOK, GESAMT, ENDE, LABEL_MAX });
 })();

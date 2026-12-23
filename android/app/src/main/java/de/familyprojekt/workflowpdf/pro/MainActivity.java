@@ -125,6 +125,14 @@ public class MainActivity extends BridgeActivity {
         if(incomingReceipt!=null)state.putParcelable(RECEIPT_STATE,incomingReceipt);
     }
     @Override public void onStart(){super.onStart();if(falz!=null)falz.an();}
+    /** Die Seite dieses Fensters wirklich beenden. Baut Android das Fenster neu auf (recreate), behält es den alten Rahmen, und Capacitor bekommt das Ablösen,
+     *  bei dem es die WebView zerstört, nicht: die alte Seite lief unsichtbar weiter, schrieb womöglich noch und hielt die Sperre „nur ein Fenster je
+     *  Ablage“ (native-vault.js) – die neue wartete für immer (Lauf 51299730331). Zweimal zerstören schadet nicht. */
+    @Override public void onDestroy(){
+        WebView alt=bridge==null?null:bridge.getWebView();
+        super.onDestroy();
+        if(alt!=null){if(alt.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)alt.getParent()).removeView(alt);alt.destroy();}
+    }
     @Override public void onStop(){if(falz!=null)falz.aus();super.onStop();}
     @Override public void onResume(){
         super.onResume();

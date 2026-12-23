@@ -495,12 +495,12 @@ final class DocumentVault {
     }
     void lock() throws Exception {
         abortBatch();
-        for (Pending p : pending.values()) p.file.delete(); pending.clear(); clearActive();
+        for (Pending p : pending.values()) CacheReste.weg(p.file); pending.clear(); clearActive();
         if (!prefs.edit().remove("remember").commit()) throw failure("VAULT_UNAVAILABLE");
     }
     void closeWorking() {
         abortBatch();
-        for (Pending p : pending.values()) p.file.delete(); pending.clear(); clearActive();
+        for (Pending p : pending.values()) CacheReste.weg(p.file); pending.clear(); clearActive();
     }
     String begin(String store, String id) throws Exception {
         return begin(store,id,null);
@@ -508,8 +508,8 @@ final class DocumentVault {
     String begin(String store,String id,JSONObject reference)throws Exception {
         Place place = require(); recordName(store, id);
         File folder = new File(context.getCacheDir(), "workflow-vault-pending"); if (!folder.isDirectory() && !folder.mkdirs()) throw failure("VAULT_UNAVAILABLE");
-        Pending p = new Pending(); p.store = store; p.id = id; p.place = place; p.file = File.createTempFile("record-", ".tmp", folder);p.reference=reference;
-        if(reference!=null&&(!"files".equals(store)||!id.equals(reference.optString("id"))||!reference.optString("vaultId").matches("[a-f0-9-]{36}")||!reference.optString("hash").matches("[a-f0-9]{64}"))){p.file.delete();throw failure("VAULT_INVALID_RECORD");}
+        Pending p = new Pending(); p.store = store; p.id = id; p.place = place; p.file = CacheReste.schreibdatei(folder);p.reference=reference;
+        if(reference!=null&&(!"files".equals(store)||!id.equals(reference.optString("id"))||!reference.optString("vaultId").matches("[a-f0-9-]{36}")||!reference.optString("hash").matches("[a-f0-9]{64}"))){CacheReste.weg(p.file);throw failure("VAULT_INVALID_RECORD");}
         String ticket = UUID.randomUUID().toString(); pending.put(ticket, p); return ticket;
     }
     void append(String ticket, long offset, byte[] data) throws Exception {
@@ -518,7 +518,7 @@ final class DocumentVault {
         try (FileOutputStream out = new FileOutputStream(p.file, true)) { out.write(data); out.getFD().sync(); }
         p.size += data.length;
     }
-    void abort(String ticket) { Pending p = pending.remove(ticket); if (p != null) p.file.delete(); }
+    void abort(String ticket) { Pending p = pending.remove(ticket); if (p != null) CacheReste.weg(p.file); }
     void finish(String ticket, long size) throws Exception {
         Place place = require(); Pending p = pending.get(ticket);
         if (p == null || p.place != place || p.size != size || p.file.length() != size) throw failure("VAULT_INVALID_TRANSFER");
@@ -576,7 +576,7 @@ final class DocumentVault {
     }
     void abortBatch(){
         if(batch==null)return;
-        for(Pending item:pending.values())item.file.delete();pending.clear();
+        for(Pending item:pending.values())CacheReste.weg(item.file);pending.clear();
         Batch old=batch;batch=null;for(String name:old.created)deleteName(old.place,name);
     }
 }

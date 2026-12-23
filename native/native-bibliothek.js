@@ -196,7 +196,7 @@
   /* Zählerpunkte: offene Prüfungen/Einordnungen, Lampen des Knotens. */
   function offenZahl() {
     const w = W(); if (!w) return 0;
-    try { const p = (w.S.docs || []).filter(d => !d.pruefung).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) ? w.bedeutung.offeneEinordnen().length : 0; return p + e; } catch { return 0; }
+    try { const p = (w.S.docs || []).filter(d => !d.pruefung || d.pruefung.art === 'text' || d.pruefung.ueberholt).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) ? w.bedeutung.offeneEinordnen().length : 0; return p + e; } catch { return 0; }
   }
   const lampe = id => { const l = $(id); return !l ? '' : l.classList.contains('bad') ? 'bad' : l.classList.contains('warn') ? 'warn' : l.classList.contains('on') ? 'on' : ''; };
   const KNOPF = {

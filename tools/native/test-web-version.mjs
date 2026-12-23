@@ -156,7 +156,10 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   await p.waitForSelector('#updateFahne:not([hidden])', { timeout: 10000 }); assert.equal((await p.locator('#updateFahne').innerText()).trim(), 'Update 9.9.9');
   const zweit = await u.oeffne(k);
   await p.evaluate(() => { const w = window.__wfpdf; return w.oeffneDok(w.S.docs.find(d => d.name === 'Update Muster').id); }); await p.waitForSelector('#seiten canvas'); await p.locator('#edName').fill('Update Muster getippt');
-  const weg = p.waitForNavigation({ timeout: 40000 }), weg2 = zweit.waitForNavigation({ timeout: 40000 }); await p.evaluate(() => document.getElementById('updateFahne').click()); await weg; await weg2; await u.fertig(p); await u.fertig(zweit);
+  const weg = p.waitForNavigation({ timeout: 40000 }), weg2 = zweit.waitForNavigation({ timeout: 40000 }); await p.evaluate(() => document.getElementById('updateFahne').click());
+  // Bleibt das Umschalten aus (einmal in der CI, Lauf 51312754536), sagt die Probe, woran es hing.
+  const lage = async (x, w) => { try { return w + ' ' + JSON.stringify(await x.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistrations())[0]; return { toast: document.getElementById('toast')?.textContent, laedt: r?.installing?.state, wartet: r?.waiting?.state, aktiv: r?.active?.state, hintergrund: window.ProHintergrund?.aktiv?.(), fassung: document.querySelector('meta[name=wfp-version]').content }; })); } catch (e) { return w + ' ' + e.message; } };
+  await Promise.all([weg, weg2]).catch(async e => { throw new Error(e.message + ' · ' + await lage(p, 'Fenster 1') + ' · ' + await lage(zweit, 'Fenster 2') + ' · zuletzt geholt: ' + JSON.stringify(u.f.holen.slice(-5))); }); await u.fertig(p); await u.fertig(zweit);
   assert.equal(await ver(p), '9.9.9'); assert.equal(await ver(zweit), '9.9.9', 'das zweite Fenster zieht mit');
   await p.waitForFunction(() => window.__wfpdf.S.doc?.name === 'Update Muster getippt', null, { timeout: 10000 });
   assert.deepEqual((await namen(p)), ['Update Muster getippt', 'Zweites Muster']);

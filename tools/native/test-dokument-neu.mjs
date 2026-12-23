@@ -1547,6 +1547,8 @@ test('ZC „Seite anhängen“ (Datei, Bild, Scan): Wechsel währenddessen läss
     const { page, fehler } = await appSeite(b, url);
     await bescheid(page, 5, 'Erfundenes-B'); const B = await page.evaluate(() => window.__wfpdf.S.doc.id), vorB = await pruefsumme(page, B);
     await bescheid(page, 3, 'Erfundenes-A'); const A = await page.evaluate(() => window.__wfpdf.S.doc.id), bytes = await anhangPdf(page);
+    // Ein alter Befund am Dokument gilt den neuen Seiten nicht (Kern 1.2.17)
+    await page.evaluate(id => window.WPPDocAendern(id, d => { d.pruefung = { stand: 'sauber', art: 'pdf', kern: WFP.Eingang.KERN_STAND, am: '2026-12-01T00:00:00.000Z' }; }), A);
     if (weg === 'scan') await page.evaluate(() => { WFP.Scanner.oeffnen = o => { window.__opt = o; }; WFP.Scanner.__wppAnhang = false; });
     await page.evaluate(() => window.WPPDokument.werkzeug('anhaengen')); await page.waitForSelector('#modals [data-k]'); await halten(page);
     if (weg === 'datei') await page.setInputFiles('#inAnhang', { name: 'Erfundene-Anlage.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
@@ -1556,6 +1558,7 @@ test('ZC „Seite anhängen“ (Datei, Bild, Scan): Wechsel währenddessen läss
     await page.evaluate(() => window.__weiter()); await page.waitForTimeout(2000);
     assert.deepEqual(await pruefsumme(page, B), vorB, weg + ': B bleibt byte-gleich, gespeichert und im Speicher'); assert.equal((await gespeichert(page, B)).seiten, '1,2,3,4,5');
     const a = await gespeichert(page, A); assert.equal(a.seiten, '1,2,3,71,72', weg + ': A hat die Seiten'); assert.equal(a.pages, 5);
+    assert.equal(await page.evaluate(async id => (await WFP.DB.get('docs', id)).pruefung.ueberholt, A), true, weg + ': nach dem Anhängen gilt der alte Befund nicht mehr');
     assert.match(await page.textContent('#toast'), /2 Seiten angehängt an „Erfundenes-A“/); assert.deepEqual(fehler, []); await page.close();
   }
   // Ohne Wechsel: Seitentext, Felder und Rückgängig; danach ein Bild

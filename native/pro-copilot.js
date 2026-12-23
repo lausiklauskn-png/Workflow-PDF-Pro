@@ -855,7 +855,7 @@
     for (const nr of (r && r.karten) || []) { const k = G.karte(nr); if (k && k.stand === 'offen' && K.werkzeuge.selbst(k.art)) auto.push(nr); }
     for (const nr of auto) { if (Z.halt && Z.halt.signal.aborted) break; const k = G.karte(nr); Z.rechnet = { ...(Z.rechnet || { seit: Date.now() }), schritt: 'aendern', was: k.zeile }; zeichnen();
       if (k.vorschau && k.vorschau.scanner) await G.vorschauAn(nr);
-      const x = await G.bestaetigen(nr); if (x.ok) { k.auto = true; k.hell = Date.now() + 4000; if (x.neuId) k.neuId = x.neuId; } else { r.meldung = `${T('ging_nicht')}: ${x.grund}`; G.verwerfen(nr); } }
+      const x = await G.bestaetigen(nr); if (x.ok) { k.auto = true; k.hell = Date.now() + 4000; if (x.neuId) k.neuId = x.neuId; } else { r.meldung = `${T('ging_nicht')}: ${x.grund}`; if (!x.gewechselt) G.verwerfen(nr); } }   // anderes Dokument offen: der bezahlte Vorschlag bleibt stehen, „Übernehmen“ geht nach dem Zurückkehren
     if (auto.length) setTimeout(() => vorschauZeichnen(), 4100);
     clearInterval(uhr); Z.rechnet = null; Z.halt = null;
     Z.n.push({ art: 'antwort', text: r.antwort, meldung: r.ende === 'fertig' ? (r.meldung || '') : (r.meldung || T('nicht_fertig')), hinweise: r.hinweise, gelesen: r.gelesen, gesperrt: r.gesperrt, karten: r.karten || [], eurText: r.eurText });

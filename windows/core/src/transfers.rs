@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 pub const CHUNK: usize = 262144;
+pub const TAG: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 pub struct Transfer {
     pub file: PathBuf,
@@ -43,6 +44,21 @@ impl Transfers {
         // Reste früherer Läufe (abgebrochen oder geteilt) beim Start entfernen.
         let _ = fs::remove_dir_all(&dir);
         Self { dir, items: HashMap::new() }
+    }
+
+    /// Fertige Übergaben, die älter als ein Tag sind (lesbare Dateien im Cache). Beim Start geht ohnehin alles; das hier zählt, wenn die App tagelang
+    /// offen bleibt. Laufende bleiben. → Anzahl
+    pub fn aufraeumen(&mut self, jetzt: std::time::SystemTime) -> usize {
+        let alt: Vec<String> = self.items.iter().filter(|(_, t)| t.finished).filter(|(_, t)| {
+            match fs::metadata(&t.file).and_then(|m| m.modified()) {
+                Ok(m) => jetzt.duration_since(m).unwrap_or_else(|e| e.duration()) > TAG,
+                Err(_) => true,
+            }
+        }).map(|(id, _)| id.clone()).collect();
+        for id in &alt {
+            self.abort(Some(id));
+        }
+        alt.len()
     }
 
     pub fn begin(&mut self, name: Option<&str>, mime: Option<&str>) -> Result<String> {

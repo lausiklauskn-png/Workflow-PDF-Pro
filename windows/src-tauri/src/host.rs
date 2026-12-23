@@ -165,6 +165,8 @@ impl Host {
     pub fn new(app: AppHandle) -> Self {
         let data_dir = app.path().app_local_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("workflow-pdf-pro"));
         let cache_dir = app.path().app_cache_dir().unwrap_or_else(|_| data_dir.join("cache"));
+        // Einzelstart: hier läuft noch keine zweite Fassung, die gerade schreibt.
+        wfp_core::vault::schreib_reste_entfernen(&cache_dir);
         Self {
             files: Mutex::new(Transfers::new(&cache_dir)),
             saving: AtomicBool::new(false),
@@ -182,6 +184,11 @@ impl Host {
             cache_dir,
             app,
         }
+    }
+
+    /// Lesbare Übergaben (Teilen, Drucken, Speichern), die älter als ein Tag sind: beim Zurückkehren ins Fenster.
+    pub fn uebergaben_aufraeumen(&self) {
+        self.files.lock().unwrap().aufraeumen(std::time::SystemTime::now());
     }
 
     /// Ereignis an die Adapter im Hauptfenster melden.

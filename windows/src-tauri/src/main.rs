@@ -142,6 +142,14 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                if window.label() == "main" {
+                    if let Some(host) = window.app_handle().try_state::<Arc<Host>>() {
+                        let host = host.inner().clone();
+                        std::thread::spawn(move || host.uebergaben_aufraeumen());
+                    }
+                }
+            }
             if let tauri::WindowEvent::Destroyed = event {
                 let Some(host) = window.app_handle().try_state::<Arc<Host>>() else { return };
                 match window.label() {

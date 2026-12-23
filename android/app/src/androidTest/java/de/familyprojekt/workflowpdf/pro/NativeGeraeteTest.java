@@ -90,8 +90,21 @@ public final class NativeGeraeteTest {
     /** Erst wenn unsere App vorn ist: im Hintergrund hört sie den Fensterdienst absichtlich nicht (Falz.java, onStop). Nach dem Aufklappen ist der Falz weg. */
     private void falzPruefen(String wann, boolean an) throws Exception {
         Log.i("WFP-Geraete", wann + " FALZ " + js("JSON.stringify({segmente:window.viewport?.segments?.length??null,css:matchMedia('(horizontal-viewport-segments: 2)').matches,viewport:'viewport' in window,haltung:navigator.devicePosture?.type??null,klasse:document.documentElement.dataset.wppFalz??null,webview:navigator.userAgent.match(/Chrome.[0-9.]+/)?.[0]})").replace("\\\"", ""));
+        if (an && !bis("document.documentElement.dataset.wppFalz==='senkrecht'", 5)) {
+            // Der Falz ist über eine Systemeinstellung gestellt (display_features). Gemessen (API 37 klapp, 23.12.2026): 3 von 87 Mal meldet Android sie
+            // dieser App gar nicht, auch einem zweiten Zuhörer nicht. Nur dann einmal je Probe neu stellen. Hat Android gemeldet, ist es ein Mangel der App.
+            String android = falzVonAndroid(); Log.i("WFP-Geraete", wann + " FALZ FEHLT, Android meldet " + android);
+            if (!android.contains("FoldingFeature") && falzNeuGestellt++ == 0) { Log.i("WFP-Geraete", "FALZ NEU GESTELLT, Android hatte ihn nicht gemeldet"); sh("settings delete global display_features"); Thread.sleep(700); falzMelden(true); }
+        }
         pruefe(wann + ": Falz " + (an ? "kommt nicht bei der Seite an" : "bleibt nach dem Aufklappen stehen"), bis(an ? "document.documentElement.dataset.wppFalz==='senkrecht'" : "!document.documentElement.dataset.wppFalz", 5));
         if (an && "true".equals(js("WPPCopilot.zustand.auf"))) pruefe("Copilot liegt auf dem Falz " + js("JSON.stringify(document.getElementById('cp').getBoundingClientRect())"), "true".equals(js("document.getElementById('cp').getBoundingClientRect().left>=WPPFenster.teile()[1].left")));
+    }
+    private int falzNeuGestellt;
+    /** Was Androids Fensterdienst gerade meldet, an Falz.java vorbei. */
+    private String falzVonAndroid() throws Exception {
+        AtomicReference<String> info = new AtomicReference<>("nichts"); androidx.core.util.Consumer<androidx.window.layout.WindowLayoutInfo> h = i -> info.set(String.valueOf(i));
+        androidx.window.java.layout.WindowInfoTrackerCallbackAdapter zwei = new androidx.window.java.layout.WindowInfoTrackerCallbackAdapter(androidx.window.layout.WindowInfoTracker.getOrCreate(app));
+        instr.runOnMainSync(() -> zwei.addWindowLayoutInfoListener(app, Runnable::run, h)); Thread.sleep(1500); instr.runOnMainSync(() -> zwei.removeWindowLayoutInfoListener(h)); return info.get();
     }
     /** Alle Umbauten, jeder mit Hin- und Rückweg. */
     private List<Schritt> schritte() throws Exception {
@@ -121,12 +134,14 @@ public final class NativeGeraeteTest {
         pruefe(wann + ": Seite neu geladen", "\"geblieben\"".equals(js("window.__marke||''")));
     }
     private int zweiteTipps;
+    /** Welches Fenster bekommt die Tipps? Ein Fehlerdialog einer fremden App lag am 23.12.2026 darüber und sah aus wie ein Fehler der App. */
+    private String obenauf() throws Exception { Matcher m = Pattern.compile("mCurrentFocus=(.*)").matcher(sh("dumpsys window")); String s = "unbekannt"; while (m.find()) if (!m.group(1).trim().equals("null")) s = m.group(1).trim(); return s; }
     /** Antippen, bis die Bildschirmtastatur steht. Bekannte Grenze der App (22./23.12.2026, auch in 1.0.32; im nackten Fenster nie): kurz nach dem Start geht sie
      *  selten erst beim zweiten Antippen auf. Das steht dann im Protokoll; öfter als einmal je Probe oder auch beim zweiten Mal nicht ist ein Fehler. */
     private void antippen(String feld) throws Exception {
         tipp(feld); if (tastaturSichtbar(8)) return;
         Log.i("WFP-Geraete", "BEKANNTE GRENZE Tastatur geht erst beim zweiten Antippen auf " + zustand()); if (++zweiteTipps > 1) fail("Tastatur schon zum zweiten Mal in dieser Probe erst beim zweiten Antippen " + zustand());
-        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand());
+        tipp(feld); if (!tastaturSichtbar(20)) fail("Feld zweimal angetippt, aber die Bildschirmtastatur geht nicht auf " + zustand() + " · obenauf: " + obenauf());
     }
     /** Tippen über das System (Tastaturweg), nicht per Skript in das Feld geschrieben. */
     private void tipp(String feld) throws Exception {
@@ -162,9 +177,9 @@ public final class NativeGeraeteTest {
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
             // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
             if (("\"" + wert + "\"").equals(danach)) {
-                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
+                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); Log.i("WFP-Geraete", "RUNDRUF " + n + " " + weiter); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
                 String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 10); danach = js("(" + feld + ")?.value");
-                pruefe(name + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
+                pruefe(name + ": " + (da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter)) + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
                 pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
             }
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
@@ -172,6 +187,33 @@ public final class NativeGeraeteTest {
         }
     }
     private boolean verschlucken;
+    /** Warum fehlt der Buchstabe der Bildschirmtastatur? Die Prüf-Tastatur schreibt mit, was sie getan hat. Jeder Grund bleibt ein Mangel. */
+    private String tastaturGrund(String ab, String t) throws Exception {
+        String p = sh("logcat -d -v raw -s WFP-Geraete:I"), g = grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
+        // Wer hat sie geschlossen? Android führt selbst Buch über Öffnen und Schließen, mit Grund (SoftInputShowHideReason).
+        String d = sh("dumpsys input_method"); int i = d.indexOf("mSoftInputShowHideHistory"); if (g.startsWith("TASTATUR ZU")) Log.i("WFP-Geraete", "ANDROID ZUR TASTATUR " + (i < 0 ? "führt keine Liste" : letzte(d.substring(i), "SoftInputShowHideHistory #", 4)));
+        return g;
+    }
+    /** Die letzten Einträge der Liste (älteste stehen vorn). */
+    static String letzte(String d, String marke, int n) {
+        int ab = d.lastIndexOf(marke), bis = Math.min(d.length(), ab + 700); if (ab < 0) return "leer"; for (int k = 1; k < n && d.lastIndexOf(marke, ab - 1) >= 0; k++) ab = d.lastIndexOf(marke, ab - 1);
+        return d.substring(ab, Math.min(bis, ab + 3500)).replaceAll("\\s+", " ");
+    }
+    static String grund(String protokoll, String t) {
+        for (String z : protokoll.split("\n")) if (z.startsWith("TASTATUR ")) {
+            if (z.equals("TASTATUR nicht zu sehen, nichts getippt: " + t)) return "TASTATUR ZU, nichts getippt";
+            if (z.equals("TASTATUR ohne ruhige Verbindung, nichts getippt: " + t)) return "VERBINDUNG WEG, nichts getippt";
+            if (z.endsWith(t + " true")) return "BUCHSTABE VERLOREN, obwohl getippt"; if (z.endsWith(t + " false")) return "VERBINDUNG WEG, Eingabe abgelehnt";
+        }
+        return "Rundruf kam bei der Prüf-Tastatur nicht an";
+    }
+    @Test public void gruendeWerdenUnterschieden() {
+        assertEquals("E #2: b E #3: c", letzte("Liste:\n E #1: a\n E #2: b\n E #3: c", "E #", 2)); assertEquals("leer", letzte("Liste:", "E #", 2));
+        assertEquals("TASTATUR ZU, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste\nTASTATUR nicht zu sehen, nichts getippt: H", "H"));
+        assertEquals("VERBINDUNG WEG, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR ohne ruhige Verbindung, nichts getippt: H", "H"));
+        assertEquals("BUCHSTABE VERLOREN, obwohl getippt", grund("RUNDRUF 8 H\nTASTATUR H true", "H")); assertEquals("VERBINDUNG WEG, Eingabe abgelehnt", grund("RUNDRUF 8 H\nTASTATUR H false", "H"));
+        assertEquals("Rundruf kam bei der Prüf-Tastatur nicht an", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste", "H"));
+    }
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {
