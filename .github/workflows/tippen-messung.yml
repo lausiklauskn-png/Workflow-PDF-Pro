@@ -9,12 +9,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { name: neu, stand: e37ee8363f7595850abdf91f5ac35c8fa9f573e2 }
           - { name: alt, stand: b55fe55988b1bf69fd1fdd44f2b3ad5964dfcf7c }
           - { name: webalt, stand: 8f7581585ff2abc2d39d1e0334e00f094bde5253 }
-          - { name: andalt, stand: 80e7e02b30aa4f0b74d142745cfa05fbbc7bc498 }
+          - { name: andalt, stand: b209623f6e82c51a06e81134f09aac0926eec645 }
           - { name: ohnefalz, stand: bcec306a608140361a9793c3d73410ad8fc63d64 }
           - { name: ohnestreifen, stand: ef55a3b20a4d409a9a47baebb3e03e308eedd075 }
     steps:
@@ -39,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         ort: [formular, copilot]
-        nr: [0, 1, 2, 3, 4, 5]
+        nr: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
