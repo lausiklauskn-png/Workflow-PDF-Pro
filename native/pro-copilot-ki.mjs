@@ -342,7 +342,9 @@ async function dokStandZurueck(st, nachher) {
 // ── Gespräch ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const ordnerForm = (name) => `Ordner „${String(name).replace(/[„“\n]/g, ' ')}“`;
 /** „Bibliothek · Familie Osterloh“ → der Ordner in der Form, die die Maske kennt. */
-const ortMitOrdner = (ort) => { const o = ((W() && W().S.ordner) || []).map((x) => x.name).sort((a, b) => b.length - a.length).find((n) => n && ort.endsWith(` · ${n}`)); return o ? `${ort.slice(0, -o.length)}${ordnerForm(o)}` : ort; };
+const ortMitOrdner = (ort) => { const o = ((W() && W().S.ordner) || []).map((x) => x.name).sort((a, b) => b.length - a.length).find((n) => n && ort.endsWith(` · ${n}`)); if (o) return `${ort.slice(0, -o.length)}${ordnerForm(o)}`; const m = !/[„“]/.test(ort) && /^(.* · )([^·]+)$/.exec(ort); return m ? m[1] + ordnerForm(m[2]) : ort; };   // inzwischen umbenannt oder gelöscht: der letzte Teil ist trotzdem der Ordner
+/** Ordnernamen mitten im Satz („Lege … nach Osterloh“) in derselben Form. */
+const ordnerImText = (t) => ((W() && W().S.ordner) || []).map((x) => x.name).filter((n) => n && n.length >= 3).sort((a, b) => b.length - a.length).reduce((x, n) => x.replace(new RegExp(`(?<![\\p{L}\\p{N}„])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}“])`, 'gu'), () => ordnerForm(n)), t);
 // ── Sprachen, in denen die Maske Namen nicht sicher erkennt: vor dem Senden fragen, nie still senden (HS-WPP, 1.0.33) ────────────────
 const spracheOk = new Set();   // Kennung der Sprache → in dieser Sitzung zugestimmt
 async function spracheFragen(texte) {
@@ -789,7 +791,7 @@ const api = {
       const l = verbesserungen(); if (!l.length) return { ok: false, grund: 'Es sind noch keine Verbesserungen gemerkt.' };
       const t = await tor(false); if (!t) return { ok: false, grund: 'Die Maske ließ sich nicht laden. So geht nichts hinaus.' };
       let m = {}; const zeilen = [];
-      for (const [i, x] of l.entries()) { const v = t.verdecken(x.text, m); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So geht nichts hinaus.` }; m = v.map;
+      for (const [i, x] of l.entries()) { const v = t.verdecken(ordnerImText(x.text), m); if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So geht nichts hinaus.` }; m = v.map;
         const o = t.verdecken(ortMitOrdner(x.ort || ''), m), ort = o.leck ? 'Ansicht' : o.text; if (!o.leck) m = o.map;   // der Ort nennt Dokument und Ordner beim Namen
         zeilen.push(`${i + 1}. [${ort} · Fassung ${x.fassung || '?'} · ${new Date(x.zeit).toLocaleDateString('de-DE')}]\n   ${v.text.replace(/\n/g, '\n   ')}`); }
       return { ok: true, text: [`Repo Workflow-PDF-Pro. Verbesserungen aus der App (Copilot ✦, ${l.length} Stück). Angaben zu Personen sind verdeckt (⟦…⟧).`, '', ...zeilen, '',
