@@ -456,13 +456,17 @@ geändert hat, eine Kopie daneben. Versiegelte Striche kann 1.0.32 nicht lesen. 
 `tools/native/test-tresor-fassungen.mjs` mit dem echten Bündel 1.0.32 (alter Tresor, Abbruch dort, zurück mit wartender Datei und mit versiegeltem Strich): nichts
 verloren, 1.0.32 rührt Wartendes nicht an.
 
-**Grenze bei zwei Fenstern:** Sind beide offen und malen beide im selben Dokument, bevor der Tresor geschrieben ist, gilt im Tresor der Stand des Fensters, das
-zuletzt schreibt; der Strich des anderen fehlt dann. Auch 1.0.32 verlor in diesem Fall einen der beiden. Nach einem Absturz sind beide da (einer als Kopie), ebenso,
-wenn der Strich beim Öffnen des zweiten Fensters schon wartete.
+**Nur ein Fenster je Ablage (1.0.34):** Wer eine Ablage öffnet, hält eine Sperre (`navigator.locks`, `WPPAblageOffen1|<Kennung>`), bis er sie sperrt, wechselt
+oder zugeht. Ein zweites Fenster zeigt nach 1,5 s „Diese Ablage ist schon in einem anderen Fenster offen …“ und macht von selbst weiter, sobald das erste zu ist.
+„Trotzdem öffnen“ gibt es nicht. Android (`singleTask`) und Windows (Einzelstart, `tauri_plugin_single_instance`) starten ohnehin nur ein Fenster; die Sperre zählt,
+wenn das System nach einem Absturz ein altes noch festhält. Die Sicherungen für zwei Fenster darunter (Schlüssel, Einspielen nacheinander, eigener Eintrag
+daneben) bleiben. Ohne gewählte Ablage gilt die Sperre nicht.
 
-**Grenzen beim Einspielen (nach 1.0.33 zu beheben, zusammen mit „nur ein Fenster je Ablage“):** Bricht das Einspielen mehrmals hintereinander ab, kommt je Abbruch
-eine weitere ganze PDF je Dokument in den Zwischenplatz; nach dem nächsten vollständigen Start ist er leer. Hängt ein Fenster mitten im Einspielen, wartet das
-zweite (und ein erneutes Entsperren) ohne Hinweis, bis das erste geschlossen ist. Ohne Einspielen darf nie geöffnet werden.
+**Einspielen (1.0.34):** Der wartende Eintrag bleibt, wie er ist, bis er bestätigt im Tresor steht, und wird nicht noch einmal abgelegt: auch nach mehreren Abbrüchen
+liegt je Dokument eine PDF da. Dauert das Öffnen länger als 15 s, sagt es ein Hinweis; die Bibliothek bleibt zu. Ohne Einspielen wird nie geöffnet.
+
+**Verwaiste Fassungen (1.0.34):** `‹id›~original`, `~vorOcr`, `~vorText` ohne ihr Dokument (Reste eines unterbrochenen Löschens) gehen 5 s nach dem Öffnen weg, aber nur,
+wenn es weder den Datensatz noch die Datei `‹id›` gibt. Gesucht wird, bevor jemand schreibt. Ältere verschlüsselte Fassungen im Tresorordner räumt das nicht auf.
 
 **Grenze beim Löschen:** Stürzt die App ab, bevor ein Löschen im Tresor bestätigt ist, ist das Dokument danach wieder da, unter Umständen mit einem älteren
 Stand. Verloren geht dabei nichts.

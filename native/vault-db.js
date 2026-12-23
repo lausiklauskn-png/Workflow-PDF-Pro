@@ -153,13 +153,14 @@
       },
       /* Datei und Seitentext eines Dokuments ersetzen (Striche, Textschicht, Seiten): gesammelt und verschlüsselt zwischengelegt, sonst direkt – dann
          als EIN Journal-Eintrag. Aufgelöst wird erst, wenn der Stand sicher liegt. Ergebnis: Prüfwert dieses Stands (vault-gate.js, istStand). */
-      async dateiMitText(id, bytes, texte) {
+      async dateiMitText(id, bytes, texte, liegtSchon = false) {
         const x = { id, bytes: bytes.slice(), texte: texte ? { ...structuredClone(texte), id } : null, stempel: Date.now() + '-' + (++nr), hash: '' };
         // Bis zum Eintragen kein await: die Reihenfolge der Aufrufe zählt, nicht, wessen Prüfwert zuerst gerechnet ist (Abnahme 22.12.2026, Fund 5)
         x.hashP = platz ? sammeln.abdruck({ id, bytes: x.bytes }).then(h => (x.hash = h)) : Promise.resolve(''); x.hashP.catch(() => {});
         if (!platz || !(x.bytes instanceof Uint8Array) || x.bytes.length > GROSS || sammeln.knapp()) { vorher(); await direktLauf(id, schreiben(() => dateiSchritte(x))); return x.hashP; }
         dOffen.set(id, x); const b = dBasisVon(id); b.catch(() => {});
-        const gemerkt = derReihe(async () => platz.merken(id, x.stempel, await b, { bytes: x.bytes, texte: x.texte })).then(() => true, () => false);
+        // liegtSchon: beim Einspielen steht dieser Stand noch in seinem alten Eintrag; der geht erst nach bestätigtem Schreiben weg (native-vault.js)
+        const gemerkt = liegtSchon ? Promise.resolve(true) : derReihe(async () => platz.merken(id, x.stempel, await b, { bytes: x.bytes, texte: x.texte })).then(() => true, () => false);
         if (sammeln.sofort && sammeln.sofort()) { await Promise.all([sofortSchreiben(), gemerkt]); return x.hashP; }
         spaeterSchreiben();
         if (!await gemerkt) await schreibeJetzt();   // Zwischenplatz voll oder ohne Schlüssel: gleich in den Tresor

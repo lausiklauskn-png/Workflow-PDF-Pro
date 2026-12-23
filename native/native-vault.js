@@ -44,6 +44,8 @@
   words.kopieHinweis=['inzwischen anderswo geändert. Dein letzter Stand liegt als eigene Kopie daneben.','changed elsewhere in the meantime. Your last version is kept next to it as a copy.','изменено в другом месте. Ваша последняя версия сохранена рядом как копия.','عُدِّل في مكان آخر. حُفظت نسختك الأخيرة بجانبه كنسخة منفصلة.'];
   words.nichtGespeichert=['Nicht gespeichert: Die letzte Änderung steht noch nicht im Tresor.','Not saved: the last change is not in the vault yet.','Не сохранено: последнее изменение ещё не в хранилище.','لم يُحفظ: آخر تغيير ليس في الخزنة بعد.'];
   words.uebernahme=['Übernahme in die neue Ablage wird fortgesetzt … ','Resuming the transfer to the new storage … ','Перенос в новое хранилище продолжается … ','يُستأنف النقل إلى مساحة التخزين الجديدة … '];
+  words.anderesFenster=['Diese Ablage ist schon in einem anderen Fenster offen. Schließ das andere Fenster, dann geht es hier von selbst weiter.','This storage is already open in another window. Close the other window and it will continue here by itself.','Это хранилище уже открыто в другом окне. Закройте другое окно, и здесь всё продолжится само.','مساحة التخزين هذه مفتوحة بالفعل في نافذة أخرى. أغلق النافذة الأخرى وسيستمر العمل هنا تلقائيًا.'];
+  words.oeffnenLange=['Das Öffnen der Ablage dauert länger. Offene Änderungen werden noch gespeichert, erst danach geht die Bibliothek auf. Tut sich lange nichts, beende die App ganz und öffne sie neu. Was noch nicht gespeichert ist, bleibt auf diesem Gerät liegen.','Opening the storage is taking longer. Pending changes are still being saved; the library opens after that. If nothing happens for a long time, close the app completely and open it again. Anything not saved yet stays on this device.','Открытие хранилища занимает больше времени. Незавершённые изменения ещё сохраняются, после этого откроется библиотека. Если долго ничего не происходит, полностью закройте приложение и откройте снова. Всё несохранённое остаётся на этом устройстве.','يستغرق فتح مساحة التخزين وقتًا أطول. لا تزال التغييرات المعلّقة تُحفظ، وبعدها تُفتح المكتبة. إذا لم يحدث شيء لفترة طويلة فأغلق التطبيق تمامًا وافتحه من جديد. ما لم يُحفظ بعد يبقى على هذا الجهاز.'];
   words.wartetNoch=['Noch nicht im Tresor: {n}. Liegt verschlüsselt auf diesem Gerät und wird nach dem Entsperren nachgetragen.','Not in the vault yet: {n}. It is stored encrypted on this device and will be added after unlocking.','Ещё не в хранилище: {n}. Хранится на устройстве в зашифрованном виде и будет добавлено после разблокировки.','لم يصل إلى الخزنة بعد: {n}. محفوظ مشفّرًا على هذا الجهاز وسيُضاف بعد إلغاء القفل.'];
   words.nurImSpeicher=['Noch nicht gesichert: {n} Markierung(en). Sie stehen nur im Arbeitsspeicher, weil die Ablage zu ist. Bitte entsperren, bevor du die App schließt.','Not saved yet: {n} highlight(s). They are only in memory because the storage is locked. Please unlock before you close the app.','Ещё не сохранено: выделений – {n}. Они только в оперативной памяти, потому что хранилище закрыто. Разблокируйте его, прежде чем закрыть приложение.','لم يُحفظ بعد: {n} من التمييزات. هي في الذاكرة المؤقتة فقط لأن مساحة التخزين مقفلة. افتحها قبل إغلاق التطبيق.'];
   words.verlorenTitel=['Änderung nicht mehr lesbar','Change can no longer be read','Изменение больше не читается','لم يعد التغيير مقروءًا'];
@@ -77,6 +79,31 @@
     const state=await api.state(location?{location}:{});
     if(state.configured&&!state.unlocked){needed=state;throw Error(state.problem||'VAULT_LOCKED');}
     return state;
+  }
+  /* Nur EIN Fenster je Ablage (1.0.34): wer sie öffnet, hält eine Sperre, bis er sie sperrt, wechselt oder zugeht. Ein zweites Fenster wartet mit
+     Hinweis und macht von selbst weiter; „trotzdem öffnen“ gibt es nicht. Android und Windows starten ohnehin nur einmal; hier zählt es, wenn das
+     System nach einem Absturz ein altes Fenster noch festhält. */
+  const gehalten=new Map();
+  function einFenster(state){
+    if(!state.configured||!navigator.locks)return Promise.resolve();
+    const da=gehalten.get(state.id);if(da)return da.offen;
+    const h={los:null,offen:null},uhr=setTimeout(()=>wartenZeigen('anderesFenster'),1500);
+    h.offen=new Promise(ja=>{const bis=new Promise(los=>{h.los=los;});navigator.locks.request('WPPAblageOffen1|'+state.id,{mode:'exclusive'},()=>{ja();return bis;}).catch(()=>ja());})
+      .finally(()=>{clearTimeout(uhr);wartenWeg();});
+    gehalten.set(state.id,h);return h.offen;
+  }
+  function loslassen(ausser){for(const [id,h] of gehalten)if(id!==ausser){gehalten.delete(id);h.los();}}
+  function wartenZeigen(wort){
+    if(panel?.id==='nativeWarten'){panel.querySelector('p').textContent=t(wort);return;}
+    panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.id='nativeWarten';panel.dataset.keinUe='';panel.dataset.wppUb='ohne';   // keine Kopfzeile mit ‹ und ×: hier gibt es nichts zu schließen
+    const h=document.createElement('h2'),p=document.createElement('p');h.textContent=t('title');p.setAttribute('role','status');p.textContent=t(wort);panel.append(h,p);panel.oncancel=e=>e.preventDefault();document.body.append(panel);panel.showModal();
+  }
+  function wartenWeg(){if(panel?.id==='nativeWarten'){panel.close();panel.remove();panel=null;}}
+  /* Hängt das Öffnen (Einspielen), sagt es das nach 15 s. Geöffnet wird ohne Einspielen nie. */
+  async function oeffnen(state){
+    await einFenster(state);
+    const uhr=setTimeout(()=>wartenZeigen('oeffnenLange'),15000);
+    try{return await attach(state);}finally{clearTimeout(uhr);wartenWeg();}
   }
   async function attach(state){
     if(!state.configured)return original;
@@ -133,8 +160,9 @@
       // Dieselbe Datei heißt nur dann „schon geschrieben“, wenn auch der Seitentext derselbe ist (Texterkennung ändert manchmal nur ihn)
       const gleicheDatei=ref!==null&&ref===await WFPVaultMigration.hash({id:x.id,bytes:x.inhalt.bytes});
       if(!ref&&!basis.includes(null)||!doc&&ref===null||gleicheDatei&&(!basis.includes(ref)||await textGleich(x))){weg.push([x.id,x.stempel]);continue;}
-      // Eingespielt wird unter neuem Stempel; geht es dabei direkt in den Tresor (wenig Speicher), räumt erst der alte Stempel unten den Eintrag weg
-      if(basis.includes(ref)){await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte);weg.push([x.id,x.stempel]);n++;continue;}
+      // Der Eintrag liegt schon verschlüsselt da und bleibt, bis er bestätigt im Tresor steht: nicht noch einmal ablegen (true), sonst kam je Abbruch
+      // eine weitere ganze PDF dazu. Weg geht er unten mit seinem eigenen Stempel.
+      if(basis.includes(ref)){await gebunden.dateiMitText(x.id,x.inhalt.bytes,x.inhalt.texte,true);weg.push([x.id,x.stempel]);n++;continue;}
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(doc&&!await original.get('docs',id)){
         for(let i=0;i<100&&!window.PDFLib;i++)await new Promise(r=>setTimeout(r,100));   // beim Start lädt pdf-lib vielleicht noch
@@ -150,7 +178,7 @@
   }
   async function textGleich(x){const da=await original.get('texte',x.id),neu=x.inhalt.texte;return !da&&!neu||!!da&&!!neu&&await WFPVaultMigration.hash(da)===await WFPVaultMigration.hash(neu);}
   // Eigene Kopie eines Stands, der nicht mehr auf den Tresor passt: Datei, Text, Datensatz
-  async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte);await gebunden.put('docs',d);}
+  async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte,true);await gebunden.put('docs',d);}
   function kopienSagen(kopien){if(!kopien.length)return;const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
   const wannText=zeit=>new Date(zeit).toLocaleString(['de-DE','en-GB','ru-RU','ar'][Math.max(0,['de','en','ru','ar'].indexOf(language()))],{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
   const liste=l=>l.map(x=>'„'+x.name+'“ ('+wannText(x.zeit)+')').join(', ');
@@ -225,14 +253,14 @@
   }
   async function boot(){
     await pause();active=null;needed=null;
-    const state=await sourceState(), source=await attach(state);
+    const state=await sourceState(), source=await oeffnen(state);
     let selected=state,bound=source;
     const migration=await api.migration();
     if(migration.location){
-      const target=await usable(migration.location);
+      const target=await usable(migration.location);await einFenster(target);
       const extraRecords=await window.WFPProTransferStore?.snapshotFor(state,records)||[];
       await WFPVaultMigration.transfer({bridge:api,records,source,local:await localReady,location:target.location,vaultId:target.id,extraRecords,progress:uebernahmeZeigen()});clearTimeout(uebernahmeZeigen.uhr);
-      selected=target;bound=await attach(target);
+      selected=target;bound=await oeffnen(target);
     }
     // Never release startup readers in the small interval before a required
     // preferences reload. They would otherwise see a ready library that is
@@ -242,10 +270,21 @@
       if(info.exists)WFPVaultPreferences.restore((await records.load(selected.location,'settings','workflow-preferences-v1',info.hash)).record);
       localStorage.setItem('wfp_native_preferences_loaded',selected.id);location.reload();return gate.db;
     }
-    gate.resume(bound);
+    const verwaist=await verwaisteDateien(bound).catch(()=>[]);   // bevor jemand schreibt: dann ist es kein halb eingelesenes Dokument
+    gate.resume(bound);loslassen(selected.configured?selected.id:null);
     delete document.documentElement.dataset.wfpVaultLocked;
     panel?.close();panel?.remove();panel=null;verlorenZeigen();
+    if(verwaist.length)setTimeout(()=>void verwaisteWeg(verwaist),5000);
     return gate.db;
+  }
+  /* Aufgehobene Fassungen („‹id›~original“, „~vorOcr“, „~vorText“) ohne ihr Dokument: Reste eines Löschens, das nicht zu Ende kam. Weg nur, wenn es
+     weder den Datensatz noch die Datei des Dokuments gibt. */
+  async function verwaisteDateien(db){
+    const dateien=await db.keys('files'),da=new Set([...dateien,...await db.keys('docs')].map(String));
+    return dateien.map(String).filter(k=>{const m=/^(.+)~(?:original|vorOcr|vorText)$/.exec(k);return m&&!da.has(m[1]);});
+  }
+  async function verwaisteWeg(liste){
+    try{for(const k of liste){if(gate.blocked||gate.fault)return;if((await verwaisteDateien(gate.db)).includes(k))await gate.db.del('files',k);}}catch{/* Fehler meldet das Tor; der nächste Start versucht es wieder */}
   }
   // Knöpfe aus der gemeinsamen Bedien-Datei (flach, ein farbiger nächster Schritt); ohne sie wie bisher.
   function button(container,label,work,haupt=false){
@@ -279,7 +318,7 @@
         document.activeElement?.blur();await Promise.resolve();await pause();
         // Kein Wechsel, solange nicht alles bestätigt im alten Tresor steht (pause meldet einen Fehler nur, hier zählt er)
         const alt=gebunden;if(active){try{await alt.schreibeJetzt();if(gate.fault)throw Error('VAULT_WRITE_UNCONFIRMED');}catch{throw Error('VAULT_WECHSEL_ERST');}}
-        const source=old||original;
+        const source=old||original;await einFenster(state);
         const prefInfo=await api.info({location:state.location,store:'settings',id:'workflow-preferences-v1'});
         const hasDocs=(await source.keys('docs')).length>0;
         const restorePreferences=!hasDocs&&prefInfo.exists;
@@ -290,7 +329,7 @@
           progress:(done,total,finishing)=>{text.textContent=t('writing')+' '+done+' / '+total;lauf?.schritt(done,total);if(finishing)cancel.disabled=true;}});
         if(restorePreferences)WFPVaultPreferences.restore((await records.load(state.location,'settings','workflow-preferences-v1')).record);
         await alt?.aufraeumen(stricheOffen).catch(()=>{});   // in der alten Ablage bleibt nichts zurück, auch kein Schlüssel
-        gate.resume(await attach(state));await Promise.resolve();await pause();
+        gate.resume(await oeffnen(state));await Promise.resolve();await pause();
         // User-visible state is rebuilt only after durable data and queued writes.
         location.reload();
       }catch(error){
@@ -376,7 +415,7 @@
         button(actions,'recovery',async()=>{const answer=await api.createRecovery({location:active.state.location,language:language()});if(answer?.created)show({exists:true,createdAt:answer.createdAt});});
       }
       // Sperren nur, wenn die Ablage offen ist (Leitfaden § 1.4: Unnötiges verschwindet).
-      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await pause();await active.journal.tail;await gebunden?.aufraeumen(stricheOffen).catch(()=>{});await api.lock();platz?.vergessen();await boot();});
+      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await pause();await active.journal.tail;await gebunden?.aufraeumen(stricheOffen).catch(()=>{});await api.lock();platz?.vergessen();loslassen();await boot();});
       const fuss=document.createElement('div');fuss.className='pro-knoepfe';panel.append(fuss);
       window.WFPProVerbund?.append(panel,fuss);
       // Gemeinsamer Tresorordner (Schritt D1): eigener Abschnitt „Tresor (alle Pro-Apps)“, nur bei entsperrter Ablage.
