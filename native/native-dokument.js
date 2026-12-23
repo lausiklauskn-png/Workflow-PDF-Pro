@@ -1559,6 +1559,12 @@
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
   }
+  /* Beim Öffnen Platz nehmen, BEVOR der Kern zum ersten Mal zeichnet (native-fenster.js ruft hier direkt davor). Vorher kam die Leiste zwei Bilder später,
+     die Seiten wurden nach 250 ms schmaler neu gezeichnet, und ein Tipp in ein Feld ging in diesem Augenblick daneben: kein Cursor, keine Tastatur. */
+  function platzVorab() {
+    var ed = $('sc-ed'); if (gast || !leiste || !ed || !ed.classList.contains('on') || ed.style.getPropertyValue('--wpp-pl-r')) return;
+    niedrigPruefen(); lageMessen();
+  }
   function nachZeichnen() {
     var s = S(); if (!s || !s.doc) return;
     wechselPruefen();
@@ -1857,6 +1863,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { platzVorab: platzVorab, leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();
