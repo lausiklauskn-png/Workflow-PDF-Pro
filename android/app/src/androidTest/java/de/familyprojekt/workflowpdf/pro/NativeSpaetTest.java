@@ -101,6 +101,7 @@ public final class NativeSpaetTest {
         } while (System.nanoTime() < ende);
         return false;
     }
+    private static int ort(View v) { int[] o = new int[2]; v.getLocationInWindow(o); return o[1]; }
     private void lage(String wann) throws Exception {
         boolean[] h = new boolean[3]; instr.runOnMainSync(() -> { WebView w = app.getBridge().getWebView(); h[0] = w.hasFocus(); h[1] = w.hasWindowFocus(); h[2] = ((android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).isActive(w); });
         js("window.__bild=0;(function f(){if(window.__bild<999){window.__bild++;requestAnimationFrame(f)}})();true"); Thread.sleep(1000);
