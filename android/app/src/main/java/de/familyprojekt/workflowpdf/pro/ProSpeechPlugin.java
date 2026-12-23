@@ -33,6 +33,7 @@ public final class ProSpeechPlugin extends Plugin {
     @PluginMethod public void start(PluginCall call){getActivity().runOnUiThread(()->{
         String id=call.getString("id");
         try{UUID.fromString(id);}catch(Exception bad){call.reject("SPEECH_INVALID_SESSION");return;}
+        if(!cancelled.contains(id)&&ohneDienst(call,id))return;   // vor der Frage nach dem Mikrofon
         if(getPermissionState("microphone")!=PermissionState.GRANTED){requestPermissionForAlias("microphone",call,"permissionResult");return;}startReady(call);
     });}
     @PermissionCallback private void permissionResult(PluginCall call){getActivity().runOnUiThread(()->{
@@ -49,6 +50,7 @@ public final class ProSpeechPlugin extends Plugin {
         String id=call.getString("id");
         if(cancelled.remove(id)){call.reject("aborted");return;}
         if(!getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)){call.reject("aborted");return;}
+        if(ohneDienst(call,id))return;
         if(active!=null){call.reject("audio-capture");return;}
         if(!SpeechRecognizer.isRecognitionAvailable(getContext())){call.reject("service-not-allowed");return;}
         try{
@@ -88,7 +90,15 @@ public final class ProSpeechPlugin extends Plugin {
         }catch(Exception failed){finish(id);call.reject("audio-capture");}
     }
     /** Aufnahme beenden und nur melden. Ob es mit Google weitergeht, entscheidet die Seite (native-speech.js), nie das Plugin: dann ginge Ton hinaus. */
-    private void schweigt(String id){geraetStumm=true;event(id,"error",null,"service-silent",false);finish(id);}
+    private void schweigt(String id){geraetStumm=true;stumm(id,"antwortet-nicht");finish(id);}
+    private void stumm(String id,String grund){notifyListeners("speech",new JSObject().put("id",id).put("kind","error").put("error","service-silent").put("grund",grund));}
+    /** Schalter nurGeraet (ausdrücklich „Android“ gewählt): Gibt es den Dienst auf dem Gerät nicht, entsteht gar keine Erkennung, sonst ginge der Ton an den
+     *  Standarddienst, meist Google (Entscheidung HS-WPP, 23.12.2026). Gemeldet wird error, dann end; der Aufruf selbst schlägt nicht fehl. */
+    private boolean ohneDienst(PluginCall call,String id){
+        if(erlaubt(Boolean.TRUE.equals(call.getBoolean("nurGeraet",false)),"android".equals(call.getString("art","google"))&&aufDemGeraet()))return false;
+        stumm(id,"kein-dienst");event(id,"end",null,null,false);call.resolve(new JSObject().put("started",false));return true;
+    }
+    static boolean erlaubt(boolean nurGeraet,boolean geraet){return geraet||!nurGeraet;}
     /** Fehler der Verbindung, bevor sich die Erkennung überhaupt gemeldet hat: dasselbe wie Schweigen. Sonst sind es Fehler einer laufenden Aufnahme. */
     static boolean keineVerbindung(boolean schonGemeldet,int code){
         return !schonGemeldet&&(code==SpeechRecognizer.ERROR_CLIENT||code==SpeechRecognizer.ERROR_TOO_MANY_REQUESTS||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED);

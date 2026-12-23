@@ -10,5 +10,9 @@ public final class ProSpeechTest {
         for (int code : new int[]{1, 2, 3, 6, 7, 8, 9, 12, 13}) assertFalse("eigener Grund: " + code, ProSpeechPlugin.keineVerbindung(false, code));
         assertEquals("fehlendes Sprachpaket bleibt das", "language-unavailable", ProSpeechPlugin.error(12)); assertEquals("language-unavailable", ProSpeechPlugin.error(13));
     }
+    @Test public void nurGeraetLaesstOhneDienstNichtsZu() {
+        assertFalse("sonst nähme es den Standarddienst", ProSpeechPlugin.erlaubt(true, false)); assertTrue(ProSpeechPlugin.erlaubt(true, true));
+        assertTrue("ohne Schalter wie bisher", ProSpeechPlugin.erlaubt(false, false)); assertTrue(ProSpeechPlugin.erlaubt(false, true));
+    }
     @Test public void dreiSekundenBisEsAlsSchweigenGilt() { assertEquals(3000, ProSpeechPlugin.ANLAUF); }
 }
