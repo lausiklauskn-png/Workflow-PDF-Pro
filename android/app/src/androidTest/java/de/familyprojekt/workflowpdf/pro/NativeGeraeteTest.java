@@ -162,9 +162,9 @@ public final class NativeGeraeteTest {
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
             // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
             if (("\"" + wert + "\"").equals(danach)) {
-                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
+                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); Log.i("WFP-Geraete", "RUNDRUF " + n + " " + weiter); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
                 String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 10); danach = js("(" + feld + ")?.value");
-                pruefe(name + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
+                pruefe(name + ": " + (da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter)) + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
                 pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
             }
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
@@ -172,6 +172,22 @@ public final class NativeGeraeteTest {
         }
     }
     private boolean verschlucken;
+    /** Warum fehlt der Buchstabe der Bildschirmtastatur? Die Prüf-Tastatur schreibt mit, was sie getan hat. Jeder Grund bleibt ein Mangel. */
+    private String tastaturGrund(String ab, String t) throws Exception {
+        String p = sh("logcat -d -v raw -s WFP-Geraete:I"); return grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
+    }
+    static String grund(String protokoll, String t) {
+        for (String z : protokoll.split("\n")) if (z.startsWith("TASTATUR ")) {
+            if (z.equals("TASTATUR nicht zu sehen, nichts getippt: " + t)) return "TASTATUR ZU, nichts getippt";
+            if (z.endsWith(t + " true")) return "BUCHSTABE VERLOREN, obwohl getippt"; if (z.endsWith(t + " false")) return "VERBINDUNG WEG, Eingabe abgelehnt";
+        }
+        return "Rundruf kam bei der Prüf-Tastatur nicht an";
+    }
+    @Test public void gruendeWerdenUnterschieden() {
+        assertEquals("TASTATUR ZU, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste\nTASTATUR nicht zu sehen, nichts getippt: H", "H"));
+        assertEquals("BUCHSTABE VERLOREN, obwohl getippt", grund("RUNDRUF 8 H\nTASTATUR H true", "H")); assertEquals("VERBINDUNG WEG, Eingabe abgelehnt", grund("RUNDRUF 8 H\nTASTATUR H false", "H"));
+        assertEquals("Rundruf kam bei der Prüf-Tastatur nicht an", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste", "H"));
+    }
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
     @Test public void tippenImFormularUeberstehtJedenUmbau() throws Exception {
