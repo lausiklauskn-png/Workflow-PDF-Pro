@@ -18,5 +18,6 @@ Kern Workflow PDF Basic 1.2.17.
 ## Grenzen
 - Wechselt man das Dokument, BEVOR der Vorschlag des Copiloten da ist, wird er verworfen; die Anfrage ist dann umsonst bezahlt.
 - Verdecken dauert bei 100 Seiten rund 3,4 s (vorher 2,3 s, gemessen am Rechner).
+- Eine Steuer-ID hinter zwei Beschriftungen in der Zeile davor („Vermieterin Mieterin“) kann für die KI lesbar bleiben (wie in 1.0.33).
 - Die Grenzen aus `docs/FASSUNG-1.0.33.md` gelten weiter, soweit oben nicht genannt.
 - Auf keinem echten Gerät geprüft.

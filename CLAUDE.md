@@ -75,6 +75,8 @@
 
 **Web-Version (PWA), Berichtigung 22.12.2026:** „PWA über GitHub Pages“ in älteren Nachweisen war falsch, die Pro-App war im Web nie erreichbar (Pages baut main aus dem Wurzelordner ohne index.html). Den Weg baut `claude/wpp-133-web`.
 
+**Veröffentlicht 23.12.2026 als 1.0.33**/Build 34 Android + Windows aus eb9b815 (Kern 1.2.16; Inhalt und Grenzen `docs/FASSUNG-1.0.33.md`, Nachweis `docs/VEROEFFENTLICHUNG-1.0.33.json`, nicht erneut auslösen; nächste 1.0.34).
+
 **Veröffentlicht 22.12.2026 als 1.0.32**/Build 33 Android + Windows aus 7988066 (Abstand zu den Handy-Tasten, PDF ohne Reste Fassung 7, Striche, KI-Maske; Kern 1.2.6; Inhalt und Grenzen `docs/FASSUNG-1.0.32.md`, Nachweis `docs/VEROEFFENTLICHUNG-1.0.32.json`, nicht erneut auslösen; nächste 1.0.33). Nicht am Gerät.
 
 **Veröffentlicht 22.12.2026 als 1.0.31**/Build 32 Android + Windows aus 2904649 (KI-Maske dichter, Kern 1.2.6; keine neuen Funktionen; Nachweis mit bekannten Lücken `docs/VEROEFFENTLICHUNG-1.0.31.json`, nicht erneut auslösen; nächste 1.0.32 = schmal: PDF-Aufräumer, Striche, Maskenreste; 1.0.33 = neue Funktionen).
