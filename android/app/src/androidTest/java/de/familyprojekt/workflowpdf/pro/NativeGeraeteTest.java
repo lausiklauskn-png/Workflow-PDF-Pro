@@ -179,12 +179,14 @@ public final class NativeGeraeteTest {
     static String grund(String protokoll, String t) {
         for (String z : protokoll.split("\n")) if (z.startsWith("TASTATUR ")) {
             if (z.equals("TASTATUR nicht zu sehen, nichts getippt: " + t)) return "TASTATUR ZU, nichts getippt";
+            if (z.equals("TASTATUR ohne ruhige Verbindung, nichts getippt: " + t)) return "VERBINDUNG WEG, nichts getippt";
             if (z.endsWith(t + " true")) return "BUCHSTABE VERLOREN, obwohl getippt"; if (z.endsWith(t + " false")) return "VERBINDUNG WEG, Eingabe abgelehnt";
         }
         return "Rundruf kam bei der Prüf-Tastatur nicht an";
     }
     @Test public void gruendeWerdenUnterschieden() {
         assertEquals("TASTATUR ZU, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste\nTASTATUR nicht zu sehen, nichts getippt: H", "H"));
+        assertEquals("VERBINDUNG WEG, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR ohne ruhige Verbindung, nichts getippt: H", "H"));
         assertEquals("BUCHSTABE VERLOREN, obwohl getippt", grund("RUNDRUF 8 H\nTASTATUR H true", "H")); assertEquals("VERBINDUNG WEG, Eingabe abgelehnt", grund("RUNDRUF 8 H\nTASTATUR H false", "H"));
         assertEquals("Rundruf kam bei der Prüf-Tastatur nicht an", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste", "H"));
     }
