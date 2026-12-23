@@ -423,8 +423,13 @@ teil('2', 'Zweimal verdeckt (Seite oder Dokument als Umfang): kein Platzhalter s
   for (const feld of ['Anschrift', 'Adresse', 'Straße', 'Lieferanschrift', 'Mietobjekt']) for (const wert of [W, 'Lindenweg 4a', 'LINDENWEG 4A, 20415 TÖNNING']) {
     const kern = M.torBauen(P, { ...LEER, eintraege: [] }), tor = { ...kern, verdecken: (t, m, dok, eigen) => kern.verdecken(t, m, dok, { eigen: !!eigen }) }, text = `Frau Ida Wiese\n${feld}: ${wert}\nBitte melden Sie sich.`, hinaus = [];
     const r = await auftragFahren({ bote: { async sende(q) { const x = JSON.stringify(q.messages); hinaus.push(x); const tok = (x.match(new RegExp(feld + ': (⟦[^⟧]*⟧(?:, ⟦[^⟧]*⟧)*)')) || [])[1]; return { content: [{ type: 'text', text: `Es ist ${tok}.` }], stop_reason: 'end_turn', usage: {} }; } }, modell: 'claude-opus-5-5', modus: 'maske', verlauf: [], verlaufMerk: new Map(), map: {}, frage: 'Wie ist die Anschrift?', lage: 'x', tor, anweisung: () => [], grenzeAuftragEur: 9, tagRestEur: 9, zuschnitt: { werkzeuge: [] }, umfang: [{ kennung: 'D1', titel: 'Scan.pdf', text }] });
-    assert.ok(hinaus.length && !/Lindenweg|Tönning|Wiese/i.test(hinaus.join('')), 'nichts lesbar hinaus: ' + feld); assert.deepEqual(kette(r.map), [], `${feld}: Platzhalter steht für Platzhalter`);
+    assert.ok(hinaus.length && !/Lindenweg|Tönning|Wiese/i.test(hinaus.join('')), 'nichts lesbar hinaus: ' + feld); assert.deepEqual(kette(r.map), [], `${feld}: Platzhalter steht für Platzhalter`); assert.ok(Object.values(r.map).filter((v) => v === wert).length <= 1, `${feld}: dieselbe Angabe hat einen zweiten Platzhalter`);
     assert.equal(tor.zurueck((hinaus[0].match(new RegExp(feld + ': (⟦[^⟧]*⟧(?:, ⟦[^⟧]*⟧)*)')) || [])[1], r.map).text, wert, `${feld}: Rückweg`);
+  }
+  // Der Wert enthält einen Platzhalter nur: Anrede und Name ohne Straße daneben. Der ganze Text muss zeichengenau zurückkommen, in beiden Nachrichten.
+  for (const text of ['Anschrift: Herrn Malte Koch\nTelefon: 04841 123456', 'Anschrift: Frau Ida Wiese\n\nLindenweg 4\n\n20415 Tönning', 'Adresse: Frau Ida Wiese', 'Adresse: Herr Koch, siehe Anlage', 'Straße: Frau Ida Wiese', 'Anschrift: c/o Ida Wiese, Ida Wiese, Lindenweg 4, 20415 Tönning']) {
+    const kern = M.torBauen(P, { ...LEER, eintraege: [] }), ein = kern.verdecken(text), zwei = kern.verdecken(ein.text, ein.map, null, { eigen: true }), drei = kern.verdecken(zwei.text, zwei.map, null, { eigen: true });
+    for (const [n, x] of [ein, zwei, drei].entries()) { assert.ok(!x.leck, 'nicht gesperrt: ' + text); assert.deepEqual(kette(x.map), [], `gemischt, Durchgang ${n + 1}: Platzhalter steht für Platzhalter`); assert.equal(kern.zurueck(x.text, x.map).text, text, `gemischt, Durchgang ${n + 1}: Rückweg`); }
   }
 });
 teil('V', 'Besondere Leerzeichen, zerlegte Umlaute und unsichtbare Zeichen: verdeckt wie gewöhnlich geschrieben', async () => {
