@@ -4,7 +4,7 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 
 | Datei | Ohne WPP-Bezug nutzbar? | Braucht |
 |---|---|---|
-| `native/pro-markieren.js` + `.css` (Fassung 8) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
+| `native/pro-markieren.js` + `.css` (Fassung 8.1) | ja, wenn die App die Schnittstelle unten **vollständig** liefert (auch `kennung` und `geschlossen`) | `window.PDFLib` (pdf-lib); `window.pdfjsLib` nur für den Filter |
 | `native/pro-ziehen.js` | ja | nichts |
 | `native/pro-zusammen.js` + `.css` | ja; die Rechnung stammt aus der Familienakte, dort ist die Quelle | `pro-ziehen.js`, pdf-lib |
 | `native/native-dokument.js` + `.css` (Leiste, Kopf, Seitenraster, Feld-Editor) | **nein**, hängt am Kern (`window.__wfpdf`, seine Kennungen) | Verhalten nachbauen, nicht kopieren |
@@ -27,6 +27,9 @@ Ergänzt `docs/UEBERNAHME-ANDERE-APPS.md`. Geändert wird nur an der Quelle, üb
 - `seitenElemente()` → Seitenelemente mit `data-i` (ab 0), `position: relative`, ohne Rahmen und Innenabstand.
 - `seitenWurzel` → Selektor des Elements, dessen direkte Kinder die Seiten sind (ab Werk `#seiten`); sein Elternelement ist die rollende Fläche.
 - `neuZeichnen()`, `zuSeite(i, yProzent)`, `pdf()` (pdf.js-Dokument) – für den Filter und das Springen. `wahlGeaendert()` – Farbe oder Art wurde an der Stelle gewählt.
+
+- **Ebene (ab Fassung 8.1):** Notizblatt und kurze Leiste liegen auf `z-index: var(--pm-ebene, 40)`, der Hinweis mit dem Notiztext eins darüber, das Blatt am Handy auf mindestens 91. Liegt die Dokumentansicht der App höher (z. B. 80), genügt `html { --pm-ebene: 90; }`; den Baustein nicht ändern.
+- **Fenster ändert sich (ab Fassung 8.1):** beim Drehen, Klappen, in freien Fenstern und bei offener Bildschirmtastatur (`visualViewport`) rückt das offene Notizblatt von selbst in den sichtbaren Bereich. Das Feld bleibt dasselbe Element, Text, Fokus und Schreibmarke bleiben. Die App muss dafür nichts tun.
 
 **Speichern**
 - `speichern(bytes, was, ausgangsBytes)` → Promise. Muss mit einem Fehler **abweisen**, wenn `ausgangsBytes` nicht mehr zum offenen Dokument gehören; der Baustein rechnet dann neu. Nach dem Speichern liefert `bytes()` den neuen Stand, die Seiten werden neu gezeichnet und `neu()` wird gerufen.
