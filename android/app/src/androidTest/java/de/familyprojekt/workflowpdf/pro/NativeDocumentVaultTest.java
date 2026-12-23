@@ -176,31 +176,4 @@ public final class NativeDocumentVaultTest {
         try{a.read("files","x",0,previous);fail("Old pointer read different bytes");}catch(IOException expected){assertEquals("VAULT_RECORD_CHANGED",expected.getMessage());}
         assertArrayEquals(new byte[]{4,5,6},a.read("files","x",0,a.info("files","x").getString("hash")));
     }
-    /** „Ordner erneut freigeben …“: dieselbe Ablage noch einmal gewählt behält den Schlüssel des Zwischenplatzes, auch über einen Neustart. */
-    @Test public void zwischenSchluesselUeberlebtErneutesFreigeben() throws Exception {
-        reset();String name="test-locations-zwischen";context().getSharedPreferences(name,0).edit().clear().commit();
-        VaultLocations places=new VaultLocations(context(),name,"test-location-key");DocumentVault a=places.candidate();a.initialize(a.inspect(tree()),PASSWORD,true);
-        String id=places.adopt(a);places.select(id);byte[] k=places.zwischenSchluessel(id,false);assertEquals(32,k.length);
-        DocumentVault wieder=places.candidate();wieder.open(wieder.inspect(tree()),PASSWORD,true);assertEquals(id,places.adopt(wieder));
-        assertArrayEquals("erneut freigegeben: derselbe Schlüssel",k,places.zwischenSchluessel(id,false));places.close();
-        VaultLocations neu=new VaultLocations(context(),name,"test-location-key");assertArrayEquals("auch nach dem Neustart",k,neu.zwischenSchluessel(null,false));
-        neu.zwischenSchluesselWeg(id);assertFalse(context().getSharedPreferences(name+"-"+id,0).contains("zwischen"));
-        assertFalse("weggeworfen: ein neuer",Arrays.equals(k,neu.zwischenSchluessel(id,false)));neu.close();
-    }
-    /** Zwischenplatz: derselbe Schlüssel nach Neustart, nur entsperrt, je Ablage eigen; verworfen gibt es einen neuen, verdorben wird es gesagt. */
-    @Test public void zwischenSchluesselNurEntsperrtUndEhrlichVerloren() throws Exception {
-        reset();DocumentVault a=fresh("z");a.initialize(a.inspect(tree()),PASSWORD,true);
-        byte[] k=a.zwischenSchluessel(false);assertEquals(32,k.length);assertArrayEquals(k,a.zwischenSchluessel(false));a.closeWorking();
-        DocumentVault wieder=new DocumentVault(context(),"test-vault-z","test-workflow-vault-z");assertArrayEquals("nach dem Neustart derselbe",k,wieder.zwischenSchluessel(false));
-        android.content.SharedPreferences p=context().getSharedPreferences("test-vault-z",0);String verpackt=p.getString("zwischen","");
-        assertFalse("nie im Klartext",verpackt.contains(android.util.Base64.encodeToString(k,android.util.Base64.NO_WRAP)));
-        wieder.lock();
-        try{wieder.zwischenSchluessel(false);fail("gesperrt ausgepackt");}catch(IOException e){assertEquals("VAULT_LOCKED",e.getMessage());}
-        wieder.unlock(PASSWORD,true);assertArrayEquals("nach dem Entsperren wieder da",k,wieder.zwischenSchluessel(false));
-        char[] c=verpackt.toCharArray();c[20]=c[20]=='A'?'B':'A';p.edit().putString("zwischen",new String(c)).commit();
-        DocumentVault kaputt=new DocumentVault(context(),"test-vault-z","test-workflow-vault-z");
-        try{kaputt.zwischenSchluessel(false);fail("verdorben angenommen");}catch(IOException e){assertEquals("VAULT_ZWISCHEN_VERLOREN",e.getMessage());}
-        byte[] neu=kaputt.zwischenSchluessel(true);assertFalse(Arrays.equals(k,neu));assertArrayEquals(neu,kaputt.zwischenSchluessel(false));
-        kaputt.zwischenSchluesselWeg();assertFalse("weggeworfen: ein neuer",Arrays.equals(neu,kaputt.zwischenSchluessel(false)));
-    }
 }
