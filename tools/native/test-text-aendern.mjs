@@ -381,7 +381,8 @@ async function kettenProbe(t, liste) {
     assert.deepEqual(fehler, []); await page.close(); }
 }
 teil('CC', 'Scan: eine teilweise geänderte Zeile bleibt EINE Zeile und an jeder Stelle wieder änderbar (Ende, Anfang, Mitte, zweimal); außerhalb kein Bildpunkt anders', (t) => kettenProbe(t, [['scan', 'an', 2]]));
-teil('CD', 'Dasselbe auf dem schief eingelegten Scan und mit fremder Textschicht', (t) => kettenProbe(t, [['scan-schief', 'an', 1], ['scan-schicht', 'aus', 1]]));
+teil('CD', 'Dasselbe auf dem schief eingelegten Scan', (t) => kettenProbe(t, [['scan-schief', 'an', 2]]));
+teil('CF', 'Dasselbe auf dem Scan mit fremder Textschicht', (t) => kettenProbe(t, [['scan-schicht', 'aus', 2]]));
 teil('CE', 'Scan mit der Hand: Ende ändern, dann den Anfang antippen und ändern; Suche, berichtigen, Notweg, fremder Text über dem Scan', async (t) => {
   // Mit der Hand: Ende ändern, dann den Anfang antippen und ändern; nur die Textschicht einer eingesetzten Stelle „berichtigen“ geht nicht still daneben
   const { page, fehler } = await app(t, 1280, 900, { ocr: 'an' }), id = await einlesen(page, 'scan'); await gelesen(page, id); await page.evaluate(async (id) => { window.__vorher = await window.PR.datei(); window.__w0 = (await WFP.DB.get('texte', id)).seiten[0]; }, id); await werkzeug(page); const erst = 'Ihr Antrag vom 12. November 2026 ist bei uns eingegangen.', zwei = 'Ihr Antrag vom 12. November 2026 ist bei neues eingegangen.', drei = 'Ihr Betrag vom 12. November 2026 ist bei neues eingegangen.';
