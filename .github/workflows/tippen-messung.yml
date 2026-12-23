@@ -1,37 +1,48 @@
-name: Tippen beim Umbau, Messung im Emulator
-# „abcdegf“: wer setzt die Schreibmarke zurück? Gleicher Emulator wie android-foundation. Nur Messung, nicht für den Sammelstand.
+name: Tippen, zwei Fassungen im Wechsel
 on:
   push:
-    branches: [claude/wpp-133-fenster-tippen, claude/wpp-133-tippen-1032]
+    branches: [claude/wpp-133-ab-messung]
 permissions:
   contents: read
-concurrency:
-  group: tippen-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  tippen:
+  bau:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 25
     strategy:
-      fail-fast: false
       matrix:
-        lauf: [formular-fenster, formular-fenster-last, copilot-fenster, copilot-fenster-last, eigen-fenster-last, eigen-fenster-langsam]
+        include:
+          - { name: neu, stand: e37ee8363f7595850abdf91f5ac35c8fa9f573e2 }
+          - { name: alt, stand: b55fe55988b1bf69fd1fdd44f2b3ad5964dfcf7c }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { ref: '${{ matrix.stand }}' }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
-          cache: npm
+        with: { node-version: '24', cache: npm }
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
+        with: { distribution: temurin, java-version: '21', cache: gradle }
       - run: npm ci
       - run: npm run sync:android
       - working-directory: android
         run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: KVM für den Emulator
+      - run: mkdir -p apk && cp android/app/build/outputs/apk/debug/*.apk apk/app.apk && cp android/app/build/outputs/apk/androidTest/debug/*.apk apk/probe.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: 'apk-${{ matrix.name }}', path: apk/, retention-days: 3 }
+  tippen:
+    needs: bau
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        ort: [formular, copilot]
+        nr: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: apk-neu, path: apk/neu }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: apk-alt, path: apk/alt }
+      - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -43,4 +54,4 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: STAND=${{ matrix.lauf }} bash tools/native/run-tippen.sh
+          script: bash tools/native/run-ab.sh ${{ matrix.ort }} ${{ matrix.nr }}
