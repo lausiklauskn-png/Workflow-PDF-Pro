@@ -1,0 +1,61 @@
+{
+ "version": "1.0.34",
+ "build": 35,
+ "source": {
+  "android": "a9a1f0f3be3c7a9c193d47dc020bca8c36c1b64e",
+  "windows": "a9a1f0f3be3c7a9c193d47dc020bca8c36c1b64e"
+ },
+ "pullRequest": [
+  149
+ ],
+ "recordedUtc": "2026-12-23T13:10:00Z",
+ "freigabe": "Klaus, 23.12.2026: Zeitplan mit der letzten Veröffentlichung am Nachmittag einhalten; melden, wenn 1.0.34 draußen ist; ausgelöst von HS-WPP.",
+ "inhalt": "KI-Maske für groß geschriebene Namen und Anschriften, Vorschlag bleibt beim Dokumentwechsel, Markieren, aufgehobene Originale, ein Fenster je Ablage, Diktat „Auf dem Gerät“ nie von selbst über Google, keine Netz-Antwort bei gesperrter Ablage, Haftungsausschluss. Kern Workflow PDF Basic 1.2.17. Einzelheiten: docs/FASSUNG-1.0.34.md.",
+ "releases": [
+  {
+   "tag": "v1.0.34",
+   "run": 51333127463,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.34.apk",
+     "bytes": 119454511,
+     "sha256": "1a9d1d19ef8f5a73afee3cf262f9b0e88a97a9a03441b4f265b9cd64f0f62d04",
+     "versionCode": 35,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.34",
+   "run": 51333131562,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.34-Setup.exe",
+     "bytes": 45474070,
+     "sha256": "522c8266d90f33c49842aea9fd5d995f41d72f1b91593f0af430292ce2fb2f9f",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51327279738,
+  "windowsApp": 51327279816
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Anfragen an die KI"
+ ],
+ "bekannteLuecken": [
+  "Maske: Steuer-ID hinter „Vermieterin Mieterin“ in der Zeile davor kann lesbar bleiben (Behebung geplant für 1.0.35)",
+  "weitere Grenzen: docs/FASSUNG-1.0.34.md"
+ ],
+ "naechsteFreieFassung": "1.0.35"
+}
