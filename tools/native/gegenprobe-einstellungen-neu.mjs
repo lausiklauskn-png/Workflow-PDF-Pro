@@ -1,6 +1,7 @@
 // Gegenprobe zu tools/native/test-einstellungen-neu.mjs: jede Sabotage (alter Stand oder ein Riegel weg) muss die Probe ROT machen.
 // Legt je Fall eine Kopie des Bündels an (Verweise auf www/, nur die geänderten Dateien echt) und fährt die zuständigen Teile.
 // NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Kontrolle: das unveränderte Bündel muss grün sein.
+import { grundVon } from './gp-grund.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKL', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKLNOP', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
   { name: 'mehrere Abschnitte bleiben offen', teil: 'B', datei: JS, alt: 'const x = g.sek[a.k], auf = a.k === g.offen;', neu: 'const x = g.sek[a.k], auf = a.k === g.offen || !x.rumpf.hidden;' },
   { name: 'Hinweise der KI offen (nicht hinter ⓘ)', teil: 'B', datei: JS, alt: "    if (!P?.info || x.info.querySelector('.pro-info')) return;", neu: '    return;' },
@@ -36,7 +37,7 @@ const FAELLE = [
   { name: 'Unterblatt ohne ×', teil: 'G', datei: JS, alt: '    kopf.append(zurueck, platz, zu); d.prepend(kopf);', neu: '    kopf.append(zurueck, platz); d.prepend(kopf);' },
   { name: 'Unterblatt: Erklärsätze offen', teil: 'G', datei: JS, alt: 'const ERKLAERT = 70;', neu: 'const ERKLAERT = 9999;' },
   { name: 'Unterblatt: Knöpfe 40 px', teil: 'G', datei: CSS, alt: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 1.75rem;', neu: '.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {\n  height: auto; min-height: 2.5rem;' },
-  { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
+  { name: 'Unterblatt: am Handy kein Vollbild', teil: 'G', datei: CSS, alt: '  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }', neu: '' },
   // („Kasten im Kasten“ in Unterblättern: keines der Fenster hat heute einen Pro-Kasten – die Probe wacht trotzdem darüber, eine Sabotage träfe nichts.)
   { name: 'Unterblatt: Sprachen nicht als Chips', teil: 'G', datei: CSS, alt: '.wpp-ub .sprach-liste .wahl { width: auto;', neu: '.wpp-ub .sprach-liste .wahl { width: auto; min-height: 2.5rem !important;' },
   { name: 'Unterblatt: Browser-Dateifeld („Choose File“)', teil: 'G', datei: JS, alt: '    dateiKnopf(d);\n', neu: '' },
@@ -79,6 +80,21 @@ const FAELLE = [
   { name: 'Hintergrund: „Abbrechen“ lässt die Person stehen', teil: 'L', datei: ANG, alt: "var z = zwischen; zwischen = null; if (!z) return;", neu: 'zwischen = null; return;' },
   { name: 'Hintergrund: Formular klappt zu', teil: 'L', datei: ANG, alt: "zwischen = war; basis = text;", neu: "zwischen = war; basis = text; offen = null; await malen();" },
   { name: 'Unbekannter Kasten verschwindet', teil: 'F', datei: JS, alt: "e.tagName === 'H3' ? 'alt' : z || 'weiteres');", neu: "e.tagName === 'H3' ? 'alt' : z || 'alt');" },
+  // Klaus 22.12.2026: Einstellungen nur einmal, Speicher verständlich
+  { name: 'Speicher fast voll: kein Hinweis', teil: 'P', datei: JS, alt: 'frei >= 0 && frei < 3e9) || $(', neu: 'frei >= 0 && frei < 0) || $(' },
+  { name: 'Speicher fast voll: Hinweis bei jedem Start', teil: 'P', datei: JS, alt: "localStorage.setItem(VOLL, String(Date.now()));", neu: '' },
+  { name: 'Speicher fast voll: Woche verbraucht, ohne dass ihn jemand sah', teil: 'P', datei: JS, alt: " || !ort.parentElement.getClientRects().length) return;", neu: ') return;' },
+  { name: 'Speicher fast voll: zwei Kästen übereinander', teil: 'P', datei: CSS, alt: '.wpp-speicher-hinweis + #sicherungErinnerung { display: none; }', neu: '' },
+  { name: 'Speicher fast voll: Hinweis ohne Dokumente', teil: 'P', datei: JS, alt: " || !window.__wfpdf?.S?.docs?.length) return;", neu: ') return;' },
+  { name: 'zweites, rohes Einstellungsfenster bleibt stehen', teil: 'N', datei: JS, alt: '      if (gebaut) nurEins();\n', neu: '' },
+  { name: 'rohes Fenster kurz sichtbar', teil: 'N', datei: CSS, alt: 'html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }', neu: '' },
+  { name: 'zeigen() öffnet nur die Liste, wenn der Kasten erst dazukommt', teil: 'N', datei: JS, alt: "g.wartet = k && g.sek[k] && g.sek[k].s.hidden ? k : '';", neu: "g.wartet = '';" },
+  { name: 'Haken mit 18 px Tippfläche', teil: 'N', datei: CSS, alt: 'min-height: 1.75rem; padding-block: .3125rem; }', neu: '}' },
+  { name: 'Lizenzen offen im Abschnitt Texterkennung', teil: 'N', datei: LESE, alt: "}).join('') + '</div>' + (ausfall", neu: "}).join('') + '</div>Apache-2.0' + (ausfall" },
+  { name: 'zeigen() springt nicht zum Abschnitt', teil: 'N', datei: JS, alt: 'pruefen(); if (gebaut && k) oeffnen(k); return !!gebaut; },', neu: 'pruefen(); return !!gebaut; },' },
+  { name: 'Speicher: Satz des Kerns bleibt („Belegt … darf löschen“)', teil: 'O', datei: JS, alt: ' void speicherSatz();', neu: '' },
+  { name: 'Speicher: wenig Platz wird verschwiegen', teil: 'O', datei: JS, alt: "if (frei >= 0 && frei < 3e9) teile.push(t('spWenig'));", neu: '' },
+  { name: 'Speicher: Modelle als Dokumente gezählt', teil: 'O', datei: JS, alt: '(Number(e.usage) || 0) - vorrat', neu: '(Number(e.usage) || 0)' },
 ];
 
 async function kopie(fall) {
@@ -101,7 +117,7 @@ for (const fall of FAELLE.filter(f => !nur || f.name.includes(nur))) {
   try { ziel = await kopie(fall); } catch (e) { console.log('TOT  ', fall.name, '—', e.message); tot++; continue; }
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-einstellungen-neu.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: fall.teil }, encoding: 'utf8', timeout: 900000 });
   const rot = r.status !== 0;
-  const grund = ((r.stdout || '').match(/error: [|'-]*\s*([^\n]*)/) || [])[1] || '';
+  const grund = rot ? grundVon(r) : '';
   if (fall.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', fall.name, rot ? '— ' + grund : ''); if (rot) durch++; }
   else if (rot) { gefangen++; console.log('ROT  ', fall.name, '— gefangen:', grund.slice(0, 140)); }
   else { durch++; console.log('GRÜN ', fall.name, '— DURCHGERUTSCHT'); }

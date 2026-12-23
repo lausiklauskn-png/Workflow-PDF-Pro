@@ -42,15 +42,37 @@ async function tx(store, art, tun) {
   const d = await speicher();
   return new Promise((ok, nein) => { const t = d.transaction(store, art); const st = t.objectStore(store); let erg; const r = tun(st); if (r) r.onsuccess = () => { erg = r.result; }; t.oncomplete = () => ok(erg); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error || new Error('abgebrochen')); });
 }
+/* Mehrere Fächer in EINEM Zug: entweder steht danach alles oder nichts (kein Auftrag ohne Datei, keine Datei ohne Auftrag). */
+async function txAlle(tun) {
+  const d = await speicher();
+  return new Promise((ok, nein) => { const t = d.transaction(['auftraege', 'dateien', 'seiten'], 'readwrite'), f = n => t.objectStore(n), erg = { wert: undefined }; tun(f('auftraege'), f('dateien'), f('seiten'), erg);
+    t.oncomplete = () => ok(erg.wert); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error || new Error('abgebrochen')); });
+}
+const bereichVon = id => IDBKeyRange.bound(id + ':', id + ':\uffff');
+/* Was fertig ist, braucht keine Kopie mehr; vom Auftrag bleibt nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen – kein Text, keine Titel. */
+const FERTIG = new Set(['abgelegt', 'einzeln', 'zurueckgeholt']), VERWERFBAR = new Set(['bereit', 'angehalten', 'fehler']);
+const BLEIBT = ['id', 'name', 'docId', 'stand', 'automatisch', 'angelegt', 'charge', 'nr', 'dateien', 'n0', 'n', 'teileIds', 'alterOrdner', 'abgelegtAm', 'zurueckAm'];
+const schlank = a => Object.fromEntries(BLEIBT.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
 const S1 = {
   alle: () => tx('auftraege', 'readonly', st => st.getAll()).then(l => (l || []).sort((a, b) => a.angelegt.localeCompare(b.angelegt))),
   get: id => tx('auftraege', 'readonly', st => st.get(id)),
-  put: a => tx('auftraege', 'readwrite', st => st.put(a)),
+  /** Neuer Auftrag samt Datei in einem Zug. */
+  neu: (a, bytes) => txAlle((au, da) => { au.put(a); da.put({ id: a.id, bytes }); }),
+  /** Ändern, aber nur, was es noch gibt und nicht fertig ist: ein verworfener oder abgelegter Stapel kommt so nicht wieder. true = geschrieben. */
+  put: a => txAlle((au, _d, _s, erg) => { au.get(a.id).onsuccess = e => { const da = e.target.result; erg.wert = !!da && !FERTIG.has(da.stand); if (erg.wert) au.put(a); }; }),
   datei: id => tx('dateien', 'readonly', st => st.get(id)).then(r => r ? r.bytes : null),
-  dateiPut: (id, bytes) => tx('dateien', 'readwrite', st => st.put({ id, bytes })),
-  seiten: id => tx('seiten', 'readonly', st => st.getAll(IDBKeyRange.bound(id + ':', id + ':￿'))).then(l => { const a = []; for (const r of l || []) a[r.i] = r.seite; return a; }),
-  seitePut: (id, i, seite) => tx('seiten', 'readwrite', st => st.put({ k: id + ':' + String(i).padStart(5, '0'), id, i, seite })),
-  vergessen: id => tx('seiten', 'readwrite', st => st.delete(IDBKeyRange.bound(id + ':', id + ':￿'))).then(() => tx('dateien', 'readwrite', st => st.delete(id))),
+  seiten: id => tx('seiten', 'readonly', st => st.getAll(bereichVon(id))).then(l => { const a = []; for (const r of l || []) a[r.i] = r.seite; return a; }),
+  seitePut: (id, i, seite) => txAlle((au, _d, se, erg) => { au.get(id).onsuccess = e => { const da = e.target.result; erg.wert = !!da && !FERTIG.has(da.stand); if (erg.wert) se.put({ k: id + ':' + String(i).padStart(5, '0'), id, i, seite }); }; }),
+  /** Fertig (abgelegt, still verworfen, zurückgeholt): PDF und Seitentexte weg, der Auftrag ohne Text – in einem Zug. */
+  abschliessen: a => txAlle((au, da, se) => { au.put(schlank(a)); da.delete(a.id); se.delete(bereichVon(a.id)); }),
+  /** Verwerfen: der ganze Auftrag weg. Nur, was noch verwerfbar ist (ein abgelegter Stapel behält sein „Zurückholen“). → Kennungen */
+  verwerfen: ids => txAlle((au, da, se, erg) => { erg.wert = []; for (const id of ids) au.get(id).onsuccess = e => { const a = e.target.result; if (!a || !VERWERFBAR.has(a.stand)) return; au.delete(id); da.delete(id); se.delete(bereichVon(id)); erg.wert.push(id); }; }),
+  /** Beim Start: Reste ohne offenen Auftrag (Absturz, Fassungen bis 1.0.32) weg; fertige Aufträge verlieren ihren Text. */
+  aufraeumen: () => txAlle((au, da, se) => { au.getAll().onsuccess = e => {
+    const offen = new Set(); for (const a of e.target.result) { if (!FERTIG.has(a.stand)) offen.add(a.id); else if (Object.keys(a).some(k => !BLEIBT.includes(k))) au.put(schlank(a)); }
+    da.getAllKeys().onsuccess = x => { for (const id of x.target.result) if (!offen.has(id)) da.delete(id); };
+    se.getAllKeys().onsuccess = x => { for (const k of x.target.result) if (!offen.has(String(k).slice(0, String(k).lastIndexOf(':')))) se.delete(k); };
+  }; }),
 };
 
 /* ---------- Texterkennung: dieselbe Arbeitskraft wie der Kern (vendor/tesseract), vom Lesekern geputzt und ggf. PaddleOCR ---------- */
@@ -67,6 +89,12 @@ async function arbeitskraft() {
 }
 async function arbeitskraftFrei() { const t = _tess; _tess = null; if (t) { try { (await t).terminate(); } catch (_) {} } }
 /** Zeilen der Erkennung mit Lage in % und unsicheren Wörtern (Wortebene des Lesekerns: sicher < Schwelle des Lesers). */
+/** Lage eines unsicheren Worts in der Zeile; auf schiefen Seiten folgt es der Schrift (Ecken z.e aus dem Lesekern). */
+function wortLage(z, u, t, s) {
+  const M = window.WFPMarkieren, e = z.e && M && M.lageCss ? [0, 2, 4, 6].map(k => [z.e[k], z.e[k + 1]]) : null;
+  if (e) return M.lageCss({ e: M.teilEcken(e, u.s / t, (u.s + u.l) / t) }, s && s.b ? s.hh / s.b : 1.414);
+  return `left:${r2((z.x ?? 6) + (z.w ?? 88) * u.s / t)}%;top:${r2(z.y)}%;width:${r2(Math.max(1.5, (z.w ?? 88) * u.l / t))}%;height:${r2(Math.max(1.2, z.h ?? 2))}%`;
+}
 export function zeilenAus(data, B, H) {
   const schwelle = typeof data.unsicherSchwelle === 'number' ? data.unsicherSchwelle : 0.63, aus = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
@@ -75,6 +103,7 @@ export function zeilenAus(data, B, H) {
     let text = ''; const unsicher = [];
     woerter.forEach((w, i) => { if (i) text += ' '; const s = text.length, t = String(w.text).trim(); text += t; if ((w.confidence || 0) / 100 < schwelle && /[\p{L}\p{N}]/u.test(t)) unsicher.push({ s, l: t.length }); });
     const z = { text, y: r2(l.bbox.y0 / H * 100), x: r2(l.bbox.x0 / B * 100), w: r2((l.bbox.x1 - l.bbox.x0) / B * 100), h: r2((l.bbox.y1 - l.bbox.y0) / H * 100) };
+    if (l.schrift && Math.abs(l.schrift.winkel) >= 0.05) z.e = l.schrift.ecken.flatMap(e => [r2(e[0] / B * 100), r2(e[1] / H * 100)]);   // schiefe Zeile: Ecken der Schrift
     if (unsicher.length) z.unsicher = unsicher;
     aus.push(z);
   }
@@ -134,8 +163,10 @@ export async function lesen(bytes, w = {}) {
       else if (!seite.leer && !seite.trennblatt) {
         if (w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);
         const gross = await zeichnen(s, OCR_BREITE);
+        const h = window.WFPLesekern?.abgebrochen?.();
         try { seite.zeilen = await ocr(gross); seite.ocr = true; } catch (_) { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;
+        if (h !== window.WFPLesekern?.abgebrochen?.() && w.abbrechen && w.abbrechen()) throw new Abgebrochen(i);   // „Abbrechen“ hat „Genau“ mitten in der Seite angehalten: beim Fortsetzen neu lesen
         if (seite.zeilen && istTrennblattText(seite.zeilen.map(z => z.text).join(' '))) seite.trennblatt = true;
       } else if (text.length) seite.zeilen = text;
       try { s.cleanup(); } catch (_) {}
@@ -191,15 +222,14 @@ export async function einreihen(dateien, { automatisch = false } = {}) {
   for (const f of dateien) {
     const id = neueId(), bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
     let n0 = 0; try { const pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise; n0 = pdf.numPages; await pdf.destroy(); } catch (_) { n0 = 0; }
-    await S1.dateiPut(id, bytes);
     const a = { id, name: String(f.name || 'Stapel.pdf'), docId: f.docId || null, stand: 'wartet', automatisch, angelegt: jetzt + '·' + String(neu.length).padStart(5, '0'), charge, nr: neu.length + 1, n0 };
-    await S1.put(a); neu.push(a);
+    await S1.neu(a, bytes); neu.push(a);
   }
   for (const a of neu) { a.dateien = neu.length; a.seitenGesamt = neu.reduce((s, x) => s + x.n0, 0); a.seitenVorher = neu.filter(x => x.nr < a.nr).reduce((s, x) => s + x.n0, 0); await S1.put(a); }
   leiste(); void lauf();
   return neu.map(a => a.id);
 }
-export function abbrechen() { if (LAUF.aktiv) { LAUF.stopp = true; leiste(); } }
+export function abbrechen() { if (LAUF.aktiv) { LAUF.stopp = true; window.WFPLesekern?.abbrechen?.(); leiste(); } }
 export async function fortsetzen() {
   for (const a of await S1.alle()) if (a.stand === 'angehalten') { a.stand = 'wartet'; await S1.put(a); }
   return lauf();
@@ -217,12 +247,12 @@ export function lauf() {
         const alle = await S1.alle(), offen = alle.filter(a => a.stand === 'wartet' || a.stand === 'liest');
         if (!offen.length || LAUF.stopp) break;
         const a = offen[0];
-        a.stand = 'liest'; await S1.put(a);
+        a.stand = 'liest'; if (!await S1.put(a)) continue;
         const bytes = await S1.datei(a.id), vorher = await S1.seiten(a.id);
         try {
           const seiten = await lesen(bytes, {
             vorher, abbrechen: () => LAUF.stopp,
-            seiteFertig: (i, s) => S1.seitePut(a.id, i, s),
+            seiteFertig: async (i, s) => { if (!await S1.seitePut(a.id, i, s)) throw new Error(L('Stapel wurde verworfen', 'Stack was discarded')); },
             fortschritt: (i, n, briefe) => {
               // „Seite 37 von 120, Datei 4 von 31“: Seiten über alle Dateien eines Auftrags gezählt, auch nach dem Fortsetzen
               const gesamt = Math.max(a.seitenGesamt || 0, (a.seitenVorher || 0) + n), seite = (a.seitenVorher || 0) + i;
@@ -236,9 +266,8 @@ export function lauf() {
           const teile = teileVon(a.n, a.wahl);
           a.briefe = teile.map((idx, k) => briefVorschlag(seiten, idx, k + 1));
           a.ocr = seiten.some(s => s.ocr);
-          if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length) { a.stand = 'einzeln'; await S1.vergessen(a.id); }
-          else a.stand = 'bereit';
-          await S1.put(a);
+          if (a.automatisch && teile.length < 2 && !Object.keys(a.wahl.weg).length) { a.stand = 'einzeln'; await S1.abschliessen(a); }
+          else { a.stand = 'bereit'; await S1.put(a); }
         } catch (e) {
           if (e instanceof Abgebrochen) { a.stand = 'angehalten'; a.beiSeite = e.seite; await S1.put(a); for (const b of (await S1.alle()).filter(x => x.stand === 'wartet')) { b.stand = 'angehalten'; await S1.put(b); } break; }
           a.stand = 'fehler'; a.fehler = String(e && e.message || e); await S1.put(a);
@@ -260,36 +289,58 @@ export function lauf() {
 let _leisteZeit = 0;
 export async function leiste() {
   const vorne = document.querySelector('#sc-bib .import-leiste'); if (!vorne) return;
-  let el = document.getElementById('wppStapelLeiste');
+  // Viele rufen zugleich: gesucht (und angelegt) wird die Leiste erst NACH dem Lesen – vorher legten zwei Aufrufe sie zweimal an, die zweite
+  // blieb mit „wird vorbereitet …“ für immer stehen.
   const alle = await S1.alle().catch(() => []);
+  let el = document.getElementById('wppStapelLeiste');
   const bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten'), fehler = alle.filter(a => a.stand === 'fehler');
   if (!LAUF.aktiv && !bereit.length && !halt.length && !fehler.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'wppStapelLeiste'; el.className = 'wpp-stapel-leiste'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.keinUe = ''; vorne.after(el); }
-  const st = LAUF.stand, teile = [];
+  // Je Zustand EINE Zeile: Text (darf umbrechen), rechts die Knöpfe in einer Reihe
+  const st = LAUF.stand, teile = [], zeile = (text, knoepfe, unten = '') => teile.push(`<div class="wpp-st-zeile">${text}<span class="wpp-st-knoepfe">${knoepfe}</span>${unten}</div>`);
   if (LAUF.aktiv) {
     const t = st ? L(`Stapel prüfen: Seite ${st.seite} von ${st.n}, Datei ${st.datei} von ${st.dateien}`, `Checking stacks: page ${st.seite} of ${st.n}, file ${st.datei} of ${st.dateien}`) : L('Stapel prüfen: wird vorbereitet …', 'Checking stacks: preparing …');
-    teile.push(`<span data-stapel-stand>${h(LAUF.stopp ? L('Hält an …', 'Stopping …') : t)}</span>`);
-    if (st) teile.push(`<progress max="${st.n}" value="${st.seite}"></progress>`);
-    if (!LAUF.stopp) teile.push(`<button type="button" class="knopf klein" data-stapel-abbrechen>${L('Abbrechen', 'Cancel')}</button>`);
+    zeile(`<span class="wpp-st-text" data-stapel-stand>${h(LAUF.stopp ? L('Hält an …', 'Stopping …') : t)}</span>`, LAUF.stopp ? '' : `<button type="button" class="knopf" data-stapel-abbrechen>${L('Abbrechen', 'Cancel')}</button>`, st ? `<progress max="${st.n}" value="${st.seite}" aria-hidden="true"></progress>` : '');
   } else if (halt.length) {
     const a = halt[0];
     const bei = a.beiSeite ? (a.seitenVorher || 0) + a.beiSeite : 0;
-    teile.push(`<span data-stapel-angehalten>${h(bei ? L(`Angehalten bei Seite ${bei} von ${a.seitenGesamt || a.n0}, Datei ${a.nr || 1} von ${a.dateien || 1}`, `Stopped at page ${bei} of ${a.seitenGesamt || a.n0}, file ${a.nr || 1} of ${a.dateien || 1}`) : L('Angehalten', 'Stopped'))}${halt.length > 1 ? h(L(` · ${halt.length} Dateien offen`, ` · ${halt.length} files open`)) : ''}</span>`);
-    teile.push(`<button type="button" class="knopf klein rot" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button>`);
+    zeile(`<span class="wpp-st-text" data-stapel-angehalten>${h(bei ? L(`Angehalten bei Seite ${bei} von ${a.seitenGesamt || a.n0}, Datei ${a.nr || 1} von ${a.dateien || 1}`, `Stopped at page ${bei} of ${a.seitenGesamt || a.n0}, file ${a.nr || 1} of ${a.dateien || 1}`) : L('Angehalten', 'Stopped'))}${halt.length > 1 ? ' · ' + h(L(`${halt.length} Dateien offen`, `${halt.length} files open`)) : ''}</span>`,
+      `<button type="button" class="knopf rot" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button>` + wegKnopf(halt.map(a => a.id)));
   }
   if (bereit.length) {
     const n = bereit.reduce((s, a) => s + a.briefe.length, 0);
-    teile.push(`<span data-stapel-bereit="${n}">${h(L(`${n} ${n === 1 ? 'Brief' : 'Briefe'} bereit zum Prüfen`, `${n} ${n === 1 ? 'letter' : 'letters'} ready to check`))}</span>`);
-    teile.push(`<button type="button" class="knopf klein rot" data-stapel-pruefen-oeffnen>${L('Prüfen', 'Check')}</button>`);
+    zeile(`<span class="wpp-st-text" data-stapel-bereit="${n}">${h(L(`${n} ${n === 1 ? 'Brief' : 'Briefe'} bereit zum Prüfen`, `${n} ${n === 1 ? 'letter' : 'letters'} ready to check`))}</span>`, `<button type="button" class="knopf rot" data-stapel-pruefen-oeffnen>${L('Prüfen', 'Check')}</button>`);
   }
-  if (fehler.length) teile.push(`<span class="wpp-stapel-fehler" data-stapel-fehler>${h(L(`${fehler.length} Datei(en) nicht lesbar`, `${fehler.length} file(s) unreadable`))}</span>`);
-  el.innerHTML = teile.join(' ');
+  if (fehler.length) zeile(`<span class="wpp-st-text wpp-stapel-fehler" data-stapel-fehler>${h(fehler.length === 1 ? L('1 Datei nicht lesbar', '1 file unreadable') : L(`${fehler.length} Dateien nicht lesbar`, `${fehler.length} files unreadable`))}</span>`, wegKnopf(fehler.map(a => a.id)));
+  el.innerHTML = teile.join('');
   const q = s => el.querySelector(s);
   if (q('[data-stapel-abbrechen]')) q('[data-stapel-abbrechen]').onclick = abbrechen;
   if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => void fortsetzen();
   if (q('[data-stapel-pruefen-oeffnen]')) q('[data-stapel-pruefen-oeffnen]').onclick = () => void pruefen(bereit[0].id);
-  if (q('[data-stapel-fehler]')) q('[data-stapel-fehler]').title = fehler.map(a => a.name + ': ' + a.fehler).join('\n');
+  if (q('[data-stapel-fehler]')) q('[data-stapel-fehler]').title = fehler.map(a => a.name).join('\n');
+  wegBinden(el, () => {});
   _leisteZeit = Date.now();
+}
+
+/* ---------- Verwerfen: der liegen gebliebene Stapel (ganze PDF und gelesener Text im App-Speicher) ist weg, sonst nichts ---------- */
+const wegKnopf = (ids, wort) => `<button type="button" class="${wort ? 'knopf' : 'wpp-st-rund'}" data-stapel-verwerfen="${h(ids.join(' '))}" aria-label="${L('Stapel verwerfen', 'Discard stack')}" title="${L('Stapel verwerfen', 'Discard stack')}">${ICO.muell}${wort ? `<span class="wpp-st-lang">${L('Stapel verwerfen', 'Discard stack')}</span>` : ''}</button>`;
+function wegBinden(wo, danach) { wo.querySelectorAll('[data-stapel-verwerfen]').forEach(b => b.onclick = async () => { if ((await verwerfen(b.dataset.stapelVerwerfen.split(' '))).length) await danach(); }); }
+/** Verwerfen mit einer Rückfrage. Bibliothek und gewählte Dateien bleiben; → die wirklich verworfenen Kennungen. */
+export async function verwerfen(ids, { fragen = true } = {}) {
+  const l = (await S1.alle()).filter(a => ids.includes(a.id) && VERWERFBAR.has(a.stand)); if (!l.length) { void leiste(); return []; }
+  if (fragen) {
+    // Steht das Dokument nicht mehr in der Bibliothek, ist die Zwischenkopie die letzte: das sagt die Rückfrage
+    let letzte = 0; for (const a of l) if (a.docId) try { if (!await DB().get('docs', a.docId)) letzte++; } catch (_) { /* Ablage gerade zu: nichts behaupten */ }
+    const n = l.length, frage = n === 1 ? L('Stapel verwerfen?', 'Discard stack?') + '\n' + l[0].name : L(`${n} Stapel verwerfen?`, `Discard ${n} stacks?`);
+    const was = L('Gelöscht wird die Zwischenkopie: die Seiten, der gelesene Text und deine Einteilung.', 'The working copy is deleted: the pages, the recognised text and your split.');
+    const bleibt = letzte ? (n === 1 ? L('Das Dokument steht nicht mehr in der Bibliothek – das ist die letzte Kopie in der App.', 'The document is no longer in the library – this is the last copy in the app.')
+      : L(`Bei ${letzte} davon steht das Dokument nicht mehr in der Bibliothek – das ist die letzte Kopie in der App.`, `For ${letzte} of them the document is no longer in the library – this is the last copy in the app.`))
+      : L('Dokumente in der Bibliothek und deine gewählten Dateien bleiben.', 'Documents in the library and the files you chose stay.');
+    if (!window.confirm(frage + '\n\n' + was + ' ' + bleibt)) return [];
+  }
+  const weg = await S1.verwerfen(l.map(a => a.id));
+  await leiste(); ereignis('verworfen', { auftraege: weg });
+  return weg;
 }
 
 /* ---------- Trennblatt zum Ausdrucken (QR „FA-TRENNBLATT-1“, gilt für Familienakte und Workflow PDF Pro) ---------- */
@@ -298,7 +349,18 @@ async function trennblattDrucken() {
   window.open(URL.createObjectURL(new Blob([b], { type: 'application/pdf' })), '_blank');
 }
 
-/* ---------- Oberfläche ---------- */
+/* ---------- Oberfläche (Maße wie die Einstellungen: Knopf 28, Hauptknopf 32, rundes Zeichen 28; Erklärungen nur hinter ⓘ) ---------- */
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+// Gründe kommen deutsch aus dem gepinnten Kern (native/stapel-kern/): nur die Anzeige wird übersetzt
+const GRUND = { 'Trennblatt': 'separator sheet', 'leer': 'blank', 'fast leer': 'almost blank', 'doppelt eingezogen': 'fed twice', 'von Hand': 'by hand',
+  'Vorseite war die letzte Seite': 'previous page was the last page', 'Anrede': 'salutation', 'Anschriftfeld': 'address field', 'Datum oben': 'date at the top', 'anderer Briefkopf': 'different letterhead',
+  'Vorseite: es folgen weitere Seiten': 'previous page: more pages follow', 'Betreff/Zeichen': 'subject/reference', 'Gruß auf der Vorseite': 'closing on the previous page', 'Seite 1 von n': 'page 1 of n' };
+const grundWort = g => { const [, zahl, w] = /^([+-]?\d+ )?([^]*)$/.exec(g); return (zahl || '') + L(w, GRUND[w] || w.replace(/^Seite (\d+)/, 'page $1').replace(' von ', ' of ')); };
+const briefeText = n => n === 1 ? L('1 Brief', '1 letter') : L(`${n} Briefe`, `${n} letters`), seitenText = n => n === 1 ? L('1 Seite', '1 page') : L(`${n} Seiten`, `${n} pages`);
+const ICO = { zu: svg('M6 6l12 12M18 6 6 18'), info: svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.8v.2'), muell: svg('M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5'), weiter: svg('m9 5 7 7-7 7') };
+// Am Handy das kurze Wort, der volle Name bleibt für Vorleser und als Hinweis
+const wort = (lang, kurz) => `<span class="wpp-st-lang">${lang}</span><span class="wpp-st-kurz">${kurz}</span>`;
+const kopfZeile = (titel, mehr = '') => `<header class="wpp-stapel-kopf"><h2 title="${h(titel)}">${h(titel)}</h2>${info(HILFE())}<button type="button" class="wpp-st-rund" data-stapel-zu aria-label="${L('Schließen', 'Close')}" title="${L('Schließen', 'Close')}">${ICO.zu}</button></header>${mehr}`;
 function panel(titel) {
   document.getElementById('wppStapel')?.remove();
   const p = document.createElement('section'); p.id = 'wppStapel'; p.className = 'wpp-stapel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', titel); p.dataset.keinUe = '';
@@ -311,27 +373,30 @@ function panel(titel) {
 }
 const HILFE = () => L('Ein Stapel ist ein gescanntes PDF mit mehreren Briefen. Die App liest es im Hintergrund Seite für Seite (Seiten putzen, Texterkennung), schlägt die Trennung und je Brief Ordner, Titel, Datum, Absender und Termine vor. Abgelegt wird erst, wenn du jeden Brief bestätigt hast. Mit dem Trennblatt (QR-Code) zwischen den Briefen ist die Trennung sicher, ohne ist sie ein Vorschlag. Das Original bleibt unverändert.',
   'A stack is a scanned PDF with several letters. The app reads it in the background page by page, proposes where to split and, per letter, folder, title, date, sender and dates. Nothing is filed before you confirm each letter. With the separator sheet (QR code) the split is certain, without it is a proposal. The original stays unchanged.');
-function info(text) { return `<button type="button" class="pro-info wpp-stapel-i" aria-label="${L('Erklärung', 'Explanation')}" title="${h(text)}" data-stapel-info>ⓘ</button>`; }
-function infoBinden(p) { p.querySelectorAll('[data-stapel-info]').forEach(b => b.onclick = () => { const s = b.nextElementSibling; if (s && s.classList.contains('wpp-stapel-erkl')) { s.remove(); return; } const e = document.createElement('p'); e.className = 'wpp-stapel-erkl hinweis'; e.textContent = b.title; b.after(e); }); }
+function info(text) { return `<button type="button" class="wpp-st-rund wpp-stapel-i" aria-label="${L('Erklärung', 'Explanation')}" aria-expanded="false" title="${L('Erklärung', 'Explanation')}" data-stapel-info="${h(text)}">${ICO.info}</button>`; }
+// Die Erklärung steht unter ihrer Zeile (Kopf, Fuß, Absatz) in voller Breite, nicht zwischen den Knöpfen
+function infoBinden(p) { p.querySelectorAll('[data-stapel-info]').forEach(b => b.onclick = () => { const auf = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', String(!auf)); if (auf) { b._erkl?.remove(); return; }
+  const e = b._erkl = document.createElement('p'); e.className = 'wpp-stapel-erkl'; e.textContent = b.dataset.stapelInfo; const fuss = b.closest('.wpp-stapel-fuss'); if (fuss) fuss.prepend(e); else (b.closest('.wpp-stapel-kopf') || b.parentElement).after(e); }); }
 
 /** Start: Dateien wählen (PDF, Ordner, Bibliothek), Trennblatt, Stand der Aufträge, Zuletzt aufgeteilt mit „Zurückholen“. */
 export async function oeffnen() {
   const p = panel(L('Stapel prüfen', 'Check stacks'));
   const malen = async () => {
-    const alle = await S1.alle(), bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten' || a.stand === 'wartet'), fertig = alle.filter(a => a.stand === 'abgelegt').slice(-10).reverse();
+    const alle = await S1.alle(), bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten' || a.stand === 'wartet'), fehler = alle.filter(a => a.stand === 'fehler'), fertig = alle.filter(a => a.stand === 'abgelegt').slice(-10).reverse();
     const S = W().S, mehr = (S.docs || []).filter(d => (d.pages || []).length >= 2 && !d.stapelAufgeteilt && !d.stapel).slice(0, 30);
-    p.innerHTML = `<header class="wpp-stapel-kopf"><button type="button" class="knopf" data-stapel-zu>${L('Schließen', 'Close')}</button><h2>${L('Stapel prüfen', 'Check stacks')}</h2>${info(HILFE())}</header>
-      <div class="wpp-stapel-rumpf">
-        <div class="pro-knoepfe wpp-stapel-wahl">
-          <label class="knopf rot"><input type="file" accept="application/pdf,.pdf" multiple hidden data-stapel-dateien>${L('PDF wählen …', 'Choose PDF …')}</label>
-          <label class="knopf"><input type="file" webkitdirectory multiple hidden data-stapel-ordner>${L('Ordner wählen …', 'Choose folder …')}</label>
-          <button type="button" class="knopf" data-stapel-trennblatt>${L('Trennblatt drucken', 'Print separator sheet')}</button>
+    const reihe = (text, knoepfe) => `<li><span class="wpp-st-text">${text}</span><span class="wpp-st-knoepfe">${knoepfe}</span></li>`;
+    p.innerHTML = kopfZeile(L('Stapel prüfen', 'Check stacks')) + `<div class="wpp-stapel-rumpf">
+        <div class="wpp-stapel-wahl">
+          <label class="knopf rot" title="${L('PDF wählen …', 'Choose PDF …')}"><input type="file" accept="application/pdf,.pdf" multiple hidden data-stapel-dateien>${wort(L('PDF wählen …', 'Choose PDF …'), 'PDF …')}</label>
+          <label class="knopf" title="${L('Ordner wählen …', 'Choose folder …')}"><input type="file" webkitdirectory multiple hidden data-stapel-ordner>${wort(L('Ordner wählen …', 'Choose folder …'), L('Ordner …', 'Folder …'))}</label>
+          <button type="button" class="knopf" data-stapel-trennblatt title="${L('Trennblatt drucken', 'Print separator sheet')}" aria-label="${L('Trennblatt drucken', 'Print separator sheet')}">${wort(L('Trennblatt drucken', 'Print separator sheet'), L('Trennblatt …', 'Sheet …'))}</button>
         </div>
-        ${LAUF.aktiv ? `<p class="hinweis" data-stapel-im-hintergrund>${L('Läuft im Hintergrund – du kannst weiterarbeiten.', 'Running in the background – you can keep working.')}</p>` : ''}
-        ${bereit.length ? `<h3>${L('Bereit zum Prüfen', 'Ready to check')}</h3><ul class="wpp-stapel-liste">${bereit.map(a => `<li><span>${h(a.name)} · ${h(L(`${a.briefe.length} ${a.briefe.length === 1 ? 'Brief' : 'Briefe'}, ${a.n} Seiten`, `${a.briefe.length} letters, ${a.n} pages`))}</span><button type="button" class="knopf klein rot" data-stapel-pruefen="${a.id}">${L('Prüfen', 'Check')}</button></li>`).join('')}</ul>` : ''}
-        ${halt.length && !LAUF.aktiv ? `<p class="hinweis">${h(L(`${halt.length} Datei(en) angehalten.`, `${halt.length} file(s) stopped.`))} <button type="button" class="knopf klein" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button></p>` : ''}
-        ${mehr.length ? `<h3>${L('Mehrseitige Dokumente in der Bibliothek', 'Multi-page documents in the library')}</h3><ul class="wpp-stapel-liste">${mehr.map(d => `<li><span>${h(d.name)} · ${d.pages.length} ${L('Seiten', 'pages')}</span><button type="button" class="knopf klein" data-stapel-dok="${h(d.id)}">${L('Trennen', 'Split')}</button></li>`).join('')}</ul>` : ''}
-        ${fertig.length ? `<h3>${L('Zuletzt aufgeteilt', 'Recently split')}</h3><ul class="wpp-stapel-liste">${fertig.map(a => `<li><span>${h(a.name)} · ${h(L(`in ${a.teileIds.length} Briefe aufgeteilt`, `split into ${a.teileIds.length} letters`))}</span><button type="button" class="knopf klein" data-stapel-zusammen="${a.id}">${L('In den Container', 'To merge box')}</button><button type="button" class="knopf klein" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button></li>`).join('')}</ul>` : ''}
+        ${LAUF.aktiv ? `<p class="wpp-st-leise" data-stapel-im-hintergrund>${L('Läuft im Hintergrund – du kannst weiterarbeiten.', 'Running in the background – you can keep working.')}</p>` : ''}
+        ${bereit.length ? `<h3>${L('Bereit zum Prüfen', 'Ready to check')}</h3><ul class="wpp-stapel-liste">${bereit.map(a => reihe(`${h(a.name)} · ${h(briefeText(a.briefe.length))}, ${h(seitenText(a.n))}`, `<button type="button" class="knopf rot" data-stapel-pruefen="${a.id}">${L('Prüfen', 'Check')}</button>${wegKnopf([a.id])}`)).join('')}</ul>` : ''}
+        ${halt.length && !LAUF.aktiv ? `<ul class="wpp-stapel-liste">${reihe(h(halt.length === 1 ? L('1 Datei angehalten', '1 file stopped') : L(`${halt.length} Dateien angehalten`, `${halt.length} files stopped`)), `<button type="button" class="knopf rot" data-stapel-fortsetzen>${L('Fortsetzen', 'Continue')}</button>${wegKnopf(halt.map(a => a.id))}`)}</ul>` : ''}
+        ${fehler.length ? `<h3>${L('Nicht lesbar', 'Unreadable')}</h3><ul class="wpp-stapel-liste" data-stapel-fehlerliste>${fehler.map(a => reihe(h(a.name), wegKnopf([a.id]))).join('')}</ul>` : ''}
+        ${mehr.length ? `<h3>${L('Mehrseitige Dokumente in der Bibliothek', 'Multi-page documents in the library')}</h3><ul class="wpp-stapel-liste">${mehr.map(d => reihe(`${h(d.name)} · ${h(seitenText(d.pages.length))}`, `<button type="button" class="knopf" data-stapel-dok="${h(d.id)}">${L('Trennen', 'Split')}</button>`)).join('')}</ul>` : ''}
+        ${fertig.length ? `<h3>${L('Zuletzt aufgeteilt', 'Recently split')}</h3><ul class="wpp-stapel-liste">${fertig.map(a => reihe(`${h(a.name)} · ${h(briefeText(a.teileIds.length))}`, `<button type="button" class="knopf" data-stapel-zusammen="${a.id}" title="${L('In den Container', 'To merge box')}">${wort(L('In den Container', 'To merge box'), L('Container', 'Merge box'))}</button><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button>`)).join('')}</ul>` : ''}
       </div>`;
     infoBinden(p);
     const q = s => p.querySelector(s);
@@ -351,6 +416,7 @@ export async function oeffnen() {
     // Zusammenführen-Container der Dokumentansicht (native-dokument.js): die Briefe ganz hineinlegen, den ersten öffnen
     p.querySelectorAll('[data-stapel-zusammen]').forEach(b => b.onclick = () => { const f = fertig.find(x => x.id === b.dataset.stapelZusammen); if (!f || !window.WPPDokument) return; p.zu(); void window.WPPDokument.zusammenMit(f.teileIds); });
     if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => { void fortsetzen(); p.zu(); };
+    wegBinden(p, async () => { await malen(); p.querySelector('[data-stapel-zu]').focus(); });
   };
   await malen();
   return p;
@@ -377,32 +443,31 @@ export async function pruefen(id) {
     const teile = teileVon(a.n, a.wahl), alt = a.briefe || [];
     a.briefe = teile.map((idx, k) => { const g = alt.find(b => b.seiten.join() === idx.join()); return g || briefVorschlag(seiten, idx, k + 1); });
   };
-  const kopf = () => `<header class="wpp-stapel-kopf"><button type="button" class="knopf" data-stapel-zu>${L('Schließen', 'Close')}</button><h2>${h(a.name)}</h2>${info(HILFE())}
-    <ol class="wpp-stapel-schritte">${[L('Trennen', 'Split'), L('Einordnen', 'Sort'), L('Ablegen', 'File')].map((t, i) => `<li${Z.schritt === i + 1 ? ' aria-current="step"' : ''}>${i + 1} ${t}</li>`).join('')}</ol></header>`;
+  // Die Schritte als Chips; „1 Trennen“ führt beim Einordnen zurück
+  const kopf = () => kopfZeile(a.name, `<ol class="wpp-stapel-schritte">${[L('Trennen', 'Split'), spr() === 'de' ? 'Einordnen' : L('Briefe einordnen', 'Sort'), L('Ablegen', 'File')].map((t, i) => { const w = `${i + 1} ${t}`; return `<li${Z.schritt === i + 1 ? ' aria-current="step"' : ''}>${i === 0 && Z.schritt === 2 ? `<button type="button" data-zurueck-trennen title="${L('Zurück zum Trennen', 'Back to splitting')}" aria-label="${L('Zurück zum Trennen', 'Back to splitting')}">${w}</button>` : w}</li>`; }).join('')}</ol>`);
 
   // ---- Schritt 1: Scrollband mit Trennlinien
   function unsicherListe() { const l = []; seiten.forEach((s, i) => (s && s.zeilen || []).forEach((z, zi) => (z.unsicher || []).forEach(u => l.push({ i, zi, s: u.s, l: u.l })))); return l; }
   function trennen() {
     const teile = teileVon(a.n, a.wahl), vorschlaege = Object.entries(a.wahl.schnitte).filter(([, art]) => art === 'vorschlag').length, weg = Object.keys(a.wahl.weg).length, uw = unsichereZahl(seiten);
     const band = seiten.map((s, i) => {
-      const art = a.wahl.schnitte[i], grund = a.analyse.schnitte[i] ? a.analyse.schnitte[i].grund.join(', ') : '';
+      const art = a.wahl.schnitte[i], grund = a.analyse.schnitte[i] ? a.analyse.schnitte[i].grund.map(grundWort).join(', ') : '';
       const spalt = i === 0 ? '' : `<button type="button" class="wpp-spalt${art ? ' ' + (art === 'vorschlag' ? 'vorschlag' : 'sicher') : ''}" data-spalt="${i}" aria-pressed="${art ? 'true' : 'false'}" title="${h(art ? (art === 'vorschlag' ? L('Vorgeschlagener Schnitt', 'Proposed split') + (grund ? ': ' + grund : '') : L('Schnitt', 'Split') + (grund ? ': ' + grund : '')) : L('Hier trennen', 'Split here'))}"><span class="wpp-spalt-linie"></span><span class="wpp-spalt-text">${art ? (art === 'vorschlag' ? L('Schnitt (Vorschlag)', 'Split (proposal)') : L('Schnitt', 'Split')) : ''}</span></button>`;
       const wg = a.wahl.weg[i];
-      const woerter = (s && s.zeilen || []).flatMap((z, zi) => (z.unsicher || []).map(u => { const t = z.text.length || 1; return `<button type="button" class="wpp-wort" data-wort="${i}:${zi}:${u.s}:${u.l}" style="left:${r2((z.x ?? 6) + (z.w ?? 88) * u.s / t)}%;top:${r2(z.y)}%;width:${r2(Math.max(1.5, (z.w ?? 88) * u.l / t))}%;height:${r2(Math.max(1.2, z.h ?? 2))}%" title="${h(z.text.slice(u.s, u.s + u.l))}"></button>`; })).join('');
+      const woerter = (s && s.zeilen || []).flatMap((z, zi) => (z.unsicher || []).map(u => { const t = z.text.length || 1; return `<button type="button" class="wpp-wort" data-wort="${i}:${zi}:${u.s}:${u.l}" style="${wortLage(z, u, t, s)}" title="${h(z.text.slice(u.s, u.s + u.l))}"></button>`; })).join('');
       return `${spalt}<figure class="wpp-seite${wg ? ' weg' : ''}" data-seite="${i}" id="wppSeite${i}"><div class="wpp-seite-bild" style="aspect-ratio:${s && s.b ? s.b + '/' + s.hh : '1/1.414'}"><img alt="${L('Seite', 'Page')} ${i + 1}" src="${s ? s.bild : ''}" data-seite-bild="${i}">${wg ? '' : woerter}</div>
         <figcaption><span>${L('Seite', 'Page')} ${i + 1}${s && s.trennblatt ? ' · ' + L('Trennblatt', 'separator sheet') : ''}${a.analyse.beilage.includes(i) ? ' · ' + L('sieht nach Beilage/Werbung aus', 'looks like an insert/advert') : ''}</span>
-        ${wg ? `<span class="wpp-weg-grund" data-weg-grund="${i}">${h(L('weggelassen', 'left out'))}: ${h(wg)}</span><button type="button" class="knopf klein" data-weg="${i}">${L('Rückgängig', 'Undo')}</button>` : `<button type="button" class="knopf klein" data-weg="${i}" aria-label="${L('Seite weglassen', 'Leave page out')}" title="${L('Seite weglassen (das Original bleibt)', 'Leave page out (the original stays)')}">🗑</button>`}</figcaption></figure>`;
+        ${wg ? `<span class="wpp-weg-grund" data-weg-grund="${i}">${h(L('weggelassen', 'left out'))}: ${h(grundWort(wg))}</span><button type="button" class="knopf" data-weg="${i}">${L('Rückgängig', 'Undo')}</button>` : `<button type="button" class="wpp-st-rund" data-weg="${i}" aria-label="${L('Seite weglassen', 'Leave page out')}" title="${L('Seite weglassen (das Original bleibt)', 'Leave page out (the original stays)')}">${ICO.muell}</button>`}</figcaption></figure>`;
     }).join('');
-    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile" data-stapel-kopfzeile><span data-stapel-briefe="${teile.length}">${h(L(`${teile.length} ${teile.length === 1 ? 'Brief' : 'Briefe'}`, `${teile.length} letters`))}</span>
-      · <span data-stapel-unsicher="${vorschlaege}">${h(L(`${vorschlaege} unsicher`, `${vorschlaege} uncertain`))}</span>
-      ${vorschlaege ? `<button type="button" class="knopf klein" data-naechste-unsichere>${L('nächste unsichere', 'next uncertain')}</button>` : ''}
-      ${weg ? `· <span data-stapel-weg="${weg}">${h(L(`${weg} ${weg === 1 ? 'Seite' : 'Seiten'} weggelassen`, `${weg} pages left out`))}</span>` : ''}
-      ${uw ? `· <span data-woerter-zahl="${uw}">${h(L(`${uw} unsichere Wörter`, `${uw} uncertain words`))}</span> <button type="button" class="knopf klein" data-wort-naechstes>${L('nächstes', 'next')}</button> <button type="button" class="knopf klein" data-woerter-alle>${L('Alle als richtig', 'All correct')}</button>` : ''}</div>
+    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile" data-stapel-kopfzeile>
+      <div class="wpp-st-gruppe"><span class="wpp-st-text"><span data-stapel-briefe="${teile.length}">${h(briefeText(teile.length))}</span> · <span data-stapel-unsicher="${vorschlaege}">${h(vorschlaege === 1 ? L('1 Schnitt unsicher', '1 split uncertain') : L(`${vorschlaege} Schnitte unsicher`, `${vorschlaege} splits uncertain`))}</span>${weg ? ` · <span data-stapel-weg="${weg}">${h(weg === 1 ? L('1 Seite weggelassen', '1 page left out') : L(`${weg} Seiten weggelassen`, `${weg} pages left out`))}</span>` : ''}</span>
+      ${vorschlaege ? `<button type="button" class="wpp-st-rund" data-naechste-unsichere aria-label="${L('Nächster unsicherer Schnitt', 'Next uncertain split')}" title="${L('Nächster unsicherer Schnitt', 'Next uncertain split')}">${ICO.weiter}</button>` : ''}</div>
+      ${uw ? `<div class="wpp-st-gruppe"><span class="wpp-st-text" data-woerter-zahl="${uw}">${h(uw === 1 ? L('1 Wort unsicher', '1 word uncertain') : L(`${uw} Wörter unsicher`, `${uw} words uncertain`))}</span><span class="wpp-st-knoepfe"><button type="button" class="wpp-st-rund" data-wort-naechstes aria-label="${L('Nächstes unsicheres Wort', 'Next uncertain word')}" title="${L('Nächstes unsicheres Wort', 'Next uncertain word')}">${ICO.weiter}</button><button type="button" class="knopf" data-woerter-alle>${L('Alle stimmen', 'All correct')}</button></span></div>` : ''}</div>
       <div class="wpp-band" data-band>${band}</div>
-      <footer class="wpp-stapel-fuss"><button type="button" class="knopf rot" data-trennung-stimmt>${L('Trennung stimmt – weiter zum Einordnen', 'Split is right – continue to sorting')}</button></footer>`;
-    infoBinden(p);
+      <footer class="wpp-stapel-fuss">${wegKnopf([a.id], true)}<button type="button" class="knopf rot" data-trennung-stimmt title="${L('Trennung stimmt – weiter zum Einordnen', 'Split is right – continue to sorting')}">${wort(L('Trennung stimmt – weiter zum Einordnen', 'Split is right – continue to sorting'), L('Trennung stimmt', 'Split is right'))}</button></footer>`;
+    infoBinden(p); wegBinden(p, p.zu);
     p.querySelectorAll('[data-spalt]').forEach(b => b.onclick = () => { const i = b.dataset.spalt; if (a.wahl.schnitte[i]) delete a.wahl.schnitte[i]; else a.wahl.schnitte[i] = 'hand'; neuTeilen(); void merken(); halteLage(trennen); });
-    p.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { const i = b.dataset.weg; if (a.wahl.weg[i]) delete a.wahl.weg[i]; else a.wahl.weg[i] = L('von Hand', 'by hand'); neuTeilen(); void merken(); halteLage(trennen); });
+    p.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { const i = b.dataset.weg; if (a.wahl.weg[i]) delete a.wahl.weg[i]; else a.wahl.weg[i] = 'von Hand'; neuTeilen(); void merken(); halteLage(trennen); });
     const nu = p.querySelector('[data-naechste-unsichere]');
     if (nu) nu.onclick = () => { const band = p.querySelector('[data-band]'), oben = band.scrollTop + 10; const l = [...p.querySelectorAll('.wpp-spalt.vorschlag')]; const z = l.find(e => e.offsetTop > oben) || l[0]; if (z) { band.scrollTop = z.offsetTop - 60; z.focus(); } };
     p.querySelectorAll('[data-wort]').forEach(b => b.onclick = () => wortFeld(b));
@@ -418,7 +483,7 @@ export async function pruefen(id) {
     p.querySelector('.wpp-stapel-wort')?.remove();
     const [i, zi, s, l] = b.dataset.wort.split(':').map(Number), z = seiten[i].zeilen[zi], alt = z.text.slice(s, s + l);
     const f = document.createElement('div'); f.className = 'wpp-stapel-wort'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', L('Unsicheres Wort', 'Uncertain word'));
-    f.innerHTML = `<p class="hinweis">${h(z.text)}</p><input type="text" value="${h(alt)}" data-wort-eingabe aria-label="${L('Wort', 'Word')}"><div class="pro-knoepfe"><button type="button" class="knopf rot" data-wort-aendern>${L('Ändern', 'Change')}</button><button type="button" class="knopf" data-wort-stimmt>${L('Stimmt', 'Correct')}</button><button type="button" class="knopf" data-wort-weg aria-label="${L('Schließen', 'Close')}">×</button></div>`;
+    f.innerHTML = `<p>${h(z.text)}</p><input type="text" value="${h(alt)}" data-wort-eingabe aria-label="${L('Wort', 'Word')}"><div class="wpp-st-knoepfe"><button type="button" class="knopf rot" data-wort-aendern>${L('Ändern', 'Change')}</button><button type="button" class="knopf" data-wort-stimmt>${L('Stimmt', 'Correct')}</button><button type="button" class="wpp-st-rund" data-wort-weg aria-label="${L('Schließen', 'Close')}" title="${L('Schließen', 'Close')}">${ICO.zu}</button></div>`;
     p.append(f);
     // Korrektur geht in den gelesenen Text (Zwischenspeicher → beim Ablegen in den Seitentext des Dokuments und die lesbare Kopie)
     const setzen = async neu => {
@@ -462,25 +527,24 @@ export async function pruefen(id) {
       return `<article class="wpp-brief${b.bestaetigt ? ' ok' : ''}" data-brief="${k}">
         <img alt="" src="${seiten[b.seiten[0]] ? seiten[b.seiten[0]].bild : ''}">
         <div class="wpp-brief-felder">
-          <p class="wpp-brief-nr">${h(L(`Brief ${k + 1} von ${n}`, `Letter ${k + 1} of ${n}`))} · ${h(L('Seiten', 'pages'))} ${b.seiten.map(i => i + 1).join(', ')}</p>
-          <label>${L('Titel', 'Title')} <input type="text" data-feld="titel" value="${h(b.titel)}"></label>
-          <label>${L('Ordner', 'Folder')} <select data-feld="ordner"><option value="">${L('ohne Ordner', 'no folder')}</option>${opts.map(o => `<option value="${h(o)}"${o === b.ordner ? ' selected' : ''}>${h(o)}${neu && o === b.ordner ? ' (' + L('neu', 'new') + ')' : ''}</option>`).join('')}</select></label>
+          <div class="wpp-brief-kopf"><p class="wpp-brief-nr">${h(L(`Brief ${k + 1} von ${n}`, `Letter ${k + 1} of ${n}`))} · ${h(b.seiten.length === 1 ? L('Seite', 'Page') : L('Seiten', 'pages'))} ${b.seiten.map(i => i + 1).join(', ')}</p>
+          <button type="button" class="knopf${b.bestaetigt ? ' ja' : ''}" data-stimmt="${k}" aria-pressed="${b.bestaetigt}">${b.bestaetigt ? '✓ ' + L('Bestätigt', 'Confirmed') : L('Stimmt', 'Correct')}</button></div>
+          <label class="breit">${L('Titel', 'Title')} <input type="text" data-feld="titel" value="${h(b.titel)}"></label>
+          <label class="breit">${L('Ordner', 'Folder')} <select data-feld="ordner"><option value="">${L('ohne Ordner', 'no folder')}</option>${opts.map(o => `<option value="${h(o)}"${o === b.ordner ? ' selected' : ''}>${h(o)}${neu && o === b.ordner ? ' (' + L('neu', 'new') + ')' : ''}</option>`).join('')}</select></label>
           <label>${L('Datum', 'Date')} <input type="date" data-feld="datum" value="${h(b.datum)}"></label>
           <label>${L('Absender', 'Sender')} <input type="text" data-feld="absender" value="${h(b.absender)}"></label>
-          ${b.termine.length ? `<fieldset class="wpp-termine"><legend>${L('Termine', 'Dates')}</legend>${b.termine.map((t, j) => `<label class="wpp-termin"><input type="checkbox" data-termin="${j}"${t.an ? ' checked' : ''}> <b>${h(tagText(t.datum))}</b> <span>${h(t.titel)}</span></label>`).join('')}</fieldset>` : ''}
-          ${Z.kopie ? `<label>${L('Dateiname (lesbare Kopie)', 'File name (readable copy)')} <input type="text" data-feld="dateiname" value="${h(Z.namen[k] || '')}"></label>` : ''}
-          <button type="button" class="knopf${b.bestaetigt ? '' : ' rot'}" data-stimmt="${k}" aria-pressed="${b.bestaetigt}">${b.bestaetigt ? '✓ ' + L('Bestätigt', 'Confirmed') : L('Stimmt', 'Correct')}</button>
+          ${b.termine.length ? `<fieldset class="wpp-termine breit"><legend>${L('Termine', 'Dates')}</legend>${b.termine.map((t, j) => `<label class="wpp-termin"><input type="checkbox" data-termin="${j}"${t.an ? ' checked' : ''}> <b>${h(tagText(t.datum))}</b> <span>${h(t.titel)}</span></label>`).join('')}</fieldset>` : ''}
+          ${Z.kopie ? `<label class="breit">${L('Dateiname (lesbare Kopie)', 'File name (readable copy)')} <input type="text" data-feld="dateiname" value="${h(Z.namen[k] || '')}"></label>` : ''}
         </div></article>`;
     }).join('');
-    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile"><span data-bestaetigt="${ok}">${h(L(`${ok} von ${n} bestätigt`, `${ok} of ${n} confirmed`))}</span>
-      <button type="button" class="knopf klein" data-alle-bestaetigen>${L('Alle bestätigen', 'Confirm all')}</button>
-      <label><input type="checkbox" data-nur-unsichere${Z.nurUnsicher ? ' checked' : ''}> ${L('nur unsichere', 'uncertain only')}</label>
-      <button type="button" class="knopf klein" data-zurueck-trennen>${L('Zurück zum Trennen', 'Back to splitting')}</button></div>
+    p.innerHTML = kopf() + `<div class="wpp-stapel-zeile"><span class="wpp-st-text" data-bestaetigt="${ok}">${h(L(`${ok} von ${n} bestätigt`, `${ok} of ${n} confirmed`))}</span>
+      <span class="wpp-st-knoepfe"><label class="wpp-st-haken"><input type="checkbox" data-nur-unsichere${Z.nurUnsicher ? ' checked' : ''}> ${L('nur unsichere', 'uncertain only')}</label>
+      <button type="button" class="knopf" data-alle-bestaetigen>${L('Alle bestätigen', 'Confirm all')}</button></span></div>
       <div class="wpp-briefe">${karten}</div>
       <footer class="wpp-stapel-fuss">
-        <label class="wpp-kopie"><input type="checkbox" data-stapel-kopie${Z.kopie ? ' checked' : ''}> ${L('Zusätzlich als lesbare Kopie speichern', 'Also save as readable copy')}</label>${info(L('Je Brief eine normale PDF-Datei in einem Ordner deiner Wahl, damit du sie auch ohne die App findest: Name JJJJ-MM-TT_Absender_Titel.pdf, mit Titel, Absender und durchsuchbarem Text. Achtung: diese Kopie ist nicht verschlüsselt.', 'One normal PDF per letter in a folder of your choice: name YYYY-MM-DD_Sender_Title.pdf, with title, sender and searchable text. Note: this copy is not encrypted.'))}
-        ${Z.kopie ? `<label><input type="checkbox" data-stapel-uhrzeit${Z.uhrzeit ? ' checked' : ''}> ${L('Uhrzeit anhängen', 'Append time')}</label>` : ''}
-        <button type="button" class="knopf rot" data-ablegen${ok === n ? '' : ' disabled'}>${ok === n ? h(L(`${n} ${n === 1 ? 'Brief' : 'Briefe'} ablegen`, `File ${n} letters`)) : h(L(`Erst alle Briefe bestätigen (${ok} von ${n})`, `Confirm all letters first (${ok} of ${n})`))}</button></footer>`;
+        <div class="wpp-st-kopie"><label class="wpp-st-haken wpp-kopie"><input type="checkbox" data-stapel-kopie${Z.kopie ? ' checked' : ''}> ${L('Auch als lesbare Kopie', 'Also as readable copy')}</label>${info(L('Je Brief eine normale PDF-Datei in einem Ordner deiner Wahl, damit du sie auch ohne die App findest: Name JJJJ-MM-TT_Absender_Titel.pdf, mit Titel, Absender und durchsuchbarem Text. Achtung: diese Kopie ist nicht verschlüsselt.', 'One normal PDF per letter in a folder of your choice: name YYYY-MM-DD_Sender_Title.pdf, with title, sender and searchable text. Note: this copy is not encrypted.'))}
+        ${Z.kopie ? `<label class="wpp-st-haken"><input type="checkbox" data-stapel-uhrzeit${Z.uhrzeit ? ' checked' : ''}> ${L('mit Uhrzeit', 'with time')}</label>` : ''}</div>
+        <button type="button" class="knopf rot" data-ablegen${ok === n ? '' : ' disabled'}>${ok === n ? h(n === 1 ? L('1 Brief ablegen', 'File 1 letter') : L(`${n} Briefe ablegen`, `File ${n} letters`)) : h(L(`Erst alle bestätigen (${ok} von ${n})`, `Confirm all first (${ok} of ${n})`))}</button></footer>`;
     infoBinden(p);
     const lesen = (art, k) => { const b = a.briefe[k]; const el = art.querySelector.bind(art); b.titel = el('[data-feld="titel"]').value.trim(); b.ordner = el('[data-feld="ordner"]').value; b.datum = el('[data-feld="datum"]').value; b.absender = el('[data-feld="absender"]').value.trim(); art.querySelectorAll('[data-termin]').forEach(c => { b.termine[+c.dataset.termin].an = c.checked; }); const dn = el('[data-feld="dateiname"]'); if (dn) Z.namen[k] = dn.value; };
     p.querySelectorAll('article[data-brief]').forEach(art => { const k = +art.dataset.brief; art.querySelectorAll('input,select').forEach(e => e.onchange = () => { lesen(art, k); if (a.briefe[k].bestaetigt && e.dataset.feld !== 'dateiname') { a.briefe[k].bestaetigt = false; } void merken(); if (Z.kopie && e.dataset.feld && e.dataset.feld !== 'dateiname') Z.namen[k] = ''; }); });
@@ -512,11 +576,11 @@ export async function pruefen(id) {
     try {
       const erg = await ablegen(a, seiten, bytes, { kopie: Z.kopie, ordner: Z.ordner, namen: Z.namen }, t => { const e = p.querySelector('[data-ablage-stand]'); if (e) e.textContent = t; });
       const termine = a.briefe.reduce((n, b) => n + b.termine.filter(t => t.an).length, 0);
-      p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><p data-ablage-fertig="${erg.ids.length}" role="status">${h(L(`${erg.ids.length} ${erg.ids.length === 1 ? 'Brief' : 'Briefe'} abgelegt`, `${erg.ids.length} letters filed`))}${termine ? h(L(`, ${termine} ${termine === 1 ? 'Termin' : 'Termine'} erkannt`, `, ${termine} dates found`)) : ''}.</p>
-        ${erg.kopien ? `<p class="hinweis" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
-        <ul class="wpp-stapel-liste">${a.briefe.map((b, k) => `<li><span>${h(b.titel)}${b.ordner ? ' · ' + h(b.ordner) : ''}${b.termine.filter(t => t.an).map(t => ' · ' + L('Termin', 'Date') + ' ' + tagText(t.datum)).join('')}</span><button type="button" class="knopf klein" data-oeffnen="${h(erg.ids[k])}">${L('Öffnen', 'Open')}</button></li>`).join('')}</ul>
-        <p class="hinweis">${L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')}</p>
-        <div class="pro-knoepfe"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf" data-stapel-zusammen>${L('In den Container', 'To merge box')}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></div></div>`;
+      p.innerHTML = kopf() + `<div class="wpp-stapel-rumpf"><div class="wpp-st-gruppe"><p class="wpp-st-text" data-ablage-fertig="${erg.ids.length}" role="status">${h(erg.ids.length === 1 ? L('1 Brief abgelegt', '1 letter filed') : L(`${erg.ids.length} Briefe abgelegt`, `${erg.ids.length} letters filed`))}${termine ? ' · ' + h(termine === 1 ? L('1 Termin erkannt', '1 date found') : L(`${termine} Termine erkannt`, `${termine} dates found`)) : ''}</p>${termine ? info(L('Termine stehen am Dokument (Workflow PDF Pro hat keinen eigenen Kalender).', 'Dates are stored with the document (Workflow PDF Pro has no calendar of its own).')) : ''}</div>
+        ${erg.kopieText ? `<p class="wpp-st-leise" data-kopien="${erg.kopien}">${h(erg.kopieText)}</p>` : ''}
+        <ul class="wpp-stapel-liste">${a.briefe.map((b, k) => `<li><span class="wpp-st-text">${h(b.titel)}<small>${[b.ordner, ...b.termine.filter(t => t.an).map(t => L('Termin', 'Date') + ' ' + tagText(t.datum))].filter(Boolean).map(h).join(' · ')}</small></span><span class="wpp-st-knoepfe"><button type="button" class="knopf" data-oeffnen="${h(erg.ids[k])}">${L('Öffnen', 'Open')}</button></span></li>`).join('')}</ul></div>
+        <footer class="wpp-stapel-fuss"><button type="button" class="knopf" data-stapel-zurueck="${a.id}">${L('Zurückholen', 'Undo split')}</button><button type="button" class="knopf" data-stapel-zusammen title="${L('In den Container', 'To merge box')}">${wort(L('In den Container', 'To merge box'), L('Container', 'Merge box'))}</button><button type="button" class="knopf rot" data-stapel-weiter>${L('Fertig', 'Done')}</button></footer>`;
+      infoBinden(p);
       p.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { p.zu(); W().oeffneDok(b.dataset.oeffnen); });
       p.querySelector('[data-stapel-zurueck]').onclick = async () => { if (await zurueckholen(a.id)) p.zu(); };
       p.querySelector('[data-stapel-zusammen]').onclick = () => { if (!window.WPPDokument) return; p.zu(); void window.WPPDokument.zusammenMit(erg.ids); };
@@ -566,28 +630,38 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       d.stapel = { auftrag: a.id, quelle: a.name, brief: k + 1, von: briefe.length, seiten: b.seiten.map(i => i + 1), fassung: FASSUNG };
       if (termine.length) d.termine = termine;
     } });
-    const d = neu && neu[neu.length - 1]; if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
+    const d = neu && neu[neu.length - 1]; if (d && window.WFPPdfRein && window.WPPPdfRein && window.WFPPdfRein.grundVon(pdfs[k])) await window.WPPPdfRein.vermerken(d.id, window.WFPPdfRein.grundVon(pdfs[k])); if (!d) throw new Error(L('Brief ließ sich nicht ablegen', 'Letter could not be filed'));
     ids.push(d.id);
     // Gelesener Text (auch korrigierte Wörter) als Seitentext des Dokuments: die Suche findet ihn ohne zweite Texterkennung
     if (b.seiten.some(i => seiten[i] && seiten[i].ocr)) {
-      const st = b.seiten.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => [z.text, z.x ?? 6, z.y, z.w ?? 88, z.h ?? 2]));
+      const st = b.seiten.map(i => (seiten[i] && seiten[i].zeilen || []).map(z => [z.text, z.x ?? 6, z.y, z.w ?? 88, z.h ?? 2, ...(z.e ? [z.e] : [])]));
       await DB().put('texte', { id: d.id, v: 1, seiten: st });
       try { W().suche.TEXTE.set(d.id, window.WFP.Suche.vorbereiten(st)); } catch (_) {}
     }
   }
   let kopien = 0, kopieText = '';
   if (opt.kopie) {
-    const dateien = [];
+    const dateien = [], bauen = [];
     for (let k = 0; k < briefe.length; k++) {
       const b = briefe[k], z = b.seiten.map(i => seiten[i] && seiten[i].ocr ? seiten[i].zeilen : null);
       const name = nameSaeubern(opt.namen && opt.namen[k] || lesbarName({ datum: b.datum, absender: b.absender, titel: b.titel, scan: a.angelegt.slice(0, 24) }));
       const stich = b.termine.filter(t => t.an).map(t => L('Termin ', 'Date ') + t.datum);
-      dateien.push({ name, bytes: await lesbareKopie(pdfs[k], { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()) });
+      bauen.push(async roh => lesbareKopie(roh, { datum: b.datum, absender: b.absender, titel: b.titel, bereich: b.ordner, stichwoerter: stich, scan: a.angelegt.slice(0, 24) }, z, libKopie()));
+      dateien.push({ name, bytes: await bauen[k](pdfs[k]) });
     }
-    if (opt.ordner) {
+    // Lesbare Kopien gehen hinaus: wie beim Teilen fragen, wenn in einem Brief noch etwas stecken kann. Ein Nein lässt nur die Kopien weg,
+    // „Als Bilder ausgeben“ baut die betroffenen Briefe neu als Bild (der erkannte Text kommt wieder darunter).
+    const P = window.WPPPdfRein; let wahl = true;
+    if (P) {
+      const l = []; for (let k = 0; k < ids.length; k++) l.push({ id: ids[k], name: briefe[k].titel, doc: await DB().get('docs', ids[k]), bytes: pdfs[k], m: 'original' });
+      wahl = await P.frageAusgabe(l);
+      if (wahl === 'bilder') for (const e of P.verdaechtig(l)) { const k = l.indexOf(e), r = await window.WFP.ausgabeAlsBilder(e.doc, pdfs[k], 'original'); dateien[k].bytes = await bauen[k](r.bytes); }
+    }
+    if (!wahl) { dateien.length = 0; kopieText = L('Lesbare Kopien nicht gespeichert.', 'Readable copies not saved.'); }
+    else if (opt.ordner) {
       const belegt = []; try { for await (const n of opt.ordner.keys()) belegt.push(n); } catch (_) {}
       for (const f of dateien) { const n = eindeutigerName(f.name, belegt); belegt.push(n); const fh = await opt.ordner.getFileHandle(n, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); kopien++; }
-      kopieText = L(`${kopien} lesbare Kopien im Ordner „${opt.ordner.name}“ (nicht verschlüsselt).`, `${kopien} readable copies in folder “${opt.ordner.name}” (not encrypted).`);
+      kopieText = L(`${kopien} lesbare Kopien gespeichert (nicht verschlüsselt), Ordner:`, `${kopien} readable copies saved (not encrypted), folder:`) + ' ' + opt.ordner.name;
     } else {
       // Ohne Ordnerwahl (Android-WebView kennt sie nicht): EINE ZIP-Datei über den normalen Speichern-Dialog
       const zip = window.WFP.Zip.zip(dateien.map(f => ({ name: f.name, bytes: f.bytes })));
@@ -603,7 +677,7 @@ export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
       a.alterOrdner = d.folderId || null; const am = new Date().toISOString(); await window.WPPDocAendern(a.docId, x => { x.folderId = o.id; x.stapelAufgeteilt = { auftrag: a.id, teile: ids.length, am }; }); }
   }
   a.stand = 'abgelegt'; a.teileIds = ids; a.abgelegtAm = new Date().toISOString();
-  await S1.put(a); await S1.vergessen(a.id);
+  await S1.abschliessen(a);
   await neuLaden();
   ereignis('abgelegt', { auftrag: a.id, ids, kopien });
   return { ids, kopien, kopieText };
@@ -615,7 +689,7 @@ export async function zurueckholen(id, { fragen = true } = {}) {
   if (fragen && !window.confirm(L(`Aufteilung zurücknehmen? Die ${a.teileIds.length} abgelegten Briefe werden wieder entfernt. Das Original bleibt.`, `Undo the split? The ${a.teileIds.length} filed letters are removed again. The original stays.`))) return false;
   for (const d of a.teileIds) { await DB().del('docs', d); await DB().del('files', d); }
   if (a.docId) await window.WPPDocAendern(a.docId, x => { x.folderId = a.alterOrdner || null; delete x.stapelAufgeteilt; });
-  a.stand = 'zurueckgeholt'; a.zurueckAm = new Date().toISOString(); await S1.put(a);
+  a.stand = 'zurueckgeholt'; a.zurueckAm = new Date().toISOString(); await S1.abschliessen(a);
   await neuLaden(); void leiste();
   ereignis('zurueck', { auftrag: id });
   return true;
@@ -650,6 +724,7 @@ function scannerAnbinden() {
   sc.__stapel = FASSUNG;
 }
 async function start() {
+  const sauber = S1.aufraeumen().catch(() => {}); // wartet nicht auf das Entsperren: Reste gehen auch bei gesperrter Ablage
   const bereit = () => W() && W().S && W().importDateien && window.WFP && WFP.DB;
   for (let i = 0; i < 6000 && !bereit(); i++) await new Promise(r => setTimeout(r, 100)); // auch nach langem Entsperren des Tresors
   if (!bereit()) return;
@@ -667,9 +742,10 @@ async function start() {
     nav.__stapel = FASSUNG;
   }
   // Nach einem Neustart: was beim Lesen war, ist angehalten (Fortsetzen macht an derselben Seite weiter)
+  await sauber;
   for (const a of await S1.alle().catch(() => [])) if (a.stand === 'liest' || a.stand === 'wartet') { a.stand = 'angehalten'; await S1.put(a); }
   void leiste();
 }
-window.WPPStapel = Object.freeze({ FASSUNG, oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
+window.WPPStapel = Object.freeze({ FASSUNG, oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, verwerfen, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
   auftraege: () => S1.alle(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void start()); else void start();

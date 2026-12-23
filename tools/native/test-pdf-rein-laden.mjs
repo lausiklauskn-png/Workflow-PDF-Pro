@@ -26,7 +26,7 @@ test('CommonJS und grund-Kennungen', async () => {
   const neu = async f => { const d = await L.PDFDocument.create(); d.addPage(); f(d); return L.PDFDocument.prototype.save.__kern.call(d); }, sig = d => d.context.register(d.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3], Contents: L.PDFHexString.of('00') }));
   const g = async (f, o) => { const r = await R.bytes(await neu(f), L, o); return [r.grund, r.geaendert]; };
   assert.deepEqual(await g(d => { d.catalog.set(L.PDFName.of('Perms'), sig(d)); }, { geaendert: true }), ['unterschrieben', false]);
-  assert.deepEqual(await g(d => { d.context.register(d.context.stream('/ByteRange [0 1 2 3]')); d.context.register(d.context.stream('rest')); }, {}), ['', true], 'nur das Wort /ByteRange in einem Strom: keine Unterschrift');
+  assert.deepEqual(await g(d => { d.context.register(d.context.stream('/ByteRange [0 1 2 3]')); d.context.register(d.context.stream('BT (Rest) Tj ET')); }, {}), ['', true], 'nur das Wort /ByteRange in einem Strom: keine Unterschrift');
   const roh = new TextDecoder('latin1').decode(await L.PDFDocument.create().then(d => { d.addPage(); return L.PDFDocument.prototype.save.__kern.call(d, { useObjectStreams: false }); })).replace(/trailer\s*<</, m => m + '\n/Encrypt 99 0 R'); const v = await R.bytes(Uint8Array.from(roh, c => c.charCodeAt(0)), L, { geaendert: true }); assert.equal(v.geaendert, false); assert.ok(['verschluesselt', 'unlesbar'].includes(v.grund), v.grund);
   const s = await L.PDFDocument.create(); s.addPage(); const sb = await s.save(); assert.equal(R.istSauber(sb), true); assert.equal((await R.bytes(sb, L, { geaendert: true })).bytes, sb);
 });

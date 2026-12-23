@@ -8,13 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
 import { root } from './prepare-web.mjs';
 import { pruefen as kernPruefen } from './stapel-kern-nachziehen.mjs';
 import { pruefen as blattPruefen } from './trennblatt-erzeugen.mjs';
+import { warteBis } from './warten.mjs';
 
 const sha = b => createHash('sha256').update(b).digest('hex');
 // Nur für die Gegenprobe (tools/native/gegenprobe-stapel.mjs): STAPEL_NUR=B3,C führt nur diese Fälle aus. In der CI nie gesetzt.
@@ -143,9 +144,10 @@ async function umgebung(t) {
     return {};
   }
   const names = ['tresorFach', 'state', 'migration', 'choose', 'unlock', 'lock', 'prepareMigration', 'completeMigration', 'cancelMigration', 'beginBatch', 'abortBatch', 'commitBatch', 'begin', 'append', 'finish', 'abort', 'info', 'read', 'list', 'remove', 'recoveryInfo', 'createRecovery', 'ordnerOeffnen', 'tresorZustand', 'tresorEinziehen', 'tresorVerzeichnis', 'tresorSperren', 'tresorVerbinden'];
-  async function seite({ ocr = null, ordnerWahl = false, groesse = { width: 1200, height: 900 } } = {}) {
-    const page = await browser.newPage({ viewport: groesse }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
-    page.on('dialog', d => d.accept());
+  async function seite({ ocr = null, ordnerWahl = false, groesse = { width: 1200, height: 900 }, lang = 'de', faktor = 1 } = {}) {
+    const page = await browser.newPage({ viewport: groesse, deviceScaleFactor: faktor }); const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+    page.dialoge = []; page.ablehnen = false; page.on('dialog', d => { page.dialoge.push(d.message()); return page.ablehnen ? d.dismiss() : d.accept(); });
+    if (lang !== 'de') await page.addInitScript(l => { try { localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })); } catch (_) {} }, lang);
     await page.exposeFunction('__vaultCall', call);
     await page.addInitScript(([names, ocr, ordnerWahl]) => {
       const wrap = list => Object.fromEntries(list.map(m => [m, async a => { try { return await __vaultCall(m, a); } catch (e) { throw { code: 'UNKNOWN' }; } }]));
@@ -390,7 +392,7 @@ test('B Stapel prüfen im App-Stand', async t => {
     // Der Knopf „OCR“ legt danach die Textschicht in die PDF (native-ocr.js): DB.putFile wirft dabei das Fach „texte“ kurz weg und
     // setzt es gleich wieder ein. In diesem Fenster las die Probe ins Leere (CI 21.12.2026: „reading 'seiten'“) – erst nach der
     // Textschicht lesen.
-    await page.waitForFunction(id => window.WPPOcr?.stand?.schichten?.length >= 1 && WFP.DB.get('texte', id).then(r => !!(r && r.seiten)), sid, { timeout: 30000 }).catch(() => {});
+    await warteBis(page, id => window.WPPOcr?.stand?.schichten?.length >= 1 && WFP.DB.get('texte', id).then(r => !!(r && r.seiten)), sid, { frist: 30000 });
     const text = await page.evaluate(async id => ((await WFP.DB.get('texte', id))?.seiten || []).flat().map(i => i[0]).join(' '), sid);
     assert.match(text, /Einkommensteuer/, 'erkannter Text gemerkt');
     assert.deepEqual(fehler, []);
@@ -416,6 +418,175 @@ test('B Stapel prüfen im App-Stand', async t => {
     assert.equal(await page.evaluate(() => window.__pruefAufrufe), 1, 'zweites Öffnen: keine neue Prüfung');
     assert.deepEqual(fehler, []);
     await page.close();
+  });
+
+  /* D Verwerfen und Leeren (HS-WPP 22.12.2026): gelesen wird der Zwischenspeicher selbst (IndexedDB), nicht, was das Modul davon erzählt. */
+  const roh = page => page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open('WPPStapel1'); r.onerror = () => nein(r.error); r.onsuccess = () => {
+    const d = r.result, t = d.transaction(['auftraege', 'dateien', 'seiten']), e = {}; t.objectStore('auftraege').getAll().onsuccess = x => { e.auftraege = x.target.result; };
+    t.objectStore('dateien').getAllKeys().onsuccess = x => { e.dateien = x.target.result; }; t.objectStore('seiten').getAllKeys().onsuccess = x => { e.seiten = x.target.result; }; t.oncomplete = () => { d.close(); ok(e); }; }; }));
+  const rohSchreiben = (page, plan) => page.evaluate(plan => new Promise((ok, nein) => { const r = indexedDB.open('WPPStapel1'); r.onerror = () => nein(r.error); r.onsuccess = () => {
+    const d = r.result, t = d.transaction(['auftraege', 'dateien', 'seiten'], 'readwrite'); for (const [fach, l] of Object.entries(plan)) for (const x of l) t.objectStore(fach).put(fach === 'dateien' ? { ...x, bytes: new Uint8Array(x.bytes) } : x);
+    t.oncomplete = () => { d.close(); ok(); }; t.onabort = () => nein(t.error); }; }), plan);
+  const ZWEI = [{ seiten: 2, absender: 'Stadtwerke Musterstadt', datum: '12.11.2026', betreff: 'Abrechnung Strom' }, { seiten: 1, absender: 'Finanzamt Beispielhausen', datum: '03.11.2026', betreff: 'Bescheid Muster' }];
+  const digital = (page, briefe = ZWEI) => page.evaluate(async b => Array.from(await __probe.digital(b)), briefe);
+  const inBibliothek = (page, name, b) => page.evaluate(async ([n, b]) => (await window.__wfpdf.importDateien([new File([new Uint8Array(b)], n, { type: 'application/pdf' })], null, { still: true }))[0].id, [name, b]);
+  const leer = e => assert.deepEqual([e.auftraege.length, e.dateien.length, e.seiten.length], [0, 0, 0], 'im Zwischenspeicher bleibt nichts: ' + JSON.stringify([e.auftraege.map(a => a.stand), e.dateien, e.seiten.slice(0, 3)]));
+  const tippbar = async (page, wahl) => { const b = await page.locator(wahl).first().boundingBox(), w = page.viewportSize(); assert.ok(b && b.height >= 24 && b.width >= 24 && b.x >= 0 && b.x + b.width <= w.width, wahl + ' im Bild und groß genug: ' + JSON.stringify(b)); };
+
+  await t.test('D1 Verwerfen (bereit, 360 px): eine Rückfrage, Nein lässt alles, Ja leert den Zwischenspeicher; das Dokument in der Bibliothek bleibt Byte für Byte', fall('D1 Verwerfen'), async () => {
+    const { page, fehler } = await seite({ groesse: { width: 360, height: 740 } }), pdf = await digital(page), id = await inBibliothek(page, 'Probe Eingang.pdf', pdf);
+    const abdruck = () => page.evaluate(async id => { const b = await WFP.DB.getFile(id); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).join(','); }, id), vorher = await abdruck();
+    await page.evaluate(id => document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen', { detail: { ids: [id] } })), id); await bereit(page);
+    const da = await roh(page); assert.equal(da.dateien.length, 1); assert.equal(da.seiten.length, 3, 'drei gelesene Seiten liegen im Zwischenspeicher');
+    await page.evaluate(() => WPPStapel.oeffnen()); await tippbar(page, '#wppStapel [data-stapel-verwerfen]');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#wppStapel .knopf')].filter(b => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)), [], 'kein Knopf abgeschnitten');
+    page.ablehnen = true; await page.click('#wppStapel [data-stapel-verwerfen]'); await page.waitForTimeout(300);
+    assert.deepEqual((await roh(page)).seiten, da.seiten, 'Nein: alles bleibt'); assert.equal(page.dialoge.length, 1, 'genau eine Rückfrage');
+    assert.match(page.dialoge[0], /^Stapel verwerfen\?\nProbe Eingang\.pdf\n/); assert.match(page.dialoge[0], /Dokumente in der Bibliothek und deine gewählten Dateien bleiben\./); assert.doesNotMatch(page.dialoge[0], /letzte Kopie/);
+    page.ablehnen = false; await page.click('#wppStapel [data-stapel-verwerfen]'); await page.waitForSelector('#wppStapel [data-stapel-verwerfen]', { state: 'detached' });
+    assert.equal(page.dialoge.length, 2, 'wieder genau eine Rückfrage'); leer(await roh(page));
+    await page.click('[data-stapel-zu]'); assert.equal(await page.locator('#wppStapelLeiste').count(), 0, 'keine Leiste mehr');
+    assert.equal(await abdruck(), vorher, 'Dokument in der Bibliothek unverändert');
+    assert.equal(await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); return !!d && !d.folderId && !d.stapelAufgeteilt; }, id), true);
+    // Beim Trennen offen, dann verwerfen: ein später Tipp oder ein noch laufendes Merken holt nichts zurück
+    await page.evaluate(id => document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen', { detail: { ids: [id] } })), id); await bereit(page);
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.waitForSelector('[data-band]'); await tippbar(page, '.wpp-stapel-fuss [data-stapel-verwerfen]');
+    await page.evaluate(async () => { const a = (await WPPStapel.auftraege())[0]; await WPPStapel.verwerfen([a.id], { fragen: false }); });
+    await page.click('[data-spalt="1"]'); await page.waitForTimeout(300); leer(await roh(page));
+    await page.click('.wpp-stapel-fuss [data-stapel-verwerfen]'); await page.waitForTimeout(200); assert.equal(page.dialoge.length, 2, 'nichts mehr da: keine Frage');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('D2 Verwerfen aus der Leiste: angehalten und nicht lesbar; ist das Dokument gelöscht, nennt die Rückfrage die letzte Kopie; Abgelegtes ist nicht verwerfbar', fall('D2 Verwerfen'), async () => {
+    const { page, fehler } = await seite(), pdf = await digital(page), id = await inBibliothek(page, 'Probe Scan.pdf', pdf);
+    await einreihen(page, [['Kaputt.pdf', [1, 2, 3, 4]]]); await page.waitForSelector('#wppStapelLeiste [data-stapel-fehler]');
+    await page.evaluate(() => WPPStapel.oeffnen()); assert.equal(await page.locator('[data-stapel-fehlerliste] li').count(), 1, 'nicht Lesbares steht in der Liste'); await page.click('[data-stapel-zu]');
+    await page.click('#wppStapelLeiste [data-stapel-verwerfen]'); await page.waitForSelector('#wppStapelLeiste', { state: 'detached' }); leer(await roh(page));
+    // Angehalten: wie nach einem Absturz mitten im Lesen (Stand „liest“, eine Seite schon da)
+    await rohSchreiben(page, { auftraege: [{ id: 'st-halt', name: 'Probe Scan.pdf', docId: id, stand: 'liest', angelegt: '2026-12-01', nr: 1, n0: 3 }], dateien: [{ id: 'st-halt', bytes: pdf }], seiten: [{ k: 'st-halt:00000', id: 'st-halt', i: 0, seite: { zeilen: [] } }] });
+    await page.evaluate(async id => { await WFP.DB.del('docs', id); await WFP.DB.del('files', id); }, id); await page.reload();
+    await page.waitForSelector('#wppStapelLeiste [data-stapel-angehalten]'); page.dialoge.length = 0; await page.click('#wppStapelLeiste [data-stapel-verwerfen]'); await page.waitForSelector('#wppStapelLeiste', { state: 'detached' });
+    assert.equal(page.dialoge.length, 1); assert.match(page.dialoge[0], /das ist die letzte Kopie in der App/); assert.doesNotMatch(page.dialoge[0], /bleiben\./); leer(await roh(page));
+    await rohSchreiben(page, { auftraege: [{ id: 'st-fertig', name: 'Fertig.pdf', stand: 'abgelegt', angelegt: '2026-12-01', teileIds: ['a'] }] });
+    assert.deepEqual(await page.evaluate(() => WPPStapel.verwerfen(['st-fertig'], { fragen: false })), []); assert.equal((await roh(page)).auftraege.length, 1, 'Abgelegtes behält sein „Zurückholen“');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('D3 Nach dem Ablegen leer: keine PDF, keine Seite, kein Text im Auftrag; „Zurückholen“ geht auch nach einem Neustart', fall('D3 Nach'), async () => {
+    const { page, fehler } = await seite(), pdf = await digital(page), id = await inBibliothek(page, 'Probe Scan.pdf', pdf), n = await page.evaluate(() => window.__wfpdf.S.docs.length);
+    const einzel = await inBibliothek(page, 'Probe Einzel.pdf', await digital(page, [ZWEI[0]]));
+    await page.evaluate(ids => document.dispatchEvent(new CustomEvent('wpp:eingang-uebernommen', { detail: { ids } })), [id, einzel]); await bereit(page);
+    assert.match(JSON.stringify((await roh(page)).auftraege), /Stadtwerke/, 'vorher steht gelesener Text im Auftrag');
+    await page.click('[data-stapel-pruefen-oeffnen]'); await page.click('[data-trennung-stimmt]'); await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]'); await page.waitForSelector('[data-ablage-fertig="2"]');
+    const ohneText = async wann => { const e = await roh(page); assert.deepEqual([e.dateien, e.seiten], [[], []], wann + ': keine PDF und keine Seite');
+      assert.doesNotMatch(JSON.stringify(e.auftraege), /Stadtwerke|Finanzamt|Abrechnung|Bescheid|briefe|analyse/, wann + ': kein gelesener Text im Auftrag'); return e.auftraege.map(a => a.stand).sort(); };
+    assert.deepEqual(await ohneText('nach dem Ablegen'), ['abgelegt', 'einzeln']);
+    await page.reload(); await page.waitForFunction(() => window.WPPStapel && document.getElementById('btnStapel') && window.__wfpdf.S.docs.length); await page.evaluate(() => WPPStapel.oeffnen());
+    await page.click('[data-stapel-zurueck]'); await page.waitForFunction(n => window.__wfpdf.S.docs.length === n, n + 1); assert.deepEqual(await ohneText('nach dem Zurückholen'), ['einzeln', 'zurueckgeholt']);
+    assert.equal(await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); return !d.folderId && !d.stapelAufgeteilt; }, id), true, 'Original wieder an seinem Platz');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('D4 Beim Start: Reste früherer Fassungen und verwaiste Teile gehen, ein offener Stapel bleibt ganz', fall('D4 Beim'), async () => {
+    const { page, fehler } = await seite(), pdf = await digital(page);
+    await rohSchreiben(page, {
+      auftraege: [{ id: 'st-alt', name: 'Alt.pdf', stand: 'abgelegt', angelegt: '2026-12-01', teileIds: ['a', 'b'], n: 3, briefe: [{ titel: 'Geheimer Betreff', kopf: { absender: { wert: 'Muster' } } }], analyse: { schnitte: {} } },
+        { id: 'st-offen', name: 'Offen.pdf', stand: 'angehalten', angelegt: '2026-12-02', nr: 1, n0: 3, seitenGesamt: 3 }],
+      dateien: [{ id: 'st-alt', bytes: [1] }, { id: 'st-weg', bytes: [1] }, { id: 'st-offen', bytes: pdf }],
+      seiten: ['st-alt', 'st-weg'].map(id => ({ k: id + ':00000', id, i: 0, seite: { zeilen: [{ text: 'Rest' }] } })) });
+    const erste = await page.evaluate(async b => { const s = await WPPStapel.lesen(new Uint8Array(b), {}); return s[0]; }, pdf);
+    await rohSchreiben(page, { seiten: [{ k: 'st-offen:00000', id: 'st-offen', i: 0, seite: erste }] });
+    await page.reload(); await page.waitForSelector('#wppStapelLeiste [data-stapel-fortsetzen]');
+    const e = await roh(page); assert.deepEqual(e.dateien, ['st-offen']); assert.deepEqual(e.seiten, ['st-offen:00000']); assert.doesNotMatch(JSON.stringify(e.auftraege), /Geheimer/); assert.deepEqual(e.auftraege.find(a => a.id === 'st-alt').teileIds, ['a', 'b'], '„Zurückholen“ bleibt möglich');
+    await page.click('#wppStapelLeiste [data-stapel-fortsetzen]'); await bereit(page); assert.equal((await roh(page)).seiten.length, 3, 'der offene Stapel liest weiter');
+    assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('D5 Verwerfen und der ⓘ-Satz in vier Sprachen, ohne deutschen Rest', fall('D5 Verwerfen'), async () => {
+    for (const [lang, muster] of [['de', /Auch die PDFs liegen lesbar[^]*Suchindex/], ['en', /the PDFs, too[^]*search index/], ['ru', /PDF тоже лежат[^]*Поисковый индекс/], ['ar', /ملفات PDF أيضًا[^]*فهرس البحث/]]) {
+      const { page, fehler } = await seite({ lang, groesse: { width: 360, height: 740 } }), pdf = await digital(page);
+      await einreihen(page, [['Zq.pdf', pdf], ['Zr.pdf', [1, 2]]]); await bereit(page); await page.evaluate(() => WPPStapel.oeffnen());
+      page.ablehnen = true; await page.locator('#wppStapel [data-stapel-verwerfen]').first().click();
+      for (let i = 0; i < 100 && !page.dialoge.length; i++) await page.waitForTimeout(50); assert.equal(page.dialoge.length, 1, lang + ': eine Rückfrage');   // sie kommt erst nach dem Lesen des Zwischenspeichers
+      const texte = page.dialoge.join('\n') + '\n' + await page.locator('#wppStapel [data-stapel-verwerfen]').first().getAttribute('aria-label') + '\n' + await page.locator('#wppStapel [data-stapel-verwerfen]').first().innerText() + '\n' + await page.evaluate(() => [...document.querySelectorAll('#wppStapel h3')].map(e => e.textContent).join('\n'));
+      if (lang !== 'de') assert.doesNotMatch(texte, /verwerfen|Gelöscht|Dokumente|Nicht lesbar|Verwerfen/, lang + ': deutscher Rest'); if (['ru', 'ar'].includes(lang)) assert.doesNotMatch(texte.replace(/Z[qr]\.pdf/g, ''), /[A-Za-z]{3}/, lang + ': englischer Rest: ' + texte);
+      const breit = await page.evaluate(() => document.getElementById('wppStapel').scrollWidth - innerWidth); assert.ok(breit <= 0, lang + ': kein seitliches Schieben');
+      await page.click('[data-stapel-zu]');
+      // Einstellungen › Tresor & Ablage: erst hinter ⓘ, dann der ganze Satz; derselbe steht im Dialog
+      await page.click('#wppMehr'); await page.click('#wppFeld [data-wpp-k="einst"]'); const zeile = page.locator('[data-wpp-es="ablage"]'); await zeile.locator('.wpp-es-zeile, .wpp-es-kopfzeile, button').first().click();
+      const satz = page.locator('[data-wpp-es-klartext]'); await satz.waitFor({ state: 'attached' });
+      if (await satz.isVisible()) await zeile.locator('.wpp-es-info .pro-info').first().click(); assert.equal(await satz.isVisible(), false, lang + ': Satz nur hinter ⓘ');
+      await zeile.locator('.wpp-es-info .pro-info').first().click(); assert.equal(await satz.isVisible(), true, lang + ': ⓘ zeigt den Satz'); assert.match(await satz.innerText(), muster);
+      if (process.env.WFP_BILD_DIR) await page.screenshot({ path: join(process.env.WFP_BILD_DIR, 'klartext-' + lang + '.png') });
+      await page.evaluate(() => WFPNativeVault.manage()); await page.waitForSelector('.native-vault-dialog'); assert.match(await page.evaluate(() => document.querySelector('.native-vault-dialog').textContent), muster, lang + ': auch im Dialog');
+      assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  /* E Aussehen (HS-WPP 22.12.2026, neues Design). Rundgang durch jede Ansicht mit einem unsicheren Wort, einer Frist und einem vorgeschlagenen Schnitt. */
+  const rundgang = async (page, ansicht) => {
+    const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
+    await inBibliothek(page, 'Probe Vertrag.pdf', await digital(page)); await page.evaluate(() => window.__wfpdf.zeichneBibliothek?.()); await page.click('[data-sich-spaeter]').catch(() => {});
+    await einreihen(page, [['Kaputt.pdf', [1, 2, 3]], ['Scan 2026-12-22 Post.pdf', pdf]]); await bereit(page); await page.waitForSelector('#wppStapelLeiste [data-stapel-bereit]'); await ansicht('leiste');
+    await page.evaluate(() => WPPStapel.oeffnen()); await page.waitForSelector('[data-stapel-fehlerliste]'); await ansicht('liste');
+    await page.click('#wppStapel [data-stapel-pruefen]'); await page.waitForSelector('[data-band]'); await page.waitForTimeout(600); await ansicht('trennen');
+    await page.click('[data-wort-naechstes]'); await ansicht('wort'); await page.click('[data-wort-weg]');
+    await page.click('[data-trennung-stimmt]'); await page.click('[data-stimmt="0"]'); await ansicht('einordnen');
+    await page.check('[data-stapel-kopie]'); await ansicht('kopie'); await page.uncheck('[data-stapel-kopie]');
+    await page.click('[data-alle-bestaetigen]'); await page.click('[data-ablegen]'); await page.waitForSelector('[data-ablage-fertig]'); await ansicht('abgelegt'); await page.click('[data-stapel-weiter]');
+  };
+  const ocrFuerRundgang = () => { const u = { 'Sehr geehrter Herr Mustermann,': [{ s: 19, l: 10 }] }; return [zeilenVon(BRIEF.strom, u), zeilenVon(BRIEF.steuer1), zeilenVon(BRIEF.steuer2), zeilenVon(BRIEF.kasse)]; };
+
+  /* Misst eine Ansicht: Maße, Reihen, Rand. Gibt Sätze zurück, was nicht stimmt. */
+  /* Die Schrift ist überall verschieden breit (CI 22.12.2026: „Trennblatt drucken“ ragte bei 280 px hinaus, hier nicht). Darum misst die Probe mit einer
+     festen Schrift, die im Bündel liegt (Noto Sans des Kerns) – dort gelten Maße und „eine Reihe“ –, dazu mit der Schrift des Rechners und mit 0,05 und
+     0,1 em Laufweite: da darf ein Knopf in die nächste Reihe rutschen, aber nichts ragt hinaus, wird abgeschnitten oder schiebt die Seite. */
+  const messenAlle = async page => { const aus = []; for (const [art, css] of [['Noto Sans', 'font-family: ProbeNoto, sans-serif !important'], ['Schrift des Rechners', ''], ['+0,05 em', 'letter-spacing: .05em !important'], ['+0,1 em', 'letter-spacing: .1em !important'], ['Noto Sans +0,1 em', 'font-family: ProbeNoto, sans-serif !important; letter-spacing: .1em !important']]) {
+    await page.evaluate(async css => { let s = document.getElementById('probeSchrift'); if (!s) { s = document.createElement('style'); s.id = 'probeSchrift'; document.head.append(s); } s.textContent = `@font-face { font-family: ProbeNoto; src: url(vendor/fonts/NotoSans-Regular.ttf); } ${css ? `#wppStapel, #wppStapel *, #wppStapelLeiste, #wppStapelLeiste * { ${css}; }` : ''}`; await document.fonts.load('13px ProbeNoto'); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, css);
+    aus.push(...(await messen(page, art !== 'Noto Sans')).map(x => art + ': ' + x)); } await page.evaluate(() => document.getElementById('probeSchrift').remove()); return aus; };
+  const messen = (page, locker) => page.evaluate(locker => {
+    const aus = [], wo = document.getElementById('wppStapel') || document.getElementById('wppStapelLeiste'), sicht = e => e.getClientRects().length > 0, name = e => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40), rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+    if (!wo) return ['keine Ansicht'];
+    for (const b of wo.querySelectorAll('.knopf, .wpp-st-rund, .wpp-stapel-schritte button, .wpp-st-haken, .wpp-termin')) { if (!sicht(b)) continue; const r = b.getBoundingClientRect(), hh = r.height / rem;
+      const soll = b.matches('.knopf.rot') ? 32 : b.matches('.knopf, .wpp-st-rund') ? 28 : 0; if (soll && (locker ? hh < soll - 1 : Math.abs(hh - soll) > 1)) aus.push(`${name(b)}: ${hh} px statt ${soll}`); if (r.height < 24 || r.width < 24) aus.push(`${name(b)}: Tippfläche ${r.width}×${r.height}`);
+      if (b.scrollWidth > b.clientWidth + 1) aus.push(`${name(b)}: abgeschnitten`); if (r.left < 0 || r.right > innerWidth + .5) aus.push(`${name(b)}: ragt hinaus`); }
+    for (const reihe of wo.querySelectorAll('.wpp-st-knoepfe, .wpp-stapel-wahl, .wpp-stapel-fuss, .wpp-stapel-kopf, .wpp-stapel-schritte')) { const m = [...reihe.children].filter(e => sicht(e) && e.matches('.knopf, .wpp-st-rund, li')).map(e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }); if (!locker && m.length && Math.max(...m) - Math.min(...m) > 3) aus.push(reihe.className + ': Knöpfe nicht in EINER Reihe'); }
+    if (document.documentElement.scrollWidth > innerWidth || wo.scrollWidth > wo.clientWidth) aus.push('seitliches Schieben');
+    for (const x of wo.querySelectorAll('.wpp-st-text, .wpp-brief-nr, .wpp-st-haken')) if (sicht(x) && x.scrollWidth > x.clientWidth + 1) aus.push('Text läuft in den Knopf: ' + x.textContent.trim().slice(0, 40));
+    for (const x of wo.querySelectorAll('p, span')) if (sicht(x) && !x.children.length && x.textContent.trim().length > 70 && !x.closest('.wpp-termin, .wpp-stapel-erkl')) aus.push('Erklärung offen statt hinter ⓘ: ' + x.textContent.slice(0, 40));
+    const l = document.querySelectorAll('[id="wppStapelLeiste"]'); if (l.length > 1) aus.push(l.length + ' Leisten'); if (l[0] && getComputedStyle(l[0]).backgroundColor !== 'rgb(255, 255, 255)') aus.push('Leiste farbig: ' + getComputedStyle(l[0]).backgroundColor);
+    const bild = wo.querySelector('.wpp-band .wpp-seite-bild img'), band = wo.querySelector('.wpp-band'); if (bild && innerWidth < 700 && bild.getBoundingClientRect().width < band.clientWidth * .85) aus.push('Seite nicht in voller Breite: ' + bild.getBoundingClientRect().width);
+    return aus;
+  }, !!locker);
+  // Alles, was die App selbst schreibt (sichtbar, title, aria-label); Namen, Titel, Fristen und Feldinhalte sind Daten
+  const worte = page => page.evaluate(() => { const wo = document.getElementById('wppStapel') || document.getElementById('wppStapelLeiste'), k = wo.cloneNode(true); k.querySelectorAll('h2, .wpp-termin span, .wpp-brief-felder option, small, .wpp-stapel-wort p, .wpp-stapel-liste .wpp-st-text').forEach(e => e.remove());
+    return [k.textContent, wo.getAttribute('aria-label'), ...[...k.querySelectorAll('[title], [aria-label], [data-stapel-info]')].filter(e => !e.matches('.wpp-wort, [data-stapel-fehler]')).flatMap(e => [e.title, e.getAttribute('aria-label'), e.dataset.stapelInfo]), ...[...wo.querySelectorAll('.wpp-stapel-liste .wpp-st-text')].map(e => e.firstChild.textContent)].filter(Boolean).join('\n')
+      .replace(/Scan 2026-12-22 Post\.pdf|Kaputt\.pdf|Probe Vertrag|Jahresabrechnung Strom 2026|Bescheid über Einkommensteuer 2025|Mitgliedsbescheinigung/g, '').replace(/\b(PDF|QR|Workflow|Pro|ZIP)\b/g, ''); });
+
+  await t.test('E1 Neues Design: 28/32 px, Knöpfe in einer Reihe (280, 360, 1333 px), keine Farbkästen, Erklärung hinter ⓘ, Seite in voller Breite; Russisch und Arabisch ohne Rest', fall('E1 Neues'), async () => {
+    for (const [w, hh, lang] of [[360, 740, 'de'], [1333, 745, 'de'], [280, 653, 'de'], [360, 740, 'en'], [280, 653, 'en'], [360, 740, 'ru'], [280, 653, 'ru'], [360, 740, 'ar'], [280, 653, 'ar']]) {
+      const { page, fehler } = await seite({ ocr: ocrFuerRundgang(), groesse: { width: w, height: hh }, lang, faktor: process.env.FOTOS ? 1.5 : 1 }), ansichten = [], wo = `${lang} ${w}`;
+      await rundgang(page, async n => { ansichten.push(n);
+        if (process.env.FOTOS) { await mkdir(process.env.FOTOS, { recursive: true }); await page.screenshot({ path: join(process.env.FOTOS, `stapel-${n}-${lang}-${w}x${hh}.png`) }); }
+        assert.deepEqual(await messenAlle(page), [], `${wo} ${n}`);
+        // Ganz nach unten gerollt liegt ✦ auf keiner Zeile (sonst bliebe ihr Ende verdeckt)
+        if (!['leiste', 'wort'].includes(n)) { const unter = await page.evaluate(async () => { const r = document.querySelector('#wppStapel :is(.wpp-stapel-rumpf, .wpp-band, .wpp-briefe)'), oben = r.scrollTop, s = document.querySelector('.cp-stern'); r.scrollTop = r.scrollHeight; await new Promise(f => setTimeout(f, 400));
+          const l = [...r.querySelectorAll('li, label, figcaption, p')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom), a = { letzte: Math.max(...l), stern: s ? s.getBoundingClientRect().top : null }; r.scrollTop = oben; return a; });
+          assert.ok(unter.stern !== null, wo + ' ' + n + ': ✦ gefunden'); assert.ok(unter.letzte <= unter.stern, `${wo} ${n}: letzte Zeile endet bei ${Math.round(unter.letzte)}, ✦ beginnt bei ${Math.round(unter.stern)}`); }
+        if (n === 'liste') { await page.click('#wppStapel [data-stapel-info]'); assert.ok(await page.locator('.wpp-stapel-erkl').isVisible(), wo + ': ⓘ zeigt die Erklärung'); assert.deepEqual(await messenAlle(page), [], `${wo} ${n} mit Erklärung`); await page.click('#wppStapel [data-stapel-info]'); assert.equal(await page.locator('.wpp-stapel-erkl').count(), 0); }
+        if (lang !== 'de') { const t = await worte(page); assert.doesNotMatch(t, /[äöüÄÖÜß]|\b(Brief|Briefe|Seite|Seiten|Ordner|Stapel|Schnitt|Wort|Datei|von|und)\b/, `${wo} ${n}: deutscher Rest`); if (lang !== 'en') assert.doesNotMatch(t, /[A-Za-z]{3}/, `${wo} ${n}: englischer Rest: ${(t.match(/.{0,30}[A-Za-z]{3}.{0,30}/) || [''])[0]}`); }
+      });
+      assert.deepEqual(ansichten, ['leiste', 'liste', 'trennen', 'wort', 'einordnen', 'kopie', 'abgelegt']); assert.deepEqual(fehler, []); await page.close();
+    }
+  });
+
+  await t.test('E2 Leiste: viele gleichzeitige Aufrufe ergeben EINE; nach dem Lesen steht kein „wird vorbereitet“ mehr da', fall('E2 Leiste'), async () => {
+    const { page, fehler } = await seite(); const zahl = () => page.evaluate(() => [document.querySelectorAll('[id="wppStapelLeiste"]').length, document.querySelectorAll('[data-stapel-stand]').length, document.querySelectorAll('[data-stapel-bereit]').length]);
+    await rohSchreiben(page, { auftraege: [{ id: 'st-r', name: 'R.pdf', stand: 'bereit', angelegt: '2026-12-01', n: 1, briefe: [{ seiten: [0], termine: [] }] }] });
+    await page.evaluate(() => Promise.all(Array.from({ length: 6 }, () => WPPStapel.leiste()))); assert.deepEqual(await zahl(), [1, 0, 1], 'sechs Aufrufe zugleich: eine Leiste');
+    await page.evaluate(() => WPPStapel.verwerfen(['st-r'], { fragen: false })); assert.deepEqual(await zahl(), [0, 0, 0], 'und eine einzige geht auch ganz weg');
+    const pdf = await digital(page); await page.evaluate(async b => { void WPPStapel.leiste(); await WPPStapel.einreihen([{ name: 'S.pdf', bytes: new Uint8Array(b) }]); void WPPStapel.leiste(); }, pdf); await bereit(page); await page.waitForTimeout(400);
+    assert.deepEqual(await zahl(), [1, 0, 1], 'nach dem Lesen: nur „bereit“'); assert.deepEqual(fehler, []); await page.close();
   });
 
   await t.test('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit', fall('C Masse: 31 PDFs mit 120 Seiten, Seite für Seite, Abbrechen bei Seite ~40, Fortsetzen ohne doppeltes Lesen, alles bereit'), async () => {

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
-import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
+import { umgebung, dokumenteEinlesen, WWW, VERSION } from './bibliothek-umgebung.mjs';
+import { warteBis } from './warten.mjs';
 
 const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
 // Browser auf Deutsch (wie Klaus' Geräte): Datumsfelder zeigen dann tt.mm.jjjj statt mm/dd/yyyy. Chromium nimmt die Sprache der
@@ -164,7 +165,7 @@ async function bedienen(page, u, k) {
     await page.click('#stLin'); assert.match((await warte(page, 'erkennung', / an$/)).text, / an$/);
   } else if (k === 'updates') {
     const vor = u.fx.gefragt.check || 0; await page.click('#stUpdates');
-    await page.waitForFunction(() => /1\.0\.29/.test(document.getElementById('stUpdatesStand')?.textContent || ''));
+    await page.waitForFunction(v => (document.getElementById('stUpdatesStand')?.textContent || '').includes(v), VERSION);
     assert.ok((u.fx.gefragt.check || 0) > vor, 'Updates: Prüfen fragt die Brücke');
     await warte(page, 'updates', 'aktuell'); assert.deepEqual(await zustand(page, 'updates'), { text: 'aktuell', art: 'neutral' }, 'aktuell ist grau, nicht grün');
   } else if (k === 'demo') {
@@ -412,7 +413,7 @@ test('Einstellungen neu', async t => {
     const auf = async () => { await einstAuf(page, { ueberFeld: true }); await abschnitt(page, 'angaben'); await page.waitForSelector('#wppAngaben [data-ang="neu"], ' + F); };
     const neu = async v => { await page.click('#wppAngaben [data-ang="neu"]'); await page.waitForSelector(F); await page.fill(F + '[name="vorname"]', v); };
     const weg = () => page.waitForFunction(() => !document.querySelector('.dlg.wpp-einst'), null, { timeout: 5000 });
-    const erwarte = async (soll, wie) => { await page.waitForFunction(async n => (await window.WPPAngaben.lesen()).personen.length === n, soll.length, { timeout: 3000 }).catch(() => {}); assert.deepEqual(await namen(), soll, wie); };
+    const erwarte = async (soll, wie) => { await warteBis(page, async n => (await window.WPPAngaben.lesen()).personen.length === n, soll.length, { frist: 10000 }).catch(() => {}); /* was wirklich da ist, zeigt der Vergleich */ assert.deepEqual(await namen(), soll, wie); };
     // Der Fuß-Knopf „Speichern“ nimmt die Person mit
     await auf(); await neu('Mara'); await page.fill(F + '[name="frei_wert_0"]', 'erfunden 1'); await page.click('.wpp-es-fuss [data-ok]'); await weg(); await erwarte(['Mara'], 'Fuß „Speichern“');
     assert.equal(await page.evaluate(async () => (await window.WPPAngaben.lesen()).personen[0].frei[0]?.wert), 'erfunden 1', 'Inhalt ohne Bezeichnung bleibt');
@@ -537,5 +538,62 @@ test('Einstellungen neu', async t => {
     await page.click('#wppChefcode [data-pro-knopf="chefcode-chef"]'); await page.fill('#wppChefcode [data-pro-cc-pin]', '1234'); await page.waitForTimeout(900);
     assert.equal(await page.inputValue('#wppChefcode [data-pro-cc-pin]'), '1234', 'danach zeichnet nichts mehr über die Eingabe');
     await einstZu(page); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  for (const breite of [360, 1000]) await t.test(`N ${breite} px Einstellungen gibt es nur einmal: ein zweiter Aufruf öffnet kein rohes Kern-Fenster, sondern springt zum Abschnitt`, async () => {
+    const { page, fehler } = await u.seite({ breite, hoehe: 800, vorher: { wpp_einst_offen_v1: '' }, locale: 'de-DE' });
+    // Wächter: in jedem gezeichneten Bild nachsehen, ob ein Fenster des Kerns roh zu sehen ist
+    await page.evaluate(() => { window.__roh = 0; const sieh = () => { for (const s of document.querySelectorAll('#modals .dlg #stAnb')) { const g = s.closest('.dlg-grund'); if (!g.classList.contains('wpp-einst-grund') && getComputedStyle(g).visibility !== 'hidden') window.__roh++; } requestAnimationFrame(sieh); }; sieh(); });
+    // Auch im Augenblick vor dem Umbau ist es unsichtbar
+    assert.equal(await page.evaluate(() => { window.__wfpdf.dlg.einstellungen(); return getComputedStyle(document.querySelector('#modals .dlg-grund')).visibility; }), 'hidden', 'roh nie sichtbar');
+    await page.waitForSelector('.dlg.wpp-einst .wpp-es-liste'); await abschnitt(page, 'ki'); await page.fill('#stKey', 'erfunden-123');
+    const eins = async (was) => { await page.waitForTimeout(250); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#modals .dlg-grund').length, document.querySelectorAll('#stAnb').length, window.__roh]), [1, 1, 0], was); };
+    await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await eins('zweiter Aufruf über den Kern');
+    assert.equal(await page.inputValue('#stKey'), 'erfunden-123', 'Eingetipptes bleibt'); assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'ki', 'der offene Abschnitt bleibt');
+    await page.evaluate(() => document.getElementById('btnEinst').click()); await eins('zweiter Aufruf über das Zahnrad');
+    await page.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await eins('zeigen() bei offenen Einstellungen'); assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'spracherk', 'springt zum Abschnitt');
+    // Escape schließt genau dieses eine Fenster, danach geht es wieder normal auf
+    // Kasten, der erst nach dem Öffnen dazukommt: zeigen() öffnet ihn trotzdem (vorher nur die Liste)
+    await einstZu(page); await page.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await page.waitForFunction(() => window.WPPEinstellungen.offen() === 'spracherk', null, { timeout: 5000 });
+    // Haken samt Beschriftung ≥ 24 px; Lizenzen der Texterkennung nur hinter ⓘ
+    for (const k of ['quellen', 'netz', 'erkennung', 'texterk']) { await page.evaluate((k) => window.WPPEinstellungen.oeffnen(k), k); await page.waitForTimeout(250);
+      const m = await page.evaluate(() => ({ klein: [...document.querySelectorAll('.wpp-einst input[type=checkbox]')].filter((c) => c.getClientRects().length).map((c) => (c.closest('label') || c).getBoundingClientRect()).filter((r) => Math.min(r.width, r.height) < 24).length, n: [...document.querySelectorAll('.wpp-einst input[type=checkbox]')].filter((c) => c.getClientRects().length).length, liz: /Apache-2\.0/.test(document.querySelector('.wpp-einst').innerText), da: /Apache-2\.0/.test(document.querySelector('.wpp-einst').textContent) }));
+      assert.equal(m.klein, 0, k + ': Haken unter 24 px'); if (k === 'texterk') assert.deepEqual([m.liz, m.da], [false, true], 'Lizenzen hinter ⓘ'); else assert.ok(m.n > 0, k + ' ohne Haken'); }
+    await einstZu(page); await page.evaluate(() => window.WPPEinstellungen.zeigen('sicherung')); await eins('zeigen() bei geschlossenen Einstellungen');
+    assert.equal(await page.evaluate(() => window.WPPEinstellungen.offen()), 'sicherung'); await einstZu(page); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  await t.test('O Speicher: verständliche Angabe statt „Belegt … darf löschen“ (App mit und ohne Ordner, Browser)', async () => {
+    const lies = async (page) => { await einstAuf(page); await abschnitt(page, 'ablage'); if (!(await sichtbar(page, '#stSpeicher'))) await page.click('[data-wpp-es="ablage"] .wpp-es-info .pro-info'); await page.waitForFunction(() => document.getElementById('stSpeicher').textContent.length > 20); await page.waitForTimeout(500); return page.textContent('#stSpeicher'); };
+    let { page, fehler } = await u.seite({ breite: 360, hoehe: 740, locale: 'de-DE' });
+    const stell = (frei, caches) => page.evaluate(([frei, caches]) => { window.Capacitor.Plugins.WorkflowFiles.speicher = async () => ({ frei }); navigator.storage.estimate = async () => ({ usage: 13.9e6 + caches, quota: 1e10, usageDetails: { indexedDB: 13.9e6, caches } }); }, [frei, caches]);
+    await stell(41.2e9, 249e6); let s = await lies(page);
+    assert.match(s, /^Deine Dokumente belegen 13,9 MB, frei auf dem Gerät: 41,2 GB\. Dazu Modelle und App-Vorrat: 249 MB\./); assert.match(s, /deinstallierst oder ihre Daten löschst/); assert.match(s, /weniger als etwa 2 GB frei/); assert.match(s, /„Wo arbeitest du\?“/);
+    assert.doesNotMatch(s, /Belegt:|Browser|nicht zugesagt/); await einstZu(page);
+    await stell(1.4e9, 0); s = await lies(page); assert.match(s, /^⚠ Auf dem Gerät ist wenig Platz frei\./, 'wenig Platz steht zuerst da'); await einstZu(page);
+    for (const [l, muster] of [['en', /^⚠ There is little free space/], ['ru', /Ваши документы занимают 13,9 МБ/], ['ar', /تشغل مستنداتك/]]) { await page.evaluate(l => window.WFP.Sprache.setzen ? window.WFP.Sprache.setzen(l) : (document.documentElement.lang = l), l); await page.waitForTimeout(200); s = await lies(page); assert.match(s, muster, l); await einstZu(page); }
+    assert.deepEqual(fehler, []); await page.close();
+    ({ page, fehler } = await u.seite({ app: false, locale: 'de-DE' })); s = await lies(page);
+    assert.match(s, /^Deine Dokumente belegen/); assert.match(s, /Der Browser (hat zugesagt, sie nicht von selbst zu löschen|darf sie löschen, wenn auf dem Gerät kaum noch Platz ist)/); assert.deepEqual(fehler, []); await page.close();
+  });
+
+  for (const breite of [360, 1000]) await t.test(`P ${breite} px Speicher fast voll: ruhiger Hinweis über der Bibliothek, einmal je Woche, nur wenn Dokumente nur im App-Speicher liegen`, async () => {
+    const auf = async (frei, { doks = true, vorher = {}, state = null } = {}) => { u.fx.ueber = state ? { state } : null; const { page, fehler } = await u.seite({ breite, hoehe: 800, locale: 'de-DE', vorher });
+      await page.evaluate((frei) => { window.Capacitor.Plugins.WorkflowFiles.speicher = async () => ({ frei }); }, frei); if (doks) { await dokumenteEinlesen(page, ['Musterbrief']);
+        if (await page.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1800); assert.equal(await page.evaluate(() => localStorage.getItem('wpp_speicher_hinweis_v1')), vorher.wpp_speicher_hinweis_v1 || null, 'im Dokument: nichts, auch nicht als gezeigt gemerkt'); await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => document.getElementById('sc-bib').classList.contains('on')); } }
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(2200); return { page, fehler, da: await page.locator('#wppSpeicherHinweis').count() }; };
+    try {
+      let r = await auf(1.8e9); assert.equal(r.da, 1, 'unter 3 GB: Hinweis'); const h = r.page.locator('#wppSpeicherHinweis');
+      assert.match(await h.innerText(), /^Der Gerätespeicher ist fast voll \(noch 1,8 GB frei\)\. Dann kann der Speicher dieser App geräumt werden, auch deine Dokumente\./); assert.ok(await sichtbar(r.page, '#wppSpeicherHinweis'));
+      assert.deepEqual(await h.locator('button').allInnerTexts(), ['Jetzt sichern', 'Ablage wählen', '×']);
+      await r.page.evaluate(() => window.__wfpdf.dlg.sicherungErinnerung?.()); assert.equal(await sichtbar(r.page, '#sicherungErinnerung'), false, 'kein zweiter Kasten mit „Jetzt sichern“');
+      assert.ok(await r.page.evaluate(() => [...document.querySelectorAll('#wppSpeicherHinweis, #wppSpeicherHinweis *')].every(e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; })), 'ganz im Bild');
+      if (process.env.FOTOS) await r.page.screenshot({ path: join(root, 'docs/vorschau/1.0.32', `speicher-fast-voll-${breite}.png`) });
+      await h.locator('button', { hasText: 'Ablage wählen' }).click(); await r.page.waitForSelector('.native-vault-dialog'); assert.equal(await r.page.locator('#wppSpeicherHinweis').count(), 0);
+      const wann = Number(await r.page.evaluate(() => localStorage.getItem('wpp_speicher_hinweis_v1'))); assert.ok(Date.now() - wann < 60000, 'gemerkt'); assert.deepEqual(r.fehler, []); await r.page.close();
+      r = await auf(1.8e9); await r.page.click('#wppSpeicherHinweis button.rot'); await r.page.waitForSelector('#siErstellen'); await r.page.close();
+      for (const [was, frei, opt] of [['genug Platz', 3.5e9, {}], ['vor drei Tagen gezeigt', 1.8e9, { vorher: { wpp_speicher_hinweis_v1: String(Date.now() - 3 * 864e5) } }], ['keine Dokumente', 1.8e9, { doks: false }]]) { r = await auf(frei, opt); assert.equal(r.da, 0, was + ': kein Hinweis'); await r.page.close(); }
+      r = await auf(1.8e9, { vorher: { wpp_speicher_hinweis_v1: String(Date.now() - 8 * 864e5) } }); assert.equal(r.da, 1, 'nach acht Tagen wieder'); await r.page.close();
+    } finally { u.fx.ueber = null; }
   });
 });

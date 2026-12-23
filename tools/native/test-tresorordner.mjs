@@ -7,6 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
+import { warteBis } from './warten.mjs';
 const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
 test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis aus der echten Bibliothek',async t=>{
@@ -97,7 +98,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
       await page.waitForSelector('#nativeTresorordner[data-zustand]');
     };
     await t.test('Knopf „In den Tresorordner einziehen“ im Tresor-Kasten, Erklärung nennt Probe-Kopie, kein Passwortfeld',async()=>{
-      await page.waitForFunction(id=>WFP.DB.get('texte',id).then(r=>!!r),id);
+      await warteBis(page,id=>WFP.DB.get('texte',id).then(r=>!!r),id);
       await oeffnen();
       assert.equal(await page.getAttribute('#nativeTresorordner','data-zustand'),'neu');
       // Die lange Erklärung steht hinter ⓘ (zugeklappt, Leitfaden § 1.2); die Zeile sagt kurz, wo es steht.
@@ -213,7 +214,7 @@ test('Tresorordner D1: Abschnitt im Tresor-Kasten, Einzug, Inhaltsverzeichnis au
       // „Stapel prüfen“ (native-stapel.mjs): nach „Übernehmen“ kommen die Kennungen, das mehrseitige PDF wird von selbst gelesen
       const ids=await page.evaluate(()=>window.__eingangIds);const docId=await page.evaluate(()=>__wfpdf.S.docs.find(x=>x.name==='Beleg 4711').id);
       assert.deepEqual(ids,[docId],'Kennungen nach dem Übernehmen gemeldet');
-      await page.waitForFunction(id=>window.WPPStapel&&(window.__stapelAuftraege=WPPStapel.auftraege().then(l=>{window.__stapelDa=l.some(a=>a.docId===id);}),window.__stapelDa),docId,{timeout:30000});
+      await warteBis(page,id=>window.WPPStapel&&WPPStapel.auftraege().then(l=>l.some(a=>a.docId===id)),docId,{frist:30000});
       await page.evaluate(()=>WFPTresorordner.eingangHinweis());
       await page.waitForFunction(()=>!document.getElementById('nativeEingangHinweis'));
       // Das übernommene Dokument gehört jetzt zur Bibliothek: Inhaltsverzeichnis nachziehen (die nächste Probe erwartet „aktuell“)

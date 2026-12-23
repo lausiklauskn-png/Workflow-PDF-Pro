@@ -12,14 +12,18 @@
 .cp-stern[data-nah="ja"] > span, .cp-stern[data-fasst="ja"] > span { transform: scale(1.4); }
 .cp-stern:focus-visible > span { outline: 3px solid var(--blau, #1d4ed8); outline-offset: 2px; }
 
+/* Handy, Bibliothek: ✦ unten rechts an der Kante der Zeilen, 32 px. Steht die Seite, rückt es in die Lücke zwischen zwei „⋯“ (pro-copilot.js, inDieLuecke) */
+@media (max-width: 600px) { body:has(#sc-bib.on) .cp-stern:not([data-klein="ja"]) { right: calc(.875rem + env(safe-area-inset-right, 0px)); width: 2rem; height: 2rem; padding: 0; } }
+@media (prefers-reduced-motion: no-preference) { .cp-stern { transition: translate .16s ease-out; } }
+
 /* Fenster */
 .cp { position: fixed; z-index: var(--cp-z); right: calc(1rem + env(safe-area-inset-right, 0px)); bottom: calc(1rem + var(--unten-frei, 0px) + env(safe-area-inset-bottom, 0px));
-  width: min(27.5rem, calc(100vw - 1rem)); height: min(38rem, calc(100dvh - 2rem)); display: flex; flex-direction: column; gap: .375rem;
+  width: min(27.5rem, calc(100vw - 1rem)); height: min(38rem, calc(100vh - 2rem)); height: min(38rem, calc(100dvh - 2rem)); display: flex; flex-direction: column; gap: .375rem;
   background: var(--flaeche, #fff); color: var(--ink, #16181d); border: 1px solid var(--linie, #dfe2e8); border-radius: .875rem;
   box-shadow: 0 10px 36px rgba(20,24,33,.28); padding: 0 .5rem .5rem; font-size: .9375rem; overflow: hidden; }
 .cp.klein { height: auto; }
 .cp.voll { inset: env(safe-area-inset-top, 0px) 0 var(--unten-frei, 0px) 0; width: auto; height: auto; border-radius: 0; transform: none !important; }
-@media (min-width: 900px) { .cp.normal { resize: both; min-width: 22.5rem; min-height: 16.25rem; max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); } }
+@media (min-width: 900px) { .cp.normal { resize: both; min-width: 22.5rem; min-height: 16.25rem; max-width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem); } }
 .cp[dir="rtl"] { text-align: right; }
 .cp-kopf { display: flex; align-items: center; gap: .375rem; min-height: var(--cp-zeile); margin: 0 -.5rem; padding: 0 .25rem 0 .625rem;
   border-bottom: 1px solid var(--linie, #dfe2e8); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -88,7 +92,6 @@
 .cp-meld.gut { color: var(--ok, #15803d); }
 .cp-anleitung { margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; display: flex; flex-direction: column; gap: .25rem; }
 .cp-info { width: var(--cp-min); height: var(--cp-min); border-radius: 50%; border: 1px solid var(--linie, #dfe2e8); background: var(--flaeche, #fff); color: var(--blau, #1d4ed8); font-size: .75rem; cursor: pointer; padding: 0; }
-.cp-hinweis-kern { border: 1px solid var(--ki, #e8870b); background: var(--ki-h, #fff4e3); border-radius: .625rem; padding: .5rem; font-size: .875rem; display: flex; flex-direction: column; gap: .375rem; }
 .cp-gesehen { white-space: pre-wrap; font-size: .8125rem; background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .5rem; max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .cp-gesehen mark, .cp-ph { background: #fde047; color: #16181d; border-radius: .1875rem; padding: 0 .125rem; }
 .cp-gesehen mark[role="button"] { cursor: pointer; }
@@ -172,9 +175,46 @@
 .wpp-spalt.cp-vorschau-spalt { outline: 3px dashed var(--ki, #e8870b); outline-offset: 2px; }
 /* Vorschau der Werkzeuge aus der Dokumentansicht (#117): Markierung, Seite ordnen/drehen, Seite entfernen */
 .cp-vorschau[data-typ="mark"] { border: 1px dashed var(--ki, #e8870b); background: rgba(255, 224, 102, .55); padding: 0; }
+.cp-vorschau[data-typ="druck"] { min-height: 0; width: max-content !important; max-width: 100%; border-width: 1px; background: #fff; color: #16181d; white-space: nowrap; transform-origin: 0 0; padding: 0; }
+.cp-vorschau[data-typ="notiz"] { height: auto !important; background: #fff8e1; color: #16181d; padding: .25rem .375rem; border-width: 1px; white-space: pre-wrap; }
 .cp-vorschau[data-typ="seite"], .cp-vorschau[data-typ="weg"] { border-width: 3px; display: flex; align-items: flex-start; justify-content: flex-end; font-size: 1rem; font-weight: 600; padding: .5rem; background: rgba(232, 135, 11, .06); }
 .cp-vorschau[data-typ="weg"] { border-color: #c62828; background: rgba(198, 40, 40, .16); color: #8e0000; }
 
 /* Kein freier Platz (Abnahme 2): ✦ dockt verkleinert an (24 px), bleibt antippbar */
 .cp-stern[data-klein="ja"] { width: 1.5rem; height: 1.5rem; padding: 0; }   /* Tippfläche 24 px (WCAG-Minimum) */
 .cp-stern[data-klein="ja"] > span { width: 1.5rem; height: 1.5rem; font-size: .875rem; }
+
+/* Maske · Profil, Auge, Seiten-Umfang (Klaus 22.12.2026): Zeilen 28 px, jede gleich – Haken = wird verdeckt, Text im Feld, ✕ */
+.cp-umfang-chip > span[aria-hidden] { color: inherit; font-size: .75rem; }
+.cp-eing[hidden] { display: none; }
+.cp-tafel[data-tafel="profil"], .cp-tafel[data-tafel="einst"], .cp-tafel[data-tafel="wer"] { gap: .25rem; }
+.cp-tafel[data-tafel="einst"] .cp-ez, .cp-tafel[data-tafel="laut"] .cp-ez { min-height: var(--cp-zeile); }
+.cp-tafel[data-tafel="laut"], .cp-tafel[data-tafel="sprache"] { gap: .25rem; }
+.cp-vs { background: var(--grund, #f4f5f8); border-radius: .5rem; padding: .375rem .5rem; }
+.cp-vs-kopf { display: flex; align-items: center; gap: .375rem; font-size: .8125rem; }
+.cp-vs ul { list-style: none; margin: .25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .125rem .75rem; font-size: .8125rem; }
+.cp-vs li > span { color: #2e7d32; font-weight: 700; }
+.cp-mz { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; min-height: var(--cp-k); }
+.cp-mz input[type="checkbox"] { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: .125rem; accent-color: #2e7d32; }
+.cp-tafel .cp-mz input[type="text"] { flex: 1 1 6rem; min-width: 0; min-height: var(--cp-k); height: var(--cp-k); font-size: .875rem; padding: 0 .5rem; }
+.cp-mz .cp-k { min-height: var(--cp-k); padding: 0 .625rem; font-size: .8125rem; flex: 0 0 auto; }
+.cp-mz[data-an="false"] input[type="text"] { border-color: #b45309; }
+.cp-mz small { flex: 1 0 100%; padding-inline-start: 1.875rem; font-size: .75rem; color: var(--ink2, #555b66); }
+.cp-mz .cp-auch button { min-width: var(--cp-min); height: var(--cp-min); border: 0; background: transparent; cursor: pointer; color: inherit; padding: 0; }
+.cp-tafel .cp-offen { color: #8a3b00; font-weight: 600; }
+.cp-wo { border-style: dashed !important; }
+.cp-gesehen mark.offen { background: transparent; color: #8a3b00; font-weight: 600; outline: 1.5px dashed #b45309; }
+.cp-fund { position: sticky; bottom: 0; background: var(--flaeche, #fff); padding: .25rem 0; font-size: .875rem; }
+.cp-fund > span { flex: 1 1 100%; overflow-wrap: anywhere; }
+.cp-dokwahl { flex: 1 1 100%; box-sizing: border-box; }
+.cp-dokwahl label { min-height: var(--cp-k); }
+.cp-dokwahl label > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-dokwahl label > small { flex: 0 0 auto; color: var(--ink2, #555b66); font-size: .75rem; }
+.cp-seitenwahl { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.cp-seitenwahl input { min-height: var(--cp-k); border: 1px solid var(--linie, #dfe2e8); border-radius: .5rem; padding: 0 .5rem; font-size: .875rem; }
+.cp-sb-reihe { display: flex; gap: .25rem; overflow-x: auto; padding-bottom: .25rem; }
+.cp-umfang .cp-sb { flex: 0 0 auto; width: 2.75rem; min-height: 0; padding: .125rem; border-radius: .375rem; display: flex; flex-direction: column; align-items: center; gap: .125rem; font-size: .75rem; }
+.cp-sb img { width: 2.375rem; height: 3.25rem; object-fit: contain; background: #fff; border: 1px solid var(--linie, #dfe2e8); }
+.cp-tafel p { margin: 0; }
+/* Große Kachel, offenes „⋯“ oder Sortier-Menü in der Bibliothek (native-karten.js, native-bibliothek.js): ✦ tritt solange zurück */
+html:is(.wpp-karte-offen, .wpp-menue-offen) #cp-stern { visibility: hidden; }

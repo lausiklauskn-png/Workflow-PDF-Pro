@@ -4,7 +4,7 @@
   "quellen": {
     "fa": {
       "repo": "lausiklauskn-png/Meine-Familienakte",
-      "commit": "76548fdbb95b00ee61773a876c1e7796e45c9176"
+      "commit": "ca42808fd18917cc01a1b6dea02e7cabe4df54dd"
     },
     "pa": {
       "repo": "lausiklauskn-png/Private-Akte",
@@ -33,8 +33,8 @@
     "maske.mjs": {
       "quelle": "fa",
       "pfad": "lib/maske.ts",
-      "quelleSha256": "69a2e8d9d61c6b18c6c07b93409768782b0267f76b04a759cd6d3860056898ff",
-      "ergebnisSha256": "6636cb646f506ca9a7d28480b7976d6741be9ce11e92cc934a5172a2f56cf908"
+      "quelleSha256": "140ec6b4a81272690d15a4ee893370acc6a2e1faec86575b54ccd934e8e7f0bc",
+      "ergebnisSha256": "b3035d29a121f7c071b3ebed0c36cbdc7f53811719b9cf50c29b109b2d7c7bad"
     },
     "ki-auftrag.mjs": {
       "quelle": "fa",
@@ -51,8 +51,8 @@
     "claude-tor.mjs": {
       "quelle": "fa",
       "pfad": "lib/claude-tor.ts",
-      "quelleSha256": "27e0c5651296deb7c50cd99bef432b484d18da717109b1c33268aeba19745306",
-      "ergebnisSha256": "bea56609176b18d8370c2d1b83831c5980c2a43e20b3f16d56819741e0f3dedc"
+      "quelleSha256": "152e58d4cad21122a964149568111cfa1aa8580d7f1e370fd3500b7c954a422f",
+      "ergebnisSha256": "feae7e11f523a9ee62a88505f807974f7318c0c59460f3c336f188cd754ab470"
     },
     "pseudokern/rueckweg.mjs": {
       "quelle": "fa",
@@ -113,12 +113,19 @@
       "pfad": "public/native/25_pseudonym.js",
       "quelleSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
       "ergebnisSha256": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7"
+    },
+    "fremdsprache.mjs": {
+      "quelle": "fa",
+      "pfad": "lib/fremdsprache.ts",
+      "commit": "3fe3cba09233fb940f9471b3700c1dd3a223361c",
+      "quelleSha256": "cc8dfd33934441399b50cab802f2ae74c6d4c9f0cee6821078a418d6b7e4bede",
+      "ergebnisSha256": "9b96bddac9848406ed224a8c4ff8686fc6974057eef2d43bf016474b4666ef24"
     }
   },
   "vorlagen": {
     "lib/claudekern/lauf.ts": {
       "quelle": "fa",
-      "quelleSha256": "4ecd4be30305503509a11a46e048ecd15a404dec91a5fd46ef1fd0d5e5ed671c",
+      "quelleSha256": "34b7340d653d745ade6c70488113d640468bb9c023da196c2a8aa73d86937795",
       "nachgebaut": "native/pro-copilot-lauf.mjs"
     },
     "lib/claudekern/werkzeuge.ts": {

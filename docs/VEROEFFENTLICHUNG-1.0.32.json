@@ -1,0 +1,71 @@
+{
+ "version": "1.0.32",
+ "build": 33,
+ "source": {
+  "android": "79880660d11884fadbbd89c0dabe61d043b25a9a",
+  "windows": "79880660d11884fadbbd89c0dabe61d043b25a9a"
+ },
+ "pullRequest": [
+  143,
+  144
+ ],
+ "recordedUtc": "2026-12-22T19:36:00Z",
+ "freigabe": "Klaus, 22.12.2026: 1.0.32 fertigstellen und melden, sobald sie draußen ist; ausgelöst von HS-WPP.",
+ "inhalt": "Abstand zu Handy-Tasten und Fensterleiste (FensterRaender); gelöschte Seiten bleiben nicht in gespeicherten und geteilten PDFs (Fassung 7); Striche gehen beim schnellen Weiterarbeiten nicht verloren; KI-Maske dichter. Kern Workflow PDF Basic 1.2.6 (39dc2de). Einzelheiten: docs/FASSUNG-1.0.32.md.",
+ "releases": [
+  {
+   "tag": "v1.0.32",
+   "run": 51145002045,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.32.apk",
+     "bytes": 115341035,
+     "sha256": "dab727689a119b39564381f3db6e64c7e595032cc5f491d3c81fe9233d716965",
+     "versionCode": 33,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.32",
+   "run": 51145007637,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.32-Setup.exe",
+     "bytes": 42015806,
+     "sha256": "2891f7540296b24d70549d9a63fb625f5d84520609489984c3a064c0be11e568",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "pwa (GitHub Pages)",
+   "run": 51139652175,
+   "attempt": 1,
+   "conclusion": "nicht ausgeliefert",
+   "note": "Berichtigt 22.12.2026: Die Web-Version der Pro-App gab es unter dieser Fassung nicht. Pages baut main aus dem Wurzelordner, dort liegt keine index.html, und das gebaute www ist nicht eingecheckt. Grün war nur der Pages-Lauf."
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51139653854,
+  "windowsApp": 51139722874
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "PWA-Seite im Browser",
+  "echte Anfragen an die KI"
+ ],
+ "bekannteLuecken": [
+  "Maske: Telefonnummern mit Klammern ohne Beschriftung („Tel.“) können lesbar bleiben (Behebung in 1.0.33)",
+  "Maske: einzelne Angaben über etwa 10000 Zeichen halten die Anfrage an (Behebung in 1.0.33)",
+  "weitere Grenzen: docs/FASSUNG-1.0.32.md"
+ ],
+ "naechsteFreieFassung": "1.0.33"
+}

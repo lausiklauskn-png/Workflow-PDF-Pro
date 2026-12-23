@@ -16,6 +16,8 @@
 //   node tools/native/ki-kern-nachziehen.mjs                                  prüfen (Quelle = Pin, Übersetzung = Ergebnis = Pin)
 //   node tools/native/ki-kern-nachziehen.mjs --fa ../Meine-Familienakte --fa-commit <sha> --pa ../Private-Akte --pa-commit <sha>
 //                                                                             neu übernehmen und Pin schreiben (nie von Hand ändern)
+//   node tools/native/ki-kern-nachziehen.mjs --datei fremdsprache.mjs --aus <Quelldatei> --commit <sha>
+//                                                                             nur EINE Datei übernehmen (ihr Commit steht dann bei der Datei im Pin)
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -44,6 +46,7 @@ export const DATEIEN = [
   ['fa', 'lib/sortierkern/erkennen.ts', 'sortierkern/erkennen.mjs'],
   ['fa', 'lib/sortierkern/typen.ts', 'sortierkern/typen.mjs'],
   ['fa', 'public/native/25_pseudonym.js', '25_pseudonym.js'],
+  ['fa', 'lib/fremdsprache.ts', 'fremdsprache.mjs'],
 ];
 export const VORLAGEN = [['fa', 'lib/claudekern/lauf.ts', 'native/pro-copilot-lauf.mjs'], ['fa', 'lib/claudekern/werkzeuge.ts', 'native/pro-copilot-werkzeuge.mjs']];
 export const ZIELE = DATEIEN.map(d => d[2]);
@@ -83,6 +86,14 @@ export async function pruefen() {
   return pin;
 }
 
+/** Eine einzelne Datei aus einem anderen Commit ihrer Quelle, die übrigen bleiben, wie sie sind. */
+async function eineUebernehmen(ziel, aus, commit) {
+  const d = DATEIEN.find(x => x[2] === ziel); if (!d || !/^[0-9a-f]{40}$/.test(commit || '')) throw new Error('--datei <Ziel aus der Liste> --aus <Datei> --commit <ganzer sha> angeben');
+  const [q, pfad] = d, pin = JSON.parse(await readFile(PIN, 'utf8')), qb = await readFile(aus), eb = uebersetzen(pfad, qb);
+  await mkdir(dirname(quellPfad(q, pfad)), { recursive: true }); await writeFile(quellPfad(q, pfad), qb); await mkdir(dirname(join(ORDNER, ziel)), { recursive: true }); await writeFile(join(ORDNER, ziel), eb);
+  pin.dateien[ziel] = { quelle: q, pfad, commit, quelleSha256: sha(qb), ergebnisSha256: sha(eb) }; await writeFile(PIN, JSON.stringify(pin, null, 2) + '\n');
+}
+
 async function uebernehmen(quellen, commits) {
   await rm(join(ORDNER), { recursive: true, force: true });
   const pin = {
@@ -106,6 +117,7 @@ async function uebernehmen(quellen, commits) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const a = process.argv.slice(2), wert = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
   try {
+    if (wert('--datei')) { await eineUebernehmen(wert('--datei'), wert('--aus'), wert('--commit')); console.log('✓ übernommen: ' + wert('--datei')); }
     if (wert('--fa') || wert('--pa')) {
       if (!wert('--fa') || !wert('--pa')) throw new Error('beide Quellen angeben: --fa … --pa …');
       const p = await uebernehmen({ fa: wert('--fa'), pa: wert('--pa') }, { fa: wert('--fa-commit'), pa: wert('--pa-commit') });

@@ -7,13 +7,13 @@
     lang='de-DE';interimResults=true;continuous=true;maxAlternatives=1;
     start(){
       if(this.id)throw new DOMException('Already started','InvalidStateError');
-      const id=this.id=crypto.randomUUID();sessions.set(id,this);this.art=window.WFPSprachArt?.(this.lang)||'google';this.zweit=false;
+      const id=this.id=crypto.randomUUID();sessions.set(id,this);this.art=window.WFPSprachArt?.(this.lang)||'google';this.zweit=false;this.aus=false;
       Promise.resolve(api.start({id,language:this.lang,art:this.art})).catch(error=>{
         if(this.id!==id)return;
         this.onerror?.({error:error?.message||'audio-capture'});this.end();
       });
     }
-    stop(){if(this.id)void api.stop({id:this.id,abort:false}).catch(()=>this.end());}
+    stop(){this.aus=true;if(this.id)void api.stop({id:this.id,abort:false}).catch(()=>this.end());}
     abort(){if(this.id)void api.stop({id:this.id,abort:true}).catch(()=>{});this.end();}
     end(){if(!this.id)return;sessions.delete(this.id);this.id=null;this.onend?.();}
   }
@@ -28,7 +28,11 @@
     if(event.kind==='error'){
       // Android „auf dem Gerät“ ohne Sprachpaket für diese Sprache (HS-WPP 21.12.2026): ehrlich melden und einmal mit Google weiter
       if(event.error==='language-unavailable'&&rec.art==='android'&&!rec.zweit){
-        rec.zweit=true;rec.art='google';window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{detail:{lang:rec.lang}}));
+        rec.zweit=true;
+        // Schon auf „Fertig“ getippt: nie von selbst wieder zuhören (WPP-B7, 22.12.2026).
+        // Testfeld „Android“ lehnt den Ersatz ab (preventDefault): dort darf kein Google-Text unter „Android“ stehen
+        if(!window.dispatchEvent(new CustomEvent('wpp-sprachpaket-fehlt',{cancelable:true,detail:{lang:rec.lang}}))||rec.aus){rec.onerror?.({error:'language-unavailable'});rec.end();return;}
+        rec.art='google';
         sessions.delete(rec.id);const id=rec.id=crypto.randomUUID();sessions.set(id,rec);
         Promise.resolve(api.start({id,language:rec.lang,art:'google'})).catch(error=>{if(rec.id!==id)return;rec.onerror?.({error:error?.message||'audio-capture'});rec.end();});
         return;

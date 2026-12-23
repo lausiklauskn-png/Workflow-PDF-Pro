@@ -22,6 +22,190 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
+
+Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat keine eigene Maske, er bietet der Hülle einen Anschluss:
+- **`WFP.kiMaske = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }`** (Beschreibung bei `kiUebersetzer` in uebersetzung.js; die Hülle setzt
+  es, bevor der Dialog aufgeht). `info` = `{ zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des ORIGINALS, von, nach, felder }`; `felder` nur bei `eintraege`,
+  je Text `{ label, typ, teil: 'label' | 'wert' }`, am Rückweg mit der Beschriftung des Originals. Ein Name allein in einem Feld verrät sich sonst nicht.
+- Ist sie da, geht **nur der verdeckte Text** hinaus (Seiten, Gegenprobe, Felder, Rückweg der Einträge). Sperrt sie, wirft sie oder passt ihre Antwort nicht: es geht nichts hinaus,
+  der Grund steht im Bericht. ⚠ **Nie auf Klartext zurückfallen.** Platzhalter stehen in ⟦ ⟧ und werden je Absatz gezählt: fehlt einer, ist einer doppelt oder erfunden, wird dieser
+  Absatz einmal allein neu gefragt; hilft das nicht, bleibt er im Original, und der Bericht nennt die Zahl (`stat.maskeOhne`). Wirft `zurueck`, wird die Seite nicht gespeichert.
+- **Ohne Anschluss** (Web-Version): am Knopf steht „· ohne Maske“, gefragt wird bei **jedem** Auftrag. ⚠ Tafel-Evolution, benannt: bis 1.2.13 je Anbieter einmal für immer
+  (`kiOk['ue:…']`, `kiOk[anbieter]` gelten nicht mehr). Mit Maske steht „· verdeckt“, gefragt wird je Anbieter einmal (`kiOk['uem:…']`).
+- **„Mit KI erkennen“** schickt Bilder, die lassen sich nicht verdecken: je Auftrag eine Frage („gehen als Bild unverdeckt an …“). Die Rückfrage bei verstecktem Text bleibt.
+- **Sprache von außen:** `uebersetzenDialog(ids, false, { nach, von })` nimmt Kürzel oder Namen (`UE.sprachCode`); unbekannt → gesagt, nicht geraten. Gilt nur für diesen Auftrag,
+  `EINST.ueNach` bleibt.
+- ⚠ „Mit Chrome übersetzen“ geht weiter unverdeckt an Google (steht am Knopf). ⚠ `uebersetzung.js` ist geändert → in den WorkFlohs neu kopieren; ohne `cfg.maske` ändert sich dort nichts.
+- **↩ Einträge ins Original:** die Knöpfe gehen sofort; vorher warteten sie auf die Prüfung des Browser-Übersetzers, ein früher Tipp ging verloren (die CI fand es).
+- **Speicherloch zu:** `_gerendert` in app.js war eine `Map` mit der Seite als Schlüssel und hielt jede ersetzte Seite samt Blatt fest (in der Pro-Hülle gemessen: 300 Breitenänderungen,
+  1,1 → 7,6 GB). Jetzt `WeakMap`. ⚠ **Nie etwas dauerhaft nach Seiten-Elementen ablegen.** Probe `tests/speicher.mjs` (zählt, welche alten Seiten nach dem Aufräumen des Browsers noch
+  leben) · Gegenprobe `node tests/gegenprobe_speicher.mjs`.
+- **⟳ löscht nur noch Eigenes:** der Knopf nahm ALLE Vorräte und ALLE Service Worker der Adresse `lausiklauskn-png.github.io` weg, also auch die der Nachbar-Apps (deren
+  Offline-Dateien, geteilte Belege, Modelle). Jetzt nur Namen mit `workfloh-pdf-v` und den Worker mit genau unserem Bereich; Sprachmodelle und eben geteilte Dateien bleiben.
+  Dokumente waren nie betroffen. Probe `tests/vorrat-isolation.mjs` · Gegenprobe `node tests/gegenprobe_vorrat-isolation.mjs` (8 Fälle).
+- **Lesekern nachgezogen** (nur `paddle-leser.js`, byte-gleich aus Workflow-PDF-Pro, Commit in `lesekern-herkunft.json`): „Genau“ hing in der Windows-App 120 s, weil ein Worker, den ein
+  Worker startet, dort die Dateien der App nicht erreicht; die Rechenfäden bekommen ihre Datei jetzt als Blob. Web-Version unverändert (ein Faden). Probe `tests/lesekern.mjs` E stellt es
+  nach (Kopfzeilen wie dort, Anfragen solcher Worker hängen) · Gegenprobe `NUR_FALL="Rechenfäden" node tests/gegenprobe_stapel.mjs`.
+- Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `paddle-leser.js?v=3`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
+  `NUR_TEIL=A|B|C|D`) · Gegenprobe `node tests/gegenprobe_ki-maske.mjs` (42 Fälle, 42 gefangen). ⚠ KI und Maske sind gestellt; ob eine echte KI die Platzhalter treu übernimmt, ist nicht gemessen.
+
+## 🕸 Mycel-Fenster aus Sage nachgezogen: KI-Richter nur mit Maske, Handy-Ränder (1.2.13, 2026-12-22)
+
+- `sbkim/23_rendezvous_ui.js` und `vendor/sbkim/04_match.js` byte-gleich aus Sage-Protokol main `3dd85dd` (Bau 04.K, #1204/#1205); Pins in `tests/knoten.mjs` und `tests/bedeutung.mjs`.
+  **04 gehört dazu:** dort sitzen Sperre und Maske, 23 fragt sie nur ab. Die übrigen Module sind mit `3dd85dd` gleich; 17 und 25 gibt es in diesem Kern nicht.
+- **Zwei Riegel, ein Grund:** `assets/richter-sperre.js` setzt `SAGE_KI_RICHTER_AUS`, dann sperrt schon die Quelle („von dieser App abgeschaltet“) und der Schalter geht nicht an. Der eigene
+  Riegel an `window.SbkimMatch` bleibt für ein Modul 04 ohne Sperre. Die Zeile bleibt ausgeblendet. Ohne unseren Riegel sperrt die Quelle ohne Modul 25 und ohne Namensliste (`SAGE_KI_MASKE_NAMEN`).
+- **Handy-Ränder:** das Fenster rechnet mit `--sicher-*`. Quer mit der Tastenleiste links lagen vorher sechs Knöpfe darunter. Dialoge der App liegen jetzt über dem Mycel-Fenster, vorher lag es darüber.
+- Version **1.2.13**, Cache **v130**, `app.js?v=91`, `sbkim-init.js?v=3`, `richter-sperre.js?v=2`, `04_match.js?v=2`. Proben `tests/ki-richter.mjs` (13), `tests/tastenleiste.mjs` (45) · Gegenprobe
+  `gegenprobe_ki-richter.mjs` (10 Fälle; kopiert `vendor/sbkim`, statt es zu verlinken). ⚠ Am Tablet nicht gemessen, nicht mit einem echten Knoten.
+
+## 🖼 „Als Bilder ausgeben“ kleiner, zu große Dateien verständlich (1.2.12, 2026-12-22)
+
+Gemessen an 1.2.9: 200 dichte Textseiten wurden 184 MB groß (0,9 MB je Seite, JPEG).
+- **`assets/seitenbild.js`** (`WFP.Seitenbild.packen/zeichnen`) wählt je Seite: nur Schrift auf Weiß → Graubild mit 16 Stufen, verlustfrei gepackt · getönte Flächen → 256 Stufen ·
+  Farbe nur an einzelnen Stellen (Briefkopf, Stempel) → Graubild, darüber die farbigen Streifen als JPEG · Foto, Scan, viel Farbe → JPEG 0,75 (vorher 0,9). Was nicht weiß ist, wird nie weiß.
+  50 Textseiten 46 → 13 MB, 200 Seiten 184 → 52 MB, 50 Scanseiten 59 → 41 MB. Dauer je Textseite 63 → 115 ms. Blasse Farbstempel behalten ihren Kontrast (JPEG 0,75 gegen Original: höchstens 2 % weniger).
+- **Saubere Seiten bleiben PDF-Seiten** (`PdfRein.saubereSeiten`, `bleibendeSeiten`): jede Seite wird allein in ein leeres PDF gelegt und geschrieben; meldet der Baustein nichts, bleibt sie, wie
+  sie ist. Nur bei `gemeinsam`, `angehaengt`, `unterschrieben`. Alles als Bild bei Übersetzung, Verschlüsselung, Ebenen; einzeln als Bild bei Formularkästchen, Deckfeld oder nach 8 s Prüfzeit.
+  Meldet das Ganze am Ende doch etwas, wird alles Bild.
+- **Größe im Fenster** (`[data-bilder-groesse]`): bis zu drei Seiten zur Probe gerechnet; ab 20 MB steht dabei, dass es für eine E-Mail meist zu viel ist.
+  Für die Hülle: `WFP.pdfRestFrage(hinweise, [{ doc, bytes, m }])`, `WFP.bilderGroesse(liste)`. Ohne Liste bleibt die Zeile leer.
+- **Zu große Datei:** der Browser speichert keinen Eintrag über 133 169 152 Byte. `WFP.maxDatei` (130 Mio., von der Hülle setzbar), `WFP.dateiPasst(bytes | Zahl)` wirft den Satz,
+  `WFP.fehlerSatz(e)` macht ihn auch aus der englischen Meldung der Ablage. Gefragt wird vor dem Lesen (Einlesen, Teilen, Arbeitsstand, Anhängen, Zurückholen).
+  `neuesDok` legt alles oder nichts ab. ⚠ Wer eine Datei ablegt, ruft vorher `WFP.dateiPasst`. Ablegen in Stücken ist ein eigener Plan.
+- Version **1.2.12**, Cache **v129**, `app.js?v=90`, `db.js?v=10`, `sprache-texte.js?v=62`, `sicherung.js?v=4`, `pdf-rein-anschluss.js?v=2`, `seitenbild.js?v=1`. Probe `tests/bild-ausgabe.mjs`
+  (in `npm test`) · Gegenprobe `node tests/gegenprobe_bild-ausgabe.mjs` (28 Fälle). ⚠ Am Tablet und an echten Seiten nicht gemessen.
+
+## 📐 Schräg eingelegte Scans: Briefkopf, Übersetzen, Suche, Stapel, Scanner (1.2.11, 2026-12-22)
+
+Auf einer schiefen Seite ist der Kasten einer Zeile höher als ihre Schrift. Alles, was damit rechnete, ging bei 3° daneben: Briefkopf 2 von 8 Zeilen ganz, Übersetzung
+bis 2,35-mal zu groß und waagerecht über der schiefen Schrift. Jetzt gelten die Ecken der Schrift (`schrift.ecken`, Lesekern Fassung 3).
+- **Seitentext** (Fach `texte`): sechstes Feld `[x,y oben links · oben rechts · unten rechts · unten links]` in Prozent der Seite, nur ab 0,05° Neigung, genau wie die
+  Pro-App (`native/native-ocr.js`). ⚠ Wer Stücke kopiert, nimmt es mit. Texte von früher haben es nicht und verhalten sich wie bisher.
+- **Briefkopf** (`geradeRuecken` in `briefkopf.js`): die Stücke werden um die Neigung der Seite zurückgeschert, dann zu Zeilen gesetzt.
+- **Übersetzen** (`uebersetzung.js`): ab 0,3° wird im geraden Rahmen gerechnet (`schraeglage`, `geradesBild`), `pdfBauen` dreht Deckflächen und Text wieder hinein;
+  die Neigung steht je Seite im Stand (`schief`). Ein Zwischenstand von früher wird nicht neu gelesen.
+- **Suchmarkierung** (`WFP.Suche.lageSchief`), **Stapel** (`lageCss`, Zeile trägt `e`) und die **unsichtbare Textebene des Scanners** mit „Genau“ folgen der Schrift.
+  Die lesbare Kopie des Stapels setzt waagerecht, aber in der wahren Höhe (`geradeZeile`; `lesbar.js` ist unverändert).
+- **In andere Apps kopiert:** `briefkopf.js`, `uebersetzung.js`, `scanner.js` — dort neu kopieren und Pins nachziehen. Ohne `schrift` (Leser ohne Lesekern 3) ändert sich dort nichts.
+- Version **1.2.11**, Cache **v128**, `app.js?v=89`, `suche.js?v=3`, `briefkopf.js?v=2`, `stapel.js?v=4`, `scanner.js?v=14`, `uebersetzung.js?v=14`. Probe `tests/schief.mjs` (in `npm test`;
+  auf 1.2.10 30 von 44 rot, jetzt 48) · Gegenprobe `node tests/gegenprobe_schief.mjs` (15 Fälle). ⚠ Nur gezeichnete Briefe: am Tablet und an echten Scans nicht gemessen; einzelne
+  schräge Zeilen auf einer geraden Seite (Stempel) und Text in Bildern bekommen beim Übersetzen nur die richtige Größe, nicht die Neigung.
+
+## 📐 Lesekern Fassung 3: Höhe und Winkel der Schrift (1.2.10, 2026-12-22)
+
+`assets/lesekern/` byte-gleich aus Workflow-PDF-Pro @ `9f51849c…` (beim Übernehmen noch Zweig; nach dem Merge dort den Commit in `lesekern-herkunft.json` nachziehen).
+Auf einer schiefen Seite wächst `bbox` mit der Zeilenlänge. Neu tragen jede Zeile, jedes Wort und `data.woerter` zusätzlich
+`schrift = { winkel, hoehe, breite, ecken }`, `data.winkel` = Schräglage der Seite, für Tesseract und PaddleOCR gleich. `bbox`, `baseline` und Text sind unverändert.
+- Bis 1.2.10 benutzte der Kern `schrift` noch nicht (behoben in 1.2.11, siehe oben), gemessen (erfundener Brief, 11 pt, 8 Zeilen, Schräglage 0 / 1,5 / 3°, „Schnell“):
+  Seitentext → `zeilenAusSeiten` (Briefkopf) setzt 8 / 4 / 2 Zeilen richtig zusammen, bei 3° fehlt die Kundennummer, bei −3° ist der Absender nur „GmbH“ ·
+  Übersetzen einer Scan-Seite: größte Schriftgröße 0,75 / 1,58 / 2,35 × 11 pt · Stapel, Zeilenkasten: 0,92 / 1,93 / 2,86 × 11 pt.
+  Scanner (durchsuchbares PDF): Länge 98–99 %, Größe und Winkel richtig; mit „Genau“ fehlt die Grundlinie, der Winkel der Textebene bleibt 0°.
+- Version **1.2.10**, Cache **v127**, `seite-putzen.js?v=3`, `paddle-leser.js?v=2`. Probe `tests/lesekern.mjs` D · Gegenprobe `NUR_FALL="LESEKERN"` und
+  `NUR_FALL="HERKUNFT"` in `gegenprobe_stapel.mjs`. ⚠ Am Tablet und an echten Scans nicht gemessen.
+
+## 🧹 Ausgegebene PDFs tragen nichts Gelöschtes und nichts Verdecktes mehr (1.2.9, Datenschutz, 2026-12-22)
+
+Befund: pdf-lib schreibt beim Speichern alles mit, was im Speicher liegt, und `copyPages` folgt jedem Verweis. Wer Seite 1 allein weitergab, gab unsichtbar
+auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und früher gelöschte Seiten. Auf 1.2.8 waren 32 von 76 Zeilen der Probe rot.
+- **Baustein `assets/pro-pdf-rein.js`** (`WFPPdfRein`) ist byte-gleich aus Workflow-PDF-Pro (`native/pro-pdf-rein.js`, Beschreibung dort `docs/PDF-REIN.md`; Pin
+  `pdf-rein-herkunft.json`, `tests/herkunft.mjs`). **Nie hier ändern.** Er hängt sich selbst um jedes `PDFDocument.save`. Anschluss: `assets/pdf-rein-anschluss.js`
+  (`WFP.PdfRein`: `bauen` für alles neu Gebaute, `original` für ein unverändert weitergegebenes PDF). Gespeichert wird immer.
+  **Wer eine neue Ausgabe baut, geht durch `ausgabeBytes`.**
+- **Nicht aufgeräumt** (`d.pdfRest = { grund, zeit }`): scheitert das Aufräumen, steht es dauerhaft am Dokument, als Marke „⚠ Nicht aufgeräumt“ an der Karte und im Editor
+  (`[data-pdf-rest]`) — ein Toast ginge unter dem nächsten „Rückgängig“ verloren. Vor Teilen, Herunterladen und Drucken wird gefragt (`restFrage`), am
+  Arbeitsstand und in „Bibliothek sichern“ steht es da. Die Frage bietet zuerst **„Als Bilder ausgeben“** an (`opt.alsBilder`, 200 dpi: 4-pt-Schrift liest die
+  Texterkennung noch): jede Seite neu als Bild, danach steckt nichts Altes mehr darin. Erst eine sauber geschriebene Fassung nimmt es weg. **Wer die Datei eines Dokuments ersetzt, ruft
+  `WFP.PdfRein.vermerken(d, bytes)`.** Eine lesbare Kopie, die sich nicht aufräumen lässt, wird nicht geschrieben. Teile von vor 1.2.9 werden vor der Ausgabe gründlich angesehen.
+- **Fassung 7 des Bausteins** (Pro @ `3596e9a2…`). **Eine nie geänderte Datei bleibt Byte für Byte:** `neuesDok` merkt beim Einlesen eines PDFs `d.einSumme` (SHA-256), `original(d, bytes)`
+  vergleicht und sagt dem Baustein `unberuehrt` oder `geaendert`. Ohne Fingerabdruck (eingelesen vor 1.2.9) sagt es keines von beiden.
+- **`gemeinsam`:** ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich Seiten teilen; der Baustein nimmt es nicht weg, er sagt es. Endgültig so: das Kürzen nahm in der Abnahme sichtbare Bilder mit. ⚠ **Einmal gespeichert ist das der
+  Datei nicht mehr anzusehen, nur der Vermerk weiß es:** wer eine Datei lädt und neu speichert, prüft mit `await PdfRein.erledigt(d, bytes)` und gibt das Ergebnis an `vermerken`;
+  wer daraus ein neues Dokument baut, gibt `PdfRein.erben(d)` als `vorSpeichern` mit. Vorher blieben Übersetzung und lesbare Kopie still. (Seite anhängen merkt es auch so: `copyPages` lässt den Baustein von sich aus nachsehen.)
+- **`angehaengt`, `unterschrieben`** stecken in der eingelesenen Datei selbst: gewarnt wird nur beim Original, bei jeder Weitergabe neu nachgesehen; stimmt es nicht mehr, geht die Marke von selbst.
+  Bekannt: bei unterschriebenen Originalen kann das ein Fehlalarm sein (wird mit der nächsten Fassung behoben).
+- **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem
+  erkannten Feld mit Deckfarbe der gedruckte Eintrag. `f.gedruckt` merkt, was dort stand — ein Hinweis kommt nur, wenn der Wert davon abweicht (Leerzeichen
+  zählen nicht), in der leeren Vorlage immer. Felder von früher ohne `f.gedruckt` gelten als geändert.
+- **Ohne verdeckten Text** (`alsBilder`, 200 dpi): die betroffenen Seiten werden Bild, bei einer Übersetzung alle. Die Deckflächen kommen VOR dem JPEG in das
+  Bild (`EX.deckenMalen`), sonst stünde der alte Eintrag weiter in den Bildpunkten — auch im HTML zum Ausfüllen. Stempel bleiben zu sehen, Links auf der
+  Seite selbst und ihr markierbarer Text nicht; Links von anderen Seiten dorthin stimmen weiter. Die Vorlese-Struktur fällt dabei ganz weg.
+- **Einmal fragen:** die Wahl steht am Dokument (`d.verdecktWahl` 'ohne' | 'mit'). Danach geht das Teilen sofort los, der Hinweis steht klein im Toast mit
+  „Ändern“. Ein geleertes Deckfeld gibt nicht mehr still das Original weiter (`nimmEintraege`).
+- **Für die Pro-Hülle:** `WFP.verdeckterText`, `WFP.verdecktSatz(art)`, `WFP.ausgabeOhneOriginal(d, bytes, modus)` → `{ bytes, hinweise }`,
+  `WFP.verdecktMerken(ids, 'ohne' | 'mit')`, `WFP.pdfRestMerken(id, grund | '')`,
+  `WFP.pdfRestFrage(hinweise)` → 'bilder' | true | false, `WFP.ausgabeAlsBilder(d, bytes, modus)` → `{ bytes, hinweise }`. Ihre eigene Ausgabezeile zeigt den Hinweis noch nicht.
+- **Ränder am Gerät** (Klaus: nichts unter der Drei-Tasten-Leiste): `--sicher-oben/-unten/-links/-rechts` am Ende von `style.css` ist die EINE Stelle (env() oder
+  `--safe-area-inset-*` der Hülle); wer etwas am Rand festmacht, rechnet damit, nie selbst mit env(). `:root[data-sicher="aussen"]` = alles 0, wenn die
+  einbettende App die Ränder freihält. `--tastatur` setzt app.js, solange die Tastatur über der Seite liegt. Probe `tests/tastenleiste.mjs` · Gegenprobe
+  `gegenprobe_tastenleiste.mjs` (14 Fälle). Nicht dabei: die SBKIM-Fenster (Kanon-Module aus Sage).
+- **KI-Richter im Mycel-Fenster gesperrt** (`assets/richter-sperre.js`, muss vor allen anderen Skripten stehen): gemessen auf 1.2.8 schickte er Frage und Titel der Treffer im Klartext
+  an den gewählten Anbieter, Vorgabe api.anthropic.com. Jetzt ist er unsichtbar (`style.css`) und tut auch mit Schalter und Schlüssel nichts; der Schlüssel bleibt, der Vergleich
+  nach Bedeutung auch. Die gepinnten SBKIM-Dateien sind unverändert. Seit 1.2.13 setzt Sage selbst eine Maske davor, der Riegel bleibt. Probe `tests/ki-richter.mjs` · Gegenprobe
+  `gegenprobe_ki-richter.mjs` (7 Fälle).
+- **Prüfkern** aus Auslieferung-Pruefer **#70** (main `8495c1a7…`): Anweisungen auch hinter unsichtbaren Zeichen und Trennzeichen, `REGELSTAND` 3. Alte Befunde erneuern sich beim
+  Öffnen einmal still (bis 60 Seiten).
+- **Worker in der Windows-Hülle** (`sw.js`, `TAURI` = Hostname `tauri.localhost`): dort liegen alle Dateien im Programm; kurz nach dem Start scheiterte der Abruf des Workers manchmal,
+  und Dateien der Hülle fehlten (in BookLedgerPro gemessen, dort #511). Er fasst dort nichts Eigenes mehr an und legt keine Schale ab; nur das Programm fürs Sprachmodell bleibt sein
+  Vorrat — **dieser Zweig muss vor dem Ausstieg stehen.** Android unverändert. Im Browser wird ein gescheiterter Abruf nach 250 ms einmal wiederholt (`holen`); steht etwas im
+  Vorrat, wird nicht gewartet. Probe `tests/worker-start.mjs` (gestellter Hostname, Vorrat und Netz) · Gegenprobe `gegenprobe_worker-start.mjs` (8 Fälle). Unter Windows hier nicht gemessen.
+- **Einordnen abbrechen** ging nicht, solange „Fertig geprüft“ noch in derselben Leiste stand; behoben.
+- **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
+  das hinter ⓘ.
+- Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`, `style.css?v=50`, `eingang.js?v=9`, `stapel.js?v=3`, `pruefer-mail.js?v=3`,
+  `pruefer-anhang.js?v=8`, `sbkim-init.js?v=2`. Probe `tests/pdf-rein.mjs` (in `npm test`; sucht ein erfundenes Wort und Bild in
+  den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (56 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
+  Dateigröße und Dauer von „als Bild“ bei vielen Seiten ungemessen.
+
+## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)
+
+Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wird → „Mara Te“ statt „Mara Testfeld“: das Neuzeichnen warf das Eingabefeld weg.
+- **Drehen und Teilen:** tippt gerade jemand, bleiben die Seiten stehen und bekommen nur neue Maße (`seitenAnpassen`: Breite, Höhe, Schrift, Blatt). Das
+  Eingabefeld ist dasselbe, auch ein angefangener Wortvorschlag läuft weiter. Tippt niemand, entstehen die Seiten wie bisher neu. ⚠ Wer dem `.seite`
+  oder den Feldern etwas in Pixeln mitgibt, muss es in `seitenAnpassen` nachziehen. Das neue Blatt entsteht daneben und löst das alte erst fertig ab.
+- **Muss neu gebaut werden** (Seite angehängt, Felder im Hintergrund gesetzt, Neuöffnen): `tippStelle` merkt Feld und Schreibstelle, `tippZurueck` setzt beides
+  im selben Zug ins neue Feld. Gilt auch für den Namen im Kopf und „Inhalt“ im Fuß.
+- **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, einmal gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug;
+  was währenddessen getippt wurde, trägt `nachtragen` ein. ⚠ Nie warten, bis nichts mehr ungespeichert ist: bei langsamer Ablage (Tresor) ging das Dokument beim
+  Weitertippen nie auf (deren Probe `test-db-schutz` H fand es).
+  Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
+  anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
+- **Während B lädt, ist A noch offen.** Der letzte Aufruf von `oeffneDok` gewinnt. Wer A nur auffrischt, ruft `oeffneDok(id, null, { auffrischen: true })`: das
+  bricht B nicht ab (`_laedt`, `_danach`; nur wenn B sich nicht lesen lässt, wird A danach neu gezeichnet). ⚠ Ohne die Angabe zu raten war falsch: es verschluckte
+  ein gewolltes Öffnen, und der Copilot der Pro-App schrieb ins andere Dokument (deren Probe V fand es). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
+  öffnet die neue Fassung; sonst trüge `S.bytes` die alte, und die nächste Änderung schriebe sie zurück. Kostet ein zweites Lesen (50 MB: 0,36 s, im
+  Hintergrund). Neuöffnen legt keinen weiteren Eintrag im Verlauf an.
+- **Ein Speichern nach dem anderen** (`speichernLauf`): dauert das Schreiben Sekunden, kam sonst ein früherer Stand nach einem späteren an und lag
+  obenauf (gemessen mit 2–6 s je Schreiben: 7 Zeichen, danach 1). Wartet für dasselbe Dokument schon eines, genügt das. Beim Verlassen der Seite steht
+  bei der eigenen Datenbank nichts an (`speichernJetzt(true)`); eine Ablage ohne `aendern` bleibt auch dann der Reihe nach.
+  Schlägt eines fehl oder hängt es länger als `WFP.speicherFrist` (30 s, gewählt), wird das gesagt, ein Schnappschuss liegt in localStorage, und das nächste
+  läuft. Kommt ein hängendes später doch noch an, wird der neueste Stand noch einmal geschrieben. ⚠ Nichts mehr ohne `WFP.mitFrist` in diese Reihe hängen.
+- **`importDateien` ist erst fertig, wenn das eingelesene Dokument offen ist.** Wer danach `S.doc` las, bekam sonst das bisherige (drei Proben der Pro-App fanden es).
+- **`dbAendern` ohne `DB.aendern`** (Rückfall mit `get` und `put`): der Editor wartet mit dem Speichern, solange einer läuft (`WFP.dbRuhe`). Damit ist das in 1.2.5
+  benannte Fenster für den Editor zu; gefunden, weil die CI einmal genau dort hineintraf.
+- **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
+  heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
+  Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (33 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+
+## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
+
+Gerätetest: ein digital erzeugter Behördenbrief meldete „Unsichtbarer Text im PDF“; es waren nur Ziffern einer Vorgangsnummer, die senkrecht
+und sichtbar am Rand stand. Der Prüfkern nahm jedes Textstück waagerecht an und sah an der falschen Stelle nach.
+- **Prüfkern** byte-gleich aus Auslieferung-Pruefer **#69** (main `1c48d1c4…`): Kästen aus der ganzen Textmatrix, gedrehte Wörter gedreht nachgelesen, eine kurze
+  unsichtbare Nummer nur aus Ziffern ist kein Befund, sondern ein Satz unter „Was geprüft wurde“. Regeln und Grenzen stehen dort in CLAUDE.md.
+- **Alte Befunde** (`pruefungAlt`): jedes Ergebnis trägt `kern` (= `REGELSTAND` des Prüfkerns); `KERN_STAND` in eingang.js muss gleich sein, die Probe
+  hält beide zusammen. ⚠ **Wer den Prüfkern mit neuem `REGELSTAND` übernimmt, zieht `KERN_STAND` nach.** Ein PDF-Befund mit anderem Stand wird beim
+  **Öffnen** einmal still erneuert (bis 60 Seiten, dieselbe Kette wie die Texterkennung, je Sitzung ein Versuch). Beim Start und in der Bibliothek
+  läuft nichts. Ab 61 Seiten nichts von selbst: im Prüfbericht steht, dass der Befund älter ist, mit **↻ Neu prüfen** (`[data-neu-pruefen]`).
+- Ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz, abgebrochen) ersetzt den alten Befund nie. Für einen schon bekannten Fund geht kein
+  zweites Fenster auf, für einen Fund neuer Art schon. Nicht erneuert: Fotos (geprüft wurde das Original, es ist gelöscht), Übersetzungen, Teile.
+- Version **1.2.7**, Cache **v124**, `app.js?v=86`, `eingang.js?v=8`, `pruefer-anhang.js?v=7`, `sprache-texte.js?v=60` (3 neue Sätze je EN/RU/AR).
+  Proben `tests/pruefkern-gedreht.mjs` (dieselbe wie `smoke_gedreht.mjs` dort) und `tests/pruefung-erneuern.mjs`, beide in `npm test` · Gegenproben
+  `gegenprobe_pruefkern-gedreht.mjs` (11 Fälle) und `gegenprobe_pruefung-erneuern.mjs` (12 Fälle). ⚠ Am Tablet und am echten Brief nicht gemessen.
+
 ## 🧷 Lange Arbeit im Hintergrund schreibt nur noch ihre eigenen Angaben (1.2.6, 2026-12-21)
 
 Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunden bis Minuten fest und schrieben danach den GANZEN Datensatz.
@@ -50,8 +234,8 @@ Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunde
 - **Getippt und sofort gewechselt:** `oeffneDok` speichert eine wartende Änderung (`_st`) zuerst; vorher traf der 350-ms-Wecker schon B.
 - **Nur die eigenen Felder schreiben:** `DB.aendern(store, id, fn)` liest, ändert und schreibt in EINER Transaktion; gelöschte Datensätze
   werden nicht wieder angelegt, `fn` → `false` schreibt nichts, `fn` darf nicht warten. App-Code ruft **`WFP.dbAendern(DB, store, id, fn)`**:
-  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es wie früher mit
-  `get` und `put` — ⚠ dort bleibt das kleine Fenster zwischen beiden offen, bis die Pro-Ablage `aendern` selbst anbietet.
+  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es mit
+  `get` und `put`; das Fenster dazwischen ist seit 1.2.8 für den Editor zu (`WFP.dbRuhe`), siehe oben.
   Benutzt von Prüfung, „Großes Dokument“-Frage und Briefkopf (`merken` in `briefkopf-ansicht.js`). Der Wert kommt ZUERST in den
   Arbeitsspeicher (`S.docs`, `S.doc`), sonst überschreibt ihn ein gleichzeitiges Speichern des Editors.
 - ✅ Die übrigen Stellen mit dem alten Muster (Bildbeschreibung, Stapel, Felderkennung, Reinigungs-Vermerk) sind seit 1.2.6 umgestellt, siehe oben.
@@ -120,7 +304,7 @@ Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → St
 Termine) — alles im Hintergrund, Seite für Seite, Fortschritt in `#stapelLeiste`, man arbeitet weiter → Meldung „n Briefe bereit zum
 Prüfen“ → ERST DANN bestätigt der Mensch Schnitte und Einordnung → Ablegen. Start: Dateien in „✂️ Stapel prüfen“ wählen (landen im
 Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Daueraufsicht; nach dem Neuladen nur „▶ Fortsetzen“, nichts von selbst.
-- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `83eb1f56…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt, #109), **byte-gleich, nie hier ändern**
+- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `9f51849c…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt; Fassung 3 seit 1.2.10, siehe oben), **byte-gleich, nie hier ändern**
   (Werkzeug `tools/lesekern-uebernehmen.mjs <Pro-Pfad> <Commit>`, Pins `lesekern-herkunft.json` + `HERKUNFT.json` der Quelle).
   Anschluss `assets/lesekern-anschluss.js` (Vorlage `native/native-lesekern.js`): `fensterAnbinden` vor jedem Tesseract (Scanner,
   Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).
@@ -1178,7 +1362,7 @@ unter `sbkim_netz_workflowpdf`. **Der Netz-Code steht nie im Depot.**
 
 | | |
 |---|---|
-| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (origin/main `49fb020`), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=1` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
+| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI und 04 seit 1.2.13), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=2` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
 | Schublade | `workflowpdf` — im `<head>` vor jedem Skript UND im Klebstoff. **Nie ändern.** (Die DB der App bleibt `WorkflohPDF1`.) |
 | Klebstoff | `assets/sbkim-init.js` (Kette nach `load` im Leerlauf, Lampen, Auf-/Zuklappen, Gerätename) · `assets/siegel-inhalt.js` (Identität, Beschreibung) |
 | Membran | `allowedOrigins: []` |

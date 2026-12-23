@@ -10,11 +10,19 @@
    In der Demo werden Pro-Tresor/Ablage, Sicherung, Netz-Antworten/Chefcode, Pro-Verbund, Überall suchen und die externen
    Eingänge (Android Teilen, Scanner-Direktstart, Eingang-WorkflowPDF) NICHT angeschlossen (die Mycel-Blase ist ausgeblendet): diese Dateien fragen
    window.WFPDemo.aktiv und steigen aus. Externe Eingänge bleiben im nativen Vorrat, bis die Demo verlassen ist. */
+/* Start ohne Aufblitzen (B6 am Emulator, 22.12.2026): der Kern malt zuerst seinen alten Kopf, erst danach baut native-bibliothek.js um. Bis dahin
+   steht nur die Grundfarbe da (native-bibliothek.css). Diese Datei läuft als erste im Kopf, darum hier. Kommt der Umbau nicht, zeigt sich die
+   Seite trotzdem: kurz nachdem alles geladen ist, spätestens nach 8 s. */
+(() => {
+  const h = document.documentElement, zeigen = () => h.removeAttribute('data-wpp-start');
+  h.setAttribute('data-wpp-start', '');
+  addEventListener('load', () => setTimeout(zeigen, 300)); setTimeout(zeigen, 8000);
+})();
 (() => {
   'use strict';
   const SCHALTER = 'wpp_demo_v1', ZURUECK = 'wpp_demo_zuruecksetzen_v1', PREFIX = 'WPP-Demo-v1:', BESTAND = 'wpp_demo_bestand_v1';
   // Datenbanken der App (Kern, Kern-Stapel, Pro-Stapel, Pro-Übergaben). Modell-Vorräte (Cache, OPFS) bleiben gemeinsam.
-  const DATENBANKEN = ['WorkflohPDF1', 'WorkflohPDFStapel1', 'WPPStapel1', 'WorkflowProTransfers1', 'WPPStricheNotstand1'];
+  const DATENBANKEN = ['WorkflohPDF1', 'WorkflohPDFStapel1', 'WPPStapel1', 'WorkflowProTransfers1', (window.WPPSpeicherNamen || {}).striche || 'WPPStricheNotstand1'];
   // Daten-Schlüssel, die zu einem Bestand gehören (Notstand der Felder, zuletzt offenes Dokument, Sicherungs-Erinnerung, Netz).
   const SCHLUESSEL = ['wfpdf_notstand_v1', 'wfpdf_weiter_v1', 'wfpdf_sicherung_zuletzt', 'wfpdf_sicherung_spaeter', 'wfpdf_netz_v1', 'wpp_netz_v1', 'wpp_sr_weiter_v1', BESTAND];
   // Container „Zusammenführen“ der Dokumentansicht (native-dokument.js): Liste mit Dokument-Kennungen dieses Bestands
@@ -109,6 +117,11 @@
       'The demo is a separate collection of made-up documents to try things out: letters, a scanned letter for text recognition, forms, a multi-page PDF, a stack of three letters and a bank statement with highlights. Your own documents stay untouched and are not visible in the demo. Whatever you import or change in the demo stays in the demo. Vault, storage, backup, network and sharing from other apps are not connected in the demo; shared files wait until you leave the demo.',
       'Демо — отдельный набор выдуманных документов для пробы: письма, отсканированное письмо для распознавания текста, формы, многостраничный PDF, пачка из трёх писем и выписка с выделениями. Ваши документы не затрагиваются и в демо не видны. Всё, что вы импортируете или меняете в демо, остаётся в демо. Сейф, хранилище, резервная копия, сеть и «Поделиться» из других приложений в демо не подключены; полученные файлы ждут, пока вы не выйдете из демо.',
       'العرض التجريبي مجموعة منفصلة من مستندات مختلَقة للتجربة: رسائل، رسالة ممسوحة للتعرف على النص، نماذج، ملف PDF متعدد الصفحات، رزمة من ثلاث رسائل وكشف حساب مع تظليل. تبقى مستنداتك دون مساس ولا تظهر في العرض. ما تستورده أو تغيّره في العرض يبقى فيه. الخزنة والتخزين والنسخ الاحتياطي والشبكة والمشاركة من تطبيقات أخرى غير متصلة في العرض؛ تنتظر الملفات المشاركة حتى تغادر العرض.'],
+    // Web-Version (window.WPPWeb): dort gibt es keinen Tresor, und Geteiltes geht in den Bestand, der gerade offen ist
+    info_web: ['Die Demo ist ein eigener Bestand mit erfundenen Dokumenten zum Ausprobieren: Briefe, ein gescannter Brief für die Texterkennung, Formulare, ein mehrseitiges PDF, ein Stapel mit drei Briefen und ein Kontoauszug mit Markierungen. Deine eigenen Dokumente bleiben unberührt und sind in der Demo nicht zu sehen. Was du in der Demo einliest oder änderst, bleibt in der Demo, auch Dateien, die du währenddessen aus anderen Apps teilst. Sicherung und Netz sind in der Demo nicht angeschlossen.',
+      'The demo is a separate collection of made-up documents to try things out: letters, a scanned letter for text recognition, forms, a multi-page PDF, a stack of three letters and a bank statement with highlights. Your own documents stay untouched and are not visible in the demo. Whatever you import or change in the demo stays in the demo, including files you share from other apps meanwhile. Backup and network are not connected in the demo.',
+      'Демо — отдельный набор выдуманных документов для пробы: письма, отсканированное письмо для распознавания текста, формы, многостраничный PDF, пачка из трёх писем и выписка с выделениями. Ваши документы не затрагиваются и в демо не видны. Всё, что вы импортируете или меняете в демо, остаётся в демо, в том числе файлы, которыми вы в это время делитесь из других приложений. Резервная копия и сеть в демо не подключены.',
+      'العرض التجريبي مجموعة منفصلة من مستندات مختلَقة للتجربة: رسائل، رسالة ممسوحة للتعرف على النص، نماذج، ملف PDF متعدد الصفحات، رزمة من ثلاث رسائل وكشف حساب مع تظليل. تبقى مستنداتك دون مساس ولا تظهر في العرض. ما تستورده أو تغيّره في العرض يبقى فيه، بما في ذلك الملفات التي تشاركها أثناء ذلك من تطبيقات أخرى. النسخ الاحتياطي والشبكة غير متصلين في العرض.'],
     aus: ['Du arbeitest mit deinen eigenen Dokumenten.', 'You are working with your own documents.', 'Вы работаете со своими документами.', 'أنت تعمل على مستنداتك الخاصة.'],
     an: ['Demo ist an – du siehst nur erfundene Dokumente.', 'Demo is on – you only see made-up documents.', 'Демо включено — видны только выдуманные документы.', 'العرض التجريبي مفعّل — ترى مستندات مختلَقة فقط.'],
     oeffnen: ['Demo öffnen', 'Open demo', 'Открыть демо', 'فتح العرض التجريبي'],
@@ -191,7 +204,7 @@
     if (!anker || !window.ProBedienung) return;
     const sprache = document.documentElement.lang;   // nach einem Sprachwechsel neu
     if (!kasten || (kasten.lang !== sprache && !kasten.element.isConnected)) {
-      kasten = { ...window.ProBedienung.kasten('demo', t('titel'), { erklaerung: t('info') }), lang: sprache };
+      kasten = { ...window.ProBedienung.kasten('demo', t('titel'), { erklaerung: t(window.WPPWeb ? 'info_web' : 'info') }), lang: sprache };
       kasten.element.id = 'wppDemo'; kasten.element.dataset.keinUe = '';
     }
     if (!document.getElementById('wppDemo')) { anker.parentElement.before(kasten.element); fragen = false; zeichnen(); }

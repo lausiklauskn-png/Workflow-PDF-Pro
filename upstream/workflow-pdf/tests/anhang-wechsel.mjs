@@ -26,7 +26,7 @@ const srv = http.createServer((q, r) => {
 });
 await new Promise(res => srv.listen(0, '127.0.0.1', res));
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 let browser;
 try { browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
 const fehler = [];
@@ -86,14 +86,14 @@ try {
     for (const stelle of STELLEN) {
       const r = await page.evaluate(async ({ ids, stelle }) => {
         const P = __probe; await P.offen(ids.a); P.meldungen.length = 0;
-        const datei = stelle === 'Foto umwandeln' ? await P.foto() : await P.datei('Anhang.pdf', 'Anhang', 1);
+        const datei = stelle === 'Foto umwandeln' ? await P.foto() : await P.datei('Anhang.pdf', 'Anhang', stelle === 'PDF öffnen' ? 2 : 1);   // drei Seiten hat dann NUR das neu gebaute PDF: das Lesen von B im Hintergrund trifft die Schranke nicht
         const s = stelle === 'Datei lesen' ? P.schranke(Blob.prototype, 'arrayBuffer')
           : stelle === 'PDF laden' ? P.schranke(PDFLib.PDFDocument, 'load')
           : stelle === 'PDF bauen' ? P.schranke(PDFLib.PDFDocument.prototype, 'save')
           : stelle === 'PDF öffnen' ? null : P.schranke(WFP.Export, 'bilderZuPdf');
         let g = s;
         if (!g) { // erst nach dem Bauen scharf stellen, sonst träfe die Schranke das Öffnen von B
-          const alt = PDFLib.PDFDocument.prototype.save; PDFLib.PDFDocument.prototype.save = async function () { const x = await alt.apply(this, arguments); PDFLib.PDFDocument.prototype.save = alt; g = P.schranke(Object.getPrototypeOf(__wfpdf.S.pdf), 'getPage', p => p.numPages > 1); return x; };
+          const alt = PDFLib.PDFDocument.prototype.save; PDFLib.PDFDocument.prototype.save = async function () { const x = await alt.apply(this, arguments); PDFLib.PDFDocument.prototype.save = alt; g = P.schranke(Object.getPrototypeOf(__wfpdf.S.pdf), 'getPage', p => p.numPages === 3); return x; };
         }
         P.ablegen([datei]);
         const erreicht = await P.bis(() => g && g.da);

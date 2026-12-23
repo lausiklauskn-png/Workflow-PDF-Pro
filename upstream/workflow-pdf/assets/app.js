@@ -338,7 +338,7 @@
         <button class="dok-bild" data-auf style="background-image:url('${d.thumb || ''}')" title="Öffnen">
           <span class="marken">${v ? `<span class="marke-klein ki">🤖 ${v} zu prüfen</span>` : ''}${d.quelle === 'foto' ? '<span class="marke-klein">📷 Foto</span>' : ''}${d.uebersetzung ? `<span class="marke-klein">🌐 ${h((d.uebersetzung.von || '').toUpperCase())}→${h((d.uebersetzung.nach || '').toUpperCase())}${d.uebersetzung.gegenprobe ? ' Gegenprobe' : ''}</span>` : ''}${d.ausgefuellt ? `<span class="marke-klein">↩ ausgefüllt aus ${h((d.ausgefuellt.aus || '').toUpperCase())}</span>` : ''}</span></button>
         <div class="dok-info"><div class="dok-name" data-kein-ue title="${h(d.name)}">${nm(d.name)}</div>
-          <div class="dok-meta">${d.pages.length} Seite${d.pages.length === 1 ? '' : 'n'} · ${d.fields.length} Feld${d.fields.length === 1 ? '' : 'er'}${EINST.sortierung === 'groesse' && _groesse.has(d.id) ? ' · ' + mbText(_groesse.get(d.id)) : ''}${ord && S.aktOrdner === 'alle' ? ' · 🗂️ ' + nm(ord.name) : ''}</div>${(EINST.sortierung === 'erstellt' || S.von || S.bis) ? '<div class="dok-meta dok-erstellt" data-erstellt="' + tagVon(d.createdAt) + '">' + (d.createdAt ? h('erstellt ' + tagText(tagVon(d.createdAt))) : h('ohne Erstellungsdatum')) + '</div>' : ''}${(EINST.sortierung === 'brief' || S.thema) && BKA() ? BKA().meta(d) : ''}${pruefMarke(d)}${fund ? (fund.bedeutung ? bedeutungZeile(fund) : fundZeilen(fund)) : ''}</div>
+          <div class="dok-meta">${d.pages.length} Seite${d.pages.length === 1 ? '' : 'n'} · ${d.fields.length} Feld${d.fields.length === 1 ? '' : 'er'}${EINST.sortierung === 'groesse' && _groesse.has(d.id) ? ' · ' + mbText(_groesse.get(d.id)) : ''}${ord && S.aktOrdner === 'alle' ? ' · 🗂️ ' + nm(ord.name) : ''}</div>${(EINST.sortierung === 'erstellt' || S.von || S.bis) ? '<div class="dok-meta dok-erstellt" data-erstellt="' + tagVon(d.createdAt) + '">' + (d.createdAt ? h('erstellt ' + tagText(tagVon(d.createdAt))) : h('ohne Erstellungsdatum')) + '</div>' : ''}${(EINST.sortierung === 'brief' || S.thema) && BKA() ? BKA().meta(d) : ''}${pruefMarke(d)}${restMarke(d)}${fund ? (fund.bedeutung ? bedeutungZeile(fund) : fundZeilen(fund)) : ''}</div>
         <div class="dok-akt"><button data-auf title="Öffnen">✏️</button><button data-verschieben title="In Ordner verschieben">🗂️</button><button data-kopie title="Duplizieren (z. B. als Vorlage)">⧉</button><button data-teilen title="Teilen mit … (E-Mail, Messenger …)">📤</button><button data-loeschen title="Löschen">🗑</button></div></div>`;
   }
   /* Pfeil nach oben (Klaus 2026-09-27: „neben dem Markierenpunkt noch ein Pfeil nach oben … komplett
@@ -359,7 +359,7 @@
       const fz = el.querySelector('[data-fundzeilen]'); if (fz) fz.onclick = auf;
       el.querySelector('[data-haken]').onclick = () => { WAHL_AN = true; wahlUmschalten(id); };
       el.querySelector('[data-hoch]').onclick = ganzNachOben;
-      pruefKnopfBinden(el, id);
+      pruefKnopfBinden(el, id); restBinden(el);
       const bk = el.querySelector('[data-briefkopf-aendern]'); if (bk && BKA()) bk.onclick = e => { e.stopPropagation(); const dd = S.docs.find(x => x.id === id); if (dd) BKA().aendern(dd); };
       const tk = el.querySelector('[data-teilen]'); if (tk) tk.onclick = () => teilenDocs([id]);   // Platzhalter, kein Ausstieg
       ziehenBinden(el, id);
@@ -411,7 +411,7 @@
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13); antwortet er nicht, nimmt Modul 03 Hugging Face
     if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = 'https://family-projekt.de/models/';
     if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=2');
-    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=1');
+    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
   // ⓘ-Hilfen: anfangs ZU (Klaus 2026-11-28), die Wahl wird je Stelle gemerkt. Eigener Schlüssel v2 — unter v1 war die Vorgabe „offen“.
@@ -924,7 +924,8 @@
   /* Teilen: ein oder mehrere Dokumente als PDF an eine App geben (Mail, Messenger, Drive …).
      Mit Einträgen geht das feste PDF hinaus (die Einträge fest auf der Seite), ohne das Original.
      Teilen verlangt einen frischen Tipp; wird es nach dem Bauen verweigert, steht „📤 Jetzt teilen …" da. */
-  function nimmEintraege(d) { return d.fields.some(f => f.value !== undefined && f.value !== null && f.value !== '' && f.value !== false); }
+  // Ein geleertes Deckfeld zählt mit: im Original stünde der gedruckte Eintrag, den der Nutzer herausgenommen hat, wieder offen da
+  function nimmEintraege(d) { return d.fields.some(f => (f.value !== undefined && f.value !== null && f.value !== '' && f.value !== false) || deckfeld(f)); }
   // Eine Ausgabe gehört zu ihren tatsächlich verwendeten Dokumenten. Geräteadapter
   // dürfen diese Zuordnung lesen; weder Dateiname noch das später offene Dokument genügen.
   const AUSGABE_QUELLEN = new WeakMap();
@@ -934,11 +935,12 @@
     return file;
   }
   function ausgabeHerkunft(file) { return (AUSGABE_QUELLEN.get(file) || []).slice(); }
-  async function teilenDocs(ids) {
+  async function teilenDocs(ids, opt) {
     ids = ids.filter(Boolean); if (!ids.length) return;
     if (S.doc && ids.includes(S.doc.id)) await speichernJetzt();
     const fb = ids.length > 1 ? fortschritt('Dateien werden vorbereitet') : null;
-    const dateien = [], hinweise = [], namen = new Set();
+    const dateien = [], hinweise = [], namen = new Set(), wahl = opt && 'ohneOriginal' in opt ? opt.ohneOriginal : null;
+    let offeneFrage = false;
     try {
       for (let i = 0; i < ids.length; i++) {
         if (fb) fb.setze(i / ids.length, 'Dokument ' + (i + 1) + ' von ' + ids.length);
@@ -947,9 +949,11 @@
         const bytes = offen ? S.bytes : await DB.getFile(ids[i]);
         if (!d || !bytes) { hinweise.push('„' + (d ? d.name : ids[i]) + '" hat keine Datei mehr — übersprungen.'); continue; }
         const m = nimmEintraege(d) ? 'fest' : 'original';
-        const r = await ausgabeBytes(d, bytes, m);
+        const verdeckt = verdeckterText(d, m), ohne = !!verdeckt && (wahl != null ? wahl : d.verdecktWahl === 'ohne');
+        if (verdeckt && (wahl != null ? opt.zeigen : !d.verdecktWahl)) offeneFrage = true;   // noch nie gewählt (oder „Ändern“): erst zeigen, dann teilen
+        const r = await ausgabeBytes(d, bytes, m, { ohneOriginal: ohne, alsBilder: !!(opt && opt.bilder && opt.bilder.includes(d.id)) }); if (r.hinweise.length) hinweise.push(...r.hinweise.map(x => '„' + d.name + '“: ' + x));
         let name = dateiName(d.name) + '.pdf', k = 2; while (namen.has(name.toLowerCase())) name = dateiName(d.name) + ' (' + (k++) + ').pdf';
-        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id });
+        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id, verdeckt, ohne, rest: restWarnt(r.hinweise).length > 0 });
       }
     } catch (e) { if (fb) fb.zu(); console.error(e); return toast('⚠️ Teilen fehlgeschlagen: ' + (e.message || e)); }
     if (fb) fb.zu();
@@ -958,19 +962,32 @@
     const files = dateien.map(f => ausgabeDatei(f.bytes, f.name, 'application/pdf', [f.quelle]));
     window.__wfpdfTeilen = { ids, dateien: dateien.map(f => ({ name: f.name, groesse: f.bytes.length, m: f.m })) };
     let teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files })); } catch (_) {}
-    if (teilbar && !hinweise.length) {
-      try { await navigator.share({ files, title: titel }); window.__wfpdfTeilen.geteilt = true; return; }
+    const betroffen = dateien.filter(f => f.verdeckt), arten = betroffen.map(f => f.verdeckt), nochDrin = betroffen.some(f => !f.ohne);
+    const merken = w => verdecktMerken(betroffen.map(f => f.quelle), w);
+    // Ist je Dokument schon gewählt, fragt nichts mehr; der Hinweis bleibt klein stehen, mit dem Weg zurück
+    const klein = () => { if (betroffen.length) toast(nochDrin ? verdecktSatz(arten.includes('uebersetzung') ? 'uebersetzung' : 'deckfeld') : 'Ohne den verdeckten Text geteilt.', { text: 'Ändern', tun: () => teilenDocs(ids, { ohneOriginal: !nochDrin, zeigen: true }) }); };
+    if (teilbar && !hinweise.length && !offeneFrage) {
+      try { await navigator.share({ files, title: titel }); window.__wfpdfTeilen.geteilt = true; klein(); return; }
       catch (e) { if (e && e.name === 'AbortError') return; /* verweigert (Tipp verbraucht) → Knopf unten */ }
     }
+    const mitRest = dateien.filter(f => f.rest).map(f => f.quelle);
     const zipNamen = () => (S.ordner.find(o => o.id === S.aktOrdner) || {}).name || 'Workfloh PDF';
     dialog(`<h2>📤 Teilen</h2>
       <ul>${dateien.map(f => `<li><b>${nm(f.name)}</b> · ${mbText(f.bytes.length)}${f.m === 'fest' ? ' · mit Einträgen' : ''}</li>`).join('')}</ul>
       ${hinweise.map(x => '<p class="hinweis">' + h(x) + '</p>').join('')}
+      ${betroffen.length ? `<div class="hinweis" data-verdeckt="${nochDrin ? 'drin' : 'weg'}">${nochDrin ? verdecktSaetze(arten) : '<p>Der verdeckte Text ist nicht mehr darin (betroffene Seiten als Bild).</p>'}${nochDrin ? `<button class="knopf klein" data-ohne-original-teilen>${arten.includes('uebersetzung') ? 'Ohne Originaltext teilen' : 'Ohne den alten Text teilen'}</button>` : '<button class="knopf klein" data-mit-original-teilen>Doch als gewöhnliches PDF</button>'}</div>` : ''}
       ${teilbar ? '' : '<p class="hinweis" data-nicht-teilbar>Dieses Gerät kann hier nicht direkt teilen — herunterladen und dann versenden.</p>'}
-      <div class="zeile">${teilbar ? '<button class="knopf primaer" data-teilen-jetzt>📤 Jetzt teilen …</button>' : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
+      ${mitRest.length ? BILDER_INFO : ''}
+      <div class="zeile">${mitRest.length ? '<button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button>' : ''}${teilbar ? `<button class="knopf${mitRest.length ? '' : ' primaer'}" data-teilen-jetzt>${mitRest.length ? 'Trotzdem weitergeben' : '📤 Jetzt teilen …'}</button>` : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
-      if (d.querySelector('[data-teilen-jetzt]')) d.querySelector('[data-teilen-jetzt]').onclick = () => navigator.share({ files, title: titel }).then(() => { window.__wfpdfTeilen.geteilt = true; zu(); }).catch(() => {});
+      if (mitRest.length) groesseZeigen(d.querySelector('[data-bilder-groesse]'), dateien.filter(f => f.rest).map(f => ({ doc: (S.doc && S.doc.id === f.quelle ? S.doc : null) || S.docs.find(x => x.id === f.quelle), bytes: () => DB.getFile(f.quelle), m: f.m })).filter(e => e.doc));
+      if (mitRest.length) d.querySelector('[data-rest="bilder"]').onclick = () => { zu(); teilenDocs(ids, Object.assign({}, opt, { bilder: mitRest })); };
+      const w1 = d.querySelector('[data-ohne-original-teilen]'), w2 = d.querySelector('[data-mit-original-teilen]');
+      if (w1) w1.onclick = () => { zu(); merken('ohne'); teilenDocs(ids, { ohneOriginal: true }); };
+      if (w2) w2.onclick = () => { zu(); teilenDocs(ids, { ohneOriginal: false, zeigen: true }); };
+      if (d.querySelector('[data-teilen-jetzt]')) d.querySelector('[data-teilen-jetzt]').onclick = () => navigator.share({ files, title: titel }).then(() => { window.__wfpdfTeilen.geteilt = true; if (offeneFrage) merken(nochDrin ? 'mit' : 'ohne'); zu(); }).catch(() => {});
       d.querySelector('[data-dl]').onclick = () => {
+        if (offeneFrage) merken(nochDrin ? 'mit' : 'ohne');
         if (dateien.length === 1) laden(dateien[0].name, dateien[0].bytes);
         else laden(dateiName(zipNamen()) + '.zip', WFP.Zip.zip(dateien.map(f => ({ name: f.name, bytes: f.bytes }))), 'application/zip');
       };
@@ -1083,6 +1100,7 @@
   // Stelle in n, an der die ersten b.length gefalteten Zeichen enden (Rest des Namens nach dem Titel)
   function lageNach(n, b) { let k = 0; for (let i = 0; i < n.length; i++) { k += ohneZeichen(n[i]).length; if (k >= b.length) return i + 1; } return n.length; }
   async function neuesDok(name, bytes, quelle, folderId, original, pruefen, vorSpeichern) {
+    WFP.dateiPasst(bytes); if (original) WFP.dateiPasst(original.bytes);
     const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
     try { const m = await pdf.getMetadata(); name = nameMitUmlauten(name, m && m.info && m.info.Title); } catch (_) { name = String(name || '').normalize('NFC'); }
     const d = { id: uid(), name, folderId: folderId || null, quelle, createdAt: jetzt(), updatedAt: jetzt(),
@@ -1092,23 +1110,32 @@
     // Native Eingänge reservieren ihre Kennung vor dem Import. Der optionale Haken
     // setzt sie und den Herkunftsvermerk am normalen Dokument, bevor irgendetwas
     // davon gespeichert wird. Ein abgebrochener Haken schreibt keine Dokumentdaten.
+    WFP.PdfRein.vermerken(d, bytes); if (quelle === 'pdf') d.einSumme = await WFP.PdfRein.summe(bytes);
     if (typeof vorSpeichern === 'function') await vorSpeichern(d, { bytes, original });
-    await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
+    // Alles oder nichts: scheitert ein Schritt (Platz, Größe), bleibt keine Datei ohne Dokument und kein Dokument ohne Datei liegen
+    const schonDa = !!await DB.get('docs', d.id);   // vorab reservierte Kennung: nie die Datei eines vorhandenen Dokuments wegräumen
+    try {
+      await DB.putFile(d.id, bytes);
+      if (original && EINGANG_QUELLEN.includes(quelle)) await DB.put('files', { id: d.id + ORIGINAL, name: original.name, bytes: original.bytes });
+      await DB.put('docs', d);
+    } catch (e) { if (!schonDa) { try { await DB.del('files', d.id); } catch (_) {} } throw e; }
+    await textAblegen(d.id, text);
     /* Geprüft wird nur auf Knopfdruck (Klaus 2026-10-14: „400 Seiten eines Buches … obwohl nicht
        notwendig, weil die Datei schon mehrfach geprüft wurde"). ⚠ Tafel-Evolution: bis dahin lief die
        Prüfung bei jedem Einlesen. Das Originalfoto wird bis zur Prüfung aufgehoben — im PDF daraus
        fehlen Metadaten, Herkunftsnachweis und die Bildpunkte, die die Prüfung lesen soll. */
-    if (original && EINGANG_QUELLEN.includes(quelle)) await DB.put('files', { id: d.id + ORIGINAL, name: original.name, bytes: original.bytes });
     if (pruefen && EINGANG_QUELLEN.includes(quelle)) pruefungNachholen([d.id]);
     return d;
   }
   // Ein abgelegtes Dokument mit neuem Inhalt: Kennung, Ordner und Anlagedatum bleiben
   async function dokErsetzen(alt, name, bytes) {
+    WFP.dateiPasst(bytes);
     const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
     const d = Object.assign({}, alt, { name: name || alt.name, updatedAt: jetzt(), pruefung: undefined,
       pages: await seitenInfo(pdf), thumb: await vorschaubild(pdf), fields: await vorhandeneFelder(pdf) });
     const text = await seitenText(pdf);
     try { pdf.destroy(); } catch (_) {}
+    WFP.PdfRein.vermerken(d, bytes, await WFP.PdfRein.erledigt(alt, bytes));
     await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
     await DB.del('files', d.id + ORIGINAL);           // das alte Original gehört nicht mehr zu diesem Inhalt
     return d;
@@ -1123,7 +1150,7 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map() };
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set() };
   /* Wie viele Scan-Seiten der Prüfkern selbst liest (Klaus 2026-12-10, Prüfkern aus Auslieferungsprüfer #67): bis
      AUTO_PRUEF_MAX Seiten alle (ocrSeitenMax 60), größere Dokumente nur auf „Ja“ bzw. Tipp — dann ALLE Seiten (Infinity),
      mit „Seite x von n“ und „■ Abbrechen“. Vorher las der Kern fest nur die ersten 10 Scan-Seiten. */
@@ -1141,6 +1168,9 @@
       PRUEF.stand.delete(id);
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      // Erneuerung eines alten Befunds: ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz) ersetzt ihn nie.
+      const vorher = (S.docs.find(x => x.id === id) || {}).pruefung;
+      if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft')) { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); return; }
       // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand.
       // VOR dem Schreiben, sonst überschriebe ein gleichzeitiges Speichern den Befund; danach noch einmal, falls die Liste neu geladen wurde.
       const merken = () => { const e = S.docs.find(x => x.id === id); if (e) e.pruefung = r; if (S.doc && S.doc.id === id) S.doc.pruefung = r; };
@@ -1156,7 +1186,9 @@
       // Nie über einen offenen Dialog legen (Übersetzen, Ordner …): dort tippt gerade jemand.
       // Der Befund bleibt an der Karte stehen („⚠ Verdächtiger Inhalt — ansehen").
       // Während „Alle prüfen" kein Fenster dazwischen: die Funde zählt die Leiste, jede Karte trägt ihre Marke.
-      if (r.stand === 'warnung' && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);
+      // Erneuert und derselbe Fund wie vorher: der Mensch kennt ihn schon, kein zweites Fenster.
+      const bekannt = vorher && r.funde.every(f => (vorher.funde || []).some(v => v.kennung === f.kennung));
+      if (r.stand === 'warnung' && !bekannt && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);
     }).catch(e => { PRUEF.laufend.delete(id); PRUEF.stand.delete(id); markeErneuern(id); console.error(e); });
     markeErneuern(id);
   }
@@ -1169,7 +1201,7 @@
     if (S.doc && S.doc.id === id) edPruefungZeigen();
     const k = document.querySelector(`.dok[data-id="${id}"]`), d = S.docs.find(x => x.id === id);
     if (!k || !d) return;
-    const alt = k.querySelector('.dok-pruefung'); if (alt) alt.remove();
+    const alt = k.querySelector('.dok-pruefung:not([data-pdf-rest])'); if (alt) alt.remove();
     const html = pruefMarke(d); if (!html) return;
     const metas = k.querySelectorAll(':scope .dok-meta'), nach = metas[metas.length - 1];
     if (nach) nach.insertAdjacentHTML('afterend', html); else k.insertAdjacentHTML('beforeend', html);
@@ -1179,7 +1211,7 @@
   function pruefKnopfBinden(wo, id) {
     const pk = wo.querySelector('[data-pruef]'); if (pk) pk.onclick = e => { e.stopPropagation(); pruefDialog(id); };
     const nk = wo.querySelector('[data-pruef-nachholen]'); if (nk) nk.onclick = e => { e.stopPropagation(); pruefungNachholen([id]); };
-    const ab = wo.querySelector('[data-pruef-abbrechen]'); if (ab) ab.onclick = e => { e.stopPropagation(); PRUEF.verwerfen.add(id); markeErneuern(id); toast('Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.'); };
+    const ab = wo.querySelector('[data-pruef-abbrechen]'); if (ab) ab.onclick = e => { e.stopPropagation(); PRUEF.verwerfen.add(id); markeErneuern(id); toast((S.docs.find(x => x.id === id) || {}).pruefung ? 'Prüfung abgebrochen – der bisherige Befund bleibt.' : 'Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.'); };
   }
   /* Geprüft wird auf Knopfdruck (Klaus 2026-10-14): „erst auf Knopfdruck wird die Datei geprüft,
      wenn derjenige will … Und so auch bei älteren Dateien." Ein Dokument von außen ohne Befund trägt
@@ -1188,6 +1220,9 @@
      Teil) bekommen keinen Knopf. */
   const ORIGINAL = '~original';
   const pruefbar = d => !d.pruefung && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  /* Ein PDF-Befund nach älteren Prüfregeln (1.2.7, 2026-12-22): wird beim Öffnen einmal erneuert, siehe autoPruefen. Fotos nicht:
+     geprüft wurde das Originalfoto, und das ist nach der Prüfung gelöscht. */
+  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && d.pruefung.kern !== WFP.Eingang.KERN_STAND) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
   async function pruefungNachholen(ids) {
     for (const id of ids) {
       if (PRUEF.laufend.has(id)) continue;
@@ -1235,7 +1270,7 @@
       html = `<div class="pruef-alle-lauf" data-pruef-alle-lauf role="status"><span class="pruef-dreh" aria-hidden="true"></span><span>${ALLE.stopp ? 'Hält nach diesem Dokument an …' : `Prüfe Dokument ${Math.min(ALLE.fertig + 1, ALLE.gesamt)} von ${ALLE.gesamt} …`}</span></div>`
         + `<progress max="${ALLE.gesamt}" value="${ALLE.fertig}" data-pruef-alle-balken></progress>`
         + (ALLE.stopp ? '' : '<button class="knopf klein" type="button" data-pruef-alle-stopp>■ Abbrechen</button>');
-    } else if (ALLE.ende) {
+    } else if (ALLE.ende && !BED.einLauf) {   // läuft schon das Einordnen, zählt dessen Stand und sein „Abbrechen“
       const e = ALLE.ende;
       html = `<div class="pruef-alle-ende" data-pruef-alle-ende><span>✓ Fertig: ${e.geprueft} geprüft.</span>`
         + (e.warn ? ` <span class="warn" data-pruef-alle-warn>⚠ Mit Fund: ${e.warn}. Die Karte zeigt ihn.</span>` : '')
@@ -1300,6 +1335,14 @@
       pruefLeiste();
     }
   }
+  /* Das PDF ließ sich nicht aufräumen (d.pdfRest): eine eigene, dauerhafte Marke neben der Prüfung — ein Toast wäre beim nächsten „Rückgängig“ weg */
+  const restMarke = d => (d && d.pdfRest ? '<button class="dok-pruefung warn" type="button" data-pdf-rest="' + h(d.pdfRest.grund || 'rest') + '">⚠ Nicht aufgeräumt</button>' : '');
+  function restDialog() {
+    dialog(`<h2>⚠ Nicht aufgeräumt</h2><p>${WFP.PdfRein.WARNUNG.replace(/^⚠️ /, '')}</p>
+      <p class="hinweis">Vor dem Teilen, Herunterladen und Sichern steht das noch einmal da. Zu sehen ist auf den Seiten nichts davon.</p><div class="zeile"><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => { d.querySelector('[data-x]').onclick = zu; });
+  }
+  const restBinden = wo => wo.querySelectorAll('[data-pdf-rest]').forEach(b => { b.onclick = e => { e.stopPropagation(); restDialog(); }; });
+  async function restMerken(id, grund) { await WFP.dokSetzen(S, DB, id, x => { if (grund) x.pdfRest = { grund, zeit: (x.pdfRest && x.pdfRest.grund === grund && x.pdfRest.zeit) || jetzt() }; else delete x.pdfRest; }); if (S.doc && S.doc.id === id) edPruefungZeigen(); }
   function pruefMarke(d) {
     const p = d.pruefung;
     const st = PRUEF.stand.get(d.id);
@@ -1320,7 +1363,7 @@
      Marke steht jetzt auch oben im Editor, mit demselben Griff. */
   function edPruefungZeigen() {
     const w = $('edPruefung'); if (!w) return;
-    const d = S.doc; w.innerHTML = d ? pruefMarke(d) : '';
+    const d = S.doc; w.innerHTML = d ? pruefMarke(d) + restMarke(d) : ''; restBinden(w);
     w.hidden = !w.innerHTML;
     if (d) pruefKnopfBinden(w, d.id);
   }
@@ -1368,6 +1411,7 @@
     const kopf = p.stand === 'warnung' ? '⚠ Verdächtiger Inhalt' : p.stand === 'ungeprueft' ? '? Nicht ganz geprüft' : '✓ Beim Einlesen nichts Verdächtiges gefunden';
     dialog(`<p class="pruef-titel" data-pruefbericht>Prüfbericht</p><h2>${h(kopf)}</h2>
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
+      ${pruefungAlt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
@@ -1377,9 +1421,10 @@
       ${kiEntferntHtml(d)}
       ${p.hinweise && p.hinweise.length ? `<details class="pruef-grenzen"><summary>Was geprüft wurde</summary><ul>${p.hinweise.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ul></details>` : ''}
       <p class="hinweis">Geprüft <span data-kein-ue>${h(zeit)}</span> auf diesem Gerät, ohne Netz. Die Sätze der Prüfung stehen auf Deutsch.</p>
-      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
+      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}${pruefungAlt(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
       (dl, zu) => {
         dl.querySelector('[data-x]').onclick = zu;
+        const np = dl.querySelector('[data-neu-pruefen]'); if (np) np.onclick = () => { zu(); pruefungNachholen([id]); };
         dl.querySelector('[data-bericht-laden]').onclick = () => laden(dateiName(d.name).replace(/\.[a-z0-9]{2,5}$/i, '') + '-Pruefbericht.txt', new Blob(['\ufeff' + pruefBerichtText(d, kopf, zeit, tun)], { type: 'text/plain;charset=utf-8' }), 'text/plain');
         const ml = dl.querySelector('[data-markiert-laden]');
         if (ml) ml.onclick = () => fetch(p.markiert).then(r => r.blob()).then(b => laden(dateiName(d.name) + '-markiert.jpg', b, 'image/jpeg'));
@@ -1398,13 +1443,15 @@
     const inhalt = JSON.stringify({ format: STAND_FORMAT, version: 1, gesichert: jetzt(), doc, pdf: zuB64(bytes) });
     return ausgabeDatei(inhalt, dateiName(doc.name) + '.workfloh.json', 'application/json', [doc.id]);
   }
+  // Name und Grund getrennt: der Grund ist ein eigener Satz und lässt sich übersetzen
+  const fehlerZeile = (name, satz) => `<li>${nm(name)}: <p class="hinweis">${h(satz)}</p></li>`;
   async function staendeEinlesen(dateien, opt = {}) {
     const neu = [], fehler = [];
     for (const f of dateien) {
       try {
         const j = JSON.parse(await f.text());
         if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || !Array.isArray(j.doc.fields)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
-        const d = j.doc, bytes = ausB64(j.pdf);
+        const d = j.doc, bytes = ausB64(j.pdf); WFP.dateiPasst(bytes);
         const vorhanden = await DB.get('docs', d.id);
         let hinweis = '';
         if (vorhanden && String(vorhanden.updatedAt || '') > String(d.updatedAt || '')) {
@@ -1416,11 +1463,11 @@
         if (typeof opt.vorSpeichern === 'function') await opt.vorSpeichern(d, { bytes, original: null });
         await DB.putFile(d.id, bytes); await DB.put('docs', d);
         neu.push({ d, hinweis });
-      } catch (e) { fehler.push(f.name + ': ' + (e.message || e)); }
+      } catch (e) { fehler.push(fehlerZeile(f.name, WFP.fehlerSatz(e))); }
     }
     await ladeBibliothek();
-    if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
-    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) oeffneDok(neu[0].d.id); }
+    if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
   }
@@ -1432,6 +1479,8 @@
       <p>✓ <b>In diesem Browser gespeichert (${zeit} Uhr).</b> Du findest das Dokument in der Bibliothek und kannst jederzeit weitermachen.</p>
       <p class="hinweis">Der Browserspeicher gilt nur für <b>diesen</b> Browser${dauerhaft === true ? ' (vom Browser als dauerhaft bestätigt)' : ''}. Ein anderer Browser (z.&nbsp;B. DeX und Tablet) sieht ihn nicht, und „Browserdaten löschen" löscht ihn mit.</p>
       <p><b>Sicher weiterarbeiten:</b> Arbeitsstand als Datei aufs Gerät legen. Sie enthält das PDF, alle Felder und Einträge. Später über „📄 PDF oder Bild" wieder einlesen — auch in einem anderen Browser.</p>
+      ${S.doc.pdfRest ? '<p class="hinweis" data-rest-hinweis>⚠️ Dieses PDF ließ sich nicht aufräumen: Gelöschte Seiten oder Einträge stecken wahrscheinlich noch darin. Bitte diese Datei nicht weitergeben.</p>' : ''}
+      <details class="hinweis" data-stand-info><summary>ⓘ Nicht zum Weitergeben</summary><p>Der Arbeitsstand enthält auch gelöschte Teile des PDFs. Er ist zum Weiterarbeiten da. Zum Weitergeben nimm „PDF ausgeben“.</p></details>
       <div class="zeile"><button class="knopf" data-x>Schließen</button><button class="knopf rot" data-dl>⬇ Arbeitsstand als Datei sichern</button></div>`,
       (d, zu) => {
         d.querySelector('[data-x]').onclick = zu;
@@ -1460,23 +1509,23 @@
     for (let i = 0; i < liste.length; i++) {
       const f = liste[i]; if (fb) fb.setze(i / liste.length, f.name);
       try {
-        let bytes, quelle = 'pdf', original = null;
+        let bytes, quelle = 'pdf', original = null; WFP.dateiPasst(f.size);   // vor dem Lesen, das kostet sonst mehrfach so viel Speicher
         if (istPdf(f)) bytes = new Uint8Array(await f.arrayBuffer());
         else { original = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }; const b = await bildNormalisieren(f); bytes = await EX.bilderZuPdf([b]); quelle = 'foto'; }
         neu.push(await neuesDok(f.name.replace(/\.[^.]+$/, ''), bytes, quelle, folderId, original, opt.pruefen, opt.vorSpeichern));
       } catch (e) {
         console.error(e);
-        fehler.push(f.name + ': ' + (/password/i.test(e && e.name + e.message) ? 'passwortgeschützt' : (e.message || e)));
+        fehler.push(fehlerZeile(f.name, /password/i.test(e && e.name + e.message) ? 'passwortgeschützt' : WFP.fehlerSatz(e)));
       }
     }
     if (fb) fb.zu();
     if (folderId) S.aktOrdner = folderId;
     await ladeBibliothek(); hops();
-    if (fehler.length) dialog(`<h2>Nicht alles ließ sich einlesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (fehler.length) dialog(`<h2>Nicht alles ließ sich einlesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     const msg = neu.length + ' Dokument' + (neu.length === 1 ? '' : 'e') + ' eingelesen' + (uebrig > 0 ? ' · ' + uebrig + ' andere Dateien übersprungen' : '');
     if (opt.still) { toast(msg); return neu; }
     if (neu.length > 1) toast(msg, { text: '🤖 Felder erkennen', tun: () => erkennenDialog(neu.map(d => d.id)) });
-    else if (neu.length === 1) { toast(msg); oeffneDok(neu[0].id); }
+    else if (neu.length === 1) { toast(msg); await oeffneDok(neu[0].id); }   // eingelesen heißt offen: bis dahin zeigt S.doc noch das bisherige Dokument
     return neu;
   }
 
@@ -1519,30 +1568,60 @@
   /* ---------- Editor ---------- */
   // Öffnen ist asynchron (PDF laden): wer inzwischen zurück tippt oder ein anderes
   // Dokument öffnet, darf nicht von einem verspäteten Öffnen überholt werden.
-  let _oeffnenNr = 0;
-  async function oeffneDok(id, fund) {
-    const nr = ++_oeffnenNr;
+  let _oeffnenNr = 0, _laedt = null, _danach = null;   // _laedt: dieses Dokument wird gerade geladen und ist noch nicht zu sehen
+  async function oeffneDok(id, fund, opt) {
+    /* Der letzte Aufruf gewinnt. Ausnahme { auffrischen: true }: das offene Dokument A soll nur seinen neuen Stand zeigen (Texterkennung, Seiten
+       geordnet). Lädt gerade B, darf das B nicht abbrechen; gespeichert ist der Stand von A schon. Nur wenn sich B nicht öffnen lässt, wird A
+       danach neu gezeichnet. Ohne die Angabe lässt sich ein Auffrischen nicht von einem gewollten Öffnen unterscheiden. */
+    if (opt && opt.auffrischen && _laedt && _laedt !== id) { if (S.doc && S.doc.id === id) _danach = id; return; }
+    const nr = ++_oeffnenNr; _laedt = id;
+    try { return await oeffneLauf(nr, id, fund); }
+    finally { if (nr === _oeffnenNr && _laedt) { const a = _danach; _laedt = _danach = null; if (a && S.doc && S.doc.id === a) await oeffneDok(a); } }
+  }
+  /* Hat jemand die Datei neu geschrieben, während das PDF gelesen wurde (unsichtbare Textschicht, Strich)? S.bytes trüge sonst weiter die alte
+     Fassung, und die nächste Änderung am PDF schriebe sie zurück. Nachgesehen wird erst NACH dem Umschalten: wer ab da schreibt, sieht S.doc
+     und setzt S.bytes selbst — dazwischen bleibt keine Lücke. */
+  async function dateiNachsehen(id, b) {
+    let x = null; try { x = await DB.getFile(id); } catch (_) {}
+    if (!x || !S.doc || S.doc.id !== id || S.bytes !== b || _laedt) return;
+    let gleich = x.length === b.length; for (let i = 0; gleich && i < b.length; i++) if (x[i] !== b[i]) gleich = false;
+    if (!gleich) await oeffneDok(id);
+  }
+  async function oeffneLauf(nr, id, fund) {
     S.funde = []; S.fundIdx = -1;
     // Aus der Bibliothek-Suche geöffnet: dieselben Wörter stehen im Suchfeld des Dokuments
     $('edSuche').value = fund ? String(S.suche || '') : ''; zeichneSuchZahl();
-    if (_st) await speichernJetzt();              // was eben getippt wurde, gehört noch zum bisherigen Dokument
+    await gespeichertSein();                      // was eben getippt wurde, gehört noch zum bisherigen Dokument
     if (_anhangSchreibt) await _anhangSchreibt;   // nie zwischen Datei und Seitenzahl eines Anhangs lesen
-    const d = await DB.get('docs', id); const b = await DB.getFile(id);
+    let d = await DB.get('docs', id); const b = await DB.getFile(id);
     if (nr !== _oeffnenNr) return;
     if (!d || !b) { toast('⚠️ Dokument nicht gefunden'); return; }
-    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
-    if (_st) speichernJetzt();   // in der Zwischenzeit weitergetippt: noch unter dem bisherigen Dokument sichern
-    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
-    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     let pdf;
     try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; }
     catch (e) { if (nr === _oeffnenNr) toast('⚠️ PDF lässt sich nicht öffnen: ' + (e.message || e)); return; }
-    if (nr !== _oeffnenNr || S.doc !== d) { try { pdf.destroy(); } catch (_) {} return; }
+    /* Bis hierher ist das bisherige Dokument offen und beschreibbar: was währenddessen getippt wurde, landet bei ihm (1.2.8). Vorher
+       wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
+       der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
+       trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
+    const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
+    await gespeichertSein(); d = await DB.get('docs', id);
+    if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
+    if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
+    const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel, offen = _st;
+    if (offen && !vor) speichernJetzt();                        // ein anderes Dokument war offen: sein letzter Stand gehört zu ihm
+    const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);
+    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
+    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1; _laedt = _danach = null;
+    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
+    if (tipp) { S.modus = modus; S.sel = sel; }   // dasselbe Dokument, und es wird gerade getippt: das Feld muss es weiter geben
+    if (dazu || (offen && vor)) speichern();
     S.pdf = pdf;
     $('sc-bib').classList.remove('on'); $('sc-ed').classList.add('on');
-    $('edName').value = d.name; edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
-    history.pushState({ ed: 1 }, '', '#dok');
-    zeichneSeiten(); zeichneModus();
+    if (!tipp || tipp.wo !== 'edName') $('edName').value = d.name;
+    edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
+    history[location.hash === '#dok' ? 'replaceState' : 'pushState']({ ed: 1 }, '', '#dok');   // schon im Editor: kein zweiter Eintrag, sonst braucht „Zurück“ zwei Tipps
+    zeichneSeiten(true); zeichneModus(); tippZurueck(tipp);
+    dateiNachsehen(id, b).catch(e => console.warn('Datei nachsehen', e));
     scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
     autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
@@ -1594,8 +1673,15 @@
   async function autoPruefen(d) {
     if (!window.WFP || !WFP.Eingang || ALLE.an) return;
     const akt = () => S.docs.find(x => x.id === d.id) || d;
-    if (!pruefbar(akt())) return;
     const n = (d.pages || []).length;
+    /* Befund nach älteren Regeln: bis 60 Seiten still im Hintergrund erneuern, je Sitzung höchstens ein Versuch. Bis dahin gilt der alte.
+       Größere Dokumente nicht von selbst: im Prüfbericht steht „Neu prüfen“. */
+    if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {
+      PRUEF.erneuert.add(d.id);
+      _ocrKette = _ocrKette.then(async () => { if (pruefungAlt(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {});
+      return;
+    }
+    if (!pruefbar(akt())) return;
     if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }
     if (d.pruefGefragt) return;
     d.pruefGefragt = jetzt(); try { await WFP.dbAendern(DB, 'docs', d.id, x => { x.pruefGefragt = d.pruefGefragt; }); } catch (_) {}
@@ -1650,6 +1736,8 @@
         for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const wo of li.words || []) {
           const t = String(wo.text || '').trim(); if (!t || (wo.confidence != null && wo.confidence < 30) || !/[\p{L}\p{N}]/u.test(t)) continue;
           const b = wo.bbox; items.push([t, r2(b.x0 / c.width * 100), r2(b.y0 / c.height * 100), r2((b.x1 - b.x0) / c.width * 100), r2((b.y1 - b.y0) / c.height * 100)]);
+          // schiefe Seite: der Kasten ist zu hoch — sechstes Feld = die vier Ecken der Schrift (Lesekern Fassung 3), wie in der Pro-App
+          if (wo.schrift && Math.abs(wo.schrift.winkel) >= 0.05) items[items.length - 1].push(wo.schrift.ecken.flatMap(e => [r2(e[0] / c.width * 100), r2(e[1] / c.height * 100)]));
         }
         c.width = c.height = 0; try { p.cleanup(); } catch (_) {}
         seiten[i] = items; erkannt.add(i);
@@ -1687,7 +1775,7 @@
   function fundMarken(fund) {
     const out = [];
     if (!fund) return out;
-    for (const f of fund.funde) for (const b of f.boxen || []) if (f.page != null && b) out.push({ id: uid(), page: f.page, x: b.x, y: b.y, w: b.w, h: b.h, wort: f.wort, art: f.art });
+    for (const f of fund.funde) for (const b of f.boxen || []) if (f.page != null && b) out.push({ id: uid(), page: f.page, x: b.x, y: b.y, w: b.w, h: b.h, e: b.e, wort: f.wort, art: f.art });
     return out;
   }
   function zeichneFunde(i, lage) {
@@ -1696,6 +1784,8 @@
       const el = document.createElement('div'); el.className = 'fund' + (S.funde[S.fundIdx] === m ? ' akt' : ''); el.dataset.fund = m.id; el.dataset.art = m.art;
       el.setAttribute('data-kein-ue', '');   // der Titel ist schon übersetzt (T) und trägt das Suchwort des Nutzers
       el.style.left = (m.x - 0.4) + '%'; el.style.top = (m.y - 0.3) + '%'; el.style.width = (m.w + 0.8) + '%'; el.style.height = (m.h + 0.6) + '%';
+      const p = S.doc && S.doc.pages[i], g = m.e && SU.lageSchief(m.e, p ? p.h / p.w : 1.414);   // schiefe Zeile: die Markierung liegt auf der Schrift
+      if (g) { el.style.left = (g.x - 0.4) + '%'; el.style.top = (g.y - 0.3) + '%'; el.style.width = (g.w + 0.8) + '%'; el.style.height = (g.h + 0.6) + '%'; el.style.transform = `rotate(${g.winkel}deg)`; }
       el.title = T('Gefunden wegen') + ' „' + m.wort + '" — ' + T('antippen blendet es aus');
       // Ein Tipp nimmt die Markierung weg — nur diese; das Feld darunter bleibt, wie es war
       const weg = e => { e.preventDefault(); e.stopPropagation(); S.funde = S.funde.filter(x => x.id !== m.id); el.remove(); S.fundIdx = Math.min(S.fundIdx, S.funde.length - 1); zeichneSuchZahl(); };
@@ -1705,7 +1795,7 @@
     }
   }
   async function schliesseEditor(ohneHistory) {
-    _oeffnenNr++;
+    _oeffnenNr++; _laedt = _danach = null;
     await speichernJetzt();
     $('sc-ed').classList.remove('on'); $('sc-bib').classList.add('on');
     $('kopfSub').removeAttribute('data-kein-ue'); $('kopfSub').textContent = 'Formulare einlesen · Felder setzen · übersetzen · PDF ausgeben';
@@ -1714,18 +1804,49 @@
     if (!ohneHistory && location.hash === '#dok') history.back();
     ladeBibliothek();
   }
-  let _st = null;
+  let _st = null, _sp = Promise.resolve();   // _sp: das zuletzt begonnene Speichern
+  // Alles Geänderte liegt in der Datenbank, auch ein Speichern, das schon läuft (der Tresor der Pro-App verschlüsselt vor dem Schreiben)
+  async function gespeichertSein() { if (_st) speichernJetzt(); await _sp; }
+  /* Name und Felder eines Dokuments, um später zu sagen, was seitdem geändert wurde */
+  const abdruck = d => ({ name: d.name, felder: new Map((d.fields || []).map(f => [f.id, JSON.stringify(f)])) });
+  /* Was am offenen Dokument (von) seit dem Abdruck geändert wurde, in den eben gelesenen Datensatz (in d) eintragen. true = es gab etwas. */
+  function nachtragen(d, von, stand) {
+    let etwas = false; const da = new Set();
+    if (von.name !== stand.name) { d.name = von.name; etwas = true; }
+    for (const f of von.fields || []) { da.add(f.id); const s = JSON.stringify(f); if (stand.felder.get(f.id) === s) continue; etwas = true; const i = d.fields.findIndex(x => x.id === f.id); if (i >= 0) d.fields[i] = JSON.parse(s); else d.fields.push(JSON.parse(s)); }
+    for (const id of stand.felder.keys()) if (!da.has(id)) { d.fields = d.fields.filter(x => x.id !== id); etwas = true; }
+    return etwas;
+  }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
-  async function speichernJetzt() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
+  /* Ein Speichern nach dem anderen (1.2.8): dauert das Schreiben Sekunden (Tresor), kam sonst ein früheres nach einem späteren an und legte
+     den älteren Stand obenauf. Wartet für dasselbe Dokument schon eines, genügt das: es schreibt den Stand von dann.
+     sofort: beim Verlassen der Seite nicht anstehen — die eigene Datenbank hält die Reihenfolge selbst ein, eine andere Ablage (ohne aendern) nicht.
+     Schlägt ein Speichern fehl oder hängt es länger als WFP.speicherFrist, wird das gesagt und das nächste läuft trotzdem. Kommt ein hängendes doch noch an,
+     nachdem Neueres geschrieben wurde, wird der heutige Stand noch einmal geschrieben: es darf nicht obenauf liegen bleiben. */
+  let _ende = null, _wartet = null; const SCHREIBNR = new Map();   // je Dokument: das wievielte Schreiben zuletzt begonnen hat
+  function speichernJetzt(sofort) { const lauf = speichernLauf(sofort); _sp = Promise.all([_sp, lauf]); return lauf; }
+  function speichernLauf(sofort) { clearTimeout(_st); _st = null; return S.doc ? dokSchreiben(S.doc, sofort) : Promise.resolve(); }
+  function dokSchreiben(d, sofort) {
+    const nach = sofort === true && typeof DB.aendern === 'function' ? null : _ende; if (nach && _wartet && _wartet.d === d) return _wartet.lauf;
+    const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt;
+      const tun = (async () => { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; w.nr = (SCHREIBNR.get(d.id) || 0) + 1; SCHREIBNR.set(d.id, w.nr); await DB.put('docs', d); notstandErledigt(d.id, st); })();
+      try {
+        if (await WFP.mitFrist(tun)) return;
+        toast('⚠️ Das Speichern dauert ungewöhnlich lange. Bitte die App offen lassen.'); notstandSichern(d);
+        tun.then(() => { if (w.nr !== SCHREIBNR.get(d.id)) return dokSchreiben(S.doc && S.doc.id === d.id ? S.doc : d); }).catch(e => console.warn('spätes Speichern', e));
+      } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + (e && e.message || e)); notstandSichern(d); }
+    };
+    if (nach) _wartet = w;
+    const lauf = w.lauf = (nach ? nach.then(schreiben) : schreiben()).finally(() => { if (_ende === lauf) _ende = null; });
+    return _ende = lauf;
+  }
   /* Notstand (Klaus 2026-11-03: „ich fange schon an einzugeben"): IndexedDB schreibt asynchron — wird die Seite gleich nach der
      letzten Änderung neu geladen oder geschlossen, kann der letzte Schreibvorgang verloren gehen (die Probe fand das). Beim
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim
      nächsten Start wird er eingespielt, wenn er neuer ist als das gespeicherte Dokument, und danach gelöscht. */
   const NOTSTAND_KEY = 'wfpdf_notstand_v1';
-  function notstandSchreiben() {
-    if (!S.doc) return;
-    try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: S.doc.id, updatedAt: S.doc.updatedAt || '', name: S.doc.name, fields: S.doc.fields })); } catch (_) {}
-  }
+  function notstandSichern(d) { try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: d.id, updatedAt: d.updatedAt || '', name: d.name, fields: d.fields })); } catch (_) {} }
+  function notstandSchreiben() { if (S.doc) notstandSichern(S.doc); }
   function notstandErledigt(id, stand) {
     try { const n = JSON.parse(localStorage.getItem(NOTSTAND_KEY) || 'null'); if (n && n.id === id && (n.updatedAt || '') <= (stand || '')) localStorage.removeItem(NOTSTAND_KEY); } catch (_) {}
   }
@@ -1739,9 +1860,44 @@
     } catch (_) {}
   }
 
+  /* Weitertippen über ein Neuzeichnen hinweg (1.2.8). Befund: Gerät gedreht oder Bildschirm geteilt, das Neuzeichnen warf das Feld weg, in das
+     getippt wurde („Mara Te“ statt „Mara Testfeld“). Zwei Wege:
+     • Ändert sich nur die Breite, bleiben die Seiten stehen und bekommen neue Maße (seitenAnpassen): das Eingabefeld ist dasselbe, die
+       Tastatur bleibt offen, ein angefangener Wortvorschlag läuft weiter.
+     • Muss neu gebaut werden, merkt sich tippStelle Feld und Schreibstelle, und tippZurueck setzt beides im selben Zug ins neue Feld.
+     Der Wert steht immer schon am Dokument (oninput). Tippt eine Hülle über eine eigene Brücke (Pro-App, .wpp-bruecke außerhalb der Seiten),
+     findet tippStelle nichts, und der Kern hält sich heraus: nichts wird doppelt geschrieben. */
+  function tippStelle() {
+    const a = document.activeElement; if (!a || !('value' in a) || !a.closest) return null;
+    const feld = a.closest('#seiten .feld');
+    if (!feld && a.id !== 'edName' && !(a.id && a.closest('#edFuss'))) return null;
+    let st = null; try { if (a.selectionStart != null) st = [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none']; } catch (_) {}
+    return { el: a, feld: feld ? feld.dataset.id : null, wo: feld ? null : a.id, st };
+  }
+  function tippZurueck(t) {
+    if (!t || t.el.isConnected) return;
+    const a = document.activeElement; if (a && a !== document.body && a.isConnected) return;   // inzwischen tippt der Mensch (oder eine Hülle) woanders
+    const n = t.feld ? [...document.querySelectorAll('#seiten .feld')].filter(e => e.dataset.id === t.feld).map(e => e.querySelector('input,textarea'))[0] : $(t.wo);
+    if (!n) return;
+    n.focus({ preventScroll: true }); if (t.st) try { n.setSelectionRange(t.st[0], t.st[1], t.st[2]); } catch (_) {}
+  }
+  /* Dieselben Seiten in neuer Breite: nur Maße, Schrift und Blatt. true = erledigt. */
+  function seitenAnpassen(bw) {
+    const t = tippStelle(); if (!t || !t.feld || !S.beob) return false;
+    const alle = [...$('seiten').querySelectorAll('.seite')]; if (alle.length !== S.doc.pages.length) return false;
+    alle.forEach((el, i) => { const p = S.doc.pages[i]; el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px'; });
+    alle.forEach(el => {
+      el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
+      _gerendert.delete(el); el._neuesBlatt = true; S.beob.unobserve(el); S.beob.observe(el);   // meldet sichtbare Seiten noch einmal: sie werden neu gezeichnet
+    });
+    t.el.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   let _rzBreite = 0;   // Breite beim letzten Zeichnen (siehe resize)
   function seitenBreite() { const fl = $('edFlaeche'); return Math.round(Math.min(fl.clientWidth - 24, 920) * S.zoom); }
-  function zeichneSeiten() {
+  function zeichneSeiten(neu) {
+    if (!neu && seitenAnpassen(seitenBreite())) { _rzBreite = seitenBreite(); return; }
+    const tipp = tippStelle(), rolle = $('edFlaeche').scrollTop;
     const box = $('seiten'); box.innerHTML = '';
     if (S.beob) S.beob.disconnect();
     S.beob = new IntersectionObserver(eintraege => { for (const e of eintraege) if (e.isIntersecting) seiteRendern(+e.target.dataset.i); }, { root: $('edFlaeche'), rootMargin: '800px 0px' });
@@ -1759,8 +1915,9 @@
       box.appendChild(el); S.beob.observe(el);
       zeichneFelder(i);
     });
+    if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
   }
-  const _gerendert = new Map();
+  const _gerendert = new WeakMap();   // nie Map: sie hielte jede ersetzte Seite samt Blatt fest (viele MB je Zoomen oder Drehen)
   async function seiteRendern(i) {
     const el = document.querySelector(`.seite[data-i="${i}"]`); if (!el || !S.pdf) return;
     const key = el.clientWidth + ':' + S.doc.id; if (_gerendert.get(el) === key) return; _gerendert.set(el, key);
@@ -1768,8 +1925,10 @@
       const p = await S.pdf.getPage(i + 1); const v1 = p.getViewport({ scale: 1 });
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const vp = p.getViewport({ scale: el.clientWidth / v1.width * dpr });
-      const c = el.querySelector('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      // Seite steht schon da (seitenAnpassen): das neue Blatt entsteht daneben und löst das alte erst fertig ab, sonst wird es kurz weiß
+      const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
     } catch (e) { _gerendert.delete(el); console.error(e); }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
@@ -1784,10 +1943,12 @@
   }
   function zeichneFelder(i) {
     const lage = document.querySelector(`.seite[data-i="${i}"] .lage`); if (!lage) return;
+    const tipp = tippStelle();
     lage.innerHTML = '';
     for (const f of S.doc.fields) if (f.page === i) lage.appendChild(feldElement(f));
     zeichneFunde(i, lage);
     markiere();
+    tippZurueck(tipp);
   }
   /* Schriftgröße im Feld (Klaus 2026-11-03: „Schrift abgeschnitten … Schriftgröße mit einer Zahl direkt hinter
      dem Eingabefeld"). f.gr = Punkt der Seite (4–72); leer = passt sich an. Angepasst wird wie in der PDF-Ausgabe
@@ -2228,9 +2389,9 @@
         const bytes = S.bytes;
         const basis = await PDFDocument.load(bytes, { ignoreEncryption: true });
         for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
-        const neu = await basis.save();
+        const neu = await basis.save(); WFP.dateiPasst(neu);
         const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
-        const info = await seitenInfo(pdf);
+        const info = await seitenInfo(pdf), weg = await WFP.PdfRein.erledigt(S.doc, neu);
         // Ab hier bis zum Schreiben kein await mehr
         if (!anhangHier(id)) { pdf.destroy(); return await abgebrochen(); }
         if (S.bytes !== bytes) { pdf.destroy(); continue; }   // die Datei hat sich inzwischen geändert: auf dem neuen Stand noch einmal rechnen
@@ -2239,11 +2400,11 @@
         const schreiben = (async () => {
           await DB.putFile(id, neu); geschrieben = true;
           if (anhangHier(id)) {
-            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu;
+            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu, weg); if (WFP.PdfRein.vermerken(S.doc, neu, weg)) edPruefungZeigen();
             if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
             S.pdf = pdf; await speichernJetzt();
           } else {   // während des Schreibens gewechselt: die Seitenzahl gehört trotzdem zur Datei
-            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); });
+            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu, weg); });
           }
         })();
         _anhangSchreibt = schreiben.catch(() => {});
@@ -2256,7 +2417,7 @@
       }
     } catch (e) {
       if (sonst && !geschrieben) { console.error(e); try { await sonst('fehler'); return; } catch (_) {} }
-      toast('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e));
+      const satz = WFP.fehlerSatz(e); toast(satz === WFP.zuGross ? '⚠️ ' + satz : '⚠️ Anhängen fehlgeschlagen: ' + satz);
     }
   }
 
@@ -2310,6 +2471,9 @@
   }
 
   /* ---------- Erkennung ---------- */
+  const JE_AUFTRAG = '<p class="hinweis">Diese Frage kommt bei jedem Auftrag. Ohne Bestätigung verlässt nichts das Gerät.</p>';
+  // Maske der Hülle (Pro-App) für Text, der an eine KI geht: WFP.kiMaske = { verdecken }, Beschreibung bei kiUebersetzer. Ohne sie (Web-Version) geht Text im Klartext.
+  const kiMaske = () => (window.WFP && WFP.kiMaske) || null;
   async function erkennenDialog(ids) {
     const mehrere = ids.length > 1;
     const namen = {};
@@ -2320,7 +2484,7 @@
       <p>Erkannte Felder sind <b>Vorschläge</b>: sie erscheinen orange gestrichelt, bis du sie prüfst. Noch nicht geprüfte Vorschläge aus einem früheren Durchgang werden dabei ersetzt.</p>
       <button class="wahl" data-off><b>🔍 Ohne Internet erkennen</b><span>Findet Linien, Eingabe-Rahmen, graue Eingabeflächen und Kästchen im Seitenbild. Bei digitalen PDFs kommt die Beschriftung aus dem Text daneben.</span></button>
       <button class="wahl" data-ki><b>🤖 Mit KI erkennen — ${h(a.label)}</b><span>${kiBereit()
-        ? `Jede Seite wird als Bild an ${h(a.label)} geschickt, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.`
+        ? `Jede Seite geht als Bild <b>unverdeckt</b> an ${h(a.label)}, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.`
         : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
@@ -2336,10 +2500,8 @@
         const w = gewaehlt(); if (!w.length) return toast('Kein Dokument gewählt.');
         ids = w; zu();
         if (!kiBereit()) { einstellungen(); return; }
-        if (!EINST.kiOk[EINST.anbieter]) {
-          const ok = await frage('Seiten an die KI senden?', `<p>Die Seiten ${mehrere ? 'der ' + ids.length + ' gewählten Dokumente ' : ''}werden als Bild an <b>${h(a.label)}</b> übertragen (Verarbeitung: ${h(a.region)}). Enthalten sie persönliche Angaben, gehen diese mit.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden');
-          if (!ok) return; EINST.kiOk[EINST.anbieter] = true; einstSpeichern();
-        }
+        // Ein Bild lässt sich nicht verdecken: gefragt wird bei jedem Auftrag, einmal (1.2.14; vorher je Anbieter einmal für immer)
+        if (!await frage('Seiten als Bild an die KI senden?', `<p>${mehrere ? `Die Seiten der <b>${ids.length}</b> gewählten Dokumente` : 'Die Seiten dieses Dokuments'} gehen als Bild <b>unverdeckt</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}). Alles, was darauf zu sehen ist, geht mit.</p>${JE_AUFTRAG}`, 'Senden')) return;
         erkenneViele(ids, true);
       };
     });
@@ -2354,7 +2516,7 @@
     const leer = f => f.value == null || f.value === '' || f.value === false;
     return x => {
       x.fields = x.fields.filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));
-      for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) f.decken = n.decken; if (n.mehrzeilig) f.mehrzeilig = true; } }
+      for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) { f.decken = n.decken; f.gedruckt = n.gedruckt; } if (n.mehrzeilig) f.mehrzeilig = true; } }
       const da = new Set(x.fields.map(f => f.id));
       for (const f of d.fields) if (!alt.has(f.id) && !da.has(f.id)) x.fields.push(Object.assign({}, f));
       (x.pages || []).forEach((p, i) => { const t = (d.pages[i] || {}).text; if (t && t !== (vorher.pages[i] || {}).text) p.text = t; });
@@ -2515,8 +2677,8 @@
         inhaltUebernehmen(leer, items, x, c.width, c.height);
         for (const f of leer) {
           if (f.type === 'check') { if (f.angekreuzt) f.value = true; }
-          else if (f.inhalt) { f.value = f.inhalt; f.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) f.mehrzeilig = true; }
-          else delete f.decken;
+          else if (f.inhalt) { f.value = f.gedruckt = f.inhalt; f.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) f.mehrzeilig = true; }
+          else { delete f.decken; delete f.gedruckt; }
           delete f.inhalt; delete f.angekreuzt;
         }
         if (!d.pages[i].text && items.length) d.pages[i].text = tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('').trim();
@@ -2544,7 +2706,7 @@
           herkunft: f.quelle === 'ki' ? 'ki' : 'erkennung', geprueft: false });
         const nf = d.fields[d.fields.length - 1];
         if (typ === 'check') { if (f.inhalt === true || f.angekreuzt) nf.value = true; }
-        else if (typeof f.inhalt === 'string' && f.inhalt && typ !== 'unterschrift') { nf.value = f.inhalt; nf.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) nf.mehrzeilig = true; }
+        else if (typeof f.inhalt === 'string' && f.inhalt && typ !== 'unterschrift') { nf.value = nf.gedruckt = f.inhalt; nf.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) nf.mehrzeilig = true; }
         neu++;
       }
     }
@@ -2564,14 +2726,143 @@
     return `📏 Seitengröße: ${a4 ? a4 + ' · ' : ''}${w} × ${hh} mm — die Ausgabe behält sie. Beim Drucken „Tatsächliche Größe / 100 %" wählen, nicht „An Seite anpassen", dann ist der Ausdruck so groß wie das Original, mit demselben Rand.`;
   }
   // Die Ausgabe-Bytes eines Dokuments — EINE Stelle für den Einzel-Export und die Ordner-Ausgabe
-  async function ausgabeBytes(doc, bytes, m) {
-    if (m === 'original') return { bytes, hinweise: [] };
+  /* Text, der in der Datei steht, ohne dass man ihn sieht (1.2.9). Zwei Arten:
+     · 'uebersetzung': unter den Deckflächen liegt der ganze Text des Originals.
+     · 'deckfeld': ein erkannter gedruckter Eintrag wurde geändert oder geleert; das Feld deckt ihn nur zu (f.decken, gedruckt stand f.gedruckt).
+     Beim Weitergeben steht das da, mit der Wahl „ohne“: die betroffenen Seiten werden zu Bildern, die Deckflächen VORHER in das Bild gemalt.
+     Die Wahl bleibt am Dokument (d.verdecktWahl 'ohne' | 'mit').
+     Für die Pro-Hülle: WFP.verdeckterText(d, modus?) → '' | 'uebersetzung' | 'deckfeld' · WFP.verdecktSatz(art) ·
+     WFP.ausgabeOhneOriginal(d, bytes, modus) → { bytes, hinweise } · WFP.verdecktMerken(id | ids, 'ohne' | 'mit'). */
+  const BILD_DPI = 200;
+  const glatt = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  // Felder von vor 1.2.9 kennen f.gedruckt nicht: dann gilt der Eintrag als geändert — lieber ein Hinweis zu viel
+  const deckfeld = f => !!f.decken && f.type !== 'check' && (f.gedruckt == null || glatt(f.value) !== glatt(f.gedruckt));
+  function verdeckterText(d, m) {
+    if (!d) return '';
+    if (d.uebersetzung) return 'uebersetzung';
+    if (m === 'original') return '';                      // da steht der gedruckte Eintrag offen da
+    return (d.fields || []).some(f => m === 'vorlage' ? f.decken && f.type !== 'check' : deckfeld(f)) ? 'deckfeld' : '';   // in der leeren Vorlage ist jedes Deckfeld leer
+  }
+  const VERDECKT = { uebersetzung: 'Enthält verdeckt auch den Originaltext.', deckfeld: 'Unter geänderten Feldern steckt verdeckt noch der alte gedruckte Text.', vorlage: 'In der leeren Vorlage steckt unter den Feldern noch der alte gedruckte Text.' };
+  const verdecktSatz = art => VERDECKT[art] || '';
+  const verdecktSaetze = arten => [...new Set(arten)].map(a => `<p>${verdecktSatz(a)}</p>`).join('');
+  const verdecktHtml = (arten, an) => `<div class="hinweis" data-verdeckt>${verdecktSaetze(arten)}<label style="font-weight:400"><input type="checkbox" data-ohne-original${an ? ' checked' : ''}> ${arten.includes('uebersetzung') ? 'Ohne Originaltext ausgeben (Seiten als Bild: Text nicht markierbar, Datei größer)' : 'Ohne den alten Text ausgeben (betroffene Seiten als Bild: Text nicht markierbar, Datei größer)'}</label></div>`;
+  async function verdecktMerken(ids, w) { for (const id of [].concat(ids)) await WFP.dokSetzen(S, DB, id, x => { x.verdecktWahl = w; }); }
+  /* Seiten als Bild. Die Formularfelder der Datei kommen vorher heraus (sie stehen im eigenen Feldmodell); Stempel und Notizen des Originals
+     bleiben zu sehen. Übersetzung: alles neu, nichts vom Original bleibt. Deckfeld: nur die betroffenen Seiten, an Ort und Stelle —
+     die übrigen behalten ihren Text, Lesezeichen und Links zeigen weiter richtig. */
+  async function seiteMalen(pdf, n, felder) {
+    const p = await pdf.getPage(n + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: BILD_DPI / 72 }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvasContext: x, viewport: vp, intent: 'print', annotationMode: 1 }).promise;
+    if (felder) EX.deckenMalen(x, felder, c.width, c.height);
+    const bild = Object.assign(await WFP.Seitenbild.packen(c), { n, seite: [v1.width, v1.height] }); c.width = c.height = 0; p.cleanup(); return bild;
+  }
+  /* „Als Bilder ausgeben“ (alle): Seiten, die nachweislich nichts Fremdes tragen, bleiben PDF-Seiten — nie bei einer Übersetzung, nie unter Deckfeldern */
+  async function bleibendeSeiten(doc, bytes) {
+    if (doc.uebersetzung) return new Set();
+    const gut = await WFP.PdfRein.saubereSeiten(doc, bytes);
+    return new Set([...gut].filter(n => n < doc.pages.length && !doc.fields.some(f => f.page === n && f.decken)));
+  }
+  /* Wie groß wird die Ausgabe als Bilder? Bis zu drei Seiten zur Probe, hochgerechnet. liste = [{ doc, bytes, m }], bytes auch als Funktion */
+  async function bilderGroesse(liste) {
+    let sum = 0;
+    for (const e of liste) {
+      const bytes = typeof e.bytes === 'function' ? await e.bytes() : e.bytes; if (!bytes) continue;
+      const bleibt = await bleibendeSeiten(e.doc, bytes), pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+      try {
+        const n = pdf.numPages, dran = []; for (let i = 0; i < n; i++) if (!bleibt.has(i)) dran.push(i);
+        const probe = [...new Set([dran[0], dran[dran.length >> 1], dran[dran.length - 1]])].filter(i => i != null); let s = 0; for (const i of probe) s += (await seiteMalen(pdf, i)).groesse;
+        sum += (probe.length ? s / probe.length * dran.length : 0) + bytes.length * bleibt.size / n;
+      } finally { pdf.destroy(); }
+    }
+    return sum;
+  }
+  async function groesseZeigen(el, liste) {
+    if (!el || !liste || !liste.length) return;
+    el.textContent = 'Größe wird berechnet …';
+    try { const g = await bilderGroesse(liste); if (el.isConnected) el.innerHTML = `Als Bilder wird die Ausgabe etwa <b>${mbText(g)}</b> groß.${g > 20 * 1048576 ? ' <span>Für eine E-Mail ist das meist zu viel.</span>' : ''}`; }
+    catch (e) { console.warn('Größe', e); if (el.isConnected) el.textContent = ''; }
+  }
+  async function alsBilder(doc, bytes, m, alle) {
+    const bleibt = alle ? await bleibendeSeiten(doc, bytes) : new Set();
+    if (!bleibt.size) return bilderBauen(doc, bytes, m, alle, bleibt);
+    const r = await bilderBauen(doc, bytes, m, alle, bleibt);
+    return WFP.PdfRein.grundVon(r.bytes) ? bilderBauen(doc, bytes, m, alle, new Set()) : r;   // zusammen doch nicht sauber: dann alles als Bild
+  }
+  async function bilderBauen(doc, bytes, m, alle, bleibt) {
+    const L = window.PDFLib, N = s => L.PDFName.of(s), ganz = !!(alle || doc.uebersetzung), roh = bytes;
+    if (m !== 'original') { const q = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = q.getForm(); for (const f of form.getFields()) { try { form.removeField(f); } catch (_) { /* bleibt zu sehen, exportieren meldet es */ } } bytes = await q.save(); }
+    const deckt = f => f.decken && f.type !== 'check', betroffen = n => ganz ? !bleibt.has(n) : doc.fields.some(f => f.page === n && (m === 'vorlage' ? deckt(f) : deckfeld(f)));
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, bilder = [], pages = doc.pages.slice();
+    const viele = pdf.numPages > 8 && !document.querySelector('.fortschritt') ? fortschritt('Seiten werden zu Bildern') : null;
+    try {
+      for (let n = 0; n < pdf.numPages; n++) {
+        if (!betroffen(n)) continue;
+        if (viele) viele.setze(n / pdf.numPages, 'Seite ' + (n + 1) + ' von ' + pdf.numPages);
+        const b = await seiteMalen(pdf, n, m !== 'original' && doc.fields.filter(f => f.page === n)); bilder.push(b);
+        pages[n] = Object.assign({}, doc.pages[n], { w: b.seite[0], h: b.seite[1], t: [1, 0, 0, -1, 0, b.seite[1]], rot: 0 });   // aufrecht, die Felder sitzen wie auf der angezeigten Seite
+      }
+    } finally { pdf.destroy(); if (viele) viele.zu(); }
+    const neu = Object.assign({}, doc, { pages });
+    if (ganz) {   // ein neues PDF: nur Bilder und die nachweislich sauberen Seiten
+      const z = await L.PDFDocument.create(), q = bleibt.size ? await L.PDFDocument.load(roh, { ignoreEncryption: true, updateMetadata: false }) : null, nummern = [...bleibt].sort((a, b) => a - b);
+      const kopien = q ? await z.copyPages(q, nummern) : [], bildVon = new Map(bilder.map(b => [b.n, b]));
+      for (let n = 0; n < pages.length; n++) { const b = bildVon.get(n); if (b) await WFP.Seitenbild.zeichnen(z, z.addPage(b.seite), b, ...b.seite); else if (bleibt.has(n)) z.addPage(kopien[nummern.indexOf(n)]); }
+      z.setProducer('Workfloh PDF'); return { doc: neu, bytes: await z.save() };
+    }
+    const z = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
+    ['StructTreeRoot', 'MarkInfo'].forEach(k => z.catalog.delete(N(k)));   // die Vorlese-Struktur wiederholt den alten Text
+    for (const b of bilder) {
+      const s = z.getPage(b.n), k = s.node; for (const [name] of k.entries()) if (name !== N('Type') && name !== N('Parent')) k.delete(name);
+      for (const box of ['MediaBox', 'CropBox']) k.set(N(box), z.context.obj([0, 0, b.seite[0], b.seite[1]]));
+      k.set(N('Rotate'), z.context.obj(0)); k.set(N('Resources'), z.context.obj({}));
+      await WFP.Seitenbild.zeichnen(z, s, b, b.seite[0], b.seite[1]);
+    }
+    return { doc: neu, bytes: await z.save() };
+  }
+  /* Steht der Vermerk am Dokument (d.pdfRest), geht die Warnung mit jeder Ausgabe mit, auch wenn der letzte Bau nichts mehr fand — außer die Seiten
+     sind ganz neu als Bild gebaut. Ein nachmessbarer Grund (PdfRein.bleibt) gilt nur für das Original;
+     findet sich dort nichts mehr, geht auch der Vermerk. Scheitert das Aufräumen erst hier, wird es am Dokument vermerkt. */
+  async function ausgabeBytes(doc, bytes, m, opt) {
+    const r = await ausgabeBauen(doc, bytes, m, opt), W = WFP.PdfRein.WARNUNG, neuGebaut = !!(opt && (opt.alsBilder || (doc.uebersetzung && opt.ohneOriginal)));
+    r.hinweise = r.hinweise || [];
+    if (WFP.PdfRein.bleibt(doc)) { if (!neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W); }
+    else if (doc.pdfRest && m === 'original' && !neuGebaut && !r.grund && doc.id) await restMerken(doc.id, '');
+    if (r.grund && !doc.pdfRest && doc.id && S.docs.some(x => x.id === doc.id)) await restMerken(doc.id, r.grund);
+    return r;
+  }
+  /* Vor dem Weitergeben fragen, nicht hinterher melden. → 'bilder' (Seiten neu als Bild bauen: danach steckt nichts Altes mehr darin), true (trotzdem),
+     false (abbrechen). Ohne Warnung in den Hinweisen sofort true. Auch für die Pro-Hülle: WFP.pdfRestFrage.
+     liste (wahlweise) = [{ doc, bytes, m }]: dann steht im Fenster, wie groß die Ausgabe als Bilder etwa wird (WFP.bilderGroesse). */
+  const restWarnt = hinweise => (hinweise || []).filter(x => x.includes(WFP.PdfRein.WARNUNG));
+  const BILDER_INFO = '<details class="hinweis" data-bilder-info><summary>ⓘ Als Bilder ausgeben</summary><p>Die Seiten werden neu als Bild gebaut, dann ist nichts Gelöschtes mehr darin. Nur Seiten, die nachweislich sauber sind, bleiben, wie sie sind. Auf den Bildern lässt sich gedruckter Text nicht mehr markieren oder durchsuchen, Formularfelder des Originals sind nicht mehr auszufüllen. Das Original in der App bleibt unverändert.</p></details><p class="hinweis" data-bilder-groesse></p>';
+  const restFrage = (hinweise, liste) => !restWarnt(hinweise).length ? Promise.resolve(true) : new Promise(res => {
+    const raus = w => { zu(); res(w); }, zu = dialog(`<h2>⚠ Nicht aufgeräumt</h2>${restWarnt(hinweise).map(x => '<p>' + h(x) + '</p>').join('')}${BILDER_INFO}
+      <div class="zeile"><button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button><button class="knopf" data-rest="trotzdem">Trotzdem weitergeben</button><button class="knopf" data-rest="nein">Abbrechen</button></div>`, d => {
+      d.querySelectorAll('[data-rest]').forEach(b => { b.onclick = () => raus(b.dataset.rest === 'bilder' ? 'bilder' : b.dataset.rest === 'trotzdem'); }); d.querySelector('[data-rest="bilder"]').focus(); groesseZeigen(d.querySelector('[data-bilder-groesse]'), liste);
+      // Mit Esc oder daneben getippt geschlossen = abgebrochen
+      const g = d.parentElement, mo = new MutationObserver(() => { if (!g.isConnected) { mo.disconnect(); res(false); } }); mo.observe($('modals'), { childList: true }); });
+  });
+  async function ausgabeBauen(doc, bytes, m, opt) {
+    let vorher = [];
+    if (opt && (opt.alsBilder || (opt.ohneOriginal && verdeckterText(doc, m)))) {
+      if (m === 'original') return WFP.PdfRein.bauen(async () => ({ bytes: (await alsBilder(doc, bytes, m, opt.alsBilder)).bytes, hinweise: [] }));
+      const b = await WFP.PdfRein.bauen(() => alsBilder(doc, bytes, m, opt.alsBilder)); doc = b.doc; bytes = b.bytes; vorher = b.hinweise || [];
+    }
+    const geteilt = !!(doc.teilVon || doc.stapelVon);
+    if (m === 'original') return WFP.PdfRein.original(doc, bytes);   // unverändert, nur ohne früher gelöschte Seiten
+    // Ein Teil von vor 1.2.9 kann noch Seiten seines Ganzen tragen: erst gründlich nachsehen, dann bauen
+    if (geteilt && !(opt && opt.alsBilder)) { const o = await WFP.PdfRein.original(doc, bytes); bytes = o.bytes; vorher.push(...o.hinweise); }
     // Kyrillische Einträge (oder ein Formular zum Ausfüllen auf Russisch) brauchen
     // eine Unicode-Schrift — die Standardschrift machte daraus „?".
     const kyr = !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') || doc.fields.some(f => typeof f.value === 'string' && /[^\u0000-\u024F\u2000-\u206F€]/.test(f.value));
     let schrift = null; if (kyr) { try { schrift = await UE.schriftLaden('vendor/'); } catch (_) {} }
-    return EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') });
+    const r = await WFP.PdfRein.bauen(() => EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') }));
+    r.hinweise = [...new Set(vorher.concat(r.hinweise || []))]; return r;
   }
+  Object.assign(WFP, { pdfRestMerken: restMerken, verdeckterText, verdecktSatz, verdecktMerken, ausgabeOhneOriginal: (d, bytes, m) => ausgabeBytes(d, bytes, m, { ohneOriginal: true }),
+    ausgabeAlsBilder: (d, bytes, m) => ausgabeBytes(d, bytes, m, { alsBilder: true }), pdfRestFrage: restFrage, bilderGroesse });
   /* Einen ganzen Ordner ausgeben (Klaus 2026-09-26: „dass der Ordner als Ganzes mit den
      integrierten PDFs freigegeben werden kann"). Reihenfolge = die gewählte Sortierung.
      Drei Wege: ZIP (ein Ordner, jede Datei einzeln), alle Dateien teilen, oder zu EINEM PDF
@@ -2585,31 +2876,43 @@
       <p class="hinweis">Reihenfolge wie in der Bibliothek (${h(SORTIERUNG[EINST.sortierung])}):</p>
       <ol class="hinweis aus-liste" data-liste>${docs.map(d => `<li>${nm(d.name)}</li>`).join('')}</ol>
       <label>Jedes Dokument als <select data-m><option value="fest">festes PDF (Einträge fest auf der Seite)</option><option value="ausfuellbar">ausfüllbares PDF</option><option value="vorlage">leere ausfüllbare Vorlage</option><option value="original">Original, unverändert</option></select></label>
+      <div data-verdeckt-platz></div>
       <button class="wahl" data-weg="zip"><b>🗜 Als ZIP-Datei (ein Ordner)</b><span>Eine Datei mit allen PDFs darin, benannt wie der Ordner. Zum Verschicken, Ablegen, Sichern.</span></button>
       ${navigator.canShare ? '<button class="wahl" data-weg="teilen"><b>📤 Alle Dateien teilen</b><span>Alle PDFs auf einmal an eine App geben (Mail, Messenger, Drive …). Manche Apps nehmen nur eine Datei — dann die ZIP-Datei nehmen.</span></button>' : ''}
       <button class="wahl" data-weg="eins"><b>📚 Zu einem PDF zusammenfügen</b><span>Alle Seiten hintereinander in EINEM PDF, in der Reihenfolge oben — z. B. die übersetzten Teile eines Handbuchs wieder als ein Buch. Ausfüllbare Felder werden dabei fest.</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
+      const art = d.querySelector('[data-m]'), verdeckte = m => docs.filter(x => verdeckterText(x, m));
+      const zeigen = () => { const l = verdeckte(art.value); d.querySelector('[data-verdeckt-platz]').innerHTML = l.length ? verdecktHtml(l.map(x => art.value === 'vorlage' && !verdeckterText(x) ? 'vorlage' : verdeckterText(x)), l.every(x => x.verdecktWahl === 'ohne')) : ''; };
+      art.onchange = zeigen; zeigen();
       d.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
-        const weg = b.dataset.weg, m = weg === 'eins' && d.querySelector('[data-m]').value !== 'original' ? 'fest' : d.querySelector('[data-m]').value;
+        const weg = b.dataset.weg, m = weg === 'eins' && art.value !== 'original' ? 'fest' : art.value, haken = d.querySelector('[data-ohne-original]'), ohneOriginal = !!(haken && haken.checked);
+        if (haken) verdecktMerken(verdeckte(m).map(x => x.id), ohneOriginal ? 'ohne' : 'mit');
         zu();
         const fb = fortschritt('Ordner „' + o.name + '" wird ausgegeben');
         try {
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', original: '' }[m];
-          const dateien = [], hinweise = [], quellen = [];
-          const eins = weg === 'eins' ? await PDFLib.PDFDocument.create() : null;
-          for (let i = 0; i < docs.length; i++) {
-            fb.setze(i / docs.length, 'Dokument ' + (i + 1) + ' von ' + docs.length);
-            const bytes = await DB.getFile(docs[i].id);
-            if (!bytes) { hinweise.push('„' + docs[i].name + '" hat keine Datei mehr — übersprungen.'); continue; }
-            const r = await ausgabeBytes(docs[i], bytes, m);
-            quellen.push(docs[i].id);
-            if (eins) { const q = await PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true }); (await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p)); }
-            else dateien.push({ name: dateiName(docs[i].name) + zusatz + '.pdf', bytes: r.bytes, quellen: [docs[i].id] });
-          }
+          let dateien, hinweise, quellen, eins, einsBytes; const mitRest = new Set();
+          const bauen = async alsBild => {
+            dateien = []; hinweise = []; quellen = []; eins = weg === 'eins' ? await PDFLib.PDFDocument.create() : null;
+            for (let i = 0; i < docs.length; i++) {
+              fb.setze(i / docs.length, 'Dokument ' + (i + 1) + ' von ' + docs.length);
+              const bytes = await DB.getFile(docs[i].id);
+              if (!bytes) { hinweise.push('„' + docs[i].name + '" hat keine Datei mehr — übersprungen.'); continue; }
+              const r = await ausgabeBytes(docs[i], bytes, m, { ohneOriginal, alsBilder: alsBild.has(docs[i].id) }); hinweise.push(...r.hinweise.map(x => '„' + docs[i].name + '“: ' + x)); if (restWarnt(r.hinweise).length) mitRest.add(docs[i].id);
+              quellen.push(docs[i].id);
+              if (eins) { const q = await PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true }); (await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p)); }
+              else dateien.push({ name: dateiName(docs[i].name) + zusatz + '.pdf', bytes: r.bytes, quellen: [docs[i].id] });
+            }
+            if (eins) { const g = await WFP.PdfRein.bauen(async () => ({ bytes: await eins.save(), hinweise: [] })); einsBytes = g.bytes; if (!restWarnt(hinweise).length) { hinweise.push(...g.hinweise); if (g.hinweise.length) docs.forEach(x => mitRest.add(x.id)); } }
+          };
+          await bauen(mitRest);
+          // Gefragt wird vor dem Zusammensetzen; nur die betroffenen Dokumente werden zu Bildern
+          const rest = await restFrage(hinweise, docs.filter(x => mitRest.has(x.id)).map(x => ({ doc: x, bytes: () => DB.getFile(x.id), m }))); if (!rest) { fb.zu(); return; }
+          if (rest === 'bilder') await bauen(new Set(mitRest));
           fb.setze(0.95, 'Datei wird gebaut …');
           let aus;
-          if (eins) aus = [{ name: dateiName(o.name) + '.pdf', bytes: await eins.save(), typ: 'application/pdf', quellen }];
+          if (eins) aus = [{ name: dateiName(o.name) + '.pdf', bytes: einsBytes, typ: 'application/pdf', quellen }];
           else if (weg === 'zip') aus = [{ name: dateiName(o.name) + '.zip', bytes: WFP.Zip.zip(dateien), typ: 'application/zip', quellen }];
           else aus = dateien.map(f => Object.assign({ typ: 'application/pdf' }, f));
           fb.zu();
@@ -2634,6 +2937,7 @@
     const n = offeneVorschlaege(S.doc);
     dialog(`<h2>⬇ PDF ausgeben</h2>
       ${n ? `<p class="ki-hinweis">🤖 ${n} Vorschläge sind noch nicht geprüft. Sie werden mit ausgegeben.</p>` : ''}
+      ${verdeckterText(S.doc, 'vorlage') ? verdecktHtml([verdeckterText(S.doc) || 'vorlage'], S.doc.verdecktWahl === 'ohne') : ''}
       <button class="wahl" data-m="fest"><b>📄 Festes PDF</b><span>Die eingetragenen Inhalte werden Teil der Seite. Zum Verschicken, Ablegen, Drucken.</span></button>
       <button class="wahl" data-m="ausfuellbar"><b>📝 Ausfüllbares PDF</b><span>Echte PDF-Formularfelder, vorbelegt mit deinen Einträgen. Der Empfänger kann sie ändern und speichern. Ausfüllen geht in Adobe Acrobat Reader oder Chrome am Computer; die PDF-Anzeige von „Dateien" oder Google Drive am Handy zeigt oft nur die Kästchen — dafür gibt es die HTML-Fassung.</span></button>
       <button class="wahl" data-m="vorlage"><b>📝 Leere ausfüllbare Vorlage</b><span>Echte Formularfelder, alle leer. Der Empfänger füllt selbst aus.</span></button>
@@ -2649,7 +2953,7 @@
         const m = b.dataset.m; b.disabled = true;
         try {
           await speichernJetzt();
-          const doc = S.doc, sourceBytes = S.bytes;
+          const doc = S.doc, sourceBytes = S.bytes, haken = d.querySelector('[data-ohne-original]'), ohne = !!(haken && haken.checked);
           if (m === 'html') {
             const html = await WFP.HtmlExport.htmlFormular(doc, sourceBytes);
             const name = dateiName(doc.name) + ' (zum Ausfuellen).html';
@@ -2660,7 +2964,10 @@
             else toast('✅ HTML gespeichert — im Browser öffnen, ausfüllen, dann „Als PDF speichern".');
             return;
           }
-          const { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m);
+          let { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { ohneOriginal: ohne });
+          if (haken && m !== 'druck' && verdeckterText(doc, m)) await verdecktMerken(doc.id, ohne ? 'ohne' : 'mit');
+          const rest = await restFrage(hinweise, [{ doc, bytes: sourceBytes, m: m === 'druck' ? 'fest' : m }]); if (!rest) return;
+          if (rest === 'bilder') ({ bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { alsBilder: true }));
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', druck: '' }[m];
           if (m === 'druck') {
             const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -2967,8 +3274,11 @@
       return out;
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Aufteilen fehlgeschlagen: ' + (e.message || e) + ' — das Original ist unverändert.'); return null; }
   }
+  const maskeWort = () => ' · ' + (kiMaske() ? 'verdeckt' : 'ohne Maske');
+  /* opt.nach / opt.von: vorgewählte Sprache von außen (Copilot), Kürzel oder Name. Sie gilt nur für diesen Auftrag, die gemerkte Wahl bleibt. */
   async function uebersetzenDialog(ids, alleGewaehlt, opt) {
     opt = opt || {};
+    const nachVon = UE.sprachCode(opt.nach), nachVorgabe = nachVon || EINST.ueNach;
     const docs = [], ersetzt = [], ohneOriginal = [];
     for (const id of ids) {
       let d = S.docs.find(x => x.id === id) || await DB.get('docs', id); if (!d) continue;
@@ -2981,17 +3291,18 @@
       if (!docs.some(x => x.id === d.id)) docs.push(d);
     }
     // Die Ausgangssprache ist die des Originals — sonst stünde „von: Deutsch" vor einem Umweg über Russisch.
-    const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : EINST.ueVon;
+    const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : UE.sprachCode(opt.von) || EINST.ueVon;
     if (!docs.length) return toast('⚠️ „' + (ohneOriginal[0] ? ohneOriginal[0].name : '') + '" ist selbst eine Übersetzung, und ihr Original liegt nicht mehr hier. Eine Übersetzung noch einmal zu übersetzen mischt beide Sprachen — bitte das Original einlesen und das übersetzen.');
     const mehrere = docs.length > 1; const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[EINST.ueNach] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
+    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
       <p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p>
       ${ersetzt.length ? `<p class="hinweis" data-ersetzt style="background:#e8f0fe;padding:8px;border-radius:8px">${ersetzt.map(e => `„${nm(e.von)}" ist selbst eine Übersetzung — übersetzt wird ihr <b>Original</b> „${nm(e.nach)}" (${h(UE.SPRACHEN[e.sprache] || e.sprache)}). So entsteht sauberer Text statt zweier Sprachen übereinander.`).join('<br>')}</p>` : ''}
       ${ohneOriginal.length ? `<p class="hinweis" data-ohneoriginal>Weggelassen: ${ohneOriginal.map(d => '„' + nm(d.name) + '"').join(', ')} — selbst eine Übersetzung, das Original liegt nicht mehr hier.</p>` : ''}
       ${mehrere ? `<p><b>Welche Dokumente?</b> <button class="knopf klein" data-alle>Alle</button></p>` : ''}
       <div class="erk-liste">${docs.map((d, i) => `<label class="erk-dok"><input type="checkbox" data-dok="${h(d.id)}"${(opt.gewaehlt ? opt.gewaehlt.includes(d.id) : !mehrere || (alleGewaehlt && !d.uebersetzung)) ? ' checked' : ''}> ${nm(d.name)} <span class="hinweis">· ${d.pages.length} S.${d.uebersetzung ? ' · schon eine Übersetzung' : ''}${!d.uebersetzung ? ' · ' + (d.fields.filter(f => f.geprueft).length ? d.fields.filter(f => f.geprueft).length + ' Felder kommen übersetzt mit' : 'keine Felder') : ''}</span>${!d.uebersetzung && !d.fields.filter(f => f.geprueft).length ? ` <button class="knopf klein" data-feld="${h(d.id)}" title="Rahmen zum Ausfüllen (Text, Datum, Kästchen, Unterschrift) im Original setzen — sie kommen dann übersetzt mit">✏️ erst Felder setzen</button>` : ''}</label>`).join('')}</div>
       <p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p>
-      <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', EINST.ueNach)}</div></div>
+      <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', nachVorgabe)}</div></div>
+      ${opt.nach && !nachVon ? `<p class="hinweis" data-sprache-unbekannt>Nach „<span data-kein-ue>${h(String(opt.nach).slice(0, 40))}</span>“ kann die App nicht übersetzen. Bitte eine der drei Sprachen wählen.</p>` : ''}
       <label style="font-weight:400"><input type="checkbox" data-rueck${EINST.ueRueck !== false ? ' checked' : ''}> Gegenprobe: danach zurück in die Ausgangssprache übersetzen und daneben ablegen</label>
       <label style="font-weight:400" title="Aus: Bilder, Fotos und Zeichnungen bleiben wie im Original. An: Text in größeren Bildern wird gelesen und übersetzt darübergelegt — die Texterkennung hält dabei manchmal Kanten oder Muster eines Fotos für Buchstaben."><input type="checkbox" data-bilder${EINST.ueBilder ? ' checked' : ''}> Text in Bildern mitübersetzen (sonst bleiben Bilder unverändert)</label>
       <p class="hinweis" data-zahl></p>
@@ -2999,7 +3310,7 @@
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen" — danach läuft es Seite für Seite von selbst. Der Text geht dabei an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen" oft. Dann „' + chromeKnopf() + '" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}</span></button>
       ${matchMedia('(display-mode: standalone)').matches ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}</b><span>${kiBereit() ? `Der Text jeder Seite (nicht das Bild) geht an ${h(a.label)}. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <details class="ue-mess"><summary>🔎 Messen: was kann dieses Gerät?</summary><div data-mess class="hinweis">Tippen auf „Jetzt messen".</div><button class="knopf klein" data-messen>Jetzt messen</button></details>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (dl, zu) => {
       const gewaehlt = () => docs.filter(d => { const c = dl.querySelector(`[data-dok="${CSS.escape(d.id)}"]`); return c && c.checked; });
@@ -3027,21 +3338,22 @@
       dl.querySelector('[data-x]').onclick = zu;
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
         const g = gewaehlt(); if (!g.length) return toast('Kein Dokument gewählt.');
-        EINST.ueVon = von(); EINST.ueNach = nach(); EINST.ueRueck = dl.querySelector('[data-rueck]').checked; EINST.ueBilder = dl.querySelector('[data-bilder]').checked; einstSpeichern();
-        const weg = b.dataset.weg;
+        const v = von(), n = nach(), weg = b.dataset.weg;
+        if (!opt.nach && !opt.von) { EINST.ueVon = v; EINST.ueNach = n; }
+        EINST.ueRueck = dl.querySelector('[data-rueck]').checked; EINST.ueBilder = dl.querySelector('[data-bilder]').checked; einstSpeichern();
         let u;
-        try { u = await uebersetzerErzeugen(weg, EINST.ueVon, EINST.ueNach, EINST.ueRueck, b, zu, g.map(d => d.id)); }
+        try { u = await uebersetzerErzeugen(weg, v, n, EINST.ueRueck, b, zu, g.map(d => d.id)); }
         catch (e) { toast('⚠️ Übersetzer lässt sich nicht starten: ' + (e.message || e)); b.disabled = false; return; }
         if (!u) return;
         zu();
-        uebersetzeViele(g.map(d => d.id), EINST.ueVon, EINST.ueNach, u.hin, u.zurueck, weg);
+        uebersetzeViele(g.map(d => d.id), v, n, u.hin, u.zurueck, weg);
       });
     });
   }
 
   /* Übersetzer erzeugen — EINE Stelle für Hinweg, Gegenprobe und Rückweg der Einträge.
      Browser: aus dem Tipp heraus (ein Sprachpaket darf nur aus einer Nutzer-Geste
-     geladen werden). KI: Freigabe je Anbieter einmal. null = abgebrochen. */
+     geladen werden). KI: ohne Maske Freigabe je Auftrag, mit Maske je Anbieter einmal. null = abgebrochen. */
   // lage: die Dokumente (Liste von Kennungen) oder ein fertiges { rueck: id } für „In Chrome öffnen"
   async function uebersetzerErzeugen(weg, von, nach, mitRueck, knopf, zu, ids) {
     if (weg === 'chrome') {   // keine Gegenprobe: Chrome übersetzt nur in EINE Richtung zugleich
@@ -3064,12 +3376,14 @@
     }
     if (zu) zu();
     if (!kiBereit()) { einstellungen(); return null; }
-    const a = ER.ANBIETER[EINST.anbieter]; const okKey = 'ue:' + EINST.anbieter;
-    if (!EINST.kiOk[okKey]) {
-      const ok = await frage('Text an die KI senden?', `<p>Der Text der gewählten Seiten wird an <b>${h(a.label)}</b> übertragen (Verarbeitung: ${h(a.region)}) und dort übersetzt. Enthält er persönliche Angaben, gehen diese mit. Abgerechnet wird über deinen Schlüssel.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden');
-      if (!ok) return null; EINST.kiOk[okKey] = true; einstSpeichern();
+    const a = ER.ANBIETER[EINST.anbieter], maske = kiMaske(), okKey = 'uem:' + EINST.anbieter;   // mit Maske je Anbieter einmal, ohne Maske bei JEDEM Auftrag
+    if (!maske) {
+      if (!await frage('Text ohne Maske an die KI senden?', `<p>Der Text geht <b>ohne Maske</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Namen, Anschriften und Nummern gehen im Klartext mit. Abgerechnet wird über deinen Schlüssel.</p>${JE_AUFTRAG}`, 'Ohne Maske senden')) return null;
+    } else if (!EINST.kiOk[okKey]) {
+      if (!await frage('Text verdeckt an die KI senden?', `<p>Der Text geht verdeckt an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt. Abgerechnet wird über deinen Schlüssel.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden')) return null;
+      EINST.kiOk[okKey] = true; einstSpeichern();
     }
-    const cfg = { anbieter: EINST.anbieter, schluessel: EINST.schluessel[EINST.anbieter], modell: EINST.uebModell[EINST.anbieter] };
+    const cfg = { anbieter: EINST.anbieter, schluessel: EINST.schluessel[EINST.anbieter], modell: EINST.uebModell[EINST.anbieter], maske };
     return { hin: UE.kiUebersetzer(cfg, von, nach), zurueck: mitRueck ? UE.kiUebersetzer(cfg, nach, von) : null };
   }
 
@@ -3079,14 +3393,17 @@
      Beschriftung und Text-Einträge; Datum, E-Mail, Internetadresse, QR, Unterschrift
      und Kästchen gehen unverändert mit. quellFeld merkt das Feld im Original. */
   const OHNE_UEBERSETZUNG = new Set(['datum', 'email', 'tel', 'url', 'kdnr', 'artnr', 'qr', 'unterschrift', 'check']);
-  async function felderUebersetzen(felder, uebersetzer, mitLabel) {
-    const texte = [], ziel = [];
+  /* dok = Kennung des ORIGINALS, labelVon(f) = Beschriftung dort: Ein Wert steht oft ganz allein da („Mara Testfeld“ ohne „Name:“ davor). Allein sieht die Maske
+     ihm nicht an, dass er persönlich ist; deshalb bekommt sie je Text mit, was er ist (info.felder, parallel zu den Texten). */
+  async function felderUebersetzen(felder, uebersetzer, mitLabel, dok, labelVon) {
+    const texte = [], ziel = [], was = [], sagen = (f, teil) => was.push({ label: (labelVon ? labelVon(f) : f.label) || '', typ: f.type, teil });
     const neu = felder.map(f => Object.assign(JSON.parse(JSON.stringify(f)), { id: uid(), quellFeld: f.quellFeld || f.id }));
     neu.forEach(f => {
-      if (mitLabel && f.label) { ziel.push([f, 'label']); texte.push(UE.zeichenNormal(f.label)); }
-      if (!OHNE_UEBERSETZUNG.has(f.type) && typeof f.value === 'string' && f.value.trim()) { ziel.push([f, 'value']); texte.push(UE.zeichenNormal(f.value)); }
+      if (mitLabel && f.label) { ziel.push([f, 'label']); sagen(f, 'label'); texte.push(UE.zeichenNormal(f.label)); }
+      if (!OHNE_UEBERSETZUNG.has(f.type) && typeof f.value === 'string' && f.value.trim()) { ziel.push([f, 'value']); sagen(f, 'wert'); texte.push(UE.zeichenNormal(f.value)); }
     });
     if (texte.length) {
+      uebersetzer.info = { zweck: 'eintraege', dok: dok || null, felder: was };
       const out = await uebersetzer(texte);
       out.forEach((t, i) => { const [f, k] = ziel[i]; f[k] = UE.zeichenNormal(t); });
     }
@@ -3112,12 +3429,9 @@
       ${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nach])}. Die ausgefüllte Kopie liegt danach in der Bibliothek.</p>` : ''}
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen" nicht. Dann „' + chromeKnopf() + '" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}</span></button>
       ${fenster ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}</b><span>${kiBereit() ? `Nur die Einträge (nicht die Seiten) gehen an ${h(a.label)}. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, async (dl, zu) => {
       dl.querySelector('[data-x]').onclick = zu;
-      const v = await UE.browserVerfuegbar(von, nach);
-      dl.querySelector('[data-bstat]').textContent = v === 'fehlt' ? 'Dieser Browser hat keinen eingebauten Übersetzer.' : v === 'unavailable' ? `${UE.SPRACHEN[von]} → ${UE.SPRACHEN[nach]} kann er nicht.` : 'Kostenlos, auf dem Gerät.';
-      if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
       if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ rueck: id }));
       if (opt.chromeTab) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
@@ -3128,6 +3442,10 @@
         zu();
         await rueckwegLaufen(d, src, von, nach, u.hin, b.dataset.weg);
       });
+      // Zuletzt, denn das dauert je nach Browser: bis dahin müssen die Knöpfe schon gehen (vorher ging ein früher Tipp auf „Mit KI“ verloren)
+      const v = await UE.browserVerfuegbar(von, nach);
+      dl.querySelector('[data-bstat]').textContent = v === 'fehlt' ? 'Dieser Browser hat keinen eingebauten Übersetzer.' : v === 'unavailable' ? `${UE.SPRACHEN[von]} → ${UE.SPRACHEN[nach]} kann er nicht.` : 'Kostenlos, auf dem Gerät.';
+      if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
     });
   }
   async function rueckwegLaufen(d, src, von, nach, uebersetzer, weg) {
@@ -3138,7 +3456,8 @@
       // Dokument neu gesetzte Felder bekommen eine übersetzte.
       const ausQuelle = d.fields.filter(f => f.quellFeld && src.fields.some(q => q.id === f.quellFeld));
       const neuGesetzt = d.fields.filter(f => !ausQuelle.includes(f));
-      const [ueA, ueN] = [await felderUebersetzen(ausQuelle, uebersetzer, false), await felderUebersetzen(neuGesetzt, uebersetzer, true)];
+      const imOriginal = f => (src.fields.find(q => q.id === f.quellFeld) || f).label;
+      const [ueA, ueN] = [await felderUebersetzen(ausQuelle, uebersetzer, false, src.id, imOriginal), await felderUebersetzen(neuGesetzt, uebersetzer, true, src.id)];
       const felder = [];
       for (const q of src.fields) {
         const i = ausQuelle.findIndex(f => f.quellFeld === q.id);
@@ -3159,7 +3478,7 @@
       await ladeBibliothek();
       const st = uebersetzer.stat || {};
       window.__wfpdfRueckweg = { id: n.id, felder: felder.length, zeichen: st.zeichen || 0 };
-      toast('↩ ' + felder.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length + ' Einträge ins Original übertragen — bitte prüfen. Liegt in „' + ziel.name + '".');
+      toast('↩ ' + felder.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length + ' Einträge ins Original übertragen — bitte prüfen. Liegt in „' + ziel.name + '".' + (st.maskeOhne ? ' ' + st.maskeOhne + ' davon blieben unübersetzt: Die KI hat Platzhalter der Maske verändert.' : ''));
       oeffneDok(n.id);
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Übertragen fehlgeschlagen: ' + (e.message || e) + ' — nichts wurde verändert.'); }
     finally { try { uebersetzer.zu && uebersetzer.zu(); } catch (_) {} }
@@ -3208,7 +3527,9 @@
         const bytes = await DB.getFile(d.id);
         const jid = jobId(d.id, von, nach);
         const alt = await jobLesen(jid);
-        const ohneVor = (hin.stat && hin.stat.ohne) || 0;
+        const ohneVor = (hin.stat && hin.stat.ohne) || 0, maskeZahl = () => ((hin.stat && hin.stat.maskeOhne) || 0) + ((zurueck && zurueck.stat && zurueck.stat.maskeOhne) || 0), maskeVor = maskeZahl();
+        hin.info = { zweck: 'seite', dok: d.id }; if (zurueck) zurueck.info = { zweck: 'gegenprobe', dok: d.id };   // für die Maske: Ausnahmen je Dokument
+        const maskeSagen = () => { const n = maskeZahl() - maskeVor; if (n) zeile.hinweise.push(n + ' Absatz/Absätze blieben im Original: Die KI hat dort Platzhalter der Maske verändert.'); };
         const neuVor = (hin.stat && hin.stat.neustarts) || 0, zerVor = (hin.stat && hin.stat.zerlegt) || 0;
         const vorN = rein ? rein.st.n : 0;
         const reinigen = rein ? async (roh, bild, scale, seite) => {
@@ -3244,7 +3565,7 @@
         const nameNeu = d.name + ' [' + nach.toUpperCase() + (teil ? ', Teil ' + r.fertig + ' von ' + r.n : '') + ']';
         const out = await UE.pdfBauen(bytes, r.stand.seiten, schrift, { titel: nameNeu, nach });
         const zielO = await ergebnisOrdner(d, nach, nach.toUpperCase());
-        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id);
+        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id, null, false, WFP.PdfRein.erben(d));
         zeile.ordner = zielO.name; zeile.neuId = neu.id;
         neu.uebersetzung = { von, nach, quelle: d.id, weg, am: jetzt() };
         if (teil) {
@@ -3252,12 +3573,12 @@
           await DB.put('docs', neu);
           zeile.teil = true; zeile.groesse = out.bytes.length; zeile.hinweise.push(...out.hinweise);
           zeile.hinweise.push(`Teilübersetzung: ${r.fertig} von ${r.n} Seiten. „🌐 Übersetzen" mit denselben Sprachen setzt fort und ersetzt dieses Teil-PDF durch das vollständige.`);
-          bericht.push(zeile); break;
+          maskeSagen(); bericht.push(zeile); break;
         }
         // Felder des Originals kommen mit — übersetzt, an derselben Stelle (Formular auf Russisch ausfüllen)
         const mit = (d.fields || []).filter(f => f.geprueft);
         if (mit.length) {
-          try { neu.fields = await felderUebersetzen(mit, hin, true); zeile.felder = mit.length; }
+          try { neu.fields = await felderUebersetzen(mit, hin, true, d.id); zeile.felder = mit.length; }
           catch (e) { zeile.hinweise.push('Die Felder ließen sich nicht übersetzen (' + (e.message || e) + ') — bitte im übersetzten Dokument neu erkennen.'); }
         }
         await DB.put('docs', neu);
@@ -3270,11 +3591,11 @@
           if (rs.seiten.some(s => s && !s.u)) { zeile.hinweise.push('Gegenprobe angehalten — ein neuer Lauf setzt sie fort.'); bericht.push(zeile); break; }
           const ro = await UE.pdfBauen(bytes, rs.seiten, schrift, { titel: d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', nach: von });
           const gpO = await ergebnisOrdner(d, 'gp:' + nach + '-' + von, 'Gegenprobe ' + nach.toUpperCase() + '→' + von.toUpperCase());
-          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id);
+          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id, null, false, WFP.PdfRein.erben(d));
           gp.uebersetzung = { von: nach, nach: von, quelle: d.id, weg, gegenprobe: true, am: jetzt() }; await DB.put('docs', gp);
           await DB.del('files', rid);
         }
-        await DB.del('files', jid);
+        await DB.del('files', jid); maskeSagen();
       } catch (e) { console.error(e); zeile.hinweise.push('Fehler: ' + (e.message || e) + ' — bisher Übersetztes ist gespeichert, ein neuer Lauf setzt fort.'); }
       bericht.push(zeile);
     }
@@ -3379,6 +3700,7 @@
     const zuletzt = lsLies(SICH_ZULETZT);
     dialog(`<h2>🔐 Bibliothek sichern</h2>
       <p class="hinweis">Alle Ordner, Dokumente (mit Feldern und Einträgen) und PDF-Dateien in <b>eine Datei</b>, verschlüsselt mit einem eigenen Passwort. In der Datei steht kein lesbarer Text. Mit dabei: die Originalfotos noch ungeprüfter Dokumente, im Namen als „Original, ungeprüft“ vermerkt. Nicht mit dabei: KI-Schlüssel und Einstellungen.</p>
+      ${S.docs.some(x => x.pdfRest) ? `<div class="hinweis" data-rest-hinweis><p>⚠️ Diese PDFs ließen sich nicht aufräumen. Gelöschte Seiten oder Einträge gehen in die Sicherung mit:</p><ul>${S.docs.filter(x => x.pdfRest).slice(0, 8).map(x => `<li>${nm(x.name)}</li>`).join('')}</ul></div>` : ''}
       <p class="hinweis" data-sich-zuletzt>${zuletzt ? 'Letzte Sicherung: ' + h(new Date(zuletzt).toLocaleDateString('de-DE')) + '.' : 'Noch keine Sicherung erstellt.'}</p>
       <h3 style="margin:12px 0 0;font-size:1rem">Sicherung erstellen</h3>
       <label>Passwort (mindestens ${SI ? SI.MIN_PW : 8} Zeichen)</label><input type="password" id="siPw1" autocomplete="new-password">
@@ -3683,13 +4005,15 @@
     window.addEventListener('appinstalled', () => { _inst = null; $('btnInstall').hidden = true; installHinweis(true); });
     // ⟳ Hard-Reload: Vorrat des Service-Workers weg, Worker abmelden, mit geänderter Adresse neu laden.
     // Nur eine geänderte Adresse ist für den HTTP-Cache eine andere Datei. IndexedDB (deine Dokumente) bleibt unberührt.
+    // Vorräte und Worker gehören der GANZEN Adresse (github.io), also auch den Nachbar-Apps: nur die eigenen Programmdateien und der Worker mit genau
+    // unserem Bereich gehen weg (1.2.14). Sprachmodelle und eben geteilte Dateien bleiben, sie hängen nicht an der Fassung.
     $('btnNeu').onclick = async () => {
       $('btnNeu').disabled = true; toast('Neueste Fassung wird geladen …');
       try { await speichernJetzt(); } catch (_) {}
       // Weitermachen, wo man war (Klaus 2026-11-03: „Aktualisierung der App während des Betriebes … ich fange schon an einzugeben")
       try { if (S.doc) sessionStorage.setItem(WEITER_KEY, JSON.stringify({ id: S.doc.id, modus: S.modus, oben: ($('edFlaeche') || {}).scrollTop || 0, zoom: S.zoom || 1, alt: versionNummer(), zeit: S.doc.updatedAt || '' })); } catch (_) {}
-      try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
-      try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (_) {}
+      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('workfloh-pdf-v')) await caches.delete(k); } catch (_) {}
+      try { const bereich = new URL('./', location.href).href; if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === bereich) await r.unregister(); } catch (_) {}
       const u = new URL(location.href); u.searchParams.set('neu', Date.now().toString(36)); location.replace(u.href);
     };
     if (new URLSearchParams(location.search).has('neu')) { const u = new URL(location.href); u.searchParams.delete('neu'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
@@ -3709,9 +4033,20 @@
     $('edSpeichern').onclick = speichernDialog;
     // Beim Schließen oder Wechseln der App sofort sichern — sonst ginge verloren,
     // was in den letzten 0,35 s getippt wurde (Befund Klaus 2026-09-25).
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(); } else neueFassungPruefen(); });
+    /* Bildschirmtastatur (1.2.9): liegt sie über der Seite, statt das Fenster kleiner zu machen, steht ihre Höhe in --tastatur — Fuß, Dialoge und
+       Meldungen rücken darüber (style.css). Unter 100 px ist es keine Tastatur; beim Aufziehen mit zwei Fingern gilt nichts. */
+    const vv = window.visualViewport;
+    if (vv) {
+      let alt = 0; const messen = () => {
+        const t = vv.scale > 1.05 ? 0 : Math.round(window.innerHeight - vv.offsetTop - vv.height), h1 = t >= 100 ? t : 0; if (Math.abs(h1 - alt) < 2) return;
+        alt = h1; document.documentElement.style.setProperty('--tastatur', h1 + 'px');
+        const f = document.activeElement; if (h1 && f && f.closest && f.closest('#sc-ed,.dlg')) f.scrollIntoView({ block: 'nearest' });
+      };
+      vv.addEventListener('resize', messen); vv.addEventListener('scroll', messen);
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(true); } else neueFassungPruefen(); });
     setTimeout(neueFassungPruefen, 1500);
-    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(); });
+    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(true); });
     $('zMinus').onclick = () => zoom(1 / 1.2); $('zPlus').onclick = () => zoom(1.2);
     window.addEventListener('popstate', () => { if (S.doc && location.hash !== '#dok') schliesseEditor(true); });
     // Nur neu zeichnen, wenn sich die BREITE ändert. Die Bildschirmtastatur macht
@@ -3749,7 +4084,7 @@
     if (window.WFP && WFP.Stapel) WFP.Stapel.init({ S, DB, dialog, frage, toast, laden, uid, neuesDok, textAblegen, importDateien, oeffneDok, ladeBibliothek });
     if (window.WFP && WFP.Bild) WFP.Bild.init({ S, EINST, einstSpeichern, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, sprechen: window.WFSprechen, micSprache: () => MIC_LANG[(WFP.Sprache && WFP.Sprache.lang) || 'de'] || 'de-DE' });
     notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungStarten({ einordnen: false }); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
-    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
+    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
       dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe
   }

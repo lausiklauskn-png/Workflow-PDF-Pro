@@ -36,6 +36,13 @@
   if (imWorker) {
     var basis = String(self.__lesekernUrl || self.location.href).replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     var bereit = null, ZEICHEN = null, sDet = null, sRec = null;
+    /* Windows (WebView2): Worker, die ein Worker startet, erreichen die Dateien der App nicht – onnxruntime wartete dann ohne Ende auf seine
+       Rechenfäden (gemessen 22.12.2026, seit kein Service Worker mehr einspringt). Die Fäden bekommen ihre Datei darum als Blob mit;
+       das Laden der .mjs selbst bleibt der direkte Weg (die CSP dort erlaubt Blob-Worker, aber keine Blob-Skripte). */
+    var innereAlsBlob = function (text) {
+      var Urspruenglich = self.Worker, blob = null, ziel = basis + DATEIEN.ortOrdner + DATEIEN.ortMjs;
+      self.Worker = function (u, o) { if (String(u) === ziel) u = blob || (blob = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))); return new Urspruenglich(u, o); };
+    };
     var laden = function () {
       if (bereit) return bereit;
       bereit = (function () {
@@ -51,8 +58,8 @@
         var pfade = ort.env.wasm.numThreads > 1 && self.crossOriginIsolated
           ? fetch(basis + DATEIEN.ortOrdner + DATEIEN.ortMjs).then(function (r) {
               if (!r.ok) throw new Error(DATEIEN.ortMjs + ': ' + r.status);
-              if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;
-              return r.text().then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; });
+              var eigene = r.headers.get('cross-origin-embedder-policy');
+              return r.text().then(function (t) { if (eigene) { innereAlsBlob(t); return basis + DATEIEN.ortOrdner; } return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; });
             })
           : Promise.resolve(basis + DATEIEN.ortOrdner);
         return pfade.then(function (w) { ort.env.wasm.wasmPaths = w; return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]); }).then(function (x) {
@@ -173,9 +180,30 @@
       arbeiter.postMessage(nachricht, transfer || []);
     });
   }
+  /* schrift = { winkel, hoehe, breite, ecken } wie in seite-putzen.js (Fassung 3): Punkte, die der Schrift folgen, im gedrehten Rahmen umschlossen */
+  function schriftUm(punkte, a) {
+    var ca = Math.cos(a), sa = Math.sin(a), u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    punkte.forEach(function (p) { var u = p[0] * ca + p[1] * sa, v = -p[0] * sa + p[1] * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); });
+    return { winkel: a * 180 / Math.PI, hoehe: v1 - v0, breite: u1 - u0, ecken: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(function (e) { return [e[0] * ca - e[1] * sa, e[0] * sa + e[1] * ca]; }) };
+  }
+  function eckenVon(k, u0, u1, a) { var ca = Math.cos(a), sa = Math.sin(a); return [[u0, -k.H / 2], [u1, -k.H / 2], [u1, k.H / 2], [u0, k.H / 2]].map(function (e) { return [k.cx + e[0] * ca - e[1] * sa, k.cy + e[0] * sa + e[1] * ca]; }); }
+  /* Winkel der Schrift je Teil. Bei kurzen Stücken schwankt der Winkel des Zeilenfinders um gut 1° (gemessen: „Zeile 5 Betrag“ 2,8° statt 1,5°);
+     sie bekommen den Winkel der langen Zeilen der Seite, außer sie stehen wirklich anders (Stempel, mehr als 3°). Nur für schrift – Lesen und bbox
+     rechnen weiter mit k.a. */
+  function schriftWinkel(zeilen) {
+    var lang = zeilen.filter(function (z) { return z.k.L >= z.k.H * 10; }).sort(function (a, b) { return a.k.a - b.k.a; }), halb = lang.reduce(function (n, z) { return n + z.k.L; }, 0) / 2, seite = null;
+    lang.some(function (z) { halb -= z.k.L; seite = z.k.a; return halb <= 0; }); // Median, nach Länge gewichtet
+    return function (k) { return seite == null || k.L >= k.H * 10 || Math.abs(k.a - seite) > 3 * Math.PI / 180 ? k.a : seite; };
+  }
+  /* Winkel der ganzen Reihe: Gerade durch die Mitte des ersten und letzten Teils, wenn sie weit genug auseinander liegen */
+  function reihenWinkel(teile, winkel) {
+    var a = teile[0].k, b = teile[teile.length - 1].k; if (b.cx - a.cx > Math.max(a.H, b.H) * 10) return Math.atan2(b.cy - a.cy, b.cx - a.cx);
+    return winkel(teile.reduce(function (m, t) { return t.k.L > m.k.L ? t : m; }).k);
+  }
   /* Zeilen (Lage im Bild) → Form von Tesseract.js: Reihen nach Lage, je Reihe eine Zeile. */
   function alsTesseract(zeilen) {
     zeilen.sort(function (a, b) { return a.k.cy - b.k.cy; });
+    var winkel = schriftWinkel(zeilen);
     var reihen = [];
     zeilen.forEach(function (z) {
       var r = null; for (var i = 0; i < reihen.length; i++) if (Math.abs(reihen[i].cy - z.k.cy) < Math.min(reihen[i].h, z.k.H) * P.reiheUeberlapp) { r = reihen[i]; break; }
@@ -199,10 +227,10 @@
             var x = k.cx + e[0] * ca - e[1] * sa, y = k.cy + e[0] * sa + e[1] * ca;
             b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
           });
-          words.push({ text: w.text, confidence: Math.round(w.sicher * 1000) / 10, bbox: b });
+          words.push({ text: w.text, confidence: Math.round(w.sicher * 1000) / 10, bbox: b, schrift: schriftUm(eckenVon(k, u0, u1, winkel(k)), winkel(k)) });
         });
       });
-      return { text: r.teile.map(function (t) { return t.text; }).join(' '), confidence: Math.round(s / r.teile.length * 1000) / 10, bbox: bb, words: words };
+      return { text: r.teile.map(function (t) { return t.text; }).join(' '), confidence: Math.round(s / r.teile.length * 1000) / 10, bbox: bb, words: words, schrift: schriftUm([].concat.apply([], r.teile.map(function (t) { return eckenVon(t.k, -t.k.L / 2, t.k.L / 2, winkel(t.k)); })), reihenWinkel(r.teile, winkel)) };
     });
     var umfang = function (ls) { var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }; ls.forEach(function (l) { b.x0 = Math.min(b.x0, l.bbox.x0); b.y0 = Math.min(b.y0, l.bbox.y0); b.x1 = Math.max(b.x1, l.bbox.x1); b.y1 = Math.max(b.y1, l.bbox.y1); }); return ls.length ? b : { x0: 0, y0: 0, x1: 0, y1: 0 }; };
     var text = lines.map(function (l) { return l.text; }).join('\n');

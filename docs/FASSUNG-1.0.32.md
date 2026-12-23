@@ -15,4 +15,6 @@ Schmale Fassung, keine neuen Funktionen. Kern Workflow PDF Basic 1.2.6.
 - Handy quer mit offener Tastatur: Die Unterleiste verdeckt das Feld zum Teil (1.0.33).
 - Android 15 mit dunklem System: Die drei Tasten sind im Emulator nur blass zu sehen.
 - Maske: Tabellen in PDF-Seiten, deren Spalten nur durch Abstand getrennt sind, bleiben ohne eigene Angaben zum Teil lesbar (1.0.33).
+- Maske: Nummern mit Klammern („+49 (0) 4321 …“, „(04321) …“) bleiben lesbar, wenn kein „Tel.“ davor steht, auch wenn sie in „Meine Angaben“ stehen. Mit „Tel.“ davor oder ohne Klammern werden sie verdeckt (behoben in 1.0.33).
+- Maske: Steht in „Meine Angaben“ ein Wert von mehr als etwa 5000 bis 10000 Zeichen (je nach Zeichen), bricht der Copilot den Auftrag ab. Es geht dabei nichts hinaus; die Fehlermeldung auf dem Gerät enthält den Wert (behoben in 1.0.33).
 - Gemessen im Browser und Emulator, nicht am Gerät und nicht in Samsung DeX.

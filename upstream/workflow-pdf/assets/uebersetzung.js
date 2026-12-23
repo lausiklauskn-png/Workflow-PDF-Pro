@@ -21,6 +21,12 @@
 
   const SPRACHEN = { de: 'Deutsch', ru: 'Русский', en: 'English' };
   const NAME_DE = { de: 'Deutsch', ru: 'Russisch', en: 'Englisch' };
+  /* Zielsprache von außen (Copilot): Kürzel oder Name in den Sprachen der App → 'de' | 'ru' | 'en', sonst '' */
+  const SPRACH_NAMEN = { de: ['deutsch', 'german', 'немецкий', 'الألمانية', 'ألماني'], ru: ['russisch', 'russian', 'русский', 'الروسية', 'روسي'], en: ['englisch', 'english', 'английский', 'الإنجليزية', 'إنجليزي'] };
+  function sprachCode(x) {
+    const s = String(x == null ? '' : x).trim().toLowerCase().replace(/^(ins?|auf|to|на)\s+/, '').replace(/^(de|ru|en)[-_].*$/, '$1');
+    return Object.keys(SPRACHEN).includes(s) ? s : Object.keys(SPRACH_NAMEN).find(k => SPRACH_NAMEN[k].some(n => s === n || (s.length > 5 && s.replace(/e[ns]?$/, '') === n))) || '';
+  }
   const KI_TEXTMODELL = { mistral: 'mistral-small-latest', anthropic: 'claude-haiku-4-5', openai: 'gpt-4o-mini' };
 
   /* ---------- 1. Text einer Seite → Absätze ----------
@@ -342,18 +348,38 @@
     const woerter = t.match(/\p{L}+/gu) || [];
     return woerter.some(w => w.length >= 5) || woerter.filter(w => w.length >= 4).length >= 2;
   }
+  /* Schräg eingelegte Seite: der Kasten einer Zeile wächst mit ihrer Länge — die Schrift geriet bis 2,4-mal zu groß, und Zeilen überlappten.
+     Kennt der Leser die Ecken der Schrift (schrift, Lesekern Fassung 3), wird im geraden Rahmen gerechnet: das Seitenbild und die Zeilen werden um die
+     Seitenmitte zurückgedreht (schief = [Winkel in Grad, Mitte x, Mitte y]), und pdfBauen dreht Deckflächen und Text wieder hinein. Ohne schrift ändert sich nichts. */
+  const SCHIEF_AB = 0.3;
+  function schraeglage(data, W, H) {
+    let wx = 0, wy = 0;
+    for (const bl of (data.blocks || [])) for (const pa of (bl.paragraphs || [])) for (const li of (pa.lines || [])) { const e = li.schrift && li.schrift.ecken; if (!e) continue; const x = e[1][0] - e[0][0], y = e[1][1] - e[0][1]; if (x > 0 && Math.abs(y / x) < 0.27) { wx += x; wy += y; } }
+    const w = wx ? Math.atan2(wy, wx) * 180 / Math.PI : 0;
+    return Math.abs(w) >= SCHIEF_AB ? [+w.toFixed(3), W / 2, H / 2] : null;
+  }
+  const drehUm = (schief, x, y, sinn) => { const a = sinn * schief[0] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), u = x - schief[1], v = y - schief[2]; return [schief[1] + u * c - v * s, schief[2] + u * s + v * c]; };
+  function geradesBild(bild, schief, scale) {
+    const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.translate(schief[1] * scale, schief[2] * scale); x.rotate(-schief[0] * Math.PI / 180); x.translate(-schief[1] * scale, -schief[2] * scale); x.drawImage(bild, 0, 0); return c;
+  }
   async function ocrBloecke(worker, canvas, scale, dx = 0, dy = 0, imBild = false) {
     const r = await worker.recognize(canvas, {}, { blocks: true, text: false });
-    const teile = [];
+    const teile = [], schief = imBild ? null : schraeglage(r.data, canvas.width / scale, canvas.height / scale);
     for (const bl of (r.data.blocks || [])) for (const pa of (bl.paragraphs || [])) for (const li of (pa.lines || [])) {
       const t = String(li.text || '').replace(/\s+/g, ' ').trim();
       if (!t || li.confidence < 45 || !/[\p{L}]{2}/u.test(t)) continue;
       if (imBild && !bildZeileTaugt(t, li.confidence)) continue;
+      if (li.schrift && (schief || Math.abs(li.schrift.winkel) >= SCHIEF_AB)) {
+        const h = li.schrift.hoehe / scale, e = li.schrift.ecken.map(p => { const q = [p[0] / scale, p[1] / scale]; return schief ? drehUm(schief, q[0], q[1], -1) : q; });
+        const mitte = (e[0][1] + e[1][1] + e[2][1] + e[3][1]) / 4, x0 = Math.min(e[0][0], e[3][0]);
+        teile.push({ s: t, x: x0 + dx, y: mitte + h * 0.3 + dy, w: Math.max(e[1][0], e[2][0]) - x0, fh: Math.max(4, h * 0.82), ocr: true }); continue;
+      }
       const bb = li.bbox, hoehe = (bb.y1 - bb.y0) / scale;
       const basis = li.baseline && li.baseline.y0 > bb.y0 ? li.baseline.y0 / scale : bb.y1 / scale - hoehe * 0.2;
       teile.push({ s: t, x: bb.x0 / scale + dx, y: basis + dy, w: (bb.x1 - bb.x0) / scale, fh: Math.max(4, hoehe * 0.82), ocr: true });
     }
-    return gruppieren(teile, 0);
+    const aus = gruppieren(teile, 0); aus.schief = schief; return aus;
   }
 
   /* ---------- 2. Übersetzer ---------- */
@@ -535,11 +561,12 @@
     return fn;
   }
 
-  function kiPrompt(von, nach) {
+  function kiPrompt(von, nach, verdeckt) {
     return 'Übersetze jeden Eintrag der Liste "t" aus dem ' + NAME_DE[von] + 'en ins ' + NAME_DE[nach] + 'e. '
       + 'Die Einträge sind Absätze EINER Dokumentseite, in Lesereihenfolge; nutze sie gegenseitig als Zusammenhang. '
       + 'Übersetze vollständig und sinngetreu, erfinde nichts, lass nichts weg. Zahlen, Beträge, Daten, Namen, Adressen, Kennungen und E-Mail-Adressen bleiben unverändert. '
       + 'Ist ein Eintrag schon in der Zielsprache oder nicht übersetzbar, gib ihn unverändert zurück. '
+      + (verdeckt ? 'Zeichenfolgen in ⟦ ⟧ sind Platzhalter: übernimm jeden genau so, wie er dasteht, so oft wie im Eintrag, und stelle ihn an die passende Stelle des Satzes. Übersetze, ändere, ergänze oder lösche keinen. ' : '')
       + 'Antworte AUSSCHLIESSLICH mit JSON: {"t":["…"]} — genau so viele Einträge wie in der Eingabe, gleiche Reihenfolge.';
   }
   // Zweistufig wie cleanJSON/repairJSON in Mein Rezeptbuch: erst sauber ausschneiden,
@@ -564,14 +591,20 @@
     }
   }
   const warte = ms => new Promise(r => setTimeout(r, ms));
-  // cfg: { anbieter, schluessel, modell } — Anbieter wie in erkennung.js (ANBIETER)
+  /* Platzhalter eines Texts, gezählt: „⟦NAME-1⟧ ⟦NAME-1⟧“ ist etwas anderes als einmal. Gleich heißt: dieselben, gleich oft; die Reihenfolge darf wechseln. */
+  const platzhalter = t => (String(t).match(/⟦[^⟦⟧]*⟧/g) || []).sort().join('');
+  // cfg: { anbieter, schluessel, modell, maske } — Anbieter wie in erkennung.js (ANBIETER).
+  /* maske (wahlweise, 1.2.14) = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }. Ist sie da, geht NUR der verdeckte Text
+     hinaus; sperrt sie, wirft sie oder passt ihre Antwort nicht, geht nichts hinaus. info = { zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des Originals, von, nach,
+     felder: bei 'eintraege' je Text { label, typ, teil: 'label' | 'wert' } }; der Aufrufer setzt es vorher als fn.info.
+     Kommen in einem Absatz nicht genau seine Platzhalter zurück, wird er einmal allein neu gefragt; hilft das nicht, bleibt er im Original (stat.maskeOhne). */
   function kiUebersetzer(cfg, von, nach) {
     const A = window.WFP && WFP.Erkennung && WFP.Erkennung.ANBIETER; const a = A && A[cfg.anbieter];
     if (!a) throw new Error('Unbekannter KI-Anbieter');
     const key = String(cfg.schluessel || '').trim(); if (!key) throw new Error('Kein Schlüssel für ' + a.label + ' hinterlegt');
     const modell = String(cfg.modell || '').trim() || KI_TEXTMODELL[cfg.anbieter] || a.modell;
     const stat = { zeichen: 0, anfragen: 0, tokenEin: 0, tokenAus: 0, modell };
-    const system = kiPrompt(von, nach);
+    const maske = cfg.maske || null, system = kiPrompt(von, nach, !!maske);
     // 429 und Überlast (5xx, 529) werden bis zu dreimal wiederholt — bei 400 Seiten
     // trifft man das Kontingent sonst mitten im Lauf. 401 bricht sofort ab.
     // Ein Tempo-Limit (Mistral: wenige Anfragen je Sekunde/Minute, gemessen am 2026-09-25
@@ -634,7 +667,7 @@
       return 'Fehler ' + r.status + ': ' + String(m).slice(0, 200);
     }
     // In Stücken bis ~5000 Zeichen; stimmt die Anzahl nicht, einzeln nachfragen.
-    const fn = async texte => {
+    const senden = async texte => {
       const out = []; let stueck = [], laenge = 0;
       const los = async () => {
         if (!stueck.length) return;
@@ -645,6 +678,24 @@
       await los();
       return out;
     };
+    async function verdecktSenden(texte) {
+      const gesperrt = grund => new Error('Die Maske hat das Senden gesperrt, es ging nichts hinaus' + (grund ? ': ' + grund : '.'));
+      let m; try { m = await maske.verdecken(texte.slice(), Object.assign({ zweck: 'seite', dok: null }, fn.info, { von, nach })); } catch (e) { throw gesperrt((e && e.message) || String(e)); }
+      if (m && m.sperre) throw gesperrt(String(m.sperre));
+      if (!m || !Array.isArray(m.texte) || m.texte.length !== texte.length || m.texte.some(t => typeof t !== 'string') || typeof m.zurueck !== 'function') throw gesperrt('');
+      const soll = m.texte.map(platzhalter), aus = await senden(m.texte), offen = [];
+      for (let i = 0; i < aus.length; i++) if (platzhalter(aus[i]) !== soll[i]) { stat.maskeNeu = (stat.maskeNeu || 0) + 1; aus[i] = (await senden([m.texte[i]]))[0]; if (platzhalter(aus[i]) !== soll[i]) offen.push(i); }
+      offen.forEach(i => { aus[i] = m.texte[i]; });   // gleich danach das Original selbst; so sieht zurueck nur Heiles
+      let klar; try { klar = await m.zurueck(aus.slice()); } catch (e) { throw new Error('Die Maske konnte die Platzhalter nicht zurücksetzen: ' + ((e && e.message) || e)); }
+      if (!Array.isArray(klar) || klar.length !== texte.length) throw new Error('Die Maske konnte die Platzhalter nicht zurücksetzen');
+      return klar.map((t, i) => {
+        // Bleibt ein Platzhalter stehen, steht nie „⟦NAME-1⟧“ im Dokument, sondern der Absatz im Original
+        const rest = offen.includes(i) || typeof t !== 'string' || (m.texte[i].match(/⟦[^⟦⟧]*⟧/g) || []).some(p => t.includes(p) && !texte[i].includes(p));
+        if (!rest) return t; stat.maskeOhne = (stat.maskeOhne || 0) + 1; return texte[i];
+      });
+    }
+    const fn = async texte => (maske && texte.length ? verdecktSenden(texte) : senden(texte));
+    fn.info = {}; fn.verdeckt = !!maske;
     fn.stat = stat; fn.art = 'ki'; fn.zu = () => {};
     return fn;
   }
@@ -705,7 +756,7 @@
         if (alte && !(alte.bildText > 0) && !r.bloecke.length) { try { page.cleanup(); } catch (_) {} continue; }
         if (alte) stand.seiten[i] = null;
         // Ohne Textebene (gescannt): Seite groß rendern und den Text erkennen lassen
-        let ocr = false;
+        let ocr = false, schief = null;
         const scale = !r.bloecke.length && opt.ocr ? 3 : 1.5;
         let bild = await seitenBild(page, scale);
         if (!r.bloecke.length && opt.ocr) {
@@ -715,7 +766,7 @@
             // die gescannten bleiben unübersetzt und werden im Ergebnis benannt.
             try { ocrWorker = await ocrStarten(opt.ocr.basis, opt.ocr.von); } catch (e) { ocrFehler = e.message || String(e); }
           }
-          if (ocrWorker) { r.bloecke = await ocrBloecke(ocrWorker, bild, scale); ocr = true; ocrSeiten++; }
+          if (ocrWorker) { r.bloecke = await ocrBloecke(ocrWorker, bild, scale); ocr = true; ocrSeiten++; schief = r.bloecke.schief; if (schief) { const g = geradesBild(bild, schief, scale); bild.width = bild.height = 0; bild = g; } }
         }
         const pr = seitenPruefer(bild, scale);
         // Reinigung vor der KI (Klaus 2026-10-14): wer opt.reinigen gibt, bekommt die Stücke der Seite
@@ -764,7 +815,7 @@
         let u;
         try { u = texte.length ? (await opt.uebersetzer(texte)).map((t, k) => kreisZurueck(texte[k], zeichenNormal(t))) : []; }
         catch (e) { fehler = (e && e.message) || String(e); break; }
-        stand.seiten[i] = { b, u, gedreht: r.gedreht, t: r.t, ocr: ocr || bildText > 0, bildText };
+        stand.seiten[i] = { b, u, gedreht: r.gedreht, t: r.t, ocr: ocr || bildText > 0, bildText }; if (schief) stand.seiten[i].schief = schief;
         neu++;
         if (opt.speichere) await opt.speichere(stand);
         if (opt.melde) opt.melde(stand.seiten.filter(Boolean).length, n, { ms: Date.now() - t0, neu });
@@ -777,7 +828,7 @@
   // Gegenprobe: dieselben Absätze, Übersetzung zurück — ohne die Seiten neu zu lesen
   // (unter dem weißen Deckblatt liegt der Originaltext noch; ein erneutes Lesen fände beide).
   async function rueck(stand, uebersetzer, opt) {
-    const r = { seiten: stand.seiten.map(s => s && { b: s.b.map(x => x.slice()), u: null, t: s.t, gedreht: s.gedreht, ocr: s.ocr }) };
+    const r = { seiten: stand.seiten.map(s => s && { b: s.b.map(x => x.slice()), u: null, t: s.t, gedreht: s.gedreht, ocr: s.ocr, schief: s.schief }) };
     const vor = opt && opt.stand;
     if (vor && vor.seiten && vor.seiten.length === r.seiten.length) vor.seiten.forEach((s, i) => { if (s && s.u && r.seiten[i]) r.seiten[i].u = s.u; });
     const n = r.seiten.length;
@@ -835,9 +886,9 @@
       if (s.ocr) ocr++;
       gedreht += s.gedreht || 0;
       // Anzeige-Matrix, die pdf.js beim Lesen geliefert hat (Maßstab 1); fehlt sie, nachgebaut
-      const inv = invert(s.t || anzeige(page).t);
-      const o = inv(0, 0), ex = inv(1, 0);
-      const winkel = Math.round(Math.atan2(ex[1] - o[1], ex[0] - o[0]) * 180 / Math.PI);
+      const inv0 = invert(s.t || anzeige(page).t), inv = s.schief ? (x, y) => { const d = drehUm(s.schief, x, y, 1); return inv0(d[0], d[1]); } : inv0;
+      const o = inv(0, 0), ex = inv(1, 0), grad = Math.atan2(ex[1] - o[1], ex[0] - o[0]) * 180 / Math.PI;
+      const winkel = s.schief ? grad : Math.round(grad);
       // Durchgang 1: je Absatz die Größe, in der er passt
       const groesse = s.b.map((b, k) => {
         const roh = s.u && s.u[k]; if (roh == null) return null;
@@ -930,5 +981,5 @@
   }
 
   window.WFP = window.WFP || {};
-  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
+  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, sprachCode, platzhalter, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
 })();

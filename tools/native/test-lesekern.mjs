@@ -59,6 +59,34 @@ test('A2 Hülle: PSM 3 ab Werk, eigene PSM bleibt, aus = wie vorher, Rückrechnu
   assert.equal(K.PARAMETER.psm, '3'); assert.equal(K.PARAMETER.drehenAb, 0.15); assert.equal(K.PARAMETER.kachel, 16);
 });
 
+/* Fassung 3 (Befund Familienbüro): schrift = Winkel, Höhe quer zur Schrift, Ecken – ohne Browser, beide Leser gerechnet */
+async function paddleLaden() { const c = {}; runInNewContext(await readFile(join(root, 'native/lesekern/paddle-leser.js'), 'utf8'), c); return c.WFPPaddleLeser; }
+test('A3 Schrift je Zeile und Wort: Höhe quer zur Schrift bei 0°, 1,5° und −2°, kurz und lang; bbox und Grundlinie wie bisher', async () => {
+  const K = await kernLaden(), PA = await paddleLaden(), W = 1800, H = 2500, nah = (a, b, was) => assert.ok(Math.abs(a - b) < 0.01, was + ': ' + a + ' / ' + b), j = o => JSON.parse(JSON.stringify(o));
+  for (const grad of [0, 1.5, -2]) for (const [was, x0, x1] of [['kurz', 200, 420], ['lang', 100, 1700]]) {
+    const a = grad * Math.PI / 180, auf = (x, y) => [W / 2 + (x - W / 2) * Math.cos(a) - (y - H / 2) * Math.sin(a), H / 2 + (x - W / 2) * Math.sin(a) + (y - H / 2) * Math.cos(a)];
+    const soll = [auf(x0, 300), auf(x1, 300), auf(x1, 340), auf(x0, 340)];
+    for (const leser of ['tesseract', 'paddle']) {
+      const w = leser + ' ' + grad + '° ' + was;
+      const data = leser === 'tesseract' ? { blocks: [{ bbox: { x0, y0: 300, x1, y1: 340 }, paragraphs: [{ lines: [{ text: 'Wort', bbox: { x0, y0: 300, x1, y1: 340 }, baseline: { x0, y0: 332, x1, y1: 332 }, words: [{ text: 'Wort', confidence: 90, bbox: { x0, y0: 300, x1, y1: 340 } }] }] }] }] }
+        : PA.alsTesseract([{ text: 'Wort', sicher: 0.9, woerter: [{ text: 'Wort', sicher: 0.9, von: 0, bis: 1 }], k: { cx: (x0 + x1) / 2, cy: 320, L: x1 - x0, H: 40, a: 0 } }]);
+      const alt = j(data); if (grad) K.zurueckrechnen(data, grad, W, H); K.woerterAus(data, leser);
+      const li = data.blocks[0].paragraphs[0].lines[0];
+      for (const [n, o] of [['Zeile', li], ['Wort', li.words[0]], ['woerter', data.woerter[0]]]) {
+        nah(o.schrift.winkel, grad, w + ' ' + n + ' Winkel'); nah(o.schrift.hoehe, 40, w + ' ' + n + ' Höhe'); nah(o.schrift.breite, x1 - x0, w + ' ' + n + ' Breite');
+        o.schrift.ecken.forEach((e, i) => { nah(e[0], soll[i][0], w + ' ' + n + ' Ecke ' + i); nah(e[1], soll[i][1], w + ' ' + n + ' Ecke ' + i); });
+        // Bisherige Felder: der umschließende Kasten wie in Fassung 2
+        nah(o.bbox.y1 - o.bbox.y0, 40 * Math.cos(a) + (x1 - x0) * Math.abs(Math.sin(a)), w + ' ' + n + ' bbox unverändert'); nah(o.bbox.x0, Math.min(...soll.map(e => e[0])), w + ' bbox');
+      }
+      if (leser === 'tesseract') { nah(li.baseline.y1 - li.baseline.y0, (x1 - x0) * Math.sin(a), w + ' Grundlinie'); assert.equal(alt.blocks[0].paragraphs[0].lines[0].schrift, undefined); }
+    }
+  }
+  // PaddleOCR findet auch gedrehte und geteilte Zeilen: zwei Teile auf einer um 1,5° schiefen Zeile = EIN Winkel, wahre Höhe
+  const a = 1.5 * Math.PI / 180, teil = (u, L) => ({ text: 'Teil', sicher: 0.9, woerter: [{ text: 'Teil', sicher: 0.9, von: 0, bis: 1 }], k: { cx: 900 + u * Math.cos(a), cy: 600 + u * Math.sin(a), L, H: 40, a } });
+  // (die Reihe wird nach der Höhe gebildet: der Abstand der Teile bleibt klein genug für dieselbe Reihe)
+  const z = PA.alsTesseract([teil(-300, 500), teil(300, 500)]).blocks[0].paragraphs[0].lines; assert.equal(z.length, 1); nah(z[0].schrift.winkel, 1.5, 'zwei Teile'); nah(z[0].schrift.hoehe, 40, 'zwei Teile'); nah(z[0].schrift.breite, 1100, 'zwei Teile');
+});
+
 function server(t, isoliert) {
   const base = join(root, 'www');
   const s = createServer(async (req, res) => { try {
@@ -143,7 +171,15 @@ test('C PaddleOCR („Genau“) in der isolierten Seite: liest, Kästen auf dem 
   const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360);
   await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
   const k = await p2.evaluate(() => { const e = document.getElementById('wppTexterkennung'); return { text: e.innerText, wahl: [...e.querySelectorAll('[data-ocr-wahl]')].map(i => i.value + (i.checked ? '*' : '')), breit: document.documentElement.scrollWidth, hoehe: Math.min(...[...e.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), info: !!(e.closest('[data-wpp-es]') || e).querySelector('.pro-info, [data-pro-info], button[aria-expanded]') }; });
-  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/); assert.match(k.text, /PaddleOCR-Modelle \(Apache-2\.0\)/); assert.match(k.text, /ONNX Runtime Web \(MIT\)/);
+  assert.deepEqual(k.wahl, ['genau', 'schnell*'], 'ab Werk „Schnell“'); assert.match(k.text, /Genau \(PaddleOCR\)/); assert.match(k.text, /Schnell \(Tesseract\)/);
+  // Lizenzen stehen hinter ⓘ (22.12.2026): zu = nicht zu sehen, ein Tipp auf ⓘ zeigt sie lesbar, ganz im Bild und nicht abgeschnitten
+  const LIZENZ = [/PaddleOCR-Modelle \(Apache-2\.0\)/, /ONNX Runtime Web \(MIT\)/, /Tesseract \(Apache-2\.0\)/];
+  assert.doesNotMatch(await p2.evaluate(() => document.querySelector('.dlg.wpp-einst').innerText), /Apache-2\.0/, 'Lizenzen erst hinter ⓘ');
+  await p2.locator('[data-wpp-es]:has(#wppTexterkennung) .pro-info').first().click();
+  const info = p2.locator('#wppTexterkennung .pro-info-inhalt'); await info.waitFor({ state: 'visible' }); const lizenz = await info.innerText();
+  for (const l of LIZENZ) assert.match(lizenz, l, 'Lizenz hinter ⓘ lesbar');
+  const lage = await info.evaluate(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { links: r.left, rechts: r.right, ueber: Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth), schrift: parseFloat(s.fontSize) }; });
+  assert.ok(lage.links >= 0 && lage.rechts <= 360 && lage.ueber <= 1 && lage.schrift >= 11, 'Lizenztext ganz zu sehen: ' + JSON.stringify(lage));
   assert.ok(k.breit <= 360, 'kein Querlaufen bei 360 px: ' + k.breit); assert.ok(k.hoehe >= 44, 'Tippfläche ≥ 44 px');
   await p2.click('#wppTexterkennung input[value="genau"]');
   assert.equal(await p2.evaluate(() => [localStorage.getItem('wfp_texterkennung_v1'), window.WFPLesekern.wahl()].join()), 'genau,genau');
@@ -283,10 +319,12 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const fremd = createServer((req, res) => { res.setHeader('Content-Type', 'image/png'); res.end(png); });
   await new Promise(r => fremd.listen(0, '127.0.0.1', r)); t.after(() => fremd.close());
-  const base = join(root, 'www');
+  const base = join(root, 'www'); let innereDatei = 0;
   const s = createServer(async (req, res) => { try {
     const path = resolve(base, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname)); if (path !== base && !path.startsWith(base + '/')) throw Error();
     const file = path === base ? join(path, 'index.html') : path;
+    // WebView2: ein Worker, den ein Worker startet, bekommt keine Datei der App (gemessen am Windows-Rechner der CI, Lauf 51163102557)
+    if (file.endsWith('.mjs') && req.headers['sec-fetch-dest'] === 'worker') { innereDatei++; res.destroy(); return; }
     for (const [k, v] of Object.entries(conf.headers)) res.setHeader(k, v);   // wie Tauri: auf JEDER Antwort
     // CSP der Hülle; img-src zusätzlich der Test-Ursprung (steht für https://…github.io – die CSP erlaubt https:, der Testserver ist http)
     if (file.endsWith('.html')) res.setHeader('Content-Security-Policy', csp.replace(/ipc: http:\/\/ipc\.localhost https:\/\/ipc\.localhost/, '').replace('img-src ', 'img-src http://127.0.0.1:' + fremd.address().port + ' '));
@@ -314,8 +352,82 @@ test('D Windows-Lage: COOP/COEP auf allen Antworten + CSP der Tauri-Hülle – m
   console.log('  Windows-Lage:', JSON.stringify(r));
   assert.equal(r.isoliert, true, 'isoliert'); assert.equal(r.mehrfaden, true); assert.equal(r.vorgabe, 'genau', 'Windows: „Genau“ ab Werk (Klaus 09.12.2026)');
   assert.equal(r.leser, 'paddle', 'PaddleOCR las (CSP ohne blob: im script-src): ' + r.ersatz); assert.ok(r.threads > 1, 'mehrere Fäden: ' + r.threads);
+  assert.equal(innereDatei, 0, 'die inneren Rechenfäden holen ihre Datei nicht selbst (WebView2 liefert sie ihnen nicht)');
   assert.equal(r.bild, 'geladen', 'fremdes Bild ohne CORP lädt (credentialless)');
   assert.equal(r.verbund, true, 'Rahmen pro-verbund.html lädt'); assert.equal(r.sicherheit, true, 'Rahmen sicherheit.html (Mycel-Hilfe) lädt');
   assert.deepEqual(cspFehler, [], 'keine Blockade durch Isolation (Worker, blob:, Cross-Origin)');
   assert.deepEqual(fehler, []);
+});
+
+test('E Schiefe Seiten 0°, 1,5°, −2° mit echtem Leser („Schnell“ und „Genau“): Höhe der Schrift bleibt gleich, Winkel stimmt, Ecken sitzen auf der Zeile', { timeout: 400000 }, async t => {
+  const url = await server(t, true), browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const { page, fehler } = await appSeite(t, browser, url);
+  const r = await page.evaluate(async () => {
+    await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href, opt = { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' };
+    const W = 1654, H = 2339, zeilen = []; for (let i = 0; i < 20; i++) zeilen.push(i % 3 === 1 ? 'Zeile ' + (i + 1) + ' Betrag' : 'Zeile ' + (i + 1) + ' Gegen diesen erfundenen Bescheid ist der Widerspruch innerhalb eines Monats zulässig, Musterstadt');
+    const seite = grad => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-W / 2, -H / 2); x.fillStyle = '#111'; x.font = '29px sans-serif';
+      const soll = zeilen.map((t, i) => { x.fillText(t, 110, 260 + i * 90); return { b: x.measureText(t).width, y: 260 + i * 90 }; }), a = grad * Math.PI / 180;
+      return { c, soll, auf: (px, py) => [W / 2 + (px - W / 2) * Math.cos(a) - (py - H / 2) * Math.sin(a), H / 2 + (px - W / 2) * Math.sin(a) + (py - H / 2) * Math.cos(a)] }; };
+    const out = [], w = await window.Tesseract.createWorker('deu', 1, opt);
+    for (const leser of ['schnell', 'genau']) { window.WFPLesekern.waehlen(leser); for (const grad of [0, 1.5, -2]) {
+      const p = seite(grad), e = await w.recognize(p.c, {}, { blocks: true, text: true }), li = []; for (const b of e.data.blocks) for (const q of b.paragraphs) for (const l of q.lines) li.push(l);
+      for (const l of li) { const m = /Zeile (\d+)/.exec(l.text), s = m && p.soll[m[1] - 1]; if (!s) continue; const mitte = p.auf(110 + s.b / 2, s.y - 9), ek = l.schrift.ecken, ist = [0, 1].map(k => ek.reduce((a, q) => a + q[k], 0) / 4);
+        const kanten = Math.atan2(ek[1][1] - ek[0][1], ek[1][0] - ek[0][0]) * 180 / Math.PI;
+        out.push({ leser: e.data.leser, grad, n: +m[1], lang: s.b > 600, winkel: l.schrift.winkel, kanten, seite: e.data.winkel, hoehe: l.schrift.hoehe, breite: l.schrift.breite, soll: s.b, bbox: l.bbox.y1 - l.bbox.y0, ab: Math.hypot(ist[0] - mitte[0], ist[1] - mitte[1]),
+          woerter: l.words.every(o => o.schrift && Math.abs(o.schrift.winkel - grad) < 1.2 && o.schrift.hoehe < 60) }); } } }
+    await w.terminate(); return out;
+  });
+  for (const leser of ['tesseract', 'paddle']) {
+    const gerade = Object.fromEntries(r.filter(z => z.leser === leser && z.grad === 0).map(z => [z.n, z])); assert.ok(Object.keys(gerade).length >= 18, leser + ': Zeilen bei 0°');
+    for (const grad of [1.5, -2]) {
+      const da = r.filter(z => z.leser === leser && z.grad === grad && gerade[z.n]); assert.ok(da.length >= 17 && da.some(z => z.lang) && da.some(z => !z.lang), leser + ' ' + grad + '°: ' + da.length + ' Zeilen');
+      const mehr = da.map(z => z.hoehe / gerade[z.n].hoehe); console.log(`  ${leser} ${grad}°: Höhe ${Math.min(...mehr).toFixed(2)}–${Math.max(...mehr).toFixed(2)} × gerade Seite (bbox bis ${Math.max(...da.map(z => z.bbox / gerade[z.n].hoehe)).toFixed(2)} ×), Winkel ${Math.min(...da.map(z => z.winkel)).toFixed(2)}…${Math.max(...da.map(z => z.winkel)).toFixed(2)}, Mitte ≤ ${Math.max(...da.map(z => z.ab)).toFixed(1)} px, Höhe gerade ${gerade[3].hoehe.toFixed(0)} px bei Schrift 29`);
+      for (const z of da) {
+        const was = `${leser} ${grad}° Zeile ${z.n}`;
+        assert.ok(Math.abs(z.hoehe / gerade[z.n].hoehe - 1) < 0.2, was + ': Höhe ' + z.hoehe + ' statt ' + gerade[z.n].hoehe);
+        assert.ok(Math.abs(z.winkel - grad) < (z.lang ? 0.3 : 1.2) && Math.abs(z.kanten - z.winkel) < 0.01, was + ': Winkel ' + z.winkel); assert.ok(z.ab < 8, was + ': Mitte ' + z.ab); assert.ok(Math.abs(z.breite - z.soll) < 40, was + ': Breite'); assert.ok(z.woerter, was + ': Wörter');
+        if (z.lang) assert.ok(z.bbox > z.hoehe * 1.5, was + ': bbox ist wie bisher der umschließende Kasten');
+      }
+      assert.ok(Math.abs(da[0].seite - grad) < 0.3, leser + ': data.winkel ' + da[0].seite);
+    }
+  }
+  assert.deepEqual(fehler, []);
+});
+
+test('F „Genau“ scheitert oder hängt: danach liest die Sitzung „Schnell“, ein Stapel wartet nur einmal, „Abbrechen“ greift sofort', { timeout: 300000 }, async t => {
+  const url = await server(t, true);
+  const browser = await chromium.launch(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}); t.after(() => browser.close());
+  const { page, fehler } = await appSeite(t, browser, url, 0, 'windows');
+  await page.waitForFunction(() => window.WPPStapel && window.PDFLib);
+  const r = await page.evaluate(async () => {
+    const P = window.WFPPaddleLeser, LK = window.WFPLesekern, echt = P.lesen, aus = { vorgabe: LK.vorgabe }; let rufe = 0;
+    const pdf = await PDFLib.PDFDocument.create();
+    for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = 900; c.height = 1270; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1270); x.fillStyle = '#111'; x.font = '30px sans-serif'; for (let k = 0; k < 8; k++) x.fillText('Seite ' + (i + 1) + ' Erfundene Zeile Betrag ' + (100 + k), 80, 140 + k * 70);
+      const b = await new Promise(ok => c.toBlob(ok, 'image/png')); pdf.addPage([595, 842]).drawImage(await pdf.embedPng(await b.arrayBuffer()), { x: 0, y: 0, width: 595, height: 842 }); }
+    const bytes = await pdf.save();
+    const warte = async (f, s = 60) => { const e = performance.now() + s * 1000; while (!(await f())) { if (performance.now() > e) return false; await new Promise(ok => setTimeout(ok, 50)); } return true; };
+    // 1) „Genau“ kommt nicht zurück; „Abbrechen“ im Stapel greift sofort und zählt nicht als Scheitern
+    P.lesen = (q, o) => { rufe++; return echt(q, o).then(() => new Promise((ok, nein) => { const b = P.beenden; P.beenden = g => { P.beenden = b; b(g); nein(new Error(g)); }; })); };
+    await WPPStapel.einreihen([{ name: 'Stapelprobe.pdf', bytes }]);
+    aus.wartet = await warte(() => rufe === 1); await new Promise(ok => setTimeout(ok, 4000)); let t0 = performance.now(); WPPStapel.abbrechen();
+    aus.angehalten = await warte(() => document.querySelector('[data-stapel-fortsetzen]'), 30); aus.abbruchMs = Math.round(performance.now() - t0); aus.ausfallNachAbbruch = LK.ausfall();
+    // 2) Fortsetzen: die Frist läuft auf der ersten Seite ab, die übrigen warten nicht mehr
+    rufe = 0; const w = LK.stand; P.lesen = (q, o) => { rufe++; return echt(q, { ...o, frist: 40 }); };
+    const vor = w.geputzt; await WPPStapel.fortsetzen(); await warte(() => document.querySelector('[data-stapel-bereit]') || document.querySelector('[data-stapel-fehler]')); aus.rufe = rufe; aus.seiten = w.geputzt - vor; aus.ausfall = LK.ausfall(); aus.letzte = w.letzte.leser;
+    // 3) neu gewählt = neuer Versuch
+    LK.waehlen('genau'); aus.neuGewaehlt = LK.ausfall(); P.lesen = echt; return aus;
+  });
+  console.log('  Ausfall:', JSON.stringify(r));
+  assert.equal(r.vorgabe, 'genau'); assert.ok(r.wartet, '„Genau“ hat begonnen');
+  assert.ok(r.angehalten && r.abbruchMs < 8000, '„Abbrechen“ greift während des Wartens: ' + r.abbruchMs + ' ms'); assert.equal(r.ausfallNachAbbruch, null, 'Abbrechen ist kein Scheitern');
+  assert.equal(r.seiten, 4, 'nach dem Fortsetzen alle vier Seiten gelesen, auch die abgebrochene'); assert.equal(r.rufe, 1, 'nur eine Seite wartet auf „Genau“, nicht jede'); assert.match(r.ausfall, /Zeit abgelaufen/); assert.equal(r.letzte, 'tesseract');
+  assert.equal(r.neuGewaehlt, null, '„Genau“ neu gewählt = neuer Versuch');
+  // Die Einstellungen sagen es
+  const { page: p2, fehler: f2 } = await appSeite(t, browser, url, 360, 'windows');
+  await p2.evaluate(async () => { const P = window.WFPPaddleLeser; P.lesen = () => Promise.reject(new Error('Probe: Modell fehlt')); await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href, w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' }); const c = document.createElement('canvas'); c.width = 400; c.height = 100; c.getContext('2d').fillRect(0, 0, 9, 9); await w.recognize(c, {}, { blocks: true }); await w.terminate(); });
+  await p2.click('#wppMehr'); await p2.click('#wppFeld [data-wpp-k="einst"]'); await abschnitt(p2, 'texterk');
+  assert.match(await p2.innerText('#wppTexterkennung .wpp-ocr-ausfall'), /liest „Schnell“/); assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth) <= 360);
+  assert.deepEqual([...fehler, ...f2], []);
 });

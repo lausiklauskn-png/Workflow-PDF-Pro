@@ -27,8 +27,8 @@ console.log('Workfloh PDF — Prüfung beim Einlesen');
 
 /* 1 · der Kern, byte-1:1 */
 const PINS = {
-  'pruefer-anhang.js': 'cb913b3fa688cea1a070e35e8c7b2608808048fe99a3442d4ccace7eee1d2c24',
-  'pruefer-mail.js': 'cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7',
+  'pruefer-anhang.js': 'cf43985bf3f953f2872aa9f7339823f3ae6f2b89b49dd39f1222a4583d2d8ea6',
+  'pruefer-mail.js': '49e97af54b8b05336eaed5250b759767dd26d0bb0e399a5bae3273353ed7b947',
   'pruefer-formate.js': 'c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd'
 };
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -53,7 +53,7 @@ const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const url = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
 const V = n => fs.readFileSync(path.join(WURZEL, 'tests/eingang-vorlagen', n)).toString('base64');
 const DATEIEN = {

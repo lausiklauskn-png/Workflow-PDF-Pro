@@ -1,0 +1,15 @@
+// Muss vor dem Senden gefragt werden? native/pro-copilot-sprache.mjs = fremdsprachig (Familienakte, gepinnt) + Sprachen mit Regeln. Alles erfunden. Ohne Browser.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { root } from './prepare-web.mjs';
+const B = process.env.WWW && join(resolve(process.env.WWW), 'native'), ORT = B ? join(B, readdirSync(B).find((e) => /^copilot-[0-9a-f]{12}$/.test(e))) : join(root, 'native');
+const { spracheFragen } = await import(pathToFileURL(join(ORT, 'pro-copilot-sprache.mjs')).href);
+const MIT = { en: 'Dear Mrs Whitcombe,\nplease pay the amount due by 3 May 2027. Thank you.', enBeleg: 'Bill to: Eleanor Whitcombe\n14 Maple Street\nLondon SW1A 9ZZ\nPhone: +44 20 7946 0958\nDate of birth: 3 April 1980\nPassport no.: X7340921', ru: 'Уважаемая Мария Ивановна!\nПросим оплатить счёт до 3 мая.', uk: 'Шановна пані Коваленко!\nПросимо сплатити рахунок до 3 травня.', pl: 'Szanowna Pani Kowalska,\nprosimy o wpłatę do dnia 3 maja na konto podane w umowie.',
+  tr: 'Sayın Ayşe Yılmaz,\nlütfen faturanızı bu ay için ödeyiniz.', fr: 'Madame Dupont,\nnous vous prions de régler la facture avant le 3 mai.', es: 'Estimada señora Pérez:\nle rogamos que pague la factura por favor.', it: 'Gentile signora Bianchi,\nla preghiamo di pagare la fattura entro il 3 maggio.' };
+const OHNE = { nl: 'Geachte mevrouw Van Fictief,\nwij danken u voor uw betaling van het bedrag aan de gemeente.', cs: 'Vážený pane Vymyšlený,\nprosím zaplaťte částku do konce měsíce. Děkuji.', hu: 'Tisztelt Kovács úr,\nkérjük, fizesse be az összeget.', ro: 'Stimate domnule Popescu,\nvă mulțumim pentru plata.', sv: 'Hej, det är inte betalt för mars. Kära Anna.', pt: 'Prezado senhor Silva,\npor favor não se esqueça de pagar a sua conta até maio.', ar: 'السيدة فاطمة حسن المحترمة، يرجى الدفع', el: 'Αγαπητή κυρία, παρακαλούμε πληρώστε', bg: 'Уважаема госпожо Петрова, моля платете сметката до края на месеца' };
+test('A Sprache mit Regeln: keine Frage; auch mitten in einem deutschen Auftrag', () => { for (const [k, t] of Object.entries(MIT)) { assert.equal(spracheFragen(t), '', k); assert.equal(spracheFragen('Bitte fasse diesen Brief kurz auf Deutsch zusammen:\n\n' + t), '', k + ' gemischt'); } });
+test('B Sprache ohne Regeln: immer fragen; auch als Stück in einem deutschen Auftrag und neben einem englischen Brief', () => { for (const [k, t] of Object.entries(OHNE)) { assert.ok(spracheFragen(t), k); assert.ok(spracheFragen('Bitte fasse diesen Brief kurz auf Deutsch zusammen:\n\n' + t), k + ' gemischt'); assert.ok(spracheFragen(MIT.en + '\n\n' + t), k + ' neben Englisch'); } });
+test('C Deutsch: keine Frage, auch mit fremden Namen, Produktnamen und kurzen Befehlen', () => { for (const t of ['Fasse Seite 2 zusammen', 'Sehr geehrter Herr Yılmaz, Ihre Rechnung für Frau Kovačević ist bezahlt.', 'Die Rechnung vom 3. Mai über 84,20 Euro ist bis zum 15. Mai zu zahlen.', 'Workflow PDF Pro 1.0 · Office Standard · Windows', '']) assert.equal(spracheFragen(t), '', t); });

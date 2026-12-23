@@ -1,6 +1,7 @@
 // Gegenprobe zu tools/native/test-markieren-abnahme.mjs: jede Sabotage muss die Probe ROT machen, die Kontrolle bleibt grün.
 // Schalter window.__mark… in native/pro-markieren.js oder eine Kopie des Bündels mit geänderter Datei (Verweise auf www/).
 // Die Fälle laufen zu dritt nebeneinander (GP_PARALLEL). NUR_FALL="…" fährt nur Fälle, deren Name das enthält.
+import { grundVon } from './gp-grund.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -51,8 +52,17 @@ const FAELLE = [
   { name: 'Strich weg: Zug erst im Notstand, wenn der Text da ist', teil: 'VE', datei: JS, von: 'if (zm && !z.ws) {', zu: 'if (false) {' },
   { name: 'Strich weg: Lesen scheitert dauerhaft, nur eine Meldung', teil: 'VE', datei: JS, von: 'if (!zm) {', zu: 'if (true) {' },
   { name: 'Strich weg: Notiztext im Hintergrund nicht gespeichert', teil: 'VE', datei: JS, von: 'if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe();', zu: 'return ruhe();' },
+  { name: 'Notiz weg: beim Wechsel des Dokuments wird die letzte Fassung verworfen', teil: 'VE', alt: { __markNotizVerwerfen: true } },
   { name: 'Strich fremd: zweite Farbe verloren', teil: 'VE', alt: { __markFremdEinmal: true } },
-  { name: 'Strich löschen wartet und verfällt beim Wechsel', teil: 'VE', datei: JS, von: 'blattZu(); radierenM(her.m, her); };', zu: 'blattZu(); da.then(function () { if (kennung() === her.k) radieren(id); }); };' },
+  { name: 'Strich löschen wartet und verfällt beim Wechsel', teil: 'VE', datei: JS, von: 'blattZu(); radierenM(her.m, her); entWeg(); };', zu: 'blattZu(); entWeg(); da.then(function () { if (kennung() === her.k) radieren(id); }); };' },
+  { name: 'Kontrolle E', teil: 'E', gruen: true },
+  { name: 'Entwurf der Notiz gar nicht', teil: 'E', alt: { __markOhneEntwurf: true } },
+  { name: 'Entwurf erst nach einer Pause, nie beim Weitertippen', teil: 'E', datei: JS, von: 'Math.max(0, Math.min(500, seit + 2000 - t))', zu: '500' },
+  { name: 'Entwurf: jede Pause ein neuer Eintrag', teil: 'E', datei: JS, von: 'if (!e) { e = { k: h.k,', zu: 'if (true) { e = { k: h.k,' },
+  { name: 'Entwurf bleibt nach dem Speichern liegen', teil: 'E', alt: { __markEntwurfBleibt: true } },
+  { name: 'Entwurf geht, bevor der Schritt im Notstand liegt', teil: 'E', datei: JS, von: 'S.entwurfWeg = Promise.all([S.entwurfWeg].concat(S.schlange.concat(S.laufend).map(function (a) { return a.nr; }))).then(function () { return vergessen([alt]); });', zu: 'S.entwurfWeg = vergessen([alt]);', auch: [['a.nr = Promise.resolve().then(function () {', 'a.nr = new Promise(function (r) { setTimeout(r, 60); }).then(function () {']] },
+  { name: 'Entwurf überschreibt eine inzwischen geänderte Notiz', teil: 'E', alt: { __markEntwurfBlind: true } },
+  { name: 'Entwurf ohne Markierung fällt still weg', teil: 'E', datei: JS, von: 'if (x.vorher != null && !da) throw', zu: 'if (false) throw' },
   { name: 'Kontrolle L', teil: 'L', gruen: true },
   { name: 'Zug ins Leere markiert nur das erste Wort (alter Stand)', teil: 'L', alt: { __markNurErstesWort: true } },
   { name: 'Zug unter den Absatz nimmt den nächsten Absatz mit', teil: 'L', datei: JS, von: 'if (p.y > andere.y ? drueber.length : !drunter.length)', zu: 'if (!drunter.length)' },
@@ -84,7 +94,7 @@ async function arbeiter() {
   for (let f; (f = offen.shift());) {
     let ziel = null; try { if (f.datei) ziel = await kopie(f); } catch (e) { console.log('TOT  ', e.message); tot++; continue; }
     const { c, aus } = await fahren({ NUR_TEIL: f.teil, MARK_ALT: JSON.stringify(f.alt || {}), ...(ziel ? { WWW: ziel } : {}) });
-    const grund = ((aus.match(/error: (?:\|-\n\s*)?'?([^\n]*)/) || [])[1] || '').slice(0, 130);
+    const grund = c ? grundVon(aus) : '';
     if (f.gruen) {
       console.log(c ? 'ROT  ' : 'GRÜN ', f.name, c ? '— ' + grund : ''); if (!c) continue; durch++;
       // Eine rote Kontrolle ist nie erwartet: ganzer Grund (jeder rote Fall mit Meldung und Stelle, sonst das Ende der Ausgabe samt stderr)
