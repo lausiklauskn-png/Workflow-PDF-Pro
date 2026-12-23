@@ -1,5 +1,6 @@
 // Zufällige, erfundene Texte mit fester Saat. Jeder Eintrag: { text, geheim: [Stücke], neutral: [Stücke] }
-export function korpus(anzahl = 6000, saat = 133) {
+// geklebt: Verträge und Grüße stehen ohne Absatz mitten in der Zeile, so kommt Text aus PDFs oft an
+export function korpus(anzahl = 6000, saat = 133, geklebt = false) {
   let z = saat >>> 0; const r = () => { z = (z + 0x6D2B79F5) >>> 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, w = (l) => l[Math.floor(r() * l.length)];
   // „Phil“, „Pol“, „Nat“, „Vet“, „Mag“ sehen aus wie Titel und sind doch Namen
   const VOR = ['Jorin', 'Henrike', 'Berit', 'Oke', 'Tilda', 'Anna-Lena', 'Lio', 'Phil', 'Pol', 'Nat', 'Vet'], NACH = ['Mooskamp', 'Sandkuhl', 'Osterloh', 'Kruthoff', 'Heydekamp', 'Tannhagen', 'Müller', 'Wolf', 'Mag'], LABEL = ['Name', 'Kontoinhaber', 'Versicherte', 'Versicherte Person', 'Kind', 'Mieter', 'Empfänger', 'Absender', 'Patient', 'Kunde', 'Ansprechpartnerin', 'Fahrer', 'Halter', 'Eltern', 'Antragsteller', 'Vor- und Nachname', 'Kläger', 'Rechnung an'];
@@ -15,7 +16,7 @@ export function korpus(anzahl = 6000, saat = 133) {
       else if (art < 3) { const n = name(); n.g.forEach((x) => geheim.add(x)); t = w(LABEL) + w(TRENN) + n.t; } else if (art === 3) { const n = name(); n.g.forEach((x) => geheim.add(x)); t = w(ANREDE) + n.t + w(['', ',', ' zahlt.', ' wohnt hier']); }
       else if (art === 4) { const n = name(), s = w(STRASSE), o = w(ORT); n.g.forEach((x) => geheim.add(x)); geheim.add(s); geheim.add(o.split(' ')[1]); t = `${n.t}\n${s}\n${o}`; } else if (art === 7) { const n = name(), s = w(STRASSE), o = w(ORT), g = r() < 0.35, f = (x) => (g ? x.toUpperCase() : x); n.g.forEach((x) => geheim.add(x)); geheim.add(s); geheim.add(o); t = f(w(['', 'Herrn ', 'Frau ', 'An ', 'Herr ', 'Familie ', 'Herrn Dr. ', 'Frau Prof. Dr. ']) + n.t) + w([', ', '\n', ' ', '\t', '; ']) + f(s) + w([', ', '\n', ', ', ' ', '\t']) + f(o); } else if (art === 8) { const x = w(FRIST); neutral.add(x); t = x; }
       else if (art === 5) { const [x, g] = nummer(); geheim.add(g); t = x; } else { const x = w(NEUTRAL); neutral.add(x); t = w(['', ...LABEL.slice(0, 8).map((l) => l + ': ')]) + x; }
-      if (art > 8) block.add(i); teile.push(t); }
+      if (art > 8 && !geklebt) block.add(i); teile.push(t); }
     let text = teile[0]; for (const [i, t] of teile.slice(1).entries()) text += (block.has(i) || block.has(i + 1) ? '\n\n' : w(['\n', '\n\n', ', ', '; ', '\t', ' '.repeat(Math.floor(r() * 220) + 2), ' '])) + t;   // Vertrag und Gruß stehen für sich
      aus.push({ text, geheim: [...geheim].filter((g) => ![...neutral].some((x) => x.includes(g))),   // „Musterstadt“ steckt auch in „Stadtwerke Musterstadt“
        neutral: [...neutral].filter((x) => ![...geheim].some((g) => x.includes(g))) }); }
