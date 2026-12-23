@@ -1710,3 +1710,16 @@ teil('i', 'Trennzeichen der Maske: nie in der Anfrage, im Protokoll, in der Kopi
   assert.deepEqual(fehler, []);
 });
 
+teil('m', 'Zufallstexte über den echten Weg im Browser: Gespräch mit Umfang und drei Nachrichten, danach derselbe Text zum Kopieren; zurück kommt die Unterlage Zeichen für Zeichen', async (t) => {
+  const { korpus } = await import('./maske-vergleich/korpus.mjs'), texte = [...korpus(40, 1601), ...korpus(40, 1602, true)].map((x) => x.text), url = await server(t), b = await browser(t), { page, fehler } = await appSeite(b, url); await claudeStellen(page, async () => textAntwort('Gut.')); await oeffnen(page); await schluesselEintragen(page);
+  const r = await page.evaluate(async (texte) => { const K = window.WPPCopilotKI, falsch = [], ketten = [], zu = []; let n = 0; const S = window.WPPKiSchluessel, alt = S && S.trotzdemSenden; if (S) S.trotzdemSenden = async () => true;
+    const block = (q) => { const c = q.messages.at(-1).content, x = typeof c === 'string' ? c : c.map((y) => y.text || '').join(''); return (/<umfang[^>]*>\n([\s\S]*)\n<\/umfang>/.exec(x) || [])[1] || ''; };
+    for (let i = 0; i < texte.length; i += 2) { const G = K.gespraech();
+      for (const [frage, text] of [['Was steht darin?', texte[i]], ['Und hier?', texte[i + 1]], ['Noch einmal das erste.', texte[i]]]) { n++; let raus = '';
+        const a = await G.fragen(frage, { ansicht: 'bib', umfang: [{ titel: 'Brief', text }], bote: { async sende(q) { raus = block(q); return { content: [{ type: 'text', text: raus || 'leer' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }; } } });
+        if (a.ende !== 'fertig' || !raus) { zu.push(`${a.ende} ${a.meldung}: ${text}`); break; } if (a.antwort.trim() !== `Titel: Brief\n${text}`.trim()) falsch.push([text, raus, a.antwort]); }
+      const k = await K.kopie.auftrag('Bitte prüfen', { umfang: [{ titel: 'Brief', text: texte[i] }, { titel: 'Brief', text: texte[i + 1] }] }); if (!k.ok) { zu.push('Kopie: ' + k.grund); continue; }
+      const z = (await K.kopie.zurueck(k.text)).text; for (const x of [texte[i], texte[i + 1]]) if (!z.includes(x)) falsch.push(['Kopie', x, k.text, z]); if (/⟦(?!NAME-1⟧ bleiben)[A-Z][A-Z0-9_]*-\d+⟧/.test(z.slice(z.indexOf('Unterlagen:')))) ketten.push(z); }
+    if (S) S.trotzdemSenden = alt; return { falsch: falsch.slice(0, 3), ketten: ketten.slice(0, 2), zu: zu.slice(0, 3), n }; }, texte);
+  assert.equal(r.n, 120, 'alle Nachrichten gefahren'); assert.deepEqual(r.zu, [], 'echter Weg: gesperrt'); assert.deepEqual(r.falsch, [], 'echter Weg: Rückweg'); assert.deepEqual(r.ketten, [], 'echter Weg: Platzhalter bleibt stehen'); assert.deepEqual(fehler, []);
+});

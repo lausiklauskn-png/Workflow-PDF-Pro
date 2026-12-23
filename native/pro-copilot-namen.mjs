@@ -86,7 +86,7 @@ function unterschriften(text, merke) {
     let o = trenne(oben, art); if (o.length < 2 && !eng) o = trenne(oben, FEIN); o = o.slice(eng ? -1 : -2).map((x) => { let y = x; for (let n = 0; n < 3; n++) { const w = /^(\p{L}+)[ ,;/|]+(?=\p{Lu})/u.exec(y); if (!w || !rolle(w[1])) break; y = y.slice(w[0].length); }
       if (alleNamen(y)) return y;   // hinter einer PLZ steht zuerst der Ort
       const w = y.split(' '); let n = w.length; while (n > 0 && alleNamen(w[n - 1])) n--; if (n > 0 && /^\d{5}$/.test(w[n - 1])) n++; const e = w.slice(n).join(' '); return vorname(e) ? e : y; });   // „… 33 Oke Wolf“: nur der Name am Ende
-    if (!o.some((x) => alleNamen(x) && (vorname(x) || x.split(/[ ,()]+/).filter(Boolean).length > 3 || (!eng && GANZ.test(x) && sicher(x))))) continue;
+    if (!o.some((x) => alleNamen(x) && (vorname(x) || x.split(/[ ,()]+/).filter(Boolean).length > 3 || (!eng && ((y) => (GANZ.test(y) && sicher(y)) || /^\p{Lu}\.[ ]\p{Lu}[\p{L}-]+$/u.test(y))(x.replace(/[ ]+/g, ' ')))))) continue;   // „Vet  Müller / P. Sandkuhl“
     for (const x of o) if (!LABEL_ALLES.test(x) && alleNamen(x)) { const p = z[i].lastIndexOf(x); if (p >= 0) z[i] = z[i].slice(0, p) + (GANZ.test(x) ? verdecke(x, merke) : merke(x, 'NAME')) + z[i].slice(p + x.length); } }
   return z.join('\n');
 }
@@ -109,6 +109,8 @@ export function namenImText(text, merke) {
 }
 /** Nach dem Kern: Name hinter einer Titelkette, auch wenn der Titel selbst verdeckt ist („FRAU ⟦PERSON-1⟧. KOCH“ beim eigenen Eintrag „Dr“). klar(zeichen) → Klartext eines Namens. */
 const REST_1 = new RegExp(`((?<!\\p{L})(?=(?:PD|Dr|DR|Prof|PROF|Dipl|DIPL|Mag\\.|MAG\\.))${T_KETTE})(${W_NAME}(?:[ ]${W_NAME}){0,2})(?![\\p{L}\\p{N}])`, 'gu'), REST_2 = new RegExp(`((⟦(?:NAME|PERSON)-\\d+⟧)\\.?[ ])(${W_NAME}(?:[ ]${W_NAME}){0,2})(?![\\p{L}\\p{N}])`, 'gu'), REST_3 = new RegExp(`((?<!\\p{L})(?:Familie|Eheleute|FAMILIE|EHELEUTE)[ ])(${W_NAME}[ ]${W_NAME})(?![\\p{L}\\p{N}]|[ ]\\d)`, 'gu'), REST_4 = new RegExp(`(⟦(?:NAME|PERSON)-\\d+⟧[ ]{1,3}\\([ ]?⟦(?:NAME|PERSON)-\\d+⟧[ ]?\\)[ ]{1,3})(${W_NAME})(?![\\p{L}\\p{N}])`, 'gu'), REST_5 = new RegExp(`(⟦(?:NAME|PERSON)-\\d+⟧[ ]?,[ ])(${W_NAME})(?![\\p{L}\\p{N}]|[ ]?[:,])`, 'gu');
+// „⟦Berit⟧  MAG“ mit zwei Leerzeichen und „Herr ⟦Anna-Lena⟧⏎Mooskamp zahlt“: der Nachname hinter einem gefundenen Vornamen
+const REST_6 = new RegExp(`((⟦(?:NAME|PERSON)-\\d+⟧)[ ]{2})(${W_NAME})(?=[ \\t]*(?:\\n|$|[,;.)])|[ ]\\p{Ll})`, 'gu'), REST_7 = new RegExp(`((?<!\\p{L})(?:Herrn?|Frau|RA|RAin|StB|Notar(?:in)?|Dr\\.|Prof\\.|HERRN?|FRAU|DR\\.|PROF\\.)[ ]{1,2}(⟦(?:NAME|PERSON)-\\d+⟧)[ ]?\\n[ ]?)(${W_NAME})(?=[ \\t]*(?:\\n|$|[,;.)])|[ ]\\p{Ll})`, 'gu');
 const NAME_ROLLE = /((⟦(?:NAME|PERSON)-\d+⟧)[ ])(\p{Lu}\p{L}+)(?=[ \t]*(?:\n|$|[,;.]))/gu;   // „Name: Oke Mieter“
 export function titelRest(text, merke, klar) {
   const rest = (m, a, n) => { const w = n.split(' '); let k = w.length; while (k && !istPerson(w.slice(0, k).join(' '))) k--; return k ? a + merke(w.slice(0, k).join(' '), 'NAME') + n.slice(w.slice(0, k).join(' ').length) : m; };
@@ -117,7 +119,9 @@ export function titelRest(text, merke, klar) {
     .replace(REST_3, (m, a, n) => (istVorname(n.split(' ')[0]) && istPerson(n) ? a + merke(n, 'NAME') : m))
     // „⟦Oke⟧ (⟦Jorin⟧) Sandkuhl“ und „⟦Tannhagen⟧, Oke“: der Rest eines schon gefundenen Namens
     .replace(REST_4, (m, a, n) => (istPerson(n) ? a + merke(n, 'NAME') : m))
-    .replace(REST_5, (m, a, n) => (istVorname(n) && istPerson(n) ? a + merke(n, 'NAME') : m));
+    .replace(REST_5, (m, a, n) => (istVorname(n) && istPerson(n) ? a + merke(n, 'NAME') : m))
+    .replace(REST_6, (m, a, z, n) => (istVorname(klar(z) || '') && (istPerson(n) || nurTitel(n)) && !LABEL_ALLES.test(n) && !ROLLE.test(n) ? a + merke(n, 'NAME') : m))
+    .replace(REST_7, (m, a, z, n) => (istVorname(klar(z) || '') && istPerson(n) && !LABEL_ALLES.test(n) && !ROLLE.test(n) && !istFirma(n) ? a + merke(n, 'NAME') : m));
 }
 /** „Peter Fliederweg 9“ geht als EINE Anschrift hinaus; steht „Peter“ noch einmal im Text, ist er dort ein Name. Eigenschafts- und Ortswörter („Alter“, „Husumer“) nicht. */
 const VOR_STRASSE = new RegExp(`^(\\p{Lu}\\p{Ll}{2,})(?:[ ]${W_NAME})?[ ](?=\\p{Lu}[\\p{L}-]*(?:straße|strasse|str\\.|weg|platz|allee|gasse|ring|damm|ufer|stieg|kamp|redder|twiete|chaussee)[ ]\\d)`, 'u');
@@ -128,6 +132,35 @@ const AW_VORN = new RegExp(`^((?:(?:die|der|das|den|dem|zur|zum|an|neue|alte|(?:
 export function ohneAnschriftWort(wert) {
   if (AW_GANZ.test(wert)) return ['', wert]; const v = AW_VORN.exec(wert), h = AW_HINTEN.exec(wert);
   return v ? ['', v[1], wert.slice(v[1].length)] : h ? [wert.slice(0, h.index), h[1]] : null;
+}
+/** Zeile direkt über Straße und Ort: „Yusuf Markt“, „Oke Haus“, „MALTE ⟦Osterloh⟧“. Dort steht ein Name, auch wenn der Nachname ein gewöhnliches Wort ist.
+ *  Nur mit einem Vornamen (bekannt oder unbekannt, aber kein Eigenschaftswort) davor; Behörde, Firma und Einzelwörter bleiben lesbar. */
+const ANSCHRIFT_DRUNTER = /[ \t]*\n[ \t]*(?:⟦(?:NAME|PERSON)-\d+⟧[ ])?⟦ADRESSE-\d+⟧[ ,;\t\n]{1,4}⟦ORT-\d+⟧/gu;
+const UEBER_ANSCHRIFT = /((?:^|[\t;]|[ ]{2})[ \t]*)([^\t;]{3,70}?)$/u;
+// die letzten zwei Wörter der Zeile: „… Yusuf Post“, „⟦Oke⟧ Markt“, auch wenn davor noch anderes klebt
+const ZWEI_DAVOR = new RegExp(`(?<![\\p{L}\\p{N}-])(⟦(?:NAME|PERSON)-\\d+⟧|${W_NAME})[ ]{1,3}(\\p{Lu}[\\p{L}-]+)$`, 'u');
+const nachname = (x) => !nurTitel(x) && !LABEL_ALLES.test(x) && !ROLLE.test(x) && !AW_GANZ.test(x) && !(istFirma(x) && x.length > 6 && !x.includes('-'));
+// „Nordlicht Energie“, „Küsten Reisen“: hinter einem unbekannten Wort ist das ein Betrieb, hinter einem bekannten Vornamen („Oke Bank“) ein Nachname
+const BETRIEB = /^(?:energie|strom|gas|wasser|wärme|solar|netze?|reisen|technik|elektro|küchen|möbel|bau|holz|bank|optik|moden?|medien|druck|verlag|apotheke|immobilien|logistik|spedition|transporte?|reederei|versicherung(?:en)?|service|systeme|software|handel|bäckerei|fleischerei|gärtnerei|gartenbau|touristik|fitness|kosmetik|friseure?|hotel|café|restaurant|praxis|klinik|pflege|kita|schule|akademie|stiftung|verein|gruppe|holding|mobil|telekom|digital|kommunikation)$/iu;
+const EIGENSCHAFT = /^(?:alt|neu|groß|klein|ober|unter|hoh|lang)(?:e[rsnm]?)$/iu;
+export function nameUeberAnschrift(text, merke) {
+  if (!text.includes('⟦ORT-')) return text;
+  let aus = '', ab = 0;   // nur die Zeile über einer Anschrift ansehen, höchstens 200 Zeichen davon
+  for (const f of text.matchAll(ANSCHRIFT_DRUNTER)) { const von = Math.max(ab, text.lastIndexOf('\n', f.index - 1) + 1, f.index - 200); if (von >= f.index) continue; aus += text.slice(ab, von) + nameZeile(text.slice(von, f.index), merke); ab = f.index; }
+  return aus + text.slice(ab);
+}
+function nameZeile(text, merke) {
+  text = text.replace(ZWEI_DAVOR, (m, v, n, wo) => { if (!nachname(n)) return m; if (v[0] === '⟦') return m.slice(0, m.length - n.length) + merke(n, 'NAME');
+    // unbekannter Vorname („Wulfhild Haus“): nur, wenn davor schon etwas Verdecktes oder eine Rolle klebt
+    const davor = /(⟦[^⟧]*⟧|\p{L}+)[ ]+$/u.exec(text.slice(0, wo)), klebt = davor && (davor[1][0] === '⟦' || ROLLE.test(davor[1]));
+    return istVorname(v) || (klebt && istPerson(v) && !EIGENSCHAFT.test(v) && !istFirma(v) && !BETRIEB.test(n)) ? merke(m, 'NAME') : m; });
+  return text.replace(UEBER_ANSCHRIFT, (m, a, z) => { const w = z.trim().split(/[ ]+/); if (w.length < 2 || w.length > 5) return m;
+    const anrede = /^(?:herrn?|frau|familie|eheleute|an)$/iu.test(w[0]) ? 1 : 0, rest = w.slice(anrede), frei = rest.filter((x) => !/^⟦[^⟧]*⟧[,]?$/.test(x)); if (!frei.length || rest.length < 2 || !frei.every((x) => NUR_ADEL.test(x) || /^\p{Lu}[\p{L}'’-]*[.,]?$/u.test(x))) return m;
+    const erst = rest[0].replace(/[.,]$/, ''), gefunden = rest.some((x) => /^⟦(?:NAME|PERSON)-/.test(x)), worte2 = frei.map((x) => x.replace(/[.,]$/, '')).filter((x) => x.length > 1 && !NUR_ADEL.test(x));
+    if (worte2.some((x) => (istFirma(x) && x.length > 6 && !x.includes('-')) || AW_GANZ.test(x))) return m;
+    if (!(istVorname(erst) || gefunden || (rest.length === 2 && istPerson(erst) && !EIGENSCHAFT.test(erst) && !istFirma(erst) && !BETRIEB.test(rest[1])))) return m;
+    if (gefunden) return a + z.replace(/⟦[^⟧]*⟧|\p{Lu}[\p{L}'’-]+/gu, (x, p) => (x[0] === '⟦' || (anrede && p < w[0].length) || nurTitel(x) || (!istVorname(x) && !istPerson(x)) ? x : merke(x, 'NAME')));
+    const kopf = anrede ? w[0] + ' ' : '', name = z.trim().slice(kopf.length); return a + kopf + merke(name, 'NAME') + z.slice(kopf.length + name.length); });
 }
 /** „Finanzamt Husum Berit Osterloh ⟦ADRESSE⟧ ⟦ORT⟧“ in einer Zeile: ein bis drei Namenswörter direkt vor der Anschrift. Behörde, Firma und ihr Ort bleiben lesbar. klar(zeichen) → Klartext. */
 const VOR_ANSCHRIFT = new RegExp(`((?:(?:${ADEL}|\\p{Lu}\\.|${W_NAME})[ ]){1,7})(?=(⟦ADRESSE-\\d+⟧)[ ,;\\t]{1,4}(⟦ORT-\\d+⟧))`, 'gu');

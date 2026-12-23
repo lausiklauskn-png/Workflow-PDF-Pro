@@ -9,7 +9,7 @@
 // ⚠ Zwischen 1 und 5 stehen NUR eigene Zeichen ⟦m1⟧ (klein, ohne Bindestrich) im Text: die gepinnte Maske hält einen Text mit drei Platzhaltern der
 //   Form ⟦WORT-n⟧ für „schon verdeckt“ und gäbe ihn sonst ganz unverdeckt zurück (Befund 22.12.2026: drei freigegebene Werte oder drei Straßen
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
-import { namenImText, nameVorAnschrift, vornameDavor, nameVorStrasse, ohneAnschriftWort, titelRest } from './pro-copilot-namen.mjs';
+import { namenImText, nameUeberAnschrift, nameVorAnschrift, vornameDavor, nameVorStrasse, ohneAnschriftWort, titelRest } from './pro-copilot-namen.mjs';
 import { rufnummernFinden } from './pro-copilot-rufnummern.mjs';
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
@@ -338,6 +338,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     map = r.map;
     for (const [k, v] of Object.entries(map)) { const m = /^⟦([A-Z][A-Z0-9_]*)-(\d+)⟧$/.exec(k); if (m) { zahl[m[1]] = Math.max(zahl[m[1]] || 0, +m[2]); if (typeof v === 'string') zurueckMap.set(klarVon(v), k); } }
     const spaet = []; let roh = namenWeiter(fs.zurueck(ohneMarke(r.text)).replace(/⟦m(\d+)⟧/g, (m, n) => (st[n - 1] && (st[n - 1].tok || (st[n - 1].fest && st[n - 1].klar))) || m), nameKlar, (k, art, wert) => { spaet.push(k); return merke(k, art, wert); }); roh = umAnschrift(roh, (k, art) => { if (art === 'NAME') spaet.push(k); return merke(k, art); }, nameKlar);
+    roh = nameUeberAnschrift(roh, (k, art) => { spaet.push(k); return merke(k, art); });
     roh = nameVorAnschrift(roh, (k, art) => { spaet.push(k); return merke(k, art); }, (z) => (typeof map[z] === 'string' ? klarVon(map[z]) : ''));
     roh = titelRest(roh, (k, art) => { spaet.push(k); return merke(k, art); }, nameKlar);
     spaet.push(...Object.entries(map).flatMap(([k, v]) => (/^⟦ADRESSE-/.test(k) && typeof v === 'string' && !v.includes('⟦') && nameVorStrasse(v)) || []));

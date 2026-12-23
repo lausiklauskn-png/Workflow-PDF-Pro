@@ -384,7 +384,7 @@ const UMBRUCH_NIE = /^(?:Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Wir|Ich|Es|Er|Bitte|Am|I
 /** Feste Ausdrücke, die der gepinnte Kern für einen Namen hielte („Kind Krank“, „Mitgliedsnummer:“ im leeren Formular). */
 // ── Anschrift als Ganzes (Nachabnahme 1.0.33): Straße mit PLZ und Ort, in einer Zeile oder untereinander, auch GROSS und plattdeutsch ──────────────
 const beides = (l) => `(?:${l.split('|').flatMap((x) => [x, x.toUpperCase()]).join('|')})`;
-const AN_VOR = beides('Am|An|Im|In|Zum|Zur|Auf|Aus|Bei|Beim|Vor|Hinter|Unter|Über|Op|Achter|Bi|Ut|To|Tom|Tor|Up'), AN_ART = beides("de|den|der|dem|das|dat|die|'t|’t|’n|em");
+const AN_VOR = beides('Am|An|Im|In|Zum|Zur|Auf|Aus|Bei|Beim|Vor|Vorm|Hinter|Hinterm|Hintern|Unter|Unterm|Über|Überm|Neben|Nebenm|Op|Opn|Achter|Achtern|Achterm|Ünner|Bi|Bim|Bin|Ut|To|Tom|Tor|Up'), AN_ART = beides("de|den|der|dem|das|dat|die|'t|’t|’n|em");
 const AN_NUMMER = '\\d{1,4}(?:[ ]?[A-Za-z](?!\\p{L}))?(?:[ ]?[-/–][ ]?\\d{1,4}[A-Za-z]?)?(?!\\d|[.,]\\d)', AN_WORT = "\\p{Lu}[\\p{L}'’]+(?:-[\\p{L}'’]+)*";
 // „Alter Markt 3“, „Großer Kamp 5“: das Eigenschaftswort gehört zur Straße
 const AN_EIGEN = `(?:${beides('Alt|Neu|Groß|Gross|Klein|Lang|Kurz|Hoh|Breit|Schmal|Ober|Unter|Vorder|Hinter|Inner|Äußer|Schön|Grün|Weiß|Schwarz|Rot|Kalt|Warm|Tief|Krumm|Heilig|Bunt|Spitz|Gelb|Frei')}(?:e[rns]?|E[RNS]?)|${beides('Zwei|Drei|Vier|Fünf|Sechs|Sieben|Acht|Neun|Zehn|Zwölf')}|(?<=(?:^|\\n|[,;][ ])[ \\t]{0,8})\\p{Lu}\\p{L}+(?:e|er|en|es|E|ER|EN|ES))`;
