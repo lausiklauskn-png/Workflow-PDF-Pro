@@ -1,6 +1,6 @@
 # Workflow PDF Pro 1.0.33 (Build 34): Inhalt und Grenzen
 
-Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
+Kern Workflow PDF Basic 1.2.16, Lesekern Fassung 3.
 
 ## Neu
 - **Text direkt ändern:** gelesenen Text auf der Seite antippen und ändern, ohne eigenes Textfenster; auch bei gescannten Seiten mit Texterkennung.
@@ -36,6 +36,11 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
   (Formular 25,5 % statt 10,0 %, Copilot 15,6 % statt 4,2 %). Mit der Google-Tastatur trat es nicht auf (0 von 375 Drehungen, Android 12 und 15),
   und 500 ms nach der Drehung ging mit beiden Tastaturen nichts verloren (0 von 2112 Tasten). Samsungs Tastatur und echte Geräte: nicht gemessen.
 - Tastatur-Hilfe: nur im Emulator geprüft, nicht mit Samsungs Tastatur. Warum die Verbindung selten fehlt, ist ungeklärt (auch in 1.0.32).
+- Steht ein Behördenbrief ohne Zeilenumbruch in einer einzigen Zeile, kann der Name vor der Anschrift lesbar bleiben („Finanzamt Husum Berit Osterloh
+  Fliederweg 9 …“); mit Umbrüchen ist er verdeckt. Ebenso selten der Nachname „Markt“ über einer Anschrift und ein Vorname ganz in GROSS über Straßen
+  wie „ACHTERN DIEK 12“. In beidem war 1.0.32 teils dichter.
+- Nach dem Zurücksetzen kann ein Buchstabe groß werden („KrankenVersicherungsnummer“); Namen und Zahlen ändern sich nicht.
+- Verträge mit der Unterschriftszeile „Vermieter … Mieter“ kann der Copilot ganz sperren (wie 1.0.32); es geht dann nichts hinaus.
 - Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
 - Lesbar bleiben wie in 1.0.32: ein Name mitten im Satz ohne Anrede („Mein Sohn heißt …“), außer er ist selbst eingetragen, und eine Rufnummer am
   Satzende direkt hinter einem Datum, einer Zahl oder einem Komma ohne Leerzeichen.
