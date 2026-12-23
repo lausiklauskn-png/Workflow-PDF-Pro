@@ -41,9 +41,17 @@ const SEITE = `<!doctype html><html lang="de"><head><meta charset="utf-8"></head
 <script src="/native/native-netz.js"></script>
 </body></html>`;
 
+/* Dieselbe Seite mit dem ECHTEN Modul 23 des Kerns (gepinnt); gestellt sind nur die Leitung (jedes publish wird mitgeschrieben) und die eigene Kennung. */
+const ECHT = SEITE.replace(/window\.SbkimRendezvous = \{[\s\S]*?\n    frage: [^\n]*\n/, '').replace('<script src="/native/native-netz.js">', `<script>
+  window.__leitung = []; window.__spaeter = 0; { const jetzt = Date.now.bind(Date); Date.now = () => jetzt() + window.__spaeter; }
+  window.SbkimSpore = { getOwnSpore: async () => ({ id: 'hier', publicKey: 'x', name: 'Probe' }) };
+  window.SbkimNostrRelay = { subscribe(f, tun) { (window.__hoerer ||= []).push(tun); return () => {}; }, publish: async ev => { window.__leitung.push(ev.content); return { ok: true }; } };
+  window.WFPNativeVault = { gate: { blocked: false, fault: false, pausing: false } };
+</script><script src="/upstream/workflow-pdf/sbkim/23_rendezvous.js"></script><script src="/native/native-netz.js">`);
+
 const server = createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
-  if (p === '/probe.html') { res.setHeader('Content-Type', 'text/html'); return res.end(SEITE); }
+  if (p === '/probe.html' || p === '/echt.html') { res.setHeader('Content-Type', 'text/html'); return res.end(p === '/echt.html' ? ECHT : SEITE); }
   try { const f = resolve(root, '.' + p); if (!f.startsWith(root)) throw Error(); res.setHeader('Content-Type', ({ '.js': 'text/javascript' })[extname(f)] || 'application/octet-stream'); res.end(await readFile(f)); }
   catch { res.statusCode = 404; res.end(); }
 });
@@ -139,6 +147,20 @@ try {
   ok('Die Datenbank des Kerns bleibt auf Version 3', (await version()) === 3);
   await page.evaluate(() => window.WPPNetz.aus());
   ok('Aus: Modul 23 antwortet nicht mehr', !(await page.evaluate(() => window.SbkimRendezvous._meta.answering)));
+  // 7 auf der Leitung, mit dem echten Modul 23: es schickt auch eine LEERE Trefferliste hinaus. Gesperrt darf gar nichts hinausgehen, auch kein leerer Zettel
+  const e = await browser.newPage(); e.on('pageerror', x => fehler.push(x.message)); await e.goto('http://127.0.0.1:' + server.address().port + '/echt.html'); await e.waitForFunction(() => window.WPPNetz && window.SbkimRendezvous && window.SbkimMatch);
+  await e.evaluate(async () => { const db = await new Promise(g => { const r = indexedDB.open('WorkflohPDF1', 3); r.onupgradeneeded = () => { for (const n of ['folders', 'docs', 'files', 'texte', 'vektoren']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = () => g(r.result); });
+    await new Promise(g => { const t = db.transaction('docs', 'readwrite'); t.objectStore('docs').put({ id: 'm1', name: 'Mietvertrag Garage.pdf', createdAt: 1, pages: [{}] }); t.oncomplete = g; }); db.close(); });
+  r = await e.evaluate(() => window.WPPNetz.an({ mitAusschnitt: false })); ok('Echtes Modul 23: eingeschaltet', r.ok, JSON.stringify(r));
+  // eine Frage, wie sie von der Leitung kommt; je Frage eine Minute später (Modul 23 beantwortet nur wenige je Minute). → was danach hinausging
+  let qid = 0; const fragen = (text, vorher = '') => e.evaluate(async ([text, qid, vorher]) => { window.__spaeter += 61000; window.__leitung = []; if (vorher) (0, eval)(vorher);
+    for (const tun of window.__hoerer) tun({ content: JSON.stringify({ kind: 'sbkim-query', qid, text, k: 5, toNodeId: 'hier', fromNodeId: 'dort' }) }); await new Promise(g => setTimeout(g, 700)); return window.__leitung.slice(); }, [text, 'q' + (++qid), vorher]);
+  let l = await fragen('Mietvertrag Garage'); ok('Leitung, offen: genau ein Zettel mit dem Dateinamen', l.length === 1 && /sbkim-query-res/.test(l[0]) && /Mietvertrag Garage/.test(l[0]), JSON.stringify(l).slice(0, 200));
+  l = await fragen('Zahnarzt Quittung'); ok('Leitung, offen ohne Treffer: Modul 23 schickt einen leeren Zettel (darum reicht „keine Treffer“ gesperrt nicht)', l.length === 1 && /"results":\[\]/.test(l[0]), JSON.stringify(l).slice(0, 200));
+  l = [...await fragen('Mietvertrag Garage', 'window.WFPNativeVault.gate.blocked = true'), ...await fragen('Zahnarzt Quittung')]; ok('Leitung, gesperrt: NICHTS geht hinaus, auch kein leerer Zettel', l.length === 0, JSON.stringify(l).slice(0, 200));
+  l = await fragen('Mietvertrag Garage', 'window.WFPNativeVault.gate.blocked = false; { const E = window.SbkimEmbedding, f = E.embedQuery; E.embedQuery = async s => { window.WFPNativeVault.gate.blocked = true; E.embedQuery = f; return f(s); }; }'); ok('Leitung, mitten in der Antwort gesperrt: nichts geht hinaus', l.length === 0, JSON.stringify(l).slice(0, 200));
+  l = await fragen('Mietvertrag Garage', 'window.WFPNativeVault.gate.blocked = false'); ok('Leitung, wieder offen: die nächste Frage bekommt ihre Antwort', l.length === 1 && /Mietvertrag Garage/.test(l[0]), JSON.stringify(l).slice(0, 200));
+  await e.close();
   ok('Keine Seitenfehler', fehler.length === 0, fehler.join(' | '));
 } finally { await browser.close(); server.close(); }
 console.log(`${gruen} grün · ${rot} ROT`);
