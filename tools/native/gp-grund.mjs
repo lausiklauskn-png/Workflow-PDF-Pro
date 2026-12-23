@@ -2,7 +2,7 @@
 // sonst „spec“, dann stand in der CI gar kein Grund). Eine Sabotage, die nur an einer Wartezeit scheitert, ist kein klarer Fang: sie wird mit
 // „ZEIT“ gekennzeichnet und am Ende gezählt.
 let zeit = 0;
-const ZEIT = /Timeout \d+ ?ms exceeded|timed out|ETIMEDOUT/i;
+export const ZEIT = /Timeout \d+ ?ms exceeded|Frist von \d+ ms abgelaufen|timed out|ETIMEDOUT/i;
 process.on('exit', () => { if (zeit) console.log(zeit + ' nur durch Zeitüberschreitung rot (mit ZEIT gekennzeichnet)'); });
 /** lauf: Ergebnis von spawnSync, Fehler von execFileSync oder die Ausgabe als Text */
 export function grundVon(lauf, laenge = 200) {
