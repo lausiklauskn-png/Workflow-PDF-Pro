@@ -298,6 +298,8 @@ public final class ProFilesPlugin extends Plugin {
         });
     }
     /** App-Version für die Anzeige im Fuß und in den Einstellungen (Klaus 2026-10-22). */
+    /** Freier Platz des Gerätespeichers, in dem die App-Daten liegen (Einstellungen › Tresor & Ablage). */
+    @PluginMethod public void speicher(PluginCall call){call.resolve(new JSObject().put("frei",getContext().getFilesDir().getUsableSpace()));}
     @PluginMethod public void appInfo(PluginCall call) {
         try {
             android.content.pm.PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
