@@ -24,9 +24,9 @@ Kern Workflow PDF Basic 1.2.14, Lesekern Fassung 3.
   getrennt sind, und Lesefehler der Texterkennung bleiben zum Teil lesbar (`docs/COPILOT.md`).
 - Neben den Dokumenten im Tresor liegen Namen, Vorschaubilder, eingetragene Werte und gelesener Text unverschlüsselt im App-Speicher.
 - Schon geteilte PDFs und alte Sicherungen werden nicht geändert.
-- Tippen mit angeschlossener Tastatur genau im Augenblick einer Drehung kann im Emulator Buchstaben verlieren, in 1.0.33 öfter als in 1.0.32
-  (Formular 25,5 % statt 10,0 % der genau dann gedrückten Tasten, Copilot 15,6 % statt 4,2 %; Ursache wird gesucht); beim Ziehen am
-  Fenster ging im Formular nichts verloren (641 Tasten). Copilot beim Ziehen: ohne Ergebnis.
+- Taste genau im Augenblick einer Drehung: Mit der einfachen Tastatur des Emulators gehen Buchstaben verloren, in 1.0.33 öfter als in 1.0.32
+  (Formular 25,5 % statt 10,0 %, Copilot 15,6 % statt 4,2 %). Mit der Google-Tastatur trat es nicht auf (0 von 375 Drehungen, Android 12 und 15),
+  und 500 ms nach der Drehung ging mit beiden Tastaturen nichts verloren (0 von 2112 Tasten). Samsungs Tastatur und echte Geräte: nicht gemessen.
 - Die Bildschirmtastatur geht im Formular und im Copilot selten erst beim zweiten Antippen auf.
 - Zwei Namen nebeneinander, etwa zwei Unterschriften, verdeckt die Maske nicht (wie 1.0.32).
 - Handschrift, Griechisch und Arabisch erkennt die Texterkennung nicht.
