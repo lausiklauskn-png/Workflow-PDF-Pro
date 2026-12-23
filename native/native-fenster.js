@@ -44,13 +44,16 @@
   function umbauLaeuft() {
     clearTimeout(umbau); umbau = setTimeout(function () { umbau = 0; clearInterval(wache); wache = null; if (streng) setzen(); streng = false; merken(); }, ALT.kurzeFrist ? 1 : 700);
   }
+  /* Der Kern leert #seiten und misst gleich danach die Breite: davor nimmt die Werkzeugleiste ihren Platz (native-dokument.js), damit die Seiten beim
+     Öffnen sofort richtig stehen. Ein Fehler darin darf das Zeichnen nie aufhalten. */
+  function vorab() { var D = window.WPPDokument; if (ALT.ohneVorab || !D || !D.platzVorab) return; try { D.platzVorab(); } catch (e) { console.warn('Platz vorab', e); } }
   function anbinden() {
     var fl = flaeche(), sn = document.getElementById('seiten'); if (!fl || !sn) return false;
     fl.addEventListener('scroll', function () { if (!imUmbau() || !streng) merken(); }, { passive: true });
     ['wheel', 'touchmove', 'keydown'].forEach(function (n) { fl.addEventListener(n, function (e) { if (n !== 'keydown' || /^(Page|Arrow|Home|End)/.test(e.key) && !e.target.matches('input,textarea,select')) streng = false; }, { passive: true }); });
     /* Direkt vor dem Leeren (Kern: #seiten.innerHTML = '') steht die letzte wahre Stelle da, auch wenn „scroll“ noch nicht gemeldet ist. */
     var inhalt = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-    if (!ALT.ohneNachsehen) Object.defineProperty(sn, 'innerHTML', { configurable: true, get: function () { return inhalt.get.call(this); }, set: function (v) { if (!streng) merken(); inhalt.set.call(this, v); } });
+    if (!ALT.ohneNachsehen) Object.defineProperty(sn, 'innerHTML', { configurable: true, get: function () { return inhalt.get.call(this); }, set: function (v) { if (!streng) merken(); vorab(); inhalt.set.call(this, v); } });
     gezeichnet = sn.children.length ? dok() : null;
     new MutationObserver(function () { gezeichnet = dok(); if (imUmbau()) { umbauLaeuft(); setzen(); if (streng) requestAnimationFrame(setzen); } else requestAnimationFrame(merken); }).observe(sn, { childList: true });
     return true;

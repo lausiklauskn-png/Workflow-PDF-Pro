@@ -554,6 +554,10 @@ jobs:
   text-aendern-gegenprobe:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        stueck: ['1/3', '2/3', '3/3']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -564,6 +568,8 @@ jobs:
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Text ändern
+        env:
+          STUECK: ${{ matrix.stueck }}
         run: npm run test:text-aendern-gegenprobe
   dokument-131-gegenprobe:
     # Gerätetest 1.0.30 (Farbleiste an der Stelle, Notizzettel, Rückweg aus dem Seitenraster, Feld-Editor): jede Sabotage muss rot sein.
@@ -601,6 +607,10 @@ jobs:
     # Jede Sabotage (ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        stueck: ['1/4', '2/4', '3/4', '4/4']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -611,6 +621,8 @@ jobs:
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Copilot
+        env:
+          STUECK: ${{ matrix.stueck }}
         run: npm run test:copilot-gegenprobe
   sprachen:
     # Kein deutscher Resttext in EN/RU/AR außerhalb der Einstellungen (native/native-texte.js): 22 Ansichten je Sprache, sichtbarer Text

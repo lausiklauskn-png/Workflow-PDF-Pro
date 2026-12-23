@@ -70,7 +70,8 @@ export async function oeffnen(u, alt = null) {
   for (const art of ['rollen', 'seitenzahl']) {
     const { page } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
     try {
-      if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
+      // Beim Öffnen zeichnet der Kern seit 1.0.33 nur noch einmal (ersterTipp). Der Riegel für ein zweites, spätes Zeichnen bleibt und wird hier mit der alten Reihenfolge geprüft.
+      await page.evaluate(a => Object.assign(window.__fensterAlt, { ohneVorab: true }, a), alt || {});
       await page.evaluate(art => { window.__p = { nach: 0, hin: 0 }; const fl = document.getElementById('edFlaeche');
         new MutationObserver(() => { if (window.__p.hin) { window.__p.nach++; return; } if (document.querySelectorAll('#seiten > .seite').length !== 3) return;
           requestAnimationFrame(() => { if (art === 'rollen') fl.scrollTop = 1400; else { const e = document.querySelector('[data-dok-seite]'); e.value = '3'; e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); } window.__p.hin = fl.scrollTop; }); }).observe(document.getElementById('seiten'), { childList: true }); }, art);
@@ -194,7 +195,36 @@ export async function speicher(u, alt = null) {
     assert.deepEqual(fehler, []);
   } finally { await page.close(); }
 }
-const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz, speicher };
+/* Erster Tipp nach dem Öffnen: Die Werkzeugleiste nahm ihren Platz erst nach dem ersten Zeichnen, 250 ms später wurden die Seiten schmaler. Ein Tipp in ein Feld ging
+   in diesem Augenblick daneben (kein Cursor, keine Tastatur). Jetzt zeichnet der Kern beim Öffnen genau einmal, und jeder Tipp trifft (0–600 ms nach dem Erscheinen). */
+const ORTE = [[411, 850, 'r', 1], [411, 850, 'r', 6], [411, 850, 'l', 1], [360, 740, 'u', 1], [850, 330, 'r', 1], [1333, 745, 'r', 1], [1333, 745, 'l', 6], [979, 739, 'u', 1]];
+export async function ersterTipp(u, alt = null) {
+  let gezaehlt = 0; const offen = ORTE.map((o, i) => [...o, i]);
+  const einOrt = async ([breite, hoehe, seite, drossel, nr]) => {
+    const lage = { breit: { seite }, schmal: { seite } }, kontext = await u.browser.newContext({ viewport: { width: breite, height: hoehe }, hasTouch: true, isMobile: true });
+    const { page, fehler } = await u.seite({ kontext, vorher: { wpp_ocr_v1: 'aus', wpp_werkzeugleiste_v1: JSON.stringify(lage) } }), wo = `${breite}×${hoehe} Leiste ${seite}, Drossel ${drossel}`;
+    try {
+      if (alt) await page.evaluate(a => Object.assign(window.__fensterAlt, a), alt);
+      await ANSICHTEN.dokument(page); await ruhe(page); const cdp = await kontext.newCDPSession(page); if (drossel > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: drossel });
+      await page.evaluate(() => { window.__mal = 0; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) window.__mal++; }).observe(document.getElementById('seiten'), { childList: true }); });
+      for (let n = 0; n < 6; n++) {
+        const warten = Math.round((nr * 100 / ORTE.length + n * 100) % 601);   // über alle Orte gleichmäßig 0–600 ms
+        await page.evaluate(() => document.getElementById('edZurueck').click()); await page.waitForFunction(() => !window.__wfpdf.S.doc); await page.waitForTimeout(150);
+        // Das Warten läuft in der Seite: ab dem Bild, in dem das Feld erscheint
+        const ziel = await page.evaluate(({ FELD, warten }) => new Promise(fertig => { window.__mal = 0; const bereit = () => { const e = document.querySelector(FELD.replace('Name1', 'Name0')); if (!e || !e.offsetWidth) return requestAnimationFrame(bereit); if (e.getBoundingClientRect().bottom > innerHeight - 70) e.scrollIntoView({ block: 'center' }); /* niedriges Fenster: das Feld steht weiter unten */ setTimeout(() => { const r = e.getBoundingClientRect(); fertig([r.left + r.width * 0.93, r.top + r.height / 2]); }, warten); }; void window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id); bereit(); }), { FELD, warten });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ziel[0], y: ziel[1] }] }); await page.waitForTimeout(50); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(900 - Math.min(400, warten)); await ruhe(page);
+        const e = await page.evaluate(() => ({ feld: document.activeElement.title || document.activeElement.nodeName, mal: window.__mal })); gezaehlt++;
+        assert.equal(e.feld, 'Name0', `Erster Tipp, ${wo}, ${warten} ms: Feld bekommt den Cursor`); assert.equal(e.mal, 1, `Erster Tipp, ${wo}, ${warten} ms: beim Öffnen genau einmal gezeichnet`);
+        await page.evaluate(() => document.activeElement.blur());
+      }
+      assert.deepEqual(fehler, []);
+    } finally { await kontext.close(); }
+  };
+  await Promise.all([1, 2, 3].map(async () => { while (offen.length) await einOrt(offen.shift()); }));
+  assert.ok(gezaehlt >= 40, 'Tipps ' + gezaehlt);
+}
+const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz, speicher, ersterTipp };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/], ['speicher', { festhalten: true }, /alte Seiten bleiben liegen/]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/], ['speicher', { festhalten: true }, /alte Seiten bleiben liegen/], ['ersterTipp', { ohneVorab: true }, /Erster Tipp, /]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });
