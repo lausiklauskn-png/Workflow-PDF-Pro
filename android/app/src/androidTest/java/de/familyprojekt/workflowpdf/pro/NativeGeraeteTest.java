@@ -174,7 +174,10 @@ public final class NativeGeraeteTest {
     private boolean verschlucken;
     /** Warum fehlt der Buchstabe der Bildschirmtastatur? Die Prüf-Tastatur schreibt mit, was sie getan hat. Jeder Grund bleibt ein Mangel. */
     private String tastaturGrund(String ab, String t) throws Exception {
-        String p = sh("logcat -d -v raw -s WFP-Geraete:I"); return grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
+        String p = sh("logcat -d -v raw -s WFP-Geraete:I"), g = grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
+        // Wer hat sie geschlossen? Android führt selbst Buch über Öffnen und Schließen, mit Grund (SoftInputShowHideReason).
+        String d = sh("dumpsys input_method"); int i = d.indexOf("mSoftInputShowHideHistory"); if (g.startsWith("TASTATUR ZU")) Log.i("WFP-Geraete", "ANDROID ZUR TASTATUR " + (i < 0 ? "führt keine Liste" : d.substring(i, Math.min(d.length(), i + 3500)).replace('\n', ' ')));
+        return g;
     }
     static String grund(String protokoll, String t) {
         for (String z : protokoll.split("\n")) if (z.startsWith("TASTATUR ")) {
