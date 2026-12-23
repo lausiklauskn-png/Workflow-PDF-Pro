@@ -3,12 +3,8 @@ name: Android-Geräte (Klappen, Drehen, Fenster, neue Android-Fassungen)
 # Läuft in der Freigabeprüfung (native-acceptance ruft ihn) und von Hand. Auf Zweigen läuft dieselbe Probe schlank mit API 35 in
 # android-foundation (dort ohne Klappsensor, mit gesetzter Fenstergröße).
 on:
-  workflow_call:
-    inputs:
-      geraete: { type: string, default: '', description: 'Leer = alle; sonst JSON-Liste, z. B. [{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]' }
-  workflow_dispatch:
-    inputs:
-      geraete: { type: string, default: '', description: 'Leer = alle; sonst JSON-Liste, z. B. [{"api":"37.0","bauart":"klapp","abbild":"google_apis"}]' }
+  push:
+    branches: [claude/wpp-134-dialog-messung]
 permissions:
   contents: read
 concurrency:
@@ -54,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         # Klappgeräte, Handy mit 16-KB-Seiten, Tablet; zum Nachfahren einzelner Geräte die Eingabe „geraete“.
-        include: ${{ fromJSON(inputs.geraete || '[{"api":"36","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"klapp","abbild":"google_apis"},{"api":"37.0","bauart":"handy","abbild":"google_apis_ps16k"},{"api":"36","bauart":"tablet","abbild":"google_apis"}]') }}
+        include: [{ api: '37.0', bauart: klapp, abbild: google_apis }]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -70,6 +66,14 @@ jobs:
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           bash tools/native/emulator-starten.sh ${{ matrix.api }} ${{ matrix.bauart }} ${{ matrix.abbild }}
+      - name: Hängenden Startbildschirm nachstellen
+        run: |
+          L=com.google.android.apps.nexuslauncher; adb root; sleep 4; adb wait-for-device
+          zeig(){ echo "$1: $(adb shell dumpsys window windows | grep -oE 'Application (Not Responding|Error): [A-Za-z0-9_.]+' | sort -u | tr '\n' ' ')ENDE obenauf $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"; }
+          haengen(){ adb shell input keyevent HOME; sleep 4; P=$(adb shell pidof $L | tr -d '\r'); echo "Launcher $P"; adb shell kill -STOP $P; for k in 1 2 3; do adb shell input tap 700 900; sleep 1; done; sleep 14; }
+          adb shell settings put global hide_error_dialogs 0; haengen; zeig "MESS ohne Ausblenden"
+          bash tools/native/fremde-dialoge.sh; sleep 4; zeig "MESS nach dem Skript"
+          haengen; zeig "MESS mit Ausblenden"; adb shell am force-stop $L; adb shell input keyevent HOME; sleep 5; zeig "MESS am Ende"
       - name: Geräteprobe
         run: bash tools/native/run-geraete.sh api${{ matrix.api }}-${{ matrix.bauart }} ${{ matrix.bauart }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
