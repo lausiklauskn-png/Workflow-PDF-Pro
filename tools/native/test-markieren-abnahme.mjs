@@ -317,7 +317,7 @@ test('T2 Geschlossenes Dokument, während die Texterkennung ihre Textschicht sch
     window.__schicht = window.WPPDateiFolge(id, async () => { const by = await WFP.DB.getFile(id); los(); await new Promise(r => setTimeout(r, 1500));
       const d = await PDFLib.PDFDocument.load(by), f = await d.embedFont(PDFLib.StandardFonts.Helvetica); d.getPage(0).drawText('erfundene Textschicht', { x: 60, y: 100, size: 10, font: f, opacity: 0 }); await window.WPPDateiMitText(WFP.DB, id, await d.save(), await WFP.DB.get('texte', id)); });
     await gelesen; window.__weiter(); await window.__schicht; }, A);
-  await warteBis(page, async id => (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length > 0, A, { frist: 15000 }); await page.waitForTimeout(500);
+  await warteOder(page, 'Strich neben der Textschicht gespeichert', async id => { await window.WPPDokument.marker.ruhe(); return (await WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length > 0 || 'Strich fehlt in der Datei, kein Schritt wartet mehr'; }, A); await page.waitForTimeout(500);
   assert.deepEqual((await gespeichert(page, A)).map(m => m.farbe), ['Rosa'], 'Strich nicht überschrieben');
   assert.ok(await page.evaluate(async id => { const p = await pdfjsLib.getDocument({ data: (await WFP.DB.getFile(id)).slice(0) }).promise; return (await (await p.getPage(1)).getTextContent()).items.some(i => /erfundene Textschicht/.test(i.str)); }, A), 'Textschicht nicht überschrieben');
   assert.deepEqual(fehler, []);
