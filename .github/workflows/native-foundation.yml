@@ -390,6 +390,36 @@ jobs:
         run: npm run test:tresor-schneller
       - name: Gegenprobe Tresor schneller
         run: npm run test:tresor-schneller-gegenprobe
+  aufheben:
+    # Aufgehobene Fassungen (native/native-aufheben.js): Überholtes geht nach dem Schließen, Originale und Reste nur auf Tipp.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Aufgehobene Fassungen
+        run: npm run test:aufheben
+  aufheben-gegenprobe:
+    # Jede Sabotage muss aus dem genannten Grund rot sein, die Kontrolle grün.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe aufgehobene Fassungen
+        run: npm run test:aufheben-gegenprobe
   db-schutz:
     # Fach „docs“: jeder schreibt nur seine Angabe (DB.aendern im Kern, Tresor und Hülle) – umbenennen, einordnen,
     # Feldwert, löschen, Seiten, Striche und Weitertippen, während im Hintergrund geschrieben wird; Browser, Tresor, Demo.

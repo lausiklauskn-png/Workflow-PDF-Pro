@@ -129,7 +129,7 @@
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
-    if (e.matches('#stNativeVault, #stSpeicher')) return 'ablage';
+    if (e.matches('#stNativeVault, #stSpeicher, #wppAufgehoben')) return 'ablage';
     if (e.matches('#stNativeProVerbund, .native-verbund-eintrag, [data-pro-info-inhalt="verbund-karte"], [data-pro-link]')) return 'weiteres';   // Pro-App-Verbund: kleine Zeile unter „Weiteres“
     if (e.matches('#stGooglePrivacy, #stIncomingHistory, [data-einst-install]')) return 'weiteres';
     if (hat('a[href*="impressum"]')) return 'weiteres';
@@ -582,7 +582,7 @@
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
       if (sprachWechsel && !document.querySelector('#modals .sprach-liste')) { sprachWechsel = false; if (gebaut && !gebaut.kernGeaendert) neuOeffnen(); }
-      if (gebaut) { sortieren(); void speicherSatz(); }
+      if (gebaut) { sortieren(); void speicherSatz(); if (gebaut.offen === 'ablage') window.WPPAufheben?.zeile(gebaut.sek.ablage.rumpf); }
       unterblaetter();
     } finally { laeuft = false; }
   }
