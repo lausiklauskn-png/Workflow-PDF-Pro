@@ -1,7 +1,7 @@
-name: Buchstabe zu spät, zwei Fassungen im Wechsel
+name: Erstes Antippen im Formular, zwei Fassungen
 on:
   push:
-    branches: [claude/wpp-133-spaet-messung]
+    branches: [claude/wpp-133-erst-formular]
 permissions:
   contents: read
 jobs:
@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: neu, stand: 91083ba69e8b9e01c0d745c83a3609f153cefa7c }
-          - { name: alt, stand: 81d63168a2aaddee46026ae5fc87ea865823868a }
+          - { name: neu, stand: bbee43e45f29c2de0ee94cfb5337ef17516a2f03 }
+          - { name: alt, stand: 0ea8e12cc0ec0481b69e188c7620d73a91e190c8 }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { ref: '${{ matrix.stand }}' }
@@ -31,11 +31,11 @@ jobs:
   spaet:
     needs: bau
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        geraet: [{ api: '36', bauart: klapp, abbild: google_apis }, { api: '37.0', bauart: handy, abbild: google_apis_ps16k }]
+        geraet: [{ api: '36', bauart: klapp, abbild: google_apis }]
         nr: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -51,4 +51,4 @@ jobs:
       - run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           bash tools/native/emulator-starten.sh ${{ matrix.geraet.api }} ${{ matrix.geraet.bauart }} ${{ matrix.geraet.abbild }}
-      - run: bash tools/native/run-spaet.sh ${{ matrix.nr }}
+      - run: bash tools/native/run-erst.sh ${{ matrix.nr }}
