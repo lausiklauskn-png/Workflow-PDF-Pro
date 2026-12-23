@@ -1,5 +1,5 @@
 {
-  "commit": "b04e8381bf78b45be62ecf7a85ce7f023227837c",
+  "commit": "294b59850bfedb7616d0edfc362cdfd1f501626a",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
