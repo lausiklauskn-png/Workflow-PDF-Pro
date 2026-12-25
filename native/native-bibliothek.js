@@ -44,10 +44,10 @@
     sichAlt: ['Sicherung: {n} Tage alt', 'Backup {n} days old', 'Копии {n} дн.', 'عمر النسخة {n} يومًا'],
     bedFrage: ['Auch nach Bedeutung suchen?', 'Also search by meaning?', 'Искать и по смыслу?', 'البحث بالمعنى أيضًا؟'],
     bedBeispiel: ['Findet „Kündigung“, wenn du „Vertrag beenden“ eingibst.', 'Finds “termination” when you type “end contract”.', 'Найдёт «расторжение», если ввести «закончить договор».', 'يجد «إنهاء» عندما تكتب «إنهاء العقد».'],
-    bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an und sucht bei jeder Suche mit.',
-      'A language model is loaded onto this device once (about 135 MB, from the family-projekt.de server, otherwise from Hugging Face). Your documents never leave the device. After that, search by meaning stays on and joins every search.',
-      'Для этого один раз загружается языковая модель (около 135 МБ, с сервера family-projekt.de, иначе с Hugging Face). Документы не покидают устройство. Потом поиск по смыслу остаётся включённым и работает при каждом поиске.',
-      'يُحمَّل نموذج لغوي مرة واحدة على هذا الجهاز (نحو 135 ميغابايت، من خادم family-projekt.de وإلا من Hugging Face). مستنداتك لا تغادر الجهاز. بعد ذلك يبقى البحث بالمعنى مفعّلًا ويشارك في كل بحث.'],
+    bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an, sucht bei jeder Suche mit und bezieht neue Dokumente von selbst ein.',
+      'A language model is loaded onto this device once (about 135 MB, from the family-projekt.de server, otherwise from Hugging Face). Your documents never leave the device. After that, search by meaning stays on, joins every search and takes in new documents by itself.',
+      'Для этого один раз загружается языковая модель (около 135 МБ, с сервера family-projekt.de, иначе с Hugging Face). Документы не покидают устройство. Потом поиск по смыслу остаётся включённым, работает при каждом поиске и сам учитывает новые документы.',
+      'يُحمَّل نموذج لغوي مرة واحدة على هذا الجهاز (نحو 135 ميغابايت، من خادم family-projekt.de وإلا من Hugging Face). مستنداتك لا تغادر الجهاز. بعد ذلك يبقى البحث بالمعنى مفعّلًا ويشارك في كل بحث ويضم المستندات الجديدة تلقائيًا.'],
     einschalten: ['Einschalten', 'Turn on', 'Включить', 'تشغيل'],
     spaeter: ['Später', 'Later', 'Позже', 'لاحقًا'],
     auch: ['auch {q}', 'also {q}', 'также {q}', 'أيضًا {q}'],
@@ -196,7 +196,8 @@
   /* Zählerpunkte: offene Prüfungen/Einordnungen, Lampen des Knotens. */
   function offenZahl() {
     const w = W(); if (!w) return 0;
-    try { const p = (w.S.docs || []).filter(d => !d.pruefung || d.pruefung.art === 'text' || d.pruefung.ueberholt).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) ? w.bedeutung.offeneEinordnen().length : 0; return p + e; } catch { return 0; }
+    try { const p = (w.S.docs || []).filter(d => !d.pruefung || d.pruefung.art === 'text' || d.pruefung.ueberholt).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) && !w.bedeutung.BED.frei ? w.bedeutung.offeneEinordnen().length : 0;   // ordnet es sich von selbst ein, ist nichts zu tun
+      return p + e; } catch { return 0; }
   }
   const lampe = id => { const l = $(id); return !l ? '' : l.classList.contains('bad') ? 'bad' : l.classList.contains('warn') ? 'warn' : l.classList.contains('on') ? 'on' : ''; };
   const KNOPF = {
@@ -690,7 +691,7 @@
   const kartenAnpassen = () => window.WPPKarten?.anpassen();
 
   /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
-  let chip = null, angebot = null, spaeter = false, gesucht = false, uhr = null;
+  let chip = null, angebot = null, spaeter = '', gesucht = false, uhr = null;   // spaeter: die Suche, zu der „Später“ getippt wurde
   const quelleAn = q => !!document.querySelector(`#wppUeberall [data-pro-ue-quelle="${q}"]`)?.checked;
   function sucheBauen() {
     const form = $('bibForm'), feldS = $('bibSuche'); if (!form || !feldS) return false;
@@ -702,9 +703,9 @@
       form.addEventListener('pointerdown', ev => { if (ev.target === form) { ev.preventDefault(); feldS.focus(); } });
       angebot = el('div', 'wpp-bed-angebot'); angebot.id = 'wppBedAngebot'; angebot.hidden = true; angebot.dataset.keinUe = ''; angebot.setAttribute('role', 'group');
       ($('wppUeberall') || form).after(angebot);
-      feldS.addEventListener('input', () => { clearTimeout(uhr); if (!feldS.value.trim()) { spaeter = false; gesucht = false; angebotZeigen(); return; } uhr = setTimeout(() => { gesucht = true; angebotZeigen(); }, 1200); });
+      feldS.addEventListener('input', () => { clearTimeout(uhr); if (!feldS.value.trim()) { spaeter = ''; gesucht = false; angebotZeigen(); return; } if (!stillFuer()) spaeter = ''; uhr = setTimeout(() => { gesucht = true; angebotZeigen(); }, 1200); });
       form.addEventListener('submit', () => { if (feldS.value.trim()) { gesucht = true; angebotZeigen(); void tresorPruefen(); } sortBeschriften(); });
-      feldS.addEventListener('search', () => { if (!feldS.value.trim()) { spaeter = false; gesucht = false; angebotZeigen(); } });
+      feldS.addEventListener('search', () => { if (!feldS.value.trim()) { spaeter = ''; gesucht = false; angebotZeigen(); } });
     }
     // „Überall suchen“: die eigene Bibliothek zeigt der Kern als gefilterte Karten (immer, ohne Haken); die Liste darunter bringt nur
     // Tresor/Netz (aus den Einstellungen), als kleine Gruppe unter den Karten – kein Treffer erscheint doppelt.
@@ -734,9 +735,12 @@
     const f = $('bibSuche'), rand = chip.hidden ? '' : (96 + chip.offsetWidth + 6) + 'px'; if (f && f.style.paddingRight !== rand) f.style.paddingRight = rand;
   }
   function bedAn() { const w = W(); if (!w) return true; try { return !!w.EINST.bedeutung || w.bedeutung.BED.zustand !== 'aus'; } catch { return true; } }
+  // „Später“ gilt für diese Suche, auch wenn sie nur weitergetippt oder gekürzt wird; eine andere Suche bietet es wieder an, solange es aus ist.
+  const frageJetzt = () => String($('bibSuche')?.value || '').trim().toLowerCase();
+  const stillFuer = () => { const f = frageJetzt(); return !!spaeter && !!f && (f.startsWith(spaeter) || spaeter.startsWith(f)); };
   function angebotZeigen() {
     if (!angebot) return;
-    const zeigen = gesucht && !spaeter && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
+    const zeigen = gesucht && !stillFuer() && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
     if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
     if (!angebot.hidden && angebot.dataset.lang === String(idx())) return;
     angebot.dataset.lang = String(idx());
@@ -745,9 +749,9 @@
     if (info) satz.append(' ', info.knopf);
     const zeile = el('div', 'wpp-bed-knoepfe');
     const ja = el('button', 'wpp-bed-ja', t('einschalten')); ja.type = 'button'; ja.dataset.wppBedJa = '';
-    ja.addEventListener('click', () => { const w = W(); if (!w) return; spaeter = true; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
+    ja.addEventListener('click', () => { const w = W(); if (!w) return; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
     const nein = el('button', 'wpp-bed-nein', t('spaeter')); nein.type = 'button'; nein.dataset.wppBedSpaeter = '';
-    nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });
+    nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });
     zeile.append(ja, nein);
     angebot.replaceChildren(satz, ...(info ? [info.inhalt] : []), zeile);
     angebot.hidden = false; angebotLage();
@@ -813,7 +817,7 @@
     const pa = $('pruefAlle');
     if (pa && zeig.pruefen && pa.hidden && !offenZahl()) { zeig.pruefen = false; h.classList.remove('wpp-zeig-pruefen'); }
     h.classList.toggle('wpp-zeig-pruefen', zeig.pruefen);
-    const bed = $('bedeutungLeiste'); if (bed) h.classList.toggle('wpp-bed-sichtbar', ['laedt', 'ordnet', 'fehler'].includes(bed.dataset.bedZustand));
+    const bed = $('bedeutungLeiste'); if (bed) h.classList.toggle('wpp-bed-sichtbar', ['laedt', 'ordnet', 'fehler'].includes(bed.dataset.bedZustand) && !bed.hasAttribute('data-bed-still'));   // stilles Einordnen: kein Balken
   }
   let geplant = false;
   function neuZeichnen() { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
@@ -841,7 +845,7 @@
       || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
       || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
-      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bild-zustand', 'aria-pressed', 'open'] });
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bed-still', 'data-bild-zustand', 'aria-pressed', 'open'] });
     new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     document.fonts?.ready?.then(() => passen());   // mit der endgültigen Schrift noch einmal messen
     let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { passen(); lage(); sortBeschriften(); }, 120); });

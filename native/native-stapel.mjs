@@ -615,7 +615,9 @@ async function neuLaden() {
   S.docs = (await D.all('docs')).sort((x, y) => (y.updatedAt || '').localeCompare(x.updatedAt || ''));
   W().suche.zeichneBibliothek();
 }
-export async function ablegen(a, seiten, bytes, opt = {}, melde = () => {}) {
+let _legt = 0;   // solange Briefe abgelegt werden, ruht das stille Einordnen (native-hintergrund.js)
+export async function ablegen(...x) { _legt++; try { return await ablegenJetzt(...x); } finally { _legt--; } }
+async function ablegenJetzt(a, seiten, bytes, opt = {}, melde = () => {}) {
   const briefe = a.briefe; if (!briefe.every(b => b.bestaetigt)) throw new Error(L('Nicht alle Briefe bestätigt', 'Not all letters confirmed'));
   const pdfs = await zerlegen(bytes, briefe.map(b => b.seiten)), ids = [];
   for (let k = 0; k < briefe.length; k++) {
@@ -747,5 +749,5 @@ async function start() {
   void leiste();
 }
 window.WPPStapel = Object.freeze({ FASSUNG, oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, verwerfen, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
-  auftraege: () => S1.alle(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv });
+  auftraege: () => S1.alle(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv, legtAb: () => _legt > 0 });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void start()); else void start();
