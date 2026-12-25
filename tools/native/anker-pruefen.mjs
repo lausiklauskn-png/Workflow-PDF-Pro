@@ -62,6 +62,8 @@ function anker(fall) {
   if (!fall || typeof fall !== 'object' || fall.gruen || fall.kontrolle) return out;
   if (fall.ersetze) for (const e of fall.ersetze) { if (e.length === 3) out.push([e[0], e[1]]); else out.push([fall.datei, e[0]]); }
   else if (typeof fall.alt === 'string' || fall.alt instanceof RegExp) out.push([fall.datei, fall.alt]);
+  // Form { datei, alt, neu, auch: [[alt, neu], …] } oder auch: [[datei, alt, neu], …]: blieb bis 25.12.2026 ungeprüft
+  if (typeof fall.alt === 'string') for (const e of fall.auch || []) out.push(e.length === 3 ? [e[0], e[1]] : [fall.datei, e[0]]);
   // Form { datei, von, zu, auch: [[von, zu], …] } (gegenprobe-markieren-abnahme): blieb bis 22.12.2026 ungeprüft
   if (typeof fall.von === 'string') for (const v of [fall.von, ...(fall.auch || []).map(e => e[0])]) out.push([fall.datei, v]);
   return out;
