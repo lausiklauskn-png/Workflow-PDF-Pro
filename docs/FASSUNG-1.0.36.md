@@ -6,6 +6,7 @@ Kern Workflow PDF Basic 1.2.18. Beschreibung der Suche: `docs/SUCHE-BEDEUTUNG.md
 - **Suche nach Bedeutung:** läuft nach jeder Wortsuche und ergänzt sie. Sie bleibt an, auch nach dem Neuladen. Ist sie aus, steht bei jeder neuen Suche ein Angebot unter den Treffern.
 - **Einordnen:** neue und geänderte Dokumente von selbst, ohne Balken und Frage; es wartet, solange die App etwas anderes rechnet oder bedient wird.
 - **Speicherkarte abgezogen:** Lag das Modell dort, holt die App es nicht mehr ungefragt neu aus dem Netz.
+- **TÜV-Bericht:** „HU / AU“ heißt dort Abgasuntersuchung und erscheint nicht mehr bei „Krankschreibung“.
 - **Viele Dokumente:** Bibliothek und Suche bleiben mit 500 Dokumenten bedienbar (am Rechner kein Hänger über 0,1 Sekunden, vorher bis 0,4).
 - **Suchtreffer am Tablet:** „⋯“ und ⚠ liegen nicht mehr auf dem Fundtext.
 

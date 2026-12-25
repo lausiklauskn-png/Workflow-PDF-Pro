@@ -13,7 +13,7 @@ import {umgebung} from './bibliothek-umgebung.mjs';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {root} from './prepare-web.mjs';
-import {unterlagenEinlesen,modellStellen,suchen,trefferNamen,AU,GEHALT} from './suche-umgebung.mjs';
+import {UNTERLAGEN,unterlagenEinlesen,modellStellen,suchen,trefferNamen,AU,GEHALT} from './suche-umgebung.mjs';
 const FOTO_ORT=join(root,'docs/vorschau/1.0.36');
 const teil=process.env.TEIL||'',da=n=>!teil||teil.includes(n);
 const AUS={wfpdf_einst_v1:JSON.stringify({bedeutung:false})};
@@ -124,6 +124,11 @@ test('Bedeutungssuche in der Hülle',async t=>{
       do{da.add(erste());await new Promise(r=>requestAnimationFrame(r));}while(g.dataset.kartenOffen);await new Promise(r=>setTimeout(r,300));da.add(erste());return {vorher,da:[...da],letzte:[...g.querySelectorAll(':scope > .dok')].at(-1).dataset.id};});
     assert.deepEqual(oben2.da,['d499'],'älteste oben, von Anfang an');assert.equal(oben2.letzte,oben2.vorher,'genau umgedreht');
     assert.deepEqual(fehler,[]);await page.close();
+  });
+  if(da('G'))await t.test('G „HU / AU“ im Prüfbericht heißt Abgasuntersuchung, nicht Krankschreibung (Wortliste ab Familienakte 2.28.144)',async()=>{
+    const {page,fehler}=await u.seite({app:false});const TUEV='Werkstatt März 2026';await unterlagenEinlesen(page,[...UNTERLAGEN,[TUEV,['Prüfbericht HU / AU, Fahrzeug bestanden, Plakette zugeteilt.']]]);
+    for(const q of ['Krankschreibung','AU']){await suchen(page,q);const l=await trefferNamen(page);assert.equal(l[0],AU,q+': '+l.join(' | '));assert.ok(!l.includes(TUEV),q+': '+l.join(' | '));}
+    await suchen(page,'TÜV');assert.deepEqual(await trefferNamen(page),[TUEV]);assert.deepEqual(fehler,[]);await page.close();
   });
   if(da('F'))await t.test('F Modell weg oder Karte abgezogen: nichts wird ungefragt geholt, das Angebot steht da',async()=>{
     for(const karte of [false,true]){

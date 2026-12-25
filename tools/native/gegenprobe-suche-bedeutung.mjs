@@ -25,13 +25,15 @@ const FAELLE = [
   { name: 'Hülle rechnet je nachgelegtem Stück alles neu', teil: 'E', datei: K, alt: 'still: m => nachgelegt(m) || wartet(m),', neu: 'still: () => false,' },
   { name: 'Karten werden nicht fertiggemacht', teil: 'E', datei: K, alt: 'if (d && FERTIG.get(k) !== merkmal(d, lage))', neu: 'if (!d)' },
   { name: '„⋯“ liegt auf dem Fundtext', teil: 'D', datei: 'native/native-karten.css', alt: '.dok-fund { margin-bottom: 1.375rem; }', neu: '.dok-fund { margin-bottom: 0; }' },
+  { name: '„AU“ am Auto gilt als Krankschreibung', teil: 'G', datei: 'assets/alltagswoerter.js', alt: 'f.ohneAu && AM_AUTO.test(text) ? f.ohneAu : f', neu: 'f' },
   { name: 'Rechensatz unter den Treffern', teil: 'D', datei: 'native/native-karten.css', alt: '[data-bed-grenze] { display: none; }', neu: '[data-bed-grenze] { display: block; }' },
   { name: '„älteste zuerst“ kommt beim Kern nicht an', teil: 'E', datei: B, alt: 'window.WFPListeUmgedreht = sortAb;', neu: '' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-such-gp-'));
-  for (const e of await readdir(WWW)) if (e !== 'native') await symlink(join(WWW, e), join(ziel, e));
-  await mkdir(join(ziel, 'native')); for (const e of await readdir(join(WWW, 'native'))) if ('native/' + e !== f.datei) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
+  const echt = new Set(['native', ...(f.datei ? [f.datei.split('/')[0]] : [])]);   // diese Ordner als echte Ordner, sonst schriebe die Sabotage durch den Verweis ins Bündel
+  for (const e of await readdir(WWW)) { if (!echt.has(e)) { await symlink(join(WWW, e), join(ziel, e)); continue; }
+    await mkdir(join(ziel, e)); for (const x of await readdir(join(WWW, e))) if (e + '/' + x !== f.datei) await symlink(join(WWW, e, x), join(ziel, e, x)); }
   if (f.datei) { const s = await readFile(join(WWW, f.datei), 'utf8'); if (s.split(f.alt).length !== 2) throw new Error('Anker ' + (s.split(f.alt).length - 1) + '-mal'); await mkdir(dirname(join(ziel, f.datei)), { recursive: true }); await writeFile(join(ziel, f.datei), s.replace(f.alt, () => f.neu)); }
   return ziel;
 }

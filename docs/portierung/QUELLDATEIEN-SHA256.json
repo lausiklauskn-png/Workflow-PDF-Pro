@@ -1,5 +1,5 @@
 {
-  "commit": "da23a82df56544fec400b1c7385cb94b0b7c96a0",
+  "commit": "51114779527f8f5dfaf72b04144e0953c92369d6",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 176448,
-      "sha256": "87b6bb792b999413d0f7e5990a7461c2c37c3fc15921592cf03af2f1549a9c3b"
+      "bytes": 176610,
+      "sha256": "b8bb382a07eed0ef79a0239919f48cab4530e4b7a1ffc1576874f18eabca6e6a"
     },
     {
       "path": "LICENSE",
@@ -44,12 +44,12 @@
     {
       "path": "alltagswoerter-herkunft.json",
       "bytes": 571,
-      "sha256": "1f751f66f304917544c0b0109830eff81a0d9ff5c83f7c259cf9c59801f20b4f"
+      "sha256": "aae41aeed470b523b855e5dfd1530c37edd7f4655456aec0dd14370548b36f12"
     },
     {
       "path": "assets/alltagswoerter.js",
-      "bytes": 7421,
-      "sha256": "8a71fa5664dacafeb44314f0a03a21b1e02a83539cdea48382ea51de821f3332"
+      "bytes": 8357,
+      "sha256": "e1ccf6baabdd06c8d2a9208f25b732a0ba7b28c249e331938251c909d58d36b2"
     },
     {
       "path": "assets/app.js",
@@ -293,8 +293,8 @@
     },
     {
       "path": "assets/suche.js",
-      "bytes": 13628,
-      "sha256": "bbaeb1f595b291cd9a4ec65708d4f1d4cd06b85216659ffc755327c479e814a0"
+      "bytes": 13660,
+      "sha256": "04553d0aecfdc92f3cec6d0012dd8a0bf21b5c4b9692c6e451b02df57a4a80e8"
     },
     {
       "path": "assets/uebersetzung.js",
@@ -493,8 +493,8 @@
     },
     {
       "path": "impressum.html",
-      "bytes": 10180,
-      "sha256": "c70537ac785440d435e262e44fc28964d8660183d3c32a09c4bfa17bab21dde3"
+      "bytes": 10399,
+      "sha256": "048a9200b8918ba01d4337aed1d6ac78c1da2c0c9ebca872666bf8687fec5cd1"
     },
     {
       "path": "index.html",
@@ -603,8 +603,8 @@
     },
     {
       "path": "tests/alltagssuche.mjs",
-      "bytes": 23498,
-      "sha256": "414120d4ee52d33f4953cc7e6725119c8f7b3cf0ea77ae550f8b5d232b624cbc"
+      "bytes": 23920,
+      "sha256": "d093f791b54049e84554ed22d5c51c239d8ef5acfd6a53f48a82154de1a06025"
     },
     {
       "path": "tests/anhang-wechsel.mjs",
@@ -899,7 +899,7 @@
     {
       "path": "tests/gegenprobe_schieber.mjs",
       "bytes": 6275,
-      "sha256": "799c377a99973c357e299529f224fa17c0a6ea8918685d20375ab4114dfd0703"
+      "sha256": "907fefd41881256c618cc43cdf1017693a430a1a4d1d8cdbb17a08a0c40acd7f"
     },
     {
       "path": "tests/gegenprobe_schief.mjs",
@@ -1298,8 +1298,8 @@
     },
     {
       "path": "tools/alltag-quelle/alltagswoerter.ts",
-      "bytes": 5143,
-      "sha256": "af23132fcd7d5e1673254e73df83784720d83b5d387b4f393bb5e2d2f7f97760"
+      "bytes": 6122,
+      "sha256": "9bdbdd0835ba10499d1360c6ef0438506016c35739c577f6aab45dbfc4fbf477"
     },
     {
       "path": "tools/alltag-quelle/family-search.ts",
@@ -1309,7 +1309,7 @@
     {
       "path": "tools/alltagswoerter-uebernehmen.mjs",
       "bytes": 3883,
-      "sha256": "1e018168562a0fcef3b8a31aecbabb4e35292efbe7af149868be358cfd997f18"
+      "sha256": "d0034d11de3eabdf871ff4f60f35154aa317e489e333c7839c513987c65896c5"
     },
     {
       "path": "tools/handbuch-bauen.mjs",

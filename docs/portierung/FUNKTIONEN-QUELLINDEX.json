@@ -7,19 +7,19 @@
   },
   {
     "source": "assets/alltagswoerter.js",
-    "line": 39,
+    "line": 45,
     "function": "alltagsFrage",
     "parameters": "normalisiert        "
   },
   {
     "source": "assets/alltagswoerter.js",
-    "line": 45,
+    "line": 51,
     "function": "alltagsImText",
     "parameters": "normalisiert        , id        "
   },
   {
     "source": "assets/alltagswoerter.js",
-    "line": 52,
+    "line": 58,
     "function": "normalizeFamilySearch",
     "parameters": "value        "
   },
