@@ -114,8 +114,9 @@ test('Bedeutungssuche in der Hülle',async t=>{
       await page.context().route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});
       // Modell lag in der Ablage „KI-Modelle“ auf der Karte (so gemerkt); jetzt ist die Karte abgezogen: der Ordner ist gewählt, die Dateien fehlen
       if(karte)await page.addInitScript(()=>{const C=window.Capacitor;if(C)C.Plugins.ModellAblage={stand:async()=>({gewaehlt:true,ort:'SD-Karte › KI-Modelle'}),info:async()=>{window.__gefragt=true;return {da:false};},pruefsumme:async()=>({sha256:''})};});
-      await unterlagenEinlesen(page);await page.reload();await page.waitForFunction(()=>window.WPPBibliothek&&window.__wfpdf&&__wfpdf.S.docs.length===8);await page.waitForTimeout(1500);await suchen(page,'Krankschreibung');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});await page.waitForTimeout(800);
-      assert.deepEqual(netz.filter(x=>/jsdelivr|huggingface|family-projekt\.de\/models/.test(x)),[],'nichts geholt'+(karte?' (Karte weg)':''));assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus');
+      await unterlagenEinlesen(page);await page.reload();await page.waitForFunction(()=>window.WPPBibliothek&&window.__wfpdf&&__wfpdf.S.docs.length===8);await page.waitForTimeout(1500);const nichts=()=>assert.deepEqual(netz.filter(x=>/jsdelivr|huggingface|family-projekt\.de\/models/.test(x)),[],'nichts geholt'+(karte?' (Karte weg)':''));nichts();
+      await suchen(page,'Krankschreibung');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});await page.waitForTimeout(800);nichts();
+      assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus');
       if(karte)assert.equal(await page.evaluate(()=>window.__gefragt),true,'die Ablage wurde wirklich gefragt');
       await page.click('[data-wpp-bed-ja]');await page.waitForTimeout(800);assert.ok(netz.length>0,'erst der Tipp lädt');assert.deepEqual(fehler,[]);await page.close();
     }

@@ -140,7 +140,7 @@ const FAELLE = [
   { name: 'Angaben: Unterschrift wird ausgefüllt', teil: 'S', datei: KI, alt: "if (SPERR_FELD.has(f.type)) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift", neu: "if (false) return { ok: false, grund: `Das Feld ${z.feld} (Unterschrift" },
   // ✦ weicht Fußzeilen aus (HS-WPP/B5 21.12.2026)
   { name: '✦ weicht nicht aus (liegt auf „Speichern“)', teil: 'T', datei: UI, alt: 'for (let i = 0; i < 4; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);', neu: 'for (let i = 0; i < 0; i++) {\n      const k = b.getBoundingClientRect(), oben = fussOben(k);' },
-  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: 'for (const e of document.querySelectorAll(FUSS_FLAECHEN)) {', neu: "for (const e of document.querySelectorAll('.nichts-da')) {" },
+  { name: '✦ beachtet nur Knöpfe, nicht die Fußleiste', teil: 'T', datei: UI, alt: 'for (const e of ausserKarten(FUSS_FLAECHEN)) {', neu: "for (const e of document.querySelectorAll('.nichts-da')) {" },
   { name: '✦: Eingang-Zeile vergessen', teil: 'T', datei: UI, alt: "const RAND_LEISTEN = '#nativeIncoming, ", neu: "const RAND_LEISTEN = '", auch: [["if (!e.closest('#cp, #cp-stern, #dokGitter > .dok')) dazu(e, true);", "if (!e.closest('#cp, #cp-stern, #dokGitter > .dok, #nativeIncoming')) dazu(e, true);"]] },
   { name: '✦: Leisten am Rand nur als Knöpfe (ganze Fläche vergessen)', teil: 'T', datei: UI, alt: "[data-fusszeile], ' + RAND_LEISTEN;", neu: "[data-fusszeile]';" },
   { name: '✦: Toast zählt auch unsichtbar', teil: 'T', datei: UI, alt: "if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }\n    return true;", neu: "if (st.display === 'none') return false; }\n    return true;" },
@@ -161,7 +161,7 @@ const FAELLE = [
   { name: 'Rückgängig vergleicht Felder und Seiten nicht', teil: 'U', datei: KI, alt: "if (e.nach && !kette && (await standVon(e.nach.id)) !== e.nach.stand) return", neu: "if (false) return" },
   // Abnahme 2 (HS-WPP 21.12.2026)
   { name: 'Abnahme 2: ✦ sucht keine freie Stelle', teil: 'W', datei: UI, alt: 'if (trifft(b.getBoundingClientRect(), H)) { const p', neu: 'if (false) { const p' },
-  { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = 'button, a[href], " },
+  { name: 'Abnahme 2: ✦ übersieht Eingabefelder', teil: 'W', datei: UI, alt: `const BEDIEN = ':is(button, a[href], input:not([type="hidden"]), select, textarea, `, neu: "const BEDIEN = ':is(button, a[href], " },
   { name: 'Abnahme 2: ✦ rechnet beim Rollen nicht neu', teil: 'W', datei: UI, alt: "document.addEventListener('scroll', (ev) => { if", neu: "document.addEventListener('scroll-aus', (ev) => { if" },
   // „Straßen im Fließtext“ hat hier keinen Fall mehr: seit dem KI-Kern ca42808 verdeckt sie auch der Kern, ein Riegel allein zeigt nichts. Die Probe W prüft sie weiter.
   { name: 'Abnahme 2: „In der Anlage 3“ als Straße verdeckt', teil: 'W', datei: MASKE, alt: "if (name.split(/\\s+/).some((w) => KEINE_STRASSE.has(w.toLocaleLowerCase('de')))) { lesbar.push(ganz); return ganz; }", neu: '' },

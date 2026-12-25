@@ -101,7 +101,7 @@ const FAELLE = [
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
     ["const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };", "const attr = (e, a, v) => { if (e) e.setAttribute(a, String(v)); };"],
     ["const neuWenn = (e, schluessel, bauen) => { if (e && e.dataset.wppStand !== schluessel) { e.dataset.wppStand = schluessel; bauen(); } };", "const neuWenn = (e, schluessel, bauen) => { if (e) bauen(); };"],
-    ["\n      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);", ';']] }
+    ["\n      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue)", '']] }
 ];
 
 async function kopie(fall) {
