@@ -21,7 +21,8 @@ import java.util.Set;
  *   frisch aufgelistet. Eine fremd gelöschte, umbenannte oder ersetzte Datei liefert so nie die falsche.
  * - Ein Fehltreffer wird immer frisch nachgesehen: andere Apps schreiben in dieselben Ordner.
  * - Eigenes Anlegen und Löschen wird mitgeführt. Nach dem Anlegen wird nur das eine Dokument nach seinem Namen gefragt.
- * Kennungen von Ordnern bleiben wie bisher über Vorgänge hinweg gemerkt, werden aber je Vorgang einmal bestätigt.
+ * Kennungen von Ordnern bleiben über Vorgänge hinweg gemerkt (auch die beim Auflisten gesehenen Unterordner), werden aber je
+ * Vorgang vor dem Benutzen einmal bestätigt.
  * Nicht für mehrere Threads gedacht: die App ruft alles aus einem Arbeits-Thread.
  */
 final class DokumentAblage implements Ablage {
@@ -73,10 +74,14 @@ final class DokumentAblage implements Ablage {
         };
     }
 
-    private void vergessen(String pfad) {
+    private void darunterVergessen(String pfad) {
         String darunter = pfad + "/";
-        for (Map<String, ?> m : java.util.Arrays.<Map<String, ?>>asList(ordner, gelistet)) m.keySet().removeIf(p -> p.equals(pfad) || p.startsWith(darunter));
+        ordner.keySet().removeIf(p -> p.startsWith(darunter));
+        gelistet.keySet().removeIf(p -> p.equals(pfad) || p.startsWith(darunter));
         bestaetigt.removeIf(p -> p.equals(pfad) || p.startsWith(darunter));
+    }
+    private void vergessen(String pfad) {
+        ordner.remove(pfad); darunterVergessen(pfad);
         Map<String, Kind> oben = pfad.isEmpty() ? null : gelistet.get(eltern(pfad));
         if (oben != null) oben.remove(name(pfad));
     }
@@ -110,7 +115,11 @@ final class DokumentAblage implements Ablage {
             if ((fehlt != null || kinder.isEmpty()) && versuch == 0 && !pfad.isEmpty() && !stimmt(new Kind(k, name(pfad), true))) { vergessen(pfad); continue; }
             if (fehlt != null) throw fehlt;
             Map<String, Kind> namen = new LinkedHashMap<>();
-            for (Kind c : kinder) if (c.name != null && !namen.containsKey(c.name)) namen.put(c.name, c);
+            for (Kind c : kinder) if (c.name != null && !namen.containsKey(c.name)) {
+                namen.put(c.name, c);
+                // Unterordner bleiben gemerkt (jede Übergabe hat ihren eigenen): der nächste Brief findet seinen Ordner ohne neue Liste.
+                if (c.ordner) { String p = pfad.isEmpty() ? c.name : pfad + "/" + c.name; Kind alt = ordner.put(p, c); if (alt != null && !alt.kennung.equals(c.kennung)) darunterVergessen(p); }
+            }
             gelistet.put(pfad, namen);
             return namen;
         }

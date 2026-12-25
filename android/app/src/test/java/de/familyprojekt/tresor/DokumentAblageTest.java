@@ -173,11 +173,14 @@ public class DokumentAblageTest {
                 b.ordner("Tresorordner/marken/workflow-pdf-pro");
                 String m = b.kennung("Tresorordner/marken/workflow-pdf-pro"), u = b.kennung("Eingang-WorkflowPDF/Uebergaben");
                 for (int i = 0; i < 1200; i++) { s.fremd(m, "eingang-workflowpdf--alt" + i + ".json", false, "{}"); s.fremd(u, "alt" + i, true, ""); }
+                Eintrag zwei = new Uebergaben(fa).senden("workflow-pdf-pro", "brief-2", "akte-2", "", "Zwei.txt", "text/plain", new ByteArrayInputStream("Zwei".getBytes(StandardCharsets.UTF_8)));
                 Uebergaben wu = new Uebergaben(wpp);
                 s.null0(); assertEquals("Hallo", text(wu.lesen(e.id)));
                 assertTrue("Lesen: der große Ordner höchstens einmal, " + s.zeilen + " Zeilen", s.zeilen < 1300);
+                s.null0(); assertEquals("Zwei", text(wu.lesen(zwei.id)));
+                assertTrue("der nächste Brief braucht die große Liste nicht mehr, " + s.zeilen + " Zeilen", s.zeilen < 100);
                 s.null0(); wu.quittieren(e.id, e.sha256);
-                assertTrue("Quittung: Übergaben und Marken je höchstens einmal, " + s.zeilen + " Zeilen", s.zeilen < 2500);
+                assertTrue("Quittung: nur die Marken, und die einmal, " + s.zeilen + " Zeilen", s.zeilen < 1300);
                 int vorher = s.doks.size(); wu.quittieren(e.id, e.sha256); assertEquals("zweite Quittung legt nichts an", vorher, s.doks.size());
                 assertTrue(new Uebergaben(fa).bestaetigt("workflow-pdf-pro", e.id));
             }
