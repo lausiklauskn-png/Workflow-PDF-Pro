@@ -1,5 +1,5 @@
 {
-  "commit": "b04e8381bf78b45be62ecf7a85ce7f023227837c",
+  "commit": "7901375f06f94bb4024b54d70eaff6ecb05c43ee",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 172189,
-      "sha256": "2e04a083265f58f057a5b1c591b4ed566b8f898fca0baf3bea65b832bd0460c8"
+      "bytes": 175706,
+      "sha256": "e7ab647c4d6bf246d61015ffc9ac28e347d4fe2cf0474cd00afdb117352823a8"
     },
     {
       "path": "LICENSE",
@@ -42,9 +42,19 @@
       "sha256": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad"
     },
     {
+      "path": "alltagswoerter-herkunft.json",
+      "bytes": 571,
+      "sha256": "1f751f66f304917544c0b0109830eff81a0d9ff5c83f7c259cf9c59801f20b4f"
+    },
+    {
+      "path": "assets/alltagswoerter.js",
+      "bytes": 7421,
+      "sha256": "8a71fa5664dacafeb44314f0a03a21b1e02a83539cdea48382ea51de821f3332"
+    },
+    {
       "path": "assets/app.js",
-      "bytes": 367467,
-      "sha256": "41b22055d48604acada148104451d24aa255c2561099baedd9cec33d8815302c"
+      "bytes": 375631,
+      "sha256": "a01ef9cb5d8bc44b98ddc4bd2d7093ad0961e3dd5d5a25649b344daf988d485a"
     },
     {
       "path": "assets/bedeutung.js",
@@ -238,8 +248,8 @@
     },
     {
       "path": "assets/sprache-texte.js",
-      "bytes": 490638,
-      "sha256": "4a44b2e619835d7254435c4b7bbfe36b64236843295d1a0ddb2da8d09830cd25"
+      "bytes": 492938,
+      "sha256": "a31488726bf2ea0abde8dda8304eddaedfab18295a4331d0200e2715b9922344"
     },
     {
       "path": "assets/sprache.js",
@@ -278,13 +288,13 @@
     },
     {
       "path": "assets/style.css",
-      "bytes": 55164,
-      "sha256": "64ee07aa553889ed2f98392bca62a3225f057e9e203cff6133faf7abdd27f17b"
+      "bytes": 55342,
+      "sha256": "af5d74fcb9aae9d6c7acc24e881da6147405fb0fc5ae5abdc824c85972e07919"
     },
     {
       "path": "assets/suche.js",
-      "bytes": 8328,
-      "sha256": "a962fe5a95d12998c549bcfa8401c6fad592ea394c7d33f6c6b4d11d7dabe6c7"
+      "bytes": 12569,
+      "sha256": "9a9b553531238214d9f811506edabe3ef7a4af418d5f0ca408031fe43ae5b227"
     },
     {
       "path": "assets/uebersetzung.js",
@@ -488,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 14289,
-      "sha256": "2da8bc9024b79441579a4890a8afd7bd94fdaefd0e88544e591ba2723e0761ef"
+      "bytes": 14348,
+      "sha256": "a48d2c822a9fa9e7852404679ff0a7b1cf848abec2f1b65a4f9ddcff45591a42"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -508,8 +518,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2290,
-      "sha256": "1676ddaaf567d4217638d507c2cc78480287463c2674a8a7e8d3ee4e2d753081"
+      "bytes": 2321,
+      "sha256": "ec9323a2f644b08b078a5aab509b18147b91f174af6633c1f8482477ad6951db"
     },
     {
       "path": "pdf-rein-herkunft.json",
@@ -588,8 +598,13 @@
     },
     {
       "path": "sw.js",
-      "bytes": 6862,
-      "sha256": "bf9da68f32bd4eadbc0ab6d3fb3a0d063f384440d89166136207aeaad12a7714"
+      "bytes": 6896,
+      "sha256": "0f02fc0f0e319ffd6cb9c609af401854630cfa23fa5ba96e1577eff1ae871439"
+    },
+    {
+      "path": "tests/alltagssuche.mjs",
+      "bytes": 19225,
+      "sha256": "4b00e8fccaca394df215e539a5b27f9c75b45c24944fbbc4f5e0ed3d744487c5"
     },
     {
       "path": "tests/anhang-wechsel.mjs",
@@ -598,8 +613,8 @@
     },
     {
       "path": "tests/arbeit.mjs",
-      "bytes": 29709,
-      "sha256": "909f198aa45638735283592d0629263f4efc46e3d869408727ab15a53d4bdd1b"
+      "bytes": 31362,
+      "sha256": "9942a86163b41c2f854512e1f02c0b2b208e44178680556633fe2ea524672de3"
     },
     {
       "path": "tests/ausgabe-herkunft.mjs",
@@ -613,8 +628,8 @@
     },
     {
       "path": "tests/bedeutung.mjs",
-      "bytes": 37615,
-      "sha256": "cf9fda2e867642561b8b2c888f9be07bd19aa98bd9dfc96aa52ab9cabbbeac57"
+      "bytes": 37746,
+      "sha256": "af6ab9e3cdd84e1afb42e318f3f57b06b570160b04b675d102f633698bdb420c"
     },
     {
       "path": "tests/behoerde.mjs",
@@ -732,9 +747,14 @@
       "sha256": "0b1e3c8cf0b40892c9551074f02d1297ff08145d4dca1b09fe01e90b8cb97aff"
     },
     {
+      "path": "tests/gegenprobe_alltagssuche.mjs",
+      "bytes": 7229,
+      "sha256": "71a3f1b2e86d84d54c67b8eb41e19ad80168e133fdd83ef24d1a7bd9dcc6c4f1"
+    },
+    {
       "path": "tests/gegenprobe_arbeit.mjs",
-      "bytes": 6777,
-      "sha256": "f6c2f3f0329d4c5214d8cc68e065e003f7b13a70cb6fb27f7180a36fba75d892"
+      "bytes": 7264,
+      "sha256": "1f57f016764741a15940ad2bb500083af833408990224a62d01b9a138a0ed7d3"
     },
     {
       "path": "tests/gegenprobe_ausgabe-herkunft.mjs",
@@ -748,8 +768,8 @@
     },
     {
       "path": "tests/gegenprobe_bedeutung.mjs",
-      "bytes": 8768,
-      "sha256": "3142ffa317f1e504350639bd85d330f46a5d5eb9a3132686d271174fedcd0c83"
+      "bytes": 8905,
+      "sha256": "3110239eadbc33b1868677686f1548bb8780f9fe0ec82677c49e20f3d3226852"
     },
     {
       "path": "tests/gegenprobe_bibliothek.mjs",
@@ -778,8 +798,8 @@
     },
     {
       "path": "tests/gegenprobe_datenverlust.mjs",
-      "bytes": 11901,
-      "sha256": "e1c876bdb7a2bc521f37b77e8dcb03652b34cb147b656933f5ce12b06b30b021"
+      "bytes": 11921,
+      "sha256": "49dc17e087127b7e2e0f59ef8354da05e3ef9fbc6ef0c5edcdefb78ebcf0a35d"
     },
     {
       "path": "tests/gegenprobe_eingang.mjs",
@@ -908,8 +928,8 @@
     },
     {
       "path": "tests/gegenprobe_suche.mjs",
-      "bytes": 8282,
-      "sha256": "3a84d3a2634a5f3878c8ec3aa3740acc8a89a2af7ba88f5d313f8310ca16c213"
+      "bytes": 8314,
+      "sha256": "9745b2ab14522cafb2ecd6a767f9f938d7cc7cffa958309a7efbcee92e11ec0f"
     },
     {
       "path": "tests/gegenprobe_tastenleiste.mjs",
@@ -934,7 +954,7 @@
     {
       "path": "tests/gegenprobe_version.mjs",
       "bytes": 6640,
-      "sha256": "e2196a898385aa52a20040a2215e8d226720b1e28644668d011ad9a168146d11"
+      "sha256": "f2c76e6ce9fe1438689155f37d303000a338d281c9cd19d62720dadc1824fde2"
     },
     {
       "path": "tests/gegenprobe_vorrat-isolation.mjs",
@@ -958,8 +978,8 @@
     },
     {
       "path": "tests/herkunft.mjs",
-      "bytes": 6791,
-      "sha256": "990f08223fcd96f049b9b2b2867a06ec860e75cf23eb06ff6a5c8526ca682c34"
+      "bytes": 7574,
+      "sha256": "6af4a30b76e777c4882be3f12ec7d59c0dae89201a637aad771410e106bea520"
     },
     {
       "path": "tests/hilfe/knapp-test.mjs",
@@ -984,7 +1004,7 @@
     {
       "path": "tests/knoten.mjs",
       "bytes": 18724,
-      "sha256": "435860264f886a04441b36d94d867f8b803eaccd13817e429326d62bd5b94312"
+      "sha256": "e1845806b9cd417f3e568b44f271fa4d5736f382a4e3638d07be151438019bb4"
     },
     {
       "path": "tests/kopfzeile-schrift.mjs",
@@ -1277,6 +1297,21 @@
       "sha256": "2123c36b331eb7e98e255f800e3f6ea824baeb3c1ecaf174277a25e589e43306"
     },
     {
+      "path": "tools/alltag-quelle/alltagswoerter.ts",
+      "bytes": 5143,
+      "sha256": "af23132fcd7d5e1673254e73df83784720d83b5d387b4f393bb5e2d2f7f97760"
+    },
+    {
+      "path": "tools/alltag-quelle/family-search.ts",
+      "bytes": 25691,
+      "sha256": "55514049783b5769fb59a6c10389162ddece8b0d21cdc987606a361333639ee1"
+    },
+    {
+      "path": "tools/alltagswoerter-uebernehmen.mjs",
+      "bytes": 3883,
+      "sha256": "1e018168562a0fcef3b8a31aecbabb4e35292efbe7af149868be358cfd997f18"
+    },
+    {
       "path": "tools/handbuch-bauen.mjs",
       "bytes": 12048,
       "sha256": "7c2d2a5f0327c1ee4ccde003866a0ef7c0c52a10b11e29597b8b0d99753ab9e5"
@@ -1368,8 +1403,8 @@
     },
     {
       "path": "vendor/sbkim/03_embedding.js",
-      "bytes": 35133,
-      "sha256": "2e31baa09a2959c95efff8eecd224e8343e75695b4b293aa35209d8f96d1f3b5"
+      "bytes": 36460,
+      "sha256": "4ff7cb29b46b14494b27cfb52b3c562ad2deaefced086d2a260466b129a464b3"
     },
     {
       "path": "vendor/sbkim/04_match.js",
@@ -1469,7 +1504,7 @@
     {
       "path": "version.json",
       "bytes": 54,
-      "sha256": "89c5313d7dd2600d2d4061e1fda5139016baf8dedea2f0551ca7ba0360e7e783"
+      "sha256": "263c3306e12db2b0690c8363f0d6c9b31685e23bd549c696c5210ba06ef47092"
     }
   ]
 }

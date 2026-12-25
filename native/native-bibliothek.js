@@ -196,7 +196,7 @@
   /* Zählerpunkte: offene Prüfungen/Einordnungen, Lampen des Knotens. */
   function offenZahl() {
     const w = W(); if (!w) return 0;
-    try { const p = (w.S.docs || []).filter(d => !d.pruefung || d.pruefung.art === 'text' || d.pruefung.ueberholt).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) && !w.bedeutung.BED.frei ? w.bedeutung.offeneEinordnen().length : 0;   // ordnet es sich von selbst ein, ist nichts zu tun
+    try { const p = (w.S.docs || []).filter(d => !d.pruefung || d.pruefung.art === 'text' || d.pruefung.ueberholt).length; const e = ['bereit', 'ordnet'].includes(w.bedeutung.BED.zustand) && w.EINST.bedAngehalten ? w.bedeutung.offeneEinordnen().length : 0;   // nur wenn es angehalten ist, muss jemand etwas tun; sonst ordnet es sich von selbst ein
       return p + e; } catch { return 0; }
   }
   const lampe = id => { const l = $(id); return !l ? '' : l.classList.contains('bad') ? 'bad' : l.classList.contains('warn') ? 'warn' : l.classList.contains('on') ? 'on' : ''; };
@@ -734,7 +734,8 @@
     // Das Suchfeld lässt rechts Platz für Mikrofon, Lupe und den Chip (die Knöpfe des Kerns liegen über dem Feld).
     const f = $('bibSuche'), rand = chip.hidden ? '' : (96 + chip.offsetWidth + 6) + 'px'; if (f && f.style.paddingRight !== rand) f.style.paddingRight = rand;
   }
-  function bedAn() { const w = W(); if (!w) return true; try { return !!w.EINST.bedeutung || w.bedeutung.BED.zustand !== 'aus'; } catch { return true; } }
+  // Eingeschaltet, aber das Modell ist nicht mehr auf dem Gerät: der Kern bleibt bei „aus“ und lädt nichts ungefragt – dann gehört das Angebot hin
+  function bedAn() { const w = W(); if (!w) return true; try { return w.bedeutung.BED.zustand !== 'aus'; } catch { return true; } }
   // „Später“ gilt für diese Suche, auch wenn sie nur weitergetippt oder gekürzt wird; eine andere Suche bietet es wieder an, solange es aus ist.
   const frageJetzt = () => String($('bibSuche')?.value || '').trim().toLowerCase();
   const stillFuer = () => { const f = frageJetzt(); return !!spaeter && !!f && (f.startsWith(spaeter) || spaeter.startsWith(f)); };
@@ -843,7 +844,9 @@
     const eigen = m => (feld && feld.contains(m.target)) || (kopie && kopie.contains(m.target)) || (leiste && leiste.contains(m.target) && m.target.id !== 'wppOcrKnopf')
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
       || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
-      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);
+      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue)
+      || (window.WPPKarten?.zieht?.() && !!m.target.closest?.('#dokGitter > .dok'))   // Nachzug der Karten außerhalb des Bildes
+      || (m.type === 'childList' && !!m.target.closest?.('#bedeutungLeiste[data-bed-still]'));   // stilles Einordnen: unsichtbar, mehrmals je Sekunde neu
     new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bed-still', 'data-bild-zustand', 'aria-pressed', 'open'] });
     new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

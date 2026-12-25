@@ -638,10 +638,13 @@
   function inDieLuecke(b) {
     if (!document.querySelector('#sc-bib.on') || b.dataset.fasst) return KEIN;
     const r = b.getBoundingClientRect(), Q = [];
-    for (const e of document.querySelectorAll('#dokGitter > .dok:not(.wpp-gross) > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 130 && q.top < r.bottom + 130) Q.push(q); }
+    for (const k of $('dokGitter')?.children || []) { if (!k.classList.contains('dok') || k.classList.contains('wpp-gross')) continue;   // die Karten stehen von oben nach unten: unterhalb der Reichweite ist Schluss (500 Dokumente)
+      const kr = k.getBoundingClientRect(); if (kr.top > r.bottom + 130) break; if (kr.bottom < r.top - 130) continue;
+      for (const e of k.querySelectorAll(':scope > :is(.wpp-dok-mehr, .dok-haken, .wpp-dok-warn)')) { const q = e.getBoundingClientRect(); if (q.width && q.right > r.left + 0.5 && q.left < r.right - 0.5 && q.bottom > r.top - 130 && q.top < r.bottom + 130) Q.push(q); }
+    }
     if (!Q.length) return KEIN;
-    const H = [...Q, ...hindernisse()], bis = innerWidth > 600 ? 125 : 62;   // halbe Kachel, am Handy eine Zeile
-    const frei = (x, d) => r.left + x >= 4 && r.right + x <= innerWidth - 4 && r.top + d >= 4 && r.bottom + d <= innerHeight - 4 - untenFrei() && !H.some(q => q.bottom > r.top + d + 0.5 && q.top < r.bottom + d - 0.5 && q.right > r.left + x + 0.5 && q.left < r.right + x - 0.5);
+    const H = [...Q, ...hindernisse()], unten = innerHeight - 4 - untenFrei(), bis = innerWidth > 600 ? 125 : 62;   // halbe Kachel, am Handy eine Zeile
+    const frei = (x, d) => r.left + x >= 4 && r.right + x <= innerWidth - 4 && r.top + d >= 4 && r.bottom + d <= unten && !H.some(q => q.bottom > r.top + d + 0.5 && q.top < r.bottom + d - 0.5 && q.right > r.left + x + 0.5 && q.left < r.right + x - 0.5 && zaehlt(q));
     // zuerst senkrecht; ist dort alles belegt (niedriges Fenster), neben die Knopfspalte
     for (const x of [0, -40, 40, -80, 80, -120, 120]) for (let d = 0; d <= bis; d += 0.5) for (const v of [-d, d]) if (frei(x, v)) return { x, y: v };
     return KEIN;
@@ -670,16 +673,26 @@
     b.style.translate = alt.x + 'px ' + alt.y + 'px'; if (versatz.x !== alt.x || versatz.y !== alt.y) { void b.offsetWidth; b.style.transition = ''; b.style.translate = versatz.x + 'px ' + versatz.y + 'px'; }
   }
   /** Rechtecke, auf denen ✦ nie liegen darf: sichtbare Bedienelemente (außer dem Copilot selbst) und Fußzeilen/Leisten als ganze Fläche. */
-  const BEDIEN = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [contenteditable="true"]';
+  const BEDIEN = ':is(button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [contenteditable="true"]):not(#cp *, #cp-stern)';
+  /** Wie querySelectorAll, aber ohne in die Karten der Bibliothek zu steigen (bei 500 Dokumenten mehr als 10.000 Elemente, in denen nie etwas Gesuchtes steht). */
+  function ausserKarten(sel) {
+    const g = $('dokGitter'), aus = [], nimm = (n) => { if (n.matches(sel)) aus.push(n); if (n.firstElementChild) aus.push(...n.querySelectorAll(sel)); };
+    if (!g) return document.querySelectorAll(sel);
+    for (const n of g.children) if (!n.classList.contains('dok')) nimm(n);
+    for (let p = g; p && p !== document.body; p = p.parentElement) { if (p.matches(sel)) aus.push(p); for (const n of p.parentElement ? p.parentElement.children : []) if (n !== p) nimm(n); }
+    return aus;
+  }
   function hindernisse() {
     const H = [], W = innerWidth, V = innerHeight;
-    const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; if (!sichtbar(e)) return; if (oben && !obenauf(e, q)) return; H.push(q); };
+    const dazu = (e, oben) => { const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.bottom <= 0 || q.top >= V || q.right <= 0 || q.left >= W) return; q.von = e; q.oben = oben; H.push(q); };
     // Bibliothek: Kacheln zählen nicht – ✦ bleibt unten rechts über einer Kachel stehen, statt mitten in Hinweise und Text zu springen (Klaus' Fotos 22.12.2026);
     // mit 50 Dokumenten kostete das Rechnen beim Rollen sonst auch ≈ 40 ms je Bild
-    for (const e of document.querySelectorAll(BEDIEN)) if (!e.closest('#cp, #cp-stern, #dokGitter > .dok')) dazu(e, true);
-    for (const e of document.querySelectorAll(FUSS_FLAECHEN)) dazu(e, true);
+    for (const e of ausserKarten(BEDIEN)) dazu(e, true);
+    for (const e of ausserKarten(FUSS_FLAECHEN)) dazu(e, true);
     return H;
   }
+  /** Sichtbar und obenauf? Teuer (fragt den Browser je Punkt), darum erst für Rechtecke, die ✦ wirklich in die Quere kommen, und je Lauf nur einmal. */
+  const zaehlt = (q) => { if (q.gilt === undefined) q.gilt = !q.von || (sichtbar(q.von) && (!q.oben || obenauf(q.von, q))); return q.gilt; };
   /** Liegt das Element an seinem Mittelpunkt obenauf (nicht unter einem Blatt oder Dialog)? ✦ und das Copilot-Fenster zählen nicht. */
   function obenauf(e, q) {
     // Mitte und vier Punkte nahe den Ecken: ein halb verdecktes Element (Zeile unter der Fußleiste) zählt, wenn ein Teil frei liegt
@@ -691,7 +704,7 @@
     }
     return false;
   }
-  const trifft = (k, H, rand = 2) => H.some((q) => q.right > k.left - rand && q.left < k.right + rand && q.bottom > k.top - rand && q.top < k.bottom + rand);
+  const trifft = (k, H, rand = 2) => H.some((q) => q.right > k.left - rand && q.left < k.right + rand && q.bottom > k.top - rand && q.top < k.bottom + rand && zaehlt(q));
   function freiePlatz(b, x0, y0, H) {
     // Bibliothek: lieber klein in der Nähe als groß irgendwo oben (niedriges Fenster, zweizeiliger Sicherungs-Hinweis: ✦ sprang neben die Ordner)
     const nah = document.querySelector('#sc-bib.on') && !document.querySelector('dialog[open], #modals .dlg, .scan') ? 125 : Infinity; let weit = null;
@@ -725,10 +738,10 @@
     return true;
   }
   function fussOben(k) {
-    if (!document.querySelector(FUSS_IN)) return null;
+    const kaesten = ausserKarten(FUSS_IN); if (!kaesten.length) return null;
     let oben = null;
     const gesehen = new Set();
-    for (const c of document.querySelectorAll(FUSS_IN)) for (const e of c.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
+    for (const c of kaesten) for (const e of c.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="button"]')) {
       if (gesehen.has(e)) continue; gesehen.add(e);
       if (e.closest('#cp, #cp-stern')) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right) continue;
@@ -738,14 +751,16 @@
     }
     // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns
     // dazu ganze Leisten am unteren Rand: Eingang-Zeile, Stapel-Leiste, Toast des Kerns (nur sichtbar)
-    for (const e of document.querySelectorAll(FUSS_FLAECHEN)) {
+    for (const e of ausserKarten(FUSS_FLAECHEN)) {
       const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom <= k.top || r.top >= k.bottom || r.right <= k.left || r.left >= k.right || !sichtbar(e)) continue;
       oben = oben == null ? r.top : Math.min(oben, r.top);
     }
     return oben;
   }
   let fussPlan = 0;
-  new MutationObserver(muts => { if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern'))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
+  // Die Zeile des stillen Einordnens ist unsichtbar und ändert sich mehrmals je Sekunde: kein Grund, ✦ neu zu setzen
+  // ebenso der Nachzug der Karten außerhalb des Bildes (native-karten.js)
+  new MutationObserver(muts => { const zug = window.WPPKarten?.zieht?.() ? ', #dokGitter > .dok' : ''; if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern, #bedeutungLeiste[data-bed-still]' + zug))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
   const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };

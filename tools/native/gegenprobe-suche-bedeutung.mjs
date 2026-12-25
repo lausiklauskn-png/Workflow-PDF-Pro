@@ -18,7 +18,7 @@ const FAELLE = [
   { name: 'jede Mausbewegung hält an', teil: 'A', datei: H, alt: "&& (art !== 'pointermove' || e.buttons)", neu: '' },
   { name: 'Balken auch beim stillen Einordnen', teil: 'B', datei: B, alt: " && !bed.hasAttribute('data-bed-still')", neu: '' },
   { name: 'stilles Einordnen sperrt die Demo', teil: 'B', datei: D, alt: ' && !b.still', neu: '' },
-  { name: 'Zählerpunkt für still Einzuordnendes', teil: 'B', datei: B, alt: ' && !w.bedeutung.BED.frei', neu: '' },
+  { name: 'Zählerpunkt für still Einzuordnendes', teil: 'B', datei: B, alt: ' && w.EINST.bedAngehalten', neu: '' },
   { name: '„Später“ gilt für alle weiteren Suchen', teil: 'C', datei: B, alt: 'return !!spaeter && !!f && (', neu: 'return !!spaeter; (' },
   { name: '„Später“ gilt nicht beim Weitertippen', teil: 'C', datei: B, alt: '(f.startsWith(spaeter) || spaeter.startsWith(f))', neu: 'f === spaeter' }
 ];
