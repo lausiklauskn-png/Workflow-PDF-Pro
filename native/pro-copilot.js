@@ -760,7 +760,7 @@
   let fussPlan = 0;
   // Die Zeile des stillen Einordnens ist unsichtbar und ändert sich mehrmals je Sekunde: kein Grund, ✦ neu zu setzen
   // ebenso der Nachzug der Karten außerhalb des Bildes (native-karten.js)
-  new MutationObserver(muts => { const zug = window.WPPKarten?.zieht?.() ? ', #dokGitter > .dok' : ''; if (muts.every(m => m.target.closest && m.target.closest('#cp, #cp-stern, #bedeutungLeiste[data-bed-still]' + zug))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
+  new MutationObserver(muts => { const zug = window.WPPKarten?.zieht?.() ? ', #dokGitter > .dok' : ''; if (muts.every(m => (m.target.closest && m.target.closest('#cp, #cp-stern, #bedeutungLeiste[data-bed-still]' + zug)) || window.WPPKarten?.still?.(m))) return; if (fussPlan) return; fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style', 'data-leiste'] });
   // Rollen verschiebt Bedienelemente unter ✦, ohne dass sich das DOM ändert (Abschnitt der Einstellungen rollt ins Bild): neu einpassen
   const neuEinpassen = () => { if (!fussPlan) fussPlan = requestAnimationFrame(() => { fussPlan = 0; knopfEinpassen(); }); };

@@ -594,7 +594,7 @@
       sortChip = el('button', 'wpp-sort-chip'); sortChip.type = 'button'; sortChip.id = 'wppSort'; sortChip.setAttribute('aria-haspopup', 'menu'); sortChip.setAttribute('aria-expanded', 'false');
       sortChip.addEventListener('click', ev => { ev.stopPropagation(); if (!sortBox()) return; if (menue && !menue.hidden) sortZu(); else sortAuf(); sortBeschriften(); });
       sortPfeil = el('button', 'wpp-sort-pfeil'); sortPfeil.type = 'button'; sortPfeil.id = 'wppSortRichtung';
-      sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } umdrehen(); sortBeschriften(); });
+      sortPfeil.addEventListener('click', () => { try { localStorage.setItem(SORT_AB, sortAb() ? '0' : '1'); } catch { /* gilt nicht */ } neuSortiert(); sortBeschriften(); });
       s.append(sortPfeil, sortChip); z.append(wahlChip, zuletztOrt, s);
       document.addEventListener('click', ev => { if (menue && !menue.hidden && ev.target.isConnected && !menue.contains(ev.target) && !sortChip.contains(ev.target)) sortZu(); });
       addEventListener('resize', sortLage); addEventListener('scroll', sortLage, { passive: true });
@@ -675,17 +675,8 @@
     const r = sortChip.parentElement.getBoundingClientRect(), w = Math.min(r.width >= 184 ? r.width : 192, innerWidth - 16), rtl = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
     menue.style.width = Math.round(w) + 'px'; menue.style.top = Math.round(r.bottom + 4) + 'px'; menue.style.left = Math.round(Math.max(8, Math.min(rtl ? r.left : r.right - w, innerWidth - w - 8))) + 'px';
   }
-  /* Richtungspfeil (Private-Akte pa_sort_ab): ohne Suche dreht die Reihenfolge der Karten um, die der Kern gezeichnet hat. */
-  /* Der Kern zeichnet die Karten bei jeder Änderung neu (in seiner Reihenfolge); gedrehte Karten tragen eine Marke. */
-  function umdrehen() {
-    const g = $('dokGitter'); if (!g) return;
-    const karten = [...g.children].filter(e => e.classList.contains('dok'));
-    if (karten.length < 2) return;
-    const soll = sortAb() && !sucheAn(), ist = karten[0].dataset.wppGedreht === '1';
-    if (soll === ist) return;
-    const anker = karten[karten.length - 1].nextSibling;
-    for (const k of karten.reverse()) { g.insertBefore(k, anker); if (soll) k.dataset.wppGedreht = '1'; else delete k.dataset.wppGedreht; }
-  }
+  // „älteste zuerst“: der Kern (ab 1.2.18) fragt vor dem Zeichnen und dreht selbst um; bei einer Suche nie, dort zählt die Trefferfolge
+  window.WFPListeUmgedreht = sortAb;
 
   /* ---------- Karten: native-karten.js (Kacheln, „⋯“, Vorschau, Auswahl-Leiste) ---------- */
   const kartenAnpassen = () => window.WPPKarten?.anpassen();
@@ -833,7 +824,7 @@
       else if (stand() !== leiste.dataset.stand) { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
       ocrAnpassen();
     }
-    arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); umdrehen(); kartenAnpassen(); sortBeschriften(); sortLage();
+    arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); kartenAnpassen(); sortBeschriften(); sortLage();
     ueberallNichts(); angebotLage(); toastLage(); sichKurz();
     if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
     bereicheAbgleichen();
@@ -845,9 +836,10 @@
       || m.target === sortChip || m.target === sortPfeil || m.target === chip || sortChip?.contains(m.target) || sortPfeil?.contains(m.target)
       || (menue && menue.contains(m.target)) || (wahlChip && wahlChip.contains(m.target)) || (zuletztOrt && zuletztOrt.contains(m.target))
       || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue)
+      || !!window.WPPKarten?.still?.(m)   // Karten, die der Kern gerade nachlegt
       || (window.WPPKarten?.zieht?.() && !!m.target.closest?.('#dokGitter > .dok'))   // Nachzug der Karten außerhalb des Bildes
       || (m.type === 'childList' && !!m.target.closest?.('#bedeutungLeiste[data-bed-still]'));   // stilles Einordnen: unsichtbar, mehrmals je Sekunde neu
-    new MutationObserver(muts => { if (muts.every(eigen)) return; planen(); })
+    new MutationObserver(muts => { if (window.WPPKarten && muts.some(WPPKarten.nachgelegt)) WPPKarten.nachziehen(); if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bed-still', 'data-bild-zustand', 'aria-pressed', 'open'] });
     new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     document.fonts?.ready?.then(() => passen());   // mit der endgültigen Schrift noch einmal messen

@@ -25,16 +25,20 @@ wie „Krankschreibung“ finden die „Arbeitsunfähigkeitsbescheinigung“.
 
 ## Viele Dokumente
 
+Der Kern zeichnet sofort nur die ersten Karten und legt den Rest in Stücken nach (`data-karten-offen` am `#dokGitter`, Marke `[data-karten-rest]`).
 Regeln für die Hülle, damit 500 Dokumente bedienbar bleiben:
 
 - `native-karten.js` fasst nur Karten an, an denen sich etwas geändert hat, zuerst die sichtbaren, den Rest in Stücken von 12 ms (`zieht()` ist währenddessen wahr).
+- Solange der Kern nachlegt, zählen Änderungen in den Karten nicht (`WPPKarten.still`); nimmt er die Marke weg, läuft ein voller Durchgang.
 - Beobachter über die ganze Seite (`native-bibliothek.js`, `pro-copilot.js`) lassen diesen Nachzug und die unsichtbare Leiste des stillen Einordnens aus.
+- „älteste zuerst“ dreht der Kern beim Zeichnen um (`window.WFPListeUmgedreht`), nie die Hülle im fertigen Raster.
 - Der ✦-Knopf sucht seine freie Stelle ohne die Karten zu durchsuchen (`ausserKarten`).
 
 ## Grenzen
 
 - Die Bedeutung allein reicht für ganze Fragen, nicht sicher für ein einzelnes Wort: Ohne die Liste der Alltagswörter kann bei „Krankschreibung“ etwas anderes oben stehen.
 - Die Liste kennt nur Deutsch.
+- Auf einem sehr langsamen Gerät kann die erste Suche in 500 Dokumenten kurz stocken (gemessen auf ein Viertel gedrosselt: bis etwa 0,4 Sekunden).
 - In der Web-Version braucht das Modell beim Einschalten Internet.
 
 Proben: `npm run test:suche`, Gegenprobe `npm run test:suche-gegenprobe`.

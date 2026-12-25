@@ -6,7 +6,7 @@ import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { root } from './prepare-web.mjs';
-const WWW = join(root, 'www'), H = 'native/native-hintergrund.js', B = 'native/native-bibliothek.js', D = 'native/native-demo.js', S = 'native/native-stapel.mjs', P = 'native/native-sprache.mjs';
+const WWW = join(root, 'www'), H = 'native/native-hintergrund.js', B = 'native/native-bibliothek.js', D = 'native/native-demo.js', S = 'native/native-stapel.mjs', P = 'native/native-sprache.mjs', K = 'native/native-karten.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: '', gruen: true },
   { name: 'andere Hintergrundaufgaben halten nicht an', teil: 'A', datei: H, alt: "> eigene) return 'aufgabe';", neu: "> 99) return 'aufgabe';" },
@@ -21,7 +21,12 @@ const FAELLE = [
   { name: 'Zählerpunkt für still Einzuordnendes', teil: 'B', datei: B, alt: ' && w.EINST.bedAngehalten', neu: '' },
   { name: '„Später“ gilt für alle weiteren Suchen', teil: 'C', datei: B, alt: 'return !!spaeter && !!f && (', neu: 'return !!spaeter; (' },
   { name: '„Später“ gilt nicht beim Weitertippen', teil: 'C', datei: B, alt: '(f.startsWith(spaeter) || spaeter.startsWith(f))', neu: 'f === spaeter' },
-  { name: 'Modell in der Ablage gilt ungeprüft als da (Karte abgezogen)', teil: 'F', datei: P, alt: 'if (!i || !i.da || Number(i.groesse) !== n) return;', neu: '' }
+  { name: 'Modell in der Ablage gilt ungeprüft als da (Karte abgezogen)', teil: 'F', datei: P, alt: 'if (!i || !i.da || Number(i.groesse) !== n) return;', neu: '' },
+  { name: 'Hülle rechnet je nachgelegtem Stück alles neu', teil: 'E', datei: K, alt: 'still: m => nachgelegt(m) || wartet(m),', neu: 'still: () => false,' },
+  { name: 'Karten werden nicht fertiggemacht', teil: 'E', datei: K, alt: 'if (d && FERTIG.get(k) !== merkmal(d, lage))', neu: 'if (!d)' },
+  { name: '„⋯“ liegt auf dem Fundtext', teil: 'D', datei: 'native/native-karten.css', alt: '.dok-fund { margin-bottom: 1.375rem; }', neu: '.dok-fund { margin-bottom: 0; }' },
+  { name: 'Rechensatz unter den Treffern', teil: 'D', datei: 'native/native-karten.css', alt: '[data-bed-grenze] { display: none; }', neu: '[data-bed-grenze] { display: block; }' },
+  { name: '„älteste zuerst“ kommt beim Kern nicht an', teil: 'E', datei: B, alt: 'window.WFPListeUmgedreht = sortAb;', neu: '' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-such-gp-'));
