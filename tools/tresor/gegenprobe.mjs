@@ -33,8 +33,8 @@ const faelle = [
     '        fachSchluesselSchreiben(f, vorhandenerSchluessel);\n    }',
     '        fachSchluesselSchreiben(f, vorhandenerSchluessel);\n        try (OutputStream o = ablage.neu(f.ordner + "/umzug.txt")) { o.write(1); }\n    }', 'umzug'],
   ['Marke löscht die Datei im Eingang', 'TresorOrdner.java',
-    '        if (ablage.gibtEs(pfad)) return;\n        ablage.ordner(markenOrdner());',
-    '        if (ablage.gibtEs(pfad)) return;\n        for (Eintrag x : verzeichnis(slug)) if (x.id.equals(eintragId)) ablage.loeschen(f.ordner + "/" + x.verweis);\n        ablage.ordner(markenOrdner());', 'fremdesFach'],
+    '            ablage.ordner(markenOrdner());',
+    '            for (Eintrag x : verzeichnis(slug)) if (x.id.equals(eintragId)) ablage.loeschen(f.ordner + "/" + x.verweis);\n            ablage.ordner(markenOrdner());', 'fremdesFach'],
   ['Jede App darf überall schreiben', 'Fach.java', 'return istUebergabe() || besitzer.equals(app);', 'return true;', 'fremdesFach'],
   // Zwei Sicherungen gegen das Zurückspielen eines alten Verzeichnis-Stands: die Nummer ist in der
   // Verschlüsselung gebunden UND steht im Inhalt. Erst ohne beide darf die Probe rot werden.
@@ -61,6 +61,20 @@ const faelle = [
   // App öffnen mit Ziel (fp_oeffnen, aus BookLedgerPro übernommen 2026-12-09): kaputter oder zu großer Auftrag startet nichts.
   ['App-Auftrag: ohne „art“ angenommen', 'AppAufruf.java', 'if (!(art instanceof String) || ((String) art).isEmpty() || ((String) art).length() > 40)', 'if (art != null && !(art instanceof String))', 'kaputtOderZuGrossWirdAbgewiesen'],
   ['App-Auftrag: keine Größengrenze', 'AppAufruf.java', 'if (auftrag.length() > MAX_ZEICHEN || auftrag.getBytes(StandardCharsets.UTF_8).length > 4 * MAX_ZEICHEN) throw new IOException("APP_AUFTRAG_UNGUELTIG");', '', 'kaputtOderZuGrossWirdAbgewiesen'],
+  // Gemerkte Ordnerlisten im SAF-Weg (DokumentAblage.java, 2026-12-25): schnell, aber nie veraltet.
+  ['Verzeichnis: gemerkte Datei nicht bestätigt', 'DokumentAblage.java', 'if (k != null && stimmt(k)) {', 'if (k != null) {', 'fremdeAppLoeschtErsetztOderBenenntUm'],
+  ['Verzeichnis: Bestätigung ohne Namen', 'DokumentAblage.java', 'jetzt != null && k.name.equals(jetzt.name)', 'jetzt != null', 'fremdeAppLoeschtErsetztOderBenenntUm'],
+  ['Verzeichnis: Fehltreffer nicht frisch nachgesehen', 'DokumentAblage.java', '        return frisch(pfad);\n    }\n\n    private String finden', '        return namen != null && k == null ? null : frisch(pfad);\n    }\n\n    private String finden', 'fremdeAppLegtMittendrinAn'],
+  ['Verzeichnis: Verschwundenes beim Öffnen nicht neu gesucht', 'DokumentAblage.java', 'if (pfad.isEmpty()) throw weg;', 'if (true) throw weg;', 'zwischenNachsehenUndOeffnenErsetzt'],
+  ['Verzeichnis: gemerkter Ordner nicht bestätigt', 'DokumentAblage.java', 'if (stimmt(da)) { bestaetigt', 'if (true) { bestaetigt', 'ersetzterOrdnerWirdNeuGesucht', ['versuch == 0 && !pfad', 'versuch < 0 && !pfad']],
+  ['Verzeichnis: mittendrin ersetzter Ordner nicht neu gesucht', 'DokumentAblage.java', 'versuch == 0 && !pfad', 'versuch < 0 && !pfad', 'ersetzterOrdnerWirdNeuGesucht'],
+  ['Verzeichnis: Name nach dem Anlegen nicht geprüft', 'DokumentAblage.java', 'if (probe == null || !name.equals(probe.name)) {', 'if (probe == null) {', 'gleichzeitigAngelegterNameWirdNichtBehalten'],
+  ['Verzeichnis: vorhandene Datei überschrieben', 'DokumentAblage.java', 'if (suchen(pfad) != null) throw fehler("TRESOR_DATEI_DA");', '', 'nieUeberschreibenAuchOhneNummerierung'],
+  ['Verzeichnis: nach dem Anlegen ganzer Ordner', 'DokumentAblage.java', 'Kind probe = speicher.eines(kennung);', 'Kind probe = null;', 'anlegenFragtNurDasEineDokument'],
+  ['Verzeichnis: nichts gemerkt', 'DokumentAblage.java', 'gelistet.put(pfad, namen);', '', 'einVorgangListetDenOrdnerNurEinmal'],
+  ['Verzeichnis: über den Vorgang hinaus gemerkt', 'DokumentAblage.java', 'gelistet.clear(); bestaetigt.clear();', '', 'einVorgangListetDenOrdnerNurEinmal'],
+  ['Verzeichnis: Eigenes nicht mitgeführt', 'DokumentAblage.java', 'if (namen != null) namen.put(name, neu);', '', 'anlegenFragtNurDasEineDokument'],
+  ['Verzeichnis: Quittung sieht doppelt nach', 'TresorOrdner.java', '            ablage.ordner(markenOrdner());', '            if (ablage.gibtEs(pfad)) return;\n            ablage.ordner(markenOrdner());', 'uebergabeMitVielenMarken'],
 ];
 
 let gefangen = 0, durch = 0;
@@ -82,7 +96,7 @@ for (const [titel, datei, alt, neu, erwartet, zweiter] of faelle) {
     const cls = join(tmp, 'cls'); mkdirSync(cls);
     execFileSync('java', ['com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-nowarn', '-d', cls, '-cp', cp.join(delimiter), ...readdirSync(src).map(n => join(src, n))], { stdio: 'pipe' });
     let ausgabe = '';
-    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest'], { stdio: 'pipe' }); }
+    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest', 'de.familyprojekt.tresor.DokumentAblageTest'], { stdio: 'pipe' }); }
     catch (e) { ausgabe = String(e.stdout); }
     if (ausgabe && new RegExp(`\\) ${erwartet}`).test(ausgabe)) { console.log(`gefangen     ${titel}`); gefangen++; }
     else { console.log(`DURCHGERUTSCHT ${titel}${ausgabe ? ' (rot, aber nicht in ' + erwartet + ')' : ''}`); durch++; }

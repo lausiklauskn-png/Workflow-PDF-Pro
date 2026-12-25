@@ -64,6 +64,9 @@ public final class Umzug {
 
     /** Kopiert und prüft. Der alte Ort bleibt unverändert; umgeschaltet wird vom Aufrufer erst nach Erfolg. */
     public static Bericht kopieren(Ablage alt, Ablage neu, Stand stand) throws IOException {
+        try (Ablage.Vorgang v = alt.vorgang(); Ablage.Vorgang w = neu.vorgang()) { return kopierenJetzt(alt, neu, stand); }
+    }
+    private static Bericht kopierenJetzt(Ablage alt, Ablage neu, Stand stand) throws IOException {
         if (!TresorOrdner.vorhanden(alt)) throw TresorOrdner.fehler("TRESOR_UMZUG_KEIN_TRESOR");
         String id = TresorOrdner.kennung(alt);
         if (alt.gibtEs(VERMERK)) throw TresorOrdner.fehler("TRESOR_UMZUG_SCHON_UMGEZOGEN");
