@@ -74,6 +74,7 @@ const faelle = [
   ['Verzeichnis: nichts gemerkt', 'DokumentAblage.java', 'gelistet.put(pfad, namen);', '', 'einVorgangListetDenOrdnerNurEinmal'],
   ['Verzeichnis: über den Vorgang hinaus gemerkt', 'DokumentAblage.java', 'gelistet.clear(); bestaetigt.clear();', '', 'einVorgangListetDenOrdnerNurEinmal'],
   ['Verzeichnis: Eigenes nicht mitgeführt', 'DokumentAblage.java', 'if (namen != null) namen.put(name, neu);', '', 'anlegenFragtNurDasEineDokument'],
+  ['Verzeichnis: Unterordner nicht gemerkt', 'DokumentAblage.java', 'Kind alt = ordner.put(p, c);', 'Kind alt = null;', 'uebergabeMitVielenMarken'],
   ['Verzeichnis: Quittung sieht doppelt nach', 'TresorOrdner.java', '            ablage.ordner(markenOrdner());', '            if (ablage.gibtEs(pfad)) return;\n            ablage.ordner(markenOrdner());', 'uebergabeMitVielenMarken'],
 ];
 

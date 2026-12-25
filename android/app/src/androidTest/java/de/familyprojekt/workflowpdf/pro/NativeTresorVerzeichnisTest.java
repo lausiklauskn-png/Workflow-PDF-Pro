@@ -35,7 +35,7 @@ public class NativeTresorVerzeichnisTest {
             for (int i = 0; i < 100; i++) { assertTrue(new File(wurzel, MARKEN + "/eingang-workflowpdf--alt" + i + ".json").createNewFile()); assertTrue(new File(wurzel, UEBERGABEN + "/alt" + i).mkdir()); }
             Uebergaben u = new Uebergaben(wpp);
             z.leer(); assertArrayEquals(b, u.lesen(e.id)); assertTrue("lesen: " + z.zeilen + " Zeilen in " + z.listen + " Listen", z.zeilen < 160);
-            z.leer(); u.quittieren(e.id, e.sha256); assertTrue("quittieren: " + z.zeilen + " Zeilen in " + z.listen + " Listen", z.zeilen < 290);
+            z.leer(); u.quittieren(e.id, e.sha256); assertTrue("quittieren: " + z.zeilen + " Zeilen in " + z.listen + " Listen", z.zeilen < 160);
             assertTrue(new Uebergaben(fa).bestaetigt("workflow-pdf-pro", e.id));
             // Eine andere App legt mittendrin an, ersetzt und löscht.
             File fach = new File(wurzel, "Probe"); a.ordner("Probe");
