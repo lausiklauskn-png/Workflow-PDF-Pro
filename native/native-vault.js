@@ -191,7 +191,8 @@
   /* Der Geräteschlüssel ist weg (App-Daten auf ein anderes Gerät übertragen, Schlüsselspeicher geleert): nennen, was fehlt; gelöscht erst auf Tipp */
   function verlorenZeigen(){
     if(!verloren.length||document.getElementById('nativeVerloren'))return;const p=gebunden,d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeVerloren';d.dataset.keinUe='';
-    const h=document.createElement('h2'),wer=document.createElement('p'),text=document.createElement('p'),a=document.createElement('div');h.textContent=t('verlorenTitel');wer.textContent=liste(verloren);text.textContent=t('verloren');a.className='pro-knoepfe';
+    const h=document.createElement('h2'),wer=document.createElement('p'),text=document.createElement('p'),a=document.createElement('div');h.textContent=t('verlorenTitel');wer.textContent=liste([...new Map(verloren.map(x=>[x.id,x])).values()]);   // Datei und Angaben desselben Dokuments: einmal nennen
+    text.textContent=t('verloren');a.className='pro-knoepfe';
     d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await angabenWeg(verlorenAngaben);await p.verwerfen(verloren.map(x=>[x.id,x.stempel]));verloren=[];verlorenAngaben=[];d.close();d.remove();},true);d.showModal();
   }
   async function wartende(state){const p=state?.id&&platzFuer(state);if(!p)return[];const l=[];for(const x of await p.wartend())l.push({...x,name:(await original.get('docs',x.id))?.name||x.id});return l;}
