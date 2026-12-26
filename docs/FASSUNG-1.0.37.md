@@ -16,6 +16,7 @@ Kern Workflow PDF Basic 1.2.19.
 - Ein gewählter Scan kommt beim Anlegen des Stapels zuerst in den Tresor. Bei 100 Seiten (37 MB) dauerte das am Rechner 5 statt unter 1 Sekunde, auf ein Viertel gedrosselt etwa 10. Der Arbeitsspeicher steigt dabei um rund 60 MB.
 - Geht der Tresor selbst verloren (Karte defekt), ist auch ein offener Stapel weg. Stürzt die App ab und fehlt zugleich der Geräteschlüssel, fehlen höchstens die Angaben der letzten Minute. Beides steht hinter dem ⓘ.
 - Gibt das Gerät den Schlüssel dauerhaft nicht heraus und wartet noch etwas vom letzten Mal, lässt sich die Ablage so lange nicht wechseln.
+- Sehr selten kann eine wartende Änderung verloren gehen: Scheitert das Schreiben in den Tresor, wird danach gesperrt und entsperrt, gibt das Gerät genau dann den Schlüssel nicht heraus, öffnet jemand ohne die wartenden Eingaben und ändert dasselbe Dokument, ersetzt die neue Änderung die wartende. Vorgemerkt für 1.0.38.
 - Nach einem Zurück auf eine ältere Fassung sieht diese offene Stapel und wartende Eingaben nicht; mit 1.0.37 sind sie wieder da.
 - Bilder in Feldern eines Arbeitsstands werden nicht geprüft, der Bericht nennt ihre Zahl.
 - Die Grenzen aus `docs/FASSUNG-1.0.36.md` gelten weiter.

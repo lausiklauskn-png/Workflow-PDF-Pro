@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', D = 'native/native-dokument.js', C = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDE', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEF', gruen: true },
   { name: 'gelber Balken wieder da', teil: 'AB', datei: NV, alt: "window.dispatchEvent(new CustomEvent('wpp:speichern',{detail:{stand}}));}", neu: "window.dispatchEvent(new CustomEvent('wpp:speichern',{detail:{stand}}));let b=document.getElementById('nativeVaultStatus');if(!b){b=document.createElement('p');b.id='nativeVaultStatus';b.style.cssText='position:fixed;z-index:20001;bottom:.5rem;inset-inline:.5rem;background:#fff3cd';document.body.append(b);}b.hidden=!stand;b.textContent='Wird verschlüsselt gespeichert …';}", soll: ['1000 px:', 'Bibliothek: nichts erscheint'] },
   { name: 'Schrift ohne festen Platz (Kopf rückt)', teil: 'A', datei: C, alt: "height: .875rem; padding-inline-start: .5rem;", neu: "padding-inline-start: .5rem;", soll: ['nichts rückt'] },
   { name: 'Schrift mit Fläche', teil: 'A', datei: C, alt: ".wpp-dok-speicher { flex: 1 1 1.5rem;", neu: ".wpp-dok-speicher { background: #fff3cd; flex: 1 1 1.5rem;", soll: ['kleine Schrift neben der Unterzeile'] },
@@ -21,6 +21,7 @@ const FAELLE = [
   { name: 'gesperrte Ablage behauptet „nicht gespeichert“', teil: 'C', datei: NV, alt: "nichtGespeichert=nichtGespeichert||schreibt;", neu: "nichtGespeichert=true;", soll: ['nur gesperrt: kein falscher Fehler'] },
   { name: '„gespeichert und geprüft“, bevor es im Tresor steht', teil: 'D', datei: NV, alt: "dialog.dataset.ablage='writing';", neu: "dialog.dataset.ablage='saved';", soll: ['noch nicht fertig'] },
   { name: 'unterbrochene Übernahme ohne jedes Zeichen', teil: 'E', datei: NV, alt: "document.body.append(panel);panel.showModal();},1200);", neu: "},1200);", soll: ['nativeUebernahme'] },
+  { name: 'gescheiterte Übernahme: Dialog ohne Knopf bleibt stehen', teil: 'F', datei: NV, alt: '}finally{clearTimeout(uebernahmeZeigen.uhr);}', neu: 'clearTimeout(uebernahmeZeigen.uhr);}finally{}', soll: ['kein Dialog ohne Knopf darüber'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

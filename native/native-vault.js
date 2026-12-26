@@ -319,7 +319,8 @@
     if(migration.location){
       const target=await usable(migration.location);await einFenster(target);
       const extraRecords=await window.WFPProTransferStore?.snapshotFor(state,records)||[];
-      await WFPVaultMigration.transfer({bridge:api,records,source,local:await localReady,location:target.location,vaultId:target.id,extraRecords,progress:uebernahmeZeigen()});clearTimeout(uebernahmeZeigen.uhr);
+      // Uhr auch nach einem Fehler anhalten: sonst ersetzt ihr Dialog ohne Knopf gleich darauf den, der ihn meldet
+      try{await WFPVaultMigration.transfer({bridge:api,records,source,local:await localReady,location:target.location,vaultId:target.id,extraRecords,progress:uebernahmeZeigen()});}finally{clearTimeout(uebernahmeZeigen.uhr);}
       selected=target;bound=await oeffnen(target);
     }
     // Never release startup readers in the small interval before a required
