@@ -15,6 +15,7 @@
     abgeschnitten: ['„{ordner}“, geschrieben von {app}: Das neueste Inhaltsverzeichnis ist abgeschnitten. Die App wurde wohl beim Schreiben beendet.', '“{ordner}”, written by {app}: the newest table of contents is cut off. The app was probably closed while writing.', '«{ordner}», записано {app}: последнее оглавление обрывается. Вероятно, приложение закрылось во время записи.', '«{ordner}»، كتبه {app}: أحدث فهرس مقطوع. يبدو أن التطبيق أُغلق أثناء الكتابة.'],
     veraendert: ['„{ordner}“, geschrieben von {app}: Das neueste Inhaltsverzeichnis wurde nachträglich verändert oder ist beschädigt.', '“{ordner}”, written by {app}: the newest table of contents was changed afterwards or is damaged.', '«{ordner}», записано {app}: последнее оглавление было изменено позже или повреждено.', '«{ordner}»، كتبه {app}: أحدث فهرس تغيّر لاحقاً أو تالف.'],
     stand: ['Benutzt wird der Stand davor. Die letzte Änderung kann darin fehlen. Es wurde nichts gelöscht.', 'The previous version is used. The last change may be missing. Nothing was deleted.', 'Используется предыдущая версия. Последнего изменения в ней может не быть. Ничего не удалено.', 'يُستخدم الإصدار السابق. قد ينقصه آخر تغيير. لم يُحذف شيء.'],
+    schluessel: ['„{ordner}“: Die Schlüsseldatei dieses neuen Fachs war abgeschnitten, eine App wurde beim Anlegen beendet. Das Fach war leer und wurde neu angelegt. Es ging nichts verloren.', '“{ordner}”: the key file of this new section was cut off because an app was closed while creating it. The section was empty and has been created again. Nothing was lost.', '«{ordner}»: файл ключа этого нового раздела обрывался, приложение закрылось при его создании. Раздел был пуст и создан заново. Ничего не потеряно.', '«{ordner}»: كان ملف مفتاح هذا القسم الجديد مقطوعاً لأن تطبيقاً أُغلق أثناء إنشائه. كان القسم فارغاً وأُنشئ من جديد. لم يضِع شيء.'],
     zeile: ['„{ordner}“: Ein Inhaltsverzeichnis von {app} ist unlesbar, benutzt wird das davor. Bitte {app} aktualisieren, öffnen und dort einmal etwas weitergeben; dann schreibt sie es neu.', '“{ordner}”: a table of contents from {app} is unreadable, the previous one is used. Please update {app}, open it and pass something on there once; it then writes a new one.', '«{ordner}»: оглавление от {app} не читается, используется предыдущее. Обновите {app}, откройте и один раз передайте там что-нибудь; тогда оно запишет новое.', '«{ordner}»: فهرس من {app} غير قابل للقراءة ويُستخدم السابق. يرجى تحديث {app} وفتحه وتمرير شيء منه مرة واحدة، فيكتب فهرساً جديداً.'],
     suchen: ['Dateien ohne Eintrag suchen', 'Find files without an entry', 'Найти файлы без записи', 'البحث عن ملفات بلا إدخال'],
     sucht: ['Sucht …', 'Searching …', 'Поиск …', 'جارٍ البحث …'],
@@ -84,9 +85,9 @@
     if (!p.dataset.meldet) { p.dataset.meldet = '1'; p.addEventListener('close', () => geschlossen([...p.querySelectorAll('[data-hinweis]')].map(x => x.dataset.schluessel)), { once: true }); }
     for (const h of neu) {
       gezeigt.add(h.schluessel);
-      const z = el('p', t(h.art === 'veraendert' ? 'veraendert' : 'abgeschnitten', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber })); z.dataset.hinweis = h.art; z.dataset.schluessel = h.schluessel; texte.append(z);
+      const z = el('p', t(h.art === 'schluessel' ? 'schluessel' : h.art === 'veraendert' ? 'veraendert' : 'abgeschnitten', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber })); z.dataset.hinweis = h.art; z.dataset.schluessel = h.schluessel; texte.append(z);
     }
-    const s = el('p', t('stand')); s.dataset.stand = ''; texte.append(s);
+    if (texte.querySelector('[data-hinweis]:not([data-hinweis=schluessel])')) { const s = el('p', t('stand')); s.dataset.stand = ''; texte.append(s); }
   }
   function zeileFuellen(box) {
     const soll = offen.map(h => t('zeile', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber }));

@@ -143,8 +143,10 @@ public final class TresorOrdner implements Closeable {
         try (Ablage.Vorgang v = vorgang()) {
             offen();
             List<Map<String, Object>> aus = new ArrayList<>();
+            List<String> verwaltung = ablage.liste(VERWALTUNG);
             for (Fach f : Fach.ALLE) {
                 if (!f.darfSchreiben(app)) continue;
+                for (String n : verwaltung) if (n.startsWith("beiseite-abgeschnitten-") && n.endsWith("-" + app + "-fach-" + f.slug + ".json")) aus.add(schluesselHinweis(f, n));
                 Set<String> schon = new HashSet<>();
                 for (String n : ablage.liste(verzeichnisOrdner(f, app))) {
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("beiseite-(abgeschnitten|veraendert)-.*?(v-[0-9]{20}-" + UUID_MUSTER + "\\.fpt)").matcher(n);
@@ -233,7 +235,9 @@ public final class TresorOrdner implements Closeable {
             kopf.put("angelegt", System.currentTimeMillis());
             kopf.put("pruefung", VaultCrypto.hex(pruefwert(t.haupt, id)));
             // Der Kopf kommt zuletzt: erst mit ihm gilt der Ordner als Tresorordner.
-            t.neuSchreiben(KOPF, utf8(Json.schreiben(kopf)));
+            t.einmaligSchreiben(KOPF, utf8(Json.schreiben(kopf)));
+            t.selbstAngelegt.remove(KOPF); // ab hier könnte dort auch der einer anderen App liegen: nie löschen
+            if (!id.equals(kennung(a))) throw fehler("TRESOR_DA");
             fertig = true;
             return t;
         } finally {
@@ -426,6 +430,10 @@ public final class TresorOrdner implements Closeable {
             return;
         }
         fachSchluesselSchreiben(f, vorhandenerSchluessel);
+        byte[] gilt = fachSchluessel(slug); // eine andere App war vielleicht schneller
+        boolean gleich = MessageDigest.isEqual(gilt, vorhandenerSchluessel);
+        Arrays.fill(gilt, (byte) 0);
+        if (!gleich) throw fehler("TRESOR_FACH_BELEGT");
     }
 
     /** Fach mit neuem Schlüssel anlegen, falls es noch keinen hat (eigenes Fach oder Übergabefach). */
@@ -434,26 +442,120 @@ public final class TresorOrdner implements Closeable {
         Fach f = Fach.nachSlug(slug);
         if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
         ablage.ordner(f.ordner);
-        if (ablage.gibtEs(fachPfad(f))) return;
+        if (ablage.gibtEs(fachPfad(f)) && !halbenSchluesselWeglegen(f)) return;
         byte[] neu = VaultCrypto.random(VaultCrypto.KEY);
-        try { fachSchluesselSchreiben(f, neu); }
-        catch (IOException e) {
-            // Eine andere App kann das Fach gleichzeitig angelegt haben: deren Schlüssel gilt.
-            if (!"TRESOR_DATEI_DA".equals(e.getMessage())) throw e;
-        } finally { Arrays.fill(neu, (byte) 0); }
+        try { fachSchluesselSchreiben(f, neu); } finally { Arrays.fill(neu, (byte) 0); }
+        // Benutzt wird immer nur der Schlüssel, der jetzt dort steht (vielleicht der einer anderen App), nie der eben erzeugte.
+        Arrays.fill(fachSchluessel(slug), (byte) 0);
     }
 
+    /** Legt die Schlüsseldatei eines Fachs an, falls dort noch keine ist. Welcher Schlüssel gilt, sagt danach nur {@link #fachSchluessel}. */
     private void fachSchluesselSchreiben(Fach f, byte[] schluessel) throws IOException {
         Map<String, Object> d = grund(id);
         d.put("fach", f.slug); d.put("ordner", f.ordner); d.put("eingezogenVon", app); d.put("angelegt", System.currentTimeMillis());
         try { d.put("schluessel", VaultCrypto.hex(VaultCrypto.seal(haupt, schluessel, utf8(aad(id, "fach", f.slug))))); }
         catch (GeneralSecurityException e) { throw fehler("TRESOR_NICHT_VERFUEGBAR"); }
-        neuSchreiben(fachPfad(f), utf8(Json.schreiben(d)));
         fachSchluessel.remove(f.slug);
-        byte[] zurueck = fachSchluessel(f.slug);
-        boolean gleich = MessageDigest.isEqual(zurueck, schluessel);
-        Arrays.fill(zurueck, (byte) 0);
-        if (!gleich) { fachSchluessel.remove(f.slug); eigeneNeueLoeschen(fachPfad(f)); throw fehler("TRESOR_BESCHAEDIGT"); }
+        einmaligSchreiben(fachPfad(f), utf8(Json.schreiben(d)));
+        fachSchluessel.remove(f.slug);
+    }
+
+    /**
+     * Für Dateien, die es je Tresor nur einmal geben darf und die nie die einer anderen App ersetzen dürfen (Kopf, Fach-Schlüssel):
+     * erst fertig unter einem Zwischennamen, dann umbenannt, nur wenn das Ziel frei ist. Kehrt zurück, wenn dort eine Datei liegt,
+     * die sich nicht mehr ändert, die eigene oder die einer anderen App: Der Aufrufer liest nach, welche gilt.
+     */
+    private void einmaligSchreiben(String pfad, byte[] daten) throws IOException {
+        int s = pfad.lastIndexOf('/');
+        String ordner = pfad.substring(0, s + 1), name = pfad.substring(s + 1);
+        for (int versuch = 0; ; versuch++) {
+            String zwischen = ordner + "neu-" + UUID.randomUUID() + "-" + name;
+            neuSchreiben(zwischen, daten);
+            boolean steht;
+            try { steht = ablage.gibtEs(pfad); if (!steht && ablage.umbenennen(zwischen, name)) { steht = true; selbstAngelegt.remove(zwischen); } }
+            catch (IOException e) {
+                try { steht = ablage.gibtEs(pfad); } catch (IOException unklar) { steht = false; }
+                if (!steht) { eigeneNeueLoeschen(zwischen); throw e; }
+            }
+            eigeneNeueLoeschen(zwischen);
+            if (!steht) direktSchreiben(pfad, daten);
+            try { bisRuhig(pfad); return; }
+            catch (IOException e) { if (!"TRESOR_DATEI_FEHLT".equals(e.getMessage()) || versuch >= 2) throw e; } // eine ältere App hat ihre wieder entfernt
+        }
+    }
+    /** Der Speicher kann nicht umbenennen. Anlegen gelingt nur einer App; war es eine andere, gilt deren Datei. */
+    private void direktSchreiben(String pfad, byte[] daten) throws IOException {
+        OutputStream neu;
+        try { neu = ablage.neu(pfad); }
+        catch (IOException e) { if ("TRESOR_DATEI_DA".equals(e.getMessage())) return; throw e; }
+        try (OutputStream out = dauerhaft(neu)) { out.write(daten); }
+        catch (IOException e) { // z. B. Speicher voll: den eigenen Anfang wieder weg, nie etwas anderes
+            try { byte[] da = ablage.lesen(pfad, KLEIN); if (da.length <= daten.length && Arrays.equals(da, Arrays.copyOf(daten, da.length))) ablage.loeschen(pfad); } catch (IOException bleibt) { /* wird später erkannt */ }
+            throw e;
+        }
+    }
+    /** Wartet, bis zwei Blicke im Abstand dasselbe zeigen: Eine andere App kann im selben Augenblick angelegt haben. */
+    private void bisRuhig(String pfad) throws IOException {
+        byte[] vorher = ablage.lesen(pfad, KLEIN);
+        for (int i = 0; i < 10; i++) {
+            warten();
+            byte[] jetzt = ablage.lesen(pfad, KLEIN);
+            if (Arrays.equals(vorher, jetzt)) return;
+            vorher = jetzt;
+        }
+        throw fehler("TRESOR_NICHT_VERFUEGBAR");
+    }
+
+    /**
+     * Eine ältere App endete beim Anlegen des Fachs: Die Schlüsseldatei ist abgeschnitten, niemand kann das Fach benutzen. Nur wenn
+     * sie sicher nur abgeschnitten (nicht verändert) und das Fach nachweislich leer ist, kommt sie byte-gleich beiseite; dann hängt
+     * kein einziges Zeichen an dem verlorenen Schlüssel. {@code true}: Platz ist frei. Sonst bleibt alles, wie es ist.
+     */
+    private boolean halbenSchluesselWeglegen(Fach f) throws IOException {
+        String pfad = fachPfad(f);
+        byte[] roh = ablage.lesen(pfad, KLEIN);
+        if (!heilen || !abgeschnittenerSchluessel(f, roh)) return false;
+        for (int i = 0; i < 5; i++) warten(); // eine ältere App schreibt sie vielleicht gerade
+        if (!fachLeer(f) || !Arrays.equals(roh, ablage.lesen(pfad, KLEIN))) return false;
+        String name = pfad.substring(VERWALTUNG.length() + 1), ziel = "beiseite-abgeschnitten-" + UUID.randomUUID() + "-" + app + "-" + name;
+        if (ablage.umbenennen(pfad, ziel)) {
+            if (!Arrays.equals(roh, ablage.lesen(VERWALTUNG + "/" + ziel, KLEIN))) { ablage.umbenennen(VERWALTUNG + "/" + ziel, name); return false; } // eine andere App war schneller: zurück
+        } else {
+            neuSchreiben(VERWALTUNG + "/" + ziel, roh);
+            if (!Arrays.equals(roh, ablage.lesen(pfad, KLEIN))) { eigeneNeueLoeschen(VERWALTUNG + "/" + ziel); return false; }
+            ablage.loeschen(pfad);
+        }
+        selbstAngelegt.remove(VERWALTUNG + "/" + ziel);
+        Map<String, Object> h = schluesselHinweis(f, ziel);
+        hinweise.put((String) h.get("schluessel"), h);
+        return true;
+    }
+    private Map<String, Object> schluesselHinweis(Fach f, String datei) {
+        Map<String, Object> h = new LinkedHashMap<>();
+        h.put("schluessel", schluessel(f, app, datei)); h.put("fach", f.slug); h.put("ordner", f.ordner); h.put("schreiber", app); h.put("art", "schluessel"); h.put("beiseite", true);
+        return h;
+    }
+    /** Echter Anfang genau dieser Datei, dem nur das Ende fehlt (oder leer)? Alles andere gilt als verändert. */
+    private boolean abgeschnittenerSchluessel(Fach f, byte[] roh) {
+        int n = roh.length;
+        while (n > 0 && roh[n - 1] == 0) n--;
+        java.util.function.Function<String, String> q = java.util.regex.Pattern::quote;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(q.apply("{\"format\":\"" + FORMAT + "\",\"v\":" + VERSION + ",\"id\":\"" + id + "\",\"fach\":\"" + f.slug + "\",\"ordner\":\"" + f.ordner + "\",\"eingezogenVon\":\"")
+            + "[a-z0-9-]+" + q.apply("\",\"angelegt\":") + "[0-9]+" + q.apply(",\"schluessel\":\"") + "[0-9a-f]{" + 2 * (VaultCrypto.OVERHEAD + VaultCrypto.KEY) + "}" + q.apply("\"}")).matcher(new String(roh, 0, n, StandardCharsets.UTF_8));
+        return !m.matches() && m.hitEnd();
+    }
+    /** Frisch nachgesehen: keine Datei im Fach, kein Stand (auch kein halber), keine Quittung irgendeiner App. Nicht erreichbar ist nie leer. */
+    private boolean fachLeer(Fach f) throws IOException {
+        if (!id.equals(kennung(ablage))) return false;
+        if (!ohneDatei(f.ordner, 6) || !ohneDatei(VERWALTUNG + "/verzeichnis/" + f.slug, 6)) return false;
+        for (String x : ablage.liste(VERWALTUNG + "/marken"))
+            for (String n : ablage.liste(VERWALTUNG + "/marken/" + x)) if (n.startsWith(f.slug + "--")) return false;
+        return id.equals(kennung(ablage));
+    }
+    /** Leere Unterordner zählen nicht: Sie entstehen bei jedem gescheiterten Versuch, in das Fach zu senden. */
+    private boolean ohneDatei(String ordner, int tiefe) throws IOException {
+        for (String n : ablage.liste(ordner)) if (tiefe == 0 || !ablage.istOrdner(ordner + "/" + n) || !ohneDatei(ordner + "/" + n, tiefe - 1)) return false;
+        return true;
     }
 
     /** Fach-Schlüssel (Kopie) — lesen dürfen alle Apps jedes Fach. */
@@ -463,7 +565,9 @@ public final class TresorOrdner implements Closeable {
         byte[] da = fachSchluessel.get(f.slug);
         if (da != null) return da.clone();
         if (!ablage.gibtEs(fachPfad(f))) throw fehler("TRESOR_FACH_FEHLT");
-        Map<String, Object> d = jsonLesen(ablage, fachPfad(f));
+        Map<String, Object> d;
+        try { d = jsonLesen(ablage, fachPfad(f)); }
+        catch (IOException e) { if (!"TRESOR_BESCHAEDIGT".equals(e.getMessage())) throw e; warten(); d = jsonLesen(ablage, fachPfad(f)); } // eine ältere App legt es vielleicht gerade an
         grundPruefen(d, id);
         if (!f.slug.equals(d.get("fach"))) throw fehler("TRESOR_BESCHAEDIGT");
         byte[] k;

@@ -70,10 +70,16 @@ public final class DateiAblage implements Ablage {
         if (nach.exists()) throw new IOException("TRESOR_DATEI_DA");
         // Unter Windows hält z. B. ein Virenscanner die neue Datei kurz fest: ein paar Mal versuchen, dann „kann nicht“ melden.
         for (int i = 0; ; i++) {
-            try { java.nio.file.Files.move(von.toPath(), nach.toPath()); return true; }
+            try {
+                // Nie ersetzen, auch nicht im selben Augenblick: Windows verweigert das von sich aus, sonst erst ein zweiter Name, dann der alte weg.
+                if (File.separatorChar == '\\') java.nio.file.Files.move(von.toPath(), nach.toPath());
+                else { java.nio.file.Files.createLink(nach.toPath(), von.toPath()); java.nio.file.Files.delete(von.toPath()); }
+                return true;
+            } catch (UnsupportedOperationException kannNicht) { return false; }
             catch (java.nio.file.FileAlreadyExistsException e) { throw new IOException("TRESOR_DATEI_DA"); }
             catch (IOException e) {
                 if (!von.isFile()) { if (nach.isFile()) return true; throw e; }
+                if (nach.isFile()) throw e; // beide Namen da: der Aufrufer sieht nach
                 if (i >= 4) return false;
                 try { Thread.sleep(50); } catch (InterruptedException x) { Thread.currentThread().interrupt(); return false; }
             }

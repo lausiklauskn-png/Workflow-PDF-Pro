@@ -296,6 +296,10 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       // Ein neuer unlesbarer Stand derselben App: wieder das Fenster, nur für ihn.
       f.hinweise=[h('familienakte','abgeschnitten','v-8')];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));
       assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),1,'a new unreadable state opens the window again');assert.equal(await page.locator(zeile).count(),1);
+      // Neu angelegtes leeres Fach (abgeschnittene Schlüsseldatei): eigener Satz, nichts vom „Stand davor“, keine ruhige Zeile.
+      await page.click('#nativeTresorBefund [data-tresor-befund=close]');await page.waitForSelector('#nativeTresorBefund',{state:'detached'});
+      f.hinweise=[h('workflow-pdf-pro','schluessel','beiseite-abgeschnitten-x',{beiseite:true})];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));
+      const neu=await page.textContent('#nativeTresorBefund');assert.match(neu,/Schlüsseldatei dieses neuen Fachs war abgeschnitten.*leer und wurde neu angelegt/);assert.doesNotMatch(neu,/Stand davor|Inhaltsverzeichnis ist/);assert.equal(await page.locator(zeile).count(),0,'a renewed empty section needs no other app');
       f.hinweise=[];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator(zeile).count(),0,'gone once the other app has written again');
       assert.deepEqual(errors,[]);await page.close();
     }
