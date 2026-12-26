@@ -761,12 +761,8 @@ async function zerlegen(bytes, teile) {
 }
 // pdf-lib für die lesbare Kopie: der Kern der Akte trägt „Familienakte“ als Hersteller ein – hier „Workflow PDF Pro“
 const libKopie = () => ({ StandardFonts: window.PDFLib.StandardFonts, PDFDocument: { load: async (b, o) => { const d = await window.PDFLib.PDFDocument.load(b, o); const sp = d.setProducer.bind(d), sc = d.setCreator.bind(d); d.setProducer = t => sp(String(t).replace('Familienakte', 'Workflow PDF Pro')); d.setCreator = t => sc(String(t).replace('Familienakte', 'Workflow PDF Pro')); return d; } } });
-async function neuLaden() {
-  const S = W().S, D = DB();
-  S.ordner = (await D.all('folders')).sort((x, y) => x.name.localeCompare(y.name, 'de'));
-  S.docs = (await D.all('docs')).sort((x, y) => (y.updatedAt || '').localeCompare(x.updatedAt || ''));
-  W().suche.zeichneBibliothek();
-}
+// Die Liste lädt der Kern selbst: er legt beschädigte Dokumente beiseite (S.kaputt). Eine eigene Fassung davon nähme sie wieder in S.docs auf.
+const neuLaden = () => W().ladeBibliothek();
 let _legt = 0;   // solange Briefe abgelegt werden, ruht das stille Einordnen (native-hintergrund.js)
 export async function ablegen(...x) { _legt++; try { return await ablegenJetzt(...x); } finally { _legt--; } }
 async function ablegenJetzt(a, seiten, bytes, opt = {}, melde = () => {}) {

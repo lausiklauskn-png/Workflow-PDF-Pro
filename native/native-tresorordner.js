@@ -160,7 +160,7 @@
       let groesse=0,sha256='';
       try{const info=await api.info({location,store:'files',id:d.id});if(info?.exists){groesse=info.size;sha256=info.hash;}}catch{/* ohne Größe eintragen */}
       let text='';try{text=auszug((await db.get('texte',d.id))?.seiten);}catch{/* ohne Auszug */}
-      const name=String(d.name||'Dokument');
+      const name=window.WFP.Stand.alsText(d.name).trim()||'Dokument';   // auch ein beschädigtes Dokument (S.kaputt) bleibt im Verzeichnis
       out.push({id:d.id,name:/\.pdf$/i.test(name)?name:name+'.pdf',art:'application/pdf',datum:Date.parse(d.updatedAt||d.createdAt)||0,groesse,auszug:text,verweis:'docs/'+d.id,sha256});
     }
     return out;

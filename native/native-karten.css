@@ -120,3 +120,9 @@ html.wpp-neu #dokGitter > .dok.wpp-gross > .wpp-dok-blatt { position: absolute; 
   .dok.wpp-gross:not(.wpp-still) { animation: wppWachsen .14s ease-out; }
   @keyframes wppWachsen { from { transform: scale(var(--wpp-sx, .5), var(--wpp-sy, .5)); } }
 }
+/* Beschädigte Dokumente (Kern ab 1.2.19): Name, daneben die drei Knöpfe; am Handy brechen sie unter den Namen um */
+html.wpp-neu #dokKaputt { margin: .25rem 0 .75rem; }
+html.wpp-neu #dokKaputt p { margin: 0 0 .25rem; }
+html.wpp-neu #dokKaputt .zeile { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .375rem; margin: .375rem 0 0; }
+html.wpp-neu #dokKaputt .zeile > :first-child { flex: 1 1 10rem; max-width: 24rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+@media (max-width: 600px) { html.wpp-neu #dokKaputt .zeile > :first-child { flex-basis: 100%; max-width: none; } }

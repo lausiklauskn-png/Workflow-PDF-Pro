@@ -38,7 +38,7 @@
     for (const d of await DB.all('docs').catch(() => [])) {
       if (!d || typeof d.id !== 'string') continue;
       let text = ''; try { text = seitenText((await DB.get('texte', d.id))?.seiten); } catch { /* ohne Seitentext */ }
-      docs.push({ ...d, _ordner: ordner.get(d.folderId) || '', _text: text });
+      docs.push({ ...d, name: window.WFP.Stand.alsText(d.name), _ordner: ordner.get(d.folderId) || '', _text: text });
     }
     return window.ProUeberall.listeSuchen(docs, frage, { herkunft: 'app', typ: 'dokument',
       text: d => [d.name, d._ordner, d._text].filter(Boolean).join(' · '), name: d => d.name || d.id, id: d => d.id });

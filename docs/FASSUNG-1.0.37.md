@@ -1,0 +1,18 @@
+# Workflow PDF Pro 1.0.37 (Build 38): Inhalt und Grenzen
+
+Kern Workflow PDF Basic 1.2.19.
+
+- **Stapel prüfen und nicht Gesichertes:** Mit eingerichtetem Tresor liegen offene Stapel und Eingaben, die noch auf den Tresor warten, nur noch verschlüsselt im Speicher der App. Ein verlorener Geräteschlüssel kostet nie die einzige Kopie (`docs/STAPEL-PRUEFEN.md`, `docs/TRESORORDNER.md`).
+- **Sperren:** Vor dem Sperren wird auch frisch Getipptes gespeichert. Klappt das nicht, sagt die App es, und die Eingabe ist beim nächsten Start wieder da.
+- **Ablage wechseln:** geht erst, wenn kein Stapel mehr offen ist. Ein Knopf führt dorthin.
+- **Sprachmodell für die Suche nach Bedeutung:** Ist die Ablage „KI-Modelle“ gerade nicht erreichbar, sagt die App genau das und lädt nichts neu. Kommt die Karte zurück, geht es weiter (`docs/SUCHE-BEDEUTUNG.md`).
+- **Arbeitsstände aus fremden Dateien** werden ganz geprüft, auch der Text in Feldern und Namen.
+- **Beschädigte Dokumente** nehmen nicht mehr die ganze Bibliothek mit. Sie stehen mit Namen über den Karten: „Reparieren“, „PDF sichern“, „Löschen“. Sicherung, Tresor-Verzeichnis und Umzug nehmen sie weiter mit (`docs/SICHERUNG-UND-HINTERGRUND.md`, letzter Abschnitt).
+
+## Grenzen
+- Der Suchindex (Namen, Vorschaubilder, Feldwerte, Seitentext) liegt weiter lesbar im Speicher der App, auch mit Tresor. Das steht so hinter dem ⓘ bei „Tresor & Ablage“.
+- Ein gewählter Scan kommt beim Anlegen des Stapels zuerst in den Tresor. Bei 100 Seiten (45 MB) dauerte das am Rechner 8 statt unter 1 Sekunde, auf einem viermal langsameren etwa 36.
+- Nach einem Zurück auf eine ältere Fassung sieht diese offene Stapel und wartende Eingaben nicht; mit 1.0.37 sind sie wieder da.
+- Bilder in Feldern eines Arbeitsstands werden nicht geprüft, der Bericht nennt ihre Zahl.
+- Die Grenzen aus `docs/FASSUNG-1.0.36.md` gelten weiter.
+- Auf keinem echten Gerät geprüft.

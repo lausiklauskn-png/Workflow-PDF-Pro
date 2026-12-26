@@ -106,3 +106,19 @@ Folgen: 14 MB trifft es fast nie; mit großen Whisper-Modellen im App-Speicher (
   ist kein Maß dafür (fester Wert).
 Im Tresorordner liegen die Dokumente außerhalb der WebView und sind davon nicht betroffen.
 Proben: `test-einstellungen-neu` O und P, `test-sprache`; Gegenproben dazu.
+
+## Beschädigte Dokumente (Kern ab 1.2.19, App 1.0.37, 26.12.2026)
+
+Bis Kern 1.2.18 konnte ein fremder Arbeitsstand Angaben in falscher Form in die Bibliothek bringen; ein einziges solches Dokument ließ sie leer. Der Kern legt
+sie jetzt beiseite: `WFP.Stand.schaden(d)` entscheidet, sie stehen in `S.kaputt` statt in `S.docs` und mit Namen über den Karten (`#dokKaputt`).
+
+Regeln für die Hülle:
+
+- **`S.docs` ist nicht die ganze Bibliothek.** Wer sichert, spiegelt, umzieht, aufräumt oder zählt, liest die Datenbank (`WFP.DB.all/keys('docs')`) oder nimmt `S.kaputt` dazu. Ein beschädigtes Dokument ist nie „gelöscht“.
+- **Die Liste lädt nur der Kern** (`__wfpdf.ladeBibliothek()`), nie eine eigene Fassung davon. „Stapel prüfen“ hatte eine; mit einem beschädigten Dokument brach sie nach dem Ablegen ab.
+- **Namen für Anzeige und Verzeichnis** über `WFP.Stand.alsText(d.name)`, sonst steht dort „[object Object]“.
+- **Neue Dokumente** immer über `importDateien`. Eine Kopie, die die Hülle selbst schreibt (`native-vault.js`, „nicht gesicherter Stand“), trägt immer `pages` und `fields`; beides kann dort in falscher Form ankommen und darf die Ablage nie zuhalten.
+- `assets/stand.js` steht vor `app.js`, sonst bricht `prepare-web` ab.
+
+Probe `npm run test:kaputt` (A–I: alles, was die Hülle anlegt, Bestand aus dem echten Bündel 1.0.27, Stapel, Sicherung hin und zurück, Verzeichnis, Reste, Umzug,
+Absturz, Reparieren), Gegenprobe `npm run test:kaputt-gegenprobe`. Von Hand zusätzlich mit Bestand aus 1.0.28 bis 1.0.36 (`ALT=<commit> ALT_FASSUNG=<x> TEIL=C`): nichts gilt als beschädigt.

@@ -170,8 +170,8 @@
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(doc&&!await original.get('docs',id)){
         for(let i=0;i<100&&!window.PDFLib;i++)await new Promise(r=>setTimeout(r,100));   // beim Start lädt pdf-lib vielleicht noch
-        let seiten=doc.pages||[];try{seiten=(await PDFLib.PDFDocument.load(x.inhalt.bytes,{ignoreEncryption:true,updateMetadata:false})).getPages().map((p,i)=>doc.pages?.[i]||{w:p.getWidth(),h:p.getHeight()});}catch{/* nicht zu lesen: Seitenliste des Dokuments; eine einzelne Datei hält nie die ganze Ablage zu */}
-        const d={...doc,id,name:doc.name+' '+t('kopie'),pages:seiten,fields:(doc.fields||[]).filter(f=>(f.page||0)<seiten.length)};delete d.wppOcr;delete d.wppText;
+        let seiten=seitenAus(doc.pages);try{seiten=(await PDFLib.PDFDocument.load(x.inhalt.bytes,{ignoreEncryption:true,updateMetadata:false})).getPages().map((p,i)=>doc.pages?.[i]||{w:p.getWidth(),h:p.getHeight()});}catch{/* nicht zu lesen: Seitenliste des Dokuments; eine einzelne Datei hält nie die ganze Ablage zu */}
+        const d={...doc,id,name:nameAus(doc)+' '+t('kopie'),pages:seiten,fields:felderAuf(doc.fields,seiten.length)};delete d.wppOcr;delete d.wppText;
         await kopieAblegen(d,x.inhalt.bytes,x.inhalt.texte);
       }
       if(doc)dateiKopie.set(x.id,id);
@@ -181,6 +181,11 @@
     if(weg.length)await platz.weg(weg);
     kopienSagen(kopien);
   }
+  /* Seiten und Felder einer Kopie. Ein beschädigtes Dokument (S.kaputt) kann beides in jeder Form haben: dann bleiben sie, wie sie sind – der Kern nennt auch
+     die Kopie beschädigt und kann sie reparieren. Ein Fehler hier hielte die ganze Ablage zu. */
+  const nameAus=d=>WFP.Stand.alsText(d.name).trim()||'Dokument';
+  const seitenAus=(...l)=>l.find(Array.isArray)||[];
+  const felderAuf=(felder,n)=>Array.isArray(felder)?felder.filter(f=>!((f?.page||0)>=n)):felder||[];
   async function textGleich(x){const da=await original.get('texte',x.id),neu=x.inhalt.texte;return !da&&!neu||!!da&&!!neu&&await WFPVaultMigration.hash(da)===await WFPVaultMigration.hash(neu);}
   // Eigene Kopie eines Stands, der nicht mehr auf den Tresor passt: Datei, Text, Datensatz
   const datensatzDerKopie=d=>gebunden.put('docs',d);
@@ -232,10 +237,10 @@
       if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht
       if(basis.includes(wert)){await gebunden.put('docs',x.record);n++;weg.push([x.id,x.stempel]);continue;}   // weg erst unten, wenn es bestätigt im Tresor steht
       // Von diesem Dokument liegt aus demselben Abbruch schon eine Kopie mit der Datei daneben: die Angaben gehören zu ihr, keine zweite Kopie
-      if(dateiKopie.has(x.id)){const kid=dateiKopie.get(x.id),k=await gebunden.get('docs',kid);if(k){const d={...x.record,id:kid,name:x.record.name+' '+t('kopie'),pages:k.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<k.pages.length)};delete d.wppOcr;delete d.wppText;await datensatzDerKopie(d);n++;weg.push([x.id,x.stempel]);continue;}}
+      if(dateiKopie.has(x.id)){const kid=dateiKopie.get(x.id),k=await gebunden.get('docs',kid);if(k){const d={...x.record,id:kid,name:nameAus(x.record)+' '+t('kopie'),pages:seitenAus(k.pages,x.record.pages)};d.fields=felderAuf(x.record.fields,d.pages.length);delete d.wppOcr;delete d.wppText;await datensatzDerKopie(d);n++;weg.push([x.id,x.stempel]);continue;}}
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
-        const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
+        const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:nameAus(x.record)+' '+t('kopie'),pages:seitenAus(jetzt.pages,x.record.pages)};d.fields=felderAuf(x.record.fields,d.pages.length);
         delete d.wppOcr;delete d.wppText;await kopieAblegen(d,await gebunden.getFile(x.id),texte);
       }
       kopien.push(jetzt.name||x.record.name);weg.push([x.id,x.stempel]);
