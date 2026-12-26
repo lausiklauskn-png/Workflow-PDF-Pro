@@ -267,9 +267,12 @@
   }
   function doppelZoom() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
   function gesten(fl) {
+    /* Ein Finger meldet einen Doppeltipp zweimal: mit dem zweiten pointerup und gleich darauf als dblclick. Kam das zweite, nachdem das erste fertig
+       war, zoomte es wieder zurück – der Doppeltipp tat nichts (rot in der CI, #159). Darum gilt er genau einmal. */
+    var fingerDoppel = -1e9;
     var finger = new Map(), spreiz = null, tipp = 0, tippWo = null, steuer = 'button,input,select,textarea,a,label,.feld,.wpp-ta-lage,.pm-lage[data-modus] *';
     var abstand = function () { var p = Array.from(finger.values()); return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(e); });
+    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; if (e.timeStamp - fingerDoppel < 700) return; doppel(e); });
     fl.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'touch') return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (finger.size === 2 && !alt('ohneSpreizen')) spreiz = { d: abstand(), z: aktZoom(), f: 1 };
@@ -281,7 +284,7 @@
     var los = function (e) {
       if (!finger.has(e.pointerId)) return; finger.delete(e.pointerId);
       if (spreiz && finger.size < 2) { var z = spreiz.z * spreiz.f; spreiz = null; $('seiten').style.transform = ''; zoomSetzen(z); finger.clear(); tipp = 0; return; }
-      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
+      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; fingerDoppel = e.timeStamp; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
     };
     fl.addEventListener('pointerup', los, true); fl.addEventListener('pointercancel', los, true);
   }
