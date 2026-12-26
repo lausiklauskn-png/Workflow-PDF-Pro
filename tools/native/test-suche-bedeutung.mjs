@@ -6,12 +6,19 @@
 //   selbst dazu (Tresor), auch nach dem Neuladen; fehlt noch etwas, sagt es die Zeile
 // E 500 Dokumente, Rechner auf ein Viertel gedrosselt: beim stillen Einordnen und Suchen kein Block über 200 ms
 // F Modell nicht mehr auf dem Gerät: Öffnen und Suchen holen nichts aus dem Netz, das Angebot steht da; ebenso bei abgezogener Karte mit der Modell-Ablage
+// H Ablage „KI-Modelle“: abgezogen ist nicht „fehlt“ (gemerkt bleibt, was dort liegt; „Nachsehen“ statt Laden; wieder da = Suche startet von selbst);
+//   wirklich gelöscht = normales Angebot; ein Modell, das eine andere App dorthin gelegt hat, wird beim Start erkannt; nie wird eine Modelldatei gelöscht
+// I Neue Fassung der App (echter Service Worker): das Modell im App-Speicher bleibt, die Suche startet ohne Netz
 // Sprachmodell gestellt (suche-umgebung.mjs). WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-suche-bedeutung.mjs), TEIL=AB fährt nur diese Teile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {umgebung} from './bibliothek-umgebung.mjs';
-import {mkdir} from 'node:fs/promises';
-import {join} from 'node:path';
+import {umgebung,WWW} from './bibliothek-umgebung.mjs';
+import {warteBis} from './warten.mjs';
+import {paket} from '../../native/sprachkern/modellablage.mjs';
+import {mkdir,readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {join,extname} from 'node:path';
+import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
 import {UNTERLAGEN,unterlagenEinlesen,modellStellen,suchen,trefferNamen,AU,GEHALT} from './suche-umgebung.mjs';
 const FOTO_ORT=join(root,'docs/vorschau/1.0.36');
@@ -140,7 +147,56 @@ test('Bedeutungssuche in der Hülle',async t=>{
       await suchen(page,'Krankschreibung');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});await page.waitForTimeout(800);nichts();
       assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus');
       if(karte)assert.equal(await page.evaluate(()=>window.__gefragt),true,'die Ablage wurde wirklich gefragt');
+      if(karte){assert.match(await page.locator('#wppBedAngebot').innerText(),/gerade nicht erreichbar/);await page.click('[data-wpp-bed-nachsehen]');await page.waitForTimeout(500);assert.match(await page.locator('#wppBedAngebot').innerText(),/Immer noch nicht/);nichts();}
       await page.click('[data-wpp-bed-ja]');await page.waitForTimeout(800);assert.ok(netz.length>0,'erst der Tipp lädt');assert.deepEqual(fehler,[]);await page.close();
     }
+  });
+  /* Gestellte Ablage: window.__karte = { da: Karte steckt, modell: Modell liegt dort, frei: Ordner freigegeben }; geantwortet wird wie im Plugin (abgezogen = „nicht da“, leere Prüfsumme) */
+  const P=paket('bedeutung'),GROSS=Object.fromEntries(Object.entries(P.gross).map(([d,x])=>[`${P.ordner}/${P.unter}/${d}`,x]));
+  const ablageStellen=async(page,karte)=>{await page.addInitScript(modellStellen,0);await page.addInitScript(([GROSS,karte])=>{const C=window.Capacitor;if(!C)return;window.__karte={...karte,...JSON.parse(sessionStorage.getItem('karte')||'{}')};window.__geloescht=[];
+    const hat=p=>__karte.da&&__karte.frei!==false&&(/^(Bedeutungsmodelle|Whisper-Sprachmodelle)$/.test(p)||(__karte.modell&&p.startsWith('Bedeutungsmodelle/')));
+    C.Plugins.ModellAblage={stand:async()=>({gewaehlt:__karte.frei!==false,ort:'SD-Karte'}),info:async({pfad})=>({da:!!hat(pfad),groesse:hat(pfad)?(GROSS[pfad]||[0,10])[1]:0}),pruefsumme:async({pfad})=>{if(__karte.flackert)return {sha256:''};return {sha256:hat(pfad)?(GROSS[pfad]||[''])[0]:''};},
+      loeschen:async({pfad})=>{__geloescht.push(pfad);return {geloescht:true};},schreibeText:async()=>{},umbenennen:async()=>({ok:true})};},[GROSS,karte]);};
+  const gemerkt=page=>page.evaluate(()=>!!JSON.parse(localStorage.getItem('wpp_spracherkennung_v1')||'{}').bedeutungAblage),zustand=page=>page.evaluate(()=>__wfpdf.bedeutung.BED.zustand);
+  const MODELLNETZ=/jsdelivr|huggingface|family-projekt\.de\/models/;
+  if(da('H'))await t.test('H Ablage abgezogen, wieder da, nicht mehr freigegeben, geleert, von anderer App gefüllt',async()=>{
+    const {page,fehler}=await u.seite({breite:360,hoehe:740}),netz=[];await page.context().route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});
+    const nichts=wo=>assert.deepEqual(netz.filter(x=>MODELLNETZ.test(x)),[],wo+': nichts aus dem Netz');
+    const neu=async karte=>{await page.evaluate(k=>sessionStorage.setItem('karte',JSON.stringify(k)),karte);await page.reload();await page.waitForFunction(()=>window.WPPBibliothek&&window.WPPSprache&&window.__wfpdf&&__wfpdf.S.docs.length===8);await page.evaluate(()=>WPPSprache.stand());};
+    await ablageStellen(page,{da:true,modell:true});await unterlagenEinlesen(page);await page.evaluate(()=>{__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();});
+    // Nichts gemerkt, das Modell liegt schon da (andere Pro-App): erkannt, Suche läuft ohne Tipp
+    await neu({da:true,modell:true});await page.waitForFunction(()=>__wfpdf.bedeutung.BED.zustand!=='aus',null,{timeout:8000});assert.equal(await gemerkt(page),true);nichts('erkannt');
+    // Karte abgezogen: gemerkt bleibt, Suche aus, Angebot sagt es; Einstellungen ebenso, ohne „In die Ablage holen“
+    await neu({da:false,modell:true});assert.equal(await gemerkt(page),true,'abgezogen löscht das Gemerkte nicht');assert.equal(await zustand(page),'aus');assert.equal(await page.evaluate(()=>WPPSprache.bedeutungWo()),'zu');
+    await suchen(page,'Krankschreibung');await page.locator('[data-wpp-bed-nachsehen]').waitFor({state:'visible',timeout:5000});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#wppBedAngebot button')].every(b=>{const r=b.getBoundingClientRect();return r.height>=24&&r.left>=0&&r.right<=innerWidth;})),'Knöpfe im Bild und groß genug');
+    if(process.env.FOTOS)await page.screenshot({path:process.env.FOTOS+'/ablage-weg-360.png'});
+    // Karte wieder drin, App kommt nach vorn: startet von selbst
+    await page.evaluate(()=>{__karte.da=true;document.dispatchEvent(new Event('visibilitychange'));});await page.waitForFunction(()=>__wfpdf.bedeutung.BED.zustand!=='aus'&&document.getElementById('wppBedAngebot').hidden,null,{timeout:8000});nichts('wieder da');
+    // Freigabe weg: ebenso „nicht erreichbar“; „Nachsehen“ nach neuer Freigabe startet
+    await neu({da:true,modell:true,frei:false});assert.equal(await gemerkt(page),true);assert.equal(await page.evaluate(()=>WPPSprache.bedeutungWo()),'zu');assert.equal(await zustand(page),'aus');
+    await suchen(page,'Miete');await page.locator('[data-wpp-bed-nachsehen]').waitFor({state:'visible',timeout:5000});await page.evaluate(()=>{__karte.frei=true;});await page.click('[data-wpp-bed-nachsehen]');await page.waitForFunction(()=>__wfpdf.bedeutung.BED.zustand!=='aus',null,{timeout:8000});nichts('Nachsehen');
+    // Karte wackelt zwischen Größe und Prüfsumme: nicht erreichbar, und die gute Datei wird nicht gelöscht
+    await neu({da:true,modell:true,flackert:true});assert.deepEqual(await page.evaluate(()=>__geloescht),[],'nie löschen, was nur nicht lesbar war');assert.equal(await gemerkt(page),true);
+    // Ordner ist da, das Modell wirklich weg: vergessen, normales Angebot
+    await neu({da:true,modell:false});assert.equal(await page.evaluate(()=>WPPSprache.bedeutungWo()),'nein');assert.equal(await gemerkt(page),false);await suchen(page,'Strom');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});
+    assert.equal(await page.locator('[data-wpp-bed-nachsehen]').count(),0);assert.equal(await zustand(page),'aus');nichts('gelöscht');assert.deepEqual(fehler,[]);await page.close();
+  });
+  if(da('I'))await t.test('I Neue Fassung der App: Modell im App-Speicher bleibt, die alte Schale geht, die Suche startet ohne Netz',async()=>{
+    let fassung=1;const typ={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json'};
+    const server=createServer(async(q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';try{let b=await readFile(join(WWW,p));if(p==='/sw.js')b=String(b).replace(/const CACHE_VERSION = '[^']+'/,"const CACHE_VERSION = 'workfloh-pdf-v900"+fassung+"'");r.setHeader('Content-Type',typ[extname(p)]||'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(b);}catch{r.statusCode=404;r.end();}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(process.env.WFP_CHROMIUM?{executablePath:process.env.WFP_CHROMIUM}:{}),ctx=await browser.newContext(),netz=[];
+    try{
+      const page=await ctx.newPage();await ctx.route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});await page.addInitScript(modellStellen,0);
+      const url=`http://127.0.0.1:${server.address().port}/`,offen=()=>page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek);await page.goto(url);await offen();
+      const MODELL='https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx';
+      await page.evaluate(async m=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;await (await caches.open('transformers-cache')).put(m,new Response('erfundenes Modell'));await (await caches.open('workfloh-pdf-modell-v1')).put('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/x.js',new Response('erfundenes Programm'));__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();},MODELL);
+      const namen=()=>page.evaluate(()=>caches.keys());assert.ok((await namen()).includes('workfloh-pdf-v9001'));
+      fassung=2;await page.evaluate(async()=>{const g=await navigator.serviceWorker.getRegistration();await g.update();});
+      await warteBis(page,async()=>{const k=await caches.keys();return k.includes('workfloh-pdf-v9002')&&!k.includes('workfloh-pdf-v9001');},null,{frist:20000});
+      await page.reload();await offen();assert.equal(await page.evaluate(async m=>(await (await caches.open('transformers-cache')).match(m))?.text(),MODELL),'erfundenes Modell');
+      assert.equal(await page.evaluate(async()=>(await (await caches.open('workfloh-pdf-modell-v1')).keys()).length),1,'Programm fürs Modell');
+      await page.waitForFunction(()=>__wfpdf.bedeutung.BED.zustand!=='aus',null,{timeout:8000});assert.deepEqual(netz.filter(x=>MODELLNETZ.test(x)),[]);
+    }finally{await browser.close();server.close();}
   });
 });
