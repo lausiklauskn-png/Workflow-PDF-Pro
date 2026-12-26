@@ -2,7 +2,7 @@
 // Tresor-Verzeichnis, Umzug, Aufräumen, Kopie nach einem Absturz – und zählt sie nie als gelöscht. Was die Hülle selbst anlegt, ist immer heil.
 // A Reihenfolge der Skripte · B alles, was die Hülle anlegt (Eingang, Stapel, Zusammenführen, Seiten, Textschicht, Copilot, Kopie, Demo)
 // C alter Bestand aus dem echten Bündel 1.0.27 · D beschädigte in der Bibliothek, danach Stapel ablegen · E Sicherung und Zurückholen · F Verzeichnis, Reste, Einstellungen
-// G Umzug · H Absturz: die Ablage geht auf · I Reparieren und Löschen. Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel.
+// G Umzug · H Absturz: die Ablage geht auf · I Reparieren und Löschen · J ohne Felder oder Seitenangaben ist kein Schaden. Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -21,9 +21,10 @@ test('Beschädigte Dokumente', async t => {
   /* Ein Gerät: eigener Browser mit bleibendem Speicher. ort = 'tresor' (gestellte Ablage), 'demo' (voller Demo-Bestand) oder '' (nur der Browser) */
   async function geraet({ breite = 1000 } = {}) {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-kaputt-')), fehler = []; let ctx = null, page = null;
-    const starten = async ({ ort = 'tresor', url = u.url } = {}) => {
+    const starten = async ({ ort = 'tresor', url = u.url, ohneFuellen = false } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, serviceWorkers: 'block', viewport: { width: breite, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.on('dialog', d => d.accept()); page.setDefaultTimeout(20000);
+      if (ohneFuellen) await page.addInitScript(() => { window.__lueckenBleiben = true; });
       if (ort === 'tresor') { await page.addInitScript(ortStellen, 'tresor'); await page.addInitScript(() => { Capacitor.Plugins.WorkflowVault.tresorEinziehen = async () => ({}); }); } if (ort === 'demo') await page.addInitScript(() => localStorage.setItem('wpp_demo_v1', '1')); await page.addInitScript(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
       await page.goto(url); await page.waitForFunction(t => window.__wfpdf && window.PDFLib && window.WPPStapel && (!t || window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked), ort === 'tresor', { timeout: 60000 }); await page.waitForTimeout(400); return page;
     };
@@ -41,10 +42,12 @@ test('Beschädigte Dokumente', async t => {
     return page.evaluate(async ([id, b]) => { const a = (await WPPStapel.auftraege()).find(x => x.id === id), s = await WPPStapel.seiten(id); a.briefe.forEach(b => { b.bestaetigt = true; }); return (await WPPStapel.ablegen(a, s, new Uint8Array(b), {}, () => {})).ids; }, [id, bytes]); };
   /* Jeder Datensatz der Datenbank, gemessen mit der Regel des Kerns */
   const krank = page => page.evaluate(async () => (await WFP.DB.all('docs')).filter(WFP.Stand.schaden).map(d => d.id + ' ' + JSON.stringify(d).slice(0, 200)));
+  /* Was die Hülle SELBST schreibt, trägt immer beides; das Nachfüllen aus der PDF (WPPLuecken) ist dabei aus, sonst verdeckte es eine Lücke */
+  const lueckig = page => page.evaluate(async () => (await WFP.DB.all('docs')).filter(d => WFP.Stand.schaden(d) || !Array.isArray(d.fields) || !Array.isArray(d.pages) || !d.pages.length).map(d => d.id + ' ' + JSON.stringify(d).slice(0, 200)));
   const liste = page => page.evaluate(() => { __wfpdf.S.aktOrdner = 'alle'; __wfpdf.suche.zeichneBibliothek(); return {  heil: __wfpdf.S.docs.map(d => d.name).sort(), kaputt: __wfpdf.S.kaputt.map(d => d.id).sort(), karten: document.querySelectorAll('#dokGitter > .dok').length, genannt: document.querySelectorAll('#dokKaputt [data-kaputt]').length }; });
   /* Vier Arten von Schaden, wie sie ein fremder Arbeitsstand vor Kern 1.2.19 hinterlassen konnte */
-  const beschaedigen = async (page, bytes) => { const ids = {}; for (const art of ['ohneSeiten', 'felderText', 'nameObjekt', 'datumZahl']) ids[art] = await lesen(page, bytes, W + 'n ' + art);
-    await page.evaluate(async ids => { const D = WFP.DB, tun = { ohneSeiten: d => { delete d.pages; }, felderText: d => { d.fields = 'Zwetschgen als Text'; }, nameObjekt: d => { d.name = { teil: 'Zwetschgen', rest: ['als', 'Liste'] }; }, datumZahl: d => { d.updatedAt = 20261226; } };
+  const beschaedigen = async (page, bytes) => { const ids = {}; for (const art of ['seitenText', 'felderText', 'nameObjekt', 'datumZahl']) ids[art] = await lesen(page, bytes, W + 'n ' + art);
+    await page.evaluate(async ids => { const D = WFP.DB, tun = { seitenText: d => { d.pages = 'Zwetschgen statt Seiten'; }, felderText: d => { d.fields = 'Zwetschgen als Text'; }, nameObjekt: d => { d.name = { teil: 'Zwetschgen', rest: ['als', 'Liste'] }; }, datumZahl: d => { d.updatedAt = 20261226; } };
       for (const [art, id] of Object.entries(ids)) { const d = await D.get('docs', id); tun[art](d); await D.put('docs', d); } await __wfpdf.ladeBibliothek(); }, ids); return ids; };
   const roh = page => page.evaluate(async () => Object.fromEntries(await Promise.all((await WFP.DB.all('docs')).map(async d => [d.id, [JSON.stringify(d), (await WFP.DB.getFile(d.id))?.length || 0]]))));
   const flush = page => page.evaluate(() => WFPNativeVault.withStorage(s => s.flush()));
@@ -56,26 +59,28 @@ test('Beschädigte Dokumente', async t => {
   });
 
   await t.test('B Alles, was die Hülle anlegt oder umbaut, trägt Seiten und Felder und gilt nie als beschädigt', async () => {
-    const g = await geraet(); let page = await g.starten(); try {
+    const g = await geraet(); let page = await g.starten({ ohneFuellen: true }); try {
       const bytes = await pdf(page), eins = await lesen(page, bytes, W + 'nbrief');
       const eingang = await page.evaluate(async ([b, W]) => { const f = (n, x, t) => new File([x], n, { type: t }), aus = [];
         aus.push((await WFPDurableImport.take(f(W + ' Eingang.pdf', new Uint8Array(b), 'application/pdf'), { kind: 'native', batch: 'b1', item: 'i1' })).id);
         // ein Arbeitsstand aus einer anderen App, dessen Angaben die falsche Form haben: der Kern bringt ihn beim Einlesen in Form
         const doc = { id: 'fremd1', name: { x: W }, fields: [{ label: ['a'], value: { b: 'Wert' }, type: 'gibtsnicht', page: 'x' }, 'nur Text'], pages: 'keine', briefkopf: 'x', termine: 'y' }, json = JSON.stringify({ format: 'workfloh-pdf-arbeitsstand', doc, pdf: btoa(String.fromCharCode(...new Uint8Array(b))) });
         aus.push((await WFPDurableImport.take(f(W + '.workfloh.json', json, 'application/json'), { kind: 'native', batch: 'b1', item: 'i2' })).id); return aus; }, [bytes, W]); assert.equal(eingang.length, 2);
+      // Was der Kern nicht lesen kann, bleibt am Dokument (d.beiseite), und er sagt es
+      const satz = page.locator('.dlg', { hasText: 'Eingelesen, mit einem Hinweis' }); await satz.waitFor(); assert.match(await satz.innerText(), /unbekannte Form/); await satz.locator('[data-x]').click(); const beiseite = () => page.evaluate(id => WFP.DB.get('docs', id).then(d => d.beiseite), eingang[1]); assert.deepEqual(await beiseite(), { briefkopf: 'x', termine: 'y' });
       const briefe = await stapeln(page, bytes); assert.ok(briefe.length >= 2, 'mehrere Briefe');
       await page.evaluate(async ids => { await WPPDokument.zusammenMit(ids); }, [eins, eingang[0]]); const vor = await page.evaluate(() => __wfpdf.S.docs.length); await page.click('[data-zf-los]'); await page.waitForFunction(n => __wfpdf.S.docs.length > n, vor);
       await page.evaluate(id => __wfpdf.oeffneDok(id), eins); await page.waitForFunction(id => __wfpdf.S.doc?.id === id && document.querySelector('.pm-lage'), eins);
       await page.evaluate(async id => { const s = __wfpdf.S.doc.pages.length, p = Array.from({ length: s }, (_, i) => ({ quelle: s - 1 - i, dreh: i ? 0 : 90 })); await WPPDokument.seitenAnwenden(p, id); }, eins);
       await page.evaluate(id => WPPDocAendern(id, d => { d.termine = [{ id: 't1', datum: '2026-12-20', titel: 'Zahlen' }]; }), eins);
-      assert.deepEqual(await krank(page), []); const n = await page.evaluate(async () => [(await WFP.DB.all('docs')).length, __wfpdf.S.docs.length, __wfpdf.S.kaputt.length]); assert.ok(n[0] >= 6 && n[2] === 0, String(n));
+      assert.deepEqual(await lueckig(page), []); const n = await page.evaluate(async () => [(await WFP.DB.all('docs')).length, __wfpdf.S.docs.length, __wfpdf.S.kaputt.length]); assert.ok(n[0] >= 6 && n[2] === 0, String(n));
       // Kopie „nicht gesicherter Stand“: im Tresor steht inzwischen etwas anderes
       await flush(page); await page.evaluate(id => WPPDocAendern(id, d => { d.name = 'Hier geändert'; d.updatedAt = new Date().toISOString(); }), eins);
       await page.evaluate(async id => { const r = new WFPVaultRecords(Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; await r.save('probe', 'docs', { ...d, name: 'Vom zweiten Gerät' }); }, eins);
-      await g.toeten(); page = await g.starten(); assert.ok((await liste(page)).heil.includes('Hier geändert (nicht gesicherter Stand)')); assert.deepEqual(await krank(page), []); assert.deepEqual(g.fehler, []);
-      await page.reload(); await page.waitForFunction(() => window.__wfpdf?.S.docs.length); assert.equal(await page.locator('#dokKaputt').count(), 0);
+      await g.toeten(); page = await g.starten({ ohneFuellen: true }); assert.ok((await liste(page)).heil.includes('Hier geändert (nicht gesicherter Stand)')); assert.deepEqual(await lueckig(page), []); assert.deepEqual(g.fehler, []);
+      await page.reload(); await page.waitForFunction(() => window.__wfpdf?.S.docs.length); assert.equal(await page.locator('#dokKaputt').count(), 0); assert.deepEqual(await beiseite(), { briefkopf: 'x', termine: 'y' }, 'auch nach Tresor und Neustart');
     } finally { await g.ende(); }
-    const d = await geraet(), p = await d.starten({ ort: 'demo' }); try { await p.waitForFunction(() => __wfpdf.S.docs.length >= 10, null, { timeout: 60000 }); assert.deepEqual(await krank(p), [], 'Demo'); } finally { await d.ende(); }
+    const d = await geraet(), p = await d.starten({ ort: 'demo', ohneFuellen: true }); try { await p.waitForFunction(() => __wfpdf.S.docs.length >= 10, null, { timeout: 60000 }); assert.deepEqual(await lueckig(p), [], 'Demo'); } finally { await d.ende(); }
   });
 
   await t.test('C Alter Bestand aus dem echten Bündel ' + ALT_FASSUNG + ' (Einlesen, Foto, Stapel): alles bleibt in der Bibliothek, nichts gilt als beschädigt', async () => {
@@ -127,7 +132,7 @@ test('Beschädigte Dokumente', async t => {
     const g = await geraet(), page = await g.starten(); try {
       const bytes = await pdf(page), ids = await beschaedigen(page, bytes); assert.equal(await page.evaluate(() => __wfpdf.S.docs.length), 0, 'nur beschädigte');
       const z = await page.evaluate(() => WFPTresorordner.zeilen(WFP.DB, 'probe')); assert.deepEqual(z.map(x => x.id).sort(), Object.values(ids).sort()); assert.equal(z.find(x => x.id === ids.nameObjekt).name, 'Zwetschgen als Liste.pdf');
-      await page.evaluate(async id => { await WFP.DB.put('files', { id: id + '~vorText', bytes: new Uint8Array([37, 80, 68, 70]) }); await WFP.DB.put('files', { id: 'gibtEsNicht~vorText', bytes: new Uint8Array([37, 80, 68, 70]) }); }, ids.ohneSeiten);
+      await page.evaluate(async id => { await WFP.DB.put('files', { id: id + '~vorText', bytes: new Uint8Array([37, 80, 68, 70]) }); await WFP.DB.put('files', { id: 'gibtEsNicht~vorText', bytes: new Uint8Array([37, 80, 68, 70]) }); }, ids.seitenText);
       assert.deepEqual(await page.evaluate(async () => (await WPPAufheben.uebersicht()).reste.map(r => r.schluessel)), ['gibtEsNicht~vorText'], 'nur der echte Rest');
       await page.evaluate(() => { localStorage.removeItem('wfpdf_sicherung_zuletzt'); return WPPEinstellungen.zeigen('sicherung'); }); await page.waitForFunction(() => WPPEinstellungen.zustand('sicherung')?.art === 'offen' || /\?/.test(WPPEinstellungen.zustand('sicherung')?.text || ''), null, { timeout: 8000 }); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
@@ -144,8 +149,8 @@ test('Beschädigte Dokumente', async t => {
   await t.test('H Absturz mit einem beschädigten Dokument, das anderswo geändert wurde: die Ablage geht auf, beide Stände sind da', async () => {
     const g = await geraet(); let page = await g.starten(); try {
       const bytes = await pdf(page), id = await lesen(page, bytes, W + 'nbrief'); await flush(page);
-      await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); delete d.pages; d.fields = 'Text'; await WFP.DB.put('docs', d); }, id);
-      await page.evaluate(async id => { const r = new WFPVaultRecords(Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; delete d.pages; await r.save('probe', 'docs', { ...d, name: 'Vom zweiten Gerät' }); }, id);
+      await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); d.pages = 'Text'; d.fields = 'Text'; await WFP.DB.put('docs', d); }, id);
+      await page.evaluate(async id => { const r = new WFPVaultRecords(Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; d.pages = 'Text'; await r.save('probe', 'docs', { ...d, name: 'Vom zweiten Gerät' }); }, id);
       await g.toeten(); page = await g.starten(); const l = await liste(page); assert.equal(l.genannt, 2, 'beide genannt'); const alle = await page.evaluate(() => WFP.DB.all('docs')); assert.deepEqual(alle.map(d => d.name).sort(), ['Vom zweiten Gerät', W + 'nbrief (nicht gesicherter Stand)'].sort()); assert.equal(alle.find(d => /nicht gesichert/.test(d.name)).fields, 'Text', 'die Einträge bleiben, wie sie waren');
       for (const d of alle) assert.ok(await page.evaluate(async id => (await WFP.DB.getFile(id)).length > 100, d.id)); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
@@ -156,7 +161,26 @@ test('Beschädigte Dokumente', async t => {
       const bytes = await pdf(page), ids = await beschaedigen(page, bytes), knopf = (id, was) => page.evaluate(([id, was]) => document.querySelector(`#dokKaputt [data-kaputt="${__wfpdf.S.kaputt.findIndex(d => d.id === id)}"] [${was}]`).click(), [id, was]);
       await knopf(ids.felderText, 'data-k-heil'); await page.waitForFunction(() => __wfpdf.S.kaputt.length === 3 && __wfpdf.S.docs.length === 1); const d = await page.evaluate(() => __wfpdf.S.docs[0]); assert.equal(d.fields[0].value, 'Zwetschgen als Text'); assert.equal(d.vonAussen, true); assert.ok(d.pages.length === 3);
       await knopf(ids.datumZahl, 'data-k-weg'); await page.waitForSelector('.dlg'); assert.ok(!/Browser/.test(await page.locator('.dlg').last().innerText()), 'in der App ist vom Browser keine Rede'); await page.locator('.dlg button', { hasText: 'Löschen' }).last().click(); await page.waitForFunction(() => __wfpdf.S.kaputt.length === 2);
-      await flush(page); await g.toeten(); page = await g.starten(); const l = await liste(page); assert.deepEqual([l.heil.length, l.kaputt], [1, [ids.nameObjekt, ids.ohneSeiten].sort()]); assert.deepEqual(g.fehler, []);
+      await flush(page); await g.toeten(); page = await g.starten(); const l = await liste(page); assert.deepEqual([l.heil.length, l.kaputt], [1, [ids.nameObjekt, ids.seitenText].sort()]); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
+  });
+
+  await t.test('J Ohne Felder oder Seitenangaben ist kein Schaden (Kern 1.2.20): sie stehen in der Bibliothek, die Seiten kommen einmal aus der PDF in den Datensatz, und keine geht beim Anhängen verloren', async () => {
+    for (const ort of ['tresor', 'browser']) { const g = await geraet(), page = await g.starten({ ort }); try {
+      const bytes = await pdf(page), eins = await pdf(page, 1), ids = {}; for (const art of ['ohneFelder', 'ohneSeiten', 'leer', 'seitenText']) ids[art] = await lesen(page, bytes, W + 'n ' + art);
+      const vorher = await page.evaluate(async ids => { window.__lueckenBleiben = true; const D = WFP.DB; for (const [art, id] of Object.entries(ids)) { const d = await D.get('docs', id); if (art === 'ohneFelder') delete d.fields; else if (art === 'ohneSeiten') { delete d.pages; delete d.fields; } else d.pages = art === 'leer' ? [] : 'Zwetschgen statt Seiten'; await D.put('docs', d); } const aus = Object.fromEntries(await Promise.all(Object.values(ids).map(async id => [id, await D.get('docs', id)]))); window.__lueckenBleiben = false; await __wfpdf.ladeBibliothek(); return aus; }, ids);
+      const l = await liste(page); assert.deepEqual([l.karten, l.kaputt], [3, [ids.seitenText]], 'nur das wirklich beschädigte wird genannt');
+      await warteBis(page, async ids => (await Promise.all([ids.ohneSeiten, ids.leer].map(id => WFP.DB.get('docs', id)))).every(d => d.pages?.length === 3), ids);
+      const jetzt = await page.evaluate(async ids => Object.fromEntries(await Promise.all(Object.values(ids).map(async id => [id, await WFP.DB.get('docs', id)]))), ids);
+      for (const art of ['ohneSeiten', 'leer']) { const { pages, fields, ...rest } = jetzt[ids[art]], { pages: p0, fields: f0, ...rest0 } = vorher[ids[art]]; assert.deepEqual(rest, rest0, art + ': sonst nichts geändert, auch nicht das Datum'); assert.ok(pages.every(p => p.w > 0 && p.h > 0 && p.t.length === 6)); assert.deepEqual(fields, []); }
+      await page.evaluate(id => WPPLuecken(id), ids.seitenText); assert.deepEqual(await page.evaluate(id => WFP.DB.get('docs', id), ids.seitenText), vorher[ids.seitenText], 'Beschädigtes bleibt, wie es ist'); assert.deepEqual(await page.evaluate(ids => [ids.ohneSeiten, ids.leer].map(id => __wfpdf.S.docs.find(d => d.id === id).pages.length), ids), [3, 3], 'auch in der Liste');
+      // Öffnen, schließen, dann an das geschlossene Dokument eine Seite anhängen: vier Seiten, nicht eine
+      for (const art of ['ohneFelder', 'ohneSeiten']) { await page.evaluate(id => __wfpdf.oeffneDok(id), ids[art]); await page.waitForFunction(id => __wfpdf.S.doc?.id === id && document.querySelectorAll('#seiten > .seite').length === 3, ids[art]); }
+      // Nachgeliefert, während es schon offen ist: der Datensatz verliert seine Seitenliste noch einmal, angehängt wird trotzdem hinten
+      await page.evaluate(async ([id, b]) => { const d = await WFP.DB.get('docs', id); d.pages = []; await WFP.DB.put('docs', d); window.__fertig = WPPDokument.anhaengen(id, [new Uint8Array(b)]); await window.__fertig; }, [ids.leer, eins]);
+      const nach = await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); return [d.pages.length, (await PDFLib.PDFDocument.load(await WFP.DB.getFile(id))).getPageCount()]; }, ids.leer); assert.deepEqual(nach, [4, 4], 'keine Seite verloren');
+      // Ein Scan ohne Seitenangaben bekommt seine Textschicht trotzdem
+      const schicht = await page.evaluate(async id => { const d = await WFP.DB.get('docs', id), r = await WFP.DB.get('texte', id); d.pages = []; await WFP.DB.put('docs', d); await WFP.DB.put('texte', { ...r, id, v: 1, seiten: r?.seiten || [[['Zwetschge', 10, 10, 20, 2]], [], []], ocr: { erkannt: [0] } }); return (await WPPOcr.textschicht(id))?.seiten; }, ids.ohneSeiten); assert.deepEqual(schicht, [0], 'Textschicht eingefügt'); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); } }
   });
 });

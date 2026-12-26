@@ -1003,7 +1003,7 @@
     var weg = ops.some(function (x) { return !x || x.weg || x.alles || x.aendern; }), M = window.WFPMarkieren, DB = window.WFP.DB;
     if (!weg && !kopieWeg.has(id)) return Promise.resolve();
     return window.WPPDateiFolge(id, async function () {
-      var d = await DB.get('docs', id); if (!d) return;
+      await window.WPPLuecken(id); var d = await DB.get('docs', id); if (!d) return;
       if (weg && d.wppOcr && d.wppOcr.vorOcr) { await DB.del('files', id + '~vorOcr'); await window.WPPDocAendern(id, function (x) { if (x.wppOcr) x.wppOcr = Object.assign({}, x.wppOcr, { vorOcr: false }); }); }
       var v = await DB.get('files', id + '~vorText'); if (!v || !v.bytes) return;
       try {
@@ -1245,8 +1245,9 @@
     meldung(teile.length === 1 ? 'Seite wird angehängt …' : 'Seiten werden angehängt …');
     for (var i = 0; i < teile.length; i++) { quellen['neu:' + i] = teile[i]; var z = (await window.PDFLib.PDFDocument.load(teile[i], { ignoreEncryption: true })).getPageCount(); for (var k = 0; k < z; k++, n++) plan.push({ qKey: 'neu:' + i, quelle: k, dreh: 0 }); }
     await window.WPPDateiFolge(id, async function () {
-      var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
+      await window.WPPLuecken(id); var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
       if (!d || !basis) throw new Error('Das Dokument gibt es nicht mehr.');
+      if (!d.pages || !d.pages.length) throw new Error('Die Seiten dieses Dokuments lassen sich nicht lesen.');   // sonst fielen sie beim Anhängen weg
       if (offen) vor = await standSichern();
       alt0 = d.pages.length; await seitenRechnen(d.pages.map(function (_, j) { return { quelle: j, dreh: 0 }; }).concat(plan), s, d, basis, quellen);
     });
@@ -1569,7 +1570,7 @@
      sofort wieder zu (Emulator, API 36, 22.12.2026). */
   function wechselPruefen() {
     var s = S(); if (!s || !s.doc) return;
-    if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+    if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; void window.WPPLuecken(letzteId); jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
   }
   /* Beim Öffnen Platz nehmen, BEVOR der Kern zum ersten Mal zeichnet (native-fenster.js ruft hier direkt davor). Vorher kam die Leiste zwei Bilder später,
      die Seiten wurden nach 250 ms schmaler neu gezeichnet, und ein Tipp in ein Feld ging in diesem Augenblick daneben: kein Cursor, keine Tastatur. */
@@ -1875,6 +1876,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { platzVorab: platzVorab, leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { platzVorab: platzVorab, leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, anhaengen: anhaengen, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

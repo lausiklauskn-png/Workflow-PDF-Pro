@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), S = 'native/native-stapel.mjs', V = 'native/native-vault.js', P = 'native/native-pdf-rein.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: '', gruen: true },
-  { name: 'stand.js fehlt im Bündel', teil: 'A', datei: 'index.html', alt: '<script defer src="assets/stand.js?v=1"></script>', neu: '' },
+  { name: 'stand.js fehlt im Bündel', teil: 'A', datei: 'index.html', alt: '<script defer src="assets/stand.js?v=2"></script>', neu: '' },
   { name: 'Stapel legt Briefe ohne Felder ab', teil: 'B', datei: S, alt: 'd.name = name; d.briefkopf = kopf;', neu: 'delete d.fields; d.name = name; d.briefkopf = kopf;' },
   { name: 'Briefkopf in falscher Form', teil: 'B', datei: S, alt: "datum: b.datum ? { wert: b.datum, fund:", neu: "datum: b.datum ? b.datum : { wert: b.datum, fund:", auch: [["fund: L('Stapel prüfen', 'stack check') } : null, absender", "fund: L('Stapel prüfen', 'stack check') }, absender"]] },
   { name: 'Kopie nach einem Absturz ohne Felder', teil: 'B', datei: V, alt: 'pages:seitenAus(jetzt.pages,x.record.pages)};d.fields=felderAuf(x.record.fields,d.pages.length);', neu: 'pages:seitenAus(jetzt.pages,x.record.pages)};delete d.fields;' },
@@ -25,7 +25,11 @@ const FAELLE = [
   { name: 'Einstellungen: nur beschädigte = nichts zu sichern', teil: 'F', datei: 'native/native-einstellungen.js', alt: '...(S?.kaputt || [])]', neu: ']' },
   { name: 'Umzug lässt beschädigte zurück', teil: 'G', datei: 'native/vault-migration.js', alt: "        const info = await bridge.info({ location, store, id });\n", neu: "        if (store === 'docs' && g.WFP.Stand.schaden(record)) continue; const info = await bridge.info({ location, store, id });\n" },
   { name: 'beschädigtes Dokument hält die Ablage nach einem Absturz zu', teil: 'H', datei: V, alt: 'd.fields=felderAuf(x.record.fields,d.pages.length);\n', neu: 'd.fields=(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length);\n' },
-  { name: 'Einträge in falscher Form gehen in der Kopie verloren', teil: 'H', datei: V, alt: ':felder||[];', neu: ':[];' }
+  { name: 'Einträge in falscher Form gehen in der Kopie verloren', teil: 'H', datei: V, alt: ':felder||[];', neu: ':[];' },
+  { name: 'Seitenangaben kommen nicht in den Datensatz', teil: 'J', datei: 'native/native-ocr.js', alt: 'if (!id || window.__lueckenBleiben) return Promise.resolve();', neu: 'return Promise.resolve();' },
+  { name: 'Textschicht ohne Nachsehen fehlt', teil: 'J', datei: 'native/native-ocr.js', alt: "    await window.WPPLuecken(id);\n    var rec", neu: '    var rec' },
+  { name: 'Lücken in Beschädigtem gefüllt', teil: 'J', datei: 'native/native-ocr.js', alt: 'return !!x && !WFP.Stand.schaden(x) && (', neu: 'return !!x && (typeof x.pages === "string" ? !(x.pages = null) : true) && (' },
+  { name: 'Anhängen ohne Nachsehen: alte Seiten fallen weg', teil: 'J', datei: 'native/native-dokument.js', alt: "      await window.WPPLuecken(id); var offen = s.doc && s.doc.id === id, d = offen", neu: "      var offen = s.doc && s.doc.id === id, d = offen", auch: [["      if (!d.pages || !d.pages.length) throw new Error('Die Seiten dieses Dokuments lassen sich nicht lesen.');", '']] }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-kap-gp-'));

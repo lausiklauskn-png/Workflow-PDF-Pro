@@ -118,7 +118,9 @@ Regeln für die Hülle:
 - **Die Liste lädt nur der Kern** (`__wfpdf.ladeBibliothek()`), nie eine eigene Fassung davon. „Stapel prüfen“ hatte eine; mit einem beschädigten Dokument brach sie nach dem Ablegen ab.
 - **Namen für Anzeige und Verzeichnis** über `WFP.Stand.alsText(d.name)`, sonst steht dort „[object Object]“.
 - **Neue Dokumente** immer über `importDateien`. Eine Kopie, die die Hülle selbst schreibt (`native-vault.js`, „nicht gesicherter Stand“), trägt immer `pages` und `fields`; beides kann dort in falscher Form ankommen und darf die Ablage nie zuhalten.
+- **Ohne `fields` oder `pages` ist seit Kern 1.2.20 kein Schaden.** Der Kern ergänzt beides nur im Arbeitsspeicher. Wer einen Datensatz selbst aus der Datenbank liest und Seiten zählt oder umbaut, ruft vorher `await WPPLuecken(id)` (`native-ocr.js`): die Seiten kommen einmal aus der PDF in den Datensatz, sonst ändert sich nichts. Ohne das fielen beim Anhängen die alten Seiten weg. Ungeöffnete füllt die Bibliothek nach dem Zeichnen (`WPPLueckenAlle`).
+- **`d.beiseite`** trägt Angaben (Briefkopf, Termine, Übersetzung), deren Form der Kern nicht kennt. Kopien, Sicherung und Umzug nehmen sie mit; nie wegwerfen.
 - `assets/stand.js` steht vor `app.js`, sonst bricht `prepare-web` ab.
 
-Probe `npm run test:kaputt` (A–I: alles, was die Hülle anlegt, Bestand aus dem echten Bündel 1.0.27, Stapel, Sicherung hin und zurück, Verzeichnis, Reste, Umzug,
+Probe `npm run test:kaputt` (A–J: alles, was die Hülle anlegt, Bestand aus dem echten Bündel 1.0.27, Stapel, Sicherung hin und zurück, Verzeichnis, Reste, Umzug,
 Absturz, Reparieren), Gegenprobe `npm run test:kaputt-gegenprobe`. Von Hand zusätzlich mit Bestand aus 1.0.28 bis 1.0.36 (`ALT=<commit> ALT_FASSUNG=<x> TEIL=C`): nichts gilt als beschädigt.
