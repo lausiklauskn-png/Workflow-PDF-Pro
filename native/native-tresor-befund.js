@@ -35,7 +35,8 @@
   const knopf = (label, tun, id) => { const b = el('button', label); b.type = 'button'; b.className = 'knopf klein'; if (id) b.dataset.tresorBefund = id; b.onclick = tun; return b; };
   const fehlerText = e => window.WFPWoLiegtWas?.meldung(String(e?.code || e?.message || '')) || t('fehler') + String(e?.code || e?.message || '');
   function fenster() {
-    const alt = document.getElementById('nativeTresorBefund'); if (alt) return alt;
+    const alt = document.getElementById('nativeTresorBefund'); if (alt?.open) return alt;
+    alt?.dispatchEvent(new Event('close')); // eben geschlossen, das Ereignis kommt erst ein Bild später: sonst landete ein neuer Hinweis unsichtbar darin
     const p = el('dialog'); p.id = 'nativeTresorBefund'; p.className = 'native-vault-dialog native-pro-dialog'; p.dataset.keinUe = '';
     const texte = el('div'), liste = el('div'), note = el('p'), fuss = el('div');
     texte.dataset.texte = ''; liste.dataset.liste = ''; note.dataset.note = ''; note.setAttribute('role', 'status');

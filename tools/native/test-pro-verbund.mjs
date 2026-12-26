@@ -296,6 +296,10 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       // Ein neuer unlesbarer Stand derselben App: wieder das Fenster, nur für ihn.
       f.hinweise=[h('familienakte','abgeschnitten','v-8')];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));
       assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),1,'a new unreadable state opens the window again');assert.equal(await page.locator(zeile).count(),1);
+      // Kommt ein neuer Hinweis im selben Augenblick, in dem das Fenster zugeht, steht er in einem neuen, sichtbaren Fenster.
+      await page.evaluate(x=>{document.getElementById('nativeTresorBefund').close();WPPTresorBefund.melden({tresorHinweise:[x]});},h('familienakte','abgeschnitten','v-10'));
+      await page.waitForTimeout(100);assert.deepEqual(await page.locator('#nativeTresorBefund[open] [data-hinweis]').evaluateAll(l=>l.map(x=>x.dataset.schluessel)),['eingang-workflowpdf|familienakte|v-10'],'a notice arriving while the window closes is visible');
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wpp_tresor_befund_v1')).filter(x=>/v-(8|10)$/.test(x))),['eingang-workflowpdf|familienakte|v-8'],'and not yet remembered as seen');
       f.hinweise=[];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator(zeile).count(),0,'gone once the other app has written again');
       assert.deepEqual(errors,[]);await page.close();
     }

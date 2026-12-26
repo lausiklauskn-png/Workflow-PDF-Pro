@@ -47,6 +47,8 @@ public final class TresorOrdnerTest {
     static String code(ThrowingRunnable r) {
         try { r.run(); return "kein Fehler"; } catch (IOException e) { return e.getMessage(); } catch (Exception e) { return e.toString(); }
     }
+    @org.junit.Before public void kurzWarten() { TresorOrdner.wartenMs = 5; }
+    @org.junit.After public void wieImBetrieb() { TresorOrdner.wartenMs = 400; }
     interface ThrowingRunnable { void run() throws Exception; }
 
     static byte[] alles(InputStream in) throws IOException {

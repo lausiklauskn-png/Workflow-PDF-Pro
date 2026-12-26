@@ -549,6 +549,17 @@ nicht anzusehen, darum trägt sie niemand sonst ein. Gelöscht wird nichts.
 **4 Entsperren:** Ein halber Kennwort-Platz (ältere App) wird übersprungen. Passt das Passwort zu keinem anderen, bleibt es `TRESOR_PASSWORT_FALSCH` mit neuem Versuch;
 `PasswortFalsch.halberPlatz` sagt dem Dialog, dass zusätzlich ein Platz unlesbar ist.
 
+**5 Neues Fach, neuer Tresor:** `fach-….json` und `tresorordner.json` entstehen fertig unter `neu-<uuid>-…` und werden nur umbenannt, wenn der Name frei ist
+(`einmaligSchreiben`; auf der Platte über einen zweiten Namen, der nie ersetzt). War eine andere App schneller, gilt ihre Datei und die eigene kommt weg. Danach wird
+gewartet, bis zwei Blicke dasselbe zeigen (0,4 s, nur beim Anlegen). **Benutzt wird immer nur der Schlüssel, der auf dem Speicher steht**, nie der eben erzeugte; vorher
+wird nichts in das Fach geschrieben. Gelöscht wird dabei nie eine fremde Datei. Beim Kopf heißt es dann `TRESOR_DA`.
+Eine schon vorhandene, abgeschnittene `fach-….json` (ältere App) wird **nie** von selbst ersetzt: Die ältere App kann nur stillstehen, aufwachen und dann die gültige
+Datei der anderen löschen (mit 1.0.36 nachgestellt). Es bleibt beim Fehler, Handgriff unter „Grenzen“. **Fehlt** die Datei, entsteht eine neue nur, wenn das Fach
+nachweislich leer ist (keine Datei, kein Stand, auch kein `neu-`/`beiseite-`, keine Quittung irgendeiner App; leere Unterordner zählen nicht, ein unlesbarer ist nie
+leer), sonst `TRESOR_FACH_SCHLUESSEL_FEHLT`. Vor **jedem** Schreiben ins Fach wird der gemerkte Schlüssel mit der Datei verglichen; ist er ausgetauscht,
+`TRESOR_FACH_SCHLUESSEL_ANDERS`, und nichts wird geschrieben. Scheitert das Anlegen eines Tresors, geht der Passwort-Platz nur weg, wenn nachweislich kein eigener Kopf dasteht.
+Quittungen (`marken/…`) brauchen nichts davon: Es zählt nur der Name, und geschrieben werden sie erst nach der Übernahme.
+
 **In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt die Hinweise als `tresorHinweise`
 (`alleHinweise`: auch eigene, schon überdeckte Stände, falls die App vor dem Zeigen endete); das Fenster zeigt jeden Stand je Gerät einmal, ein neuer unlesbarer zeigt es wieder. Solange der einer anderen App gilt, steht
 im Kasten „Tresor (alle Pro-Apps)“ und unter „Zusammenarbeit mit Pro-Apps“ eine ruhige Zeile, welche App zu aktualisieren ist und dort etwas weitergeben muss. Gezeigt wird zentral: Unter Android
@@ -561,17 +572,20 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 - Der allererste Stand eines Fachs hat keinen davor (betrifft nur Speicher ohne Umbenennen).
 - Das Nachlesen nach `fsync` kann aus dem Zwischenspeicher von Android oder Windows kommen. Dass ein Datenträger nach einem Stromausfall wirklich alles hat, beweist es
   nicht; dafür ist das Heilen da.
-- `tresorordner.json` und `fach-….json` entstehen je einmal und werden weiter direkt geschrieben, weil sie nie eine Datei einer anderen App ersetzen dürfen. Ein Abbruch
-  genau dabei macht ein **neues Fach** für alle Apps unbenutzbar. Handgriff: alle Pro-Apps schließen, in `Family_Projekt_de/Tresorordner/` die Datei
-  `fach-<fach>.json` (dieses eine Fach, wenige Zeichen, endet mitten im Text) in `fach-<fach>.json.kaputt` umbenennen und den Brief noch einmal senden. **Nur, wenn in
-  dem Fach noch nichts liegt:** Mit dem Schlüssel ginge sonst der Zugang zu allen Dateien darin verloren.
+- Fach-Schlüssel und Kopf: Androids Speicher prüft den Namen und benennt dann um, das ist nicht ein einziger Schritt. Darum wird danach noch einmal gewartet und
+  nachgelesen, bevor der Schlüssel benutzt wird. Speicher ohne Umbenennen schreiben weiter direkt; endet die App dort beim Anlegen, bleibt die halbe Datei liegen.
+- Ein abgeschnittener Kopf (`tresorordner.json`, nur ältere Apps oder Speicher ohne Umbenennen) wird nie von selbst angefasst: Der Fehler bleibt.
+- Eine abgeschnittene `fach-….json` macht ein **neues Fach** für alle Apps unbenutzbar. Handgriff: alle Pro-Apps schließen, in `Family_Projekt_de/Tresorordner/` die Datei
+  `fach-<fach>.json` (dieses eine Fach, wenige Zeichen, endet mitten im Text) in `fach-<fach>.json.kaputt` umbenennen und den Brief noch einmal senden. Liegt in dem Fach
+  schon etwas, legt die App keinen neuen Schlüssel an und sagt es: Mit dem Schlüssel wäre der Zugang zu den Dateien darin verloren.
+- Zum Leeren zählt jede Datei, auch eine fremde (z. B. `desktop.ini`), die jemand in das neue Fach gelegt hat.
 - Schreibt dieselbe App auf zwei Geräten im selben Augenblick in denselben Tresor, gewinnt wie bisher der spätere Stand.
 - Gleiche Kennung und gleicher Inhalt, aber anderer Name oder Bezug bleibt `TRESOR_UEBERGABE_KONFLIKT` (Regel des Vertrags, `ProVerbundProbe`).
 
 Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen; Umbenennen meldet Fehler;
-Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, mit Gegenprobe; Kopie
+Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, auch beim Anlegen eines Fachs; 80-mal legen alte und neue Fassung dasselbe Fach zugleich an; mit Gegenprobe; Kopie
 unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
-Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
+Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3, „Fach-Schlüssel: …“ 6, „Fach leer: …“ 6, „Kopf: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
 
 **Übernahme in die anderen Pro-Apps**
@@ -582,6 +596,8 @@ Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umb
    `APPS`, der eigene App-Name im Filter von `offen`, der Merker `wpp_tresor_befund_v1`). Keine eigene Anfrage stellen.
 5. **Pflicht** im Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch, und bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen. Fehlt er, sieht ein
    beschädigter Tresor nur wie „falsches Passwort“ aus.
+   Das Paket läuft ab Android 7 (minSdk 24; dort merkt es sich keine Ordner und ist so schnell wie bis 1.0.36). `DateiAblage` ist nur für JVM-Proben und Windows; ihr Umbenennen (java.nio.file, erst ab API 26) steckt in der Klasse
+   `Platte`, die Android nie lädt.
 6. Tresor-Aufrufe nur aus **einem** Arbeits-Thread (die Ablage ist nicht für mehrere gebaut).
 7. Pflicht-Probe je App: halber neuester Stand → Fenster erscheint, Brief davor lesbar, erneutes Senden ohne Doppel; mit Gegenprobe ohne `alleHinweise`. Dazu ein
    Emulator-Lauf mit dem eigenen Tresor-Anschluss.
