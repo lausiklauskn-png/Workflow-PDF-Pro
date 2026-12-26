@@ -9,9 +9,12 @@
   'use strict';
   // Name einstellbar (window.WPPSpeicherNamen vor dem Laden, docs/UEBERNAHME-ANDERE-APPS.md): Apps am selben Ursprung teilen sich sonst die Datenbank
   const NAME = (g.WPPSpeicherNamen || {}).zwischen || 'WPPTresorZwischen1', VERLOREN = 'VAULT_ZWISCHEN_VERLOREN';
-  const utf8 = new TextEncoder(), SITZUNG = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const utf8 = new TextEncoder(), LAUF = Date.now().toString(36) + Math.random().toString(36).slice(2); let oeffnung = 0;
   function create({ bridge, location, vaultId }) {
     let auf = null, schluessel = null, halten = null;
+    /* Je Öffnen der Ablage, nicht je Seite: Was vor dem Sperren liegen blieb (Schreiben gescheitert) und nach dem Entsperren nicht gelesen wurde
+       (Schlüssel gerade nicht da, „Ohne diese Eingaben öffnen“), gilt wie das eines anderen Fensters und wird nie ersetzt */
+    const SITZUNG = LAUF + '.' + (++oeffnung);
     /* Zwei Fenster, ein Schlüssel: wer ihn im Speicher hat, hält eine gemeinsame Sperre; weggeworfen wird er nur, wenn kein anderes Fenster sie hält */
     const L = g.navigator && g.navigator.locks, SPERRE = NAME + '|' + vaultId;
     const festhalten = () => (!L || halten ? Promise.resolve() : new Promise(ja => { let los; const bis = new Promise(r => { los = r; });

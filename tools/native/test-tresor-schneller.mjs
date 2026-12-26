@@ -466,6 +466,22 @@ test('Tresor schneller', async t => {
     } finally { await g.ende(); }
   });
 
+  for (const danach of ['geschrieben', 'Absturz']) await t.test('8 Schreiben scheitert, gesperrt, entsperrt ohne Schlüssel, „Ohne diese Eingaben öffnen“, dasselbe Dokument geändert, ' + danach + ': die wartende Fassung bleibt daneben', async () => {
+    const g = await geraet(); let page = await g.starten(); try {
+      const spaeter = w => page.evaluate(w => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const t = o.result.transaction('k', 'readwrite'), s = t.objectStore('k'); if (w) s.put(1, '!spaeter'); else s.delete('!spaeter'); t.oncomplete = () => { o.result.close(); ja(); }; }; }), w);
+      const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page); await strich(page, 20, 'Blau');
+      await page.evaluate(() => { window.__ablage.fehler = 'finish'; }); await sperren(page);   // auch das Journal: steht es, trägt schon sein Aufholen den Stand nach
+      await page.waitForSelector('#nativeWartetNoch'); const alt = (await platz(page))[0]; assert.equal((await platz(page)).length, 1);
+      await page.evaluate(() => { window.__ablage.fehler = ''; }); await spaeter(true); await page.click('.native-vault-dialog [data-vault="unlock"]'); await page.click('#nativeSpaeter [data-vault="spaeterOhne"]'); await g.bereit(); assert.deepEqual(await farben(page, id), ['Gelb']); await spaeter(false);
+      await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => document.querySelector('.pm-lage')); const da = async () => { const l = await platz(page); assert.deepEqual(l.find(x => x.key === alt.key)?.roh, alt.roh, 'die wartende Fassung ist unberührt'); return l.length; };
+      // Weil auch Angaben dieses Dokuments warten, geht jede Änderung gleich in den Tresor; beim Absturz liegen einen Augenblick lang beide Fassungen da
+      if (danach === 'Absturz') { await page.evaluate(() => { window.__ablage = { halt: 'finish:settings', ruf: [] }; }); void strich(page, 30, 'Rosa').catch(() => {}); await page.waitForFunction(() => window.__ablage.steht); assert.equal(await da(), 2, 'die neue daneben'); }
+      else { await strich(page, 30, 'Rosa'); await strich(page, 40, 'Orange'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Gelb', 'Orange', 'Rosa']); assert.equal(await da(), 1, 'nur das Geschriebene ist weg'); }
+      await g.toeten(); page = await g.starten(); assert.deepEqual(await namen(page), ['Musterbrief', 'Musterbrief (nicht gesicherter Stand)'], 'beide Fassungen da');
+      const kopie = await page.evaluate(() => window.WFP.DB.all('docs').then(l => l.find(d => /nicht gesichert/.test(d.name)).id)); assert.deepEqual([await farben(page, id), await farben(page, kopie)].sort(), [['Blau', 'Gelb'], danach === 'Absturz' ? ['Gelb', 'Rosa'] : ['Gelb', 'Orange', 'Rosa']], 'kein Strich fehlt'); await beiLeer(page); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
   await t.test('M Auf dem Datenträger: nach Strich, Sperren und Beenden steht in den Dateien des Zwischenplatzes kein Klartext', async () => {
     const g = await geraet(), page = await g.starten(); try {
       await einlesen(page); await strich(page, 10, 'Gelb'); const e = await platz(page); assert.equal(e.length, 1); const probe = Buffer.from(e[0].roh.slice(100, 140)); await page.waitForTimeout(300);

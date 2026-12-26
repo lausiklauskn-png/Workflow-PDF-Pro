@@ -73,7 +73,7 @@ const FAELLE = [
   { name: 'Einspielen legt die Datei noch einmal ab', teil: '6', datei: NV, alt: 'x.inhalt.texte,true);weg.push', neu: 'x.inhalt.texte);weg.push', soll: ['1. Abbruch: ein Eintrag, nicht mehr'] },
   { name: 'Kopie wird beim Einspielen noch einmal abgelegt', teil: '6', datei: NV, alt: 'await gebunden.dateiMitText(d.id,bytes,texte,true);', neu: 'await gebunden.dateiMitText(d.id,bytes,texte);', soll: ['Abbruch: ein Eintrag'] },
   { name: 'Einspielen hängt ohne Hinweis', teil: '7', datei: NV, alt: "setTimeout(()=>wartenZeigen('oeffnenLange'),15000)", neu: '0', soll: ['nativeWarten'] },
-
+  { name: 'Wartende Fassung derselben Sitzung wird ersetzt', teil: '8', datei: Z, alt: "const SITZUNG = LAUF + '.' + (++oeffnung);", neu: 'const SITZUNG = LAUF;', soll: ['die wartende Fassung ist unberührt'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {
