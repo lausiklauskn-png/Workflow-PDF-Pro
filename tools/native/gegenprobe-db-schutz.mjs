@@ -45,7 +45,7 @@ const FAELLE = [
   { name: 'Tresor: Sichern wartet nicht auf laufendes Ändern', teil: 'D', datei: V, alt: 'if (wartend) return wartend.then(schreibeJetzt);', neu: '', soll: ['Hintergrund'] },
   { name: 'Tresor: im Hintergrund wird weiter gesammelt', teil: 'K', datei: NV, alt: "sofort:()=>document.visibilityState==='hidden'||verlaesst,", neu: "", dazu: [{ datei: NV, alt: "for(let i=0;i<6&&gebunden", neu: "for(let i=0;i<0&&gebunden" }], soll: ['Hintergrund 0 ms nach dem letzten Zeichen: steht im Tresor'] },
   { name: 'Tresor: kein Notstand', teil: 'K', datei: NV, alt: "notstand,sicher:sicherMerken,abdruck:WFPVaultMigration.hash,fehler:", neu: "notstand:null,fehler:", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
-  { name: 'Tresor: Notstand wird nicht eingespielt', teil: 'K', datei: NV, alt: "await notstandEinspielen(notstand);", neu: "", soll: ['langsamer Tresor: beim Start in den Tresor nachgetragen'] },
+  { name: 'Tresor: Notstand wird nicht eingespielt', teil: 'K', datei: NV, alt: "await notstandEinspielen(notstand);", neu: "", soll: ['Notstand aufgeräumt'] },
   { name: 'Tresor: Notstand wird nicht aufgeräumt', teil: 'K', datei: V, alt: "notstand.weg(gehen.map(x => [x.id, stempel.get(x)]))", neu: "null", soll: ['nachgetragen und aufgeräumt'] },
   { name: 'Tresor: Notstand überschreibt einen anderen Stand im Tresor', teil: 'K', datei: NV, alt: "if(basis.includes(wert)){", neu: "if(true){", soll: ['der andere Stand im Tresor bleibt'] },
   { name: 'Tresor: abweichender Notstand wird verworfen statt Kopie', teil: 'K', datei: NV, alt: "if(!await original.get('docs',id)){", neu: "if(false){", soll: ['der eigene Stand liegt als Kopie daneben'] },

@@ -31,7 +31,7 @@ const FAELLE = [
   { name: 'Schlüssel wird bei offenem Stapel weggeworfen', teil: 'F', datei: S, alt: '.filter(a => a.geheim).length;', neu: '.filter(() => false).length;' },
   { name: 'Schlüssel bleibt für immer', teil: 'F', datei: V, alt: 'let stapel=1;try{if(window.WPPStapelOffen)', neu: 'let stapel=1;try{if(false)' },
   { name: 'Umzug trotz offenem Stapel', teil: 'G', datei: V, alt: "if(!active)return false;let n=1;", neu: 'return false;let n=1;' },
-  { name: 'frisch Getipptes wird vor dem Sperren nicht gespeichert', teil: 'H', datei: V, alt: 'await dokSichern();await pause();', neu: 'await pause();' },
+  { name: 'frisch Getipptes wird vor dem Sperren nicht gespeichert', teil: 'H', datei: V, alt: 'await window.WPPStapel?.anhalten?.();await dokSichern();await pause();', neu: 'await window.WPPStapel?.anhalten?.();await pause();' },
   { name: 'Speichern scheitert, der Schnappschuss geht trotzdem weg', teil: 'H', datei: V, alt: "return !!n&&sicher.has(n.id)&&(n.updatedAt||'')<=sicher.get(n.id);", neu: 'return true;' },
   { name: 'alter lesbarer Eintrag wird nicht eingespielt', teil: 'I', datei: N, alt: 'if (!geheim) { aus.push(x); continue; }', neu: 'if (!geheim) continue;' },
   { name: 'Versiegeltes in der Datenbank, die ältere Fassungen lesen', teil: 'A', datei: N, alt: "zu = lager(NAME + 'v');", neu: 'zu = lager(NAME);' },
