@@ -73,6 +73,15 @@ public final class SafAblage implements Ablage {
             catch (SecurityException | IllegalArgumentException | IllegalStateException e) { return null; }
         }
 
+        @Override public String elternVon(String kennung) {
+            try {
+                DocumentsContract.Path weg = DocumentsContract.findDocumentPath(resolver, dok(kennung));
+                List<String> teile = weg == null ? null : weg.getPath();
+                int n = teile == null ? 0 : teile.size();
+                return n >= 2 && kennung.equals(teile.get(n - 1)) ? teile.get(n - 2) : null;
+            } catch (FileNotFoundException | RuntimeException e) { return null; } // manche Anbieter können das nicht: dann gilt nichts Gemerktes
+        }
+
         @Override public String anlegen(String ordner, boolean alsOrdner, String name) throws IOException {
             String art = alsOrdner ? DIR : name.endsWith(".json") ? "application/json" : "application/octet-stream";
             try {

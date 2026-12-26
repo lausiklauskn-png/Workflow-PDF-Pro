@@ -17,12 +17,14 @@ import java.util.Set;
  *
  * Einen Namen findet so ein Speicher nur, indem er den ganzen Ordner auflistet. Bei über tausend Übergaben kostet das jedes
  * Mal spürbar Zeit. Darum merkt sich die Ablage für die Dauer EINES Vorgangs ({@link #vorgang()}), was sie aufgelistet hat:
- * - Ein gemerkter Treffer gilt nur, wenn eine Abfrage nach genau diesem Dokument Name und Art bestätigt. Sonst wird einmal
- *   frisch aufgelistet. Eine fremd gelöschte, umbenannte oder ersetzte Datei liefert so nie die falsche.
+ * - Ein gemerkter Treffer gilt nur, wenn eine Abfrage nach genau diesem Dokument Name, Art und Ordner bestätigt. Sonst wird
+ *   einmal frisch aufgelistet. Eine fremd gelöschte, umbenannte, verschobene oder ersetzte Datei liefert so nie die falsche.
+ *   Kann der Speicher den Ordner nicht nennen, gilt nichts Gemerktes: dann ist es langsamer, aber nie falsch.
  * - Ein Fehltreffer wird immer frisch nachgesehen: andere Apps schreiben in dieselben Ordner.
  * - Eigenes Anlegen und Löschen wird mitgeführt. Nach dem Anlegen wird nur das eine Dokument nach seinem Namen gefragt.
  * Kennungen von Ordnern bleiben über Vorgänge hinweg gemerkt (auch die beim Auflisten gesehenen Unterordner), werden aber je
- * Vorgang vor dem Benutzen einmal bestätigt.
+ * Vorgang vor dem Benutzen einmal bestätigt, und zwar der ganze Weg von der Wurzel an: Ein Ordner, der unter gleichem Namen
+ * woanders liegt oder dessen Eltern umbenannt sind, zählt nicht mehr.
  * Nicht für mehrere Threads gedacht: die App ruft alles aus einem Arbeits-Thread.
  */
 final class DokumentAblage implements Ablage {
@@ -40,6 +42,8 @@ final class DokumentAblage implements Ablage {
         List<Kind> kinder(String ordner) throws IOException;
         /** Genau ein Dokument, oder null, wenn der Speicher es nicht (mehr) kennt. */
         Kind eines(String kennung) throws IOException;
+        /** Kennung des Ordners, in dem das Dokument jetzt liegt, oder null, wenn der Speicher es nicht sagen kann. */
+        String elternVon(String kennung) throws IOException;
         /** Legt an und gibt die Kennung zurück; der Speicher darf den Namen geändert haben („ (1)“). */
         String anlegen(String ordner, boolean alsOrdner, String name) throws IOException;
         void loeschen(String kennung) throws IOException;
@@ -86,22 +90,33 @@ final class DokumentAblage implements Ablage {
         if (oben != null) oben.remove(name(pfad));
     }
 
-    private boolean stimmt(Kind k) throws IOException {
+    /** Heißt das Dokument noch so und liegt es noch direkt in diesem Ordner? */
+    private boolean stimmt(Kind k, String elternKennung) throws IOException {
         Kind jetzt = speicher.eines(k.kennung);
-        return jetzt != null && k.name.equals(jetzt.name) && k.ordner == jetzt.ordner;
+        return jetzt != null && k.name.equals(jetzt.name) && k.ordner == jetzt.ordner && elternKennung.equals(speicher.elternVon(k.kennung));
     }
 
     /** Kennung eines Ordners oder null, wenn es ihn nicht gibt (oder dort eine Datei liegt). */
     private String ordnerKennung(String pfad) throws IOException {
         if (pfad.isEmpty()) return wurzel;
-        Kind da = ordner.get(pfad);
-        if (da != null) {
-            if (bestaetigt.contains(pfad)) return da.kennung;
-            if (stimmt(da)) { bestaetigt.add(pfad); return da.kennung; }
-            vergessen(pfad);
+        if (ordner.containsKey(pfad)) {
+            if (bestaetigt.contains(pfad)) return ordner.get(pfad).kennung;
+            String oben = ordnerKennung(eltern(pfad)); // zuerst der Weg darüber; ist dort etwas neu, ist dieser Ordner schon vergessen
+            if (oben == null) { vergessen(pfad); return null; }
+            Kind da = ordner.get(pfad);
+            if (da != null && !bestaetigt.contains(pfad)) {
+                if (stimmt(da, oben)) bestaetigt.add(pfad);
+                else { vergessen(pfad); da = null; }
+            }
+            if (da != null) return da.kennung;
         }
         Kind k = suchen(pfad);
         return k != null && k.ordner ? k.kennung : null;
+    }
+
+    private boolean liegtDort(String pfad, String kennung) throws IOException {
+        String oben = ordnerKennung(eltern(pfad));
+        return oben != null && stimmt(new Kind(kennung, name(pfad), true), oben);
     }
 
     /** Listet frisch auf und merkt es sich. Null, wenn es den Ordner nicht gibt. */
@@ -112,7 +127,7 @@ final class DokumentAblage implements Ablage {
             List<Kind> kinder = null; IOException fehlt = null;
             try { kinder = speicher.kinder(k); } catch (IOException e) { fehlt = e; }
             // Ein mitten im Vorgang gelöschter oder ersetzter Ordner sieht je nach Speicher leer aus oder wirft: einmal neu suchen.
-            if ((fehlt != null || kinder.isEmpty()) && versuch == 0 && !pfad.isEmpty() && !stimmt(new Kind(k, name(pfad), true))) { vergessen(pfad); continue; }
+            if ((fehlt != null || kinder.isEmpty()) && versuch == 0 && !pfad.isEmpty() && !liegtDort(pfad, k)) { vergessen(pfad); continue; }
             if (fehlt != null) throw fehlt;
             Map<String, Kind> namen = new LinkedHashMap<>();
             for (Kind c : kinder) if (c.name != null && !namen.containsKey(c.name)) {
@@ -138,7 +153,8 @@ final class DokumentAblage implements Ablage {
     private Kind suchen(String pfad) throws IOException {
         Map<String, Kind> namen = gelistet.get(eltern(pfad));
         Kind k = namen == null ? null : namen.get(name(pfad));
-        if (k != null && stimmt(k)) {
+        String oben = k == null ? null : ordnerKennung(eltern(pfad));
+        if (oben != null && stimmt(k, oben)) {
             if (k.ordner) { ordner.put(pfad, k); bestaetigt.add(pfad); }
             return k;
         }

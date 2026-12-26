@@ -57,10 +57,10 @@ public class NativeTresorMessungTest {
     }
     private interface Schritt { void tu(int i) throws Exception; }
     private void messen(String fassung, int n, String was, AbfragenZaehler z, int mal, Schritt s) throws Exception {
-        long[] t = new long[mal]; int listen = 0, zeilen = 0, einzeln = 0;
-        for (int i = 0; i < mal; i++) { z.leer(); long a = System.nanoTime(); s.tu(i); t[i] = System.nanoTime() - a; listen += z.listen; zeilen += z.zeilen; einzeln += z.einzeln; }
+        long[] t = new long[mal]; int listen = 0, zeilen = 0, einzeln = 0, sonst = 0;
+        for (int i = 0; i < mal; i++) { z.leer(); long a = System.nanoTime(); s.tu(i); t[i] = System.nanoTime() - a; listen += z.listen; zeilen += z.zeilen; einzeln += z.einzeln; sonst += z.sonst; }
         Arrays.sort(t);
-        melde(String.format(Locale.ROOT, "%s | %d | %s | %d ms (%d bis %d) | %.1f Listen | %d Zeilen | %.1f einzeln", fassung, n, was, t[mal / 2] / 1000000, t[0] / 1000000, t[mal - 1] / 1000000, listen / (double) mal, zeilen / mal, einzeln / (double) mal));
+        melde(String.format(Locale.ROOT, "%s | %d | %s | %d ms (%d bis %d) | %.1f Listen | %d Zeilen | %.1f einzeln | %.1f Ort/Öffnen/Anlegen", fassung, n, was, t[mal / 2] / 1000000, t[0] / 1000000, t[mal - 1] / 1000000, listen / (double) mal, zeilen / mal, einzeln / (double) mal, sonst / (double) mal));
     }
     @Test public void messung() throws Exception {
         Bundle arg = InstrumentationRegistry.getArguments(); Assume.assumeTrue(arg.containsKey("tresorMessung"));
