@@ -35,6 +35,9 @@ Gebaut, noch nicht geprüft: Privatakte Organizer-Klon 0.4.62 (PR #289, 261c22ce
 ## 2. Tresor-Paket (Quelle dieses Repo, alle Apps ziehen nach)
 
 - [ ] PR #154: Ordnerlisten je Vorgang merken; vorher Schutz bei verschobenen Ordnern und zwei weitere Proben, dann unabhängige Prüfung, 20 Pins
+  - Stand 26.12.: gebaut (9d49f133), CI und unabhängige Prüfung offen
+- [ ] Endet eine App hart beim Schreiben des Inhaltsverzeichnisses, bleibt ein halber Stand liegen und das Fach meldet dauerhaft „beschädigt“
+  (Briefe und ältere Stände sind noch da). Eigener PR nach #154: erst unter Zwischennamen schreiben, dann umbenennen; vorhandene halbe Stände mit Meldung heilen
 - [ ] Sammel-Senden und Sammel-Quittieren mit einem Verzeichnis-Stand, Verhalten bei Abbruch
 - [ ] Quittung um „war schon da“ (`schonDa`) erweitern, damit der Datei-Organizer 0.4.62 den Brief bis zur Bestätigung behält
 
