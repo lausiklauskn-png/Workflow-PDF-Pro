@@ -59,6 +59,20 @@ Teilen aus dem Kern mit Modus und Unterschriftsfeld im ausfüllbaren PDF.
 **Alle:** gleiches Arbeitszeichen, wenn etwas länger als 0,3 s rechnet; Mitteilung und Restzeit bei langen Läufen.
 **Portemonnaie (Privatakte):** Abgleich über den Server, Rezepte/Einkaufsliste, Kontoauszug aus Bildschirmfoto: je Entscheidung Klaus.
 
+## 4b. Server-Sitzung (Montag 28.12.2026, mit Klaus; vorher kein Bau)
+
+Wunsch von Klaus, drei getrennte Dinge auf seinem eigenen Server:
+
+- [ ] Rezepte gemeinsam: Freunde bekommen einen Zugang und nutzen eine gemeinsame Rezept-Bibliothek (Rezeptbuch, Sitzung MR+MX)
+- [ ] Eigene Geräte abgleichen: Handy und Tablet über den Server auf demselben Stand halten (getrennt von den Rezepten)
+- [ ] Freunde gleichen ihre eigenen Geräte ab: über Klaus' Server oder über einen eigenen (Adresse einstellbar)
+- [ ] Aufbewahrung auf dem Server: 7 Tage (Klaus' Entscheidung), am Server einstellen
+
+Grundsätze zur Entscheidung vorgelegt: Daten vor dem Senden auf dem Gerät verschlüsseln, der Server kann nichts lesen · je Freund ein eigener,
+einzeln sperrbarer Zugang, PIN nur zusätzlich, Sperre nach Fehlversuchen · keine privaten Akten im gemeinsamen Rezeptbereich · Regel, wenn zwei Geräte
+dasselbe ändern: nichts still überschreiben · der Abgleich ersetzt keine Sicherung.
+Reihenfolge-Vorschlag: Bestandsaufnahme (was gibt es schon, Kern Modul 23 und Server), Rezepte, eigene Geräte, dann Freunde.
+
 ## 5. Klaus testet am Gerät
 
 - [ ] Familienakte: wiedererkannte Briefe oben im Eingang ansehen, Suche „ich suche meine Krankschreibungen“
