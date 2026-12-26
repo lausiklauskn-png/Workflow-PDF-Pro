@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const hier = dirname(fileURLToPath(import.meta.url)), neu = join(hier, '../../android/app/src/main/java/de/familyprojekt/tresor'), gegen = process.argv.includes('--gegenprobe');
-const GEGEN = { 'direkt geschriebener Stand': ['String zwischen = ordner + "/neu-" + neu.substring(2);', 'String zwischen = ordner + "/v-" + nr + UUID.randomUUID() + ".fpt";'], 'direkt geschriebener Fach-Schlüssel': ['String zwischen = ordner + "neu-" + UUID.randomUUID() + "-" + name;', 'if (!ablage.gibtEs(pfad)) neuSchreiben(pfad, daten);\n            if (versuch >= 0) return;\n            String zwischen = "";'] };
+const GEGEN = { 'direkt geschriebener Stand': ['String zwischen = ordner + "/neu-" + neu.substring(2);', 'String zwischen = ordner + "/v-" + nr + UUID.randomUUID() + ".fpt";'], 'direkt geschriebener Fach-Schlüssel': ['String zwischen = ordner + "neu-" + UUID.randomUUID() + "-" + name;', 'if (!ablage.gibtEs(pfad)) neuSchreiben(pfad, daten);\n        if (daten != null) return;\n        String zwischen = "";'], 'leere Schlüsseldatei weggeräumt': ['boolean da = ablage.gibtEs(fachPfad(f));', 'boolean da = ablage.gibtEs(fachPfad(f));\n        if (da && ablage.lesen(fachPfad(f), KLEIN).length == 0) { ablage.loeschen(fachPfad(f)); da = false; }'] };
 if (gegen && !process.env.TRESOR_ALT_FALL) { let durch = 0; for (const f of Object.keys(GEGEN)) durch += spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--gegenprobe'], { stdio: 'inherit', env: { ...process.env, TRESOR_ALT_FALL: f } }).status ? 1 : 0; process.exit(durch ? 1 : 0); }
 const fall = process.env.TRESOR_ALT_FALL;
 const tmp = mkdtempSync(join(tmpdir(), 'tresor-alt-')); let rot = 0;

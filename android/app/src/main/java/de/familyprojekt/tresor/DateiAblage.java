@@ -31,8 +31,9 @@ public final class DateiAblage implements Ablage {
     }
 
     @Override public List<String> liste(String ordner) throws IOException {
-        String[] namen = datei(ordner).list();
-        if (namen == null) return new ArrayList<>();
+        File f = datei(ordner);
+        String[] namen = f.list();
+        if (namen == null) { if (f.isDirectory()) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR"); return new ArrayList<>(); } // unlesbar ist nie leer
         Arrays.sort(namen);
         return new ArrayList<>(Arrays.asList(namen));
     }

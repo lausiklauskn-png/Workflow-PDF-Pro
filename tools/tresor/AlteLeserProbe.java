@@ -68,6 +68,31 @@ public class AlteLeserProbe {
             return String.join(",", ids);
         } catch (IOException e) { return e.getMessage(); }
     }
+    /** Die alte App hat die Schlüsseldatei angelegt und steht still (Gerät schläft); die neue sendet, dann wacht die alte auf. */
+    static int alteStehtStill(ClassLoader c, Path vorlage, Path arbeit, byte[] haupt, boolean umbenennen) throws Exception {
+        Path p = arbeit.resolve("still"); kopieren(vorlage, p); List<String> rot = new ArrayList<>(), altRot = Collections.synchronizedList(new ArrayList<>());
+        var steht = new java.util.concurrent.CountDownLatch(1); var weiter = new java.util.concurrent.CountDownLatch(1);
+        Class<?> ablage = c.loadClass("de.familyprojekt.tresor.Ablage"), t = c.loadClass("de.familyprojekt.tresor.TresorOrdner"), u = c.loadClass("de.familyprojekt.tresor.Uebergaben");
+        Object d = c.loadClass("de.familyprojekt.tresor.DateiAblage").getConstructor(File.class).newInstance(p.toFile());
+        Object still = java.lang.reflect.Proxy.newProxyInstance(c, new Class<?>[] {ablage}, (x, m, a) -> {
+            Object r; try { r = m.invoke(d, a); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+            if (m.getName().equals("neu") && ((String) a[0]).contains("/fach-")) { steht.countDown(); weiter.await(); }
+            return r;
+        });
+        Thread alte = new Thread(() -> { try {
+            Object ueber = u.getConstructor(t).newInstance(t.getMethod("mitHauptschluessel", ablage, String.class, byte[].class).invoke(null, still, "bookledgerpro", haupt));
+            u.getMethod("senden", String.class, String.class, String.class, String.class, String.class, String.class, InputStream.class).invoke(ueber, "workflow-pdf-pro", "alt", "alt-1", "", "alt.txt", "text/plain", new ByteArrayInputStream(new byte[70000]));
+        } catch (Exception e) { altRot.add("alte App: " + (e.getCause() == null ? e : e.getCause()).getMessage()); } });
+        alte.start(); steht.await();
+        try (TresorOrdner n = TresorOrdner.mitHauptschluessel(new Abbruch(new DateiAblage(p.toFile()), umbenennen), "familienakte", haupt)) {
+            n.heilenErlauben(); String kam = "gesendet"; try { senden(n, "neu"); } catch (IOException e) { kam = e.getMessage(); }
+            if (!kam.equals("TRESOR_BESCHAEDIGT")) rot.add("neue App: " + kam);
+            weiter.countDown(); alte.join(); rot.addAll(altRot);
+            try { senden(n, "neu"); } catch (IOException e) { rot.add("neue App danach: " + e.getMessage()); }
+        }
+        String x = alt(c, p, "workflow-pdf-pro", haupt), y = neu(p, haupt); if (!x.equals("alt,neu") || !y.equals("alt,neu")) rot.add(x + " / " + y);
+        System.out.println("  alte App steht still: Fehler " + rot.size() + (rot.isEmpty() ? "" : " ROT " + rot)); return rot.size();
+    }
     /** Das Fach gibt es noch nicht: hartes Ende der neuen Fassung an jeder Stelle, dann beide Fassungen im selben Augenblick. */
     static int neuesFach(ClassLoader c, Path vorlage, Path arbeit, byte[] haupt, boolean umbenennen) throws Exception {
         int fehler = 0, stelle = 0, runden = 80, grenze = 0;
@@ -76,6 +101,14 @@ public class AlteLeserProbe {
             try (TresorOrdner t = TresorOrdner.mitHauptschluessel(a, "familienakte", haupt)) { a.bis = stelle; senden(t, "neu"); durch = true; } catch (Tot hart) { }
             if (durch) break;
             String wo = "ROT neues Fach, Stelle " + stelle + ": ";
+            // Benannte Grenze ohne Umbenennen: halbe Schlüsseldatei. Beide Apps melden den Fehler, keine rührt sie an.
+            Path fs = p.resolve("Tresorordner/fach-eingang-workflowpdf.json");
+            if (!umbenennen && Files.exists(fs) && !Files.readString(fs).endsWith("}")) {
+                String vorher = Files.readString(fs), kam = "gesendet";
+                try (TresorOrdner t = TresorOrdner.mitHauptschluessel(new Abbruch(new DateiAblage(p.toFile()), false), "familienakte", haupt)) { t.heilenErlauben(); senden(t, "neu"); } catch (IOException e) { kam = e.getMessage(); }
+                if (!kam.equals("TRESOR_BESCHAEDIGT") || !Files.readString(fs).equals(vorher)) { fehler++; System.out.println(wo + "halber Schlüssel: " + kam); }
+                grenze++; continue;
+            }
             // Benannte Grenze ohne Umbenennen: der allererste Stand ist halb, es gibt keinen davor. Der Schlüssel des Fachs ist heil.
             File[] erste = p.resolve("Tresorordner/verzeichnis/eingang-workflowpdf/familienakte").toFile().listFiles();
             if (!umbenennen && erste != null && erste.length == 1 && neu(p, haupt).equals("TRESOR_BESCHAEDIGT")) { grenze++; continue; }
@@ -94,7 +127,7 @@ public class AlteLeserProbe {
             if (!rot.isEmpty()) { fehler++; System.out.println("ROT zugleich, Runde " + i + ": " + rot); }
         }
         System.out.println("  neues Fach: " + stelle + " Abbruchstellen, " + runden + " Runden alt und neu zugleich, Fehler " + fehler);
-        if (grenze > (umbenennen ? 0 : 2)) { fehler++; System.out.println("ROT: " + grenze + " Stellen mit halbem erstem Stand"); }
+        if (grenze > (umbenennen ? 0 : 4)) { fehler++; System.out.println("ROT: " + grenze + " Stellen an der benannten Grenze"); }
         return fehler + (stelle < 12 ? 1 : 0);
     }
     static void senden(TresorOrdner t, String id) throws IOException { new Uebergaben(t).senden("workflow-pdf-pro", id, "akte-" + id, "", id + ".txt", "text/plain", new ByteArrayInputStream(new byte[70000])); }
@@ -104,7 +137,7 @@ public class AlteLeserProbe {
         ClassLoader c = new URLClassLoader(new URL[] {Path.of(x[0]).toUri().toURL()}, ClassLoader.getPlatformClassLoader());
         Path vorlage = Files.createTempDirectory("tresor-alt"), arbeit = Files.createTempDirectory("tresor-alt-arbeit"); byte[] haupt;
         var warten = TresorOrdner.class.getDeclaredField("wartenMs"); warten.setAccessible(true); warten.setLong(null, 40);
-        try (TresorOrdner t = TresorOrdner.anlegen(new DateiAblage(vorlage.toFile()), "familienakte", "Erfundenes Kennwort 1")) { haupt = t.hauptschluesselKopie(); Path leer = Files.createTempDirectory("tresor-alt-leer"); kopieren(vorlage, leer); fehler += neuesFach(c, leer, arbeit, haupt, umbenennen); weg(leer); senden(t, "eins"); }
+        try (TresorOrdner t = TresorOrdner.anlegen(new DateiAblage(vorlage.toFile()), "familienakte", "Erfundenes Kennwort 1")) { haupt = t.hauptschluesselKopie(); Path leer = Files.createTempDirectory("tresor-alt-leer"); kopieren(vorlage, leer); fehler += neuesFach(c, leer, arbeit, haupt, umbenennen) + alteStehtStill(c, leer, arbeit, haupt, umbenennen); weg(leer); senden(t, "eins"); }
         for (; ; stelle++) {
             Path p = arbeit.resolve("s" + stelle); kopieren(vorlage, p); Abbruch a = new Abbruch(new DateiAblage(p.toFile()), umbenennen); boolean durch = false;
             try (TresorOrdner t = TresorOrdner.mitHauptschluessel(a, "familienakte", haupt)) { a.bis = stelle; senden(t, "zwei"); durch = true; } catch (Tot hart) { }

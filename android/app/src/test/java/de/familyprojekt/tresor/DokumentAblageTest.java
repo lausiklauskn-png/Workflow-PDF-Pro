@@ -42,6 +42,7 @@ public class DokumentAblageTest {
         @Override public String anlegen(String ordner, boolean alsOrdner, String name) throws IOException {
             if (neuScheitert && (name.startsWith("neu-") || name.startsWith("v-"))) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR");
             if (vorDemZwischen != null && name.endsWith("-" + FACHDATEI)) { Runnable w = vorDemZwischen; vorDemZwischen = null; w.run(); }
+            if (vorDemDok != null && name.matches("[0-9a-f-]{36}\\.fpt")) { Runnable w = vorDemDok; vorDemDok = null; w.run(); }
             if (vorDemFach != null && name.equals(FACHDATEI)) { Runnable w = vorDemFach; vorDemFach = null; w.run(); }
             if (vorDemStand != null && name.startsWith("neu-")) { Runnable w = vorDemStand; vorDemStand = null; w.run(); }
             schritt();
@@ -50,7 +51,7 @@ public class DokumentAblageTest {
             String k = fremd(ordner, n, alsOrdner, "").kennung; schritt(); return k;
         }
         @Override public void loeschen(String k) throws IOException { schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); weg(k); schritt(); }
-        boolean listeKaputt; String vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach;
+        int lesefehlerNr; boolean lesefehlerBleibt, listeKaputt; String lesefehlerBei, vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach, vorDemDok;
         @Override public String umbenennen(String k, String name) {
             if (!kannUmbenennen) return null;
             schritt(); Dok d = doks.get(k); if (d == null) return null;
@@ -59,7 +60,9 @@ public class DokumentAblageTest {
             if (danachListeKaputt && name.startsWith("v-")) listeKaputt = true;
             return umbenennenMeldetFehler ? null : k;
         }
-        @Override public byte[] lesen(String k, int grenze) throws IOException { return da(k).daten; }
+        @Override public byte[] lesen(String k, int grenze) throws IOException {
+            Dok d = da(k); if (lesefehlerBei != null && d.name.endsWith(lesefehlerBei) && (--lesefehlerNr == 0 || lesefehlerBleibt && lesefehlerNr < 0)) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR"); return d.daten;
+        }
         @Override public OutputStream schreiben(String k) throws IOException {
             Dok d = da(k); schritt();
             return new OutputStream() { // jeder Block kommt sofort an; ein Abbruch lässt eine halbe Datei liegen
@@ -359,31 +362,59 @@ public class DokumentAblageTest {
     }
     private static Eintrag anFa(TresorOrdner t, String id) throws IOException { return new Uebergaben(t).senden("familienakte", id, "dok-" + id, "", id + ".txt", "text/plain", new ByteArrayInputStream("Hallo".getBytes(StandardCharsets.UTF_8))); }
 
-    @Test public void halbeSchluesseldateiNurBeiLeeremFachErsetzt() throws Exception {
-        for (boolean umbenennen : new boolean[] {true, false}) {
-            Lage l = new Lage(); l.p.kannUmbenennen = umbenennen; String v = l.p.suche("w", "Tresorordner").kennung; byte[] ganz;
-            { Probe q = l.p.kopie(); try (TresorOrdner t = l.offen(q, "workflow-pdf-pro")) { t.fachAnlegen(FACH); } ganz = q.suche(v, FACHDATEI).daten; }
-            for (int n : new int[] {0, 1, 40, ganz.length / 2, ganz.length - 1}) {
-                Probe p = l.p.kopie(); p.kannUmbenennen = umbenennen; p.fremd(v, FACHDATEI, false, "").daten = Arrays.copyOf(ganz, n); String wo = "Länge " + n;
-                try (TresorOrdner t = l.offen(p, "workflow-pdf-pro")) { erwartet("TRESOR_BESCHAEDIGT", () -> anFa(t, "x")); assertTrue(t.hinweise().isEmpty()); } // ohne Erlaubnis nie
-                try (TresorOrdner t = l.offen(p, "workflow-pdf-pro"); TresorOrdner fa = l.offen(p, "familienakte")) {
-                    t.heilenErlauben(); Eintrag e = anFa(t, "x"); assertEquals(wo, "Hallo", text(new Uebergaben(fa).lesen(e.id))); assertEquals(wo, "schluessel", t.hinweise().get(0).get("art"));
-                    boolean da = false; for (Map.Entry<String, byte[]> x : p.dateien().entrySet()) da |= x.getKey().startsWith("beiseite-abgeschnitten-") && Arrays.equals(x.getValue(), Arrays.copyOf(ganz, n)); assertTrue(wo + ": byte-gleich beiseite", da);
-                    assertEquals("auch nach einem Neustart bekannt", t.hinweise().get(0).get("schluessel"), t.beiseiteHinweise().get(0).get("schluessel"));
-                }
+    @Test public void halbeSchluesseldateiBleibtEinFehlerUndUnangetastet() throws Exception {
+        Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung; Probe.Dok d = l.p.fremd(v, FACHDATEI, false, "{\"format\":\"familyproj");
+        try (TresorOrdner t = l.offen("workflow-pdf-pro")) { t.heilenErlauben(); erwartet("TRESOR_BESCHAEDIGT", () -> anFa(t, "x")); assertTrue(t.hinweise().isEmpty()); }
+        assertSame(d, l.p.suche(v, FACHDATEI)); assertEquals("{\"format\":\"familyproj", text(d.daten));
+    }
+
+    @Test public void fehlenderSchluesselNurBeiLeeremFachNeu() throws Exception {
+        for (int fall = 0; fall < 7; fall++) {
+            Lage l = new Lage(); Probe p = l.p; String v = p.suche("w", "Tresorordner").kennung, wo = "Fall " + fall, uebergaben = p.fremd(p.fremd("w", "Eingang-Familienakte", true, "").kennung, "Uebergaben", true, "").kennung;
+            p.fremd(uebergaben, "gescheitert", true, ""); // leere Unterordner zählen nicht
+            if (fall == 1) p.fremd(uebergaben, "alt.pdf", false, "x");
+            if (fall > 1 && fall < 5) p.fremd(p.fremd(p.fremd(p.suche(v, "verzeichnis").kennung, FACH, true, "").kennung, "bookledgerpro", true, "").kennung, new String[] {"v-00000000000000000001-x.fpt", "neu-x.fpt", "beiseite-x"}[fall - 2], false, "");
+            if (fall == 5) p.fremd(p.fremd(p.fremd(v, "marken", true, "").kennung, "familienakte", true, "").kennung, FACH + "--x.json", false, "");
+            if (fall == 6) p.abgezogenBeiListe = "Uebergaben";
+            try (TresorOrdner t = l.offen("workflow-pdf-pro")) {
+                if (fall == 0) { anFa(t, "x"); continue; }
+                erwartet(fall == 6 ? "TRESOR_ORDNER_NICHT_ERREICHBAR" : "TRESOR_FACH_SCHLUESSEL_FEHLT", () -> anFa(t, "x"));
             }
-            // Verändert statt abgeschnitten, oder irgendetwas im Fach: der Fehler bleibt, nichts wird angefasst.
-            byte[] veraendert = Arrays.copyOf(ganz, 60); veraendert[20] ^= 1;
-            for (int fall = 0; fall < 7; fall++) {
-                Probe p = l.p.kopie(); p.kannUmbenennen = umbenennen; Probe.Dok d = p.fremd(v, FACHDATEI, false, ""); d.daten = fall == 0 ? veraendert : Arrays.copyOf(ganz, 60);
-                if (fall == 1) p.fremd(p.fremd(p.fremd("w", "Eingang-Familienakte", true, "").kennung, "Uebergaben", true, "").kennung, "alt.pdf", false, "x");
-                if (fall > 1 && fall < 5) p.fremd(p.fremd(p.fremd(p.suche(v, "verzeichnis").kennung, FACH, true, "").kennung, "bookledgerpro", true, "").kennung, new String[] {"v-00000000000000000001-x.fpt", "neu-x.fpt", "beiseite-x"}[fall - 2], false, "");
-                if (fall == 5) p.fremd(p.fremd(p.fremd(v, "marken", true, "").kennung, "familienakte", true, "").kennung, FACH + "--x.json", false, "");
-                if (fall == 6) p.abgezogenBeiListe = "Eingang-Familienakte";
-                byte[] vorher = d.daten.clone(); String wo = "Fall " + fall;
-                try (TresorOrdner t = l.offen(p, "workflow-pdf-pro")) { t.heilenErlauben(); try { anFa(t, "x"); fail(wo); } catch (IOException e) { assertEquals(wo, fall == 6 ? "TRESOR_ORDNER_NICHT_ERREICHBAR" : "TRESOR_BESCHAEDIGT", e.getMessage()); } assertTrue(wo, t.hinweise().isEmpty()); }
-                assertSame(wo, d, p.suche(v, FACHDATEI)); assertArrayEquals(wo, vorher, d.daten);
+            assertNull(wo, p.suche(v, FACHDATEI));
+        }
+        assertEquals("TRESOR_ORDNER_NICHT_ERREICHBAR", assertThrows(IOException.class, () -> new DateiAblage(new java.io.File(System.getProperty("java.io.tmpdir")) { @Override public String[] list() { return null; } }).liste("")).getMessage());
+    }
+
+    /** Die Schlüsseldatei verschwindet oder wird ausgetauscht, während die App offen ist: laut, und nichts wird geschrieben. */
+    @Test public void schluesseldateiAendertSichMittenInDerSitzung() throws Exception {
+        for (int fall = 0; fall < 4; fall++) {
+            Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung, wo = "Fall " + fall; boolean weg = fall % 2 == 0;
+            try (TresorOrdner t = l.offen("workflow-pdf-pro")) {
+                anFa(t, "eins"); Probe.Dok d = l.p.suche(v, FACHDATEI); byte[] heil = d.daten; byte[] fremder;
+                { Lage m = new Lage(); m.p.doks.clear(); Probe q = l.p.kopie(); q.weg(q.suche("w", "Eingang-Familienakte").kennung); q.weg(q.suche(q.suche(q.suche("w", "Tresorordner").kennung, "verzeichnis").kennung, FACH).kennung); q.weg(q.suche(v, FACHDATEI).kennung);
+                    try (TresorOrdner x = l.offen(q, "workflow-pdf-pro")) { x.fachAnlegen(FACH); } fremder = q.suche(v, FACHDATEI).daten; }
+                Runnable tausch = () -> { if (weg) l.p.weg(d.kennung); else d.daten = fremder; };
+                if (fall < 2) tausch.run(); else l.p.vorDemDok = tausch; // sofort, oder erst nachdem die Datei geschrieben ist, vor dem Verzeichnis
+                if (fall >= 2) { erwartetEinen(wo, () -> anFa(t, "zwei")); }
+                else { Map<String, byte[]> vorher = l.p.dateien(); l.p.vorDemDok = () -> { throw new AssertionError(wo + ": Datei angelegt"); }; erwartet(weg ? "TRESOR_FACH_SCHLUESSEL_FEHLT" : "TRESOR_FACH_SCHLUESSEL_ANDERS", () -> anFa(t, "zwei")); l.p.vorDemDok = null; assertEquals(wo + ": nichts geschrieben", vorher.keySet(), l.p.dateien().keySet()); }
+                assertEquals(wo + ": kein zweiter Schlüssel", weg ? null : d, l.p.suche(v, FACHDATEI));
+                if (weg) l.p.fremd(v, FACHDATEI, false, "").daten = heil; else d.daten = heil;
+                try (TresorOrdner fa = l.offen("familienakte")) { assertEquals(wo, 1, new Uebergaben(fa).offen().size()); }
+                anFa(t, "zwei");
             }
+        }
+    }
+    private static void erwartetEinen(String wo, org.junit.function.ThrowingRunnable r) { String c = assertThrows(wo, IOException.class, r).getMessage(); assertTrue(wo + ": " + c, c.startsWith("TRESOR_FACH_SCHLUESSEL_") || c.equals("TRESOR_FACH_FEHLT")); }
+
+    /** Ein einzelner (oder ein bleibender) Lesefehler, nachdem der Kopf steht: Der Tresor muss mit seinem Passwort aufgehen. */
+    @Test public void lesefehlerNachDemKopf() throws Exception {
+        for (boolean bleibt : new boolean[] {false, true}) for (int n = 1; ; n++) {
+            Probe p = new Probe(); p.lesefehlerBleibt = bleibt; String kw = "Erfundenes Kennwort 1"; p.lesefehlerBei = "tresorordner.json"; p.lesefehlerNr = n; boolean durch = false;
+            try { TresorOrdner.anlegen(new DokumentAblage(p, "w"), "familienakte", kw).close(); durch = true; } catch (IOException erwartet) { }
+            if (p.lesefehlerNr > 0) { assertTrue(durch && n > 3); break; }
+            p.lesefehlerBei = null;
+            if (!TresorOrdner.vorhanden(new DokumentAblage(p, "w"))) TresorOrdner.anlegen(new DokumentAblage(p, "w"), "familienakte", kw).close();
+            TresorOrdner.oeffnen(new DokumentAblage(p, "w"), "familienakte", kw).close();
         }
     }
 
