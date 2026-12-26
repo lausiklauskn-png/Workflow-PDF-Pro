@@ -52,7 +52,7 @@ const FAELLE = [
   { name: 'vorübergehender Fehler gilt als verlorener Schlüssel', teil: 'M', datei: S, alt: '/VAULT_ZWISCHEN_VERLOREN|VAULT_RECORD_DAMAGED/', neu: '/VAULT_ZWISCHEN_|VAULT_RECORD_DAMAGED/' },
   { name: 'Stapel verschwinden still, solange der Schlüssel fehlt', teil: 'M', datei: S, alt: 'function spaeterMerken() { _spaeter = true;', neu: 'function spaeterMerken() { return; _spaeter = true;' },
   { name: 'Ablage öffnet still ohne das Wartende', teil: 'M', datei: V, alt: 'const da=await notstand.lesen();', neu: 'const da=await notstand.lesen().catch(()=>[]);' },
-  { name: 'Hinweis ohne Knopf legt sich über den Dialog', teil: 'M', datei: V, alt: 'langeAus();if(ohne){ungelesen=true;return;}', neu: 'if(ohne){ungelesen=true;return;}' },
+  { name: 'Hinweis ohne Knopf legt sich über den Dialog', teil: 'M', datei: V, alt: 'langeAus();if(ohne){ungelesen=true;return;}', neu: 'if(ohne){ungelesen=true;return;}', auch: [['if(ohne){ungelesen=true;return;}langeAb();', 'if(ohne){ungelesen=true;return;}']] },
   { name: 'Umzug, obwohl Angaben ungelesen warten', teil: 'M', datei: V, alt: 'if(!ungelesen&&!await stricheWarten())return false;', neu: 'if(!await stricheWarten())return false;' },
   { name: 'Umzug, obwohl Striche ungelesen warten', teil: 'M', datei: V, alt: 'if(!ungelesen&&!await stricheWarten())return false;', neu: 'if(!ungelesen)return false;' },
   { name: 'Ordner wird gewählt, obwohl der Umzug gesperrt ist', teil: 'M', datei: V, alt: "button(actions,'einrichten',async()=>{\n        if(await wechselGesperrt())return;", neu: "button(actions,'einrichten',async()=>{" },
