@@ -1,0 +1,52 @@
+// Gegenprobe zu test-suche-bedeutung.mjs: jede Sabotage muss die Probe ROT machen, das unveränderte Bündel bleibt grün. Je Fall eine Kopie des Bündels
+// (Verweise auf www/, nur die geänderte Datei echt). NUR_FALL="…" fährt nur Fälle, deren Name das enthält. Drei Fälle laufen nebeneinander.
+import { grundVon } from './gp-grund.mjs';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile, symlink, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { root } from './prepare-web.mjs';
+const WWW = join(root, 'www'), H = 'native/native-hintergrund.js', B = 'native/native-bibliothek.js', D = 'native/native-demo.js', S = 'native/native-stapel.mjs', P = 'native/native-sprache.mjs', K = 'native/native-karten.js';
+const FAELLE = [
+  { name: 'Kontrolle: unverändert grün', teil: '', gruen: true },
+  { name: 'andere Hintergrundaufgaben halten nicht an', teil: 'A', datei: H, alt: "> eigene) return 'aufgabe';", neu: "> 99) return 'aufgabe';" },
+  { name: 'Einordnen wartet auf seine eigene Aufgabe', teil: 'A', datei: H, alt: 'BED?.hg ? 1 : 0', neu: 'BED?.hg ? 0 : 0' },
+  { name: 'Ablegen hält nicht an', teil: 'A', datei: S, alt: 'legtAb: () => _legt > 0', neu: 'legtAb: () => false' },
+  { name: 'nach dem Ablegen für immer angehalten', teil: 'A', datei: S, alt: 'finally { _legt--; }', neu: 'finally { }' },
+  { name: 'Texterkennung hält nicht an', teil: 'A', datei: H, alt: "if (zeile && !zeile.hidden) return 'texterkennung';", neu: '' },
+  { name: 'Tippen hält nicht an', teil: 'A', datei: H, alt: "'keydown', 'input', ", neu: '' },
+  { name: 'jede Mausbewegung hält an', teil: 'A', datei: H, alt: "&& (art !== 'pointermove' || e.buttons)", neu: '' },
+  { name: 'Balken auch beim stillen Einordnen', teil: 'B', datei: B, alt: " && !bed.hasAttribute('data-bed-still')", neu: '' },
+  { name: 'stilles Einordnen sperrt die Demo', teil: 'B', datei: D, alt: ' && !b.still', neu: '' },
+  { name: 'Zählerpunkt für still Einzuordnendes', teil: 'B', datei: B, alt: ' && w.EINST.bedAngehalten', neu: '' },
+  { name: '„Später“ gilt für alle weiteren Suchen', teil: 'C', datei: B, alt: 'return !!spaeter && !!f && (', neu: 'return !!spaeter; (' },
+  { name: '„Später“ gilt nicht beim Weitertippen', teil: 'C', datei: B, alt: '(f.startsWith(spaeter) || spaeter.startsWith(f))', neu: 'f === spaeter' },
+  { name: 'Modell in der Ablage gilt ungeprüft als da (Karte abgezogen)', teil: 'F', datei: P, alt: 'if (!i || !i.da || Number(i.groesse) !== n) return;', neu: '' },
+  { name: 'Hülle rechnet je nachgelegtem Stück alles neu', teil: 'E', datei: K, alt: 'still: m => nachgelegt(m) || wartet(m),', neu: 'still: () => false,' },
+  { name: 'Karten werden nicht fertiggemacht', teil: 'E', datei: K, alt: 'if (d && FERTIG.get(k) !== merkmal(d, lage))', neu: 'if (!d)' },
+  { name: '„⋯“ liegt auf dem Fundtext', teil: 'D', datei: 'native/native-karten.css', alt: '.dok-fund { margin-bottom: 1.375rem; }', neu: '.dok-fund { margin-bottom: 0; }' },
+  { name: '„AU“ am Auto gilt als Krankschreibung', teil: 'G', datei: 'assets/alltagswoerter.js', alt: 'f.ohneAu && AM_AUTO.test(text) ? f.ohneAu : f', neu: 'f' },
+  { name: 'Rechensatz unter den Treffern', teil: 'D', datei: 'native/native-karten.css', alt: '[data-bed-grenze] { display: none; }', neu: '[data-bed-grenze] { display: block; }' },
+  { name: '„älteste zuerst“ kommt beim Kern nicht an', teil: 'E', datei: B, alt: 'window.WFPListeUmgedreht = sortAb;', neu: '' }
+];
+async function kopie(f) {
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-such-gp-'));
+  const echt = new Set(['native', ...(f.datei ? [f.datei.split('/')[0]] : [])]);   // diese Ordner als echte Ordner, sonst schriebe die Sabotage durch den Verweis ins Bündel
+  for (const e of await readdir(WWW)) { if (!echt.has(e)) { await symlink(join(WWW, e), join(ziel, e)); continue; }
+    await mkdir(join(ziel, e)); for (const x of await readdir(join(WWW, e))) if (e + '/' + x !== f.datei) await symlink(join(WWW, e, x), join(ziel, e, x)); }
+  if (f.datei) { const s = await readFile(join(WWW, f.datei), 'utf8'); if (s.split(f.alt).length !== 2) throw new Error('Anker ' + (s.split(f.alt).length - 1) + '-mal'); await mkdir(dirname(join(ziel, f.datei)), { recursive: true }); await writeFile(join(ziel, f.datei), s.replace(f.alt, () => f.neu)); }
+  return ziel;
+}
+const fahren = (ziel, teil) => new Promise(r => { let stdout = ''; const p = spawn(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-suche-bedeutung.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: teil }, timeout: 300000 }); p.stdout.on('data', d => stdout += d); p.stderr.on('data', d => stdout += d); p.on('close', status => r({ status, stdout, stderr: '' })); });
+const nur = process.env.NUR_FALL || '', liste = FAELLE.filter(f => !nur || f.name.includes(nur)); let gefangen = 0, durch = 0, tot = 0;
+async function reihe() {
+  for (let f; (f = liste.shift());) {
+    let ziel; try { ziel = await kopie(f); } catch (e) { tot++; console.log('TOT  ', f.name, '—', e.message); continue; }
+    const r = await fahren(ziel, f.teil), rot = r.status !== 0; await rm(ziel, { recursive: true, force: true });
+    if (f.gruen) { if (rot) durch++; console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, rot ? '— ' + grundVon(r) : ''); }
+    else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen:', String(grundVon(r)).slice(0, 140)); }
+    else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT'); }
+  }
+}
+await Promise.all([reihe(), reihe(), reihe()]);
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);

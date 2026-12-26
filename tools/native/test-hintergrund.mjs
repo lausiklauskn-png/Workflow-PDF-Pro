@@ -26,7 +26,8 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
   async function seite(app){
     const ctx=await browser.newContext({viewport:{width:1000,height:900},hasTouch:true});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(app=>{
-      localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true}));
+      localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true,bedAngehalten:true}));
+      window.SBKIM_MODEL_ROOT='/models/';   // das (gestellte) Modell liegt bei der App; fehlt es, startet der Kern seit 1.2.18 nichts
       window.__emb={batches:0};
       const vek=s=>{const v=new Float32Array(384);for(let i=0;i<s.length;i++)v[(s.charCodeAt(i)*7+i)%384]+=1;let n=Math.hypot(...v)||1;return v.map(x=>x/n);};
       window.SbkimEmbedding={init:async()=>{},isReady:()=>true,embedQuery:async s=>vek(s),embedQueryBatch:async a=>a.map(vek),embedPassageBatch:async a=>{window.__emb.batches++;return a.map(vek);}};
@@ -50,10 +51,10 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
   // 0 · Die Umwege der Pro-Schicht sind weg: kein angehaltenes Modell, kein eigener Knopf, nur noch der Tipp-Schutz
   assert.deepEqual(Object.keys(await page.evaluate(()=>window.WFPNativeHintergrund)),['START']);
   assert.equal(await page.evaluate(()=>!!window.SbkimEmbedding?.__wppGebunden),false,'das Modell wird nicht mehr von außen angehalten');
-  // 1 · Einordnen: beim Öffnen nichts (der Kern), Knopf „Einordnen“ über den Karten, Frage „Alle 1 …?“
+  // 1 · Einordnen angehalten: beim Öffnen nichts (der Kern), Knopf „Einordnen“ über den Karten, Frage „Alle 1 …?“
   await zeigen(page,'pruefen');await page.waitForSelector('#pruefAlle [data-einordnen]',{timeout:20000});
   await warte(1500);
-  assert.equal(await page.evaluate(()=>__emb.batches),0,'beim Öffnen wird nichts eingeordnet');
+  assert.equal(await page.evaluate(()=>__emb.batches),0,'angehalten: beim Öffnen wird nichts eingeordnet');
   assert.equal(await page.locator('[data-wpp-einordnen],[data-wpp-pruefen-wahl],dialog[data-wpp-frage]').count(),0,'keine Knöpfe/Fenster der alten Pro-Schicht');
   await page.tap('#pruefAlle [data-einordnen]');
   await page.waitForSelector('.dlg');
@@ -101,5 +102,11 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
   await page.waitForFunction(id=>!!__wfpdf.S.docs.find(d=>d.id===id).pruefung,id2,{timeout:60000});
   assert.equal(await page.locator('.dlg').count(),0,'mit Auswahl keine Frage');
   assert.equal(await page.evaluate(id=>!!__wfpdf.S.docs.find(d=>d.id===id).pruefung,id3),false,'das nicht gewählte bleibt ungeprüft');
+  // 5 · Nach „Einordnen“ kommen neue Dokumente dauerhaft still dazu (Klaus 25.12.2026, Kern 1.2.18): kein Tipp, keine Frage
+  assert.equal(await page.evaluate(()=>!!__wfpdf.EINST.bedAngehalten),false,'„Einordnen“ hebt das Anhalten auf');
+  await page.waitForFunction(()=>__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:20000});
+  const id4=await neu(page,'Vierter');
+  await page.waitForFunction(id=>{const e=__wfpdf.bedeutung.BED.vek.get(id);return !!e&&e.st.length===e.n;},id4,{timeout:20000});
+  assert.equal(await page.locator('.dlg').count(),0,'still: keine Frage');
   assert.deepEqual(errors,[]);
 });

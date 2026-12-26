@@ -12,6 +12,24 @@
    · Hintergrundaufgabe (früher: ein Blick je Sekunde auf den Kern) → Kern meldet sich selbst bei window.ProHintergrund an. */
 (() => {
   'use strict';
+  /* Bedeutungssuche (25.12.2026): neue Dokumente ordnet der Kern still im Hintergrund ein. Vor jedem Block fragt er hier, ob gerade etwas
+     Wichtigeres läuft; bei true wartet er und fragt wieder, der Lauf bleibt bestehen. Gilt in App und Web-Version.
+     · andere Hintergrundaufgaben (Stapel lesen, Sichern, Zurückholen, Beschreiben) – die eigene Aufgabe des Einordnens zählt nicht mit, sonst
+       wartete ein ausdrücklich gestartetes Einordnen auf sich selbst
+     · Briefe eines Stapels ablegen, Texterkennung im offenen Dokument
+     · die Person arbeitet gerade: getippt, gewischt oder gezeichnet in den letzten 1,5 s */
+  const RUHE = 1500; let zuletzt = -RUHE;
+  for (const art of ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'touchmove', 'scroll'])
+    addEventListener(art, e => { if (e.isTrusted && (art !== 'pointermove' || e.buttons)) zuletzt = performance.now(); }, { capture: true, passive: true });
+  function pause() {
+    const eigene = window.__wfpdf?.bedeutung?.BED?.hg ? 1 : 0, zeile = document.getElementById('wppOcrZeile');
+    if ((window.ProHintergrund?.aktiv?.() || 0) > eigene) return 'aufgabe';
+    if (window.WPPStapel?.laeuft?.() || window.WPPStapel?.legtAb?.()) return 'stapel';
+    if (zeile && !zeile.hidden) return 'texterkennung';
+    return performance.now() - zuletzt < RUHE ? 'bedienung' : '';
+  }
+  window.WFPEinordnenPause = () => { try { return !!pause(); } catch { return false; } };
+  window.WFPEinordnenPause.grund = pause;
   if (!window.Capacitor?.isNativePlatform?.()) return;
   const START = '[data-pruef-alle-los],[data-einordnen],[data-bild-beschreiben],[data-bed-an],#siErstellen';
   let unten = null;

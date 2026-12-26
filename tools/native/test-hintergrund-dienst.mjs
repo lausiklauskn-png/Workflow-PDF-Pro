@@ -33,7 +33,8 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
     await ctx.route(/huggingface\.co|family-projekt\.de/,r=>r.abort());
     const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(app=>{
-      localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true,bild:true}));
+      localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true,bedAngehalten:true,bild:true}));
+      window.SBKIM_MODEL_ROOT='/models/';   // das (gestellte) Modell liegt bei der App; fehlt es, startet der Kern seit 1.2.18 nichts
       window.__emb={batches:0};
       const vek=s=>{const v=new Float32Array(384);for(let i=0;i<s.length;i++)v[(s.charCodeAt(i)*7+i)%384]+=1;let n=Math.hypot(...v)||1;return v.map(x=>x/n);};
       // langsam genug, dass der Blick je Sekunde das Einordnen sieht
@@ -112,5 +113,11 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
   assert.ok(await page.evaluate(()=>__wfpdf.bedeutung.offeneEinordnen().length>0),'nach dem Abbruch bleibt etwas offen');
   assert.match(await page.textContent('#bedeutungLeiste'),/Angehalten/);
   assert.ok(await page.isVisible('#pruefAlle [data-einordnen]'),'„Einordnen“ steht wieder da');
+  assert.equal(await page.evaluate(()=>__wfpdf.EINST.bedAngehalten),true,'angehalten bleibt gemerkt');
+  // 4 · Stilles Nachordnen (Kern 1.2.18): läuft, aber ohne Mitteilung
+  const vorher=await page.evaluate(()=>{__wfpdf.EINST.bedAngehalten=false;const n=__hg.filter(e=>e[0]==='beginnen'&&e[1]==='einordnen').length;for(const d of __wfpdf.S.docs)d.updatedAt=new Date().toISOString();__wfpdf.bedeutung.nachordnen();return n;});
+  await page.waitForFunction(()=>__wfpdf.bedeutung.BED.still===true,null,{timeout:10000});
+  await page.waitForFunction(()=>!__wfpdf.bedeutung.BED.einLauf&&__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:30000});
+  assert.equal(await page.evaluate(()=>__hg.filter(e=>e[0]==='beginnen'&&e[1]==='einordnen').length),vorher,'keine Mitteilung beim stillen Nachordnen');
   assert.deepEqual(errors,[]);
 });
