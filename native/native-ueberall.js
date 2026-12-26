@@ -18,7 +18,7 @@
     if (!a || typeof a.tresorFach !== 'function' || typeof a.tresorZustand !== 'function') return null;
     return {
       zustand: async () => { const z = await a.tresorZustand({ location: ort() }); return { gewaehlt: !!z.gewaehlt, offen: !!z.offen }; },
-      fach: fach => a.tresorFach({ fach })
+      fach: async fach => { const r = await a.tresorFach({ fach }); return window.WPPTresorBefund ? window.WPPTresorBefund.melden(r) : r; }
     };
   }
   /* Seitentext (texte: Seiten → [Wort, x, y, b, h]) zu einem Suchtext, gekappt. */

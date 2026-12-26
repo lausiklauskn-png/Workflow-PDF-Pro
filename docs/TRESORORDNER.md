@@ -476,29 +476,39 @@ Proben `tools/native/test-tresor-schneller.mjs` (der Browser wird mit SIGKILL be
 Gegenprobe `gegenprobe-tresor-schneller.mjs`, CI-Job `tresor-schneller`; Rust `windows/core/tests/vault.rs`; Android `NativeDocumentVaultTest`
 (Emulator, nur CI). Nicht am Gerät gemessen.
 
-## Ordnerlisten merken statt je Datei neu auflisten (25.12.2026)
+## Ordnerlisten merken statt je Datei neu auflisten (25./26.12.2026)
 
 Android findet einen Namen nur, indem es den ganzen Ordner auflistet. `SafAblage` tat das für jede Datei, beim Abhaken eines Briefs viermal für den Ordner der
 Marken und einmal für den der Übergaben. Jetzt klammert `Ablage.vorgang()` zusammen, was zusammengehört (Brief lesen, abhaken, senden, Umzug); darin gilt:
-- Ein gemerkter Treffer zählt nur, wenn die Abfrage nach genau diesem Dokument Name und Art bestätigt, sonst wird einmal frisch aufgelistet.
+- Ein gemerkter Treffer zählt nur, wenn die Abfrage nach genau diesem Dokument Name, Art und Ordner bestätigt, sonst wird einmal frisch aufgelistet.
 - Ein Fehltreffer wird immer frisch nachgesehen. Nach dem Anlegen wird nur das neue Dokument gefragt; „ (1)“ und „nie überschreiben“ wie bisher.
-- Dateilisten sind nach dem Vorgang vergessen. Kennungen von Ordnern bleiben gemerkt (auch alle gelisteten Unterordner) und werden je Vorgang bestätigt.
+- Dateilisten sind nach dem Vorgang vergessen. Kennungen von Ordnern bleiben gemerkt (auch alle gelisteten Unterordner). Je Vorgang wird der ganze Weg von der Wurzel an
+  einmal bestätigt (`findDocumentPath`): ein verschobener Ordner oder einer mit umbenannten Eltern zählt nicht mehr. Kann ein Speicher den Ort nicht
+  nennen, gilt nichts Gemerktes (langsamer, nie falsch). Übrig: wird ein Ordner mitten in einem Vorgang verschoben, nachdem er bestätigt ist, gilt er bis
+  zu dessen Ende. Der Umzug ist darum je Datei ein eigener Vorgang.
 
 Gemessen im Emulator (API 35, Androids eigener Gerätespeicher, Brief 200 kB, Median aus 9; vorher → nachher in ms):
 
 | Dateien im Ordner | 100 | 600 | 1.200 | Listen (1.200) | gelesene Zeilen (1.200) |
 |---|---|---|---|---|---|
-| Brief lesen | 140 → 72 | 293 → 143 | 484 → 212 | 12,2 → 9,3 | 1.227 → 148 |
-| Brief abhaken | 206 → 118 | 767 → 321 | 1.369 → 533 | 21 → 10 | 4.854 → 1.218 |
-| Brief senden | 359 → 251 | 988 → 673 | 1.672 → 1.101 | 34 → 8 | 3.730 → 1.233 |
-| einzelne Datei anlegen | 85 → 41 | 296 → 160 | 540 → 288 | 3 → 1 | 2.413 → 1.204 |
-| einzelne Datei lesen | 47 → 29 | 135 → 146 | 264 → 270 | 1,1 → 1,1 | 1.200 → 1.200 |
-| Eingang ansehen | 118 → 80 | 310 → 308 | 559 → 557 | 11 → 9 | 1.217 → 1.213 |
+| Brief lesen | 172 → 57 | 149 → 110 | 283 → 161 | 12,2 → 9,3 | 1.227 → 148 |
+| Brief abhaken | 167 → 96 | 382 → 196 | 695 → 315 | 21 → 10 | 4.854 → 1.218 |
+| Brief senden | 244 → 182 | 559 → 442 | 989 → 722 | 34 → 8 | 3.730 → 1.233 |
+| einzelne Datei anlegen | 76 → 23 | 128 → 76 | 249 → 134 | 3 → 1 | 2.413 → 1.204 |
+| einzelne Datei lesen | 35 → 18 | 62 → 59 | 125 → 125 | 1,1 → 1,1 | 1.200 → 1.200 |
+| Eingang ansehen | 125 → 62 | 175 → 194 | 326 → 331 | 11 → 9 | 1.217 → 1.213 |
 
-Dazu kommen je Vorgang 1 bis 17 Abfragen nach einem einzelnen Dokument (vorher keine). Lesen einer einzelnen Datei und „Eingang ansehen“ brauchen weiter eine
-Liste. Vom Rest sind bei 1.200 Einträgen rund 200 ms das Inhaltsverzeichnis, das jeder Vorgang neu entschlüsselt und liest; das ist hier nicht geändert.
-„Vorher“ lief immer zuerst. Nicht am Gerät gemessen: wie viel von den etwa 3 s je Brief am Tab S6 wegfällt, ist offen.
+Dazu kommen je Vorgang kleine Abfragen nach einzelnen Dokumenten und ihrem Ort (Brief senden bei 1.200: 19 und 16). Lesen einer einzelnen Datei und „Eingang
+ansehen“ brauchen weiter eine Liste. Vom Rest sind bei 1.200 Einträgen rund 140 ms das Inhaltsverzeichnis, das jeder Vorgang neu entschlüsselt und liest; das
+ist hier nicht geändert. „Vorher“ lief immer zuerst, und die Rechner der CI sind verschieden schnell: nur innerhalb eines Laufs vergleichen. Nicht am Gerät
+gemessen: wie viel von den etwa 3 s je Brief am Tab S6 wegfällt, ist offen, ebenso SD-Karte, USB und Cloud-Speicher.
 
-Proben `DokumentAblageTest` (JVM, andere App legt an, ersetzt, benennt um, löscht mittendrin), `NativeTresorVerzeichnisTest` (Emulator, gezählte Abfragen),
-Gegenprobe in `tools/tresor/gegenprobe.mjs` („Verzeichnis: …“, 14 Fälle), Messung auf Zuruf `tools/native/run-tresor-messung.sh`.
+**Hart beendet mitten im Schreiben** (JVM, an jeder schreibenden Stelle von Senden und Abhaken, danach neu geöffnet): Vorhandenes bleibt lesbar, derselbe Schritt
+gelingt noch einmal, kein Brief doppelt im Eingang. ⚠ **Bekannte Grenze, schon in 1.0.36 und älter:** Endet die App, während sie den neuen Stand des
+Inhaltsverzeichnisses schreibt, meldet dieses Fach danach dauerhaft `TRESOR_BESCHAEDIGT`, für den Sender und für alle, die es lesen. Die Briefe und die älteren
+Stände sind noch da; ohne die halbe Datei `v-….fpt` geht alles wieder. Das ist Absicht gegen stilles Zurückfallen auf einen alten Stand, trifft aber auch
+diesen Fall. Hier nicht geändert, die Probe hält es fest.
+
+Proben `DokumentAblageTest` (JVM, andere App legt an, ersetzt, benennt um, verschiebt, löscht mittendrin; hartes Ende), `NativeTresorVerzeichnisTest` (Emulator, gezählte Abfragen),
+Gegenprobe in `tools/tresor/gegenprobe.mjs` („Verzeichnis: …“ 18 Fälle, „Abbruch: …“ 1; ganz 44/44 gefangen), Messung auf Zuruf `tools/native/run-tresor-messung.sh`.
 Die anderen Pro-Apps ziehen das ganze Paket byte-gleich nach (neue Datei `DokumentAblage.java`).

@@ -51,7 +51,7 @@ public final class ProTresorEngine implements Closeable {
             String data=Json.text(host.call("unprotect",Map.of("data",remembered,"binding",binding(id))),"data");
             key=Base64.getDecoder().decode(data);
             if(key.length!=32)throw new IOException("TRESOR_GESPERRT");
-            open=TresorOrdner.mitHauptschluessel(a,Fach.WORKFLOW_PDF_APP,key);
+            open=TresorOrdner.mitHauptschluessel(a,Fach.WORKFLOW_PDF_APP,key);open.heilenErlauben();
         } catch(Exception cannotOpen){close();}
         finally {if(key!=null)Arrays.fill(key,(byte)0);}
     }
@@ -114,7 +114,7 @@ public final class ProTresorEngine implements Closeable {
                 if(Boolean.TRUE.equals(answer.get("remember")))cipher=protect(candidate,nextId);
                 save(next,nextId,cipher);
             } catch(IOException error){candidate.close();host.call("passwordResult",Map.of("done",false));throw error;}
-            close();folder=next;id=nextId;remembered=cipher;open=candidate;damaged=false;manualLock=false;
+            close();folder=next;id=nextId;remembered=cipher;open=candidate;open.heilenErlauben();damaged=false;manualLock=false;
             host.call("passwordResult",Map.of("done",true));return state();
         }
     }
@@ -143,7 +143,7 @@ public final class ProTresorEngine implements Closeable {
             case "tresorFach": {
                 TresorOrdner vault=opened();String slug=Json.text(args,"fach");Fach.nachSlug(slug);
                 List<Object> rows=new ArrayList<>();for(Eintrag e:vault.verzeichnis(slug))rows.add(e.alsMap());
-                return Map.of("fach",slug,"eintraege",rows);
+                return ProVerbund.mitHinweisen(vault,Map.of("fach",slug,"eintraege",rows));
             }
             default: throw new IOException("TRESOR_AKTION_UNGUELTIG");
         }

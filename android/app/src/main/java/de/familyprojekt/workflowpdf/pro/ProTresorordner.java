@@ -134,6 +134,7 @@ final class ProTresorordner {
             c.updateAAD(geraetAad(id));
             haupt = c.doFinal(wert, 12, wert.length - 12);
             offen = TresorOrdner.mitHauptschluessel(a, TresorEinzug.APP, haupt);
+            offen.heilenErlauben(); // jede Antwort trägt die Hinweise (mitHinweisen), die Oberfläche zeigt sie: native/native-tresor-befund.js
             return true;
         } catch (Exception e) {
             offen = null; // passt nicht mehr (Passwort/Ersatz neu, anderer Ordner): von Hand entsperren
@@ -153,6 +154,7 @@ final class ProTresorordner {
         schliessen();
         vonHandGesperrt = false;
         offen = t;
+        offen.heilenErlauben();
         if (merken) merken(t);
         else if(!prefs().edit().remove("merken").remove("kennung").commit())throw new IOException("TRESOR_NICHT_VERFUEGBAR");
         if(!nurVerbinden)einziehen(vault);
@@ -181,7 +183,10 @@ final class ProTresorordner {
             z.put("offen", offen != null);
             if (offen != null) {
                 z.put("eingezogen", TresorEinzug.eingezogen(offen));
-                z.put("eintraege", TresorEinzug.eingezogen(offen) ? offen.eigenesVerzeichnis(TresorEinzug.FACH).size() : 0);
+                // Ein beschädigtes Verzeichnis ist kein abgezogener Speicher: der Tresor bleibt offen, gesagt wird es trotzdem.
+                try { z.put("eintraege", TresorEinzug.eingezogen(offen) ? offen.eigenesVerzeichnis(TresorEinzug.FACH).size() : 0); }
+                catch (IOException e) { if (!"TRESOR_BESCHAEDIGT".equals(e.getMessage())) throw e; z.put("eintraege", 0).put("problem", e.getMessage()); }
+                mitHinweisen(offen, z);
             }
         } catch (IOException e) { schliessen();z.put("offen",false).put("erreichbar", false).put("problem", e.getMessage()); }
         return z;
@@ -196,7 +201,7 @@ final class ProTresorordner {
         for (int i = 0; i < zeilen.length(); i++) roh.add(map(zeilen.getJSONObject(i)));
         List<Eintrag> neu = TresorEinzug.eintraege(roh);
         boolean geschrieben = TresorEinzug.schreibenWennGeaendert(offen, neu);
-        return new JSONObject().put("geschrieben", geschrieben).put("eintraege", neu.size());
+        return mitHinweisen(offen, new JSONObject().put("geschrieben", geschrieben).put("eintraege", neu.size()));
     }
 
     private static Map<String, Object> map(JSONObject o) {
@@ -244,6 +249,14 @@ final class ProTresorordner {
         if(expected!=null&&!expected.equals(actual)||offen!=null&&!offen.id().equals(actual))throw new IOException("TRESOR_FREMDE_KENNUNG");
         if(ablage().gibtEs(de.familyprojekt.tresor.Umzug.VERMERK))throw new IOException("TRESOR_UMGEZOGEN");
     }
+    /** Fiel ein Inhaltsverzeichnis auf den Stand davor zurück, steht es in der Antwort: nie still. */
+    private static JSONObject mitHinweisen(TresorOrdner t, JSONObject z) throws org.json.JSONException {
+        List<Map<String, Object>> neu = t.hinweiseAbholen();
+        if (neu.isEmpty()) return z;
+        JSONArray liste = new JSONArray();
+        for (Map<String, Object> m : neu) liste.put(new JSONObject(m));
+        return z.put("tresorHinweise", liste);
+    }
     JSONObject uebergabe(JSONObject args)throws Exception {
         return new JSONObject(de.familyprojekt.tresor.Json.schreiben(ProVerbund.call(offenOderGemerkt(),de.familyprojekt.tresor.Json.objekt(args.toString()))));
     }
@@ -253,14 +266,14 @@ final class ProTresorordner {
         Fach.nachSlug(slug); // unbekanntes Fach: IOException
         JSONArray liste = new JSONArray();
         for (Eintrag e : t.verzeichnis(slug)) liste.put(new JSONObject(e.alsMap()));
-        return new JSONObject().put("fach", slug).put("eintraege", liste);
+        return mitHinweisen(t, new JSONObject().put("fach", slug).put("eintraege", liste));
     }
     JSONObject eingang() throws Exception {
         TresorOrdner t = offenOderGemerkt();
         JSONArray liste = new JSONArray(), marken = new JSONArray();
         for (Eintrag e : t.verzeichnis(EINGANG)) liste.put(new JSONObject(e.alsMap()));
         for (String m : t.marken(EINGANG)) marken.put(m);
-        return new JSONObject().put("ordner", Fach.EINGANG_WORKFLOW_PDF.ordner).put("eintraege", liste).put("marken", marken);
+        return mitHinweisen(t, new JSONObject().put("ordner", Fach.EINGANG_WORKFLOW_PDF.ordner).put("eintraege", liste).put("marken", marken));
     }
     JSONObject eingangOeffnen(String id) throws Exception {
         TresorOrdner t = offenOderGemerkt();
