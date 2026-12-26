@@ -27,8 +27,8 @@ const FAELLE = [
   { name: 'Handy: Kacheln wieder 44 groß (über die Maße)', teil: 'D', datei: CSS, alt: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.5rem; height: 2.5rem; }', neu: '  .wpp-leiste .wpp-k, .wpp-mehr { width: 2.75rem; height: 2.75rem; }' },
   { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: KCSS, alt: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 1.75rem; height: 1.5rem;', neu: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 2.75rem; height: 2.75rem;' },
   { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: 'function sortLage() {', neu: 'function sortLage() { return;' },
-  { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'if (soll === ist) return;', neu: 'return;' },
-  { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = true; angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
+  { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'window.WFPListeUmgedreht = sortAb;', neu: 'window.WFPListeUmgedreht = () => false;' },
+  { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
   { name: 'Angebot auch bei eingeschalteter Bedeutung', teil: 'F', datei: JS, alt: '&& !bedAn() &&', neu: '&&' },
   { name: 'Zeile der Bedeutung bleibt sichtbar, wenn bereit', teil: 'F', datei: CSS, alt: 'html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }', neu: '' },
   { name: 'Haken-Reihe der Quellen bleibt in der Suchzeile', teil: 'G', datei: CSS, alt: 'html.wpp-neu #wppUeberall [data-pro-ue-quellen] { display: none !important; }', neu: '' },
@@ -101,7 +101,7 @@ const FAELLE = [
   { name: 'Schleife: immer neu gesetzt, Beobachter ohne Vergleich', teil: 'J', datei: JS, ersetze: [
     ["const attr = (e, a, v) => { if (e && e.getAttribute(a) !== String(v)) e.setAttribute(a, String(v)); };", "const attr = (e, a, v) => { if (e) e.setAttribute(a, String(v)); };"],
     ["const neuWenn = (e, schluessel, bauen) => { if (e && e.dataset.wppStand !== schluessel) { e.dataset.wppStand = schluessel; bauen(); } };", "const neuWenn = (e, schluessel, bauen) => { if (e) bauen(); };"],
-    ["\n      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue);", ';']] }
+    ["\n      || (m.type === 'attributes' && m.target.getAttribute(m.attributeName) === m.oldValue)", '']] }
 ];
 
 async function kopie(fall) {

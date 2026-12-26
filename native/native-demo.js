@@ -82,7 +82,8 @@
     try { history.replaceState(null, '', location.pathname); } catch (_) {}
     location.reload();
   }
-  /* Läuft noch etwas, das schreibt (Hintergrundaufgabe, Stapel, Texterkennung/Textschicht, Prüfen, Einordnen), wird nicht
+  /* Das stille Einordnen neuer Dokumente zählt nicht: es ist je Block gespeichert und geht nach dem Neuladen dort weiter.
+     Läuft noch etwas, das schreibt (Hintergrundaufgabe, Stapel, Texterkennung/Textschicht, Prüfen, Einordnen), wird nicht
      umgeschaltet: ein Neuladen mitten darin bräche die Arbeit ab, und sie gehört zur Ebene, in der sie begann. */
   function beschaeftigt() {
     const w = window.__wfpdf, was = [];
@@ -90,7 +91,7 @@
     try { if (window.WPPStapel?.laeuft?.()) was.push('stapel'); } catch (_) {}
     try { const z = document.getElementById('wppOcrZeile'); if (z && !z.hidden) was.push('ocr'); } catch (_) {}
     try { if (w?.eingang?.PRUEF?.laufend?.size || w?.eingang?.ALLE?.an) was.push('pruefen'); } catch (_) {}
-    try { if (w?.bedeutung?.BED?.zustand === 'ordnet') was.push('einordnen'); } catch (_) {}
+    try { const b = w?.bedeutung?.BED; if (b?.zustand === 'ordnet' && !b.still) was.push('einordnen'); } catch (_) {}
     return was;
   }
   let gesperrt = false;

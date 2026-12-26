@@ -134,9 +134,36 @@
   document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || document.querySelector('dialog[open], .dlg-grund')) return; const k = offeneKarte(); if (k) { blattSetzen(k, false); k.querySelector('.wpp-dok-mehr')?.focus(); } else klein(); });
   addEventListener('resize', () => { const k = offeneKarte(); if (k) blattLage(k); });
 
+  /* Nur Karten anfassen, an denen sich etwas geändert hat (neu gezeichnet, geändertes Dokument, andere Sprache oder Sortierung) – bei 500 Dokumenten lief sonst
+     bei jeder Kleinigkeit alles durch. Zuerst, was zu sehen ist; der Rest in Stücken von höchstens 12 ms je Bild. */
+  const FERTIG = new WeakMap(), beobachtet = new WeakSet(); let schmutz = null, restPlan = 0, zieht = false;   // zieht: gerade ändert der Nachzug Karten außerhalb des Bildes (kein Grund, Kopf und ✦ neu zu rechnen)
+  const merkmal = (d, lage) => [d.name, d.updatedAt, (d.pages || []).length, stufe(d), d.briefkopf?.absender?.wert, d.briefkopf?.datum?.wert, d.briefkopf?.thema?.wert, lage].join('|');
+  const schmutzig = muts => { for (const m of muts) { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = e?.closest?.('#dokGitter > .dok'); if (k) FERTIG.delete(k); } };
+  function kartenPflegen(g, karten, S, nachschub) {
+    if (!beobachtet.has(g)) { beobachtet.add(g); schmutz = new MutationObserver(schmutzig); schmutz.observe(g, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-pruefung', 'data-pdf-rest'] }); }
+    schmutzig(schmutz.takeRecords());
+    const docs = new Map(S.docs.map(d => [d.id, d])), offen = [], lage = idx() + '|' + sortierung();
+    for (const k of karten) { const d = docs.get(k.dataset.id); if (d && FERTIG.get(k) !== merkmal(d, lage)) offen.push([k, d]); }
+    if (nachschub && restPlan) return;   /* läuft schon und nimmt sich am Ende den Rest */
+    cancelAnimationFrame(restPlan); restPlan = 0; if (!offen.length) return;
+    const tun = ([k, d]) => { kachel(k, d); FERTIG.set(k, merkmal(d, lage)); };
+    const eigenes = () => { const fertig = new Set(getan); getan.length = 0; for (const m of schmutz.takeRecords()) { const k = m.target.closest?.('#dokGitter > .dok'); if (k && !fertig.has(k)) FERTIG.delete(k); } };   // eigene Änderungen zählen nicht
+    const getan = [], schub = (liste, bis) => { while (liste.length && performance.now() < bis) { const x = liste.shift(); if (!x[0].isConnected) continue; tun(x); getan.push(x[0]); } eigenes(); };
+    const h = innerHeight, vorn = nachschub ? [] : offen.length > 60 ? offen.filter(([k]) => { const r = k.getBoundingClientRect(); return r.bottom > -200 && r.top < h + 200; }) : offen.slice();
+    const da = new Set(vorn), rest = offen.filter(x => !da.has(x)); schub(vorn, Infinity);
+    // Der letzte Schub zählt wieder wie jede Änderung: danach wird einmal alles neu gerechnet
+    const weiter = () => { restPlan = 0; schub(rest, performance.now() + 12); if (!rest.length && !nachschub) return; zieht = true; queueMicrotask(() => { zieht = false; }); if (rest.length) restPlan = requestAnimationFrame(weiter); };
+    if (rest.length) restPlan = requestAnimationFrame(weiter);
+  }
+  /* Der Kern legt eine große Bibliothek in Stücken nach (ab 1.2.18, [data-karten-rest] ist seine Marke am Ende). Was dort dazukommt, liegt unter dem Bild:
+     nur diese Karten fertigmachen, nicht je Stück Kopf, Leisten und ✦ neu rechnen. Nimmt er die Marke weg, läuft einmal alles. */
+  const nachgelegt = m => m.type === 'childList' && m.target.id === 'dokGitter' && !m.removedNodes.length && !!m.nextSibling?.matches?.('[data-karten-rest]');
+  /** Änderungen in einer Karte, solange der Kern nachlegt: seine Symbole und Übersetzungen, auch die Antworten auf unsere eigenen Ergänzungen. */
+  const wartet = m => !!$('dokGitter')?.dataset.kartenOffen && !!(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest?.('#dokGitter > .dok');
+  function nachziehen() { const g = $('dokGitter'), S = W()?.S; if (g && S) kartenPflegen(g, g.querySelectorAll(':scope > .dok'), S, true); }
   function anpassen() {
     const g = $('dokGitter'), S = W()?.S; if (!g || !S) return;
-    const karten = g.querySelectorAll(':scope > .dok'); if (karten.length) { const docs = new Map(S.docs.map(d => [d.id, d])); for (const k of karten) { const d = docs.get(k.dataset.id); if (d) kachel(k, d); } }
+    const karten = g.querySelectorAll(':scope > .dok'); if (karten.length) kartenPflegen(g, karten, S);
     if (V.el) {
       if (!V.el.isConnected && V.art && !dialogOffen()) {   // der Kern hat die Karten neu gezeichnet (z. B. Prüfung fertig): dieselbe Karte steht ruhig groß weiter da
         const { id, art } = V; V.el = null; const k = [...karten].find(x => x.dataset.id === id); if (k && $('sc-bib')?.classList.contains('on')) gross(k, art, true);
@@ -279,5 +306,5 @@
     }
   }
 
-  window.WPPKarten = Object.freeze({ anpassen, gross, klein, VERZUG, bilder: () => BILDER.size });
+  window.WPPKarten = Object.freeze({ anpassen, nachziehen, nachgelegt, still: m => nachgelegt(m) || wartet(m), zieht: () => zieht, gross, klein, VERZUG, bilder: () => BILDER.size });
 })();
