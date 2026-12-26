@@ -69,6 +69,9 @@ jobs:
       - name: Gemeinsames Tresorordner-Paket gepinnt (de.familyprojekt.tresor)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: node tools/tresor/pins.mjs
+      - name: Schon verteilte Apps (1.0.36) lesen, was der Tresor heute schreibt, auch nach hartem Abbruch
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tools/tresor/test-alte-leser.mjs && node tools/tresor/test-alte-leser.mjs --gegenprobe
       - name: Scanner-Baustein (Pro-Umbau 5) gepinnt und im Browser geprüft
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: node tools/native/scanner-pins.mjs && node tools/native/test-pro-scanner.mjs

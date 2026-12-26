@@ -26,15 +26,15 @@ const faelle = [
     '        for (String name : a.liste(VERWALTUNG)) {\n            if (!name.matches("kennwort-"',
     '        try (OutputStream spur = a.neu("spur-" + UUID.randomUUID())) { }\n        for (String name : a.liste(VERWALTUNG)) {\n            if (!name.matches("kennwort-"', 'falschesPasswort'],
   ['Alter Ersatzsatz bleibt gültig', 'TresorOrdner.java',
-    'if (name.matches("ersatz-[a-f0-9]{8}\\\\.json") && !name.equals', 'if (false && !name.equals', 'ersatzschluessel'],
+    'if (name.matches("(neu-)?ersatz-[a-f0-9]{8}\\\\.json") && !name.equals', 'if (false && !name.equals', 'ersatzschluessel'],
   ['Altes Passwort bleibt gültig', 'TresorOrdner.java',
-    'if (name.matches("kennwort-" + UUID_MUSTER + "\\\\.json") && !pfad.equals(behalten))', 'if (false)', 'passwortAendern'],
+    'if (name.matches("(neu-)?kennwort-" + UUID_MUSTER + "\\\\.json") && !pfad.equals(behalten))', 'if (false)', 'passwortAendern'],
   ['Einziehen schreibt ins Fach', 'TresorOrdner.java',
     '        fachSchluesselSchreiben(f, vorhandenerSchluessel);\n    }',
     '        fachSchluesselSchreiben(f, vorhandenerSchluessel);\n        try (OutputStream o = ablage.neu(f.ordner + "/umzug.txt")) { o.write(1); }\n    }', 'umzug'],
   ['Marke löscht die Datei im Eingang', 'TresorOrdner.java',
-    '        if (ablage.gibtEs(pfad)) return;\n        ablage.ordner(markenOrdner());',
-    '        if (ablage.gibtEs(pfad)) return;\n        for (Eintrag x : verzeichnis(slug)) if (x.id.equals(eintragId)) ablage.loeschen(f.ordner + "/" + x.verweis);\n        ablage.ordner(markenOrdner());', 'fremdesFach'],
+    '            ablage.ordner(markenOrdner());',
+    '            for (Eintrag x : verzeichnis(slug)) if (x.id.equals(eintragId)) ablage.loeschen(f.ordner + "/" + x.verweis);\n            ablage.ordner(markenOrdner());', 'fremdesFach'],
   ['Jede App darf überall schreiben', 'Fach.java', 'return istUebergabe() || besitzer.equals(app);', 'return true;', 'fremdesFach'],
   // Zwei Sicherungen gegen das Zurückspielen eines alten Verzeichnis-Stands: die Nummer ist in der
   // Verschlüsselung gebunden UND steht im Inhalt. Erst ohne beide darf die Probe rot werden.
@@ -61,6 +61,55 @@ const faelle = [
   // App öffnen mit Ziel (fp_oeffnen, aus BookLedgerPro übernommen 2026-12-09): kaputter oder zu großer Auftrag startet nichts.
   ['App-Auftrag: ohne „art“ angenommen', 'AppAufruf.java', 'if (!(art instanceof String) || ((String) art).isEmpty() || ((String) art).length() > 40)', 'if (art != null && !(art instanceof String))', 'kaputtOderZuGrossWirdAbgewiesen'],
   ['App-Auftrag: keine Größengrenze', 'AppAufruf.java', 'if (auftrag.length() > MAX_ZEICHEN || auftrag.getBytes(StandardCharsets.UTF_8).length > 4 * MAX_ZEICHEN) throw new IOException("APP_AUFTRAG_UNGUELTIG");', '', 'kaputtOderZuGrossWirdAbgewiesen'],
+  // Gemerkte Ordnerlisten im SAF-Weg (DokumentAblage.java, 2026-12-25): schnell, aber nie veraltet.
+  ['Verzeichnis: gemerkte Datei nicht bestätigt', 'DokumentAblage.java', 'if (oben != null && stimmt(k, oben)) {', 'if (oben != null) {', 'fremdeAppLoeschtErsetztOderBenenntUm'],
+  ['Verzeichnis: Bestätigung ohne Namen', 'DokumentAblage.java', 'jetzt != null && k.name.equals(jetzt.name)', 'jetzt != null', 'fremdeAppLoeschtErsetztOderBenenntUm'],
+  ['Verzeichnis: Fehltreffer nicht frisch nachgesehen', 'DokumentAblage.java', '        return frisch(pfad);\n    }\n\n    private String finden', '        return namen != null && k == null ? null : frisch(pfad);\n    }\n\n    private String finden', 'fremdeAppLegtMittendrinAn'],
+  ['Verzeichnis: Verschwundenes beim Öffnen nicht neu gesucht', 'DokumentAblage.java', 'if (pfad.isEmpty()) throw weg;', 'if (true) throw weg;', 'zwischenNachsehenUndOeffnenErsetzt'],
+  ['Verzeichnis: gemerkter Ordner nicht bestätigt', 'DokumentAblage.java', 'if (stimmt(da, oben)) bestaetigt', 'if (true) bestaetigt', 'ersetzterOrdnerWirdNeuGesucht', ['versuch == 0 && !pfad', 'versuch < 0 && !pfad']],
+  ['Verzeichnis: mittendrin ersetzter Ordner nicht neu gesucht', 'DokumentAblage.java', 'versuch == 0 && !pfad', 'versuch < 0 && !pfad', 'ersetzterOrdnerWirdNeuGesucht'],
+  ['Verzeichnis: Ort nicht bestätigt (Ordner)', 'DokumentAblage.java', ' && elternKennung.equals(speicher.elternVon(k.kennung))', '', 'verschobenerOrdnerGiltNichtMehr'],
+  ['Verzeichnis: Ort nicht bestätigt (Datei)', 'DokumentAblage.java', ' && elternKennung.equals(speicher.elternVon(k.kennung))', '', 'verschobeneDateiGiltNichtMehr'],
+  ['Verzeichnis: Weg über dem Ordner nicht bestätigt', 'DokumentAblage.java', 'String oben = ordnerKennung(eltern(pfad)); // zuerst', 'String oben = eltern(pfad).isEmpty() ? wurzel : ordner.get(eltern(pfad)).kennung; // zuerst', 'verschobenerOrdnerGiltNichtMehr'],
+  ['Verzeichnis: unbekannter Ort gilt als bestätigt', 'DokumentAblage.java', 'elternKennung.equals(speicher.elternVon(k.kennung))', '(speicher.elternVon(k.kennung) == null || elternKennung.equals(speicher.elternVon(k.kennung)))', 'speicherOhneOrtsangabeBleibtRichtig'],
+  ['Stand: direkt unter seinem Namen geschrieben', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'String zwischen = ordner + "/v-" + nr + UUID.randomUUID() + ".fpt";', 'hartBeendetMittenImSenden'],
+  ['Stand: Zurückfallen ohne Erlaubnis', 'TresorOrdner.java', 'if (!heilen) throw fehler("TRESOR_BESCHAEDIGT");', '', 'geheiltWirdNurEngUndNieStill'],
+  ['Stand: Zurückfallen ohne Hinweis', 'TresorOrdner.java', 'hinweise.put((String) h.get("schluessel"), h);', '', 'geheiltWirdNurEngUndNieStill'],
+  ['Stand: weiter zurück als einen Stand', 'TresorOrdner.java', 'if (beiseiteKopie(verzeichnisOrdner(f, schreiber), namen.get(i)) == null) throw fehler("TRESOR_BESCHAEDIGT");', '', 'geheiltWirdNurEngUndNieStill'],
+  ['Stand: abgezogener Speicher heißt beschädigt', 'TresorOrdner.java', 'if (!ablage.gibtEs(KOPF)) throw fehler("TRESOR_ORDNER_NICHT_ERREICHBAR");', '', 'geheiltWirdNurEngUndNieStill'],
+  ['Stand: beiseitegelegt, bevor der neue steht', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'if (alt.unlesbar != null) beiseitelegen(f, ordner, alt.unlesbar);\n        String zwischen = ordner + "/neu-" + neu.substring(2);', 'hartBeendetBeimHeilen'],
+  ['Stand: dasselbe, Schreiben scheitert', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'if (alt.unlesbar != null) beiseitelegen(f, ordner, alt.unlesbar);\n        String zwischen = ordner + "/neu-" + neu.substring(2);', 'scheitertDasSchreibenBleibtDerFehlerSichtbar'],
+  ['Stand: halbe Datei gelöscht statt beiseitegelegt', 'TresorOrdner.java', 'try { beiseitelegen(f, ordner, n); }', 'try { verwaltungLoeschen(ordner + "/" + n); }', 'hartBeendetBeimHeilen'],
+  ['Stand: halbe Kopie gilt als beiseitegelegt', 'TresorOrdner.java', 'if (Arrays.equals(ablage.lesen(ordner + "/" + stand, ROH_MAX), ablage.lesen(ordner + "/" + n, ROH_MAX))) return n;', 'return n;', 'hartBeendetBeimHeilen'],
+  ['Stand: unlesbarer als alter Stand gelöscht', 'TresorOrdner.java', 'if (lesbar(f, namen.get(i))) verwaltungLoeschen', 'if (true) verwaltungLoeschen', 'hartBeendetBeimHeilen'],
+  ['Stand: überdeckter unlesbarer nicht genannt', 'TresorOrdner.java', 'if (!fachBekannt(f.slug)) continue;\n                for (String n : staende', 'if (true) continue;\n                for (String n : staende', 'hartBeendetBeimHeilen'],
+  ['Stand: gerade geschriebener gilt als beschädigt', 'TresorOrdner.java', 'if (versuch == 0) { if (unlesbar) warten(); continue; }', 'if (versuch == 0 && fehlt) continue;', 'eineAndereAppSchreibtGerade'],
+  ['Stand: laufende Zwischendatei gelöscht', 'TresorOrdner.java', 'Long.parseLong(n.substring(4, 24)) < rev)', 'Long.parseLong(n.substring(4, 24)) <= rev)', 'eineAndereAppSchreibtGerade'],
+  ['Stand: verändert heißt abgeschnitten', 'StandBefund.java', 'return fertig ? VERAENDERT : ABGESCHNITTEN;', 'return ABGESCHNITTEN;', 'abgeschnittenUndVeraendert'],
+  ['Stand: gelesener beim Schreiben nicht geprüft', 'TresorOrdner.java', 'if (!nochAktuell(f, alt)) {', 'if (false) {', 'aendertSichDerStand'],
+  ['Stand: inzwischen lesbarer trotzdem übergangen', 'TresorOrdner.java', 'return alt.unlesbar == null || !lesbar(f, alt.unlesbar);', 'return true;', 'aendertSichDerStand'],
+  ['Umbenennen: gemeldeter Fehler geglaubt', 'DokumentAblage.java', 'if (neuerNameDa != alterNameDa) return neuerNameDa;', 'if (true) return false;', 'umbenennenGelingtMeldetAberFehler'],
+  ['Umbenennen: Brief gelöscht, obwohl ein Stand ihn nennt', 'TresorOrdner.java', 'if (!gut && (!eintragBegonnen || inKeinemStand(f, pfad.substring(f.ordner.length() + 1))))', 'if (!gut)', 'umbenennenGelingtMeldetAberFehler'],
+  ['Umbenennen: Aufräumen sieht wie ein Fehler aus', 'TresorOrdner.java', 'try { aufraeumen(f, ordner, alt, rev); } catch (IOException bleibt) { /* beim nächsten Schreiben wieder */ }', 'aufraeumen(f, ordner, alt, rev);', 'umbenennenGelingtMeldetAberFehler'],
+  ['Ohne Eintrag: noch einmal gesendet = neue Datei', 'Uebergaben.java', 'if(da!=null) return', 'if(false) return', 'ohneEintragWirdGenannt'],
+  ['Ohne Eintrag: Quittung nicht genannt', 'TresorOrdner.java', 'm.put("quittiert", quittiert.contains(nr));', 'm.put("quittiert", false);', 'ohneEintragWirdGenannt'],
+  ['Ohne Eintrag: quittiert, aber anderer Inhalt', 'TresorOrdner.java', 'if (!gleich) throw fehler("TRESOR_UEBERGABE_KONFLIKT"); return verweis;', 'if (gleich) return verweis;', 'ohneEintragWirdGenannt'],
+  ['Kennwort: direkt unter seinem Namen geschrieben', 'TresorOrdner.java', '            ganzSchreiben(pfad, utf8(Json.schreiben(platz)));', '            neuSchreiben(pfad, utf8(Json.schreiben(platz)));', 'passwortAendernHartBeendet'],
+  ['Kennwort: halber Platz sperrt aus', 'TresorOrdner.java', 'unlesbar = true; continue; }', 'throw e; }', 'halberKennwortPlatz'],
+  ['Kennwort: vertippt heißt beschädigt', 'TresorOrdner.java', 'throw new PasswortFalsch(unlesbar);', 'if (unlesbar) throw fehler("TRESOR_BESCHAEDIGT"); throw new PasswortFalsch(false);', 'halberKennwortPlatz'],
+  ['Stand: halbe Kopie bleibt bei vollem Speicher', 'TresorOrdner.java', 'if (!gut) try { ablage.loeschen(ziel); }', 'if (false) try { ablage.loeschen(ziel); }', 'vollerSpeicher'],
+  ['Stand: bei vollem Speicher das Original gelöscht', 'TresorOrdner.java', 'if (!gut) try { ablage.loeschen(ziel); }', 'if (!gut) try { ablage.loeschen(ziel); ablage.loeschen(ordner + "/" + stand); }', 'vollerSpeicher'],
+  ['Stand: wieder unlesbar bleibt still', 'TresorOrdner.java', 'if (!schreiber.equals(app)) gemeldet.removeIf', 'if (false) gemeldet.removeIf', 'wiederUnlesbarWirdWiederGemeldet'],
+  ['Stand: erledigter Hinweis bleibt stehen', 'TresorOrdner.java', 'if (!schreiber.equals(app)) hinweise.keySet()', 'if (false) hinweise.keySet()', 'hinweisEinerAnderenApp'],
+  ['Abbruch: alte Stände vor dem neuen gelöscht', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'for (String weg : staende(f, app)) verwaltungLoeschen(ordner + "/" + weg);\n        String zwischen = ordner + "/neu-" + neu.substring(2);', 'hartBeendetMittenImSenden'],
+  ['Verzeichnis: Name nach dem Anlegen nicht geprüft', 'DokumentAblage.java', 'if (probe == null || !name.equals(probe.name)) {', 'if (probe == null) {', 'gleichzeitigAngelegterNameWirdNichtBehalten'],
+  ['Verzeichnis: vorhandene Datei überschrieben', 'DokumentAblage.java', 'if (suchen(pfad) != null) throw fehler("TRESOR_DATEI_DA");', '', 'nieUeberschreibenAuchOhneNummerierung'],
+  ['Verzeichnis: nach dem Anlegen ganzer Ordner', 'DokumentAblage.java', 'Kind probe = speicher.eines(kennung);', 'Kind probe = null;', 'anlegenFragtNurDasEineDokument'],
+  ['Verzeichnis: nichts gemerkt', 'DokumentAblage.java', 'gelistet.put(pfad, namen);', '', 'einVorgangListetDenOrdnerNurEinmal'],
+  ['Verzeichnis: über den Vorgang hinaus gemerkt', 'DokumentAblage.java', 'gelistet.clear(); bestaetigt.clear();', '', 'einVorgangListetDenOrdnerNurEinmal'],
+  ['Verzeichnis: Eigenes nicht mitgeführt', 'DokumentAblage.java', 'if (namen != null) namen.put(name, neu);', '', 'anlegenFragtNurDasEineDokument'],
+  ['Verzeichnis: Unterordner nicht gemerkt', 'DokumentAblage.java', 'Kind alt = ordner.put(p, c);', 'Kind alt = null;', 'uebergabeMitVielenMarken'],
+  ['Verzeichnis: Quittung sieht doppelt nach', 'TresorOrdner.java', '            ablage.ordner(markenOrdner());', '            if (ablage.gibtEs(pfad)) return;\n            ablage.ordner(markenOrdner());', 'uebergabeMitVielenMarken'],
 ];
 
 let gefangen = 0, durch = 0;
@@ -82,7 +131,7 @@ for (const [titel, datei, alt, neu, erwartet, zweiter] of faelle) {
     const cls = join(tmp, 'cls'); mkdirSync(cls);
     execFileSync('java', ['com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-nowarn', '-d', cls, '-cp', cp.join(delimiter), ...readdirSync(src).map(n => join(src, n))], { stdio: 'pipe' });
     let ausgabe = '';
-    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest'], { stdio: 'pipe' }); }
+    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest', 'de.familyprojekt.tresor.DokumentAblageTest'], { stdio: 'pipe' }); }
     catch (e) { ausgabe = String(e.stdout); }
     if (ausgabe && new RegExp(`\\) ${erwartet}`).test(ausgabe)) { console.log(`gefangen     ${titel}`); gefangen++; }
     else { console.log(`DURCHGERUTSCHT ${titel}${ausgabe ? ' (rot, aber nicht in ' + erwartet + ')' : ''}`); durch++; }

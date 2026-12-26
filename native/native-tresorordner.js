@@ -57,6 +57,8 @@
     uebernehmen:['Übernehmen ({n})','Take over ({n})','Принять ({n})','استلام ({n})'],
     uebernommen:['Übernommen: {n}. Die Karten stehen in der Bibliothek.','Taken over: {n}. The cards are in the library.','Принято: {n}. Карточки в библиотеке.','تم الاستلام: {n}. البطاقات في المكتبة.'],
     liest:['Liest {i} von {n} …','Reading {i} of {n} …','Чтение {i} из {n} …','قراءة {i} من {n} …'],
+    TRESOR_BESCHAEDIGT:['Eine Datei im Tresor ist beschädigt. Es wurde nichts verändert.','A file in the vault is damaged. Nothing was changed.','Файл в сейфе повреждён. Ничего не изменено.','ملف في الخزنة تالف. لم يتغير شيء.'],
+    verzeichnisKaputt:['Das Inhaltsverzeichnis im Tresor ist beschädigt, auch der Stand davor. Die Dateien liegen noch dort. Es wurde nichts verändert.','The table of contents in the vault is damaged, including the previous version. The files are still there. Nothing was changed.','Оглавление в сейфе повреждено, предыдущая версия тоже. Файлы на месте. Ничего не изменено.','الفهرس في الخزنة تالف، وكذلك الإصدار السابق. الملفات ما زالت هناك. لم يتغير شيء.'],
     failed:['Nicht geklappt. Nichts wurde verändert. Code: ','Did not work. Nothing was changed. Code: ','Не получилось. Ничего не изменено. Код: ','لم ينجح. لم يتغير شيء. الرمز: ']
   };
   const index=()=>Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang));
@@ -237,10 +239,11 @@
       }
       // Genau ein farbiger Knopf = der nächste Schritt (Leitfaden § 1.4); verbunden braucht keinen.
       if(section.dataset.zustand==='verbunden'){
-        line.textContent=t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
+        line.textContent=z.problem==='TRESOR_BESCHAEDIGT'?t('verzeichnisKaputt'):t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
         knopf(box,'write',async()=>{try{const r=await aktualisieren(true);info.textContent=r?t(r.geschrieben?'written':'same'):'';}catch(error){info.textContent=message(error);}const keep=info.textContent;await zeigen();info.textContent=keep;});
         knopf(box,'lock',async()=>{try{await api.tresorSperren({location:state.location});}catch(error){info.textContent=message(error);}await zeigen();});
         knopf(box,'other',einziehen(true));
+        window.WPPTresorBefund?.zeile(ort);
         if(P)P.hauptSetzen(panel,null);
         await eingangBlock(section);
       }else if(section.dataset.zustand==='gesperrt'){

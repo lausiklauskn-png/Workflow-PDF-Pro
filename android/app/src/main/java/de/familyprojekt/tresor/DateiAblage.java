@@ -62,6 +62,23 @@ public final class DateiAblage implements Ablage {
         return new Kanal(in.getChannel(), in);
     }
     @Override public long groesse(String pfad) throws IOException { return datei(pfad).length(); }
+    @Override public boolean umbenennen(String pfad, String neuerName) throws IOException {
+        File von = datei(pfad);
+        if (pfad.isEmpty() || neuerName.isEmpty() || neuerName.indexOf('/') >= 0) throw new IOException("TRESOR_PFAD");
+        File nach = new File(von.getParentFile(), pruefen(neuerName));
+        if (!von.isFile()) throw new IOException("TRESOR_DATEI_FEHLT");
+        if (nach.exists()) throw new IOException("TRESOR_DATEI_DA");
+        // Unter Windows hält z. B. ein Virenscanner die neue Datei kurz fest: ein paar Mal versuchen, dann „kann nicht“ melden.
+        for (int i = 0; ; i++) {
+            try { java.nio.file.Files.move(von.toPath(), nach.toPath()); return true; }
+            catch (java.nio.file.FileAlreadyExistsException e) { throw new IOException("TRESOR_DATEI_DA"); }
+            catch (IOException e) {
+                if (!von.isFile()) { if (nach.isFile()) return true; throw e; }
+                if (i >= 4) return false;
+                try { Thread.sleep(50); } catch (InterruptedException x) { Thread.currentThread().interrupt(); return false; }
+            }
+        }
+    }
     @Override public void loeschen(String pfad) throws IOException {
         File f = datei(pfad);
         if (f.exists() && !f.delete()) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR");

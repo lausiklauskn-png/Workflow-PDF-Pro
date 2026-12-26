@@ -19,14 +19,14 @@ public final class ProVerbundProbe {
     }
     static Map<String,Object> m(Object... values){Map<String,Object> out=new LinkedHashMap<>();for(int i=0;i<values.length;i+=2)out.put((String)values[i],values[i+1]);return out;}
     static class Fixture implements ProTresorEngine.Host {
-        Path folder;boolean remember=true,cancel;int passwords;String firstPassword;
+        Path folder;boolean remember=true,cancel;int passwords,halbGemeldet;String firstPassword;
         final Map<String,String> protectedKeys=new HashMap<>();
         Fixture(Path folder){this.folder=folder;}
         public Map<String,Object> call(String method,Map<String,Object> args)throws IOException {
             switch(method){
                 case "folder": return cancel?m("cancelled",true):m("path",folder.toString());
                 case "password": passwords++;return m("password",passwords==1&&firstPassword!=null?firstPassword:PASSWORD,"remember",remember);
-                case "passwordResult": return m();
+                case "passwordResult": if(Boolean.TRUE.equals(args.get("halberPlatz")))halbGemeldet++;return m();
                 case "protect": {
                     String token=UUID.randomUUID().toString();protectedKeys.put(token,args.get("binding")+":"+args.get("data"));return m("data",token);
                 }
@@ -57,6 +57,7 @@ public final class ProVerbundProbe {
                 try(ProTresorEngine engine=new ProTresorEngine(config,host)) {
                     check(Boolean.FALSE.equals(engine.call("tresorZustand",m()).get("gewaehlt"))&&!Files.exists(config),"status creates no connection");
                     Map<String,Object> state=engine.call("tresorVerbinden",m());
+                    check(host.halbGemeldet==0,"wrong password alone names no half slot");
                     check(Boolean.TRUE.equals(state.get("offen"))&&Boolean.FALSE.equals(state.get("eingezogen")),"connect without own document vault");
                     check(host.passwords==2,"wrong password can retry");
                     check(!Files.readString(config).contains(PASSWORD),"configuration contains no password");
@@ -76,6 +77,14 @@ public final class ProVerbundProbe {
                     rejects("TRESOR_GESPERRT",()->engine.call("tresorEntsperrtLassen",m("an",true)));
                     rejects("TRESOR_GESPERRT",()->engine.call("tresorUebergabe",read));
                 }
+                // Halb geschriebener Passwort-Platz einer anderen App: vertippt darf man neu versuchen, der Dialog nennt den Platz zusätzlich.
+                Path half=folder.resolve("Tresorordner/kennwort-00000000-0000-0000-0000-000000000000.json");Files.writeString(half,"{\"format\":\"famil");
+                Fixture second=new Fixture(folder);second.firstPassword="falsches Kennwort";
+                try(ProTresorEngine other=new ProTresorEngine(root.resolve("state2/connection.json"),second)) {
+                    boolean opened;try{opened=Boolean.TRUE.equals(other.call("tresorVerbinden",m()).get("offen"));}catch(IOException rejected){opened=false;}
+                    check(opened&&second.passwords==2&&second.halbGemeldet==1,"half password slot allows retry and is named");
+                }
+                Files.delete(half);
                 try(ProTresorEngine restarted=new ProTresorEngine(config,host)) {
                     check(Boolean.TRUE.equals(restarted.call("tresorZustand",m()).get("offen"))&&host.passwords==2,"fresh instance restores remembered key without dialog");
                     Map<String,Object> ack=request(id,"quittieren","entryId",sent.id,"sha256",sent.sha256);

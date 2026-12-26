@@ -18,6 +18,8 @@ Windows-Java-Engine von Private Brain Pro. Einzige Android-Datei ist `SafAblage.
 | `Eintrag.java` | eine Zeile im Inhaltsverzeichnis (gleiches Format für alle Apps) |
 | `Ersatzschluessel.java` | Shamir 5/3, gleiche Rechnung wie `VaultRecovery`, Vorsilbe `FPT1-` |
 | `Ablage.java`, `DateiAblage.java`, `SafAblage.java` | der gewählte Ordner: Schnittstelle, java.io.File, Android-SAF |
+| `StandBefund.java` | nur für die Meldung: ist ein unlesbarer Verzeichnis-Stand abgeschnitten oder verändert? |
+| `DokumentAblage.java` | reines Java hinter `SafAblage`: suchen, gemerkte Ordnerlisten, anlegen ohne zu überschreiben |
 | `Json.java` | kleines JSON (Objekte, Listen, Texte, ganze Zahlen) |
 
 ## Format `familyprojekt-tresorordner`, Version 1
@@ -481,3 +483,105 @@ das, bleibt der Schnappschuss liegen und der Dialog sagt es. Rest: endet die App
 Proben `tools/native/test-tresor-schneller.mjs` (der Browser wird mit SIGKILL beendet und mit demselben Profil neu gestartet; gestellte Ablage),
 Gegenprobe `gegenprobe-tresor-schneller.mjs`, CI-Job `tresor-schneller`; Rust `windows/core/tests/vault.rs`; Android `NativeDocumentVaultTest`
 (Emulator, nur CI). Nicht am Gerät gemessen.
+
+## Ordnerlisten merken statt je Datei neu auflisten (25./26.12.2026)
+
+Android findet einen Namen nur, indem es den ganzen Ordner auflistet. `SafAblage` tat das für jede Datei, beim Abhaken eines Briefs viermal für den Ordner der
+Marken und einmal für den der Übergaben. Jetzt klammert `Ablage.vorgang()` zusammen, was zusammengehört (Brief lesen, abhaken, senden, Umzug); darin gilt:
+- Ein gemerkter Treffer zählt nur, wenn die Abfrage nach genau diesem Dokument Name, Art und Ordner bestätigt, sonst wird einmal frisch aufgelistet.
+- Ein Fehltreffer wird immer frisch nachgesehen. Nach dem Anlegen wird nur das neue Dokument gefragt; „ (1)“ und „nie überschreiben“ wie bisher.
+- Dateilisten sind nach dem Vorgang vergessen. Kennungen von Ordnern bleiben gemerkt (auch alle gelisteten Unterordner). Je Vorgang wird der ganze Weg von der Wurzel an
+  einmal bestätigt (`findDocumentPath`): ein verschobener Ordner oder einer mit umbenannten Eltern zählt nicht mehr. Kann ein Speicher den Ort nicht
+  nennen, gilt nichts Gemerktes (langsamer, nie falsch). Übrig: wird ein Ordner mitten in einem Vorgang verschoben, nachdem er bestätigt ist, gilt er bis
+  zu dessen Ende. Der Umzug ist darum je Datei ein eigener Vorgang.
+
+Gemessen im Emulator (API 35, Androids eigener Gerätespeicher, Brief 200 kB, Median aus 9; vorher → nachher in ms):
+
+| Dateien im Ordner | 100 | 600 | 1.200 | Listen (1.200) | gelesene Zeilen (1.200) |
+|---|---|---|---|---|---|
+| Brief lesen | 172 → 57 | 149 → 110 | 283 → 161 | 12,2 → 9,3 | 1.227 → 148 |
+| Brief abhaken | 167 → 96 | 382 → 196 | 695 → 315 | 21 → 10 | 4.854 → 1.218 |
+| Brief senden | 244 → 182 | 559 → 442 | 989 → 722 | 34 → 8 | 3.730 → 1.233 |
+| einzelne Datei anlegen | 76 → 23 | 128 → 76 | 249 → 134 | 3 → 1 | 2.413 → 1.204 |
+| einzelne Datei lesen | 35 → 18 | 62 → 59 | 125 → 125 | 1,1 → 1,1 | 1.200 → 1.200 |
+| Eingang ansehen | 125 → 62 | 175 → 194 | 326 → 331 | 11 → 9 | 1.217 → 1.213 |
+
+Dazu kommen je Vorgang kleine Abfragen nach einzelnen Dokumenten und ihrem Ort (Brief senden bei 1.200: 19 und 16). Lesen einer einzelnen Datei und „Eingang
+ansehen“ brauchen weiter eine Liste. Vom Rest sind bei 1.200 Einträgen rund 140 ms das Inhaltsverzeichnis, das jeder Vorgang neu entschlüsselt und liest; das
+ist hier nicht geändert. „Vorher“ lief immer zuerst, und die Rechner der CI sind verschieden schnell: nur innerhalb eines Laufs vergleichen. Nicht am Gerät
+gemessen: wie viel von den etwa 3 s je Brief am Tab S6 wegfällt, ist offen, ebenso SD-Karte, USB und Cloud-Speicher.
+
+**Hart beendet mitten im Schreiben** (JVM, an jeder schreibenden Stelle von Senden und Abhaken, danach neu geöffnet): Vorhandenes bleibt lesbar, derselbe Schritt
+gelingt noch einmal, kein Brief doppelt im Eingang. Bis 1.0.36 machte ein Ende beim Schreiben des
+Inhaltsverzeichnisses das Fach dauerhaft unlesbar; das behebt der nächste Abschnitt.
+
+Proben `DokumentAblageTest` (JVM, andere App legt an, ersetzt, benennt um, verschiebt, löscht mittendrin; hartes Ende), `NativeTresorVerzeichnisTest` (Emulator, gezählte Abfragen),
+Gegenprobe in `tools/tresor/gegenprobe.mjs` („Verzeichnis: …“ 18 Fälle, „Abbruch: …“ 1; ganz 44/44 gefangen), Messung auf Zuruf `tools/native/run-tresor-messung.sh`.
+Die anderen Pro-Apps ziehen das ganze Paket byte-gleich nach (neue Datei `DokumentAblage.java`).
+
+## Halber Stand des Inhaltsverzeichnisses (26.12.2026)
+
+**Fehler (bis 1.0.36, alle Pro-Apps):** Endete eine App hart, während sie den neuen Stand `v-….fpt` schrieb, blieb eine halbe Datei als neuester Stand liegen. Sender
+und Leser meldeten für dieses Fach danach dauerhaft `TRESOR_BESCHAEDIGT`. Die Briefe und die älteren Stände waren noch da.
+
+**1 Vermeiden:** Der neue Stand entsteht als `neu-<nr>-<uuid>.fpt`, wird auf den Datenträger geschrieben (`fsync`), nachgelesen und erst dann in `v-…` umbenannt
+(`Ablage.umbenennen`, nie über eine vorhandene Datei). Jeder Leser, auch der bis 1.0.36 und `tresor-leser.html`, beachtet nur Namen nach `v-[0-9]{20}-<uuid>.fpt`.
+Kennwort- und Ersatzschlüssel-Plätze gehen denselben Weg (`neu-kennwort-…`): ein halber Platz hätte jedes Entsperren verhindert. Liegen gebliebene eigene `neu-`-Stände
+mit kleinerer Nummer räumt der Schreiber beim nächsten Schreiben weg, fremde nie. Kann ein Speicher nicht umbenennen, wird wie früher direkt geschrieben; dann hilft 2.
+
+Meldet das Umbenennen einen Fehler, wird frisch nachgesehen, welcher Name da ist; der neue Stand wird unter seinem Namen noch einmal gelesen. Scheitert danach nur das
+Aufräumen, gilt das Schreiben als gelungen. Einen abgelegten Brief nimmt `ablegen` nach einem Fehler nur zurück, wenn er nachweislich in keinem Stand steht.
+Geschrieben wird nur auf genau den gelesenen Stand: Ist inzwischen ein anderer der neueste oder ein unlesbarer doch lesbar, wird neu gelesen (`verzeichnisAendern`).
+
+**2 Heilen, eng und nie still:** Nur wenn die App `heilenErlauben()` ruft (sie muss `alleHinweise()` nach jedem Vorgang anzeigen; sonst bleibt es bei
+`TRESOR_BESCHAEDIGT`), nur wenn genau der neueste Stand unlesbar und der direkt davor vollständig und echt ist. Zwei unlesbare Stände bleiben ein Fehler. Vorher wird
+nach 0,4 s noch einmal nachgesehen, weil eine ältere App den Stand gerade schreiben kann. Ist der Kopf nicht mehr zu finden, heißt es „nicht erreichbar“, nie
+„beschädigt“. Leser ändern nichts. Der Schreiber schreibt zuerst den neuen, geprüften Stand und legt erst dann die unlesbare Datei byte-gleich beiseite
+(`beiseite-abgeschnitten-v-…` oder `beiseite-veraendert-v-…`): Bis dahin melden auch ältere Apps den Fehler, statt still den alten Stand zu nehmen. Kann der Speicher
+nicht umbenennen, liegt vor dem Schreiben eine Kopie daneben (bei vollem Speicher wird die halbe Kopie wieder entfernt, das Original nie); endet die App dann, zählt der schon kopierte Stand nicht als zweiter unlesbarer. „abgeschnitten“ und
+„verändert“ unterscheidet `StandBefund`; nur die letzten Zeichen oder der Anfang des letzten Stücks verändert sieht wie abgeschnitten aus.
+
+**3 Dateien ohne Eintrag:** Im Stand davor kann die letzte Änderung fehlen. `ohneEintrag(fach)` nennt Dateien in Übergabefächern, die in keinem Verzeichnis stehen, mit
+„schon quittiert“. Eingetragen werden sie nur durch erneutes Senden: `Uebergaben.senden` nimmt für denselben Brief die vorhandene Datei mit gleichem Inhalt, unter ihrer
+alten Kennung und mit richtigem Bezug, Dokument und Namen. Eine Quittung gilt weiter, der Empfänger übernimmt nichts doppelt. Von wem eine andere Datei stammt, ist ihr
+nicht anzusehen, darum trägt sie niemand sonst ein. Gelöscht wird nichts.
+
+**4 Entsperren:** Ein halber Kennwort-Platz (ältere App) wird übersprungen. Passt das Passwort zu keinem anderen, bleibt es `TRESOR_PASSWORT_FALSCH` mit neuem Versuch;
+`PasswortFalsch.halberPlatz` sagt dem Dialog, dass zusätzlich ein Platz unlesbar ist.
+
+**In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt die Hinweise als `tresorHinweise`
+(`alleHinweise`: auch eigene, schon überdeckte Stände, falls die App vor dem Zeigen endete); das Fenster zeigt jeden Stand je Gerät einmal, ein neuer unlesbarer zeigt es wieder. Solange der einer anderen App gilt, steht
+im Kasten „Tresor (alle Pro-Apps)“ und unter „Zusammenarbeit mit Pro-Apps“ eine ruhige Zeile, welche App zu aktualisieren ist und dort etwas weitergeben muss. Gezeigt wird zentral: Unter Android
+umhüllt das Modul die Tresor-Methoden, unter Windows tut es die Brücke; kein Aufrufer kann einen Hinweis verwerfen. Von selbst fragt das Modul nie nach, weil Windows
+nur eine Anfrage zugleich bearbeitet (`TRESOR_BELEGT`). Dort und unter
+„Zusammenarbeit mit Pro-Apps“ steht „Dateien ohne Eintrag suchen“, für Fächer, in denen ein eigener Stand unlesbar war oder ist; „Noch einmal senden“ gibt es nur für
+Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, für 2 rufen sie `heilenErlauben()` und zeigen die Hinweise.
+
+**Grenzen**
+- Der allererste Stand eines Fachs hat keinen davor (betrifft nur Speicher ohne Umbenennen).
+- Das Nachlesen nach `fsync` kann aus dem Zwischenspeicher von Android oder Windows kommen. Dass ein Datenträger nach einem Stromausfall wirklich alles hat, beweist es
+  nicht; dafür ist das Heilen da.
+- `tresorordner.json` und `fach-….json` entstehen je einmal und werden weiter direkt geschrieben, weil sie nie eine Datei einer anderen App ersetzen dürfen. Ein Abbruch
+  genau dabei macht ein **neues Fach** für alle Apps unbenutzbar. Handgriff: alle Pro-Apps schließen, in `Family_Projekt_de/Tresorordner/` die Datei
+  `fach-<fach>.json` (dieses eine Fach, wenige Zeichen, endet mitten im Text) in `fach-<fach>.json.kaputt` umbenennen und den Brief noch einmal senden. **Nur, wenn in
+  dem Fach noch nichts liegt:** Mit dem Schlüssel ginge sonst der Zugang zu allen Dateien darin verloren.
+- Schreibt dieselbe App auf zwei Geräten im selben Augenblick in denselben Tresor, gewinnt wie bisher der spätere Stand.
+- Gleiche Kennung und gleicher Inhalt, aber anderer Name oder Bezug bleibt `TRESOR_UEBERGABE_KONFLIKT` (Regel des Vertrags, `ProVerbundProbe`).
+
+Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen; Umbenennen meldet Fehler;
+Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, mit Gegenprobe; Kopie
+unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
+Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
+1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
+
+**Übernahme in die anderen Pro-Apps**
+1. Den Ordner `de/familyprojekt/tresor/` ganz und byte-gleich übernehmen (neu: `DokumentAblage`, `StandBefund`), dazu die Paket-Proben (neu: `DokumentAblageTest`), Pins neu.
+2. Ohne weiteren Umbau wirkt sofort: neue Stände erst fertig unter ihrem Namen, halbe Kennwort-Plätze sperren nicht aus, schnellere Ordner.
+3. Zum Heilen nach **jedem** Öffnen (Passwort und gemerkt) `tresor.heilenErlauben()` rufen, aber nur zusammen mit 4.
+4. An **jede** Antwort an die Oberfläche `alleHinweise()` als `tresorHinweise` hängen. Fenster und ruhige Zeile: `native/native-tresor-befund.js` als Vorlage (darin
+   `APPS`, der eigene App-Name im Filter von `offen`, der Merker `wpp_tresor_befund_v1`). Keine eigene Anfrage stellen.
+5. **Pflicht** im Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch, und bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen. Fehlt er, sieht ein
+   beschädigter Tresor nur wie „falsches Passwort“ aus.
+6. Tresor-Aufrufe nur aus **einem** Arbeits-Thread (die Ablage ist nicht für mehrere gebaut).
+7. Pflicht-Probe je App: halber neuester Stand → Fenster erscheint, Brief davor lesbar, erneutes Senden ohne Doppel; mit Gegenprobe ohne `alleHinweise`. Dazu ein
+   Emulator-Lauf mit dem eigenen Tresor-Anschluss.
