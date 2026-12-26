@@ -1,7 +1,7 @@
 /* Unlesbares Inhaltsverzeichnis im gemeinsamen Pro-Tresor (26.12.2026): Endete eine App mitten im Schreiben oder ist die Datei beschädigt, nimmt der
    Tresor den Stand davor (Java, TresorOrdner.standLesen) und legt einen Hinweis in jede Antwort (tresorHinweise). Hier wird er gezeigt, nie still.
    Zentral: Jede Antwort der Tresor-Brücke läuft durch melden() (Android: hier umhüllt, Windows: windows/bridge/capacitor-tauri.js). Java wiederholt
-   den Hinweis in jeder Antwort, gezeigt wird er je Öffnen einmal. Von selbst fragt diese Datei nie nach: Windows bearbeitet nur eine Anfrage zugleich
+   den Hinweis in jeder Antwort; das Fenster kommt einmal je Stand, danach steht eine ruhige Zeile da (zeile()), bis die andere App neu geschrieben hat. Von selbst fragt diese Datei nie nach: Windows bearbeitet nur eine Anfrage zugleich
    (TRESOR_BELEGT), eine eigene stieße mit der Aktion des Nutzers zusammen. Dazu „Dateien ohne Eintrag“: nur nennen. Noch einmal senden
    lässt sich, was im eigenen Ausgang steht; von wem eine andere stammt, ist ihr nicht anzusehen. Gelöscht wird nie etwas. */
 (() => {
@@ -15,6 +15,7 @@
     abgeschnitten: ['„{ordner}“, geschrieben von {app}: Das neueste Inhaltsverzeichnis ist abgeschnitten. Die App wurde wohl beim Schreiben beendet.', '“{ordner}”, written by {app}: the newest table of contents is cut off. The app was probably closed while writing.', '«{ordner}», записано {app}: последнее оглавление обрывается. Вероятно, приложение закрылось во время записи.', '«{ordner}»، كتبه {app}: أحدث فهرس مقطوع. يبدو أن التطبيق أُغلق أثناء الكتابة.'],
     veraendert: ['„{ordner}“, geschrieben von {app}: Das neueste Inhaltsverzeichnis wurde nachträglich verändert oder ist beschädigt.', '“{ordner}”, written by {app}: the newest table of contents was changed afterwards or is damaged.', '«{ordner}», записано {app}: последнее оглавление было изменено позже или повреждено.', '«{ordner}»، كتبه {app}: أحدث فهرس تغيّر لاحقاً أو تالف.'],
     stand: ['Benutzt wird der Stand davor. Die letzte Änderung kann darin fehlen. Es wurde nichts gelöscht.', 'The previous version is used. The last change may be missing. Nothing was deleted.', 'Используется предыдущая версия. Последнего изменения в ней может не быть. Ничего не удалено.', 'يُستخدم الإصدار السابق. قد ينقصه آخر تغيير. لم يُحذف شيء.'],
+    zeile: ['„{ordner}“: Ein Inhaltsverzeichnis von {app} ist unlesbar, benutzt wird das davor. Bitte {app} aktualisieren, öffnen und dort einmal etwas weitergeben; dann schreibt sie es neu.', '“{ordner}”: a table of contents from {app} is unreadable, the previous one is used. Please update {app}, open it and pass something on there once; it then writes a new one.', '«{ordner}»: оглавление от {app} не читается, используется предыдущее. Обновите {app}, откройте и один раз передайте там что-нибудь; тогда оно запишет новое.', '«{ordner}»: فهرس من {app} غير قابل للقراءة ويُستخدم السابق. يرجى تحديث {app} وفتحه وتمرير شيء منه مرة واحدة، فيكتب فهرساً جديداً.'],
     suchen: ['Dateien ohne Eintrag suchen', 'Find files without an entry', 'Найти файлы без записи', 'البحث عن ملفات بلا إدخال'],
     sucht: ['Sucht …', 'Searching …', 'Поиск …', 'جارٍ البحث …'],
     keine: ['Keine Dateien ohne Eintrag gefunden.', 'No files without an entry found.', 'Файлов без записи не найдено.', 'لا توجد ملفات بلا إدخال.'],
@@ -70,15 +71,15 @@
     } catch (e) { note.textContent = fehlerText(e); }
     finally { s.disabled = false; }
   }
-  // Beiseitegelegte Stände werden einmal je Gerät gezeigt, noch gültige Rückfälle bei jedem Öffnen des Tresors.
+  // Das Fenster kommt je Gerät einmal für jeden Stand (Schlüssel mit Dateiname); ein neuer unlesbarer Stand zeigt es wieder.
   const MERK = 'wpp_tresor_befund_v1', gesehen = () => { try { const l = JSON.parse(localStorage.getItem(MERK)); return Array.isArray(l) ? l : []; } catch { return []; } };
-  let kennung = null;
+  let kennung = null, offen = []; // offen: was noch gilt, für die ruhige Zeile
   function geschlossen(schluessel) {
     try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gesehen(), ...schluessel])].slice(-200))); } catch { /* ohne Merker noch einmal */ }
   }
   const gezeigt = new Set(); // im offenen Fenster oder eben geschlossen
   function zeigen(neu) {
-    neu = neu.filter(h => h?.schluessel && !gezeigt.has(h.schluessel) && !(h.beiseite && gesehen().includes(h.schluessel))); if (!neu.length) return;
+    neu = neu.filter(h => h?.schluessel && !gezeigt.has(h.schluessel) && !gesehen().includes(h.schluessel)); if (!neu.length) return;
     const p = fenster(), texte = p.querySelector('[data-texte]'); texte.querySelector('[data-stand]')?.remove();
     if (!p.dataset.meldet) { p.dataset.meldet = '1'; p.addEventListener('close', () => geschlossen([...p.querySelectorAll('[data-hinweis]')].map(x => x.dataset.schluessel)), { once: true }); }
     for (const h of neu) {
@@ -87,16 +88,26 @@
     }
     const s = el('p', t('stand')); s.dataset.stand = ''; texte.append(s);
   }
+  function zeileFuellen(box) {
+    const soll = offen.map(h => t('zeile', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber }));
+    if (JSON.stringify([...box.children].map(x => x.textContent)) !== JSON.stringify(soll)) box.replaceChildren(...soll.map(x => el('p', x)));
+    box.hidden = !soll.length;
+  }
+  const zeilenFuellen = () => { for (const box of document.querySelectorAll('[data-tresor-zeile]')) zeileFuellen(box); };
+  /** Platz für die ruhige Zeile; füllt sich mit jeder Antwort neu. */
+  const zeile = eltern => { const b = el('div'); b.dataset.tresorZeile = ''; b.dataset.keinUe = ''; zeileFuellen(b); eltern.append(b); return b; };
   /** Jede Antwort der Tresor-Brücke geht hier durch; steht ein Hinweis darin, wird er gezeigt. Gibt die Antwort unverändert zurück. */
   function melden(r) {
     if (r && typeof r === 'object') try {
       if (r.offen === false || r.offen === true && r.kennung !== kennung) gezeigt.clear(); // neu geöffnet oder ein anderer Tresor
       if (r.offen === true) kennung = r.kennung;
+      // Fehlt der Teil in einer Antwort des offenen Tresors, gilt nichts mehr. Andere Antworten (Eingangsteil, Fehler) sagen darüber nichts.
+      if (Array.isArray(r.tresorHinweise) || r.offen === true) { offen = r.offen === false ? [] : (r.tresorHinweise || []).filter(h => h?.schluessel && !h.beiseite && h.schreiber !== 'workflow-pdf-pro'); zeilenFuellen(); }
       if (Array.isArray(r.tresorHinweise)) zeigen(r.tresorHinweise);
     } catch (e) { console.error(e); }
     return r;
   }
   // Android stellt die Brücke als gewöhnliches Objekt bereit: jede Tresor-Methode einmal umhüllen, damit kein Aufrufer einen Hinweis verwerfen kann.
   if (!Object.isFrozen(api)) for (const m of Object.keys(api)) if (/^tresor/.test(m) && typeof api[m] === 'function') { const ruf = api[m]; api[m] = (...a) => { const p = ruf.apply(api, a); return p && typeof p.then === 'function' ? p.then(melden) : p; }; }
-  window.WPPTresorBefund = Object.freeze({ melden, knopf: box => box.append(knopf(t('suchen'), () => { const p = fenster(); void suchen(p); }, 'oeffnen')) });
+  window.WPPTresorBefund = Object.freeze({ melden, zeile, knopf: box => box.append(knopf(t('suchen'), () => { const p = fenster(); void suchen(p); }, 'oeffnen')) });
 })();

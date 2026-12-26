@@ -105,7 +105,7 @@ public final class ProTresorEngine implements Closeable {
             TresorOrdner candidate;
             try {candidate=TresorOrdner.oeffnen(storage(next,nextId),Fach.WORKFLOW_PDF_APP,CharBuffer.wrap(password));}
             catch(IOException error) {
-                host.call("passwordResult",Map.of("done",false));
+                host.call("passwordResult",Map.of("done",false,"halberPlatz",TresorOrdner.PasswortFalsch.mitHalbemPlatz(error)));
                 if("TRESOR_PASSWORT".equals(error.getMessage())||"TRESOR_PASSWORT_FALSCH".equals(error.getMessage()))continue;
                 throw error;
             } finally {Arrays.fill(password,'\0');}

@@ -47,7 +47,7 @@ public class DokumentAblageTest {
             String k = fremd(ordner, n, alsOrdner, "").kennung; schritt(); return k;
         }
         @Override public void loeschen(String k) throws IOException { schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); weg(k); schritt(); }
-        boolean listeKaputt;
+        boolean listeKaputt; String vollBei;
         @Override public String umbenennen(String k, String name) {
             if (!kannUmbenennen) return null;
             schritt(); Dok d = doks.get(k); if (d == null) return null; d.name = suche(d.eltern, name) == null ? name : name + " (1)"; schritt();
@@ -61,6 +61,7 @@ public class DokumentAblageTest {
                 @Override public void write(int b) throws IOException { write(new byte[] {(byte) b}, 0, 1); }
                 @Override public void write(byte[] b, int o, int n) throws IOException {
                     if (tot) throw new HartBeendet();
+                    if (vollBei != null && d.name.startsWith(vollBei)) { d.daten = Arrays.copyOf(b, n / 2); throw new IOException("VOLL"); }
                     int ganz = n, alt = d.daten.length; boolean ende = bisTot >= 0 && bisTot-- == 0; if (ende) n = n / 2;
                     d.daten = Arrays.copyOf(d.daten, alt + n); System.arraycopy(b, o, d.daten, alt, n);
                     if (ende) { tot = true; throw new HartBeendet(); }
@@ -307,6 +308,26 @@ public class DokumentAblageTest {
         }
     }
 
+    @Test public void vollerSpeicherLaesstKeineHalbenKopienLiegen() throws Exception {
+        Lage l = new Lage(); l.p.kannUmbenennen = false; l.neuesterStand().daten = Arrays.copyOf(l.neuesterStand().daten, 200); byte[] original = l.neuesterStand().daten.clone();
+        l.p.vollBei = "beiseite-";
+        try (TresorOrdner fa = l.offen("familienakte")) {
+            fa.heilenErlauben(); for (int i = 0; i < 3; i++) erwartet("VOLL", () -> Lage.senden(fa, "drei"));
+            for (String n : l.p.dateien().keySet()) assertFalse("liegen geblieben: " + n, n.startsWith("beiseite-") || n.startsWith("neu-"));
+            assertArrayEquals("das Original bleibt", original, l.neuesterStand().daten); nieStill(l, l.p, "voll", false);
+            l.p.vollBei = null; Lage.senden(fa, "drei"); int kopien = 0;
+            for (Map.Entry<String, byte[]> x : l.p.dateien().entrySet()) if (x.getKey().startsWith("beiseite-")) { kopien++; assertArrayEquals(original, x.getValue()); }
+            assertEquals("wieder Platz: genau eine, ganze Kopie", 1, kopien);
+        }
+    }
+    @Test public void hinweisEinerAnderenAppErledigtSichWennSieNeuSchreibt() throws Exception {
+        Lage l = new Lage(); l.neuesterStand().daten = Arrays.copyOf(l.neuesterStand().daten, 200);
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            wpp.heilenErlauben(); new Uebergaben(wpp).offen(); assertEquals(1, wpp.hinweise().size());
+            fa.heilenErlauben(); Lage.senden(fa, "drei"); new Uebergaben(wpp).offen(); assertTrue(wpp.hinweise().isEmpty()); assertEquals("die eigene behält ihn", 1, fa.hinweise().size());
+        }
+    }
+
     @Test public void umbenennenGelingtMeldetAberFehler() throws Exception {
         for (int art = 0; art < 3; art++) { // Fehler gemeldet · danach lässt sich nichts auflisten · beides
             Lage l = new Lage(); l.p.umbenennenMeldetFehler = art != 1; l.p.danachListeKaputt = art != 0; String wo = "Art " + art; Eintrag gesendet = null;
@@ -343,7 +364,11 @@ public class DokumentAblageTest {
         Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung;
         for (String u : new String[] {"00000000-0000-0000-0000-000000000000", "ffffffff-ffff-ffff-ffff-ffffffffffff"}) l.p.fremd(v, "kennwort-" + u + ".json", false, "{\"format\":\"famil");
         TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Erfundenes Kennwort 1").close();
-        erwartet("TRESOR_BESCHAEDIGT", () -> TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Falsches Kennwort 1"));
+        // Vertippt bleibt „falsches Passwort“ (neuer Versuch), der halbe Platz ist nur ein Zusatz.
+        IOException e = assertThrows(IOException.class, () -> TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Falsches Kennwort 1"));
+        assertEquals("TRESOR_PASSWORT_FALSCH", e.getMessage()); assertTrue(TresorOrdner.PasswortFalsch.mitHalbemPlatz(e));
+        e = assertThrows(IOException.class, () -> TresorOrdner.oeffnen(new DokumentAblage(new Lage().p, "w"), "familienakte", "Falsches Kennwort 1"));
+        assertEquals("TRESOR_PASSWORT_FALSCH", e.getMessage()); assertFalse(TresorOrdner.PasswortFalsch.mitHalbemPlatz(e));
         l.p.abgezogen = true; erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Erfundenes Kennwort 1"));
     }
 
@@ -450,6 +475,8 @@ public class DokumentAblageTest {
             int auf = 0; for (String kw : new String[] {"Erfundenes Kennwort 1", "Erfundenes Kennwort 2"})
                 try { TresorOrdner.oeffnen(new DokumentAblage(p, "w"), "familienakte", kw).close(); auf++; } catch (IOException x) { assertEquals("Stelle " + stelle, "TRESOR_PASSWORT_FALSCH", x.getMessage()); }
             assertTrue("Stelle " + stelle + ": kein Passwort öffnet", auf >= 1);
+            // Schon verteilte Apps bis 1.0.36 sperrt schon ein halber Platz aus: unter dem gültigen Namen darf nie einer liegen.
+            for (Map.Entry<String, byte[]> x : p.dateien().entrySet()) if (x.getKey().startsWith("kennwort-")) assertTrue("Stelle " + stelle + ": halber Platz", text(x.getValue()).endsWith("}"));
             if (durch) { assertEquals(1, auf); break; }
         }
     }

@@ -2,6 +2,8 @@
    Passwort und Ersatzschlüssel gehen nur an den Rust-Host, nie an die Webseite des Hauptfensters. */
 (() => {
   'use strict';
+  // Zusatz, wenn im gemeinsamen Tresor ein Passwort-Platz unlesbar ist (TresorOrdner.PasswortFalsch)
+  const HALB = ['Außerdem ist im Tresor ein Passwort-Platz unlesbar (Schreiben abgebrochen). Bist du sicher, dass das Passwort stimmt, versuche das vorherige oder den Ersatzschlüssel.', 'Also, one password slot in the vault is unreadable (writing was interrupted). If you are sure the password is right, try the previous one or the recovery key.', 'Кроме того, одна запись пароля в сейфе не читается (запись прервалась). Если пароль точно верный, попробуйте предыдущий или ключ восстановления.', 'كذلك إحدى خانات كلمة المرور في الخزنة غير قابلة للقراءة (انقطعت الكتابة). إن كنت متأكداً من كلمة المرور فجرّب السابقة أو مفتاح الاسترداد.'];
   const WORDS = [
     ['Dokumenttresor einrichten', 'Create document vault', 'Создать хранилище документов', 'إنشاء خزنة المستندات'],
     ['Dokumenttresor öffnen', 'Open document vault', 'Открыть хранилище документов', 'فتح خزنة المستندات'],
@@ -68,7 +70,7 @@
       const answer = await invoke(recovering ? 'ersatz' : 'senden', fields);
       if (answer?.done) { clear(); return; }
       if (recovering) { $('status').textContent = t(RECOVERY[answer?.code] ?? 22); $('neu1').value = $('neu2').value = ''; }
-      else { $('status').textContent = t(answer?.status === 8 ? 8 : 9); if (answer?.status !== 8) clear(); }
+      else { $('status').textContent = t(answer?.status === 8 ? 8 : 9) + (answer?.halberPlatz ? ' ' + HALB[lang] : ''); if (answer?.status !== 8) clear(); }
     } catch { $('status').textContent = t(recovering ? 22 : 9); if (!recovering) clear(); }
     finally {
       if (fields.keys) fields.keys.fill('');

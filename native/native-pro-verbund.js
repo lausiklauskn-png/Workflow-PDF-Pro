@@ -86,6 +86,7 @@
           await api.tresorEntsperrtLassen({an:box.checked});return t(box.checked?'keepOn':'keepOff');
         });
       }
+      if(z.offen)window.WPPTresorBefund?.zeile(content);
       const actions=el('div');content.append(actions);
       if(!z.offen)button(actions,t(z.gewaehlt?'unlock':'connect'),()=>void act(()=>verbinden({})),'connect');
       if(z.gewaehlt){

@@ -531,7 +531,7 @@ Geschrieben wird nur auf genau den gelesenen Stand: Ist inzwischen ein anderer d
 nach 0,4 s noch einmal nachgesehen, weil eine ältere App den Stand gerade schreiben kann. Ist der Kopf nicht mehr zu finden, heißt es „nicht erreichbar“, nie
 „beschädigt“. Leser ändern nichts. Der Schreiber schreibt zuerst den neuen, geprüften Stand und legt erst dann die unlesbare Datei byte-gleich beiseite
 (`beiseite-abgeschnitten-v-…` oder `beiseite-veraendert-v-…`): Bis dahin melden auch ältere Apps den Fehler, statt still den alten Stand zu nehmen. Kann der Speicher
-nicht umbenennen, liegt vor dem Schreiben eine Kopie daneben; endet die App dann, zählt der schon kopierte Stand nicht als zweiter unlesbarer. „abgeschnitten“ und
+nicht umbenennen, liegt vor dem Schreiben eine Kopie daneben (bei vollem Speicher wird die halbe Kopie wieder entfernt, das Original nie); endet die App dann, zählt der schon kopierte Stand nicht als zweiter unlesbarer. „abgeschnitten“ und
 „verändert“ unterscheidet `StandBefund`; nur die letzten Zeichen oder der Anfang des letzten Stücks verändert sieht wie abgeschnitten aus.
 
 **3 Dateien ohne Eintrag:** Im Stand davor kann die letzte Änderung fehlen. `ohneEintrag(fach)` nennt Dateien in Übergabefächern, die in keinem Verzeichnis stehen, mit
@@ -539,10 +539,12 @@ nicht umbenennen, liegt vor dem Schreiben eine Kopie daneben; endet die App dann
 alten Kennung und mit richtigem Bezug, Dokument und Namen. Eine Quittung gilt weiter, der Empfänger übernimmt nichts doppelt. Von wem eine andere Datei stammt, ist ihr
 nicht anzusehen, darum trägt sie niemand sonst ein. Gelöscht wird nichts.
 
-**4 Entsperren:** Ein halber Kennwort-Platz (ältere App) wird übersprungen; passt das Kennwort zu keinem anderen, kommt am Ende `TRESOR_BESCHAEDIGT`.
+**4 Entsperren:** Ein halber Kennwort-Platz (ältere App) wird übersprungen. Passt das Passwort zu keinem anderen, bleibt es `TRESOR_PASSWORT_FALSCH` mit neuem Versuch;
+`PasswortFalsch.halberPlatz` sagt dem Dialog, dass zusätzlich ein Platz unlesbar ist.
 
 **In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt die Hinweise als `tresorHinweise`
-(`alleHinweise`: auch eigene, schon überdeckte Stände, falls die App vor dem Zeigen endete); das Fenster zeigt sie je Öffnen einmal. Gezeigt wird zentral: Unter Android
+(`alleHinweise`: auch eigene, schon überdeckte Stände, falls die App vor dem Zeigen endete); das Fenster zeigt jeden Stand je Gerät einmal, ein neuer unlesbarer zeigt es wieder. Solange der einer anderen App gilt, steht
+im Kasten „Tresor (alle Pro-Apps)“ und unter „Zusammenarbeit mit Pro-Apps“ eine ruhige Zeile, welche App zu aktualisieren ist und dort etwas weitergeben muss. Gezeigt wird zentral: Unter Android
 umhüllt das Modul die Tresor-Methoden, unter Windows tut es die Brücke; kein Aufrufer kann einen Hinweis verwerfen. Von selbst fragt das Modul nie nach, weil Windows
 nur eine Anfrage zugleich bearbeitet (`TRESOR_BELEGT`). Dort und unter
 „Zusammenarbeit mit Pro-Apps“ steht „Dateien ohne Eintrag suchen“, für Fächer, in denen ein eigener Stand unlesbar war oder ist; „Noch einmal senden“ gibt es nur für
@@ -562,5 +564,16 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen; Umbenennen meldet Fehler;
 Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, mit Gegenprobe; Kopie
 unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
-Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 16, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 2), `gegenprobe-pro-verbund` +5. Brief senden bei
+Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 19, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
+
+**Übernahme in die anderen Pro-Apps**
+1. Den Ordner `de/familyprojekt/tresor/` ganz und byte-gleich übernehmen (neu: `DokumentAblage`, `StandBefund`), dazu die Paket-Proben (neu: `DokumentAblageTest`), Pins neu.
+2. Ohne weiteren Umbau wirkt sofort: neue Stände erst fertig unter ihrem Namen, halbe Kennwort-Plätze sperren nicht aus, schnellere Ordner.
+3. Zum Heilen nach **jedem** Öffnen (Passwort und gemerkt) `tresor.heilenErlauben()` rufen, aber nur zusammen mit 4.
+4. An **jede** Antwort an die Oberfläche `alleHinweise()` als `tresorHinweise` hängen. Fenster und ruhige Zeile: `native/native-tresor-befund.js` als Vorlage (darin
+   `APPS`, der eigene App-Name im Filter von `offen`, der Merker `wpp_tresor_befund_v1`). Keine eigene Anfrage stellen.
+5. Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch; bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen.
+6. Tresor-Aufrufe nur aus **einem** Arbeits-Thread (die Ablage ist nicht für mehrere gebaut).
+7. Pflicht-Probe je App: halber neuester Stand → Fenster erscheint, Brief davor lesbar, erneutes Senden ohne Doppel; mit Gegenprobe ohne `alleHinweise`. Dazu ein
+   Emulator-Lauf mit dem eigenen Tresor-Anschluss.

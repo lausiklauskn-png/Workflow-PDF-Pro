@@ -241,6 +241,16 @@ public final class TresorOrdner implements Closeable {
         }
     }
 
+    /**
+     * Code {@code TRESOR_PASSWORT_FALSCH}: neu versuchen lassen. {@link #halberPlatz}: Dazu liegt ein unlesbarer Kennwort-Platz im
+     * Tresor; war das Passwort richtig, gehört es vielleicht zu ihm. Das sagt der Dialog zusätzlich.
+     */
+    public static final class PasswortFalsch extends IOException {
+        public final boolean halberPlatz;
+        PasswortFalsch(boolean halberPlatz) { super("TRESOR_PASSWORT_FALSCH"); this.halberPlatz = halberPlatz; }
+        public static boolean mitHalbemPlatz(Throwable e) { return e instanceof PasswortFalsch && ((PasswortFalsch) e).halberPlatz; }
+    }
+
     /** Mit dem Passwort öffnen. Ein falsches Passwort schreibt nichts. */
     public static TresorOrdner oeffnen(Ablage a, String app, CharSequence passwort) throws IOException {
         Fach.appPruefen(app);
@@ -257,7 +267,7 @@ public final class TresorOrdner implements Closeable {
             if (!MessageDigest.isEqual(pruefwert(haupt, id), erwartet)) { Arrays.fill(haupt, (byte) 0); throw fehler("TRESOR_BESCHAEDIGT"); }
             return new TresorOrdner(a, app, id, haupt);
         }
-        throw fehler(unlesbar ? "TRESOR_BESCHAEDIGT" : "TRESOR_PASSWORT_FALSCH");
+        throw new PasswortFalsch(unlesbar);
     }
 
     /** Mit einem auf dem Gerät gemerkten Hauptschlüssel öffnen (Keystore/DPAPI liegt in der App). */
@@ -586,6 +596,8 @@ public final class TresorOrdner implements Closeable {
             try {
                 Stand s = standOeffnen(f, schreiber, neuester);
                 s.hoechste = s.revision; s.neuester = neuester;
+                // Eine andere App hat wieder einen guten Stand geschrieben: ihr Hinweis ist erledigt. Eigene bleiben, da kann etwas fehlen.
+                if (!schreiber.equals(app)) hinweise.keySet().removeIf(k -> k.startsWith(f.slug + "|" + schreiber + "|"));
                 return s;
             } catch (IOException e) {
                 boolean fehlt = "TRESOR_DATEI_FEHLT".equals(e.getMessage()), unlesbar = "TRESOR_BESCHAEDIGT".equals(e.getMessage()) || e instanceof java.io.EOFException;
@@ -669,8 +681,16 @@ public final class TresorOrdner implements Closeable {
         if (beiseiteKopie(ordner, stand) != null) return;
         byte[] roh = ablage.lesen(ordner + "/" + stand, ROH_MAX);
         String ziel = ordner + "/" + beiseiteName(f, ordner, stand);
-        try (OutputStream out = dauerhaft(ablage.neu(ziel))) { out.write(roh); }
-        if (!Arrays.equals(roh, ablage.lesen(ziel, ROH_MAX))) throw fehler("TRESOR_NICHT_VERFUEGBAR");
+        OutputStream neu = ablage.neu(ziel); // ab hier ist es die eigene Datei dieses Versuchs
+        boolean gut = false;
+        try {
+            try (OutputStream out = dauerhaft(neu)) { out.write(roh); }
+            if (!Arrays.equals(roh, ablage.lesen(ziel, ROH_MAX))) throw fehler("TRESOR_NICHT_VERFUEGBAR");
+            gut = true;
+        } finally {
+            // Speicher voll: die halbe Kopie wieder weg, sonst wächst der Ordner mit jedem Versuch. Das Original bleibt unberührt.
+            if (!gut) try { ablage.loeschen(ziel); } catch (IOException bleibt) { /* stört niemanden */ }
+        }
     }
     /**
      * Legt einen eigenen unlesbaren Stand unter einem Namen ab, den kein Leser als Stand ansieht. Er bleibt byte-gleich erhalten:

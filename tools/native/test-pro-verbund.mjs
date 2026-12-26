@@ -288,9 +288,15 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator('#nativeTresorBefund').count(),0,'shown once per opening');
       // Windows bearbeitet nur eine Anfrage zugleich: Die Meldung darf selbst nie eine stellen (CI #159: TRESOR_BELEGT).
       assert.deepEqual(f.calls.slice(rufe).filter(([m])=>/^tresor/.test(m)).map(([m])=>m),['tresorZustand','tresorZustand','tresorZustand'],'no request of its own');
-      // Neuer Start: das Beiseitegelegte ist bekannt, ein weiter unlesbarer Stand wird wieder genannt.
-      await page.reload();await ready(page);await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
-      await page.waitForSelector('#nativeTresorBefund [data-hinweis]');await page.waitForTimeout(300);assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),2);
+      // Neuer Start: derselbe Stand öffnet kein Fenster mehr, aber die ruhige Zeile sagt weiter, welche App ihn neu schreiben muss.
+      await page.reload();await ready(page);await page.evaluate(()=>WFPProVerbund.dialog());const zeile='#nativeProVerbund [data-tresor-zeile] p';
+      await page.waitForSelector('#nativeProVerbund [data-pro-action=refresh]');assert.equal(await page.locator('#nativeTresorBefund').count(),0,'the window comes once per state');
+      const still=await page.locator(zeile).allTextContents();assert.equal(still.length,2,'own set aside states need no other app');assert.match(still[0],/Bitte Familienakte aktualisieren, öffnen/);assert.match(still[1],/Bitte BookLedgerPro aktualisieren/);
+      assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeProVerbund');return d.scrollWidth<=d.clientWidth+1;}),true,'line fits 360 px');
+      // Ein neuer unlesbarer Stand derselben App: wieder das Fenster, nur für ihn.
+      f.hinweise=[h('familienakte','abgeschnitten','v-8')];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));
+      assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),1,'a new unreadable state opens the window again');assert.equal(await page.locator(zeile).count(),1);
+      f.hinweise=[];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator(zeile).count(),0,'gone once the other app has written again');
       assert.deepEqual(errors,[]);await page.close();
     }
   });
