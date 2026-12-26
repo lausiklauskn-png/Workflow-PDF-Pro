@@ -18,6 +18,7 @@ Windows-Java-Engine von Private Brain Pro. Einzige Android-Datei ist `SafAblage.
 | `Eintrag.java` | eine Zeile im Inhaltsverzeichnis (gleiches Format für alle Apps) |
 | `Ersatzschluessel.java` | Shamir 5/3, gleiche Rechnung wie `VaultRecovery`, Vorsilbe `FPT1-` |
 | `Ablage.java`, `DateiAblage.java`, `SafAblage.java` | der gewählte Ordner: Schnittstelle, java.io.File, Android-SAF |
+| `StandBefund.java` | nur für die Meldung: ist ein unlesbarer Verzeichnis-Stand abgeschnitten oder verändert? |
 | `DokumentAblage.java` | reines Java hinter `SafAblage`: suchen, gemerkte Ordnerlisten, anlegen ohne zu überschreiben |
 | `Json.java` | kleines JSON (Objekte, Listen, Texte, ganze Zahlen) |
 
@@ -504,11 +505,44 @@ ist hier nicht geändert. „Vorher“ lief immer zuerst, und die Rechner der CI
 gemessen: wie viel von den etwa 3 s je Brief am Tab S6 wegfällt, ist offen, ebenso SD-Karte, USB und Cloud-Speicher.
 
 **Hart beendet mitten im Schreiben** (JVM, an jeder schreibenden Stelle von Senden und Abhaken, danach neu geöffnet): Vorhandenes bleibt lesbar, derselbe Schritt
-gelingt noch einmal, kein Brief doppelt im Eingang. ⚠ **Bekannte Grenze, schon in 1.0.36 und älter:** Endet die App, während sie den neuen Stand des
-Inhaltsverzeichnisses schreibt, meldet dieses Fach danach dauerhaft `TRESOR_BESCHAEDIGT`, für den Sender und für alle, die es lesen. Die Briefe und die älteren
-Stände sind noch da; ohne die halbe Datei `v-….fpt` geht alles wieder. Das ist Absicht gegen stilles Zurückfallen auf einen alten Stand, trifft aber auch
-diesen Fall. Hier nicht geändert, die Probe hält es fest.
+gelingt noch einmal, kein Brief doppelt im Eingang. Bis 1.0.36 machte ein Ende beim Schreiben des
+Inhaltsverzeichnisses das Fach dauerhaft unlesbar; das behebt der nächste Abschnitt.
 
 Proben `DokumentAblageTest` (JVM, andere App legt an, ersetzt, benennt um, verschiebt, löscht mittendrin; hartes Ende), `NativeTresorVerzeichnisTest` (Emulator, gezählte Abfragen),
 Gegenprobe in `tools/tresor/gegenprobe.mjs` („Verzeichnis: …“ 18 Fälle, „Abbruch: …“ 1; ganz 44/44 gefangen), Messung auf Zuruf `tools/native/run-tresor-messung.sh`.
 Die anderen Pro-Apps ziehen das ganze Paket byte-gleich nach (neue Datei `DokumentAblage.java`).
+
+## Halber Stand des Inhaltsverzeichnisses (26.12.2026)
+
+**Fehler (bis 1.0.36, alle Pro-Apps):** Endete eine App hart, während sie den neuen Stand `v-….fpt` schrieb, blieb eine halbe Datei als neuester Stand liegen. Sender
+und Leser meldeten für dieses Fach danach dauerhaft `TRESOR_BESCHAEDIGT`. Die Briefe und die älteren Stände waren noch da.
+
+**1 Vermeiden:** Der neue Stand entsteht als `neu-<nr>-<uuid>.fpt`, wird auf den Datenträger geschrieben (`fsync`), nachgelesen und erst dann in `v-…` umbenannt
+(`Ablage.umbenennen`, nie über eine vorhandene Datei). Jeder Leser, auch der bis 1.0.36 und `tresor-leser.html`, beachtet nur Namen nach `v-[0-9]{20}-<uuid>.fpt`.
+Kennwort- und Ersatzschlüssel-Plätze gehen denselben Weg (`neu-kennwort-…`): ein halber Platz hätte jedes Entsperren verhindert. Liegen gebliebene eigene `neu-`-Stände
+mit kleinerer Nummer räumt der Schreiber beim nächsten Schreiben weg, fremde nie. Kann ein Speicher nicht umbenennen, wird wie früher direkt geschrieben; dann hilft 2.
+
+**2 Heilen, eng und nie still:** Nur wenn die App `heilenErlauben()` ruft (sie muss `hinweiseAbholen()` anzeigen; sonst bleibt es bei `TRESOR_BESCHAEDIGT`), nur wenn
+genau der neueste Stand unlesbar und der direkt davor vollständig und echt ist. Zwei unlesbare Stände bleiben ein Fehler. Vorher wird nach 0,4 s noch einmal
+nachgesehen, weil eine ältere App den Stand gerade schreiben kann. Ist der Kopf nicht mehr zu finden, heißt es „nicht erreichbar“, nie „beschädigt“. Leser ändern
+nichts. Der Schreiber legt die unlesbare Datei vor dem nächsten Stand byte-gleich beiseite (`beiseite-abgeschnitten-v-…` oder `beiseite-veraendert-v-…`), ältere Apps
+lesen das Fach ab dann wieder. „abgeschnitten“ und „verändert“ unterscheidet `StandBefund`; nur die letzten Zeichen oder der Anfang des letzten Stücks verändert sieht
+wie abgeschnitten aus.
+
+**3 Dateien ohne Eintrag:** Im Stand davor kann die letzte Änderung fehlen. `ohneEintrag(fach)` nennt Dateien in Übergabefächern, die in keinem Verzeichnis stehen, mit
+„schon quittiert“; `wiederaufnehmen` trägt sie unter ihrer alten Kennung wieder ein, eine Quittung gilt also weiter. Sendet die App denselben Brief noch einmal,
+nimmt `Uebergaben.senden` die vorhandene Datei mit gleichem Inhalt statt einer neuen: Der Empfänger übernimmt nichts doppelt. Gelöscht wird nichts.
+
+**In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt neue Hinweise als `tresorHinweise`, ein Fenster zeigt sie
+(DE/EN/RU/AR). Dort und unter „Zusammenarbeit mit Pro-Apps“ steht „Dateien ohne Eintrag suchen“; angeboten wird das nur für Fächer, in denen ein eigener Stand unlesbar
+war oder ist. Welche App eine Datei ohne Eintrag geschrieben hat, lässt sich nicht erkennen, das sagt der Text. Andere Apps: Ohne Umbau gilt 1 sofort, für 2 und 3
+rufen sie `heilenErlauben()` und zeigen die Hinweise.
+
+**Grenzen:** Der allererste Stand eines Fachs hat keinen davor (betrifft nur Speicher ohne Umbenennen). Der Kopf `tresorordner.json` und die Schlüsseldatei `fach-….json`
+entstehen je einmal und werden weiter direkt geschrieben, weil sie nie eine Datei einer anderen App ersetzen dürfen; ein Abbruch genau dabei trifft nur einen neuen,
+leeren Tresor oder ein neues, leeres Fach. Schreibt dieselbe App auf zwei Geräten zugleich in denselben Tresor, gewinnt wie bisher der spätere Stand.
+
+Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen), `tools/tresor/test-alte-leser.mjs`
+(das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, mit Gegenprobe; Kopie unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung), `NativeTresorVerzeichnisTest`
+und `NativeTresorMessungTest` (Umbenennen im Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 10, „Ohne Eintrag: …“ 3, „Kennwort: …“ 1), `gegenprobe-pro-verbund` +3.
+Brief senden bei 1.200 Dateien im Emulator: 1.157 ms (1.0.36) → 803 ms, der zusätzliche Schritt eingerechnet. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
