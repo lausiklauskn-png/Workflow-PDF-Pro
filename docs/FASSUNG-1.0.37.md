@@ -4,6 +4,7 @@ Kern Workflow PDF Basic 1.2.19.
 
 - **Stapel prüfen und nicht Gesichertes:** Mit eingerichtetem Tresor liegen offene Stapel und Eingaben, die noch auf den Tresor warten, nur noch verschlüsselt im Speicher der App. Ein verlorener Geräteschlüssel kostet nie die einzige Kopie (`docs/STAPEL-PRUEFEN.md`, `docs/TRESORORDNER.md`).
 - **Sperren:** Vor dem Sperren wird auch frisch Getipptes gespeichert. Klappt das nicht, sagt die App es, und die Eingabe ist beim nächsten Start wieder da.
+- **Schlüssel gerade nicht zu holen:** Antwortet der Schlüsselspeicher des Geräts nicht, gilt nichts als verloren. Die App sagt es und versucht es weiter.
 - **Ablage wechseln:** geht erst, wenn kein Stapel mehr offen ist. Ein Knopf führt dorthin.
 - **Sprachmodell für die Suche nach Bedeutung:** Ist die Ablage „KI-Modelle“ gerade nicht erreichbar, sagt die App genau das und lädt nichts neu. Kommt die Karte zurück, geht es weiter (`docs/SUCHE-BEDEUTUNG.md`).
 - **Arbeitsstände aus fremden Dateien** werden ganz geprüft, auch der Text in Feldern und Namen.

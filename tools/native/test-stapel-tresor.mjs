@@ -4,6 +4,8 @@
 // C Alte lesbare Stapel: umgestellt; Abbruch mittendrin verliert nichts · D Wo das Original liegt: Bibliothek oder Kopie im Tresor; danach wieder weg
 // E Schlüssel verloren: Original neu gelesen, ohne Original gemeldet · F Schlüssel bleibt, solange ein Stapel offen ist · G Umzug gesperrt · H Speichern scheitert vor dem Sperren
 // I Angaben: Absturz, alter lesbarer Eintrag, verlorener Schlüssel · J 100 Seiten: Zeit und Arbeitsspeicher mit und ohne Tresor
+// K Umstellen scheitert, „Fortsetzen“, Neustart: nichts bleibt still lesbar · L Ein Stück der Datei fehlt: aus dem Tresor geheilt, die anderen laufen weiter
+// M Schlüsselspeicher antwortet nur gerade nicht: nichts gilt als verloren, nichts Wartendes wird überschrieben
 // Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-stapel-tresor.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -213,5 +215,66 @@ test('Stapel und Notstände mit Tresor', async t => {
       assert.ok(mit.lesen < ohne.lesen * 1.6 + 3000 * drossel, 'Lesen dauert zu lange'); assert.ok(mit.oeffnen < 3000 * drossel, 'Öffnen dauert zu lange');
       assert.ok(mit.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Anlegen: ' + Math.round(mit.spitze) + ' statt ' + Math.round(ohne.spitze)); assert.ok(um.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Umstellen: ' + Math.round(um.spitze) + ' statt ' + Math.round(ohne.spitze));
     } finally { clearInterval(uhr); await g.ende(); }
+  });
+
+  /* Ein lesbarer Stapel aus einer älteren Fassung: 3 Seiten, 2 davon gelesen, angehalten */
+  const alterStapel = async (page, id) => { const b = await pdf(page, 3), s = await page.evaluate(async b => (await WPPStapel.lesen(new Uint8Array(b), {})).map(x => JSON.parse(JSON.stringify(x))), b);
+    await rohSchreiben(page, 'WPPStapel1', { auftraege: [{ id, name: W + 'n Alt.pdf', stand: 'angehalten', angelegt: '2026-12-20', nr: 1, dateien: 1, n0: 3, seitenGesamt: 3, beiSeite: 3 }], dateien: [{ id, bytes: b }], seiten: [0, 1].map(i => ({ k: id + ':0000' + i, id, i, seite: s[i] })) }); };
+  const probe = (page, name, wert) => page.evaluate(([name, wert]) => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const t = o.result.transaction('k', 'readwrite'); if (wert == null) t.objectStore('k').delete(name); else t.objectStore('k').put(wert, name); t.oncomplete = () => { o.result.close(); ja(); }; }; }), [name, wert]);
+
+  await t.test('K Umstellen scheitert (Tresor schreibt nicht), dann „Fortsetzen“: es bleibt sichtbar stehen, bis es gelingt – mit dem Knopf oder nach dem Neustart; danach ist nichts mehr lesbar', async () => {
+    const voll = an => { window.__voll = an; const V = Capacitor.Plugins.WorkflowVault, b = V.begin; V.begin = async a => { if (window.__voll && String(a.id).startsWith('stapel~')) throw { code: 'VAULT_UNAVAILABLE', message: 'VAULT_UNAVAILABLE' }; return b(a); }; };
+    for (const weg of ['knopf', 'neustart']) { const g = await geraet(); let page = await g.starten(); try {
+      await alterStapel(page, 'st-alt'); await g.toeten();
+      page = await g.starten({ vorher: voll, arg: true }); await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); assert.match(await page.locator('[data-stapel-lesbar]').innerText(), /noch unverschlüsselt im Speicher der App/); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt lesbar dort/, 'der ⓘ sagt dasselbe');
+      await page.click('#wppStapelLeiste [data-stapel-fortsetzen]'); await bereit(page, 'st-alt'); assert.ok((await page.evaluate(() => WPPStapel.roh()))[0].geheim, 'der Auftrag ist schon versiegelt'); assert.ok((await zahl(page, 'dateien')).some(x => x.offen), 'die Datei noch nicht');
+      await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt lesbar dort/); await g.toeten();
+      page = await g.starten({ vorher: voll, arg: true }); await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); await page.evaluate(() => { window.__voll = false; });
+      if (weg === 'knopf') await page.click('#wppStapelLeiste [data-stapel-nochmal]'); else { await g.toeten(); page = await g.starten(); }
+      await warteBis(page, async () => !WPPStapelLesbar() && !document.querySelector('[data-stapel-lesbar]') && !!document.querySelector('[data-stapel-bereit]')); assert.deepEqual(await lesbar(page), [], 'nichts Lesbares mehr'); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt dort verschlüsselt/);
+      const a = (await page.evaluate(() => WPPStapel.auftraege()))[0]; assert.deepEqual([a.stand, a.name, a.n, a.briefe.length > 0, a.tresorKopie], ['bereit', W + 'n Alt.pdf', 3, true, true]); assert.equal((await page.evaluate(() => WPPStapel.seiten('st-alt'))).filter(Boolean).length, 3); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); } }
+  });
+
+  await t.test('L Ein Stück der versiegelten Datei fehlt: sie kommt aus dem Tresor zurück, Seiten und Einteilung bleiben; ohne Kopie steht es da – und die anderen Stapel laufen weiter', async () => {
+    const g = await geraet(), page = await g.starten(); try {
+      const stueckWeg = id => page.evaluate(id => new Promise(ja => { const o = indexedDB.open('WPPStapelStuecke1'); o.onsuccess = () => { const t = o.result.transaction('stuecke', 'readwrite'); t.objectStore('stuecke').delete(IDBKeyRange.bound(id + ':', id + ':\uffff')); t.oncomplete = () => { o.result.close(); ja(); }; }; }), id);
+      // Bildseiten: jede gelesene Seite trägt die Nummer ihres Aufrufs, ein zweites Lesen fiele auf
+      const b = await page.evaluate(async () => { const { PDFDocument, rgb } = PDFLib, p = await PDFDocument.create(); for (let i = 0; i < 4; i++) p.addPage([595, 842]).drawRectangle({ x: 60, y: 300, width: 400, height: 300, color: rgb(0, 0, 0) }); return Array.from(await p.save()); });
+      await page.evaluate(W => { window.__gelesen = 0; window.__wppStapelOcr = async () => [{ text: W + ' Aufruf ' + ++window.__gelesen, y: 10, x: 10, w: 50, h: 2 }]; }, W); const texte = id => page.evaluate(async id => (await WPPStapel.seiten(id)).map(s => s.zeilen[0].text), id);
+      const zwei = async () => { const ids = await page.evaluate(([b, W]) => WPPStapel.einreihen([1, 2].map(i => ({ name: W + i + '.pdf', bytes: new Uint8Array(b) }))), [b, W]); for (const id of ids) await bereit(page, id); return ids; };
+      const halten = ids => page.evaluate(ids => new Promise(ja => { const o = indexedDB.open('WPPStapel1'); o.onsuccess = () => { const s = o.result.transaction('auftraege', 'readwrite').objectStore('auftraege'); for (const id of ids) s.get(id).onsuccess = e => s.put({ ...e.target.result, stand: 'angehalten' }); s.transaction.oncomplete = () => { o.result.close(); ja(); }; }; }), ids);
+      let [eins, andere] = await zwei(); const vorher = await texte(eins); await halten([eins, andere]); await stueckWeg(eins); await page.evaluate(() => WPPStapel.fortsetzen()); await bereit(page, eins); await bereit(page, andere);
+      assert.deepEqual(await page.evaluate(async id => Array.from(await WPPStapel.datei(id)), eins), b, 'Byte für Byte dieselbe Datei'); assert.deepEqual(await texte(eins), vorher, 'keine Seite wird neu gelesen');
+      // auch beim Prüfen
+      await stueckWeg(eins); await page.evaluate(id => WPPStapel.pruefen(id), eins); await page.waitForSelector('#wppStapel [data-stapel-zu]'); await page.click('#wppStapel [data-stapel-zu]');
+      // Datei und Kopie weg: gesagt, nicht still; der nächste läuft
+      [eins, andere] = await zwei(); await halten([eins, andere]); await stueckWeg(eins); await page.evaluate(id => Capacitor.Plugins.WorkflowVault.remove({ location: 'probe', store: 'settings', id: 'stapel~' + id }), eins);
+      await page.evaluate(() => WPPStapel.fortsetzen()); await bereit(page, andere); assert.equal((await page.evaluate(() => WPPStapel.roh())).find(a => a.id === eins).stand, 'verloren'); await page.waitForSelector('#wppStapelLeiste [data-stapel-verloren]'); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('M Der Schlüsselspeicher antwortet nur gerade nicht: Stapel, Angaben und Striche bleiben; nichts Wartendes wird überschrieben, und es geht von selbst weiter', async () => {
+    const schnell = () => { window.__stapelSpaeterMs = 700; };
+    let g = await geraet(), page = await g.starten(); try {   // Stapel: gesagt, danach ist alles da, auch die Einteilung
+      const st = await einreihen(page, await pdf(page, 3)); await bereit(page, st); const vorher = (await page.evaluate(() => WPPStapel.auftraege()))[0]; await probe(page, '!spaeter', 1); await g.toeten();
+      page = await g.starten({ vorher: schnell }); await page.waitForSelector('#wppStapelLeiste [data-stapel-spaeter]'); assert.match(await page.locator('[data-stapel-spaeter]').innerText(), /Verloren ist nichts/); await page.waitForTimeout(1600); assert.equal((await page.evaluate(() => WPPStapel.roh()))[0].stand, 'bereit', 'nichts verworfen');
+      await probe(page, '!spaeter', null); await page.waitForSelector('#wppStapelLeiste [data-stapel-bereit]'); assert.equal(await page.locator('[data-stapel-spaeter]').count(), 0); assert.deepEqual((await page.evaluate(() => WPPStapel.auftraege()))[0].briefe, vorher.briefe); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+    for (const wahl of ['von selbst', 'ohne']) { g = await geraet(); page = await g.starten(); try {   // Angaben, die beim Absturz noch warteten
+      const id = await inBibliothek(page, await pdf(page, 1)); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush())); await oeffnen(page, id); await tippen(page, W + 'nmus'); await probe(page, '!spaeter', 1); await g.toeten();
+      page = await g.starten({ warten: false }); await page.waitForSelector('#nativeSpaeter'); assert.match(await page.locator('#nativeSpaeter').innerText(), /Verloren ist nichts/); assert.equal(await page.evaluate(() => WFPNativeVault.gate.blocked), true, 'die alte Fassung ist noch nicht zu bearbeiten');
+      const namen = () => page.evaluate(async () => (await WFP.DB.all('docs')).map(d => d.name).sort()), auf = () => page.waitForFunction(() => window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked && !document.querySelector('#nativeSpaeter') && window.WPPDocAendern && window.PDFLib);
+      if (wahl === 'von selbst') { await probe(page, '!spaeter', null); await auf(); assert.deepEqual(await namen(), [W + 'nmus']); }
+      else { await page.click('[data-vault=spaeterOhne]'); await auf(); assert.deepEqual(await namen(), [W + 'nbrief']); await probe(page, '!spaeter', null); /* der Schlüssel ist wieder da, während weitergearbeitet wird */ await page.evaluate(id => WPPDocAendern(id, d => { d.name = 'Inzwischen geändert'; d.updatedAt = new Date().toISOString(); }), id); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush())); await g.toeten();
+        page = await g.starten(); assert.deepEqual(await namen(), ['Inzwischen geändert', W + 'nmus (nicht gesicherter Stand)'], 'beides ist da'); }
+      assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); } }
+    g = await geraet(); page = await g.starten(); try {   // Ein nur vorgemerkter Strich
+      const id = await inBibliothek(page, await pdf(page, 1)); await oeffnen(page, id); await page.waitForFunction(() => window.WPPDokument.marker && document.querySelector('.pm-lage')); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush()));
+      await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); void WPPDokument.marker.markieren(0, [{ x: 10, y: 20, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Gelb'); }); await warteBis(page, async () => await WPPStricheOffen() === 1); await probe(page, '!spaeter', 1); await g.toeten();
+      page = await g.starten(); await page.waitForTimeout(2500); assert.equal(await page.locator('#wppGeblieben').count(), 0, 'gilt nicht als verloren'); await probe(page, '!spaeter', null);
+      await warteBis(page, async id => (await window.WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length === 1, id); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
   });
 });

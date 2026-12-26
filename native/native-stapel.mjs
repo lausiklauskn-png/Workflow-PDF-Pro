@@ -96,6 +96,13 @@ const istZu = () => { const g = siegel(); return !!g && !!g.zu; };
 const offenesSiegel = () => { const g = siegel(); if (g && g.zu) throw zuFehler(); return g; };
 /* Schlüssel verloren oder Eintrag beschädigt: ein einzelner solcher Stapel hält die anderen nicht auf. Alles andere (Ablage zu, nicht erreichbar) ist kein Verlust. */
 const verlorenerSchluessel = e => ['OperationError', 'TypeError'].includes(e?.name) || /VAULT_ZWISCHEN_VERLOREN|VAULT_RECORD_DAMAGED/.test(String(e?.code || e?.message || e));
+/* Der Schlüsselspeicher antwortet gerade nicht: kein Verlust, nichts wird verworfen. Die Leiste sagt es, und die App versucht es von selbst wieder. */
+const spaeterWieder = e => String(e?.code || e?.message || e).includes('VAULT_ZWISCHEN_SPAETER');
+let _spaeter = false, _spaeterUhr = null;
+function spaeterMerken() { _spaeter = true; if (!_spaeterUhr) _spaeterUhr = setTimeout(() => { _spaeterUhr = null; if (_spaeter) void nachOeffnen().catch(() => {}).then(leiste); }, window.__stapelSpaeterMs || 10000); }
+/* Stapel, die sich nicht umstellen ließen (Tresor voll, Karte weg): Datei oder Seiten liegen noch lesbar da. Bis es gelingt, steht das in der Leiste und im ⓘ. */
+const LESBAR = new Set();
+window.WPPStapelLesbar = () => LESBAR.size;
 /* Was fertig ist, braucht keine Kopie mehr; vom Auftrag bleibt nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen – kein Text, keine Titel, mit
    Tresor auch kein Dateiname. 'weg' = verworfen, nur die Kopie im Tresor muss noch gehen. */
 const FERTIG = new Set(['abgelegt', 'einzeln', 'zurueckgeholt', 'weg']), VERWERFBAR = new Set(['bereit', 'angehalten', 'fehler', 'verloren']);
@@ -195,32 +202,60 @@ function aenderungenAnbinden() {
 /* ---------- Nach dem Öffnen der Ablage: umstellen, retten, aufräumen ---------- */
 /* Lesbare Aufträge (vor 1.0.37 oder ohne Tresor angelegt) versiegeln: Original absichern, alles versiegeln, zur Probe wieder öffnen und erst dann in EINEM Zug
    ersetzen. Bricht es irgendwo ab, steht der alte Stand unverändert da und der nächste Start versucht es noch einmal. */
+/* Liegt von diesem Auftrag noch etwas lesbar da? Entscheidend sind Datei und Seiten, nicht der Auftrag: „Fortsetzen“ versiegelt den schon beim nächsten Schreiben. */
+async function nochLesbar(id) {
+  const d = await tx('dateien', 'readonly', st => st.get(id)); if (d && !d.geheim) return true;
+  return (await tx('seiten', 'readonly', st => st.getAll(bereichVon(id)))).some(s => !s.geheim);
+}
+async function umstellenWennNoetig(a) {
+  if (a.stand === 'weg') return;
+  if (FERTIG.has(a.stand)) { if (!a.geheim && (a.name || !a.ablage)) await umstellen(a); LESBAR.delete(a.id); return; }
+  if (a.geheim && !await nochLesbar(a.id)) { LESBAR.delete(a.id); return; }
+  try { await umstellen(a); LESBAR.delete(a.id); } catch (e) { if (!e.zu) LESBAR.add(a.id); throw e; }
+}
 async function umstellen(roh) {
   const g = offenesSiegel(), id = roh.id; if (!g) return;
   if (FERTIG.has(roh.stand)) return void await txAlle(au => { au.get(id).onsuccess = e => { const a = e.target.result; if (a && FERTIG.has(a.stand)) au.put(schlank({ ...a, ablage: a.ablage || g.ablage }, true)); }; });
   const datei = await tx('dateien', 'readonly', st => st.get(id)), seiten = await tx('seiten', 'readonly', st => st.getAll(bereichVon(id)));
   if (datei && !datei.geheim) {
     if (roh.docId && !roh.quelle) { roh.quelle = await g.abdruck({ id: roh.docId, bytes: datei.bytes }); await S1.vermerk(id, { quelle: roh.quelle }); }
-    await absichern(id, { bytes: datei.bytes, name: roh.name });
+    await absichern(id, { bytes: datei.bytes, name: roh.geheim ? (await aufmachen(roh)).name : roh.name });
   }
-  const [, geheim] = geteilt(roh), l = [[geheim, 'a|' + id]], wo = [];
+  const l = [], wo = [], auftrag = roh.geheim ? null : geteilt(roh)[1];   // ist der Auftrag schon versiegelt, bleibt er, wie er ist
   for (const s of seiten) if (!s.geheim) { l.push([{ seite: s.seite }, 's|' + s.k]); wo.push([{ k: s.k, id, i: s.i }, s.k]); }
   await mitStuecken(g, id, datei && !datei.geheim ? datei.bytes : null, true, async (zu, kopf) => {
-    const v = [];
-    for (const [wert, w] of l) { const x = await zu(wert, w); if (await g.abdruck(await g.auf(x, w)) !== await g.abdruck(wert)) throw new Error('Versiegeln: Probe stimmt nicht'); v.push(x); }
+    const v = [], versiegeln = async (wert, w) => { const x = await zu(wert, w); if (await g.abdruck(await g.auf(x, w)) !== await g.abdruck(wert)) throw new Error('Versiegeln: Probe stimmt nicht'); return x; };
+    const geheim = auftrag && await versiegeln(auftrag, 'a|' + id); for (const [wert, w] of l) v.push(await versiegeln(wert, w));
     if (window.__stapelUmstellen) await window.__stapelUmstellen(id);   // nur Proben: Abbruch genau hier
     await txAlle((au, da, se) => {
-      au.get(id).onsuccess = e => { const a = e.target.result; if (!a || FERTIG.has(a.stand)) return; if (!a.geheim) au.put({ ...geteilt(a)[0], ablage: g.ablage, geheim: v[0] });
-        if (kopf) da.put(kopf); wo.forEach(([k, key], i) => { se.get(key).onsuccess = x => { if (x.target.result && !x.target.result.geheim) se.put({ ...k, geheim: v[i + 1] }); }; }); }; });
+      au.get(id).onsuccess = e => { const a = e.target.result; if (!a || FERTIG.has(a.stand)) return; if (!a.geheim && geheim) au.put({ ...geteilt(a)[0], ablage: g.ablage, geheim });
+        if (kopf) da.put(kopf); wo.forEach(([k, key], i) => { se.get(key).onsuccess = x => { if (x.target.result && !x.target.result.geheim) se.put({ ...k, geheim: v[i] }); }; }); }; });
   });
 }
 /* Der Schlüssel ist weg: das Original holen und den Stapel neu lesen lassen. Einteilung und Korrekturen sind verloren, die Seiten nicht. Gibt es kein
    Original mehr, bleibt der Auftrag stehen, bis ihn jemand verwirft – nichts verschwindet von selbst. */
+async function original(a) {
+  const g = offenesSiegel(); if (!g) return null;
+  if (a.docId && a.quelle && await g.imTresor(a.docId) === a.quelle) { const f = await DB().get('files', a.docId); if (f && f.bytes) return { bytes: f.bytes, name: ((await DB().get('docs', a.docId))?.name || 'Stapel') + '.pdf' }; }
+  if (await g.kopie.da(a.id)) { const f = await g.kopie.holen(a.id); if (f && f.bytes) return f; }
+  return null;
+}
+/* Nur die versiegelte Datei ist beschädigt oder fehlt (ein Stück verloren), Auftrag und Seiten sind da: das Original aus dem Tresor wieder hinlegen, Seiten und
+   Einteilung bleiben. false = es gibt keines mehr, der Auftrag steht dann auf „verloren“. */
+async function dateiHeilen(a) {
+  const g = offenesSiegel(), f = g && await original(a);
+  if (!f) { await S1.vermerk(a.id, { stand: 'verloren' }); return false; }
+  await mitStuecken(g, a.id, f.bytes, true, (zu, kopf) => txAlle((au, da) => { au.get(a.id).onsuccess = e => { const x = e.target.result; if (x && !FERTIG.has(x.stand)) da.put(kopf); }; }));
+  return true;
+}
+/* Datei eines Stapels; fehlt ihr etwas, kommt sie einmal aus dem Original im Tresor. null = nicht mehr da */
+async function dateiVon(a) {
+  try { const b = await S1.datei(a.id); if (b) return b; } catch (e) { if (e.zu || !verlorenerSchluessel(e)) throw e; }
+  return await dateiHeilen(a) ? S1.datei(a.id) : null;
+}
 async function retten(a) {
-  const g = offenesSiegel(); let f = null;
-  if (a.docId && a.quelle && await g.imTresor(a.docId) === a.quelle) { f = await DB().get('files', a.docId); if (f) f = { bytes: f.bytes, name: ((await DB().get('docs', a.docId))?.name || 'Stapel') + '.pdf' }; }
-  else if (await g.kopie.da(a.id)) f = await g.kopie.holen(a.id);
-  if (!f || !f.bytes) { await S1.vermerk(a.id, { stand: 'verloren' }); return; }
+  const f = await original(a);
+  if (!f) { await S1.vermerk(a.id, { stand: 'verloren' }); return; }
   const neu = { ...geteilt(a)[0], stand: 'angehalten', neuLesen: true, name: f.name || 'Stapel.pdf' }; delete neu.beiSeite; delete neu.unlesbar;
   await S1.neu(neu, f.bytes);
 }
@@ -228,13 +263,14 @@ let _nach = null;
 function nachOeffnen() {
   if (istZu()) return Promise.resolve();
   return _nach || (_nach = (async () => {
-    aenderungenAnbinden();
+    _spaeter = false; aenderungenAnbinden();
     if (siegel()) {
       const roh = await S1.roh(), hier = siegel().ablage;
       for (const a of roh) { if (a.ablage && a.ablage !== hier) continue;
-        try { if (!a.geheim && (!FERTIG.has(a.stand) || a.name || !a.ablage) && a.stand !== 'weg') await umstellen(a); if (a.tresorKopie && FERTIG.has(a.stand)) await kopieWeg(a.id); } catch (e) { if (e.zu) return; console.warn('Stapel umstellen', a.id, e); } }
+        try { await umstellenWennNoetig(a); if (a.tresorKopie && FERTIG.has(a.stand)) await kopieWeg(a.id); } catch (e) { if (e.zu) return; if (spaeterWieder(e)) spaeterMerken(); console.warn('Stapel umstellen', a.id, e); } }
       HAENGT.clear();
-      for (const a of await S1.alle()) { if (FERTIG.has(a.stand)) continue; try { if (a.unlesbar && a.stand !== 'verloren') await retten(a); else { await absichern(a.id); haengen(a); } } catch (e) { if (e.zu) return; console.warn('Stapel absichern', a.id, e); } }
+      let alle; try { alle = await S1.alle(); } catch (e) { if (spaeterWieder(e)) { spaeterMerken(); return; } throw e; }
+      for (const a of alle) { if (FERTIG.has(a.stand)) continue; try { if (a.unlesbar && a.stand !== 'verloren') await retten(a); else { await absichern(a.id); haengen(a); } } catch (e) { if (e.zu) return; console.warn('Stapel absichern', a.id, e); } }
     }
     // Was beim Lesen war, ist angehalten (Fortsetzen macht an derselben Seite weiter)
     if (!LAUF.aktiv) for (const a of await S1.alle().catch(() => [])) if (a.stand === 'liest' || a.stand === 'wartet') await S1.vermerk(a.id, { stand: 'angehalten' });
@@ -432,8 +468,10 @@ export function lauf() {
         if (!offen.length || LAUF.stopp) break;
         const a = offen[0];
         a.stand = 'liest'; if (!await S1.put(a)) continue;
-        const bytes = await S1.datei(a.id), vorher = await S1.seiten(a.id);
         try {
+          if (LESBAR.has(a.id)) try { await umstellenWennNoetig((await S1.roh()).find(x => x.id === a.id) || a); } catch (e) { if (e.zu) throw e; console.warn('Stapel umstellen', a.id, e); }   // vielleicht geht es jetzt; sonst liest er trotzdem
+          const bytes = await dateiVon(a); if (!bytes) { void leiste(); continue; }   // steht als „verloren“ in der Leiste, die anderen laufen weiter
+          const vorher = await S1.seiten(a.id);
           const seiten = await lesen(bytes, {
             vorher, abbrechen: () => LAUF.stopp,
             seiteFertig: async (i, s) => { if (!await S1.seitePut(a.id, i, s)) throw new Error(L('Stapel wurde verworfen', 'Stack was discarded')); },
@@ -455,6 +493,7 @@ export function lauf() {
         } catch (e) {
           if (e.zu || istZu()) { await S1.vermerk(a.id, { stand: 'angehalten', beiSeite: LAUF.stand?.seiteDatei }); break; }   // Ablage inzwischen gesperrt: die gelesenen Seiten liegen versiegelt da
           if (e instanceof Abgebrochen) { await S1.vermerk(a.id, { stand: 'angehalten', beiSeite: e.seite }); for (const b of eigene(await S1.roh())) if (b.stand === 'wartet') await S1.vermerk(b.id, { stand: 'angehalten' }); break; }
+          if (spaeterWieder(e)) { await S1.vermerk(a.id, { stand: 'angehalten' }); spaeterMerken(); break; }
           a.stand = 'fehler'; a.fehler = String(e && e.message || e); await S1.put(a);
         }
       }
@@ -477,10 +516,11 @@ export async function leiste() {
   const vorne = document.querySelector('#sc-bib .import-leiste'); if (!vorne) return;
   // Viele rufen zugleich: gesucht (und angelegt) wird die Leiste erst NACH dem Lesen – vorher legten zwei Aufrufe sie zweimal an, die zweite
   // blieb mit „wird vorbereitet …“ für immer stehen.
-  const alle = await S1.alle().catch(() => []);
+  const alle = await S1.alle().catch(e => { if (spaeterWieder(e)) spaeterMerken(); return []; });
   let el = document.getElementById('wppStapelLeiste');
+  const lesbar = alle.filter(a => LESBAR.has(a.id));
   const bereit = alle.filter(a => a.stand === 'bereit'), halt = alle.filter(a => a.stand === 'angehalten'), fehler = alle.filter(a => a.stand === 'fehler'), verloren = alle.filter(a => a.stand === 'verloren');
-  if (!LAUF.aktiv && !LAUF.sichert && !bereit.length && !halt.length && !fehler.length && !verloren.length) { if (el) el.remove(); return; }
+  if (!LAUF.aktiv && !LAUF.sichert && !bereit.length && !halt.length && !fehler.length && !verloren.length && !_spaeter && !lesbar.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'wppStapelLeiste'; el.className = 'wpp-stapel-leiste'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.keinUe = ''; vorne.after(el); }
   // Je Zustand EINE Zeile: Text (darf umbrechen), rechts die Knöpfe in einer Reihe
   const st = LAUF.stand, teile = [], zeile = (text, knoepfe, unten = '') => teile.push(`<div class="wpp-st-zeile">${text}<span class="wpp-st-knoepfe">${knoepfe}</span>${unten}</div>`);
@@ -502,8 +542,12 @@ export async function leiste() {
   }
   if (fehler.length) zeile(`<span class="wpp-st-text wpp-stapel-fehler" data-stapel-fehler>${h(fehler.length === 1 ? L('1 Datei nicht lesbar', '1 file unreadable') : L(`${fehler.length} Dateien nicht lesbar`, `${fehler.length} files unreadable`))}</span>`, wegKnopf(fehler.map(a => a.id)));
   if (verloren.length) zeile(`<span class="wpp-st-text wpp-stapel-fehler" data-stapel-verloren>${h(L(`Stapel vom ${tagText(verloren[0].angelegt)} lässt sich nicht mehr öffnen. Bitte die Datei neu einlesen.`, `Stack of ${tagText(verloren[0].angelegt)} can no longer be opened. Please read in the file again.`))}</span>`, wegKnopf(verloren.map(a => a.id)));
+  const nochmal = `<button type="button" class="knopf" data-stapel-nochmal>${L('Noch einmal versuchen', 'Try again')}</button>`;
+  if (_spaeter) zeile(`<span class="wpp-st-text" data-stapel-spaeter>${h(L('Offene Stapel lassen sich gerade nicht öffnen, das Gerät gibt den Schlüssel nicht heraus. Verloren ist nichts, die App versucht es wieder.', 'Open stacks cannot be opened right now, the device is not handing out the key. Nothing is lost, the app will try again.'))}</span>`, nochmal);
+  if (lesbar.length && !LAUF.aktiv) zeile(`<span class="wpp-st-text wpp-stapel-fehler" data-stapel-lesbar="${lesbar.length}">${h(L(`Stapel vom ${tagText(lesbar[0].angelegt)} liegt noch unverschlüsselt im Speicher der App, weil der Tresor nicht schreiben konnte.`, `Stack of ${tagText(lesbar[0].angelegt)} is still unencrypted in the app’s storage because the vault could not write.`))}</span>`, _spaeter ? '' : nochmal);
   el.innerHTML = teile.join('');
   const q = s => el.querySelector(s);
+  if (q('[data-stapel-nochmal]')) q('[data-stapel-nochmal]').onclick = e => { e.currentTarget.disabled = true; void nachOeffnen().catch(x => console.warn('Stapel', x)).then(leiste); };
   if (q('[data-stapel-abbrechen]')) q('[data-stapel-abbrechen]').onclick = abbrechen;
   if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => void fortsetzen();
   if (q('[data-stapel-pruefen-oeffnen]')) q('[data-stapel-pruefen-oeffnen]').onclick = () => void pruefen(bereit[0].id);
@@ -625,7 +669,8 @@ async function dokEinreihen(ids, automatisch) {
 /* Prüfen: Schritt 1 Trennen (Scrollband), 2 Einordnen (je Brief), 3 Ablegen. */
 export async function pruefen(id) {
   const a = await S1.get(id); if (!a || a.stand !== 'bereit') return oeffnen();
-  const seiten = await S1.seiten(a.id), bytes = await S1.datei(a.id);
+  const bytes = await dateiVon(a); if (!bytes) return void leiste();
+  const seiten = await S1.seiten(a.id);
   const p = panel(L('Stapel prüfen', 'Check stacks'));
   const Z = { schritt: 1, pdf: null, bilder: new Map(), beob: null, kopie: false, uhrzeit: false, ordner: null, nurUnsicher: false, namen: [] };
   p._zu = () => { Z.beob?.disconnect(); for (const u of Z.bilder.values()) URL.revokeObjectURL(u); Z.pdf?.destroy?.(); };

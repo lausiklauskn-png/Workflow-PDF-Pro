@@ -879,13 +879,15 @@
         var g = siegel(), aus = []; this.unlesbar = [];
         for (var e of l) {
           if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
-          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { if (schluesselSpaeter(x)) throw x; console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
         }
         aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck }); });
         return aus;
       }
     };
   })();
+  // Das Gerät gibt den Schlüssel gerade nicht heraus: nichts gilt als verloren, das Nachtragen wartet
+  function schluesselSpaeter(x) { return String(x && (x.code || x.message) || x).indexOf('VAULT_ZWISCHEN_SPAETER') >= 0; }
   function stricheMitLoeschen() {
     var DB = window.WFP && window.WFP.DB; if (DB && DB.del && window.WPPOcr && window.WPPOcr.loeschenMit) window.WPPOcr.loeschenMit(DB); if (!DB || !DB.del || DB.del.__wppStriche || !stricheNotstand) return;
     var del = DB.del; DB.del = async function (fach, id) { var r = await del.apply(DB, arguments); if (fach === 'docs' && id) await stricheNotstand.wegVon(id).catch(function (e) { console.warn('Notstand der Markierungen', e); }); return r; };
@@ -901,7 +903,8 @@
     // pdf-lib kommt nach dem Start: ohne sie schlug das Nachtragen fehl und der Strich war weg (Befund Probe V4)
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
-    try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
+    for (;;) try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); return nachgetragen(r); }
+      catch (e) { console.warn('Markierungen nachtragen', e); if (!schluesselSpaeter(e)) return; await new Promise(function (x) { setTimeout(x, 5000); }); }
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und

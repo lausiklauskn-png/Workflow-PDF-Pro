@@ -13,10 +13,10 @@ const FAELLE = [
   { name: 'Titel und Name bleiben offen im Auftrag', teil: 'A', datei: S, alt: "'quelle', 'neuLesen']);", neu: "'quelle', 'neuLesen', 'name', 'briefe']);" },
   { name: 'Notstand der Angaben lesbar', teil: 'A', datei: V, alt: 'WFPVaultNotstand.create(state.id,platz)', neu: 'WFPVaultNotstand.create(state.id)' },
   { name: 'Schnappschuss wird auch gesperrt geschrieben', teil: 'A', datei: V, alt: 'if(!platz)return false;try{const n=JSON.parse(wert)', neu: 'return false;try{const n=JSON.parse(wert)' },
-  { name: 'ⓘ sagt weiter, der Stapel liege lesbar da', teil: 'A', datei: V, alt: "const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel');", neu: "const klarText=()=>t('klartext')+' '+t('klarStapel');" },
+  { name: 'ⓘ sagt weiter, der Stapel liege lesbar da', teil: 'A', datei: V, alt: '!(window.WPPStapelLesbar?.()>0));', neu: 'false);' },
   { name: 'Sperren hält das Lesen nicht an, die Seite gilt als Fehler', teil: 'B', datei: S, alt: 'if (e.zu || istZu()) {', neu: 'if (false) {', auch: [["abbrechen(); await Promise.race([l,", "return; await Promise.race([l,"]] },
   { name: 'Fortsetzen liest von vorn', teil: 'B', datei: S, alt: 'const alt = w.vorher && w.vorher[i - 1];', neu: 'const alt = null;' },
-  { name: 'alte lesbare Stapel bleiben lesbar', teil: 'C', datei: S, alt: 'await umstellen(a); if (a.tresorKopie', neu: 'void 0; if (a.tresorKopie' },
+  { name: 'alte lesbare Stapel bleiben lesbar', teil: 'C', datei: S, alt: 'await umstellenWennNoetig(a); if (a.tresorKopie', neu: 'void 0; if (a.tresorKopie' },
   { name: 'Umstellen löscht den alten Stand zuerst', teil: 'C', datei: S, alt: "    if (window.__stapelUmstellen)", neu: "    await tx('dateien', 'readwrite', st => st.delete(id)); if (window.__stapelUmstellen)" },
   { name: 'gelesene Seiten gehen beim Umstellen verloren', teil: 'C', datei: S, alt: "for (const s of seiten) if (!s.geheim) {", neu: "for (const s of []) {" },
   { name: 'fertiger Stapel behält den Dateinamen', teil: 'C', datei: S, alt: "!(versiegelt && k === 'name')", neu: 'true' },
@@ -42,7 +42,18 @@ const FAELLE = [
   { name: 'Stücke eines abgebrochenen Umstellens bleiben liegen', teil: 'C', datei: S, alt: 'if (!koepfe.has(kopf) && !AM_WERK', neu: 'if (false && !koepfe.has(kopf) && !AM_WERK' },
   { name: 'Kopie im Tresor gilt ohne Vergleich', teil: 'D', datei: V, alt: "if(!await records.gleich(", neu: "if(false&&!await records.gleich(" },
   { name: 'große Datei falsch zusammengesetzt', teil: 'J', datei: S, alt: 'aus.set(s, n); n += s.length; }', neu: 'aus.set(s, i ? n - 1 : n); n += s.length; }' },
-  { name: 'Umstellen hält ganze Kopien fest', teil: 'J', datei: S, alt: "  const teile = Math.ceil(bytes.length / STUECK);", neu: "  window.__fest = Array.from({ length: 6 }, () => bytes.slice()); const teile = Math.ceil(bytes.length / STUECK);" }
+  { name: 'Umstellen hält ganze Kopien fest', teil: 'J', datei: S, alt: "  const teile = Math.ceil(bytes.length / STUECK);", neu: "  window.__fest = Array.from({ length: 6 }, () => bytes.slice()); const teile = Math.ceil(bytes.length / STUECK);" },
+  { name: 'Umstellen hängt wieder nur am Auftrag', teil: 'K', datei: S, alt: 'if (a.geheim && !await nochLesbar(a.id))', neu: 'if (a.geheim)' },
+  { name: 'gescheitertes Umstellen wird nicht gesagt', teil: 'K', datei: S, alt: 'if (!e.zu) LESBAR.add(a.id); throw e;', neu: 'throw e;' },
+  { name: 'ⓘ sagt „verschlüsselt“, obwohl noch etwas lesbar liegt', teil: 'K', datei: V, alt: '!(window.WPPStapelLesbar?.()>0));', neu: 'true);' },
+  { name: 'fehlendes Stück: der Stapel gilt als nicht lesbar', teil: 'L', datei: S, alt: 'const bytes = await dateiVon(a); if (!bytes) { void leiste(); continue; }', neu: 'const bytes = await S1.datei(a.id);' },
+  { name: 'fehlendes Stück: Seiten und Einteilung gehen verloren', teil: 'L', datei: S, alt: 'return await dateiHeilen(a) ? S1.datei(a.id) : null;', neu: 'await retten(a); return S1.datei(a.id);' },
+  { name: 'Datei und Kopie weg, niemand sagt es', teil: 'L', datei: S, alt: "if (!f) { await S1.vermerk(a.id, { stand: 'verloren' }); return false; }", neu: "if (!f) { await S1.vermerk(a.id, { stand: 'angehalten' }); return false; }" },
+  { name: 'vorübergehender Fehler gilt als verlorener Schlüssel', teil: 'M', datei: S, alt: '/VAULT_ZWISCHEN_VERLOREN|VAULT_RECORD_DAMAGED/', neu: '/VAULT_ZWISCHEN_|VAULT_RECORD_DAMAGED/' },
+  { name: 'Stapel verschwinden still, solange der Schlüssel fehlt', teil: 'M', datei: S, alt: 'function spaeterMerken() { _spaeter = true;', neu: 'function spaeterMerken() { return; _spaeter = true;' },
+  { name: 'Ablage öffnet still ohne das Wartende', teil: 'M', datei: V, alt: 'const da=await notstand.lesen();', neu: 'const da=await notstand.lesen().catch(()=>[]);' },
+  { name: 'nächste Änderung überschreibt das Wartende', teil: 'M', datei: N, alt: 'if (!gelesen && (await alle(zu))', neu: 'if (false && (await alle(zu))' },
+  { name: 'Strich gilt als verloren', teil: 'M', datei: 'native/native-dokument.js', alt: 'if (schluesselSpaeter(x)) throw x;', neu: '' }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-stt-gp-'));

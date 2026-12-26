@@ -404,6 +404,14 @@ final class DocumentVault {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
         return generator.generateKey();
     }
+    /** Ein Eintrag fehlt nur dann sicher, wenn der Schlüsselspeicher sonst arbeitet: Probe-Schlüssel anlegen, wiederfinden, löschen. */
+    private boolean schluesselspeicherArbeitet() throws Exception {
+        String alias = deviceAlias + "-probe"; KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
+        KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+        generator.generateKey();
+        try { return store.containsAlias(alias) && !store.containsAlias(deviceAlias); } finally { store.deleteEntry(alias); }
+    }
     private void select(Place p, boolean remember) throws Exception {
         SharedPreferences.Editor edit = prefs.edit().putString("tree", p.tree.toString()).putString("root", p.root).putString("id", p.id).putString("label", p.label).putLong("revision", p.revision).remove("remember");
         if (remember) {
@@ -418,16 +426,18 @@ final class DocumentVault {
      * Schlüssel für den Zwischenplatz geänderter Dateien (vault-zwischen.js): Bevor eine geänderte PDF in den Tresor geht, liegt sie verschlüsselt im
      * App-Speicher. Der Schlüssel ist zufällig und steht hier nur doppelt verpackt: innen mit dem Schlüssel der Ablage, außen mit dem Schlüssel aus
      * Androids Schlüsselspeicher, der das Gerät nicht verlässt. Auspacken geht also nur bei entsperrter Ablage auf diesem Gerät.
-     * Lässt sich ein vorhandener nicht auspacken: VAULT_ZWISCHEN_VERLOREN; erst zwischenSchluessel(true) legt dann einen neuen an.
+     * Lässt sich ein vorhandener sicher nicht mehr auspacken: VAULT_ZWISCHEN_VERLOREN; erst zwischenSchluessel(true) legt dann einen neuen an. Antwortet
+     * nur der Schlüsselspeicher gerade nicht: VAULT_ZWISCHEN_SPAETER, nichts gilt als verloren (SchluesselBefund).
      */
     byte[] zwischenSchluessel(boolean neu) throws Exception {
         Place p = require(); byte[] aad = bytes(logical(p, "zwischen")); String alt = prefs.getString("zwischen", null);
-        if (alt != null && !neu) try {
-            byte[] value = un64(alt); SecretKey device = deviceKey(false); if (device == null || value.length < 12 + 16) throw new GeneralSecurityException("DEVICE_KEY");
+        if (alt != null && !neu) return SchluesselBefund.holen(() -> {
+            byte[] value = un64(alt); if (value.length < 12 + 16) throw new IllegalArgumentException("SHORT");
+            SecretKey device = deviceKey(false); if (device == null) throw new SchluesselBefund.Fehlt();
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.DECRYPT_MODE, device, new GCMParameterSpec(128, value, 0, 12)); cipher.updateAAD(aad);
-            byte[] key = VaultCrypto.open(p.key, cipher.doFinal(value, 12, value.length - 12), aad); if (key.length != VaultCrypto.KEY) throw new GeneralSecurityException("LENGTH");
+            byte[] key = VaultCrypto.open(p.key, cipher.doFinal(value, 12, value.length - 12), aad); if (key.length != VaultCrypto.KEY) throw new IllegalArgumentException("LENGTH");
             return key;
-        } catch (GeneralSecurityException | IllegalArgumentException error) { throw failure("VAULT_ZWISCHEN_VERLOREN"); }
+        }, this::schluesselspeicherArbeitet, 200);
         byte[] key = VaultCrypto.random(VaultCrypto.KEY);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, deviceKey(true)); cipher.updateAAD(aad);
         byte[] sealed = cipher.doFinal(VaultCrypto.seal(p.key, key, aad)), value = new byte[12 + sealed.length];

@@ -25,9 +25,12 @@
     const offen = lager(NAME), zu = lager(NAME + 'v');
     const key = id => vaultId + '|' + id, wofuer = (id, stempel) => 'angaben|' + id + '|' + stempel, VERLOREN = 'VAULT_ZWISCHEN_VERLOREN';
     const alle = wo => wo('readonly', (s, aus) => { const r = s.getAll(); r.onsuccess = () => aus(r.result.filter(x => x.vaultId === vaultId)); });
+    let gelesen = false;
     return {
       // stempel unterscheidet zwei Stände desselben Dokuments: gelöscht wird nur, was wirklich geschrieben ist
       async merken(record, stempel, basis) {
+        // Was vom letzten Mal hier wartet, ließ sich noch nicht lesen (Schlüsselspeicher antwortet nicht): nie überschreiben. Der Aufrufer schreibt dann gleich in den Tresor.
+        if (!gelesen && (await alle(zu)).some(x => x.id === record.id)) throw new Error('VAULT_NOTSTAND_WARTET');
         const inhalt = siegel ? { geheim: await siegel.siegeln(record, wofuer(record.id, stempel)), zeit: Date.now() } : { record };
         await (siegel ? zu : offen)('readwrite', s => { s.put({ key: key(record.id), vaultId, id: record.id, stempel, basis, ...inhalt }); });
       },
@@ -41,7 +44,7 @@
           let record = null; try { if (!siegel) throw new Error(VERLOREN); record = await siegel.entsiegeln(geheim, wofuer(x.id, x.stempel)); } catch (error) { if (!(error?.name === 'OperationError' || String(error?.code || error?.message || error).includes(VERLOREN))) throw error; }
           aus.push({ ...x, record });
         }
-        return aus;
+        gelesen = true; return aus;
       },
       /** So viele verschlüsselte Einträge warten: solange darf der Schlüssel nicht weg */
       zahl: async () => (await alle(zu)).length,

@@ -26,6 +26,10 @@
     klarStapel:['Auch ein Stapel, den du noch nicht abgelegt oder verworfen hast, liegt lesbar dort.','A stack you have not yet filed or discarded is readable there too.','Пачка, которую вы ещё не сохранили и не отклонили, тоже лежит там в читаемом виде.','والرزمة التي لم تحفظها أو تتجاهلها بعد مقروءة هناك أيضًا.'],
     klarStapelZu:['Ein Stapel, den du noch nicht abgelegt oder verworfen hast, liegt dort verschlüsselt. Geht der Tresor selbst verloren, etwa mit einer defekten Karte, ist auch dieser Stapel weg. Stürzt die App ab und hat das Gerät zugleich seinen Schlüssel verloren, fehlt höchstens, was du in der letzten Minute eingetragen hast.','A stack you have not yet filed or discarded is stored there encrypted. If the vault itself is lost, for example with a broken card, this stack is gone too. If the app crashes and the device has lost its key at the same time, at most what you entered in the last minute is missing.','Пачка, которую вы ещё не сохранили и не отклонили, лежит там в зашифрованном виде. Если пропадёт само хранилище, например вместе с неисправной картой, пропадёт и эта пачка. Если приложение аварийно закроется и устройство одновременно потеряет свой ключ, пропадёт самое большее то, что вы ввели за последнюю минуту.','أما الرزمة التي لم تحفظها أو تتجاهلها بعد فهي مشفرة هناك. إذا ضاعت الخزنة نفسها، مثلًا مع بطاقة تالفة، تضيع هذه الرزمة أيضًا. وإذا تعطّل التطبيق وفقد الجهاز مفتاحه في الوقت نفسه، فلا يضيع أكثر مما أدخلته في الدقيقة الأخيرة.'],
     stapelOffen:['Es ist noch ein Stapel offen. Lege ihn zuerst ab oder verwirf ihn, dann kannst du die Ablage wechseln.','A stack is still open. File or discard it first, then you can change the storage.','Есть незавершённая пачка. Сначала сохраните или отклоните её, затем можно сменить хранилище.','ما زالت هناك رزمة مفتوحة. احفظها أو تجاهلها أولًا، ثم يمكنك تغيير مكان التخزين.'],
+    spaeterTitel:['Eingaben vom letzten Mal warten noch','Entries from last time are still waiting','Записи с прошлого раза ещё ждут','إدخالات المرة السابقة ما زالت تنتظر'],
+    spaeter:['Das Gerät gibt den Schlüssel dafür gerade nicht heraus. Verloren ist nichts. Die App versucht es von selbst weiter. Öffnest du ohne sie, bleiben sie verschlüsselt liegen und kommen beim nächsten Start dazu.','The device is not handing out the key for them right now. Nothing is lost. The app keeps trying by itself. If you open without them, they stay encrypted here and are added at the next start.','Устройство сейчас не выдаёт ключ к ним. Ничего не потеряно. Приложение продолжает попытки само. Если открыть без них, они останутся здесь зашифрованными и добавятся при следующем запуске.','لا يسلّم الجهاز مفتاحها الآن. لم يُفقد شيء. يواصل التطبيق المحاولة تلقائيًا. إذا فتحت بدونها تبقى هنا مشفرة وتُضاف عند التشغيل التالي.'],
+    spaeterNochmal:['Noch einmal versuchen','Try again','Попробовать ещё раз','حاول مرة أخرى'],
+    spaeterOhne:['Ohne diese Eingaben öffnen','Open without these entries','Открыть без этих записей','افتح بدون هذه الإدخالات'],
     zumStapel:['Zum Stapel','Go to stack','К пачке','إلى الرزمة'],
     klartext:['Nicht verschlüsselt ist der Suchindex: Damit die App schnell findet, liegen Namen der Dokumente, kleine Vorschaubilder, ausgefüllte Werte und der Text der Seiten lesbar im Speicher der App – auch mit Tresor und auch, wenn er gesperrt ist. Schütze das Gerät darum mit einer Bildschirmsperre.','The search index is not encrypted: so that the app finds things quickly, document names, small preview images, filled-in values and the text of the pages lie readable in the app’s storage – even with a vault, and even while it is locked. So protect the device with a screen lock.','Поисковый индекс не зашифрован: чтобы приложение быстро находило нужное, названия документов, маленькие изображения предпросмотра, заполненные значения и текст страниц лежат в памяти приложения в читаемом виде – даже с сейфом и даже когда он заперт. Поэтому защитите устройство блокировкой экрана.','فهرس البحث غير مشفر: لكي يجد التطبيق بسرعة، تبقى أسماء المستندات وصور المعاينة الصغيرة والقيم المعبأة ونص الصفحات مقروءة في تخزين التطبيق، حتى مع الخزنة وحتى عندما تكون مقفلة. لذلك احمِ الجهاز بقفل الشاشة.'],
     notice:['PDFs, Originale, Felder und Übersetzungsstände werden übernommen. Alte Ordner und Sicherungen bleiben erhalten. API-Schlüssel und Netzidentitäten bleiben auf diesem Gerät.','PDFs, originals, fields and translation progress are transferred. Old folders and backups are retained. API keys and network identities stay on this device.','PDF, оригиналы, поля и ход перевода будут перенесены. Старые папки и резервные копии сохранятся. Ключи API и сетевые идентификаторы останутся на устройстве.','تُنقل ملفات PDF والأصول والحقول وتقدم الترجمة. تُحفظ المجلدات والنسخ الاحتياطية القديمة. تبقى مفاتيح API وهويات الشبكة على هذا الجهاز.'],
@@ -140,9 +144,26 @@
     platz?.vergessen();platz=platzFuer(state);const notstand=WFPVaultNotstand.create(state.id,platz);await knappMessen();
     gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,sicher:sicherMerken,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     // Dateien und Angaben unter EINER Sperre: zwei Fenster zugleich legten sonst eine überflüssige Kopie an
-    verloren=[];verlorenAngaben=[];dateiKopie.clear();const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};angabenWeg=l=>notstand.weg(l);
+    verloren=[];verlorenAngaben=[];dateiKopie.clear();const alles=()=>schluesselAbwarten(async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);});angabenWeg=l=>notstand.weg(l);
     if(platz)await platz.einspielen(alles);else await alles();
     return gebunden;
+  }
+  /* Der Schlüsselspeicher des Geräts antwortet gerade nicht (VAULT_ZWISCHEN_SPAETER): der Schlüssel ist nicht verloren, was wartet, bleibt liegen. Die App
+     fragt alle 5 s noch einmal und sagt es nach 1,5 s. „Ohne diese Eingaben öffnen“ ist der Ausweg, falls es dabei bleibt: das Wartende wird nicht
+     angerührt und nie überschrieben (vault-notstand.js, vault-zwischen.js legt daneben), der nächste Start versucht es wieder. */
+  const istSpaeter=error=>String(error?.code||error?.message||error).includes('VAULT_ZWISCHEN_SPAETER');
+  async function schluesselAbwarten(tun){
+    const seit=Date.now();let ohne=false,wecken=null,d=null;
+    try{for(;;){
+      try{return await tun();}catch(error){if(!istSpaeter(error))throw error;}
+      if(ohne)return;
+      if(!d&&Date.now()-seit>1500){
+        d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeSpaeter';d.dataset.keinUe='';d.dataset.wppUb='ohne';
+        const h=document.createElement('h2'),p=document.createElement('p'),a=document.createElement('div');h.textContent=t('spaeterTitel');p.textContent=t('spaeter');p.setAttribute('role','status');a.className='pro-knoepfe';d.append(h,p,a);document.body.append(d);d.oncancel=e=>e.preventDefault();
+        button(a,'spaeterNochmal',async()=>{wecken?.();},true);button(a,'spaeterOhne',async()=>{ohne=true;wecken?.();});d.showModal();
+      }
+      await new Promise(r=>{wecken=r;setTimeout(r,d?5000:500);});if(ohne)return;
+    }}finally{d?.close();d?.remove();}
   }
   // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt
   const platzFuer=state=>typeof api.zwischenSchluessel==='function'&&typeof api.zwischenSchluesselWeg==='function'?WFPVaultZwischen.create({bridge:api,location:state.location,vaultId:state.id}):null;
@@ -226,7 +247,7 @@
      etwas anderes (zweites Gerät, zurückgeholte Sicherung), bleibt das, und der Notstand wird eine eigene Kopie mit Hinweis. Im Tresor
      Gelöschtes kommt nicht wieder. */
   async function notstandEinspielen(notstand){
-    let da=[];try{da=await notstand.lesen();}catch{return;}
+    const da=await notstand.lesen();   // scheitert es, wird nie still ohne das Wartende geöffnet (schluesselAbwarten)
     const hash=WFPVaultMigration.hash,weg=[],kopien=[],gesehen=new Set();let n=0;
     for(const x of da){
       // Zwei Einträge für ein Dokument (dazwischen lief eine ältere Fassung): erst den einen in den Tresor, dann entscheidet der Prüfwert über den anderen
@@ -383,7 +404,7 @@
     kopf.className='pro-kasten-kopf';h.textContent=t('title');kopf.append(h);
     text.id='nativeAblageZeile';actions.className='pro-knoepfe';
     // Erklärungen nur hinter ⓘ, zugeklappt (Leitfaden § 1.2).
-    const erklaerung=document.createElement('div');for(const k of ['info',...(active||locked?[]:['ohneAblage']),'klartext','notice']){const p=document.createElement('p');p.textContent=k==='klartext'?t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel'):t(k);erklaerung.append(p);}
+    const erklaerung=document.createElement('div');for(const k of ['info',...(active||locked?[]:['ohneAblage']),'klartext','notice']){const p=document.createElement('p');p.textContent=k==='klartext'?t('klartext')+' '+t(stapelZu()?'klarStapelZu':'klarStapel'):t(k);erklaerung.append(p);}
     const i=P?P.info('wpp-tresor-ablage',erklaerung):null;
     if(i)kopf.append(i.knopf);
     panel.append(kopf);if(i)panel.append(i.inhalt);else panel.append(erklaerung);
@@ -501,7 +522,9 @@
     da:async id=>(await api.info({location:active.state.location,store:'settings',id:stapelId(id)})).exists===true,
     holen:id=>nebenher(async state=>(await records.load(state.location,'settings',stapelId(id))).record),
     weg:id=>nebenher(async state=>{if((await api.remove({location:state.location,store:'settings',id:stapelId(id)})).saved!==true)throw Error('VAULT_WRITE_UNCONFIRMED');})};
-  const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel');
+  /* Solange ein alter Stapel sich nicht umstellen ließ (Tresor voll, Karte weg), liegt er noch lesbar da: dann sagt der ⓘ das auch */
+  const stapelZu=()=>!!(active&&platz&&!(window.WPPStapelLesbar?.()>0));
+  const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(stapelZu()?'klarStapelZu':'klarStapel');
   window.WFPNativeVault=Object.freeze({klartext:klarText,manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
     /* Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz. null = es gibt keinen Tresor;
        {zu:true} = Tresor gesperrt, nicht erreichbar oder noch nicht geöffnet: dann darf nichts lesbar abgelegt werden */

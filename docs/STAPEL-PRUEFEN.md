@@ -58,13 +58,21 @@ versiegelt, mit dem Schlüssel des Zwischenplatzes (`vault-zwischen.js`), den di
 Zeiten und Seitenzahlen. Gesperrt liest und schreibt niemand; vor dem Sperren hält das Lesen an, „Fortsetzen“ macht an derselben Seite weiter.
 
 - **Alte lesbare Stapel** werden nach dem Öffnen der Ablage umgestellt: Original absichern, versiegeln, zur Probe öffnen, dann in einer Transaktion ersetzen.
-  Bricht es ab, steht der alte Stand unverändert da und der nächste Start versucht es wieder.
+  Bricht es ab, steht der alte Stand unverändert da und der nächste Start versucht es wieder. Ob umgestellt wird, entscheiden Datei und Seiten, nicht der
+  Auftrag: „Fortsetzen“ versiegelt den schon beim nächsten Schreiben. Gelingt es nicht (Tresor voll, Karte weg), steht es in der Leiste und hinter dem ⓘ, mit
+  „Noch einmal versuchen“.
+- **Fehlt ein Stück der versiegelten Datei,** kommt sie aus dem Original im Tresor zurück; Seiten und Einteilung bleiben. Gibt es kein Original, steht der Stapel
+  als nicht mehr zu öffnen da, die anderen laufen weiter.
 - **Nie die einzige Kopie:** Steht genau diese Datei bestätigt in der Bibliothek des Tresors, genügt das (Prüfwert `quelle`). Sonst legt die App sie zuerst
   verschlüsselt in den Tresor (Fach `settings`, `stapel~<Kennung>`), liest sie zurück und versiegelt erst dann. Löscht oder ändert jemand das Dokument, kommt
   die Kopie vorher. Nach dem Ablegen, Verwerfen und Zurückholen geht sie wieder weg.
 - **Wann der Schlüssel verloren gehen kann:** Er liegt doppelt verpackt in der Hülle, innen mit dem Schlüssel der Ablage, außen mit Androids Schlüsselspeicher
   bzw. dem Windows-Benutzerkonto (DPAPI). Weg ist er, wenn der Schlüsselspeicher geleert oder beschädigt ist, die Daten der App auf ein anderes Gerät kopiert
   wurden oder das Windows-Konto neu angelegt wurde. Sperren, Neustart und ein Update schaden ihm nicht. Werden die App-Daten gelöscht, ist auch der Stapel weg.
+- **Gerade nicht zu holen ist nicht verloren** (`VAULT_ZWISCHEN_SPAETER`): Androids Schlüsselspeicher und Windows melden auch vorübergehend Fehler. Als verloren gilt
+  der Schlüssel nur bei eindeutigem Befund (`SchluesselBefund.java`, `win.rs`: falsche Prüfsumme, für ungültig erklärt, Eintrag fehlt, obwohl der Speicher sonst
+  arbeitet, anderes Benutzerkonto). Sonst wird nichts verworfen; die Leiste sagt es und die App versucht es von selbst wieder. Warten beim Start noch Eingaben oder
+  Dateien, hält die Ablage an (`#nativeSpaeter`); „Ohne diese Eingaben öffnen“ lässt sie unberührt liegen, und sie werden nie überschrieben.
 - **Dann** holt die App das Original und lässt es neu lesen; Einteilung und Korrekturen sind verloren, das steht in der Leiste. Gibt es kein Original mehr,
   bleibt eine Meldung bis zum Verwerfen.
 - **Umzug in eine andere Ablage** geht erst, wenn kein Stapel offen ist; die Meldung hat einen Knopf dorthin.
@@ -88,7 +96,8 @@ Nach dem Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückho
 (Kennungen, Zeit; mit Ablage auch kein Dateiname) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste
 weg (Absturz, Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück.
 
-Grenzen: Gelöscht heißt aus der Datenbank entfernt; der Speicher des Geräts wird dabei nicht überschrieben, auch nicht beim Umstellen. Geht der Tresor selbst
+Grenzen: Löscht jemand die App-Daten, bleibt die Kopie eines offenen Stapels (`stapel~…`) verschlüsselt im Tresor liegen; die App kennt sie dann nicht mehr.
+Welche Fehler Androids Schlüsselspeicher wirklich meldet, ist am Gerät nicht gemessen. Gelöscht heißt aus der Datenbank entfernt; der Speicher des Geräts wird dabei nicht überschrieben, auch nicht beim Umstellen. Geht der Tresor selbst
 verloren (Karte defekt), ist auch ein offener Stapel nicht mehr zu öffnen. Eine ältere Fassung der App kann versiegelte Stapel nicht lesen. Der Suchindex
 (Namen, Werte, Seitentext) liegt weiter lesbar im App-Speicher (`docs/TRESORORDNER.md`). Proben `npm run test:stapel-tresor`, Gegenprobe dazu.
 
