@@ -1,0 +1,61 @@
+{
+ "version": "1.0.36",
+ "build": 37,
+ "source": {
+  "android": "036c3c5ace9529d787a26acb21bfafb9c179f1de",
+  "windows": "036c3c5ace9529d787a26acb21bfafb9c179f1de"
+ },
+ "pullRequest": [
+  155
+ ],
+ "recordedUtc": "2026-12-26T09:35:00Z",
+ "freigabe": "Klaus, 26.12.2026: „ja“ auf die Frage nach Workflow PDF Pro 1.0.36, Familienbüro Pro 0.1.20 und BookLedgerPro 0.1.35; ausgelöst von HS-WPP.",
+ "inhalt": "Die Suche nach Bedeutung läuft nach jeder Wortsuche mit, auch wenn die Wortsuche schon etwas gefunden hat; Alltagswörter werden verstanden. Kern 1.2.18.",
+ "releases": [
+  {
+   "tag": "v1.0.36",
+   "run": 51923389625,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.36.apk",
+     "bytes": 119470979,
+     "sha256": "5f1b37ce79e3d9af4cf49085b4c5f853d3ab00786f57dee1912dfe982b41e54d",
+     "versionCode": 37,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.36",
+   "run": 51923403729,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.36-Setup.exe",
+     "bytes": 45487669,
+     "sha256": "7cd503016780c323243789a0759981c20c42984340f6cecc62c502f9f4921e01",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 51918070136,
+  "nativeAcceptanceVersuch": 2,
+  "windowsApp": 51918070179
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC"
+ ],
+ "bekannteLuecken": [
+  "native-acceptance war im ersten Versuch rot: NativeGeraeteTest.tippenImCopilotUeberstehtJedenUmbau (Android 12 im Emulator, nach Wechsel der Systemschrift fehlte ein getippter Buchstabe, Tastatur zu); einmal wiederholt, dann grün. Ursache offen, bekannte Grenze seit 1.0.33.",
+  "Gemeinsames Tresor-Paket: Endet eine App hart beim Schreiben des Inhaltsverzeichnisses, bleibt ein halber Stand liegen und das Fach meldet „beschädigt“ (Briefe bleiben erhalten). Behebung in Arbeit, siehe docs/PLAN_NAECHSTE_RUNDE.md Abschnitt 2."
+ ],
+ "naechsteFreieFassung": "1.0.37"
+}
