@@ -29,6 +29,12 @@ public interface Ablage {
     void loeschen(String pfad) throws IOException;
 
     /**
+     * Gibt einer eigenen Datei im selben Ordner einen neuen Namen. {@code false}: dieser Speicher kann es nicht, die Datei heißt
+     * wie vorher. Eine vorhandene Datei wird nie ersetzt ({@code TRESOR_DATEI_DA}).
+     */
+    default boolean umbenennen(String pfad, String neuerName) throws IOException { return false; }
+
+    /**
      * Beginn eines zusammenhängenden Vorgangs (z. B. einen Brief lesen): bis {@code close} darf die Ablage sich merken, was sie
      * aufgelistet hat, muss Gemerktes aber vor dem Benutzen bestätigen. Wo Nachsehen billig ist, geschieht nichts.
      */

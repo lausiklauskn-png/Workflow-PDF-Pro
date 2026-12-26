@@ -47,6 +47,8 @@ final class DokumentAblage implements Ablage {
         /** Legt an und gibt die Kennung zurück; der Speicher darf den Namen geändert haben („ (1)“). */
         String anlegen(String ordner, boolean alsOrdner, String name) throws IOException;
         void loeschen(String kennung) throws IOException;
+        /** Neuer Name im selben Ordner; gibt die (vielleicht neue) Kennung zurück, null = kann dieser Speicher nicht. */
+        String umbenennen(String kennung, String name) throws IOException;
         byte[] lesen(String kennung, int grenze) throws IOException;
         OutputStream schreiben(String kennung) throws IOException;
         Kanal kanal(String kennung) throws IOException;
@@ -247,6 +249,29 @@ final class DokumentAblage implements Ablage {
 
     @Override public Kanal kanal(String pfad) throws IOException { return datei(pfad, speicher::kanal); }
     @Override public long groesse(String pfad) throws IOException { return datei(pfad, speicher::groesse); }
+
+    @Override public boolean umbenennen(String pfad, String neuerName) throws IOException {
+        DateiAblage.pruefen(pfad); DateiAblage.pruefen(neuerName);
+        if (pfad.isEmpty() || neuerName.isEmpty() || neuerName.indexOf('/') >= 0) throw fehler("TRESOR_PFAD");
+        try (Vorgang v = vorgang()) {
+            Kind alt = suchen(pfad);
+            if (alt == null) throw fehler("TRESOR_DATEI_FEHLT");
+            String ziel = eltern(pfad).isEmpty() ? neuerName : eltern(pfad) + "/" + neuerName;
+            if (suchen(ziel) != null) throw fehler("TRESOR_DATEI_DA");
+            String neu = speicher.umbenennen(alt.kennung, neuerName);
+            if (neu == null) return false;
+            vergessen(pfad);
+            Kind jetzt = speicher.eines(neu);
+            if (jetzt == null) return suchen(ziel) != null;
+            if (!neuerName.equals(jetzt.name)) { // der Speicher hat den Namen geändert („ (1)“): zurück, nie löschen
+                speicher.umbenennen(neu, name(pfad));
+                return false;
+            }
+            Map<String, Kind> namen = gelistet.get(eltern(pfad));
+            if (namen != null) namen.put(neuerName, jetzt);
+            return true;
+        }
+    }
 
     @Override public void loeschen(String pfad) throws IOException {
         try (Vorgang v = vorgang()) {

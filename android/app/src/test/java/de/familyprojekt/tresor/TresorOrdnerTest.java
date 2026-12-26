@@ -67,6 +67,7 @@ public final class TresorOrdnerTest {
         public OutputStream neu(String p) throws IOException { return innen.neu(p); }
         public Kanal kanal(String p) throws IOException { return innen.kanal(p); }
         public long groesse(String p) throws IOException { return innen.groesse(p); }
+        public boolean umbenennen(String p, String n) throws IOException { return innen.umbenennen(p, n); }
         public void loeschen(String p) throws IOException { geloescht.add(p); innen.loeschen(p); }
     }
 

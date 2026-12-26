@@ -57,6 +57,7 @@
     uebernehmen:['Übernehmen ({n})','Take over ({n})','Принять ({n})','استلام ({n})'],
     uebernommen:['Übernommen: {n}. Die Karten stehen in der Bibliothek.','Taken over: {n}. The cards are in the library.','Принято: {n}. Карточки в библиотеке.','تم الاستلام: {n}. البطاقات في المكتبة.'],
     liest:['Liest {i} von {n} …','Reading {i} of {n} …','Чтение {i} из {n} …','قراءة {i} من {n} …'],
+    TRESOR_BESCHAEDIGT:['Das Inhaltsverzeichnis im Tresor ist beschädigt, auch der Stand davor. Die Dateien liegen noch dort. Es wurde nichts verändert.','The table of contents in the vault is damaged, including the previous version. The files are still there. Nothing was changed.','Оглавление в сейфе повреждено, предыдущая версия тоже. Файлы на месте. Ничего не изменено.','الفهرس في الخزنة تالف، وكذلك الإصدار السابق. الملفات ما زالت هناك. لم يتغير شيء.'],
     failed:['Nicht geklappt. Nichts wurde verändert. Code: ','Did not work. Nothing was changed. Code: ','Не получилось. Ничего не изменено. Код: ','لم ينجح. لم يتغير شيء. الرمز: ']
   };
   const index=()=>Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang));
@@ -64,12 +65,13 @@
   const language=()=>document.documentElement.lang||'de';
   const message=error=>{const code=String(error?.code||error?.message||'');return words[code]?t(code):window.WFPWoLiegtWas?.meldung(code)||t('failed')+code;};
   const AUSZUG=1000;
+  const befund=r=>window.WPPTresorBefund?window.WPPTresorBefund.melden(r):r; // unlesbares Inhaltsverzeichnis: nie still
   let busy=false,last=0,note='';
 
   /* ---------- Eingang-WorkflowPDF: ansehen und übernehmen ---------- */
   const eingangDa=()=>typeof api.tresorEingang==='function';
   async function eingangLesen(){
-    const r=await api.tresorEingang({});
+    const r=befund(await api.tresorEingang({}));
     const marken=new Set(r?.marken||[]);
     return (r?.eintraege||[]).filter(e=>{
       if(!e||typeof e.id!=='string'||marken.has(e.id))return false;
@@ -172,9 +174,9 @@
     if(!sofort&&Date.now()-last<120000)return null;
     busy=true;
     try{
-      const z=await api.tresorZustand({location:where});
+      const z=befund(await api.tresorZustand({location:where}));
       if(!(z.offen&&z.eingezogen&&z.pruefung==='PASST'))return null;
-      const r=await api.tresorVerzeichnis({location:where,zeilen:await zeilen(window.WFP.DB,where)});
+      const r=befund(await api.tresorVerzeichnis({location:where,zeilen:await zeilen(window.WFP.DB,where)}));
       last=Date.now();note='';return r;
     }catch(error){note=message(error);if(sofort)throw error;return null;}
     finally{busy=false;}
@@ -196,7 +198,7 @@
     haken.id='nativeTresorordnerEntsperrtLassen';section.append(kopf,...(erkl?[erkl.inhalt]:[]),ort,line,haken,info,box);panel.insertBefore(section,before);
     const zeigen=async()=>{
       box.replaceChildren();haken.replaceChildren();info.textContent=note;
-      let z;try{z=await api.tresorZustand({location:state.location});}catch(error){line.textContent=message(error);return;}
+      let z;try{z=befund(await api.tresorZustand({location:state.location}));}catch(error){line.textContent=message(error);return;}
       section.dataset.zustand=z.eingezogen&&z.offen&&z.pruefung==='PASST'?'verbunden':z.gewaehlt&&z.erreichbar===false?'fern':z.gewaehlt&&z.vorhanden&&z.pruefung==='PASST'&&!z.offen?'gesperrt':z.gewaehlt&&z.vorhanden&&z.pruefung==='OHNE_TRESOR'&&typeof api.tresorUmziehen==='function'?'aussen':'neu';
       // Zustand ● und ganzer Pfad + „In Dateien öffnen“ (Leitfaden § 2, § 5) — nur mit gewähltem Ordner.
       const P=window.ProBedienung;ort.replaceChildren();
@@ -237,7 +239,7 @@
       }
       // Genau ein farbiger Knopf = der nächste Schritt (Leitfaden § 1.4); verbunden braucht keinen.
       if(section.dataset.zustand==='verbunden'){
-        line.textContent=t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
+        line.textContent=z.problem?message(Error(z.problem)):t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
         knopf(box,'write',async()=>{try{const r=await aktualisieren(true);info.textContent=r?t(r.geschrieben?'written':'same'):'';}catch(error){info.textContent=message(error);}const keep=info.textContent;await zeigen();info.textContent=keep;});
         knopf(box,'lock',async()=>{try{await api.tresorSperren({location:state.location});}catch(error){info.textContent=message(error);}await zeigen();});
         knopf(box,'other',einziehen(true));

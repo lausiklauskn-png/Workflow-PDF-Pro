@@ -92,6 +92,7 @@
         button(actions,t('other'),()=>void act(()=>verbinden({neuWaehlen:true})),'choose');
         if(z.offen)button(actions,t('lock'),()=>void act(()=>api.tresorSperren({})),'lock');
       }
+      if(z.offen)window.WPPTresorBefund?.knopf(actions);
       button(actions,t('reload'),()=>void act(async()=>{}),'refresh');
       content.append(el('h3',t('inbox')));
       if(z.offen){

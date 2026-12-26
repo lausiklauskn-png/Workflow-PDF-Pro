@@ -72,6 +72,11 @@ public final class Uebergaben {
                 if(!meta.equals(e.auszug) || !name.equals(e.name) || !mime.equals(e.art) || bytes.length!=e.groesse || !summe.equals(e.sha256)) throw new IOException("TRESOR_UEBERGABE_KONFLIKT");
                 pruefeBytes(fach,e); return e;
             }
+            // Abgebrochen zwischen Datei und Verzeichnis, oder der Eintrag ging mit einem Stand verloren: dieselbe Datei wieder eintragen,
+            // damit der Empfänger nichts ein zweites Mal übernimmt.
+            tresor.fachAnlegen(fach.slug); tresor.ordnerImFach(fach.slug,pfad.substring(0,pfad.length()-1));
+            String da=tresor.ohneEintragMitInhalt(fach.slug,pfad.substring(0,pfad.length()-1),bytes.length,summe);
+            if(da!=null) return tresor.wiederaufnehmen(fach.slug,da,name,mime,meta);
             return tresor.ablegen(fach.slug,pfad.substring(0,pfad.length()-1),name,mime,0,new ByteArrayInputStream(bytes),meta);
         }
     }
@@ -109,6 +114,12 @@ public final class Uebergaben {
         try (Ablage.Vorgang v = tresor.vorgang()) {
             Fach fach=eingang(tresor.app()); Eintrag e=finden(fach,eintragId); vertrag(fach,e); return pruefeBytes(fach,e);
         }
+    }
+    /** Eine Übergabe ohne Eintrag (siehe {@link TresorOrdner#ohneEintrag}) wieder eintragen; die Kennung steckt im Ordnernamen. */
+    public synchronized Eintrag wiederaufnehmen(String ziel,String verweis) throws IOException {
+        Fach fach=eingang(ziel); String[] t=DateiAblage.pruefen(verweis).split("/");
+        if(t.length!=3||!t[0].equals("Uebergaben")) throw new IOException("TRESOR_UEBERGABE_KENNUNG");
+        return tresor.wiederaufnehmen(fach.slug,verweis,null,null,Json.schreiben(metadaten(ziel,t[1],t[1],"")));
     }
     /** Erst aufrufen, nachdem die aufnehmende App Datei UND Eingangsdatensatz dauerhaft quittiert hat. */
     public synchronized void quittieren(String eintragId,String erwarteteSumme) throws IOException {
