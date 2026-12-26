@@ -183,7 +183,8 @@
   }
   async function textGleich(x){const da=await original.get('texte',x.id),neu=x.inhalt.texte;return !da&&!neu||!!da&&!!neu&&await WFPVaultMigration.hash(da)===await WFPVaultMigration.hash(neu);}
   // Eigene Kopie eines Stands, der nicht mehr auf den Tresor passt: Datei, Text, Datensatz
-  async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte,true);await gebunden.put('docs',d);}
+  const datensatzDerKopie=d=>gebunden.put('docs',d);
+  async function kopieAblegen(d,bytes,texte){await gebunden.dateiMitText(d.id,bytes,texte,true);await datensatzDerKopie(d);}
   function kopienSagen(kopien){if(!kopien.length)return;const uhr=setInterval(()=>{const T=window.__wfpdf?.dlg?.toast;if(!T||gate.blocked)return;clearInterval(uhr);T('„'+kopien.join('“, „')+'“: '+t('kopieHinweis'));},200);}
   const wannText=zeit=>new Date(zeit).toLocaleString(['de-DE','en-GB','ru-RU','ar'][Math.max(0,['de','en','ru','ar'].indexOf(language()))],{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
   const liste=l=>l.map(x=>'„'+x.name+'“ ('+wannText(x.zeit)+')').join(', ');
@@ -230,7 +231,7 @@
       if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht
       if(basis.includes(wert)){await gebunden.put('docs',x.record);n++;weg.push([x.id,x.stempel]);continue;}   // weg erst unten, wenn es bestätigt im Tresor steht
       // Von diesem Dokument liegt aus demselben Abbruch schon eine Kopie mit der Datei daneben: die Angaben gehören zu ihr, keine zweite Kopie
-      if(dateiKopie.has(x.id)){const kid=dateiKopie.get(x.id),k=await gebunden.get('docs',kid);if(k){const d={...x.record,id:kid,name:x.record.name+' '+t('kopie'),pages:k.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<k.pages.length)};delete d.wppOcr;delete d.wppText;await gebunden.put('docs',d);n++;weg.push([x.id,x.stempel]);continue;}}
+      if(dateiKopie.has(x.id)){const kid=dateiKopie.get(x.id),k=await gebunden.get('docs',kid);if(k){const d={...x.record,id:kid,name:x.record.name+' '+t('kopie'),pages:k.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<k.pages.length)};delete d.wppOcr;delete d.wppText;await datensatzDerKopie(d);n++;weg.push([x.id,x.stempel]);continue;}}
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
