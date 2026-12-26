@@ -590,6 +590,16 @@ unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-B
 Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3, „Fach-Schlüssel: …“ 6, „Fach leer: …“ 10, „Kopf: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
 
+**6 Viele Briefe auf einmal (Paketstand 2, ab 1.0.38):** `Uebergaben.sendenAlle(ziel, briefe, fortschritt)` schreibt in Päckchen (50 Briefe oder rund 100 MB), je Päckchen **ein**
+Verzeichnis-Stand. Antwort je Brief: `gesendet`, `schon-da` (früher gesendet), `fehler` mit `grund`, `offen` (nicht mehr drangekommen). Ein ungültiger Brief hält die anderen nicht
+auf. Geht der Tresor selbst nicht, wird nur das laufende Päckchen zurückgenommen. Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
+„Dateien ohne Eintrag“, erneutes Senden nimmt sie wieder. `quittierenAlle` liest das Verzeichnis einmal; jede Quittung ist eine eigene Datei, ein Abbruch lässt den Rest offen.
+`fortschritt.weiter(fertig, gesamt)` kommt vor jedem Brief (Anzeige, Standby-Schutz); `false` hört auf, Fertiges wird noch eingetragen.
+**Quittung „war schon da“:** `quittieren(…, schonDa)` schreibt das Feld `schonDa` in dieselbe Datei (`true` = der Empfänger hatte denselben Inhalt schon und hat nichts Neues
+angelegt). Ältere Apps lesen nur den Dateinamen. `quittung(ziel, id)` liefert `am` und `schonDa`; beide fehlen bei einer älteren App oder einer halben Datei, übernommen ist der
+Brief trotzdem. Die erste Quittung gilt. Gemessen mit 557 Briefen zu 80 KB (JVM, Platte): senden 8,4 → 1,2 s, quittieren 2,7 → 0,4 s; Ordnerlisten bei gestelltem
+Android-Speicher 6.139 → 1.779 und 5.575 → 1.127. Nicht am Gerät.
+
 **Übernahme in die anderen Pro-Apps**
 1. Den Ordner `de/familyprojekt/tresor/` ganz und byte-gleich übernehmen (neu: `DokumentAblage`, `StandBefund`), dazu die Paket-Proben (neu: `DokumentAblageTest`), Pins neu.
 2. Ohne weiteren Umbau wirkt sofort: neue Stände erst fertig unter ihrem Namen, halbe Kennwort-Plätze sperren nicht aus, schnellere Ordner.
