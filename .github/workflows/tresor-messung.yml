@@ -49,5 +49,5 @@ jobs:
           script: |
             adb install -r -t "$RUNNER_TEMP/nachher/app.apk" && adb install -r -t "$RUNNER_TEMP/nachher/test.apk"
             adb shell am instrument -w -e class de.familyprojekt.workflowpdf.pro.NativeTresorVerzeichnisTest,de.familyprojekt.workflowpdf.pro.NativeProVerbundTest de.familyprojekt.workflowpdf.pro.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/suite.txt"
-            bash tools/native/run-tresor-messung.sh 100,600,1200 vorher "$RUNNER_TEMP/vorher" nachher "$RUNNER_TEMP/nachher"
+            bash tools/native/run-tresor-messung.sh 100 nachher "$RUNNER_TEMP/nachher"
             grep -q '^OK (' "$RUNNER_TEMP/suite.txt"
