@@ -65,6 +65,7 @@ function anker(fall) {
   // Form { datei, alt, neu, auch: [[alt, neu], …] } oder auch: [[datei, alt, neu], …]: blieb bis 25.12.2026 ungeprüft
   if (typeof fall.alt === 'string') for (const e of fall.auch || []) out.push(e.length === 3 ? [e[0], e[1]] : [fall.datei, e[0]]);
   // Form { datei, von, zu, auch: [[von, zu], …] } (gegenprobe-markieren-abnahme): blieb bis 22.12.2026 ungeprüft
+  if (typeof fall.alt === 'string') for (const e of fall.dazu || []) out.push([e.datei, e.alt]);
   if (typeof fall.von === 'string') for (const v of [fall.von, ...(fall.auch || []).map(e => e[0])]) out.push([fall.datei, v]);
   return out;
 }
@@ -75,7 +76,7 @@ for (const f of readdirSync(join(root, 'tools/native')).filter(n => /^gegenprobe
   let faelle; try { faelle = listeAuswerten(quelle); } catch (e) { console.log(`?    ${f}: Liste nicht auswertbar (${e.message})`); ohneListe.push(f); continue; }
   if (!faelle) { ohneListe.push(f); continue; }
   // Verlangt die Gegenprobe selbst genau EIN Vorkommen, ist auch ein mehrdeutiger Anker tot (übersehen bei „Cursor geht beim Neuöffnen verloren“)
-  const genauEiner = /split\((?:fall\.alt|f\.von)\)\.length\s*!==\s*2/.test(quelle);
+  const genauEiner = /split\((?:(?:fall|f)\.(?:alt|von)|alt|anchor)\)\.length\s*!==\s*2/.test(quelle);   // jede Schreibweise der Gegenproben (26.12.2026: „f.alt“ und „alt“ fehlten, ein mehrdeutiger Anker fiel erst in der CI auf)
   for (const fall of faelle) for (const [d, a] of anker(fall)) {
     if (a === '' || a === undefined) continue;
     if (typeof a === 'string' && a.length < 6) continue;   // „Kontrolle“-Fälle ersetzen oft eine kurze Zeile durch sich selbst
