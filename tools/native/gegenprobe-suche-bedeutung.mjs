@@ -21,7 +21,16 @@ const FAELLE = [
   { name: 'Zählerpunkt für still Einzuordnendes', teil: 'B', datei: B, alt: ' && w.EINST.bedAngehalten', neu: '' },
   { name: '„Später“ gilt für alle weiteren Suchen', teil: 'C', datei: B, alt: 'return !!spaeter && !!f && (', neu: 'return !!spaeter; (' },
   { name: '„Später“ gilt nicht beim Weitertippen', teil: 'C', datei: B, alt: '(f.startsWith(spaeter) || spaeter.startsWith(f))', neu: 'f === spaeter' },
-  { name: 'Modell in der Ablage gilt ungeprüft als da (Karte abgezogen)', teil: 'F', datei: P, alt: 'if (!i || !i.da || Number(i.groesse) !== n) return;', neu: '' },
+  { name: 'Modell in der Ablage gilt ungeprüft als da (Karte abgezogen)', teil: 'F', datei: P, alt: "if (!i || !i.da || Number(i.groesse) !== n) return await ablageErreichbar() ? 'nein' : 'zu';", neu: '' },
+  { name: 'Ablage abgezogen gilt als „fehlt“', teil: 'H', datei: P, alt: "if ((await nativ.info(o))?.da) return true; return false;", neu: 'return true; return false;' },
+  { name: 'abgezogen löscht das Gemerkte', teil: 'H', datei: P, alt: "else if (wo === 'nein' || wo === 'falsch') e.bedeutungAblage = false;", neu: 'else e.bedeutungAblage = false;' },
+  { name: 'Modell einer anderen App wird nicht erkannt', teil: 'H', datei: P, alt: "  if (!nativ) return '';\n  const p = paket('bedeutung');", neu: "  if (!nativ || !E().bedeutungAblage) return '';\n  const p = paket('bedeutung');" },
+  { name: 'Karte wieder da, aber nichts startet', teil: 'H', datei: P, alt: "if (document.visibilityState === 'visible' && ab.bedeutung === 'zu')", neu: 'if (false)' },
+  { name: 'Freigabe weg gilt als keine Ablage', teil: 'H', datei: P, alt: "else if (nativ && E().bedeutungAblage) wo = 'zu';", neu: '' },
+  { name: 'leere Prüfsumme löscht das gute Modell', teil: 'H', datei: P, alt: "if (!h) throw new Error('Ablage nicht erreichbar');", neu: '' },
+  { name: 'Angebot lädt neu, statt nachzusehen', teil: 'H', datei: B, alt: "window.WPPSprache?.bedeutungWo?.() === 'zu'", neu: 'false' },
+  { name: 'gelöschtes Modell bleibt für immer „nicht erreichbar“', teil: 'H', datei: P, alt: "erreichbar = wo === 'ja' || await ablageErreichbar();", neu: "erreichbar = wo === 'ja';" },
+  { name: 'neue Fassung räumt das Modell weg', teil: 'I', datei: 'sw.js', alt: 'n.startsWith(EIGENE_SCHALE) && n !== CACHE_VERSION && !BLEIBT.includes(n)', neu: 'n !== CACHE_VERSION' },
   { name: 'Hülle rechnet je nachgelegtem Stück alles neu', teil: 'E', datei: K, alt: 'still: m => nachgelegt(m) || wartet(m),', neu: 'still: () => false,' },
   { name: 'Karten werden nicht fertiggemacht', teil: 'E', datei: K, alt: 'if (d && FERTIG.get(k) !== merkmal(d, lage))', neu: 'if (!d)' },
   { name: '„⋯“ liegt auf dem Fundtext', teil: 'D', datei: 'native/native-karten.css', alt: '.dok-fund { margin-bottom: 1.375rem; }', neu: '.dok-fund { margin-bottom: 0; }' },
@@ -31,8 +40,8 @@ const FAELLE = [
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-such-gp-'));
-  const echt = new Set(['native', ...(f.datei ? [f.datei.split('/')[0]] : [])]);   // diese Ordner als echte Ordner, sonst schriebe die Sabotage durch den Verweis ins Bündel
-  for (const e of await readdir(WWW)) { if (!echt.has(e)) { await symlink(join(WWW, e), join(ziel, e)); continue; }
+  const echt = new Set(['native', ...(f.datei?.includes('/') ? [f.datei.split('/')[0]] : [])]);   // diese Ordner als echte Ordner, sonst schriebe die Sabotage durch den Verweis ins Bündel
+  for (const e of await readdir(WWW)) { if (e === f.datei) continue; if (!echt.has(e)) { await symlink(join(WWW, e), join(ziel, e)); continue; }
     await mkdir(join(ziel, e)); for (const x of await readdir(join(WWW, e))) if (e + '/' + x !== f.datei) await symlink(join(WWW, e, x), join(ziel, e, x)); }
   if (f.datei) { const s = await readFile(join(WWW, f.datei), 'utf8'); if (s.split(f.alt).length !== 2) throw new Error('Anker ' + (s.split(f.alt).length - 1) + '-mal'); await mkdir(dirname(join(ziel, f.datei)), { recursive: true }); await writeFile(join(ziel, f.datei), s.replace(f.alt, () => f.neu)); }
   return ziel;
