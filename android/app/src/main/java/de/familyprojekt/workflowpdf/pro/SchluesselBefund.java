@@ -21,6 +21,17 @@ final class SchluesselBefund {
         }
         return false;
     }
+    /**
+     * Vor dem Anlegen eines Schlüssels: noch einmal nachsehen (bis zu dreimal). false = er ist doch da; true = er fehlt sicher, der Speicher arbeitet sonst.
+     * Alles andere: SPAETER, dann wird nichts angelegt.
+     */
+    static boolean fehltSicher(Lebt da, Lebt lebt, long pauseMs) throws Exception {
+        try {
+            for (int i = 0; i < 3; i++) { if (i > 0) Thread.sleep(pauseMs * i); if (da.pruefen()) return false; }
+            if (lebt.pruefen()) return true;
+        } catch (GeneralSecurityException | java.io.IOException | RuntimeException error) { throw new java.io.IOException(SPAETER, error); }
+        throw new java.io.IOException(SPAETER);
+    }
     /** Bis zu drei Versuche; wirft den Code zum Befund. */
     static byte[] holen(Schritt schritt, Lebt lebt, long pauseMs) throws Exception {
         for (int i = 0; ; i++) {

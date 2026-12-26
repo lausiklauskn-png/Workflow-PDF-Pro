@@ -5,7 +5,7 @@
 // E Schlüssel verloren: Original neu gelesen, ohne Original gemeldet · F Schlüssel bleibt, solange ein Stapel offen ist · G Umzug gesperrt · H Speichern scheitert vor dem Sperren
 // I Angaben: Absturz, alter lesbarer Eintrag, verlorener Schlüssel · J 100 Seiten: Zeit und Arbeitsspeicher mit und ohne Tresor
 // K Umstellen scheitert, „Fortsetzen“, Neustart: nichts bleibt still lesbar · L Ein Stück der Datei fehlt: aus dem Tresor geheilt, die anderen laufen weiter
-// M Schlüsselspeicher antwortet nur gerade nicht: nichts gilt als verloren, nichts Wartendes wird überschrieben
+// M Schlüsselspeicher antwortet nur gerade nicht: nichts gilt als verloren, nichts Wartendes wird überschrieben, der Dialog bleibt bedienbar, kein Umzug
 // Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-stapel-tresor.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -265,11 +265,18 @@ test('Stapel und Notstände mit Tresor', async t => {
       page = await g.starten({ vorher: schnell }); await page.waitForSelector('#wppStapelLeiste [data-stapel-spaeter]'); assert.match(await page.locator('[data-stapel-spaeter]').innerText(), /Verloren ist nichts/); await page.waitForTimeout(1600); assert.equal((await page.evaluate(() => WPPStapel.roh()))[0].stand, 'bereit', 'nichts verworfen');
       await probe(page, '!spaeter', null); await page.waitForSelector('#wppStapelLeiste [data-stapel-bereit]'); assert.equal(await page.locator('[data-stapel-spaeter]').count(), 0); assert.deepEqual((await page.evaluate(() => WPPStapel.auftraege()))[0].briefe, vorher.briefe); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
-    for (const wahl of ['von selbst', 'ohne']) { g = await geraet(); page = await g.starten(); try {   // Angaben, die beim Absturz noch warteten
+    for (const wahl of ['von selbst', 'ohne', 'umzug']) { g = await geraet(); page = await g.starten(); try {   // Angaben, die beim Absturz noch warteten
       const id = await inBibliothek(page, await pdf(page, 1)); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush())); await oeffnen(page, id); await tippen(page, W + 'nmus'); await probe(page, '!spaeter', 1); await g.toeten();
       page = await g.starten({ warten: false }); await page.waitForSelector('#nativeSpaeter'); assert.match(await page.locator('#nativeSpaeter').innerText(), /Verloren ist nichts/); assert.equal(await page.evaluate(() => WFPNativeVault.gate.blocked), true, 'die alte Fassung ist noch nicht zu bearbeiten');
       const namen = () => page.evaluate(async () => (await WFP.DB.all('docs')).map(d => d.name).sort()), auf = () => page.waitForFunction(() => window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked && !document.querySelector('#nativeSpaeter') && window.WPPDocAendern && window.PDFLib);
-      if (wahl === 'von selbst') { await probe(page, '!spaeter', null); await auf(); assert.deepEqual(await namen(), [W + 'nmus']); }
+      const umzug = () => page.evaluate(() => void WFPNativeVault.selectLocation({ location: 'zweite', id: 'vault-zweite', configured: true, folder: 'Zweite Ablage' }));
+      // Die 15-s-Uhr des Öffnens darf ihren Hinweis ohne Knopf nicht darüberlegen, auch nicht nach einem weiteren Versuch
+      if (wahl === 'von selbst') { await page.waitForTimeout(20000); assert.equal(await page.locator('#nativeWarten').count(), 0, 'nichts liegt über dem Dialog'); await page.click('[data-vault=spaeterNochmal]', { timeout: 3000 }); await page.waitForTimeout(16000); assert.equal(await page.locator('#nativeWarten').count(), 0); assert.equal(await page.evaluate(() => { const b = document.querySelector('[data-vault=spaeterOhne]'), r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b; }), true, 'der Ausweg ist zu tippen');
+        await probe(page, '!spaeter', null); await page.click('[data-vault=spaeterNochmal]', { timeout: 3000 }); await auf(); assert.deepEqual(await namen(), [W + 'nmus']); }
+      else if (wahl === 'umzug') { await page.click('[data-vault=spaeterOhne]'); await auf(); await umzug(); await page.waitForSelector('#nativeEingabenWarten'); assert.match(await page.locator('#nativeEingabenWarten').innerText(), /gehören zu dieser Ablage/); assert.equal(await page.locator('[data-vault=confirm]').count(), 0, 'kein Umzug');
+        await page.click('#nativeEingabenWarten [data-vault=cancel]'); await page.evaluate(() => { window.__gewaehlt = 0; Capacitor.Plugins.WorkflowVault.choose = Capacitor.Plugins.WorkflowVault.tresorEinrichten = async () => { window.__gewaehlt++; return { cancelled: true, abgebrochen: true }; }; void WFPNativeVault.manage(); });
+        for (const k of ['einrichten', 'choose']) { await page.click(`[data-vault=${k}]`); await page.waitForSelector('#nativeEingabenWarten'); await page.click('#nativeEingabenWarten [data-vault=cancel]'); await page.evaluate(() => void WFPNativeVault.manage()); } assert.equal(await page.evaluate(() => window.__gewaehlt), 0, 'erst gar keinen Ordner wählen lassen');
+        await umzug(); await probe(page, '!spaeter', null); await Promise.all([page.waitForEvent('load'), page.click('#nativeEingabenWarten [data-vault=spaeterNochmal]')]); await auf(); assert.deepEqual(await namen(), [W + 'nmus'], 'nachgetragen'); await umzug(); await page.waitForSelector('[data-vault=confirm]'); }
       else { await page.click('[data-vault=spaeterOhne]'); await auf(); assert.deepEqual(await namen(), [W + 'nbrief']); await probe(page, '!spaeter', null); /* der Schlüssel ist wieder da, während weitergearbeitet wird */ await page.evaluate(id => WPPDocAendern(id, d => { d.name = 'Inzwischen geändert'; d.updatedAt = new Date().toISOString(); }), id); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush())); await g.toeten();
         page = await g.starten(); assert.deepEqual(await namen(), ['Inzwischen geändert', W + 'nmus (nicht gesicherter Stand)'], 'beides ist da'); }
       assert.deepEqual(g.fehler, []);
@@ -277,8 +284,9 @@ test('Stapel und Notstände mit Tresor', async t => {
     g = await geraet(); page = await g.starten(); try {   // Ein nur vorgemerkter Strich
       const id = await inBibliothek(page, await pdf(page, 1)); await oeffnen(page, id); await page.waitForFunction(() => window.WPPDokument.marker && document.querySelector('.pm-lage')); await page.evaluate(() => WFPNativeVault.withStorage(s => s.flush()));
       await page.evaluate(() => { PDFLib.PDFDocument.load = () => new Promise(() => {}); void WPPDokument.marker.markieren(0, [{ x: 10, y: 20, w: 30, h: 2, text: 'Erfundenes Wort' }], 'Highlight', 'Gelb'); }); await warteBis(page, async () => await WPPStricheOffen() === 1); await probe(page, '!spaeter', 1); await g.toeten();
-      page = await g.starten(); await page.waitForTimeout(2500); assert.equal(await page.locator('#wppGeblieben').count(), 0, 'gilt nicht als verloren'); await probe(page, '!spaeter', null);
-      await warteBis(page, async id => (await window.WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length === 1, id); assert.deepEqual(g.fehler, []);
+      page = await g.starten(); await page.waitForTimeout(2500); assert.equal(await page.locator('#wppGeblieben').count(), 0, 'gilt nicht als verloren');
+      const umzug = () => page.evaluate(() => void WFPNativeVault.selectLocation({ location: 'zweite', id: 'vault-zweite', configured: true, folder: 'Zweite Ablage' })); await umzug(); await page.waitForSelector('#nativeEingabenWarten'); await page.click('#nativeEingabenWarten [data-vault=cancel]'); await probe(page, '!spaeter', null);
+      await warteBis(page, async id => (await window.WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length === 1, id); await umzug(); await page.waitForSelector('[data-vault=confirm]'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
   });
 });

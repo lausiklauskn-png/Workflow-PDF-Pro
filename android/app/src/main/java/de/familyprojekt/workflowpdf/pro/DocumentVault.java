@@ -399,6 +399,8 @@ final class DocumentVault {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
         if (store.containsAlias(deviceAlias)) return (SecretKey) store.getKey(deviceAlias, null);
         if (!create) return null;
+        // Angelegt wird unter demselben Namen: ein nur gerade nicht gemeldeter Schlüssel wäre überschrieben und alles, was an ihm hängt, verloren
+        if (!SchluesselBefund.fehltSicher(() -> store.containsAlias(deviceAlias), this::schluesselspeicherArbeitet, 200)) return (SecretKey) store.getKey(deviceAlias, null);
         KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
         generator.init(new KeyGenParameterSpec.Builder(deviceAlias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
@@ -413,9 +415,13 @@ final class DocumentVault {
         try { return store.containsAlias(alias) && !store.containsAlias(deviceAlias); } finally { store.deleteEntry(alias); }
     }
     private void select(Place p, boolean remember) throws Exception {
+        String vorher = p.id.equals(prefs.getString("id", null)) ? prefs.getString("remember", null) : null;
         SharedPreferences.Editor edit = prefs.edit().putString("tree", p.tree.toString()).putString("root", p.root).putString("id", p.id).putString("label", p.label).putLong("revision", p.revision).remove("remember");
-        if (remember) {
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, deviceKey(true)); cipher.updateAAD(bytes(logical(p, "device")));
+        // Gibt der Schlüsselspeicher den Schlüssel gerade nicht heraus, geht die Ablage trotzdem auf; nur neu gemerkt wird nichts, das früher Gemerkte bleibt
+        SecretKey device = null;
+        if (remember) try { device = deviceKey(true); } catch (IOException error) { if (!SchluesselBefund.SPAETER.equals(error.getMessage())) throw error; if (vorher != null) edit.putString("remember", vorher); }
+        if (device != null) {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, device); cipher.updateAAD(bytes(logical(p, "device")));
             byte[] sealed = cipher.doFinal(p.key), value = new byte[12 + sealed.length];
             System.arraycopy(cipher.getIV(), 0, value, 0, 12); System.arraycopy(sealed, 0, value, 12, sealed.length); edit.putString("remember", b64(value));
         }

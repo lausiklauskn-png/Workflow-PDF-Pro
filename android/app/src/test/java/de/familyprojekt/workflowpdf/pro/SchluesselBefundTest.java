@@ -28,4 +28,15 @@ public class SchluesselBefundTest {
         int[] mal = {0}; byte[] key = {1, 2};
         assertSame(key, SchluesselBefund.holen(() -> { if (mal[0]++ == 0) throw new ProviderException("gleich"); return key; }, () -> true, 0));
     }
+    private static String anlegen(SchluesselBefund.Lebt da, SchluesselBefund.Lebt lebt) {
+        try { return SchluesselBefund.fehltSicher(da, lebt, 0) ? "anlegen" : "ist da"; } catch (Exception e) { return e.getMessage(); }
+    }
+    @Test public void angelegtNurWennErSicherFehlt() {
+        int[] mal = {0};
+        assertEquals("einmal fälschlich nicht gemeldet: nie überschreiben", "ist da", anlegen(() -> ++mal[0] > 1, () -> true)); assertEquals(2, mal[0]);
+        assertEquals("fehlt, der Speicher arbeitet", "anlegen", anlegen(() -> false, () -> true));
+        assertEquals("der Speicher arbeitet nicht", SchluesselBefund.SPAETER, anlegen(() -> false, () -> false));
+        assertEquals("der Probe-Schlüssel scheitert", SchluesselBefund.SPAETER, anlegen(() -> false, () -> { throw new ProviderException("Dienst startet neu"); }));
+        assertEquals("schon das Nachsehen scheitert", SchluesselBefund.SPAETER, anlegen(() -> { throw new KeyStoreException("x"); }, () -> true));
+    }
 }

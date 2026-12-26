@@ -29,6 +29,7 @@
     spaeterTitel:['Eingaben vom letzten Mal warten noch','Entries from last time are still waiting','Записи с прошлого раза ещё ждут','إدخالات المرة السابقة ما زالت تنتظر'],
     spaeter:['Das Gerät gibt den Schlüssel dafür gerade nicht heraus. Verloren ist nichts. Die App versucht es von selbst weiter. Öffnest du ohne sie, bleiben sie verschlüsselt liegen und kommen beim nächsten Start dazu.','The device is not handing out the key for them right now. Nothing is lost. The app keeps trying by itself. If you open without them, they stay encrypted here and are added at the next start.','Устройство сейчас не выдаёт ключ к ним. Ничего не потеряно. Приложение продолжает попытки само. Если открыть без них, они останутся здесь зашифрованными и добавятся при следующем запуске.','لا يسلّم الجهاز مفتاحها الآن. لم يُفقد شيء. يواصل التطبيق المحاولة تلقائيًا. إذا فتحت بدونها تبقى هنا مشفرة وتُضاف عند التشغيل التالي.'],
     spaeterNochmal:['Noch einmal versuchen','Try again','Попробовать ещё раз','حاول مرة أخرى'],
+    eingabenWarten:['Sie gehören zu dieser Ablage und kämen nach dem Umzug nicht mehr dazu. Sobald sie nachgetragen sind, kannst du die Ablage wechseln.','They belong to this storage and could not be added after the move. Once they have been added, you can change the storage.','Они относятся к этому хранилищу, и после переноса их уже нельзя будет добавить. Как только они будут внесены, хранилище можно сменить.','تخص هذا التخزين ولن يمكن إضافتها بعد النقل. بعد إضافتها يمكنك تغيير مكان التخزين.'],
     spaeterOhne:['Ohne diese Eingaben öffnen','Open without these entries','Открыть без этих записей','افتح بدون هذه الإدخالات'],
     zumStapel:['Zum Stapel','Go to stack','К пачке','إلى الرزمة'],
     klartext:['Nicht verschlüsselt ist der Suchindex: Damit die App schnell findet, liegen Namen der Dokumente, kleine Vorschaubilder, ausgefüllte Werte und der Text der Seiten lesbar im Speicher der App – auch mit Tresor und auch, wenn er gesperrt ist. Schütze das Gerät darum mit einer Bildschirmsperre.','The search index is not encrypted: so that the app finds things quickly, document names, small preview images, filled-in values and the text of the pages lie readable in the app’s storage – even with a vault, and even while it is locked. So protect the device with a screen lock.','Поисковый индекс не зашифрован: чтобы приложение быстро находило нужное, названия документов, маленькие изображения предпросмотра, заполненные значения и текст страниц лежат в памяти приложения в читаемом виде – даже с сейфом и даже когда он заперт. Поэтому защитите устройство блокировкой экрана.','فهرس البحث غير مشفر: لكي يجد التطبيق بسرعة، تبقى أسماء المستندات وصور المعاينة الصغيرة والقيم المعبأة ونص الصفحات مقروءة في تخزين التطبيق، حتى مع الخزنة وحتى عندما تكون مقفلة. لذلك احمِ الجهاز بقفل الشاشة.'],
@@ -108,10 +109,12 @@
   }
   function wartenWeg(){if(panel?.id==='nativeWarten'){panel.close();panel.remove();panel=null;}}
   /* Hängt das Öffnen (Einspielen), sagt es das nach 15 s. Geöffnet wird ohne Einspielen nie. */
+  let langeUhr=null;
+  const langeAb=()=>{clearTimeout(langeUhr);langeUhr=setTimeout(()=>wartenZeigen('oeffnenLange'),15000);};
+  const langeAus=()=>{clearTimeout(langeUhr);wartenWeg();};
   async function oeffnen(state){
     await einFenster(state);
-    const uhr=setTimeout(()=>wartenZeigen('oeffnenLange'),15000);
-    try{return await attach(state);}finally{clearTimeout(uhr);wartenWeg();}
+    langeAb();try{return await attach(state);}finally{langeAus();}
   }
   async function attach(state){
     if(!state.configured)return original;
@@ -150,19 +153,22 @@
   }
   /* Der Schlüsselspeicher des Geräts antwortet gerade nicht (VAULT_ZWISCHEN_SPAETER): der Schlüssel ist nicht verloren, was wartet, bleibt liegen. Die App
      fragt alle 5 s noch einmal und sagt es nach 1,5 s. „Ohne diese Eingaben öffnen“ ist der Ausweg, falls es dabei bleibt: das Wartende wird nicht
-     angerührt und nie überschrieben (vault-notstand.js, vault-zwischen.js legt daneben), der nächste Start versucht es wieder. */
+     angerührt und nie überschrieben (vault-notstand.js, vault-zwischen.js legt daneben), der nächste Start versucht es wieder; bis dahin zieht die Ablage
+     nicht um (eingabenWarten). Während die App hier nur auf den Schlüssel wartet, steht die 15-s-Uhr von oeffnen(): ihr Hinweis hat keinen Knopf und
+     läge über diesem Dialog. */
   const istSpaeter=error=>String(error?.code||error?.message||error).includes('VAULT_ZWISCHEN_SPAETER');
+  let ungelesen=false;
   async function schluesselAbwarten(tun){
-    const seit=Date.now();let ohne=false,wecken=null,d=null;
+    const seit=Date.now();let ohne=false,wecken=null,d=null;ungelesen=false;
     try{for(;;){
       try{return await tun();}catch(error){if(!istSpaeter(error))throw error;}
-      if(ohne)return;
+      langeAus();if(ohne){ungelesen=true;return;}
       if(!d&&Date.now()-seit>1500){
         d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeSpaeter';d.dataset.keinUe='';d.dataset.wppUb='ohne';
         const h=document.createElement('h2'),p=document.createElement('p'),a=document.createElement('div');h.textContent=t('spaeterTitel');p.textContent=t('spaeter');p.setAttribute('role','status');a.className='pro-knoepfe';d.append(h,p,a);document.body.append(d);d.oncancel=e=>e.preventDefault();
         button(a,'spaeterNochmal',async()=>{wecken?.();},true);button(a,'spaeterOhne',async()=>{ohne=true;wecken?.();});d.showModal();
       }
-      await new Promise(r=>{wecken=r;setTimeout(r,d?5000:500);});if(ohne)return;
+      await new Promise(r=>{wecken=r;setTimeout(r,d?5000:500);});if(ohne){ungelesen=true;return;}langeAb();
     }}finally{d?.close();d?.remove();}
   }
   // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt
@@ -356,8 +362,20 @@
     button(a,'zumStapel',async()=>{weg();document.querySelector('.dlg.wpp-einst .wpp-es-zu')?.click();await window.WPPStapel.oeffnen();},true);button(a,'cancel',async()=>weg());
     panel.showModal();return true;
   }
+  /* Ebenso, solange vom letzten Mal noch etwas wartet, das sich nicht lesen ließ (Angaben, Dateien: „Ohne diese Eingaben öffnen“) oder Markierungen nicht
+     nachgetragen sind: alles davon gehört zu dieser Ablage und käme nach dem Umzug nie mehr dazu. */
+  async function stricheWarten(){for(let i=0;;i++){let n=1;try{n=window.WPPStricheWarten?await window.WPPStricheWarten():0;}catch{/* nicht zu zählen: lieber nicht umziehen */}if(!n||i>=5)return n>0;await new Promise(r=>setTimeout(r,300));}}
+  async function eingabenWarten(){
+    await stricheZuerst();
+    if(!ungelesen&&!await stricheWarten())return false;
+    panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.id='nativeEingabenWarten';panel.dataset.keinUe='';
+    const h=document.createElement('h2'),p=document.createElement('p'),a=document.createElement('div');h.textContent=t('spaeterTitel');p.setAttribute('role','alert');p.textContent=t('eingabenWarten');a.className='pro-knoepfe';panel.append(h,p,a);document.body.append(panel);
+    button(a,'spaeterNochmal',async()=>{await dokSichern();await pause();location.reload();},true);button(a,'cancel',async()=>{panel?.close();panel?.remove();panel=null;});   // neu laden = noch einmal lesen und nachtragen
+    panel.showModal();return true;
+  }
+  const wechselGesperrt=async()=>await stapelOffen()||await eingabenWarten();
   async function confirmMove(state){
-    if(await stapelOffen())return;
+    if(await wechselGesperrt())return;
     panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.dataset.keinUe='';
     const title=document.createElement('h2'),text=document.createElement('p'),actions=document.createElement('div');actions.className='pro-knoepfe';title.textContent=t('title');text.textContent=t('notice');panel.append(title,text,actions);document.body.append(panel);panel.showModal();
     button(actions,'cancel',async()=>{panel.close();panel.remove();panel=null;});
@@ -372,6 +390,7 @@
         document.activeElement?.blur();await Promise.resolve();await pause();
         // Kein Wechsel, solange nicht alles bestätigt im alten Tresor steht (pause meldet einen Fehler nur, hier zählt er)
         const alt=gebunden;if(active){try{await alt.schreibeJetzt();if(gate.fault)throw Error('VAULT_WRITE_UNCONFIRMED');}catch{throw Error('VAULT_WECHSEL_ERST');}}
+        if(await stricheWarten())throw Error('VAULT_WECHSEL_ERST');
         const source=old||original;await einFenster(state);
         const prefInfo=await api.info({location:state.location,store:'settings',id:'workflow-preferences-v1'});
         const hasDocs=(await source.keys('docs')).length>0;
@@ -445,7 +464,7 @@
       // Ein Schritt (Klaus 2026-11-04): nur den Speicher wählen; Hauptordner, Tresor und eigene Ablage mit einem Passwort.
       const einSchritt=typeof api.tresorEinrichten==='function';
       if(einSchritt)button(actions,'einrichten',async()=>{
-        if(await stapelOffen())return;note.textContent='';
+        if(await wechselGesperrt())return;note.textContent='';
         let answer;
         try{answer=await api.tresorEinrichten({language:language()});}
         catch(error){const m=window.WFPWoLiegtWas?.meldung(error);if(m){note.textContent=m;return;}throw error;}
@@ -453,7 +472,7 @@
         await confirmMove(answer.state);
       },!active);
       button(actions,'choose',async()=>{
-        if(await stapelOffen())return;note.textContent='';
+        if(await wechselGesperrt())return;note.textContent='';
         for(let mal=0;mal<3;mal++){
           let answer;
           try{answer=await api.choose({language:language()});}
@@ -525,7 +544,7 @@
   /* Solange ein alter Stapel sich nicht umstellen ließ (Tresor voll, Karte weg), liegt er noch lesbar da: dann sagt der ⓘ das auch */
   const stapelZu=()=>!!(active&&platz&&!(window.WPPStapelLesbar?.()>0));
   const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(stapelZu()?'klarStapelZu':'klarStapel');
-  window.WFPNativeVault=Object.freeze({klartext:klarText,manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
+  window.WFPNativeVault=Object.freeze({klartext:klarText,manage,boot,gate,selectLocation:confirmMove,wechselGesperrt,aktiv:()=>active?.state||null,withStorage,
     /* Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz. null = es gibt keinen Tresor;
        {zu:true} = Tresor gesperrt, nicht erreichbar oder noch nicht geöffnet: dann darf nichts lesbar abgelegt werden */
     siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:platz&&gebunden?{merken:(wert,ablegen)=>gebunden.siegeln(wert,'striche',ablegen),auf:x=>platz.entsiegeln(x,'striche')}:null,

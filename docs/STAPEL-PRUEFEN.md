@@ -73,9 +73,12 @@ Zeiten und Seitenzahlen. Gesperrt liest und schreibt niemand; vor dem Sperren h�
   der Schlüssel nur bei eindeutigem Befund (`SchluesselBefund.java`, `win.rs`: falsche Prüfsumme, für ungültig erklärt, Eintrag fehlt, obwohl der Speicher sonst
   arbeitet, anderes Benutzerkonto). Sonst wird nichts verworfen; die Leiste sagt es und die App versucht es von selbst wieder. Warten beim Start noch Eingaben oder
   Dateien, hält die Ablage an (`#nativeSpaeter`); „Ohne diese Eingaben öffnen“ lässt sie unberührt liegen, und sie werden nie überschrieben.
+  Der Hinweis „Öffnen dauert länger“ (15 s) legt sich nicht darüber. Der Geräteschlüssel wird nur neu angelegt, wenn er sicher fehlt (`fehltSicher`); sonst
+  geht die Ablage nach dem Passwort trotzdem auf, nur das Merken entfällt.
 - **Dann** holt die App das Original und lässt es neu lesen; Einteilung und Korrekturen sind verloren, das steht in der Leiste. Gibt es kein Original mehr,
   bleibt eine Meldung bis zum Verwerfen.
-- **Umzug in eine andere Ablage** geht erst, wenn kein Stapel offen ist; die Meldung hat einen Knopf dorthin.
+- **Umzug in eine andere Ablage oder in den Tresor** geht erst, wenn kein Stapel offen ist (die Meldung hat einen Knopf dorthin) und keine Eingaben, Dateien oder
+  Markierungen vom letzten Mal mehr warten (`#nativeEingabenWarten`): sie gehören zu dieser Ablage. Gefragt wird vor der Ordnerwahl (`wechselGesperrt`).
 
 **In Stücken (HS-WPP, 26.12.2026):** Große Dateien stehen nie doppelt im Arbeitsspeicher. Die Kopie in den Tresor wird Stück für Stück aus der gewählten Datei
 geschrieben, zurückgelesen und dabei verglichen (`WFPVaultCodec.strom`, `records.gleich`). Die versiegelte PDF liegt in Stücken zu 4 MB in einer eigenen Datenbank

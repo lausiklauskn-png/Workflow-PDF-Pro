@@ -224,7 +224,7 @@
       };
       const umziehen=wahl=>async()=>{
         info.textContent='';
-        try{const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}
+        try{if(await window.WFPNativeVault.wechselGesperrt?.())return;const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}   // erst fragen, dann einen Ordner anlegen
         catch(error){info.textContent=message(error);}
       };
       // Haken „Entsperrt lassen“ (Klaus 08.12.2026): gesperrt wie offen an derselben Stelle, Erklärung nur hinter ⓘ.
