@@ -21,6 +21,8 @@ Veröffentlicht am 25./26.12.: Familienakte 2.28.144, Privatakte 0.9.70, Private
 HS-NEU Abschnitt 1, danach Abschnitt 4 seiner Apps · B6 PR #154 · K1 Kern 1.2.19 · Sitzung „Suche“ Klartext im Zwischenspeicher
 von Workflow PDF Pro, danach Bedeutungsmodell über Updates. Abgehakt wird erst, was mit Probe und PR belegt ist.
 
+Gebaut, noch nicht geprüft: Privatakte Organizer-Klon 0.4.62 (PR #289, 261c22ce).
+
 ## 1. Zuerst: Schutz vor Datenverlust
 
 - [ ] Familienakte und Privatakte: Organizer-Klon auf Datei-Organizer f9a1c639 (nach hartem Ende direkt nach dem Trennen fehlen sonst Briefe in der Liste)
