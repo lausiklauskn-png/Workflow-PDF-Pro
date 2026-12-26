@@ -7,13 +7,19 @@ direktem Ja, jede Fassung vorher unabhängig gegenprüfen, Umlagerungen von Date
 ## 0. Läuft gerade (Klaus' Ja vom 26.12.2026 liegt vor)
 
 - [ ] Workflow PDF Pro 1.0.36: auf main 036c3c5a, Ausgabe Android + Windows + Web, danach Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`
-- [ ] Familienbüro Pro 0.1.20: auf main a6739e06, Ausgabe Android + Windows (`veroeffentlichen=ja`)
-- [ ] BookLedgerPro 0.1.35: PR #532 (enthält #531), nach grün mergen und ausgeben; danach BookLedger Basic nachziehen
+- [x] Familienbüro Pro 0.1.20: veröffentlicht 26.12.2026 aus a6739e06 (Android + Windows, SHA-256 geprüft), Nachweis PR #71
+- [ ] BookLedgerPro 0.1.35: PR #532 gemergt (main 8c886677), Ausgabe läuft; danach BookLedger Basic nachziehen
 
 Fertig als Entwurf, eigenes Ja nötig: Rezeptbuch #606 und Mixarium #374 (Sitzung MR+MX; Lighthouse Mixarium und Kern-Pin fehlen),
 Workflow Calculate #37 (danach mit `tools/apps-nachziehen.mjs` nach BookLedgerPro).
 
 Veröffentlicht am 25./26.12.: Familienakte 2.28.144, Privatakte 0.9.70, Private Brain Pro 1.0.81, Datei-Organizer 0.4.62.
+
+## Fortschritt
+
+26.12.2026: Klaus gibt den Start der Umsetzung frei (Bauen; Veröffentlichen weiter je Fassung mit eigenem Ja). Beauftragt:
+HS-NEU Abschnitt 1, danach Abschnitt 4 seiner Apps · B6 PR #154 · K1 Kern 1.2.19 · Sitzung „Suche“ Klartext im Zwischenspeicher
+von Workflow PDF Pro, danach Bedeutungsmodell über Updates. Abgehakt wird erst, was mit Probe und PR belegt ist.
 
 ## 1. Zuerst: Schutz vor Datenverlust
 
