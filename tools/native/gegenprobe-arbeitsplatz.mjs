@@ -21,6 +21,7 @@ const faelle = [
   ['Modellwahl ohne Schutz', 'native/native-sprache.mjs', "  if (schutz) { try { await V.modellwahlVorher({}); } catch { /* ohne Schutz wie bisher */ } }\n", ''],
   ['Modellwahl: Abbruch stellt nicht zurück', 'native/native-sprache.mjs', "catch (f) { if (schutz) { try { await V.modellwahlNachher({}); } catch { /* beim nächsten Start */ } }", 'catch (f) {'],
   ['Geräteschlüssel ohne Nachsehen neu angelegt', P + 'DocumentVault.java', 'if (!SchluesselBefund.fehltSicher(() -> store.containsAlias(deviceAlias), this::schluesselspeicherArbeitet, 200)) return (SecretKey) store.getKey(deviceAlias, null);', ''],
+  ['Fenster belegt „Weiter“ erst nach dem Zeigen', P + 'ProVaultPlugin.java', '        dialog.show();\n        android.widget.Button done=', '        dialog.setOnShowListener(d->{});dialog.show();\n        android.widget.Button done='],
   // Pro-Tresor
   ['Name wieder frei gefragt', P + 'ProVaultPlugin.java', 'static final String HAUPTORDNER="Family_Projekt_de";', 'static final String HAUPTORDNER="Family-Projekt";'],
   ['Umzug wählt einen Ordner', P + 'ProVaultPlugin.java', '                einrichtenPruefen(call,tree,s,e,null);\n            }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}\n        });\n    }\n    private static String pfadName', '                getActivity().runOnUiThread(()->tresorOrdnerWaehlen(call));\n            }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}\n        });\n    }\n    private static String pfadName'],

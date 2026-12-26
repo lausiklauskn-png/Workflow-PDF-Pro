@@ -139,6 +139,8 @@ public final class ProVaultPlugin extends Plugin {
         dialog.setOnCancelListener(d->{choosing.set(false);call.resolve(new JSObject().put("cancelled",true).put("rueckfrage",art));});
         dialog.show();
     }
+    /* Knöpfe, die das Fenster offen lassen sollen, immer gleich nach show() belegen, nie über setOnShowListener: Der läuft erst danach. Ein Tipp dazwischen
+       träfe den Standard-Knopf, das Fenster ginge zu und die Anfrage bliebe ohne Antwort (Fund BookLedgerPro 26.12.2026, NativeFensterTippTest). */
     private void password(PluginCall call,DocumentVault vault,DocumentVault.Place place,int mode){
         if(worker.closed()||getActivity().isFinishing()||getActivity().isDestroyed()){choosing.set(false);call.reject("NATIVE_ACTIVITY_CLOSED");return;}
         String language=call.getString("language","de");int index=Arrays.asList("de","en","ru","ar").indexOf(language);final int lang=index<0?0:index;
@@ -157,7 +159,8 @@ public final class ProVaultPlugin extends Plugin {
         if(mode!=0)builder.setNeutralButton(R_WORDS[0][lang],(d,w)->{first.getText().clear();second.getText().clear();recoveryDialog(call,vault,place,mode,lang);});
         AlertDialog dialog=builder.create();
         dialog.setOnCancelListener(d->{choosing.set(false);first.getText().clear();second.getText().clear();call.resolve(new JSObject().put("cancelled",true));});
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String p=java.text.Normalizer.normalize(first.getText(),java.text.Normalizer.Form.NFC);
             if(mode==0&&(p.codePointCount(0,p.length())<10||!p.equals(java.text.Normalizer.normalize(second.getText(),java.text.Normalizer.Form.NFC))||!notice.isChecked())){status.setText(t.apply(8));return;}
             boolean keep=remember.isChecked();dialog.setCancelable(false);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
@@ -170,7 +173,7 @@ public final class ProVaultPlugin extends Plugin {
                     JSONObject state=locations.state(location);getActivity().runOnUiThread(()->{first.getText().clear();second.getText().clear();dialog.dismiss();choosing.set(false);call.resolve(new JSObject().put("location",location).put("state",state).put("created",mode==0).put("opened",mode==1).put("unlocked",true));});
                 }catch(Exception error){getActivity().runOnUiThread(()->{first.getText().clear();second.getText().clear();status.setText(t.apply(9));dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});}
             });
-        }));dialog.show();first.requestFocus();
+        });first.requestFocus();
     }
     private static final String[][] R_WORDS={
         {"Passwort vergessen?","Forgot password?","Забыли пароль?","نسيت كلمة المرور؟"},
@@ -216,7 +219,8 @@ public final class ProVaultPlugin extends Plugin {
             .setNegativeButton(WORDS[6][lang],(d,w)->{clear.run();choosing.set(false);call.resolve(new JSObject().put("cancelled",true));})
             .setPositiveButton(R_WORDS[6][lang],null).create();
         dialog.setOnCancelListener(d->{clear.run();choosing.set(false);call.resolve(new JSObject().put("cancelled",true));});
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String p=java.text.Normalizer.normalize(first.getText(),java.text.Normalizer.Form.NFC);
             if(p.codePointCount(0,p.length())<10||!p.equals(java.text.Normalizer.normalize(second.getText(),java.text.Normalizer.Form.NFC))){status.setText(R_WORDS[10][lang]);return;}
             ArrayList<String> texts=new ArrayList<>();for(EditText k:keys)texts.add(k.getText().toString());
@@ -231,7 +235,7 @@ public final class ProVaultPlugin extends Plugin {
                     JSONObject state=locations.state(location);getActivity().runOnUiThread(()->{clear.run();dialog.dismiss();choosing.set(false);call.resolve(new JSObject().put("location",location).put("state",state).put("created",false).put("opened",mode==1).put("unlocked",true).put("recovered",true));});
                 }catch(Exception error){texts.clear();String code=error.getMessage();getActivity().runOnUiThread(()->{first.getText().clear();second.getText().clear();status.setText(recoveryMessage(code,lang));dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});}
             });
-        }));dialog.show();keys[0].requestFocus();
+        });keys[0].requestFocus();
     }
     @PluginMethod public void recoveryInfo(PluginCall call){work(call,()->vault(call).recoveryInfo());}
     private List<String> shownShares;private AlertDialog sharesDialog;private TextView sharesStatus;private int sharesLang;
@@ -263,19 +267,17 @@ public final class ProVaultPlugin extends Plugin {
         AlertDialog dialog=new AlertDialog.Builder(getActivity()).setTitle(R_WORDS[12][lang]).setView(scroll).setCancelable(false)
             .setNeutralButton(R_WORDS[14][lang],null).setPositiveButton(R_WORDS[16][lang],null).create();
         sharesDialog=dialog;
-        dialog.setOnShowListener(d->{
-            android.widget.Button done=dialog.getButton(AlertDialog.BUTTON_POSITIVE);done.setEnabled(false);
-            confirm.setOnCheckedChangeListener((b,checked)->done.setEnabled(checked));
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"Workflow-PDF-Pro-Ersatzschluessel.txt");
-                try{startActivityForResult(call,intent,"sharesSaved");}catch(Exception error){sharesStatus.setText(R_WORDS[18][lang]);}
-            });
-            done.setOnClickListener(v->{
-                shownShares=null;sharesDialog=null;dialog.dismiss();choosing.set(false);
-                call.resolve(new JSObject().put("created",true).put("set",info.optString("set")).put("n",info.optInt("n")).put("k",info.optInt("k")).put("createdAt",info.optLong("created")));
-            });
-        });
         dialog.show();
+        android.widget.Button done=dialog.getButton(AlertDialog.BUTTON_POSITIVE);done.setEnabled(false);
+        confirm.setOnCheckedChangeListener((b,checked)->done.setEnabled(checked));
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"Workflow-PDF-Pro-Ersatzschluessel.txt");
+            try{startActivityForResult(call,intent,"sharesSaved");}catch(Exception error){sharesStatus.setText(R_WORDS[18][lang]);}
+        });
+        done.setOnClickListener(v->{
+            shownShares=null;sharesDialog=null;dialog.dismiss();choosing.set(false);
+            call.resolve(new JSObject().put("created",true).put("set",info.optString("set")).put("n",info.optInt("n")).put("k",info.optInt("k")).put("createdAt",info.optLong("created")));
+        });
     }
     @ActivityCallback private void sharesSaved(PluginCall call,ActivityResult result){
         if(shownShares==null||sharesStatus==null)return;
@@ -456,7 +458,8 @@ public final class ProVaultPlugin extends Plugin {
             .setNegativeButton(WORDS[6][lang],(d,w)->{clear.run();choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));})
             .setPositiveButton(WORDS[7][lang],null).create();
         dialog.setOnCancelListener(d->{clear.run();choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));});
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
             String p=java.text.Normalizer.normalize(first.getText(),java.text.Normalizer.Form.NFC);
             if(p.codePointCount(0,p.length())<10||anlegen&&(!p.equals(java.text.Normalizer.normalize(second.getText(),java.text.Normalizer.Form.NFC))||!notice.isChecked())){status.setText(WORDS[8][lang]);return;}
             boolean keep=remember.isChecked();dialog.setCancelable(false);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
@@ -474,7 +477,7 @@ public final class ProVaultPlugin extends Plugin {
                     else getActivity().runOnUiThread(()->{clear.run();dialog.dismiss();choosing.set(false);call.reject(code,code);});
                 }
             });
-        }));dialog.show();first.requestFocus();
+        });first.requestFocus();
     }
 
     // ---------- Einrichten in einem Schritt (Klaus 2026-11-04) ----------
@@ -573,13 +576,13 @@ public final class ProVaultPlugin extends Plugin {
             .setNegativeButton(WORDS[6][lang],(d,w)->{choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));})
             .setPositiveButton(WORDS[7][lang],null).create();
         dialog.setOnCancelListener(d->{choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));});
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
             String n;
             try{n=de.familyprojekt.tresor.Hauptordner.name(feld.getText().toString());}catch(java.io.IOException falsch){status.setText(E_WORDS[4][lang]);return;}
             dialog.dismiss();
             worker.submit(call,()->{try{einrichtenPruefen(call,tree,s,e,n);}catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}});
-        }));
-        dialog.show();feld.requestFocus();
+        });feld.requestFocus();
     }
     /** Arbeits-Thread: steht schon ein Tresor/eine Ablage da? Dann das eine Passwort-Fenster. */
     private void einrichtenPruefen(PluginCall call,Uri tree,de.familyprojekt.tresor.SafAblage s,de.familyprojekt.tresor.Hauptordner.Ergebnis e,String name)throws Exception{
@@ -610,7 +613,8 @@ public final class ProVaultPlugin extends Plugin {
             .setNegativeButton(WORDS[6][lang],(d,w)->{clear.run();choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));})
             .setPositiveButton(WORDS[7][lang],null).create();
         dialog.setOnCancelListener(d->{clear.run();choosing.set(false);call.resolve(new JSObject().put("abgebrochen",true));});
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
             String p=java.text.Normalizer.normalize(first.getText(),java.text.Normalizer.Form.NFC);
             if(p.codePointCount(0,p.length())<10||anlegen&&(!p.equals(java.text.Normalizer.normalize(second.getText(),java.text.Normalizer.Form.NFC))||!notice.isChecked())){status.setText(WORDS[8][lang]);return;}
             boolean keep=remember.isChecked();dialog.setCancelable(false);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
@@ -625,7 +629,7 @@ public final class ProVaultPlugin extends Plugin {
                     else getActivity().runOnUiThread(()->{clear.run();dialog.dismiss();choosing.set(false);call.reject(code,code);});
                 }
             });
-        }));dialog.show();first.requestFocus();
+        });first.requestFocus();
     }
     /** Arbeits-Thread: Hauptordner anlegen, Tresor prüfen/anlegen, eigene Ablage öffnen/anlegen, einziehen, Lies-mich. */
     private JSONObject einrichtenAusfuehren(Uri tree,de.familyprojekt.tresor.SafAblage s,de.familyprojekt.tresor.Hauptordner.Ergebnis e,String name,boolean tresorDa,boolean ablageDa,String p,boolean keep)throws Exception{
