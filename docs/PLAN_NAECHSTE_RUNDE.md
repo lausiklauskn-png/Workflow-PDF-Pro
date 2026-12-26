@@ -4,11 +4,11 @@ Zweck: Bricht eine Sitzung ab, steht hier alles, was noch gebaut werden soll. Ei
 dann `CLAUDE.md` und `AGENTS.md` des jeweiligen Repos. Regeln: je App EINE Fassung je Runde. Klaus hat am 26.12.2026 die Fassungen
 aus diesem Plan vorab freigegeben, sobald sie geprüft sind (nicht: Unwiderrufliches wie Löschen von Daten). Jede Fassung vorher unabhängig gegenprüfen, Umlagerungen von Daten nie ohne Probe mit Abbruch mittendrin.
 
-## 0. Läuft gerade (Klaus' Ja vom 26.12.2026 liegt vor)
+## 0. Runde vom 26.12.2026
 
-- [ ] Workflow PDF Pro 1.0.36: auf main 036c3c5a, Ausgabe Android + Windows + Web, danach Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`
+- [x] Workflow PDF Pro 1.0.36: veröffentlicht 26.12.2026 aus 036c3c5a (Android + Windows), Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`; Web-Version angestoßen
 - [x] Familienbüro Pro 0.1.20: veröffentlicht 26.12.2026 aus a6739e06 (Android + Windows, SHA-256 geprüft), Nachweis PR #71
-- [ ] BookLedgerPro 0.1.35: PR #532 gemergt (main 8c886677), Ausgabe läuft; danach BookLedger Basic nachziehen
+- [x] BookLedgerPro 0.1.35: veröffentlicht 26.12.2026 aus 8c886677 (Android + Windows), Nachweis PR #534; BookLedger Basic nachgezogen (#68)
 
 Fertig als Entwurf: Rezeptbuch #606 und Mixarium #374 (Sitzung MR+MX; Lighthouse Mixarium und Kern-Pin fehlen),
 Workflow Calculate #37 (danach mit `tools/apps-nachziehen.mjs` nach BookLedgerPro).
@@ -36,7 +36,7 @@ Gebaut, noch nicht geprüft: Privatakte Organizer-Klon 0.4.62 (PR #289, 261c22ce
 
 - [ ] PR #154: Ordnerlisten je Vorgang merken; vorher Schutz bei verschobenen Ordnern und zwei weitere Proben, dann unabhängige Prüfung, 20 Pins
   - Stand 26.12.: gebaut (9d49f133), CI und unabhängige Prüfung offen
-- [ ] Endet eine App hart beim Schreiben des Inhaltsverzeichnisses, bleibt ein halber Stand liegen und das Fach meldet dauerhaft „beschädigt“
+- [ ] **VORRANG (Klaus, 26.12.):** Endet eine App hart beim Schreiben des Inhaltsverzeichnisses, bleibt ein halber Stand liegen und das Fach meldet dauerhaft „beschädigt“
   (Briefe und ältere Stände sind noch da). Eigener PR nach #154: erst unter Zwischennamen schreiben, dann umbenennen; vorhandene halbe Stände mit Meldung heilen
 - [ ] Sammel-Senden und Sammel-Quittieren mit einem Verzeichnis-Stand, Verhalten bei Abbruch
 - [ ] Quittung um „war schon da“ (`schonDa`) erweitern, damit der Datei-Organizer 0.4.62 den Brief bis zur Bestätigung behält
