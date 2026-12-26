@@ -1,8 +1,8 @@
 # Plan: offene Arbeiten aller Pro-Apps (Stand 26.12.2026)
 
 Zweck: Bricht eine Sitzung ab, steht hier alles, was noch gebaut werden soll. Eine neue Sitzung liest zuerst diese Datei,
-dann `CLAUDE.md` und `AGENTS.md` des jeweiligen Repos. Regeln: je App EINE Fassung je Runde, Veröffentlichung nur mit Klaus'
-direktem Ja, jede Fassung vorher unabhängig gegenprüfen, Umlagerungen von Daten nie ohne Probe mit Abbruch mittendrin.
+dann `CLAUDE.md` und `AGENTS.md` des jeweiligen Repos. Regeln: je App EINE Fassung je Runde. Klaus hat am 26.12.2026 die Fassungen
+aus diesem Plan vorab freigegeben, sobald sie geprüft sind (nicht: Unwiderrufliches wie Löschen von Daten). Jede Fassung vorher unabhängig gegenprüfen, Umlagerungen von Daten nie ohne Probe mit Abbruch mittendrin.
 
 ## 0. Läuft gerade (Klaus' Ja vom 26.12.2026 liegt vor)
 
@@ -10,14 +10,14 @@ direktem Ja, jede Fassung vorher unabhängig gegenprüfen, Umlagerungen von Date
 - [x] Familienbüro Pro 0.1.20: veröffentlicht 26.12.2026 aus a6739e06 (Android + Windows, SHA-256 geprüft), Nachweis PR #71
 - [ ] BookLedgerPro 0.1.35: PR #532 gemergt (main 8c886677), Ausgabe läuft; danach BookLedger Basic nachziehen
 
-Fertig als Entwurf, eigenes Ja nötig: Rezeptbuch #606 und Mixarium #374 (Sitzung MR+MX; Lighthouse Mixarium und Kern-Pin fehlen),
+Fertig als Entwurf: Rezeptbuch #606 und Mixarium #374 (Sitzung MR+MX; Lighthouse Mixarium und Kern-Pin fehlen),
 Workflow Calculate #37 (danach mit `tools/apps-nachziehen.mjs` nach BookLedgerPro).
 
 Veröffentlicht am 25./26.12.: Familienakte 2.28.144, Privatakte 0.9.70, Private Brain Pro 1.0.81, Datei-Organizer 0.4.62.
 
 ## Fortschritt
 
-26.12.2026: Klaus gibt den Start der Umsetzung frei (Bauen; Veröffentlichen weiter je Fassung mit eigenem Ja). Beauftragt:
+26.12.2026: Klaus gibt den Start der Umsetzung frei (Bauen und, nach bestandener Prüfung, Veröffentlichen). Beauftragt:
 HS-NEU Abschnitt 1, danach Abschnitt 4 seiner Apps · B6 PR #154 · K1 Kern 1.2.19 · Sitzung „Suche“ Klartext im Zwischenspeicher
 von Workflow PDF Pro, danach Bedeutungsmodell über Updates. Abgehakt wird erst, was mit Probe und PR belegt ist.
 
@@ -38,7 +38,7 @@ von Workflow PDF Pro, danach Bedeutungsmodell über Updates. Abgehakt wird erst,
 
 ## 3. Suche und Sprachmodelle
 
-- [ ] Alltagswörter in Private Brain Pro (Liste aus der Familienakte, byte-gleich mit Pin)
+- [x] Alltagswörter in Private Brain Pro (laut HS-NEU in 1.0.81, Stand 256028d); offen: Nachzug der Liste auf Familienakte 2.28.144
 - [ ] Bedeutungsmodell bleibt über Updates: nicht nur im räumbaren Speicher der WebView; „nicht erreichbar“ ist nicht „fehlt“ (Workflow PDF Pro, BookLedgerPro)
 - [ ] Vorhandene Modell-Ablage erkennen, nur eine benutzen (heute können zwei nebeneinander liegen)
 - [ ] Rechentempo der Bedeutungssuche am Tablet messen (zuletzt 17 bis 20 Abschnitte je Minute)
@@ -51,7 +51,7 @@ Kalender ✓ und Zurückholen · Größe der APK auf doppelte Dateien prüfen ·
 Workflow-PDF-Teil und Private-Brain-Teil auf den neuesten Stand.
 Start der Web-Fassung (PageSpeed mobil 26.12.: Leistung 54, Barrierefreiheit 96, Best Practices 100, SEO 63): Startseite springt beim Aufbau (Layout-Verschiebung 0,77, fast ganz `main#main`; Ziel unter 0,1, Platz vorab freihalten) · `tresor.js` (641 KiB) teilen und nachladen · Kalender-Rahmen der Glocke (rund 250 KiB) erst nach dem ersten Bild laden · Logo in passender Größe · `sprache.js` wird zweimal geladen (einmal mit, einmal ohne `?v=`), nur einmal laden und prüfen, ob zwei Fassungen nebeneinander laufen · JavaScript verkleinern (rund 50 KiB) · Cache-Dauer ist von GitHub Pages fest vorgegeben.
 **Datei-Organizer:** Maske bei zwei Namensspalten und bei „Direkt mit Claude“ · Hinweis „setzt bei Seite N fort“ nur kurz zeigen.
-**Private Brain Pro:** Alltagswörter (siehe 3) · Personen mit mehreren Schreibweisen.
+**Private Brain Pro:** Personen mit mehreren Schreibweisen.
 **Workflow PDF Pro:** Kern 1.2.19 (übernommene fremde Teile und Feldinhalte aus Arbeitsständen prüfen) · neues Design der Kern-Fenster, dann Handbuch ·
 Tempo der Maske bei sehr langen Texten · Vorschlag des Copiloten beim Dokumentwechsel nicht verlieren · PDF ohne Reste Fassung 10 ·
 Teilen aus dem Kern mit Modus und Unterschriftsfeld im ausfüllbaren PDF.
