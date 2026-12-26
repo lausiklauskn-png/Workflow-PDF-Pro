@@ -297,7 +297,8 @@ test('Datenbank-Schutz', async t => {
     const ende = async absturz => { if (absturz) await page.evaluate(() => { window.__absturz = true; }); await page.reload(); await bereit(page); };
     const imTresor = id => page.evaluate(async id => { const r = new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault), d = (await r.load('probe', 'docs', id)).record; return [d.name, d.fields[0]?.value, d.folderId || null]; }, id);
     const stand = async id => { const d = await inDb(page, id); return d && [d.name, d.fields[0]?.value, d.folderId || null]; };
-    const notstand = () => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPTresorNotstand1'); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => x.id)); }; }; }));
+    // versiegelte Einträge (seit 1.0.37) und lesbare aus älteren Fassungen
+    const notstand = () => page.evaluate(() => Promise.all(['WPPTresorNotstand1', 'WPPTresorNotstand1v'].map(n => new Promise(ja => { const o = indexedDB.open(n); o.onsuccess = () => { const r = o.result.transaction('docs').objectStore('docs').getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => x.id)); }; }; }))).then(l => l.flat()));
     const sichern = () => page.evaluate(() => window.WFPNativeVault.withStorage(s => s.flush()));
     const auf = async name => { const id = await dokument(page, name); await page.evaluate(id => window.WPPDocAendern(id, d => { d.fields = [{ id: 'f0', page: 0, type: 'text', label: 'Vorname', x: 20, y: 30, w: 40, h: 4, value: '', geprueft: true }]; }), id);
       await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForSelector('#seiten .feld[data-id="f0"] input, #seiten .feld[data-id="f0"] textarea'); await page.waitForFunction(id => !window.__wfpdf.eingang.PRUEF.laufend.has(id), id); await page.waitForTimeout(500); await sichern(); return id; };
@@ -364,7 +365,7 @@ test('Datenbank-Schutz', async t => {
     const imTresor = id => page.evaluate(id => new window.WFPVaultRecords(window.Capacitor.Plugins.WorkflowVault).load('probe', 'docs', id).then(r => r.record, () => null), id);
     const langsam = ms => page.evaluate(ms => { const V = window.Capacitor.Plugins.WorkflowVault; V.__b = V.__b || V.begin; V.begin = async a => { await new Promise(r => setTimeout(r, ms)); return V.__b(a); }; }, ms);
     const sichern = () => page.evaluate(() => window.WFPNativeVault.withStorage(s => s.flush()));
-    const ohneNotstand = () => page.evaluate(() => new Promise((ja, nein) => { const o = indexedDB.open('WPPTresorNotstand1'); o.onsuccess = () => { const t = o.result.transaction('docs', 'readwrite'); t.objectStore('docs').clear(); t.oncomplete = () => { o.result.close(); ja(); }; t.onerror = nein; }; }));
+    const ohneNotstand = () => page.evaluate(() => new Promise((ja, nein) => { const o = indexedDB.open('WPPTresorNotstand1v'); o.onsuccess = () => { const t = o.result.transaction('docs', 'readwrite'); t.objectStore('docs').clear(); t.oncomplete = () => { o.result.close(); ja(); }; t.onerror = nein; }; }));
     // 1 Ein Sichern läuft schon (wie nach „Speichern“ oder vor dem Schreiben einer Datei), ein zweites wird abgewartet (C Tresor unter Last: „Muster brief“)
     const id = await dokument(page, 'Muster brief'); await sichern(); await langsam(400);
     const r = await page.evaluate(async id => { await window.WPPDocAendern(id, d => { d.name = 'Brief benannt'; }); void window.WFP.DB.vektorenWeg('gibtEsNicht'); await new Promise(r => setTimeout(r, 30)); const t0 = performance.now(); await window.WFPNativeVault.withStorage(s => s.flush()); return performance.now() - t0; }, id);
