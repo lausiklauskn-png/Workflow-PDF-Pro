@@ -585,6 +585,8 @@ Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umb
    `APPS`, der eigene App-Name im Filter von `offen`, der Merker `wpp_tresor_befund_v1`). Keine eigene Anfrage stellen.
 5. **Pflicht** im Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch, und bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen. Fehlt er, sieht ein
    beschädigter Tresor nur wie „falsches Passwort“ aus.
+   Das Paket läuft ab Android 7 (minSdk 24; dort merkt es sich keine Ordner und ist so schnell wie bis 1.0.36). `DateiAblage` ist nur für JVM-Proben und Windows; ihr Umbenennen (java.nio.file, erst ab API 26) steckt in der Klasse
+   `Platte`, die Android nie lädt.
 6. Tresor-Aufrufe nur aus **einem** Arbeits-Thread (die Ablage ist nicht für mehrere gebaut).
 7. Pflicht-Probe je App: halber neuester Stand → Fenster erscheint, Brief davor lesbar, erneutes Senden ohne Doppel; mit Gegenprobe ohne `alleHinweise`. Dazu ein
    Emulator-Lauf mit dem eigenen Tresor-Anschluss.

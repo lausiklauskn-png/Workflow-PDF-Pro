@@ -3,6 +3,7 @@ package de.familyprojekt.tresor;
 import android.content.ContentResolver;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import java.io.ByteArrayOutputStream;
@@ -75,6 +76,7 @@ public final class SafAblage implements Ablage {
         }
 
         @Override public String elternVon(String kennung) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null; // findDocumentPath gibt es erst ab Android 8: dann gilt nichts Gemerktes, gelesen wird wie früher
             try {
                 DocumentsContract.Path weg = DocumentsContract.findDocumentPath(resolver, dok(kennung));
                 List<String> teile = weg == null ? null : weg.getPath();
