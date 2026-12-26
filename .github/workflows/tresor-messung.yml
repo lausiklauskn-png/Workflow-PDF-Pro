@@ -28,9 +28,9 @@ jobs:
           baue(){ (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest); mkdir -p "$RUNNER_TEMP/$1"
             cp "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" "$RUNNER_TEMP/$1/app.apk"; cp "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" "$RUNNER_TEMP/$1/test.apk"; }
           baue nachher
-          p=android/app/src/main/java/de/familyprojekt/tresor
+          p=android/app/src/main/java
           rm -r $p android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeTresorVerzeichnisTest.java
-          git checkout 55aa2ce -- $p
+          git checkout 036c3c5 -- $p
           baue vorher
       - name: KVM für den Emulator
         run: |
