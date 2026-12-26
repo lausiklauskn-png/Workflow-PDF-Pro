@@ -322,6 +322,8 @@ public class DokumentAblageTest {
             neu.daten = Arrays.copyOf(gut, 100); l.p.abgezogenNachFehler = true; erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> new Uebergaben(wpp).offen());
             assertTrue(wpp.hinweiseAbholen().isEmpty());
         }
+        l.p.abgezogen = false; l.p.nachFehler = 0; // auch eine App, die nicht heilt, nennt es beim richtigen Namen
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> new Uebergaben(wpp).offen()); }
     }
 
     @Test public void eineAndereAppSchreibtGerade() throws Exception {

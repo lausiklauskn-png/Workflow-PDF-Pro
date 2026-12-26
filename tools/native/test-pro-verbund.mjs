@@ -286,7 +286,7 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
     assert.equal(await page.locator('#nativeTresorBefund [data-tresor-befund=eintragen]').count(),1,'unreadable files are not offered');assert.deepEqual(f.wieder||[],[],'nothing without a tap');
     assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeTresorBefund');return d.scrollWidth<=d.clientWidth+1;}),true,'fits 360 px');
     await page.click('#nativeTresorBefund [data-tresor-befund=eintragen]');await page.waitForFunction(()=>/Wieder eingetragen/.test(document.querySelector('#nativeTresorBefund')?.textContent||''));assert.deepEqual(f.wieder,['Uebergaben/brief-7/a.fpt']);
-    await page.click('#nativeTresorBefund [data-tresor-befund=close]');assert.equal(await page.locator('#nativeTresorBefund').count(),0);
+    await page.click('#nativeTresorBefund [data-tresor-befund=close]');await page.waitForSelector('#nativeTresorBefund',{state:'detached'});
     await page.evaluate(()=>WFPProVerbund.dialog());await page.waitForSelector('#nativeProVerbund [data-tresor-befund=oeffnen]');
     assert.deepEqual(errors,[]);await page.close();
   });
