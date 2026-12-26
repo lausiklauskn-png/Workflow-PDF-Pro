@@ -1,0 +1,40 @@
+name: minsdk24-wegwerf
+on: { push: { branches: ['claude/wpp-137-minsdk24-wegwerf'] } }
+permissions: { contents: read }
+jobs:
+  minsdk24:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '24', cache: npm }
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      - run: npm ci
+      - run: npm run sync:android
+      - name: Lint und Unit-Tests mit minSdk 24
+        working-directory: android
+        run: |
+          grep -n minSdk variables.gradle
+          bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 --continue lintDebug testDebugUnitTest; echo "GRADLE $?"
+      - name: Befunde
+        if: always()
+        run: |
+          cat > /tmp/b.py <<'P'
+          import glob, sys, xml.etree.ElementTree as E
+          for f in glob.glob('android/app/build/reports/lint-results-debug.xml'):
+              for i in E.parse(f).getroot():
+                  o=i.find('location').get('file','') if i.find('location') is not None else ''
+                  if i.get('severity') in ('Error','Fatal') or i.get('id') in ('NewApi','InlinedApi','ObsoleteSdkInt') or '/tresor/' in o:
+                      print('LINT',sys.argv[1],i.get('severity'),i.get('id'),o.split('/java/')[-1],i.find('location').get('line'),i.get('message')[:160])
+          t=[E.parse(f).getroot().attrib for f in glob.glob('android/app/build/test-results/testDebugUnitTest/*.xml')]
+          print('TESTS',sys.argv[1],sum(int(x['tests']) for x in t),'rot',sum(int(x['failures'])+int(x['errors']) for x in t))
+          P
+          python3 /tmp/b.py mit
+      - name: Kontrolle ohne die Ausnahme muss Lint anschlagen
+        if: always()
+        run: |
+          sed -i '/@SuppressWarnings("NewApi")/d' android/app/src/main/java/de/familyprojekt/tresor/DateiAblage.java
+          (cd android && ./gradlew --no-daemon lintDebug || true) > /dev/null 2>&1
+          python3 /tmp/b.py ohne
