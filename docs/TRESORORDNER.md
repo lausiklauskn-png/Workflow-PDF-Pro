@@ -471,8 +471,8 @@ Stand. Verloren geht dabei nichts.
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
 unverschlüsselt im App-Speicher (`WorkflohPDF1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
 
-**Notstand und Schnappschuss (1.0.37):** Der Notstand der Datensätze (`WPPTresorNotstand1`) ist mit dem Schlüssel des Zwischenplatzes versiegelt; lesbare Einträge
-älterer Fassungen werden noch eingespielt. Lässt sich nicht versiegeln, geht der Datensatz gleich in den Tresor. Geht der Schlüssel verloren und stürzt die App
+**Notstand und Schnappschuss (1.0.37):** Der Notstand der Datensätze (`WPPTresorNotstand1`) ist mit dem Schlüssel des Zwischenplatzes versiegelt und liegt in `WPPTresorNotstand1v`, damit eine ältere Fassung weiter aufgeht; lesbare Einträge
+älterer Fassungen werden noch eingespielt. Lässt sich nicht versiegeln, geht der Datensatz gleich in den Tresor. Geht jemand auf eine ältere Fassung zurück, öffnet sie die Ablage wie gewohnt; das Wartende kommt mit der neuen wieder (geprüft mit dem echten Bündel 1.0.32). Geht der Schlüssel verloren und stürzt die App
 im selben Augenblick ab, fehlen höchstens die letzten Sekunden; der Dialog nennt das Dokument.
 Der Kern schreibt beim Verlassen der Seite Name und Feldwerte des offenen Dokuments lesbar in den `localStorage` (`wfpdf_notstand_v1`). Die Hülle lässt das nur
 noch zu, solange dieser Stand nirgends sicher liegt (weder versiegelt im Notstand noch bestätigt im Tresor). Vor dem Sperren wird erst gespeichert. Scheitert

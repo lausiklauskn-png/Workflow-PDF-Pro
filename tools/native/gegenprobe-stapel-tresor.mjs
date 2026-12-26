@@ -34,6 +34,7 @@ const FAELLE = [
   { name: 'frisch Getipptes wird vor dem Sperren nicht gespeichert', teil: 'H', datei: V, alt: 'await dokSichern();await pause();', neu: 'await pause();' },
   { name: 'Speichern scheitert, der Schnappschuss geht trotzdem weg', teil: 'H', datei: V, alt: "return !!n&&sicher.has(n.id)&&(n.updatedAt||'')<=sicher.get(n.id);", neu: 'return true;' },
   { name: 'alter lesbarer Eintrag wird nicht eingespielt', teil: 'I', datei: N, alt: 'if (!geheim) { aus.push(x); continue; }', neu: 'if (!geheim) continue;' },
+  { name: 'Versiegeltes in der Datenbank, die ältere Fassungen lesen', teil: 'A', datei: N, alt: "zu = lager(NAME + 'v');", neu: 'zu = lager(NAME);' },
   { name: 'unlesbarer Eintrag wird nicht genannt', teil: 'I', datei: V, alt: "if(!x.record){verlorenAngaben.push([x.id,x.stempel]);verloren.push(", neu: "if(!x.record){verlorenAngaben.push([x.id,x.stempel]);[].push(" },
   { name: 'liest bei jeder Seite den ganzen Stapel neu', teil: 'J', datei: S, alt: "seiteFertig: async (i, s) => { if", neu: "seiteFertig: async (i, s) => { if (siegel()) { for (let k = 0; k < 8; k++) await S1.datei(a.id); await S1.seiten(a.id); } if" },
   { name: 'hält je Seite eine Kopie der Datei fest', teil: 'J', datei: S, alt: "seiteFertig: async (i, s) => { if", neu: "seiteFertig: async (i, s) => { if (siegel()) (window.__fest ||= []).push((await S1.datei(a.id)).slice()); if" }

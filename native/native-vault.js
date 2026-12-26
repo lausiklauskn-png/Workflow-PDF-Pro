@@ -140,7 +140,7 @@
     platz?.vergessen();platz=platzFuer(state);const notstand=WFPVaultNotstand.create(state.id,platz);await knappMessen();
     gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,sicher:sicherMerken,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     // Dateien und Angaben unter EINER Sperre: zwei Fenster zugleich legten sonst eine überflüssige Kopie an
-    verloren=[];verlorenAngaben=[];const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};angabenWeg=l=>notstand.weg(l);
+    verloren=[];verlorenAngaben=[];dateiKopie.clear();const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};angabenWeg=l=>notstand.weg(l);
     if(platz)await platz.einspielen(alles);else await alles();
     return gebunden;
   }
@@ -174,6 +174,7 @@
         const d={...doc,id,name:doc.name+' '+t('kopie'),pages:seiten,fields:(doc.fields||[]).filter(f=>(f.page||0)<seiten.length)};delete d.wppOcr;delete d.wppText;
         await kopieAblegen(d,x.inhalt.bytes,x.inhalt.texte);
       }
+      if(doc)dateiKopie.set(x.id,id);
       if(doc)kopien.push(doc.name);weg.push([x.id,x.stempel]);
     }
     if(n||kopien.length)await gebunden.schreibeJetzt();
@@ -199,7 +200,7 @@
     const ort=document.querySelector('.native-vault-dialog[open] #nativeAblage p');if(!ort){window.__wfpdf?.dlg?.toast?.(t('nurImSpeicher').replace('{n}',nurImSpeicher));return;}
     const p=document.createElement('p');p.id='nativeNurImSpeicher';p.setAttribute('role','alert');p.textContent=t('nurImSpeicher').replace('{n}',nurImSpeicher);ort.after(p);
   }
-  let verlorenAngaben=[],angabenWeg=async()=>{};
+  const dateiKopie=new Map();let verlorenAngaben=[],angabenWeg=async()=>{};
   /* Was außer dem Zwischenplatz noch mit seinem Schlüssel verschlüsselt ist: Striche und offene Stapel. Kann der Stapel-Baustein nicht zählen (noch nicht
      geladen, Datenbank zu), bleibt der Schlüssel: ihn wegzuwerfen, machte einen offenen Stapel unlesbar. */
   const stricheOffen=async()=>{let stapel=1;try{if(window.WPPStapelOffen)stapel=await window.WPPStapelOffen();}catch{/* bleibt 1 */}return stapel+((await window.WPPStricheOffen?.())||0);};
@@ -219,13 +220,17 @@
      Gelöschtes kommt nicht wieder. */
   async function notstandEinspielen(notstand){
     let da=[];try{da=await notstand.lesen();}catch{return;}
-    const hash=WFPVaultMigration.hash,weg=[],kopien=[];let n=0;
+    const hash=WFPVaultMigration.hash,weg=[],kopien=[],gesehen=new Set();let n=0;
     for(const x of da){
+      // Zwei Einträge für ein Dokument (dazwischen lief eine ältere Fassung): erst den einen in den Tresor, dann entscheidet der Prüfwert über den anderen
+      if(gesehen.has(x.id)){await gebunden.schreibeJetzt();}gesehen.add(x.id);
       if(!x.record){verlorenAngaben.push([x.id,x.stempel]);verloren.push({id:x.id,stempel:x.stempel,name:(await original.get('docs',x.id))?.name||x.id,zeit:x.zeit});continue;}
       const jetzt=await original.get('docs',x.id),wert=jetzt?await hash(jetzt):null,basis=Array.isArray(x.basis)?x.basis:[];
       const steht=jetzt?wert===await hash(x.record):!basis.includes(null)||!(await original.get('files',x.id));
       if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht
-      if(basis.includes(wert)){await gebunden.put('docs',x.record);n++;continue;}
+      if(basis.includes(wert)){await gebunden.put('docs',x.record);n++;weg.push([x.id,x.stempel]);continue;}   // weg erst unten, wenn es bestätigt im Tresor steht
+      // Von diesem Dokument liegt aus demselben Abbruch schon eine Kopie mit der Datei daneben: die Angaben gehören zu ihr, keine zweite Kopie
+      if(dateiKopie.has(x.id)){const kid=dateiKopie.get(x.id),k=await gebunden.get('docs',kid);if(k){const d={...x.record,id:kid,name:x.record.name+' '+t('kopie'),pages:k.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<k.pages.length)};delete d.wppOcr;delete d.wppText;await gebunden.put('docs',d);n++;weg.push([x.id,x.stempel]);continue;}}
       const id=x.id+'-'+x.stempel;                                    // fest: ein zweiter Anlauf legt keine zweite Kopie an
       if(!await original.get('docs',id)){
         const texte=await gebunden.get('texte',x.id),d={...x.record,id,name:x.record.name+' '+t('kopie'),pages:jetzt.pages,fields:(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length)};
