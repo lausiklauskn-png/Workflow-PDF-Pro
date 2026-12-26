@@ -77,6 +77,8 @@
 
 **1.0.36 (HS-WPP, 25.12.2026, Bausitzung „Suche“; Zweig `claude/wpp-136-suche`):** Bedeutungssuche nach jeder Wortsuche, Alltagswörter („Krankschreibung“ findet die Arbeitsunfähigkeitsbescheinigung), Kern 1.2.18. In der Hülle: `WFPEinordnenPause` (`native-hintergrund.js`) hält das stille Einordnen an, solange anderes rechnet oder jemand bedient; `SBKIM_MODEL_ROOT` erst nach Nachsehen in der Ablage (sonst lud die App bei abgezogener Karte ungefragt aus dem Netz). **500 Dokumente:** Beobachter über die ganze Seite müssen den Nachzug der Karten (`WPPKarten.zieht()`, `WPPKarten.still(m)`, solange der Kern in Stücken nachlegt) und `[data-bed-still]` auslassen; nie `querySelectorAll` über alle Karten je Bild (`ausserKarten` in `pro-copilot.js`). „älteste zuerst“ dreht der Kern um (`WFPListeUmgedreht`). `docs/SUCHE-BEDEUTUNG.md`, `docs/FASSUNG-1.0.36.md`. Proben `test:suche`, `test:suche-gegenprobe`. Nicht am Gerät.
 
+**Veröffentlicht 26.12.2026 als 1.0.36**/Build 37 Android + Windows aus 036c3c5 (Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`, nicht erneut auslösen; nächste 1.0.37). Offene Arbeiten aller Pro-Apps: `docs/PLAN_NAECHSTE_RUNDE.md`.
+
 **Veröffentlicht 23.12.2026 als 1.0.35**/Build 36 Android + Windows aus a198e60 (Nachweis `docs/VEROEFFENTLICHUNG-1.0.35.json`, nicht erneut auslösen; nächste 1.0.36).
 
 **1.0.35 (HS-WPP, 23.12.2026; Klaus: „Ja, behebe die Lücke mit der Steuer-ID jetzt“):** nur die Maske (`nummerWort`: die Beschriftung einer Nummer ist nie ein Name) und der Web-Text zum Diktat. Inhalt und Grenzen `docs/FASSUNG-1.0.35.md`.
