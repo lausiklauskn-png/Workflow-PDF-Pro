@@ -23,7 +23,11 @@
     close:['Schließen','Close','Закрыть','إغلاق'],
     // Ehrlich (HS-WPP 22.12.2026): was NICHT im Tresor verschlüsselt ist. Steht auch hinter dem ⓘ des Abschnitts „Tresor & Ablage“ (native-einstellungen.js).
     ohneAblage:['Solange du keinen Ordner gewählt hast, ist nichts verschlüsselt: Auch die PDFs liegen lesbar im Speicher der App.','As long as you have not chosen a folder, nothing is encrypted: the PDFs, too, lie readable in the app’s storage.','Пока вы не выбрали папку, ничего не зашифровано: PDF тоже лежат в памяти приложения в читаемом виде.','ما دمت لم تختر مجلدًا فلا شيء مشفر: ملفات PDF أيضًا تبقى مقروءة في تخزين التطبيق.'],
-    klartext:['Nicht verschlüsselt ist der Suchindex: Damit die App schnell findet, liegen Namen der Dokumente, kleine Vorschaubilder, ausgefüllte Werte und der Text der Seiten lesbar im Speicher der App – auch mit Tresor und auch, wenn er gesperrt ist. Ebenso ein Stapel, den du noch nicht abgelegt oder verworfen hast. Schütze das Gerät darum mit einer Bildschirmsperre.','The search index is not encrypted: so that the app finds things quickly, document names, small preview images, filled-in values and the text of the pages lie readable in the app’s storage – even with a vault, and even while it is locked. The same goes for a stack you have not yet filed or discarded. So protect the device with a screen lock.','Поисковый индекс не зашифрован: чтобы приложение быстро находило нужное, названия документов, маленькие изображения предпросмотра, заполненные значения и текст страниц лежат в памяти приложения в читаемом виде – даже с сейфом и даже когда он заперт. То же относится к пачке, которую вы ещё не сохранили и не отклонили. Поэтому защитите устройство блокировкой экрана.','فهرس البحث غير مشفر: لكي يجد التطبيق بسرعة، تبقى أسماء المستندات وصور المعاينة الصغيرة والقيم المعبأة ونص الصفحات مقروءة في تخزين التطبيق، حتى مع الخزنة وحتى عندما تكون مقفلة. وينطبق ذلك أيضًا على رزمة لم تحفظها أو تتجاهلها بعد. لذلك احمِ الجهاز بقفل الشاشة.'],
+    klarStapel:['Auch ein Stapel, den du noch nicht abgelegt oder verworfen hast, liegt lesbar dort.','A stack you have not yet filed or discarded is readable there too.','Пачка, которую вы ещё не сохранили и не отклонили, тоже лежит там в читаемом виде.','والرزمة التي لم تحفظها أو تتجاهلها بعد مقروءة هناك أيضًا.'],
+    klarStapelZu:['Ein Stapel, den du noch nicht abgelegt oder verworfen hast, liegt dort verschlüsselt.','A stack you have not yet filed or discarded is stored there encrypted.','Пачка, которую вы ещё не сохранили и не отклонили, лежит там в зашифрованном виде.','أما الرزمة التي لم تحفظها أو تتجاهلها بعد فهي مشفرة هناك.'],
+    stapelOffen:['Es ist noch ein Stapel offen. Lege ihn zuerst ab oder verwirf ihn, dann kannst du die Ablage wechseln.','A stack is still open. File or discard it first, then you can change the storage.','Есть незавершённая пачка. Сначала сохраните или отклоните её, затем можно сменить хранилище.','ما زالت هناك رزمة مفتوحة. احفظها أو تجاهلها أولًا، ثم يمكنك تغيير مكان التخزين.'],
+    zumStapel:['Zum Stapel','Go to stack','К пачке','إلى الرزمة'],
+    klartext:['Nicht verschlüsselt ist der Suchindex: Damit die App schnell findet, liegen Namen der Dokumente, kleine Vorschaubilder, ausgefüllte Werte und der Text der Seiten lesbar im Speicher der App – auch mit Tresor und auch, wenn er gesperrt ist. Schütze das Gerät darum mit einer Bildschirmsperre.','The search index is not encrypted: so that the app finds things quickly, document names, small preview images, filled-in values and the text of the pages lie readable in the app’s storage – even with a vault, and even while it is locked. So protect the device with a screen lock.','Поисковый индекс не зашифрован: чтобы приложение быстро находило нужное, названия документов, маленькие изображения предпросмотра, заполненные значения и текст страниц лежат в памяти приложения в читаемом виде – даже с сейфом и даже когда он заперт. Поэтому защитите устройство блокировкой экрана.','فهرس البحث غير مشفر: لكي يجد التطبيق بسرعة، تبقى أسماء المستندات وصور المعاينة الصغيرة والقيم المعبأة ونص الصفحات مقروءة في تخزين التطبيق، حتى مع الخزنة وحتى عندما تكون مقفلة. لذلك احمِ الجهاز بقفل الشاشة.'],
     notice:['PDFs, Originale, Felder und Übersetzungsstände werden übernommen. Alte Ordner und Sicherungen bleiben erhalten. API-Schlüssel und Netzidentitäten bleiben auf diesem Gerät.','PDFs, originals, fields and translation progress are transferred. Old folders and backups are retained. API keys and network identities stay on this device.','PDF, оригиналы, поля и ход перевода будут перенесены. Старые папки и резервные копии сохранятся. Ключи API и сетевые идентификаторы останутся на устройстве.','تُنقل ملفات PDF والأصول والحقول وتقدم الترجمة. تُحفظ المجلدات والنسخ الاحتياطية القديمة. تبقى مفاتيح API وهويات الشبكة على هذا الجهاز.'],
     confirm:['Übernahme starten und diesen Tresor verwenden','Transfer and use this vault','Перенести и использовать это хранилище','بدء النقل واستخدام هذه الخزنة'],
     cancel:['Abbrechen','Cancel','Отмена','إلغاء'],
@@ -133,10 +137,10 @@
       }
     }
     await local.commit(changes);
-    const notstand=WFPVaultNotstand.create(state.id);platz?.vergessen();platz=platzFuer(state);await knappMessen();
-    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
+    platz?.vergessen();platz=platzFuer(state);const notstand=WFPVaultNotstand.create(state.id,platz);await knappMessen();
+    gebunden=WFPVaultDB.create({journal,local,records,sammeln:{ruheMs:10000,hoechstensMs:60000,zwischen:platz,knapp:()=>knapp,sofort:()=>document.visibilityState==='hidden'||verlaesst,notstand,sicher:sicherMerken,abdruck:WFPVaultMigration.hash,fehler:error=>{gate.fault=true;gate.blocked=true;gate.generation++;status('error');void manage(true,error);}}});
     // Dateien und Angaben unter EINER Sperre: zwei Fenster zugleich legten sonst eine überflüssige Kopie an
-    verloren=[];const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};
+    verloren=[];verlorenAngaben=[];const alles=async()=>{if(platz)await zwischenEinspielen();await notstandEinspielen(notstand);};angabenWeg=l=>notstand.weg(l);
     if(platz)await platz.einspielen(alles);else await alles();
     return gebunden;
   }
@@ -186,7 +190,7 @@
   function verlorenZeigen(){
     if(!verloren.length||document.getElementById('nativeVerloren'))return;const p=gebunden,d=document.createElement('dialog');d.className='native-vault-dialog';d.id='nativeVerloren';d.dataset.keinUe='';
     const h=document.createElement('h2'),wer=document.createElement('p'),text=document.createElement('p'),a=document.createElement('div');h.textContent=t('verlorenTitel');wer.textContent=liste(verloren);text.textContent=t('verloren');a.className='pro-knoepfe';
-    d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await p.verwerfen(verloren.map(x=>[x.id,x.stempel]));verloren=[];d.close();d.remove();},true);d.showModal();
+    d.append(h,wer,text,a);document.body.append(d);d.oncancel=e=>e.preventDefault();button(a,'verlorenOk',async()=>{await angabenWeg(verlorenAngaben);await p.verwerfen(verloren.map(x=>[x.id,x.stempel]));verloren=[];verlorenAngaben=[];d.close();d.remove();},true);d.showModal();
   }
   async function wartende(state){const p=state?.id&&platzFuer(state);if(!p)return[];const l=[];for(const x of await p.wartend())l.push({...x,name:(await original.get('docs',x.id))?.name||x.id});return l;}
   let nurImSpeicher=0;
@@ -195,7 +199,20 @@
     const ort=document.querySelector('.native-vault-dialog[open] #nativeAblage p');if(!ort){window.__wfpdf?.dlg?.toast?.(t('nurImSpeicher').replace('{n}',nurImSpeicher));return;}
     const p=document.createElement('p');p.id='nativeNurImSpeicher';p.setAttribute('role','alert');p.textContent=t('nurImSpeicher').replace('{n}',nurImSpeicher);ort.after(p);
   }
-  const stricheOffen=async()=>(await window.WPPStricheOffen?.())||0;
+  let verlorenAngaben=[],angabenWeg=async()=>{};
+  /* Was außer dem Zwischenplatz noch mit seinem Schlüssel verschlüsselt ist: Striche und offene Stapel. Kann der Stapel-Baustein nicht zählen (noch nicht
+     geladen, Datenbank zu), bleibt der Schlüssel: ihn wegzuwerfen, machte einen offenen Stapel unlesbar. */
+  const stricheOffen=async()=>{let stapel=1;try{if(window.WPPStapelOffen)stapel=await window.WPPStapelOffen();}catch{/* bleibt 1 */}return stapel+((await window.WPPStricheOffen?.())||0);};
+  /* Schnappschuss des Kerns beim Verlassen der Seite (localStorage, sofort geschrieben und darum immer lesbar): nur für Eingaben, die noch NIRGENDS sicher
+     liegen. sicher = bis zu diesem Stand (updatedAt) steht das Dokument verschlüsselt im Notstand oder bestätigt im Tresor; der Kern spielt den Schnappschuss
+     ohnehin nur ein, wenn er neuer ist als der Datensatz. Schlägt das Speichern fehl, gilt nichts als sicher und der Schnappschuss bleibt. */
+  /* Vor dem Sperren: was gerade getippt ist, speichert der Kern erst nach 0,35 s – dann wäre das Tor schon zu. Scheitert es, sagt es der Dialog der Ablage,
+     und der Schnappschuss des Kerns bleibt liegen. */
+  async function dokSichern(){const d=window.__wfpdf?.S?.doc;if(!d||gate.blocked||gate.fault||!window.WPPDocAendern||(d.updatedAt||'')<=(sicher.get(d.id)||''))return;const {name,updatedAt}=d,fields=JSON.stringify(d.fields||[]);
+    try{await window.WPPDocAendern(d.id,x=>{x.name=name;x.fields=JSON.parse(fields);x.updatedAt=updatedAt;});}catch(error){console.warn('Vor dem Sperren sichern',error);}}
+  const SCHNAPP='wfpdf_notstand_v1',sicher=new Map();
+  const sicherMerken=d=>{const n=d&&d.updatedAt||'';if(d&&n>=(sicher.get(d.id)||''))sicher.set(d.id,n);};
+  const schnappUnnoetig=wert=>{if(!platz)return false;try{const n=JSON.parse(wert);return !!n&&sicher.has(n.id)&&(n.updatedAt||'')<=sicher.get(n.id);}catch{return false;}};
   /* Was beim letzten Mal nicht mehr in den Tresor kam (App beendet, abgestürzt, Fenster zu): einspielen, bevor jemand liest; erst hier, also nur
      bei entsperrter Ablage. Nie etwas Neueres überschreiben: eingespielt wird nur auf den Stand, auf dem der Notstand beruht. Steht im Tresor
      etwas anderes (zweites Gerät, zurückgeholte Sicherung), bleibt das, und der Notstand wird eine eigene Kopie mit Hinweis. Im Tresor
@@ -204,6 +221,7 @@
     let da=[];try{da=await notstand.lesen();}catch{return;}
     const hash=WFPVaultMigration.hash,weg=[],kopien=[];let n=0;
     for(const x of da){
+      if(!x.record){verlorenAngaben.push([x.id,x.stempel]);verloren.push({id:x.id,stempel:x.stempel,name:(await original.get('docs',x.id))?.name||x.id,zeit:x.zeit});continue;}
       const jetzt=await original.get('docs',x.id),wert=jetzt?await hash(jetzt):null,basis=Array.isArray(x.basis)?x.basis:[];
       const steht=jetzt?wert===await hash(x.record):!basis.includes(null)||!(await original.get('files',x.id));
       if(steht){weg.push([x.id,x.stempel]);continue;}                 // schon geschrieben bzw. im Tresor gelöscht
@@ -272,7 +290,7 @@
     }
     gate.resume(bound);loslassen(selected.configured?selected.id:null);
     delete document.documentElement.dataset.wfpVaultLocked;
-    panel?.close();panel?.remove();panel=null;verlorenZeigen();
+    panel?.close();panel?.remove();panel=null;verlorenZeigen();document.dispatchEvent(new CustomEvent('wpp:ablage-offen'));
     return gate.db;
   }
   // Knöpfe aus der gemeinsamen Bedien-Datei (flach, ein farbiger nächster Schritt); ohne sie wie bisher.
@@ -292,7 +310,18 @@
     }:null;
     const z=P.ordnerZeile(pfad,oeffnen);z.prepend(P.zustand(Boolean(state.unlocked)));return z;
   }
+  /* Umzug in eine andere Ablage erst, wenn kein Stapel offen ist: er ist mit dem Schlüssel dieser Ablage verschlüsselt, seine Datei liegt vielleicht nur hier. */
+  async function stapelOffen(){
+    if(!active)return false;let n=1;try{n=window.WPPStapel?.offene?await window.WPPStapel.offene():0;}catch{/* nicht zu zählen: lieber nicht umziehen */}
+    if(!n)return false;
+    panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.id='nativeStapelOffen';panel.dataset.keinUe='';
+    const h=document.createElement('h2'),p=document.createElement('p'),a=document.createElement('div');h.textContent=t('title');p.setAttribute('role','alert');p.textContent=t('stapelOffen');a.className='pro-knoepfe';panel.append(h,p,a);document.body.append(panel);
+    const weg=()=>{panel?.close();panel?.remove();panel=null;};
+    button(a,'zumStapel',async()=>{weg();document.querySelector('.dlg.wpp-einst .wpp-es-zu')?.click();await window.WPPStapel.oeffnen();},true);button(a,'cancel',async()=>weg());
+    panel.showModal();return true;
+  }
   async function confirmMove(state){
+    if(await stapelOffen())return;
     panel?.close();panel?.remove();panel=document.createElement('dialog');panel.className='native-vault-dialog';panel.dataset.keinUe='';
     const title=document.createElement('h2'),text=document.createElement('p'),actions=document.createElement('div');actions.className='pro-knoepfe';title.textContent=t('title');text.textContent=t('notice');panel.append(title,text,actions);document.body.append(panel);panel.showModal();
     button(actions,'cancel',async()=>{panel.close();panel.remove();panel=null;});
@@ -339,7 +368,7 @@
     kopf.className='pro-kasten-kopf';h.textContent=t('title');kopf.append(h);
     text.id='nativeAblageZeile';actions.className='pro-knoepfe';
     // Erklärungen nur hinter ⓘ, zugeklappt (Leitfaden § 1.2).
-    const erklaerung=document.createElement('div');for(const k of ['info',...(active||locked?[]:['ohneAblage']),'klartext','notice']){const p=document.createElement('p');p.textContent=t(k);erklaerung.append(p);}
+    const erklaerung=document.createElement('div');for(const k of ['info',...(active||locked?[]:['ohneAblage']),'klartext','notice']){const p=document.createElement('p');p.textContent=k==='klartext'?t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel'):t(k);erklaerung.append(p);}
     const i=P?P.info('wpp-tresor-ablage',erklaerung):null;
     if(i)kopf.append(i.knopf);
     panel.append(kopf);if(i)panel.append(i.inhalt);else panel.append(erklaerung);
@@ -380,7 +409,7 @@
       // Ein Schritt (Klaus 2026-11-04): nur den Speicher wählen; Hauptordner, Tresor und eigene Ablage mit einem Passwort.
       const einSchritt=typeof api.tresorEinrichten==='function';
       if(einSchritt)button(actions,'einrichten',async()=>{
-        note.textContent='';
+        if(await stapelOffen())return;note.textContent='';
         let answer;
         try{answer=await api.tresorEinrichten({language:language()});}
         catch(error){const m=window.WFPWoLiegtWas?.meldung(error);if(m){note.textContent=m;return;}throw error;}
@@ -388,7 +417,7 @@
         await confirmMove(answer.state);
       },!active);
       button(actions,'choose',async()=>{
-        note.textContent='';
+        if(await stapelOffen())return;note.textContent='';
         for(let mal=0;mal<3;mal++){
           let answer;
           try{answer=await api.choose({language:language()});}
@@ -404,7 +433,7 @@
         button(actions,'recovery',async()=>{const answer=await api.createRecovery({location:active.state.location,language:language()});if(answer?.created)show({exists:true,createdAt:answer.createdAt});});
       }
       // Sperren nur, wenn die Ablage offen ist (Leitfaden § 1.4: Unnötiges verschwindet).
-      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await pause();await active.journal.tail;await gebunden?.aufraeumen(stricheOffen).catch(()=>{});await api.lock();platz?.vergessen();loslassen();await boot();});
+      if(active)button(actions,'lock',async()=>{document.activeElement?.blur();await window.WPPStapel?.anhalten?.();await dokSichern();await pause();await active.journal.tail;await gebunden?.aufraeumen(stricheOffen).catch(()=>{});await api.lock();platz?.vergessen();loslassen();await boot();});
       const fuss=document.createElement('div');fuss.className='pro-knoepfe';panel.append(fuss);
       window.WFPProVerbund?.append(panel,fuss);
       // Gemeinsamer Tresorordner (Schritt D1): eigener Abschnitt „Tresor (alle Pro-Apps)“, nur bei entsperrter Ablage.
@@ -435,6 +464,7 @@
   // Portable preferences are saved independently of local secrets/consents.
   const set=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
+    if(key===SCHNAPP&&this===localStorage&&schnappUnnoetig(value)){if(schnappUnnoetig(this.getItem(key)))this.removeItem(key);return undefined;}
     const result=set.call(this,key,value);
     if(this===localStorage&&WFPVaultPreferences.keys.includes(key)&&active&&!gate.blocked){
       const snapshot=WFPVaultPreferences.snapshot();
@@ -444,10 +474,27 @@
   };
   const withStorage=work=>gate.stable(()=>work({db:gate.db,state:active?.state||null,
     records,journal:active?.journal||null,flush:()=>gebunden?.schreibeJetzt()||Promise.resolve()}));
-  window.WFPNativeVault=Object.freeze({klartext:()=>(active?'':t('ohneAblage')+' ')+t('klartext'),manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
+  /* Kopie eines Stapels im Tresor, wenn sein Original nicht in der Bibliothek steht: verschlüsselt im Fach „settings“ wie die Quittungen der Pro-Apps, nicht in
+     „files“ – sonst schriebe das Journal die ganze PDF zweimal, und jedes andere Gerät an diesem Tresor bekäme einen Eintrag dafür. Sperren wartet darauf. */
+  const stapelId=id=>'stapel~'+id;
+  /* In der Reihe des Journals, aber ein Fehler hier (Speicher voll) hält die Ablage nicht an: am Bestand ist nichts geändert, der Aufrufer erfährt es */
+  const nebenher=work=>withStorage(async({state,journal})=>{let fehler=null,wert;await journal.enqueue(async()=>{try{await journal.check();wert=await work(state);}catch(error){fehler=error;}});if(fehler)throw fehler;return wert;});
+  const stapelKopie={
+    /* schreiben, zurücklesen, vergleichen; erst dann gilt sie */
+    ablegen:(id,name,bytes)=>nebenher(async state=>{const info=await records.save(state.location,'settings',{id:stapelId(id),name,bytes});
+      const {record}=await records.load(state.location,'settings',stapelId(id),info.hash),hash=b=>WFPVaultMigration.hash({b:new Uint8Array(b)});if(await hash(record.bytes)!==await hash(bytes))throw Error('VAULT_WRITE_UNCONFIRMED');}),
+    da:async id=>(await api.info({location:active.state.location,store:'settings',id:stapelId(id)})).exists===true,
+    holen:id=>nebenher(async state=>(await records.load(state.location,'settings',stapelId(id))).record),
+    weg:id=>nebenher(async state=>{if((await api.remove({location:state.location,store:'settings',id:stapelId(id)})).saved!==true)throw Error('VAULT_WRITE_UNCONFIRMED');})};
+  const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel');
+  window.WFPNativeVault=Object.freeze({klartext:klarText,manage,boot,gate,selectLocation:confirmMove,aktiv:()=>active?.state||null,withStorage,
     /* Für kleine Datensätze anderer Bausteine (Striche, native-dokument.js): derselbe Schlüssel wie im Zwischenplatz. null = es gibt keinen Tresor;
        {zu:true} = Tresor gesperrt, nicht erreichbar oder noch nicht geöffnet: dann darf nichts lesbar abgelegt werden */
     siegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:platz&&gebunden?{merken:(wert,ablegen)=>gebunden.siegeln(wert,'striche',ablegen),auf:x=>platz.entsiegeln(x,'striche')}:null,
+    /* Für „Stapel prüfen“ (native-stapel.mjs): null und {zu:true} wie oben; sonst versiegeln (mehrere Stücke in einem Zug), öffnen, Prüfwert, und der
+       bestätigte Prüfwert einer Datei im Tresor (null = steht dort nicht) */
+    stapelSiegel:()=>!active?gate.blocked||gate.fault?{zu:true}:null:gate.blocked||gate.fault?{zu:true}:platz&&gebunden?{ablage:active.state.id,versiegeln:(stuecke,ablegen)=>gebunden.siegelnAlle(stuecke.map(([wert,w])=>[wert,'stapel|'+w]),ablegen),
+      auf:(x,w)=>platz.entsiegeln(x,'stapel|'+w),abdruck:WFPVaultMigration.hash,imTresor:async id=>(await original.get('files',id))?.__wfpVault?.hash||null,kopie:stapelKopie}:null,
     /* So viele angenommene Markierungen stehen nur im Arbeitsspeicher, weil der Tresor zu ist */
     nurImSpeicher:n=>{nurImSpeicher=n;nurImSpeicherZeigen();}});
   void boot().catch(error=>{status('error');void manage(true,error);});

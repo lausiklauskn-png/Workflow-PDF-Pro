@@ -51,12 +51,35 @@ bleiben deutsch, sie sind Ordnernamen. Die Leiste gibt es genau einmal, auch bei
 
 ## Was wo liegt (Zwischenspeicher)
 
-`WPPStapel1` liegt **unverschlüsselt** im App-Speicher, auch mit Tresor: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text. Nach dem
-Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
-(Dateiname, Kennungen, Zeit) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste weg (Absturz,
-Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück. Der ⓘ von „Tresor & Ablage“ (Einstellungen und
-Dialog) sagt, dass Suchindex und offene Stapel lesbar im App-Speicher liegen. Gelöscht heißt: aus der Datenbank entfernt; der Speicher des Geräts wird
-dabei nicht überschrieben. Das Verschlüsseln selbst ist offen.
+**Ohne gewählte Ablage und in der Web-Version** liegt `WPPStapel1` lesbar im App-Speicher: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text.
+
+**Mit Ablage (Tresor) liegt dort seit 1.0.37 nichts Lesbares.** PDF, Seiten und alles Gelesene oder Entschiedene (Name, Titel, Einteilung) sind mit AES-GCM
+versiegelt, mit dem Schlüssel des Zwischenplatzes (`vault-zwischen.js`), den die Hülle nur bei offener Ablage herausgibt. Offen bleiben Kennungen, Zustand,
+Zeiten und Seitenzahlen. Gesperrt liest und schreibt niemand; vor dem Sperren hält das Lesen an, „Fortsetzen“ macht an derselben Seite weiter.
+
+- **Alte lesbare Stapel** werden nach dem Öffnen der Ablage umgestellt: Original absichern, versiegeln, zur Probe öffnen, dann in einer Transaktion ersetzen.
+  Bricht es ab, steht der alte Stand unverändert da und der nächste Start versucht es wieder.
+- **Nie die einzige Kopie:** Steht genau diese Datei bestätigt in der Bibliothek des Tresors, genügt das (Prüfwert `quelle`). Sonst legt die App sie zuerst
+  verschlüsselt in den Tresor (Fach `settings`, `stapel~<Kennung>`), liest sie zurück und versiegelt erst dann. Löscht oder ändert jemand das Dokument, kommt
+  die Kopie vorher. Nach dem Ablegen, Verwerfen und Zurückholen geht sie wieder weg.
+- **Wann der Schlüssel verloren gehen kann:** Er liegt doppelt verpackt in der Hülle, innen mit dem Schlüssel der Ablage, außen mit Androids Schlüsselspeicher
+  bzw. dem Windows-Benutzerkonto (DPAPI). Weg ist er, wenn der Schlüsselspeicher geleert oder beschädigt ist, die Daten der App auf ein anderes Gerät kopiert
+  wurden oder das Windows-Konto neu angelegt wurde. Sperren, Neustart und ein Update schaden ihm nicht. Werden die App-Daten gelöscht, ist auch der Stapel weg.
+- **Dann** holt die App das Original und lässt es neu lesen; Einteilung und Korrekturen sind verloren, das steht in der Leiste. Gibt es kein Original mehr,
+  bleibt eine Meldung bis zum Verwerfen.
+- **Umzug in eine andere Ablage** geht erst, wenn kein Stapel offen ist; die Meldung hat einen Knopf dorthin.
+
+Gemessen (100 Seiten, 45 MB, gestellte Ablage im Rechner, nicht am Gerät): Lesen gleich schnell (15,7 s vorher und nachher), das Anlegen einer gewählten Datei
+8,5 s statt 0,3 s, weil die Kopie in den Tresor geschrieben und zurückgelesen wird; Dokumente der Bibliothek brauchen das nicht. Umstellen eines alten Stapels
+dieser Größe 9,7 s. Arbeitsspeicher in der Spitze rund 1060 statt 850 MB, beim Umstellen 1260 MB.
+
+Nach dem Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
+(Kennungen, Zeit; mit Ablage auch kein Dateiname) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste
+weg (Absturz, Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück.
+
+Grenzen: Gelöscht heißt aus der Datenbank entfernt; der Speicher des Geräts wird dabei nicht überschrieben, auch nicht beim Umstellen. Geht der Tresor selbst
+verloren (Karte defekt), ist auch ein offener Stapel nicht mehr zu öffnen. Eine ältere Fassung der App kann versiegelte Stapel nicht lesen. Der Suchindex
+(Namen, Werte, Seitentext) liegt weiter lesbar im App-Speicher (`docs/TRESORORDNER.md`). Proben `npm run test:stapel-tresor`, Gegenprobe dazu.
 
 ## Dateien
 

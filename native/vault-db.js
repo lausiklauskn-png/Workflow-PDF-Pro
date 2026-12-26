@@ -35,9 +35,10 @@
       offen.set(copy.id, copy); zaehlen(copy.id); stempel.set(copy, Date.now() + '-' + (++nr));
       const b = notstand && basisVon(copy.id); if (b) b.catch(() => {});
       const gemerkt = notstand ? derReihe(async () => notstand.merken(copy, stempel.get(copy), await b)).then(() => true, () => false) : Promise.resolve(true);
-      if (sammeln.sofort && sammeln.sofort()) return Promise.all([sofortSchreiben(), gemerkt]).then(() => {});
+      const liegt = p => p.then(() => { if (sammeln.sicher) sammeln.sicher(copy); });
+      if (sammeln.sofort && sammeln.sofort()) return liegt(Promise.all([sofortSchreiben(), gemerkt]));
       spaeterSchreiben();
-      return gemerkt.then(ja => (ja ? undefined : schreibeJetzt()));   // ohne Notstand lieber gleich in den Tresor
+      return liegt(gemerkt.then(ja => (ja ? undefined : schreibeJetzt())));   // ohne Notstand lieber gleich in den Tresor
     };
     // Ruhe 10 s nach der letzten Änderung, bei Dauerbetrieb spätestens 60 s nach der ersten
     let seit = 0; const voll = () => offen.size || dOffen.size;
@@ -79,7 +80,7 @@
     /* Ohne Warten lesen: geht gerade nur Gesammeltes in den Tresor (fremd = 0), steht der gültige Stand schon hier oder unverändert im Index. Sonst wartete
        ein Strich, bis die ganze Datei des vorigen geschrieben ist. Steht ein anderes Schreiben an (Einlesen, Löschen), liest alles wie bisher nach ihm. */
     let fremd = 0; const schreiben = build => { fremd++; const r = journal.mutate(build), da = () => { fremd--; }; r.then(da, da); return r; };
-    const docJetzt = async id => (nahe(id) ? structuredClone(nahe(id)) : await local.get('docs', id));
+    const docJetzt = async id => { if (nahe(id)) return structuredClone(nahe(id)); const d = await local.get('docs', id); if (d && sammeln && sammeln.sicher) sammeln.sicher(d); return d; };   // im Index = bestätigt im Tresor
     // Gesammelte Datei und ihr Text, wie sie im Tresor stehen werden
     const dDatei = x => ({ id: x.id, bytes: marke(x.bytes.slice(), x.hash) });
     const dSicht = { files: dDatei, texte: x => (x.texte ? structuredClone(x.texte) : undefined) };
@@ -182,10 +183,13 @@
       offen: () => offen.size + dOffen.size,
       /* Schlüssel des Zwischenplatzes wegwerfen, wenn nichts mehr mit ihm verschlüsselt ist; in derselben Reihe wie das Ablegen, damit nie ein
          Eintrag mit einem gerade weggeworfenen Schlüssel entsteht. mehr() = Zahl anderer Einträge (Striche). */
-      aufraeumen: mehr => (platz ? derReihe(async () => (dOffen.size + dUnterwegs.size ? false : platz.aufraeumen(mehr))) : Promise.resolve(false)),
+      aufraeumen: mehr => (platz ? derReihe(async () => (dOffen.size + dUnterwegs.size ? false : platz.aufraeumen(async () => (notstand && notstand.zahl ? await notstand.zahl() : 0) + (mehr ? await mehr() : 0)))) : Promise.resolve(false)),
       /* Verlorenes nach dem Tipp der Person löschen, in derselben Reihe wie das Ablegen */
       verwerfen: paare => derReihe(() => platz.verwerfen(paare)),
-      siegeln: (wert, wofuer, ablegen) => derReihe(async () => ablegen(await platz.siegeln(wert, wofuer)))
+      siegeln: (wert, wofuer, ablegen) => derReihe(async () => ablegen(await platz.siegeln(wert, wofuer))),
+      /* Mehrere Stücke [[Wert, wofür], …], die zusammen abgelegt werden (ein Stapel mit Datei und Seiten): ein Platz in der Reihe, sonst könnte der
+         Schlüssel zwischen zwei Stücken weggeworfen werden */
+      siegelnAlle: (stuecke, ablegen) => derReihe(async () => { const l = []; for (const [wert, wofuer] of stuecke) l.push(await platz.siegeln(wert, wofuer)); return ablegen(l); })
     };
     return Object.freeze(db);
   }

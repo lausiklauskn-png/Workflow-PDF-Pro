@@ -469,7 +469,14 @@ liegt je Dokument eine PDF da. Dauert das Öffnen länger als 15 s, sagt es ein 
 Stand. Verloren geht dabei nichts.
 
 **Nicht neu und weiter so:** Der Arbeitsindex der App (Dokument-Datensätze mit Feldwerten, Seitentext, Vektoren) liegt auch bei gesperrter Ablage
-unverschlüsselt im App-Speicher (`WorkflohPDF1`, dazu der Notstand der Datensätze `WPPTresorNotstand1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
+unverschlüsselt im App-Speicher (`WorkflohPDF1`). Der Zwischenplatz fügt dem nichts Lesbares hinzu.
+
+**Notstand und Schnappschuss (1.0.37):** Der Notstand der Datensätze (`WPPTresorNotstand1`) ist mit dem Schlüssel des Zwischenplatzes versiegelt; lesbare Einträge
+älterer Fassungen werden noch eingespielt. Lässt sich nicht versiegeln, geht der Datensatz gleich in den Tresor. Geht der Schlüssel verloren und stürzt die App
+im selben Augenblick ab, fehlen höchstens die letzten Sekunden; der Dialog nennt das Dokument.
+Der Kern schreibt beim Verlassen der Seite Name und Feldwerte des offenen Dokuments lesbar in den `localStorage` (`wfpdf_notstand_v1`). Die Hülle lässt das nur
+noch zu, solange dieser Stand nirgends sicher liegt (weder versiegelt im Notstand noch bestätigt im Tresor). Vor dem Sperren wird erst gespeichert. Scheitert
+das, bleibt der Schnappschuss liegen und der Dialog sagt es. Rest: endet die App genau zwischen der letzten Eingabe und dem Speichern, liegt er bis zum nächsten Öffnen da.
 
 Proben `tools/native/test-tresor-schneller.mjs` (der Browser wird mit SIGKILL beendet und mit demselben Profil neu gestartet; gestellte Ablage),
 Gegenprobe `gegenprobe-tresor-schneller.mjs`, CI-Job `tresor-schneller`; Rust `windows/core/tests/vault.rs`; Android `NativeDocumentVaultTest`
