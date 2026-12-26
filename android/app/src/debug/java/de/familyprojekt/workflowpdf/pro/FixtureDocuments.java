@@ -22,6 +22,11 @@ public class FixtureDocuments extends DocumentsProvider {
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal)throws FileNotFoundException{return ParcelFileDescriptor.open(file(id),ParcelFileDescriptor.parseMode(mode));}
     @Override public String createDocument(String parent,String mime,String name)throws FileNotFoundException{if(broken||name.contains("/")||name.contains("\\"))throw new FileNotFoundException();String id=parent+"/"+name;File f=file(id);try{if(Document.MIME_TYPE_DIR.equals(mime)?!f.mkdir():!f.createNewFile())throw new IOException();}catch(Exception error){throw new FileNotFoundException();}return id;}
     @Override public void deleteDocument(String id)throws FileNotFoundException{if(!file(id).delete())throw new FileNotFoundException();}
+    @Override public android.provider.DocumentsContract.Path findDocumentPath(String parent,String child)throws FileNotFoundException{
+        if(!file(child).exists()||parent!=null&&!child.equals(parent)&&!child.startsWith(parent+"/"))throw new FileNotFoundException();
+        java.util.LinkedList<String> weg=new java.util.LinkedList<>();for(String id=child;id!=null;id=id.equals(parent)||id.lastIndexOf('/')<0?null:id.substring(0,id.lastIndexOf('/')))weg.addFirst(id);
+        return new android.provider.DocumentsContract.Path(parent==null?"root":null,weg);
+    }
     @Override public boolean isChildDocument(String parent,String child){return child.startsWith(parent+"/");}
     private void clear(File f){File[] children=f.listFiles();if(children!=null)for(File child:children)clear(child);f.delete();}
     @Override public Bundle call(String method,String arg,Bundle extras){

@@ -94,6 +94,8 @@ public final class TresorOrdner implements Closeable {
             return mac.doFinal(utf8(aad(id, "pruefung", "1")));
         } catch (GeneralSecurityException e) { throw fehler("TRESOR_NICHT_VERFUEGBAR"); }
     }
+    /** Ein zusammenhängender Vorgang in der Ablage (siehe {@link Ablage#vorgang()}). */
+    Ablage.Vorgang vorgang() { return ablage.vorgang(); }
     private void offen() throws IOException { if (haupt == null) throw fehler("TRESOR_GESPERRT"); }
 
     /** Schreibt eine neue kleine Datei und liest sie zur Probe zurück. */
@@ -378,54 +380,58 @@ public final class TresorOrdner implements Closeable {
      * Inhaltsverzeichnis eintragen. Die Datei wird vor dem Eintrag vollständig zurückgelesen.
      */
     public Eintrag ablegen(String slug, String unterordner, String name, String art, long datum, InputStream daten, String auszug) throws IOException {
-        offen();
-        Fach f = Fach.nachSlug(slug);
-        if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
-        fachAnlegen(slug);
-        String ordner = f.ordner + (unterordner == null || unterordner.isEmpty() ? "" : "/" + DateiAblage.pruefen(unterordner));
-        String nr = UUID.randomUUID().toString(), pfad = ordner + "/" + nr + ".fpt";
-        ablage.ordner(ordner);
-        byte[] k = fachSchluessel(slug);
-        VaultCrypto.Writer w;
-        boolean gut = false;
-        try {
-            w = schreiber(pfad, k, dateiLogisch(id, f, nr), Long.MAX_VALUE);
-            try (InputStream in = daten) {
-                byte[] puffer = new byte[64 * 1024]; int n;
-                while ((n = in.read(puffer)) != -1) if (n > 0) w.write(puffer, 0, n);
-            } finally { w.close(); }
-            try (InputStream probe = leserOeffnen(pfad, k, dateiLogisch(id, f, nr))) {
-                if (!w.digestHex().equals(sha256(probe))) throw fehler("TRESOR_BESCHAEDIGT");
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
+            Fach f = Fach.nachSlug(slug);
+            if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
+            fachAnlegen(slug);
+            String ordner = f.ordner + (unterordner == null || unterordner.isEmpty() ? "" : "/" + DateiAblage.pruefen(unterordner));
+            String nr = UUID.randomUUID().toString(), pfad = ordner + "/" + nr + ".fpt";
+            ablage.ordner(ordner);
+            byte[] k = fachSchluessel(slug);
+            VaultCrypto.Writer w;
+            boolean gut = false;
+            try {
+                w = schreiber(pfad, k, dateiLogisch(id, f, nr), Long.MAX_VALUE);
+                try (InputStream in = daten) {
+                    byte[] puffer = new byte[64 * 1024]; int n;
+                    while ((n = in.read(puffer)) != -1) if (n > 0) w.write(puffer, 0, n);
+                } finally { w.close(); }
+                try (InputStream probe = leserOeffnen(pfad, k, dateiLogisch(id, f, nr))) {
+                    if (!w.digestHex().equals(sha256(probe))) throw fehler("TRESOR_BESCHAEDIGT");
+                }
+                Eintrag e = new Eintrag();
+                e.id = nr; e.name = name == null || name.isEmpty() ? nr : (name.length() > Eintrag.NAME_MAX ? name.substring(0, Eintrag.NAME_MAX) : name);
+                e.art = art == null ? "application/octet-stream" : art; e.datum = datum; e.groesse = w.size();
+                e.auszug = Eintrag.kuerzen(auszug); e.verweis = pfad.substring(f.ordner.length() + 1); e.schreiber = app;
+                e.verschluesselung = "fpt1"; e.sha256 = w.digestHex();
+                e.pruefen();
+                List<Eintrag> eigene = new ArrayList<>(eigenesVerzeichnis(slug));
+                eigene.add(e);
+                verzeichnisSchreiben(slug, eigene);
+                gut = true;
+                return e;
+            } finally {
+                Arrays.fill(k, (byte) 0);
+                if (!gut) eigeneNeueLoeschen(pfad);
+                else selbstAngelegt.remove(pfad);
             }
-            Eintrag e = new Eintrag();
-            e.id = nr; e.name = name == null || name.isEmpty() ? nr : (name.length() > Eintrag.NAME_MAX ? name.substring(0, Eintrag.NAME_MAX) : name);
-            e.art = art == null ? "application/octet-stream" : art; e.datum = datum; e.groesse = w.size();
-            e.auszug = Eintrag.kuerzen(auszug); e.verweis = pfad.substring(f.ordner.length() + 1); e.schreiber = app;
-            e.verschluesselung = "fpt1"; e.sha256 = w.digestHex();
-            e.pruefen();
-            List<Eintrag> eigene = new ArrayList<>(eigenesVerzeichnis(slug));
-            eigene.add(e);
-            verzeichnisSchreiben(slug, eigene);
-            gut = true;
-            return e;
-        } finally {
-            Arrays.fill(k, (byte) 0);
-            if (!gut) eigeneNeueLoeschen(pfad);
-            else selbstAngelegt.remove(pfad);
         }
     }
 
     /** Datei eines Eintrags im gemeinsamen Format lesen (jedes Fach, nur lesend). */
     public InputStream oeffnen(String slug, Eintrag e) throws IOException {
-        offen();
-        Fach f = Fach.nachSlug(slug);
-        if (!"fpt1".equals(e.verschluesselung)) throw fehler("TRESOR_NUR_IN_DER_APP");
-        e.pruefen();
-        String datei = e.verweis.substring(e.verweis.lastIndexOf('/') + 1);
-        if (!datei.matches(UUID_MUSTER + "\\.fpt") || !datei.equals(e.id + ".fpt")) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
-        byte[] k = fachSchluessel(slug);
-        try { return leserOeffnen(f.ordner + "/" + e.verweis, k, dateiLogisch(id, f, e.id)); }
-        finally { Arrays.fill(k, (byte) 0); }
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
+            Fach f = Fach.nachSlug(slug);
+            if (!"fpt1".equals(e.verschluesselung)) throw fehler("TRESOR_NUR_IN_DER_APP");
+            e.pruefen();
+            String datei = e.verweis.substring(e.verweis.lastIndexOf('/') + 1);
+            if (!datei.matches(UUID_MUSTER + "\\.fpt") || !datei.equals(e.id + ".fpt")) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
+            byte[] k = fachSchluessel(slug);
+            try { return leserOeffnen(f.ordner + "/" + e.verweis, k, dateiLogisch(id, f, e.id)); }
+            finally { Arrays.fill(k, (byte) 0); }
+        }
     }
 
     private VaultCrypto.Writer schreiber(String pfad, byte[] schluessel, String logisch, long grenze) throws IOException {
@@ -508,12 +514,14 @@ public final class TresorOrdner implements Closeable {
 
     /** Ganzes Inhaltsverzeichnis eines Fachs: die Stände aller Schreiber zusammen (lesen dürfen alle). */
     public List<Eintrag> verzeichnis(String slug) throws IOException {
-        offen();
-        Fach f = Fach.nachSlug(slug);
-        List<Eintrag> alle = new ArrayList<>();
-        if (!fachBekannt(slug)) return alle;
-        for (String schreiber : Fach.APPS) if (ablage.istOrdner(verzeichnisOrdner(f, schreiber))) alle.addAll(standLesen(f, schreiber).eintraege);
-        return alle;
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
+            Fach f = Fach.nachSlug(slug);
+            List<Eintrag> alle = new ArrayList<>();
+            if (!fachBekannt(slug)) return alle;
+            for (String schreiber : Fach.APPS) if (ablage.istOrdner(verzeichnisOrdner(f, schreiber))) alle.addAll(standLesen(f, schreiber).eintraege);
+            return alle;
+        }
     }
 
     /**
@@ -521,40 +529,42 @@ public final class TresorOrdner implements Closeable {
      * Neuer Stand wird geschrieben und zurückgelesen; die ältesten eigenen Stände über drei verschwinden.
      */
     public void verzeichnisSchreiben(String slug, List<Eintrag> eintraege) throws IOException {
-        offen();
-        Fach f = Fach.nachSlug(slug);
-        if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
-        if (!fachBekannt(slug)) throw fehler("TRESOR_FACH_FEHLT");
-        List<Object> liste = new ArrayList<>();
-        Set<String> ids = new HashSet<>();
-        for (Eintrag e : eintraege) {
-            if (!app.equals(e.schreiber)) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
-            e.pruefen();
-            if (!ids.add(e.id)) throw fehler("TRESOR_EINTRAG_DOPPELT");
-            liste.add(e.alsMap());
-        }
-        long rev = Math.addExact(standLesen(f, app).revision, 1);
-        Map<String, Object> d = grund(id);
-        d.put("fach", f.slug); d.put("schreiber", app); d.put("revision", rev); d.put("geschrieben", System.currentTimeMillis()); d.put("eintraege", liste);
-        byte[] roh = utf8(Json.schreiben(d));
-        String ordner = verzeichnisOrdner(f, app), pfad = ordner + "/v-" + String.format(Locale.ROOT, "%020d", rev) + "-" + UUID.randomUUID() + ".fpt";
-        ablage.ordner(ordner);
-        byte[] k = fachSchluessel(slug);
-        boolean gut = false;
-        try {
-            VaultCrypto.Writer w = schreiber(pfad, k, verzeichnisLogisch(id, f, app, rev), VERZEICHNIS_MAX);
-            try { w.write(roh); } finally { w.close(); }
-            try (InputStream probe = leserOeffnen(pfad, k, verzeichnisLogisch(id, f, app, rev))) {
-                if (!VaultCrypto.hex(sha(roh)).equals(sha256(probe))) throw fehler("TRESOR_BESCHAEDIGT");
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
+            Fach f = Fach.nachSlug(slug);
+            if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
+            if (!fachBekannt(slug)) throw fehler("TRESOR_FACH_FEHLT");
+            List<Object> liste = new ArrayList<>();
+            Set<String> ids = new HashSet<>();
+            for (Eintrag e : eintraege) {
+                if (!app.equals(e.schreiber)) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
+                e.pruefen();
+                if (!ids.add(e.id)) throw fehler("TRESOR_EINTRAG_DOPPELT");
+                liste.add(e.alsMap());
             }
-            gut = true;
-        } finally {
-            Arrays.fill(k, (byte) 0);
-            if (!gut) eigeneNeueLoeschen(pfad); else selbstAngelegt.remove(pfad);
-        }
-        List<String> namen = staende(f, app);
-        for (int i = BEHALTENE_STAENDE; i < namen.size(); i++) {
-            try { verwaltungLoeschen(ordner + "/" + namen.get(i)); } catch (IOException bleibt) { /* ältere Stände bleiben dann liegen */ }
+            long rev = Math.addExact(standLesen(f, app).revision, 1);
+            Map<String, Object> d = grund(id);
+            d.put("fach", f.slug); d.put("schreiber", app); d.put("revision", rev); d.put("geschrieben", System.currentTimeMillis()); d.put("eintraege", liste);
+            byte[] roh = utf8(Json.schreiben(d));
+            String ordner = verzeichnisOrdner(f, app), pfad = ordner + "/v-" + String.format(Locale.ROOT, "%020d", rev) + "-" + UUID.randomUUID() + ".fpt";
+            ablage.ordner(ordner);
+            byte[] k = fachSchluessel(slug);
+            boolean gut = false;
+            try {
+                VaultCrypto.Writer w = schreiber(pfad, k, verzeichnisLogisch(id, f, app, rev), VERZEICHNIS_MAX);
+                try { w.write(roh); } finally { w.close(); }
+                try (InputStream probe = leserOeffnen(pfad, k, verzeichnisLogisch(id, f, app, rev))) {
+                    if (!VaultCrypto.hex(sha(roh)).equals(sha256(probe))) throw fehler("TRESOR_BESCHAEDIGT");
+                }
+                gut = true;
+            } finally {
+                Arrays.fill(k, (byte) 0);
+                if (!gut) eigeneNeueLoeschen(pfad); else selbstAngelegt.remove(pfad);
+            }
+            List<String> namen = staende(f, app);
+            for (int i = BEHALTENE_STAENDE; i < namen.size(); i++) {
+                try { verwaltungLoeschen(ordner + "/" + namen.get(i)); } catch (IOException bleibt) { /* ältere Stände bleiben dann liegen */ }
+            }
         }
     }
 
@@ -568,16 +578,17 @@ public final class TresorOrdner implements Closeable {
 
     /** Marke „übernommen“ für einen Eintrag eines Fachs — die Datei im Fach bleibt, wie sie ist. */
     public void markeSetzen(String slug, String eintragId) throws IOException {
-        offen();
-        Fach f = Fach.nachSlug(slug);
-        if (eintragId == null || !eintragId.matches("[A-Za-z0-9._-]{1,80}")) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
-        String pfad = markenOrdner() + "/" + f.slug + "--" + eintragId + ".json";
-        if (ablage.gibtEs(pfad)) return;
-        ablage.ordner(markenOrdner());
-        Map<String, Object> m = grund(id);
-        m.put("fach", f.slug); m.put("eintrag", eintragId); m.put("app", app); m.put("am", System.currentTimeMillis());
-        try { neuSchreiben(pfad, utf8(Json.schreiben(m))); selbstAngelegt.remove(pfad); }
-        catch (IOException e) { if (!"TRESOR_DATEI_DA".equals(e.getMessage())) throw e; }
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
+            Fach f = Fach.nachSlug(slug);
+            if (eintragId == null || !eintragId.matches("[A-Za-z0-9._-]{1,80}")) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
+            String pfad = markenOrdner() + "/" + f.slug + "--" + eintragId + ".json";
+            ablage.ordner(markenOrdner());
+            Map<String, Object> m = grund(id);
+            m.put("fach", f.slug); m.put("eintrag", eintragId); m.put("app", app); m.put("am", System.currentTimeMillis());
+            try { neuSchreiben(pfad, utf8(Json.schreiben(m))); selbstAngelegt.remove(pfad); }
+            catch (IOException e) { if (!"TRESOR_DATEI_DA".equals(e.getMessage())) throw e; } // schon übernommen: die vorhandene Marke bleibt
+        }
     }
 
     /** Eintrags-Kennungen, die diese App in einem Fach als übernommen markiert hat. */

@@ -28,6 +28,14 @@ public interface Ablage {
     long groesse(String pfad) throws IOException;
     void loeschen(String pfad) throws IOException;
 
+    /**
+     * Beginn eines zusammenhängenden Vorgangs (z. B. einen Brief lesen): bis {@code close} darf die Ablage sich merken, was sie
+     * aufgelistet hat, muss Gemerktes aber vor dem Benutzen bestätigen. Wo Nachsehen billig ist, geschieht nichts.
+     */
+    default Vorgang vorgang() { return () -> { }; }
+
+    interface Vorgang extends Closeable { @Override void close(); }
+
     final class Kanal {
         public final FileChannel kanal;
         public final Closeable besitzer;
