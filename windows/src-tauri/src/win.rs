@@ -37,11 +37,16 @@ mod imp {
         }
     }
 
+    /// Daten verdorben (ERROR_INVALID_DATA, NTE_BAD_DATA) oder ein anderes bzw. neu angelegtes Benutzerkonto (NTE_BAD_KEY_STATE, NTE_BAD_KEY).
+    fn eindeutig(code: u32) -> bool {
+        matches!(code, 0x8007_000D | 0x8009_0005 | 0x8009_000B | 0x8009_0003)
+    }
+
     pub fn unprotect(data: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         let (input, extra) = (blob(data), blob(entropy));
         let mut out = CRYPT_INTEGER_BLOB::default();
         unsafe {
-            CryptUnprotectData(&input, None, Some(&extra), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out).map_err(|_| Error::code("VAULT_LOCKED"))?;
+            CryptUnprotectData(&input, None, Some(&extra), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out).map_err(|e| Error::code(if eindeutig(e.code().0 as u32) { "VAULT_LOCKED" } else { "DEVICE_SPAETER" }))?;
             Ok(Zeroizing::new(take(out)))
         }
     }

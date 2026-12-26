@@ -41,6 +41,10 @@ window.WPPSpeicherNamen = { striche: 'FAStricheNotstand1', zwischen: 'FATresorZw
 Ohne Angabe gelten `WPPStricheNotstand1`, `WPPTresorZwischen1`, `WPPTresorNotstand1` (nur WPP selbst). Den Namen später nicht mehr ändern: was unter dem alten
 wartet, fände die App nicht mehr. Probe: `test-tresor-schneller.mjs` Teil W.
 
+## Ab 1.0.37: Notstand der Angaben versiegelt
+`WFPVaultNotstand.create(<Kennung>, <Zwischenplatz>)`: ohne zweite Angabe liegt er weiter lesbar da. Wer mit dem Schlüssel des Zwischenplatzes noch anderes versiegelt,
+zählt es in `aufraeumen(mehr)` mit; kann er nicht zählen, muss die Zahl größer als 0 sein, sonst wirft die App ihren Schlüssel weg.
+
 ## Nicht übernehmen
 - Alles, was eine App schon besser löst (Copilot und Spracherkennung in Familienakte und Privatakte sind das Vorbild für WPP, nicht umgekehrt).
 - Demo-Modus im Familienbüro (Klaus: nicht nötig). In der Privatakte Umfang erst klären (Portemonnaie).

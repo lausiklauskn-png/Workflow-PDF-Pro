@@ -70,6 +70,9 @@ const sichern = (e) => { try { localStorage.setItem(MERK, JSON.stringify(e.vorga
 
 /* ---------- Stand ---------- */
 const nativ = nativAndroid();                         /* nur in der Android-APK: Ordnerwahl und gemeinsame Ablage */
+/* Karte zwischen „Datei da“ und Prüfsumme abgezogen: das Plugin meldet eine leere Prüfsumme. Der gepinnte Sprachkern hielte die Datei für falsch und löschte sie,
+   sobald die Karte wieder da ist. Leer heißt darum: nicht erreichbar. */
+if (nativ) { const roh = nativ.pruefsumme; nativ.pruefsumme = async (p) => { const h = await roh(p); if (!h) throw new Error('Ablage nicht erreichbar'); return h; }; }
 /* Wahl „Android“ (Klaus 09.12.2026, wie in den anderen Pro-Apps): die Spracherkennung des Systems, auf dem Gerät.
    Nur in der Android-App (Plugin WorkflowSpeech); sonst ausgegraut. native-speech.js fragt beim Start, welche Art gemeint ist. */
 const androidDa = nativ && !!W.Capacitor?.Plugins?.WorkflowSpeech;
@@ -85,17 +88,39 @@ const urteilText = (u, g) => u === 'unbekannt' ? L('Gerätespeicher: das Gerät 
 const irgendeine = () => STUFEN_FOLGE.some((x) => da[x]);
 /* Bedeutungsmodell (Sinn-Suche, Modul 03 des Kerns): liegt es in der Ablage, liest Modul 03 es von dort (SBKIM_MODEL_ROOT). Die Adresse gilt für den
    Kern als „Modell ist da“ und er startet damit; wäre die Karte inzwischen abgezogen, holte Modul 03 rund 135 MB ungefragt aus dem Netz. Darum erst
-   nachsehen (nur Größe, das geht sofort; die Prüfsumme prüft stand()), dann setzen und die Suche starten. */
+   nachsehen (nur Größe, das geht sofort; die Prüfsumme prüft stand()), dann setzen und die Suche starten.
+   „Nicht erreichbar“ ist nicht „fehlt“ (1.0.37): das Plugin antwortet bei abgezogener Karte mit „Datei nicht da“. Beim Wählen der Ablage schreibt jede App in beide
+   Ordner eine LIESMICH; ist keiner der beiden Ordner zu sehen, ist die Ablage nicht erreichbar ('zu'). Dann bleibt gemerkt, dass das Modell dort liegt,
+   nichts wird neu geladen, und sobald der Ordner wieder da ist, startet die Suche von selbst. Gesucht wird auch, wenn hier noch nichts gemerkt ist:
+   eine andere Pro-App kann das Modell in dieselbe Ablage gelegt haben. */
 const bedeutungWurzel = () => nativ.url(BEDEUTUNG_ORDNER) + '/';
-async function bedeutungAnschliessen() {
-  if (!nativ || !E().bedeutungAblage || W.SBKIM_MODEL_ROOT) return;
+const ablageErreichbar = async () => { for (const o of [BEDEUTUNG_ORDNER, WHISPER_ORDNER]) if ((await nativ.info(o))?.da) return true; return false; };
+/** 'ja' | 'nein' | 'zu' (Ablage gerade nicht erreichbar oder nicht mehr freigegeben) | '' (keine Ablage) */
+async function bedeutungNachsehen() {
+  if (!nativ) return '';
   const p = paket('bedeutung');
-  try { for (const [d, [, n]] of Object.entries(p.gross)) { const i = await nativ.info(`${p.ordner}/${p.unter}/${d}`); if (!i || !i.da || Number(i.groesse) !== n) return; } } catch { return; }
-  W.SBKIM_MODEL_ROOT = bedeutungWurzel();
-  for (let i = 0; i < 600 && !document.querySelector('#dokGitter > *'); i++) await new Promise((r) => setTimeout(r, 100));   /* erst die Bibliothek; gesperrt wartet sie */
-  const w = W.__wfpdf; if (w?.EINST?.bedeutung && w.bedeutung?.BED?.zustand === 'aus') void w.bedeutung.bedeutungStarten({ einordnen: false });
+  try {
+    if (!(await nativ.stand()).gewaehlt) return E().bedeutungAblage ? 'zu' : '';
+    for (const [d, [, n]] of Object.entries(p.gross)) { const i = await nativ.info(`${p.ordner}/${p.unter}/${d}`); if (!i || !i.da || Number(i.groesse) !== n) return await ablageErreichbar() ? 'nein' : 'zu'; }
+    return 'ja';
+  } catch { return 'zu'; }
 }
+function bedeutungMerken(wo) {
+  ab.bedeutung = wo; const e = E(), war = !!e.bedeutungAblage;
+  if (wo === 'ja') e.bedeutungAblage = true; else if (wo === 'nein' || wo === 'falsch') e.bedeutungAblage = false;   /* 'zu' ändert nichts */
+  if (war !== !!e.bedeutungAblage) sichern(e);
+  if (wo === 'ja') W.SBKIM_MODEL_ROOT = bedeutungWurzel(); else if (nativ && W.SBKIM_MODEL_ROOT === bedeutungWurzel()) delete W.SBKIM_MODEL_ROOT;
+}
+let bedLauf = null;
+const bedeutungAnschliessen = () => bedLauf || (bedLauf = (async () => {
+  const wo = await bedeutungNachsehen(); bedeutungMerken(wo); if (wo !== 'ja') return wo;
+  for (let i = 0; i < 600 && !document.querySelector('#dokGitter > *'); i++) await new Promise((r) => setTimeout(r, 100));   /* erst die Bibliothek; gesperrt wartet sie */
+  const w = W.__wfpdf; if (w?.EINST?.bedeutung && w.bedeutung?.BED?.zustand === 'aus' && W.SBKIM_MODEL_ROOT === bedeutungWurzel()) void w.bedeutung.bedeutungStarten({ einordnen: false });
+  return wo;
+})().finally(() => { bedLauf = null; }));
 void bedeutungAnschliessen();
+/* Karte wieder drin: beim Zurückkommen in die App nachsehen, aber nur, wenn sie zuletzt nicht erreichbar war */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ab.bedeutung === 'zu') void bedeutungAnschliessen().then((wo) => { if (wo !== 'zu') return stand().then(malen); }); });
 
 let standDa = false, fertigNachgesehen; const nachgesehen = new Promise((gut) => { fertigNachgesehen = gut; });   /* erstes Nachsehen, welche Modelle es gibt */
 async function stand() {
@@ -104,12 +129,12 @@ async function stand() {
   if (ab.gewaehlt) for (const x of STUFEN_FOLGE) { const p = paket(x);
     try { if ((await vorhanden(nativ, p)) === 'ja') { ABLAGE.unter[x] = p.unter; ABLAGE.groesse[x] = paketGroesse(p); ab.von[x] = await geladenVon(nativ, p); } } catch { /* Ordner nicht lesbar */ } }
   for (const x of STUFEN_FOLGE) { da[x] = await stufeDa(x); platz[x] = da[x] ? await belegt(x) : 0; }
-  if (ab.gewaehlt) { try { ab.bedeutung = await vorhanden(nativ, paket('bedeutung')); } catch { ab.bedeutung = ''; } } else ab.bedeutung = '';
+  let wo = '', erreichbar = true;
+  if (ab.gewaehlt) { try { wo = await vorhanden(nativ, paket('bedeutung')); erreichbar = wo === 'ja' || await ablageErreichbar(); } catch { erreichbar = false; } if (!erreichbar) wo = 'zu'; } else if (nativ && E().bedeutungAblage) wo = 'zu';
+  bedeutungMerken(wo);
   const e = E();   /* erst jetzt lesen: was inzwischen gewählt wurde, bleibt */
-  e.bedeutungAblage = ab.bedeutung === 'ja';
-  if (e.bedeutungAblage && nativ) W.SBKIM_MODEL_ROOT = bedeutungWurzel(); else if (nativ && W.SBKIM_MODEL_ROOT === bedeutungWurzel()) delete W.SBKIM_MODEL_ROOT;
   /* Eine andere geladene Stufe ja, aber nie von selbst weg von „Auf dem Gerät“: das hat jemand gewählt, damit nichts hinausgeht */
-  if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; }
+  if (erreichbar && e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; }
   sichern(e);
 }
 /* Wer hört zu? „Auf dem Gerät“ ist immer ausdrücklich gewählt: dann Whisper oder 'fehlt' (nur melden), nie von selbst Google. Ausnahmen, beide mit einem Tipp:
@@ -401,7 +426,10 @@ function obenHtml(V) {
   const ablage = !nativ ? '' : `<div class="wpp-sr-zeile" data-sr-teil="ablage"><span class="wpp-sr-name">${L('Ablage', 'Storage place')}<small>${ab.gewaehlt ? esc(fuelle(L('„{0}“ auf {1}', '“{0}” on {1}'), WHISPER_ORDNER, ab.ort || '?')) : L('Speicher dieser App', 'This app’s storage')}</small></span><span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="ablage" ${laedt ? 'disabled' : ''}>${ab.gewaehlt ? L('Ändern', 'Change') : L('Ablage wählen', 'Choose place')}</button></span></div>`
     + (ab.gewaehlt ? '' : `<p class="wpp-sr-hin">${L('Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.', 'Create a folder “KI-Modelle” and choose it. All apps choose the same one.')}</p>`)
     + (ab.gewaehlt ? `<p class="wpp-sr-hin">${esc(fuelle(L('Das Modell liegt in „{0}“ auf {1} und bleibt beim Deinstallieren erhalten. Löschen über den Mülleimer oder die Datei-App.', 'The model is in “{0}” on {1} and stays when the app is uninstalled. Delete it with the bin or the Files app.'), WHISPER_ORDNER, ab.ort || '?'))}</p>`
-      + `<div class="wpp-sr-zeile" data-sr-teil="bedeutung"><span class="wpp-sr-name">${L('Bedeutungsmodell (Suche nach Bedeutung)', 'Meaning model (search by meaning)')}<small>${ab.bedeutung === 'ja' ? esc(fuelle(L('liegt in „{0}“', 'is in “{0}”'), BEDEUTUNG_ORDNER)) : esc(fuelle(L('nicht in der Ablage · {0} MB', 'not in the storage place · {0} MB'), mb(paketGroesse(paket('bedeutung')))))}</small></span>${ab.bedeutung === 'ja' ? '' : `<span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="bedeutung" ${laedt ? 'disabled' : ''}>${L('In die Ablage holen', 'Put into storage place')}</button></span>`}</div>` : '');
+: '')
+    + (!ab.gewaehlt && ab.bedeutung !== 'zu' ? '' : `<div class="wpp-sr-zeile" data-sr-teil="bedeutung"><span class="wpp-sr-name">${L('Bedeutungsmodell (Suche nach Bedeutung)', 'Meaning model (search by meaning)')}<small>${esc(ab.bedeutung === 'ja' ? fuelle(L('liegt in „{0}“', 'is in “{0}”'), BEDEUTUNG_ORDNER)
+      : ab.bedeutung === 'zu' ? fuelle(L('„{0}“ ist gerade nicht erreichbar: Speicherkarte abgezogen oder Ordner nicht mehr freigegeben.', '“{0}” cannot be reached right now: memory card removed or folder no longer shared.'), BEDEUTUNG_ORDNER)
+        : fuelle(L('nicht in der Ablage · {0} MB', 'not in the storage place · {0} MB'), mb(paketGroesse(paket('bedeutung')))))}</small></span>${ab.bedeutung === 'ja' ? '' : `<span class="wpp-sr-knoepfe"><button type="button" class="pro-knopf" data-sr="${ab.bedeutung === 'zu' ? 'bed-nachsehen' : 'bedeutung'}" ${laedt ? 'disabled' : ''}>${ab.bedeutung === 'zu' ? L('Nachsehen', 'Check again') : L('In die Ablage holen', 'Put into storage place')}</button></span>`}</div>`);
   /* Testfeld klein (HS-WPP nach Klaus' Fotos): eine Zeile „Erkennung testen ›“, das Testfeld selbst geht als Unterblatt auf */
   const testKnopf = `<div class="wpp-sr-zeile wpp-sr-testzeile"><button type="button" class="wpp-sr-testknopf" data-sr="test" aria-expanded="${V.offen}" aria-haspopup="dialog">${L('Erkennung testen', 'Test recognition')} <span aria-hidden="true">›</span></button></div>`;
   /* Modelle klein (HS-WPP): eine Zeile „Modelle auf dem Gerät ›“ mit kurzem Stand; Stufen, Ablage, Gerät stehen im Unterblatt */
@@ -650,6 +678,7 @@ function tun(a, b, V) {
   else if (a === 'loeschen') stufeWeg(b.dataset.st);
   else if (a === 'sprache') { const sp = sprechSprache(kurzSprache()), k = kuerzel(sp); e.jeSprache[k] = e.jeSprache[k] === 'google' ? 'geraet' : 'google'; sichern(e); malen(); }
   else if (a === 'ablage') { if (nativ && !laedt) ablageWaehlen(); }
+  else if (a === 'bed-nachsehen') { void bedeutungAnschliessen().then(async (wo) => { await stand(); meldung = wo === 'zu' ? L('Immer noch nicht erreichbar.', 'Still not reachable.') : ''; malen(); }); }
   else if (a === 'bedeutung') { if (nativ && !laedt) bedeutungInAblage().then(async (r) => { await stand(); meldung = r === 'nichts' ? '' : L('Das Bedeutungsmodell liegt jetzt in der Ablage.', 'The meaning model is now in the storage place.'); malen(); },
     (f) => { meldung = f && f.name === 'PinFehler' ? L('Die geladene Datei stimmt nicht mit der Prüfsumme überein und wurde gelöscht.', 'The downloaded file does not match the checksum and was deleted.') : L('Laden hat nicht geklappt.', 'Loading failed.'); malen(); }); }
   else if (a === 'test') { V.offen = !V.offen; malen(); if (V.offen && V.art === 'copilot') V.test.scrollIntoView({ block: 'nearest' }); }
@@ -733,5 +762,5 @@ stand().catch(() => {}).then(() => { standDa = true; fertigNachgesehen(); malen(
 /* Nach einem Neustart während der Mikrofon-Frage (Android baut die App dabei manchmal neu auf): Testfeld wieder öffnen. */
 const weiter = weiterNachStart({ schluessel: WEITER });
 if (weiter && weiter.wo === 'testfeld') { testNachStart = true; setTimeout(() => document.getElementById('btnEinst')?.click(), 800); }
-W.WPPSprache = Object.freeze({ stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE, sprechSprache, letzte: () => letzte, aufnahme: () => ({ ...tonStand }),
+W.WPPSprache = Object.freeze({ bedeutungWo: () => ab.bedeutung, bedeutungNachsehen: bedeutungAnschliessen, stand, einsetzen, E, nativ: !!nativ, bereit, Original: !!Original, ABLAGE, sprechSprache, letzte: () => letzte, aufnahme: () => ({ ...tonStand }),
   zeigeIn, setzen: sprechSetzen, gewaehlt: () => { const e = E(); return e.weg === 'android' && !androidDa ? 'google' : e.weg; } });

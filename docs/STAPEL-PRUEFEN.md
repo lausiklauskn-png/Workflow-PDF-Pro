@@ -51,12 +51,58 @@ bleiben deutsch, sie sind Ordnernamen. Die Leiste gibt es genau einmal, auch bei
 
 ## Was wo liegt (Zwischenspeicher)
 
-`WPPStapel1` liegt **unverschlüsselt** im App-Speicher, auch mit Tresor: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text. Nach dem
-Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
-(Dateiname, Kennungen, Zeit) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste weg (Absturz,
-Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück. Der ⓘ von „Tresor & Ablage“ (Einstellungen und
-Dialog) sagt, dass Suchindex und offene Stapel lesbar im App-Speicher liegen. Gelöscht heißt: aus der Datenbank entfernt; der Speicher des Geräts wird
-dabei nicht überschrieben. Das Verschlüsseln selbst ist offen.
+**Ohne gewählte Ablage und in der Web-Version** liegt `WPPStapel1` lesbar im App-Speicher: bis zum Ablegen oder Verwerfen die ganze PDF und der gelesene Text.
+
+**Mit Ablage (Tresor) liegt dort seit 1.0.37 nichts Lesbares.** PDF, Seiten und alles Gelesene oder Entschiedene (Name, Titel, Einteilung) sind mit AES-GCM
+versiegelt, mit dem Schlüssel des Zwischenplatzes (`vault-zwischen.js`), den die Hülle nur bei offener Ablage herausgibt. Offen bleiben Kennungen, Zustand,
+Zeiten und Seitenzahlen. Gesperrt liest und schreibt niemand; vor dem Sperren hält das Lesen an, „Fortsetzen“ macht an derselben Seite weiter.
+
+- **Alte lesbare Stapel** werden nach dem Öffnen der Ablage umgestellt: Original absichern, versiegeln, zur Probe öffnen, dann in einer Transaktion ersetzen.
+  Bricht es ab, steht der alte Stand unverändert da und der nächste Start versucht es wieder. Ob umgestellt wird, entscheiden Datei und Seiten, nicht der
+  Auftrag: „Fortsetzen“ versiegelt den schon beim nächsten Schreiben. Gelingt es nicht (Tresor voll, Karte weg), steht es in der Leiste und hinter dem ⓘ, mit
+  „Noch einmal versuchen“.
+- **Fehlt ein Stück der versiegelten Datei,** kommt sie aus dem Original im Tresor zurück; Seiten und Einteilung bleiben. Gibt es kein Original, steht der Stapel
+  als nicht mehr zu öffnen da, die anderen laufen weiter.
+- **Nie die einzige Kopie:** Steht genau diese Datei bestätigt in der Bibliothek des Tresors, genügt das (Prüfwert `quelle`). Sonst legt die App sie zuerst
+  verschlüsselt in den Tresor (Fach `settings`, `stapel~<Kennung>`), liest sie zurück und versiegelt erst dann. Löscht oder ändert jemand das Dokument, kommt
+  die Kopie vorher. Nach dem Ablegen, Verwerfen und Zurückholen geht sie wieder weg.
+- **Wann der Schlüssel verloren gehen kann:** Er liegt doppelt verpackt in der Hülle, innen mit dem Schlüssel der Ablage, außen mit Androids Schlüsselspeicher
+  bzw. dem Windows-Benutzerkonto (DPAPI). Weg ist er, wenn der Schlüsselspeicher geleert oder beschädigt ist, die Daten der App auf ein anderes Gerät kopiert
+  wurden oder das Windows-Konto neu angelegt wurde. Sperren, Neustart und ein Update schaden ihm nicht. Werden die App-Daten gelöscht, ist auch der Stapel weg.
+- **Gerade nicht zu holen ist nicht verloren** (`VAULT_ZWISCHEN_SPAETER`): Androids Schlüsselspeicher und Windows melden auch vorübergehend Fehler. Als verloren gilt
+  der Schlüssel nur bei eindeutigem Befund (`SchluesselBefund.java`, `win.rs`: falsche Prüfsumme, für ungültig erklärt, Eintrag fehlt, obwohl der Speicher sonst
+  arbeitet, anderes Benutzerkonto). Sonst wird nichts verworfen; die Leiste sagt es und die App versucht es von selbst wieder. Warten beim Start noch Eingaben oder
+  Dateien, hält die Ablage an (`#nativeSpaeter`); „Ohne diese Eingaben öffnen“ lässt sie unberührt liegen, und sie werden nie überschrieben.
+  Der Hinweis „Öffnen dauert länger“ (15 s) legt sich nicht darüber. Der Geräteschlüssel wird nur neu angelegt, wenn er sicher fehlt (`fehltSicher`); sonst
+  geht die Ablage nach dem Passwort trotzdem auf, nur das Merken entfällt.
+- **Dann** holt die App das Original und lässt es neu lesen; Einteilung und Korrekturen sind verloren, das steht in der Leiste. Gibt es kein Original mehr,
+  bleibt eine Meldung bis zum Verwerfen.
+- **Umzug in eine andere Ablage oder in den Tresor** geht erst, wenn kein Stapel offen ist (die Meldung hat einen Knopf dorthin) und keine Eingaben, Dateien oder
+  Markierungen vom letzten Mal mehr warten (`#nativeEingabenWarten`): sie gehören zu dieser Ablage. Gefragt wird vor der Ordnerwahl (`wechselGesperrt`).
+
+**In Stücken (HS-WPP, 26.12.2026):** Große Dateien stehen nie doppelt im Arbeitsspeicher. Die Kopie in den Tresor wird Stück für Stück aus der gewählten Datei
+geschrieben, zurückgelesen und dabei verglichen (`WFPVaultCodec.strom`, `records.gleich`). Die versiegelte PDF liegt in Stücken zu 4 MB in einer eigenen Datenbank
+`WPPStapelStuecke1`: erst alle Stücke, dann zeigt der Kopf im Fach `dateien` darauf; was auf keinen Kopf zeigt, räumt die App weg (Abbruch, Verwerfen, Ablegen).
+Eigene Datenbank, weil eine ältere Fassung beim Start alles aus `WPPStapel1` wirft, was sie nicht kennt. Alte Stapel werden einer nach dem anderen umgestellt.
+
+Gemessen (100 Seiten, 37 MB, gestellte Ablage in einem eigenen Prozess wie die Hülle, im Rechner, nicht am Gerät; Probe J):
+
+| | Zeit, vorher → jetzt | Spitze der Ansicht, vorher → jetzt |
+|---|---|---|
+| ohne Tresor (Vergleich) | anlegen 0,3 s, lesen 15,6 s | rund 500 MB |
+| anlegen und lesen mit Tresor | anlegen 9,4 → 5,2 s, lesen gleich | 667 → 562 MB |
+| alten Stapel umstellen | 12,0 → 6,2 s | 644 → 415 MB |
+
+Auf ein Viertel gedrosselt: anlegen 10,4 s (ohne Tresor 0,9 s), umstellen 14,4 s. Dokumente der Bibliothek brauchen keine Kopie.
+
+Nach dem Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
+(Kennungen, Zeit; mit Ablage auch kein Dateiname) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste
+weg (Absturz, Fassungen bis 1.0.32); offene Stapel bleiben. Ein spätes Schreiben bringt Verworfenes nicht zurück.
+
+Grenzen: Löscht jemand die App-Daten, bleibt die Kopie eines offenen Stapels (`stapel~…`) verschlüsselt im Tresor liegen; die App kennt sie dann nicht mehr.
+Welche Fehler Androids Schlüsselspeicher wirklich meldet, ist am Gerät nicht gemessen. Gelöscht heißt aus der Datenbank entfernt; der Speicher des Geräts wird dabei nicht überschrieben, auch nicht beim Umstellen. Geht der Tresor selbst
+verloren (Karte defekt), ist auch ein offener Stapel nicht mehr zu öffnen. Eine ältere Fassung der App kann versiegelte Stapel nicht lesen. Der Suchindex
+(Namen, Werte, Seitentext) liegt weiter lesbar im App-Speicher (`docs/TRESORORDNER.md`). Proben `npm run test:stapel-tresor`, Gegenprobe dazu.
 
 ## Dateien
 

@@ -644,11 +644,11 @@ impl DocumentVault {
         let p = self.require()?;
         let aad = p.logical("zwischen");
         if let (Some(alt), false) = (self.prefs.string("zwischen"), neu) {
-            let key = B64.decode(alt).ok()
-                .and_then(|value| self.device.unprotect(&value, aad.as_bytes()).ok())
-                .and_then(|value| crypto::open(p.key().ok()?, &value, aad.as_bytes()).ok())
-                .filter(|key| key.len() == 32);
-            return key.ok_or_else(|| fail("VAULT_ZWISCHEN_VERLOREN"));
+            let verloren = || fail("VAULT_ZWISCHEN_VERLOREN");
+            let value = B64.decode(alt).map_err(|_| verloren())?;
+            // Nur ein eindeutiger Befund heißt verloren; antwortet Windows gerade nicht, bleibt alles liegen (wie SchluesselBefund in Android)
+            let value = self.device.unprotect(&value, aad.as_bytes()).map_err(|e| if e.vault_code() == "DEVICE_SPAETER" { fail("VAULT_ZWISCHEN_SPAETER") } else { verloren() })?;
+            return crypto::open(p.key()?, &value, aad.as_bytes()).ok().filter(|key| key.len() == 32).ok_or_else(verloren);
         }
         let key = Zeroizing::new(crypto::random(32));
         let sealed = crypto::seal(p.key()?, &key, aad.as_bytes())?;

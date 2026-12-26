@@ -38,7 +38,7 @@
   const t = k => TX[k][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String((W.document && document.documentElement.lang) || 'de').slice(0, 2)))];
   const rdv = () => W.SbkimRendezvous || null;
   const eigen = () => !!(W.ProChefcode && typeof W.ProChefcode.imEigenenNetz === 'function' ? W.ProChefcode.imEigenenNetz(rdv()) : (rdv() && rdv()._meta && rdv()._meta.network === 'eigen'));
-  const txt = v => (v === undefined || v === null ? '' : String(v));
+  const txt = v => (v === undefined || v === null || typeof v === 'object' ? '' : String(v));   // ein beschädigtes Dokument kann einen Namen in falscher Form tragen
 
   // ---------- reine Logik (ohne DOM, ohne Datenbank; in tools/native/test-netz.mjs geprüft) ----------
   /** Höchstens `max` Abschnitte: die ersten und immer die letzten ENDE (Briefende). */

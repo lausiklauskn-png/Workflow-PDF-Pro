@@ -80,4 +80,13 @@ test('Fassungswechsel 1.0.32 und neu', async t => {
     page = await g.starten('alt'); await page.waitForTimeout(3000); assert.deepEqual(await stand(page), { Musterbrief: ['Gelb', 'Mustermann', true] }); await strich(page, id, 30, 'Orange'); await flush(page); assert.ok((await stand(page)).Musterbrief[0].includes('Orange')); assert.equal((await schritte(page)).filter(x => x.geheim).length, 1, 'bleibt liegen'); await g.toeten();
     page = await g.starten('neu'); await bis(async () => (await stand(page)).Musterbrief[0] === 'Gelb+Orange+Rosa', 'versiegelter Strich nachgetragen'); assert.deepEqual(g.fehler, []);
   });
+
+  await teil('E Zurück auf 1.0.32 mit versiegelten Angaben und einem offenen Stapel: 1.0.32 geht auf, die Bibliothek ist da; danach sind Angabe und Stapel wieder da', async g => {
+    let page = await g.starten('neu'); const id = await einlesen(page); await flush(page);
+    const st = await page.evaluate(async () => { const p = await PDFLib.PDFDocument.create(), f = await p.embedFont('Helvetica'); for (let i = 0; i < 3; i++) ['Erfundener Absender Musterstadt Seite ' + i, 'Sehr geehrte Damen und Herren, ein Text zur Probe'].forEach((z, k, l) => { if (!k) l.s = p.addPage([595, 842]); l.s.drawText(z, { x: 50, y: 780 - k * 30, size: 12, font: f }); });
+      const [x] = await window.WPPStapel.einreihen([{ name: 'Probe.pdf', bytes: await p.save() }]); await window.WPPStapel.lauf(); return x; });
+    await page.evaluate(id => window.WPPDocAendern(id, d => { d.name = 'Umbenannt'; d.updatedAt = new Date().toISOString(); }), id); assert.equal((await lies(page, 'WPPTresorNotstand1v', 'docs')).length, 1, 'wartet versiegelt'); await g.toeten();
+    page = await g.starten('alt'); assert.deepEqual(Object.keys(await stand(page)), ['Musterbrief'], '1.0.32 geht auf'); await page.waitForTimeout(1500); await g.toeten(); g.fehler.length = 0;   // 1.0.32 kennt versiegelte Stapel nicht und kann sie nicht anzeigen
+    page = await g.starten('neu'); assert.deepEqual(Object.keys(await stand(page)), ['Umbenannt']); await bis(async () => page.evaluate(async st => (await window.WPPStapel.auftraege().catch(() => [])).some(a => a.id === st && a.stand === 'bereit' && a.name === 'Probe.pdf' && a.briefe.length > 0), st), 'Stapel wieder da'); assert.deepEqual(g.fehler, []);
+  });
 });

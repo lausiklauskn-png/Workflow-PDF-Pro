@@ -52,6 +52,8 @@ window.WPPSpracheTexte = Object.freeze((() => {
     ['Lege einen Ordner „KI-Modelle“ an und wähle ihn. Alle Apps wählen denselben.', 'Создайте папку «KI-Modelle» и выберите её. Все приложения выбирают одну и ту же.', 'أنشئ مجلدًا باسم «KI-Modelle» واختره. تختار كل التطبيقات المجلد نفسه.'],
     ['Das Modell liegt in „{0}“ auf {1} und bleibt beim Deinstallieren erhalten. Löschen über den Mülleimer oder die Datei-App.', 'Модель лежит в «{0}» на {1} и сохраняется при удалении приложения. Удалить её можно корзиной или в приложении «Файлы».', 'النموذج في «{0}» على {1} ويبقى عند إلغاء تثبيت التطبيق. يُحذف بسلة المهملات أو من تطبيق الملفات.'],
     ['Bedeutungsmodell (Suche nach Bedeutung)', 'Модель смысла (поиск по смыслу)', 'نموذج المعنى (البحث بالمعنى)'],
+    ['„{0}“ ist gerade nicht erreichbar: Speicherkarte abgezogen oder Ordner nicht mehr freigegeben.', 'Папка «{0}» сейчас недоступна: карта памяти извлечена или доступ к папке закрыт.', 'لا يمكن الوصول إلى «{0}» الآن: أُزيلت بطاقة الذاكرة أو لم يعد المجلد مسموحًا به.'],
+    ['Nachsehen', 'Проверить', 'تحقّق'], ['Immer noch nicht erreichbar.', 'Всё ещё недоступна.', 'ما زال الوصول إليه غير ممكن.'],
     ['liegt in „{0}“', 'лежит в «{0}»', 'موجود في «{0}»'], ['nicht in der Ablage · {0} MB', 'не в месте хранения · {0} МБ', 'ليس في مكان التخزين · {0} ميغابايت'],
     ['In die Ablage holen', 'Поместить в место хранения', 'نقل إلى مكان التخزين'], ['Erkennung testen', 'Проверить распознавание', 'اختبار التعرّف'],
     ['{0} wird geladen', '{0}: загружается', 'جارٍ تنزيل {0}'], ['{0} geladen', '{0}: загружено', 'تم تنزيل {0}'], ['keins geladen', 'ничего не загружено', 'لا يوجد منزّل'],

@@ -153,7 +153,8 @@ impl CommonDialog<'_> {
             "passwordResult" => {
                 let answer = self.answer.take().ok_or("TRESOR_ENGINE_DIALOG")?;
                 let done = args.get("done").and_then(Value::as_bool).unwrap_or(false);
-                let _ = answer.send(if done { json!({"done": true}) } else { json!({"status": 9}) });
+                let half = args.get("halberPlatz").and_then(Value::as_bool).unwrap_or(false);
+                let _ = answer.send(if done { json!({"done": true}) } else { json!({"status": 9, "halberPlatz": half}) });
                 Ok(json!({}))
             }
             _ => Err("TRESOR_ENGINE_HOST".into()),

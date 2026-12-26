@@ -868,6 +868,8 @@
       },
       druck: function (nr, d) { if (speicher.has(nr)) { speicher.get(nr).druck = d; return Promise.resolve(); } nr = echt.get(nr) || nr; if (nr < 0) return Promise.resolve(); if (istZu()) return inhalt.has(nr) ? warten(this, nr, { druck: d }) : Promise.resolve(); return sicher({ druck: d }, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, x.geheim ? { geheimDruck: x.geheim } : x)); }; }); }); },
       zahl: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier && e.geheim; }).length; },
+      /* Alles, was zu dieser Ablage noch vorgemerkt ist, auch lesbar Abgelegtes: solange zieht sie nicht um (native-vault.js) */
+      wartend: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier; }).length; },
       weg: function (nr) { var weniger = nr.filter(function (n) { return speicher.delete(n); }).length; nr = nr.map(function (n) { return echt.get(n) || n; }); weniger += nr.filter(function (n) { return wartet.delete(n); }).length; if (weniger) sagen(); nr = nr.filter(function (n) { return n > 0; }); nr.forEach(function (n) { inhalt.delete(n); reihe.delete(n); }); return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
       // Dokument gelöscht: seine Schritte gleich mit
       wegVon: function (k) { speicher.forEach(function (e, n) { if (e.schritt.k === k) speicher.delete(n); }); inhalt.forEach(function (e, n) { if (e.k === k) { inhalt.delete(n); reihe.delete(n); wartet.delete(n); } }); sagen(); return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
@@ -879,13 +881,15 @@
         var g = siegel(), aus = []; this.unlesbar = [];
         for (var e of l) {
           if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
-          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { if (schluesselSpaeter(x)) throw x; console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
         }
         aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck }); });
         return aus;
       }
     };
   })();
+  // Das Gerät gibt den Schlüssel gerade nicht heraus: nichts gilt als verloren, das Nachtragen wartet
+  function schluesselSpaeter(x) { return String(x && (x.code || x.message) || x).indexOf('VAULT_ZWISCHEN_SPAETER') >= 0; }
   function stricheMitLoeschen() {
     var DB = window.WFP && window.WFP.DB; if (DB && DB.del && window.WPPOcr && window.WPPOcr.loeschenMit) window.WPPOcr.loeschenMit(DB); if (!DB || !DB.del || DB.del.__wppStriche || !stricheNotstand) return;
     var del = DB.del; DB.del = async function (fach, id) { var r = await del.apply(DB, arguments); if (fach === 'docs' && id) await stricheNotstand.wegVon(id).catch(function (e) { console.warn('Notstand der Markierungen', e); }); return r; };
@@ -901,7 +905,8 @@
     // pdf-lib kommt nach dem Start: ohne sie schlug das Nachtragen fehl und der Strich war weg (Befund Probe V4)
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
-    try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
+    for (;;) try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); return nachgetragen(r); }
+      catch (e) { console.warn('Markierungen nachtragen', e); if (!schluesselSpaeter(e)) return; await new Promise(function (x) { setTimeout(x, 5000); }); }
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
@@ -928,6 +933,7 @@
   // Vor dem Sperren oder Wechseln der Ablage (native-vault.js) und im Hintergrund: erst die Striche und den offenen Notiztext
   window.WPPStricheSichern = function () { return marker && marker.sichern ? marker.sichern() : Promise.resolve(); };
   window.WPPStricheNotstand = stricheNotstand;   // für die Proben (test-tresor-schneller Z)
+  window.WPPStricheWarten = function () { return stricheNotstand ? stricheNotstand.wartend() : Promise.resolve(0); };
   window.WPPStricheOffen = function () { return stricheNotstand ? stricheNotstand.zahl() : Promise.resolve(0); };
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') window.WPPStricheSichern().catch(function () {}); });
   window.addEventListener('pagehide', function () { window.WPPStricheSichern().catch(function () {}); });

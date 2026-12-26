@@ -47,6 +47,8 @@ public final class TresorOrdnerTest {
     static String code(ThrowingRunnable r) {
         try { r.run(); return "kein Fehler"; } catch (IOException e) { return e.getMessage(); } catch (Exception e) { return e.toString(); }
     }
+    @org.junit.Before public void kurzWarten() { TresorOrdner.wartenMs = 5; }
+    @org.junit.After public void wieImBetrieb() { TresorOrdner.wartenMs = 400; }
     interface ThrowingRunnable { void run() throws Exception; }
 
     static byte[] alles(InputStream in) throws IOException {
@@ -67,6 +69,7 @@ public final class TresorOrdnerTest {
         public OutputStream neu(String p) throws IOException { return innen.neu(p); }
         public Kanal kanal(String p) throws IOException { return innen.kanal(p); }
         public long groesse(String p) throws IOException { return innen.groesse(p); }
+        public boolean umbenennen(String p, String n) throws IOException { return innen.umbenennen(p, n); }
         public void loeschen(String p) throws IOException { geloescht.add(p); innen.loeschen(p); }
     }
 

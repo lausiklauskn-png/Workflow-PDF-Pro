@@ -32,5 +32,7 @@ public final class UnterAblage implements Ablage {
     @Override public OutputStream neu(String pfad) throws IOException { return basis.neu(p(pfad)); }
     @Override public Kanal kanal(String pfad) throws IOException { return basis.kanal(p(pfad)); }
     @Override public long groesse(String pfad) throws IOException { return basis.groesse(p(pfad)); }
+    @Override public boolean umbenennen(String pfad, String neuerName) throws IOException { return basis.umbenennen(p(pfad), neuerName); }
+    @Override public Vorgang vorgang() { return basis.vorgang(); }
     @Override public void loeschen(String pfad) throws IOException { basis.loeschen(p(pfad)); }
 }

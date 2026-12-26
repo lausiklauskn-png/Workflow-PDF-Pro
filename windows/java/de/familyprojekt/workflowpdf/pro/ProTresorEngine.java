@@ -51,7 +51,7 @@ public final class ProTresorEngine implements Closeable {
             String data=Json.text(host.call("unprotect",Map.of("data",remembered,"binding",binding(id))),"data");
             key=Base64.getDecoder().decode(data);
             if(key.length!=32)throw new IOException("TRESOR_GESPERRT");
-            open=TresorOrdner.mitHauptschluessel(a,Fach.WORKFLOW_PDF_APP,key);
+            open=TresorOrdner.mitHauptschluessel(a,Fach.WORKFLOW_PDF_APP,key);open.heilenErlauben();
         } catch(Exception cannotOpen){close();}
         finally {if(key!=null)Arrays.fill(key,(byte)0);}
     }
@@ -66,7 +66,7 @@ public final class ProTresorEngine implements Closeable {
             DateiAblage a=storage(folder,id);rememberedOpen(a);
             out.put("offen",open!=null);out.put("erreichbar",true);out.put("vorhanden",true);
         } catch(IOException error){close();out.put("erreichbar",false);out.put("problem",error.getMessage());}
-        return out;
+        return open==null?out:ProVerbund.mitHinweisen(open,out);
     }
     private void save(Path next,String nextId,String secret)throws IOException {
         Files.createDirectories(config.getParent());
@@ -105,7 +105,7 @@ public final class ProTresorEngine implements Closeable {
             TresorOrdner candidate;
             try {candidate=TresorOrdner.oeffnen(storage(next,nextId),Fach.WORKFLOW_PDF_APP,CharBuffer.wrap(password));}
             catch(IOException error) {
-                host.call("passwordResult",Map.of("done",false));
+                host.call("passwordResult",Map.of("done",false,"halberPlatz",TresorOrdner.PasswortFalsch.mitHalbemPlatz(error)));
                 if("TRESOR_PASSWORT".equals(error.getMessage())||"TRESOR_PASSWORT_FALSCH".equals(error.getMessage()))continue;
                 throw error;
             } finally {Arrays.fill(password,'\0');}
@@ -114,7 +114,7 @@ public final class ProTresorEngine implements Closeable {
                 if(Boolean.TRUE.equals(answer.get("remember")))cipher=protect(candidate,nextId);
                 save(next,nextId,cipher);
             } catch(IOException error){candidate.close();host.call("passwordResult",Map.of("done",false));throw error;}
-            close();folder=next;id=nextId;remembered=cipher;open=candidate;damaged=false;manualLock=false;
+            close();folder=next;id=nextId;remembered=cipher;open=candidate;open.heilenErlauben();damaged=false;manualLock=false;
             host.call("passwordResult",Map.of("done",true));return state();
         }
     }
@@ -143,7 +143,7 @@ public final class ProTresorEngine implements Closeable {
             case "tresorFach": {
                 TresorOrdner vault=opened();String slug=Json.text(args,"fach");Fach.nachSlug(slug);
                 List<Object> rows=new ArrayList<>();for(Eintrag e:vault.verzeichnis(slug))rows.add(e.alsMap());
-                return Map.of("fach",slug,"eintraege",rows);
+                return ProVerbund.mitHinweisen(vault,Map.of("fach",slug,"eintraege",rows));
             }
             default: throw new IOException("TRESOR_AKTION_UNGUELTIG");
         }

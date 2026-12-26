@@ -10,7 +10,8 @@
   const endian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1 ? 'little' : 'big';
   const bad = () => { throw new Error('VAULT_RECORD_DAMAGED'); };
   const integer = n => Number.isSafeInteger(n) && n >= 0;
-  function encode(value) {
+  /* Kopf und Datenblöcke der Reihe nach, ohne sie zu kopieren (ArrayBuffer oder Blob) */
+  function teile(value) {
     const nodes = [], blocks = [], known = new WeakMap();
     function atom(v) {
       if (v === undefined) return { u: true };
@@ -22,7 +23,7 @@
       const id = nodes.length; known.set(v, id); nodes.push(null);
       const entries = o => Object.keys(o).map(key => [key, atom(o[key])]);
       let node;
-      if (v instanceof ArrayBuffer) { node = { t: 'buffer', size: v.byteLength }; blocks.push({ id, blob: new Blob([v]) }); }
+      if (v instanceof ArrayBuffer) { node = { t: 'buffer', size: v.byteLength }; blocks.push({ id, blob: v }); }
       else if (ArrayBuffer.isView(v)) {
         if (v instanceof DataView) node = { t: 'view', buffer: atom(v.buffer), offset: v.byteOffset, size: v.byteLength };
         else if (Object.hasOwn(types, v.constructor.name)) node = { t: 'typed', kind: v.constructor.name, buffer: atom(v.buffer), offset: v.byteOffset, length: v.length, endian };
@@ -43,7 +44,21 @@
     const root = atom(value), header = utf8.encode(JSON.stringify({ format: 'workflow-record', v: 1, root, nodes, blocks: blocks.map(b => b.id) }));
     if (header.length > 0xffffffff) throw new Error('VAULT_RECORD_UNSUPPORTED');
     const length = new Uint8Array(4); new DataView(length.buffer).setUint32(0, header.length);
-    return new Blob([magic, length, header, ...blocks.map(b => b.blob)], { type: 'application/x-workflow-record' });
+    return [magic, length, header, ...blocks.map(b => b.blob)];
+  }
+  const encode = value => new Blob(teile(value), { type: 'application/x-workflow-record' });
+  /* Derselbe Datensatz zum stückweisen Lesen, ohne eine Kopie daneben (große PDFs). ⚠ Er zeigt auf die Bytes des Aufrufers: die dürfen sich bis zum Ende nicht ändern. */
+  function strom(value) {
+    const l = teile(value).map(t => ({ t: t instanceof ArrayBuffer ? new Uint8Array(t) : t, size: t instanceof Blob ? t.size : t.byteLength })), size = l.reduce((n, x) => n + x.size, 0);
+    async function lesen(von, laenge) {
+      const aus = new Uint8Array(Math.max(0, Math.min(laenge, size - von))), spaeter = []; let start = 0;
+      // Was im Speicher liegt, sofort (vor dem ersten await): ein Lesen des Ganzen ist damit eine Momentaufnahme
+      for (const { t, size: n } of l) { const a = Math.max(von, start), b = Math.min(von + aus.length, start + n), ab = start; start += n; if (a >= b) continue;
+        if (t instanceof Uint8Array) aus.set(t.subarray(a - ab, b - ab), a - von); else spaeter.push([t.slice(a - ab, b - ab), a - von, b - a]); }
+      for (const [t, wo, n] of spaeter) { const s = new Uint8Array(await t.arrayBuffer()); if (s.length !== n) bad(); aus.set(s, wo); }
+      return aus;
+    }
+    return { size, lesen };
   }
   async function decode(blob) {
     if (!(blob instanceof Blob) || blob.size < magic.length + 4) bad();
@@ -109,5 +124,5 @@
     }
     return atom(header.root);
   }
-  g.WFPVaultCodec = Object.freeze({ encode, decode });
+  g.WFPVaultCodec = Object.freeze({ encode, decode, strom });
 })(globalThis);

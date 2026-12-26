@@ -329,7 +329,8 @@ public final class ProVaultPlugin extends Plugin {
         {"Ein Passwort für alle Pro-Apps (Private Brain Pro, Workflow PDF Pro, BookLedgerPro). Es verlässt das Gerät nie. Mindestens 10 Zeichen.","One password for all Pro apps (Private Brain Pro, Workflow PDF Pro, BookLedgerPro). It never leaves the device. At least 10 characters.","Один пароль для всех Pro-приложений (Private Brain Pro, Workflow PDF Pro, BookLedgerPro). Он не покидает устройство. Не менее 10 символов.","كلمة مرور واحدة لكل تطبيقات Pro (Private Brain Pro وWorkflow PDF Pro وBookLedgerPro). لا تغادر الجهاز أبداً. 10 أحرف على الأقل."},
         {"Das Passwort des Tresorordners (dasselbe wie in den anderen Pro-Apps).","The shared vault folder password (the same as in the other Pro apps).","Пароль общей папки (тот же, что в других Pro-приложениях).","كلمة مرور المجلد المشترك (نفسها في تطبيقات Pro الأخرى)."},
         {"Passwort vergessen = ohne Ersatzschlüssel kein Zugang. Ich bewahre es sicher auf.","Forgotten password = no access without recovery keys. I will keep it safe.","Забытый пароль = без ключей восстановления доступа нет. Я сохраню его надёжно.","نسيان كلمة المرور يعني عدم الوصول بدون مفاتيح الاسترداد. سأحتفظ بها بأمان."},
-        {"Passwort falsch oder Ordner nicht erreichbar. Nichts wurde verändert.","Wrong password or folder unavailable. Nothing was changed.","Неверный пароль или папка недоступна. Ничего не изменено.","كلمة المرور غير صحيحة أو المجلد غير متاح. لم يتغير شيء."}
+        {"Passwort falsch oder Ordner nicht erreichbar. Nichts wurde verändert.","Wrong password or folder unavailable. Nothing was changed.","Неверный пароль или папка недоступна. Ничего не изменено.","كلمة المرور غير صحيحة أو المجلد غير متاح. لم يتغير شيء."},
+        {"Außerdem ist im Tresor ein Passwort-Platz unlesbar (Schreiben abgebrochen). Bist du sicher, dass das Passwort stimmt, versuche das vorherige oder den Ersatzschlüssel.","Also, one password slot in the vault is unreadable (writing was interrupted). If you are sure the password is right, try the previous one or the recovery key.","Кроме того, одна запись пароля в сейфе не читается (запись прервалась). Если пароль точно верный, попробуйте предыдущий или ключ восстановления.","كذلك إحدى خانات كلمة المرور في الخزنة غير قابلة للقراءة (انقطعت الكتابة). إن كنت متأكداً من كلمة المرور فجرّب السابقة أو مفتاح الاسترداد."}
     };
     private DocumentVault vaultOrNull(PluginCall call){try{return vault(call);}catch(Exception error){return null;}}
     /** „In Dateien öffnen“ (Leitfaden § 5): zeigt die Ablage oder den Tresorordner in der Dateien-App. Nichts wird gelesen oder verändert. */
@@ -469,7 +470,7 @@ public final class ProVaultPlugin extends Plugin {
                     String code=code(error);
                     // Ein falsches Passwort darf neu versucht werden; ein belegtes Fach oder ein anderer Ordner nicht.
                     if("TRESOR_PASSWORT".equals(code)||"TRESOR_PASSWORT_FALSCH".equals(code)||"TRESOR_ORDNER_NICHT_ERREICHBAR".equals(code))
-                        getActivity().runOnUiThread(()->{clear.run();status.setText(T_WORDS[5][lang]);dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});
+                        getActivity().runOnUiThread(()->{clear.run();status.setText(T_WORDS[5][lang]+(de.familyprojekt.tresor.TresorOrdner.PasswortFalsch.mitHalbemPlatz(error)?" "+T_WORDS[6][lang]:""));dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});
                     else getActivity().runOnUiThread(()->{clear.run();dialog.dismiss();choosing.set(false);call.reject(code,code);});
                 }
             });
@@ -620,7 +621,7 @@ public final class ProVaultPlugin extends Plugin {
                 }catch(Exception error){
                     String code=code(error);
                     if("TRESOR_PASSWORT".equals(code)||"TRESOR_PASSWORT_FALSCH".equals(code))
-                        getActivity().runOnUiThread(()->{clear.run();status.setText(T_WORDS[5][lang]);dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});
+                        getActivity().runOnUiThread(()->{clear.run();status.setText(T_WORDS[5][lang]+(de.familyprojekt.tresor.TresorOrdner.PasswortFalsch.mitHalbemPlatz(error)?" "+T_WORDS[6][lang]:""));dialog.setCancelable(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);});
                     else getActivity().runOnUiThread(()->{clear.run();dialog.dismiss();choosing.set(false);call.reject(code,code);});
                 }
             });

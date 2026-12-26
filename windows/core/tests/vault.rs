@@ -332,3 +332,32 @@ fn zwischen_schluessel_nur_entsperrt_und_ehrlich_verloren() {
     c.zwischen_schluessel_weg().unwrap();
     assert_ne!(c.zwischen_schluessel(false).unwrap().to_vec(), frisch, "weggeworfen: ein neuer");
 }
+
+/// Antwortet Windows gerade nicht, ist der Schlüssel nicht verloren: später geht er wieder, und nichts wird ersetzt (HS-WPP 26.12.2026).
+#[test]
+fn zwischen_schluessel_voruebergehend_nicht_da_ist_nicht_verloren() {
+    struct Traege(std::sync::atomic::AtomicBool);
+    impl DeviceProtect for Traege {
+        fn protect(&self, data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
+            Fake.protect(data, entropy)
+        }
+        fn unprotect(&self, data: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+            if self.0.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(wfp_core::Error::code("DEVICE_SPAETER"));
+            }
+            Fake.unprotect(data, entropy)
+        }
+    }
+    let dir = temp("zwischen-spaeter");
+    let (app, folder) = (dir.join("app"), dir.join("ziel"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let device = Arc::new(Traege(false.into()));
+    let mut a = DocumentVault::new(&app.join("prefs"), "z", &app.join("cache"), device.clone()).unwrap();
+    let candidate = a.inspect(&folder).unwrap();
+    a.initialize(candidate, "Erfundenes Passwort 2026", true).unwrap();
+    let k = a.zwischen_schluessel(false).unwrap().to_vec();
+    device.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(a.zwischen_schluessel(false).unwrap_err().vault_code(), "VAULT_ZWISCHEN_SPAETER");
+    device.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(a.zwischen_schluessel(false).unwrap().to_vec(), k, "derselbe Schlüssel wie vorher");
+}

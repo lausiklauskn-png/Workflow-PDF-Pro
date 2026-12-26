@@ -20,11 +20,13 @@ const faelle = [
   ['ältere Ablagen zählen nicht', P + 'Freigaben.java', 'for (String id : orte.getStringSet("locations", Collections.emptySet())) {', 'for (String id : new java.util.HashSet<String>()) {'],
   ['Modellwahl ohne Schutz', 'native/native-sprache.mjs', "  if (schutz) { try { await V.modellwahlVorher({}); } catch { /* ohne Schutz wie bisher */ } }\n", ''],
   ['Modellwahl: Abbruch stellt nicht zurück', 'native/native-sprache.mjs', "catch (f) { if (schutz) { try { await V.modellwahlNachher({}); } catch { /* beim nächsten Start */ } }", 'catch (f) {'],
+  ['Geräteschlüssel ohne Nachsehen neu angelegt', P + 'DocumentVault.java', 'if (!SchluesselBefund.fehltSicher(() -> store.containsAlias(deviceAlias), this::schluesselspeicherArbeitet, 200)) return (SecretKey) store.getKey(deviceAlias, null);', ''],
   // Pro-Tresor
   ['Name wieder frei gefragt', P + 'ProVaultPlugin.java', 'static final String HAUPTORDNER="Family_Projekt_de";', 'static final String HAUPTORDNER="Family-Projekt";'],
   ['Umzug wählt einen Ordner', P + 'ProVaultPlugin.java', '                einrichtenPruefen(call,tree,s,e,null);\n            }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}\n        });\n    }\n    private static String pfadName', '                getActivity().runOnUiThread(()->tresorOrdnerWaehlen(call));\n            }catch(Exception error){choosing.set(false);String code=code(error);call.reject(code,code);}\n        });\n    }\n    private static String pfadName'],
   ['Ablage außerhalb: kein Hinweis', 'native/native-tresorordner.js', ":z.gewaehlt&&z.vorhanden&&z.pruefung==='OHNE_TRESOR'&&typeof api.tresorUmziehen==='function'?'aussen':'neu';", ":'neu';"],
   ['Umzug stellt ohne Kopieren um', 'native/native-tresorordner.js', 'await window.WFPNativeVault.selectLocation(r.state);', "await window.Capacitor.Plugins.WorkflowVault.completeMigration({location:r.state.location});location.reload();"],
+  ['Ordner im Tresor entsteht, obwohl noch etwas wartet', 'native/native-tresorordner.js', 'if(await window.WFPNativeVault.wechselGesperrt?.())return;', ''],
   ['Umzug-Erklärung nicht hinter ⓘ', 'native/native-tresorordner.js', "for(const k of ['umziehenInfo','intro'])", "for(const k of ['intro'])"],
   // Sicherung
   ['Sicherung wieder über „Speichern unter“', 'native/native-sicherung.js', 'const s = ortDa() ? await files.sicherungSpeichern({ id }) : await files.save({ id });', 'const s = await files.save({ id });'],

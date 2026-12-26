@@ -20,8 +20,14 @@ wie „Krankschreibung“ finden die „Arbeitsunfähigkeitsbescheinigung“.
 - Sind noch nicht alle eingeordnet, steht unter den Treffern „n von m Dokumenten …“.
 - Das stille Einordnen wartet, solange etwas anderes rechnet oder jemand die App bedient: `window.WFPEinordnenPause()` in `native/native-hintergrund.js`
   (Hintergrundaufgaben, „Stapel prüfen“ und Ablegen, Texterkennung, Tippen und Wischen).
-- Liegt das Modell in der Ablage „KI-Modelle“ und fehlt sie (Karte abgezogen), bleibt die Suche nach Bedeutung aus und das Angebot steht wieder da.
+- Liegt das Modell in der Ablage „KI-Modelle“ und ist sie nicht erreichbar (Karte abgezogen, Ordner nicht mehr freigegeben), bleibt die Suche nach Bedeutung aus.
   Es wird nie ungefragt neu geladen.
+  - **„Nicht erreichbar“ ist nicht „fehlt“** (für 1.0.37): das Plugin meldet beides als „Datei nicht da“. Unterschieden wird an den Ordnern `Bedeutungsmodelle` und
+    `Whisper-Sprachmodelle`, die jede App beim Wählen anlegt. Ist keiner zu sehen, bleibt gemerkt, was dort lag; das Angebot heißt „Nachsehen“ und daneben „Neu laden“.
+  - Beim Zurückkommen in die App sieht sie von selbst nach und macht weiter. Vorher vergaß sie die Ablage und bot 135 MB zum Laden an.
+  - Ein Modell, das eine andere Pro-App dorthin gelegt hat, wird beim Start erkannt, auch wenn hier noch nichts gemerkt ist.
+  - Eine leere Prüfsumme heißt „nicht lesbar“ und löscht nie eine Datei.
+- Eine neue Fassung der App lässt das Modell liegen: der Service Worker räumt nur die eigenen alten Schalen weg (Probe I mit echtem Worker).
 
 ## Viele Dokumente
 
@@ -39,6 +45,8 @@ Regeln für die Hülle, damit 500 Dokumente bedienbar bleiben:
 - Die Bedeutung allein reicht für ganze Fragen, nicht sicher für ein einzelnes Wort: Ohne die Liste der Alltagswörter kann bei „Krankschreibung“ etwas anderes oben stehen.
 - Die Liste kennt nur Deutsch.
 - Auf einem sehr langsamen Gerät kann die erste Suche in 500 Dokumenten kurz stocken (gemessen auf ein Viertel gedrosselt: bis etwa 0,4 Sekunden).
+- Die Ablage ist nur gestellt geprüft; ob Android bei abgezogener Karte immer so antwortet wie das nachgebaute Plugin, ist am Gerät nicht gemessen.
+- Löscht jemand den ganzen Ordner „KI-Modelle“, sagt die App ebenfalls „nicht erreichbar“; „Neu laden“ oder eine neue Ablage hilft.
 - In der Web-Version braucht das Modell beim Einschalten Internet.
 
 Proben: `npm run test:suche`, Gegenprobe `npm run test:suche-gegenprobe`.

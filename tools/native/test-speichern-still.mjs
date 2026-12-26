@@ -110,4 +110,13 @@ test('Speichern still', async t => {
     await page.waitForSelector('#nativeUebernahme[open]', { timeout: 20000 }); assert.match(await page.textContent('#nativeUebernahme'), /Übernahme in die neue Ablage wird fortgesetzt … (\d+ \/ \d+)?/);
     await page.waitForFunction(id => window.__wfpdf?.S.docs.some(d => d.id === id), id, { timeout: 60000 }); assert.equal(await page.locator('#nativeUebernahme').count(), 0, 'danach weg'); await page.close();
   });
+
+  await t.test('F Unterbrochene Übernahme scheitert beim Start sofort: der Dialog mit den Knöpfen bleibt stehen, und es geht damit weiter', teil('F'), async () => {
+    const { page } = await auf(u); u.fx.records.clear(); u.fx.ueber = { state: () => ({ configured: false, internal: true }) }; await page.reload(); await page.waitForFunction(() => window.__wfpdf && !window.WFPNativeVault.gate.blocked); await page.waitForTimeout(300);
+    const id = await dokument(page, 2, 'Muster Umzug'); await page.addInitScript(() => { const uhr = setInterval(() => { const V = window.Capacitor?.Plugins?.WorkflowVault; if (!V || V.__b) return; clearInterval(uhr); V.__b = V.begin; V.begin = async a => { if (!window.__geht) { window.__gescheitert = (window.__gescheitert || 0) + 1; throw { code: 'UNKNOWN' }; } return V.__b(a); }; }, 1); });
+    let fertig = false; u.fx.ueber = { state: a => (a.location === 'probe' ? TRESOR : { configured: false, internal: true }), migration: () => ({ location: fertig ? null : 'probe' }), completeMigration: () => { fertig = true; return TRESOR; } }; await page.reload();
+    await page.waitForSelector('.native-vault-dialog[open] [data-vault="unlock"]', { timeout: 20000 }); assert.ok(await page.evaluate(() => window.__gescheitert) > 0, 'die Übernahme ist gescheitert'); await page.waitForTimeout(2500);
+    assert.equal(await page.locator('#nativeUebernahme').count(), 0, 'kein Dialog ohne Knopf darüber'); await page.evaluate(() => { window.__geht = true; }); await page.click('.native-vault-dialog[open] [data-vault="unlock"]', { timeout: 3000 });
+    await page.waitForFunction(id => window.__wfpdf?.S.docs.some(d => d.id === id) && !document.querySelector('.native-vault-dialog[open]'), id, { timeout: 60000 }); await page.close();
+  });
 });

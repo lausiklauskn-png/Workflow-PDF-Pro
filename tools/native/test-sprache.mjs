@@ -90,7 +90,7 @@ async function seite(browser, url, { android = false, weg = 'google', breite = 1
         stand: async () => { if (traege) await new Promise((g) => setTimeout(g, traege)); return { gewaehlt: true, ort: 'SD-Karte', binaer: true }; },
         wahl: async () => ({ ort: 'SD-Karte' }),
         /* nur die Stufe Klein liegt in der Ablage */
-        info: async ({ pfad }) => { f.plugin.push(pfad); const da = !leer && pfad.startsWith('Whisper-Sprachmodelle/Klein'); return { da, groesse: da ? groesseVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) : 0 }; },
+        info: async ({ pfad }) => { f.plugin.push(pfad); const da = pfad === 'Whisper-Sprachmodelle' || (!leer && pfad.startsWith('Whisper-Sprachmodelle/Klein'));   /* den Ordner selbst legt die App beim Wählen an */ return { da, groesse: da ? groesseVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) : 0 }; },
         pruefsumme: async ({ pfad }) => ({ sha256: shaVon(pfad.replace('Klein (whisper-base)', 'whisper-base')) }),
         schreibeText: async () => {}, loeschen: async () => ({}), umbenennen: async () => ({ ok: true }),
         checkPermissions: async () => ({ mikrofon: 'granted' }), requestPermissions: async () => ({ mikrofon: 'granted' }) } } };

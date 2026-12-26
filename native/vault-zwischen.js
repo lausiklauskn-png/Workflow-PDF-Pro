@@ -38,7 +38,7 @@
     const wartend = () => tx('readonly', (s, aus) => { const l = [], r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) { aus(l); return; } if (c.value.vaultId === vaultId) l.push({ id: c.value.id, zeit: c.value.zeit }); c.continue(); }; });
     const zusatz = (id, stempel, basis) => utf8.encode(JSON.stringify([vaultId, id, stempel, basis]));
     async function zu(wert, aad) {
-      const iv = g.crypto.getRandomValues(new Uint8Array(12)), klar = await g.WFPVaultCodec.encode(wert).arrayBuffer();
+      const iv = g.crypto.getRandomValues(new Uint8Array(12)), s = g.WFPVaultCodec.strom(wert), klar = await s.lesen(0, s.size);
       return { iv, daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };
     }
     const aufmachen = async (x, aad) => g.WFPVaultCodec.decode(new Blob([await g.crypto.subtle.decrypt({ name: 'AES-GCM', iv: x.iv, additionalData: aad }, await holen(), x.daten)]));

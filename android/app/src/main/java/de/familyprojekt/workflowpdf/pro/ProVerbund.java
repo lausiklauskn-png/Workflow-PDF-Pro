@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** Identischer Geräteadapter auf Android und Windows; das FPT1-Paket bleibt unverändert.
+/** Identischer Geräteadapter auf Android und Windows; das FPT1-Paket ist auf beiden dasselbe.
  * Lesen ist keine Empfangsbestätigung. Erst der dauerhaft gespeicherte App-Eingang quittiert. */
 public final class ProVerbund {
     private ProVerbund() { }
@@ -14,6 +14,27 @@ public final class ProVerbund {
         if(vault==null)throw new IOException("TRESOR_GESPERRT");
         if(!Fach.WORKFLOW_PDF_APP.equals(vault.app())||!vault.id().equals(Json.text(args,"vaultId")))
             throw new IOException("TRESOR_UEBERGABE_FREMD");
+        return mitHinweisen(vault,ausfuehren(vault,args));
+    }
+    /** Fiel beim Lesen ein Inhaltsverzeichnis auf den Stand davor zurück, geht das mit JEDER Antwort an die Oberfläche;
+     * sie zeigt es je Öffnen einmal. Nie still, auch wenn eine Antwort verworfen wird. */
+    public static Map<String,Object> mitHinweisen(TresorOrdner vault,Map<String,Object> antwort) {
+        List<Map<String,Object>> neu=vault.alleHinweise();
+        if(neu.isEmpty())return antwort;
+        Map<String,Object> out=new LinkedHashMap<>(antwort);out.put("tresorHinweise",neu);return out;
+    }
+    /** Dateien ohne Eintrag in den Übergabefächern, in denen von dieser App schon ein unlesbarer Stand beiseiteliegt. */
+    private static List<Map<String,Object>> ohneEintrag(TresorOrdner vault)throws IOException {
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(String ziel:ZIELE) {
+            Fach fach=Uebergaben.eingang(ziel);
+            if(!vault.fachBekannt(fach.slug)||!vault.hatBeiseite(fach.slug))continue;
+            for(Map<String,Object> m:vault.ohneEintrag(fach.slug)){Map<String,Object> n=new LinkedHashMap<>(m);n.put("ziel",ziel);n.put("ordner",fach.ordner);out.add(n);}
+        }
+        return out;
+    }
+    private static final List<String> ZIELE=Arrays.asList(Fach.FAMILIENAKTE_APP,Fach.PRIVATE_BRAIN_APP,Fach.BOOKLEDGER_APP);
+    private static Map<String,Object> ausfuehren(TresorOrdner vault,Map<String,Object> args) throws IOException {
         Uebergaben transfers=new Uebergaben(vault);
         switch(Json.text(args,"aktion")) {
             case "eingang": return result("items",transfers.offen());
@@ -30,6 +51,7 @@ public final class ProVerbund {
                 transfers.quittieren(Json.text(args,"entryId"),Json.text(args,"sha256"));
                 return result("stand","im-eingang");
             case "stand": return result("bestaetigt",transfers.bestaetigt(Json.text(args,"ziel"),Json.text(args,"entryId")));
+            case "ohneEintrag": return result("items",ohneEintrag(vault));
             case "senden": return senden(vault,transfers,args);
             default: throw new IOException("TRESOR_UEBERGABE_VERTRAG");
         }
@@ -46,7 +68,7 @@ public final class ProVerbund {
         String target=Json.text(m,"ziel"),hash=Json.text(m,"sha256"),data=Json.text(args,"dataBase64");
         long size=Json.zahl(m,"groesse");
         if(!Uebergaben.VERTRAG.equals(Json.text(m,"vertrag"))||!vault.app().equals(Json.text(m,"quelle"))||
-            !Arrays.asList(Fach.FAMILIENAKTE_APP,Fach.PRIVATE_BRAIN_APP,Fach.BOOKLEDGER_APP).contains(target))
+            !ZIELE.contains(target))
             throw new IOException("TRESOR_UEBERGABE_VERTRAG");
         if(size<=0||size>Uebergaben.MAX_BYTES||data.length()>((Uebergaben.MAX_BYTES+2L)/3)*4)
             throw new IOException("TRESOR_UEBERGABE_ZU_GROSS");

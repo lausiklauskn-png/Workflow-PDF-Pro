@@ -28,6 +28,9 @@ test('A · Quelltext: Freigaben, fester Name, Umzug, Modellablage-Schutz, Backup
   for(const teil of ['{"workflow-tresorordner-v1", "baum"}','{SicherungsOrt.PREFS, "baum"}','{"modellablage", "baum"}'])assert.ok(fr.includes(teil),'Teil '+teil);
   assert.match(fr,/getStringSet\("locations"/,'alle Ablagen (auch ältere Orte) zählen');
   assert.match(fr,/if \(tree == null \|\| inGebrauch\(context, tree\)\) return false;\s*try \{ context\.getContentResolver\(\)\.releasePersistableUriPermission/);
+  // 1b Der Geräteschlüssel der Ablage wird nur angelegt, wenn er sicher fehlt: Anlegen überschriebe ihn (SchluesselBefundTest prüft die Regel)
+  const dv=await lies(J+'workflowpdf/pro/DocumentVault.java');
+  assert.match(dv,/if \(!create\) return null;[^{}]*if \(!SchluesselBefund\.fehltSicher\(.*\)\) return \(SecretKey\) store\.getKey\(deviceAlias, null\);\s*KeyGenerator generator/);
   // 2 Sicherungsort: alte Freigabe nur über Freigaben, Tresor abgewiesen, fester Ordner, nie „Speichern unter“
   const pf=await lies(J+'workflowpdf/pro/ProFilesPlugin.java');
   assert.match(pf,/if \(SicherungsOrt\.istTresor\(s\)\) \{ Freigaben\.zurueckgeben\(getContext\(\), tree\); throw new IOException\("SICHERUNG_IM_TRESOR"\); \}/);
@@ -204,6 +207,10 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     const umz=page.locator('#nativeTresorordner button').filter({hasText:'In den Tresor umziehen'});
     assert.equal(await umz.count(),1);assert.equal(await umz.getAttribute('data-pro-haupt'),'');
     assert.match(await page.locator('#nativeTresorordnerInfo').textContent(),/kopiert alle Dokumente hinein, prüft jede Kopie und stellt erst dann um. Der alte Ordner bleibt/);
+    // Was noch zu dieser Ablage gehört und nicht nachgetragen ist, sperrt den Umzug, bevor im Tresor ein Ordner entsteht (Nachprüfung 26.12.2026)
+    {const rufe=()=>fx.log.filter(([m])=>/umziehen/i.test(m)).length,vor=rufe();await page.evaluate(()=>{window.__warten=window.WPPStricheWarten;window.WPPStricheWarten=async()=>1;});await umz.click();
+      await page.waitForSelector('#nativeEingabenWarten');assert.equal(rufe(),vor,'kein Ordner angelegt');await page.click('#nativeEingabenWarten [data-vault="cancel"]');
+      await page.evaluate(()=>{window.WPPStricheWarten=window.__warten;void WFPNativeVault.manage();});await page.waitForSelector('#nativeTresorordner[data-zustand]');}
     // Fehler: Klartext, nichts verändert
     fx.umzugFehler='TRESOR_UMZUG_KEIN_TRESOR';await umz.click();
     await page.waitForFunction(()=>/gerade nicht da/.test(document.querySelector('#nativeTresorordnerHinweis')?.textContent||''));

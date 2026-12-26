@@ -19,7 +19,10 @@
   }
   function plugin(name, methods) {
     const api = {};
-    for (const method of methods) api[method] = options => call(name, method, options);
+    // Antworten des Pro-Tresors laufen durch die Meldung unlesbarer Verzeichnisse (native/native-tresor-befund.js); dieses Objekt ist eingefroren.
+    for (const method of methods) api[method] = /^tresor/.test(method)
+      ? options => call(name, method, options).then(r => window.WPPTresorBefund ? window.WPPTresorBefund.melden(r) : r)
+      : options => call(name, method, options);
     api.addListener = (event, fn) => {
       const key = name + ':' + event;
       if (!listeners.has(key)) listeners.set(key, new Set());

@@ -86,12 +86,14 @@
           await api.tresorEntsperrtLassen({an:box.checked});return t(box.checked?'keepOn':'keepOff');
         });
       }
+      if(z.offen)window.WPPTresorBefund?.zeile(content);
       const actions=el('div');content.append(actions);
       if(!z.offen)button(actions,t(z.gewaehlt?'unlock':'connect'),()=>void act(()=>verbinden({})),'connect');
       if(z.gewaehlt){
         button(actions,t('other'),()=>void act(()=>verbinden({neuWaehlen:true})),'choose');
         if(z.offen)button(actions,t('lock'),()=>void act(()=>api.tresorSperren({})),'lock');
       }
+      if(z.offen)window.WPPTresorBefund?.knopf(actions);
       button(actions,t('reload'),()=>void act(async()=>{}),'refresh');
       content.append(el('h3',t('inbox')));
       if(z.offen){

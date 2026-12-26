@@ -42,6 +42,10 @@
     bedKurz: ['Auch nach Bedeutung?', 'By meaning too?', 'И по смыслу?', 'بالمعنى أيضًا؟'],
     sichKeine: ['Keine Sicherung', 'No backup yet', 'Нет копии', 'لا نسخة بعد'],
     sichAlt: ['Sicherung: {n} Tage alt', 'Backup {n} days old', 'Копии {n} дн.', 'عمر النسخة {n} يومًا'],
+    bedZu: ['Deine Ablage „KI-Modelle“ ist gerade nicht erreichbar. Dort liegt vielleicht schon das Modell für die Suche nach Bedeutung.', 'Your storage place “KI-Modelle” cannot be reached right now. The model for searching by meaning may already be there.', 'Ваша папка «KI-Modelle» сейчас недоступна. Возможно, модель для поиска по смыслу уже лежит там.', 'لا يمكن الوصول إلى مجلدك «KI-Modelle» الآن. ربما يوجد فيه نموذج البحث بالمعنى بالفعل.'],
+    bedZuNoch: ['Immer noch nicht erreichbar.', 'Still not reachable.', 'Всё ещё недоступна.', 'ما زال الوصول إليه غير ممكن.'],
+    bedNachsehen: ['Nachsehen', 'Check again', 'Проверить', 'تحقّق'],
+    bedNeu: ['Neu laden (135 MB)', 'Download again (135 MB)', 'Загрузить заново (135 МБ)', 'تنزيل من جديد (135 ميغابايت)'],
     bedFrage: ['Auch nach Bedeutung suchen?', 'Also search by meaning?', 'Искать и по смыслу?', 'البحث بالمعنى أيضًا؟'],
     bedBeispiel: ['Findet „Kündigung“, wenn du „Vertrag beenden“ eingibst.', 'Finds “termination” when you type “end contract”.', 'Найдёт «расторжение», если ввести «закончить договор».', 'يجد «إنهاء» عندما تكتب «إنهاء العقد».'],
     bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an, sucht bei jeder Suche mit und bezieht neue Dokumente von selbst ein.',
@@ -734,16 +738,26 @@
     if (!angebot) return;
     const zeigen = gesucht && !stillFuer() && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
     if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
-    if (!angebot.hidden && angebot.dataset.lang === String(idx())) return;
-    angebot.dataset.lang = String(idx());
-    const satz = el('p', 'wpp-bed-satz'); satz.append(el('b', 'wpp-bed-lang', t('bedFrage') + ' '), el('b', 'wpp-bed-kurz', t('bedKurz')), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
-    const info = window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
+    // Modell in der Ablage, die gerade nicht zu sehen ist (Karte abgezogen): nicht „einschalten“ anbieten, das lüde alles noch einmal
+    const zu = window.WPPSprache?.bedeutungWo?.() === 'zu', stand = idx() + (zu ? ' zu' : '');
+    if (!angebot.hidden && angebot.dataset.lang === stand) return;
+    angebot.dataset.lang = stand;
+    const satz = el('p', 'wpp-bed-satz'); if (zu) satz.append(t('bedZu')); else satz.append(el('b', 'wpp-bed-lang', t('bedFrage') + ' '), el('b', 'wpp-bed-kurz', t('bedKurz')), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
+    const info = !zu && window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
     if (info) satz.append(' ', info.knopf);
     const zeile = el('div', 'wpp-bed-knoepfe');
-    const ja = el('button', 'wpp-bed-ja', t('einschalten')); ja.type = 'button'; ja.dataset.wppBedJa = '';
+    const ja = el('button', zu ? 'wpp-bed-nein' : 'wpp-bed-ja', t(zu ? 'bedNeu' : 'einschalten')); ja.type = 'button'; ja.dataset.wppBedJa = '';
     ja.addEventListener('click', () => { const w = W(); if (!w) return; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
     const nein = el('button', 'wpp-bed-nein', t('spaeter')); nein.type = 'button'; nein.dataset.wppBedSpaeter = '';
     nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });
+    if (zu) {
+      const sehen = el('button', 'wpp-bed-ja', t('bedNachsehen')); sehen.type = 'button'; sehen.dataset.wppBedNachsehen = '';
+      sehen.addEventListener('click', async () => {
+        sehen.disabled = true; const w = W(); if (w && !w.EINST.bedeutung) { w.EINST.bedeutung = true; w.einstSpeichern(); }   // der Tipp will die Suche; geladen wird nichts
+        const wo = await window.WPPSprache.bedeutungNachsehen(); sehen.disabled = false; if (wo === 'zu') satz.textContent = t('bedZu') + ' ' + t('bedZuNoch'); else angebotZeigen();
+      });
+      zeile.append(sehen);
+    }
     zeile.append(ja, nein);
     angebot.replaceChildren(satz, ...(info ? [info.inhalt] : []), zeile);
     angebot.hidden = false; angebotLage();
@@ -754,7 +768,7 @@
     const g = $('dokGitter'), ue = $('wppUeberall'); if (!g) return;
     const ziel = g.nextElementSibling === ue && ue ? ue : g;
     if (angebot.previousElementSibling !== ziel) ziel.after(angebot);
-    const treffer = g.querySelectorAll(':scope > .dok').length > 0;
+    const treffer = g.querySelectorAll(':scope > .dok').length > 0 && !angebot.querySelector('[data-wpp-bed-nachsehen]');
     if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);
   }
   // „Überall suchen“ meldet nur „Nichts gefunden.“ (Tresor/Netz leer): unter den Treffern der eigenen Bibliothek irreführend – dann

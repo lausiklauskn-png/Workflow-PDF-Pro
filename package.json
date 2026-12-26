@@ -1,6 +1,6 @@
 {
   "name": "workflow-pdf-pro",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "private": true,
   "type": "module",
   "description": "Workflow PDF Pro — lokal gebündelter unveränderter Workflow-PDF-Kern mit nativen Geräteadaptern",
@@ -39,6 +39,10 @@
     "test:start": "npm run build:web && node --test tools/native/test-start.mjs && node tools/native/gegenprobe-start.mjs",
     "test:handyleiste": "npm run build:web && node --test tools/native/test-handyleiste.mjs && node tools/native/gegenprobe-handyleiste.mjs",
     "test:bibliothek": "npm run build:web && node --test --test-concurrency=1 tools/native/test-bibliothek-neu.mjs",
+    "test:stapel-tresor": "npm run build:web && node --test --test-concurrency=1 tools/native/test-stapel-tresor.mjs",
+    "test:kaputt": "npm run build:web && node --test --test-concurrency=1 tools/native/test-kaputt.mjs",
+    "test:kaputt-gegenprobe": "npm run build:web && node tools/native/gegenprobe-kaputt.mjs",
+    "test:stapel-tresor-gegenprobe": "npm run build:web && node tools/native/gegenprobe-stapel-tresor.mjs",
     "test:suche": "npm run build:web && node --test --test-concurrency=1 tools/native/test-suche-bedeutung.mjs",
     "test:suche-gegenprobe": "npm run build:web && node tools/native/gegenprobe-suche-bedeutung.mjs",
     "test:karten": "npm run build:web && node --test --test-concurrency=1 tools/native/test-karten.mjs",

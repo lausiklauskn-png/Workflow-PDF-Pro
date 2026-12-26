@@ -11,7 +11,7 @@ export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const runtimeRoots = ['assets/', 'vendor/', 'icons/', 'sbkim/', 'beispiele/'];
 export const runtimeFiles = ['index.html', 'sw.js', 'manifest.webmanifest', 'impressum.html',
   'sicherheit.html', 'LICENSE', 'RECHTE.md', 'THIRD_PARTY.md'];
-export const vaultFiles=['vault-codec.js','vault-records.js','vault-journal.js','vault-notstand.js','vault-zwischen.js','vault-db.js','vault-gate.js','vault-preferences.js','vault-migration.js','native-vault.js','native-tresorordner.js','native-wo-liegt-was.js'];
+export const vaultFiles=['vault-codec.js','vault-records.js','vault-journal.js','vault-notstand.js','vault-zwischen.js','vault-db.js','vault-gate.js','vault-preferences.js','vault-migration.js','native-vault.js','native-tresor-befund.js','native-tresorordner.js','native-wo-liegt-was.js'];
 // Gemeinsame Bedien-Bausteine aller Pro-Apps (Quelle Private Brain Pro, byte-gleich, Pin native/pro-bedienung-herkunft.json).
 export const bedienFiles = ['pro-bedienung.js', 'pro-bedienung.css', 'pro-hintergrund.js', 'pro-geraet.js', 'pro-ueberall.js', 'pro-ueberall.css', 'pro-chefcode.js'];
 // Scanner und Kamera unter Windows (Pro-Umbau 5): hier gepflegt, byte-gleich nach BookLedgerPro (Pin native/pro-scanner-herkunft.json).
@@ -191,6 +191,8 @@ export async function prepareWeb(out = join(root, 'www')) {
   html = html.replace(versionMeta[0], '<meta name="wfp-version" content=""');
   const appTag = html.match(/<script defer src="assets\/app\.js\?v=\d+"><\/script>/g);
   if (appTag?.length !== 1) throw new Error('Native injection anchor changed: app.js');
+  // Kern ab 1.2.19: app.js und die Hülle rufen WFP.Stand ohne Prüfung auf (beschädigte Dokumente, S.kaputt)
+  const standTag = html.indexOf('src="assets/stand.js?v='); if (standTag < 0 || standTag > html.indexOf(appTag[0])) throw new Error('assets/stand.js muss vor app.js stehen');
   html = replaceOnce(html, appTag[0],
     ['native-texte.js','pro-bedienung.js','pro-hintergrund.js','pro-geraet.js',...lesekernFiles,'native-ocr-schrift.js','native-ocr.js','pro-markieren.js','pro-ziehen.js','pro-zusammen.js','pro-pdf-rein.js','native-pdf-rein.js','textkern/text-kern.js','textkern/text-bild.js','textkern/text-aendern.js','textkern/text-umgebung.js','pro-text-aendern.js','native-dokument.js','native-scan-gerade.js','native-seiten-gerade.js','native-scan-ansicht.js','native-aufheben.js','native-bootstrap.js','native-files.js','native-import.js','pro-transfer-contract.js','pro-transfer-store.js','native-durable-import.js','native-pro-transfers.js','native-pro-verbund.js','native-incoming.js','native-chrome.js','native-speech.js','native-translate.js',...vaultFiles,'native-updates.js','native-hintergrund.js','native-scan-direkt.js','native-sicherung.js','native-ohne-web.js','pro-scanner.js','pro-ueberall.js','native-ueberall.js','pro-chefcode.js','native-chefcode.js','native-netz.js','native-kopf.js','native-karten.js','native-bibliothek.js','native-verbund-karte.js','native-angaben.js','native-ki-anschluss.js','native-vorlesen.js','pro-copilot.js','native-einstellungen.js','native-sprache-texte.js','native-fenster.js'].map(name=>'<script defer src="'+adapterUrl(name)+'"></script>').join('\n')+'\n<script type="module" src="'+adapterUrl('native-sprache.mjs')+'"></script>\n<script type="module" src="'+adapterUrl('native-stapel.mjs')+'"></script>\n'+appTag[0]);
   // Impressum & Datenschutz: der Kern beschreibt Basic. Was Pro als App darüber hinaus tut, hängt die Hülle hinten an (native/datenschutz-app.html);

@@ -37,7 +37,7 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       try {await route.fulfill({body:await readFile(join(base,file)),contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm'})[extname(file)]||'application/octet-stream'});}
       catch {await route.fulfill({status:404,body:''});}
     });
-    const state=()=>({gewaehlt:f.connected,offen:f.open&&f.connected,kennung:f.root,pfad:'Erfundener Testordner',gemerkt:!!f.gemerkt,uebergaben:true});
+    const state=()=>({gewaehlt:f.connected,offen:f.open&&f.connected,kennung:f.root,pfad:'Erfundener Testordner',gemerkt:!!f.gemerkt,uebergaben:true,...(f.open&&f.hinweise?.length?{tresorHinweise:f.hinweise}:{})});
     await page.exposeFunction('__proNative',async(method,a={},proof)=>{
       f.calls.push([method,a]);
       if(method==='state')return {configured:false,internal:true};
@@ -48,7 +48,7 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       if(method==='tresorEntsperrtLassen'){if(a.an&&!f.open)throw Error('TRESOR_GESPERRT');f.gemerkt=!!a.an;return state();}
       if(method==='tresorUebergabe'){
         if(!f.open||a.vaultId!==f.root)throw Error('TRESOR_UEBERGABE_FREMD');
-        if(a.aktion==='eingang')return {items:f.items.filter(x=>!f.marks.includes(x.entryId)).map(({entryId,vertrag})=>({entryId,vertrag}))};
+        if(a.aktion==='eingang')return {...(f.hinweise?.length?{tresorHinweise:f.hinweise}:{}),items:f.items.filter(x=>!f.marks.includes(x.entryId)).map(({entryId,vertrag})=>({entryId,vertrag}))};
         if(a.aktion==='lesen'){
           const row=f.items.find(x=>x.entryId===a.entryId),data=Buffer.from(row.data);if(f.mode==='corrupt')data[0]^=1;
           return {entryId:row.entryId,vertrag:row.vertrag,dataBase64:data.toString('base64')};
@@ -63,6 +63,7 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
           const entry={id:'sent-'+m.id,schreiber:'workflow-pdf-pro',name:m.name,art:m.mime,groesse:m.groesse,sha256:m.sha256,verschluesselung:'fpt1',verweis:'Uebergaben/'+m.id+'/'+m.name};
           f.sent.set(m.id,{vertrag:m,data,entry});return f.mode==='wrongsend'?{...entry,sha256:'0'.repeat(64)}:entry;
         }
+        if(a.aktion==='ohneEintrag')return {items:f.ohne||[]};
         if(a.aktion==='stand')return {bestaetigt:f.confirmed};
       }
       if(method==='begin'){const id='ticket-'+f.tickets.size;f.tickets.set(id,{name:a.name,parts:[],size:0});return {id};}
@@ -270,6 +271,50 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       assert.equal(await page.evaluate(()=>window.pauseFinished),false,'storage switch must wait for the whole backup lease');
     }finally{f.releaseAppend?.();}
     await complete;await page.waitForFunction(()=>window.pauseFinished);assert.equal(f.saves.filter(x=>x.name.endsWith('.wfps')).length,1);await page.close();
+  });
+  await t.test('unreadable table of contents is always shown, whoever asked; repeated until closed; Windows too',async()=>{
+    const h=(schreiber,art,stand,mehr={})=>({schluessel:'eingang-workflowpdf|'+schreiber+'|'+stand,fach:'eingang-workflowpdf',ordner:'Eingang-WorkflowPDF',schreiber,art,revision:7,genommen:6,...mehr});
+    for(const windows of [false,true]){
+      const {page,f,errors}=await setup({windows,open:false,hinweise:[h('familienakte','abgeschnitten','v-7'),h('bookledgerpro','veraendert','v-3'),h('workflow-pdf-pro','abgeschnitten','v-9',{beiseite:true})]});
+      page.setDefaultTimeout(8000);await page.setViewportSize({width:360,height:740});assert.equal(await page.locator('#nativeTresorBefund').count(),0);
+      // Ein Aufrufer, der die Antwort verwirft (Bibliothek, Einstellungen), darf den Hinweis nicht verschlucken.
+      f.open=true;const rufe=f.calls.length;await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
+      await page.waitForFunction(()=>document.querySelectorAll('#nativeTresorBefund [data-hinweis]').length===3).catch(()=>{});assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),3,'all three notices are shown although the caller dropped the answer');
+      await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),3,'each notice once');
+      const text=await page.textContent('#nativeTresorBefund');assert.match(text,/Familienakte: Das neueste Inhaltsverzeichnis ist abgeschnitten/);assert.match(text,/BookLedgerPro: Das neueste Inhaltsverzeichnis wurde nachträglich verändert/);assert.match(text,/nichts gelöscht/);
+      assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeTresorBefund');return d.scrollWidth<=d.clientWidth+1;}),true,'fits 360 px');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('wpp_tresor_befund_v1')),null,'not remembered while still open');
+      await page.click('#nativeTresorBefund [data-tresor-befund=close]');await page.waitForSelector('#nativeTresorBefund',{state:'detached'});
+      await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator('#nativeTresorBefund').count(),0,'shown once per opening');
+      // Windows bearbeitet nur eine Anfrage zugleich: Die Meldung darf selbst nie eine stellen (CI #159: TRESOR_BELEGT).
+      assert.deepEqual(f.calls.slice(rufe).filter(([m])=>/^tresor/.test(m)).map(([m])=>m),['tresorZustand','tresorZustand','tresorZustand'],'no request of its own');
+      // Neuer Start: derselbe Stand öffnet kein Fenster mehr, aber die ruhige Zeile sagt weiter, welche App ihn neu schreiben muss.
+      await page.reload();await ready(page);await page.evaluate(()=>WFPProVerbund.dialog());const zeile='#nativeProVerbund [data-tresor-zeile] p';
+      await page.waitForSelector('#nativeProVerbund [data-pro-action=refresh]');assert.equal(await page.locator('#nativeTresorBefund').count(),0,'the window comes once per state');
+      const still=await page.locator(zeile).allTextContents();assert.equal(still.length,2,'own set aside states need no other app');assert.match(still[0],/Bitte Familienakte aktualisieren, öffnen/);assert.match(still[1],/Bitte BookLedgerPro aktualisieren/);
+      assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeProVerbund');return d.scrollWidth<=d.clientWidth+1;}),true,'line fits 360 px');
+      // Ein neuer unlesbarer Stand derselben App: wieder das Fenster, nur für ihn.
+      f.hinweise=[h('familienakte','abgeschnitten','v-8')];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));
+      assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),1,'a new unreadable state opens the window again');assert.equal(await page.locator(zeile).count(),1);
+      // Kommt ein neuer Hinweis im selben Augenblick, in dem das Fenster zugeht, steht er in einem neuen, sichtbaren Fenster.
+      await page.evaluate(x=>{document.getElementById('nativeTresorBefund').close();WPPTresorBefund.melden({tresorHinweise:[x]});},h('familienakte','abgeschnitten','v-10'));
+      await page.waitForTimeout(100);assert.deepEqual(await page.locator('#nativeTresorBefund[open] [data-hinweis]').evaluateAll(l=>l.map(x=>x.dataset.schluessel)),['eingang-workflowpdf|familienakte|v-10'],'a notice arriving while the window closes is visible');
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('wpp_tresor_befund_v1')).filter(x=>/v-(8|10)$/.test(x))),['eingang-workflowpdf|familienakte|v-8'],'and not yet remembered as seen');
+      f.hinweise=[];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator(zeile).count(),0,'gone once the other app has written again');
+      assert.deepEqual(errors,[]);await page.close();
+    }
+  });
+  await t.test('files without entry are only named; sending again needs the own outbox',async()=>{
+    const {page,f,errors}=await setup({mode:'sendfail'});page.setDefaultTimeout(8000);
+    await receive(page);const doc=await page.evaluate(()=>__wfpdf.S.docs[0].id);await output(page,doc);await toFamily(page);
+    await page.waitForFunction(()=>document.querySelector('#nativeProTarget [data-pro-status]')?.textContent);await page.locator('#nativeProTarget [data-pro-action="cancel"]').click();
+    const eigene=(await outbox(page))[0].vertrag.id;f.mode='ok';
+    f.ohne=[[eigene,true,false],['fremd-7',true,false],['brief-8',true,true],['brief-9',false,false]].map(([id,lesbar,quittiert])=>({verweis:'Uebergaben/'+id+'/a.fpt',id:'a',ziel:'familienakte',ordner:'Eingang-Familienakte',groesse:2048,lesbar,quittiert}));
+    await page.evaluate(()=>{document.querySelectorAll('.dlg-grund').forEach(x=>x.remove());return WFPProVerbund.dialog();});await page.click('#nativeProVerbund [data-tresor-befund=oeffnen]');await page.waitForSelector('#nativeTresorBefund li');
+    const zeilen=await page.locator('#nativeTresorBefund li').allTextContents();assert.match(zeilen[1],/fremd-7.*Herkunft unklar/);assert.match(zeilen[2],/schon übernommen/);assert.match(zeilen[3],/nicht lesbar/);
+    assert.equal(await page.locator('#nativeTresorBefund [data-tresor-befund=senden]').count(),1,'only the own pending one');assert.equal(f.sent.size,0,'nothing without a tap');
+    await page.click('#nativeTresorBefund [data-tresor-befund=senden]');await page.waitForFunction(()=>/Wieder eingetragen/.test(document.querySelector('#nativeTresorBefund')?.textContent||''));
+    assert.deepEqual([...f.sent.keys()],[eigene]);assert.deepEqual(errors,[]);await page.close();
   });
   await t.test('all four native languages fit a narrow cooperation dialog',async()=>{
     const {page,errors}=await setup({items:[seed('long',pdfBytes,'A'.repeat(200)+'.pdf')]});await page.setViewportSize({width:360,height:740});

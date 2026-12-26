@@ -20,5 +20,6 @@ pub use error::{Error, Result};
 /// Windows: DPAPI (Benutzerkonto). Tests: einfache Hülle.
 pub trait DeviceProtect: Send + Sync {
     fn protect(&self, data: &[u8], entropy: &[u8]) -> Result<Vec<u8>>;
+    /// Fehler `DEVICE_SPAETER` = das System antwortet gerade nicht, sonst passt der Schutz nicht (mehr) zu diesem Nutzer oder die Daten sind verdorben.
     fn unprotect(&self, data: &[u8], entropy: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>>;
 }
