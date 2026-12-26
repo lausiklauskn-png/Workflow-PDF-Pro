@@ -99,6 +99,7 @@ const faelle = [
   ['Kennwort: vertippt heißt beschädigt', 'TresorOrdner.java', 'throw new PasswortFalsch(unlesbar);', 'if (unlesbar) throw fehler("TRESOR_BESCHAEDIGT"); throw new PasswortFalsch(false);', 'halberKennwortPlatz'],
   ['Stand: halbe Kopie bleibt bei vollem Speicher', 'TresorOrdner.java', 'if (!gut) try { ablage.loeschen(ziel); }', 'if (false) try { ablage.loeschen(ziel); }', 'vollerSpeicher'],
   ['Stand: bei vollem Speicher das Original gelöscht', 'TresorOrdner.java', 'if (!gut) try { ablage.loeschen(ziel); }', 'if (!gut) try { ablage.loeschen(ziel); ablage.loeschen(ordner + "/" + stand); }', 'vollerSpeicher'],
+  ['Stand: wieder unlesbar bleibt still', 'TresorOrdner.java', 'if (!schreiber.equals(app)) gemeldet.removeIf', 'if (false) gemeldet.removeIf', 'wiederUnlesbarWirdWiederGemeldet'],
   ['Stand: erledigter Hinweis bleibt stehen', 'TresorOrdner.java', 'if (!schreiber.equals(app)) hinweise.keySet()', 'if (false) hinweise.keySet()', 'hinweisEinerAnderenApp'],
   ['Abbruch: alte Stände vor dem neuen gelöscht', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'for (String weg : staende(f, app)) verwaltungLoeschen(ordner + "/" + weg);\n        String zwischen = ordner + "/neu-" + neu.substring(2);', 'hartBeendetMittenImSenden'],
   ['Verzeichnis: Name nach dem Anlegen nicht geprüft', 'DokumentAblage.java', 'if (probe == null || !name.equals(probe.name)) {', 'if (probe == null) {', 'gleichzeitigAngelegterNameWirdNichtBehalten'],

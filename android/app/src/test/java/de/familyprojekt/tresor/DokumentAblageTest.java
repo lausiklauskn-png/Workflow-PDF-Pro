@@ -328,6 +328,18 @@ public class DokumentAblageTest {
         }
     }
 
+    @Test public void wiederUnlesbarWirdWiederGemeldet() throws Exception {
+        // Wackliger USB-Speicher: unlesbar, lesbar, wieder unlesbar – derselbe Stand. Jeder Rückfall trägt den Hinweis.
+        Lage l = new Lage(); Probe.Dok neu = l.neuesterStand(); byte[] gut = neu.daten, halb = Arrays.copyOf(gut, 200);
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) {
+            wpp.heilenErlauben();
+            for (int i = 0; i < 2; i++) {
+                neu.daten = halb; assertEquals(1, new Uebergaben(wpp).offen().size()); assertEquals("Runde " + i, 1, wpp.hinweise().size());
+                neu.daten = gut; assertEquals(2, new Uebergaben(wpp).offen().size()); assertTrue(wpp.hinweise().isEmpty());
+            }
+        }
+    }
+
     @Test public void umbenennenGelingtMeldetAberFehler() throws Exception {
         for (int art = 0; art < 3; art++) { // Fehler gemeldet · danach lässt sich nichts auflisten · beides
             Lage l = new Lage(); l.p.umbenennenMeldetFehler = art != 1; l.p.danachListeKaputt = art != 0; String wo = "Art " + art; Eintrag gesendet = null;

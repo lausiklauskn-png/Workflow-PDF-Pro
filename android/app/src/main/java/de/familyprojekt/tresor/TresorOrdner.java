@@ -598,6 +598,7 @@ public final class TresorOrdner implements Closeable {
                 s.hoechste = s.revision; s.neuester = neuester;
                 // Eine andere App hat wieder einen guten Stand geschrieben: ihr Hinweis ist erledigt. Eigene bleiben, da kann etwas fehlen.
                 if (!schreiber.equals(app)) hinweise.keySet().removeIf(k -> k.startsWith(f.slug + "|" + schreiber + "|"));
+                if (!schreiber.equals(app)) gemeldet.removeIf(k -> k.startsWith(f.slug + "|" + schreiber + "|")); // wird derselbe wieder unlesbar, wird er wieder gemeldet
                 return s;
             } catch (IOException e) {
                 boolean fehlt = "TRESOR_DATEI_FEHLT".equals(e.getMessage()), unlesbar = "TRESOR_BESCHAEDIGT".equals(e.getMessage()) || e instanceof java.io.EOFException;

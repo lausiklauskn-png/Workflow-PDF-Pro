@@ -564,7 +564,7 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen; Umbenennen meldet Fehler;
 Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, mit Gegenprobe; Kopie
 unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
-Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 19, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
+Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
 
 **Übernahme in die anderen Pro-Apps**
@@ -573,7 +573,8 @@ Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 19, „Umb
 3. Zum Heilen nach **jedem** Öffnen (Passwort und gemerkt) `tresor.heilenErlauben()` rufen, aber nur zusammen mit 4.
 4. An **jede** Antwort an die Oberfläche `alleHinweise()` als `tresorHinweise` hängen. Fenster und ruhige Zeile: `native/native-tresor-befund.js` als Vorlage (darin
    `APPS`, der eigene App-Name im Filter von `offen`, der Merker `wpp_tresor_befund_v1`). Keine eigene Anfrage stellen.
-5. Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch; bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen.
+5. **Pflicht** im Passwort-Dialog: `TRESOR_PASSWORT_FALSCH` = neuer Versuch, und bei `PasswortFalsch.mitHalbemPlatz(e)` den Zusatz zeigen. Fehlt er, sieht ein
+   beschädigter Tresor nur wie „falsches Passwort“ aus.
 6. Tresor-Aufrufe nur aus **einem** Arbeits-Thread (die Ablage ist nicht für mehrere gebaut).
 7. Pflicht-Probe je App: halber neuester Stand → Fenster erscheint, Brief davor lesbar, erneutes Senden ohne Doppel; mit Gegenprobe ohne `alleHinweise`. Dazu ein
    Emulator-Lauf mit dem eigenen Tresor-Anschluss.
