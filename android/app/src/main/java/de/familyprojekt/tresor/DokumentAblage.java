@@ -47,7 +47,7 @@ final class DokumentAblage implements Ablage {
         /** Legt an und gibt die Kennung zurück; der Speicher darf den Namen geändert haben („ (1)“). */
         String anlegen(String ordner, boolean alsOrdner, String name) throws IOException;
         void loeschen(String kennung) throws IOException;
-        /** Neuer Name im selben Ordner; gibt die (vielleicht neue) Kennung zurück, null = kann dieser Speicher nicht. */
+        /** Neuer Name im selben Ordner; gibt die (vielleicht neue) Kennung zurück. null = Fehler gemeldet; geschehen sein kann es trotzdem. */
         String umbenennen(String kennung, String name) throws IOException;
         byte[] lesen(String kennung, int grenze) throws IOException;
         OutputStream schreiben(String kennung) throws IOException;
@@ -259,10 +259,15 @@ final class DokumentAblage implements Ablage {
             String ziel = eltern(pfad).isEmpty() ? neuerName : eltern(pfad) + "/" + neuerName;
             if (suchen(ziel) != null) throw fehler("TRESOR_DATEI_DA");
             String neu = speicher.umbenennen(alt.kennung, neuerName);
-            if (neu == null) return false;
             vergessen(pfad);
-            Kind jetzt = speicher.eines(neu);
-            if (jetzt == null) return suchen(ziel) != null;
+            Kind jetzt = neu == null ? null : speicher.eines(neu);
+            if (jetzt == null) { // nicht glauben, frisch nachsehen: Umbenennen kann trotz gemeldetem Fehler gelungen sein
+                Map<String, Kind> frisch = auflisten(eltern(pfad));
+                if (frisch == null) throw fehler("TRESOR_ORDNER_NICHT_ERREICHBAR");
+                boolean alterNameDa = frisch.containsKey(name(pfad)), neuerNameDa = frisch.containsKey(neuerName);
+                if (neuerNameDa != alterNameDa) return neuerNameDa;
+                throw fehler(alterNameDa ? "TRESOR_NICHT_VERFUEGBAR" : "TRESOR_DATEI_FEHLT");
+            }
             if (!neuerName.equals(jetzt.name)) { // der Speicher hat den Namen geändert („ (1)“): zurück, nie löschen
                 speicher.umbenennen(neu, name(pfad));
                 return false;

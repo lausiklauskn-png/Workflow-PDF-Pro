@@ -14,7 +14,7 @@ try {
   javac(alt, readdirSync(join(hier, 'leser-1.0.36')).filter(n => n.endsWith('.java')).map(n => join(hier, 'leser-1.0.36', n)));
   for (const n of readdirSync(neu)) if (n.endsWith('.java') && n !== 'SafAblage.java') {
     let t = readFileSync(join(neu, n), 'utf8');
-    if (gegen && n === 'TresorOrdner.java') { const a = 'String zwischen = ordner + "/neu-" + rest;'; if (!t.includes(a)) throw Error('Anker fehlt'); t = t.replace(a, 'String zwischen = ordner + "/v-" + rest.substring(0, 21) + UUID.randomUUID() + ".fpt";'); }
+    if (gegen && n === 'TresorOrdner.java') { const a = 'String zwischen = ordner + "/neu-" + neu.substring(2);'; if (!t.includes(a)) throw Error('Anker fehlt'); t = t.replace(a, 'String zwischen = ordner + "/v-" + nr + UUID.randomUUID() + ".fpt";'); }
     writeFileSync(join(src, n), t);
   }
   javac(kl, [...readdirSync(src).map(n => join(src, n)), join(hier, 'AlteLeserProbe.java')]);

@@ -66,7 +66,7 @@ public final class ProTresorEngine implements Closeable {
             DateiAblage a=storage(folder,id);rememberedOpen(a);
             out.put("offen",open!=null);out.put("erreichbar",true);out.put("vorhanden",true);
         } catch(IOException error){close();out.put("erreichbar",false);out.put("problem",error.getMessage());}
-        return out;
+        return open==null?out:ProVerbund.mitHinweisen(open,out);
     }
     private void save(Path next,String nextId,String secret)throws IOException {
         Files.createDirectories(config.getParent());

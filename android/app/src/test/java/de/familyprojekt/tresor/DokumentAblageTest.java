@@ -19,7 +19,7 @@ public class DokumentAblageTest {
     static final class Probe implements DokumentAblage.Speicher {
         static final class Dok { String kennung, eltern, name; boolean ordner; byte[] daten = new byte[0]; }
         final Map<String, Dok> doks = new LinkedHashMap<>();
-        int nachFehler, nr, listen, einzeln, zeilen, bisTot = -1; boolean tot, keinWeg, kannUmbenennen = true, abgezogen, abgezogenNachFehler; Runnable vorDemOeffnen, vorDemAnlegen; boolean nummerieren = true, ordnerWegIstLeer;
+        int nachFehler, nr, listen, einzeln, zeilen, bisTot = -1; boolean tot, keinWeg, kannUmbenennen = true, umbenennenMeldetFehler, danachListeKaputt, neuScheitert, abgezogen, abgezogenNachFehler; Runnable vorDemOeffnen, vorDemAnlegen, vorDemStand; boolean nummerieren = true, ordnerWegIstLeer;
         Dok fremd(String eltern, String name, boolean ordner, String text) {
             Dok d = new Dok(); d.kennung = "k" + (++nr); d.eltern = eltern; d.name = name; d.ordner = ordner; d.daten = text.getBytes(StandardCharsets.UTF_8); doks.put(d.kennung, d); return d;
         }
@@ -31,23 +31,28 @@ public class DokumentAblageTest {
             Dok d = doks.get(k); if (d == null || d.ordner) throw new DokumentAblage.Weg(); return d;
         }
         @Override public List<DokumentAblage.Kind> kinder(String ordner) throws IOException {
-            if (abgezogen) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR");
+            if (abgezogen || listeKaputt) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR");
             listen++; List<DokumentAblage.Kind> aus = new ArrayList<>();
             if (!ordner.equals("w") && !doks.containsKey(ordner)) { if (ordnerWegIstLeer) return aus; throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR"); }
             for (Dok d : doks.values()) if (d.eltern.equals(ordner)) { aus.add(kind(d)); zeilen++; }
             return aus;
         }
         @Override public DokumentAblage.Kind eines(String k) { einzeln++; Dok d = doks.get(k); return d == null || abgezogen ? null : kind(d); }
-        @Override public String anlegen(String ordner, boolean alsOrdner, String name) {
+        @Override public String anlegen(String ordner, boolean alsOrdner, String name) throws IOException {
+            if (neuScheitert && (name.startsWith("neu-") || name.startsWith("v-"))) throw new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR");
+            if (vorDemStand != null && name.startsWith("neu-")) { Runnable w = vorDemStand; vorDemStand = null; w.run(); }
             schritt();
             if (vorDemAnlegen != null) { Runnable r = vorDemAnlegen; vorDemAnlegen = null; r.run(); }
             String n = name; if (nummerieren) for (int i = 1; suche(ordner, n) != null; i++) n = name + " (" + i + ")";
             String k = fremd(ordner, n, alsOrdner, "").kennung; schritt(); return k;
         }
         @Override public void loeschen(String k) throws IOException { schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); weg(k); schritt(); }
+        boolean listeKaputt;
         @Override public String umbenennen(String k, String name) {
             if (!kannUmbenennen) return null;
-            schritt(); Dok d = doks.get(k); if (d == null) return null; d.name = suche(d.eltern, name) == null ? name : name + " (1)"; schritt(); return k;
+            schritt(); Dok d = doks.get(k); if (d == null) return null; d.name = suche(d.eltern, name) == null ? name : name + " (1)"; schritt();
+            if (danachListeKaputt && name.startsWith("v-")) listeKaputt = true;
+            return umbenennenMeldetFehler ? null : k;
         }
         @Override public byte[] lesen(String k, int grenze) throws IOException { return da(k).daten; }
         @Override public OutputStream schreiben(String k) throws IOException {
@@ -239,10 +244,10 @@ public class DokumentAblageTest {
                 if (!umbenennen) { fa.heilenErlauben(); wpp.heilenErlauben(); } // sonst muss es ganz ohne Heilen gehen, so liest auch jede ältere App
                 Uebergaben uf = new Uebergaben(fa), uw = new Uebergaben(wpp);
                 assertEquals(wo, "Eins", text(uw.lesen(e.id)));
-                boolean gemeldet = !wpp.hinweiseAbholen().isEmpty(); if (gemeldet) geheilt++;
+                boolean gemeldet = !wpp.hinweise().isEmpty(); if (gemeldet) geheilt++;
                 if (!quittieren) {
                     Eintrag z = uf.senden("workflow-pdf-pro", "zwei", "akte-2", "", "Zwei.bin", "text/plain", new ByteArrayInputStream(zwei));
-                    assertEquals(wo + ": auch der Sender meldet es", gemeldet, !fa.hinweiseAbholen().isEmpty());
+                    assertEquals(wo + ": auch der Sender meldet es", gemeldet, !fa.hinweise().isEmpty());
                     try (TresorOrdner ohneHeilen = TresorOrdner.mitHauptschluessel(new DokumentAblage(p, "w"), "workflow-pdf-pro", haupt)) {
                         assertArrayEquals(wo, zwei, new Uebergaben(ohneHeilen).lesen(z.id)); assertEquals(wo + ": genau zwei Briefe", 2, new Uebergaben(ohneHeilen).offen().size());
                     }
@@ -269,13 +274,77 @@ public class DokumentAblageTest {
                 Probe p = l.p.kopie(); p.kannUmbenennen = umbenennen; boolean durch = false;
                 try (TresorOrdner fa = l.offen(p, "familienakte")) { fa.heilenErlauben(); p.bisTot = stelle; new Uebergaben(fa).senden("workflow-pdf-pro", "drei", "akte-3", "", "Drei.txt", "text/plain", new ByteArrayInputStream(new byte[9])); durch = true; }
                 catch (Probe.HartBeendet tot) { }
-                p.bisTot = -1; p.tot = false; if (durch) break;
+                p.bisTot = -1; p.tot = false; if (durch) { nieStill(l, p, "ganz", true); break; }
+                String wo = "Stelle " + stelle + (umbenennen ? "" : " ohne Umbenennen");
+                nieStill(l, p, wo, durch);
                 try (TresorOrdner fa = l.offen(p, "familienakte"); TresorOrdner wpp = l.offen(p, "workflow-pdf-pro")) {
                     fa.heilenErlauben(); Eintrag d = new Uebergaben(fa).senden("workflow-pdf-pro", "drei", "akte-3", "", "Drei.txt", "text/plain", new ByteArrayInputStream(new byte[9]));
-                    assertEquals("Stelle " + stelle, 9, new Uebergaben(wpp).lesen(d.id).length);
+                    assertEquals(wo, 9, new Uebergaben(wpp).lesen(d.id).length); for (int i = 0; i < 4; i++) Lage.senden(fa, "mehr-" + i);
+                    nieStill(l, p, wo + " danach", true);
                 }
             }
         }
+    }
+
+    /** Brief „zwei“ stand nur im unlesbaren Stand: Entweder meldet das Fach den Fehler, oder der neue Stand (mit „drei“) gilt. Der Sender weiß es immer. */
+    private void nieStill(Lage l, Probe p, String wo, boolean neuerStandMuss) throws IOException {
+        try (TresorOrdner alt = l.offen(p, "workflow-pdf-pro"); TresorOrdner fa = l.offen(p, "familienakte")) {
+            boolean drei = false; String code = "";
+            try { for (Map<String, Object> m : new Uebergaben(alt).offen()) drei |= ((Map<?, ?>) m.get("vertrag")).get("id").equals("drei"); } catch (IOException e) { code = e.getMessage(); }
+            if (neuerStandMuss) assertTrue(wo, drei); else assertTrue(wo + ": still auf den alten Stand zurückgefallen", drei || code.equals("TRESOR_BESCHAEDIGT"));
+            fa.heilenErlauben(); fa.eigenesVerzeichnis("eingang-workflowpdf"); java.util.Set<Object> h = new java.util.HashSet<>();
+            for (Map<String, Object> m : fa.hinweise()) h.add(m.get("schluessel")); for (Map<String, Object> m : fa.beiseiteHinweise()) h.add(m.get("schluessel"));
+            assertTrue(wo + ": der Sender muss es sagen können, bekannt ist " + h, h.contains("eingang-workflowpdf|familienakte|" + l.neuesterStand().name));
+            assertTrue(wo, fa.hatBeiseite("eingang-workflowpdf"));
+            boolean da = false; for (Probe.Dok d : p.doks.values()) da |= Arrays.equals(d.daten, l.neuesterStand().daten); assertTrue(wo + ": die unlesbare Datei ist weg", da);
+        }
+    }
+    @Test public void scheitertDasSchreibenBleibtDerFehlerSichtbar() throws Exception {
+        for (boolean umbenennen : new boolean[] {true, false}) {
+            Lage l = new Lage(); l.p.kannUmbenennen = umbenennen; l.neuesterStand().daten = Arrays.copyOf(l.neuesterStand().daten, 200); l.p.neuScheitert = true;
+            try (TresorOrdner fa = l.offen("familienakte")) { fa.heilenErlauben(); erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> Lage.senden(fa, "drei")); }
+            l.p.neuScheitert = false; nieStill(l, l.p, "nach dem Fehler", false);
+        }
+    }
+
+    @Test public void umbenennenGelingtMeldetAberFehler() throws Exception {
+        for (int art = 0; art < 3; art++) { // Fehler gemeldet · danach lässt sich nichts auflisten · beides
+            Lage l = new Lage(); l.p.umbenennenMeldetFehler = art != 1; l.p.danachListeKaputt = art != 0; String wo = "Art " + art; Eintrag gesendet = null;
+            try (TresorOrdner fa = l.offen("familienakte")) {
+                try { gesendet = Lage.senden(fa, "drei"); } catch (IOException e) { assertEquals(wo + ": ist der neue Stand nachlesbar da, ist Aufräumen kein Fehler", 2, art); }
+                l.p.danachListeKaputt = l.p.listeKaputt = false;
+                // Was im Verzeichnis steht, ist auch da, und Senden geht wieder.
+                try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { Uebergaben u = new Uebergaben(wpp); for (Map<String, Object> m : u.offen()) u.lesen((String) m.get("entryId")); }
+                Eintrag nochmal = Lage.senden(fa, "drei"); if (gesendet != null) assertEquals(wo, gesendet.id, nochmal.id);
+                try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { Uebergaben u = new Uebergaben(wpp); assertEquals(wo, 3, u.offen().size()); assertEquals(wo, "%PDF drei", text(u.lesen(nochmal.id))); }
+                int dateien = 0; for (Probe.Dok d : l.p.doks.values()) if (d.name.endsWith(".fpt") && l.p.doks.get(d.eltern).name.equals("drei")) dateien++;
+                assertEquals(wo + ": eine Datei, nicht zwei", 1, dateien);
+                if (art == 0) assertNotEquals("kein zweiter Stand mit derselben Nummer", l.staende().get(0).name.substring(0, 22), l.staende().get(1).name.substring(0, 22));
+            }
+        }
+    }
+
+    @Test public void aendertSichDerStandZwischenLesenUndSchreibenGehtNichtsVerloren() throws Exception {
+        // Erst halb (eine ältere Fassung auf dem anderen Gerät schreibt noch), beim Schreiben vollständig: „zwei“ darf nicht verschwinden.
+        Lage l = new Lage(); Probe.Dok neu = l.neuesterStand(); byte[] gut = neu.daten; neu.daten = Arrays.copyOf(gut, 300);
+        try (TresorOrdner fa = l.offen("familienakte"); TresorOrdner wpp = l.offen("workflow-pdf-pro")) {
+            fa.heilenErlauben(); l.p.vorDemStand = () -> neu.daten = gut; Lage.senden(fa, "drei");
+            assertEquals(3, new Uebergaben(wpp).offen().size()); assertTrue("nichts beiseitegelegt, der Stand war gut", l.staende().size() == 3);
+        }
+        // Dieselbe App auf einem zweiten Gerät schreibt dazwischen einen neueren Stand.
+        Lage m = new Lage();
+        try (TresorOrdner fa = m.offen("familienakte"); TresorOrdner zweites = m.offen("familienakte"); TresorOrdner wpp = m.offen("workflow-pdf-pro")) {
+            m.p.vorDemStand = () -> { try { Lage.senden(zweites, "vier"); } catch (IOException e) { throw new AssertionError(e); } }; Lage.senden(fa, "drei");
+            assertEquals(4, new Uebergaben(wpp).offen().size());
+        }
+    }
+
+    @Test public void halberKennwortPlatzSperrtNichtAus() throws Exception {
+        Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung;
+        for (String u : new String[] {"00000000-0000-0000-0000-000000000000", "ffffffff-ffff-ffff-ffff-ffffffffffff"}) l.p.fremd(v, "kennwort-" + u + ".json", false, "{\"format\":\"famil");
+        TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Erfundenes Kennwort 1").close();
+        erwartet("TRESOR_BESCHAEDIGT", () -> TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Falsches Kennwort 1"));
+        l.p.abgezogen = true; erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> TresorOrdner.oeffnen(new DokumentAblage(l.p, "w"), "familienakte", "Erfundenes Kennwort 1"));
     }
 
     /** Zwei Briefe gesendet; zwei Stände des Verzeichnisses. */
@@ -296,23 +365,26 @@ public class DokumentAblageTest {
     @Test public void geheiltWirdNurEngUndNieStill() throws Exception {
         Lage l = new Lage(); Probe.Dok neu = l.neuesterStand(); byte[] gut = neu.daten.clone();
         neu.daten = Arrays.copyOf(gut, gut.length / 2);
-        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_BESCHAEDIGT", () -> new Uebergaben(wpp).offen()); assertTrue(wpp.hinweiseAbholen().isEmpty()); }
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_BESCHAEDIGT", () -> new Uebergaben(wpp).offen()); assertTrue(wpp.hinweise().isEmpty()); }
         try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) {
             wpp.heilenErlauben(); assertEquals(1, new Uebergaben(wpp).offen().size()); new Uebergaben(wpp).offen();
-            List<Map<String, Object>> h = wpp.hinweiseAbholen(); assertEquals("je Stand einmal", 1, h.size()); assertTrue(wpp.hinweiseAbholen().isEmpty());
+            List<Map<String, Object>> h = wpp.hinweise(); assertEquals("je Stand einmal", 1, h.size()); assertEquals("bleibt, bis er gezeigt wurde", 1, wpp.hinweise().size()); wpp.hinweiseGezeigt(Arrays.asList(h.get(0).get("schluessel"))); new Uebergaben(wpp).offen(); assertTrue(wpp.hinweise().isEmpty());
             assertEquals("abgeschnitten", h.get(0).get("art")); assertEquals(2L, h.get(0).get("revision")); assertEquals(1L, h.get(0).get("genommen")); assertEquals("familienakte", h.get(0).get("schreiber"));
             assertTrue("Lesen ändert nichts im fremden Ordner", l.p.doks.containsValue(neu) && neu.name.startsWith("v-"));
         }
         neu.daten = gut.clone(); neu.daten[gut.length / 2] ^= 4;
-        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { wpp.heilenErlauben(); new Uebergaben(wpp).offen(); assertEquals("veraendert", wpp.hinweiseAbholen().get(0).get("art")); }
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { wpp.heilenErlauben(); new Uebergaben(wpp).offen(); assertEquals("veraendert", wpp.hinweise().get(0).get("art")); }
         // Zwei unlesbare Stände: der Fehler bleibt.
         Probe.Dok davor = l.staende().get(1); byte[] gutDavor = davor.daten.clone(); davor.daten[davor.daten.length / 2] ^= 4;
         try (TresorOrdner wpp = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
             wpp.heilenErlauben(); fa.heilenErlauben(); int zahl = l.p.doks.size();
             erwartet("TRESOR_BESCHAEDIGT", () -> new Uebergaben(wpp).offen()); erwartet("TRESOR_BESCHAEDIGT", () -> Lage.senden(fa, "drei"));
-            assertTrue(wpp.hinweiseAbholen().isEmpty()); assertEquals(zahl, l.p.doks.size());
+            assertTrue(wpp.hinweise().isEmpty()); assertEquals(zahl, l.p.doks.size());
         }
         davor.daten = gutDavor;
+        Lage drei = new Lage(); try (TresorOrdner fa = drei.offen("familienakte")) { Lage.senden(fa, "drei"); } // auch wenn darunter noch ein guter liegt
+        for (int i = 0; i < 2; i++) { byte[] d = drei.staende().get(i).daten; d[d.length / 2] ^= 4; }
+        try (TresorOrdner wpp = drei.offen("workflow-pdf-pro")) { wpp.heilenErlauben(); erwartet("TRESOR_BESCHAEDIGT", () -> new Uebergaben(wpp).offen()); assertTrue(wpp.hinweise().isEmpty()); }
         // Nicht erreichbar ist nie „beschädigt“ und fällt nie zurück.
         neu.daten = gut.clone();
         try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) {
@@ -320,7 +392,7 @@ public class DokumentAblageTest {
             l.p.abgezogen = true; erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> new Uebergaben(wpp).offen()); l.p.abgezogen = false;
             // Mitten im Lesen abgezogen: die Bytes fehlen, danach ist auch der Kopf nicht mehr da.
             neu.daten = Arrays.copyOf(gut, 100); l.p.abgezogenNachFehler = true; erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> new Uebergaben(wpp).offen());
-            assertTrue(wpp.hinweiseAbholen().isEmpty());
+            assertTrue(wpp.hinweise().isEmpty());
         }
         l.p.abgezogen = false; l.p.nachFehler = 0; // auch eine App, die nicht heilt, nennt es beim richtigen Namen
         try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_ORDNER_NICHT_ERREICHBAR", () -> new Uebergaben(wpp).offen()); }
@@ -330,7 +402,7 @@ public class DokumentAblageTest {
         // Eine ältere Fassung schreibt den Stand noch direkt: Wer genau dann liest, wartet kurz, statt „beschädigt“ zu melden oder zurückzufallen.
         TresorOrdner.wartenMs = 400; Lage l = new Lage(); Probe.Dok neu = l.neuesterStand(); byte[] gut = neu.daten; neu.daten = Arrays.copyOf(gut, 300);
         Thread t = new Thread(() -> { try { Thread.sleep(150); } catch (InterruptedException e) { } neu.daten = gut; }); 
-        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { wpp.heilenErlauben(); wpp.fachSchluessel("eingang-workflowpdf"); t.start(); assertEquals(2, new Uebergaben(wpp).offen().size()); assertTrue(wpp.hinweiseAbholen().isEmpty()); }
+        try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { wpp.heilenErlauben(); wpp.fachSchluessel("eingang-workflowpdf"); t.start(); assertEquals(2, new Uebergaben(wpp).offen().size()); assertTrue(wpp.hinweise().isEmpty()); }
         t.join();
         // Zwei Sender zugleich im selben Fach, und Reste: nur eigene Zwischendateien mit kleinerer Nummer gehen.
         try (TresorOrdner fa = l.offen("familienakte"); TresorOrdner pb = l.offen(Fach.PRIVATE_BRAIN_APP); TresorOrdner wpp = l.offen("workflow-pdf-pro")) {
@@ -347,19 +419,19 @@ public class DokumentAblageTest {
         Lage l = new Lage();
         try (TresorOrdner wpp = l.offen("workflow-pdf-pro")) { new Uebergaben(wpp).quittieren(l.zwei.id, l.zwei.sha256); }
         l.neuesterStand().daten = Arrays.copyOf(l.neuesterStand().daten, 300);
-        for (boolean nochEinmalSenden : new boolean[] {true, false}) {
+        {
             Probe p = l.p.kopie();
             try (TresorOrdner fa = l.offen(p, "familienakte"); TresorOrdner wpp = l.offen(p, "workflow-pdf-pro")) {
                 fa.heilenErlauben(); Lage.senden(fa, "drei"); assertTrue(fa.hatBeiseite("eingang-workflowpdf"));
                 List<Map<String, Object>> o = fa.ohneEintrag("eingang-workflowpdf");
                 assertEquals(1, o.size()); assertEquals(l.zwei.id, o.get(0).get("id")); assertEquals(true, o.get(0).get("quittiert")); assertEquals(true, o.get(0).get("lesbar"));
                 int zahl = p.dateien().size();
-                Eintrag wieder = nochEinmalSenden ? Lage.senden(fa, "zwei") : new Uebergaben(fa).wiederaufnehmen("workflow-pdf-pro", (String) o.get(0).get("verweis"));
+                Eintrag wieder = Lage.senden(fa, "zwei"); assertEquals("Bezug, Dokument und Name bleiben", l.zwei.auszug + l.zwei.name + l.zwei.art, wieder.auszug + wieder.name + wieder.art);
                 assertEquals("dieselbe Kennung, die Quittung gilt weiter", l.zwei.id, wieder.id); assertTrue(new Uebergaben(fa).bestaetigt("workflow-pdf-pro", wieder.id));
                 assertEquals("keine zweite Datei, nur ein Stand mehr", zahl, p.dateien().size() - (p.dateien().size() > zahl ? 1 : 0));
                 List<Map<String, Object>> offen = new Uebergaben(wpp).offen(); assertEquals(2, offen.size()); for (Map<String, Object> m : offen) assertNotEquals(l.zwei.id, m.get("entryId"));
                 assertTrue(fa.ohneEintrag("eingang-workflowpdf").isEmpty()); assertEquals("%PDF zwei", text(new Uebergaben(wpp).lesen(l.zwei.id)));
-                assertEquals(l.zwei.id, new Uebergaben(fa).wiederaufnehmen("workflow-pdf-pro", l.zwei.verweis).id);
+                assertEquals("ein drittes Mal: derselbe Brief", l.zwei.id, Lage.senden(fa, "zwei").id);
             }
         }
         // Schon quittiert, aber anderer Inhalt unter derselben Kennung: nicht still ein zweites Mal.

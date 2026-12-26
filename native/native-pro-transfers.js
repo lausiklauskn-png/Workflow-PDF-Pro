@@ -7,7 +7,6 @@
   const api=Capacitor.Plugins.WorkflowVault,C=window.WFPProContract,store=window.WFPProTransferStore;
   if(typeof api?.tresorVerbinden!=='function'||typeof api.tresorUebergabe!=='function')return;
   const origins=new WeakMap();
-  const befund=r=>window.WPPTresorBefund?window.WPPTresorBefund.melden(r):r; // unlesbares Inhaltsverzeichnis: nie still
   const encode=data=>{let s='';for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));return btoa(s);};
   function decode(data){
     if(typeof data!=='string'||data.length>Math.ceil(C.MAX/3)*4)throw Error('PRO_BYTES_INVALID');
@@ -22,14 +21,14 @@
         receipts:docs.map(d=>d?.proEingang?.receipt||null)});
     }
   }
-  const state=async()=>befund(await api.tresorZustand({}));
+  const state=()=>api.tresorZustand({});
   async function connected(expected){
     const z=await state();
     if(!z.offen||!C.entry(z.kennung))throw Error('TRESOR_GESPERRT');
     if(expected&&z.kennung!==expected)throw Error('PRO_VAULT_CHANGED');
     return z;
   }
-  const call=async(vaultId,aktion,args={})=>befund(await api.tresorUebergabe({...args,vaultId,aktion}));
+  const call=(vaultId,aktion,args={})=>api.tresorUebergabe({...args,vaultId,aktion});
   async function inbox(vaultId){
     await connected(vaultId);const r=await call(vaultId,'eingang');
     if(!Array.isArray(r?.items))throw Error('PRO_CONTRACT_INVALID');
