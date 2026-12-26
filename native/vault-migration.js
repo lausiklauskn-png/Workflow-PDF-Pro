@@ -5,7 +5,7 @@
   const stores = ['folders','docs','files','texte','vektoren'];
   const fail = code => { throw new Error(code); };
   async function hash(record) {
-    const bytes = await g.WFPVaultCodec.encode(record).arrayBuffer();
+    const s = g.WFPVaultCodec.strom(record), bytes = await s.lesen(0, s.size);
     return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2,'0')).join('');
   }
   async function transfer({ bridge, records, source, local, location, vaultId, signal, progress = () => {}, preferences, extraRecords = [] }) {

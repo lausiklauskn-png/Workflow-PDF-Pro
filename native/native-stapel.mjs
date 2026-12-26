@@ -49,6 +49,42 @@ async function txAlle(tun) {
     t.oncomplete = () => ok(erg.wert); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error || new Error('abgebrochen')); });
 }
 const bereichVon = id => IDBKeyRange.bound(id + ':', id + ':\uffff');
+/* Die versiegelte Datei liegt in Stücken in einer eigenen Datenbank: so steht nie eine zweite ganze PDF im Arbeitsspeicher (100 Seiten sind schnell 45 MB). Eigen,
+   weil eine ältere Fassung beim Start alles aus „WPPStapel1“ wirft, was sie nicht kennt. Im Fach „dateien“ steht nur der Kopf { id, wurf, geheim: { teile, groesse } }.
+   wurf = ein Schreiben: erst alle Stücke, dann zeigt der Kopf darauf. Was auf keinen Kopf mehr zeigt, räumt stueckeAufraeumen weg. */
+const STUECK = 4 * 1048576, STUECKE = 'WPPStapelStuecke1', AM_WERK = new Set();
+let _stuecke;
+const stueckeTx = async (art, tun) => { const d = await (_stuecke ||= new Promise((ok, nein) => { const r = indexedDB.open(STUECKE, 1); r.onupgradeneeded = () => r.result.createObjectStore('stuecke', { keyPath: 'k' }); r.onsuccess = () => ok(r.result); r.onerror = () => { _stuecke = null; nein(r.error); }; }));
+  return new Promise((ok, nein) => { const t = d.transaction('stuecke', art), r = tun(t.objectStore('stuecke')); t.oncomplete = () => ok(r && r.result); t.onerror = () => nein(t.error); t.onabort = () => nein(t.error || new Error('abgebrochen')); }); };
+const stueckKey = (id, wurf, i) => id + ':' + wurf + ':' + String(i).padStart(5, '0'), wurfVon = (id, wurf) => IDBKeyRange.bound(id + ':' + wurf + ':', id + ':' + wurf + ':\uffff');
+/* bytes versiegelt ablegen; zu = versiegeln aus g.zug. nachlesen: jedes Stück wieder öffnen und vergleichen. → Kopf */
+async function stueckeSchreiben(g, zu, id, wurf, bytes, nachlesen) {
+  const teile = Math.ceil(bytes.length / STUECK);
+  for (let i = 0; i < teile; i++) { const s = bytes.slice(i * STUECK, (i + 1) * STUECK), w = 'd|' + stueckKey(id, wurf, i), geheim = await zu({ s }, w);
+    await stueckeTx('readwrite', st => st.put({ k: stueckKey(id, wurf, i), geheim }));
+    if (nachlesen) { const r = await stueckeTx('readonly', st => st.get(stueckKey(id, wurf, i))), d = (await g.auf(r.geheim, w)).s; if (d.length !== s.length || d.some((x, k) => x !== s[k])) throw new Error('Versiegeln: Probe stimmt nicht'); } }
+  return { id, wurf, geheim: await zu({ teile, groesse: bytes.length }, 'd|' + id + ':' + wurf) };
+}
+/* Alles in einem Zug (der Schlüssel bleibt so lange): bytes in Stücken ablegen, dann tun(zu, kopf), das den Kopf ins Fach „dateien“ schreibt; danach Altes weg */
+const mitStuecken = (g, id, bytes, nachlesen, tun) => g.zug(async zu => {
+  const wurf = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); AM_WERK.add(wurf);
+  try { return await tun(zu, bytes ? await stueckeSchreiben(g, zu, id, wurf, u8(bytes), nachlesen) : null); } finally { AM_WERK.delete(wurf); }
+}).finally(() => { void stueckeWeg(); });
+const u8 = b => (b instanceof Uint8Array ? b : new Uint8Array(b));
+async function stueckeLesen(g, kopf) {
+  const { teile, groesse } = await g.auf(kopf.geheim, 'd|' + kopf.id + ':' + kopf.wurf), aus = new Uint8Array(groesse); let n = 0;
+  for (let i = 0; i < teile; i++) { const k = stueckKey(kopf.id, kopf.wurf, i), r = await stueckeTx('readonly', st => st.get(k)); if (!r) throw new Error('VAULT_RECORD_DAMAGED'); const { s } = await g.auf(r.geheim, 'd|' + k); aus.set(s, n); n += s.length; }
+  if (n !== groesse) throw new Error('VAULT_RECORD_DAMAGED'); return aus;
+}
+/* Erst nach dem Zug, der den Kopf geschrieben oder gelöscht hat */
+async function stueckeAufraeumen() {
+  if (!(await indexedDB.databases?.().catch(() => []) || [{ name: STUECKE }]).some(d => String(d.name).endsWith(STUECKE))) return;   // ohne Tresor gibt es sie nicht
+  const keys = await stueckeTx('readonly', st => st.getAllKeys()), koepfe = new Set(), weg = new Set();
+  for (const id of new Set(keys.map(k => k.split(':')[0]))) { const d = await tx('dateien', 'readonly', st => st.get(id)); if (d && d.wurf) koepfe.add(id + ':' + d.wurf); }
+  for (const k of keys) { const kopf = k.slice(0, k.lastIndexOf(':')); if (!koepfe.has(kopf) && !AM_WERK.has(kopf.slice(kopf.lastIndexOf(':') + 1))) weg.add(kopf); }
+  if (weg.size) await stueckeTx('readwrite', st => { for (const kopf of weg) { const i = kopf.lastIndexOf(':'); st.delete(wurfVon(kopf.slice(0, i), kopf.slice(i + 1))); } });
+}
+const stueckeWeg = () => stueckeAufraeumen().catch(e => console.warn('Stapel: Stücke', e));   // der nächste Start versucht es wieder
 /* Mit Tresor liegt hier nichts Lesbares (1.0.37, docs/STAPEL-PRUEFEN.md): Datei, Seiten und alles, was gelesen oder entschieden wurde, sind versiegelt –
    mit dem Schlüssel des Zwischenplatzes, den es nur bei offener Ablage gibt (native-vault.js, stapelSiegel). Offen bleiben Kennungen, Zustand, Zeiten und
    Seitenzahlen (OFFEN). Ist die Ablage zu, scheitert Lesen und Schreiben mit VAULT_LOCKED; nie wird dann lesbar abgelegt. Ohne Tresor wie bisher.
@@ -94,27 +130,31 @@ const S1 = {
   async alle() { offenesSiegel(); const l = eigene(await this.roh()); return (await Promise.all(l.map(aufmachen))).sort((a, b) => a.angelegt.localeCompare(b.angelegt)); },
   get: id => tx('auftraege', 'readonly', st => st.get(id)).then(aufmachen),
   /** Neuer Auftrag samt Datei in einem Zug. */
-  neu: (a, bytes) => mitSiegel(a, [['dateien', { id: a.id }, { bytes }, 'd|' + a.id]], (f, satz, st) => { f.auftraege.put(satz); f.dateien.put(st[0][1]); }),
+  async neu(a, bytes) {
+    const g = offenesSiegel(); if (!g) return txAlle((au, da) => { au.put(a); da.put({ id: a.id, bytes }); });
+    const [offen, geheim] = geteilt(a);
+    return mitStuecken(g, a.id, bytes, false, async (zu, kopf) => { const satz = { ...offen, ablage: g.ablage, geheim: await zu(geheim, 'a|' + a.id) }; await txAlle((au, da, se) => { au.put(satz); da.put(kopf); se.delete(bereichVon(a.id)); }); });
+  },
   /** Ändern, aber nur, was es noch gibt und nicht fertig ist: ein verworfener oder abgelegter Stapel kommt so nicht wieder. true = geschrieben.
       quelle und tresorKopie führt nur absichern(): das Objekt im Speicher kann dort älter sein. */
   put: a => mitSiegel(a, [], (f, satz, _s, erg) => { f.auftraege.get(a.id).onsuccess = e => { const da = e.target.result; erg.wert = !!da && !FERTIG.has(da.stand); if (!erg.wert) return;
     for (const k of ['quelle', 'tresorKopie']) if (da[k] === undefined) delete satz[k]; else satz[k] = da[k]; f.auftraege.put(satz); }; }),
   /** Nur offene Felder (Zustand, Seite, Vermerke): geht ohne Schlüssel, also auch bei gesperrter Ablage */
   vermerk: (id, felder) => txAlle((au, _d, _s, erg) => { au.get(id).onsuccess = e => { const da = e.target.result; erg.wert = !!da && !FERTIG.has(da.stand); if (!erg.wert) return; for (const [k, v] of Object.entries(felder)) if (OFFEN.has(k)) { if (v === undefined) delete da[k]; else da[k] = v; } au.put(da); }; }),
-  async datei(id) { const r = await tx('dateien', 'readonly', st => st.get(id)); if (!r) return null; if (!r.geheim) return r.bytes; const g = offenesSiegel(); if (!g) throw zuFehler(); return (await g.auf(r.geheim, 'd|' + id)).bytes; },
+  async datei(id) { const r = await tx('dateien', 'readonly', st => st.get(id)); if (!r) return null; if (!r.geheim) return r.bytes; const g = offenesSiegel(); if (!g) throw zuFehler(); return stueckeLesen(g, r); },
   async seiten(id) { const l = await tx('seiten', 'readonly', st => st.getAll(bereichVon(id))), a = []; for (const r of l || []) { if (!r.geheim) { a[r.i] = r.seite; continue; } const g = offenesSiegel(); if (!g) throw zuFehler(); a[r.i] = (await g.auf(r.geheim, 's|' + seitenKey(id, r.i))).seite; } return a; },
   seitePut: (id, i, seite) => mitSiegel(null, [['seiten', { k: seitenKey(id, i), id, i }, { seite }, 's|' + seitenKey(id, i)]], (f, _a, st, erg) => { f.auftraege.get(id).onsuccess = e => { const da = e.target.result; erg.wert = !!da && !FERTIG.has(da.stand); if (erg.wert) f.seiten.put(st[0][1]); }; }),
   /** Fertig (abgelegt, still verworfen, zurückgeholt): PDF und Seitentexte weg, der Auftrag ohne Text – in einem Zug. Danach die Kopie im Tresor. */
-  abschliessen: a => txAlle((au, da, se) => { const g = siegel(); au.get(a.id).onsuccess = e => { const alt = e.target.result || {}; au.put(schlank({ ...a, ablage: alt.ablage || (g && g.ablage), tresorKopie: alt.tresorKopie }, !!g)); }; da.delete(a.id); se.delete(bereichVon(a.id)); }).then(() => { void kopieWeg(a.id); }),
+  abschliessen: a => txAlle((au, da, se) => { const g = siegel(); au.get(a.id).onsuccess = e => { const alt = e.target.result || {}; au.put(schlank({ ...a, ablage: alt.ablage || (g && g.ablage), tresorKopie: alt.tresorKopie }, !!g)); }; da.delete(a.id); se.delete(bereichVon(a.id)); }).then(() => { void stueckeWeg(); void kopieWeg(a.id); }),
   /** Verwerfen: der ganze Auftrag weg. Nur, was noch verwerfbar ist (ein abgelegter Stapel behält sein „Zurückholen“). → Kennungen */
   verwerfen: ids => txAlle((au, da, se, erg) => { erg.wert = []; for (const id of ids) au.get(id).onsuccess = e => { const a = e.target.result; if (!a || !VERWERFBAR.has(a.stand)) return;
-    if (a.tresorKopie) au.put({ id, stand: 'weg', angelegt: a.angelegt, ablage: a.ablage, tresorKopie: true }); else au.delete(id); da.delete(id); se.delete(bereichVon(id)); erg.wert.push(id); }; }).then(l => { for (const id of l) void kopieWeg(id); return l; }),
+    if (a.tresorKopie) au.put({ id, stand: 'weg', angelegt: a.angelegt, ablage: a.ablage, tresorKopie: true }); else au.delete(id); da.delete(id); se.delete(bereichVon(id)); erg.wert.push(id); }; }).then(l => { void stueckeWeg(); for (const id of l) void kopieWeg(id); return l; }),
   /** Beim Start: Reste ohne offenen Auftrag (Absturz, Fassungen bis 1.0.32) weg; fertige Aufträge verlieren ihren Text. */
   aufraeumen: () => txAlle((au, da, se) => { au.getAll().onsuccess = e => {
     const offen = new Set(); for (const a of e.target.result) { if (!FERTIG.has(a.stand)) offen.add(a.id); else if (Object.keys(a).some(k => !BLEIBT.includes(k))) au.put(schlank(a)); }
     da.getAllKeys().onsuccess = x => { for (const id of x.target.result) if (!offen.has(id)) da.delete(id); };
     se.getAllKeys().onsuccess = x => { for (const k of x.target.result) if (!offen.has(String(k).slice(0, String(k).lastIndexOf(':')))) se.delete(k); };
-  }; }),
+  }; }).then(stueckeWeg),
 };
 /* Offene Stapel dieser Ablage (Umzug, native-vault.js) und die Zahl der versiegelten: solange darf der Schlüssel nicht weg */
 export const offene = async () => eigene(await S1.roh()).filter(a => !FERTIG.has(a.stand)).length;
@@ -164,14 +204,14 @@ async function umstellen(roh) {
     await absichern(id, { bytes: datei.bytes, name: roh.name });
   }
   const [, geheim] = geteilt(roh), l = [[geheim, 'a|' + id]], wo = [];
-  if (datei && !datei.geheim) { l.push([{ bytes: datei.bytes }, 'd|' + id]); wo.push(['dateien', { id }, id]); }
-  for (const s of seiten) if (!s.geheim) { l.push([{ seite: s.seite }, 's|' + s.k]); wo.push(['seiten', { k: s.k, id, i: s.i }, s.k]); }
-  await g.versiegeln(l, async v => {
-    for (let i = 0; i < l.length; i++) if (await g.abdruck(await g.auf(v[i], l[i][1])) !== await g.abdruck(l[i][0])) throw new Error('Versiegeln: Probe stimmt nicht');
+  for (const s of seiten) if (!s.geheim) { l.push([{ seite: s.seite }, 's|' + s.k]); wo.push([{ k: s.k, id, i: s.i }, s.k]); }
+  await mitStuecken(g, id, datei && !datei.geheim ? datei.bytes : null, true, async (zu, kopf) => {
+    const v = [];
+    for (const [wert, w] of l) { const x = await zu(wert, w); if (await g.abdruck(await g.auf(x, w)) !== await g.abdruck(wert)) throw new Error('Versiegeln: Probe stimmt nicht'); v.push(x); }
     if (window.__stapelUmstellen) await window.__stapelUmstellen(id);   // nur Proben: Abbruch genau hier
-    await txAlle((au, da, se) => { const f = { dateien: da, seiten: se };
+    await txAlle((au, da, se) => {
       au.get(id).onsuccess = e => { const a = e.target.result; if (!a || FERTIG.has(a.stand)) return; if (!a.geheim) au.put({ ...geteilt(a)[0], ablage: g.ablage, geheim: v[0] });
-        wo.forEach(([fach, k, key], i) => { f[fach].get(key).onsuccess = x => { if (x.target.result && !x.target.result.geheim) f[fach].put({ ...k, geheim: v[i + 1] }); }; }); }; });
+        if (kopf) da.put(kopf); wo.forEach(([k, key], i) => { se.get(key).onsuccess = x => { if (x.target.result && !x.target.result.geheim) se.put({ ...k, geheim: v[i + 1] }); }; }); }; });
   });
 }
 /* Der Schlüssel ist weg: das Original holen und den Stapel neu lesen lassen. Einteilung und Korrekturen sind verloren, die Seiten nicht. Gibt es kein
@@ -182,7 +222,7 @@ async function retten(a) {
   else if (await g.kopie.da(a.id)) f = await g.kopie.holen(a.id);
   if (!f || !f.bytes) { await S1.vermerk(a.id, { stand: 'verloren' }); return; }
   const neu = { ...geteilt(a)[0], stand: 'angehalten', neuLesen: true, name: f.name || 'Stapel.pdf' }; delete neu.beiSeite; delete neu.unlesbar;
-  await mitSiegel(neu, [['dateien', { id: a.id }, { bytes: new Uint8Array(f.bytes) }, 'd|' + a.id]], (x, satz, st) => { x.auftraege.put(satz); x.dateien.put(st[0][1]); x.seiten.delete(bereichVon(a.id)); });
+  await S1.neu(neu, f.bytes);
 }
 let _nach = null;
 function nachOeffnen() {
@@ -897,6 +937,6 @@ async function start() {
   await nachOeffnen().catch(e => console.warn('Stapel', e));
   void leiste();
 }
-window.WPPStapel = Object.freeze({ FASSUNG, oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, verwerfen, anhalten, offene, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
+window.WPPStapel = Object.freeze({ FASSUNG, datei: id => S1.datei(id), oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, verwerfen, anhalten, offene, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
   auftraege: () => S1.alle(), roh: () => S1.roh(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv, legtAb: () => _legt > 0 });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void start()); else void start();

@@ -37,7 +37,12 @@ const FAELLE = [
   { name: 'Versiegeltes in der Datenbank, die ältere Fassungen lesen', teil: 'A', datei: N, alt: "zu = lager(NAME + 'v');", neu: 'zu = lager(NAME);' },
   { name: 'unlesbarer Eintrag wird nicht genannt', teil: 'I', datei: V, alt: "if(!x.record){verlorenAngaben.push([x.id,x.stempel]);verloren.push(", neu: "if(!x.record){verlorenAngaben.push([x.id,x.stempel]);[].push(" },
   { name: 'liest bei jeder Seite den ganzen Stapel neu', teil: 'J', datei: S, alt: "seiteFertig: async (i, s) => { if", neu: "seiteFertig: async (i, s) => { if (siegel()) { for (let k = 0; k < 8; k++) await S1.datei(a.id); await S1.seiten(a.id); } if" },
-  { name: 'hält je Seite eine Kopie der Datei fest', teil: 'J', datei: S, alt: "seiteFertig: async (i, s) => { if", neu: "seiteFertig: async (i, s) => { if (siegel()) (window.__fest ||= []).push((await S1.datei(a.id)).slice()); if" }
+  { name: 'hält je Seite eine Kopie der Datei fest', teil: 'J', datei: S, alt: "seiteFertig: async (i, s) => { if", neu: "seiteFertig: async (i, s) => { if (siegel()) (window.__fest ||= []).push((await S1.datei(a.id)).slice()); if" },
+  { name: 'Stücke bleiben nach dem Verwerfen liegen', teil: 'D', datei: S, alt: 'if (weg.size) await stueckeTx(', neu: 'if (false) await stueckeTx(' },
+  { name: 'Stücke eines abgebrochenen Umstellens bleiben liegen', teil: 'C', datei: S, alt: 'if (!koepfe.has(kopf) && !AM_WERK', neu: 'if (false && !koepfe.has(kopf) && !AM_WERK' },
+  { name: 'Kopie im Tresor gilt ohne Vergleich', teil: 'D', datei: V, alt: "if(!await records.gleich(", neu: "if(false&&!await records.gleich(" },
+  { name: 'große Datei falsch zusammengesetzt', teil: 'J', datei: S, alt: 'aus.set(s, n); n += s.length; }', neu: 'aus.set(s, i ? n - 1 : n); n += s.length; }' },
+  { name: 'Umstellen hält ganze Kopien fest', teil: 'J', datei: S, alt: "  const teile = Math.ceil(bytes.length / STUECK);", neu: "  window.__fest = Array.from({ length: 6 }, () => bytes.slice()); const teile = Math.ceil(bytes.length / STUECK);" }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-stt-gp-'));

@@ -69,9 +69,20 @@ Zeiten und Seitenzahlen. Gesperrt liest und schreibt niemand; vor dem Sperren h�
   bleibt eine Meldung bis zum Verwerfen.
 - **Umzug in eine andere Ablage** geht erst, wenn kein Stapel offen ist; die Meldung hat einen Knopf dorthin.
 
-Gemessen (100 Seiten, 45 MB, gestellte Ablage im Rechner, nicht am Gerät): Lesen gleich schnell (15,7 s vorher und nachher), das Anlegen einer gewählten Datei
-8,5 s statt 0,3 s, weil die Kopie in den Tresor geschrieben und zurückgelesen wird; Dokumente der Bibliothek brauchen das nicht. Umstellen eines alten Stapels
-dieser Größe 9,7 s. Arbeitsspeicher in der Spitze rund 1060 statt 850 MB, beim Umstellen 1260 MB.
+**In Stücken (HS-WPP, 26.12.2026):** Große Dateien stehen nie doppelt im Arbeitsspeicher. Die Kopie in den Tresor wird Stück für Stück aus der gewählten Datei
+geschrieben, zurückgelesen und dabei verglichen (`WFPVaultCodec.strom`, `records.gleich`). Die versiegelte PDF liegt in Stücken zu 4 MB in einer eigenen Datenbank
+`WPPStapelStuecke1`: erst alle Stücke, dann zeigt der Kopf im Fach `dateien` darauf; was auf keinen Kopf zeigt, räumt die App weg (Abbruch, Verwerfen, Ablegen).
+Eigene Datenbank, weil eine ältere Fassung beim Start alles aus `WPPStapel1` wirft, was sie nicht kennt. Alte Stapel werden einer nach dem anderen umgestellt.
+
+Gemessen (100 Seiten, 37 MB, gestellte Ablage in einem eigenen Prozess wie die Hülle, im Rechner, nicht am Gerät; Probe J):
+
+| | Zeit, vorher → jetzt | Spitze der Ansicht, vorher → jetzt |
+|---|---|---|
+| ohne Tresor (Vergleich) | anlegen 0,3 s, lesen 15,6 s | rund 500 MB |
+| anlegen und lesen mit Tresor | anlegen 9,4 → 5,2 s, lesen gleich | 667 → 562 MB |
+| alten Stapel umstellen | 12,0 → 6,2 s | 644 → 415 MB |
+
+Auf ein Viertel gedrosselt: anlegen 10,4 s (ohne Tresor 0,9 s), umstellen 14,4 s. Dokumente der Bibliothek brauchen keine Kopie.
 
 Nach dem Ablegen, bei einem still verworfenen Einzelbrief und nach dem Zurückholen bleibt vom Auftrag nur, was „Zuletzt aufgeteilt“ und „Zurückholen“ brauchen
 (Kennungen, Zeit; mit Ablage auch kein Dateiname) – kein Text, keine Titel. PDF, Seiten und Auftrag gehen in einer Transaktion. Beim Start räumt die App Reste

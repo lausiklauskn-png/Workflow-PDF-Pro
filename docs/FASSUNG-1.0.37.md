@@ -11,7 +11,8 @@ Kern Workflow PDF Basic 1.2.19.
 
 ## Grenzen
 - Der Suchindex (Namen, Vorschaubilder, Feldwerte, Seitentext) liegt weiter lesbar im Speicher der App, auch mit Tresor. Das steht so hinter dem ⓘ bei „Tresor & Ablage“.
-- Ein gewählter Scan kommt beim Anlegen des Stapels zuerst in den Tresor. Bei 100 Seiten (45 MB) dauerte das am Rechner 8 statt unter 1 Sekunde, auf einem viermal langsameren etwa 36.
+- Ein gewählter Scan kommt beim Anlegen des Stapels zuerst in den Tresor. Bei 100 Seiten (37 MB) dauerte das am Rechner 5 statt unter 1 Sekunde, auf ein Viertel gedrosselt etwa 10. Der Arbeitsspeicher steigt dabei um rund 60 MB.
+- Geht der Tresor selbst verloren (Karte defekt), ist auch ein offener Stapel weg. Stürzt die App ab und fehlt zugleich der Geräteschlüssel, fehlen höchstens die Angaben der letzten Minute. Beides steht hinter dem ⓘ.
 - Nach einem Zurück auf eine ältere Fassung sieht diese offene Stapel und wartende Eingaben nicht; mit 1.0.37 sind sie wieder da.
 - Bilder in Feldern eines Arbeitsstands werden nicht geprüft, der Bericht nennt ihre Zahl.
 - Die Grenzen aus `docs/FASSUNG-1.0.36.md` gelten weiter.

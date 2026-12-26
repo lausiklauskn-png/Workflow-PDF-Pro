@@ -11,6 +11,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { chromium } from 'playwright-core';
 import { umgebung } from './bibliothek-umgebung.mjs';
 import { ortStellen } from './ablage-stellen.mjs';
@@ -18,18 +20,18 @@ import { warteBis } from './warten.mjs';
 const TEIL = process.env.TEIL || '', W = 'Zwetschge';   // steht in jedem Dateinamen, jeder Seite und jedem Feldwert
 
 test('Stapel und Notstände mit Tresor', async t => {
-  const u = await umgebung(t), sub = t.test.bind(t); t = { test: (name, fn) => sub(name, { skip: !!TEIL && !TEIL.includes(name[0]) }, fn) };
+  const u = await umgebung(t), sub = t.test.bind(t); t = { after: t.after.bind(t), test: (name, fn) => sub(name, { skip: !!TEIL && !TEIL.includes(name[0]) }, fn) };
   async function geraet() {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-stapel-')), fehler = []; let ctx = null, page = null;
-    const starten = async ({ vorher = null, arg = null, tresor = true } = {}) => {
+    const starten = async ({ vorher = null, arg = null, tresor = true, vorLaden = null, warten = true } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.on('dialog', d => d.accept()); page.setDefaultTimeout(20000);
-      if (tresor) await page.addInitScript(ortStellen, 'tresor'); await page.addInitScript(() => localStorage.setItem('wpp_ocr_v1', 'aus')); if (vorher) await page.addInitScript(vorher, arg);
-      await page.goto(u.url); await page.waitForFunction(tresor => window.__wfpdf && window.PDFLib && window.WPPStapel && (!tresor || window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked), tresor, { timeout: 60000 }); return page;
+      if (tresor) await page.addInitScript(ortStellen, 'tresor'); await page.addInitScript(() => localStorage.setItem('wpp_ocr_v1', 'aus')); if (vorher) await page.addInitScript(vorher, arg); if (vorLaden) await vorLaden(page);
+      await page.goto(u.url); if (!warten) return page; await page.waitForFunction(tresor => window.__wfpdf && window.PDFLib && window.WPPStapel && (!tresor || window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked), tresor, { timeout: 60000 }); return page;
     };
     const toeten = async () => { const z = execFileSync('ps', ['-eo', 'pid,args'], { encoding: 'utf8' }).split('\n').filter(x => x.includes('--user-data-dir=' + ordner)), pid = Number((z.find(x => !x.includes('--type=')) || z[0]).trim().split(/\s+/)[0]); process.kill(pid, 'SIGKILL'); await ctx.close().catch(() => {}); await new Promise(r => setTimeout(r, 300)); };
-    const rss = () => execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8' }).split('\n').filter(z => z.includes('--type=renderer') && z.includes(ordner)).reduce((s, z) => s + parseInt(z), 0) / 1024;   // MB aller Seiten dieses Browsers
-    return { starten, toeten, rss, fehler, ende: async () => { await ctx?.close().catch(() => {}); await rm(ordner, { recursive: true, force: true }); } };
+    const rss = alle => execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8' }).split('\n').filter(z => (alle || z.includes('--type=renderer')) && z.includes(ordner)).reduce((s, z) => (alle ? s + parseInt(z) : Math.max(s, parseInt(z))), 0) / 1024;   // MB der Ansicht (der größte Prozess dieser Art); alle: aller Prozesse
+    return { starten, toeten, rss, fehler, zu: () => ctx.close(), ende: async () => { await ctx?.close().catch(() => {}); await rm(ordner, { recursive: true, force: true }); } };
   }
   /* Ein digitales PDF: jede Seite trägt so viel Text, dass sie ohne Texterkennung gelesen wird */
   const pdf = (page, seiten) => page.evaluate(async ([n, W]) => { const { PDFDocument, StandardFonts } = PDFLib, p = await PDFDocument.create(), f = await p.embedFont(StandardFonts.Helvetica);
@@ -39,12 +41,15 @@ test('Stapel und Notstände mit Tresor', async t => {
   const inBibliothek = (page, bytes) => page.evaluate(async ([b, W]) => (await __wfpdf.importDateien([new File([new Uint8Array(b)], W + 'nbrief.pdf', { type: 'application/pdf' })], null, { still: true }))[0].id, [bytes, W]);
   const bereit = (page, id, stand = 'bereit') => warteBis(page, async ([id, stand]) => !WPPStapel.laeuft() && (await WPPStapel.roh()).some(a => a.id === id && a.stand === stand), [id, stand]);
   /* Alles in den genannten Datenbanken, das den Text oder eine PDF lesbar trägt */
-  const lesbar = (page, namen = ['WPPStapel1', 'WPPTresorNotstand1', 'WPPTresorNotstand1v', 'WPPTresorZwischen1', 'WPPStricheNotstand1']) => page.evaluate(async ([namen, W]) => { const aus = [], da = (await indexedDB.databases()).map(d => d.name);
+  const lesbar = (page, namen = ['WPPStapel1', 'WPPStapelStuecke1', 'WPPTresorNotstand1', 'WPPTresorNotstand1v', 'WPPTresorZwischen1', 'WPPStricheNotstand1']) => page.evaluate(async ([namen, W]) => { const aus = [], da = (await indexedDB.databases()).map(d => d.name);
     const text = v => JSON.stringify(v, (k, x) => x instanceof ArrayBuffer ? new TextDecoder('latin1').decode(x) : ArrayBuffer.isView(x) ? new TextDecoder('latin1').decode(x) : x);
     for (const n of namen.filter(x => da.includes(x))) await new Promise(ja => { const o = indexedDB.open(n); o.onsuccess = async () => { const db = o.result; for (const s of db.objectStoreNames) await new Promise(j => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => { for (const x of r.result) { const z = text(x); if (z.includes(W) || z.includes('%PDF')) aus.push(n + '/' + s); } j(); }; }); db.close(); ja(); }; });
     for (let i = 0; i < localStorage.length; i++) if (localStorage.getItem(localStorage.key(i)).includes(W)) aus.push('localStorage ' + localStorage.key(i)); return aus; }, [namen, W]);
   const rohSchreiben = (page, name, plan) => page.evaluate(([name, plan]) => new Promise((ja, nein) => { const o = indexedDB.open(name); o.onsuccess = () => { const d = o.result, t = d.transaction([...d.objectStoreNames], 'readwrite'); for (const [fach, l] of Object.entries(plan)) for (const x of l) t.objectStore(fach).put(x.bytes ? { ...x, bytes: new Uint8Array(x.bytes) } : x); t.oncomplete = () => { d.close(); ja(); }; t.onabort = () => nein(t.error); }; }), [name, plan]);
   const zahl = (page, fach) => page.evaluate(fach => new Promise(ja => { const o = indexedDB.open('WPPStapel1'); o.onsuccess = () => { const r = o.result.transaction(fach).objectStore(fach).getAll(); r.onsuccess = () => { o.result.close(); ja(r.result.map(x => ({ id: x.id, zu: !!x.geheim, offen: !!(x.bytes || x.seite || x.name) }))); }; }; }), fach);
+  /* Stücke der versiegelten Dateien: Schlüssel <Stapel>:<Schreiben>:<Nummer> */
+  const stuecke = page => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('WPPStapelStuecke1'); o.onsuccess = () => { const db = o.result; if (!db.objectStoreNames.contains('stuecke')) { db.close(); return ja([]); } const r = db.transaction('stuecke').objectStore('stuecke').getAllKeys(); r.onsuccess = () => { db.close(); ja(r.result); }; }; }));
+  const ohneStuecke = page => warteBis(page, () => new Promise(ja => { const o = indexedDB.open('WPPStapelStuecke1'); o.onsuccess = () => { const r = o.result.transaction('stuecke').objectStore('stuecke').count(); r.onsuccess = () => { o.result.close(); ja(!r.result); }; }; }));
   const imTresor = page => page.evaluate(() => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const r = o.result.transaction('k').objectStore('k').getAllKeys(); r.onsuccess = () => { o.result.close(); ja(r.result.filter(k => /^(files|settings)\|/.test(k) && !/^settings\|(?!stapel~)/.test(k)).map(k => k.replace(/^\w+\|/, ''))); }; }; }));
   const schluessel = (page, wert) => page.evaluate(wert => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const db = o.result, s = db.transaction('k', wert ? 'readwrite' : 'readonly').objectStore('k'); const r = wert ? s.put(wert, '!zwischen') : s.get('!zwischen'); r.onsuccess = () => { db.close(); ja(!!r.result); }; }; }), wert || null);
   const sicht = (page, v) => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
@@ -89,9 +94,9 @@ test('Stapel und Notstände mit Tresor', async t => {
         dateien: [{ id: 'st-alt', bytes: b }], seiten: [0, 1].map(i => ({ k: 'st-alt:0000' + i, id: 'st-alt', i, seite: s[i] })) });
       assert.ok((await lesbar(page)).length >= 5, 'vorher lesbar'); await g.toeten();
       page = await g.starten({ vorher: () => { if (!sessionStorage.getItem('ohneHalt')) window.__stapelUmstellen = id => { window.__steht = id; return new Promise(() => {}); }; } });
-      await page.waitForFunction(() => window.__steht === 'st-alt'); assert.ok((await zahl(page, 'dateien')).every(x => !x.zu && x.offen), 'mitten im Umstellen steht der alte Stand unverändert da'); await g.toeten();
+      await page.waitForFunction(() => window.__steht === 'st-alt'); assert.ok((await zahl(page, 'dateien')).every(x => !x.zu && x.offen), 'mitten im Umstellen steht der alte Stand unverändert da'); assert.equal((await stuecke(page)).length, 1); await g.toeten();
       page = await g.starten(); await warteBis(page, async () => (await WPPStapel.roh()).every(a => a.geheim || a.stand === 'abgelegt')); await page.waitForSelector('#wppStapelLeiste [data-stapel-fortsetzen]');
-      assert.deepEqual(await lesbar(page), []); assert.deepEqual((await zahl(page, 'seiten')).map(x => x.zu), [true, true], 'gelesene Seiten sind mitgekommen');
+      assert.deepEqual(await lesbar(page), []); assert.deepEqual((await zahl(page, 'seiten')).map(x => x.zu), [true, true], 'gelesene Seiten sind mitgekommen'); await warteBis(page, () => new Promise(ja => { const o = indexedDB.open('WPPStapelStuecke1'); o.onsuccess = () => { const r = o.result.transaction('stuecke').objectStore('stuecke').count(); r.onsuccess = () => { o.result.close(); ja(r.result === 1); }; }; }));   // die Stücke des abgebrochenen Versuchs sind weg
       await page.click('#wppStapelLeiste [data-stapel-fortsetzen]'); await bereit(page, 'st-alt'); const a = (await page.evaluate(() => WPPStapel.auftraege())).find(x => x.id === 'st-alt'); assert.equal(a.name, W + 'n Alt.pdf'); assert.equal(a.n, 3);
       const f = (await page.evaluate(() => WPPStapel.auftraege())).find(x => x.id === 'st-fertig'); assert.deepEqual([f.teileIds, f.name], [['x'], undefined], '„Zurückholen“ bleibt, der Dateiname nicht'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
@@ -104,13 +109,16 @@ test('Stapel und Notstände mit Tresor', async t => {
       const vorher = await page.evaluate(() => { const V = Capacitor.Plugins.WorkflowVault; window.__begin = V.begin; V.begin = async () => { throw { code: 'VAULT_UNAVAILABLE', message: 'VAULT_UNAVAILABLE' }; }; return WPPStapel.roh().then(l => l.length); });
       assert.ok(await page.evaluate(b => WPPStapel.einreihen([{ name: 'x.pdf', bytes: new Uint8Array(b) }]).then(() => false, () => true), b)); assert.match(await page.locator('#toast').textContent(), /wurde nicht angelegt/); await page.evaluate(() => { Capacitor.Plugins.WorkflowVault.begin = window.__begin; });
       await warteBis(page, async n => (await WPPStapel.roh()).length === n, vorher); assert.equal(await page.evaluate(() => WFPNativeVault.gate.fault), false, 'die Ablage bleibt offen');
-      await page.evaluate(id => WPPStapel.verwerfen([id], { fragen: false }), eins); await warteBis(page, async () => !(await WPPStapel.roh()).length); assert.deepEqual(await imTresor(page), [], 'nach dem Verwerfen weg');
+      await page.evaluate(id => WPPStapel.verwerfen([id], { fragen: false }), eins); await warteBis(page, async () => !(await WPPStapel.roh()).length); assert.deepEqual(await imTresor(page), [], 'nach dem Verwerfen weg'); await ohneStuecke(page);
+      // Der Tresor bestätigt, liest aber etwas anderes zurück: gilt nicht
+      await page.evaluate(() => { const V = Capacitor.Plugins.WorkflowVault; window.__read = V.read; V.read = async a => { const r = await window.__read(a); if (!String(a.id).startsWith('stapel~')) return r; const b = atob(r.data), i = b.length - 40; return { data: btoa(b.slice(0, i) + String.fromCharCode(b.charCodeAt(i) ^ 1) + b.slice(i + 1)) }; }; });
+      assert.ok(await page.evaluate(b => WPPStapel.einreihen([{ name: 'x.pdf', bytes: new Uint8Array(b) }]).then(() => false, () => true), b), 'nicht bestätigt'); await page.evaluate(() => { Capacitor.Plugins.WorkflowVault.read = window.__read; }); await warteBis(page, async () => !(await WPPStapel.roh()).length); assert.deepEqual(await imTresor(page), []); await ohneStuecke(page);
       const doc = await inBibliothek(page, b), zwei = await einreihen(page, b, doc); await bereit(page, zwei); assert.deepEqual((await imTresor(page)).filter(k => k.startsWith('stapel~')), [], 'steht schon in der Bibliothek');
       await page.evaluate(async id => { await WFP.DB.del('docs', id); await WFP.DB.del('files', id); }, doc); assert.deepEqual((await imTresor(page)).filter(k => !k.endsWith('~original')), ['stapel~' + zwei], 'vor dem Löschen kam die Kopie');
       const drei = await inBibliothek(page, b), st3 = await einreihen(page, b, drei); await bereit(page, st3); await page.evaluate(async ([id, b]) => WFP.DB.putFile(id, new Uint8Array(b)), [drei, await pdf(page, 1)]); assert.ok((await imTresor(page)).includes('stapel~' + st3), 'vor dem Ändern kam die Kopie');
       // Ablegen: beide Briefe stehen in der Bibliothek, die Kopie geht
       await page.evaluate(async id => { const a = (await WPPStapel.auftraege()).find(x => x.id === id), s = await WPPStapel.seiten(id); a.briefe.forEach(b => { b.bestaetigt = true; }); await WPPStapel.pruefen(id); await WPPStapel.ablegen(a, s, new Uint8Array((await WFPNativeVault.stapelSiegel().kopie.holen(id)).bytes), {}, () => {}); document.getElementById('wppStapel')?.zu(); }, zwei);
-      await warteBis(page, async id => !(await WPPStapel.roh()).find(a => a.id === id).tresorKopie, zwei); assert.ok(!(await imTresor(page)).includes('stapel~' + zwei), 'nach dem Ablegen weg'); assert.equal((await zahl(page, 'dateien')).length, 1); assert.deepEqual(g.fehler, []);
+      await warteBis(page, async id => !(await WPPStapel.roh()).find(a => a.id === id).tresorKopie, zwei); assert.ok(!(await imTresor(page)).includes('stapel~' + zwei), 'nach dem Ablegen weg'); assert.equal((await zahl(page, 'dateien')).length, 1); await warteBis(page, id => new Promise(ja => { const o = indexedDB.open('WPPStapelStuecke1'); o.onsuccess = () => { const r = o.result.transaction('stuecke').objectStore('stuecke').getAllKeys(); r.onsuccess = () => { o.result.close(); ja(r.result.length === 1 && r.result[0].startsWith(id + ':')); }; }; }), st3); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
   });
 
@@ -169,15 +177,41 @@ test('Stapel und Notstände mit Tresor', async t => {
     } finally { await g.ende(); }
   });
 
-  await t.test('J 100 Seiten: mit Tresor höchstens gut die Hälfte länger und nicht wesentlich mehr Arbeitsspeicher als ohne; das Anlegen (Kopie im Tresor) zählt extra', async () => {
-    const lauf = async tresor => { const g = await geraet(), page = await g.starten({ tresor }); let spitze = 0; const uhr = setInterval(() => { try { spitze = Math.max(spitze, g.rss()); } catch { /* Browser geht gerade zu */ } }, 200); try {
-      const r = await page.evaluate(async W => { const { PDFDocument } = PDFLib, p = await PDFDocument.create(), c = document.createElement('canvas'); c.width = 620; c.height = 877; const x = c.getContext('2d');
+  await t.test('J 100 Seiten: mit Tresor höchstens gut die Hälfte länger und höchstens rund 100 MB mehr Arbeitsspeicher als ohne, auch beim Umstellen; das Anlegen (Kopie im Tresor) zählt extra', async () => {
+    const mb = bytes => bytes / 1048576, z = o => `${o.mb.toFixed(1)} MB, ${o.schritt} ${Math.round(o.ms)} ms${o.lesen ? `, lesen ${Math.round(o.lesen)} ms` : ''}${o.oeffnen ? `, öffnen ${Math.round(o.oeffnen)} ms` : ''}, Spitze der Ansicht ${Math.round(o.spitze)} MB, aller Prozesse ${Math.round(o.alle)} MB`;
+    /* Die Kopie im Tresor nimmt wie am Gerät ein anderer Prozess entgegen (ein Rahmen von einer anderen Adresse), sonst zählte ihr Speicher zur Ansicht */
+    const huelle = createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(`<script>const offen = new Map(), da = new Map(); let nr = 0;
+      const tun = async (was, a) => { const k = a.location + '|' + a.id, x = da.get(k);
+        if (was === 'begin') { const ticket = 'n' + ++nr; offen.set(ticket, []); return { ticket }; } if (was === 'append') { offen.get(a.ticket).push(Uint8Array.from(atob(a.data), c => c.charCodeAt(0))); return { ok: true }; } if (was === 'abort') { offen.delete(a.ticket); return {}; }
+        if (was === 'finish') { const data = new Uint8Array(await new Blob(offen.get(a.ticket)).arrayBuffer()), hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join(''); offen.delete(a.ticket); da.set(k, { data, hash }); return { saved: true, size: data.length, hash }; }
+        if (was === 'info') return x ? { exists: true, size: x.data.length, hash: x.hash } : { exists: false }; if (was === 'read') { let s = ''; for (const b of x.data.subarray(a.offset, a.offset + 262144)) s += String.fromCharCode(b); return { data: btoa(s) }; } if (was === 'zahl') return da.size; da.delete(k); return { saved: true }; };
+      onmessage = async e => { let r; try { r = { gut: await tun(...e.data) }; } catch (x) { r = { fehler: String(x) }; } e.ports[0].postMessage(r); }; parent.postMessage('huelle', '*');</script>`); });
+    await new Promise(r => huelle.listen(0, 'localhost', r)); t.after(() => { huelle.closeAllConnections(); huelle.close(); });
+    const draussen = page => page.addInitScript(url => { if (self !== top) return; const V = Capacitor.Plugins.WorkflowVault, meine = new Set(); let rahmen; const da = new Promise(ja => { addEventListener('message', e => { if (e.data === 'huelle') ja(); }); });
+      const auf = () => { rahmen = document.createElement('iframe'); rahmen.hidden = true; rahmen.src = url; document.body.append(rahmen); }; if (document.body) auf(); else document.addEventListener('DOMContentLoaded', auf);
+      const ruf = window.__huelle = async (was, a) => { await da; const k = new MessageChannel(); return new Promise((ja, nein) => { k.port1.onmessage = e => { k.port1.close(); if ('fehler' in e.data) nein(new Error(e.data.fehler)); else ja(e.data.gut); }; rahmen.contentWindow.postMessage([was, a], '*', [k.port2]); }); };
+      for (const m of ['begin', 'append', 'finish', 'abort', 'info', 'read', 'remove']) { const alt = V[m]; V[m] = async a => { if (!(String(a.id).startsWith('stapel~') || meine.has(a.ticket))) return alt(a); const r = await ruf(m, a); if (m === 'begin') meine.add(r.ticket); return r; }; } }, `http://localhost:${huelle.address().port}/`);
+    const kopien = page => page.evaluate(() => window.__huelle('zahl', {}));
+    const g = await geraet(); let spitze = 0, alle = 0, uhr = null; const messen = () => { try { spitze = Math.max(spitze, g.rss()); alle = Math.max(alle, g.rss(true)); } catch { /* Browser geht gerade zu */ } };
+    const neu = async (opt = {}) => { const page = await g.starten({ ...opt, vorLaden: opt.tresor === false ? null : draussen }); await page.evaluate(W => { window.__wppStapelOcr = async () => Array.from({ length: 50 }, (_, z) => ({ text: W + ' Zeile ' + z + ' mit etwas Text zur Probe', y: 5 + z * 1.6, x: 7, w: 70, h: 1.4 })); }, W); spitze = alle = 0; return page; };
+    const drossel = Number(process.env.DROSSEL) || 1, gedrosselt = async page => { if (drossel > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: drossel }); };
+    try {
+      let page = await neu({ tresor: false });
+      const pdf = Buffer.from(await page.evaluate(async () => { const { PDFDocument } = PDFLib, p = await PDFDocument.create(), c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const x = c.getContext('2d'); x.scale(2, 2);
         for (let i = 0; i < 100; i++) { x.fillStyle = '#fff'; x.fillRect(0, 0, 620, 877); x.fillStyle = '#000'; x.font = '12px sans-serif'; for (let z = 0; z < 50; z++) x.fillText('Erfundene Zeile ' + z + ' auf Seite ' + i + ' mit Zahlen ' + (z * 7919 + i), 40, 60 + z * 15); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)); p.addPage([595, 842]).drawImage(await p.embedJpg(await b.arrayBuffer()), { x: 0, y: 0, width: 595, height: 842 }); }
-        const bytes = await p.save(); window.__wppStapelOcr = async () => Array.from({ length: 50 }, (_, z) => ({ text: W + ' Zeile ' + z + ' mit etwas Text zur Probe', y: 5 + z * 1.6, x: 7, w: 70, h: 1.4 }));
-        const t0 = performance.now(), [id] = await WPPStapel.einreihen([{ name: W + '.pdf', bytes }]), t1 = performance.now(); await WPPStapel.lauf(); const t2 = performance.now(), s = await WPPStapel.seiten(id); return { mb: bytes.length / 1e6, anlegen: t1 - t0, lesen: t2 - t1, oeffnen: performance.now() - t2, n: s.filter(y => y.zeilen.length === 50).length }; }, W);
-      assert.equal(r.n, 100); if (tresor) assert.deepEqual(await lesbar(page), []); assert.deepEqual(g.fehler, []); return { ...r, spitze }; } finally { clearInterval(uhr); await g.ende(); } };
-    const ohne = await lauf(false), mit = await lauf(true), z = o => `${o.mb.toFixed(1)} MB, anlegen ${Math.round(o.anlegen)} ms, lesen ${Math.round(o.lesen)} ms, öffnen ${Math.round(o.oeffnen)} ms, Spitze ${Math.round(o.spitze)} MB`;
-    console.log('# 100 Seiten ohne Tresor: ' + z(ohne) + '\n# 100 Seiten mit Tresor: ' + z(mit));
-    assert.ok(mit.lesen < ohne.lesen * 1.6 + 3000, 'Lesen: ' + z(mit)); assert.ok(mit.oeffnen < 3000, 'Öffnen: ' + z(mit)); assert.ok(mit.spitze < ohne.spitze + 500, 'Arbeitsspeicher: ' + z(mit));
+        const b = await p.save(); let s = ''; for (let i = 0; i < b.length; i += 8190) s += btoa(String.fromCharCode(...b.subarray(i, i + 8190))); return s; }), 'base64'); await g.zu();
+      const anlegen = async page => page.evaluate(async W => { const bytes = new Uint8Array(await (await fetch('/__stapel.pdf')).arrayBuffer()), mb = bytes.length / 1048576; const t0 = performance.now(), [id] = await WPPStapel.einreihen([{ name: W + '.pdf', bytes }]), t1 = performance.now(); await WPPStapel.lauf(); const t2 = performance.now(), s = await WPPStapel.seiten(id); return { id, mb, ms: t1 - t0, lesen: t2 - t1, oeffnen: performance.now() - t2, n: s.filter(y => y.zeilen.length === 50).length }; }, W);
+      const gleich = async (page, id) => assert.equal(await page.evaluate(async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await WPPStapel.datei(id)))].map(b => b.toString(16).padStart(2, '0')).join(''), id), createHash('sha256').update(pdf).digest('hex'), 'die Datei kommt Byte für Byte wieder heraus');
+      const lauf = async (schritt, opt) => { page = await neu(opt); await page.route('**/__stapel.pdf', r => r.fulfill({ body: pdf, contentType: 'application/octet-stream' })); await gedrosselt(page); await page.waitForTimeout(500); uhr = setInterval(messen, 100); const r = await anlegen(page); clearInterval(uhr); messen(); assert.equal(r.n, 100); await gleich(page, r.id); console.log('# ' + schritt + ': ' + z({ ...r, schritt: 'anlegen', spitze, alle })); return { ...r, spitze, alle }; };
+      const ohne = await lauf('100 Seiten ohne Tresor', { tresor: false }); await g.zu();
+      // Umstellen: derselbe Stapel, noch lesbar, beim ersten Start mit Tresor
+      page = await g.starten({ vorLaden: draussen, warten: false }); spitze = alle = 0; const t0 = Date.now(); await gedrosselt(page); uhr = setInterval(messen, 100);
+      await warteBis(page, async () => window.WPPStapel && (await WPPStapel.roh()).some(a => a.geheim), null, { frist: 240000 }); clearInterval(uhr); messen(); const um = { mb: mb(pdf.length), schritt: 'umstellen', ms: Date.now() - t0, spitze, alle }; console.log('# 100 Seiten umstellen: ' + z(um));
+      assert.deepEqual(await lesbar(page), []); assert.equal((await page.evaluate(id => WPPStapel.seiten(id), ohne.id)).length, 100); await gleich(page, ohne.id); assert.ok((await stuecke(page)).length > 5, 'in Stücken');
+      assert.equal(await kopien(page), 1, 'die Kopie steht im Tresor'); await page.evaluate(id => WPPStapel.verwerfen([id], { fragen: false }), ohne.id); await warteBis(page, async () => !(await WPPStapel.roh()).length); assert.equal(await kopien(page), 0); await g.zu();
+      const mit = await lauf('100 Seiten mit Tresor', {}); assert.deepEqual(await lesbar(page), []); assert.deepEqual(g.fehler, []);
+      assert.ok(mit.lesen < ohne.lesen * 1.6 + 3000 * drossel, 'Lesen dauert zu lange'); assert.ok(mit.oeffnen < 3000 * drossel, 'Öffnen dauert zu lange');
+      assert.ok(mit.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Anlegen: ' + Math.round(mit.spitze) + ' statt ' + Math.round(ohne.spitze)); assert.ok(um.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Umstellen: ' + Math.round(um.spitze) + ' statt ' + Math.round(ohne.spitze));
+    } finally { clearInterval(uhr); await g.ende(); }
   });
 });

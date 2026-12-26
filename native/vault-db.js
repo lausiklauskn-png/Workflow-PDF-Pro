@@ -189,6 +189,8 @@
       siegeln: (wert, wofuer, ablegen) => derReihe(async () => ablegen(await platz.siegeln(wert, wofuer))),
       /* Mehrere Stücke [[Wert, wofür], …], die zusammen abgelegt werden (ein Stapel mit Datei und Seiten): ein Platz in der Reihe, sonst könnte der
          Schlüssel zwischen zwei Stücken weggeworfen werden */
+      /* tun(versiegeln) in einem Zug: solange bleibt der Schlüssel, auch wenn viele Stücke nacheinander kommen */
+      siegelnZug: tun => derReihe(() => tun((wert, wofuer) => platz.siegeln(wert, wofuer))),
       siegelnAlle: (stuecke, ablegen) => derReihe(async () => { const l = []; for (const [wert, wofuer] of stuecke) l.push(await platz.siegeln(wert, wofuer)); return ablegen(l); })
     };
     return Object.freeze(db);
