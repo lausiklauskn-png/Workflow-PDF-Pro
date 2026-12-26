@@ -250,7 +250,10 @@
   async function pause(){await stricheZuerst();const alles=async()=>{try{await gebunden?.schreibeJetzt();}catch{/* Fehler meldet das Journal */}};await alles();await gate.pause();await alles();}
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   // Hintergrund: gelöscht wird im Zwischenplatz erst, was bestätigt im Tresor steht; ist er dann leer, geht auch der Schlüssel weg
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void gebunden?.schreibeJetzt().then(()=>gebunden.aufraeumen(stricheOffen)).catch(()=>{});});
+  // Der Kern speichert beim Verstecken selbst noch einmal: sein Datensatz wartet dann kurz versiegelt im Notstand, und der Schlüssel darf noch nicht weg.
+  // Darum ein paarmal nachsehen, solange die App hinten ist; bleibt etwas offen (Stapel), bleibt auch der Schlüssel.
+  const hintenAufraeumen=async()=>{for(let i=0;i<6&&gebunden&&document.visibilityState==='hidden';i++){await gebunden.schreibeJetzt();if(await gebunden.aufraeumen(stricheOffen))return;await new Promise(r=>setTimeout(r,400));}};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void hintenAufraeumen().catch(()=>{});});
   window.addEventListener('pagehide',jetztSchreiben);
   document.addEventListener('click',event=>{if(event.target?.closest?.('#edSpeichern,#edZurueck'))setTimeout(jetztSchreiben,80);},true);
   async function sourceState(){
