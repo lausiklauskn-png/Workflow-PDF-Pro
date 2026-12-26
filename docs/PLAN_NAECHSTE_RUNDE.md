@@ -31,6 +31,7 @@ Gebaut, noch nicht geprüft: Privatakte Organizer-Klon 0.4.62 (PR #289, 261c22ce
 - [ ] Familienakte: Sicherung läuft bei dunklem Bildschirm weiter (Baustein `de.familyprojekt.hintergrund`, Quelle Private Brain Pro)
 - [ ] Doppelte Unterlagen am Inhalt finden: nebeneinander ansehen, behalten oder zusammenlegen, Rückgängig, nie von selbst löschen
 - [ ] Workflow PDF Pro: Zwischenspeicher `WPPStapel1` und Notstand im `localStorage` auf Klartext prüfen
+- [ ] Workflow PDF Pro 1.0.38: Zwischenplatz ersetzt einen ungelesenen Eintrag derselben Sitzung (`merken` in `native/vault-zwischen.js`); er muss daneben liegen bleiben wie der einer anderen Sitzung (Grenze in `docs/FASSUNG-1.0.37.md`)
 
 ## 2. Tresor-Paket (Quelle dieses Repo, alle Apps ziehen nach)
 

@@ -28,6 +28,20 @@ public interface Ablage {
     long groesse(String pfad) throws IOException;
     void loeschen(String pfad) throws IOException;
 
+    /**
+     * Gibt einer eigenen Datei im selben Ordner einen neuen Namen. {@code false}: nachgesehen, die Datei heißt
+     * noch wie vorher (dieser Speicher kann es nicht). Ist nicht festzustellen, was gilt: IOException. Eine vorhandene Datei wird nie ersetzt ({@code TRESOR_DATEI_DA}).
+     */
+    default boolean umbenennen(String pfad, String neuerName) throws IOException { return false; }
+
+    /**
+     * Beginn eines zusammenhängenden Vorgangs (z. B. einen Brief lesen): bis {@code close} darf die Ablage sich merken, was sie
+     * aufgelistet hat, muss Gemerktes aber vor dem Benutzen bestätigen. Wo Nachsehen billig ist, geschieht nichts.
+     */
+    default Vorgang vorgang() { return () -> { }; }
+
+    interface Vorgang extends Closeable { @Override void close(); }
+
     final class Kanal {
         public final FileChannel kanal;
         public final Closeable besitzer;

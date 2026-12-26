@@ -18,6 +18,8 @@ const cases=[
   ['Ordner am gleichen Pfad ersetzt','ProTresorEngine.java',[['expected!=null&&!expected.equals(TresorOrdner.kennung(a))','false']],'reject TRESOR_FREMDE_KENNUNG'],
   ['Haken aus sperrt den Tresor','ProTresorEngine.java',[['else{save(folder,id,"");remembered="";}','else{save(folder,id,"");remembered="";close();manualLock=true;}']],'untick keeps vault open and forgets device key'],
   ['Haken an merkt nicht','ProTresorEngine.java',[['String cipher=protect(opened(),id);save(folder,id,cipher);remembered=cipher;','opened();']],'tick remembers open vault without dialog'],
+  ['halber Passwort-Platz nicht genannt','ProTresorEngine.java',[['TresorOrdner.PasswortFalsch.mitHalbemPlatz(error)','false']],'half password slot allows retry and is named'],
+  ['vertipptes Passwort heißt beschädigt','TresorOrdner.java',[['throw new PasswortFalsch(unlesbar);','if(unlesbar)throw fehler("TRESOR_BESCHAEDIGT");throw new PasswortFalsch(false);']],'half password slot allows retry and is named'],
   ['vergessener Schlüssel bleibt gespeichert','ProTresorEngine.java',[['save(folder,id,"");remembered="";','remembered="";']],'forget persists across restart']
 ];
 function run(change){
@@ -33,6 +35,6 @@ function run(change){
     catch(error){return {ok:false,output:String(error.stdout)+'\n'+String(error.stderr)};}
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
-const baseline=run();if(!baseline.ok||!baseline.output.includes('33 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
+const baseline=run();if(!baseline.ok||!baseline.output.includes('35 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
 for(const change of cases){const result=run(change);if(result.ok||!result.output.includes('AssertionError')||!result.output.includes(change[3]))throw Error('Nicht gezielt gefangen: '+change[0]+'\n'+result.output);console.log('GEFANGEN '+change[0]);}
-console.log('8 Gegenproben gezielt erkannt.');
+console.log(cases.length+' Gegenproben gezielt erkannt.');

@@ -62,16 +62,23 @@ public final class Uebergaben {
     }
     /** Stabile ID bezeichnet genau eine Fassung. Bearbeitung braucht neue ID mit Bezug. */
     public synchronized Eintrag senden(String ziel, String id, String dokumentId, String bezug, String name, String mime, InputStream quelle) throws IOException {
-        Fach fach=eingang(ziel);
-        String meta=Json.schreiben(metadaten(ziel,id,dokumentId,bezug));
-        if(meta.length()>Eintrag.AUSZUG_MAX || name==null || name.isEmpty() || name.length()>Eintrag.NAME_MAX || mime==null || mime.length()>200) throw new IOException("TRESOR_UEBERGABE_VERTRAG");
-        byte[] bytes=begrenzt(quelle); String summe=sha(bytes);
-        String pfad="Uebergaben/"+id+"/";
-        for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) if(e.verweis.startsWith(pfad)) {
-            if(!meta.equals(e.auszug) || !name.equals(e.name) || !mime.equals(e.art) || bytes.length!=e.groesse || !summe.equals(e.sha256)) throw new IOException("TRESOR_UEBERGABE_KONFLIKT");
-            pruefeBytes(fach,e); return e;
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(ziel);
+            String meta=Json.schreiben(metadaten(ziel,id,dokumentId,bezug));
+            if(meta.length()>Eintrag.AUSZUG_MAX || name==null || name.isEmpty() || name.length()>Eintrag.NAME_MAX || mime==null || mime.length()>200) throw new IOException("TRESOR_UEBERGABE_VERTRAG");
+            byte[] bytes=begrenzt(quelle); String summe=sha(bytes);
+            String pfad="Uebergaben/"+id+"/";
+            for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) if(e.verweis.startsWith(pfad)) {
+                if(!meta.equals(e.auszug) || !name.equals(e.name) || !mime.equals(e.art) || bytes.length!=e.groesse || !summe.equals(e.sha256)) throw new IOException("TRESOR_UEBERGABE_KONFLIKT");
+                pruefeBytes(fach,e); return e;
+            }
+            // Abgebrochen zwischen Datei und Verzeichnis, oder der Eintrag ging mit einem Stand verloren: dieselbe Datei wieder eintragen,
+            // damit der Empfänger nichts ein zweites Mal übernimmt.
+            tresor.fachAnlegen(fach.slug); tresor.ordnerImFach(fach.slug,pfad.substring(0,pfad.length()-1));
+            String da=tresor.ohneEintragMitInhalt(fach.slug,pfad.substring(0,pfad.length()-1),bytes.length,summe);
+            if(da!=null) return tresor.wiederEintragen(fach.slug,da,name,mime,meta);
+            return tresor.ablegen(fach.slug,pfad.substring(0,pfad.length()-1),name,mime,0,new ByteArrayInputStream(bytes),meta);
         }
-        return tresor.ablegen(fach.slug,pfad.substring(0,pfad.length()-1),name,mime,0,new ByteArrayInputStream(bytes),meta);
     }
     private Eintrag finden(Fach fach,String id) throws IOException {
         for(Eintrag e:tresor.verzeichnis(fach.slug)) if(e.id.equals(id)) return e;
@@ -85,32 +92,42 @@ public final class Uebergaben {
     }
     /** Kleine Liste, keine Sammlung sämtlicher Originalbytes im Arbeitsspeicher. */
     public synchronized List<Map<String,Object>> offen() throws IOException {
-        Fach fach=eingang(tresor.app()); List<Map<String,Object>> aus=new ArrayList<>();
-        java.util.Set<String> marken=tresor.marken(fach.slug);
-        for(Eintrag e:tresor.verzeichnis(fach.slug)) {
-            if(marken.contains(e.id)) continue;
-            Map<String,Object> m=new LinkedHashMap<>(); m.put("entryId",e.id);
-            try { m.put("vertrag",vertrag(fach,e)); if(e.groesse>MAX_BYTES) throw new IOException("TRESOR_UEBERGABE_ZU_GROSS"); }
-            catch(IOException falsch) { m.put("fehler",falsch.getMessage()); }
-            aus.add(m);
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(tresor.app()); List<Map<String,Object>> aus=new ArrayList<>();
+            java.util.Set<String> marken=tresor.marken(fach.slug);
+            for(Eintrag e:tresor.verzeichnis(fach.slug)) {
+                if(marken.contains(e.id)) continue;
+                Map<String,Object> m=new LinkedHashMap<>(); m.put("entryId",e.id);
+                try { m.put("vertrag",vertrag(fach,e)); if(e.groesse>MAX_BYTES) throw new IOException("TRESOR_UEBERGABE_ZU_GROSS"); }
+                catch(IOException falsch) { m.put("fehler",falsch.getMessage()); }
+                aus.add(m);
+            }
+            return aus;
         }
-        return aus;
     }
     public synchronized Map<String,Object> beschreibung(String eintragId) throws IOException {
-        Fach fach=eingang(tresor.app()); return vertrag(fach,finden(fach,eintragId));
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(tresor.app()); return vertrag(fach,finden(fach,eintragId));
+        }
     }
     public synchronized byte[] lesen(String eintragId) throws IOException {
-        Fach fach=eingang(tresor.app()); Eintrag e=finden(fach,eintragId); vertrag(fach,e); return pruefeBytes(fach,e);
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(tresor.app()); Eintrag e=finden(fach,eintragId); vertrag(fach,e); return pruefeBytes(fach,e);
+        }
     }
     /** Erst aufrufen, nachdem die aufnehmende App Datei UND Eingangsdatensatz dauerhaft quittiert hat. */
     public synchronized void quittieren(String eintragId,String erwarteteSumme) throws IOException {
-        Fach fach=eingang(tresor.app()); Eintrag e=finden(fach,eintragId); vertrag(fach,e);
-        if(!e.sha256.equals(erwarteteSumme)) throw new IOException("TRESOR_UEBERGABE_PRUEFSUMME");
-        pruefeBytes(fach,e); tresor.markeSetzen(fach.slug,e.id);
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(tresor.app()); Eintrag e=finden(fach,eintragId); vertrag(fach,e);
+            if(!e.sha256.equals(erwarteteSumme)) throw new IOException("TRESOR_UEBERGABE_PRUEFSUMME");
+            pruefeBytes(fach,e); tresor.markeSetzen(fach.slug,e.id);
+        }
     }
     public synchronized boolean bestaetigt(String ziel,String eintragId) throws IOException {
-        Fach fach=eingang(ziel); Eintrag e=finden(fach,eintragId); vertrag(fach,e);
-        if(!tresor.app().equals(e.schreiber)) throw new IOException("TRESOR_UEBERGABE_FREMD");
-        return tresor.marken(fach.slug,ziel).contains(e.id);
+        try (Ablage.Vorgang v = tresor.vorgang()) {
+            Fach fach=eingang(ziel); Eintrag e=finden(fach,eintragId); vertrag(fach,e);
+            if(!tresor.app().equals(e.schreiber)) throw new IOException("TRESOR_UEBERGABE_FREMD");
+            return tresor.marken(fach.slug,ziel).contains(e.id);
+        }
     }
 }

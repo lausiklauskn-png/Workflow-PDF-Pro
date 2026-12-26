@@ -43,7 +43,7 @@ public final class Umzug {
     /** Alle Dateien unter dem alten Ort, Kopf zuletzt. */
     static List<String> dateien(Ablage a) throws IOException {
         List<String> aus = new ArrayList<>();
-        sammeln(a, "", aus);
+        try (Ablage.Vorgang v = a.vorgang()) { sammeln(a, "", aus); }
         aus.remove(TresorOrdner.KOPF);
         aus.add(TresorOrdner.KOPF);
         return aus;
@@ -70,7 +70,8 @@ public final class Umzug {
         if (neu.gibtEs(TresorOrdner.KOPF) && !id.equals(TresorOrdner.kennung(neu))) throw TresorOrdner.fehler("TRESOR_UMZUG_FREMDER_TRESOR");
         List<String> liste = dateien(alt);
         int kopiert = 0; long bytes = 0;
-        for (int i = 0; i < liste.size(); i++) {
+        // Ein Vorgang je Datei: der Umzug kann Minuten dauern, und so lange gilt kein Ordner ungeprüft.
+        for (int i = 0; i < liste.size(); i++) try (Ablage.Vorgang v = alt.vorgang(); Ablage.Vorgang w = neu.vorgang()) {
             if (stand != null && stand.weiter(i, liste.size())) throw TresorOrdner.fehler("TRESOR_UMZUG_ABGEBROCHEN");
             String p = liste.get(i);
             String soll = sha(alt, p);

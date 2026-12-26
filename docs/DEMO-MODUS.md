@@ -31,7 +31,7 @@ Ist die Demo an (`localStorage wpp_demo_v1 = "1"`), lenkt es `indexedDB.open/del
 |---|---|
 | `WorkflohPDF1` | Ordner, Dokumente, Dateien, Seitentext (Suche), Vektoren (Bedeutungssuche) |
 | `WorkflohPDFStapel1` | Stapel-Zwischenspeicher des Kerns |
-| `WPPStapel1` | Stapel-Zwischenspeicher der App |
+| `WPPStapel1`, `WPPStapelStuecke1` | Stapel-Zwischenspeicher der App |
 | `WorkflowProTransfers1` | Übergaben/Quittungen |
 
 Ebenso diese Schlüssel in localStorage/sessionStorage: Notstand der Felder, zuletzt offenes Dokument, Sicherungs-Erinnerung, Netz-Schalter und die Marke „Demo eingespielt“.

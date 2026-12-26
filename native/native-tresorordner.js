@@ -47,6 +47,8 @@
     TRESOR_ORDNER_OHNE_TRESOR:['In diesem Ordner liegt kein „Workflow PDF Pro“. Bitte den Ordner darüber wählen, in dem „Workflow PDF Pro“ liegt. Nichts wurde verändert.','This folder does not contain “Workflow PDF Pro”. Choose the folder above it. Nothing was changed.','В этой папке нет «Workflow PDF Pro». Выберите папку уровнем выше. Ничего не изменено.','لا يحتوي هذا المجلد على «Workflow PDF Pro». اختر المجلد الأعلى. لم يتغير شيء.'],
     TRESOR_ORDNER_IST_FACH:['Das ist der Ordner „Workflow PDF Pro“ selbst. Bitte die Ebene darüber wählen. Nichts wurde verändert.','This is the “Workflow PDF Pro” folder itself. Choose the level above. Nothing was changed.','Это сама папка «Workflow PDF Pro». Выберите уровень выше. Ничего не изменено.','هذا هو مجلد «Workflow PDF Pro» نفسه. اختر المستوى الأعلى. لم يتغير شيء.'],
     TRESOR_ORDNER_FREMDER_TRESOR:['Dort liegt ein anderer Workflow-PDF-Tresor als der geöffnete. Nichts wurde verändert.','That folder holds a different Workflow PDF vault than the open one. Nothing was changed.','Там другое хранилище Workflow PDF, не открытое сейчас. Ничего не изменено.','يحتوي المجلد على خزنة Workflow PDF أخرى غير المفتوحة. لم يتغير شيء.'],
+    TRESOR_FACH_SCHLUESSEL_FEHLT:['Im Tresor fehlt die Schlüsseldatei eines Fachs, in dem schon etwas liegt. Es wurde nichts geschrieben. Bitte die Datei fach-….json im Ordner „Tresorordner“ aus einer Kopie des Tresors zurückholen.','The key file of a vault section that already has content is missing. Nothing was written. Please restore the file fach-….json in the folder “Tresorordner” from a copy of the vault.','В сейфе нет файла ключа раздела, в котором уже что-то лежит. Ничего не записано. Верните файл fach-….json в папку «Tresorordner» из копии сейфа.','ملف مفتاح قسم فيه محتوى مفقود من الخزنة. لم يُكتب شيء. يرجى استعادة الملف fach-….json في المجلد «Tresorordner» من نسخة من الخزنة.'],
+    TRESOR_FACH_SCHLUESSEL_ANDERS:['Die Schlüsseldatei eines Fachs im Tresor wurde ausgetauscht. Es wurde nichts geschrieben. Bitte den Tresor sperren und neu öffnen.','The key file of a vault section was replaced. Nothing was written. Please lock the vault and open it again.','Файл ключа раздела сейфа был заменён. Ничего не записано. Заблокируйте сейф и откройте его снова.','استُبدل ملف مفتاح أحد أقسام الخزنة. لم يُكتب شيء. يرجى قفل الخزنة وفتحها من جديد.'],
     TRESOR_FACH_BELEGT:['Im Tresorordner ist schon ein anderer Workflow-PDF-Tresor eingezogen. Nichts wurde verändert.','Another Workflow PDF vault has already moved into this folder. Nothing was changed.','В эту папку уже перенесено другое хранилище Workflow PDF. Ничего не изменено.','انتقلت خزنة Workflow PDF أخرى إلى هذا المجلد. لم يتغير شيء.'],
     VAULT_LOCKED:['Erst den Dokumenttresor entsperren.','Unlock the document vault first.','Сначала разблокируйте хранилище документов.','افتح خزنة المستندات أولاً.'],
     // Übergabefach „Eingang-WorkflowPDF“ (Pro-Umbau 5): was andere Pro-Apps hier ablegen
@@ -57,6 +59,8 @@
     uebernehmen:['Übernehmen ({n})','Take over ({n})','Принять ({n})','استلام ({n})'],
     uebernommen:['Übernommen: {n}. Die Karten stehen in der Bibliothek.','Taken over: {n}. The cards are in the library.','Принято: {n}. Карточки в библиотеке.','تم الاستلام: {n}. البطاقات في المكتبة.'],
     liest:['Liest {i} von {n} …','Reading {i} of {n} …','Чтение {i} из {n} …','قراءة {i} من {n} …'],
+    TRESOR_BESCHAEDIGT:['Eine Datei im Tresor ist beschädigt. Es wurde nichts verändert.','A file in the vault is damaged. Nothing was changed.','Файл в сейфе повреждён. Ничего не изменено.','ملف في الخزنة تالف. لم يتغير شيء.'],
+    verzeichnisKaputt:['Das Inhaltsverzeichnis im Tresor ist beschädigt, auch der Stand davor. Die Dateien liegen noch dort. Es wurde nichts verändert.','The table of contents in the vault is damaged, including the previous version. The files are still there. Nothing was changed.','Оглавление в сейфе повреждено, предыдущая версия тоже. Файлы на месте. Ничего не изменено.','الفهرس في الخزنة تالف، وكذلك الإصدار السابق. الملفات ما زالت هناك. لم يتغير شيء.'],
     failed:['Nicht geklappt. Nichts wurde verändert. Code: ','Did not work. Nothing was changed. Code: ','Не получилось. Ничего не изменено. Код: ','لم ينجح. لم يتغير شيء. الرمز: ']
   };
   const index=()=>Math.max(0,['de','en','ru','ar'].indexOf(document.documentElement.lang));
@@ -160,7 +164,7 @@
       let groesse=0,sha256='';
       try{const info=await api.info({location,store:'files',id:d.id});if(info?.exists){groesse=info.size;sha256=info.hash;}}catch{/* ohne Größe eintragen */}
       let text='';try{text=auszug((await db.get('texte',d.id))?.seiten);}catch{/* ohne Auszug */}
-      const name=String(d.name||'Dokument');
+      const name=window.WFP.Stand.alsText(d.name).trim()||'Dokument';   // auch ein beschädigtes Dokument (S.kaputt) bleibt im Verzeichnis
       out.push({id:d.id,name:/\.pdf$/i.test(name)?name:name+'.pdf',art:'application/pdf',datum:Date.parse(d.updatedAt||d.createdAt)||0,groesse,auszug:text,verweis:'docs/'+d.id,sha256});
     }
     return out;
@@ -220,7 +224,7 @@
       };
       const umziehen=wahl=>async()=>{
         info.textContent='';
-        try{const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}
+        try{if(await window.WFPNativeVault.wechselGesperrt?.())return;const r=await wahl();if(r?.abgebrochen)return;await window.WFPNativeVault.selectLocation(r.state);}   // erst fragen, dann einen Ordner anlegen
         catch(error){info.textContent=message(error);}
       };
       // Haken „Entsperrt lassen“ (Klaus 08.12.2026): gesperrt wie offen an derselben Stelle, Erklärung nur hinter ⓘ.
@@ -237,10 +241,11 @@
       }
       // Genau ein farbiger Knopf = der nächste Schritt (Leitfaden § 1.4); verbunden braucht keinen.
       if(section.dataset.zustand==='verbunden'){
-        line.textContent=t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
+        line.textContent=z.problem==='TRESOR_BESCHAEDIGT'?t('verzeichnisKaputt'):t('connected')+(z.ordner||'')+t('entries')+(z.eintraege??0);
         knopf(box,'write',async()=>{try{const r=await aktualisieren(true);info.textContent=r?t(r.geschrieben?'written':'same'):'';}catch(error){info.textContent=message(error);}const keep=info.textContent;await zeigen();info.textContent=keep;});
         knopf(box,'lock',async()=>{try{await api.tresorSperren({location:state.location});}catch(error){info.textContent=message(error);}await zeigen();});
         knopf(box,'other',einziehen(true));
+        window.WPPTresorBefund?.zeile(ort);
         if(P)P.hauptSetzen(panel,null);
         await eingangBlock(section);
       }else if(section.dataset.zustand==='gesperrt'){
