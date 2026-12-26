@@ -8,6 +8,7 @@ Kern Workflow PDF Basic 1.2.19.
 - **Sprachmodell für die Suche nach Bedeutung:** Ist die Ablage „KI-Modelle“ gerade nicht erreichbar, sagt die App genau das und lädt nichts neu. Kommt die Karte zurück, geht es weiter (`docs/SUCHE-BEDEUTUNG.md`).
 - **Arbeitsstände aus fremden Dateien** werden ganz geprüft, auch der Text in Feldern und Namen.
 - **Beschädigte Dokumente** nehmen nicht mehr die ganze Bibliothek mit. Sie stehen mit Namen über den Karten: „Reparieren“, „PDF sichern“, „Löschen“. Sicherung, Tresor-Verzeichnis und Umzug nehmen sie weiter mit (`docs/SICHERUNG-UND-HINTERGRUND.md`, letzter Abschnitt).
+- **Gemeinsamer Pro-Tresor:** Endete eine App mitten im Schreiben des Inhaltsverzeichnisses, blieb das Fach für alle Pro-Apps unlesbar. Jetzt gilt der Stand davor, ein Hinweis nennt App und Ordner, und Dateien ohne Eintrag lassen sich suchen. Dazu geht das Weitergeben mit vielen Dateien schneller (`docs/TRESORORDNER.md`).
 
 ## Grenzen
 - Der Suchindex (Namen, Vorschaubilder, Feldwerte, Seitentext) liegt weiter lesbar im Speicher der App, auch mit Tresor. Das steht so hinter dem ⓘ bei „Tresor & Ablage“.
