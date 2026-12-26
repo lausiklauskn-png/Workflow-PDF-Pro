@@ -3,6 +3,7 @@ package de.familyprojekt.tresor;
 import android.content.ContentResolver;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import java.io.ByteArrayOutputStream;
@@ -44,6 +45,7 @@ public final class SafAblage implements Ablage {
     @Override public Kanal kanal(String pfad) throws IOException { return ablage.kanal(pfad); }
     @Override public long groesse(String pfad) throws IOException { return ablage.groesse(pfad); }
     @Override public void loeschen(String pfad) throws IOException { ablage.loeschen(pfad); }
+    @Override public boolean umbenennen(String pfad, String neuerName) throws IOException { return ablage.umbenennen(pfad, neuerName); }
     @Override public Vorgang vorgang() { return ablage.vorgang(); }
 
     private static final class Saf implements DokumentAblage.Speicher {
@@ -74,6 +76,7 @@ public final class SafAblage implements Ablage {
         }
 
         @Override public String elternVon(String kennung) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null; // findDocumentPath gibt es erst ab Android 8: dann gilt nichts Gemerktes, gelesen wird wie früher
             try {
                 DocumentsContract.Path weg = DocumentsContract.findDocumentPath(resolver, dok(kennung));
                 List<String> teile = weg == null ? null : weg.getPath();
@@ -94,6 +97,13 @@ public final class SafAblage implements Ablage {
         @Override public void loeschen(String kennung) throws IOException {
             try { DocumentsContract.deleteDocument(resolver, dok(kennung)); }
             catch (Exception e) { throw fehler("TRESOR_ORDNER_NICHT_ERREICHBAR"); }
+        }
+
+        @Override public String umbenennen(String kennung, String name) {
+            try {
+                Uri uri = DocumentsContract.renameDocument(resolver, dok(kennung), name);
+                return uri == null ? null : DocumentsContract.getDocumentId(uri);
+            } catch (FileNotFoundException | RuntimeException e) { return null; } // z. B. UnsupportedOperationException: Anbieter kann es nicht
         }
 
         @Override public byte[] lesen(String kennung, int grenze) throws IOException {

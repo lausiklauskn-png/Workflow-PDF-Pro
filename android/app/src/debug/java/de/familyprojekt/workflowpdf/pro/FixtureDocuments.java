@@ -21,6 +21,9 @@ public class FixtureDocuments extends DocumentsProvider {
     @Override public Cursor queryChildDocuments(String parent,String[] projection,String sort)throws FileNotFoundException{MatrixCursor c=new MatrixCursor(projection==null?DEFAULT:projection);File[] list=file(parent).listFiles();if(list==null)throw new FileNotFoundException();for(File f:list)row(c,parent+"/"+f.getName());return c;}
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal)throws FileNotFoundException{return ParcelFileDescriptor.open(file(id),ParcelFileDescriptor.parseMode(mode));}
     @Override public String createDocument(String parent,String mime,String name)throws FileNotFoundException{if(broken||name.contains("/")||name.contains("\\"))throw new FileNotFoundException();String id=parent+"/"+name;File f=file(id);try{if(Document.MIME_TYPE_DIR.equals(mime)?!f.mkdir():!f.createNewFile())throw new IOException();}catch(Exception error){throw new FileNotFoundException();}return id;}
+    @Override public String renameDocument(String id,String name)throws FileNotFoundException{
+        File f=file(id);String neu=id.substring(0,id.lastIndexOf('/')+1)+name;if(broken||name.contains("/")||!f.exists()||file(neu).exists()||!f.renameTo(file(neu)))throw new FileNotFoundException();return neu;
+    }
     @Override public void deleteDocument(String id)throws FileNotFoundException{if(!file(id).delete())throw new FileNotFoundException();}
     @Override public android.provider.DocumentsContract.Path findDocumentPath(String parent,String child)throws FileNotFoundException{
         if(!file(child).exists()||parent!=null&&!child.equals(parent)&&!child.startsWith(parent+"/"))throw new FileNotFoundException();

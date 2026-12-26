@@ -72,6 +72,11 @@ public final class Uebergaben {
                 if(!meta.equals(e.auszug) || !name.equals(e.name) || !mime.equals(e.art) || bytes.length!=e.groesse || !summe.equals(e.sha256)) throw new IOException("TRESOR_UEBERGABE_KONFLIKT");
                 pruefeBytes(fach,e); return e;
             }
+            // Abgebrochen zwischen Datei und Verzeichnis, oder der Eintrag ging mit einem Stand verloren: dieselbe Datei wieder eintragen,
+            // damit der Empfänger nichts ein zweites Mal übernimmt.
+            tresor.fachAnlegen(fach.slug); tresor.ordnerImFach(fach.slug,pfad.substring(0,pfad.length()-1));
+            String da=tresor.ohneEintragMitInhalt(fach.slug,pfad.substring(0,pfad.length()-1),bytes.length,summe);
+            if(da!=null) return tresor.wiederEintragen(fach.slug,da,name,mime,meta);
             return tresor.ablegen(fach.slug,pfad.substring(0,pfad.length()-1),name,mime,0,new ByteArrayInputStream(bytes),meta);
         }
     }

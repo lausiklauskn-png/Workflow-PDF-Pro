@@ -79,6 +79,13 @@ public class NativeTresorMessungTest {
                 List<Eintrag> alle = new ArrayList<>(fa.eigenesVerzeichnis(slug)); for (int i = alle.size(); i < n; i++) alle.add(erfunden(i)); fa.verzeichnisSchreiben(slug, alle);
                 Uebergaben u = new Uebergaben(wpp); SafAblage flach = new SafAblage(r, baum);
                 u.offen(); // warm
+                try { // Umbenennen am echten Gerätespeicher (die Fassung „vorher“ kennt es noch nicht)
+                    java.lang.reflect.Method um = SafAblage.class.getMethod("umbenennen", String.class, String.class);
+                    fuerFa.neu("Flach/neu-probe.fpt").close(); Object r1 = um.invoke(fuerFa, "Flach/neu-probe.fpt", "v-probe.fpt");
+                    boolean gut = Boolean.TRUE.equals(r1) && fuerFa.gibtEs("Flach/v-probe.fpt") && !fuerFa.gibtEs("Flach/neu-probe.fpt");
+                    melde(fassung + " | " + n + " | Umbenennen am Gerätespeicher: " + (gut ? "geht" : "GEHT NICHT")); assertTrue("Umbenennen", gut); fuerFa.loeschen("Flach/v-probe.fpt");
+                    for (String s : fuerFa.liste("Tresorordner/verzeichnis/" + slug + "/familienakte")) assertTrue(s, s.startsWith("v-"));
+                } catch (NoSuchMethodException aeltereFassung) { }
                 messen(fassung, n, "Datei lesen", z, mal, i -> flach.lesen("Flach/d" + (i + 1) + ".json", 100));
                 messen(fassung, n, "Datei anlegen", z, mal, i -> flach.neu("Flach/neu" + i + ".json").close());
                 messen(fassung, n, "Eingang ansehen", z, mal, i -> u.offen());

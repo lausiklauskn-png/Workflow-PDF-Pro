@@ -55,9 +55,11 @@ public final class Profile {
         long d = neueste == null ? datum : Math.max(datum, neueste.datum + 1);
         Eintrag e = tresor.ablegen(fach(), tresor.app(), NAME, ART, d, new ByteArrayInputStream(daten), VERTRAG);
         // Das eigene Verzeichnis nennt danach nur die neue Fassung; die alte Datei bleibt liegen (in keinem Fach wird gelöscht).
-        List<Eintrag> nur = new ArrayList<>();
-        for (Eintrag x : tresor.eigenesVerzeichnis(fach())) if (x.id.equals(e.id) || !istProfil(x)) nur.add(x);
-        tresor.verzeichnisSchreiben(fach(), nur);
+        tresor.verzeichnisAendern(fach(), eigene -> {
+            List<Eintrag> nur = new ArrayList<>();
+            for (Eintrag x : eigene) if (x.id.equals(e.id) || !istProfil(x)) nur.add(x);
+            return nur;
+        });
         return e;
     }
 
