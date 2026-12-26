@@ -14,7 +14,7 @@ import { root } from './prepare-web.mjs';
 import { umgebung, WWW } from './bibliothek-umgebung.mjs';
 import { ortStellen } from './ablage-stellen.mjs';
 import { warteBis } from './warten.mjs';
-const TEIL = process.env.TEIL || '', W = 'Zwetschge', ALT = process.env.ALT || '83eb1f5', ALT_FASSUNG = process.env.ALT_FASSUNG || '1.0.27', FOTOS = process.env.FOTOS || '';
+const TEIL = process.env.TEIL || '', W = 'Zwetschge', ALT = process.env.ALT || '83eb1f562c4cb29a6f98e0c86e748ad7dff84d5c', ALT_FASSUNG = process.env.ALT_FASSUNG || '1.0.27', FOTOS = process.env.FOTOS || '';
 
 test('Beschädigte Dokumente', async t => {
   const u = await umgebung(t), sub = t.test.bind(t); t = { after: t.after.bind(t), test: (name, fn) => sub(name, { skip: !!TEIL && !TEIL.includes(name[0]) }, fn) };

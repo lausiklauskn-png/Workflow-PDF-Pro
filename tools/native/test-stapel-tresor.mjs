@@ -26,13 +26,16 @@ test('Stapel und Notstände mit Tresor', async t => {
   async function geraet() {
     const ordner = await mkdtemp(join(tmpdir(), 'wpp-stapel-')), fehler = []; let ctx = null, page = null;
     const starten = async ({ vorher = null, arg = null, tresor = true, vorLaden = null, warten = true } = {}) => {
-      ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
+      ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, args: ['--site-per-process'] /* J: der Rahmen der gestellten Hülle läuft in einem eigenen Prozess, auch in der kleinen Chromium-Fassung der CI */, viewport: { width: 1000, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.on('dialog', d => d.accept()); page.setDefaultTimeout(20000);
       if (tresor) await page.addInitScript(ortStellen, 'tresor'); await page.addInitScript(() => localStorage.setItem('wpp_ocr_v1', 'aus')); if (vorher) await page.addInitScript(vorher, arg); if (vorLaden) await vorLaden(page);
       await page.goto(u.url); if (!warten) return page; await page.waitForFunction(tresor => window.__wfpdf && window.PDFLib && window.WPPStapel && (!tresor || window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked), tresor, { timeout: 60000 }); return page;
     };
     const toeten = async () => { const z = execFileSync('ps', ['-eo', 'pid,args'], { encoding: 'utf8' }).split('\n').filter(x => x.includes('--user-data-dir=' + ordner)), pid = Number((z.find(x => !x.includes('--type=')) || z[0]).trim().split(/\s+/)[0]); process.kill(pid, 'SIGKILL'); await ctx.close().catch(() => {}); await new Promise(r => setTimeout(r, 300)); };
-    const rss = alle => execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8' }).split('\n').filter(z => (alle || z.includes('--type=renderer')) && z.includes(ordner)).reduce((s, z) => (alle ? s + parseInt(z) : Math.max(s, parseInt(z))), 0) / 1024;   // MB der Ansicht (der größte Prozess dieser Art); alle: aller Prozesse
+    /* MB der Ansicht (der größte Prozess dieser Art); alle: aller Prozesse. Über den Prozessbaum, nicht über die Kommandozeile: manche Chromium-Fassung nennt den
+       Ordner nur beim ersten Prozess (CI 26.12.2026: gemessen wurden 0 MB, und die Probe blieb grün) */
+    const rss = alle => { const l = execFileSync('ps', ['-eo', 'pid,ppid,rss,args'], { encoding: 'utf8' }).split('\n').slice(1).map(z => z.trim().split(/\s+/)).map(([pid, ppid, kb, ...a]) => ({ pid, ppid, kb: +kb, a: a.join(' ') })), da = new Set(l.filter(x => x.a.includes('--user-data-dir=' + ordner)).map(x => x.pid));
+      for (let n = -1; n !== da.size;) { n = da.size; for (const x of l) if (da.has(x.ppid)) da.add(x.pid); } const m = l.filter(x => da.has(x.pid) && (alle || x.a.includes('--type=renderer'))).map(x => x.kb / 1024); return alle ? m.reduce((a, b) => a + b, 0) : Math.max(0, ...m); };
     return { starten, toeten, rss, fehler, zu: () => ctx.close(), ende: async () => { await ctx?.close().catch(() => {}); await rm(ordner, { recursive: true, force: true }); } };
   }
   /* Ein digitales PDF: jede Seite trägt so viel Text, dass sie ohne Texterkennung gelesen wird */
@@ -212,6 +215,7 @@ test('Stapel und Notstände mit Tresor', async t => {
       assert.deepEqual(await lesbar(page), []); assert.equal((await page.evaluate(id => WPPStapel.seiten(id), ohne.id)).length, 100); await gleich(page, ohne.id); assert.ok((await stuecke(page)).length > 5, 'in Stücken');
       assert.equal(await kopien(page), 1, 'die Kopie steht im Tresor'); await page.evaluate(id => WPPStapel.verwerfen([id], { fragen: false }), ohne.id); await warteBis(page, async () => !(await WPPStapel.roh()).length); assert.equal(await kopien(page), 0); await g.zu();
       const mit = await lauf('100 Seiten mit Tresor', {}); assert.deepEqual(await lesbar(page), []); assert.deepEqual(g.fehler, []);
+      for (const o of [ohne, um, mit]) assert.ok(o.spitze > 100, 'wirklich gemessen: ' + Math.round(o.spitze) + ' MB');
       assert.ok(mit.lesen < ohne.lesen * 1.6 + 3000 * drossel, 'Lesen dauert zu lange'); assert.ok(mit.oeffnen < 3000 * drossel, 'Öffnen dauert zu lange');
       assert.ok(mit.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Anlegen: ' + Math.round(mit.spitze) + ' statt ' + Math.round(ohne.spitze)); assert.ok(um.spitze < ohne.spitze + 130, 'Arbeitsspeicher beim Umstellen: ' + Math.round(um.spitze) + ' statt ' + Math.round(ohne.spitze));
     } finally { clearInterval(uhr); await g.ende(); }
