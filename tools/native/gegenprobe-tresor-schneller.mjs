@@ -26,6 +26,7 @@ const FAELLE = [
   { name: 'Alte Ablage behält ihren Schlüssel', teil: 'G', datei: NV, alt: '        await alt?.aufraeumen(stricheOffen).catch(()=>{});', neu: '', soll: ['true !== false'] },
   { name: 'Zwischenplatz voll: gilt trotzdem als gesichert', teil: 'H', datei: DB, alt: '        if (!await gemerkt) await schreibeJetzt();', neu: '        await gemerkt;', soll: ['aufgelöst erst, wenn es im Tresor steht'] },
   { name: 'Wenig Speicher: trotzdem gesammelt', teil: 'H', datei: DB, alt: ' || sammeln.knapp()) {', neu: ') {', soll: ['unter 2 GB frei'] },
+  { name: 'Umzug lässt den Schlüssel der alten Ablage liegen', teil: 'G', datei: NV, alt: 'await alt?.aufraeumen(stricheOffen).catch(()=>{});', neu: '', soll: ['true !== false'] },
   { name: 'Schlüssel verloren: still gelöscht', teil: 'I', datei: NV, alt: "verloren.push({id:x.id,stempel:x.stempel,name:doc?.name||x.id,zeit:x.zeit});continue;", neu: "weg.push([x.id,x.stempel]);continue;", soll: ['noch nichts gelöscht'] },
   { name: 'Schlüssel verloren: ungefragt durch neuen ersetzt', teil: 'I', datei: Z, alt: "if (!unlesbar(error) || (await wartend()).length) throw error;", neu: "if (!unlesbar(error)) throw error;", soll: ['ungefragt ersetzt'] },
   { name: 'App liest den alten Stand', teil: 'J', datei: DB, alt: '        if (platz && dSicht[store] && dNahe(id)) return dSicht[store](dNahe(id));\n', neu: '', auch: [['!fremd && platz && dSicht[store] && dNahe(id) ?', 'false ?']], soll: ['eins'] },
