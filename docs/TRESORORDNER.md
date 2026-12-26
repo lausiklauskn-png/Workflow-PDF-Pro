@@ -597,7 +597,8 @@ auf. Geht der Tresor selbst nicht, wird nur das laufende Päckchen zurückgenomm
 `fortschritt.weiter(fertig, gesamt)` kommt vor jedem Brief (Anzeige, Standby-Schutz); `false` hört auf, Fertiges wird noch eingetragen.
 **Quittung „war schon da“:** `quittieren(…, schonDa)` schreibt das Feld `schonDa` in dieselbe Datei (`true` = der Empfänger hatte denselben Inhalt schon und hat nichts Neues
 angelegt). Ältere Apps lesen nur den Dateinamen. `quittung(ziel, id)` liefert `am` und `schonDa`; beide fehlen bei einer älteren App oder einer halben Datei, übernommen ist der
-Brief trotzdem. Die erste Quittung gilt. Gemessen mit 557 Briefen zu 80 KB (JVM, Platte): senden 8,4 → 1,2 s, quittieren 2,7 → 0,4 s; Ordnerlisten bei gestelltem
+Brief trotzdem. Die erste Quittung gilt. **Empfehlung für den Absender:** Ohne Quittung (`quittung` = null) nie löschen. Eine Quittung ohne `schonDa` gilt wie „übernommen“,
+denn die Quittung selbst belegt die Übernahme; `schonDa` ist nur ein Zusatz für den Text. Gemessen mit 557 Briefen zu 80 KB (JVM, Platte): senden 8,4 → 1,2 s, quittieren 2,7 → 0,4 s; Ordnerlisten bei gestelltem
 Android-Speicher 6.139 → 1.779 und 5.575 → 1.127. Nicht am Gerät.
 
 **Übernahme in die anderen Pro-Apps**
