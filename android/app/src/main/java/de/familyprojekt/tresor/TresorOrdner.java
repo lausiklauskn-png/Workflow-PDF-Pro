@@ -509,17 +509,25 @@ public final class TresorOrdner implements Closeable {
         throw fehler("TRESOR_NICHT_VERFUEGBAR");
     }
 
-    /** Frisch nachgesehen: keine Datei im Fach, kein Stand (auch kein halber), keine Quittung irgendeiner App. Nicht erreichbar ist nie leer. */
+    /** Frisch nachgesehen: keine Datei des Tresors im Fach, kein Stand (auch kein halber), keine Quittung irgendeiner App. Nicht erreichbar ist nie leer. */
     private boolean fachLeer(Fach f) throws IOException {
         if (!id.equals(kennung(ablage))) return false;
-        if (!ohneDatei(f.ordner, 6) || !ohneDatei(VERWALTUNG + "/verzeichnis/" + f.slug, 6)) return false;
+        if (!ohneTresorDatei(f.ordner, 20) || !ohneTresorDatei(VERWALTUNG + "/verzeichnis/" + f.slug, 20)) return false;
         for (String x : ablage.liste(VERWALTUNG + "/marken"))
             for (String n : ablage.liste(VERWALTUNG + "/marken/" + x)) if (n.startsWith(f.slug + "--")) return false;
         return id.equals(kennung(ablage));
     }
-    /** Leere Unterordner zählen nicht: Sie entstehen bei jedem gescheiterten Versuch, in das Fach zu senden. */
-    private boolean ohneDatei(String ordner, int tiefe) throws IOException {
-        for (String n : ablage.liste(ordner)) if (tiefe == 0 || !ablage.istOrdner(ordner + "/" + n) || !ohneDatei(ordner + "/" + n, tiefe - 1)) return false;
+    /**
+     * Nur was mit einem Schlüssel des Fachs geschrieben sein kann, zählt, in allen Unterordnern: alles mit „.fpt“ im Namen, Stände und
+     * Schlüsseldateien, auch halbe und beiseitegelegte. Fremdes (desktop.ini, eine von Hand abgelegte Rechnung.pdf) und leere Ordner nicht.
+     */
+    private boolean ohneTresorDatei(String ordner, int tiefe) throws IOException {
+        for (String n : ablage.liste(ordner)) {
+            String k = n.toLowerCase(Locale.ROOT);
+            if (k.contains(".fpt") || k.matches("(v|neu|beiseite)-.*") || k.contains("fach-") && k.contains(".json")) return false;
+            try { DateiAblage.pruefen(n); } catch (IOException fremd) { continue; } // solche Namen kann der Tresor weder anlegen noch lesen
+            if (ablage.istOrdner(ordner + "/" + n) && (tiefe == 0 || !ohneTresorDatei(ordner + "/" + n, tiefe - 1))) return false;
+        }
         return true;
     }
 
@@ -843,7 +851,7 @@ public final class TresorOrdner implements Closeable {
             offen();
             Fach f = Fach.nachSlug(slug);
             if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
-            if (!fachBekannt(slug)) throw fehler("TRESOR_FACH_FEHLT");
+            if (!fachBekannt(slug)) throw fehler("TRESOR_FACH_SCHLUESSEL_FEHLT");
             for (int versuch = 0; versuch < 5; versuch++) {
                 Stand alt = standLesen(f, app);
                 if (aufStandSchreiben(f, alt, aenderung.neu(new ArrayList<>(alt.eintraege)))) return;

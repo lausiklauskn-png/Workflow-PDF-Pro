@@ -372,7 +372,7 @@ public class DokumentAblageTest {
         for (int fall = 0; fall < 7; fall++) {
             Lage l = new Lage(); Probe p = l.p; String v = p.suche("w", "Tresorordner").kennung, wo = "Fall " + fall, uebergaben = p.fremd(p.fremd("w", "Eingang-Familienakte", true, "").kennung, "Uebergaben", true, "").kennung;
             p.fremd(uebergaben, "gescheitert", true, ""); // leere Unterordner zählen nicht
-            if (fall == 1) p.fremd(uebergaben, "alt.pdf", false, "x");
+            if (fall == 1) p.fremd(uebergaben, "0b0f6d3e-1111-4222-8333-444455556666.fpt", false, "x");
             if (fall > 1 && fall < 5) p.fremd(p.fremd(p.fremd(p.suche(v, "verzeichnis").kennung, FACH, true, "").kennung, "bookledgerpro", true, "").kennung, new String[] {"v-00000000000000000001-x.fpt", "neu-x.fpt", "beiseite-x"}[fall - 2], false, "");
             if (fall == 5) p.fremd(p.fremd(p.fremd(v, "marken", true, "").kennung, "familienakte", true, "").kennung, FACH + "--x.json", false, "");
             if (fall == 6) p.abgezogenBeiListe = "Uebergaben";
@@ -383,6 +383,27 @@ public class DokumentAblageTest {
             assertNull(wo, p.suche(v, FACHDATEI));
         }
         assertEquals("TRESOR_ORDNER_NICHT_ERREICHBAR", assertThrows(IOException.class, () -> new DateiAblage(new java.io.File(System.getProperty("java.io.tmpdir")) { @Override public String[] list() { return null; } }).liste("")).getMessage());
+    }
+
+    /** Fremde Dateien, die jemand vorher ins Fach gelegt hat, sperren das Senden nicht und bleiben unberührt; Dateien des Tresors in jeder Tiefe schon. */
+    @Test public void fremdeDateienImNeuenFachSperrenNicht() throws Exception {
+        String[] fremde = {"desktop.ini", ".nomedia", "Thumbs.db", ".DS_Store", "Rechnung.pdf", "Vertrag 12:30.pdf", "Notiz ohne Endung", "daten.json"};
+        String[] eigene = {"0b0f6d3e-1111-4222-8333-444455556666.fpt", "irgendwas.FPT", "x.fpt (1)", "x.fpt.part", "v-00000000000000000001-x", "neu-x", "beiseite-abgeschnitten-x", "fach-" + FACH + ".json", "fach-" + FACH + ".json.kaputt"};
+        for (String n : fremde) for (boolean tief : new boolean[] {false, true}) {
+            Lage l = new Lage(); String f = l.p.fremd("w", "Eingang-Familienakte", true, "").kennung, wo = n + (tief ? " im Unterordner" : ""); if (tief) f = l.p.fremd(l.p.fremd(f, "Meine Ablage", true, "").kennung, "2026", true, "").kennung;
+            Probe.Dok d = l.p.fremd(f, n, false, "fremd");
+            try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) { Eintrag e = anFa(t, "x"); assertEquals(wo, "Hallo", text(new Uebergaben(fa).lesen(e.id))); }
+            assertSame(wo, d, l.p.suche(f, n)); assertEquals(wo, "fremd", text(d.daten));
+        }
+        for (String n : eigene) for (boolean tief : new boolean[] {false, true}) {
+            Lage l = new Lage(); String f = l.p.fremd("w", "Eingang-Familienakte", true, "").kennung; if (tief) f = l.p.fremd(l.p.fremd(f, "Meine Ablage", true, "").kennung, "2026", true, "").kennung; l.p.fremd(f, n, false, "x");
+            try (TresorOrdner t = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_FACH_SCHLUESSEL_FEHLT", () -> anFa(t, "x")); }
+            assertNull(n, l.p.suche(l.p.suche("w", "Tresorordner").kennung, FACHDATEI));
+        }
+        // Ein echter Brief, dessen Schlüsseldatei verloren ging, neben fremden Dateien: weiter ein Fehler.
+        Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro")) { anFa(t, "eins"); }
+        String v = l.p.suche("w", "Tresorordner").kennung; l.p.weg(l.p.suche(v, FACHDATEI).kennung); l.p.weg(l.p.suche(l.p.suche(v, "verzeichnis").kennung, FACH).kennung); l.p.fremd(l.p.suche("w", "Eingang-Familienakte").kennung, "desktop.ini", false, "");
+        try (TresorOrdner t = l.offen("workflow-pdf-pro")) { erwartet("TRESOR_FACH_SCHLUESSEL_FEHLT", () -> anFa(t, "zwei")); }
     }
 
     /** Die Schlüsseldatei verschwindet oder wird ausgetauscht, während die App offen ist: laut, und nichts wird geschrieben. */
@@ -404,7 +425,7 @@ public class DokumentAblageTest {
             }
         }
     }
-    private static void erwartetEinen(String wo, org.junit.function.ThrowingRunnable r) { String c = assertThrows(wo, IOException.class, r).getMessage(); assertTrue(wo + ": " + c, c.startsWith("TRESOR_FACH_SCHLUESSEL_") || c.equals("TRESOR_FACH_FEHLT")); }
+    private static void erwartetEinen(String wo, org.junit.function.ThrowingRunnable r) { String c = assertThrows(wo, IOException.class, r).getMessage(); assertTrue(wo + ": " + c, c.startsWith("TRESOR_FACH_SCHLUESSEL_")); }
 
     /** Ein einzelner (oder ein bleibender) Lesefehler, nachdem der Kopf steht: Der Tresor muss mit seinem Passwort aufgehen. */
     @Test public void lesefehlerNachDemKopf() throws Exception {

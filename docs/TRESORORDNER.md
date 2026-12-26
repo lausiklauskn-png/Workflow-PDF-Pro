@@ -555,7 +555,7 @@ gewartet, bis zwei Blicke dasselbe zeigen (0,4 s, nur beim Anlegen). **Benutzt w
 wird nichts in das Fach geschrieben. Gelöscht wird dabei nie eine fremde Datei. Beim Kopf heißt es dann `TRESOR_DA`.
 Eine schon vorhandene, abgeschnittene `fach-….json` (ältere App) wird **nie** von selbst ersetzt: Die ältere App kann nur stillstehen, aufwachen und dann die gültige
 Datei der anderen löschen (mit 1.0.36 nachgestellt). Es bleibt beim Fehler, Handgriff unter „Grenzen“. **Fehlt** die Datei, entsteht eine neue nur, wenn das Fach
-nachweislich leer ist (keine Datei, kein Stand, auch kein `neu-`/`beiseite-`, keine Quittung irgendeiner App; leere Unterordner zählen nicht, ein unlesbarer ist nie
+nachweislich leer ist (keine Datei des Tresors in irgendeinem Unterordner, kein Stand, auch kein `neu-`/`beiseite-`, keine Quittung irgendeiner App; leere Unterordner zählen nicht, ein unlesbarer ist nie
 leer), sonst `TRESOR_FACH_SCHLUESSEL_FEHLT`. Vor **jedem** Schreiben ins Fach wird der gemerkte Schlüssel mit der Datei verglichen; ist er ausgetauscht,
 `TRESOR_FACH_SCHLUESSEL_ANDERS`, und nichts wird geschrieben. Scheitert das Anlegen eines Tresors, geht der Passwort-Platz nur weg, wenn nachweislich kein eigener Kopf dasteht.
 Quittungen (`marken/…`) brauchen nichts davon: Es zählt nur der Name, und geschrieben werden sie erst nach der Übernahme.
@@ -578,14 +578,16 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 - Eine abgeschnittene `fach-….json` macht ein **neues Fach** für alle Apps unbenutzbar. Handgriff: alle Pro-Apps schließen, in `Family_Projekt_de/Tresorordner/` die Datei
   `fach-<fach>.json` (dieses eine Fach, wenige Zeichen, endet mitten im Text) in `fach-<fach>.json.kaputt` umbenennen und den Brief noch einmal senden. Liegt in dem Fach
   schon etwas, legt die App keinen neuen Schlüssel an und sagt es: Mit dem Schlüssel wäre der Zugang zu den Dateien darin verloren.
-- Zum Leeren zählt jede Datei, auch eine fremde (z. B. `desktop.ini`), die jemand in das neue Fach gelegt hat.
+- Fremde Dateien im neuen Fach (`desktop.ini`, eine von Hand abgelegte `Rechnung.pdf`) stören nicht und bleiben liegen. Als Inhalt gilt, was `.fpt` im Namen hat, mit
+  `v-`, `neu-` oder `beiseite-` beginnt oder eine Schlüsseldatei ist. Reste neben der Schlüsseldatei in `Tresorordner/` (`neu-…`, `….kaputt`) sperren nicht, sonst griffe
+  der Handgriff oben nicht.
 - Schreibt dieselbe App auf zwei Geräten im selben Augenblick in denselben Tresor, gewinnt wie bisher der spätere Stand.
 - Gleiche Kennung und gleicher Inhalt, aber anderer Name oder Bezug bleibt `TRESOR_UEBERGABE_KONFLIKT` (Regel des Vertrags, `ProVerbundProbe`).
 
 Proben: `DokumentAblageTest` (Ende an jeder schreibenden Stelle beim Senden, Abhaken, Heilen, Passwort ändern, mit und ohne Umbenennen; Umbenennen meldet Fehler;
 Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.mjs` (das veröffentlichte Paket 1.0.36 liest nach jedem Abbruch, auch beim Anlegen eines Fachs; 80-mal legen alte und neue Fassung dasselbe Fach zugleich an; mit Gegenprobe; Kopie
 unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
-Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3, „Fach-Schlüssel: …“ 6, „Fach leer: …“ 6, „Kopf: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
+Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3, „Fach-Schlüssel: …“ 6, „Fach leer: …“ 10, „Kopf: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
 
 **Übernahme in die anderen Pro-Apps**
