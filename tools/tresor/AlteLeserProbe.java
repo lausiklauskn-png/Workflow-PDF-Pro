@@ -95,7 +95,7 @@ public class AlteLeserProbe {
     }
     /** Das Fach gibt es noch nicht: hartes Ende der neuen Fassung an jeder Stelle, dann beide Fassungen im selben Augenblick. */
     static int neuesFach(ClassLoader c, Path vorlage, Path arbeit, byte[] haupt, boolean umbenennen) throws Exception {
-        int fehler = 0, stelle = 0, runden = 80, grenze = 0;
+        int fehler = 0, stelle = 0, runden = Integer.getInteger("runden", 80), grenze = 0;
         for (; ; stelle++) {
             Path p = arbeit.resolve("f" + stelle); kopieren(vorlage, p); Abbruch a = new Abbruch(new DateiAblage(p.toFile()), umbenennen); boolean durch = false;
             try (TresorOrdner t = TresorOrdner.mitHauptschluessel(a, "familienakte", haupt)) { a.bis = stelle; senden(t, "neu"); durch = true; } catch (Tot hart) { }
