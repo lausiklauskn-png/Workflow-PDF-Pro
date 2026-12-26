@@ -14,13 +14,13 @@ const FAELLE = [
   { name: 'Notstand der Angaben lesbar', teil: 'A', datei: V, alt: 'WFPVaultNotstand.create(state.id,platz)', neu: 'WFPVaultNotstand.create(state.id)' },
   { name: 'Schnappschuss wird auch gesperrt geschrieben', teil: 'A', datei: V, alt: 'if(!platz)return false;try{const n=JSON.parse(wert)', neu: 'return false;try{const n=JSON.parse(wert)' },
   { name: 'ⓘ sagt weiter, der Stapel liege lesbar da', teil: 'A', datei: V, alt: "const klarText=()=>(active?'':t('ohneAblage')+' ')+t('klartext')+' '+t(active&&platz?'klarStapelZu':'klarStapel');", neu: "const klarText=()=>t('klartext')+' '+t('klarStapel');" },
-  { name: 'Sperren hält das Lesen nicht an, die Seite gilt als Fehler', teil: 'B', datei: S, alt: 'if (e.zu || istZu()) {', neu: 'if (false) {', auch: ["abbrechen(); await Promise.race([l,", "return; await Promise.race([l,"] },
+  { name: 'Sperren hält das Lesen nicht an, die Seite gilt als Fehler', teil: 'B', datei: S, alt: 'if (e.zu || istZu()) {', neu: 'if (false) {', auch: [["abbrechen(); await Promise.race([l,", "return; await Promise.race([l,"]] },
   { name: 'Fortsetzen liest von vorn', teil: 'B', datei: S, alt: 'const alt = w.vorher && w.vorher[i - 1];', neu: 'const alt = null;' },
   { name: 'alte lesbare Stapel bleiben lesbar', teil: 'C', datei: S, alt: 'await umstellen(a); if (a.tresorKopie', neu: 'void 0; if (a.tresorKopie' },
   { name: 'Umstellen löscht den alten Stand zuerst', teil: 'C', datei: S, alt: "    if (window.__stapelUmstellen)", neu: "    await tx('dateien', 'readwrite', st => st.delete(id)); if (window.__stapelUmstellen)" },
   { name: 'gelesene Seiten gehen beim Umstellen verloren', teil: 'C', datei: S, alt: "for (const s of seiten) if (!s.geheim) {", neu: "for (const s of []) {" },
   { name: 'fertiger Stapel behält den Dateinamen', teil: 'C', datei: S, alt: "!(versiegelt && k === 'name')", neu: 'true' },
-  { name: 'gewählte Datei ohne Kopie im Tresor', teil: 'D', datei: S, alt: 'if (!a.docId || await g.imTresor(a.docId) !== a.quelle) {', neu: 'if (false) {', auch: ["  if (!bytes) { bytes = await S1.datei(id);", "  return; if (!bytes) { bytes = await S1.datei(id);"] },
+  { name: 'gewählte Datei ohne Kopie im Tresor', teil: 'D', datei: S, alt: 'if (!a.docId || await g.imTresor(a.docId) !== a.quelle) {', neu: 'if (false) {', auch: [["  if (!bytes) { bytes = await S1.datei(id);", "  return; if (!bytes) { bytes = await S1.datei(id);"]] },
   { name: 'Dokument der Bibliothek doppelt im Tresor', teil: 'D', datei: S, alt: 'if (!a.docId || await g.imTresor(a.docId) !== a.quelle) {', neu: 'if (true) {' },
   { name: 'Dokument gelöscht, keine Kopie vorher', teil: 'D', datei: S, alt: 'if (!HAENGT.has(docId)) return null;', neu: 'return null;' },
   { name: 'Kopie bleibt nach dem Verwerfen im Tresor', teil: 'D', datei: S, alt: 'try { await g.kopie.weg(id); }', neu: 'try { await 0; }' },
@@ -44,7 +44,7 @@ async function kopie(f) {
   const echt = new Set(['native', ...(f.datei ? [f.datei.split('/')[0]] : [])]);   // diese Ordner als echte Ordner, sonst schriebe die Sabotage durch den Verweis ins Bündel
   for (const e of await readdir(WWW)) { if (!echt.has(e)) { await symlink(join(WWW, e), join(ziel, e)); continue; }
     await mkdir(join(ziel, e)); for (const x of await readdir(join(WWW, e))) if (e + '/' + x !== f.datei) await symlink(join(WWW, e, x), join(ziel, e, x)); }
-  if (f.datei) { const s = await readFile(join(WWW, f.datei), 'utf8'); if (s.split(f.alt).length !== 2) throw new Error('Anker ' + (s.split(f.alt).length - 1) + '-mal'); await mkdir(dirname(join(ziel, f.datei)), { recursive: true }); let neu = s.replace(f.alt, () => f.neu); if (f.auch) { if (neu.split(f.auch[0]).length !== 2) throw new Error('zweiter Anker ' + (neu.split(f.auch[0]).length - 1) + '-mal'); neu = neu.replace(f.auch[0], () => f.auch[1]); } await writeFile(join(ziel, f.datei), neu); }
+  if (f.datei) { const s = await readFile(join(WWW, f.datei), 'utf8'); if (s.split(f.alt).length !== 2) throw new Error('Anker ' + (s.split(f.alt).length - 1) + '-mal'); await mkdir(dirname(join(ziel, f.datei)), { recursive: true }); let neu = s.replace(f.alt, () => f.neu); for (const [a, n] of f.auch || []) { if (neu.split(a).length !== 2) throw new Error('zweiter Anker ' + (neu.split(a).length - 1) + '-mal'); neu = neu.replace(a, () => n); } await writeFile(join(ziel, f.datei), neu); }
   return ziel;
 }
 const fahren = (ziel, teil) => new Promise(r => { let stdout = ''; const p = spawn(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-stapel-tresor.mjs')], { env: { ...process.env, WWW: ziel, FOTOS: '', TEIL: teil }, timeout: 300000 }); p.stdout.on('data', d => stdout += d); p.stderr.on('data', d => stdout += d); p.on('close', status => r({ status, stdout, stderr: '' })); });
