@@ -1,7 +1,8 @@
 /* Unlesbares Inhaltsverzeichnis im gemeinsamen Pro-Tresor (26.12.2026): Endete eine App mitten im Schreiben oder ist die Datei beschädigt, nimmt der
    Tresor den Stand davor (Java, TresorOrdner.standLesen) und legt einen Hinweis in jede Antwort (tresorHinweise). Hier wird er gezeigt, nie still.
    Zentral: Jede Antwort der Tresor-Brücke läuft durch melden() (Android: hier umhüllt, Windows: windows/bridge/capacitor-tauri.js). Java wiederholt
-   den Hinweis in jeder Antwort, bis das Fenster geschlossen wurde (hinweiseGezeigt). Dazu „Dateien ohne Eintrag“: nur nennen. Noch einmal senden
+   den Hinweis in jeder Antwort, gezeigt wird er je Öffnen einmal. Von selbst fragt diese Datei nie nach: Windows bearbeitet nur eine Anfrage zugleich
+   (TRESOR_BELEGT), eine eigene stieße mit der Aktion des Nutzers zusammen. Dazu „Dateien ohne Eintrag“: nur nennen. Noch einmal senden
    lässt sich, was im eigenen Ausgang steht; von wem eine andere stammt, ist ihr nicht anzusehen. Gelöscht wird nie etwas. */
 (() => {
   'use strict';
@@ -71,16 +72,15 @@
   }
   // Beiseitegelegte Stände werden einmal je Gerät gezeigt, noch gültige Rückfälle bei jedem Öffnen des Tresors.
   const MERK = 'wpp_tresor_befund_v1', gesehen = () => { try { const l = JSON.parse(localStorage.getItem(MERK)); return Array.isArray(l) ? l : []; } catch { return []; } };
-  let gefragt = null, kennung = null;
-  async function geschlossen(schluessel) {
+  let kennung = null;
+  function geschlossen(schluessel) {
     try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gesehen(), ...schluessel])].slice(-200))); } catch { /* ohne Merker noch einmal */ }
-    try { if (kennung) await api.tresorUebergabe({ vaultId: kennung, aktion: 'hinweiseGezeigt', schluessel }); } catch { /* gesperrt: Java nennt ihn beim nächsten Öffnen wieder */ }
   }
   const gezeigt = new Set(); // im offenen Fenster oder eben geschlossen
   function zeigen(neu) {
     neu = neu.filter(h => h?.schluessel && !gezeigt.has(h.schluessel) && !(h.beiseite && gesehen().includes(h.schluessel))); if (!neu.length) return;
     const p = fenster(), texte = p.querySelector('[data-texte]'); texte.querySelector('[data-stand]')?.remove();
-    if (!p.dataset.meldet) { p.dataset.meldet = '1'; p.addEventListener('close', () => void geschlossen([...p.querySelectorAll('[data-hinweis]')].map(x => x.dataset.schluessel)), { once: true }); }
+    if (!p.dataset.meldet) { p.dataset.meldet = '1'; p.addEventListener('close', () => geschlossen([...p.querySelectorAll('[data-hinweis]')].map(x => x.dataset.schluessel)), { once: true }); }
     for (const h of neu) {
       gezeigt.add(h.schluessel);
       const z = el('p', t(h.art === 'veraendert' ? 'veraendert' : 'abgeschnitten', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber })); z.dataset.hinweis = h.art; z.dataset.schluessel = h.schluessel; texte.append(z);
@@ -90,10 +90,8 @@
   /** Jede Antwort der Tresor-Brücke geht hier durch; steht ein Hinweis darin, wird er gezeigt. Gibt die Antwort unverändert zurück. */
   function melden(r) {
     if (r && typeof r === 'object') try {
-      if (r.offen === true && r.kennung) {
-        if (kennung !== r.kennung) { kennung = r.kennung; gezeigt.clear(); }
-        if (gefragt !== kennung) { gefragt = kennung; setTimeout(async () => { try { zeigen((await api.tresorUebergabe({ vaultId: kennung, aktion: 'hinweise' }))?.items || []); } catch { gefragt = null; } }, 0); }
-      } else if (r.offen === false) { gefragt = null; gezeigt.clear(); }
+      if (r.offen === false || r.offen === true && r.kennung !== kennung) gezeigt.clear(); // neu geöffnet oder ein anderer Tresor
+      if (r.offen === true) kennung = r.kennung;
       if (Array.isArray(r.tresorHinweise)) zeigen(r.tresorHinweise);
     } catch (e) { console.error(e); }
     return r;

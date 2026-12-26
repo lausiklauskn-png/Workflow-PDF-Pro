@@ -16,10 +16,10 @@ public final class ProVerbund {
             throw new IOException("TRESOR_UEBERGABE_FREMD");
         return mitHinweisen(vault,ausfuehren(vault,args));
     }
-    /** Fiel beim Lesen ein Inhaltsverzeichnis auf den Stand davor zurück, geht das mit jeder Antwort an die Oberfläche,
-     * bis sie es gezeigt hat (Aktion „hinweiseGezeigt“): nie still, auch wenn eine Antwort verworfen wird. */
+    /** Fiel beim Lesen ein Inhaltsverzeichnis auf den Stand davor zurück, geht das mit JEDER Antwort an die Oberfläche;
+     * sie zeigt es je Öffnen einmal. Nie still, auch wenn eine Antwort verworfen wird. */
     public static Map<String,Object> mitHinweisen(TresorOrdner vault,Map<String,Object> antwort) {
-        List<Map<String,Object>> neu=vault.hinweise();
+        List<Map<String,Object>> neu=vault.alleHinweise();
         if(neu.isEmpty())return antwort;
         Map<String,Object> out=new LinkedHashMap<>(antwort);out.put("tresorHinweise",neu);return out;
     }
@@ -52,12 +52,6 @@ public final class ProVerbund {
                 return result("stand","im-eingang");
             case "stand": return result("bestaetigt",transfers.bestaetigt(Json.text(args,"ziel"),Json.text(args,"entryId")));
             case "ohneEintrag": return result("items",ohneEintrag(vault));
-            case "hinweise": return result("items",vault.beiseiteHinweise());
-            case "hinweiseGezeigt": {
-                Object keys=args.get("schluessel");
-                if(!(keys instanceof List))throw new IOException("TRESOR_UEBERGABE_VERTRAG");
-                vault.hinweiseGezeigt((List<?>)keys);return result("ok",true);
-            }
             case "senden": return senden(vault,transfers,args);
             default: throw new IOException("TRESOR_UEBERGABE_VERTRAG");
         }

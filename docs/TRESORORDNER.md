@@ -526,7 +526,7 @@ Meldet das Umbenennen einen Fehler, wird frisch nachgesehen, welcher Name da ist
 Aufräumen, gilt das Schreiben als gelungen. Einen abgelegten Brief nimmt `ablegen` nach einem Fehler nur zurück, wenn er nachweislich in keinem Stand steht.
 Geschrieben wird nur auf genau den gelesenen Stand: Ist inzwischen ein anderer der neueste oder ein unlesbarer doch lesbar, wird neu gelesen (`verzeichnisAendern`).
 
-**2 Heilen, eng und nie still:** Nur wenn die App `heilenErlauben()` ruft (sie muss `hinweise()` anzeigen und mit `hinweiseGezeigt()` bestätigen; sonst bleibt es bei
+**2 Heilen, eng und nie still:** Nur wenn die App `heilenErlauben()` ruft (sie muss `alleHinweise()` nach jedem Vorgang anzeigen; sonst bleibt es bei
 `TRESOR_BESCHAEDIGT`), nur wenn genau der neueste Stand unlesbar und der direkt davor vollständig und echt ist. Zwei unlesbare Stände bleiben ein Fehler. Vorher wird
 nach 0,4 s noch einmal nachgesehen, weil eine ältere App den Stand gerade schreiben kann. Ist der Kopf nicht mehr zu finden, heißt es „nicht erreichbar“, nie
 „beschädigt“. Leser ändern nichts. Der Schreiber schreibt zuerst den neuen, geprüften Stand und legt erst dann die unlesbare Datei byte-gleich beiseite
@@ -541,9 +541,10 @@ nicht anzusehen, darum trägt sie niemand sonst ein. Gelöscht wird nichts.
 
 **4 Entsperren:** Ein halber Kennwort-Platz (ältere App) wird übersprungen; passt das Kennwort zu keinem anderen, kommt am Ende `TRESOR_BESCHAEDIGT`.
 
-**In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt offene Hinweise als `tresorHinweise`, bis das Fenster
-geschlossen wurde. Gezeigt wird zentral: Unter Android umhüllt das Modul die Tresor-Methoden, unter Windows tut es die Brücke; kein Aufrufer kann einen Hinweis
-verwerfen. Einmal je Öffnen fragt es nach eigenen, schon überdeckten Ständen (`beiseiteHinweise`), falls die App vor dem Zeigen endete. Dort und unter
+**In Workflow PDF Pro** (`native/native-tresor-befund.js`, Android und Windows): Jede Antwort der Brücke trägt die Hinweise als `tresorHinweise`
+(`alleHinweise`: auch eigene, schon überdeckte Stände, falls die App vor dem Zeigen endete); das Fenster zeigt sie je Öffnen einmal. Gezeigt wird zentral: Unter Android
+umhüllt das Modul die Tresor-Methoden, unter Windows tut es die Brücke; kein Aufrufer kann einen Hinweis verwerfen. Von selbst fragt das Modul nie nach, weil Windows
+nur eine Anfrage zugleich bearbeitet (`TRESOR_BELEGT`). Dort und unter
 „Zusammenarbeit mit Pro-Apps“ steht „Dateien ohne Eintrag suchen“, für Fächer, in denen ein eigener Stand unlesbar war oder ist; „Noch einmal senden“ gibt es nur für
 Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, für 2 rufen sie `heilenErlauben()` und zeigen die Hinweise.
 

@@ -293,7 +293,7 @@ public class DokumentAblageTest {
             try { for (Map<String, Object> m : new Uebergaben(alt).offen()) drei |= ((Map<?, ?>) m.get("vertrag")).get("id").equals("drei"); } catch (IOException e) { code = e.getMessage(); }
             if (neuerStandMuss) assertTrue(wo, drei); else assertTrue(wo + ": still auf den alten Stand zurückgefallen", drei || code.equals("TRESOR_BESCHAEDIGT"));
             fa.heilenErlauben(); fa.eigenesVerzeichnis("eingang-workflowpdf"); java.util.Set<Object> h = new java.util.HashSet<>();
-            for (Map<String, Object> m : fa.hinweise()) h.add(m.get("schluessel")); for (Map<String, Object> m : fa.beiseiteHinweise()) h.add(m.get("schluessel"));
+            for (Map<String, Object> m : fa.alleHinweise()) h.add(m.get("schluessel"));
             assertTrue(wo + ": der Sender muss es sagen können, bekannt ist " + h, h.contains("eingang-workflowpdf|familienakte|" + l.neuesterStand().name));
             assertTrue(wo, fa.hatBeiseite("eingang-workflowpdf"));
             boolean da = false; for (Probe.Dok d : p.doks.values()) da |= Arrays.equals(d.daten, l.neuesterStand().daten); assertTrue(wo + ": die unlesbare Datei ist weg", da);

@@ -64,8 +64,6 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
           f.sent.set(m.id,{vertrag:m,data,entry});return f.mode==='wrongsend'?{...entry,sha256:'0'.repeat(64)}:entry;
         }
         if(a.aktion==='ohneEintrag')return {items:f.ohne||[]};
-        if(a.aktion==='hinweise')return {items:f.beiseite||[]};
-        if(a.aktion==='hinweiseGezeigt'){f.gezeigt=(f.gezeigt||[]).concat(a.schluessel);f.hinweise=(f.hinweise||[]).filter(h=>!a.schluessel.includes(h.schluessel));return {ok:true};}
         if(a.aktion==='stand')return {bestaetigt:f.confirmed};
       }
       if(method==='begin'){const id='ticket-'+f.tickets.size;f.tickets.set(id,{name:a.name,parts:[],size:0});return {id};}
@@ -277,20 +275,22 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
   await t.test('unreadable table of contents is always shown, whoever asked; repeated until closed; Windows too',async()=>{
     const h=(schreiber,art,stand,mehr={})=>({schluessel:'eingang-workflowpdf|'+schreiber+'|'+stand,fach:'eingang-workflowpdf',ordner:'Eingang-WorkflowPDF',schreiber,art,revision:7,genommen:6,...mehr});
     for(const windows of [false,true]){
-      const {page,f,errors}=await setup({windows,open:false,hinweise:[h('familienakte','abgeschnitten','v-7'),h('bookledgerpro','veraendert','v-3')],beiseite:[h('workflow-pdf-pro','abgeschnitten','v-9',{beiseite:true})]});
+      const {page,f,errors}=await setup({windows,open:false,hinweise:[h('familienakte','abgeschnitten','v-7'),h('bookledgerpro','veraendert','v-3'),h('workflow-pdf-pro','abgeschnitten','v-9',{beiseite:true})]});
       page.setDefaultTimeout(8000);await page.setViewportSize({width:360,height:740});assert.equal(await page.locator('#nativeTresorBefund').count(),0);
       // Ein Aufrufer, der die Antwort verwirft (Bibliothek, Einstellungen), darf den Hinweis nicht verschlucken.
-      f.open=true;await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
+      f.open=true;const rufe=f.calls.length;await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
       await page.waitForFunction(()=>document.querySelectorAll('#nativeTresorBefund [data-hinweis]').length===3).catch(()=>{});assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),3,'all three notices are shown although the caller dropped the answer');
       await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),3,'each notice once');
       const text=await page.textContent('#nativeTresorBefund');assert.match(text,/Familienakte: Das neueste Inhaltsverzeichnis ist abgeschnitten/);assert.match(text,/BookLedgerPro: Das neueste Inhaltsverzeichnis wurde nachträglich verändert/);assert.match(text,/nichts gelöscht/);
       assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeTresorBefund');return d.scrollWidth<=d.clientWidth+1;}),true,'fits 360 px');
-      assert.deepEqual(f.gezeigt||[],[],'not confirmed while still open');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('wpp_tresor_befund_v1')),null,'not remembered while still open');
       await page.click('#nativeTresorBefund [data-tresor-befund=close]');await page.waitForSelector('#nativeTresorBefund',{state:'detached'});
-      const ende=Date.now()+8000;while(!(f.gezeigt||[]).length&&Date.now()<ende)await new Promise(r=>setTimeout(r,30));assert.equal(f.gezeigt?.length,3,'confirmed once closed');
+      await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator('#nativeTresorBefund').count(),0,'shown once per opening');
+      // Windows bearbeitet nur eine Anfrage zugleich: Die Meldung darf selbst nie eine stellen (CI #159: TRESOR_BELEGT).
+      assert.deepEqual(f.calls.slice(rufe).filter(([m])=>/^tresor/.test(m)).map(([m])=>m),['tresorZustand','tresorZustand','tresorZustand'],'no request of its own');
       // Neuer Start: das Beiseitegelegte ist bekannt, ein weiter unlesbarer Stand wird wieder genannt.
-      f.hinweise=[h('familienakte','abgeschnitten','v-7')];await page.reload();await ready(page);await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
-      await page.waitForSelector('#nativeTresorBefund [data-hinweis]');await page.waitForTimeout(300);assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),1);
+      await page.reload();await ready(page);await page.evaluate(()=>{void Capacitor.Plugins.WorkflowVault.tresorZustand({});});
+      await page.waitForSelector('#nativeTresorBefund [data-hinweis]');await page.waitForTimeout(300);assert.equal(await page.locator('#nativeTresorBefund [data-hinweis]').count(),2);
       assert.deepEqual(errors,[]);await page.close();
     }
   });

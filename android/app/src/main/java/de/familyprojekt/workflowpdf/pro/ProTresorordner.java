@@ -249,9 +249,9 @@ final class ProTresorordner {
         if(expected!=null&&!expected.equals(actual)||offen!=null&&!offen.id().equals(actual))throw new IOException("TRESOR_FREMDE_KENNUNG");
         if(ablage().gibtEs(de.familyprojekt.tresor.Umzug.VERMERK))throw new IOException("TRESOR_UMGEZOGEN");
     }
-    /** Fiel ein Inhaltsverzeichnis auf den Stand davor zurück, steht es in jeder Antwort, bis die Oberfläche es gezeigt hat. */
+    /** Fiel ein Inhaltsverzeichnis auf den Stand davor zurück, steht es in jeder Antwort; die Oberfläche zeigt es je Öffnen einmal. */
     private static JSONObject mitHinweisen(TresorOrdner t, JSONObject z) throws org.json.JSONException {
-        List<Map<String, Object>> neu = t.hinweise();
+        List<Map<String, Object>> neu = t.alleHinweise();
         if (neu.isEmpty()) return z;
         JSONArray liste = new JSONArray();
         for (Map<String, Object> m : neu) liste.put(new JSONObject(m));

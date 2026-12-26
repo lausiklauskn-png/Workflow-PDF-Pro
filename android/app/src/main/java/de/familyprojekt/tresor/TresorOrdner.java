@@ -115,6 +115,18 @@ public final class TresorOrdner implements Closeable {
      */
     public List<Map<String, Object>> hinweise() { return new ArrayList<>(hinweise.values()); }
     public void hinweiseGezeigt(java.util.Collection<?> schluessel) { for (Object k : schluessel) hinweise.remove(k); }
+    private boolean beiseiteGefragt;
+    /**
+     * {@link #hinweise}, beim ersten Mal je Öffnen zusammen mit {@link #beiseiteHinweise}. Für jede Antwort an die Oberfläche: So
+     * braucht sie nie eine eigene Anfrage, die unter Windows mit einer Aktion des Nutzers zusammenstoßen könnte.
+     */
+    public List<Map<String, Object>> alleHinweise() {
+        if (!beiseiteGefragt) try {
+            for (Map<String, Object> h : beiseiteHinweise()) hinweise.putIfAbsent((String) h.get("schluessel"), h);
+            beiseiteGefragt = true;
+        } catch (IOException spaeter) { /* gesperrt oder Speicher weg: bei der nächsten Antwort */ }
+        return hinweise();
+    }
     private static String schluessel(Fach f, String schreiber, String stand) { return f.slug + "|" + schreiber + "|" + stand; }
     private static Map<String, Object> hinweis(Fach f, String schreiber, String stand, String art) {
         Map<String, Object> h = new LinkedHashMap<>();
