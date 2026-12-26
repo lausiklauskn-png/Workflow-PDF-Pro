@@ -43,6 +43,7 @@ Veröffentlicht am 25./26.12.: Familienakte 2.28.144, Privatakte 0.9.70, Private
 Kalender ✓ und Zurückholen · Größe der APK auf doppelte Dateien prüfen · Text und Steckbrief bei Übergaben mitgeben.
 **Privatakte:** Filter der Bank-Mitteilungen weiter schärfen · Filme erst beim Antippen laden? (Entscheidung Klaus, rund 60 MB weniger) ·
 Workflow-PDF-Teil und Private-Brain-Teil auf den neuesten Stand.
+Start der Web-Fassung (PageSpeed mobil 26.12.: Leistung 54, Barrierefreiheit 96, Best Practices 100, SEO 63): Startseite springt beim Aufbau (Layout-Verschiebung 0,77, fast ganz `main#main`; Ziel unter 0,1, Platz vorab freihalten) · `tresor.js` (641 KiB) teilen und nachladen · Kalender-Rahmen der Glocke (rund 250 KiB) erst nach dem ersten Bild laden · Logo in passender Größe · Cache-Dauer ist von GitHub Pages fest vorgegeben.
 **Datei-Organizer:** Maske bei zwei Namensspalten und bei „Direkt mit Claude“ · Hinweis „setzt bei Seite N fort“ nur kurz zeigen.
 **Private Brain Pro:** Alltagswörter (siehe 3) · Personen mit mehreren Schreibweisen.
 **Workflow PDF Pro:** Kern 1.2.19 (übernommene fremde Teile und Feldinhalte aus Arbeitsständen prüfen) · neues Design der Kern-Fenster, dann Handbuch ·
