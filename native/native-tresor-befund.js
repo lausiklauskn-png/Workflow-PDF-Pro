@@ -1,6 +1,8 @@
 /* Unlesbares Inhaltsverzeichnis im gemeinsamen Pro-Tresor (26.12.2026): Endete eine App mitten im Schreiben oder ist die Datei beschädigt, nimmt der
    Tresor den Stand davor (Java, TresorOrdner.standLesen) und legt einen Hinweis in jede Antwort (tresorHinweise). Hier wird er gezeigt, nie still.
-   Dazu „Dateien ohne Eintrag“: ansehen und wieder eintragen, unter ihrer alten Kennung; gelöscht wird nie etwas. Android und Windows gleich. */
+   Zentral: Jede Antwort der Tresor-Brücke läuft durch melden() (Android: hier umhüllt, Windows: windows/bridge/capacitor-tauri.js). Java wiederholt
+   den Hinweis in jeder Antwort, bis das Fenster geschlossen wurde (hinweiseGezeigt). Dazu „Dateien ohne Eintrag“: nur nennen. Noch einmal senden
+   lässt sich, was im eigenen Ausgang steht; von wem eine andere stammt, ist ihr nicht anzusehen. Gelöscht wird nie etwas. */
 (() => {
   'use strict';
   if (window.WFPDemo?.aktiv) return; // Demo-Modus: nicht angeschlossen (native/native-demo.js)
@@ -15,9 +17,10 @@
     suchen: ['Dateien ohne Eintrag suchen', 'Find files without an entry', 'Найти файлы без записи', 'البحث عن ملفات بلا إدخال'],
     sucht: ['Sucht …', 'Searching …', 'Поиск …', 'جارٍ البحث …'],
     keine: ['Keine Dateien ohne Eintrag gefunden.', 'No files without an entry found.', 'Файлов без записи не найдено.', 'لا توجد ملفات بلا إدخال.'],
-    liste: ['Diese Dateien liegen im Tresor, stehen aber in keinem Inhaltsverzeichnis. Sie können auch von einer anderen App stammen, die gerade etwas weitergibt.', 'These files are in the vault but in no table of contents. They may also come from another app that is passing something on right now.', 'Эти файлы лежат в сейфе, но их нет ни в одном оглавлении. Они могут быть и от другого приложения, которое сейчас что-то передаёт.', 'هذه الملفات موجودة في الخزنة لكنها ليست في أي فهرس. قد تكون أيضاً من تطبيق آخر يمرّر شيئاً الآن.'],
-    eintragen: ['Wieder eintragen', 'Enter again', 'Внести снова', 'إدراج من جديد'],
-    eingetragen: ['Wieder eingetragen.', 'Entered again.', 'Снова внесено.', 'أُدرج من جديد.'],
+    liste: ['Diese Dateien liegen im Tresor, stehen aber in keinem Inhaltsverzeichnis. Sie können auch von einer anderen App stammen, die gerade etwas weitergibt. Noch einmal senden geht nur, was im Ausgang dieser App steht.', 'These files are in the vault but in no table of contents. They may also come from another app that is passing something on right now. Only files from this app’s own outbox can be sent again.', 'Эти файлы лежат в сейфе, но их нет ни в одном оглавлении. Они могут быть и от другого приложения, которое сейчас что-то передаёт. Отправить снова можно только то, что есть в исходящих этого приложения.', 'هذه الملفات موجودة في الخزنة لكنها ليست في أي فهرس. قد تكون أيضاً من تطبيق آخر يمرّر شيئاً الآن. يمكن إعادة إرسال ما في صادر هذا التطبيق فقط.'],
+    senden: ['Noch einmal senden', 'Send again', 'Отправить снова', 'إرسال مرة أخرى'],
+    gesendet: ['Wieder eingetragen.', 'Entered again.', 'Снова внесено.', 'أُدرج من جديد.'],
+    unklar: ['Herkunft unklar', 'origin unknown', 'происхождение неизвестно', 'المصدر غير معروف'],
     quittiert: ['schon übernommen', 'already taken over', 'уже принято', 'تم استلامه'],
     unlesbar: ['nicht lesbar', 'not readable', 'не читается', 'غير قابل للقراءة'],
     schliessen: ['Schließen', 'Close', 'Закрыть', 'إغلاق'],
@@ -44,18 +47,21 @@
     try {
       const z = await api.tresorZustand({}); if (!z.offen) throw Error('TRESOR_GESPERRT');
       const items = (await api.tresorUebergabe({ vaultId: z.kennung, aktion: 'ohneEintrag' }))?.items || [];
+      const T = window.WFPProTransfers, ausgang = T && items.length ? await T.outbox() : [];
       note.textContent = items.length ? t('liste') : t('keine');
       const ul = el('ul'); ul.className = 'native-pro-list';
       for (const m of items) {
         const li = el('li'), name = String(m.verweis || '').split('/')[1] || m.id;
-        li.append(el('span', m.ordner + ' · ' + name + ' · ' + Math.max(1, Math.round((m.groesse || 0) / 1024)) + ' KB' + (m.lesbar === false ? ' · ' + t('unlesbar') : m.quittiert ? ' · ' + t('quittiert') : '') + ' '));
-        if (m.lesbar !== false) {
-          const b = knopf(t('eintragen'), async () => {
+        li.append(el('span', m.ordner + ' · ' + name + ' · ' + Math.max(1, Math.round((m.groesse || 0) / 1024)) + ' KB' + (m.lesbar === false ? ' · ' + t('unlesbar') : m.quittiert ? ' · ' + t('quittiert') : '')));
+        const auftrag = ausgang.find(x => x.vertrag.id === name && x.vertrag.ziel === m.ziel && x.vaultId === z.kennung && x.stand !== 'im-eingang');
+        if (m.lesbar !== false && !m.quittiert && !auftrag) li.append(el('span', ' · ' + t('unklar')));
+        if (m.lesbar !== false && auftrag) {
+          const b = knopf(t('senden'), async () => {
             b.disabled = true;
-            try { await api.tresorUebergabe({ vaultId: z.kennung, aktion: 'wiederaufnehmen', ziel: m.ziel, verweis: m.verweis }); b.replaceWith(el('span', t('eingetragen'))); }
+            try { await T.retry(auftrag.id); b.replaceWith(el('span', ' ' + t('gesendet'))); }
             catch (e) { b.disabled = false; note.textContent = fehlerText(e); }
-          }, 'eintragen');
-          li.append(b);
+          }, 'senden');
+          li.append(' ', b);
         }
         ul.append(li);
       }
@@ -63,12 +69,36 @@
     } catch (e) { note.textContent = fehlerText(e); }
     finally { s.disabled = false; }
   }
+  // Beiseitegelegte Stände werden einmal je Gerät gezeigt, noch gültige Rückfälle bei jedem Öffnen des Tresors.
+  const MERK = 'wpp_tresor_befund_v1', gesehen = () => { try { const l = JSON.parse(localStorage.getItem(MERK)); return Array.isArray(l) ? l : []; } catch { return []; } };
+  let gefragt = null, kennung = null;
+  async function geschlossen(schluessel) {
+    try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gesehen(), ...schluessel])].slice(-200))); } catch { /* ohne Merker noch einmal */ }
+    try { if (kennung) await api.tresorUebergabe({ vaultId: kennung, aktion: 'hinweiseGezeigt', schluessel }); } catch { /* gesperrt: Java nennt ihn beim nächsten Öffnen wieder */ }
+  }
+  const gezeigt = new Set(); // im offenen Fenster oder eben geschlossen
+  function zeigen(neu) {
+    neu = neu.filter(h => h?.schluessel && !gezeigt.has(h.schluessel) && !(h.beiseite && gesehen().includes(h.schluessel))); if (!neu.length) return;
+    const p = fenster(), texte = p.querySelector('[data-texte]'); texte.querySelector('[data-stand]')?.remove();
+    if (!p.dataset.meldet) { p.dataset.meldet = '1'; p.addEventListener('close', () => void geschlossen([...p.querySelectorAll('[data-hinweis]')].map(x => x.dataset.schluessel)), { once: true }); }
+    for (const h of neu) {
+      gezeigt.add(h.schluessel);
+      const z = el('p', t(h.art === 'veraendert' ? 'veraendert' : 'abgeschnitten', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber })); z.dataset.hinweis = h.art; z.dataset.schluessel = h.schluessel; texte.append(z);
+    }
+    const s = el('p', t('stand')); s.dataset.stand = ''; texte.append(s);
+  }
   /** Jede Antwort der Tresor-Brücke geht hier durch; steht ein Hinweis darin, wird er gezeigt. Gibt die Antwort unverändert zurück. */
   function melden(r) {
-    const neu = Array.isArray(r?.tresorHinweise) ? r.tresorHinweise : []; if (!neu.length) return r;
-    const texte = fenster().querySelector('[data-texte]'); texte.querySelector('[data-stand]')?.remove();
-    for (const h of neu) { const p = el('p', t(h.art === 'veraendert' ? 'veraendert' : 'abgeschnitten', { ordner: h.ordner || h.fach, app: APPS[h.schreiber] || h.schreiber })); p.dataset.hinweis = h.art; texte.append(p); }
-    const s = el('p', t('stand')); s.dataset.stand = ''; texte.append(s); return r;
+    if (r && typeof r === 'object') try {
+      if (r.offen === true && r.kennung) {
+        if (kennung !== r.kennung) { kennung = r.kennung; gezeigt.clear(); }
+        if (gefragt !== kennung) { gefragt = kennung; setTimeout(async () => { try { zeigen((await api.tresorUebergabe({ vaultId: kennung, aktion: 'hinweise' }))?.items || []); } catch { gefragt = null; } }, 0); }
+      } else if (r.offen === false) { gefragt = null; gezeigt.clear(); }
+      if (Array.isArray(r.tresorHinweise)) zeigen(r.tresorHinweise);
+    } catch (e) { console.error(e); }
+    return r;
   }
+  // Android stellt die Brücke als gewöhnliches Objekt bereit: jede Tresor-Methode einmal umhüllen, damit kein Aufrufer einen Hinweis verwerfen kann.
+  if (!Object.isFrozen(api)) for (const m of Object.keys(api)) if (/^tresor/.test(m) && typeof api[m] === 'function') { const ruf = api[m]; api[m] = (...a) => { const p = ruf.apply(api, a); return p && typeof p.then === 'function' ? p.then(melden) : p; }; }
   window.WPPTresorBefund = Object.freeze({ melden, knopf: box => box.append(knopf(t('suchen'), () => { const p = fenster(); void suchen(p); }, 'oeffnen')) });
 })();

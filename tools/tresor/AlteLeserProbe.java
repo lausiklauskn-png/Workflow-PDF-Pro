@@ -67,7 +67,7 @@ public class AlteLeserProbe {
             String gleich = alt(c, p, "workflow-pdf-pro", haupt);
             if (umbenennen ? !gleich.equals("eins") && !gleich.equals("eins,zwei") : !gleich.startsWith("eins") && !gleich.equals("TRESOR_BESCHAEDIGT")) { fehler++; System.out.println("ROT Stelle " + stelle + " sofort: " + gleich); }
             // Der Sender (neue Fassung) sendet noch einmal, danach liest die alte App alles.
-            try (TresorOrdner t = TresorOrdner.mitHauptschluessel(new Abbruch(new DateiAblage(p.toFile()), umbenennen), "familienakte", haupt)) { t.heilenErlauben(); senden(t, "zwei"); senden(t, "drei"); if (!t.hinweiseAbholen().isEmpty()) geheilt++; }
+            try (TresorOrdner t = TresorOrdner.mitHauptschluessel(new Abbruch(new DateiAblage(p.toFile()), umbenennen), "familienakte", haupt)) { t.heilenErlauben(); senden(t, "zwei"); senden(t, "drei"); if (!t.hinweise().isEmpty()) geheilt++; }
             catch (IOException e) { fehler++; System.out.println("ROT Stelle " + stelle + " senden: " + e.getMessage()); }
             String danach = alt(c, p, "workflow-pdf-pro", haupt);
             if (!danach.equals("drei,eins,zwei")) { fehler++; System.out.println("ROT Stelle " + stelle + " danach: " + danach); }

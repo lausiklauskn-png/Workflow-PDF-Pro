@@ -29,8 +29,8 @@ public interface Ablage {
     void loeschen(String pfad) throws IOException;
 
     /**
-     * Gibt einer eigenen Datei im selben Ordner einen neuen Namen. {@code false}: dieser Speicher kann es nicht, die Datei heißt
-     * wie vorher. Eine vorhandene Datei wird nie ersetzt ({@code TRESOR_DATEI_DA}).
+     * Gibt einer eigenen Datei im selben Ordner einen neuen Namen. {@code false}: nachgesehen, die Datei heißt
+     * noch wie vorher (dieser Speicher kann es nicht). Ist nicht festzustellen, was gilt: IOException. Eine vorhandene Datei wird nie ersetzt ({@code TRESOR_DATEI_DA}).
      */
     default boolean umbenennen(String pfad, String neuerName) throws IOException { return false; }
 

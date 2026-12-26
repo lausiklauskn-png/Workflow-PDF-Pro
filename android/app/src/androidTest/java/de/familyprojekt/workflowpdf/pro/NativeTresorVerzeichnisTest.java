@@ -43,7 +43,7 @@ public class NativeTresorVerzeichnisTest {
             String[] namen = staende.list(); java.util.Arrays.sort(namen); File neuester = new File(staende, namen[namen.length - 1]);
             try (RandomAccessFile r = new RandomAccessFile(neuester, "rw")) { r.setLength(r.length() / 2); }
             try { u.offen(); fail("abgeschnitten, aber still"); } catch (IOException erwartet) { assertEquals("TRESOR_BESCHAEDIGT", erwartet.getMessage()); }
-            fa.heilenErlauben(); senden(fa, "brief-3", b); assertEquals("abgeschnitten", fa.hinweiseAbholen().get(0).get("art"));
+            fa.heilenErlauben(); senden(fa, "brief-3", b); assertEquals("abgeschnitten", fa.hinweise().get(0).get("art"));
             assertFalse(neuester.exists()); assertTrue(new File(staende, "beiseite-abgeschnitten-" + neuester.getName()).isFile());
             assertEquals("brief-1 ist quittiert, brief-2 ohne Eintrag", 1, u.offen().size()); senden(fa, "brief-2", b); assertEquals(2, u.offen().size());
             // Eine andere App legt mittendrin an, ersetzt und löscht.

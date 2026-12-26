@@ -65,13 +65,12 @@
   const language=()=>document.documentElement.lang||'de';
   const message=error=>{const code=String(error?.code||error?.message||'');return words[code]?t(code):window.WFPWoLiegtWas?.meldung(code)||t('failed')+code;};
   const AUSZUG=1000;
-  const befund=r=>window.WPPTresorBefund?window.WPPTresorBefund.melden(r):r; // unlesbares Inhaltsverzeichnis: nie still
   let busy=false,last=0,note='';
 
   /* ---------- Eingang-WorkflowPDF: ansehen und übernehmen ---------- */
   const eingangDa=()=>typeof api.tresorEingang==='function';
   async function eingangLesen(){
-    const r=befund(await api.tresorEingang({}));
+    const r=await api.tresorEingang({});
     const marken=new Set(r?.marken||[]);
     return (r?.eintraege||[]).filter(e=>{
       if(!e||typeof e.id!=='string'||marken.has(e.id))return false;
@@ -174,9 +173,9 @@
     if(!sofort&&Date.now()-last<120000)return null;
     busy=true;
     try{
-      const z=befund(await api.tresorZustand({location:where}));
+      const z=await api.tresorZustand({location:where});
       if(!(z.offen&&z.eingezogen&&z.pruefung==='PASST'))return null;
-      const r=befund(await api.tresorVerzeichnis({location:where,zeilen:await zeilen(window.WFP.DB,where)}));
+      const r=await api.tresorVerzeichnis({location:where,zeilen:await zeilen(window.WFP.DB,where)});
       last=Date.now();note='';return r;
     }catch(error){note=message(error);if(sofort)throw error;return null;}
     finally{busy=false;}
@@ -198,7 +197,7 @@
     haken.id='nativeTresorordnerEntsperrtLassen';section.append(kopf,...(erkl?[erkl.inhalt]:[]),ort,line,haken,info,box);panel.insertBefore(section,before);
     const zeigen=async()=>{
       box.replaceChildren();haken.replaceChildren();info.textContent=note;
-      let z;try{z=befund(await api.tresorZustand({location:state.location}));}catch(error){line.textContent=message(error);return;}
+      let z;try{z=await api.tresorZustand({location:state.location});}catch(error){line.textContent=message(error);return;}
       section.dataset.zustand=z.eingezogen&&z.offen&&z.pruefung==='PASST'?'verbunden':z.gewaehlt&&z.erreichbar===false?'fern':z.gewaehlt&&z.vorhanden&&z.pruefung==='PASST'&&!z.offen?'gesperrt':z.gewaehlt&&z.vorhanden&&z.pruefung==='OHNE_TRESOR'&&typeof api.tresorUmziehen==='function'?'aussen':'neu';
       // Zustand ● und ganzer Pfad + „In Dateien öffnen“ (Leitfaden § 2, § 5) — nur mit gewähltem Ordner.
       const P=window.ProBedienung;ort.replaceChildren();
