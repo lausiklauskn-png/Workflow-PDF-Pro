@@ -35,7 +35,7 @@ const FAELLE=[
   { name: 'schließender Tipp öffnet das Dokument daneben', teil: 'K', datei: JS, alt: 'V.schluck = Date.now();', neu: '' },
   { name: 'Handy: Tipp auf das Bild öffnet sofort', teil: 'L', datei: JS, alt: "ev.preventDefault(); ev.stopImmediatePropagation(); gross(k, 'fest');", neu: '' },
   { name: 'Handy: Tipp daneben schließt nicht', teil: 'L', datei: JS, alt: 'if (!k || k.contains(ev.target) || dialogOffen()) return; klein();', neu: 'if (!k || k.contains(ev.target) || dialogOffen()) return;' },
-  { name: '✦ springt in Hinweis oder Text (Kacheln als Hindernis)', teil: 'M', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
+  { name: '✦ springt in Hinweis oder Text (Kacheln als Hindernis)', teil: 'M', datei: CP, alt: 'if (!g) return document.querySelectorAll(sel);', neu: 'return document.querySelectorAll(sel);' },
   { name: 'letzte Reihe liegt unter ✦', teil: 'M', datei: CSS, alt: 'max-width: 128rem; padding-bottom: 4.5rem; }', neu: 'max-width: 128rem; padding-bottom: 0; } .rechtfuss, .rechtfuss-zeile { display: none; }' },
   { name: 'Handy: „⋯“ nicht am Zeilenrand', teil: 'N', datei: CSS, alt: 'right: auto; inset-inline-end: .125rem;', neu: 'right: auto; inset-inline-end: 1.75rem;' },
   { name: 'Handy: ✦ zu hoch für die Lücke', teil: 'N', datei: CPC, alt: 'width: 2rem; height: 2rem; padding: 0; } }', neu: 'width: 2rem; padding: 0; } }' },
@@ -83,7 +83,7 @@ const FAELLE=[
   { name: 'Foto-Filter bleibt nach dem Start an', teil: 'H', datei: JS, alt: 'if (B.filterAn()) { B.filterSetzen(false); return; }', neu: '' },
   { name: 'leerer Zustand sagt nicht, dass alles da ist', teil: 'H', datei: JS, alt: 'leer.replaceChildren(', neu: 'void (' },
   { name: 'kein Hinweis bei eingeschaltetem Filter', teil: 'H', datei: JS, alt: 'versteckt(filterChip, !an || !!leer);', neu: 'versteckt(filterChip, true);' },
-  { name: '✦ rechnet beim Rollen über alle Kacheln', teil: 'I', datei: CP, alt: "e.closest('#cp, #cp-stern, #dokGitter > .dok')", neu: "e.closest('#cp, #cp-stern')" },
+  { name: '✦ rechnet beim Rollen über alle Kacheln', teil: 'I', datei: CP, alt: 'if (!g) return document.querySelectorAll(sel);', neu: 'return document.querySelectorAll(sel);' },
   { name: 'Kachelzeile nur deutsch', teil: 'J', datei: JS, alt: "kurz: ['{n} S.', '{n} p.', '{n} с.', '{n} ص']", neu: "kurz: ['{n} S.']" },
 ];
 const echt=['index.html',JS,CSS,BJS,BCSS,CP,CPC];

@@ -178,6 +178,8 @@ html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }   /* 6 px zur Trefferlist
 .wpp-bed-nein { border: 1px solid var(--linie, #dfe2e8); background: #fff; color: var(--ink, #16181d); }
 /* Die Zeile „Suche nach Bedeutung“ des Kerns nur, solange sie lädt, einordnet oder einen Fehler meldet; sonst unsichtbar. */
 html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }
+/* Nur EIN Angebot: das der Hülle (vier Sprachen, ⓘ); das des Kerns in der Trefferliste entfällt. */
+html.wpp-neu [data-bed-angebot] { display: none !important; }
 
 /* Bildbeschreibung und Prüfen-Leiste nur, wenn ihre Kachel sie zeigt – Läufe und Ergebnis stehen immer da; „Prüfen (n)“ für die Auswahl steht in der Auswahl-Leiste. */
 html.wpp-neu:not(.wpp-zeig-bilder) #bildZeilen { display: none !important; }

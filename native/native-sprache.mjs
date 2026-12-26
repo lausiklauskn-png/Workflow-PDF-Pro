@@ -83,9 +83,19 @@ const gb = () => { const n = Number(navigator.deviceMemory); return Number.isFin
 const urteilText = (u, g) => u === 'unbekannt' ? L('Gerätespeicher: das Gerät nennt keinen Wert', 'Device memory: the device does not tell')
   : fuelle(L('Gerätespeicher: {0} GB', 'Device memory: {0} GB'), String(g)) + ' · ' + (u === 'passt' ? L('passt', 'fits') : u === 'knapp' ? L('knapp', 'tight') : L('zu wenig', 'too little'));
 const irgendeine = () => STUFEN_FOLGE.some((x) => da[x]);
-/* Bedeutungsmodell (Sinn-Suche, Modul 03 des Kerns): liegt es in der Ablage, liest Modul 03 es von dort (SBKIM_MODEL_ROOT). Gesetzt wird
-   SOFORT aus dem gemerkten Stand, weil der Kern Modul 03 jederzeit laden kann; stand() bestätigt oder nimmt es zurück. */
-if (nativ && E().bedeutungAblage && !W.SBKIM_MODEL_ROOT) W.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
+/* Bedeutungsmodell (Sinn-Suche, Modul 03 des Kerns): liegt es in der Ablage, liest Modul 03 es von dort (SBKIM_MODEL_ROOT). Die Adresse gilt für den
+   Kern als „Modell ist da“ und er startet damit; wäre die Karte inzwischen abgezogen, holte Modul 03 rund 135 MB ungefragt aus dem Netz. Darum erst
+   nachsehen (nur Größe, das geht sofort; die Prüfsumme prüft stand()), dann setzen und die Suche starten. */
+const bedeutungWurzel = () => nativ.url(BEDEUTUNG_ORDNER) + '/';
+async function bedeutungAnschliessen() {
+  if (!nativ || !E().bedeutungAblage || W.SBKIM_MODEL_ROOT) return;
+  const p = paket('bedeutung');
+  try { for (const [d, [, n]] of Object.entries(p.gross)) { const i = await nativ.info(`${p.ordner}/${p.unter}/${d}`); if (!i || !i.da || Number(i.groesse) !== n) return; } } catch { return; }
+  W.SBKIM_MODEL_ROOT = bedeutungWurzel();
+  for (let i = 0; i < 600 && !document.querySelector('#dokGitter > *'); i++) await new Promise((r) => setTimeout(r, 100));   /* erst die Bibliothek; gesperrt wartet sie */
+  const w = W.__wfpdf; if (w?.EINST?.bedeutung && w.bedeutung?.BED?.zustand === 'aus') void w.bedeutung.bedeutungStarten({ einordnen: false });
+}
+void bedeutungAnschliessen();
 
 let standDa = false, fertigNachgesehen; const nachgesehen = new Promise((gut) => { fertigNachgesehen = gut; });   /* erstes Nachsehen, welche Modelle es gibt */
 async function stand() {
@@ -97,7 +107,7 @@ async function stand() {
   if (ab.gewaehlt) { try { ab.bedeutung = await vorhanden(nativ, paket('bedeutung')); } catch { ab.bedeutung = ''; } } else ab.bedeutung = '';
   const e = E();   /* erst jetzt lesen: was inzwischen gewählt wurde, bleibt */
   e.bedeutungAblage = ab.bedeutung === 'ja';
-  if (e.bedeutungAblage && nativ) W.SBKIM_MODEL_ROOT = nativ.url(BEDEUTUNG_ORDNER) + '/';
+  if (e.bedeutungAblage && nativ) W.SBKIM_MODEL_ROOT = bedeutungWurzel(); else if (nativ && W.SBKIM_MODEL_ROOT === bedeutungWurzel()) delete W.SBKIM_MODEL_ROOT;
   /* Eine andere geladene Stufe ja, aber nie von selbst weg von „Auf dem Gerät“: das hat jemand gewählt, damit nichts hinausgeht */
   if (e.weg === 'geraet' && !da[e.stufe]) { const ers = STUFEN_FOLGE.find((x) => da[x]); if (ers) e.stufe = ers; }
   sichern(e);
