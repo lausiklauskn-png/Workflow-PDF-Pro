@@ -81,6 +81,7 @@ const FAELLE = [
   { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); angebotLage(); toastLage();', neu: '    ueberallNichts(); angebotLage();' },
   { name: 'Knopf im Hinweis unter 24 px', teil: 'R', datei: CSS, alt: 'flex: none; min-height: 1.5rem; margin-left: .25rem;', neu: 'flex: none; margin-left: .25rem;' },
   { name: 'Angebot bei Treffern groß', teil: 'S', datei: JS, alt: "if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);", neu: '' },
+  { name: 'Hinweise: Text nur auf seiner eigenen Höhe zu treffen', teil: 'S', datei: CSS, alt: 'inset: calc((100% - 44px) / 2) 0; }', neu: 'inset: 0; }' },
   { name: 'Hinweise: wieder dicke Knöpfe', teil: 'S', datei: CSS, alt: 'html.wpp-neu .sicherung-erinnerung > .knopf { border: 0; border-radius: 6px; background: none;', neu: 'html.wpp-neu .sicherung-erinnerung > .knopf { border: 0; border-radius: 6px; background: #eee;' },
   { name: 'Angebot: Knopf ohne Größe', teil: 'S', datei: JS, alt: "t(zu ? 'bedNeu' : 'einschaltenMb')", neu: "t(zu ? 'bedNeu' : 'einschalten')" },
   { name: 'Angebot: Knöpfe überdecken Satz und ⓘ', teil: 'S', datei: CSS, alt: 'flex: 1 1 min-content; min-width: min-content; display: flex;', neu: 'flex: 1 1 auto; min-width: 0; display: flex;' },

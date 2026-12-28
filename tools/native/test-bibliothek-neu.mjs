@@ -590,6 +590,13 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.waitForSelector('#sicherungErinnerung:not([hidden])'); await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])');
       const l = await page.evaluate(() => [...document.querySelectorAll('#sicherungErinnerung button, #wppBedAngebot .wpp-bed-knoepfe button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, flach: c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px' && c.boxShadow === 'none', fett: +c.fontWeight >= 600, h: b.getBoundingClientRect().height }; }));
       assert.equal(l.length, 4, JSON.stringify(l)); for (const b of l) assert.ok(b.flach && b.fett && b.h >= 24, 'fetter Text statt Knopf: ' + JSON.stringify(b));
+      // Getroffen wird auf 44 px Höhe, auch bei Schriftgröße 130 % und mit breiter Schrift; dann darf die Zeile umbrechen, nichts liegt übereinander oder ragt hinaus
+      for (const stil of ['', 'html{font-size:20.8px!important}', 'html{font-size:20.8px!important}*{font-family:"DejaVu Sans",sans-serif!important}']) {
+        await page.addStyleTag({ content: stil + '#toast{display:none!important}' }); await page.waitForTimeout(250);
+        const t44 = await page.evaluate(() => ['sicherungErinnerung', 'wppBedAngebot'].map(id => { const a = document.getElementById(id); a.scrollIntoView({ block: 'center' }); const k = [...a.querySelectorAll(id === 'wppBedAngebot' ? '.wpp-bed-knoepfe button' : 'button')], r = e => e.getBoundingClientRect();
+          return { quer: a.scrollWidth - a.clientWidth, zweimal: r(k[0]).right > r(k[1]).left + 1 && Math.abs(r(k[0]).top - r(k[1]).top) < 4, hoch: k.map(e => { const q = r(e), x = q.left + q.width / 2, m = q.top + q.height / 2; let o = 0, n = 0; while (o < 40 && e.contains(document.elementFromPoint(x, m - o - 1))) o++; while (n < 40 && e.contains(document.elementFromPoint(x, m + n))) n++; return o + n; }) }; }));
+        for (const x of t44) assert.ok(x.quer <= 1 && !x.zweimal && Math.min(...x.hoch) >= 43, (stil || 'normal') + ': ' + JSON.stringify(t44));
+      }
       await page.close();
     }
   });
