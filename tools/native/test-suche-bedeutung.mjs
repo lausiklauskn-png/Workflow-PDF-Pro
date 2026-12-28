@@ -76,6 +76,18 @@ test('Bedeutungssuche in der Hülle',async t=>{
       assert.deepEqual(fehler,[]);await page.close();
     }
   });
+  if(da('L'))await t.test('L Modell schon auf dem Gerät: der ganze Kasten bleibt weg, die Suche nach Bedeutung geht beim Suchen von selbst an, ohne Netz; unvollständig oder selbst ausgeschaltet: das Angebot',async()=>{
+    const M='https://family-projekt.de/models/Xenova/multilingual-e5-small/',D=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'];
+    for(const [wie,dateien,einst,weg] of [['ganz da',D,null,true],['eine Datei fehlt',D.slice(0,3),null,false],['selbst ausgeschaltet',D,{bedeutung:false},false]]){
+      const {page,fehler}=await u.seite({breite:360,hoehe:740,vorher:einst?{wfpdf_einst_v1:JSON.stringify(einst)}:{}}),netz=[];await page.context().route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});
+      await page.evaluate(modellStellen,0);await unterlagenEinlesen(page);await page.evaluate(async([M,D])=>{const c=await caches.open('transformers-cache');for(const d of D)await c.put(M+d,new Response('{}'));window.__kasten=0;const a=()=>{const e=document.getElementById('wppBedAngebot');if(e&&e.getClientRects().length)window.__kasten++;};new MutationObserver(a).observe(document.body,{childList:true,subtree:true,attributes:true});},[M,dateien]);
+      assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',wie+': vor der Suche startet nichts');await suchen(page,'Miete');
+      if(weg){await page.waitForFunction(()=>__wfpdf.bedeutung.BED.ergebnis&&!__wfpdf.bedeutung.BED.ergebnis.dauert&&!__wfpdf.bedeutung.BED.einLauf&&!__wfpdf.bedeutung.offeneEinordnen().length,null,{timeout:60000});assert.equal(await page.evaluate(()=>__kasten),0,'der Kasten blitzt auch nicht kurz auf');
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wfpdf_einst_v1')).bedeutung),true,'bleibt an');assert.equal(await page.locator('#bedeutungLeiste').isVisible(),false,'auch die Leiste des Kerns ist weg');}
+      else{await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});await page.waitForTimeout(500);assert.equal(await page.textContent('[data-wpp-bed-ja]'),einst?'Einschalten':'Einschalten · 135 MB',wie);assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',wie);}
+      assert.deepEqual(netz.filter(x=>/jsdelivr|huggingface|family-projekt\.de\/models/.test(x)),[],wie+': nichts aus dem Netz');assert.deepEqual(fehler,[]);await page.close();
+    }
+  });
   // „vorher“ wird bei jedem Laden neu gesetzt; wer nach dem Neuladen weitermisst, lässt es weg
   const AN={wfpdf_einst_v1:JSON.stringify({bedeutung:true})};
   const fertig=page=>page.waitForFunction(()=>!__wfpdf.bedeutung.BED.einLauf&&__wfpdf.S.docs.length>0&&__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:90000});

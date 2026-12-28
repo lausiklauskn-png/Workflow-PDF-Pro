@@ -12,6 +12,10 @@ wie „Krankschreibung“ finden die „Arbeitsunfähigkeitsbescheinigung“.
    sich die Reihenfolge ändert und weder Finger noch Maustaste unten ist.
 3. **Ausgeschaltet:** bei jeder neuen Suche ein Angebot unter den Treffern. „Später“ gilt, solange an derselben Suche weitergetippt wird.
    Das Modell wird **nur nach einem Tipp** geladen.
+   Am Angebot steht die Größe („Einschalten · 135 MB“), als fetter, antippbarer Text statt eines Knopfs (Klaus 28.12.2026; ebenso „Jetzt sichern“ in der Zeile darüber).
+4. **Modell schon auf dem Gerät:** Der ganze Kasten bleibt weg (Klaus 28.12.2026: „wenn es geladen ist, soll es weg“). Die Suche nach Bedeutung geht bei der ersten Suche von
+   selbst an, nur mit dem Modell vom Gerät, nie aus dem Netz. Beim Öffnen startet weiter nichts. Wer sie selbst ausgeschaltet hat, dem schaltet die App sie nicht wieder ein; dort
+   steht „Einschalten“ (ohne Größe) als Weg zurück.
 
 ## Einordnen
 

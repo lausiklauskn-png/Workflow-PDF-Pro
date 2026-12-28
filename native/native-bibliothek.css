@@ -166,7 +166,7 @@ html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }   /* nur „Nichts ge
 .wpp-bed-angebot[hidden] { display: none; }
 html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }   /* 6 px zur Trefferliste */
 .wpp-bed-angebot.wpp-schmal { flex-direction: row; align-items: center; gap: .5rem; height: 2rem; box-sizing: border-box; padding: 0 .25rem 0 .625rem; border-radius: 10px; overflow: hidden; }
-.wpp-bed-angebot.wpp-schmal .wpp-bed-satz { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpp-bed-angebot.wpp-schmal .wpp-bed-satz { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wpp-bed-angebot.wpp-schmal .wpp-bed-beispiel, .wpp-bed-angebot.wpp-schmal .pro-info-inhalt { display: none; }
 .wpp-bed-angebot.wpp-schmal .wpp-bed-knoepfe { flex: none; flex-wrap: nowrap; gap: .25rem; }
 .wpp-bed-angebot.wpp-schmal .wpp-bed-ja, .wpp-bed-angebot.wpp-schmal .wpp-bed-nein { height: 1.5rem; padding: 0 .5rem; font-size: .75rem; }
@@ -174,8 +174,11 @@ html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }   /* 6 px zur Trefferlist
 .wpp-bed-angebot .pro-info-inhalt p { margin: 0; font-size: .8125rem; }
 .wpp-bed-knoepfe { display: flex; gap: .5rem; flex-wrap: wrap; }
 .wpp-bed-ja, .wpp-bed-nein { position: relative; height: 1.75rem; padding: 0 .75rem; border-radius: 99px; font: inherit; font-size: .8125rem; cursor: pointer; }
-.wpp-bed-ja { height: 2rem; border: 0; background: var(--rot, #E0231B); color: #fff; font-weight: 600; }   /* Hauptknopf 32 */
-.wpp-bed-nein { border: 1px solid var(--linie, #dfe2e8); background: #fff; color: var(--ink, #16181d); }
+/* In den Hinweiszeilen der Bibliothek reicht fetter, antippbarer Text statt eines dicken Knopfs (Klaus 28.12.2026). Tippfläche weiter mindestens 24 px hoch. */
+.wpp-bed-ja, .wpp-bed-nein, html.wpp-neu .sicherung-erinnerung > .knopf { border: 0; border-radius: 6px; background: none; box-shadow: none; color: #3c424d; font-weight: 600; white-space: nowrap; }
+.wpp-bed-ja, html.wpp-neu .sicherung-erinnerung > .knopf.rot { color: #b71a13; font-weight: 700; }
+html.wpp-neu .sicherung-erinnerung > .knopf { min-height: 1.75rem; padding: 0 .5rem; }
+:is(.wpp-bed-ja, .wpp-bed-nein, html.wpp-neu .sicherung-erinnerung > .knopf):is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 /* Die Zeile „Suche nach Bedeutung“ des Kerns nur, solange sie lädt, einordnet oder einen Fehler meldet; sonst unsichtbar. */
 html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }
 /* Nur EIN Angebot: das der Hülle (vier Sprachen, ⓘ); das des Kerns in der Trefferliste entfällt. */

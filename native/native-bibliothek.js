@@ -735,20 +735,29 @@
   // „Später“ gilt für diese Suche, auch wenn sie nur weitergetippt oder gekürzt wird; eine andere Suche bietet es wieder an, solange es aus ist.
   const frageJetzt = () => String($('bibSuche')?.value || '').trim().toLowerCase();
   const stillFuer = () => { const f = frageJetzt(); return !!spaeter && !!f && (f.startsWith(spaeter) || spaeter.startsWith(f)); };
-  /* Der Tipp auf „Einschalten“ lädt das Sprachmodell: die Größe steht darum auf dem Knopf (HS-WPP 28.12.2026: nie ohne Größenangabe). Liegt es schon ganz auf dem
-     Gerät, wird nichts geladen und nichts genannt. Nur nachsehen, keine Anfrage. */
+  /* Der Tipp auf „Einschalten“ lädt das Sprachmodell: die Größe steht darum auf dem Knopf (HS-WPP 28.12.2026: nie ohne Größenangabe).
+     Liegt es schon ganz auf dem Gerät, gibt es nichts zu laden: der ganze Kasten bleibt weg (Klaus 28.12.2026), und die Suche nach Bedeutung geht bei der ersten Suche
+     von selbst an – nur mit dem Modell vom Gerät, nie aus dem Netz. Ausnahme: Wer sie selbst ausgeschaltet hat (EINST.bedeutung === false), dem schaltet die App sie
+     nicht wieder ein; dort bleibt die Zeile als einziger Weg zurück. Nur nachsehen, keine Anfrage. */
   async function modellLiegtDa() {
     if (window.WPPSprache?.bedeutungWo?.() === 'ja') return true;
     try { const da = new Set((await (await caches.open('transformers-cache')).keys()).map(r => r.url)), M = 'Xenova/multilingual-e5-small/';
       return ['https://family-projekt.de/models/' + M, 'https://huggingface.co/' + M + 'resolve/main/'].some(o => ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'].every(f => da.has(o + f)));
     } catch { return false; }
   }
+  const ablageZu = () => window.WPPSprache?.bedeutungWo?.() === 'zu';   // Modell in der Ablage „KI-Modelle“, die gerade nicht zu sehen ist
+  let angebotNr = 0;   // ein älteres Nachsehen darf nichts mehr zeigen
   function angebotZeigen() {
     if (!angebot) return;
     const zeigen = gesucht && !stillFuer() && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
-    if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
+    const nr = ++angebotNr; if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
+    if (ablageZu() || W().EINST.bedeutung === false) { angebotBauen(); return; }
+    void modellLiegtDa().then(da => { if (nr !== angebotNr || bedAn()) return; if (!da) { angebotBauen(); return; }
+      angebot.hidden = true; angebot.replaceChildren(); const w = W(); if (!w.EINST.bedeutung) { w.EINST.bedeutung = true; w.einstSpeichern(); } void w.bedeutung.bedeutungStarten({ einordnen: false }); });   // ohne Zustimmung: nur vom Gerät; Neues ordnet der Kern danach still ein
+  }
+  function angebotBauen() {
     // Modell in der Ablage, die gerade nicht zu sehen ist (Karte abgezogen): nicht „einschalten“ anbieten, das lüde alles noch einmal
-    const zu = window.WPPSprache?.bedeutungWo?.() === 'zu', stand = idx() + (zu ? ' zu' : '');
+    const zu = ablageZu(), stand = idx() + (zu ? ' zu' : '');
     if (!angebot.hidden && angebot.dataset.lang === stand) return;
     angebot.dataset.lang = stand;
     const satz = el('p', 'wpp-bed-satz'); if (zu) satz.append(t('bedZu')); else satz.append(el('b', 'wpp-bed-lang', t('bedFrage') + ' '), el('b', 'wpp-bed-kurz', t('bedKurz')), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));

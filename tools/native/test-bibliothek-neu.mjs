@@ -585,16 +585,11 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       assert.ok(x.teile >= 4 && x.h <= (w === 280 ? 64 : 32), w + ' ' + lang + ': ' + JSON.stringify(x));
       assert.deepEqual(fehler, []); await page.close();
     }
-    { // Liegt das Modell schon ganz auf dem Gerät, wird nichts geladen – und nichts genannt; fehlt eine Datei, steht die Größe da.
-      const { page } = await u.seite({ breite: 1280, hoehe: 800 });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
-      const lege = namen => page.evaluate(async n => { const c = await caches.open('transformers-cache'); for (const f of n) await c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('x')); }, namen);
-      const knopf = async wort => { await page.fill('#bibSuche', wort); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(400); return page.textContent('[data-wpp-bed-ja]'); };
-      await lege(['config.json', 'tokenizer.json', 'tokenizer_config.json']);
-      assert.equal(await knopf('Zebra'), 'Einschalten · 135 MB', 'unvollständig: es wird noch geladen');
-      await lege(['onnx/model_quantized.onnx']);
-      await page.click('[data-wpp-bed-spaeter]');   // das Angebot wird für die nächste Suche neu gezeichnet
-      assert.equal(await knopf('Giraffe'), 'Einschalten', 'liegt schon da: keine Größe');
+    { // Fetter Text statt dicker Knöpfe in beiden Hinweiszeilen (Klaus 28.12.2026), weiter gut zu treffen
+      const { page } = await u.seite({ breite: 360, hoehe: 740 });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.waitForSelector('#sicherungErinnerung:not([hidden])'); await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])');
+      const l = await page.evaluate(() => [...document.querySelectorAll('#sicherungErinnerung button, #wppBedAngebot .wpp-bed-knoepfe button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, flach: c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px' && c.boxShadow === 'none', fett: +c.fontWeight >= 600, h: b.getBoundingClientRect().height }; }));
+      assert.equal(l.length, 4, JSON.stringify(l)); for (const b of l) assert.ok(b.flach && b.fett && b.h >= 24, 'fetter Text statt Knopf: ' + JSON.stringify(b));
       await page.close();
     }
   });
