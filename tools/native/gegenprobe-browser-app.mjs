@@ -38,6 +38,7 @@ const FAELLE = [
   { name: 'Rückweg: Dokumente nur in der neuen App', teil: 'D', datei: R, alt: 'WorkflohPDF1|WorkflohPDFStapel1|', neu: '' },
   { name: 'Nummer der Datenbank erhöht: die alte App ist ausgesperrt', teil: 'E', datei: 'assets/db.js', alt: 'const DB_VER = 3;', neu: 'const DB_VER = 4;' },
   { name: 'Platz wird vorher nicht geprüft', teil: 'R', datei: H, alt: 'await platz(teile); ', neu: '' },
+  { name: 'Übersetzen mit KI ohne Maske, obwohl der Datenschutz es verspricht', teil: 'S', datei: 'native/native-ki-anschluss.js', alt: 'W.kiMaske = {', neu: 'W.kiMaskeAus = {' },
   { name: 'Weiterleitung löscht die Dokumente', teil: 'W', weiter: true, datei: 'sw.js', alt: 'await self.clients.claim();', neu: "await self.clients.claim(); indexedDB.deleteDatabase('wpp-web:WorkflohPDF1');" },
   { name: 'Weiterleitung nicht ohne Netz', teil: 'W', weiter: true, datei: 'sw.js', alt: '.catch(() => caches.match(SEITE))', neu: '' }
 ];

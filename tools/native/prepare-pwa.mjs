@@ -34,6 +34,15 @@ export const OHNE_PRO = [
   ['native/native-dokument.js', "'Передать в Pro-приложения'", "'Передать в другие приложения'"], ['native/native-dokument.js', "'تمرير إلى تطبيقات Pro'", "'تمرير إلى تطبيقات أخرى'"],
   [/^native\/copilot-[0-9a-f]+\/pro-copilot-ki\.mjs$/, 'Repo Workflow-PDF-Pro. Verbesserungen', 'Browser-App Workflow PDF. Verbesserungen']
 ];
+/* Datenschutz der Browser-App, mit HS-WPP abgestimmt (28.12.2026; Klaus sieht die Sätze vor der Auslieferung). Der Abschnitt war als „Pro neben der einfachen App“ geschrieben;
+   ohne „Pro“ meinten beide Seiten dieselbe App. Neu ist nur der Satz zur Übernahme (uebernahme.js). */
+export const RECHTSTEXT = [
+  ['<p>Was für Workflow PDF zusätzlich oder anders gilt, steht unten unter <a href="#pro">Workflow PDF</a>.</p>', '<p>Was zusätzlich oder anders gilt, steht unten unter <a href="#pro">Weitere Funktionen</a>.</p>'],
+  ['<h2 id="pro">Zusätzlich in Workflow PDF (Web-Version)</h2>', '<h2 id="pro">Weitere Funktionen</h2>'],
+  ['<p>Diese Abschnitte beschreiben, was Workflow PDF über die Punkte oben hinaus tut. Stand: 22.12.2026.</p>', '<p>Diese Abschnitte beschreiben, was die App über die Punkte oben hinaus tut. Stand: 28.12.2026.</p>'],
+  ['Was Abschnitt 4a zum Klartext in der Web-Version sagt, gilt für Workflow PDF nicht.', 'Was Abschnitt 4a zum Klartext in der Web-Version sagt, gilt hier nicht.'],
+  ['<p>Der Browser ordnet diesen Speicher der Internetadresse zu.', '<p>Dokumente aus der früheren Web-Version unter derselben Internetadresse kopiert die App beim Start in ihren Speicher. Das geschieht nur auf dem Gerät. Die frühere Kopie bleibt dort liegen.</p>\n<p>Der Browser ordnet diesen Speicher der Internetadresse zu.']
+];
 /** Was die Web-Version nicht braucht: der Kern-Anschluss des Lesekerns samt zweiter Kopie der Modelle, das Stapel-Werkzeug des Kerns und
  *  sein Netz-Schalter (prepare-web lässt ihre Skripte weg), die Chrome-Fläche der App, Nachweise. */
 export const WEG = [/^assets\/lesekern\//, /^assets\/lesekern-anschluss\.js$/, /^assets\/stapel(\.js$|\/)/, /^assets\/netz\.js$/, /^assets\/pro-pdf-rein\.js$/,
@@ -94,7 +103,7 @@ export async function preparePwa({ www = join(root, 'www'), out = ziel, version 
   // Was Pro darüber hinaus tut (Copilot, Whisper, Vorlesen, Ablage): eigener Abschnitt der Hülle vor „5. API-Schlüssel“ des Kerns
   // Den Abschnitt der App (native/datenschutz-app.html, aus prepare-web) durch den der Web-Version ersetzen, samt seinem Skript
   const app = imp.match(/<!--WPP-PRO-->[\s\S]*<!--\/WPP-PRO-->\n/), skript = imp.match(/\n<script defer src="native\/native-datenschutz\.js[^"]*"><\/script>/); if (!app || !skript) throw new Error('Web-Version: Anker geändert: Datenschutz der App');
-  imp = einmal(imp, app[0], datenschutzText((await web('datenschutz.html')).toString('utf8').replaceAll(ARTEN.pro.name, A.name), inhalt)); imp = einmal(imp, skript[0], ''); inhalt.set('impressum.html', Buffer.from(imp));
+  imp = einmal(imp, app[0], datenschutzText((await web('datenschutz.html')).toString('utf8').replaceAll(ARTEN.pro.name, A.name), inhalt)); imp = einmal(imp, skript[0], ''); if (browser) for (const [vor, nach] of RECHTSTEXT) imp = einmal(imp, vor, nach); inhalt.set('impressum.html', Buffer.from(imp));
   // --- manifest ---
   const m = JSON.parse(await readFile(join(www, 'manifest.webmanifest'), 'utf8'));
   Object.assign(m, { name: A.name, short_name: A.kurz, id: A.basis, start_url: './', scope: './',

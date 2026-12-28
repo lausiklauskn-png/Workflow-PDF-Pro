@@ -43,6 +43,15 @@ if (teil('A')) test('A Bau: www/ bleibt gleich, Name ohne „Pro“, geteilte Sp
     for (const l of s.matchAll(/(['"])(?:(?!\1|\\|\n).|\\.)*?\bPro\b(?:(?!\1|\\|\n).|\\.)*?\1/g)) if (/[a-zа-яع] /i.test(l[0]) && !/tresor|vault|сейф|папк|خزن|مجلد|android|folder|aplikacj|'Private Brain Pro'/i.test(l[0])) assert.fail(d + ': ' + l[0].slice(0, 160)); }
 });
 
+if (teil('S')) test('S Datenschutz: die geänderten Sätze stehen da und stimmen – KI-Übersetzung nur verdeckt, Dokumente unverschlüsselt im Browser, frühere Kopie bleibt', async t => {
+  const u = await U.umgebung(t); u.f.app = U.NEU; const k = await u.profil(), d = await k.newPage(); await d.goto(APP + 'impressum.html'); const s = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+  for (const x of ['steht unten unter Weitere Funktionen.', 'was die App über die Punkte oben hinaus tut', 'Was Abschnitt 4a zum Klartext in der Web-Version sagt, gilt hier nicht.', 'Dokumente und noch nicht abgelegte Stapel aus „Stapel prüfen“ liegen unverschlüsselt im Speicher dieses Browsers.', 'Die frühere Kopie bleibt dort liegen.']) assert.ok(s.includes(x), 'fehlt: ' + x);
+  assert.equal(await d.locator('h2#pro').innerText(), 'Weitere Funktionen'); await d.close();
+  const p = await u.oeffne(k), [id] = await einlesen(p, ['praxis-termin.pdf']); const m = await p.evaluate(async () => { for (let i = 0; i < 100 && !(window.WFP.kiMaske && window.WFP.kiMaske.verdecken); i++) await new Promise(r => setTimeout(r, 100)); return (await WFP.kiMaske.verdecken(['Sehr geehrte Frau Mara Testfeld, Ihre IBAN DE89 3704 0044 0532 0130 00 liegt vor.'], { zweck: 'seite', dok: 'x', von: 'de', nach: 'en' })).texte.join(' '); });
+  assert.doesNotMatch(m, /Testfeld|0532/); assert.match(m, /⟦/);
+  assert.equal(await roh(k, async id => { const d = await new Promise(r => { const q = indexedDB.open('WorkflohPDF1'); q.onsuccess = () => r(q.result); }), f = await new Promise(r => { const q = d.transaction('files').objectStore('files').get(id); q.onsuccess = () => r(q.result); }); return new TextDecoder().decode(new Uint8Array(f.bytes).slice(0, 5)); }, id), '%PDF-', 'liegt lesbar da, so steht es im Text');
+});
+
 if (teil('L')) test('L Logo: Grund weiß bis zum Rand, kein farbiger Punkt außerhalb des Kreises, richtige Größe', async t => {
   const u = await U.umgebung(t); u.f.app = U.NEU; const k = await u.profil(), p = await k.newPage(); await p.goto(NACHBAR);
   for (const [n, kante, anteil] of [['icon-512.png', 512, .96], ['icon-192.png', 192, .96], ['apple-touch-icon.png', 180, .96], ['favicon-64.png', 64, .96], ['favicon-32.png', 32, .96], ['icon-512-maskable.png', 512, .8], ['icon-192-maskable.png', 192, .8]]) {
