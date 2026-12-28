@@ -1,35 +1,20 @@
-name: Messung Taste beim Drehen
-# Nur von Hand: Wie oft geht ein Buchstabe der angeschlossenen Tastatur verloren, wenn sich der Bildschirm im selben Augenblick dreht?
-# Bekannte Grenze der App. Der Lauf meldet die Quote; rot wird er nur, wenn nichts gemessen wurde. Kein Bau zum Veröffentlichen.
+name: Messung Android 12 (Diagnosezweig, nicht für main)
 on:
   workflow_dispatch:
     inputs:
-      minuten:
-        description: Minuten je Ort (Formular, Copilot)
-        type: choice
-        options: ['15', '5', '30']
-      nach:
-        description: Taste so viele Millisekunden nach dem Umbau (0 = genau beim Umbau)
-        type: choice
-        options: ['0', '500', '1000', '2000']
+      durchlaeufe: { type: string, default: '5' }
 permissions:
   contents: read
-concurrency:
-  group: taste-drehen-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
 jobs:
   messen:
-    name: messen (${{ matrix.tastatur }})
+    name: messen (${{ matrix.nr }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - tastatur: einfache Tastatur
-            abbild: default
-          - tastatur: Google-Tastatur
-            abbild: google_apis
+        nr: [1, 2, 3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -50,18 +35,26 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: webview-runtime
+          path: work/webview-runtime
+          run-id: 52296312468
+          github-token: ${{ github.token }}
       - name: Messen
         uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
-        env:
-          MINUTEN: ${{ inputs.minuten || '15' }}
-          NACH: ${{ inputs.nach || '0' }}
-          LAUF: ${{ matrix.tastatur }}
         with:
-          api-level: 35
-          target: ${{ matrix.abbild }}
+          api-level: 31
+          target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: pixel_c
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: bash tools/native/run-taste-drehen.sh "$MINUTEN" "$NACH" "$LAUF"
+          script: bash tools/native/run-anr-messung.sh ${{ inputs.durchlaeufe }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: anr-${{ matrix.nr }}
+          path: work/anr/
+          retention-days: 7

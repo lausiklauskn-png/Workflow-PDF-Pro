@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Messung auf Zuruf: dieselben Proben mehrmals hintereinander auf einem frischen Emulator, nach jedem roten Durchlauf der Grund (anr-grund.sh).
+# Aufruf: run-anr-messung.sh <Durchläufe>
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+app=de.familyprojekt.workflowpdf.pro; raus=work/anr; mkdir -p "$raus"; rot=0
+python3 tools/native/webview-runtime.py install work/webview-runtime || exit 1
+bash tools/native/install-family-share-probe.sh || exit 1
+adb install -r -t "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
+adb install -r -t "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
+bash tools/native/fremde-dialoge.sh
+G=$app.NativeGeraeteTest
+proben="$app.NativeAppSwitchTest,$G#tippenImCopilotUeberstehtJedenUmbau,$G#tippenImFormularUeberstehtJedenUmbau,$G#scannerUndFremdeAppImVordergrundUeberstehenUmbau"
+for i in $(seq 1 "$1"); do
+  timeout 10 adb logcat -c || true
+  adb logcat -v time '*:E' ActivityManager:I ActivityTaskManager:I chromium:W WFP-Geraete:I WFP-Appwechsel:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$raus/logcat-$i.txt" 2>&1 & mit=$!
+  adb shell 'while true; do date +%T; cat /proc/loadavg; top -b -n1 -m 6 -q 2>/dev/null | cut -c1-110; sleep 3; done' > "$raus/last-$i.txt" 2>&1 & last=$!
+  start=$SECONDS
+  timeout 600 adb shell am instrument -w -r -e listener $app.HauptfadenWaechter -e class "$proben" $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/ergebnis-$i.txt" 2>&1
+  sleep 1; kill $mit $last 2>/dev/null; wait $mit $last 2>/dev/null
+  if grep -q '^OK (4 tests)' "$raus/ergebnis-$i.txt"; then echo "::notice title=Durchlauf $i::grün nach $((SECONDS-start)) s; Haupt-Faden hing: $(grep -c 'wieder da' "$raus/logcat-$i.txt")-mal, längstens $(grep -oE 'wieder da nach [0-9]+' "$raus/logcat-$i.txt" | grep -oE '[0-9]+' | sort -n | tail -1) ms"; continue; fi
+  rot=$((rot+1)); echo "::warning title=Durchlauf $i ROT::$(grep -aE 'longMsg|shortMsg|AssertionError|Mängel|Copilot ·|Formular ·|Scanner ·|INSTRUMENTATION_RESULT|^Tests run' "$raus/ergebnis-$i.txt" | head -12 | tr '\n' '|' | tr -d '\r' | cut -c1-1500)"
+  bash tools/native/anr-grund.sh "$raus/logcat-$i.txt" "Durchlauf $i"
+  echo "--- Mitschnitt vor dem Ende, Durchlauf $i"; z=$(grep -anE 'not responding|dispatching timed out|focused window' "$raus/logcat-$i.txt" | tail -1 | cut -d: -f1); [ -n "$z" ] && head -$((z+5)) "$raus/logcat-$i.txt" | tail -70 | cut -c1-260
+  echo "--- Last vor dem Ende, Durchlauf $i"; tail -45 "$raus/last-$i.txt"
+done
+echo "::notice title=Messung::$rot von $1 Durchläufen rot"
+[ $rot -eq 0 ]
