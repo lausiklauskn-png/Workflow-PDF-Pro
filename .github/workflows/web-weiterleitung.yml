@@ -1,11 +1,12 @@
 name: Alte Web-Adresse weiterleiten
-# https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ → …/Workflow-PDF/ (docs/BROWSER-APP.md, Schritt 4). Nur von Hand und erst, wenn dort die neue Browser-App steht:
-# sie holt die Dokumente der Pro-Web-Version aus demselben Browser. Hier wird nichts gelöscht.
+# https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ → …/Workflow-PDF/ (docs/BROWSER-APP.md, Schritt 7). Ein eigener Schritt, NIE zusammen mit der Auslieferung: erst
+# steht dort die neue Browser-App, dann liest Klaus in ihren Einstellungen unter „Speicher“ „✓ Alles übernommen“, in jedem Browser, den er benutzt. Erst danach dieser Ablauf.
+# Ob alles übernommen ist, sieht nur er: die Dokumente liegen in seinem Browser. Hier wird nichts gelöscht.
 on:
   workflow_dispatch:
     inputs:
       bestaetigt:
-        description: "Die Browser-App „Workflow PDF“ ist ausgeliefert und geprüft"
+        description: "Hat Klaus in der neuen App unter Einstellungen → Speicher „✓ Alles übernommen“ gelesen?"
         type: choice
         options: [nein, ja]
         default: nein
