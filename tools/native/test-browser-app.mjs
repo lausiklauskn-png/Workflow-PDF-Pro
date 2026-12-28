@@ -13,6 +13,8 @@ const namen = p => p.evaluate(() => __wfpdf.S.docs.map(d => d.name).sort());
 const laedt = p => bis(p, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, null, 'neuer Dienst fertig geladen');
 /** neue App im Vordergrund, egal ob erst beim zweiten Öffnen */
 async function neuOeffnen(u, k) { const p = await u.oeffne(k); if (await u.art(p) === 'neu') return p; await laedt(p); await p.reload(); assert.equal(await u.bereit(p), 'neu'); return p; }
+/** Neu laden; übernimmt mittendrin ein neuer Dienst, lädt die Seite selbst noch einmal und bricht dieses Laden ab */
+const laden = p => p.reload().catch(e => { if (!/ERR_ABORTED|interrupted|detached/i.test(e.message)) throw e; });
 const uebernommen = p => bis(p, () => window.WPPUebernahme?.fertig, null, 'Übernahme fertig');
 const BILD = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 /** Voller Bestand wie von Hand: zwei Ordner, PDFs, Unterschrift, eigene Feldart, Sprache, ein Rest im Notstand des Kerns */
@@ -96,9 +98,13 @@ if (teil('D')) test('D Rückweg: alte App wieder ausgeliefert, sie übernimmt vo
   const u = await U.umgebung(t), k = await u.profil(); let p = await u.oeffne(k); await aktiv(p); await voll(p, 'A'); u.f.app = U.NEU; await laedt(p).catch(() => {}); await p.reload(); await u.bereit(p); if (await u.art(p) === 'alt') { await laedt(p); await p.reload(); await u.bereit(p); }
   assert.equal(await u.art(p), 'neu'); const [neu] = await einlesen(p, ['steuerbescheid-2025.pdf']); await p.evaluate(id => __wfpdf.oeffneDok(id), neu); await p.waitForSelector('#wppWzLeiste');
   await p.evaluate(() => { const e = document.getElementById('edName'); e.value = 'In der neuen App'; e.dispatchEvent(new Event('input')); }); await p.waitForTimeout(700); await p.evaluate(() => __wfpdf.schliesseEditor?.() ?? document.getElementById('edZurueck').click()); await p.waitForTimeout(300); const vor = await abzug(k, 'WorkflohPDF1');
-  u.f.app = U.ALT; await p.reload(); await bis(p, () => !window.WPPWeb && !!window.__wfpdf, null, 'alte App übernimmt'); assert.equal(await u.bereit(p), 'alt'); assert.deepEqual(await namen(p), ['In der neuen App', 'formular-musikschule-ausgefuellt', 'nebenkosten-2025', 'praxis-termin']);
+  u.f.app = U.ALT; await laden(p); await bis(p, () => !window.WPPWeb && !!window.__wfpdf, null, 'alte App übernimmt'); assert.equal(await u.bereit(p), 'alt'); assert.deepEqual(await namen(p), ['In der neuen App', 'formular-musikschule-ausgefuellt', 'nebenkosten-2025', 'praxis-termin']);
   await p.evaluate(id => __wfpdf.oeffneDok(id), neu); await p.waitForSelector('#seiten canvas'); assert.deepEqual(p.__fehler, []); assert.deepEqual(Object.keys((await abzug(k, 'WorkflohPDF1')).files).sort(), Object.keys(vor.files).sort());
-  await p.evaluate(() => document.getElementById('edZurueck').click()); u.f.app = U.NEU; await p.reload(); await u.bereit(p); await laedt(p).catch(() => {}); await p.reload(); assert.equal(await u.bereit(p), 'neu', 'und wieder vor'); assert.equal((await namen(p)).length, 4);
+  await p.evaluate(() => document.getElementById('edZurueck').click()); await p.close(); u.f.app = U.NEU; p = await neuOeffnen(u, k); assert.equal((await namen(p)).length, 4, 'und wieder vor'); await p.close();
+  // Der alte Dienst übernimmt, bevor die Web-Schicht zuhört (langsames Gerät): die Seite darf nicht als neue App unter dem alten Dienst stehen bleiben
+  u.f.app = U.ALT; p = await k.newPage(); await p.addInitScript(() => { const D = navigator.serviceWorker; if (!D?.controller || sessionStorage.length && /spaet/.test(Object.keys(sessionStorage).join())) return; let halt = null; new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.tagName === 'SCRIPT' && /web-schicht/.test(n.src)) { n.type = 'spaeter'; halt = fetch(n.src).then(r => r.text()); } }).observe(document, { childList: true, subtree: true });
+    D.addEventListener('controllerchange', () => { if (!halt) return; sessionStorage.setItem('spaet', '1'); void halt.then(t => { const s = document.createElement('script'); s.textContent = t; document.head.append(s); }); }); });
+  await p.goto(APP); await bis(p, () => !window.WPPWeb && !!window.__wfpdf, null, 'alte App übernimmt, auch wenn der Wechsel zu früh kam'); assert.equal(await u.bereit(p), 'alt'); assert.equal(await p.evaluate(() => Object.keys(sessionStorage).some(x => /spaet$/.test(x))), true, 'der frühe Wechsel ist nachgestellt'); assert.equal((await namen(p)).length, 4);
 });
 
 if (teil('E')) test('E Rückweg mit Arbeit aus der neuen App: Markierung, geänderter Text, Ordner, Felder – die alte App öffnet und speichert, ohne etwas davon wegzuwerfen', async t => {

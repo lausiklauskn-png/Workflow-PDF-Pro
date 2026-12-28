@@ -65,4 +65,4 @@ steht also meist noch die alte App da**, mit dem Fähnchen „Update 2.0.0“: e
 
 ## Proben
 
-`npm run test:browser-app` (A, B, C, D, E, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (32 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
+`npm run test:browser-app` (A, B, C, D, E, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (33 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
