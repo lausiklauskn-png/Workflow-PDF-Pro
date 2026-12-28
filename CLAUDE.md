@@ -87,6 +87,8 @@
 
 **1.0.37 zusammengesetzt (HS-WPP, 26.12.2026, Bausitzung „Suche“; Zweig `claude/wpp-137-sammel`, Build 38, nicht veröffentlicht):** Klartext-Schutz für „Stapel prüfen“ und Notstände, Ablage „KI-Modelle“ nicht erreichbar, Kern **1.2.19** (Workflow-PDF 43062b7), Tresor-Paket #159 @ 1b9049d. ⚠ `S.docs` ist nicht mehr die ganze Bibliothek: beschädigte Dokumente stehen in `S.kaputt`; wer sichert, spiegelt, umzieht, aufräumt oder zählt, nimmt sie mit, die Liste lädt nur `__wfpdf.ladeBibliothek()`. Regeln `docs/SICHERUNG-UND-HINTERGRUND.md` letzter Abschnitt, Inhalt und Grenzen `docs/FASSUNG-1.0.37.md`. Probe `test:kaputt`, Gegenprobe. Nicht am Gerät.
 
+**Veröffentlicht 28.12.2026 als 1.0.38**/Build 39 Android + Windows + Web aus d26b2cf (1.0.37 übersprungen; Nachweis `docs/VEROEFFENTLICHUNG-1.0.38.json`, nicht erneut auslösen; nächste 1.0.39).
+
 **Veröffentlicht 26.12.2026 als 1.0.36**/Build 37 Android + Windows aus 036c3c5 (Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`, nicht erneut auslösen; nächste 1.0.37). Offene Arbeiten aller Pro-Apps: `docs/PLAN_NAECHSTE_RUNDE.md`.
 
 **Veröffentlicht 23.12.2026 als 1.0.35**/Build 36 Android + Windows aus a198e60 (Nachweis `docs/VEROEFFENTLICHUNG-1.0.35.json`, nicht erneut auslösen; nächste 1.0.36).
