@@ -153,6 +153,9 @@ test('Tresor schneller', async t => {
       assert.equal(await schluesselWert(page), vorher, 'solange der Strich wartet, bleibt der Schlüssel');
       await page.evaluate(() => window.__weiter()); await beiLeer(page); for (let i = 0; i < 100 && await schluesselDa(page); i++) await page.waitForTimeout(100);
       assert.equal(await schluesselDa(page), false, 'nach dem Ende des Wartenden: Schlüssel weggeworfen'); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb']); assert.deepEqual(g.fehler, []);
+      // Noch im Hintergrund ändert etwas ein Dokument, nachdem alles aufgeräumt war: es wird gespeichert, und auch der dafür geholte Schlüssel geht wieder
+      const geholt = await page.evaluate(async id => { const V = window.Capacitor.Plugins.WorkflowVault, f = V.zwischenSchluessel; let n = 0; V.zwischenSchluessel = async a => { n++; return f(a); }; window.__geholt = () => n; await window.WPPDocAendern(id, d => { d.name = 'Spät umbenannt'; }); return n; }, id); assert.ok(geholt >= 1, 'die späte Änderung holt den Schlüssel');
+      for (let i = 0; i < 100 && await schluesselDa(page); i++) await page.waitForTimeout(100); assert.equal(await schluesselDa(page), false, 'späte Änderung im Hintergrund: auch der neue Schlüssel geht'); assert.deepEqual(await namen(page), ['Spät umbenannt']); await page.waitForTimeout(1500); assert.ok(await page.evaluate(() => window.__geholt()) <= geholt + 2, 'danach ist Ruhe');
       // Wieder vorn: der nächste Strich bekommt einen neuen Schlüssel und kommt an
       await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
       await strich(page, 30, 'Rosa'); assert.equal(await schluesselDa(page), true, 'neuer Schlüssel'); await g.toeten(); const p2 = await g.starten(); assert.deepEqual(await farben(p2, id), ['Blau', 'Gelb', 'Rosa']);

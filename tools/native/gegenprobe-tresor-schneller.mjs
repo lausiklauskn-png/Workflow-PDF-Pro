@@ -76,7 +76,8 @@ const FAELLE = [
   { name: 'Wartende Fassung derselben Sitzung wird ersetzt', teil: '8', datei: Z, alt: "const SITZUNG = LAUF + '.' + (++oeffnung);", neu: 'const SITZUNG = LAUF;', soll: ['die wartende Fassung ist unberührt'] },
   /* Aufräumen im Hintergrund auf einem langsamen Gerät (1.0.38) */
   { name: 'Hintergrund: nach fester Zahl aufgegeben', teil: '9', datei: NV, alt: "&&Date.now()<ende;ms=Math.min(10000,ms*1.5))", neu: "&&ende-Date.now()>297600;ms=400)", soll: ['nach dem Ende des Wartenden: Schlüssel weggeworfen'] },
-  { name: 'Hintergrund: Schlüssel weg, während ein Strich noch rechnet', teil: '9', datei: NV, alt: 'if(await gebunden.aufraeumen(stricheOffen))return;', neu: 'if(await gebunden.aufraeumen(async()=>0))return;', soll: ['solange der Strich wartet, bleibt der Schlüssel'] },
+  { name: 'Hintergrund: Schlüssel weg, während ein Strich noch rechnet', teil: '9', datei: NV, alt: 'if(await gebunden.aufraeumen(stricheOffen)&&n===geholt)return;', neu: 'if(await gebunden.aufraeumen(async()=>0))return;', soll: ['solange der Strich wartet, bleibt der Schlüssel'] },
+  { name: 'Hintergrund: späte Änderung lässt einen neuen Schlüssel liegen', teil: '9', datei: NV, alt: 'if(hinten())setTimeout(()=>{if(hinten()&&!hintenLaeuft)void hintenAufraeumen().catch(()=>{});},400);', neu: '', soll: ['späte Änderung im Hintergrund: auch der neue Schlüssel geht'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {
