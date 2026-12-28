@@ -1,0 +1,60 @@
+{
+ "version": "1.0.38",
+ "build": 39,
+ "source": {
+  "android": "d26b2cf6e51c2e562a80c76944b90155bbb4f95d",
+  "windows": "d26b2cf6e51c2e562a80c76944b90155bbb4f95d"
+ },
+ "pullRequest": [
+  162
+ ],
+ "recordedUtc": "2026-12-28T16:45:00Z",
+ "freigabe": "Klaus, 26.12.2026: „Du brauchst nicht zu fragen, du hast mein Ja hiermit.“; ausgelöst von HS-WPP.",
+ "inhalt": "Enthält auch alles aus 1.0.37 (nie veröffentlicht): kein Klartext mehr aus „Stapel prüfen“ und den Notständen, Ablage „KI-Modelle“ nicht erreichbar, halber Verzeichnis-Stand im Tresor behoben. Kern 1.2.21.",
+ "releases": [
+  {
+   "tag": "v1.0.38",
+   "run": 52331879754,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.38.apk",
+     "bytes": 119524392,
+     "sha256": "815e90e9f778b8669d245e1547d2cf8c4e3c63da5a3df4ce299f843ff1a7c407",
+     "versionCode": 39,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.38",
+   "run": 52331907257,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.38-Setup.exe",
+     "bytes": 45551862,
+     "sha256": "bfb1a649b75864fd2979244f543073bd39744cada781cfa38c3f6b48d6e38781",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "vorabGeprueft": {
+  "nativeAcceptance": 52325192707,
+  "windowsApp": 52325192757
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC"
+ ],
+ "bekannteLuecken": [
+  "Unter hoher Rechenlast kann die App auf Android 12 im Emulator über 5 s beim Zeichnen hängen, wie in 1.0.36: der Kern gibt gezeichnete Seiten nicht frei. Behebung mit Kern 1.2.23 in 1.0.39.",
+  "Der Scanner ist beim Drehen im Emulator womöglich rund 10 % langsamer; ein Grund im Code ist nicht gefunden."
+ ],
+ "naechsteFreieFassung": "1.0.39"
+}
