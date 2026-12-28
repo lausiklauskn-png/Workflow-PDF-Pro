@@ -16,7 +16,7 @@ if (!jars) { console.error('TRESOR_JARS fehlt'); process.exit(2); }
 const cp = [join(jars, 'junit-4.13.2.jar'), join(jars, 'hamcrest-core-1.3.jar')];
 
 const faelle = [
-  ['Verbund: anderer Inhalt mit derselben Kennung erlaubt', 'Uebergaben.java', 'throw new IOException("TRESOR_UEBERGABE_KONFLIKT");', 'return e;', 'ausgewählteUebergabenHinUndZurueck'],
+  ['Verbund: anderer Inhalt mit derselben Kennung erlaubt', 'Uebergaben.java', 'throw new IOException("TRESOR_UEBERGABE_KONFLIKT");', 'return;', 'ausgewählteUebergabenHinUndZurueck'],
   ['Verbund: Weitergabe gilt bereits als Empfang', 'Uebergaben.java', 'return tresor.marken(fach.slug,ziel).contains(e.id);', 'return true;', 'ausgewählteUebergabenHinUndZurueck'],
   ['Verbund: Original-Prüfsumme nicht kontrolliert', 'Uebergaben.java', 'if(bytes.length!=e.groesse || !sha(bytes).equals(e.sha256))', 'if(bytes.length!=e.groesse)', 'uebergabeGroessenGrenzeUndUnpassendePruefsumme'],
   ['PB-Eingang: falscher Empfänger', 'Fach.java', '"Eingang-Private-Brain", null, PRIVATE_BRAIN_APP', '"Eingang-Private-Brain", null, PRIVATE_BRAIN_V3_APP', 'privateBrainEingangUndGeleseneEmpfaengermarken'],
@@ -116,7 +116,7 @@ const faelle = [
   ['Fach leer: unlesbarer Ordner auf der Platte gilt als leer', 'DateiAblage.java', 'if (!f.isDirectory()) return', 'if (true) return', 'fehlenderSchluesselNurBeiLeeremFachNeu'],
   ['Fach-Schlüssel: ausgetauscht, trotzdem mit dem gemerkten', 'TresorOrdner.java', 'if (MessageDigest.isEqual(da, jetzt)) return jetzt;', 'if (da != null) return da.clone();', 'schluesseldateiAendertSichMittenInDerSitzung'],
   ['Fach-Schlüssel: vor dem Verzeichnis nicht verglichen', 'TresorOrdner.java', 'byte[] roh) throws IOException {\n        byte[] k = schluesselZumSchreiben(f);', 'byte[] roh) throws IOException {\n        byte[] k = fachSchluessel(f.slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
-  ['Fach-Schlüssel: vor der Datei nicht verglichen', 'TresorOrdner.java', 'ablage.ordner(ordner);\n            byte[] k = schluesselZumSchreiben(f);', 'ablage.ordner(ordner);\n            byte[] k = fachSchluessel(slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
+  ['Fach-Schlüssel: vor der Datei nicht verglichen', 'TresorOrdner.java', 'ablage.ordner(ordner);\n            byte[] k = schluesselZumSchreiben(f);', 'ablage.ordner(ordner);\n            byte[] k = fachSchluessel(f.slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
   ['Kopf: Lesefehler danach löscht den Passwort-Platz', 'TresorOrdner.java', 'if (t.keinEigenerKopf()) for', 'for', 'lesefehlerNachDemKopf'],
   ['Kopf: unlesbar gilt als keiner', 'TresorOrdner.java', 'catch (IOException unklar) { return false; }\n    }\n\n    /**\n     * Code', 'catch (IOException unklar) { return true; }\n    }\n\n    /**\n     * Code', 'lesefehlerNachDemKopf'],
   ['Kopf: der einer anderen App gilt als eigener', 'TresorOrdner.java', 'if (!id.equals(kennung(a))) throw fehler("TRESOR_DA");', '', 'zweiAppsLegenDenTresorAnGenauEinKopf'],
