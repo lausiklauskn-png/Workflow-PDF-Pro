@@ -115,7 +115,7 @@ test('Bedeutungssuche in der Hülle',async t=>{
   const gestellt=async(page,ms=0)=>{await page.route('**/models/Xenova/multilingual-e5-small/config.json',r=>r.fulfill({contentType:'application/json',body:'{}'}));await page.addInitScript(`(${modellStellen})(${ms});window.SBKIM_MODEL_ROOT='/models/';`);await page.reload();await page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&(!window.WFPNativeVault||!WFPNativeVault.gate.blocked));};
   if(da('D'))await t.test('D Abnahme: Bescheinigung oben – aus, an, ohne Wortliste; Neues von selbst, auch nach dem Neuladen',async()=>{
     for(const [breite,hoehe] of [[360,740],[1280,800]]){
-      const {page,fehler}=await u.seite({breite,hoehe});await gestellt(page);await page.click('[data-sich-spaeter]').catch(()=>{});await unterlagenEinlesen(page);
+      const {page,fehler}=await u.seite({breite,hoehe});await gestellt(page);await unterlagenEinlesen(page);
       for(const q of ['ich suche meine Krankschreibungen','Krankschreibung','gelber Schein']){await suchen(page,q);const l=await trefferNamen(page);assert.equal(l[0],AU,breite+' aus, „'+q+'“: '+l.join(' | '));}
       await suchen(page,'ich suche meine Krankschreibungen');assert.deepEqual(await trefferNamen(page),[AU,GEHALT],breite+': die Gehaltsabrechnung steht dahinter');await foto(page,'suche-angebot-'+breite);
       await einschalten(page);await fertig(page);

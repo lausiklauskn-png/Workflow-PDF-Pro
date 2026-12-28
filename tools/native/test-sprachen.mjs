@@ -61,7 +61,7 @@ async function rundgang(page, ansicht) {
 }
 async function vorbereiten(u, w, h, lang) {
   const { page, fehler } = await u.seite({ breite: w, hoehe: h, lang });
-  await dokumenteEinlesen(page, DOKS); await page.click('[data-sich-spaeter]').catch(() => {});
+  await dokumenteEinlesen(page, DOKS);
   await page.evaluate(async ([ordner, stapel]) => {
     const L = PDFLib, p = await L.PDFDocument.create(); for (let i = 0; i < 3; i++) p.addPage([595, 842]).drawText('Zq ' + i, { x: 50, y: 700 });
     await WFP.DB.put('folders', { id: 'o-1', name: ordner });

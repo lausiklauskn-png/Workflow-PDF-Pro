@@ -526,7 +526,7 @@ test('B Stapel prüfen im App-Stand', async t => {
   /* E Aussehen (HS-WPP 22.12.2026, neues Design). Rundgang durch jede Ansicht mit einem unsicheren Wort, einer Frist und einem vorgeschlagenen Schnitt. */
   const rundgang = async (page, ansicht) => {
     const pdf = await stapelPdf(page, [{ z: BRIEF.strom }, { z: BRIEF.steuer1 }, { z: BRIEF.steuer2 }, { z: BRIEF.kasse }]);
-    await inBibliothek(page, 'Probe Vertrag.pdf', await digital(page)); await page.evaluate(() => window.__wfpdf.zeichneBibliothek?.()); await page.click('[data-sich-spaeter]').catch(() => {});
+    await inBibliothek(page, 'Probe Vertrag.pdf', await digital(page)); await page.evaluate(() => window.__wfpdf.zeichneBibliothek?.());
     await einreihen(page, [['Kaputt.pdf', [1, 2, 3]], ['Scan 2026-12-22 Post.pdf', pdf]]); await bereit(page); await page.waitForSelector('#wppStapelLeiste [data-stapel-bereit]'); await ansicht('leiste');
     await page.evaluate(() => WPPStapel.oeffnen()); await page.waitForSelector('[data-stapel-fehlerliste]'); await ansicht('liste');
     await page.click('#wppStapel [data-stapel-pruefen]'); await page.waitForSelector('[data-band]'); await page.waitForTimeout(600); await ansicht('trennen');

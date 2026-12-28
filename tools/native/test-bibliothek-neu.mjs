@@ -131,7 +131,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('D Handy 360×740: drei Kacheln 40 px ohne Wort (OCR dabei), die übrigen vorn im Feld, kein Querrollen', async () => {
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
     await page.waitForSelector('#wppLeiste [data-wpp-k="stapel"]', { state: 'attached' });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, NAMEN.slice(0, 3));
     const r = await leisteIds(page);
     assert.equal(r.length, 3, 'höchstens drei: ' + r); assert.ok(r.includes('ocr'), 'OCR bleibt zu sehen: ' + r);
     const k = await page.evaluate(() => [...document.querySelectorAll('#wppLeiste > [data-wpp-k]:not([hidden]), #wppMehr')].map(e => {
@@ -164,7 +164,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
 
   await t.test('E Sortieren ▾: die Wahl des Kerns als Menü unter der Pille, Richtungspfeil dreht um und bleibt gemerkt', async () => {
     const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 4)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, NAMEN.slice(0, 4));
     const namen = () => page.evaluate(() => [...document.querySelectorAll('#dokGitter .dok')].map(d => d.querySelector('.dok-name, h3, .dok-titel, [data-name]')?.textContent?.trim() || d.dataset.id));
     await page.waitForSelector('#wppSort');
     const reihe = await page.evaluate(() => { const o = document.getElementById('wppOrdnerWahl').getBoundingClientRect(), s = document.getElementById('wppSort').getBoundingClientRect(); return { gleicheZeile: Math.abs((o.top + o.height / 2) - (s.top + s.height / 2)) < 8, rechts: s.left > o.left }; });
@@ -241,7 +241,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
 
   await t.test('H Bilder und Prüfen: die Kachel zeigt die Leiste des Kerns, sonst nicht in der Daueransicht', async () => {
     const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, NAMEN.slice(0, 2));
     assert.equal(await sichtbar(page, '#pruefAlle'), false); assert.equal(await sichtbar(page, '#bildZeilen'), false);
     await feldAuf(page);
     assert.equal(await page.textContent('#wppFeld [data-wpp-k="pruefen"] .wpp-k-punkt'), '2', 'Zähler-Punkt: zwei ungeprüft');
@@ -256,7 +256,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
 
   await t.test('J Ruhe: in Ruhe baut die Hülle nichts um (keine Schleife zwischen den Beobachtern), mit und ohne offenes Feld', async () => {
     const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, NAMEN.slice(0, 3));
     const messen = () => page.evaluate(() => new Promise(r => { let n = 0; const o = new MutationObserver(m => { n += m.length; }); o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); setTimeout(() => { o.disconnect(); r(n); }, 1500); }));
     await page.waitForTimeout(800); assert.equal(await messen(), 0, 'Änderungen in Ruhe');
     await feldAuf(page); await page.click('#wppFeld [data-wpp-k="aktiv"]'); await page.waitForTimeout(800); assert.equal(await messen(), 0, 'Änderungen in Ruhe mit offenem Feld');
@@ -269,7 +269,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     for (const [w, h] of [[360, 740], [1280, 800]]) for (const ordner of [VIER, FUENFZIG]) {
       const fall = w + '/' + ordner.length + ': ';
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
       await page.evaluate(async n => { for (const x of n) await WFP.DB.put('folders', { id: 'o-' + x, name: x }); }, ordner);
       await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForSelector('#wppOrdnerWahl'); await page.waitForTimeout(400);
       const zeile = () => page.evaluate(() => { const z = document.getElementById('wppOrdnerZeile').getBoundingClientRect(), kinder = [...document.getElementById('wppOrdnerZeile').querySelectorAll('button')].filter(b => b.getBoundingClientRect().height > 0 && !b.hidden);
@@ -411,7 +411,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('L Karten: Handy kompakte Zeilen, Tablet schmale Kacheln so breit wie das Seitenbild (seit 1.0.31, 50 Dokumente: test-karten.mjs), Kartenfuß und Prüfstand erst auf „⋯“', async () => {
     for (const [w, h] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN); await page.click('[data-sich-spaeter]').catch(() => {}); await page.waitForTimeout(300);
+      await dokumenteEinlesen(page, NAMEN); await page.waitForTimeout(300);
       const m = () => page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], r = k.map(e => e.getBoundingClientRect());
         return { n: k.length, h: Math.max(...r.map(x => x.height)), spalten: new Set(r.map(x => Math.round(x.left))).size, bild: document.querySelector('#dokGitter .dok-bild').getBoundingClientRect().height,
           fuss: k.filter(e => e.querySelector('.dok-akt').getBoundingClientRect().height > 0).length, pruef: k.filter(e => { const p = e.querySelector('.dok-pruefung.offen'); return p && p.getBoundingClientRect().height > 0; }).length,
@@ -436,7 +436,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
 
   await t.test('M Suche: Ergebnisse nur einmal – eigene Bibliothek als gefilterte Karten, Tresor als kleine Gruppe darunter', async () => {
     const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 });
-    await dokumenteEinlesen(page, ['Rechnung Garage', ...NAMEN.slice(0, 3)]); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, ['Rechnung Garage', ...NAMEN.slice(0, 3)]);
     await page.fill('#bibSuche', 'Rechnung'); await page.press('#bibSuche', 'Enter');
     await page.waitForFunction(() => /Rechnung Muster 2026\.pdf/.test(document.querySelector('#wppUeberall [data-pro-ue-liste]')?.textContent || ''));
     const r = await page.evaluate(() => ({ karten: [...document.querySelectorAll('#dokGitter > .dok .dok-name')].map(e => e.textContent.trim()),
@@ -461,7 +461,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('O Kopf höchstens zwei Zeilen, auch im Dokument: keine OCR-Zeile, keine Pille des Knotens', async () => {
     for (const [w, h] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 2));
       for (const ort of ['bibliothek', 'dokument']) {
         if (ort === 'dokument') { await page.click('#dokGitter .dok .dok-name'); /* der Name öffnet überall direkt; das Seitenbild macht am Handy erst groß (test-karten L) */ await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on')); await page.waitForTimeout(400); }
         const r = await page.evaluate(() => { const k = document.querySelector('header.kopf').getBoundingClientRect(), sicht = id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; };
@@ -505,7 +505,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('Q Papierkorb der aufgeklappten Karte: mittig getippt fragt er nach (1280, 700, 360) – das „⋯“ liegt nicht darüber', async () => {
     for (const [w, h] of [[1280, 800], [700, 800], [360, 740]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
       const k = page.locator('#dokGitter > .dok').first(); await k.locator('.wpp-dok-mehr').click(); await page.waitForTimeout(200);
       const r = await page.evaluate(() => { const k = document.querySelector('#dokGitter > .dok');
         return [...k.querySelectorAll('.dok-akt button')].map(b => { const x = b.getBoundingClientRect(); const top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { a: [...b.attributes].map(a => a.name).find(n => n.startsWith('data-')), trifft: b === top || b.contains(top) }; }); });
@@ -523,7 +523,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('R Hinweise: lange umbrechen (höchstens zwei Zeilen, nichts abgeschnitten); im Dokument über dem Fuß, Werkzeuge frei; Knöpfe ≥ 24 px', async () => {
     for (const [w, h] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 1)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 1));
       await page.waitForSelector('[data-dok-pdf]', { state: 'visible' });   // ein Dokument: der Kern öffnet es gleich
       await page.click('[data-gruppe]:has-text("Ausfüllen")'); await page.waitForTimeout(300);
       await page.locator('[data-werkzeug]:visible', { hasText: /^Text$/ }).first().click();
@@ -572,7 +572,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
 
   await t.test('T Speichern: nur EIN Hinweis, im neuen Stil (kein gelber Balken)', async () => {
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 1)); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, NAMEN.slice(0, 1));
     await page.evaluate(() => { Capacitor.Plugins.WorkflowFiles.save = async () => ({ saved: true }); });
     await page.waitForSelector('[data-dok-pdf]', { state: 'visible' });
     await page.evaluate(() => { window.__sicht = []; new MutationObserver(() => { for (const e of [document.getElementById('toast'), document.getElementById('nativeFileStatus')]) { if (!e) continue;
@@ -590,7 +590,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('U Kleines: Punkt nicht am „⋯“, lange Namen am Handy auf zwei Zeilen, DEMO-Marke ≥ 24 px', async () => {
     const LANG = 'Nebenkostenabrechnung der Wohnungseigentümergemeinschaft Musterstadt';
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
-    await dokumenteEinlesen(page, [LANG, ...NAMEN.slice(0, 2)]); await page.click('[data-sich-spaeter]').catch(() => {});
+    await dokumenteEinlesen(page, [LANG, ...NAMEN.slice(0, 2)]);
     const m = await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter > .dok')], p = k[0].querySelector('.wpp-dok-offen').getBoundingClientRect(), mehr = k[0].querySelector('.wpp-dok-mehr').getBoundingClientRect(), hk = k[0].querySelector('.dok-haken').getBoundingClientRect();
       const n = [...document.querySelectorAll('#dokGitter .dok-name')].map(e => ({ t: e.textContent, zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), ab: e.scrollHeight > e.clientHeight + 1, karte: Math.round(e.closest('.dok').getBoundingClientRect().height) }));
       return { ueber: Math.round(mehr.top + mehr.height / 2 - p.bottom), kreis: !(p.right <= hk.left || p.left >= hk.right || p.bottom <= hk.top || p.top >= hk.bottom), n }; });
@@ -615,7 +615,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('V Bedienflächen im Kopf ≥ 24 px (Name, Version, zuletzt benutzte Ordner), Kopf nicht höher', async () => {
     for (const [w, h, kopfMax] of [[360, 740, 56], [1280, 800, 64]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
       await page.evaluate(async () => { for (const n of ['Steuer', 'Bank']) await WFP.DB.put('folders', { id: 'o-' + n, name: n }); localStorage.setItem('wpp_ordner_zuletzt_v1', JSON.stringify(['o-Steuer', 'o-Bank'])); });
       await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(400);
       const r = await page.evaluate(() => ({ kopf: document.querySelector('header.kopf').getBoundingClientRect().height, quer: document.documentElement.scrollWidth - innerWidth,
@@ -632,7 +632,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('W Ordner ausgeben: im „⋯“ eines Ordners mit Inhalt, wirksam bis zur ZIP mit beiden PDFs; leerer Ordner ohne den Punkt', async () => {
     for (const [w, h] of [[360, 740], [1280, 800]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
       await page.evaluate(async () => { for (const n of ['Steuer', 'Leer']) await WFP.DB.put('folders', { id: 'o-' + n, name: n }); for (const d of (await WFP.DB.all('docs')).slice(0, 2)) { d.folderId = 'o-Steuer'; await WFP.DB.put('docs', d); } });
       await page.reload(); await page.waitForSelector('#dokGitter .dok'); await page.waitForTimeout(300);
       await page.evaluate(() => { const f = Capacitor.Plugins.WorkflowFiles, z = window.__aus = { teile: [] }; f.begin = async a => { z.name = a.name; return { id: 'x' }; }; f.append = async a => { z.teile.push(a.data); return {}; }; f.save = async () => { z.gespeichert = true; return { saved: true }; }; });
@@ -654,7 +654,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
   await t.test('I Startlage: die PDFs beginnen oben (< 25 % der Höhe), am Handy ohne Querrollen', async () => {
     for (const [w, h] of [[2000, 1125], [1280, 800], [360, 740]]) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN); await page.click('[data-sich-spaeter]').catch(() => {}); await page.waitForTimeout(300);
+      await dokumenteEinlesen(page, NAMEN); await page.waitForTimeout(300);
       const lage = await startLage(page);
       if (w >= 1280) assert.ok(lage < 0.25, w + '×' + h + ': PDFs beginnen bei ' + Math.round(lage * 100) + ' % (vorher ~57 %)');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, w + ': kein Querrollen');
