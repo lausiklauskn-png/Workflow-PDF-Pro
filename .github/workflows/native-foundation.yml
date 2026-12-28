@@ -324,6 +324,21 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Stapel mit Tresor und Gegenprobe
         run: npm run test:stapel-tresor && npm run test:stapel-tresor-gegenprobe
+  abrufe:
+    # Nichts geht ungefragt nach draußen (28.12.2026): jeder Knopf der App auf einem leeren Gerät, jeder Abruf wird mitgeschrieben; danach die Gegenprobe.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Ungefragte Abrufe und Gegenprobe
+        run: npm run test:abrufe && npm run test:abrufe-gegenprobe
   kaputt:
     # Beschädigte Dokumente (Kern ab 1.2.19): die Hülle behält sie überall, legt selbst nur heile an, auch mit Bestand aus 1.0.27; danach die Gegenprobe.
     runs-on: ubuntu-24.04
