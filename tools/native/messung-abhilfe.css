@@ -1,0 +1,4 @@
+/* Nur zur Messung (run-anr-messung.sh paar-abhilfe) */
+.pm-lage:not(:has(.pm-marke)):is([data-modus=""],:not([data-modus])){mix-blend-mode:normal!important}
+#seiten>.seite{content-visibility:auto}
+body:has(.scan) #sc-ed{visibility:hidden}

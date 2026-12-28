@@ -18,6 +18,34 @@ if [ "${2:-ruhig}" = kalt ]; then
   exit $s
 fi
 if [[ "${2:-ruhig}" = *last ]]; then for k in $(seq "${SCHLEIFEN:-$(nproc)}"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
+if [[ "${2:-}" = paar* ]]; then
+  # Zwei Fassungen abwechselnd auf DEMSELBEN Emulator (A B B A …): Rechner sind verschieden schnell, nur der Vergleich im selben Lauf zählt.
+  bash tools/native/fremde-dialoge.sh; A=work/apk/a; B=work/apk/b; CSS=""
+  [[ "$2" = paar-abhilfe* ]] && { B=$A; CSS="$(base64 -w0 tools/native/messung-abhilfe.css)"; }
+  tot_a=0; tot_b=0; : > "$raus/paar.txt"
+  for x in A B B A A B B A A B B A; do
+    d=$A; css=""; [ $x = B ] && { d=$B; css="$CSS"; }
+    adb uninstall $app.debug >/dev/null 2>&1; adb uninstall $app.debug.test >/dev/null 2>&1
+    adb install -t $d/app.apk >/dev/null && adb install -t $d/test.apk >/dev/null || { echo "Installation scheitert"; exit 1; }
+    sleep 4; adb logcat -c; adb logcat -v time WFP-Messung:I WindowManager:I '*:S' > "$raus/runde.txt" 2>&1 & mit=$!
+    timeout 300 adb shell am instrument -w -r ${css:+-e css64 "$css"} -e class $app.NativeZeichnenMessungTest $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/ergebnis.txt" 2>&1
+    sleep 1; kill $mit; wait $mit 2>/dev/null; ok=ja; grep -q '^OK (1 test' "$raus/ergebnis.txt" || { ok=nein; grep -aE 'longMsg|Error' "$raus/ergebnis.txt" | head -2 | cut -c1-220; adb shell 'wm size reset; wm density reset; settings put system font_scale 1.0'; }
+    { echo "RUNDE $x $ok"; grep -aoE 'SCHRITT .*|UEBER5 .*|UEBER45 .*' "$raus/runde.txt"; } | tee -a "$raus/paar.txt"
+  done
+  python3 - "$raus/paar.txt" "$2" <<'PY'
+import re, statistics as st, sys
+w = {}; tot = {'A': 0, 'B': 0}; n = {'A': 0, 'B': 0}; x = ''
+for z in open(sys.argv[1], errors='replace'):
+    if z.startswith('RUNDE'): _, x, ok = z.split(); n[x] += 1; tot[x] += ok == 'nein'
+    m = re.match(r'SCHRITT (.+?) · (.+?) (\d+) ms', z)
+    if m: w.setdefault(m[1], {'A': [], 'B': []})[x].append(int(m[3]))
+aus = ['%s · abgebrochen A %d/%d, B %d/%d' % (sys.argv[2], tot['A'], n['A'], tot['B'], n['B'])]
+for f, d in w.items():
+    aus.append('PAAR ' + f + ' ' + ' | '.join('%s n=%d Mitte %d größter %d über2 %d über5 %d' % (k, len(l), st.median(l), max(l), sum(v > 2000 for v in l), sum(v >= 5000 for v in l)) for k, l in d.items() if l))
+print('\n'.join(aus)); print('::notice title=' + sys.argv[2] + '::' + '%0A'.join(aus))
+PY
+  exit 0
+fi
 bash tools/native/install-family-share-probe.sh || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1

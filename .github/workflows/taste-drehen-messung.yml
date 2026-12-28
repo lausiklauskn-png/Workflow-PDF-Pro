@@ -34,24 +34,18 @@ jobs:
           retention-days: 7
   messen:
     needs: webview-runtime
-    name: messen (${{ matrix.stand }}, ${{ matrix.lauf }})
+    name: messen (${{ matrix.art }}, ${{ matrix.lauf }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        stand: ['68b6c7c6', 'v1.0.36']
-        lauf: [ruhig 1, ruhig 2, last 1, last 2, last 3]
+        art: [paar-versionen, paar-abhilfe]
+        lauf: [ruhig 1, ruhig 2, ruhig 3, last 1, last 2, last 3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: App-Stand einsetzen, Messung aus diesem Zweig behalten
-        run: |
-          mkdir -p /tmp/mess && J=android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro
-          cp $J/NativeZeichnenMessungTest.java $J/HauptfadenWaechter.java $J/Messlauf.java tools/native/run-anr-messung.sh tools/native/anr-grund.sh /tmp/mess/
-          git checkout -q --force ${{ matrix.stand }}
-          cp /tmp/mess/*.java $J/ && cp /tmp/mess/*.sh tools/native/ && git status --short && git log -1 --oneline
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -61,10 +55,19 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - run: npm ci
-      - run: npm run sync:android
-      - working-directory: android
-        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Fassungen bauen, Messung aus diesem Zweig behalten
+        run: |
+          J=android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro; mkdir -p /tmp/mess
+          cp $J/NativeZeichnenMessungTest.java $J/HauptfadenWaechter.java $J/Messlauf.java tools/native/run-anr-messung.sh tools/native/anr-grund.sh tools/native/messung-abhilfe.css /tmp/mess/
+          bau() {
+            git checkout -q --force "$1"; cp /tmp/mess/*.java $J/; git log -1 --oneline
+            npm ci >/dev/null && npm run sync:android >/dev/null
+            (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest)
+            mkdir -p "work/apk/$2"; cp android/app/build/outputs/apk/debug/*.apk "work/apk/$2/app.apk"; cp android/app/build/outputs/apk/androidTest/debug/*.apk "work/apk/$2/test.apk"
+          }
+          bau 68b6c7c6 a
+          if [ ${{ matrix.art }} = paar-versionen ]; then bau v1.0.36 b; fi
+          cp /tmp/mess/*.sh /tmp/mess/*.css tools/native/; sha256sum work/apk/*/*.apk
       - name: KVM für den Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -84,10 +87,10 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: STAND="${{ matrix.stand }}-${{ matrix.lauf }}" SCHLEIFEN=2 bash tools/native/run-anr-messung.sh 1 ${{ startsWith(matrix.lauf, 'last') && 'zeichnen-last' || 'zeichnen' }}
+          script: SCHLEIFEN=2 bash tools/native/run-anr-messung.sh 1 ${{ matrix.art }}${{ startsWith(matrix.lauf, 'last') && '-last' || '' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: anr-${{ matrix.stand }}-${{ matrix.lauf }}
+          name: anr-${{ matrix.art }}-${{ matrix.lauf }}
           path: work/anr/
           retention-days: 7

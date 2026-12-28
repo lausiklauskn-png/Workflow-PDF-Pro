@@ -6,7 +6,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
-import android.view.View;
 import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -93,15 +92,17 @@ public final class NativeZeichnenMessungTest {
         try {
             for (int runde = 0; runde < 1; runde++) try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
                 s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.WPPCopilot&&window.WPPDokument&&window.PDFLib)");
+                String css = InstrumentationRegistry.getArguments().getString("css64"); // Abhilfe zur Probe, ohne neue App
+                if (css != null) assertTrue("true".equals(js("(()=>{const s=document.createElement('style');s.textContent=atob('" + css + "');document.head.append(s);return s.sheet.cssRules.length>0})()")));
                 js("localStorage.setItem('wpp_ocr_v1','aus');window.__dok=0;(async()=>{const {PDFDocument,StandardFonts}=PDFLib,pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica);for(let i=0;i<8;i++){const p=pdf.addPage([595,842]);for(let z=0;z<40;z++)p.drawText('Erfundene Zeile '+z+' auf Seite '+(i+1),{x:60,y:780-z*18,size:12,font:f});}await __wfpdf.importDateien([new File([await pdf.save()],'Messung.pdf',{type:'application/pdf'})],null,{});window.__dok=1;})();true");
                 warte("window.__dok===1&&document.getElementById('sc-ed').classList.contains('on')&&document.querySelectorAll('#seiten>.seite').length===8"); Thread.sleep(2500);
                 fall = "Dokument"; messen(werte);
                 js("window.__scan=0;(async()=>{__wfpdf.dlg.scanStarten('bibliothek');const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);x.fillStyle='#000';x.font='40px sans-serif';x.fillText('ERFUNDEN',80,200);const b=await new Promise(r=>c.toBlob(r,'image/png'));await WFP.Scanner.hinzu([new File([b],'Foto.png',{type:'image/png'})]);window.__scan=1;})();true");
                 warte("window.__scan===1"); Thread.sleep(1500);
-                for (String f : new String[]{"Scanner", "leere Seite", "ohne Web-Ansicht"}) {
+                for (String f : new String[]{"Scanner", "Textseite", "leere Seite"}) {
                     fall = f; WebView v = app.getBridge().getWebView();
                     if (f.startsWith("leere")) instr.runOnMainSync(() -> v.loadUrl("about:blank"));
-                    if (f.startsWith("ohne")) instr.runOnMainSync(() -> v.setVisibility(View.GONE));
+                    if (f.startsWith("Text")) { StringBuilder t = new StringBuilder("<!DOCTYPE html><meta name=viewport content='width=device-width'><body style='font:16px sans-serif;background:#fff'>"); for (int i = 0; i < 400; i++) t.append("<p>Erfundene Zeile ").append(i).append(" einer gewöhnlichen Textseite zum Vergleich.</p>"); instr.runOnMainSync(() -> v.loadDataWithBaseURL(null, t.toString(), "text/html", "utf-8", null)); }
                     Thread.sleep(2500); messen(werte);
                 }
             }
