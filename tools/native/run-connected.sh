@@ -16,7 +16,7 @@ bash ../tools/native/fremde-dialoge.sh
 timeout 10 adb shell logcat -c >/dev/null 2>&1 || true
 adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W WFP-Geraete:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$native_crash_log" 2>&1 &
 native_logcat_pid=$!
-./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest
+./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest ${NUR_KLASSEN:+"-Pandroid.testInstrumentationRunnerArguments.class=$NUR_KLASSEN"}
 native_test_status=$?
 kill "$native_logcat_pid" 2>/dev/null || true
 bash ../tools/native/bekannte-grenze.sh "$native_crash_log" "Android-Produktprobe"

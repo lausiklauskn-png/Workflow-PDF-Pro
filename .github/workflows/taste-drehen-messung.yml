@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nr: [1, 2, 3]
+        nr: [kalt 1, kalt 2, kalt 3, kalt 4, last 1, last 2]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -55,7 +55,7 @@ jobs:
       - run: npm ci
       - run: npm run sync:android
       - working-directory: android
-        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 ${{ startsWith(matrix.nr, 'kalt') && 'assembleRelease' || ':app:assembleDebug :app:assembleDebugAndroidTest' }}
       - name: KVM für den Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -75,7 +75,7 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: bash tools/native/run-anr-messung.sh ${{ inputs.durchlaeufe }}
+          script: bash tools/native/run-anr-messung.sh ${{ inputs.durchlaeufe }} ${{ startsWith(matrix.nr, 'kalt') && 'kalt' || 'last' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

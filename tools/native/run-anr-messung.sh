@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 # Messung auf Zuruf: dieselben Proben mehrmals hintereinander auf einem frischen Emulator, nach jedem roten Durchlauf der Grund (anr-grund.sh).
-# Aufruf: run-anr-messung.sh <Durchläufe>
+# Aufruf: run-anr-messung.sh <Durchläufe> [ruhig | kalt | last]
+#   kalt = wie die Freigabeprüfung: Gradle baut auf demselben Rechner, der Emulator ist gerade gestartet, ein Durchlauf
+#   last = nebenher rechnen auf dem Rechner so viele Schleifen, wie er Kerne hat
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 app=de.familyprojekt.workflowpdf.pro; raus=work/anr; mkdir -p "$raus"; rot=0
 python3 tools/native/webview-runtime.py install work/webview-runtime || exit 1
+G=$app.NativeGeraeteTest
+proben="$app.NativeAppSwitchTest,$G#tippenImCopilotUeberstehtJedenUmbau,$G#tippenImFormularUeberstehtJedenUmbau,$G#scannerUndFremdeAppImVordergrundUeberstehenUmbau"
+if [ "${2:-ruhig}" = kalt ]; then
+  adb shell 'while true; do date +%T; cat /proc/loadavg; top -b -n1 -m 6 -q 2>/dev/null | cut -c1-110; sleep 3; done' > "$raus/last-kalt.txt" 2>&1 &
+  NUR_KLASSEN="$proben" bash tools/native/run-connected.sh; s=$?
+  m="${RUNNER_TEMP:-/tmp}/workflow-native-crash.txt"; cp "$m" "$raus/logcat-kalt.txt"
+  echo "::notice title=Kalt::Ende $s; Haupt-Faden hing: $(grep -c 'wieder da' "$m")-mal, längstens $(grep -oE 'wieder da nach [0-9]+' "$m" | grep -oE '[0-9]+' | sort -n | tail -1) ms"
+  z=$(grep -anE 'not responding|dispatching timed out|focused window' "$m" | tail -1 | cut -d: -f1); [ -n "$z" ] && { echo "--- Mitschnitt vor dem Ende"; head -$((z+5)) "$m" | tail -90 | cut -c1-260; echo "--- Last"; tail -60 "$raus/last-kalt.txt"; }
+  exit $s
+fi
+if [ "${2:-ruhig}" = last ]; then for k in $(seq "$(nproc)"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
 bash tools/native/install-family-share-probe.sh || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
 bash tools/native/fremde-dialoge.sh
-G=$app.NativeGeraeteTest
-proben="$app.NativeAppSwitchTest,$G#tippenImCopilotUeberstehtJedenUmbau,$G#tippenImFormularUeberstehtJedenUmbau,$G#scannerUndFremdeAppImVordergrundUeberstehenUmbau"
 for i in $(seq 1 "$1"); do
   timeout 10 adb logcat -c || true
   adb logcat -v time '*:E' ActivityManager:I ActivityTaskManager:I chromium:W WFP-Geraete:I WFP-Appwechsel:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$raus/logcat-$i.txt" 2>&1 & mit=$!
