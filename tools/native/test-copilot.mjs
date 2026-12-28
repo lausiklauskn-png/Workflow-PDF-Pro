@@ -1097,6 +1097,25 @@ const stehtStill = (page) => page.evaluate(async (unter) => {
 }, UNTER_STERN.toString());
 const sternImBild = (page) => page.evaluate(() => { const k = document.getElementById('cp-stern').getBoundingClientRect(); return k.width >= 24 && k.left >= 0 && k.top >= 0 && k.right <= innerWidth && k.bottom <= innerHeight; });
 
+teil('o', '✦ ist weg, solange ein Fenster des Kerns offen ist, und steht danach an seinem Platz; in den Einstellungen bleibt er, ein offenes Gespräch bleibt stehen', async (t) => {
+  const url = await server(t), b = await browser(t);
+  for (const [w, h] of [[360, 740], [1280, 800]]) {
+    const { page, fehler } = await appSeite(b, url, w, h), sichtbar = () => page.evaluate(() => { const k = document.getElementById('cp-stern'); return Boolean(k && !k.hidden && k.getClientRects().length && getComputedStyle(k).visibility !== 'hidden'); });
+    await page.evaluate(async () => { const { PDFDocument } = PDFLib, pdf = await PDFDocument.create(); pdf.addPage([595, 842]); await window.__wfpdf.importDateien([new File([await pdf.save()], 'Brief Probe.pdf', { type: 'application/pdf' })], null, {}); });
+    await page.waitForFunction(() => document.getElementById('sc-ed').classList.contains('on')); await stehtStill(page); assert.ok(await sichtbar(), `${w}: im Dokument da`);
+    const platz = () => page.evaluate(() => { const r = document.getElementById('cp-stern').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }), vorher = await platz();
+    for (const [name, auf] of [['PDF ausgeben', () => document.getElementById('edExport').click()], ['Prüfbericht', () => document.querySelector('#sc-ed [data-pruef]').click()], ['Speichern', () => document.getElementById('edSpeichern').click()]]) {
+      if (name === 'Prüfbericht') await page.waitForFunction(() => window.__wfpdf.S.doc.pruefung && document.querySelector('#sc-ed [data-pruef]')); await page.evaluate(auf); await page.waitForSelector('#modals .dlg');
+      await stehtStill(page); assert.equal(await sichtbar(), false, `${w} ${name}: ✦ liegt über dem Fenster`);
+      await page.evaluate(() => document.getElementById('modals').replaceChildren()); await stehtStill(page); assert.equal(await sichtbar(), true, `${w} ${name}: ✦ kommt zurück`); assert.deepEqual(await platz(), vorher, `${w} ${name}: am selben Platz`);
+    }
+    await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.wpp-es-liste'); await stehtStill(page); assert.equal(await sichtbar(), true, `${w} Einstellungen: ✦ bleibt`); await page.evaluate(() => document.getElementById('modals').replaceChildren());
+    await oeffnen(page); await page.evaluate(() => document.getElementById('edExport').click()); await page.waitForSelector('#modals .dlg'); await stehtStill(page);
+    assert.equal(await page.evaluate(() => document.getElementById('cp').hidden), false, `${w}: das offene Gespräch bleibt`);
+    assert.deepEqual(fehler, []); await page.close();
+  }
+});
+
 teil('W', 'Abnahme 2: ✦ nie über Bedienelementen (niedrige Höhe, Kopf, Einstellungen, Bibliothek), Straßen im Fließtext verdeckt, Begrüßung nach der echten Werkzeugliste, 360 nichts abgeschnitten, abgebrochenes Zeichnen still', async (t) => {
   const url = await server(t), b = await browser(t);
   // 1) ✦ – Bibliothek, Dokument, Einstellungen in vielen Größen

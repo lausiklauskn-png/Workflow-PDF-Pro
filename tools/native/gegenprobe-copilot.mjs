@@ -10,7 +10,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www');
 const RUF = 'KI/pro-copilot-rufnummern.mjs', NAMEN = 'KI/pro-copilot-namen.mjs', KI = 'KI/pro-copilot-ki.mjs', LAUF = 'KI/pro-copilot-lauf.mjs', MASKE = 'KI/pro-copilot-maske.mjs', VOR = 'KI/pro-copilot-vorbereiten.mjs', UI = 'native/pro-copilot.js', CSS = 'native/pro-copilot.css', BIB = 'native/native-bibliothek.js', ANG = 'native/native-angaben.js', SICH = 'native/native-sicherung.js', VORL = 'native/native-vorlesen.js', ANS = 'native/native-ki-anschluss.js', UEB = 'KI/pro-copilot-uebersetzen.mjs', FREMD = 'KI/pro-copilot-fremd.mjs', SPM = 'native/native-sprache.mjs';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcdefgk', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ADEGHJKLMNOPQRSTUVWXYZbcdefgko', gruen: true },
   { name: 'Maske aus: Frage und Umfang gehen im Klartext hinaus', teil: 'E', datei: KI, alt: 's = await schluesselHolen(e.anbieter), modus = modusLesen();', neu: "s = await schluesselHolen(e.anbieter), modus = 'offen';" },
   { name: 'Umfang/Stücke ohne Maske', teil: 'E', datei: LAUF, alt: "if (o.modus !== 'maske') return { hinaus: fertig(klar), map };", neu: 'return { hinaus: fertig(klar), map };', auch: [["if (o.modus === 'maske' && (o.umfang || []).length) {", 'if (false) {']] },
   { name: 'keine Rückübersetzung der Antwort', teil: 'E', datei: LAUF, alt: "const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };", neu: "const r = { text: antwortHinaus, offen: [] };" },
@@ -18,6 +18,9 @@ const FAELLE = [
   { name: 'Schlüssel landet im Protokoll (Konsole)', teil: 'E', datei: KI, alt: 'const { betas, ...rumpf } = bitte;', neu: "const { betas, ...rumpf } = bitte; console.log('Schlüssel', wert);" },
   { name: 'Schleuse weg: Anweisung an eine KI geht hinaus', teil: 'F', datei: KI, alt: 'const anweisung = anweisungPruefer(await pruefliste());\n      // Klartext', neu: 'const anweisung = () => [];\n      // Klartext' },
   { name: 'ganzer Schlüssel in der Anzeige', teil: 'D', datei: KI, alt: "ende: s.wert ? schluesselEnde(s.wert) : ''", neu: "ende: s.wert || ''" },
+  { name: '✦ bleibt über den Fenstern des Kerns', teil: 'o', datei: UI, alt: "ruht = Boolean(kern && !kern.querySelector('.wpp-es-liste'));", neu: 'ruht = false;', grund: /über dem Fenster/ },
+  { name: '✦ kommt nach dem Fenster nicht zurück', teil: 'o', datei: UI, alt: "b.style.visibility = ruht ? 'hidden' : ''; if (ruht) return;", neu: "if (ruht) b.style.visibility = 'hidden'; if (ruht) return;", grund: /kommt zurück/ },
+  { name: '✦ auch in den Einstellungen weg', teil: 'o', datei: UI, alt: "kern && !kern.querySelector('.wpp-es-liste')", neu: 'kern', grund: /Einstellungen/ },
   { name: 'Kopier-Weg geht ins Netz', teil: 'G', datei: UI, alt: "if (Z.weg === 'kopie') {\n      Z.tafel = null;", neu: "if (false) {\n      Z.tafel = null;" },
   { name: 'Schlüssel im Klartext abgelegt', teil: 'D', datei: ANS, alt: "return k === 'toJSON' ? function () { return Object.assign({}, klar); } : werte[k];", neu: "return k === 'toJSON' ? function () { return Object.assign({}, werte); } : werte[k];" },
   { name: 'Web-Fassung legt den Schlüssel ab', teil: 'c', datei: ANS, alt: "if (!PRO) { werte[a] = w; sitzung[a] = true;", neu: "if (!PRO) { werte[a] = w; klar[a] = w; sitzung[a] = true;" },

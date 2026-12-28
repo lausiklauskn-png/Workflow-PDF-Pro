@@ -651,6 +651,10 @@
   }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
+    // Über einem Fenster des Kerns („PDF ausgeben“, „Prüfbericht“) läge ✦ auf dem rollenden Text: so lange ganz weg, danach wieder an seinem Platz (HS-WPP, 28.12.2026).
+    // Die Einstellungen sind ein eigenes Blatt mit Platz für ✦; ein offenes Gespräch bleibt in jedem Fall stehen.
+    const kern = [...document.querySelectorAll('#modals .dlg')].pop(), ruht = Boolean(kern && !kern.querySelector('.wpp-es-liste'));
+    if (ruht !== (b.style.visibility === 'hidden')) b.style.visibility = ruht ? 'hidden' : ''; if (ruht) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     if (b.dataset.klein) delete b.dataset.klein;
     b.style.transition = 'none'; b.style.translate = '0 0';

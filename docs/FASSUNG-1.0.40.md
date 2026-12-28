@@ -2,10 +2,13 @@
 
 Kern Workflow PDF Basic 1.2.24 (9cbbf2d): Lässt sich eine Seite nicht zeichnen, wird es höchstens dreimal versucht, und ein Satz auf der Seite sagt es; an der Speichergrenze wird nicht mehr ständig neu gezeichnet.
 
+1.0.39 wurde nicht ausgegeben; ihr Inhalt (`docs/FASSUNG-1.0.39.md`) steckt in dieser Fassung.
+
 - **Suche nach Bedeutung als Lämpchen im Suchfeld:** kein Kasten und keine Zeile mehr. Der erste Tipp prüft, ob es auf dem Gerät geht, und fragt einmal mit der Größe (135 MB). Liegt das Sprachmodell schon auf dem Gerät, geht sie von selbst an (`docs/SUCHE-BEDEUTUNG.md`).
 - **Sichern über die Diskette:** Die gelbe Hinweiszeile entfällt. Die Diskette steht im Aufklappfeld vorn und wird rot, wenn eine Sicherung empfohlen ist; dann trägt auch der Aufklapp-Knopf einen roten Punkt. Der Ort bleibt frei wählbar (`docs/SICHERUNG-UND-HINTERGRUND.md`).
 - **Fehler behoben (bis 1.0.39): „Die letzte Sicherung ist 19 Tage alt“, obwohl gerade gesichert wurde.** Endete die App kurz nach dem Sichern, etwa durch eine Aktualisierung, ging das gemerkte Datum verloren. Die Sicherung selbst war davon nicht betroffen.
 - **Copilot-Maske:** Namen in Listen, Tabellen und Formularen werden mit jedem Trennzeichen verdeckt („ – “, „ / “, „ · “, Komma, Leerzeichen …), auch nummeriert, zitiert oder nur mit einem Titel darüber; bis 1.0.39 blieben viele lesbar (`docs/COPILOT.md`, letzter Abschnitt).
+- **✦ liegt nicht mehr auf dem Text:** Solange ein Fenster wie „PDF ausgeben“ oder „Prüfbericht“ offen ist, ist der runde Knopf weg, danach steht er wieder an seinem Platz. Ein offenes Gespräch bleibt.
 
 ## Grenzen
 - Die Grenzen aus `docs/FASSUNG-1.0.39.md` gelten weiter.

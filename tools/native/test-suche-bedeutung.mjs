@@ -123,6 +123,8 @@ test('Bedeutungssuche in der Hülle',async t=>{
       await einschalten(page);await fertig(page);
       await suchen(page,'ich suche meine Krankschreibungen');await page.waitForFunction(()=>__wfpdf.bedeutung.BED.ergebnis?.frage==='ich suche meine Krankschreibungen');
       let l=await trefferNamen(page);assert.equal(l[0],AU,breite+' an: '+l.join(' | '));assert.equal(new Set(l).size,l.length,'kein Treffer doppelt');await foto(page,'suche-bedeutung-'+breite);
+      // Nach dem Neuzeichnen stehen die Karten rund 10 ms ohne „⋯“ da: erst messen, wenn jede eins hat, sonst wäre die Probe grün, ohne etwas gemessen zu haben (Fund Browser-App)
+      await page.waitForFunction(()=>{const l=[...document.querySelectorAll('#dokGitter > .dok')];return l.length>0&&l.every(k=>k.querySelector(':scope > .wpp-dok-mehr'));},null,{timeout:5000});
       const lage=await page.evaluate(()=>({auf:[...document.querySelectorAll('#dokGitter > .dok')].flatMap(k=>{const f=k.querySelector('.dok-fund')?.getBoundingClientRect();return f?[...k.querySelectorAll(':scope > .wpp-dok-mehr,:scope > .wpp-dok-warn')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.left<f.right-1&&r.right>f.left+1&&r.top<f.bottom-1&&r.bottom>f.top+1;}).map(e=>e.className):[];}),
         satz:[...document.querySelectorAll('[data-bed-grenze]')].some(e=>e.getBoundingClientRect().height>0)}));
       assert.deepEqual(lage,{auf:[],satz:false},breite+': „⋯“ und ⚠ nie auf dem Fundtext, kein Rechensatz unter den Treffern');
