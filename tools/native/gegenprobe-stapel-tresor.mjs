@@ -44,6 +44,7 @@ const FAELLE = [
   { name: 'große Datei falsch zusammengesetzt', teil: 'J', datei: S, alt: 'aus.set(s, n); n += s.length; }', neu: 'aus.set(s, i ? n - 1 : n); n += s.length; }' },
   { name: 'Umstellen hält ganze Kopien fest', teil: 'J', datei: S, alt: "  const teile = Math.ceil(bytes.length / STUECK);", neu: "  window.__fest = Array.from({ length: 6 }, () => bytes.slice()); const teile = Math.ceil(bytes.length / STUECK);" },
   { name: 'Umstellen hängt wieder nur am Auftrag', teil: 'K', datei: S, alt: 'if (a.geheim && !await nochLesbar(a.id))', neu: 'if (a.geheim)' },
+  { name: 'Leiste wird bei jedem Stand neu gebaut', teil: 'N', datei: S, alt: 'if (el._gleich === gleich && ', neu: 'if (false && ' },
   { name: 'gescheitertes Umstellen wird nicht gesagt', teil: 'K', datei: S, alt: 'if (!e.zu) LESBAR.add(a.id); throw e;', neu: 'throw e;' },
   { name: 'ⓘ sagt „verschlüsselt“, obwohl noch etwas lesbar liegt', teil: 'K', datei: V, alt: '!(window.WPPStapelLesbar?.()>0));', neu: 'true);' },
   { name: 'fehlendes Stück: der Stapel gilt als nicht lesbar', teil: 'L', datei: S, alt: 'const bytes = await dateiVon(a); if (!bytes) { void leiste(); continue; }', neu: 'const bytes = await S1.datei(a.id);' },

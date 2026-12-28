@@ -27,12 +27,14 @@
     await warte(400); location.reload();
   }
   const fertig = w => new Promise((ja, nein) => { const p = () => (w.state === 'installed' || w.state === 'activated' ? ja(w) : w.state === 'redundant' ? nein(new Error('Laden gescheitert')) : 0); w.addEventListener('statechange', p); p(); });
+  // sw.js selbst holt der Browser, auch er ohne Frist; danach kommt jedes Stück mit der Frist des Dienstes (STILLE in sw-vorlage.js)
+  const mitFrist = (p, ms) => { let u; return Promise.race([p, new Promise((_, nein) => { u = setTimeout(() => nein(new Error('Frist')), ms); })]).finally(() => clearTimeout(u)); };
   async function aktualisieren() {
     if (laeuft) return false; laeuft = true; melde('laedt');
     try {
       let r = (await SW.getRegistrations())[0];
-      if (!r) r = await SW.register(window.WPPWeb.bereich + 'sw.js', { scope: window.WPPWeb.bereich, updateViaCache: 'none' });
-      else await r.update();
+      if (!r) r = await mitFrist(SW.register(window.WPPWeb.bereich + 'sw.js', { scope: window.WPPWeb.bereich, updateViaCache: 'none' }), 60000);
+      else await mitFrist(r.update(), 60000);
       const w = r.installing || r.waiting; if (w) await fertig(w);
       if (r.waiting) { r.waiting.postMessage('wpp-uebernehmen'); await warte(8000); await neuLaden(); return true; }   // meist lädt controllerchange vorher neu
       melde('aktuell'); return false;

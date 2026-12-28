@@ -8,6 +8,8 @@ Kern Workflow PDF Basic 1.2.20.
 - **Passwort-, Namens- und Ersatzschlüssel-Fenster (Android):** Ein Tipp auf „Weiter“ im selben Augenblick, in dem das Fenster erschien, schloss es, und die App bekam keine Antwort mehr. Jetzt gilt schon der allererste Tipp. Probe `NativeFensterTippTest` (Emulator).
 - **Dokumente ohne Felder oder Seitenangaben** gelten nicht mehr als beschädigt. Sie stehen normal in der Bibliothek; die Seitenangaben kommen einmal aus der PDF. Wird so ein Dokument geteilt oder ausgegeben, bevor sie da sind, fehlt kein Eintrag; lässt sich die PDF nicht lesen, geht nichts Ausfüllbares hinaus, und die App sagt es. Angaben zu Briefkopf, Terminen oder Übersetzung in unbekannter Form bleiben am Dokument gespeichert, und die App sagt es beim Einlesen.
 - **Hinweise vor dem Teilen als „Ausfüllbar“:** Fehlt etwas in der Ausgabe oder passt ein Text nicht ganz ins Feld, steht das jetzt vor dem Teilen da („Trotzdem weitergeben“ oder „Abbrechen“). Vorher sagte die App nichts.
+- **Stapel prüfen:** Beim Lesen wurde die Leiste mehrmals je Sekunde neu gebaut; ein langsamer Fingerdruck auf „Abbrechen“ konnte ins Leere gehen. Die Knöpfe bleiben jetzt stehen, nur Text und Balken ändern sich.
+- **Web-Version, Update:** Bleibt die Leitung stehen, sagt die App das nach höchstens rund 90 Sekunden und arbeitet mit der alten Fassung weiter; vorher hing sie bei „wird geladen“.
 - **Haftung:** Neuer Hinweis für private Nutzung und kleine Firmen auf der Seite „Impressum, Datenschutz & Haftung“, auch Englisch, Russisch und Arabisch (Übersetzungen nicht von Muttersprachlern geprüft).
 
 ## Grenzen

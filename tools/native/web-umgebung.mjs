@@ -8,10 +8,11 @@ import { root } from './prepare-web.mjs';
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.pdf': 'application/pdf', '.webp': 'image/webp' };
 export const PWA = resolve(process.env.PWA || join(root, 'www-pwa')), BASIC = resolve(process.env.BASIC || join(root, 'upstream/workflow-pdf'));
 export async function webUmgebung(t, { pwa = PWA } = {}) {
-  const f = { pwa, holen: [], aus: false, verfaelschen: new Map(), maxAge: 600 };   // holen: jede ausgelieferte Adresse; aus: Netz weg; verfaelschen: Pfad → Bytes
+  const f = { pwa, holen: [], aus: false, verfaelschen: new Map(), stockt: new Set(), maxAge: 600, spur: [] };   // stockt: Verbindung steht, es kommt nie etwas; spur: was die Probe zuletzt tat   // holen: jede ausgelieferte Adresse; aus: Netz weg; verfaelschen: Pfad → Bytes
   const server = createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname); f.holen.push({ m: req.method, p, q: u.search });
     if (f.aus) return req.socket.destroy();
+    if (f.stockt.has(p.replace('/Workflow-PDF-Pro/', ''))) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end('405 Not Allowed'); }   // wie GitHub Pages
     try {
       if (p === '/nachbar/') { res.setHeader('Content-Type', 'text/html'); return res.end('<!doctype html><title>Nachbar</title>'); }
@@ -32,8 +33,16 @@ export async function webUmgebung(t, { pwa = PWA } = {}) {
     const k = await browser.newContext({ viewport: { width: breite, height: hoehe }, locale: lang, deviceScaleFactor: skala, acceptDownloads: true });
     await k.route(u => u.origin !== ursprung, r => r.abort()); return k;
   }
+  /* Playwright gibt evaluate keine Frist: wartet die Seite auf etwas, das nie kommt, stand die Probe 14 Minuten ohne ein Wort (CI, 28.12.2026). */
+  const FRIST = 90000;
+  function mitSpur(page) {
+    for (const art of ['goto', 'reload', 'evaluate', 'click', 'fill', 'waitForFunction', 'waitForSelector', 'waitForNavigation', 'close']) {
+      const echt = page[art].bind(page); page[art] = (...a) => { const was = art + ' ' + String(a[0] ?? '').replace(/\s+/g, ' ').slice(0, 160); f.spur.push(was); if (f.spur.length > 12) f.spur.shift(); const p = echt(...a); if (art !== 'evaluate' && art !== 'close') return p;
+        let uhr; return Promise.race([p, new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('keine Antwort nach ' + FRIST / 1000 + ' s: ' + was + ' · zuletzt geholt: ' + JSON.stringify(f.holen.slice(-5)))), FRIST); })]).finally(() => clearTimeout(uhr)); };
+    } return page;
+  }
   async function oeffne(k, url = PRO, { bereit = true } = {}) {
-    const page = await k.newPage(), fehler = []; page.on('pageerror', e => fehler.push(e.message)); page.__fehler = fehler;
+    const page = mitSpur(await k.newPage()), fehler = []; page.on('pageerror', e => fehler.push(e.message)); page.__fehler = fehler;
     await page.goto(url); if (bereit) await fertig(page, url.startsWith(PRO)); return page;
   }
   async function fertig(page, pro = true) { await page.waitForFunction(() => window.__wfpdf && window.PDFLib, null, { timeout: 30000 }); if (pro) await page.waitForSelector('#wppLeiste .wpp-k', { timeout: 15000 }); await page.waitForTimeout(300); }

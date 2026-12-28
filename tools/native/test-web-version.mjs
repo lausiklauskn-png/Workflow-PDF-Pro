@@ -141,8 +141,11 @@ async function spaeter(t, version = '9.9.9', aendern = null) {
   if (process.env.SABOTAGE_SW) { const [a, b] = JSON.parse(process.env.SABOTAGE_SW), f = join(out, 'sw.js'); await writeFile(f, (await readFile(f, 'utf8')).replace(a, () => b)); }
   return out;
 }
-if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; Dokument, Eingabe und Modelle bleiben', async t => {
-  const u = await webUmgebung(t), k = await u.profil(), ver = p => p.evaluate(() => document.querySelector('meta[name=wfp-version]').content);
+/* Eigene Frist mit Auskunft: was die Probe zuletzt tat und was der Server zuletzt auslieferte */
+const mitFrist = (ms, fn) => async t => { let u = null, uhr; const wache = new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('steht nach ' + ms / 1000 + ' s. Zuletzt: ' + (u?.f.spur.join(' → ') || 'noch keine Seite') + ' · geholt: ' + JSON.stringify(u?.f.holen.slice(-6)))), ms); }); wache.catch(() => {});
+  try { await Promise.race([fn(t, x => (u = x)), wache]); } finally { clearTimeout(uhr); } };
+if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; Dokument, Eingabe und Modelle bleiben', mitFrist(240000, async (t, merke) => {
+  const u = merke(await webUmgebung(t)), k = await u.profil(), ver = p => p.evaluate(() => document.querySelector('meta[name=wfp-version]').content);
   u.f.maxAge = 0;   // ohne den Zwischenspeicher des Browsers: jede Datei, die der Worker nicht wiederverwendet, kommt sichtbar vom Server
   let p = await u.oeffne(k); await dokumenteEinlesen(p, ['Update Muster', 'Zweites Muster']); await u.bedient(p); await p.evaluate(() => fetch('vendor/tesseract/lang/deu.traineddata').then(r => r.arrayBuffer()).then(() => 1));
   assert.equal(await p.locator('#updateFahne').isVisible(), false, 'aktuell: kein Fähnchen');
@@ -171,7 +174,14 @@ if (teil('E')) test('E Update: Fähnchen, erst ganz geladen, dann umgeschaltet; 
   const a = await abzug(u, k); u.f.aus = true; assert.equal(Object.keys(a).filter(x => x.startsWith('vorrat ' + VORSATZ + 'schale-')).length, 1, 'alte Schale weg');
   // ohne Netz: ⟳ sagt es und lässt alles, wie es ist
   await p.evaluate(() => { document.getElementById('btnNeu').click(); }); await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent)); await p.waitForTimeout(500); assert.equal(await ver(p), '9.9.9'); assert.deepEqual(p.__fehler, []); await k.close();
-});
+}));
+if (teil('X')) test('X Update auf einer Leitung, die steht: nach der Frist sagt die App es, die alte Fassung läuft weiter, und der nächste Tipp lädt', mitFrist(180000, async (t, merke) => {
+  const u = merke(await webUmgebung(t)), k = await u.profil(), ver = p => p.evaluate(() => document.querySelector('meta[name=wfp-version]').content); u.f.maxAge = 0;
+  const p = await u.oeffne(k); await u.bedient(p); const neu = await spaeter(t), sw = await readFile(join(neu, 'sw.js'), 'utf8'); assert.equal(sw.split('const STILLE = 30000;').length, 2); await writeFile(join(neu, 'sw.js'), sw.replace('const STILLE = 30000;', 'const STILLE = 1000;'));
+  u.f.pwa = neu; u.f.stockt.add('native/native.css'); await p.evaluate(() => document.getElementById('btnNeu').click());
+  await p.waitForFunction(() => /ließ sich nicht laden/.test(document.getElementById('toast').textContent), null, { timeout: 30000 }); assert.equal(await ver(p), VERSION); assert.ok(u.f.holen.filter(x => x.p.endsWith('native/native.css')).length >= 3, 'mehrmals versucht');
+  u.f.stockt.clear(); const weg = p.waitForNavigation({ timeout: 40000 }); await p.evaluate(() => document.getElementById('btnNeu').click()); await weg; await u.fertig(p); assert.equal(await ver(p), '9.9.9'); assert.deepEqual(p.__fehler, []); await k.close();
+}));
 
 if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrliche Texte in vier Sprachen', async t => {
   const u = await webUmgebung(t);
