@@ -63,8 +63,24 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
           const entry={id:'sent-'+m.id,schreiber:'workflow-pdf-pro',name:m.name,art:m.mime,groesse:m.groesse,sha256:m.sha256,verschluesselung:'fpt1',verweis:'Uebergaben/'+m.id+'/'+m.name};
           f.sent.set(m.id,{vertrag:m,data,entry});return f.mode==='wrongsend'?{...entry,sha256:'0'.repeat(64)}:entry;
         }
+        const eintrag=m=>({id:'sent-'+m.id,schreiber:'workflow-pdf-pro',name:m.name,art:m.mime,groesse:m.groesse,sha256:m.sha256,verschluesselung:'fpt1',verweis:'Uebergaben/'+m.id+'/a.fpt'});
+        if(a.aktion==='sendenAlle'){
+          f.packs=(f.packs||[]);f.packs.push({n:a.briefe.length,bytes:a.briefe.reduce((x,b)=>x+b.vertrag.groesse,0),proof});
+          if(f.blockPack){const w=f.blockPack;f.blockPack=null;f.packStarted?.();await w;}
+          if(f.packFail?.(f.packs.length))throw Error(f.packFail(f.packs.length));
+          return {items:a.briefe.map(b=>{
+            const m=b.vertrag,data=Buffer.from(b.dataBase64,'base64');assert.equal(m.ziel,a.ziel);assert.equal(sha(data),m.sha256);
+            const x=f.antwort?.(m);if(x?.stand&&x.stand!=='gesendet'&&x.stand!=='schon-da')return {...x};
+            const again=f.sent.has(m.id);f.sent.set(m.id,{vertrag:m,data});
+            return {stand:again?'schon-da':'gesendet',eintrag:eintrag(m),...x};
+          })};
+        }
+        if(a.aktion==='quittierenAlle'){
+          f.ackPacks=(f.ackPacks||[]);f.ackPacks.push({n:a.quittungen.length,proof,schonDa:a.quittungen.map(q=>q.schonDa)});if(f.mode==='ackfail')throw Error('ACK_FAILED');
+          return {items:a.quittungen.map(q=>{if(q.entryId===f.ackBad)return {entryId:q.entryId,stand:'fehler',grund:'TRESOR_NICHT_VERFUEGBAR'};f.marks.push(q.entryId);return {entryId:q.entryId,stand:'quittiert'};})};
+        }
         if(a.aktion==='ohneEintrag')return {items:f.ohne||[]};
-        if(a.aktion==='stand')return {bestaetigt:f.confirmed};
+        if(a.aktion==='stand')return {bestaetigt:f.confirmed,...(f.confirmed&&f.schonDa!==undefined?{schonDa:f.schonDa}:{})};
       }
       if(method==='begin'){const id='ticket-'+f.tickets.size;f.tickets.set(id,{name:a.name,parts:[],size:0});return {id};}
       if(method==='append'){
@@ -92,6 +108,14 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
           const rows=await receiptRows(),r=rows.find(r=>r.kind==='eingang'&&r.sha256===a.sha256&&r.stand==='gespeichert');
           const doc=r&&await WFP.DB.get('docs',r.docId),bytes=r&&await WFP.DB.getFile(r.docId),original=r&&await WFP.DB.get('files',r.docId+'~original');
           proof=!!(r&&doc&&bytes&&original&&await WFPProTransferStore.hash(bytes)===r.pdfHash&&await WFPProTransferStore.hash(original.bytes)===a.sha256);
+        }
+        if(a.aktion==='quittierenAlle'){
+          const rows=await receiptRows();proof=a.quittungen.length>0;
+          for(const q of a.quittungen){const r=rows.find(r=>r.kind==='eingang'&&r.sha256===q.sha256&&r.stand==='gespeichert'),doc=r&&await WFP.DB.get('docs',r.docId),original=r&&await WFP.DB.get('files',r.docId+'~original');proof&&=!!(doc&&original);}
+        }
+        if(a.aktion==='sendenAlle'){
+          const rows=await receiptRows();proof=a.briefe.length>0;
+          for(const b of a.briefe){const r=rows.find(r=>r.kind==='ausgang'&&r.vertrag.id===b.vertrag.id);proof&&=!!(r&&await WFP.DB.get('files',r.payloadId));}
         }
         if(a.aktion==='senden'){
           const rows=await receiptRows(),r=rows.find(r=>r.kind==='ausgang'&&r.vertrag.id===a.vertrag.id),payload=r&&await WFP.DB.get('files',r.payloadId);
@@ -303,6 +327,70 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
       f.hinweise=[];await page.evaluate(()=>Capacitor.Plugins.WorkflowVault.tresorZustand({}));assert.equal(await page.locator(zeile).count(),0,'gone once the other app has written again');
       assert.deepEqual(errors,[]);await page.close();
     }
+  });
+  // Mehrere ausgegebene Dateien wie beim Teilen gewählter Karten.
+  const offer=(page,n,bytes=0)=>page.evaluate(({n,bytes})=>{
+    const files=Array.from({length:n},(_,i)=>new File(['%PDF Erfunden '+i+' ',new Uint8Array(bytes)],'Datei '+i+'.pdf',{type:'application/pdf'}));
+    WFPProTransfers.capture(files);window.__offer=null;void WFPProVerbund.offer(files).then(x=>{window.__offer=x;},e=>{window.__offer=e.name;});
+  },{n,bytes});
+  const ziel=page=>page.click('#nativeProTarget [data-pro-action="familienakte"]'),status=page=>page.textContent('#nativeProTarget [data-pro-status]');
+  const kommt=(warten,was)=>warten.catch(e=>assert.fail(was+' ('+e.name+')'));
+  const paket=f=>(f.packs||[]).map(x=>x.n);
+  await t.test('several files go out in packs, each with its own result; only the rest is repeated',async()=>{
+    for(const windows of [false,true]){
+      const {page,f,errors}=await setup({windows});page.setDefaultTimeout(15000);await page.setViewportSize({width:360,height:740});
+      f.antwort=m=>m.name==='Datei 3.pdf'?{stand:'fehler',grund:'TRESOR_UEBERGABE_KONFLIKT'}:m.name==='Datei 7.pdf'?{eintrag:{id:'sent-'+m.id,sha256:'0'.repeat(64)}}:null;f.packFail=n=>n===2?'TRESOR_ORDNER_NICHT_ERREICHBAR':'';
+      await offer(page,70);await ziel(page);await kommt(page.waitForSelector('#nativeProTarget [data-pro-fehler]'),'what did not go out is listed and the window stays');
+      assert.deepEqual(paket(f),[50,20]);assert.ok(f.packs.every(x=>x.proof),'every file is in the durable outbox first');assert.equal(f.calls.filter(([m,a])=>a?.aktion==='senden').length,0,'no loop of single sends');
+      const text=await status(page);assert.match(text,/48 von 70 bereitgestellt/);assert.doesNotMatch(text,/Noch nicht an der Reihe/,'every failure has its reason');assert.match(text,/Datei 3\.pdf: Unter dieser Kennung liegt schon ein anderer Inhalt/);assert.equal(await page.locator('#nativeProTarget [data-pro-fehler] li').count(),22);
+      assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeProTarget');return d.scrollWidth<=d.clientWidth+1;}),true,'fits 360 px');
+      const rows=await outbox(page);assert.equal(rows.length,70);assert.equal(rows.filter(r=>r.stand==='weitergegeben').length,48);assert.equal(rows.find(r=>r.vertrag.name==='Datei 7.pdf').stand,'vorbereitet','another entry than the sent file means not sent');
+      f.antwort=null;f.packFail=null;await ziel(page);await kommt(page.waitForFunction(()=>window.__offer===true),'all files went out');
+      assert.deepEqual(paket(f),[50,20,22],'only what did not go out');assert.equal((await outbox(page)).filter(r=>r.stand==='weitergegeben').length,70);assert.match(await page.textContent('#nativeProStatus'),/70 Dateien bereitgestellt/);
+      assert.deepEqual(errors,[]);await page.close();
+    }
+  });
+  await t.test('packs stay below one bridge call; progress is visible; stop keeps the rest in the outbox',async()=>{
+    const {page,f,errors}=await setup();page.setDefaultTimeout(15000);
+    await offer(page,3,9*1024*1024);await ziel(page);await kommt(page.waitForFunction(()=>window.__offer===true),'all files went out');assert.deepEqual(paket(f),[2,1]);assert.ok(f.packs.every(x=>x.bytes<=20*1024*1024));
+    f.packs=[];let weiter;f.blockPack=new Promise(r=>{weiter=r;});const da=new Promise(r=>{f.packStarted=r;});
+    await offer(page,110);await ziel(page);await da;assert.match(await status(page),/Datei 1 von 110/);assert.equal(await page.isDisabled('#nativeProTarget [data-pro-action="familienakte"]'),true);
+    await page.click('#nativeProTarget [data-pro-action="stop"]');weiter();await kommt(page.waitForSelector('#nativeProTarget [data-pro-fehler]'),'what did not go out is listed and the window stays');
+    assert.deepEqual(paket(f),[50]);assert.match(await status(page),/50 von 110 bereitgestellt.*Noch nicht an der Reihe gewesen/);
+    await page.click('#nativeProTarget [data-pro-action="cancel"]');await page.waitForFunction(()=>window.__offer==='AbortError');
+    // Nach einem Neustart aus dem Ausgang, alle auf einmal.
+    await page.reload();await ready(page);await page.evaluate(()=>WFPProVerbund.dialog());f.antwort=m=>m.name==='Datei 60.pdf'?{stand:'fehler',grund:'TRESOR_SPEICHER_VOLL'}:null;
+    await kommt(page.waitForSelector('#nativeProVerbund [data-pro-action="retry-all"]'),'send all again is offered');
+    await page.setViewportSize({width:360,height:740});
+    for(const [lang,wort] of [['en','Send all again (60)'],['ru','Отправить все снова (60)'],['ar','إعادة إرسال الكل (60)'],['de','Alle erneut bereitstellen (60)']]){
+      await page.evaluate(l=>{document.documentElement.lang=l;},lang);await page.click('#nativeProVerbund [data-pro-action="refresh"]');
+      await kommt(page.waitForFunction(w=>document.querySelector('#nativeProVerbund [data-pro-action="retry-all"]')?.textContent===w,wort),'button in '+lang);
+      assert.equal(await page.evaluate(()=>{const d=document.getElementById('nativeProVerbund');return d.scrollWidth<=d.clientWidth+1;}),true,'fits 360 px in '+lang);
+    }
+    assert.match(await page.textContent('#nativeProVerbund [data-pro-action="retry-all"]'),/\(60\)/);await page.click('#nativeProVerbund [data-pro-action="retry-all"]');
+    await kommt(page.waitForFunction(()=>/59 von 60 bereitgestellt/.test(document.querySelector('#nativeProVerbund [data-pro-status]')?.textContent||'')),'59 of 60 went out');assert.match(await page.textContent('#nativeProVerbund [data-pro-status]'),/Datei 60\.pdf: Der Speicher mit dem Tresor ist voll/);
+    assert.equal((await outbox(page)).filter(r=>r.stand==='vorbereitet').length,1);assert.equal(await page.locator('#nativeProVerbund [data-pro-action="retry-all"]').count(),0,'one alone has its own button');assert.deepEqual(errors,[]);await page.close();
+  });
+  await t.test('already there: receipt of the target app is shown and releases the bytes',async()=>{
+    const {page,f,errors}=await setup();page.setDefaultTimeout(15000);f.antwort=m=>m.name==='Datei 0.pdf'?{stand:'schon-da',bestaetigt:true,schonDa:true}:m.name==='Datei 1.pdf'?{stand:'schon-da',bestaetigt:true,schonDa:false}:null;
+    await offer(page,3);await ziel(page);await kommt(page.waitForFunction(()=>window.__offer===true),'all files went out');const lagern=await page.evaluate(x=>Promise.all(x.map(h=>WFP.DB.get('files',WFPProContract.payloadId(h)).then(Boolean))),[...f.sent.values()].map(x=>x.vertrag.sha256));
+    assert.deepEqual(lagern,[false,false,true],'confirmed bytes are gone right away');const rows=await outbox(page),von=n=>rows.find(r=>r.vertrag.name===n);
+    assert.equal(von('Datei 0.pdf').schonDa,true);assert.equal(von('Datei 1.pdf').stand,'im-eingang');assert.equal('schonDa' in von('Datei 1.pdf'),false);assert.equal(von('Datei 2.pdf').stand,'weitergegeben');
+    assert.equal(await page.evaluate(id=>WFP.DB.get('files',id).then(Boolean),von('Datei 0.pdf').payloadId),false);
+    f.confirmed=true;f.schonDa=true;assert.equal((await page.evaluate(id=>WFPProTransfers.confirm(id),von('Datei 2.pdf').id)).schonDa,true);
+    await page.evaluate(()=>WFPProVerbund.dialog());const zeile=n=>page.locator('#nativeProVerbund [data-pro-outgoing]',{hasText:n}).textContent();assert.match(await zeile('Datei 0.pdf'),/In der Ziel-App gespeichert · War in der Ziel-App schon da/);assert.doesNotMatch(await zeile('Datei 1.pdf'),/schon da/);
+    assert.deepEqual(errors,[]);await page.close();
+  });
+  await t.test('several incoming files: receipts in groups, only after saving; the rest stays and can be repeated',async()=>{
+    const items=Array.from({length:24},(_,i)=>seed('viele-'+i,i===5?Buffer.from('<p>Erfunden</p>'):pdfBytes,i===5?'Kaputt.html':'Brief '+i+'.pdf',i===5?'text/html':'application/pdf'));
+    const {page,f,errors}=await setup({items,ackBad:'entry-viele-2'});page.setDefaultTimeout(30000);await page.evaluate(()=>WFPProVerbund.dialog());
+    const alle=async()=>{for(const b of await page.locator('#nativeProVerbund [data-pro-entry] input').all())await b.check();await page.click('#nativeProVerbund [data-pro-action="receive"]');};
+    await alle();await page.waitForSelector('#nativeProVerbund [data-pro-status] [data-pro-fehler]');const text=await page.textContent('#nativeProVerbund [data-pro-status]');
+    assert.match(text,/22 von 24 übernommen/);assert.match(text,/Kaputt\.html: /);assert.match(text,/Brief 2\.pdf: Der Tresor ließ sich hier nicht/);assert.deepEqual(f.ackPacks.map(x=>x.n),[20,3]);assert.ok(f.ackPacks.every(x=>x.proof),'no receipt before the document is saved');assert.ok(f.ackPacks.flatMap(x=>x.schonDa).every(x=>x===false));
+    assert.equal(f.marks.includes('entry-viele-5'),false);assert.equal(await page.evaluate(()=>__wfpdf.S.docs.length),23);assert.equal(await page.locator('#nativeProVerbund [data-pro-entry]').count(),2);
+    f.ackBad=null;f.items=f.items.filter(x=>x.entryId!=='entry-viele-5').concat(seed('neu',pdfBytes,'Neu.pdf'));await page.click('#nativeProVerbund [data-pro-action="refresh"]');await page.waitForSelector('[data-pro-entry="entry-neu"]');await alle();
+    await page.waitForFunction(()=>/2 Dateien gespeichert und im Eingang bestätigt/.test(document.querySelector('#nativeProVerbund [data-pro-status]')?.textContent||''));assert.equal(await page.evaluate(()=>__wfpdf.S.docs.length),24,'repeating only confirms, no second document');
+    assert.deepEqual(errors,[]);await page.close();
   });
   await t.test('files without entry are only named; sending again needs the own outbox',async()=>{
     const {page,f,errors}=await setup({mode:'sendfail'});page.setDefaultTimeout(8000);

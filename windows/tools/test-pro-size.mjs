@@ -41,5 +41,7 @@ try{
   const sent=await call('tresorUebergabe',{vaultId:seed.vaultId,aktion:'senden',vertrag:contract,dataBase64:read.dataBase64});
   assert.equal(sent.sha256,hash);assert.equal(sent.groesse,payload.length);
   const received=fixture('ui-confirm',root,join(dir,'return.pdf'));assert.equal(received.sha256,hash);
-  console.log('PASS real engine reads and returns 20 MiB with the production heap limit');
+  const pack=await call('tresorUebergabe',{vaultId:seed.vaultId,aktion:'sendenAlle',ziel:'familienakte',briefe:[{vertrag:{...contract,id:'limit-batch'},dataBase64:read.dataBase64}]});
+  assert.equal(pack.items.length,1);assert.equal(pack.items[0].stand,'gesendet');assert.equal(pack.items[0].eintrag.sha256,hash);
+  console.log('PASS real engine reads and returns 20 MiB, alone and as a full batch, with the production heap limit');
 }finally{child?.kill();await rm(dir,{recursive:true,force:true});}

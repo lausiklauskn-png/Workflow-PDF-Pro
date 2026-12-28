@@ -659,12 +659,11 @@ public final class TresorOrdner implements Closeable {
      * liegen, und erneutes Senden nimmt sie wieder.
      */
     void nichtEingetrageneLoeschen(Fach f, List<Eintrag> neue, Map<Eintrag, Eintrag> gilt) {
-        Set<String> genannt = null; boolean unklar = false;
         for (Eintrag e : neue) {
             String pfad = f.ordner + "/" + e.verweis;
             if (gilt.get(e) == e || !selbstAngelegt.contains(pfad)) continue;
-            if (genannt == null && !unklar) try { genannt = genannte(f); } catch (IOException | RuntimeException x) { unklar = true; }
-            if (genannt != null && !genannt.contains(e.verweis)) eigeneNeueLoeschen(pfad);
+            // Vor jedem einzelnen Löschen frisch nachsehen: Ein zweites Fenster trägt vielleicht gerade diese Datei ein.
+            try { if (!genannte(f).contains(e.verweis)) eigeneNeueLoeschen(pfad); } catch (IOException | RuntimeException unklar) { /* bleibt liegen */ }
         }
         for (Eintrag e : neue) selbstAngelegt.remove(f.ordner + "/" + e.verweis);
     }
@@ -674,6 +673,8 @@ public final class TresorOrdner implements Closeable {
         if (!id.equals(kennung(ablage))) throw fehler("TRESOR_ORDNER_NICHT_ERREICHBAR");
         return aus;
     }
+    /** Reicht der Platz nachweislich nicht für so viele Bytes? Kann der Speicher es nicht sagen: false. */
+    boolean platzFehlt(long bytes) { long frei = ablage.freierPlatz(); return frei >= 0 && frei < bytes; }
     /** Geht der Tresor noch (offen, erreichbar, Schlüssel des Fachs heil)? Dann lag ein Fehler an der einen Datei. */
     boolean geht(Fach f) {
         try { offen(); if (!id.equals(kennung(ablage))) return false; Arrays.fill(schluesselZumSchreiben(f), (byte) 0); return true; }

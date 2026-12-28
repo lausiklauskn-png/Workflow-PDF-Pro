@@ -41,6 +41,36 @@ public final class ProVerbundProbe {
     static Map<String,Object> request(String id,String action,Object... extra) {
         Map<String,Object> out=m("aktion",action,"vaultId",id);out.putAll(m(extra));return out;
     }
+    private static String staende(Map<String,Object> antwort) {
+        StringBuilder out=new StringBuilder();for(Object x:(List<?>)antwort.get("items"))out.append(((String)((Map<?,?>)x).get("stand")).charAt(0));return out.toString();
+    }
+    private static Object feld(Map<String,Object> antwort,int i,String name){return ((Map<?,?>)((List<?>)antwort.get("items")).get(i)).get(name);}
+    /** Mehrere Briefe in einem Aufruf: je Brief der richtige Stand, alles in einem Verzeichnis-Stand, Quittungen in beide Richtungen. */
+    @SuppressWarnings("unchecked") private static void sammeln(ProTresorEngine engine,String id,Uebergaben family,Map<String,Object> vorlage)throws Exception {
+        String daten=Base64.getEncoder().encodeToString(BYTES);List<Object> briefe=new ArrayList<>();
+        for(int i=0;i<6;i++){Map<String,Object> v=new LinkedHashMap<>(vorlage);v.put("id","sammel-"+i);briefe.add(m("vertrag",v,"dataBase64",daten));}
+        ((Map<String,Object>)((Map<?,?>)briefe.get(1)).get("vertrag")).put("sha256","0".repeat(64));
+        ((Map<String,Object>)((Map<?,?>)briefe.get(2)).get("vertrag")).put("ziel",Fach.PRIVATE_BRAIN_APP);
+        briefe.set(4,"kein Brief");
+        Map<String,Object> send=request(id,"sendenAlle","ziel",Fach.FAMILIENAKTE_APP,"briefe",briefe),r=engine.call("tresorUebergabe",send);
+        check("gffgfg".equals(staende(r)),"batch reports every letter on its own "+staende(r));
+        check("TRESOR_UEBERGABE_PRUEFSUMME".equals(feld(r,1,"grund"))&&"TRESOR_UEBERGABE_VERTRAG".equals(feld(r,2,"grund"))&&"TRESOR_UEBERGABE_VERTRAG".equals(feld(r,4,"grund")),"batch names the reason per letter");
+        Map<?,?> e0=(Map<?,?>)feld(r,0,"eintrag"),e3=(Map<?,?>)feld(r,3,"eintrag");String a=(String)e0.get("id"),b=(String)e3.get("id");
+        check(feld(r,1,"eintrag")==null&&Arrays.equals(BYTES,family.lesen(a))&&((String)e3.get("verweis")).startsWith("Uebergaben/sammel-3/"),"batch entries come from the vault");
+        family.quittieren(a,ProVerbund.sha(BYTES),true);family.quittieren(b,ProVerbund.sha(BYTES),false);
+        r=engine.call("tresorUebergabe",send);
+        check("sffsfs".equals(staende(r))&&Boolean.TRUE.equals(feld(r,0,"bestaetigt"))&&Boolean.TRUE.equals(feld(r,0,"schonDa"))&&Boolean.FALSE.equals(feld(r,3,"schonDa"))&&Boolean.FALSE.equals(feld(r,5,"bestaetigt")),"repeated batch sends nothing twice and carries receipts");
+        Map<String,Object> stand=engine.call("tresorUebergabe",request(id,"stand","ziel",Fach.FAMILIENAKTE_APP,"entryId",a));
+        check(Boolean.TRUE.equals(stand.get("bestaetigt"))&&Boolean.TRUE.equals(stand.get("schonDa")),"status carries already-there");
+        Eintrag x=family.senden(Fach.WORKFLOW_PDF_APP,"sammel-x","doc-x","","x.txt","text/plain",new ByteArrayInputStream(BYTES)),y=family.senden(Fach.WORKFLOW_PDF_APP,"sammel-y","doc-y","","y.txt","text/plain",new ByteArrayInputStream(BYTES));
+        r=engine.call("tresorUebergabe",request(id,"quittierenAlle","quittungen",List.of(m("entryId",x.id,"sha256",x.sha256,"schonDa",false),m("entryId","fehlt","sha256",x.sha256),m("entryId",y.id,"sha256","0".repeat(64)))));
+        check("qff".equals(staende(r))&&x.id.equals(feld(r,0,"entryId"))&&"TRESOR_UEBERGABE_PRUEFSUMME".equals(feld(r,2,"grund")),"batch receipt per letter "+staende(r));
+        check(Boolean.FALSE.equals(family.quittung(Fach.WORKFLOW_PDF_APP,x.id).get("schonDa"))&&family.quittung(Fach.WORKFLOW_PDF_APP,y.id)==null,"only valid receipts are written");
+        engine.call("tresorUebergabe",request(id,"quittieren","entryId",y.id,"sha256",y.sha256,"schonDa",true));
+        check(Boolean.TRUE.equals(family.quittung(Fach.WORKFLOW_PDF_APP,y.id).get("schonDa")),"single receipt carries already-there");
+        rejects("TRESOR_UEBERGABE_VERTRAG",()->engine.call("tresorUebergabe",request(id,"sendenAlle","ziel","workflow-pdf-pro","briefe",briefe)));
+        rejects("TRESOR_UEBERGABE_VERTRAG",()->engine.call("tresorUebergabe",request(id,"quittierenAlle","quittungen",List.of())));
+    }
     public static void main(String[] args)throws Exception {
         if(args.length==3&&args[0].equals("ui-seed")){uiSeed(Path.of(args[1]),Path.of(args[2]));return;}
         if(args.length==3&&args[0].equals("ui-confirm")){uiConfirm(Path.of(args[1]),Path.of(args[2]));return;}
@@ -103,6 +133,7 @@ public final class ProVerbundProbe {
                     contract.put("ziel",Fach.WORKFLOW_PDF_APP);rejects("TRESOR_UEBERGABE_VERTRAG",()->restarted.call("tresorUebergabe",send));contract.put("ziel",Fach.FAMILIENAKTE_APP);
                     contract.put("groesse",(long)Uebergaben.MAX_BYTES+1);rejects("TRESOR_UEBERGABE_ZU_GROSS",()->restarted.call("tresorUebergabe",send));contract.put("groesse",(long)BYTES.length);
                     contract.put("name","Andere Antwort.txt");rejects("TRESOR_UEBERGABE_KONFLIKT",()->restarted.call("tresorUebergabe",send));
+                    contract.put("name","Antwort.txt");sammeln(restarted,id,sender,contract);
                     Path moved=root.resolve("removed");Files.move(folder,moved);
                     check(Boolean.FALSE.equals(restarted.call("tresorZustand",m()).get("erreichbar"))&&!Files.exists(folder),"removed storage is not replaced");
                     Files.createDirectory(folder);

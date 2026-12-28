@@ -77,6 +77,7 @@ public final class Uebergaben {
         if(da!=null) return tresor.vorhandeneDatei(fach,da,name,mime,meta);
         return tresor.dateiSchreiben(fach,ordner,name,mime,0,new ByteArrayInputStream(bytes),meta);
     }
+    public Eintrag senden(String ziel, Brief b) throws IOException { return senden(ziel,b.id,b.dokumentId,b.bezug,b.name,b.mime,b.quelle.oeffnen()); }
     /** Stabile ID bezeichnet genau eine Fassung. Bearbeitung braucht neue ID mit Bezug. */
     public synchronized Eintrag senden(String ziel, String id, String dokumentId, String bezug, String name, String mime, InputStream quelle) throws IOException {
         try (Ablage.Vorgang v = tresor.vorgang()) {
@@ -116,6 +117,8 @@ public final class Uebergaben {
     /** Vor jedem Brief gerufen (und einmal am Ende): Anzeige und Standby-Schutz der App. {@code false}: nach dem letzten fertigen Brief aufhören. */
     public interface Fortschritt { boolean weiter(int fertig, int gesamt); }
     public static final String GESENDET="gesendet", QUITTIERT="quittiert", SCHON_DA="schon-da", FEHLER="fehler", OFFEN="offen";
+    /** So viel braucht ein Verzeichnis-Stand oder ein Brief höchstens nebenher; darunter gilt der Speicher nach einem Schreibfehler als voll. */
+    static final long PLATZ_RESERVE = 1024 * 1024;
     static final int PAKET_BRIEFE = 50;
     static long paketBytes = 100L * 1024 * 1024; // nur Proben stellen es kleiner
 
@@ -138,9 +141,9 @@ public final class Uebergaben {
     private static void setzen(Map<String,Object> m,String stand,String eintragId,String grund) { m.put("stand",stand); if(eintragId!=null) m.put("entryId",eintragId); if(grund!=null) m.put("grund",grund); }
     private static String grund(Exception e,String sonst) { String t=e.getMessage(); return t!=null&&t.startsWith("TRESOR_")?t:sonst; }
     /** Fehler beim Schreiben in den Tresor, nie die Schuld der Quelle. */
-    private static String tresorGrund(Exception e) {
+    private String tresorGrund(Exception e,long bytes) {
         String t=String.valueOf(e.getMessage());
-        return grund(e,t.contains("ENOSPC")||t.contains("No space left")?"TRESOR_SPEICHER_VOLL":"TRESOR_NICHT_VERFUEGBAR");
+        return grund(e,t.contains("ENOSPC")||t.contains("No space left")||tresor.platzFehlt(bytes+PLATZ_RESERVE)?"TRESOR_SPEICHER_VOLL":"TRESOR_NICHT_VERFUEGBAR");
     }
     /** {@code false}: aufhören (abgebrochen oder der Tresor geht nicht). */
     private synchronized boolean paket(Fach fach,String ziel,List<Brief> briefe,Fortschritt fortschritt,List<Map<String,Object>> aus,int[] i) {
@@ -150,19 +153,19 @@ public final class Uebergaben {
             try {
                 tresor.fachAnlegen(fach.slug);
                 for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) { String[] t=e.verweis.split("/"); if(t.length==3 && t[0].equals("Uebergaben") && !da.containsKey(t[1])) da.put(t[1],e); }
-            } catch(IOException | RuntimeException e) { aus.get(i[0]).put("grund",tresorGrund(e)); return false; } // nichts versucht: alles bleibt offen
+            } catch(IOException | RuntimeException e) { aus.get(i[0]).put("grund",tresorGrund(e,0)); return false; } // nichts versucht: alles bleibt offen
             for(;i[0]<briefe.size() && neue.size()<PAKET_BRIEFE && summe<paketBytes;i[0]++) {
                 try { if(fortschritt!=null && !fortschritt.weiter(i[0],briefe.size())) weiter=false; } catch(RuntimeException e) { abbruch=e; }
                 if(!weiter || abbruch!=null) break;
-                Brief b=briefe.get(i[0]); Map<String,Object> m=aus.get(i[0]); boolean gelesen=false;
+                Brief b=briefe.get(i[0]); Map<String,Object> m=aus.get(i[0]); boolean gelesen=false; long groesse=0;
                 try {
-                    String meta=meta(ziel,b.id,b.dokumentId,b.bezug,b.name,b.mime); byte[] bytes=begrenzt(b.quelle.oeffnen()); String pruefsumme=sha(bytes); gelesen=true;
+                    String meta=meta(ziel,b.id,b.dokumentId,b.bezug,b.name,b.mime); byte[] bytes=begrenzt(b.quelle.oeffnen()); String pruefsumme=sha(bytes); gelesen=true; groesse=bytes.length;
                     Eintrag e=da.get(b.id);
                     if(e!=null) { gleich(fach,e,meta,b.name,b.mime,bytes,pruefsumme); if(neue.contains(e)) wer.put(i[0],e); else setzen(m,SCHON_DA,e.id,null); continue; }
                     e=schreiben(fach,b.id,b.name,b.mime,meta,bytes,pruefsumme);
                     neue.add(e); da.put(b.id,e); wer.put(i[0],e); summe+=bytes.length;
                 } catch(IOException | RuntimeException e) {
-                    setzen(m,FEHLER,null,gelesen?tresorGrund(e):grund(e,"TRESOR_UEBERGABE_QUELLE"));
+                    setzen(m,FEHLER,null,gelesen?tresorGrund(e,groesse):grund(e,"TRESOR_UEBERGABE_QUELLE"));
                     if(!tresor.geht(fach)) { weiter=false; break; }
                 }
             }
@@ -177,9 +180,9 @@ public final class Uebergaben {
         while(!teil.isEmpty() && gilt==null) try { gilt=tresor.eintragenVersuchen(fach,teil,Uebergaben::gleicheKennung); }
         catch(IOException | RuntimeException e) {
             // Speicher voll: Der neue Stand braucht selbst Platz. Die hintere Hälfte der Dateien macht ihn, sonst käme auch der nächste Versuch nie weiter.
-            boolean voll="TRESOR_SPEICHER_VOLL".equals(tresorGrund(e)); int behalten=voll?teil.size()/2:0;
+            String grund=tresorGrund(e,0); boolean voll="TRESOR_SPEICHER_VOLL".equals(grund); int behalten=voll?teil.size()/2:0;
             List<Eintrag> rest=new ArrayList<>(teil.subList(behalten,teil.size())); teil=new ArrayList<>(teil.subList(0,behalten));
-            for(Eintrag x:rest) weg.put(x,tresorGrund(e));
+            for(Eintrag x:rest) weg.put(x,grund);
             tresor.nichtEingetrageneLoeschen(fach,rest,new java.util.IdentityHashMap<>());
         }
         java.util.Set<String> gemeldet=new java.util.HashSet<>();
@@ -254,7 +257,7 @@ public final class Uebergaben {
                     Eintrag e=da.get(q.eintragId); if(e==null) throw new IOException("TRESOR_UEBERGABE_FEHLT");
                     quittieren(fach,e,q.sha256,q.schonDa); setzen(aus.get(i),QUITTIERT,null,null);
                 } catch(IOException | RuntimeException e) {
-                    setzen(aus.get(i),FEHLER,null,tresorGrund(e));
+                    setzen(aus.get(i),FEHLER,null,tresorGrund(e,0));
                     if(!tresor.geht(fach)) return aus;
                 }
             }

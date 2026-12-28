@@ -581,6 +581,9 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 - Fremde Dateien im neuen Fach (`desktop.ini`, eine von Hand abgelegte `Rechnung.pdf`) stören nicht und bleiben liegen. Als Inhalt gilt, was `.fpt` im Namen hat, mit
   `v-`, `neu-` oder `beiseite-` beginnt oder eine Schlüsseldatei ist. Reste neben der Schlüsseldatei in `Tresorordner/` (`neu-…`, `….kaputt`) sperren nicht, sonst griffe
   der Handgriff oben nicht.
+- Aufräumen nach einem Fehler: Zwischen dem Nachsehen und dem Löschen **einer** Datei liegen ein Lesen der eigenen Stände (höchstens drei) und ein Aufruf an den Speicher.
+  Trägt ein zweites Fenster derselben App genau diese Datei in diesem Augenblick ein, hat der Eintrag keine Datei. Der Empfänger bekommt dann einen Fehler statt des
+  Briefs, nie einen falschen Inhalt. Ohne gemeinsame Sperre lässt sich das nicht schließen.
 - Schreibt dieselbe App auf zwei Geräten im selben Augenblick in denselben Tresor, gewinnt wie bisher der spätere Stand.
 - Gleiche Kennung und gleicher Inhalt, aber anderer Name oder Bezug bleibt `TRESOR_UEBERGABE_KONFLIKT` (Regel des Vertrags, `ProVerbundProbe`).
 
@@ -595,7 +598,8 @@ Verzeichnis-Stand. Antwort je Brief: `gesendet`, `schon-da` (früher gesendet), 
 auf, auch keiner, dessen Platz im Tresor gestört ist. Geht der Tresor selbst nicht mehr (gesperrt, abgezogen, Schlüssel weg), ist Schluss: Schon Geschriebenes wird wenn
 möglich noch eingetragen, nicht Versuchtes bleibt `offen` (kam gar keiner dran, steht der `grund` beim ersten). Ist der Speicher voll (`TRESOR_SPEICHER_VOLL`), bleibt, was
 fertig ist; braucht der neue Stand selbst Platz, macht ihn die hintere Hälfte des Päckchens. Senden zwei Fenster derselben App dasselbe, gilt der Eintrag, der zuerst dastand
-(verglichen am frischen Stand über die Übergabe-Kennung, anderer Inhalt = `TRESOR_UEBERGABE_KONFLIKT`); gelöscht wird nur, was in keinem Stand steht. Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
+(verglichen am frischen Stand über die Übergabe-Kennung, anderer Inhalt = `TRESOR_UEBERGABE_KONFLIKT`); gelöscht wird nur, was in keinem Stand steht, nachgesehen unmittelbar vor jeder einzelnen Datei. „Voll“ erkennt das Paket an ENOSPC oder am freien Platz der Ablage
+(`Ablage.freierPlatz`, unter Windows, weil die Meldung dort in der Sprache des Systems kommt; unter 1 MB Rest gilt ein Schreibfehler als „voll“). Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
 „Dateien ohne Eintrag“, erneutes Senden nimmt sie wieder. `quittierenAlle` liest das Verzeichnis einmal; jede Quittung ist eine eigene Datei, ein Abbruch lässt den Rest offen.
 `fortschritt.weiter(fertig, gesamt)` kommt vor jedem Brief (Anzeige, Standby-Schutz); `false` hört auf, Fertiges wird noch eingetragen.
 **Quittung „war schon da“:** `quittieren(…, schonDa)` schreibt das Feld `schonDa` in dieselbe Datei (`true` = der Empfänger hatte denselben Inhalt schon und hat nichts Neues

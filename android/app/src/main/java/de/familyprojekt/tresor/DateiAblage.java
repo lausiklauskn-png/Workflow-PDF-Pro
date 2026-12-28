@@ -67,6 +67,8 @@ public final class DateiAblage implements Ablage {
         return new Kanal(in.getChannel(), in);
     }
     @Override public long groesse(String pfad) throws IOException { return datei(pfad).length(); }
+    /** Nicht am Text der Fehlermeldung hängen: Unter Windows kommt er in der Sprache des Systems. */
+    @Override public long freierPlatz() { return wurzel.isDirectory() ? wurzel.getUsableSpace() : -1; }
     @Override public boolean umbenennen(String pfad, String neuerName) throws IOException {
         File von = datei(pfad);
         if (pfad.isEmpty() || neuerName.isEmpty() || neuerName.indexOf('/') >= 0) throw new IOException("TRESOR_PFAD");

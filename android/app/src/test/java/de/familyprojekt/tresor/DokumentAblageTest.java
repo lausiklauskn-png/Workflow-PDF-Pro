@@ -50,8 +50,8 @@ public class DokumentAblageTest {
             String n = name; if (nummerieren) for (int i = 1; suche(ordner, n) != null; i++) n = name + " (" + i + ")";
             String k = fremd(ordner, n, alsOrdner, "").kennung; schritt(); return k;
         }
-        @Override public void loeschen(String k) throws IOException { schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); if (platz >= 0) platz += doks.get(k).daten.length; weg(k); schritt(); }
-        long platz = -1; String kaputt; int lesefehlerNr; boolean lesefehlerBleibt, listeKaputt; String lesefehlerBei, vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach, vorDemDok;
+        @Override public void loeschen(String k) throws IOException { if (vorDemLoeschen != null && doks.containsKey(k) && doks.get(k).name.matches("[0-9a-f-]{36}\\.fpt")) { Runnable w = vorDemLoeschen; vorDemLoeschen = null; w.run(); } schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); if (platz >= 0) platz += doks.get(k).daten.length; weg(k); schritt(); }
+        long platz = -1; String kaputt; Runnable vorDemLoeschen; int lesefehlerNr; boolean lesefehlerBleibt, listeKaputt; String lesefehlerBei, vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach, vorDemDok;
         @Override public String umbenennen(String k, String name) {
             if (!kannUmbenennen) return null;
             schritt(); Dok d = doks.get(k); if (d == null) return null;
@@ -867,6 +867,34 @@ public class DokumentAblageTest {
         // Wirft die Anzeige der App, ist das Fertige trotzdem eingetragen.
         Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
             assertThrows(IllegalStateException.class, () -> new Uebergaben(t).sendenAlle("familienakte", briefe(0, 9), (n, g) -> { if (n == 4) throw new IllegalStateException("Anzeige"); return true; })); assertEquals(4, angekommen(fa).size());
+        }
+    }
+
+    /** Während A nach einem Fehler aufräumt, trägt ein zweites Fenster eine der Dateien ein: Sie bleibt. */
+    @Test public void aufraeumenSiehtVorJederDateiFrischNach() throws Exception {
+        Lage l = new Lage(); try (TresorOrdner a = l.offen("workflow-pdf-pro"); TresorOrdner b = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            a.fachAnlegen(FACH); boolean[] lief = new boolean[1];
+            l.p.vorDemLoeschen = () -> { l.p.neuScheitert = false; try { assertEquals("g", staende(new Uebergaben(b).sendenAlle("familienakte", briefe(7, 8), null))); lief[0] = true; } catch (IOException e) { throw new AssertionError(e); } };
+            assertEquals("ffffffffff", staende(new Uebergaben(a).sendenAlle("familienakte", briefe(0, 10), (n, g) -> { if (n == 9) l.p.neuScheitert = true; return true; }))); assertTrue(lief[0]);
+            assertEquals(new java.util.TreeSet<>(Arrays.asList("b7")), angekommen(fa)); // liest auch den Inhalt
+        }
+    }
+
+    /** Windows nennt „voll“ in der Sprache des Systems: erkannt wird es am freien Platz, nicht am Text. */
+    @Test public void speicherVollOhneBekanntenText() throws Exception {
+        for (long frei : new long[] {5000, 1L << 40, -1}) {
+            DateiAblage echt = new DateiAblage(java.nio.file.Files.createTempDirectory("voll").toFile()); boolean[] voll = new boolean[1];
+            Ablage a = (Ablage) java.lang.reflect.Proxy.newProxyInstance(Ablage.class.getClassLoader(), new Class<?>[] {Ablage.class}, (x, m, arg) -> {
+                if (m.getName().equals("freierPlatz")) return frei;
+                Object o; try { o = m.invoke(echt, arg); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+                if (!voll[0] || !m.getName().equals("neu") || !((String) arg[0]).matches(".*/[0-9a-f-]{36}\\.fpt")) return o;
+                ((OutputStream) o).close(); return new OutputStream() { @Override public void write(int b) throws IOException { throw new IOException("Es steht nicht genug Speicherplatz auf dem Datenträger zur Verfügung"); } };
+            });
+            try (TresorOrdner t = TresorOrdner.anlegen(a, "workflow-pdf-pro", "Erfundenes Kennwort 1")) {
+                List<Map<String, Object>> aus = new Uebergaben(t).sendenAlle("familienakte", briefe(0, 3), (n, g) -> { voll[0] = n == 1; return true; });
+                assertEquals("gfg", staende(aus)); assertEquals(frei == 5000 ? "TRESOR_SPEICHER_VOLL" : "TRESOR_NICHT_VERFUEGBAR", aus.get(1).get("grund"));
+            }
+            assertTrue("die Platte nennt ihren freien Platz", echt.freierPlatz() > 0); assertTrue(new UnterAblage(echt, "Eingang-Familienakte").freierPlatz() > 0); assertEquals("abgezogen", -1, new DateiAblage(new java.io.File("/gibt/es/nicht")).freierPlatz());
         }
     }
 }

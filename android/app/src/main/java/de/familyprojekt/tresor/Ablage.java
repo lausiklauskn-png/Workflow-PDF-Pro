@@ -34,6 +34,9 @@ public interface Ablage {
      */
     default boolean umbenennen(String pfad, String neuerName) throws IOException { return false; }
 
+    /** Freier Platz in Bytes, oder -1, wenn der Speicher es nicht sagen kann (Android nennt „voll“ beim Schreiben selbst). */
+    default long freierPlatz() { return -1; }
+
     /**
      * Beginn eines zusammenhängenden Vorgangs (z. B. einen Brief lesen): bis {@code close} darf die Ablage sich merken, was sie
      * aufgelistet hat, muss Gemerktes aber vor dem Benutzen bestätigen. Wo Nachsehen billig ist, geschieht nichts.
