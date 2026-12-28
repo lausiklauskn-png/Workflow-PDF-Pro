@@ -77,7 +77,8 @@ test('Bedeutungssuche in der Hülle',async t=>{
   // „vorher“ wird bei jedem Laden neu gesetzt; wer nach dem Neuladen weitermisst, lässt es weg
   const AN={wfpdf_einst_v1:JSON.stringify({bedeutung:true})};
   const fertig=page=>page.waitForFunction(()=>!__wfpdf.bedeutung.BED.einLauf&&__wfpdf.S.docs.length>0&&__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:90000});
-  const gestellt=async(page,ms=0)=>{await page.addInitScript(`(${modellStellen})(${ms});window.SBKIM_MODEL_ROOT='/models/';`);await page.reload();await page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&(!window.WFPNativeVault||!WFPNativeVault.gate.blocked));};
+  // Das Modell „liegt“ unter /models/ auf dem Gerät: der Kern (ab 1.2.21) sieht dort nach, bevor er es nach einem Neuladen von selbst wieder benutzt
+  const gestellt=async(page,ms=0)=>{await page.route('**/models/Xenova/multilingual-e5-small/config.json',r=>r.fulfill({contentType:'application/json',body:'{}'}));await page.addInitScript(`(${modellStellen})(${ms});window.SBKIM_MODEL_ROOT='/models/';`);await page.reload();await page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&(!window.WFPNativeVault||!WFPNativeVault.gate.blocked));};
   const foto=async(page,name)=>{if(!process.env.FOTOS)return;await mkdir(FOTO_ORT,{recursive:true});await page.waitForTimeout(400);await page.screenshot({path:join(FOTO_ORT,name+'.png')});};
   if(da('D'))await t.test('D Abnahme: Bescheinigung oben – aus, an, ohne Wortliste; Neues von selbst, auch nach dem Neuladen',async()=>{
     for(const [breite,hoehe] of [[360,740],[1280,800]]){
