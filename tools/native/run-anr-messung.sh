@@ -71,10 +71,11 @@ fi
 for i in $(seq 1 "$1"); do
   timeout 10 adb logcat -c || true
   adb logcat -v time '*:E' ActivityManager:I ActivityTaskManager:I InputMethodManagerService:I InputMethodService:I ImeTracker:I chromium:W WFP-Geraete:I WFP-Appwechsel:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$raus/logcat-$i.txt" 2>&1 & mit=$!
+  adb logcat -b events -v time input_focus:I imf_force_reconnect_ime:I wm_relaunch_activity:I wm_set_resumed_activity:I '*:S' > "$raus/fokus-$i.txt" 2>&1 & fokus=$!
   adb shell 'while true; do date +%T; cat /proc/loadavg; top -b -n1 -m 6 -q 2>/dev/null | cut -c1-110; sleep 3; done' > "$raus/last-$i.txt" 2>&1 & last=$!
   start=$SECONDS
   timeout 600 adb shell am instrument -w -r -e listener $app.HauptfadenWaechter -e class "$proben" $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/ergebnis-$i.txt" 2>&1
-  sleep 1; kill $mit $last 2>/dev/null; wait $mit $last 2>/dev/null
+  sleep 1; kill $mit $last $fokus 2>/dev/null; wait $mit $last $fokus 2>/dev/null
   if grep -q '^OK (3 tests)' "$raus/ergebnis-$i.txt"; then echo "::notice title=Durchlauf $i::grün nach $((SECONDS-start)) s; Haupt-Faden hing: $(grep -c 'wieder da' "$raus/logcat-$i.txt")-mal, längstens $(grep -oE 'wieder da nach [0-9]+' "$raus/logcat-$i.txt" | grep -oE '[0-9]+' | sort -n | tail -1) ms"; continue; fi
   rot=$((rot+1)); echo "::warning title=Durchlauf $i ROT::$(grep -aE 'longMsg|shortMsg|AssertionError|Mängel|Copilot ·|Formular ·|Scanner ·|INSTRUMENTATION_RESULT|^Tests run' "$raus/ergebnis-$i.txt" | head -12 | tr '\n' '|' | tr -d '\r' | cut -c1-1500)"
   bash tools/native/anr-grund.sh "$raus/logcat-$i.txt" "Durchlauf $i"
@@ -82,6 +83,7 @@ for i in $(seq 1 "$1"); do
   echo "--- Tastatur, Durchlauf $i"; n=$(grep -an 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | head -1 | cut -d: -f1); [ -n "$n" ] && head -$n "$raus/logcat-$i.txt" | tail -140 | grep -aE 'WFP-Geraete|InputMethod|ActivityTaskManager|WindowManager|ANTWORTET NICHT|wieder da|ActivityManager.*(ime|input|Kill|died)' | tail -45 | cut -c1-300
   grep -a 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | grep -oE 'Geraete\([ 0-9]*\)|History #[0-9]+: time=[-0-9]+ [0-9:.]+|reason=[A-Z_0-9]+|editorInfo: inputType=[0-9]+|editorInfo: null' | tr '\n' ' ' | sed 's/History/\n  History/g'; echo
   grep -aE 'RUNDRUF|TASTATUR|Systemschrift|zurück|schmal' "$raus/logcat-$i.txt" | grep -a WFP-Geraete | grep -v 'ANDROID ZUR' | tail -16 | cut -c1-260
+  echo "--- Fokus rund ums Schließen, Durchlauf $i"; for z in $(grep -a 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | grep -oE 'time=[-0-9]+ [0-9:]+[^r]*reason=HIDE_UNSPECIFIED' | grep -oE ' [0-9]{2}:[0-9]{2}:[0-9]{2}' | sort -u); do echo "· geschlossen $z"; grep -an "$z" "$raus/fokus-$i.txt" | head -1 | cut -d: -f1 | while read -r n; do sed -n "$((n>9?n-9:1)),$((n+8))p" "$raus/fokus-$i.txt" | cut -c7-230; done; done
   echo "--- App-Wechsel, Durchlauf $i"; grep -aE 'WFP-Appwechsel|ActivityTaskManager.*(START|Displayed)|familienakte|intentresolver' "$raus/logcat-$i.txt" | head -45 | cut -c1-330
   echo "--- Last vor dem Ende, Durchlauf $i"; tail -15 "$raus/last-$i.txt"
 done

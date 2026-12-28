@@ -34,17 +34,20 @@ jobs:
           retention-days: 7
   messen:
     needs: webview-runtime
-    name: messen (${{ matrix.lauf }})
+    name: messen (${{ matrix.art }}, ${{ matrix.lauf }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        art: [heute, unchanged]
         lauf: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
+      - if: matrix.art == 'unchanged'
+        run: sed -i 's/windowSoftInputMode="adjustResize"/windowSoftInputMode="adjustResize|stateUnchanged"/' android/app/src/main/AndroidManifest.xml && git diff --stat && grep -c stateUnchanged android/app/src/main/AndroidManifest.xml
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
