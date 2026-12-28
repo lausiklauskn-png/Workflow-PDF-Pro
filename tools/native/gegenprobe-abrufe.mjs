@@ -15,7 +15,8 @@ const FAELLE = [
   { name: 'Verbindung beim Klappen in den Einstellungen', teil: 'A', nur: 'Ein', datei: 'index.html', alt: '</body>', heimlich: '[data-wpp-es="netz"]', leitung: true, soll: 'ungefragte Verbindung' },
   { name: 'Abruf im Copilot', teil: 'A', nur: 'Cop', datei: 'index.html', alt: '</body>', heimlich: '#cp button', soll: 'ungefragter Abruf' },
   { name: 'Abruf im Mycel-Fenster', teil: 'B', datei: 'index.html', alt: '</body>', heimlich: '#sbkim-rdv-panel button', soll: 'heimlich' },
-  { name: 'Kopie von Hugging Face wird übergangen', teil: 'C', datei: 'assets/app.js', alt: "const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();", neu: "await modellQuelle(); window.SBKIM_MODEL_ROOT = wurzel();", soll: 'Hugging Face' },
+  // Seit Kern 1.2.23 findet Modul 03 jede vollständige Kopie selbst; entscheidend ist, dass ohne Zustimmung „nur vom Gerät“ gilt.
+  { name: 'Mycel und Siegel dürfen wieder ungefragt laden', teil: 'C', datei: 'assets/app.js', alt: 'modellSchuetzen(window.SbkimEmbedding);', neu: '', soll: 'Antwort holen' },
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-abruf-')), teile = (f.datei || '').split('/'); let von = WWW, nach = ziel;
