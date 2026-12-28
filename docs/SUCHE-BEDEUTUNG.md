@@ -10,12 +10,12 @@ wie „Krankschreibung“ finden die „Arbeitsunfähigkeitsbescheinigung“.
    Oben steht, was das Gesuchte **ist** (Name), darunter, was es nur erwähnt.
 2. **Bedeutung.** Ist sie eingeschaltet, rechnet dieselbe Frage danach noch einmal nach Bedeutung und ergänzt die Liste. Neu gezeichnet wird nur, wenn
    sich die Reihenfolge ändert und weder Finger noch Maustaste unten ist.
-3. **Ausgeschaltet:** bei jeder neuen Suche ein Angebot unter den Treffern. „Später“ gilt, solange an derselben Suche weitergetippt wird.
-   Das Modell wird **nur nach einem Tipp** geladen.
-   Am Angebot steht die Größe („Einschalten · 135 MB“), als fetter, antippbarer Text statt eines Knopfs (Klaus 28.12.2026; ebenso „Jetzt sichern“ in der Zeile darüber).
-4. **Modell schon auf dem Gerät:** Der ganze Kasten bleibt weg (Klaus 28.12.2026: „wenn es geladen ist, soll es weg“). Die Suche nach Bedeutung geht bei der ersten Suche von
-   selbst an, nur mit dem Modell vom Gerät, nie aus dem Netz. Beim Öffnen startet weiter nichts. Wer sie selbst ausgeschaltet hat, dem schaltet die App sie nicht wieder ein; dort
-   steht „Einschalten“ (ohne Größe) als Weg zurück.
+3. **Ein Zeichen im Suchfeld** (seit 1.0.40, Klaus 28.12.2026, Vorbild Mein Rezeptbuch; `native/native-sinn.js`, gemeinsamer Baustein `native/pro-zeichen.js`): ein Lämpchen links vom Mikrofon, sonst nichts, kein Kasten und keine Zeile
+   (`#bedeutungLeiste` und `[data-bed-angebot]` des Kerns bleiben unsichtbar). Grau = aus, rot = an, Ring = lädt oder ordnet ein, roter Punkt = es ging etwas schief.
+   Der erste Tipp sieht nach, ob es auf dem Gerät geht (WebAssembly, Arbeitsspeicher ab 2 GB, rund 300 MB frei, Netz), und nennt sonst den Grund in einem Satz. Geht es, kommt **eine** Frage mit
+   „Laden · 135 MB“. Das Modell wird nur nach diesem Tipp geladen. An → Tipp schaltet aus. Beim Einordnen bietet der Tipp „Anhalten“, beim Fehler „Erneut versuchen“.
+4. **Modell schon auf dem Gerät:** keine Frage. Die Suche nach Bedeutung geht bei der ersten Suche von selbst an, nur mit dem Modell vom Gerät, nie aus dem Netz. Beim Öffnen startet nichts.
+   Wer sie selbst ausgeschaltet hat (`EINST.bedeutung === false`), dem schaltet die App sie nicht wieder ein; ein Tipp genügt dann.
 
 ## Einordnen
 

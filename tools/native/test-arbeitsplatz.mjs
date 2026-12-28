@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,readdir,mkdtemp,rm} from 'node:fs/promises';
+import {readlinkSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {resolve,join,extname} from 'node:path';
@@ -73,7 +74,7 @@ test('B · JVM: SicherungsOrtTest (fester Ordner, nie überschreiben, Tresor abg
 });
 
 test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
-  const base=join(root,'www');
+  let base=process.env.WWW||join(root,'www');const NEU=base;
   const server=createServer(async(req,res)=>{try{
     const path=resolve(base,'.'+new URL(req.url,'http://localhost').pathname);if(path!==base&&!path.startsWith(base+'/'))throw Error();
     const file=path===base?join(path,'index.html'):path;
@@ -127,14 +128,14 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     throw Error('Unbekannt '+m);
   }
   const vaultMethoden=['state','volumes','migration','prepareMigration','completeMigration','cancelMigration','beginBatch','abortBatch','commitBatch','begin','append','finish','abort','info','read','list','remove','recoveryInfo','createRecovery','lock','choose','unlock','tresorZustand','tresorEinziehen','tresorEingang','tresorUmziehen','tresorEinrichten'];
-  async function seite(){
-    const page=await browser.newPage({viewport:{width:390,height:900}});const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+  async function seite(kontext=browser,fertig=()=>window.WFPNativeSicherung){
+    const page=await kontext.newPage(kontext===browser?{viewport:{width:390,height:900}}:undefined);const fehler=[];page.on('pageerror',e=>fehler.push(e.message));
     await page.exposeFunction('__files',files);await page.exposeFunction('__vault',vault);
     await page.addInitScript(vm=>{const f={};for(const m of ['begin','append','finish','abort','save','share','print','openLink','appInfo','sicherungsOrt','sicherungsOrtWaehlen','sicherungSpeichern'])f[m]=a=>__files(m,a);
       const v={};for(const m of vm)v[m]=a=>__vault(m,a);
       window.Capacitor={isNativePlatform:()=>true,Plugins:{WorkflowFiles:f,WorkflowVault:v}};},vaultMethoden);
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
-    await page.waitForFunction(()=>window.__wfpdf&&window.WFPNativeSicherung&&window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.PDFLib);
+    await page.waitForFunction(()=>window.__wfpdf&&window.WFPNativeSicherung&&window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.PDFLib);await page.waitForFunction(fertig);
     return {page,fehler};
   }
   const {page,fehler}=await seite();
@@ -155,6 +156,14 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     assert.ok(wege.includes('files.sicherungSpeichern')&&!wege.includes('files.save'));
     assert.match(await page.textContent('[data-wfp-sicherung-lauf]'),/Gesichert: 1 Dokument.*Workflow PDF Pro Backup\/Workflow-PDF-Pro-Sicherung-.*\.wfps/);
     assert.equal(fx.ordner.size,1);
+  });
+  await t.test('Klaus 28.12.: gesichert und gleich beendet (Aktualisierung) – das Datum bleibt, auch wenn der localStorage noch das alte trägt',async()=>{
+    const alt=new Date(Date.now()-19*864e5).toISOString();   // so findet die App ihn vor, wenn sie endet, bevor der Browser ihn auf die Platte schrieb
+    await page.evaluate(a=>localStorage.setItem('wfpdf_sicherung_zuletzt',a),alt);await page.reload();
+    await page.waitForFunction(()=>window.__wfpdf&&window.WFPNativeSicherung&&window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.PDFLib&&__wfpdf.S.docs.length===1);await page.waitForTimeout(1200);
+    assert.ok(await page.evaluate(()=>Date.now()-Date.parse(localStorage.getItem('wfpdf_sicherung_zuletzt'))<36e5),'das Datum der Sicherung steht wieder da');
+    assert.deepEqual(await page.evaluate(()=>[document.getElementById('sicherungErinnerung').hidden,document.getElementById('wppMehr').dataset.faellig]),[true,'nein'],'keine Erinnerung direkt nach dem Sichern');
+    await page.evaluate(()=>__wfpdf.dlg.sicherungDialog());assert.equal(await page.textContent('[data-sich-zuletzt]'),'Letzte Sicherung: '+new Date().toLocaleDateString('de-DE')+'.');await page.waitForSelector('[data-sicherungsort-gewaehlt], [data-sicherungsort-wahl]');
   });
   await t.test('Zweite Sicherung: kein Wählen mehr, nichts überschrieben',async()=>{
     const vorher=fx.ortWahl.length;
@@ -183,9 +192,11 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     fx.volumes=[{id:'primary',primary:true,label:'Interner Speicher'},{id:'1A2B-3C4D',primary:false,label:'SD-Karte'}];
     fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:'extern',datentraeger:'0E59-8A6D',datentraegerName:null,pfad:'0E59-8A6D/Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:false};
     await page.setViewportSize({width:360,height:740});
-    await page.evaluate(()=>__wfpdf.dlg.sicherungDialog());
+    // über die Diskette im Aufklappfeld (Klaus 28.12.2026): der Ort bleibt wählbar und gemerkt
+    await page.evaluate(()=>document.querySelectorAll('.dlg-grund').forEach(e=>e.remove()));await page.click('#wppMehr');await page.click('#wppFeld [data-wpp-k="sichern"]');
     await page.waitForSelector('[data-wpp-sicherungsort] [data-sicherungsort-gewaehlt]');
     assert.deepEqual(await page.locator('[data-sicherungsort-wahl]').allTextContents(),['Interner Speicher','SD-Karte','✓ USB-Speicher','Anderen Speicher wählen …']);
+    if(process.env.FOTOS)await page.screenshot({path:process.env.FOTOS+'/sichern-wohin-360.png'});
     assert.equal(await page.textContent('[data-sicherungsort-zeile]'),'Sicherung nach: USB-Speicher (0E59-8A6D) › Workflow PDF Pro Backup');
     assert.equal(await page.locator('[data-sicherungsort-gewaehlt]').getAttribute('aria-pressed'),'true');
     const rand=await page.evaluate(()=>[...document.querySelectorAll('[data-wpp-sicherungsort], [data-wpp-sicherungsort] *')].filter(e=>e.offsetParent!==null).some(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='hidden';}));
@@ -230,4 +241,23 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
     assert.ok(!fx.log.slice(ab).some(([m,a])=>m==='vault.remove'&&a.location==='alt'),'beim Umzug am alten Ort nichts gelöscht');
   });
   assert.deepEqual(fehler,[]);
+  /* Klaus 28.12.2026: aus 1.0.34 aktualisiert, gesichert, danach wieder „19 Tage alt“. Echter Browser mit eigenem Profil: ältere Fassung → neue Fassung → über den Dialog sichern →
+     sofort hart beendet (SIGKILL, wie beim Aktualisieren) → neu gestartet. ALT_WWW=<Bündel einer älteren Fassung> nimmt sie wirklich, sonst steht nur ihr Datum da. */
+  await t.test('Update von einer älteren Fassung, gesichert, hart beendet: keine Erinnerung mehr, die Diskette ist nicht rot',async()=>{
+    const profil=await mkdtemp(join(tmpdir(),'wpp-sich-')),opt={headless:true,viewport:{width:390,height:900},args:['--no-sandbox'],...(process.env.WFP_CHROMIUM?{executablePath:process.env.WFP_CHROMIUM}:{})};
+    const hart=async c=>{const pid=Number(readlinkSync(join(profil,'SingletonLock')).split('-').pop());assert.ok(pid>1,'Prozess des Browsers');process.kill(pid,'SIGKILL');await Promise.race([c.close().catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);await rm(join(profil,'SingletonLock'),{force:true});};
+    fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:'extern',datentraeger:'5E6F-7A8B',pfad:'5E6F-7A8B/Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:false};
+    const faellig=p=>p.evaluate(()=>document.getElementById('wppMehr').dataset.faellig),alt=new Date(Date.now()-19*864e5).toISOString();
+    try{
+      base=process.env.ALT_WWW||NEU;let c=await chromium.launchPersistentContext(profil,opt),{page:p}=await seite(c);
+      await p.evaluate(a=>{localStorage.setItem('wfpdf_sicherung_zuletzt',a);__wfpdf.dlg.sicherungErinnerung();},alt);if(process.env.ALT_WWW)assert.equal(await p.evaluate(()=>typeof window.ProZeichen),'undefined','wirklich die ältere Fassung');await p.waitForTimeout(8000);await c.close();
+      base=NEU;c=await chromium.launchPersistentContext(profil,opt);({page:p}=await seite(c));
+      for(let i=0;i<5&&!await p.evaluate(()=>!!window.ProZeichen);i++){await p.waitForTimeout(3000);await p.reload();await p.waitForFunction(()=>window.WFPNativeVault&&!WFPNativeVault.gate.blocked&&window.PDFLib);}   // der Service Worker der älteren Fassung gibt noch deren Seite aus
+      await p.waitForFunction(()=>document.getElementById('wppMehr')?.dataset.faellig==='ja');assert.match(await p.getAttribute('#wppMehr','aria-label'),/19 Tage alt/);
+      await p.click('#wppMehr');await p.click('#wppFeld [data-wpp-k="sichern"]');await p.fill('#siPw1','geheim-123');await p.fill('#siPw2','geheim-123');await p.click('#siErstellen');await p.waitForSelector('[data-wfp-sicherung-lauf] [data-pro-fortschritt="fertig"]',{timeout:60000});await hart(c);
+      c=await chromium.launchPersistentContext(profil,opt);({page:p}=await seite(c));await p.waitForTimeout(1500);
+      assert.equal(await faellig(p),'nein','gerade gesichert: kein roter Punkt');assert.equal(await p.evaluate(()=>document.getElementById('sicherungErinnerung').hidden),true);
+      await p.evaluate(()=>__wfpdf.dlg.sicherungDialog());assert.equal(await p.textContent('[data-sich-zuletzt]'),'Letzte Sicherung: '+new Date().toLocaleDateString('de-DE')+'.');await c.close();
+    }finally{base=NEU;await rm(profil,{recursive:true,force:true}).catch(()=>{});}
+  });
 });

@@ -1,0 +1,15 @@
+{
+  "_": "Lämpchen (Suche nach Bedeutung) und Diskette (Sichern) der Pro-Apps. Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "fassung": 1,
+  "pfade": [
+    "native/pro-zeichen.js",
+    "native/pro-zeichen.css",
+    "tools/native/test-pro-zeichen.mjs"
+  ],
+  "dateien": {
+    "native/pro-zeichen.js": "6ff64b11debd04b326e076148187d9554cbab5d796ef46e29133397db671c4a0",
+    "native/pro-zeichen.css": "5704bff556ceb0929be1cba40b397796bb71510304b4bab4ff9678ed6023a1ee",
+    "tools/native/test-pro-zeichen.mjs": "503aa59672c3c8560cfa03d973c1843741a0e198e04ff603a14c9f95bb9824aa"
+  }
+}

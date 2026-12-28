@@ -20,7 +20,7 @@ const faelle = [
   ['Tresor-Treffer nicht unter den Karten', B, "if (ue && g && g.nextElementSibling !== ue) g.after(ue);", ''],
   ['eigene Bibliothek doppelt (Liste + Karten)', B, "if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }", ''],
   ['Enter sucht nicht über die Haken', J, '      if (weitere && (document.getElementById(\'bibSuche\')?.value || \'\').trim()) void k.suchen();', '      if (false) void k.suchen();'],
-  ['Bedeutung bleibt in der Bildzeile', B, "if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);", ''],
+  ['Zeile der Bedeutung steht wieder da', K, 'html.wpp-neu :is(#bedeutungLeiste, [data-bed-angebot]) { display: none !important; }', ''],
 ];
 const nur = process.env.NUR_FALL;
 let gefangen = 0, durch = 0;

@@ -13,7 +13,7 @@ import { modellStellen } from './suche-umgebung.mjs';
 import { umgebung, dokumenteEinlesen, NAMEN, WWW, VERSION } from './bibliothek-umgebung.mjs';
 const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
-const FOTO_ORT = join(root, 'docs/vorschau/1.0.30');
+const FOTO_ORT = join(root, 'docs/vorschau/1.0.40');
 async function foto(page, name) { if (!process.env.FOTOS) return; await mkdir(FOTO_ORT, { recursive: true }); await page.screenshot({ path: join(FOTO_ORT, name + '.png') }); }
 const sichtbar = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
 const leisteIds = page => page.evaluate(() => [...document.querySelectorAll('#wppLeiste > [data-wpp-k]')].filter(k => !k.hidden).map(k => k.dataset.wppK));
@@ -191,32 +191,25 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.deepEqual(fehler, []); await page.close();
   });
 
-  await t.test('F Bedeutung: erst Wörter, dann einmal das Angebot; Später = still bis zur nächsten Suche; eingeschaltet = unsichtbar', async () => {
+  await t.test('F Bedeutung: nur ein Zeichen im Suchfeld; ein Tipp fragt einmal, Nein bleibt still, Laden geht über den Kern; nie eine Zeile', async () => {
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });
-    await dokumenteEinlesen(page, NAMEN.slice(0, 2)); await page.click('[data-sich-spaeter]').catch(() => {});
-    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'ohne Suche kein Angebot');
-    await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
-    await page.waitForSelector('#wppBedAngebot:not([hidden])');
-    assert.match(await page.textContent('#wppBedAngebot'), /Auch nach Bedeutung suchen\?/);
-    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten · 135 MB|Später)$/ }).count(), 2, 'die Größe steht auf dem Knopf, der lädt');
-    assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche hat schon gefunden');
-    await foto(page, 'bedeutung-angebot-360x740');
-    await page.click('[data-wpp-bed-spaeter]'); assert.equal(await page.locator('#wppBedAngebot').isVisible(), false);
-    await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(300);
-    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'nach „Später“ still bei derselben Suche');
-    await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Versicherung'); await page.press('#bibSuche', 'Enter');
-    await page.waitForSelector('#wppBedAngebot:not([hidden])', { timeout: 5000 });
+    await dokumenteEinlesen(page, NAMEN.slice(0, 2)); const sinn = () => page.getAttribute('#wppSinn', 'data-sinn');
+    await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche findet ohne Frage');
+    assert.deepEqual([await page.locator('.pz-frage').count(), await page.locator('#bedeutungLeiste').isVisible(), await sinn()], [0, false, 'aus']);
+    assert.equal(await page.locator('#wppUeberall').isVisible(), false, 'der Tresor fand nichts: keine Zeile „Nichts gefunden.“ unter dem Treffer');
+    await page.click('#wppSinn'); assert.match(await page.locator('.pz-frage').innerText(), /135 MB/); await foto(page, 'bedeutung-frage-360x740');
+    await page.click('[data-pz-wahl="nein"]'); await page.waitForSelector('.pz-frage', { state: 'detached' });
     // Einschalten = derselbe Weg wie „Modell laden“ des Kerns (gestellt: ohne Netz kein Modell)
     await page.evaluate(() => { window.__bedGestartet = 0; __wfpdf.bedeutung.bedeutungStarten = () => { window.__bedGestartet++; __wfpdf.bedeutung.BED.zustand = 'laedt'; __wfpdf.bedeutung.bedeutungZeichnen(); }; });
-    await page.click('[data-wpp-bed-ja]');
+    await page.click('#wppSinn'); await page.click('[data-pz-wahl="ja"]');
     assert.equal(await page.evaluate(() => [window.__bedGestartet, __wfpdf.EINST.bedeutung]).then(x => x.join()), '1,true');
-    await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display !== 'none', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('wppSinn').dataset.sinn === 'laedt', null, { timeout: 3000 }); assert.equal(await page.locator('#bedeutungLeiste').isVisible(), false, 'auch beim Laden keine Zeile');
     await page.evaluate(modellStellen, 0);   // „bereit“ heißt: das Modell rechnet. Ohne Modell meldet der Kern (ab 1.2.21) beim Suchen zu Recht einen Fehler
     await page.evaluate(() => { __wfpdf.bedeutung.BED.zustand = 'bereit'; __wfpdf.bedeutung.bedeutungZeichnen(); });
-    await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display === 'none', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('wppSinn').dataset.sinn === 'bereit', null, { timeout: 3000 });
     await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Kontoauszug'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(1500);
-    assert.equal(await page.locator('#wppBedAngebot').isVisible(), false, 'eingeschaltet: kein Angebot mehr');
-    assert.equal(await page.locator('#bedeutungLeiste').isVisible(), false, 'eingeschaltet und bereit: unsichtbar');
+    assert.deepEqual([await page.locator('.pz-frage').count(), await page.locator('#bedeutungLeiste').isVisible()], [0, false], 'eingeschaltet: keine Frage, keine Zeile');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.deepEqual(fehler, []); await page.close();
   });
@@ -551,55 +544,31 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     }
   });
 
-  await t.test('S Bedeutungs-Angebot: bei Treffern schmale Zeile (≤ 32 px) unter den Treffern, 6 px Abstand; groß nur bei null Treffern', async () => {
-    for (const [w, h] of [[360, 740], [1280, 800]]) {
-      const { page, fehler } = await u.seite({ breite: w, hoehe: h });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
-      await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
-      await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(300);
-      const m = () => page.evaluate(() => { const a = document.getElementById('wppBedAngebot').getBoundingClientRect(), g = document.getElementById('dokGitter'), k = [...g.querySelectorAll(':scope > .dok')];
-        const unten = k.length ? Math.max(...k.map(x => x.getBoundingClientRect().bottom)) : g.getBoundingClientRect().bottom;
-        return { n: k.length, h: Math.round(a.height), abstand: Math.round(a.top - unten), knoepfe: [...document.querySelectorAll('#wppBedAngebot button')].filter(b => b.getBoundingClientRect().height > 0).length }; });
-      let x = await m();
-      assert.equal(x.n, 1, w + ': ein Treffer');
-      assert.ok(x.h <= 32 && x.abstand >= 5 && x.abstand <= 8 && x.knoepfe >= 2, w + ': schmale Zeile unter den Treffern: ' + JSON.stringify(x));
-      if (w === 360) await foto(page, 'bedeutung-schmal-360x740');
-      await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Zebrastreifen'); await page.press('#bibSuche', 'Enter');
-      await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(300);
-      x = await m();
-      assert.equal(x.n, 0, w + ': keine Treffer'); assert.ok(x.h > 40, w + ': ohne Treffer groß: ' + JSON.stringify(x));
+  await t.test('S Sicherung: eine Diskette im Aufklappfeld; rot, wenn eine Sicherung empfohlen ist (dann roter Punkt am Aufklapp-Knopf), sonst wie die anderen; Tipp öffnet das Sichern, ohne Belehrung', async () => {
+    const ROT = 'rgb(209, 31, 23)', farbe = (page, sel) => page.evaluate(q => getComputedStyle(document.querySelector(q)).color, sel), punkt = page => page.evaluate(() => { const c = getComputedStyle(document.getElementById('wppMehr'), '::after'); return c.content === 'none' ? '' : c.backgroundColor + ' ' + c.width; });
+    for (const lang of ['de', 'en', 'ru', 'ar']) for (const [w, h] of lang === 'de' ? [[360, 740], [1280, 800]] : [[360, 740]]) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: h, lang }), K = '#wppFeld [data-wpp-k="sichern"]';
+      assert.ok(!/224, 35, 27/.test(await punkt(page)), 'ohne Dokumente nichts zu sichern: kein roter Punkt');
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.waitForFunction(() => document.getElementById('wppMehr').dataset.faellig === 'ja', null, { timeout: 5000 });
+      assert.equal(await punkt(page), 'rgb(224, 35, 27) 9px', 'roter Punkt am Aufklapp-Knopf'); assert.equal(await page.evaluate(() => document.getElementById('sicherungErinnerung').offsetHeight), 0, 'keine Zeile über den Dokumenten');
+      if (lang === 'de') { assert.equal(await page.getAttribute('#wppMehr', 'aria-label'), 'Weitere Funktionen – Jetzt sichern · Keine Sicherung'); await foto(page, `diskette-punkt-${w}x${h}`); }
+      await page.click('#wppMehr'); await page.waitForSelector(K); assert.deepEqual([await farbe(page, K + ' svg'), await page.getAttribute(K, 'data-faellig')], [ROT, 'ja'], 'fällig: Diskette rot');
+      assert.equal(await page.evaluate(() => document.querySelector('#wppFeld .wpp-feld-raster:not(.wpp-feld-ueber) .wpp-k')?.dataset.wppK), 'sichern', 'steht im Feld vorn'); if (lang === 'de') { assert.equal(await page.getAttribute(K, 'aria-label'), 'Jetzt sichern · Keine Sicherung'); await foto(page, `diskette-rot-${w}x${h}`); }
+      await page.click(K); await page.waitForSelector('#siErstellen'); await page.waitForTimeout(700); if (lang === 'de') await foto(page, `sichern-${w}x${h}`);
+      // Klaus 28.12.2026: „Muss man ihm nicht erklären.“ – vor „Sicherung erstellen“ steht nur, wann zuletzt gesichert wurde
+      assert.deepEqual(await page.evaluate(() => { const d = document.querySelector('#siErstellen').closest('.dlg'), h3 = d.querySelector('h3').getBoundingClientRect(); return [...d.querySelectorAll('p, li')].filter(p => p.getClientRects().length && p.getBoundingClientRect().bottom <= h3.top + 1).map(p => p.matches('[data-sich-zuletzt]')); }), [true], 'keine Belehrung im Dialog');
       assert.deepEqual(fehler, []); await page.close();
     }
-    /* Die Größe auf dem Knopf braucht Platz: schmal, in vier Sprachen und mit breiter Schrift (auch der breiten Ersatzschrift des CI-Rechners) bleiben Satz, ⓘ und Knöpfe nebeneinander oder untereinander, nie übereinander. */
-    for (const w of [280, 360]) for (const lang of ['de', 'en', 'ru', 'ar']) {
-      const { page, fehler } = await u.seite({ breite: w, hoehe: 740, lang });
-      await page.addStyleTag({ content: '*{letter-spacing:.04em!important;font-family:"DejaVu Sans",sans-serif!important}' });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
-      await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
-      await page.waitForSelector('#wppBedAngebot.wpp-schmal:not([hidden])'); await page.waitForTimeout(300);
-      const x = await page.evaluate(() => { const a = document.getElementById('wppBedAngebot'), da = e => e.getClientRects().length > 0, r = e => e.getBoundingClientRect();
-        const teile = [...a.querySelectorAll('button, .wpp-bed-kurz')].filter(da), ueber = [];
-        teile.forEach((p, i) => teile.slice(i + 1).forEach(q => { const m = r(p), n = r(q); if (Math.min(m.right, n.right) - Math.max(m.left, n.left) > 1 && Math.min(m.bottom, n.bottom) - Math.max(m.top, n.top) > 1) ueber.push(p.className + ' / ' + q.className); }));
-        return { ueber, teile: teile.length, h: Math.round(r(a).height), raus: teile.filter(e => r(e).left < r(a).left - 1 || r(e).right > r(a).right + 1).map(e => e.className), quer: document.documentElement.scrollWidth - innerWidth, mb: /135/.test(a.querySelector('[data-wpp-bed-ja]').textContent) }; });
-      assert.deepEqual([x.ueber, x.raus, x.quer, x.mb], [[], [], 0, true], w + ' ' + lang + ': ' + JSON.stringify(x));
-      assert.ok(x.teile >= 4 && x.h <= (w === 280 ? 64 : 32), w + ' ' + lang + ': ' + JSON.stringify(x));
-      assert.deepEqual(fehler, []); await page.close();
-    }
-    { // Fetter Text statt dicker Knöpfe in beiden Hinweiszeilen (Klaus 28.12.2026), weiter gut zu treffen
-      const { page } = await u.seite({ breite: 360, hoehe: 740 });
-      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.waitForSelector('#sicherungErinnerung:not([hidden])'); await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])');
-      const l = await page.evaluate(() => [...document.querySelectorAll('#sicherungErinnerung button, #wppBedAngebot .wpp-bed-knoepfe button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, flach: c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px' && c.boxShadow === 'none', fett: +c.fontWeight >= 600, h: b.getBoundingClientRect().height }; }));
-      assert.equal(l.length, 4, JSON.stringify(l)); for (const b of l) assert.ok(b.flach && b.fett && b.h >= 24, 'fetter Text statt Knopf: ' + JSON.stringify(b));
-      // Getroffen wird auf 44 px Höhe, auch bei Schriftgröße 130 % und mit breiter Schrift; dann darf die Zeile umbrechen, nichts liegt übereinander oder ragt hinaus
-      for (const stil of ['', 'html{font-size:20.8px!important}', 'html{font-size:20.8px!important}*{font-family:"DejaVu Sans",sans-serif!important}']) {
-        await page.addStyleTag({ content: stil + '#toast{display:none!important}' }); await page.waitForTimeout(250);
-        const t44 = await page.evaluate(() => ['sicherungErinnerung', 'wppBedAngebot'].map(id => { const a = document.getElementById(id); a.scrollIntoView({ block: 'center' }); const k = [...a.querySelectorAll(id === 'wppBedAngebot' ? '.wpp-bed-knoepfe button' : 'button')], r = e => e.getBoundingClientRect();
-          return { quer: a.scrollWidth - a.clientWidth, zweimal: r(k[0]).right > r(k[1]).left + 1 && Math.abs(r(k[0]).top - r(k[1]).top) < 4, hoch: k.map(e => { const q = r(e), x = q.left + q.width / 2, m = q.top + q.height / 2; let o = 0, n = 0; while (o < 40 && e.contains(document.elementFromPoint(x, m - o - 1))) o++; while (n < 40 && e.contains(document.elementFromPoint(x, m + n))) n++; return o + n; }) }; }));
-        for (const x of t44) assert.ok(x.quer <= 1 && !x.zweimal && Math.min(...x.hoch) >= 43, (stil || 'normal') + ': ' + JSON.stringify(t44));
-      }
-      await page.close();
+    { // Gesichert: nicht rot; der Kern sagt, wann es wieder Zeit ist. In der Kopfleiste ist die Diskette selbst rot, der Punkt entfällt
+      const { page, fehler } = await u.seite({ breite: 1280, hoehe: 800 }); await dokumenteEinlesen(page, NAMEN.slice(0, 3)); const K = '#wppFeld [data-wpp-k="sichern"]';
+      const alt = tage => page.evaluate(t => { localStorage.setItem('wfpdf_sicherung_zuletzt', new Date(Date.now() - t * 864e5).toISOString()); __wfpdf.dlg.sicherungErinnerung(); }, tage), ist = f => page.waitForFunction(f => document.getElementById('wppMehr').dataset.faellig === f, f, { timeout: 5000 });
+      await alt(1); await ist('nein'); await page.click('#wppMehr'); assert.notEqual(await farbe(page, K + ' svg'), ROT, 'gesichert: nicht rot'); assert.ok(!/224, 35, 27/.test(await punkt(page)));
+      await alt(40); await ist('ja'); await page.waitForSelector(K + '[data-faellig="ja"]'); assert.equal(await page.getAttribute(K, 'aria-label'), 'Jetzt sichern · Sicherung: 40 Tage alt');
+      await page.evaluate(() => { WPPBibliothek.feldZu(); WPPBibliothek.leisteSetzen(['pdf', 'sichern', 'ocr']); }); await ist('nein'); assert.equal(await farbe(page, '#wppLeiste [data-wpp-k="sichern"] svg'), ROT, 'in der Kopfleiste selbst rot'); assert.deepEqual(fehler, []); await page.close();
     }
   });
+
+
 
   await t.test('T Speichern: nur EIN Hinweis, im neuen Stil (kein gelber Balken)', async () => {
     const { page, fehler } = await u.seite({ breite: 360, hoehe: 740 });

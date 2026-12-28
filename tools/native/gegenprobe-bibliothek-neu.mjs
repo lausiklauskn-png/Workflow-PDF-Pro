@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js', KCSS = 'native/native-karten.css';
+const WWW = join(root, 'www'), JS = 'native/native-bibliothek.js', CSS = 'native/native-bibliothek.css', FILES = 'native/native-files.js', KCSS = 'native/native-karten.css', SINN = 'native/pro-zeichen.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJIKLMNOPQRSTUVW', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-bibliothek\.js[^"]*"><\/script>\n?/, neu: '' },
@@ -28,9 +28,9 @@ const FAELLE = [
   { name: '„⋯“ an der Karte wieder 44 px', teil: 'L', datei: KCSS, alt: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 1.75rem; height: 1.5rem;', neu: '.wpp-dok-mehr { position: absolute; right: .125rem; bottom: .125rem; width: 2.75rem; height: 2.75rem;' },
   { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: 'function sortLage() {', neu: 'function sortLage() { return;' },
   { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'window.WFPListeUmgedreht = sortAb;', neu: 'window.WFPListeUmgedreht = () => false;' },
-  { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
-  { name: 'Angebot auch bei eingeschalteter Bedeutung', teil: 'F', datei: JS, alt: "try { return w.bedeutung.BED.zustand !== 'aus'; }", neu: 'try { return false; }' },
-  { name: 'Zeile der Bedeutung bleibt sichtbar, wenn bereit', teil: 'F', datei: CSS, alt: 'html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }', neu: '' },
+  { name: '„Nein“ lädt trotzdem', teil: 'F', datei: SINN, alt: ") === 'ja') an(true);", neu: ") !== 'x') an(true);" },
+  { name: 'Zeichen zeigt den Zustand nicht', teil: 'F', datei: SINN, alt: "attr(knopf, 'data-sinn', s.art);", neu: "attr(knopf, 'data-sinn', 'aus');" },
+  { name: 'Zeile der Bedeutung steht wieder da', teil: 'F', datei: CSS, alt: 'html.wpp-neu :is(#bedeutungLeiste, [data-bed-angebot]) { display: none !important; }', neu: '' },
   { name: 'Haken-Reihe der Quellen bleibt in der Suchzeile', teil: 'G', datei: CSS, alt: 'html.wpp-neu #wppUeberall [data-pro-ue-quellen] { display: none !important; }', neu: '' },
   { name: 'Chip übersieht den Tresor', teil: 'G', datei: JS, alt: "quelleAn('tresor') && tresorDa ?", neu: 'false ?' },
   { name: 'keine „Suchen auch in“ in den Einstellungen', teil: 'G', datei: JS, alt: "const backup = $('stSicherung'); if (!backup ||", neu: "const backup = $('stSicherung'); if (true ||" },
@@ -78,15 +78,16 @@ const FAELLE = [
   // Abnahme main 447d1cf (21.12.2026)
   { name: 'Blatt der Karte liegt unter den Nachbarn (Tablet)', teil: 'Q', datei: KCSS, alt: 'html.wpp-neu #dokGitter > .dok.wpp-auf { overflow: visible; z-index: 19; }', neu: '' },
   { name: 'Hinweis eine Zeile, abgeschnitten', teil: 'R', datei: CSS, alt: 'white-space: normal; overflow-wrap: anywhere; bottom: var(--wpp-toast-unten,', neu: 'white-space: nowrap; bottom: var(--wpp-toast-unten,' },
-  { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); angebotLage(); toastLage();', neu: '    ueberallNichts(); angebotLage();' },
+  { name: 'Hinweis verdeckt den Fuß des Dokuments', teil: 'R', datei: JS, alt: '    ueberallNichts(); toastLage();', neu: '    ueberallNichts();' },
   { name: 'Knopf im Hinweis unter 24 px', teil: 'R', datei: CSS, alt: 'flex: none; min-height: 1.5rem; margin-left: .25rem;', neu: 'flex: none; margin-left: .25rem;' },
-  { name: 'Angebot bei Treffern groß', teil: 'S', datei: JS, alt: "if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);", neu: '' },
-  { name: 'Hinweise: Text nur auf seiner eigenen Höhe zu treffen', teil: 'S', datei: CSS, alt: 'inset: calc((100% - 44px) / 2) 0; }', neu: 'inset: 0; }' },
-  { name: 'Hinweise: wieder dicke Knöpfe', teil: 'S', datei: CSS, alt: 'html.wpp-neu .sicherung-erinnerung > .knopf { border: 0; border-radius: 6px; background: none;', neu: 'html.wpp-neu .sicherung-erinnerung > .knopf { border: 0; border-radius: 6px; background: #eee;' },
-  { name: 'Angebot: Knopf ohne Größe', teil: 'S', datei: JS, alt: "t(zu ? 'bedNeu' : 'einschaltenMb')", neu: "t(zu ? 'bedNeu' : 'einschalten')" },
-  { name: 'Angebot: Knöpfe überdecken Satz und ⓘ', teil: 'S', datei: CSS, alt: 'flex: 1 1 min-content; min-width: min-content; display: flex;', neu: 'flex: 1 1 auto; min-width: 0; display: flex;' },
-  { name: 'Angebot klebt an den Treffern', teil: 'S', datei: CSS, alt: 'html.wpp-neu .wpp-bed-angebot { margin-top: .375rem; }', neu: '' },
-  { name: '„Nichts gefunden.“ des Tresors zwischen Treffern und Angebot', teil: 'S', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
+  { name: 'Diskette wird nie rot', teil: 'S', datei: CSS, alt: '.wpp-k[data-faellig="ja"] :is(svg, .wpp-k-wort) { color: #d11f17; }', neu: '' },
+  { name: 'Diskette immer rot', teil: 'S', datei: JS, alt: 'return !!e && !e.hidden && !window.WFPDemo?.aktiv;', neu: 'return true;' },
+  { name: 'Sicherungs-Zeile des Kerns steht wieder da', teil: 'S', datei: CSS, alt: 'html.wpp-neu #sicherungErinnerung { display: none; }', neu: '' },
+  { name: 'Sichern mit Erklärsatz', teil: 'S', datei: JS, alt: 'sichern: { tun: () => { D().sicherungDialog?.(); },', neu: "sichern: { tun: () => { D().sicherungDialog?.(); document.querySelector('.dlg h2').after(el('p', '', 'Geht das Gerät kaputt, sind deine Dokumente ohne Sicherung weg.')); }," },
+  { name: 'kein roter Punkt am Aufklapp-Knopf', teil: 'S', datei: CSS, alt: '.wpp-mehr[data-faellig="ja"]::after { content: "";', neu: '.wpp-mehr[data-faellig="ja"]::after { content: none;' },
+  { name: 'Punkt auch, wenn die Diskette in der Kopfleiste steht', teil: 'S', datei: JS, alt: "sichFaellig() && (!reihe().includes('sichern') || ueber.has('sichern'))", neu: 'sichFaellig()' },
+  { name: 'Diskette merkt die neue Sicherung nicht', teil: 'S', datei: JS, alt: ', sichFaellig() && sichName()]);', neu: ']);' },
+  { name: '„Nichts gefunden.“ des Tresors unter dem Treffer', teil: 'F', datei: CSS, alt: 'html.wpp-neu #wppUeberall.wpp-ue-nichts { display: none; }', neu: '' },
   { name: 'Speichern: gelber Balken zusätzlich', teil: 'T', datei: FILES, alt: "if (toast && document.documentElement.classList.contains('wpp-neu')) { line.hidden = true; toast(text); return; }", neu: '' },
   { name: 'Punkt klebt am „⋯“', teil: 'U', datei: KCSS, alt: '.wpp-dok-offen { position: absolute; top: 50%; right: calc(100% + .1875rem);', neu: '.wpp-dok-offen { position: absolute; top: 50%; right: 100%;' },
   { name: 'lange Namen am Handy abgeschnitten', teil: 'U', datei: KCSS, alt: 'white-space: normal; overflow-wrap: anywhere; word-break: normal; -webkit-hyphens: auto; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }', neu: 'line-height: 1.2; }' },
@@ -109,7 +110,7 @@ const FAELLE = [
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES, KCSS];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-bib-gp-')), echt = ['index.html', JS, CSS, FILES, KCSS, SINN];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));
