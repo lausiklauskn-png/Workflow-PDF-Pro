@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 
 const WWW = join(root, 'www'), NV = 'native/native-vault.js', Z = 'native/vault-zwischen.js', DB = 'native/vault-db.js', D = 'native/native-dokument.js', G = 'native/vault-gate.js';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ2345679', gruen: true },
   { name: 'Alter Stand: jede Datei gleich in den Tresor', teil: 'A', datei: NV, alt: "const platzFuer=state=>typeof api.zwischenSchluessel==='function'", neu: "const platzFuer=state=>false&&typeof api.zwischenSchluessel==='function'", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Vorab-Lesen der ganzen Datei', teil: 'A', datei: G, alt: "then(stand => { if (stand) MARKEN.set(bytes, stand); });", neu: "then(() => {});", soll: ['kein einziger Ruf an die Ablage'] },
   { name: 'Zwischenplatz unverschlüsselt', teil: 'A', datei: Z, alt: "daten: await g.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, await zumSchreiben(), klar) };", neu: "daten: (await zumSchreiben(), klar) };", soll: ['nicht lesbar'] },
@@ -74,6 +74,9 @@ const FAELLE = [
   { name: 'Kopie wird beim Einspielen noch einmal abgelegt', teil: '6', datei: NV, alt: 'await gebunden.dateiMitText(d.id,bytes,texte,true);', neu: 'await gebunden.dateiMitText(d.id,bytes,texte);', soll: ['Abbruch: ein Eintrag'] },
   { name: 'Einspielen hängt ohne Hinweis', teil: '7', datei: NV, alt: "setTimeout(()=>wartenZeigen('oeffnenLange'),15000)", neu: '0', soll: ['nativeWarten'] },
   { name: 'Wartende Fassung derselben Sitzung wird ersetzt', teil: '8', datei: Z, alt: "const SITZUNG = LAUF + '.' + (++oeffnung);", neu: 'const SITZUNG = LAUF;', soll: ['die wartende Fassung ist unberührt'] },
+  /* Aufräumen im Hintergrund auf einem langsamen Gerät (1.0.38) */
+  { name: 'Hintergrund: nach fester Zahl aufgegeben', teil: '9', datei: NV, alt: "&&Date.now()<ende;ms=Math.min(10000,ms*1.5))", neu: "&&ende-Date.now()>297600;ms=400)", soll: ['nach dem Ende des Wartenden: Schlüssel weggeworfen'] },
+  { name: 'Hintergrund: Schlüssel weg, während ein Strich noch rechnet', teil: '9', datei: NV, alt: 'if(await gebunden.aufraeumen(stricheOffen))return;', neu: 'if(await gebunden.aufraeumen(async()=>0))return;', soll: ['solange der Strich wartet, bleibt der Schlüssel'] },
 ];
 /* Bündel mit genau einer geänderten Datei; alles andere sind Verweise */
 async function kopie(fall) {

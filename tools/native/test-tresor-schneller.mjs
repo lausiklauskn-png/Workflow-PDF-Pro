@@ -139,6 +139,26 @@ test('Tresor schneller', async t => {
     } finally { await g.ende(); }
   });
 
+  /* Langsamer Rechner: der Strich braucht 4 s, bis er im Tresor steht. So lange gehört der Schlüssel noch zu ihm; danach muss er trotzdem weg, ohne dass
+     jemand die App noch einmal versteckt oder sperrt. „rechnen“ = bis die geänderte Datei fertig ist, „schreiben“ = das Schreiben in den Tresor. */
+  const schluesselWert = page => idb(page, 'ProbeTresor', 'k').then(l => l.find(x => x.key === '!zwischen')?.text);   // derselbe, nicht nur irgendeiner: mit einem neuen wäre das Wartende unlesbar
+  for (const wo of ['rechnen', 'schreiben']) await t.test('9 Hintergrund, ' + wo + ' dauert 4 s: der Schlüssel bleibt, solange etwas wartet, und geht danach von selbst', async () => {
+    const g = await geraet(), page = await g.starten(); try {
+      const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page); const vorher = await schluesselWert(page); assert.ok(vorher);
+      await page.evaluate(wo => { const bremsen = (o, k) => { const f = o[k]; o[k] = async (...a) => { if (window.__los && !window.__gebremst) { window.__gebremst = true; await new Promise(r => { window.__weiter = r; }); } return f.apply(o, a); }; };
+        if (wo === 'rechnen') bremsen(window, 'WPPDateiMitText'); else bremsen(window.Capacitor.Plugins.WorkflowVault, 'finish'); window.__los = true; }, wo);
+      void strich(page, 20, 'Blau').catch(() => {}); if (wo === 'rechnen') await page.waitForFunction(() => window.__gebremst);   // jetzt liegt er versiegelt im Notstand; geschrieben wird erst hinten
+      await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+      await page.waitForFunction(() => window.__gebremst); await page.waitForTimeout(4000);
+      assert.equal(await schluesselWert(page), vorher, 'solange der Strich wartet, bleibt der Schlüssel');
+      await page.evaluate(() => window.__weiter()); await beiLeer(page); for (let i = 0; i < 100 && await schluesselDa(page); i++) await page.waitForTimeout(100);
+      assert.equal(await schluesselDa(page), false, 'nach dem Ende des Wartenden: Schlüssel weggeworfen'); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb']); assert.deepEqual(g.fehler, []);
+      // Wieder vorn: der nächste Strich bekommt einen neuen Schlüssel und kommt an
+      await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+      await strich(page, 30, 'Rosa'); assert.equal(await schluesselDa(page), true, 'neuer Schlüssel'); await g.toeten(); const p2 = await g.starten(); assert.deepEqual(await farben(p2, id), ['Blau', 'Gelb', 'Rosa']);
+    } finally { await g.ende(); }
+  });
+
   const sperren = async page => { await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined, null, { timeout: 40000 }); };
   await t.test('F Sperren während des Wartens: erst schreiben, dann nichts mehr da, auch kein Schlüssel; scheitert das Schreiben, wird trotzdem gesperrt, gesagt, was wartet, und nach dem Entsperren nachgetragen', async () => {
     const g = await geraet(); let page = await g.starten(); try {
