@@ -62,8 +62,9 @@ Vorher schrieb jede Datei ihren eigenen Stand des Inhaltsverzeichnisses und las
 dabei alles neu. Jetzt gehen mehrere Dateien in Päckchen durch die Brücke:
 
 - **Weitergeben** (`sendenAlle`): Erst liegen alle Dateien im dauerhaften Ausgang,
-  dann gehen sie in Päckchen hinaus: höchstens 50 Dateien und höchstens 20 MiB je
-  Aufruf (die Windows-Brücke nimmt höchstens 30 MiB je Zeile). Je Datei kommt eine
+  dann gehen sie in Päckchen hinaus: höchstens 50 Dateien und unter Windows höchstens
+  20 MiB je Aufruf (die Brücke nimmt höchstens 30 MiB je Zeile), auf Android höchstens
+  6 MiB, weil die Anfrage dort mehrfach umgewandelt wird. Eine größere Datei geht allein. Je Datei kommt eine
   eigene Antwort. Eine gestörte Datei hält die anderen nicht auf. Geht der Tresor
   nicht mehr, hört es auf; der Rest bleibt „vorbereitet“.
 - **Übernehmen** (`quittierenAlle`): Jede Datei wird einzeln gelesen, geprüft und

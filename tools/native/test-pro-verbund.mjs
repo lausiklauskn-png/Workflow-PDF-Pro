@@ -351,8 +351,13 @@ test('Pro collaboration with durable ordinary library and exact outgoing version
     }
   });
   await t.test('packs stay below one bridge call; progress is visible; stop keeps the rest in the outbox',async()=>{
+    // Windows: bis 20 MiB je Aufruf. Android: bis 6 MiB, sonst reicht der Speicher kleiner Geräte nicht; eine größere Datei geht allein.
+    for(const [windows,mib,soll] of [[true,9,[2,1]],[false,2.5,[2,1]],[false,9,[1,1,1]]]){
+      const {page,f,errors}=await setup({windows});page.setDefaultTimeout(15000);
+      await offer(page,3,mib*1024*1024);await ziel(page);await kommt(page.waitForFunction(()=>window.__offer===true),'all files went out');
+      assert.deepEqual(paket(f),soll,(windows?'Windows':'Android')+', 3 × '+mib+' MiB');assert.ok(f.packs.every(x=>x.n===1||x.bytes<=(windows?20:6)*1024*1024));assert.deepEqual(errors,[]);await page.close();
+    }
     const {page,f,errors}=await setup();page.setDefaultTimeout(15000);
-    await offer(page,3,9*1024*1024);await ziel(page);await kommt(page.waitForFunction(()=>window.__offer===true),'all files went out');assert.deepEqual(paket(f),[2,1]);assert.ok(f.packs.every(x=>x.bytes<=20*1024*1024));
     f.packs=[];let weiter;f.blockPack=new Promise(r=>{weiter=r;});const da=new Promise(r=>{f.packStarted=r;});
     await offer(page,110);await ziel(page);await da;assert.match(await status(page),/Datei 1 von 110/);assert.equal(await page.isDisabled('#nativeProTarget [data-pro-action="familienakte"]'),true);
     await page.click('#nativeProTarget [data-pro-action="stop"]');weiter();await kommt(page.waitForSelector('#nativeProTarget [data-pro-fehler]'),'what did not go out is listed and the window stays');

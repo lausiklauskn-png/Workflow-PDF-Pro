@@ -147,13 +147,15 @@
       Windows-Brücke passt). Antwort je Zeile: die Zeile mit ihrem neuen Stand, dazu `fehler`, wenn sie nicht hinausging. Ein gestörter Brief
       hält die anderen nicht auf; geht der Tresor nicht mehr oder wird angehalten, bleibt der Rest „vorbereitet“ und steht im Ausgang. */
   const PACK=50;
+  // Android wandelt eine Anfrage mehrfach um: 20 MiB brauchten gemessen 128 bis 160 MB Heap. Darum dort kleinere Päckchen; eine einzelne größere Datei geht allein.
+  const PACK_BYTES=Capacitor.getPlatform?.()==='windows'?C.MAX:6*1024*1024;
   async function sendRows(ctx,rows,progress){
     const state=new Map(rows.map(r=>[r.id,r])),open=[...state.values()].filter(r=>r.stand!=='im-eingang');let i=0,confirmed=false;
     const failed=(row,error)=>state.set(row.id,{...row,fehler:codeOf(error)});
     while(i<open.length){
       if(progress&&progress(i,open.length)===false)break;
       const pack=[];let size=0;
-      for(;i<open.length&&pack.length<PACK&&(!pack.length||size+open[i].vertrag.groesse<=C.MAX);i++){
+      for(;i<open.length&&pack.length<PACK&&(!pack.length||size+open[i].vertrag.groesse<=PACK_BYTES);i++){
         const row=open[i],m=row.vertrag;
         try{pack.push({row,dataBase64:encode(await store.readPayload(ctx,{payloadId:row.payloadId,sha256:m.sha256,groesse:m.groesse}))});size+=m.groesse;}
         catch(error){failed(row,error);}
