@@ -17,11 +17,19 @@ if [ "${2:-ruhig}" = kalt ]; then
   z=$(grep -anE 'not responding|dispatching timed out|focused window' "$m" | tail -1 | cut -d: -f1); [ -n "$z" ] && { echo "--- Mitschnitt vor dem Ende"; head -$((z+5)) "$m" | tail -90 | cut -c1-260; echo "--- Last"; tail -60 "$raus/last-kalt.txt"; }
   exit $s
 fi
-if [ "${2:-ruhig}" = last ]; then for k in $(seq "$(nproc)"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
+if [[ "${2:-ruhig}" = *last ]]; then for k in $(seq "$(nproc)"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
 bash tools/native/install-family-share-probe.sh || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
 bash tools/native/fremde-dialoge.sh
+if [[ "${2:-}" = zeichnen* ]]; then
+  adb logcat -c; adb logcat -v time WFP-Messung:I InputDispatcher:W WindowManager:I '*:S' > "$raus/zeichnen.txt" 2>&1 & mit=$!
+  timeout 900 adb shell am instrument -w -r -e class $app.NativeZeichnenMessungTest $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/zeichnen-ergebnis.txt" 2>&1
+  sleep 2; kill $mit; grep -aE 'ERGEBNIS|SCHRITT|not responding' "$raus/zeichnen.txt" | sed -E 's/^.*WFP-Messung\([ 0-9]*\): //' | cut -c1-300
+  echo "::notice title=Zeichnen $2::$(grep -a 'ERGEBNIS' "$raus/zeichnen.txt" | sed -E 's/^.*ERGEBNIS //' | tr '\n' '|')"
+  echo "--- Stapel"; grep -aE 'WFP-Messung' "$raus/zeichnen.txt" | grep -vE 'SCHRITT|ERGEBNIS' | sed -E 's/^.*WFP-Messung\([ 0-9]*\): //' | cut -c1-220 | head -330; tail -12 "$raus/zeichnen-ergebnis.txt"
+  grep -q '^OK (1 test' "$raus/zeichnen-ergebnis.txt"; exit
+fi
 for i in $(seq 1 "$1"); do
   timeout 10 adb logcat -c || true
   adb logcat -v time '*:E' ActivityManager:I ActivityTaskManager:I chromium:W WFP-Geraete:I WFP-Appwechsel:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$raus/logcat-$i.txt" 2>&1 & mit=$!
