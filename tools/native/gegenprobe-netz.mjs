@@ -25,6 +25,8 @@ const FAELLE = [
   { name: 'Bestand allgemein angemeldet', datei: N, alt: '      dieser.an = true; dieser.beginnt = false;', neu: '      m.setLocalCorpus(korpus); dieser.an = true; dieser.beginnt = false;', soll: 'der Bestand ist nicht allgemein angemeldet' },
   { name: 'Bestand über prepareCorpus angemeldet', datei: N, alt: 'r.configure({ prepareCorpus: null, match: waechter(dieser', neu: 'r.configure({ prepareCorpus: korpus, match: waechter(dieser', soll: 'der Bestand ist nicht allgemein angemeldet' },
   { name: 'Bestand nur einmal gelesen', datei: N, alt: 'const suche = mitBestand(m, korpus);', neu: 'const fest = await korpus(), suche = mitBestand(m, () => fest);', soll: 'ohne Aus/An gefunden' },
+  { name: 'Modellkennung nicht geprüft', datei: N, alt: ' || !selbesModell(k.sig)', neu: '', soll: 'nur was damit eingeordnet ist, wird verglichen' },
+  { name: 'Kennung nicht zu ermitteln gilt als gleich', datei: N, alt: 'catch { return false; }\n  }\n  /** Gesperrt', neu: 'catch { return true; }\n  }\n  /** Gesperrt', soll: 'Kennung nicht zu ermitteln' },
   { name: 'Bestand wird auch gesperrt gelesen', datei: N, alt: 'if (!W.indexedDB || zu()) return', neu: 'if (!W.indexedDB) return', soll: 'auch wer den Bestand direkt liest' },
   { name: 'Gestörte Ablage gilt als offen', datei: N, alt: '(g.blocked || g.fault || g.pausing)', neu: '(g.blocked || g.pausing)', soll: 'Ablage gestört' },
   { name: 'Sperren im Gang gilt als offen', datei: N, alt: '(g.blocked || g.fault || g.pausing)', neu: '(g.blocked || g.fault)', soll: 'Ablage wird gerade gesperrt' },

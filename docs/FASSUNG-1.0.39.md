@@ -4,6 +4,7 @@
   - Beim Bau gefunden: Der Bestand war im Suchmodul allgemein angemeldet. Ein zweites Netzmodul (05), das beim Verbinden mitlauscht, hätte daraus auch Fragen von außerhalb beantwortet. Jetzt bekommt ihn nur die eine erlaubte Suche.
   - Der Knopf „Antworten“ im Mycel-Fenster lässt sich ohne den Schalter in den Einstellungen nicht mehr einschalten.
   - Wer das Antworten früher öffentlich eingeschaltet hatte, wird beim Start nicht mehr verbunden; der Schalter steht dann auf aus. Wird der Chefcode entfernt, geht das Antworten aus und bleibt aus.
+  - Verglichen wird nur, was mit demselben Sprachmodell eingeordnet ist (wirkt ab Kern 1.2.21, der die Modellkennung mitschreibt).
   - Datenschutztext der App und der Web-Version angepasst.
 - **„Reihenfolge umkehren“ im Seitenraster:** dreht die Seiten der PDF um (von hinten gescannter Stapel). Text, Markierungen, Notizen und Felder bleiben an ihrer Seite. Geschrieben wird mit „Fertig“, danach „Rückgängig“; ein zweiter Tipp auf den Knopf nimmt es schon vorher zurück.
 

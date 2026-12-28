@@ -150,6 +150,11 @@
     return f;
   }
 
+  /** Mit dem Modell eingeordnet, das jetzt rechnet? Vektoren zweier Modelle sind nicht vergleichbar (Bauregel Bedeutungssuche § 11 Nr. 7; Kennung im Kern ab 1.2.21). */
+  function selbesModell(sig) {
+    const B = W.WFP && W.WFP.Bedeutung; if (!B || typeof B.modellVon !== 'function' || typeof B.kennung !== 'function') return true;
+    try { return B.modellVon(sig) === B.kennung(W.SbkimEmbedding); } catch { return false; }
+  }
   /** Gesperrt, gestört, wird gerade gesperrt oder noch nicht geöffnet? Ohne Tresor-Hülle nie. */
   const zu = () => { const g = W.WFPNativeVault && W.WFPNativeVault.gate; return !!g && !!(g.blocked || g.fault || g.pausing); };
   // ---------- Datenbank des Kerns: nur lesen, nur bei offener Ablage ----------
@@ -176,7 +181,7 @@
       }
       const stuecke = new Map();
       for (const [id, k] of koepfe) {
-        if (!k.sig || !k.n) continue;
+        if (!k.sig || !k.n || !selbesModell(k.sig)) continue;
         const st = [], bs = bloecke.get(id) || new Map();
         for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos, wie der Kern
         if (st.length) stuecke.set(id, st.slice(0, k.n));

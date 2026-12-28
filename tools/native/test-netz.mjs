@@ -149,6 +149,15 @@ async function teil1bis4() {
   h = await frage('Kaufvertrag Wohnmobil');
   ok('Neues Dokument nach dem Einschalten wird ohne Aus/An gefunden', h.some(x => /Neu/.test(x.label)), JSON.stringify(h.map(x => x.label)));
 
+  // Vektoren eines anderen Sprachmodells sind nicht vergleichbar (Kennung wie im Kern ab 1.2.21: „<Zerlegung>:…@<Modell>“, ohne Angabe das bisherige)
+  const mitModell = (jetzt, sig) => page.evaluate(async ([jetzt, sig]) => { window.WFP = { Bedeutung: { modellVon: s => { const i = String(s).indexOf('@'); return i < 0 ? 'alt' : s.slice(i + 1); }, kennung: () => { if (jetzt === 'fehler') throw Error('keine Kennung'); return jetzt; } } };
+    const db = await new Promise(ok => { const r = indexedDB.open('WorkflohPDF1'); r.onsuccess = () => ok(r.result); }); await new Promise(ok => { const t = db.transaction('vektoren', 'readwrite'); t.objectStore('vektoren').put({ id: 'n1', sig, n: 1, fertig: 1 }); t.oncomplete = ok; }); db.close();
+    const l = [...(await window.WPPNetz.lesen()).stuecke.keys()]; return { neu: l.includes('n1'), alte: l.length - (l.includes('n1') ? 1 : 0) }; }, [jetzt, sig]);
+  let mm = await mitModell('neu', 'z2:x@neu'); ok('Neues Sprachmodell: nur was damit eingeordnet ist, wird verglichen', mm.neu && mm.alte === 0, JSON.stringify(mm));
+  ok('Neues Sprachmodell: die Antwort nennt kein Dokument mit alten Vektoren', (await frage('freundlichen Grüßen Hans Meier')).every(x => !/Schreiben Lieferung/.test(x.label)));
+  mm = await mitModell('alt', 'z2:x@neu'); ok('Bisheriges Modell: Bestand ohne Kennung zählt dazu, ein anderer nicht', !mm.neu && mm.alte > 5, JSON.stringify(mm));
+  mm = await mitModell('fehler', 'z2:x'); ok('Kennung nicht zu ermitteln: nichts wird verglichen', !mm.neu && mm.alte === 0, JSON.stringify(mm));
+  mm = await mitModell('alt', 'z2:x'); await page.evaluate(() => { delete window.WFP; });
   // Modul 05 (und jeder andere) fragt Modul 04 ohne eigenen Bestand; es beantwortet über das Relais auch öffentliche Fragen
   for (const m of [false, true]) { await page.evaluate(m => window.WPPNetz.an({ mitAusschnitt: m }), m); h = await page.evaluate(() => window.SbkimMatch.queryLocal('Mietvertrag Garage', 5));
     ok(`Eingeschaltet${m ? ' mit Ausschnitt' : ''}: der Bestand ist nicht allgemein angemeldet, Modul 05 findet nichts`, h.length === 0 && !(await page.evaluate(() => window.SbkimMatch._meta.localCorpusRegistered)), JSON.stringify(h.map(x => x.label))); }
