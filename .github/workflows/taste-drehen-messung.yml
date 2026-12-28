@@ -34,18 +34,19 @@ jobs:
           retention-days: 7
   messen:
     needs: webview-runtime
-    name: messen (${{ matrix.art }}, ${{ matrix.lauf }})
+    name: messen (${{ matrix.bau }}, ${{ matrix.lauf }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        art: [paar-versionen, paar-abhilfe]
-        lauf: [ruhig 1, ruhig 2, ruhig 3, last 1, last 2, last 3]
+        bau: [vorab, nebenher]
+        lauf: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
+      - run: git checkout -q --force 3b5c49f6cdf6ad5c3d2209e58bddb8e89421e754 && git log -1 --oneline
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -55,29 +56,23 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Fassungen bauen, Messung aus diesem Zweig behalten
+      - run: npm ci
+      - run: npm run sync:android
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: webview-runtime
+          path: work/webview-runtime
+      - name: Bauen wie in der Freigabeprüfung
+        working-directory: android
         run: |
-          J=android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro; mkdir -p /tmp/mess
-          cp $J/NativeZeichnenMessungTest.java $J/HauptfadenWaechter.java $J/Messlauf.java tools/native/run-anr-messung.sh tools/native/anr-grund.sh tools/native/messung-abhilfe.css /tmp/mess/
-          bau() {
-            git checkout -q --force "$1"; cp /tmp/mess/*.java $J/; git log -1 --oneline
-            npm ci >/dev/null && npm run sync:android >/dev/null
-            (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest)
-            mkdir -p "work/apk/$2"; cp android/app/build/outputs/apk/debug/*.apk "work/apk/$2/app.apk"; cp android/app/build/outputs/apk/androidTest/debug/*.apk "work/apk/$2/test.apk"
-          }
-          bau 68b6c7c6 a
-          if [ ${{ matrix.art }} = paar-versionen ]; then bau v1.0.36 b; fi
-          cp /tmp/mess/*.sh /tmp/mess/*.css tools/native/; sha256sum work/apk/*/*.apk
+          bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleRelease
+          if [ ${{ matrix.bau }} = vorab ]; then bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest; fi
       - name: KVM für den Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: webview-runtime
-          path: work/webview-runtime
-      - name: Messen
+      - name: Ganze Reihe
         uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
         with:
           api-level: 31
@@ -87,10 +82,9 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: SCHLEIFEN=2 bash tools/native/run-anr-messung.sh 1 ${{ matrix.art }}${{ startsWith(matrix.lauf, 'last') && '-last' || '' }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          script: bash tools/native/run-connected.sh
+      - name: Hänger des Haupt-Fadens
         if: always()
-        with:
-          name: anr-${{ matrix.art }}-${{ matrix.lauf }}
-          path: work/anr/
-          retention-days: 7
+        run: |
+          m="$RUNNER_TEMP/workflow-native-crash.txt"; l="$(grep -aoE 'wieder da nach [0-9]+' "$m" | grep -oE '[0-9]+' | sort -n)"
+          echo "::notice title=${{ matrix.bau }} ${{ matrix.lauf }}::Hänger ab 1,5 s: $(wc -w <<<"$l"), Mitte $(awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}' <<<"$l") ms, längster $(tail -1 <<<"$l") ms"
