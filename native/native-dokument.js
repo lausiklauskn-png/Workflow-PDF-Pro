@@ -1732,6 +1732,8 @@
   }
   /* Baut die Datei eines Dokuments: ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
   async function dateiBauen(d, bytes, form, ohne) {
+    // Aus der Bibliothek geteilt, bevor die Seitenangaben da sind (Kern 1.2.20): ohne sie ließe der Exporter jeden Eintrag still weg
+    if (!d.pages || !d.pages.length) { await window.WPPLuecken(d.id); if (!d.pages || !d.pages.length) throw new Error('Die Seiten von „' + (d.name || '') + '“ ließen sich nicht lesen.'); }
     var W = window.WFP, bedarf = schriftBedarf(d), werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; });
     if (form === 'ausfuellbar' && ohne && W.ausgabeOhneOriginal) {
       if (bedarf === 'arabisch') throw new Error('Ohne den verdeckten Text geht es mit arabischen Einträgen nicht.');
@@ -1754,6 +1756,8 @@
     try { await teilen(); return true; } catch (e) { if (!e || e.name !== 'NotAllowedError') throw e; K().dlg.toast(spaeter, { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); return false; }
   }
   var dateiName = function (d) { return String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_'); };
+  // Einträge auf einer Seite, die es nicht gibt, kann keine Ausgabe zeigen: das wird gesagt (derselbe Satz wie im Kern)
+  var fehltSatz = function (docs) { var E = window.WFP.Export; return E.fehltSatz(docs.reduce(function (n, d) { return n + E.ohneSeite(d, d.pages.length); }, 0)).trim(); };
   var verdeckt = function (d) { return window.WFP.verdeckterText ? window.WFP.verdeckterText(d, 'ausfuellbar') : ''; };
   function weitergebenFehler(e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
   async function weitergeben(wie, wahl) {
@@ -1775,7 +1779,7 @@
       }
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: form, text: mitText, name: name, bytes: r };
-      if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.') && v && !ohne) meldung(window.WFP.verdecktSatz(v));
+      if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.')) { var satz = [fehltSatz([d]), v && !ohne ? window.WFP.verdecktSatz(v) : ''].filter(Boolean).join(' '); if (satz) meldung(satz); }
     } catch (e) { weitergebenFehler(e); }
   }
   /* ---------- Teilen fragt bei Dokumenten mit Feldern: „Fest · Ausfüllbar“ (Klaus: „ausfüllbar weitergeleitet geht nicht“, 22.12.2026) ----------
@@ -1825,7 +1829,8 @@
       var files = liste.map(function (e) { var f = new File([e.bytes], e.datei, { type: 'application/pdf' }); herkunft.set(f, [e.id]); return f; });
       letzteAusgabe = { wie: 'bibliothek', form: 'ausfuellbar', text: true, name: liste[0].datei, bytes: liste[0].bytes, dateien: liste.map(function (e) { return { id: e.id, name: e.datei, bytes: e.bytes }; }) };
       var ok = await dateienTeilen(files, files.length === 1 ? files[0].name.replace(/\.pdf$/, '') : files.length + ' PDFs', 'Fertig.');
-      if (ok && (fehlt.length || satz)) meldung(fehlt.length ? '⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.' : satz);
+      satz = [fehltSatz(liste.filter(function (e) { return e.felder; }).map(function (e) { return e.doc; })), fehlt.length ? '⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.' : satz].filter(Boolean).join(' ');
+      if (ok && satz) meldung(satz);
     } catch (e) { weitergebenFehler(e); }
   }
   // Teilen an der Karte und bei gewählten Karten gehört dem Kern: vor ihm fragen, „Fest“ geht danach seinen Weg

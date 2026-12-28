@@ -1,5 +1,5 @@
 {
-  "commit": "a764803607e77d2077356844b20cf7c8d0d67dd3",
+  "commit": "e6630796f88c45a0e0631b30c7caaa51821a3435",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 181917,
-      "sha256": "b988c3f20f4b05e6f198f027277d59205c1e62c2196d8b2e9f3dd5de96af6762"
+      "bytes": 182883,
+      "sha256": "bd7f7ea78b3a2e23e44a9e56ccbc952cd1b8b6616cfab72bbb5d70e63a857a5e"
     },
     {
       "path": "LICENSE",
@@ -53,8 +53,8 @@
     },
     {
       "path": "assets/app.js",
-      "bytes": 387848,
-      "sha256": "e834723902572db5a2ff289b6c1d7ad800d6cfbd5e8d1aed343110f743202aed"
+      "bytes": 389866,
+      "sha256": "2c5719d40db286830a83646cc1e380e69d0efd6b95f770f9cb9ca12c14e8fd84"
     },
     {
       "path": "assets/bedeutung.js",
@@ -98,8 +98,8 @@
     },
     {
       "path": "assets/export.js",
-      "bytes": 14259,
-      "sha256": "ff19d95fabdcf70aa73258958da35eb768f96c757fc3e900d23c503c3446cbf8"
+      "bytes": 14916,
+      "sha256": "6297ea74edb6144a653db620459c55485ec532e91879a3b292ec1f340435c747"
     },
     {
       "path": "assets/html-export.js",
@@ -263,8 +263,8 @@
     },
     {
       "path": "assets/stand.js",
-      "bytes": 8178,
-      "sha256": "6d58e105b77191437029fde02dc92378d56fe353d0a27fd608357df972af8198"
+      "bytes": 8458,
+      "sha256": "8a034ddc5e583dfa50c919354630e8910d8db0507129b0c2598e78c3274d05e6"
     },
     {
       "path": "assets/stapel.js",
@@ -503,8 +503,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 14398,
-      "sha256": "b6ec85a3bb4981217c04370ee9257100418efbeeeda5abda5e64813e95ebc5fe"
+      "bytes": 14399,
+      "sha256": "2f64fd863b749304235ff6b68c71f8cd995d9e7b1fd0b0a1e9f3a30826189c2a"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -603,8 +603,8 @@
     },
     {
       "path": "sw.js",
-      "bytes": 6921,
-      "sha256": "64954899130339e762ee8bf7fdb4fc8e73cb286b8e4b5cc51b2c9202fd666f28"
+      "bytes": 6922,
+      "sha256": "b38a66035e6473448a9c0a9711f38a6c6a6982b8536628d0528ac0b1e5933ca0"
     },
     {
       "path": "tests/alltagssuche.mjs",
@@ -623,8 +623,8 @@
     },
     {
       "path": "tests/arbeitsstand-pruefung.mjs",
-      "bytes": 27443,
-      "sha256": "72e508c82844a4c59721aa8a48d1f5befda62a21c62aef1ec8526630823b2ad5"
+      "bytes": 34462,
+      "sha256": "86a99e28e5870a5237081803fd48a0a70f7e403a6086e660843aabdaab387853"
     },
     {
       "path": "tests/ausgabe-herkunft.mjs",
@@ -763,13 +763,13 @@
     },
     {
       "path": "tests/gegenprobe_arbeit.mjs",
-      "bytes": 7294,
-      "sha256": "11c0a2e2700d1ef47cd5653ed572a2c4b0d7c01f1759aa5a4b2e4f611cebf19e"
+      "bytes": 7314,
+      "sha256": "5d1c92eeac87d2feb0b1b7c4b1fb5604dd3c8b6f2b872eef5bfa4034e6c4b8fb"
     },
     {
       "path": "tests/gegenprobe_arbeitsstand-pruefung.mjs",
-      "bytes": 9818,
-      "sha256": "62d3130601374a7aeaaf10b732ae6e2414beb9d0fd706308ec5e8b9b0b2fd37b"
+      "bytes": 11033,
+      "sha256": "678f53f18168c7e480eef5697c3a0dc8bed72a9bd6ac53c78aff3e75d0dd3da0"
     },
     {
       "path": "tests/gegenprobe_ausgabe-herkunft.mjs",
@@ -813,8 +813,8 @@
     },
     {
       "path": "tests/gegenprobe_datenverlust.mjs",
-      "bytes": 11949,
-      "sha256": "3f4e4ad685a49b20f6fb4d027ec7fb9720ab109153e093cb7d627d2a1539b067"
+      "bytes": 11957,
+      "sha256": "ea1cf6a7ea8eefd6633f3e6f21c4aa01867ccfcdc336c298204af02786267416"
     },
     {
       "path": "tests/gegenprobe_eingang.mjs",

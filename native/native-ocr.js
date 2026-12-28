@@ -58,10 +58,10 @@
     var e2 = eintrag(); if (r && e2 && e2 !== e && e2 !== S.doc) fn(e2);   // die Liste wurde inzwischen neu geladen
     return r;
   };
-  /* Dokumente ohne Felder oder Seitenangaben gelten seit Kern 1.2.20 als heil: der Kern ergänzt beides nur im Arbeitsspeicher (S.docs, S.doc). Die Hülle liest
+  /* Dokumente ohne Felder oder Seitenangaben gelten seit Kern 1.2.20 als heil. Der Kern trägt die Seiten nach dem Laden der Bibliothek nach, eins nach dem anderen; die Hülle liest
      Datensätze auch direkt, nach dem Schließen oder ungeöffnet – ohne Seitenangaben bekäme ein Scan keine Textschicht, und beim Anhängen fielen die alten Seiten
      weg. Darum kommt das Fehlende einmal in den Datensatz selbst: die Seiten aus der PDF, sonst wird nichts geändert, auch das Datum nicht. */
-  var luecke = function (x) { return !!x && !WFP.Stand.schaden(x) && (!x.fields || !x.pages || !x.pages.length); }, lueckeLauf = new Map(), lueckeFehl = new Set();   // lueckeFehl: in dieser Sitzung schon versucht
+  var luecke = function (x) { return !!x && !WFP.Stand.schaden(x) && (!x.fields || !x.pages || !x.pages.length); }, lueckeLauf = new Map();
   window.WPPLuecken = function (id) {
     if (!id || window.__lueckenBleiben) return Promise.resolve(); if (lueckeLauf.has(id)) return lueckeLauf.get(id);
     var p = (async function () {
@@ -76,9 +76,7 @@
     })().catch(function (e) { console.warn('Seitenangaben ergänzen', e); }).finally(function () { lueckeLauf.delete(id); });
     lueckeLauf.set(id, p); return p;
   };
-  // Nach jedem Zeichnen der Bibliothek: eins nach dem anderen, ungeöffnet haben sie sonst „0 Seiten“ und fehlen beim Zusammenführen
-  var lueckeAlle = null;
-  window.WPPLueckenAlle = function () { if (lueckeAlle || !window.pdfjsLib) return; var l = ((window.__wfpdf && window.__wfpdf.S.docs) || []).filter(function (x) { return !(x.pages && x.pages.length) && !lueckeFehl.has(x.id); }); if (!l.length) return; lueckeAlle = (async function () { for (var x of l) { await window.WPPLuecken(x.id); lueckeFehl.add(x.id); } })().finally(function () { lueckeAlle = null; }); };
+  // Für die ganze Bibliothek macht das der Kern selbst (seitenNachtragen nach dem Laden); hier nur für das eine Dokument, mit dem die Hülle gerade arbeitet.
   function feldEl(fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; }
   /* Brücke beim Weitertippen (dritte Abnahme HS-WPP, 22.12.2026: „Mara Testfeld“ → „Mara Testfd“). Entstehen die Seiten neu, verschwindet das
      Eingabefeld für 60–230 ms, und echte Tasten gingen ins Leere. Darum übernimmt VOR dem Umbau ein unsichtbares Feld an derselben Stelle Wert,

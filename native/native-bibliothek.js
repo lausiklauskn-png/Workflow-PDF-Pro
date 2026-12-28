@@ -841,7 +841,7 @@
     arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); kartenAnpassen(); sortBeschriften(); sortLage();
     ueberallNichts(); angebotLage(); toastLage(); sichKurz();
     if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
-    bereicheAbgleichen(); window.WPPLueckenAlle?.();
+    bereicheAbgleichen();
   }
   const planen = () => { if (geplant || zug) return; geplant = true; requestAnimationFrame(abgleichen); };
   function los() {

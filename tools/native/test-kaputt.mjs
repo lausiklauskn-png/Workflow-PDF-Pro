@@ -2,7 +2,7 @@
 // Tresor-Verzeichnis, Umzug, Aufräumen, Kopie nach einem Absturz – und zählt sie nie als gelöscht. Was die Hülle selbst anlegt, ist immer heil.
 // A Reihenfolge der Skripte · B alles, was die Hülle anlegt (Eingang, Stapel, Zusammenführen, Seiten, Textschicht, Copilot, Kopie, Demo)
 // C alter Bestand aus dem echten Bündel 1.0.27 · D beschädigte in der Bibliothek, danach Stapel ablegen · E Sicherung und Zurückholen · F Verzeichnis, Reste, Einstellungen
-// G Umzug · H Absturz: die Ablage geht auf · I Reparieren und Löschen · J ohne Felder oder Seitenangaben ist kein Schaden. Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel.
+// G Umzug · H Absturz: die Ablage geht auf · I Reparieren und Löschen · J ohne Felder oder Seitenangaben ist kein Schaden · K Teilen, bevor die Seitenangaben da sind. Nur erfundene Inhalte. TEIL=AB fährt nur diese Fälle, WWW=<Ordner> prüft ein anderes Bündel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -24,7 +24,8 @@ test('Beschädigte Dokumente', async t => {
     const starten = async ({ ort = 'tresor', url = u.url, ohneFuellen = false } = {}) => {
       ctx = await chromium.launchPersistentContext(ordner, { ...(process.env.WFP_CHROMIUM ? { executablePath: process.env.WFP_CHROMIUM } : {}), headless: true, serviceWorkers: 'block', viewport: { width: breite, height: 800 }, locale: 'de-DE' });
       page = await ctx.newPage(); page.on('pageerror', e => fehler.push(e.message)); page.on('dialog', d => d.accept()); page.setDefaultTimeout(20000);
-      if (ohneFuellen) await page.addInitScript(() => { window.__lueckenBleiben = true; });
+      // Auch der Kern trägt fehlende Seiten nach (ganzesDok, 1.2.20): hier aus, sonst verdeckte er, was die Hülle selbst ohne schreibt
+      if (ohneFuellen) await page.addInitScript(() => { window.__lueckenBleiben = true; let W; Object.defineProperty(window, 'WFP', { configurable: true, get: () => W, set: v => { W = v; let f; Object.defineProperty(W, 'dokSetzen', { configurable: true, get: () => f && ((...a) => (/ganzesDok/.test(new Error().stack) ? Promise.resolve(null) : f(...a))), set: x => { f = x; } }); } }); });
       if (ort === 'tresor') { await page.addInitScript(ortStellen, 'tresor'); await page.addInitScript(() => { Capacitor.Plugins.WorkflowVault.tresorEinziehen = async () => ({}); }); } if (ort === 'demo') await page.addInitScript(() => localStorage.setItem('wpp_demo_v1', '1')); await page.addInitScript(() => localStorage.setItem('wpp_ocr_v1', 'aus'));
       await page.goto(url); await page.waitForFunction(t => window.__wfpdf && window.PDFLib && window.WPPStapel && (!t || window.WFPNativeVault?.aktiv() && !WFPNativeVault.gate.blocked), ort === 'tresor', { timeout: 60000 }); await page.waitForTimeout(400); return page;
     };
@@ -182,5 +183,28 @@ test('Beschädigte Dokumente', async t => {
       // Ein Scan ohne Seitenangaben bekommt seine Textschicht trotzdem
       const schicht = await page.evaluate(async id => { const d = await WFP.DB.get('docs', id), r = await WFP.DB.get('texte', id); d.pages = []; await WFP.DB.put('docs', d); await WFP.DB.put('texte', { ...r, id, v: 1, seiten: r?.seiten || [[['Zwetschge', 10, 10, 20, 2]], [], []], ocr: { erkannt: [0] } }); return (await WPPOcr.textschicht(id))?.seiten; }, ids.ohneSeiten); assert.deepEqual(schicht, [0], 'Textschicht eingefügt'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); } }
+  });
+
+  await t.test('K Geteilt, bevor die Seitenangaben da sind: kein Eintrag fehlt; ist die PDF nicht zu lesen, geht nichts hinaus; nachgetragen wird je Dokument nur einmal', async () => {
+    const g = await geraet(), page = await g.starten(); try {
+      // Kern und Hülle tragen nicht beide nach. Zuerst, solange nur dieses eine Dokument eine Lücke hat
+      const bytes = await pdf(page), eins = await lesen(page, bytes, W + 'n eins'); await page.waitForFunction(() => !__wfpdf.eingang.PRUEF.laufend.size);
+      await page.evaluate(async id => { const L = window.pdfjsLib; window.__lib = getDocument => { window.pdfjsLib = new Proxy(L, { get: (t, k) => (k === 'getDocument' && getDocument ? getDocument : t[k]) }); };
+        const d = await WFP.DB.get('docs', id); delete d.pages; await WFP.DB.put('docs', d); window.__auf = 0; window.__lib((...a) => { window.__auf++; return { promise: new Promise(r => setTimeout(r, 500)).then(() => L.getDocument(...a).promise) }; }); /* langsam, damit ein Zweiter sicher dazwischenkäme */ await __wfpdf.ladeBibliothek(); }, eins);
+      await warteBis(page, async id => (await WFP.DB.get('docs', id)).pages?.length === 3, eins); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => window.__auf), 1, 'PDF nur einmal geöffnet'); await page.evaluate(() => { window.__auf = null; window.__lib(null); });
+      const id = await lesen(page, bytes, W + 'n Formular');
+      const feld = (page, i, wert) => page.evaluate(([id, i, wert]) => WPPDocAendern(id, d => { d.fields = [...d.fields, { id: 'f' + i, type: 'text', page: i, x: 10, y: 60, w: 40, h: 3, label: 'Feld ' + i, value: wert }]; }), [id, i, wert]); await feld(page, 0, 'Erika Musterfrau'); await feld(page, 2, 'Zweitname');
+      await page.evaluate(() => { window.__raus = []; const neu = (k, value) => Object.defineProperty(navigator, k, { configurable: true, value }); neu('canShare', () => true); neu('share', async a => { for (const f of a.files) window.__raus.push([...new Uint8Array(await f.arrayBuffer())]); }); });
+      // wie gleich nach dem Start: der Kern hat die Lücke im Speicher schon zu [] gemacht, die PDF aber noch nicht geöffnet
+      const luecke = () => page.evaluate(async id => { const d = await WFP.DB.get('docs', id); delete d.pages; await WFP.DB.put('docs', d); __wfpdf.S.docs.find(x => x.id === id).pages = []; }, id);
+      const teilen = async () => { const k = '#dokGitter .dok[data-id="' + id + '"]'; if (!(await page.isVisible(k + ' [data-teilen]'))) await page.click(k + ' > .wpp-dok-mehr'); await page.waitForSelector(k + ' [data-teilen]', { state: 'visible' }); await page.waitForTimeout(200); await luecke(); await page.click(k + ' [data-teilen]'); await page.click('#wppFormWahl [data-form="ausfuellbar"]'); };
+      const werte = () => page.evaluate(async () => { const p = await PDFLib.PDFDocument.load(new Uint8Array(window.__raus.at(-1))); return p.getForm().getFields().map(f => f.getText?.() || '').sort(); });
+      await teilen(); await page.waitForFunction(() => window.__raus.length === 1); assert.deepEqual(await werte(), ['Erika Musterfrau', 'Zweitname'], 'alle Einträge in der geteilten Datei'); assert.equal(await page.evaluate(id => WFP.DB.get('docs', id).then(d => d.pages?.length), id), 3, 'und gemerkt');
+      // Ein Eintrag auf einer Seite, die es nicht gibt: geteilt wird, gesagt wird es auch
+      await feld(page, 7, 'Verirrt'); await teilen(); await page.waitForFunction(() => window.__raus.length === 2); await page.waitForFunction(() => /1 Eintrag fehlt in der Ausgabe/.test(document.getElementById('toast').textContent));
+      // Die PDF lässt sich gerade nicht öffnen: ein Fehler, nie ein leeres Formular
+      await page.evaluate(() => window.__lib(() => ({ promise: Promise.reject(new Error('gestellt')) }))); await teilen(); await page.waitForFunction(() => /ließen sich nicht lesen/.test(document.getElementById('toast').textContent)); assert.equal(await page.evaluate(() => window.__raus.length), 2, 'nichts geteilt');
+      assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
   });
 });
