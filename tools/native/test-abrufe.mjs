@@ -55,6 +55,13 @@ test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
   const bib = async p => { if (!p.url().startsWith(u.url)) await p.goto(u.url); await zu(p); await p.evaluate(() => { if (document.getElementById('sc-ed').classList.contains('on')) document.getElementById('edZurueck').click(); }); await warte(60); };
   const offen = async (g, name, tun, mindestens) => { const v = g.knoepfe; await tun(); assert.ok(g.knoepfe - v >= mindestens, `${name}: nur ${g.knoepfe - v} Knöpfe gedrückt`); };
 
+  /* Auf den Copilot warten wir IN der Seite, nicht über die Antwort von evaluate. Befund 28.12.2026: In der CI meldete Chromium beim ersten Öffnen in der Hälfte der Läufe
+     „Promise was collected“, Playwright macht daraus „Execution context was destroyed, most likely because of a navigation“. Die Seite lud nie neu, und der Copilot war jedes Mal
+     nach etwa 0,3 s ganz offen (11 von 11 gemessen). Öffnet er sich wirklich nicht, wird es hier nach 30 s rot. */
+  const copilotAuf = async (p, tafel) => {
+    await p.evaluate(tafel => { window.__auf = ''; window.WPPCopilot.auf(tafel ? { tafel } : {}).then(() => { window.__auf = 'offen'; }, e => { window.__auf = 'Fehler: ' + e; }); }, tafel);
+    await p.waitForFunction(() => window.__auf, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.__auf), 'offen', 'Copilot ' + tafel);
+  };
   if (da('A')) {
     const wege = {
       'Bibliothek und Feld': async (g, p) => { await offen(g, 'Bibliothek', () => alle(g, 'Bibliothek', '#wppLeiste, #sc-bib', () => bib(p)), 15);
@@ -65,10 +72,10 @@ test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
       Einstellungen: async (g, p) => { const l = await p.evaluate(() => { window.WPPEinstellungen.zeigen('texterk'); return window.WPPEinstellungen.abschnitte(); });
         await offen(g, 'Einstellungen', async () => { for (const k of l) await alle(g, 'Einstellungen ' + k, `[data-wpp-es="${k}"]`, async () => { await zu(p); await p.evaluate(k => window.WPPEinstellungen.zeigen(k), k); await warte(140); }); }, 40);
         for (const blatt of ['Modelle auf dem Gerät', 'Erkennung testen']) await offen(g, blatt, () => alle(g, blatt, '#wppSprache', async () => { await zu(p); await p.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await warte(140); await p.evaluate(b => [...document.querySelectorAll('#wppSprache button')].find(x => x.textContent.includes(b))?.click(), blatt); await warte(140); }), 1); },
-      Copilot: async (g, p) => { for (const tafel of ['', 'schluessel', 'einst', 'sprache', 'laut', 'profil', 'wer', 'gesehen']) await alle(g, 'Copilot ' + tafel, '#cp', async () => { await zu(p); if (!await p.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) await dok(p); await p.evaluate(tafel => window.WPPCopilot.auf(tafel ? { tafel } : {}), tafel); await warte(150); }); }
+      Copilot: async (g, p) => { for (const tafel of ['', 'schluessel', 'einst', 'sprache', 'laut', 'profil', 'wer', 'gesehen']) await alle(g, 'Copilot ' + tafel, '#cp', async () => { await zu(p); if (!await p.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) await dok(p); await copilotAuf(p, tafel); await warte(150); }); }
     };
     await t.test('A Bibliothek, Dokument, Einstellungen, Copilot: jeder Knopf, kein Abruf', async () => {
-      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); const v = g.knoepfe; await weg(g, p);
+      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); const v = g.knoepfe; await weg(g, p).catch(e => { e.message = `${name}, zuletzt „${g.knopf}“: ${e.message}\n${String(e.stack).split('\n').filter(z => /test-abrufe/.test(z)).slice(0, 4).join('\n')}`; throw e; });
         console.log(`${name}: ${g.knoepfe - v} Knöpfe, ${g.ladeknoepfe.length} Lade-Knöpfe` + (process.env.ZEIGE ? JSON.stringify(g.ladeknoepfe) : '')); assert.ok(g.knoepfe > 5, name + ': kaum Knöpfe gedrückt');
         assert.equal(eindeutig(g.draussen), '', name + ': ungefragter Abruf'); assert.equal(eindeutig(g.relais), '', name + ': ungefragte Verbindung');
         assert.deepEqual(g.ladeknoepfe.filter(x => !x.mb).map(x => x.wo), [], name + ': Lade-Knopf ohne Größe'); await g.ctx.close(); }));

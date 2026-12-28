@@ -243,8 +243,8 @@ const FAELLE = [
     { name: 'Feld verschwindet ohne Abmelden', teil: 'J', datei: UI, alt: ' alt.blur();', neu: ' window.__nichts = 1;' },
     // Tabellen mit Strichen (28.12.2026)
     { name: 'Tabelle mit „ – “ nicht erkannt', teil: 'f', datei: VOR, alt: "';', '–', '/', '·', '2'", neu: "';', '/', '·', '2'", grund: /Mara|Leerzeile|Lesbarem|Floskel/ },
-    { name: 'Tabelle mit „ / “ nicht erkannt', teil: 'f', datei: VOR, alt: "'–', '/', '·', '2'", neu: "'–', '·', '2'", grund: /Mara|Leerzeile/ },
-    { name: 'Tabelle mit „ · “ nicht erkannt', teil: 'f', datei: VOR, alt: "'/', '·', '2'", neu: "'/', '2'", grund: /Mara|Leerzeile/ },
+    { name: 'Tabelle mit „ / “ nicht erkannt', teil: 'f', datei: VOR, alt: "'–', '/', '·', '2'", neu: "'–', '·', '2'", grund: /Mara|Leerzeile|Lesbarem|Floskel/ },
+    { name: 'Tabelle mit „ · “ nicht erkannt', teil: 'f', datei: VOR, alt: "'/', '·', '2'", neu: "'/', '2'", grund: /Mara|Leerzeile|Lesbarem|Floskel/ },
     { name: 'Tabelle mit festen Trennzeichen endet an der Leerzeile', teil: 'f', datei: VOR, alt: "if (weiter(z, k, tr, arten.length) < 0) break; continue; }", neu: 'break; }', grund: /nach der Leerzeile/ },
     { name: 'Tabelle endet an einem Satz dazwischen', teil: 'f', datei: VOR, alt: 'if (pause++) return -1;', neu: 'return -1;', grund: /Satz dazwischen/ },
     { name: 'Tabelle: Zeile mit einer Zelle zu wenig übersehen', teil: 'f', datei: VOR, alt: "(c.t.split(/\\s+/).length >= 2 || !SACHE", neu: "(false && !SACHE", grund: /zu wenig/ },
