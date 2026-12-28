@@ -301,6 +301,8 @@ html.wpp-neu #wppDemoMarke { height: 1.5rem; border-radius: 12px; }
   html.wpp-neu #sicherungErinnerung > .knopf { flex: none; min-height: 1.75rem; padding: 0 .5rem; font-size: .75rem; }
   /* Reicht die Breite nicht (280 px), stehen die Knöpfe in einer zweiten Zeile, statt den Satz und sein ⓘ zu überdecken. */
   .wpp-bed-angebot.wpp-schmal { flex-wrap: wrap; justify-content: flex-end; height: auto; min-height: 2rem; gap: .25rem; padding-inline: .5rem .25rem; }
+  .wpp-bed-angebot.wpp-schmal :is(.wpp-bed-ja, .wpp-bed-nein) { padding: 0 .375rem; }
+  .wpp-bed-angebot.wpp-schmal .pro-info { width: 1.5rem; min-width: 1.5rem; margin-inline: 0; padding-inline: 0; }
   .wpp-bed-angebot.wpp-schmal .wpp-bed-satz { flex: 1 1 min-content; min-width: min-content; display: flex; align-items: center; white-space: normal; line-height: 1.2; font-size: .75rem; }
   .wpp-bed-angebot.wpp-schmal .wpp-bed-lang { display: none; }
   .wpp-bed-angebot.wpp-schmal .wpp-bed-kurz { display: inline; }

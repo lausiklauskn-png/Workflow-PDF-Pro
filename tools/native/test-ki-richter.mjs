@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const www = join(root, 'www'), lauf = ordner => spawnSync(process.execPath, [join(root, 'upstream/workflow-pdf/tests/ki-richter.mjs')], { env: { ...process.env, WURZEL: ordner }, encoding: 'utf8', timeout: 300000 });
-test('KI-Richter ist im App-Bündel gesperrt, genau ein Grund, nichts geht hinaus', () => { const r = lauf(www); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /13 grün · 0 ROT/); });
+test('KI-Richter ist im App-Bündel gesperrt, genau ein Grund, nichts geht hinaus', () => { const r = lauf(www); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /15 grün · 0 ROT/); });
 test('Gegenprobe: ohne die Sperre des Kerns im Bündel wird die Probe rot', async t => {
   const ziel = await realpath(await mkdtemp(join(tmpdir(), 'wpp-ri-'))); t.after(() => rm(ziel, { recursive: true, force: true }));
   for (const e of await readdir(www)) if (e !== 'index.html') await symlink(join(www, e), join(ziel, e));

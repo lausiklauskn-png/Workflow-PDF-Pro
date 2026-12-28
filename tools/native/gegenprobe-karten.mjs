@@ -53,6 +53,7 @@ const FAELLE=[
   { name: 'große Kachel rechnet mit fester Fußhöhe', teil: 'P', datei: JS, alt: 'for (let i = 0; i < 3; i++) masse(', neu: 'for (let i = 0; i < 0; i++) masse(' },
   { name: 'Sicherungs-Hinweis am Handy wieder hoch', teil: 'Q', datei: BJS, alt: 'toastLage(); sichKurz();', neu: 'toastLage();' },
   { name: '„Auch nach Bedeutung suchen?“ lang am Handy', teil: 'Q', datei: BCSS, alt: '.wpp-bed-angebot.wpp-schmal .wpp-bed-lang { display: none; }', neu: '' },
+  { name: '„Einschalten · 135 MB“ am Handy zu breit für eine Zeile', teil: 'Q', datei: BCSS, alt: '  .wpp-bed-angebot.wpp-schmal :is(.wpp-bed-ja, .wpp-bed-nein) { padding: 0 .375rem; }', neu: '  .wpp-bed-angebot.wpp-schmal :is(.wpp-bed-ja, .wpp-bed-nein) { padding: 0 .75rem; }' },
   { name: 'Trefferzahl auf dem Namen', teil: 'Q', datei: CSS, alt: '.dok-name { padding-inline-end: 3rem; }', neu: '.dok-name { padding-inline-end: 0; }' },
   { name: 'Querseite am Handy abgeschnitten', teil: 'O', datei: CSS, alt: 'border-radius: 3px; background-size: contain; }', neu: 'border-radius: 3px; background-size: cover; }' },
   { name: 'Querseite am Tablet abgeschnitten', teil: 'O', datei: CSS, alt: '0 0; background-size: contain; }', neu: '0 0; background-size: cover; }' },
