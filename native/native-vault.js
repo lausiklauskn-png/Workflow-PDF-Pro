@@ -290,8 +290,10 @@
   const jetztSchreiben=()=>{void gebunden?.schreibeJetzt().catch(()=>{});};
   // Hintergrund: gelöscht wird im Zwischenplatz erst, was bestätigt im Tresor steht; ist er dann leer, geht auch der Schlüssel weg
   // Der Kern speichert beim Verstecken selbst noch einmal: sein Datensatz wartet dann kurz versiegelt im Notstand, und der Schlüssel darf noch nicht weg.
-  // Darum ein paarmal nachsehen, solange die App hinten ist; bleibt etwas offen (Stapel), bleibt auch der Schlüssel.
-  const hintenAufraeumen=async()=>{for(let i=0;i<6&&gebunden&&document.visibilityState==='hidden';i++){await gebunden.schreibeJetzt();if(await gebunden.aufraeumen(stricheOffen))return;await new Promise(r=>setTimeout(r,400));}};
+  // Darum nachsehen, solange die App hinten ist, in immer größeren Abständen (0,4 bis 10 s), höchstens 5 Minuten: auf einem langsamen Gerät rechnet ein Strich
+  // Sekunden, bis seine Datei fertig ist. Bleibt etwas offen (Stapel), bleibt auch der Schlüssel. Wieder nach hinten: nur der neueste Lauf geht weiter.
+  let hintenLauf=0;
+  const hintenAufraeumen=async()=>{const lauf=++hintenLauf,ende=Date.now()+300000;for(let ms=400;lauf===hintenLauf&&gebunden&&document.visibilityState==='hidden'&&Date.now()<ende;ms=Math.min(10000,ms*1.5)){await gebunden.schreibeJetzt();if(await gebunden.aufraeumen(stricheOffen))return;await new Promise(r=>setTimeout(r,ms));}};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void hintenAufraeumen().catch(()=>{});});
   window.addEventListener('pagehide',jetztSchreiben);
   document.addEventListener('click',event=>{if(event.target?.closest?.('#edSpeichern,#edZurueck'))setTimeout(jetztSchreiben,80);},true);

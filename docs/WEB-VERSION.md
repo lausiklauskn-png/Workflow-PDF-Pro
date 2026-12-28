@@ -61,6 +61,7 @@ und dieselben Namen. Ohne Trennung hätte Pro in den Dokumenten von Basic gearbe
   noch nie benutzt hat, braucht dafür einmal Netz.**
 - Neue Fassung: Das Fähnchen „Update X.Y.Z“ erscheint. Ein Tipp lädt erst alles Geänderte und schaltet dann um. Klappt das nicht, läuft die alte Fassung
   weiter. Dokument, Eingaben und geladene Modelle bleiben, offene Fenster ziehen mit.
+- Steht die Leitung (es kommt 30 s lang nichts an), bricht der Dienst ab und versucht es noch zweimal; danach sagt die App, dass die neue Fassung sich nicht laden ließ. Vorher stand dort „wird geladen“ ohne Ende, und das Fähnchen tat nichts mehr. Gemessen wird Stille, nicht die Dauer: große Modelle auf langsamer Leitung laden zu Ende (`STILLE` in `native/web/sw-vorlage.js`, Probe X).
 
 ## Was im Web anders ist
 

@@ -139,6 +139,26 @@ test('Tresor schneller', async t => {
     } finally { await g.ende(); }
   });
 
+  /* Langsamer Rechner: der Strich braucht 4 s, bis er im Tresor steht. So lange gehört der Schlüssel noch zu ihm; danach muss er trotzdem weg, ohne dass
+     jemand die App noch einmal versteckt oder sperrt. „rechnen“ = bis die geänderte Datei fertig ist, „schreiben“ = das Schreiben in den Tresor. */
+  const schluesselWert = page => idb(page, 'ProbeTresor', 'k').then(l => l.find(x => x.key === '!zwischen')?.text);   // derselbe, nicht nur irgendeiner: mit einem neuen wäre das Wartende unlesbar
+  for (const wo of ['rechnen', 'schreiben']) await t.test('9 Hintergrund, ' + wo + ' dauert 4 s: der Schlüssel bleibt, solange etwas wartet, und geht danach von selbst', async () => {
+    const g = await geraet(), page = await g.starten(); try {
+      const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page); const vorher = await schluesselWert(page); assert.ok(vorher);
+      await page.evaluate(wo => { const bremsen = (o, k) => { const f = o[k]; o[k] = async (...a) => { if (window.__los && !window.__gebremst) { window.__gebremst = true; await new Promise(r => { window.__weiter = r; }); } return f.apply(o, a); }; };
+        if (wo === 'rechnen') bremsen(window, 'WPPDateiMitText'); else bremsen(window.Capacitor.Plugins.WorkflowVault, 'finish'); window.__los = true; }, wo);
+      void strich(page, 20, 'Blau').catch(() => {}); if (wo === 'rechnen') await page.waitForFunction(() => window.__gebremst);   // jetzt liegt er versiegelt im Notstand; geschrieben wird erst hinten
+      await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+      await page.waitForFunction(() => window.__gebremst); await page.waitForTimeout(4000);
+      assert.equal(await schluesselWert(page), vorher, 'solange der Strich wartet, bleibt der Schlüssel');
+      await page.evaluate(() => window.__weiter()); await beiLeer(page); for (let i = 0; i < 100 && await schluesselDa(page); i++) await page.waitForTimeout(100);
+      assert.equal(await schluesselDa(page), false, 'nach dem Ende des Wartenden: Schlüssel weggeworfen'); assert.deepEqual(await imTresor(page, id), ['Blau', 'Gelb']); assert.deepEqual(g.fehler, []);
+      // Wieder vorn: der nächste Strich bekommt einen neuen Schlüssel und kommt an
+      await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+      await strich(page, 30, 'Rosa'); assert.equal(await schluesselDa(page), true, 'neuer Schlüssel'); await g.toeten(); const p2 = await g.starten(); assert.deepEqual(await farben(p2, id), ['Blau', 'Gelb', 'Rosa']);
+    } finally { await g.ende(); }
+  });
+
   const sperren = async page => { await page.evaluate(() => window.WFPNativeVault.manage()); await page.click('.native-vault-dialog [data-vault="lock"]'); await page.waitForFunction(() => document.documentElement.dataset.wfpVaultLocked !== undefined, null, { timeout: 40000 }); };
   await t.test('F Sperren während des Wartens: erst schreiben, dann nichts mehr da, auch kein Schlüssel; scheitert das Schreiben, wird trotzdem gesperrt, gesagt, was wartet, und nach dem Entsperren nachgetragen', async () => {
     const g = await geraet(); let page = await g.starten(); try {
@@ -463,6 +483,22 @@ test('Tresor schneller', async t => {
       const t0 = Date.now(); page = await g.starten({ warten: false, bremse: 18000 }); await page.waitForSelector('#nativeWarten', { timeout: 40000 }); assert.ok(Date.now() - t0 > 14000, 'nicht früher');
       assert.match(await page.locator('#nativeWarten').innerText(), /Öffnen der Ablage dauert länger.*erst danach geht die Bibliothek auf/); assert.equal(await page.evaluate(() => window.WFPNativeVault.gate.blocked), true, 'ohne Einspielen nie offen'); assert.equal(await page.locator('#nativeWarten button').count(), 0);
       await g.bereit(); assert.equal(await page.locator('#nativeWarten').count(), 0); assert.deepEqual(await farben(page, id), ['Blau', 'Gelb']); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
+  for (const danach of ['geschrieben', 'Absturz']) await t.test('8 Schreiben scheitert, gesperrt, entsperrt ohne Schlüssel, „Ohne diese Eingaben öffnen“, dasselbe Dokument geändert, ' + danach + ': die wartende Fassung bleibt daneben', async () => {
+    const g = await geraet(); let page = await g.starten(); try {
+      const spaeter = w => page.evaluate(w => new Promise(ja => { const o = indexedDB.open('ProbeTresor'); o.onsuccess = () => { const t = o.result.transaction('k', 'readwrite'), s = t.objectStore('k'); if (w) s.put(1, '!spaeter'); else s.delete('!spaeter'); t.oncomplete = () => { o.result.close(); ja(); }; }; }), w);
+      const id = await einlesen(page); await strich(page, 10, 'Gelb'); await flush(page); await strich(page, 20, 'Blau');
+      await page.evaluate(() => { window.__ablage.fehler = 'finish'; }); await sperren(page);   // auch das Journal: steht es, trägt schon sein Aufholen den Stand nach
+      await page.waitForSelector('#nativeWartetNoch'); const alt = (await platz(page))[0]; assert.equal((await platz(page)).length, 1);
+      await page.evaluate(() => { window.__ablage.fehler = ''; }); await spaeter(true); await page.click('.native-vault-dialog [data-vault="unlock"]'); await page.click('#nativeSpaeter [data-vault="spaeterOhne"]'); await g.bereit(); assert.deepEqual(await farben(page, id), ['Gelb']); await spaeter(false);
+      await page.evaluate(id => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction(() => document.querySelector('.pm-lage')); const da = async () => { const l = await platz(page); assert.deepEqual(l.find(x => x.key === alt.key)?.roh, alt.roh, 'die wartende Fassung ist unberührt'); return l.length; };
+      // Weil auch Angaben dieses Dokuments warten, geht jede Änderung gleich in den Tresor; beim Absturz liegen einen Augenblick lang beide Fassungen da
+      if (danach === 'Absturz') { await page.evaluate(() => { window.__ablage = { halt: 'finish:settings', ruf: [] }; }); void strich(page, 30, 'Rosa').catch(() => {}); await page.waitForFunction(() => window.__ablage.steht); assert.equal(await da(), 2, 'die neue daneben'); }
+      else { await strich(page, 30, 'Rosa'); await strich(page, 40, 'Orange'); await flush(page); assert.deepEqual(await imTresor(page, id), ['Gelb', 'Orange', 'Rosa']); assert.equal(await da(), 1, 'nur das Geschriebene ist weg'); }
+      await g.toeten(); page = await g.starten(); assert.deepEqual(await namen(page), ['Musterbrief', 'Musterbrief (nicht gesicherter Stand)'], 'beide Fassungen da');
+      const kopie = await page.evaluate(() => window.WFP.DB.all('docs').then(l => l.find(d => /nicht gesichert/.test(d.name)).id)); assert.deepEqual([await farben(page, id), await farben(page, kopie)].sort(), [['Blau', 'Gelb'], danach === 'Absturz' ? ['Gelb', 'Rosa'] : ['Gelb', 'Orange', 'Rosa']], 'kein Strich fehlt'); await beiLeer(page); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
   });
 

@@ -9,7 +9,7 @@ import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), S = 'native/native-stapel.mjs', V = 'native/native-vault.js', P = 'native/native-pdf-rein.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: '', gruen: true },
-  { name: 'stand.js fehlt im Bündel', teil: 'A', datei: 'index.html', alt: '<script defer src="assets/stand.js?v=1"></script>', neu: '' },
+  { name: 'stand.js fehlt im Bündel', teil: 'A', datei: 'index.html', alt: '<script defer src="assets/stand.js?v=2"></script>', neu: '' },
   { name: 'Stapel legt Briefe ohne Felder ab', teil: 'B', datei: S, alt: 'd.name = name; d.briefkopf = kopf;', neu: 'delete d.fields; d.name = name; d.briefkopf = kopf;' },
   { name: 'Briefkopf in falscher Form', teil: 'B', datei: S, alt: "datum: b.datum ? { wert: b.datum, fund:", neu: "datum: b.datum ? b.datum : { wert: b.datum, fund:", auch: [["fund: L('Stapel prüfen', 'stack check') } : null, absender", "fund: L('Stapel prüfen', 'stack check') }, absender"]] },
   { name: 'Kopie nach einem Absturz ohne Felder', teil: 'B', datei: V, alt: 'pages:seitenAus(jetzt.pages,x.record.pages)};d.fields=felderAuf(x.record.fields,d.pages.length);', neu: 'pages:seitenAus(jetzt.pages,x.record.pages)};delete d.fields;' },
@@ -25,7 +25,17 @@ const FAELLE = [
   { name: 'Einstellungen: nur beschädigte = nichts zu sichern', teil: 'F', datei: 'native/native-einstellungen.js', alt: '...(S?.kaputt || [])]', neu: ']' },
   { name: 'Umzug lässt beschädigte zurück', teil: 'G', datei: 'native/vault-migration.js', alt: "        const info = await bridge.info({ location, store, id });\n", neu: "        if (store === 'docs' && g.WFP.Stand.schaden(record)) continue; const info = await bridge.info({ location, store, id });\n" },
   { name: 'beschädigtes Dokument hält die Ablage nach einem Absturz zu', teil: 'H', datei: V, alt: 'd.fields=felderAuf(x.record.fields,d.pages.length);\n', neu: 'd.fields=(x.record.fields||[]).filter(f=>(f.page||0)<jetzt.pages.length);\n' },
-  { name: 'Einträge in falscher Form gehen in der Kopie verloren', teil: 'H', datei: V, alt: ':felder||[];', neu: ':[];' }
+  { name: 'Einträge in falscher Form gehen in der Kopie verloren', teil: 'H', datei: V, alt: ':felder||[];', neu: ':[];' },
+  { name: 'Seitenangaben kommen nicht in den Datensatz', teil: 'J', datei: 'native/native-ocr.js', alt: 'if (!id || window.__lueckenBleiben) return Promise.resolve();', neu: 'return Promise.resolve();' },
+  { name: 'Textschicht ohne Nachsehen fehlt', teil: 'J', datei: 'native/native-ocr.js', alt: "    await window.WPPLuecken(id);\n    var rec", neu: '    var rec' },
+  { name: 'Lücken in Beschädigtem gefüllt', teil: 'J', datei: 'native/native-ocr.js', alt: 'return !!x && !WFP.Stand.schaden(x) && (', neu: 'return !!x && (typeof x.pages === "string" ? !(x.pages = null) : true) && (' },
+  { name: 'Anhängen ohne Nachsehen: alte Seiten fallen weg', teil: 'J', datei: 'native/native-dokument.js', alt: "      await window.WPPLuecken(id); var offen = s.doc && s.doc.id === id, d = offen", neu: "      var offen = s.doc && s.doc.id === id, d = offen", auch: [["      if (!d.pages || !d.pages.length) throw new Error('Die Seiten dieses Dokuments lassen sich nicht lesen.');", '']] },
+  { name: 'Teilen ohne Seitenangaben: Einträge fehlen still', teil: 'K', datei: 'native/native-dokument.js', alt: "        if ((d.fields || []).length) d = await mitSeiten(d);\n", neu: '', auch: [["if (!await hinweisFrage(liste.map(", "if (false && !await hinweisFrage(liste.map("]] },
+  { name: 'PDF nicht zu lesen: trotzdem ohne Einträge geteilt', teil: 'K', datei: 'native/native-dokument.js', alt: "if (!d.pages.length) throw new Error('Die Seiten von", neu: "if (false) throw new Error('Die Seiten von" },
+  { name: 'Liste neu geladen: altes Objekt ohne Seiten', teil: 'K', datei: 'native/native-dokument.js', alt: "await window.WPPLuecken(d.id); d = docsZu([d.id])[0] || d;\n    if (!d.pages || !d.pages.length) {", neu: "await window.WPPLuecken(d.id);\n    if (!d.pages) {" },
+  { name: 'Teilen aus der Bibliothek: Hinweis fehlt', teil: 'K', datei: 'native/native-dokument.js', alt: "if (!await hinweisFrage(liste.map(", neu: "if (false && !await hinweisFrage(liste.map(" },
+  { name: 'Weitergeben im Dokument: Hinweis fehlt', teil: 'K', datei: 'native/native-dokument.js', alt: "if (!await hinweisFrage([{ hinweise: ohneRestSatz(gebaut.hinweise) }])) return;", neu: '' },
+  { name: 'Kern und Hülle tragen beide nach', teil: 'K', datei: 'native/native-bibliothek.js', alt: "    bereicheAbgleichen();\n  }\n  const planen", neu: "    bereicheAbgleichen(); if (window.__auf != null) for (const x of window.__wfpdf.S.docs) if (!x.pages.length) void window.WPPLuecken(x.id);\n  }\n  const planen" }
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-kap-gp-'));

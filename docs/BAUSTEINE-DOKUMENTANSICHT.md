@@ -51,6 +51,7 @@ Die sichtbaren Texte sind deutsch; WPP übersetzt sie über `native-texte.js`.
 - „Rückgängig“ gilt nur für das Dokument und den Stand, zu dem es gehört.
 - Nach jedem Warten vor dem Schreiben prüfen: noch dasselbe Dokument, noch dieselben Bytes?
 - Seitenraster: zweiter Tipp auf „Seiten“, Zurück und Doppeltipp auf eine Seite übernehmen wie „Fertig“; nur × und Esc verwerfen.
+- Doppeltipp zum Vergrößern (1.0.38): Ein Finger meldet ihn zweimal, als zweites `pointerup` und gleich darauf als `dblclick`. Wer auf beides hört, wertet das `dblclick` nach einem Finger-Doppeltipp nicht noch einmal (`fingerDoppel` in `native-dokument.js`), sonst springt die Ansicht zurück.
 - Nur eine Leiste am unteren Rand zugleich.
 
 Proben: `test-markieren-abnahme.mjs` (A, G: eine App, die abweist), `test-dokument-neu.mjs`, `test-dokument-131.mjs`.

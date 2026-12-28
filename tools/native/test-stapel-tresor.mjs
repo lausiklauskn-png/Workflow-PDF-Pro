@@ -233,7 +233,9 @@ test('Stapel und Notstände mit Tresor', async t => {
       page = await g.starten({ vorher: voll, arg: true }); await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); assert.match(await page.locator('[data-stapel-lesbar]').innerText(), /noch unverschlüsselt im Speicher der App/); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt lesbar dort/, 'der ⓘ sagt dasselbe');
       await page.click('#wppStapelLeiste [data-stapel-fortsetzen]'); await bereit(page, 'st-alt'); assert.ok((await page.evaluate(() => WPPStapel.roh()))[0].geheim, 'der Auftrag ist schon versiegelt'); assert.ok((await zahl(page, 'dateien')).some(x => x.offen), 'die Datei noch nicht');
       await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt lesbar dort/); await g.toeten();
-      page = await g.starten({ vorher: voll, arg: true }); await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]'); await page.evaluate(() => { window.__voll = false; });
+      page = await g.starten({ vorher: voll, arg: true }); await page.waitForSelector('#wppStapelLeiste [data-stapel-lesbar]');
+      // Die App sieht beim Start zweimal nach (Ablage offen, dann der Stapel-Teil). Erst danach schreibt der Tresor wieder: sonst heilt sie sich selbst, und der Knopf ist zu Recht weg, bevor die Probe ihn trifft
+      await page.evaluate(() => WPPStapel.bereit()); await page.waitForSelector('#wppStapelLeiste [data-stapel-nochmal]'); await page.evaluate(() => { window.__voll = false; });
       if (weg === 'knopf') await page.click('#wppStapelLeiste [data-stapel-nochmal]'); else { await g.toeten(); page = await g.starten(); }
       await warteBis(page, async () => !WPPStapelLesbar() && !document.querySelector('[data-stapel-lesbar]') && !!document.querySelector('[data-stapel-bereit]')); assert.deepEqual(await lesbar(page), [], 'nichts Lesbares mehr'); assert.match(await page.evaluate(() => WFPNativeVault.klartext()), /liegt dort verschlüsselt/);
       const a = (await page.evaluate(() => WPPStapel.auftraege()))[0]; assert.deepEqual([a.stand, a.name, a.n, a.briefe.length > 0, a.tresorKopie], ['bereit', W + 'n Alt.pdf', 3, true, true]); assert.equal((await page.evaluate(() => WPPStapel.seiten('st-alt'))).filter(Boolean).length, 3); assert.deepEqual(g.fehler, []);
@@ -287,6 +289,18 @@ test('Stapel und Notstände mit Tresor', async t => {
       page = await g.starten(); await page.waitForTimeout(2500); assert.equal(await page.locator('#wppGeblieben').count(), 0, 'gilt nicht als verloren');
       const umzug = () => page.evaluate(() => void WFPNativeVault.selectLocation({ location: 'zweite', id: 'vault-zweite', configured: true, folder: 'Zweite Ablage' })); await umzug(); await page.waitForSelector('#nativeEingabenWarten'); await page.click('#nativeEingabenWarten [data-vault=cancel]'); await probe(page, '!spaeter', null);
       await warteBis(page, async id => (await window.WFPMarkieren.lesen(await WFP.DB.getFile(id), (await WFP.DB.get('docs', id)).pages)).length === 1, id); await umzug(); await page.waitForSelector('[data-vault=confirm]'); assert.deepEqual(g.fehler, []);
+    } finally { await g.ende(); }
+  });
+
+  await t.test('N Beim Lesen kommt laufend ein neuer Stand: „Abbrechen“ bleibt derselbe Knopf, und ein langsamer Fingerdruck darauf gilt', async () => {
+    const g = await geraet(), page = await g.starten(); try {
+      // Jede Seite braucht 0,3 s wie ein Scan; ohne das wäre der Stapel fertig, bevor jemand drücken kann
+      await page.evaluate(() => { const L = pdfjsLib, holen = L.getDocument; window.pdfjsLib = new Proxy(L, { get: (t, k) => (k !== 'getDocument' ? t[k] : (...a) => { const l = holen.apply(t, a); return { promise: l.promise.then(d => { const s = d.getPage.bind(d); d.getPage = async n => { await new Promise(r => setTimeout(r, 300)); return s(n); }; return d; }) }; }) }); });
+      const id = await einreihen(page, await pdf(page, 40)), knopf = page.locator('#wppStapelLeiste [data-stapel-abbrechen]'), stand = () => page.locator('[data-stapel-stand]').innerText();
+      await page.waitForFunction(() => /Seite \d+ von 40/.test(document.querySelector('[data-stapel-stand]')?.textContent || '')); const o = await knopf.boundingBox(); await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2); await knopf.evaluate(b => { window.__knopf = b; });
+      const vorher = await stand(), balken = await page.locator('#wppStapelLeiste progress').evaluate(b => b.value); await page.mouse.down(); await page.waitForFunction(v => document.querySelector('[data-stapel-stand]')?.textContent !== v, vorher);
+      assert.ok(await page.locator('#wppStapelLeiste progress').evaluate(b => b.value) > balken, 'der Balken geht mit'); assert.equal(await page.locator('#wppStapelLeiste progress').count(), 1); assert.equal(await page.evaluate(() => window.__knopf.isConnected), true, 'derselbe Knopf unter dem Finger');
+      await page.mouse.up(); await page.waitForSelector('#wppStapelLeiste [data-stapel-angehalten]'); assert.equal((await page.evaluate(() => WPPStapel.auftraege())).find(a => a.id === id).stand, 'angehalten'); assert.deepEqual(g.fehler, []);
     } finally { await g.ende(); }
   });
 });

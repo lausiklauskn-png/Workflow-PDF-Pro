@@ -523,7 +523,7 @@ export async function leiste() {
   if (!LAUF.aktiv && !LAUF.sichert && !bereit.length && !halt.length && !fehler.length && !verloren.length && !_spaeter && !lesbar.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'wppStapelLeiste'; el.className = 'wpp-stapel-leiste'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.keinUe = ''; vorne.after(el); }
   // Je Zustand EINE Zeile: Text (darf umbrechen), rechts die Knöpfe in einer Reihe
-  const st = LAUF.stand, teile = [], zeile = (text, knoepfe, unten = '') => teile.push(`<div class="wpp-st-zeile">${text}<span class="wpp-st-knoepfe">${knoepfe}</span>${unten}</div>`);
+  const st = LAUF.stand, teile = [], zeile = (text, knoepfe, unten = '') => teile.push({ text, knoepfe, unten });
   if (LAUF.sichert && !LAUF.aktiv) zeile(`<span class="wpp-st-text" data-stapel-sichert>${h(L('Stapel prüfen: wird vorbereitet …', 'Checking stacks: preparing …'))}</span>`, '');
   if (LAUF.aktiv) {
     const t = st ? L(`Stapel prüfen: Seite ${st.seite} von ${st.n}, Datei ${st.datei} von ${st.dateien}`, `Checking stacks: page ${st.seite} of ${st.n}, file ${st.datei} of ${st.dateien}`) : L('Stapel prüfen: wird vorbereitet …', 'Checking stacks: preparing …');
@@ -545,9 +545,19 @@ export async function leiste() {
   const nochmal = `<button type="button" class="knopf" data-stapel-nochmal>${L('Noch einmal versuchen', 'Try again')}</button>`;
   if (_spaeter) zeile(`<span class="wpp-st-text" data-stapel-spaeter>${h(L('Offene Stapel lassen sich gerade nicht öffnen, das Gerät gibt den Schlüssel nicht heraus. Verloren ist nichts, die App versucht es wieder.', 'Open stacks cannot be opened right now, the device is not handing out the key. Nothing is lost, the app will try again.'))}</span>`, nochmal);
   if (lesbar.length && !LAUF.aktiv) zeile(`<span class="wpp-st-text wpp-stapel-fehler" data-stapel-lesbar="${lesbar.length}">${h(L(`Stapel vom ${tagText(lesbar[0].angelegt)} liegt noch unverschlüsselt im Speicher der App, weil der Tresor nicht schreiben konnte.`, `Stack of ${tagText(lesbar[0].angelegt)} is still unencrypted in the app’s storage because the vault could not write.`))}</span>`, _spaeter ? '' : nochmal);
-  el.innerHTML = teile.join('');
+  // Sind es dieselben Zeilen und Knöpfe, ändern sich nur Text und Balken: beim Lesen kommt alle 0,15 s ein neuer Stand, und ein neu gebauter Knopf
+  // verschwände unter dem Finger
+  const gleich = JSON.stringify([teile.map(z => z.knoepfe), bereit.map(a => a.id), fehler.map(a => a.name)]);
+  if (el._gleich === gleich && el.children.length === teile.length) {
+    teile.forEach((z, i) => { const reihe = el.children[i], knoepfe = reihe.querySelector('.wpp-st-knoepfe'), alt = el._teile[i];
+      if (alt.text !== z.text) { reihe.firstElementChild.remove(); reihe.insertAdjacentHTML('afterbegin', z.text); }
+      if (alt.unten !== z.unten) { while (knoepfe.nextSibling) knoepfe.nextSibling.remove(); reihe.insertAdjacentHTML('beforeend', z.unten); } });
+    el._teile = teile; _leisteZeit = Date.now(); return;
+  }
+  el._gleich = gleich; el._teile = teile;
+  el.innerHTML = teile.map(z => `<div class="wpp-st-zeile">${z.text}<span class="wpp-st-knoepfe">${z.knoepfe}</span>${z.unten}</div>`).join('');
   const q = s => el.querySelector(s);
-  if (q('[data-stapel-nochmal]')) q('[data-stapel-nochmal]').onclick = e => { e.currentTarget.disabled = true; void nachOeffnen().catch(x => console.warn('Stapel', x)).then(leiste); };
+  if (q('[data-stapel-nochmal]')) q('[data-stapel-nochmal]').onclick = e => { const b = e.currentTarget; b.disabled = true; void nachOeffnen().catch(x => console.warn('Stapel', x)).then(leiste).finally(() => { b.disabled = false; }); };
   if (q('[data-stapel-abbrechen]')) q('[data-stapel-abbrechen]').onclick = abbrechen;
   if (q('[data-stapel-fortsetzen]')) q('[data-stapel-fortsetzen]').onclick = () => void fortsetzen();
   if (q('[data-stapel-pruefen-oeffnen]')) q('[data-stapel-pruefen-oeffnen]').onclick = () => void pruefen(bereit[0].id);
@@ -983,5 +993,5 @@ async function start() {
   void leiste();
 }
 window.WPPStapel = Object.freeze({ FASSUNG, datei: id => S1.datei(id), oeffnen, pruefen, einreihen, abbrechen, fortsetzen, lauf, leiste, ablegen, zurueckholen, verwerfen, anhalten, offene, lesen, auswerten, teileVon, briefVorschlag, termineFinden, zeilenAus,
-  auftraege: () => S1.alle(), roh: () => S1.roh(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv, legtAb: () => _legt > 0 });
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void start()); else void start();
+  auftraege: () => S1.alle(), roh: () => S1.roh(), seiten: id => S1.seiten(id), stand: () => LAUF.stand, laeuft: () => !!LAUF.aktiv, legtAb: () => _legt > 0, bereit: () => _start });   // bereit: das Nachsehen beim Start ist durch
+const _start = new Promise(r => { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => r(start())); else r(start()); }); _start.catch(e => console.warn('Stapel', e));

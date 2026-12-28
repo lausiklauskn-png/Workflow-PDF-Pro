@@ -24,6 +24,7 @@ const FAELLE = [
   { name: 'Modelle schon beim Start', teil: 'D', datei: SW, alt: "self.addEventListener('install', e => e.waitUntil(schaleFuellen()));", neu: "self.addEventListener('install', e => e.waitUntil(schaleFuellen().then(() => fetch(adresse('vendor/tesseract/lang/deu.traineddata')))));" },
   { name: 'Modell wird nicht abgelegt', teil: 'D', datei: SW, alt: 'await c.put(schluessel, antwort(pfad, b));', neu: '' },
   { name: 'nicht offline', teil: 'D', datei: SW, alt: 'const da = await (await caches.open(VORRAT)).match(adresse(pfad)); if (da) return da;', neu: 'if (pfad === "index.html") return fetch(e.request);' },
+  { name: 'Update ohne Frist: hängt an einer stehenden Leitung', teil: 'X', beide: true, datei: SW, alt: 'uhr = setTimeout(() => ab.abort(), STILLE);', neu: '' },
   { name: 'kaputte Fassung wird übernommen', teil: 'E', datei: SW, alt: 'await neu.put(adresse(pfad), antwort(pfad, bytes || await holen(pfad, soll)));', neu: 'await neu.put(adresse(pfad), antwort(pfad, bytes || await holen(pfad, soll).catch(() => new TextEncoder().encode("").buffer)));', beide: true },
   { name: 'Aufräumen nach dem Update vergisst alte Schale', teil: 'E', datei: SW, alt: 'n !== VORRAT) await caches.delete(n);', neu: 'n !== VORRAT) void 0;', beide: true },
   { name: 'Update lädt alles neu', teil: 'E', datei: SW, alt: 'if (await summe(b) === soll) { bytes = b; break; }', neu: '', beide: true },

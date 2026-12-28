@@ -31,6 +31,10 @@ test('A · Quelltext: Freigaben, fester Name, Umzug, Modellablage-Schutz, Backup
   // 1b Der Geräteschlüssel der Ablage wird nur angelegt, wenn er sicher fehlt: Anlegen überschriebe ihn (SchluesselBefundTest prüft die Regel)
   const dv=await lies(J+'workflowpdf/pro/DocumentVault.java');
   assert.match(dv,/if \(!create\) return null;[^{}]*if \(!SchluesselBefund\.fehltSicher\(.*\)\) return \(SecretKey\) store\.getKey\(deviceAlias, null\);\s*KeyGenerator generator/);
+  // 1c Fenster, die beim Tipp offen bleiben sollen, belegen ihren Knopf im selben Zug wie das Zeigen: ein sehr früher Tipp schlösse sie sonst ohne Antwort
+  //    (am Emulator: NativeFensterTippTest, tippt im selben Augenblick)
+  const vp=await lies(J+'workflowpdf/pro/ProVaultPlugin.java');assert.doesNotMatch(vp,/\.setOnShowListener\(/,'Knopf nie erst nach dem Zeigen belegen');
+  assert.equal((vp.match(/\n\s*dialog\.show\(\);\n\s*dialog\.getButton\(AlertDialog\.BUTTON_POSITIVE\)\.setOnClickListener\(/g)||[]).length,5);assert.match(vp,/dialog\.show\(\);\n\s*android\.widget\.Button done=dialog\.getButton\(AlertDialog\.BUTTON_POSITIVE\);done\.setEnabled\(false\);/);
   // 2 Sicherungsort: alte Freigabe nur über Freigaben, Tresor abgewiesen, fester Ordner, nie „Speichern unter“
   const pf=await lies(J+'workflowpdf/pro/ProFilesPlugin.java');
   assert.match(pf,/if \(SicherungsOrt\.istTresor\(s\)\) \{ Freigaben\.zurueckgeben\(getContext\(\), tree\); throw new IOException\("SICHERUNG_IM_TRESOR"\); \}/);

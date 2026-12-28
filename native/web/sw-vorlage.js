@@ -16,11 +16,22 @@ const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=ut
 const antwort = (pfad, bytes) => new Response(bytes, { headers: { 'Content-Type': TYP[pfad.split('.').pop()] || 'application/octet-stream', 'Content-Length': String(bytes.byteLength) } });
 class Falsch extends Error {}
 
+/** Der Browser setzt einer Verbindung, die steht, keine Frist: ohne sie hinge ein Update für immer bei „wird geladen“. Gemessen wird Stille, nicht die Dauer:
+    solange etwas ankommt, darf ein großes Modell auf langsamer Leitung so lange laden, wie es braucht. */
+const STILLE = 30000;
+async function bytesVon(url, opt) {
+  const ab = new AbortController(); let uhr; const lebt = () => { clearTimeout(uhr); uhr = setTimeout(() => ab.abort(), STILLE); };
+  try {
+    lebt(); const r = await fetch(url, { ...opt, signal: ab.signal }); if (!r.ok) return null; if (!r.body) return await r.arrayBuffer();
+    const teile = [], l = r.body.getReader(); let n = 0; for (;;) { lebt(); const { done, value } = await l.read(); if (done) break; teile.push(value); n += value.length; }
+    const b = new Uint8Array(n); let i = 0; for (const x of teile) { b.set(x, i); i += x.length; } return b.buffer;
+  } finally { clearTimeout(uhr); }
+}
 /** Ein Stück holen und prüfen: erst der gewöhnliche Weg, bei falscher Summe (alter Zwischenspeicher) einmal an ihm vorbei. */
 async function holen(pfad, soll) {
   let falsch = false;
   for (const [url, opt] of [[adresse(pfad), {}], [adresse(pfad) + '?h=' + soll.slice(0, 16), { cache: 'no-store' }], [adresse(pfad) + '?h=' + soll.slice(0, 16) + '&n=2', { cache: 'no-store' }]]) {
-    try { const r = await fetch(url, opt); if (!r.ok) continue; const b = await r.arrayBuffer(); if (await summe(b) === soll) return b; falsch = true; } catch (_) { /* Netz: nächster Versuch */ }
+    try { const b = await bytesVon(url, opt); if (!b) continue; if (await summe(b) === soll) return b; falsch = true; } catch (_) { /* Netz: nächster Versuch */ }
   }
   throw falsch ? new Falsch('Prüfsumme passt nicht: ' + pfad) : new Error('nicht erreichbar: ' + pfad);
 }
