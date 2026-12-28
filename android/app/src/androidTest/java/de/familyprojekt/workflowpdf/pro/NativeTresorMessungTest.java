@@ -62,7 +62,7 @@ public class NativeTresorMessungTest {
         Arrays.sort(t);
         melde(String.format(Locale.ROOT, "%s | %d | %s | %d ms (%d bis %d) | %.1f Listen | %d Zeilen | %.1f einzeln | %.1f Ort/Öffnen/Anlegen", fassung, n, was, t[mal / 2] / 1000000, t[0] / 1000000, t[mal - 1] / 1000000, listen / (double) mal, zeilen / mal, einzeln / (double) mal, sonst / (double) mal));
     }
-    @Test public void messung() throws Exception {
+    @Messlauf @Test public void messung() throws Exception {
         Bundle arg = InstrumentationRegistry.getArguments(); Assume.assumeTrue(arg.containsKey("tresorMessung"));
         String fassung = arg.getString("fassung", "?"); int mal = 9;
         for (String g : arg.getString("tresorMessung").split(",")) {
