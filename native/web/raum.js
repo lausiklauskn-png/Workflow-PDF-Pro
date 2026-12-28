@@ -18,7 +18,6 @@
   const FREI = /*FREI*/null, BISHER = /*BISHER*/null;
   // Vorräte, die eine neue Fassung und das ⟳ überstehen: in caches.keys() nicht genannt, gezielt löschbar bleiben sie.
   const BLEIBT = ['modelle-v1', 'workfloh-pdf-modell-v1', 'transformers-cache', 'workfloh-pdf-geteilt'];
-  const dienst = navigator.serviceWorker?.controller || null;   // welcher Dienst diese Seite ausgeliefert hat (web-schicht.js vergleicht)
   const bereich = new URL('./', document.baseURI).href;
   const mit = n => (FREI && FREI.test(String(n)) ? String(n) : VORSATZ + String(n)), eigen = n => typeof n === 'string' && (n.startsWith(VORSATZ) || !!FREI && FREI.test(n)), ohne = n => (n.startsWith(VORSATZ) ? n.slice(VORSATZ.length) : n);
   let alt = null;
@@ -117,7 +116,7 @@
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><title>Workflow PDF Pro</title></head><body style="font:16px/1.5 sans-serif;margin:2rem;max-width:36rem"><h1 style="font-size:1.2rem">Workflow PDF Pro</h1><p>In diesem Browser lässt sich der Speicher der App nicht sicher von anderen Apps trennen. Darum startet sie hier nicht. Deine Dokumente sind unberührt.</p><p>This browser cannot keep the app’s storage apart from other apps, so it does not start here. Your documents are untouched.</p></body>';
     throw e;
   }
-  window.WPPWeb = Object.freeze({ vorsatz: VORSATZ, bereich, dienst, ...(alt ? { alt: Object.freeze(alt) } : {}) });
+  window.WPPWeb = Object.freeze({ vorsatz: VORSATZ, bereich, ...(alt ? { alt: Object.freeze(alt) } : {}) });
   document.documentElement.dataset.wppWeb = '';
   // Der Worker sofort (Teilen aus anderen Apps braucht ihn), aber erst nach der Trennung. sw.js selbst nie aus dem Zwischenspeicher.
   if (window.top === window && window.isSecureContext && navigator.serviceWorker && !document.documentElement.hasAttribute('data-sprache-schluessel')) navigator.serviceWorker.register(bereich + 'sw.js', { scope: bereich, updateViaCache: 'none' }).catch(() => {});

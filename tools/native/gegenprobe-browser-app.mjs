@@ -57,7 +57,8 @@ const FAELLE = [
   { name: 'Nummer der Datenbank erhöht: die alte App ist ausgesperrt', teil: 'E', datei: 'assets/db.js', alt: 'const DB_VER = 3;', neu: 'const DB_VER = 4;' },
   { name: "Platz wird vorher nicht geprüft", teil: 'R', datei: H, alt: "await platz(roh); await inOrdner(); await schreiben(neu, roh, da);", neu: "await inOrdner(); await schreiben(neu, roh, da);" },
   { name: 'Übersetzen mit KI ohne Maske, obwohl der Datenschutz es verspricht', teil: 'S', datei: 'native/native-ki-anschluss.js', alt: 'W.kiMaske = {', neu: 'W.kiMaskeAus = {' },
-  { name: 'früher Wechsel des Dienstes bleibt unbemerkt', teil: 'D', datei: 'native/web/web-schicht.js', alt: 'SW.controller !== window.WPPWeb.dienst) void neuLaden();', neu: 'false) void neuLaden();' },
+  { name: 'früher Wechsel des Dienstes bleibt unbemerkt', teil: 'D', datei: T, alt: "D.addEventListener('controllerchange', halb); ", neu: "" },
+  { name: 'halbe App: fehlende Dateien beim Laden bleiben unbemerkt', teil: 'D', datei: T, alt: "addEventListener('error', fehlt, true); ", neu: "" },
   { name: 'Weiterleitung löscht die Dokumente', teil: 'W', weiter: true, datei: 'sw.js', alt: 'await self.clients.claim();', neu: "await self.clients.claim(); indexedDB.deleteDatabase('wpp-web:WorkflohPDF1');" },
   { name: 'Weiterleitung nicht ohne Netz', teil: 'W', weiter: true, datei: 'sw.js', alt: '.catch(() => caches.match(SEITE))', neu: '' }
 ];

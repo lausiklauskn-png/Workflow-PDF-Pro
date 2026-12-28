@@ -5,6 +5,14 @@
    Kommt die Seite schon vom neuen Dienst (er trägt oben seine Fassung ein) oder ist es der erste Besuch, tut die Weiche nichts. */
 (() => {
   const marke = document.querySelector('meta[name="wpdf-dienst"]'), D = navigator.serviceWorker;
+  /* Übernimmt ein anderer Dienst, während diese Seite noch lädt (Rückweg auf die alte App, CI 28.12.2026), kennt er ihre Dateien nicht: es bliebe eine halbe App stehen,
+     auch ohne web-schicht.js, die den Wechsel sonst bemerkt. Darum hier, in der Seite selbst: Wechsel oder fehlende eigene Datei beim Laden → neu laden, höchstens
+     einmal in 30 s (ohne Netz und mit geräumtem Vorrat hülfe es nicht). */
+  if (D && marke.content) {
+    const halb = () => { if (window.WPPWebSchicht) return; const K = 'wpdf-web:tor', S = sessionStorage; if (Date.now() - (Number(S.getItem(K)) || 0) < 30000) return; S.setItem(K, String(Date.now())); location.reload(); };
+    const fehlt = e => { const t = e.target, u = t && (t.src || t.href); if (/^(SCRIPT|LINK)$/.test(t?.tagName) && String(u).startsWith(new URL('./', location.href).href)) halb(); };
+    D.addEventListener('controllerchange', halb); addEventListener('error', fehlt, true); addEventListener('load', () => removeEventListener('error', fehlt, true), { once: true });
+  }
   if (!D || !D.controller || marke.content) return;
   const bereich = new URL('./', location.href).href, NEU = 'name="wpdf-dienst"', warte = ms => new Promise(r => setTimeout(r, ms));
   document.write('<plaintext style="display:none">');   // der Rest der Seite wird nicht mehr ausgeführt; angehalten (window.stop) ließe sie sich nicht neu schreiben

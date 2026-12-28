@@ -36,7 +36,8 @@ Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh a
 7. Erst danach, als eigener Schritt: hier Actions → **„Alte Web-Adresse weiterleiten“** mit der Bestätigung, dass Klaus „Alles übernommen“ gelesen hat. Der Ablauf kann das nicht
    selbst nachsehen, die Dokumente liegen nur in seinem Browser.
 
-**Zurück zur alten App:** Schritt 3 noch einmal. Offene und installierte Apps wechseln beim nächsten Öffnen von selbst; die Dokumente sind dieselben.
+**Zurück zur alten App:** Schritt 3 noch einmal. Offene und installierte Apps wechseln beim nächsten Öffnen von selbst, manchmal erst beim übernächsten; bis dahin läuft die neue
+vollständig weiter. Die Dokumente sind dieselben. Übernimmt der alte Dienst mitten im Laden, lädt die Seite von selbst noch einmal (`tor.js`), sonst bliebe eine halbe App stehen.
 Ein Merge in Workflow-PDF veröffentlicht nach dem Umstellen nichts mehr.
 
 ## Dokumente
@@ -80,4 +81,4 @@ steht also meist noch die alte App da**, mit dem Fähnchen „Update 2.0.0“: e
 
 ## Proben
 
-`npm run test:browser-app` (A, B, C, D, E, F, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (49 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
+`npm run test:browser-app` (A, B, C, D, E, F, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (50 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.

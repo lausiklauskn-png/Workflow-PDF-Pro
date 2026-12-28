@@ -44,8 +44,6 @@
   if (SW) {
     let vorher = !!SW.controller;
     SW.addEventListener('controllerchange', () => { if (vorher) void neuLaden(); vorher = true; });
-    // Der Wechsel kam, bevor hier jemand zuhörte (Rückweg auf die alte App, CI 28.12.2026): sonst liefe diese Seite unter einem Dienst, der ihre Dateien nicht kennt
-    if (window.WPPWeb.dienst && SW.controller && SW.controller !== window.WPPWeb.dienst) void neuLaden();
     document.addEventListener('click', e => { if (!e.target.closest?.('#btnNeu')) return; e.preventDefault(); e.stopImmediatePropagation(); void aktualisieren(); }, true);
   }
 

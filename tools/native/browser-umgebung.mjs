@@ -14,7 +14,7 @@ export const ALT = join(root, 'upstream/workflow-pdf'), NEU = resolve(process.en
 export const URSPRUNG = 'https://lausiklauskn-png.github.io', APP = URSPRUNG + '/Workflow-PDF/', PROWEB = URSPRUNG + '/Workflow-PDF-Pro/', NACHBAR = URSPRUNG + '/nachbar/';
 export const DEMO = join(root, 'native/demo');
 export async function umgebung(t) {
-  // f.app: Ordner unter /Workflow-PDF/; f.aus: Netz weg; f.stockt(pfad): diese Datei kommt nie an; f.geholt: Zahl der Abrufe
+  // f.app: Ordner unter /Workflow-PDF/; f.aus: Netz weg; f.stockt(pfad): diese Datei kommt nie an; f.geholt: Zahl der Abrufe; f.einmal: diese Seite statt index.html, genau einmal
   const f = { app: ALT, pro: PRO, aus: false, stockt: null, geholt: 0 }, tmp = mkdtempSync(join(tmpdir(), 'wpdf-'));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=lausiklauskn-png.github.io', '-keyout', join(tmp, 'k'), '-out', join(tmp, 'c')], { stdio: 'ignore' });
   const server = createServer({ key: readFileSync(join(tmp, 'k')), cert: readFileSync(join(tmp, 'c')) }, async (req, res) => {
@@ -25,6 +25,7 @@ export async function umgebung(t) {
       if (p === '/nachbar/') { res.setHeader('Content-Type', 'text/html'); return res.end('<!doctype html><title>Nachbar</title>'); }
       const [w, rest] = p.startsWith('/Workflow-PDF-Pro/') ? [f.pro, p.slice(18)] : p.startsWith('/Workflow-PDF/') ? [f.app, p.slice(14)] : []; if (!w) throw Error();
       if (w === f.app && f.stockt?.(rest)) return req.socket.destroy();
+      if (w === f.app && !rest && f.einmal) { const s = f.einmal; f.einmal = null; res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.end(s); }
       let d = resolve(w, './' + rest); if (d !== w && !d.startsWith(w + '/')) throw Error(); if ((await stat(d)).isDirectory()) d = join(d, 'index.html');
       const b = await readFile(d); res.setHeader('Content-Type', TYP[extname(d)] || 'application/octet-stream'); res.setHeader('Cache-Control', 'max-age=0'); res.end(b);
     } catch { res.statusCode = 404; res.end('404'); }
