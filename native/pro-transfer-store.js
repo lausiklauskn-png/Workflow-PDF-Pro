@@ -79,7 +79,9 @@
     if(row.id!==id||m.id!=='wfp-'+id.slice(PREFIX.length)||row.payloadId!==C.payloadId(m.sha256)||
       !['vorbereitet','weitergegeben','im-eingang'].includes(row.stand)||typeof row.at!=='string'||!Number.isFinite(Date.parse(row.at))||
       row.entryId!==undefined&&!C.entry(row.entryId)||row.stand!=='vorbereitet'&&!row.entryId)throw Error('PRO_RECEIPT_INVALID');
-    return {id,kind:'ausgang',vaultId:row.vaultId,vertrag:m,payloadId:row.payloadId,stand:row.stand,at:row.at,...(row.entryId?{entryId:row.entryId}:{})};
+    return {id,kind:'ausgang',vaultId:row.vaultId,vertrag:m,payloadId:row.payloadId,stand:row.stand,at:row.at,...(row.entryId?{entryId:row.entryId}:{}),
+      // Nur ein Zusatz für den Text: Die Ziel-App hatte denselben Inhalt schon und hat nichts Neues angelegt.
+      ...(row.stand==='im-eingang'&&row.schonDa===true?{schonDa:true}:{})};
   }
   const snapshotIn=async({repo})=>Promise.all((await repo.all()).map(validate));
   const snapshot=()=>run(snapshotIn);

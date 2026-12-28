@@ -56,6 +56,33 @@ wieder entfernt. Alte JSON-Sicherungen und gestreamte Fassung 2 bleiben lesbar.
 Fassung 3 benötigt diese neue App-Fassung zum Zurückholen; ältere Leser können die
 zusätzlichen Pro-Daten nicht zuverlässig wiederherstellen.
 
+## Mehrere Dateien auf einmal (für 1.0.39)
+
+Vorher schrieb jede Datei ihren eigenen Stand des Inhaltsverzeichnisses und las
+dabei alles neu. Jetzt gehen mehrere Dateien in Päckchen durch die Brücke:
+
+- **Weitergeben** (`sendenAlle`): Erst liegen alle Dateien im dauerhaften Ausgang,
+  dann gehen sie in Päckchen hinaus: höchstens 50 Dateien und unter Windows höchstens
+  20 MiB je Aufruf (die Brücke nimmt höchstens 30 MiB je Zeile), auf Android höchstens
+  6 MiB, weil die Anfrage dort mehrfach umgewandelt wird. Eine größere Datei geht allein. Je Datei kommt eine
+  eigene Antwort. Eine gestörte Datei hält die anderen nicht auf. Geht der Tresor
+  nicht mehr, hört es auf; der Rest bleibt „vorbereitet“.
+- **Übernehmen** (`quittierenAlle`): Jede Datei wird einzeln gelesen, geprüft und
+  gespeichert. Quittiert wird danach in Gruppen ab 20, nie etwas Ungespeichertes.
+  Endet die App dazwischen, steht die Datei noch im Eingang; beim nächsten Mal wird
+  nur quittiert, es entsteht kein zweites Dokument.
+- **Sichtbar:** „Datei 51 von 110 …“ mit „Anhalten“; danach, was nicht ging, mit
+  Namen und Grund. Ein erneuter Tipp auf das Ziel sendet nur den Rest. Nach einem
+  Neustart steht im Dialog „Alle erneut bereitstellen (n)“.
+- **`schonDa`:** Hat die Ziel-App die Datei als schon vorhanden quittiert, steht am
+  Ausgang „War in der Ziel-App schon da“. Workflow PDF Pro selbst legt jeden Brief
+  als eigenes Dokument an und meldet darum immer `false`.
+
+Grenzen: „Anhalten“ wirkt beim Weitergeben zwischen zwei Päckchen, beim Übernehmen
+zwischen zwei Dateien. Eine einzelne Datei geht weiter den bisherigen Weg. Der
+Eingang aus „Tresor & Ablage“ (`tresorEingang`) ist unverändert. Nicht im Emulator
+und nicht am Gerät geprüft.
+
 ## Nachweise und Grenzen
 
 `test-pro-verbund.mjs` verwendet den wirklichen gebündelten Kern und IndexedDB,

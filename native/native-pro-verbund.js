@@ -40,9 +40,26 @@
     cancel:['Abbrechen','Cancel','Отмена','إلغاء'],
     failed:['Übergabe noch offen. Bereits gespeicherte Dateien bleiben erhalten. Code: ','Transfer still pending. Already saved files are retained. Code: ','Передача ещё не завершена. Уже сохранённые файлы остаются. Код: ','التسليم لا يزال معلقاً. تبقى الملفات المحفوظة. الرمز: '],
     changed:['Die Arbeitsablage hat gewechselt. Bitte die Ausgabe aus der gewünschten Bibliothek neu erstellen.','The working library changed. Create the output again from the intended library.','Рабочая библиотека изменилась. Создайте результат заново из нужной библиотеки.','تغيرت مكتبة العمل. أنشئ الناتج مجدداً من المكتبة المطلوبة.'],
+    progress:['Datei {i} von {n} …','File {i} of {n} …','Файл {i} из {n} …','الملف {i} من {n} …'],
+    stop:['Anhalten','Stop','Остановить','إيقاف'],
+    stopping:['Wird angehalten …','Stopping …','Останавливается …','جارٍ الإيقاف …'],
+    sendingTitle:['Dateien werden weitergegeben','Sending files','Передача файлов','جارٍ إرسال الملفات'],
+    receivingTitle:['Dateien werden übernommen','Importing files','Приём файлов','جارٍ استلام الملفات'],
+    sentAll:['{n} Dateien bereitgestellt – Empfang noch offen.','{n} files sent – receipt pending.','Отправлено файлов: {n} — получение ожидается.','أُرسل {n} من الملفات — بانتظار تأكيد الاستلام.'],
+    sentPart:['{ok} von {n} bereitgestellt. Der Rest ist nicht hinausgegangen und kann wiederholt werden.','{ok} of {n} sent. The rest did not go out and can be repeated.','Отправлено {ok} из {n}. Остальные не ушли, их можно отправить снова.','أُرسل {ok} من {n}. البقية لم تُرسل ويمكن إعادة المحاولة.'],
+    receivedAll:['{n} Dateien gespeichert und im Eingang bestätigt.','{n} files saved and receipt confirmed.','Сохранено файлов: {n}, получение подтверждено.','حُفظ {n} من الملفات وتم تأكيد الاستلام.'],
+    receivedPart:['{ok} von {n} übernommen. Der Rest bleibt im Eingang.','{ok} of {n} imported. The rest stays in the inbox.','Принято {ok} из {n}. Остальные остаются во входящих.','استُلم {ok} من {n}. تبقى البقية في الوارد.'],
+    retryAll:['Alle erneut bereitstellen ({n})','Send all again ({n})','Отправить все снова ({n})','إعادة إرسال الكل ({n})'],
+    alreadyThere:['War in der Ziel-App schon da','Was already in the receiving app','Уже было в приложении-получателе','كان موجوداً بالفعل في التطبيق المستلم'],
+    notTried:['Noch nicht an der Reihe gewesen','Not reached yet','До него не дошла очередь','لم يحن دوره بعد'],
+    TRESOR_SPEICHER_VOLL:['Der Speicher mit dem Tresor ist voll.','The storage holding the vault is full.','Хранилище с сейфом заполнено.','وحدة التخزين التي بها الخزنة ممتلئة.'],
+    TRESOR_NICHT_VERFUEGBAR:['Der Tresor ließ sich hier nicht beschreiben oder lesen.','The vault could not be written or read here.','Не удалось записать или прочитать сейф.','تعذّرت الكتابة إلى الخزنة أو القراءة منها.'],
+    TRESOR_GESPERRT:['Der Tresor ist gesperrt.','The vault is locked.','Сейф заблокирован.','الخزنة مقفلة.'],
+    TRESOR_UEBERGABE_KONFLIKT:['Unter dieser Kennung liegt schon ein anderer Inhalt.','Different content already exists under this ID.','Под этим номером уже есть другое содержимое.','يوجد محتوى آخر بهذا المعرّف.'],
     invalid:['Dieser Eintrag kann nicht übernommen werden.','This entry cannot be imported.','Эту запись нельзя принять.','لا يمكن استلام هذا الإدخال.']
   };
-  const lang=()=>document.documentElement.lang||'de',t=key=>words[key][Math.max(0,['de','en','ru','ar'].indexOf(lang()))];
+  const lang=()=>document.documentElement.lang||'de',t=(key,v={})=>words[key][Math.max(0,['de','en','ru','ar'].indexOf(lang()))].replace(/\{(\w+)\}/g,(_,x)=>String(v[x]??''));
+  const reason=code=>words[code]?t(code):window.WFPWoLiegtWas?.meldung(Error(code))||'Code: '+code;
   const errorText=error=>error?.message==='PRO_LIBRARY_CHANGED'?t('changed'):window.WFPWoLiegtWas?.meldung(error)||t('failed')+String(error?.code||error?.message||'PRO_FAILED');
   // Verbinden: wurde ein App-Ordner im Tresor gewählt und die Ebene darüber genommen, steht das danach da.
   const verbinden=async extra=>{const r=await api.tresorVerbinden({language:lang(),...extra});return r?.ebeneHoeher?window.WFPWoLiegtWas?.text('ebeneHoeher'):undefined;};
@@ -57,7 +74,27 @@
   function explanation(p,key){
     if(window.ProBedienung){const info=ProBedienung.info('pro-'+key,t(key));p.append(info.knopf,info.inhalt);}else p.append(el('p',t(key)));
   }
-  const statusLabel=row=>t(row.stand==='im-eingang'?'confirmed':row.stand==='weitergegeben'?'forwarded':'prepared');
+  /** Stand sichtbar, „Anhalten“ zwischen zwei Päckchen, und Android hält die App solange am Leben. */
+  async function mitFortschritt(note,title,work){
+    let halt=false;const text=el('span'),stop=el('button',t('stop'));stop.type='button';stop.className='knopf';stop.dataset.proAction='stop';
+    const anhalten=()=>{halt=true;stop.disabled=true;text.textContent=t('stopping')+' ';};stop.onclick=anhalten;note.replaceChildren(text,stop);
+    const task=await window.ProHintergrund?.beginnen?.({art:'pro-uebergabe',titel:t(title)}).catch(()=>null);task?.signal.addEventListener('abort',anhalten,{once:true});
+    try{return await work((i,n)=>{if(halt)return false;const line=t('progress',{i:Math.min(i+1,n),n});text.textContent=line+' ';task?.stand(line,i,n);});}
+    finally{task?.ende();note.replaceChildren();}
+  }
+  /** Was nicht ging, mit Namen und Grund; bleibt stehen, bis der nächste Versuch beginnt. */
+  function failures(rows){
+    const list=el('ul');list.className='native-pro-list';list.dataset.proFehler='';
+    for(const row of rows)list.append(el('li',(row.vertrag?.name||row.name||'')+': '+(row.fehler?reason(row.fehler):t('notTried'))));
+    return list;
+  }
+  const statusLabel=row=>t(row.stand==='im-eingang'?'confirmed':row.stand==='weitergegeben'?'forwarded':'prepared')+(row.stand==='im-eingang'&&row.schonDa?' · '+t('alreadyThere'):'');
+  const gone=row=>!row.fehler&&(row.stand==='weitergegeben'||row.stand==='im-eingang');
+  function summary(rows,ok,key){
+    const good=rows.filter(ok),box=el('div');box.append(el('p',t(key+(good.length===rows.length?'All':'Part'),{ok:good.length,n:rows.length})));
+    if(good.length<rows.length)box.append(failures(rows.filter(r=>!ok(r))));
+    return box;
+  }
   async function dialog(){
     document.getElementById('nativeProVerbund')?.close();
     const p=panel(t('title'),'nativeProVerbund');explanation(p,'info');
@@ -67,7 +104,7 @@
     const act=async work=>{
       if(busy)return;busy=true;note.textContent='';
       for(const b of p.querySelectorAll('button,input'))b.disabled=true;
-      try{const message=await work();await render();if(typeof message==='string')note.textContent=message;}
+      try{const message=await work();await render();if(typeof message==='string')note.textContent=message;else if(message instanceof Node)note.replaceChildren(message);}
       catch(error){note.textContent=errorText(error);}
       finally{busy=false;for(const b of p.querySelectorAll('button,input'))b.disabled=b.dataset.proDisabled==='true';}
     };
@@ -109,12 +146,18 @@
           }
           list.append(li);
         }
-        const take=button(content,t('receive'),()=>void act(async()=>{for(const row of chosen.values())await T.receive(z.kennung,row);return t('received');}),'receive');
+        const take=button(content,t('receive'),()=>void act(async()=>{
+          const all=[...chosen.values()];if(all.length===1){await T.receive(z.kennung,all[0]);return t('received');}
+          return summary(await mitFortschritt(note,'receivingTitle',go=>T.receiveMany(z.kennung,all,go)),r=>r.stand==='uebernommen','received');
+        }),'receive');
         take.disabled=true;take.dataset.proDisabled='true';
       }
       content.append(el('h3',t('outbox')));
       const rows=await T.outbox(),out=el('ul');out.className='native-pro-list';content.append(out);
       if(!rows.length)out.append(el('li',t('empty')));
+      const waiting=z.offen?rows.filter(r=>r.stand==='vorbereitet'&&r.vaultId===z.kennung):[];
+      if(waiting.length>1)content.insertBefore(button(content,t('retryAll',{n:waiting.length}),()=>void act(async()=>
+        summary(await mitFortschritt(note,'sendingTitle',go=>T.retryAll(z.kennung,go)),gone,'sent')),'retry-all'),out);
       for(const row of rows.sort((a,b)=>b.at.localeCompare(a.at))){
         const li=el('li');li.dataset.proOutgoing=row.id;
         li.append(el('p',row.vertrag.name+' → '+names[row.vertrag.ziel]),el('p',statusLabel(row)));
@@ -142,7 +185,7 @@
       const p=panel(t('target'),'nativeProTarget');explanation(p,'targetInfo');
       const list=el('ul');for(const file of files)list.append(el('li',file.name));p.append(list,el('p',t('limits')));
       const note=el('p');note.setAttribute('role','status');note.dataset.proStatus='';p.append(note);
-      let busy=false,done=false;
+      let busy=false,done=false;const rest=new Map(); // je Ziel: was beim letzten Versuch nicht hinausging
       const finish=value=>{done=true;p.close();resolve(value);};
       p.oncancel=ev=>{ev.preventDefault();if(!busy){done=true;p.close();reject(new DOMException('Cancelled','AbortError'));}};
       p.addEventListener('close',()=>{if(!done)reject(new DOMException('Cancelled','AbortError'));});
@@ -150,7 +193,13 @@
       for(const target of C.APPS.filter(x=>x!==C.APP)){
         const b=button(targets,names[target],async()=>{
           if(busy)return;busy=true;for(const b of p.querySelectorAll('button'))b.disabled=true;
-          try{const rows=await T.send(files,target,z.kennung);notice(rows.every(r=>r.stand==='im-eingang')?t('confirmed'):t('forwarded'));finish(true);}
+          try{
+            if(files.length>1){
+              const now=rest.get(target)||files,rows=await mitFortschritt(note,'sendingTitle',go=>T.send(now,target,z.kennung,go)),left=now.filter((_,i)=>!gone(rows[i]));
+              if(left.length){rest.set(target,left);note.replaceChildren(summary(rows,gone,'sent'));return;}
+              notice(rows.every(r=>r.stand==='im-eingang')?t('confirmed'):t('sentAll',{n:files.length}));finish(true);return;
+            }
+            const rows=await T.send(files,target,z.kennung);notice(rows.every(r=>r.stand==='im-eingang')?t('confirmed'):t('forwarded'));finish(true);}
           catch(error){note.textContent=errorText(error);}
           finally{busy=false;for(const b of p.querySelectorAll('button'))b.disabled=b.dataset.proDisabled==='true';}
         },target);

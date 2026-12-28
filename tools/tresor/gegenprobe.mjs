@@ -16,11 +16,11 @@ if (!jars) { console.error('TRESOR_JARS fehlt'); process.exit(2); }
 const cp = [join(jars, 'junit-4.13.2.jar'), join(jars, 'hamcrest-core-1.3.jar')];
 
 const faelle = [
-  ['Verbund: anderer Inhalt mit derselben Kennung erlaubt', 'Uebergaben.java', 'throw new IOException("TRESOR_UEBERGABE_KONFLIKT");', 'return e;', 'ausgewählteUebergabenHinUndZurueck'],
+  ['Verbund: anderer Inhalt mit derselben Kennung erlaubt', 'Uebergaben.java', 'throw new IOException("TRESOR_UEBERGABE_KONFLIKT");', 'return;', 'ausgewählteUebergabenHinUndZurueck'],
   ['Verbund: Weitergabe gilt bereits als Empfang', 'Uebergaben.java', 'return tresor.marken(fach.slug,ziel).contains(e.id);', 'return true;', 'ausgewählteUebergabenHinUndZurueck'],
   ['Verbund: Original-Prüfsumme nicht kontrolliert', 'Uebergaben.java', 'if(bytes.length!=e.groesse || !sha(bytes).equals(e.sha256))', 'if(bytes.length!=e.groesse)', 'uebergabeGroessenGrenzeUndUnpassendePruefsumme'],
   ['PB-Eingang: falscher Empfänger', 'Fach.java', '"Eingang-Private-Brain", null, PRIVATE_BRAIN_APP', '"Eingang-Private-Brain", null, PRIVATE_BRAIN_V3_APP', 'privateBrainEingangUndGeleseneEmpfaengermarken'],
-  ['PB-Eingang: Sendermarke gilt als Empfängerquittung', 'TresorOrdner.java', 'VERWALTUNG + "/marken/" + lesendeApp', 'VERWALTUNG + "/marken/" + app', 'privateBrainEingangUndGeleseneEmpfaengermarken'],
+  ['PB-Eingang: Sendermarke gilt als Empfängerquittung', 'TresorOrdner.java', 'ablage.liste(VERWALTUNG + "/marken/" + lesendeApp)', 'ablage.liste(VERWALTUNG + "/marken/" + app)', 'privateBrainEingangUndGeleseneEmpfaengermarken'],
   ['PB-Eingang: fremde Markenkennung ungeprüft', 'TresorOrdner.java', 'Fach.appPruefen(lesendeApp);', '', 'privateBrainEingangUndGeleseneEmpfaengermarken'],
   ['Falsches Passwort schreibt etwas', 'TresorOrdner.java',
     '        for (String name : a.liste(VERWALTUNG)) {\n            if (!name.matches("kennwort-"',
@@ -89,7 +89,7 @@ const faelle = [
   ['Stand: gelesener beim Schreiben nicht geprüft', 'TresorOrdner.java', 'if (!nochAktuell(f, alt)) {', 'if (false) {', 'aendertSichDerStand'],
   ['Stand: inzwischen lesbarer trotzdem übergangen', 'TresorOrdner.java', 'return alt.unlesbar == null || !lesbar(f, alt.unlesbar);', 'return true;', 'aendertSichDerStand'],
   ['Umbenennen: gemeldeter Fehler geglaubt', 'DokumentAblage.java', 'if (neuerNameDa != alterNameDa) return neuerNameDa;', 'if (true) return false;', 'umbenennenGelingtMeldetAberFehler'],
-  ['Umbenennen: Brief gelöscht, obwohl ein Stand ihn nennt', 'TresorOrdner.java', 'if (!gut && (!eintragBegonnen || inKeinemStand(f, pfad.substring(f.ordner.length() + 1))))', 'if (!gut)', 'umbenennenGelingtMeldetAberFehler'],
+  ['Umbenennen: Brief gelöscht, obwohl ein Stand ihn nennt', 'TresorOrdner.java', 'if (!genannte(f).contains(e.verweis))', 'if (ablage.gibtEs(pfad))', 'umbenennenGelingtMeldetAberFehler'],
   ['Umbenennen: Aufräumen sieht wie ein Fehler aus', 'TresorOrdner.java', 'try { aufraeumen(f, ordner, alt, rev); } catch (IOException bleibt) { /* beim nächsten Schreiben wieder */ }', 'aufraeumen(f, ordner, alt, rev);', 'umbenennenGelingtMeldetAberFehler'],
   ['Ohne Eintrag: noch einmal gesendet = neue Datei', 'Uebergaben.java', 'if(da!=null) return', 'if(false) return', 'ohneEintragWirdGenannt'],
   ['Ohne Eintrag: Quittung nicht genannt', 'TresorOrdner.java', 'm.put("quittiert", quittiert.contains(nr));', 'm.put("quittiert", false);', 'ohneEintragWirdGenannt'],
@@ -116,10 +116,45 @@ const faelle = [
   ['Fach leer: unlesbarer Ordner auf der Platte gilt als leer', 'DateiAblage.java', 'if (!f.isDirectory()) return', 'if (true) return', 'fehlenderSchluesselNurBeiLeeremFachNeu'],
   ['Fach-Schlüssel: ausgetauscht, trotzdem mit dem gemerkten', 'TresorOrdner.java', 'if (MessageDigest.isEqual(da, jetzt)) return jetzt;', 'if (da != null) return da.clone();', 'schluesseldateiAendertSichMittenInDerSitzung'],
   ['Fach-Schlüssel: vor dem Verzeichnis nicht verglichen', 'TresorOrdner.java', 'byte[] roh) throws IOException {\n        byte[] k = schluesselZumSchreiben(f);', 'byte[] roh) throws IOException {\n        byte[] k = fachSchluessel(f.slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
-  ['Fach-Schlüssel: vor der Datei nicht verglichen', 'TresorOrdner.java', 'ablage.ordner(ordner);\n            byte[] k = schluesselZumSchreiben(f);', 'ablage.ordner(ordner);\n            byte[] k = fachSchluessel(slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
+  ['Fach-Schlüssel: vor der Datei nicht verglichen', 'TresorOrdner.java', 'ablage.ordner(ordner);\n            byte[] k = schluesselZumSchreiben(f);', 'ablage.ordner(ordner);\n            byte[] k = fachSchluessel(f.slug);', 'schluesseldateiAendertSichMittenInDerSitzung'],
   ['Kopf: Lesefehler danach löscht den Passwort-Platz', 'TresorOrdner.java', 'if (t.keinEigenerKopf()) for', 'for', 'lesefehlerNachDemKopf'],
   ['Kopf: unlesbar gilt als keiner', 'TresorOrdner.java', 'catch (IOException unklar) { return false; }\n    }\n\n    /**\n     * Code', 'catch (IOException unklar) { return true; }\n    }\n\n    /**\n     * Code', 'lesefehlerNachDemKopf'],
   ['Kopf: der einer anderen App gilt als eigener', 'TresorOrdner.java', 'if (!id.equals(kennung(a))) throw fehler("TRESOR_DA");', '', 'zweiAppsLegenDenTresorAnGenauEinKopf'],
+  ['Sammeln: je Brief ein Stand', 'Uebergaben.java', 'PAKET_BRIEFE = 50', 'PAKET_BRIEFE = 1', 'sammelSendenInPaeckchenMitJeEinemStand'],
+  ['Sammeln: nicht nach Größe geteilt', 'Uebergaben.java', ' && summe<paketBytes;', ';', 'sammelSendenInPaeckchenMitJeEinemStand'],
+  ['Sammeln: ungültiger Brief hält alle auf', 'Uebergaben.java', 'if(!tresor.geht(fach)) { weiter=false; break; }', 'weiter=false; break;', 'sammelSendenInPaeckchenMitJeEinemStand'],
+  ['Sammeln: Pfad der Quelle im Grund', 'Uebergaben.java', 't!=null&&t.startsWith("TRESOR_")?t:sonst', 't', 'sammelSendenInPaeckchenMitJeEinemStand'],
+  ['Sammeln: gleiche Kennung in der Liste zweimal', 'Uebergaben.java', 'neue.add(e); da.put(b.id,e);', 'neue.add(e);', 'sammelSendenInPaeckchenMitJeEinemStand', ['if(e.verweis.startsWith(ordner)) return e;', '{ }']],
+  ['Sammeln: Abbrechen verwirft Fertiges', 'Uebergaben.java', 'weiter=eintragen(fach,neue,wer,aus) && weiter;', 'if(!weiter && tresor.geht(fach)) return false; weiter=eintragen(fach,neue,wer,aus) && weiter;', 'sammelSendenAbbrechenUndFehlerDesTresors'],
+  ['Sammeln: gescheitertes Päckchen bleibt liegen', 'Uebergaben.java', '            tresor.nichtEingetrageneLoeschen(fach,rest,new java.util.IdentityHashMap<>());', '', 'sammelSendenAbbrechenUndFehlerDesTresors'],
+  ['Sammeln: gescheiterter Brief heißt offen', 'Uebergaben.java', 'if(falsch!=null) setzen(aus.get(x.getKey()),FEHLER,null,falsch); else', 'if(falsch==null)', 'sammelSendenAbbrechenUndFehlerDesTresors'],
+  ['Sammeln: jeder Brief sofort eingetragen', 'Uebergaben.java', 'neue.add(e); da.put(b.id,e);', 'neue.add(e); da.put(b.id,e); tresor.eintragenVersuchen(fach,neue,Uebergaben::gleicheKennung);', 'sammelSendenInPaeckchenMitJeEinemStand'],
+  ['Sammeln: eingetragen, bevor die Datei da ist', 'Uebergaben.java', 'e=schreiben(fach,b.id,b.name,b.mime,meta,bytes,pruefsumme);\n', 'e=schreiben(fach,b.id,b.name,b.mime,meta,bytes,pruefsumme); if(neue.isEmpty()) tresor.eintragenVersuchen(fach,java.util.Collections.singletonList(e),Uebergaben::gleicheKennung);\n', 'sammelSendenHartBeendet'],
+  ['Sammeln: vorhandene Datei nicht wieder genommen', 'Uebergaben.java', 'if(da!=null) return tresor.vorhandeneDatei(fach,da,name,mime,meta);', '', 'sammelSendenHartBeendet'],
+  ['Quittung: Wiederholen löscht die gültige Marke', 'TresorOrdner.java', 'OutputStream neu = ablage.neu(pfad); // liegt', 'OutputStream neu; try { neu = ablage.neu(pfad); } catch (IOException e) { eigeneNeueLoeschen(pfad); throw e; } // liegt', 'quittungUeberstehtDasWiederholen', ['finally { selbstAngelegt.remove(pfad); } // auch', 'finally { } // auch']],
+  ['Aufräumen: nur einmal nachgesehen', 'TresorOrdner.java', 'if (!genannte(f).contains(e.verweis))', 'if (einmal[0] == null) einmal[0] = genannte(f); if (!einmal[0].contains(e.verweis))', 'aufraeumenSiehtVorJederDateiFrischNach', ['Map<Eintrag, Eintrag> gilt) {\n        for (Eintrag e : neue) {', 'Map<Eintrag, Eintrag> gilt) {\n        @SuppressWarnings("unchecked") Set<String>[] einmal = new Set[1];\n        for (Eintrag e : neue) {']],
+  ['Speicher voll: nur am Text erkannt', 'Uebergaben.java', '||tresor.platzFehlt(bytes+PLATZ_RESERVE)', '', 'speicherVollOhneBekanntenText'],
+  ['Speicher voll: jeder Schreibfehler heißt voll', 'TresorOrdner.java', 'return frei >= 0 && frei < bytes;', 'return true;', 'speicherVollOhneBekanntenText'],
+  ['Zwei Fenster: eingetragene Datei gelöscht', 'TresorOrdner.java', 'if (!genannte(f).contains(e.verweis))', 'if (ablage.gibtEs(pfad))', 'zweiFensterSendenDasselbe'],
+  ['Zwei Fenster: Kennung am frischen Stand nicht verglichen', 'Uebergaben.java', 'if(e.verweis.startsWith(ordner)) return e;', '{ }', 'zweiFensterSendenDasselbe'],
+  ['Zwei Fenster: anderer Inhalt gilt als schon da', 'Uebergaben.java', 'return gleich?null:"TRESOR_UEBERGABE_KONFLIKT";', 'return null;', 'zweiFensterSendenDasselbe'],
+  ['Zwei Fenster: verschwundene Datei eingetragen', 'TresorOrdner.java', 'if (da == null && ablage.gibtEs(f.ordner + "/" + e.verweis))', 'if (da == null)', 'zweiFensterSendenDasselbe'],
+  ['Zwei Fenster: überzählige Datei bleibt liegen', 'TresorOrdner.java', '        nichtEingetrageneLoeschen(f, neue, gilt);\n        return gilt;', '        return gilt;', 'zweiFensterSendenDasselbe'],
+  ['Sammeln: ein gestörter Brief hält die anderen auf', 'Uebergaben.java', 'if(!tresor.geht(fach)) { weiter=false; break; }', 'if(gelesen) { weiter=false; break; }', 'einGestoerterBriefHaeltDieAnderenNichtAuf'],
+  ['Speicher voll: Quelle ist schuld', 'Uebergaben.java', 'setzen(m,FEHLER,null,gelesen?tresorGrund(e,groesse):grund(e,"TRESOR_UEBERGABE_QUELLE"));', 'setzen(m,FEHLER,null,grund(e,"TRESOR_UEBERGABE_QUELLE"));', 'speicherVollBehaeltDasGeschriebene'],
+  ['Speicher voll: Geschriebenes geht verloren', 'Uebergaben.java', 'int behalten=voll?teil.size()/2:0;', 'int behalten=0;', 'speicherVollBehaeltDasGeschriebene'],
+  ['Gesperrt: Datei schreiben ohne Prüfung', 'TresorOrdner.java', '            offen();\n            String ordner = f.ordner + (unterordner', '            String ordner = f.ordner + (unterordner', 'gesperrtOderGescheitertNurVersuchtesHeisstFehler'],
+  ['Gesperrt: nichts versucht heißt trotzdem Fehler', 'Uebergaben.java', 'aus.get(i[0]).put("grund",tresorGrund(e,0)); return false;', 'setzen(aus.get(i[0]),FEHLER,null,tresorGrund(e,0)); return false;', 'gesperrtOderGescheitertNurVersuchtesHeisstFehler'],
+  ['Sammeln: nicht versuchter Brief heißt Fehler', 'Uebergaben.java', 'return weg.isEmpty();', 'for(Map<String,Object> m:aus) if(!weg.isEmpty() && OFFEN.equals(m.get("stand"))) { setzen(m,FEHLER,null,"TRESOR_NICHT_VERFUEGBAR"); break; }\n        return weg.isEmpty();', 'gesperrtOderGescheitertNurVersuchtesHeisstFehler'],
+  ['Sammeln: Fehler der Anzeige verwirft Fertiges', 'Uebergaben.java', 'if(!weiter || abbruch!=null) break;', 'if(abbruch!=null) throw abbruch; if(!weiter) break;', 'gesperrtOderGescheitertNurVersuchtesHeisstFehler'],
+  ['Lies-mich: geänderte Datei ersetzt', 'Hauptordner.java', 'if (!java.util.Arrays.equals(da, alt)) return false;', '', 'liesMichEntstehtNurImTresorUndBleibtUnveraendert'],
+  ['Lies-mich: alter Text bleibt', 'Hauptordner.java', '            haupt.loeschen(LIES_MICH);\n', '            if (da.length > 0) return false;\n', 'liesMichEntstehtNurImTresorUndBleibtUnveraendert'],
+  ['Quittung: „war schon da“ geht verloren', 'TresorOrdner.java', 'if (schonDa != null) m.put("schonDa", schonDa);', '', 'sammelQuittierenUndSchonDa'],
+  ['Quittung: nicht gesagt gilt als nein', 'Uebergaben.java', 'if(m.get("schonDa") instanceof Boolean) aus.put("schonDa",m.get("schonDa"));', 'aus.put("schonDa",Boolean.TRUE.equals(m.get("schonDa")));', 'sammelQuittierenUndSchonDa'],
+  ['Quittung: Inhalt aus der Sendermarke gelesen', 'TresorOrdner.java', 'jsonLesen(ablage, VERWALTUNG + "/marken/" + lesendeApp', 'jsonLesen(ablage, VERWALTUNG + "/marken/" + app', 'sammelQuittierenUndSchonDa'],
+  ['Quittung: halbe gilt als Fehler', 'TresorOrdner.java', 'if ("TRESOR_BESCHAEDIGT".equals(e.getMessage())) return new LinkedHashMap<>(); throw e;', 'throw e;', 'sammelQuittierenUndSchonDa'],
+  ['Quittung: Prüfsumme beim Sammeln ungeprüft', 'Uebergaben.java', '        if(!e.sha256.equals(erwarteteSumme)) throw new IOException("TRESOR_UEBERGABE_PRUEFSUMME");', '', 'sammelQuittierenUndSchonDa'],
+  ['Quittung: nach verlorenem Tresor weiter', 'Uebergaben.java', 'if(!tresor.geht(fach)) return aus;', '', 'sammelQuittierenUndSchonDa'],
   ['Abbruch: alte Stände vor dem neuen gelöscht', 'TresorOrdner.java', 'String zwischen = ordner + "/neu-" + neu.substring(2);', 'for (String weg : staende(f, app)) verwaltungLoeschen(ordner + "/" + weg);\n        String zwischen = ordner + "/neu-" + neu.substring(2);', 'hartBeendetMittenImSenden'],
   ['Verzeichnis: Name nach dem Anlegen nicht geprüft', 'DokumentAblage.java', 'if (probe == null || !name.equals(probe.name)) {', 'if (probe == null) {', 'gleichzeitigAngelegterNameWirdNichtBehalten'],
   ['Verzeichnis: vorhandene Datei überschrieben', 'DokumentAblage.java', 'if (suchen(pfad) != null) throw fehler("TRESOR_DATEI_DA");', '', 'nieUeberschreibenAuchOhneNummerierung'],
@@ -150,7 +185,7 @@ for (const [titel, datei, alt, neu, erwartet, zweiter] of faelle) {
     const cls = join(tmp, 'cls'); mkdirSync(cls);
     execFileSync('java', ['com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-nowarn', '-d', cls, '-cp', cp.join(delimiter), ...readdirSync(src).map(n => join(src, n))], { stdio: 'pipe' });
     let ausgabe = '';
-    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest', 'de.familyprojekt.tresor.DokumentAblageTest'], { stdio: 'pipe' }); }
+    try { execFileSync('java', ['-cp', [cls, ...cp].join(delimiter), 'org.junit.runner.JUnitCore', 'de.familyprojekt.tresor.TresorOrdnerTest', 'de.familyprojekt.tresor.AppAufrufTest', 'de.familyprojekt.tresor.DokumentAblageTest', 'de.familyprojekt.tresor.HauptordnerTest'], { stdio: 'pipe' }); }
     catch (e) { ausgabe = String(e.stdout); }
     if (ausgabe && new RegExp(`\\) ${erwartet}`).test(ausgabe)) { console.log(`gefangen     ${titel}`); gefangen++; }
     else { console.log(`DURCHGERUTSCHT ${titel}${ausgabe ? ' (rot, aber nicht in ' + erwartet + ')' : ''}`); durch++; }

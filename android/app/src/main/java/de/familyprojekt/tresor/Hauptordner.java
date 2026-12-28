@@ -80,12 +80,18 @@ public final class Hauptordner {
     /** Name der Lies-mich-Datei im Tresor-Hauptordner (Klaus 2026-11-04). */
     public static final String LIES_MICH = "LIES-MICH.txt";
 
+    /** „Familienbuero“ legt das Familienbüro an, ohne Verschlüsselung ({@code lib/arbeitsplatz/abgleich.ts}, ARBEIT). */
+    private static final String LIES_MICH_SATZ = "Die Fächer der Pro-Apps sind verschlüsselt. Ohne das Tresor-Passwort oder drei Ersatzschlüssel kann sie niemand lesen.\r\n"
+        + "Ausnahme: Der Ordner Familienbuero enthält gewöhnliche, lesbare Dateien.";
+    /** Bis Paketstand 1 (App 1.0.37) stand hier etwas, das mit dem Familienbüro nicht stimmt. */
+    private static final String LIES_MICH_SATZ_ALT = "Alles hier ist verschlüsselt. Ohne das Tresor-Passwort oder drei Ersatzschlüssel kann es niemand lesen.";
+
     /** Text der Lies-mich-Datei: was im Hauptordner liegt und was man dort nicht tun soll. Kein Name, kein Pfad, kein Geheimnis. */
     public static String liesMichText() {
         return "Tresor-Hauptordner der Pro-Apps (Family-Projekt)\r\n"
             + "================================================\r\n\r\n"
             + "Diesen Ordner haben die Pro-Apps angelegt (Workflow PDF Pro, Familienakte, BookLedgerPro, Private Brain Pro).\r\n"
-            + "Alles hier ist verschlüsselt. Ohne das Tresor-Passwort oder drei Ersatzschlüssel kann es niemand lesen.\r\n\r\n"
+            + LIES_MICH_SATZ + "\r\n\r\n"
             + "Was hier liegt\r\n"
             + "- tresorordner.json: Kennung des Tresors (verschlüsselte Schlüssel, kein Passwort).\r\n"
             + "- Tresorordner: Verwaltung (Passwortplätze, Ersatzschlüssel, Inhaltsverzeichnisse).\r\n"
@@ -98,13 +104,18 @@ public final class Hauptordner {
     }
 
     /**
-     * Legt die Lies-mich-Datei im Hauptordner an, wenn sie fehlt; eine vorhandene bleibt unverändert (auch wenn jemand
-     * sie bearbeitet hat). Nur im Hauptordner eines Tresors ({@code tresorordner.json} muss da sein).
-     * @return true, wenn sie jetzt angelegt wurde.
+     * Legt die Lies-mich-Datei im Hauptordner an, wenn sie fehlt. Eine vorhandene wird nur ersetzt, wenn sie Zeichen für Zeichen dem
+     * alten Text des Pakets entspricht; was jemand bearbeitet hat, bleibt. Nur im Hauptordner eines Tresors ({@code tresorordner.json} muss da sein).
+     * @return true, wenn sie jetzt angelegt oder ersetzt wurde.
      */
     public static boolean liesMichAnlegen(Ablage haupt) throws IOException {
         if (!TresorOrdner.vorhanden(haupt)) throw new IOException("TRESOR_NICHT_VORHANDEN");
-        if (haupt.gibtEs(LIES_MICH)) return false;
+        if (haupt.gibtEs(LIES_MICH)) {
+            byte[] alt = liesMichText().replace(LIES_MICH_SATZ, LIES_MICH_SATZ_ALT).getBytes(java.nio.charset.StandardCharsets.UTF_8), da;
+            try { da = haupt.lesen(LIES_MICH, 64 * 1024); } catch (IOException unlesbar) { return false; }
+            if (!java.util.Arrays.equals(da, alt)) return false;
+            haupt.loeschen(LIES_MICH);
+        }
         try (java.io.OutputStream aus = haupt.neu(LIES_MICH)) { aus.write(liesMichText().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
         return true;
     }

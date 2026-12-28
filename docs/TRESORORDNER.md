@@ -322,7 +322,7 @@ wählen …“** (`WorkflowVault.tresorEinrichten`, `ProVaultPlugin`):
 3. **Ein** Passwort-Fenster für Tresor **und** eigene Ablage „Workflow PDF Pro“ darin. Vorhandener Tresor: erst das Passwort prüfen
    (falsch → neu versuchen, nichts geschrieben), dann den Hauptordner anlegen, die Ablage öffnen oder anlegen, einziehen. Hat eine alte
    Ablage ein anderes Passwort: `TRESOR_ABLAGE_PASSWORT_ANDERS`, nichts verändert (alter Weg „Ordner wählen …“ bleibt).
-4. **Lies-mich** `LIES-MICH.txt` im Hauptordner (`Hauptordner.liesMichAnlegen`, nur wenn sie fehlt; eine bearbeitete bleibt).
+4. **Lies-mich** `LIES-MICH.txt` im Hauptordner (`Hauptordner.liesMichAnlegen`, nur wenn sie fehlt oder noch genau der alte Text des Pakets ist; eine bearbeitete bleibt).
 - Die Freigabe bleibt der gewählte Speicher; gearbeitet wird im Hauptordner darunter (`SafAblage` mit Wurzelkennung,
   `DocumentVault.inspectIn`, `ProTresorordner.baumSetzen(baum, wurzel)`). Android gibt für einen Unterordner keine eigene Baum-Freigabe her.
 - **„Speichern unter“ in den Tresor ist gesperrt, nicht mehr gefragt** (auch die Ersatzschlüssel-Datei): leeres Ziel wird entfernt,
@@ -581,6 +581,9 @@ Briefe aus dem eigenen Ausgang. Andere Apps: Ohne Umbau gelten 1 und 4 sofort, f
 - Fremde Dateien im neuen Fach (`desktop.ini`, eine von Hand abgelegte `Rechnung.pdf`) stören nicht und bleiben liegen. Als Inhalt gilt, was `.fpt` im Namen hat, mit
   `v-`, `neu-` oder `beiseite-` beginnt oder eine Schlüsseldatei ist. Reste neben der Schlüsseldatei in `Tresorordner/` (`neu-…`, `….kaputt`) sperren nicht, sonst griffe
   der Handgriff oben nicht.
+- Aufräumen nach einem Fehler: Zwischen dem Nachsehen und dem Löschen **einer** Datei liegen ein Lesen der eigenen Stände (höchstens drei) und ein Aufruf an den Speicher.
+  Trägt ein zweites Fenster derselben App genau diese Datei in diesem Augenblick ein, hat der Eintrag keine Datei. Der Empfänger bekommt dann einen Fehler statt des
+  Briefs, nie einen falschen Inhalt. Ohne gemeinsame Sperre lässt sich das nicht schließen.
 - Schreibt dieselbe App auf zwei Geräten im selben Augenblick in denselben Tresor, gewinnt wie bisher der spätere Stand.
 - Gleiche Kennung und gleicher Inhalt, aber anderer Name oder Bezug bleibt `TRESOR_UEBERGABE_KONFLIKT` (Regel des Vertrags, `ProVerbundProbe`).
 
@@ -589,6 +592,21 @@ Stand ändert sich zwischen Lesen und Schreiben), `tools/tresor/test-alte-leser.
 unter `tools/tresor/leser-1.0.36/`), `test-pro-verbund` (Meldung, auch Windows-Brücke), `NativeTresorVerzeichnisTest` und `NativeTresorMessungTest` (Umbenennen im
 Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umbenennen: …“ 3, „Ohne Eintrag: …“ 3, „Kennwort: …“ 3, „Fach-Schlüssel: …“ 6, „Fach leer: …“ 10, „Kopf: …“ 3), `gegenprobe-pro-verbund` +7. Brief senden bei
 1.200 Dateien im Emulator, vor den letzten Prüfschritten gemessen: 1.157 ms (1.0.36) → 803 ms. Nicht am Gerät, SD-Karte und Cloud-Speicher ungemessen.
+
+**6 Viele Briefe auf einmal (Paketstand 2, ab 1.0.38):** `Uebergaben.sendenAlle(ziel, briefe, fortschritt)` schreibt in Päckchen (50 Briefe oder rund 100 MB), je Päckchen **ein**
+Verzeichnis-Stand. Antwort je Brief: `gesendet`, `schon-da` (früher gesendet), `fehler` mit `grund`, `offen` (nicht mehr drangekommen). Ein ungültiger Brief hält die anderen nicht
+auf, auch keiner, dessen Platz im Tresor gestört ist. Geht der Tresor selbst nicht mehr (gesperrt, abgezogen, Schlüssel weg), ist Schluss: Schon Geschriebenes wird wenn
+möglich noch eingetragen, nicht Versuchtes bleibt `offen` (kam gar keiner dran, steht der `grund` beim ersten). Ist der Speicher voll (`TRESOR_SPEICHER_VOLL`), bleibt, was
+fertig ist; braucht der neue Stand selbst Platz, macht ihn die hintere Hälfte des Päckchens. Senden zwei Fenster derselben App dasselbe, gilt der Eintrag, der zuerst dastand
+(verglichen am frischen Stand über die Übergabe-Kennung, anderer Inhalt = `TRESOR_UEBERGABE_KONFLIKT`); gelöscht wird nur, was in keinem Stand steht, nachgesehen unmittelbar vor jeder einzelnen Datei. „Voll“ erkennt das Paket an ENOSPC oder am freien Platz der Ablage
+(`Ablage.freierPlatz`, unter Windows, weil die Meldung dort in der Sprache des Systems kommt; unter 1 MB Rest gilt ein Schreibfehler als „voll“). Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
+„Dateien ohne Eintrag“, erneutes Senden nimmt sie wieder. `quittierenAlle` liest das Verzeichnis einmal; jede Quittung ist eine eigene Datei, ein Abbruch lässt den Rest offen.
+`fortschritt.weiter(fertig, gesamt)` kommt vor jedem Brief (Anzeige, Standby-Schutz); `false` hört auf, Fertiges wird noch eingetragen.
+**Quittung „war schon da“:** `quittieren(…, schonDa)` schreibt das Feld `schonDa` in dieselbe Datei (`true` = der Empfänger hatte denselben Inhalt schon und hat nichts Neues
+angelegt). Ältere Apps lesen nur den Dateinamen. `quittung(ziel, id)` liefert `am` und `schonDa`; beide fehlen bei einer älteren App oder einer halben Datei, übernommen ist der
+Brief trotzdem. Die erste Quittung gilt. **Empfehlung für den Absender:** Ohne Quittung (`quittung` = null) nie löschen. Eine Quittung ohne `schonDa` gilt wie „übernommen“,
+denn die Quittung selbst belegt die Übernahme; `schonDa` ist nur ein Zusatz für den Text. Gemessen mit 557 Briefen zu 80 KB (JVM, Platte): senden 8,4 → 1,2 s, quittieren 2,7 → 0,4 s; Ordnerlisten bei gestelltem
+Android-Speicher 6.139 → 1.779 und 5.575 → 1.127. Nicht am Gerät.
 
 **Übernahme in die anderen Pro-Apps**
 1. Den Ordner `de/familyprojekt/tresor/` ganz und byte-gleich übernehmen (neu: `DokumentAblage`, `StandBefund`), dazu die Paket-Proben (neu: `DokumentAblageTest`), Pins neu.

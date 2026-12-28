@@ -189,7 +189,9 @@ public final class TresorOrdner implements Closeable {
 
     /** Schreibt eine neue kleine Datei und liest sie zur Probe zurück. */
     private void neuSchreiben(String pfad, byte[] daten) throws IOException {
-        try (OutputStream out = dauerhaft(ablage.neu(pfad))) { selbstAngelegt.add(pfad); out.write(daten); }
+        OutputStream neu = ablage.neu(pfad); // liegt dort schon etwas, geht es hier hinaus, und nichts wird gelöscht
+        selbstAngelegt.add(pfad);
+        try (OutputStream out = dauerhaft(neu)) { out.write(daten); }
         catch (IOException e) { eigeneNeueLoeschen(pfad); throw e; }
         if (!Arrays.equals(daten, ablage.lesen(pfad, Math.max(KLEIN, daten.length + 1)))) { eigeneNeueLoeschen(pfad); throw fehler("TRESOR_BESCHAEDIGT"); }
     }
@@ -582,12 +584,21 @@ public final class TresorOrdner implements Closeable {
             Fach f = Fach.nachSlug(slug);
             if (!f.darfSchreiben(app)) throw fehler("TRESOR_FACH_FREMD");
             fachAnlegen(slug);
+            Eintrag e = dateiSchreiben(f, unterordner, name, art, datum, daten, auszug);
+            eintragenAlle(f, java.util.Collections.singletonList(e), (eigene, neu) -> null);
+            return e;
+        }
+    }
+    /** Schreibt und prüft die Datei, ohne sie einzutragen; {@link #eintragenAlle} muss folgen. */
+    Eintrag dateiSchreiben(Fach f, String unterordner, String name, String art, long datum, InputStream daten, String auszug) throws IOException {
+        try (Ablage.Vorgang v = vorgang()) {
+            offen();
             String ordner = f.ordner + (unterordner == null || unterordner.isEmpty() ? "" : "/" + DateiAblage.pruefen(unterordner));
             String nr = UUID.randomUUID().toString(), pfad = ordner + "/" + nr + ".fpt";
             ablage.ordner(ordner);
             byte[] k = schluesselZumSchreiben(f);
             VaultCrypto.Writer w;
-            boolean gut = false, eintragBegonnen = false;
+            boolean gut = false;
             try {
                 w = schreiber(pfad, k, dateiLogisch(id, f, nr), Long.MAX_VALUE);
                 try (InputStream in = daten) {
@@ -603,24 +614,71 @@ public final class TresorOrdner implements Closeable {
                 e.auszug = Eintrag.kuerzen(auszug); e.verweis = pfad.substring(f.ordner.length() + 1); e.schreiber = app;
                 e.verschluesselung = "fpt1"; e.sha256 = w.digestHex();
                 e.pruefen();
-                eintragBegonnen = true;
-                verzeichnisAendern(slug, eigene -> { eigene.add(e); return eigene; });
                 gut = true;
                 return e;
             } finally {
                 Arrays.fill(k, (byte) 0);
-                // Scheitert etwas, nachdem das Eintragen begann, kann der neue Stand die Datei schon nennen. Gelöscht wird sie nur, wenn
-                // sie nachweislich in keinem Stand steht; im Zweifel bleibt sie liegen, und erneutes Senden nimmt sie wieder.
-                if (!gut && (!eintragBegonnen || inKeinemStand(f, pfad.substring(f.ordner.length() + 1)))) eigeneNeueLoeschen(pfad);
-                else selbstAngelegt.remove(pfad);
+                if (!gut) eigeneNeueLoeschen(pfad);
             }
         }
     }
-    private boolean inKeinemStand(Fach f, String verweis) {
-        try {
-            for (String n : staende(f, app)) for (Eintrag e : standOeffnen(f, app, n).eintraege) if (e.verweis.equals(verweis)) return false;
-            return ablage.gibtEs(KOPF);
-        } catch (IOException unklar) { return false; }
+    /** Steht für eine neue Datei schon ein anderer Eintrag da, der dasselbe meint? Sonst null. */
+    interface Vorhanden { Eintrag suchen(List<Eintrag> eigene, Eintrag neu); }
+    /**
+     * Trägt mehrere geschriebene Dateien mit EINEM neuen Stand ein: alle oder keine. Geprüft wird am frischen Stand, denn dieselbe App
+     * kann in einem zweiten Fenster oder auf einem zweiten Gerät dasselbe senden. Antwort je Datei: sie selbst (eingetragen), der
+     * Eintrag, der schon dastand, oder null (die Datei ist inzwischen weg).
+     */
+    Map<Eintrag, Eintrag> eintragenAlle(Fach f, List<Eintrag> neue, Vorhanden vorhanden) throws IOException {
+        Map<Eintrag, Eintrag> gilt = new java.util.IdentityHashMap<>();
+        boolean gut = false;
+        try { gilt = eintragenVersuchen(f, neue, vorhanden); gut = true; return gilt; }
+        finally { if (!gut) nichtEingetrageneLoeschen(f, neue, gilt); }
+    }
+    /** Wie {@link #eintragenAlle}, aber nach einem Fehler bleiben die Dateien für einen zweiten Versuch; danach {@link #nichtEingetrageneLoeschen}. */
+    Map<Eintrag, Eintrag> eintragenVersuchen(Fach f, List<Eintrag> neue, Vorhanden vorhanden) throws IOException {
+        Map<Eintrag, Eintrag> gilt = new java.util.IdentityHashMap<>();
+        verzeichnisAendern(f.slug, eigene -> {
+            gilt.clear();
+            boolean geaendert = false;
+            for (Eintrag e : neue) {
+                Eintrag da = null;
+                for (Eintrag x : eigene) if (x.verweis.equals(e.verweis)) da = x;
+                if (da == null) da = vorhanden.suchen(eigene, e);
+                if (da == null && ablage.gibtEs(f.ordner + "/" + e.verweis)) { eigene.add(e); da = e; geaendert = true; }
+                gilt.put(e, da);
+            }
+            return geaendert ? eigene : null;
+        });
+        nichtEingetrageneLoeschen(f, neue, gilt);
+        return gilt;
+    }
+    /**
+     * Eigene Dateien, die nicht eingetragen wurden, wieder weg. Der neue Stand kann eine Datei trotz Fehler schon nennen, und ein zweites
+     * Fenster derselben App kann sie eingetragen haben: Gelöscht wird nur, was nachweislich in keinem Stand steht. Im Zweifel bleibt sie
+     * liegen, und erneutes Senden nimmt sie wieder.
+     */
+    void nichtEingetrageneLoeschen(Fach f, List<Eintrag> neue, Map<Eintrag, Eintrag> gilt) {
+        for (Eintrag e : neue) {
+            String pfad = f.ordner + "/" + e.verweis;
+            if (gilt.get(e) == e || !selbstAngelegt.contains(pfad)) continue;
+            // Vor jedem einzelnen Löschen frisch nachsehen: Ein zweites Fenster trägt vielleicht gerade diese Datei ein.
+            try { if (!genannte(f).contains(e.verweis)) eigeneNeueLoeschen(pfad); } catch (IOException | RuntimeException unklar) { /* bleibt liegen */ }
+        }
+        for (Eintrag e : neue) selbstAngelegt.remove(f.ordner + "/" + e.verweis);
+    }
+    private Set<String> genannte(Fach f) throws IOException {
+        Set<String> aus = new HashSet<>();
+        for (String n : staende(f, app)) for (Eintrag e : standOeffnen(f, app, n).eintraege) aus.add(e.verweis);
+        if (!id.equals(kennung(ablage))) throw fehler("TRESOR_ORDNER_NICHT_ERREICHBAR");
+        return aus;
+    }
+    /** Reicht der Platz nachweislich nicht für so viele Bytes? Kann der Speicher es nicht sagen: false. */
+    boolean platzFehlt(long bytes) { long frei = ablage.freierPlatz(); return frei >= 0 && frei < bytes; }
+    /** Geht der Tresor noch (offen, erreichbar, Schlüssel des Fachs heil)? Dann lag ein Fehler an der einen Datei. */
+    boolean geht(Fach f) {
+        try { offen(); if (!id.equals(kennung(ablage))) return false; Arrays.fill(schluesselZumSchreiben(f), (byte) 0); return true; }
+        catch (IOException | RuntimeException e) { return false; }
     }
 
     /** Datei eines Eintrags im gemeinsamen Format lesen (jedes Fach, nur lesend). */
@@ -837,7 +895,7 @@ public final class TresorOrdner implements Closeable {
     }
 
     /** Aus dem gelesenen eigenen Verzeichnis das neue; kann mehrmals gerufen werden. */
-    interface Aenderung { List<Eintrag> neu(List<Eintrag> eigene) throws IOException; }
+    interface Aenderung { /** null: nichts zu ändern, kein neuer Stand. */ List<Eintrag> neu(List<Eintrag> eigene) throws IOException; }
 
     /**
      * Eigenes Inhaltsverzeichnis für ein Fach ersetzen (z. B. Private Brain aus seinem Katalog).
@@ -854,7 +912,8 @@ public final class TresorOrdner implements Closeable {
             if (!fachBekannt(slug)) throw fehler("TRESOR_FACH_SCHLUESSEL_FEHLT");
             for (int versuch = 0; versuch < 5; versuch++) {
                 Stand alt = standLesen(f, app);
-                if (aufStandSchreiben(f, alt, aenderung.neu(new ArrayList<>(alt.eintraege)))) return;
+                List<Eintrag> neu = aenderung.neu(new ArrayList<>(alt.eintraege));
+                if (neu == null || aufStandSchreiben(f, alt, neu)) return;
             }
             throw fehler("TRESOR_NICHT_VERFUEGBAR");
         }
@@ -997,21 +1056,19 @@ public final class TresorOrdner implements Closeable {
     }
 
     /**
-     * Trägt eine Datei ohne Eintrag unter ihrer alten Kennung ein: Eine Marke „übernommen“ des Empfängers gilt damit weiter. Nur für
-     * den Absender selbst, der denselben Brief noch einmal sendet ({@link Uebergaben#senden}): Er kennt Name, Bezug und Dokument. Von
-     * wem eine Datei ohne Eintrag stammt, ist ihr nicht anzusehen; darum trägt sie sonst niemand ein.
+     * Der Eintrag für eine vorhandene Datei ohne Eintrag, unter ihrer alten Kennung (eine Marke „übernommen“ gilt damit weiter), noch nicht
+     * eingetragen. Nur für den Absender selbst, der denselben Brief noch einmal sendet ({@link Uebergaben}): Er kennt Name, Bezug und
+     * Dokument. Von wem eine Datei ohne Eintrag stammt, ist ihr nicht anzusehen; darum trägt sie sonst niemand ein.
      */
-    Eintrag wiederEintragen(String slug, String verweis, String name, String art, String auszug) throws IOException {
+    Eintrag vorhandeneDatei(Fach f, String verweis, String name, String art, String auszug) throws IOException {
         try (Ablage.Vorgang v = vorgang()) {
             offen();
-            Fach f = Fach.nachSlug(slug);
             String n = verweis.substring(verweis.lastIndexOf('/') + 1);
             if (!n.matches(UUID_MUSTER + "\\.fpt")) throw fehler("TRESOR_EINTRAG_UNGUELTIG");
             Eintrag e = new Eintrag();
             e.id = n.substring(0, n.length() - 4);
             Inhalt i = pruefen(f, verweis, e.id);
             e.name = name; e.art = art; e.groesse = i.groesse; e.sha256 = i.sha256; e.auszug = Eintrag.kuerzen(auszug); e.verweis = verweis; e.schreiber = app; e.verschluesselung = "fpt1";
-            verzeichnisAendern(slug, eigene -> { for (Eintrag da : eigene) if (da.verweis.equals(verweis)) return eigene; eigene.add(e); return eigene; });
             return e;
         }
     }
@@ -1049,7 +1106,12 @@ public final class TresorOrdner implements Closeable {
     private String markenOrdner() { return VERWALTUNG + "/marken/" + app; }
 
     /** Marke „übernommen“ für einen Eintrag eines Fachs — die Datei im Fach bleibt, wie sie ist. */
-    public void markeSetzen(String slug, String eintragId) throws IOException {
+    public void markeSetzen(String slug, String eintragId) throws IOException { markeSetzen(slug, eintragId, null); }
+    /**
+     * {@code schonDa}: Der Empfänger hatte denselben Inhalt schon und hat nichts Neues angelegt; {@code null}: nicht gesagt. Ältere Apps
+     * lesen nur den Dateinamen, für sie heißt beides „übernommen“. Die erste Quittung gilt, eine spätere ändert sie nie.
+     */
+    void markeSetzen(String slug, String eintragId, Boolean schonDa) throws IOException {
         try (Ablage.Vorgang v = vorgang()) {
             offen();
             Fach f = Fach.nachSlug(slug);
@@ -1058,9 +1120,18 @@ public final class TresorOrdner implements Closeable {
             ablage.ordner(markenOrdner());
             Map<String, Object> m = grund(id);
             m.put("fach", f.slug); m.put("eintrag", eintragId); m.put("app", app); m.put("am", System.currentTimeMillis());
-            try { neuSchreiben(pfad, utf8(Json.schreiben(m))); selbstAngelegt.remove(pfad); }
+            if (schonDa != null) m.put("schonDa", schonDa);
+            // Direkt, ohne Zwischennamen: Schon der Name heißt „übernommen“, und Umbenennen kostete je Quittung zwei weitere Listen aller Marken.
+            try { neuSchreiben(pfad, utf8(Json.schreiben(m))); }
             catch (IOException e) { if (!"TRESOR_DATEI_DA".equals(e.getMessage())) throw e; } // schon übernommen: die vorhandene Marke bleibt
+            finally { selbstAngelegt.remove(pfad); } // auch wenn nur das Nachlesen scheiterte: sie kann gelten
         }
+    }
+    /** Inhalt einer Quittung, oder null, wenn es keine gibt. Unlesbar (halb, ältere App): leer, denn schon der Name heißt „übernommen“. */
+    Map<String, Object> marke(Fach f, String lesendeApp, String eintragId) throws IOException {
+        if (!marken(f.slug, lesendeApp).contains(eintragId)) return null;
+        try { return jsonLesen(ablage, VERWALTUNG + "/marken/" + lesendeApp + "/" + f.slug + "--" + eintragId + ".json"); }
+        catch (IOException e) { if ("TRESOR_BESCHAEDIGT".equals(e.getMessage())) return new LinkedHashMap<>(); throw e; }
     }
 
     /** Eintrags-Kennungen, die diese App in einem Fach als übernommen markiert hat. */
