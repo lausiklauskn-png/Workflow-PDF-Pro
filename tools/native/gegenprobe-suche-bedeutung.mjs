@@ -29,6 +29,8 @@ const FAELLE = [
   { name: 'Freigabe weg gilt als keine Ablage', teil: 'H', datei: P, alt: "else if (nativ && E().bedeutungAblage) wo = 'zu';", neu: '' },
   { name: 'Hülle sagt nicht, dass der Tresor zu ist', teil: 'J', datei: 'native/native-vault.js', alt: 'WFP.speicherGesperrt=()=>gate.blocked||gate.fault||gate.pausing;', neu: 'WFP.speicherGesperrt=()=>false;' },
   { name: 'offener Tresor gilt als gesperrt', teil: 'J', datei: 'native/native-vault.js', alt: 'WFP.speicherGesperrt=()=>gate.blocked||', neu: 'WFP.speicherGesperrt=()=>true||' },
+  { name: 'halbe Kopie gilt als da', teil: 'K', datei: 'assets/app.js', alt: 'const ganz = basis => MODELL_DATEIEN.every(f => da.has(basis + f));', neu: 'const ganz = () => true;' },
+  { name: 'Ablage wird nicht nachgesehen', teil: 'K', datei: 'assets/app.js', alt: 'if (u && u.origin === location.origin && !BED.ohneOrdner)', neu: 'if (false)' },
   { name: 'leere Prüfsumme löscht das gute Modell', teil: 'H', datei: P, alt: "if (!h) throw new Error('Ablage nicht erreichbar');", neu: '' },
   { name: 'Angebot lädt neu, statt nachzusehen', teil: 'H', datei: B, alt: "window.WPPSprache?.bedeutungWo?.() === 'zu'", neu: 'false' },
   { name: 'gelöschtes Modell bleibt für immer „nicht erreichbar“', teil: 'H', datei: P, alt: "erreichbar = wo === 'ja' || await ablageErreichbar();", neu: "erreichbar = wo === 'ja';" },

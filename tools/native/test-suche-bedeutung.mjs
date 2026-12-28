@@ -10,6 +10,8 @@
 //   wirklich gelöscht = normales Angebot; ein Modell, das eine andere App dorthin gelegt hat, wird beim Start erkannt; nie wird eine Modelldatei gelöscht
 // I Neue Fassung der App (echter Service Worker): das Modell im App-Speicher bleibt, die Suche startet ohne Netz
 // J Tresor mitten im Einordnen gesperrt: der Kern wartet ruhig (WFP.speicherGesperrt), nach dem Entsperren geht es weiter, nichts wird neu gerechnet, nichts gemeldet
+// K Echtes Modul 03, gestellte Rechenbibliothek, je Hülle ihre Adresse: liegt eine vollständige Kopie da, startet die Suche ohne Frage und ohne Netz (Windows tauri.localhost,
+//   Android localhost mit Ablage); liegt keine da, kommt das Angebot und nichts wird geladen
 // Sprachmodell gestellt (suche-umgebung.mjs). WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-suche-bedeutung.mjs), TEIL=AB fährt nur diese Teile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -201,6 +203,23 @@ test('Bedeutungssuche in der Hülle',async t=>{
     const e=await page.evaluate(async()=>{const v=await WFP.DB.all('vektoren'),st=v.filter(x=>x.id.includes('#'));return {gerechnet:__emb.texte,gespeichert:st.reduce((n,x)=>n+x.st.length,0),dok:v.length-st.length,wartet:!!__wfpdf.bedeutung.BED.wartetAblage,sagt:[...__sagt]};});
     assert.equal(e.dok,8,'alle Dokumente eingeordnet');assert.equal(e.gerechnet,e.gespeichert,'jeder Abschnitt genau einmal gerechnet');assert.equal(e.wartet,false);assert.ok(!e.sagt.some(x=>/nimmt das Eingeordnete nicht auf|⚠|fehlgeschlagen|nicht geklappt/.test(x)),'keine Fehlermeldung: '+e.sagt.join(' | '));
     await suchen(page,'Krankschreibung');assert.equal((await trefferNamen(page))[0],AU);assert.deepEqual(fehler,[]);await k.close();
+  });
+  if(da('K'))await t.test('K Modell auf dem Gerät: unter der Adresse jeder Hülle ohne Frage und ohne Netz; fehlt es, nur das Angebot',async()=>{
+    const RECHNEN=`export const env={};export async function pipeline(){return async ts=>{const l=Array.isArray(ts)?ts:[ts],D=384,o=new Float32Array(D*l.length);l.forEach((t,i)=>{o[i*D]=.96;o[i*D+1+t.length%300]=.28;});return {data:o,dims:[l.length,D]};};}`;
+    const DATEIEN=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'],M='Xenova/multilingual-e5-small/',port=new URL(u.url).port;
+    await Promise.all([['Windows, vom eigenen Server geladen','tauri.localhost','https://family-projekt.de/models/'+M,false,true],['Windows, von Hugging Face geladen','tauri.localhost','https://huggingface.co/'+M+'resolve/main/',false,true],
+      ['Windows, nichts da','tauri.localhost','',false,false],['Android, Ablage KI-Modelle','localhost','',true,true]].map(async([name,host,kopie,ablage,soll])=>{
+      const k=await u.browser.newContext({viewport:{width:1000,height:800},locale:'de-DE',serviceWorkers:'block'}),netz=[],fehler=[];
+      await k.route(/^https:\/\//,r=>{const x=r.request().url();if(/xenova\/transformers/.test(x))return r.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:RECHNEN});netz.push(x);return r.abort();});
+      if(ablage)await k.route('**/_modellablage/**',r=>r.fulfill({contentType:'application/json',body:'{}'}));
+      const p=await k.newPage();p.on('pageerror',e=>fehler.push(e.message));if(ablage)await p.addInitScript(()=>{window.SBKIM_MODEL_ROOT='/_modellablage/Bedeutungsmodelle/';});
+      await p.goto(`http://${host}:${port}/`);await p.waitForFunction(()=>window.__wfpdf&&window.PDFLib&&window.WPPBibliothek);await unterlagenEinlesen(p);
+      await p.evaluate(async([k,D])=>{if(k){const c=await caches.open('transformers-cache');for(const d of D)await c.put(k+d,new Response('{}'));}__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();},[kopie,DATEIEN]);
+      await p.reload();await p.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek);
+      if(soll){await fertig(p);await suchen(p,'Miete');await p.waitForFunction(()=>!!__wfpdf.bedeutung.BED.ergebnis&&!__wfpdf.bedeutung.BED.ergebnis.dauert,null,{timeout:30000});assert.equal(await p.locator('#wppBedAngebot').isVisible(),false,name+': keine Frage');assert.equal(await p.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'bereit',name);}
+      else{await suchen(p,'Miete');await p.locator('#wppBedAngebot').waitFor({state:'visible',timeout:15000});assert.equal(await p.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',name);}
+      assert.deepEqual(netz,[],name+': nichts aus dem Netz');assert.deepEqual(fehler,[]);await k.close();
+    }));
   });
   if(da('I'))await t.test('I Neue Fassung der App: Modell im App-Speicher bleibt, die alte Schale geht, die Suche startet ohne Netz',async()=>{
     let fassung=1;const typ={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json'};
