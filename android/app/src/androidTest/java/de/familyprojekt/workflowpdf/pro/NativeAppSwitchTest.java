@@ -54,6 +54,19 @@ public final class NativeAppSwitchTest {
         UiObject2 close=device.findObject(By.res("android:id/aerr_close"));assertNotNull(close);close.click();
         assertTrue(device.wait(Until.gone(By.res("android:id/alertTitle").text("Pixel Launcher isn't responding")),10000));
     }
+    /** Erst tippen, wenn das Ziel in Androids Auswahl eine Sekunde lang an derselben Stelle steht, wie ein Mensch es sieht. Vorher ging der Tipp auf API 31
+     *  gelegentlich ins Leere: Auswahl zu sehen, aber kein Start der Familienakte (3 von 35, Lauf 52346993304); damit 0 von 35 (Lauf 52351456108). */
+    private UiObject2 ruhigesZiel()throws Exception{
+        android.graphics.Rect zuletzt=null;long seit=0,ende=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+        while(System.nanoTime()<ende){
+            UiObject2 z=device.findObject(By.textContains("Familienakte"));android.graphics.Rect jetzt=null;
+            if(z!=null)try{jetzt=z.getVisibleBounds();}catch(StaleObjectException neu){z=null;}
+            if(z==null||!jetzt.equals(zuletzt)){if(zuletzt!=null)android.util.Log.i("WFP-Appwechsel","Ziel bewegt von "+zuletzt+" nach "+jetzt);zuletzt=jetzt;seit=System.nanoTime();}
+            else if(System.nanoTime()-seit>TimeUnit.SECONDS.toNanos(1)){android.util.Log.i("WFP-Appwechsel","Tipp auf "+jetzt);return z;}
+            Thread.sleep(100);
+        }
+        return null;
+    }
     @Test public void coldAndWarmFamilyShareUseSeparateReusableTaskAndPreserveSender()throws Exception{
         device.executeShellCommand("am force-stop "+FAMILY);
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
@@ -89,6 +102,7 @@ public final class NativeAppSwitchTest {
                 }
                 assertNotNull("Real chooser must offer the installed Family APK; native error="+share.error,target);
                 boolean repliedBeforeSelection=share.done.await(4,TimeUnit.SECONDS);everyLaunchReplied &= repliedBeforeSelection;
+                target=ruhigesZiel();assertNotNull("Ziel der Auswahl kommt nicht zur Ruhe",target);
                 target.click();assertTrue("Recipient must be foreground",device.wait(Until.hasObject(By.pkg(FAMILY)),20000));
                 int recipientTask=familyTask();
                 android.util.Log.i("WFP-Appwechsel","attempt="+attempt+" senderTask="+senderTask+" recipientTask="+recipientTask+" launchReply="+repliedBeforeSelection);
