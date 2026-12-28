@@ -36,19 +36,21 @@ jobs:
     needs: webview-runtime
     name: messen (API ${{ matrix.api }}, ${{ matrix.art }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         api: [31, 35]
-        art: [stateUnchanged, stateUnspecified, stateAlwaysVisible]
+        art: [a, b, immerja]
+        exclude:
+          - { api: 35, art: b }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
       - run: |
-          git checkout -q --force dabd029f063e214ee9bc7be8fe14750d33d7b7ba
-          sed -i 's/adjustResize|stateUnchanged/adjustResize|${{ matrix.art }}/' android/app/src/main/AndroidManifest.xml && grep windowSoftInputMode android/app/src/main/AndroidManifest.xml
+          git checkout -q --force 3b73e51204665f2124da0eaeea43db9115d7c8e2
+          if [ "${{ matrix.art }}" = immerja ]; then sed -i 's/static boolean androidHatGeschlossen(String d, int ab) {/&\n        if (true) return true;/' android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeGeraeteTest.java; grep -A1 'boolean androidHatGeschlossen(String' android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeGeraeteTest.java; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -86,4 +88,4 @@ jobs:
             adb install -r -t android/app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             bash tools/native/fremde-dialoge.sh
-            for i in 1 2 3 4 5; do adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeTastaturRueckwegTest de.familyprojekt.workflowpdf.pro.debug.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' > /tmp/r; echo "::notice title=API ${{ matrix.api }} ${{ matrix.art }} $i::$(grep -E '^OK|^Tests run|longMsg' /tmp/r | tr '\n' ' ') $(grep -oE 'stack=java.lang.[A-Za-z]+(Error|Exception): .*' /tmp/r | sort | uniq -c | tr '\n' '|' | cut -c1-700)"; done
+            for i in 1 2 3; do adb logcat -c; adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest de.familyprojekt.workflowpdf.pro.debug.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' > /tmp/r; adb logcat -d -v raw -s WFP-Geraete:I > /tmp/l; echo "::notice title=API ${{ matrix.api }} ${{ matrix.art }} $i::$(grep -E '^OK|^Tests run|longMsg' /tmp/r | tr '\n' ' ') $(grep -A6 'stack=' /tmp/r | grep -v '^.at ' | cut -c1-900 | tr '\n' '|')"; bash tools/native/bekannte-grenze.sh /tmp/l "API ${{ matrix.api }} ${{ matrix.art }} $i"; grep -E 'ANDROID ZUR|MANGEL' /tmp/l | cut -c1-900; done
