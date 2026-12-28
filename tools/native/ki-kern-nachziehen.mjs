@@ -14,7 +14,7 @@
 // weitere Änderung: relative Importe „./x.ts“ heißen „./x.mjs“ (Browser laden keine .ts-Dateien). Beides steht im Pin.
 //
 //   node tools/native/ki-kern-nachziehen.mjs                                  prüfen (Quelle = Pin, Übersetzung = Ergebnis = Pin)
-//   node tools/native/ki-kern-nachziehen.mjs --fa ../Meine-Familienakte --fa-commit <sha> --pa ../Private-Akte --pa-commit <sha>
+//   node tools/native/ki-kern-nachziehen.mjs --fa ../Meine-Familienakte --fa-commit <sha> --pa ../Private-Akte --pa-commit <sha> --listen <Familienakte im Stand der Listen> --listen-commit <sha>
 //                                                                             neu übernehmen und Pin schreiben (nie von Hand ändern)
 //   node tools/native/ki-kern-nachziehen.mjs --datei fremdsprache.mjs --aus <Quelldatei> --commit <sha>
 //                                                                             nur EINE Datei übernehmen (ihr Commit steht dann bei der Datei im Pin)
@@ -47,10 +47,15 @@ export const DATEIEN = [
   ['fa', 'lib/sortierkern/typen.ts', 'sortierkern/typen.mjs'],
   ['fa', 'public/native/25_pseudonym.js', '25_pseudonym.js'],
   ['fa', 'lib/fremdsprache.ts', 'fremdsprache.mjs'],
+  // Nur `listeMitTrenner` (Listen und Tabellen mit beliebigem Trennzeichen) aus einem neueren Stand der Familienakte. Die ganze neuere Maske passt nicht unter
+  // die Hülle: sie kürzt lange Leerstrecken, der Rückweg stimmte nicht mehr Zeichen für Zeichen (28.12.2026, docs/COPILOT.md).
+  ['listen', 'lib/maske.ts', 'listen/maske.mjs'],
+  ['listen', 'lib/ki-auftrag.ts', 'listen/ki-auftrag.mjs'],
+  ['listen', 'lib/namensmuster.ts', 'listen/namensmuster.mjs'],
 ];
 export const VORLAGEN = [['fa', 'lib/claudekern/lauf.ts', 'native/pro-copilot-lauf.mjs'], ['fa', 'lib/claudekern/werkzeuge.ts', 'native/pro-copilot-werkzeuge.mjs']];
 export const ZIELE = DATEIEN.map(d => d[2]);
-const REPO = { fa: 'lausiklauskn-png/Meine-Familienakte', pa: 'lausiklauskn-png/Private-Akte' };
+const REPO = { fa: 'lausiklauskn-png/Meine-Familienakte', listen: 'lausiklauskn-png/Meine-Familienakte', pa: 'lausiklauskn-png/Private-Akte' };
 const sha = b => createHash('sha256').update(b).digest('hex');
 const quellPfad = (q, pfad) => join(ORDNER, 'quelle', q, pfad);
 
@@ -119,8 +124,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     if (wert('--datei')) { await eineUebernehmen(wert('--datei'), wert('--aus'), wert('--commit')); console.log('✓ übernommen: ' + wert('--datei')); }
     if (wert('--fa') || wert('--pa')) {
-      if (!wert('--fa') || !wert('--pa')) throw new Error('beide Quellen angeben: --fa … --pa …');
-      const p = await uebernehmen({ fa: wert('--fa'), pa: wert('--pa') }, { fa: wert('--fa-commit'), pa: wert('--pa-commit') });
+      if (!wert('--fa') || !wert('--pa') || !wert('--listen')) throw new Error('alle Quellen angeben: --fa … --pa … --listen <Familienakte im Stand der Listen>');
+      const p = await uebernehmen({ fa: wert('--fa'), pa: wert('--pa'), listen: wert('--listen') }, { fa: wert('--fa-commit'), pa: wert('--pa-commit'), listen: wert('--listen-commit') });
       console.log('✓ übernommen: ' + Object.keys(p.dateien).length + ' Dateien');
     }
     await pruefen(); console.log('✓ KI-Kern = Pin (Quelle und Übersetzung)');

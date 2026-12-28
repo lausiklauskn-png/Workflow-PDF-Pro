@@ -572,6 +572,12 @@ teil('f', 'Tabellen mit „ – “, „ - “, „ / “, „ — “, „ · �
     gleich(t(['Nachname', 'Anschrift', 'Betrag'], ['Kruthoff', 'Kornmarkt 7', '15,50 €']), t(['Nachname', 'Anschrift', 'Betrag'], ['#', '#', '15,50 €']), 'Anschrift neben Betrag');
     if (q !== '\t') gleich(t(['Name', 'Telefon'], ['Mara Testfeld', '']).trimEnd() + '\n' + t(['Ida Osterloh', '-']), t(['Name', 'Telefon'], ['#', '']).trimEnd() + '\n' + t(['#', '-']), 'letzte Zelle leer');
   }
+  // Komma und mehrere Leerzeichen: dieselbe Zusage (HS-WPP, 28.12.2026)
+  for (const q of [', ', '  ']) { const t = (...z) => z.map((x) => x.join(q)).join('\n');
+    assert.equal(v(t(['Name', 'Beitrag'], ['Testfeld', '12,00'], [], ['Wir treffen uns um acht.'], ['Sandmoor', '15,00'])), t(['Name', 'Beitrag'], ['#', '12,00'], [], ['Wir treffen uns um acht.'], ['#', '15,00']), 'nach der Leerzeile, ein Satz dazwischen ' + JSON.stringify(q)); }
+  assert.equal(v('Telefon; Nachname; Beitrag\nBitte beachten – wir feiern im Mai\nkein; Mara Kruthoff; 15,50\n\nBitte beachten – wir feiern im Mai\nkein; Osterloh; 15,50; x'), 'Telefon; Nachname; Beitrag\nBitte beachten – wir feiern im Mai\nkein; #; 15,50\n\nBitte beachten – wir feiern im Mai\nkein; #; 15,50; x', 'eine Zelle zu viel und zu wenig');
+  // Nachnamen, die wie eine Floskel anfangen oder eine sind (Fund Familienbüro)
+  for (const q of [' – ', ' / ', ' · ', ' | ', '; ', '\t', ', ', '  ']) for (const n of 'Bitter,Bitterling,Danker,Dankert,Herzlich,Mitter,Achtunger,Hinweiser'.split(',')) assert.ok(!v(`Name${q}Klasse\nMara Testfeld${q}3b\n\n${n}${q}3b`).includes(n), 'Floskel ' + n + JSON.stringify(q));
   assert.equal(v('Name\tTelefon\nMara Testfeld\nIda Osterloh\t0431 987654'), 'Name\tTelefon\n#\n#\t#', 'Tabulator am Zeilenende verloren');
   // Beschriftung und Wert je Zeile ist ein Formular, keine Tabelle: die Beschriftung bleibt, der Wert geht wie ohne Tabellenregel
   for (const x of ['VORNAME – Vorname\nGEBURTSDATUM – Geburtsdatum\nGEBURTSORT – Geburtsort\nFREI_1 – Mitgliedsnummer', 'Vorname / Nachname\nTelefon / Anschrift']) assert.equal(v(x), x, 'Liste von Beschriftungen');

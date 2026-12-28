@@ -199,7 +199,7 @@ const FAELLE = [
     { name: 'Maske: Diagnose-Gruppe geht hinaus', teil: 'C', datei: MASKE, alt: '(x.includes(`${k.map[t]} [${g}]`) ? m : t)', neu: 'm', grund: /ohne Gruppe/ },
     { name: 'Spalten: Abstand wird wieder ein Leerzeichen', teil: 'K', datei: VOR, alt: '<= Math.max(0.6, s.h * hochkant * 1.1)', neu: '<= 99', grund: /Spalten/ },
     { name: 'Spalten: leere Zelle verschiebt den Rest', teil: 'K', datei: VOR, alt: 'if (kopf && z.y - kopf.y', neu: 'if (false && z.y - kopf.y', grund: /Spalten/ },
-    { name: 'Tabelle endet an der Leerzeile', teil: 'K', datei: VOR, alt: "if (tr !== '1' && tr !== ',' && k + 1", neu: 'if (false && k + 1', grund: /Asbeck/, auch: [["if (weiter(z, k, tr, arten.length) < 0) break; continue; }", 'break; }']] },   // feste Trennzeichen gehen seit 28.12.2026 einen eigenen Weg
+    // „Tabelle endet an der Leerzeile“ (Teil K) steckt seit 28.12.2026 in „Tabelle mit festen Trennzeichen endet an der Leerzeile“ (Teil f): ein Weg für alle Trennzeichen
     { name: 'Betrieb ohne Rechtsform über der Anschrift verdeckt', teil: 'K', datei: VOR, alt: 'BRANCHE.test(x) || UEBERSCHRIFT.test(x) ||', neu: '', grund: /Sonnenschein/ },
     { name: 'zerlegter Umlaut bleibt getrennt', teil: 'K', datei: VOR, alt: ".replace(LEER, ' ').normalize('NFC');", neu: ".replace(LEER, ' ');", grund: /Umlaut/ },
     { name: 'Titel ohne Endung verrät den Namen', teil: 'K', datei: VOR, alt: "(titel.has(n) ? a + sauber(n) : z))", neu: 'z)', grund: /Kowalzik/ },
@@ -239,7 +239,7 @@ const FAELLE = [
     { name: 'Tablet: Öffnen holt die Tastatur', teil: 'J', datei: UI, alt: "&& matchMedia('(pointer:fine)').matches && !/Android/i.test(navigator.userAgent)", neu: '' },
     { name: 'Feld verschwindet ohne Abmelden', teil: 'J', datei: UI, alt: ' alt.blur();', neu: ' window.__nichts = 1;' },
     // Tabellen mit Strichen (28.12.2026)
-    { name: 'Tabelle mit „ – “ nicht erkannt', teil: 'f', datei: VOR, alt: "';', '–', '/', '·', '2'", neu: "';', '/', '·', '2'", grund: /Mara|Leerzeile/ },
+    { name: 'Tabelle mit „ – “ nicht erkannt', teil: 'f', datei: VOR, alt: "';', '–', '/', '·', '2'", neu: "';', '/', '·', '2'", grund: /Mara|Leerzeile|Lesbarem|Floskel/ },
     { name: 'Tabelle mit „ / “ nicht erkannt', teil: 'f', datei: VOR, alt: "'–', '/', '·', '2'", neu: "'–', '·', '2'", grund: /Mara|Leerzeile/ },
     { name: 'Tabelle mit „ · “ nicht erkannt', teil: 'f', datei: VOR, alt: "'/', '·', '2'", neu: "'/', '2'", grund: /Mara|Leerzeile/ },
     { name: 'Tabelle mit festen Trennzeichen endet an der Leerzeile', teil: 'f', datei: VOR, alt: "if (weiter(z, k, tr, arten.length) < 0) break; continue; }", neu: 'break; }', grund: /nach der Leerzeile/ },
@@ -248,6 +248,8 @@ const FAELLE = [
     { name: 'Formular mit Strichen („Nachname – Testfeld“) bleibt lesbar', teil: 'f', datei: VOR, alt: "&& formularWert(z, i); if (f)", neu: "&& formularWert(z, i); if (false)", grund: /Formular/ },
     { name: 'Formular: Sache gilt als Name', teil: 'f', datei: VOR, alt: "&& (daneben || c.t.includes(' '))) return [c.a, c.t, 'NAME'];", neu: "|| 1) return [c.a, c.t, 'NAME'];", grund: /bleibt lesbar/ },
     { name: 'Liste der Angaben gilt als Tabelle', teil: 'f', datei: VOR, alt: "a[0] === a[1] || kennung(l)))", neu: "a[0] === a[1]))", grund: /Liste der Angaben/ },
+    { name: 'Tabelle mit Komma und Leerzeichen endet an der Leerzeile', teil: 'f', datei: VOR, alt: "'·', '2', ',']);", neu: "'·']);", grund: /Satz dazwischen/ },
+    { name: 'Listen: „Erwachsene“ und „Beginn“ gelten als Namen', teil: 'f', datei: MASKE, alt: ' && !nieInListen(n))', neu: ')', grund: /bleibt lesbar/ },
     { name: 'Tabelle: Wochentag gilt als Name', teil: 'f', datei: VOR, alt: 'const KALENDER = /^(?:montag|dienstag|', neu: 'const KALENDER = /^(?:', grund: /bleibt lesbar/ },
   ].map((f) => ({ ...f, probe: 'test-copilot-maske.mjs' })),
   { name: 'F11: alter Verlauf geht nach strengerer Maske mit', teil: '2', datei: KI, alt: '(verlaufOffen || strenger(verlaufStand, standJetzt))', neu: 'verlaufOffen', grund: /F11/ },
@@ -281,6 +283,7 @@ const FAELLE = [
   { name: 'Striche: Zuordnung merkt nicht das Original', teil: '8', datei: VOR, alt: 'NUR_HIER + e.slice(pos, ende) + NUR_HIER : e.slice(pos, ende);', neu: 'r.map[x] : r.map[x];', grund: /Original im Vorschlag/ },
   { name: 'Striche: U+2015 fehlt', teil: '8', datei: VOR, alt: '[\\u2013\\u2014\\u2015\\u2212]', neu: '[\\u2013\\u2014\\u2212]', grund: /U\+2015/ },
   { name: 'fremde ⟪…⟫ werden zum Platzhalter', teil: '9', datei: VOR, alt: "merker(x, 'NAME')) : m; }).replace(", neu: "merker(x, 'NAME')) : m; }).replace(/⟪([^⟪⟫\\n]*)⟫/g, '⟦$1⟧').replace(", grund: /fremde Klammern/ },
+  { name: 'Listen-Erkennung der Familienakte nicht angeschlossen', teil: 'g', probe: 'test-copilot-listen.mjs', datei: MASKE, alt: 't = listenVerdecken(tabellenVerdecken(t, merke, bleibt), vorher, merke, bleibt);', neu: 't = tabellenVerdecken(t, merke, bleibt);', grund: /unordentliche Listen|Listen/ },
   { name: 'Tabellen nicht spaltenweise', teil: '9', datei: MASKE, alt: 'tabellenVerdecken(t, merke, bleibt)', neu: 't', grund: /Tabelle mit/ },
   { name: 'Tabellen: Sache unter „Name“ und Ort verdeckt', teil: '9', datei: MASKE, alt: ", ...bleibt.map((x) => x.replace(/\\t/g, ' '))", neu: '', grund: /bleibt: / },
   { name: 'Tabellen: Warenliste gilt als Personen', teil: '9', datei: VOR, alt: 'if (ware) continue;', neu: 'if (ware) arten[arten.indexOf("name")] = "sicher";', grund: /Druckerpapier/ },

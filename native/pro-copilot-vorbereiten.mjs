@@ -261,10 +261,12 @@ export const nummerWort = (x) => { const t = String(x), kurz = t.replace(/\s+(?:
 const istNameZelle = (t) => { const w = t.replace(/,/g, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 5 && w.every((x) => /^(?:\p{Lu}[\p{L}'’.-]*|von|van|de|der|den|zu|und|&)$/u.test(x)) && /^\p{Lu}/u.test(w[0]); };
 /** Unter „Kontakt – Öffnungszeiten“ steht auch einmal „Montag – geschlossen“. */
 const KALENDER = /^(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|januar|februar|märz|juni|juli|august|september|oktober|november|dezember|feiertags?|werktags?|täglich|beginn|ende|einlass|start|pause|erwachsene|kinder|jugendliche|senioren|familien|gäste|alle)$/iu;
+/** Wörter, die in Listen zwischen Namen stehen und nie jemand sind („Erwachsene – 12,00“, „Beginn · 15 Uhr“). */
+export const nieInListen = (t) => String(t).split(/\s+/).some((y) => KALENDER.test(y) || SACHE.test(y)) || FLOSKEL.test(t);
 /** Trennzeichen, die nach einer Leerzeile oder einer einzelnen Zeile dazwischen weiter gelten. */
 const STRICHE = new Set(['–', '/', '·']);
 const FLOSKEL = /^(?:bitte|danke|vielen|besten|herzlich|liebe|viele|beste|alles|mit|achtung|hinweis|stand|seite|freundliche|hochachtungsvoll|der|die|das|wir|ihre?|sehr)(?=\s|$)/iu;
-const FEST = new Set(['\t', '|', ';', '–', '/', '·']);
+const FEST = new Set(['\t', '|', ';', '–', '/', '·', '2', ',']);
 /** Zeile, an der die Tabelle weitergeht, oder -1: beliebig viele Leerzeilen und höchstens eine Zeile ohne Zellen dazwischen, kein neuer Kopf (28.12.2026: im Zweifel weiter). */
 function weiter(z, k, tr, soll) {
   let pause = 0;
@@ -308,7 +310,7 @@ export function tabellenVerdecken(text, merke, bleibt = []) {
     const kontext = arten.some((x) => /^(?:sicher|geb|wohn|nr)$/.test(x)), ware = arten.includes('ware') && !kontext; if (!arten.includes('?')) { bleibt.push(kopf.trim()); if (FEST.has(tr)) for (const [n, c] of zellen(kopf, tr).entries()) if (arten[n] === 'sonst') bleibt.push(c.t); } if (ware) continue;
     for (; k < z.length; k++) {
       if (!z[k].trim() && FEST.has(tr)) { if (weiter(z, k, tr, arten.length) < 0) break; continue; }
-      if (!z[k].trim()) { if (tr !== '1' && tr !== ',' && k + 1 < z.length && zellen(z[k + 1], tr).length === arten.length) continue; break; }   // eine Leerzeile mitten in der Tabelle
+      if (!z[k].trim()) break;   // nur mit einfachen Leerzeichen getrennt: dort endet die Tabelle an der Leerzeile
       if (/^[\s|:+=-]+$/.test(z[k])) continue;
       let l = zellen(z[k], tr, arten.length); if (tr !== '1' && l.length < 2) {
         // Eine Zeile ohne Zellen: steht darin nur ein Name, fehlt der Rest (Tabulatoren am Zeilenende gehen beim Kopieren verloren). Sonst überspringen, solange die Tabelle weitergeht.

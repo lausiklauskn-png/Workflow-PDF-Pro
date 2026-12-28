@@ -13,8 +13,9 @@ import { namenImText, nameUeberAnschrift, nameVorAnschrift, vornameDavor, nameVo
 import { rufnummernFinden } from './pro-copilot-rufnummern.mjs';
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
+import { listeMitTrenner } from './ki-kern/listen/maske.mjs';
 import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
+import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nameWert, nieInListen, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -219,6 +220,15 @@ export function koennteStehen(v, werte) {
     if ((w.match(/\d/g) || []).length >= 4) return /^\d{4}-\d{2}-\d{2}$|^\d{1,2}[./-]\s?\d{1,2}[./-]\s?\d{2,4}$/.test(w) || v.nr.includes(w.replace(/[^\p{L}\p{N}]/gu, ''));
     return w.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 3).some((x) => { const n = x.length >= 6 ? 4 : 3; return [x, falten(x).toLocaleLowerCase('de')].some((y) => v.enden.has('v' + y.slice(0, n)) || v.enden.has('h' + y.slice(-n))); }); });
 }
+/** Listen und Tabellen mit jedem Trennzeichen (Komma, mehrere Leerzeichen, Doppelpunkt …), auch nummeriert, zitiert oder nur mit einem Titel darüber: gelesen von der
+ *  gepinnten Listen-Erkennung der Familienakte am ganzen Text, ersetzt, was tabellenVerdecken stehen ließ. Ein Wort allein nur dort, wo es eine ganze Zelle ist. */
+export function listenVerdecken(t, vorher, merke, bleibt = []) {
+  const nie = new Set(bleibt), namen = listeMitTrenner(vorher).filter((n) => !n.includes('⟦') && !nie.has(n) && !FIRMA_WORT.test(n) && !nieInListen(n)).sort((a, b) => b.length - a.length); if (!namen.length) return t;
+  const eins = namen.filter((n) => !/\s/.test(n)), mehr = namen.filter((n) => /\s/.test(n)), wahl = (l) => l.map((n) => n.split(/\s+/).map(R).join('[ \\t]+')).join('|');
+  if (mehr.length) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}⟦-])(?:${wahl(mehr)})(?![\\p{L}\\p{N}⟧]|-\\p{L})`, 'gu'), (m) => merke(m, 'NAME'));
+  if (eins.length) t = t.replace(new RegExp(`(?<=(?:^|[\\t|;,:>]|[ ]{2}|[ ][·•∙–—/=→-])[ \\t]*["'„*_]*(?:\\d{1,3}[.)][ ]+|(?:Herrn?|Frau)[ ]+)?)(?:${wahl(eins)})(?=["'“”*_]*[ ]?(?:$|[\\t|;,:]|[ ]{2}|[ ][·•∙–—/=→-](?:[ ]|$)|\\([^()\\n]*\\)))`, 'gmu'), (m) => merke(m, 'NAME', nameWert(m)));
+  return t;
+}
 /** Tor: profil = { eintraege, personen, stellen, nieVerdecken }. ausnahmen = false: ohne Haken zählt nicht (Verbesserungen, die an die Bausitzung gehen). */
 /** Der gepinnte Kern rechnet an sehr langen Leerstrecken und an sehr langen Reihen großgeschriebener Wörter quadratisch und hielte die Oberfläche an.
  *  Dort trennen lesbare Zeichen den Text; am Ende steht er genau wie vorher da. */
@@ -275,7 +285,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     t = namenImText(t, (k, art, wert) => (nurEigene(k) ? k : merke(k, art, wert)));
     t = namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke);
-    t = namenAusBeschriftung(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke), merke); t = namenWeiter(spalteUeberAnschrift(t, merke), nameKlar, merke);
+    { const vorher = t; t = listenVerdecken(tabellenVerdecken(t, merke, bleibt), vorher, merke, bleibt); }
+    t = namenAusBeschriftung(nameUnterFeld(t, merke), merke); t = namenWeiter(spalteUeberAnschrift(t, merke), nameKlar, merke);
     t = kontaktFinden(namenAusBeschriftung(t, merke).replace(/\t/g, ' '), merke);   // zweimal: hinter einem gefundenen Namen steht oft gleich die nächste Beschriftung
     t = namenWeiter(t, nameKlar, merke);
     const muster = eintraegeMuster(eintraege, docId);
