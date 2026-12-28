@@ -1333,6 +1333,7 @@
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-neu title="Diese Seiten als neues PDF in der Bibliothek ablegen – das Original bleibt">Als neues PDF</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-zuschneiden title="Zuschneiden, gerade ziehen, Seitengröße wählen (Weg des Kerns)">Zuschneiden</button>' +
         '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-gerade title="Schräge Scan-Seiten gerade ziehen – mit Rückgängig"' + (gerade.laeuft ? ' disabled' : '') + '>Gerade ziehen</button>' +
+        (sicht.length > 1 && !alt('ohneUmkehren') ? '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-umkehren title="Letzte Seite nach vorn, erste nach hinten – noch ein Tipp nimmt es zurück">Reihenfolge umkehren</button>' : '') +
         (klasse() === 'breit' ? '<button type="button" class="wpp-pille28 wpp-rand" data-werkzeug="zusammen" title="Zusammenführen-Container neben dem Leser">Container</button>' : '') +
         (letzterStand && standPasst(letzterStand.danach) ? '<button type="button" class="wpp-pille28 wpp-rand" data-seiten-rueck title="Die letzte Änderung an den Seiten zurücknehmen">Rückgängig</button>' : '') +
         '<span class="wpp-dok-luecke"></span><button type="button" class="wpp-k28 wpp-rand" data-seiten-ab aria-label="Abbrechen" title="Abbrechen">×</button>' +
@@ -1377,6 +1378,9 @@
       var z = m.querySelector('[data-werkzeug="zusammen"]'); if (z) z.onclick = function () { zu(); werkzeug('zusammen'); };
       m.querySelector('[data-seiten-zuschneiden]').onclick = function () { zu(); werkzeug('zuschneiden'); };
       m.querySelector('[data-seiten-gerade]').onclick = function () { void geradeZiehen(plan.filter(function (p) { return !p.weg && p.qKey === d.id && !p.fein; })); };
+      /* Reihenfolge umkehren (Klaus, 28.12.2026: von hinten gescannter Stapel): nur der Plan; geschrieben wird mit „Fertig“ wie jedes Umordnen,
+         darum bleiben Text, Markierungen, Notizen und Felder an ihrer Seite, und „Rückgängig“ setzt den ganzen Stand zurück. */
+      var um = m.querySelector('[data-seiten-umkehren]'); if (um) um.onclick = function () { plan.reverse(); malen(); m.querySelector('[data-seiten-umkehren]').focus(); };
       m.querySelector('[data-seiten-pdf]').onclick = function () { zfBibliothek(function (id) { var dd = (s.docs || []).find(function (x) { return x.id === id; }); if (!dd) return; dd.pages.forEach(function (_, i) { if (!plan.some(function (x) { return x.qKey === id && x.quelle === i; })) plan.push({ qKey: id, quelle: i, dreh: 0, weg: false, name: dd.name }); }); malen(); }); };
       m.querySelector('[data-seiten-neu]').onclick = function () {
         var liste = plan.filter(function (p) { return !p.weg; }).map(function (p) { return { id: schluessel(p), qKey: p.qKey, seite: p.quelle, name: p.name, drehung: p.dreh }; });

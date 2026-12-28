@@ -68,6 +68,8 @@ const FAELLE = [
   ['Änderung nach der Texterkennung nicht erkannt', 'P', { __vorOcrImmer: true }],
   ['keine Unicode-Schrift beim Weitergeben', 'R', { ohneSchrift: true }],
   ['arabische Punkte neben dem Buchstaben (ccmp)', 'R', { mitCcmp: true }],
+  ['Umkehren: Knopf fehlt', 'WF', { ohneUmkehren: true }],
+  ['Umkehren: Rückgängig tut nichts', 'WF', { rueckOrdnenTot: true }],
   ['Abnahme: Rückgängig prüft Dokument und Stand nicht', 'S', { rueckOhneStand: true }],
   ['Abnahme: Hinweis „Rückgängig“ überlebt das Zurück', 'S', { hinweisBleibt: true }],
   ['Abnahme: Seitenraster überlebt den Dokumentwechsel', 'S', { rasterBleibt: true }],
@@ -151,7 +153,12 @@ for (const [name, teil, datei, von, nach] of [
   ['Abnahme: eingeklappte Lasche 18 px', 'Z', 'native-dokument.css', /\.wpp-leiste-klapp \{ width: 1\.5rem; height: 4\.75rem/, '.wpp-leiste-klapp { width: 1.125rem; height: 4.75rem'],
   ['Abnahme: Zustandspunkt 22 px hoch', 'Z', 'native-dokument.css', 'gap: 2px; height: 1.5rem;', 'gap: 2px; height: 1.375rem;'],
   ['Abnahme: „Bibliothek“ im Pfad 16 px hoch', 'Z', 'native-dokument.css', 'min-height: 1.5rem; border: 0;', 'border: 0;'],
-  ['Abnahme: Seitenbild im Container 20 px', 'Z', 'pro-zusammen.css', '.zf-bild { width: 1.5rem; height: 2rem;', '.zf-bild { width: 1.25rem; height: 1.75rem;']
+  ['Abnahme: Seitenbild im Container 20 px', 'Z', 'pro-zusammen.css', '.zf-bild { width: 1.5rem; height: 2rem;', '.zf-bild { width: 1.25rem; height: 1.75rem;'],
+  ['Umkehren: dreht nichts um', 'WF', 'native-dokument.js', 'plan.reverse(); malen();', 'malen();'],
+  ['Umkehren: Felder bleiben an der Stelle statt an der Seite', 'WF', 'native-dokument.js', 'Object.assign(f, { page: neuVon[f.page], x: r.x', 'Object.assign(f, { page: f.page, x: r.x'],
+  ['Umkehren: Seitentext bleibt stehen', 'WF', 'native-dokument.js', 'if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(', 'if (rec && Array.isArray(rec.seiten)) plan.map('],
+  ['Umkehren: Markierungen und Notizen bleiben an der Stelle', 'WF', 'native-dokument.js', 'for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);', "var AN = L.PDFName.of('Annots'), am = eigene.map(function (p) { return p.node.get(AN); }); kopien.forEach(function (p, k) { if (am[k]) p.node.set(AN, am[k]); else p.node.delete(AN); }); for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);"],
+  ['Umkehren: auf Russisch deutsch', 'WF', 'native-texte.js', "'Обратный порядок'", "'Reihenfolge umkehren'"]
 ]) {
   if (nur && !name.includes(nur)) continue;
   const tmp = await mkdtemp(join(tmpdir(), 'wpp-dok-')), www = join(tmp, 'www');

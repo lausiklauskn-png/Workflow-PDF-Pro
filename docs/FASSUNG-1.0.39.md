@@ -1,0 +1,16 @@
+# Workflow PDF Pro 1.0.39 (Build 40): Inhalt und Grenzen (in Arbeit, nicht veröffentlicht)
+
+- **„Im Netz antworten“ nur noch im eigenen Netz (Chefcode):** Bauregel „Netz und Inhalte“ (Sage-Protokol `docs/BAUREGEL_NETZ_UND_INHALTE.md`). Bis 1.0.38 antwortete die App auf Wunsch auch im öffentlichen Netz mit Dateinamen. Jetzt nie mehr: Öffentlich steht nur die Beschreibung der App. Geprüft wird beim Einschalten, bei jeder Frage, nach der Suche und direkt vor dem Senden (`darf()` in `native/native-netz.js`); wird mitten in einer Antwort gesperrt oder das Netz gewechselt, geht nichts hinaus. Die Schalter tragen „(Test)“ und sind ohne Chefcode grau, der Grund steht daneben (DE/EN/RU/AR).
+  - Beim Bau gefunden: Der Bestand war im Suchmodul allgemein angemeldet. Ein zweites Netzmodul (05), das beim Verbinden mitlauscht, hätte daraus auch Fragen von außerhalb beantwortet. Jetzt bekommt ihn nur die eine erlaubte Suche.
+  - Der Knopf „Antworten“ im Mycel-Fenster lässt sich ohne den Schalter in den Einstellungen nicht mehr einschalten.
+  - Wer das Antworten früher öffentlich eingeschaltet hatte, wird beim Start nicht mehr verbunden; der Schalter steht dann auf aus. Wird der Chefcode entfernt, geht das Antworten aus und bleibt aus.
+  - Datenschutztext der App und der Web-Version angepasst.
+- **„Reihenfolge umkehren“ im Seitenraster:** dreht die Seiten der PDF um (von hinten gescannter Stapel). Text, Markierungen, Notizen und Felder bleiben an ihrer Seite. Geschrieben wird mit „Fertig“, danach „Rückgängig“; ein zweiter Tipp auf den Knopf nimmt es schon vorher zurück.
+
+## Grenzen
+- Die Grenzen aus `docs/FASSUNG-1.0.38.md` gelten weiter.
+- Ist das Antworten im eigenen Netz eingeschaltet, verbindet sich die App beim nächsten Start von selbst wieder mit dem eigenen Netz.
+- Wird in den Augenblicken des Unterschreibens gesperrt oder gewechselt, geht diese eine Antwort noch hinaus (im eigenen Netz, verschlüsselt).
+- Abschnitt 4f der Datenschutzseite (Text des Kerns) nennt bis Kern 1.2.22 noch das öffentliche Antworten; der Abschnitt der App danach gilt und sagt es richtig.
+- „Reihenfolge umkehren“ verwirft wie jedes Umordnen das aufgehobene Original von „Text ändern“; „Rückgängig“ legt es zurück.
+- Auf keinem echten Gerät geprüft; das Netz nur mit gestellter Leitung.
