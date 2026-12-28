@@ -124,6 +124,13 @@ public final class HauptordnerTest {
         Files.write(new File(d, Hauptordner.LIES_MICH).toPath(), "eigene Notiz".getBytes("UTF-8"));
         assertFalse(Hauptordner.liesMichAnlegen(a));
         assertEquals("eigene Notiz", new String(Files.readAllBytes(new File(d, Hauptordner.LIES_MICH).toPath()), "UTF-8"));
+        // Der alte Text des Pakets stimmt mit dem Familienbüro nicht mehr: ersetzt nur, wenn Zeichen für Zeichen gleich.
+        assertTrue(text.contains("Ausnahme: Der Ordner Familienbuero enthält gewöhnliche, lesbare Dateien.")); assertFalse(text.contains("Alles hier ist verschlüsselt"));
+        int von = text.indexOf("Die Fächer der Pro-Apps sind"), bis = text.indexOf("lesbare Dateien.") + 16;
+        String alt = text.substring(0, von) + "Alles hier ist verschlüsselt. Ohne das Tresor-Passwort oder drei Ersatzschlüssel kann es niemand lesen." + text.substring(bis);
+        java.nio.file.Path datei = new File(d, Hauptordner.LIES_MICH).toPath();
+        for (String geaendert : new String[] {alt + " ", alt.replace("\r\n", "\n"), "", alt.substring(1)}) { Files.write(datei, geaendert.getBytes("UTF-8")); assertFalse(Hauptordner.liesMichAnlegen(a)); assertEquals(geaendert, new String(Files.readAllBytes(datei), "UTF-8")); }
+        Files.write(datei, alt.getBytes("UTF-8")); assertTrue(Hauptordner.liesMichAnlegen(a)); assertEquals(text, new String(Files.readAllBytes(datei), "UTF-8")); assertFalse(Hauptordner.liesMichAnlegen(a));
         // Die Lies-mich-Datei stört das Wiederfinden nicht.
         assertEquals(Hauptordner.GEFUNDEN, Hauptordner.suchen(a, "Family-Projekt").art);
     }

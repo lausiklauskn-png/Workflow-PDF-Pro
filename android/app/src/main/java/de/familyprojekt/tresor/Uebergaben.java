@@ -85,9 +85,22 @@ public final class Uebergaben {
             for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) if(e.verweis.startsWith("Uebergaben/"+id+"/")) { gleich(fach,e,meta,name,mime,bytes,summe); return e; }
             tresor.fachAnlegen(fach.slug);
             Eintrag e=schreiben(fach,id,name,mime,meta,bytes,summe);
-            tresor.eintragenAlle(fach,java.util.Collections.singletonList(e));
-            return e;
+            Eintrag gilt=tresor.eintragenAlle(fach,java.util.Collections.singletonList(e),Uebergaben::gleicheKennung).get(e);
+            String falsch=grundGegen(e,gilt); if(falsch!=null) throw new IOException(falsch);
+            return gilt;
         }
+    }
+    /** Der Eintrag mit derselben Übergabe-Kennung, falls ein zweites Fenster derselben App schneller war. */
+    private static Eintrag gleicheKennung(List<Eintrag> eigene,Eintrag neu) {
+        String ordner=neu.verweis.substring(0,neu.verweis.lastIndexOf('/')+1);
+        for(Eintrag e:eigene) if(e.verweis.startsWith(ordner)) return e;
+        return null;
+    }
+    /** null: {@code gilt} ist derselbe Brief wie {@code neu}. */
+    private static String grundGegen(Eintrag neu,Eintrag gilt) {
+        if(gilt==null) return "TRESOR_DATEI_FEHLT";
+        boolean gleich=gilt==neu || neu.auszug.equals(gilt.auszug) && neu.name.equals(gilt.name) && neu.art.equals(gilt.art) && neu.groesse==gilt.groesse && neu.sha256.equals(gilt.sha256);
+        return gleich?null:"TRESOR_UEBERGABE_KONFLIKT";
     }
     /** Ein Brief für {@link #sendenAlle}. Die Datei wird erst geöffnet, wenn sie dran ist; im Speicher liegt immer nur eine. */
     public static final class Brief {
@@ -109,7 +122,8 @@ public final class Uebergaben {
     /**
      * Viele Briefe in Päckchen, je Päckchen ein Verzeichnis-Stand. Antwort je Brief in derselben Reihenfolge: {@code id}, {@code stand}
      * (gesendet, schon-da = früher gesendet, fehler mit {@code grund}, offen = nicht mehr drangekommen), {@code entryId}. Ein ungültiger Brief hält
-     * die anderen nicht auf. Scheitert der Tresor selbst, wird nur das laufende Päckchen zurückgenommen, und der Rest bleibt offen.
+     * die anderen nicht auf, auch keiner, dessen Platz im Tresor gestört ist. Geht der Tresor selbst nicht mehr, ist Schluss: Was schon geschrieben
+     * ist, wird wenn möglich noch eingetragen, der Rest bleibt offen (beim ersten steht dann der {@code grund}).
      * Endet die App hart, ist das laufende Päckchen ganz oder gar nicht eingetragen; erneutes Senden nimmt die Dateien wieder.
      */
     public List<Map<String,Object>> sendenAlle(String ziel, List<Brief> briefe, Fortschritt fortschritt) throws IOException {
@@ -122,38 +136,58 @@ public final class Uebergaben {
     }
     private static Map<String,Object> ergebnis(String id) { Map<String,Object> m=new LinkedHashMap<>(); m.put("id",id); m.put("stand",OFFEN); return m; }
     private static void setzen(Map<String,Object> m,String stand,String eintragId,String grund) { m.put("stand",stand); if(eintragId!=null) m.put("entryId",eintragId); if(grund!=null) m.put("grund",grund); }
-    private static String grund(Exception e) { String t=e.getMessage(); return t!=null&&t.startsWith("TRESOR_")?t:"TRESOR_UEBERGABE_QUELLE"; }
+    private static String grund(Exception e,String sonst) { String t=e.getMessage(); return t!=null&&t.startsWith("TRESOR_")?t:sonst; }
+    /** Fehler beim Schreiben in den Tresor, nie die Schuld der Quelle. */
+    private static String tresorGrund(Exception e) {
+        String t=String.valueOf(e.getMessage());
+        return grund(e,t.contains("ENOSPC")||t.contains("No space left")?"TRESOR_SPEICHER_VOLL":"TRESOR_NICHT_VERFUEGBAR");
+    }
     /** {@code false}: aufhören (abgebrochen oder der Tresor geht nicht). */
     private synchronized boolean paket(Fach fach,String ziel,List<Brief> briefe,Fortschritt fortschritt,List<Map<String,Object>> aus,int[] i) {
-        List<Eintrag> neue=new ArrayList<>(); Map<Integer,String> stand=new LinkedHashMap<>(); Map<Integer,Eintrag> wer=new LinkedHashMap<>();
-        boolean weiter=true; long summe=0;
+        List<Eintrag> neue=new ArrayList<>(); Map<Integer,Eintrag> wer=new LinkedHashMap<>(); // wer: Briefe, die auf das Eintragen warten
+        Map<String,Eintrag> da=new LinkedHashMap<>(); RuntimeException abbruch=null; boolean weiter=true; long summe=0;
         try (Ablage.Vorgang v = tresor.vorgang()) {
-            tresor.fachAnlegen(fach.slug);
-            Map<String,Eintrag> da=new LinkedHashMap<>();
-            for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) { String[] t=e.verweis.split("/"); if(t.length==3 && t[0].equals("Uebergaben") && !da.containsKey(t[1])) da.put(t[1],e); }
+            try {
+                tresor.fachAnlegen(fach.slug);
+                for(Eintrag e:tresor.eigenesVerzeichnis(fach.slug)) { String[] t=e.verweis.split("/"); if(t.length==3 && t[0].equals("Uebergaben") && !da.containsKey(t[1])) da.put(t[1],e); }
+            } catch(IOException | RuntimeException e) { aus.get(i[0]).put("grund",tresorGrund(e)); return false; } // nichts versucht: alles bleibt offen
             for(;i[0]<briefe.size() && neue.size()<PAKET_BRIEFE && summe<paketBytes;i[0]++) {
-                if(fortschritt!=null && !fortschritt.weiter(i[0],briefe.size())) { weiter=false; break; }
-                Brief b=briefe.get(i[0]); String meta, pruefsumme; byte[] bytes;
+                try { if(fortschritt!=null && !fortschritt.weiter(i[0],briefe.size())) weiter=false; } catch(RuntimeException e) { abbruch=e; }
+                if(!weiter || abbruch!=null) break;
+                Brief b=briefe.get(i[0]); Map<String,Object> m=aus.get(i[0]); boolean gelesen=false;
                 try {
-                    meta=meta(ziel,b.id,b.dokumentId,b.bezug,b.name,b.mime); bytes=begrenzt(b.quelle.oeffnen()); pruefsumme=sha(bytes);
+                    String meta=meta(ziel,b.id,b.dokumentId,b.bezug,b.name,b.mime); byte[] bytes=begrenzt(b.quelle.oeffnen()); String pruefsumme=sha(bytes); gelesen=true;
                     Eintrag e=da.get(b.id);
-                    if(e!=null) { gleich(fach,e,meta,b.name,b.mime,bytes,pruefsumme); stand.put(i[0],SCHON_DA); wer.put(i[0],e); continue; }
-                } catch(IOException | RuntimeException e) { setzen(aus.get(i[0]),FEHLER,null,grund(e)); continue; }
-                Eintrag e;
-                try { e=schreiben(fach,b.id,b.name,b.mime,meta,bytes,pruefsumme); }
-                catch(IOException x) { if(!"TRESOR_UEBERGABE_KONFLIKT".equals(x.getMessage())) throw x; setzen(aus.get(i[0]),FEHLER,null,x.getMessage()); continue; }
-                neue.add(e); da.put(b.id,e); stand.put(i[0],GESENDET); wer.put(i[0],e); summe+=bytes.length;
+                    if(e!=null) { gleich(fach,e,meta,b.name,b.mime,bytes,pruefsumme); if(neue.contains(e)) wer.put(i[0],e); else setzen(m,SCHON_DA,e.id,null); continue; }
+                    e=schreiben(fach,b.id,b.name,b.mime,meta,bytes,pruefsumme);
+                    neue.add(e); da.put(b.id,e); wer.put(i[0],e); summe+=bytes.length;
+                } catch(IOException | RuntimeException e) {
+                    setzen(m,FEHLER,null,gelesen?tresorGrund(e):grund(e,"TRESOR_UEBERGABE_QUELLE"));
+                    if(!tresor.geht(fach)) { weiter=false; break; }
+                }
             }
-            if(!neue.isEmpty()) tresor.eintragenAlle(fach,neue);
-            for(Map.Entry<Integer,String> x:stand.entrySet()) setzen(aus.get(x.getKey()),x.getValue(),wer.get(x.getKey()).id,null);
-            return weiter;
-        } catch(IOException e) {
-            tresor.verwerfen(fach,neue);
-            // Schon früher eingetragene Briefe bleiben „schon da“; alles aus diesem Päckchen und der Brief, an dem es scheiterte, ist nicht gesendet.
-            for(Map.Entry<Integer,String> x:stand.entrySet()) if(neue.contains(wer.get(x.getKey()))) setzen(aus.get(x.getKey()),FEHLER,null,grund(e)); else setzen(aus.get(x.getKey()),SCHON_DA,wer.get(x.getKey()).id,null);
-            if(i[0]<briefe.size() && OFFEN.equals(aus.get(i[0]).get("stand")) && !stand.containsKey(i[0])) setzen(aus.get(i[0]),FEHLER,null,grund(e));
-            return false;
-        } catch(RuntimeException e) { tresor.verwerfen(fach,neue); throw e; }
+            weiter=eintragen(fach,neue,wer,aus) && weiter;
+        }
+        if(abbruch!=null) throw abbruch;
+        return weiter;
+    }
+    /** Trägt das Päckchen ein und meldet je wartendem Brief das Ergebnis. {@code false}: nicht alles ging, aufhören. */
+    private boolean eintragen(Fach fach,List<Eintrag> neue,Map<Integer,Eintrag> wer,List<Map<String,Object>> aus) {
+        Map<Eintrag,Eintrag> gilt=null; Map<Eintrag,String> weg=new java.util.IdentityHashMap<>(); List<Eintrag> teil=neue;
+        while(!teil.isEmpty() && gilt==null) try { gilt=tresor.eintragenVersuchen(fach,teil,Uebergaben::gleicheKennung); }
+        catch(IOException | RuntimeException e) {
+            // Speicher voll: Der neue Stand braucht selbst Platz. Die hintere Hälfte der Dateien macht ihn, sonst käme auch der nächste Versuch nie weiter.
+            boolean voll="TRESOR_SPEICHER_VOLL".equals(tresorGrund(e)); int behalten=voll?teil.size()/2:0;
+            List<Eintrag> rest=new ArrayList<>(teil.subList(behalten,teil.size())); teil=new ArrayList<>(teil.subList(0,behalten));
+            for(Eintrag x:rest) weg.put(x,tresorGrund(e));
+            tresor.nichtEingetrageneLoeschen(fach,rest,new java.util.IdentityHashMap<>());
+        }
+        java.util.Set<String> gemeldet=new java.util.HashSet<>();
+        for(Map.Entry<Integer,Eintrag> x:wer.entrySet()) {
+            Eintrag e=x.getValue(), g=gilt==null?null:gilt.get(e); String falsch=weg.containsKey(e)?weg.get(e):grundGegen(e,g);
+            if(falsch!=null) setzen(aus.get(x.getKey()),FEHLER,null,falsch); else setzen(aus.get(x.getKey()),g==e && gemeldet.add(e.id)?GESENDET:SCHON_DA,g.id,null);
+        }
+        return weg.isEmpty();
     }
     private Eintrag finden(Fach fach,String id) throws IOException {
         for(Eintrag e:tresor.verzeichnis(fach.slug)) if(e.id.equals(id)) return e;
@@ -219,9 +253,9 @@ public final class Uebergaben {
                 try {
                     Eintrag e=da.get(q.eintragId); if(e==null) throw new IOException("TRESOR_UEBERGABE_FEHLT");
                     quittieren(fach,e,q.sha256,q.schonDa); setzen(aus.get(i),QUITTIERT,null,null);
-                } catch(IOException e) {
-                    setzen(aus.get(i),FEHLER,null,grund(e));
-                    if("TRESOR_ORDNER_NICHT_ERREICHBAR".equals(e.getMessage()) || "TRESOR_GESPERRT".equals(e.getMessage())) return aus;
+                } catch(IOException | RuntimeException e) {
+                    setzen(aus.get(i),FEHLER,null,tresorGrund(e));
+                    if(!tresor.geht(fach)) return aus;
                 }
             }
             if(fortschritt!=null) fortschritt.weiter(liste.size(),liste.size());

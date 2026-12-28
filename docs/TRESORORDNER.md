@@ -322,7 +322,7 @@ wählen …“** (`WorkflowVault.tresorEinrichten`, `ProVaultPlugin`):
 3. **Ein** Passwort-Fenster für Tresor **und** eigene Ablage „Workflow PDF Pro“ darin. Vorhandener Tresor: erst das Passwort prüfen
    (falsch → neu versuchen, nichts geschrieben), dann den Hauptordner anlegen, die Ablage öffnen oder anlegen, einziehen. Hat eine alte
    Ablage ein anderes Passwort: `TRESOR_ABLAGE_PASSWORT_ANDERS`, nichts verändert (alter Weg „Ordner wählen …“ bleibt).
-4. **Lies-mich** `LIES-MICH.txt` im Hauptordner (`Hauptordner.liesMichAnlegen`, nur wenn sie fehlt; eine bearbeitete bleibt).
+4. **Lies-mich** `LIES-MICH.txt` im Hauptordner (`Hauptordner.liesMichAnlegen`, nur wenn sie fehlt oder noch genau der alte Text des Pakets ist; eine bearbeitete bleibt).
 - Die Freigabe bleibt der gewählte Speicher; gearbeitet wird im Hauptordner darunter (`SafAblage` mit Wurzelkennung,
   `DocumentVault.inspectIn`, `ProTresorordner.baumSetzen(baum, wurzel)`). Android gibt für einen Unterordner keine eigene Baum-Freigabe her.
 - **„Speichern unter“ in den Tresor ist gesperrt, nicht mehr gefragt** (auch die Ersatzschlüssel-Datei): leeres Ziel wird entfernt,
@@ -592,7 +592,10 @@ Emulator). Gegenprobe `tools/tresor/gegenprobe.mjs` („Stand: …“ 20, „Umb
 
 **6 Viele Briefe auf einmal (Paketstand 2, ab 1.0.38):** `Uebergaben.sendenAlle(ziel, briefe, fortschritt)` schreibt in Päckchen (50 Briefe oder rund 100 MB), je Päckchen **ein**
 Verzeichnis-Stand. Antwort je Brief: `gesendet`, `schon-da` (früher gesendet), `fehler` mit `grund`, `offen` (nicht mehr drangekommen). Ein ungültiger Brief hält die anderen nicht
-auf. Geht der Tresor selbst nicht, wird nur das laufende Päckchen zurückgenommen. Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
+auf, auch keiner, dessen Platz im Tresor gestört ist. Geht der Tresor selbst nicht mehr (gesperrt, abgezogen, Schlüssel weg), ist Schluss: Schon Geschriebenes wird wenn
+möglich noch eingetragen, nicht Versuchtes bleibt `offen` (kam gar keiner dran, steht der `grund` beim ersten). Ist der Speicher voll (`TRESOR_SPEICHER_VOLL`), bleibt, was
+fertig ist; braucht der neue Stand selbst Platz, macht ihn die hintere Hälfte des Päckchens. Senden zwei Fenster derselben App dasselbe, gilt der Eintrag, der zuerst dastand
+(verglichen am frischen Stand über die Übergabe-Kennung, anderer Inhalt = `TRESOR_UEBERGABE_KONFLIKT`); gelöscht wird nur, was in keinem Stand steht. Hartes Ende: Das Päckchen ist ganz oder gar nicht eingetragen, die Dateien findet
 „Dateien ohne Eintrag“, erneutes Senden nimmt sie wieder. `quittierenAlle` liest das Verzeichnis einmal; jede Quittung ist eine eigene Datei, ein Abbruch lässt den Rest offen.
 `fortschritt.weiter(fertig, gesamt)` kommt vor jedem Brief (Anzeige, Standby-Schutz); `false` hört auf, Fertiges wird noch eingetragen.
 **Quittung „war schon da“:** `quittieren(…, schonDa)` schreibt das Feld `schonDa` in dieselbe Datei (`true` = der Empfänger hatte denselben Inhalt schon und hat nichts Neues
