@@ -19,7 +19,7 @@ const DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx
 const RECHNEN = 'export const env={};export async function pipeline(){return async ts=>{const l=Array.isArray(ts)?ts:[ts],o=new Float32Array(384*l.length);l.forEach((t,i)=>{o[i*384]=1;});return {data:o,dims:[l.length,384]};};}';
 const eindeutig = l => [...new Set(l)].join('\n');
 
-test('Kein ungefragter Abruf', { timeout: 3000000 }, async t => {
+test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
   const u = await umgebung(t);
   async function geraet({ programm = false } = {}) {
     const ctx = await u.browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'de-DE', serviceWorkers: 'block', acceptDownloads: true });
@@ -30,12 +30,7 @@ test('Kein ungefragter Abruf', { timeout: 3000000 }, async t => {
       g.draussen.push(g.knopf + ' → ' + a.slice(0, 130)); return r.abort(); });
     await ctx.routeWebSocket(/.*/, ws => { g.relais.push(g.knopf + ' → ' + ws.url()); ws.onMessage(m => { try { const d = JSON.parse(m); if (d[0] === 'REQ') ws.send(JSON.stringify(['EOSE', d[1]])); if (d[0] === 'EVENT') ws.send(JSON.stringify(['OK', d[1].id, true, ''])); } catch { /* egal */ } }); });
     ctx.on('page', p => { p.on('dialog', d => d.dismiss().catch(() => {})); if (g.page && p !== g.page) setTimeout(() => p.close().catch(() => {}), 500); });
-    const s = await u.seite({ kontext: ctx }); g.page = s.page; g.fehler = s.fehler; g.spur = []; const T0 = Date.now(), log = x => { g.spur.push((Date.now()-T0)+' '+x+' | '+g.knopf.replace(/(Neuladen nach )+/, 'NN ')); };
-      if (process.env.DROSSEL) { const c = await ctx.newCDPSession(s.page); await c.send('Emulation.setCPUThrottlingRate', { rate: +process.env.DROSSEL }); }
-      { const c = await ctx.newCDPSession(s.page); await c.send('Page.enable'); await c.send('Runtime.enable'); for (const n of ['Page.frameRequestedNavigation', 'Page.frameStartedLoading', 'Inspector.targetCrashed', 'Runtime.executionContextDestroyed', 'Runtime.executionContextsCleared']) c.on(n, e => log(n + ' ' + JSON.stringify(e).slice(0, 160))); }
-      await s.page.exposeFunction('__spur', log); await s.page.addInitScript(() => { const b = history.back; history.back = function () { __spur('BACK ' + location.hash + ' len ' + history.length); return b.call(history); }; const p = history.pushState; history.pushState = function (...a) { __spur('PUSH'); return p.apply(history, a); }; });
-      s.page.on('request', r => { if (r.isNavigationRequest() && r.frame() === s.page.mainFrame()) log('NAV ' + r.url().slice(-40)); }); s.page.on('framenavigated', f => { if (f === s.page.mainFrame()) log('FERTIG ' + f.url().slice(-40)); });
-      return g;
+    const s = await u.seite({ kontext: ctx }); g.page = s.page; g.fehler = s.fehler; return g;
   }
   const liste = (p, wo) => p.evaluate(([wo, K]) => [...document.querySelectorAll(wo)].flatMap(w => [...w.querySelectorAll(K)]).map((b, i) => ({ i, sicht: b.getClientRects().length > 0 && !b.disabled && getComputedStyle(b).visibility !== 'hidden',
     text: (b.getAttribute('aria-label') || b.textContent || b.title || b.closest('label')?.textContent || b.type || '').trim().replace(/\s+/g, ' ').slice(0, 70), nah: (b.closest('section,dialog,.dlg,[role=dialog]') || b.parentElement)?.textContent?.replace(/\s+/g, ' ').slice(0, 4000) || '' })), [wo, KNOPF]);
@@ -60,6 +55,13 @@ test('Kein ungefragter Abruf', { timeout: 3000000 }, async t => {
   const bib = async p => { if (!p.url().startsWith(u.url)) await p.goto(u.url); await zu(p); await p.evaluate(() => { if (document.getElementById('sc-ed').classList.contains('on')) document.getElementById('edZurueck').click(); }); await warte(60); };
   const offen = async (g, name, tun, mindestens) => { const v = g.knoepfe; await tun(); assert.ok(g.knoepfe - v >= mindestens, `${name}: nur ${g.knoepfe - v} Knöpfe gedrückt`); };
 
+  /* Auf den Copilot warten wir IN der Seite, nicht über die Antwort von evaluate. Befund 28.12.2026: In der CI meldete Chromium beim ersten Öffnen in der Hälfte der Läufe
+     „Promise was collected“, Playwright macht daraus „Execution context was destroyed, most likely because of a navigation“. Die Seite lud nie neu, und der Copilot war jedes Mal
+     nach etwa 0,25 s ganz offen (7 von 7 gemessen). Öffnet er sich wirklich nicht, wird es hier nach 30 s rot. */
+  const copilotAuf = async (p, tafel) => {
+    await p.evaluate(tafel => { window.__auf = ''; window.WPPCopilot.auf(tafel ? { tafel } : {}).then(() => { window.__auf = 'offen'; }, e => { window.__auf = 'Fehler: ' + e; }); }, tafel);
+    await p.waitForFunction(() => window.__auf, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.__auf), 'offen', 'Copilot ' + tafel);
+  };
   if (da('A')) {
     const wege = {
       'Bibliothek und Feld': async (g, p) => { await offen(g, 'Bibliothek', () => alle(g, 'Bibliothek', '#wppLeiste, #sc-bib', () => bib(p)), 15);
@@ -70,15 +72,11 @@ test('Kein ungefragter Abruf', { timeout: 3000000 }, async t => {
       Einstellungen: async (g, p) => { const l = await p.evaluate(() => { window.WPPEinstellungen.zeigen('texterk'); return window.WPPEinstellungen.abschnitte(); });
         await offen(g, 'Einstellungen', async () => { for (const k of l) await alle(g, 'Einstellungen ' + k, `[data-wpp-es="${k}"]`, async () => { await zu(p); await p.evaluate(k => window.WPPEinstellungen.zeigen(k), k); await warte(140); }); }, 40);
         for (const blatt of ['Modelle auf dem Gerät', 'Erkennung testen']) await offen(g, blatt, () => alle(g, blatt, '#wppSprache', async () => { await zu(p); await p.evaluate(() => window.WPPEinstellungen.zeigen('spracherk')); await warte(140); await p.evaluate(b => [...document.querySelectorAll('#wppSprache button')].find(x => x.textContent.includes(b))?.click(), blatt); await warte(140); }), 1); },
-      Copilot: async (g, p) => { for (const tafel of ['', 'schluessel', 'einst', 'sprache', 'laut', 'profil', 'wer', 'gesehen']) await alle(g, 'Copilot ' + tafel, '#cp', async () => { await zu(p); if (!await p.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) await dok(p); await p.evaluate(tafel => { const x = window.__X = { l: [], n: (window.__X?.n || 0) + 1 }, t0 = performance.now(), r = window.WPPCopilot.auf(tafel ? { tafel } : {}); r.then(() => x.l.push('fertig ' + Math.round(performance.now() - t0)), e => x.l.push('fehler ' + e)); return r; }, tafel).catch(async e => {
-          console.log('BEFUND gleich', JSON.stringify(await p.evaluate(() => ({ x: window.__X, text: document.getElementById('cp')?.innerText.slice(0, 200) })))); await warte(4000);
-          console.log('BEFUND 4 s', JSON.stringify(await p.evaluate(() => ({ x: window.__X, text: document.getElementById('cp')?.innerText.slice(0, 200) }))));
-          console.log('BEFUND zweites Öffnen', await Promise.race([p.evaluate(() => window.WPPCopilot.auf({}).then(() => 'geht')).catch(e => 'Fehler ' + e.message.slice(0, 80)), warte(8000).then(() => 'hängt')])); throw e; });
-        await warte(150); }); }
+      Copilot: async (g, p) => { for (const tafel of ['', 'schluessel', 'einst', 'sprache', 'laut', 'profil', 'wer', 'gesehen']) await alle(g, 'Copilot ' + tafel, '#cp', async () => { await zu(p); if (!await p.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) await dok(p); await copilotAuf(p, tafel); await warte(150); }); }
     };
     await t.test('A Bibliothek, Dokument, Einstellungen, Copilot: jeder Knopf, kein Abruf', async () => {
-      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); const v = g.knoepfe; await weg(g, p).catch(e => { console.log('FEHLER', e.stack.split('\n').slice(0,8).join(' / '), '\n' + g.spur.slice(-40).join('\n')); throw e; });
-        console.log('SPUR\n' + g.spur.join('\n')); console.log(`${name}: ${g.knoepfe - v} Knöpfe, ${g.ladeknoepfe.length} Lade-Knöpfe` + (process.env.ZEIGE ? JSON.stringify(g.ladeknoepfe) : '')); assert.ok(g.knoepfe > 5, name + ': kaum Knöpfe gedrückt');
+      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); const v = g.knoepfe; await weg(g, p).catch(e => { e.message = `${name}, zuletzt „${g.knopf}“: ${e.message}\n${String(e.stack).split('\n').filter(z => /test-abrufe/.test(z)).slice(0, 4).join('\n')}`; throw e; });
+        console.log(`${name}: ${g.knoepfe - v} Knöpfe, ${g.ladeknoepfe.length} Lade-Knöpfe` + (process.env.ZEIGE ? JSON.stringify(g.ladeknoepfe) : '')); assert.ok(g.knoepfe > 5, name + ': kaum Knöpfe gedrückt');
         assert.equal(eindeutig(g.draussen), '', name + ': ungefragter Abruf'); assert.equal(eindeutig(g.relais), '', name + ': ungefragte Verbindung');
         assert.deepEqual(g.ladeknoepfe.filter(x => !x.mb).map(x => x.wo), [], name + ': Lade-Knopf ohne Größe'); await g.ctx.close(); }));
       const rot = fertig.filter(x => x.status === 'rejected').map(x => x.reason.message); assert.equal(rot.length, 0, rot.join('\n---\n'));
