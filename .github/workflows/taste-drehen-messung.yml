@@ -82,7 +82,7 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: bash tools/native/run-connected.sh
+          script: python3 tools/native/webview-runtime.py install work/webview-runtime && bash tools/native/run-connected.sh
       - name: Hänger des Haupt-Fadens
         if: always()
         run: |
