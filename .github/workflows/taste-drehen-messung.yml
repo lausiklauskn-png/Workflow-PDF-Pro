@@ -41,15 +41,18 @@ jobs:
       fail-fast: false
       matrix:
         api: [31, 35]
-        art: [a, b, immerja]
+        art: [a, b, c, d, immerja]
         exclude:
           - { api: 35, art: b }
+          - { api: 35, art: c }
+          - { api: 35, art: d }
+          - { api: 35, art: immerja }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
       - run: |
-          git checkout -q --force 3b73e51204665f2124da0eaeea43db9115d7c8e2
+          git checkout -q --force ee35bc804861880a33694505b8dbd91e04ba43f6
           if [ "${{ matrix.art }}" = immerja ]; then sed -i 's/static boolean androidHatGeschlossen(String d, int ab) {/&\n        if (true) return true;/' android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeGeraeteTest.java; grep -A1 'boolean androidHatGeschlossen(String' android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/NativeGeraeteTest.java; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -88,4 +91,4 @@ jobs:
             adb install -r -t android/app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             bash tools/native/fremde-dialoge.sh
-            for i in 1 2 3; do adb logcat -c; adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest de.familyprojekt.workflowpdf.pro.debug.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' > /tmp/r; adb logcat -d -v raw -s WFP-Geraete:I > /tmp/l; echo "::notice title=API ${{ matrix.api }} ${{ matrix.art }} $i::$(grep -E '^OK|^Tests run|longMsg' /tmp/r | tr '\n' ' ') $(grep -A6 'stack=' /tmp/r | grep -v '^.at ' | cut -c1-900 | tr '\n' '|')"; bash tools/native/bekannte-grenze.sh /tmp/l "API ${{ matrix.api }} ${{ matrix.art }} $i"; grep -E 'ANDROID ZUR|MANGEL' /tmp/l | cut -c1-900; done
+            for i in 1 2 3 4; do adb logcat -c; adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest de.familyprojekt.workflowpdf.pro.debug.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' > /tmp/r; adb logcat -d -v raw -s WFP-Geraete:I > /tmp/l; echo "::notice title=API ${{ matrix.api }} ${{ matrix.art }} $i::$(grep -E '^OK|^Tests run|longMsg' /tmp/r | tr '\n' ' ') $(grep -A6 'stack=' /tmp/r | grep -v '^.at ' | cut -c1-900 | tr '\n' '|')"; bash tools/native/bekannte-grenze.sh /tmp/l "API ${{ matrix.api }} ${{ matrix.art }} $i"; grep -E 'SEIT DEM|BEKANNTE GRENZE|MANGEL' /tmp/l | cut -c1-900; done
