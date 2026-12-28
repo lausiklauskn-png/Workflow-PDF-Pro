@@ -1730,22 +1730,42 @@
     sigLage = alt('sigAlteLage') ? d.pages : null;
     try { return (await W.ausgabeAlsBilder(d, bytes, form === 'ausfuellbar' ? 'ausfuellbar' : 'fest')).bytes; } finally { sigLage = null; }
   }
-  /* Baut die Datei eines Dokuments: ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
+  /* Vor dem Ausgeben: fehlende Seitenangaben holen (Kern 1.2.20 lässt solche Dokumente gelten). Ohne sie ließe der Exporter jeden Eintrag weg. Die Liste der
+     Bibliothek kann dabei neu geladen worden sein, darum danach neu nehmen; steht es nur im Datensatz, gilt der. */
+  async function mitSeiten(d) {
+    if (d.pages && d.pages.length) return d;
+    await window.WPPLuecken(d.id); d = docsZu([d.id])[0] || d;
+    if (!d.pages || !d.pages.length) { var x = await window.WFP.DB.get('docs', d.id); d.pages = x && Array.isArray(x.pages) ? x.pages : []; }
+    if (!d.pages.length) throw new Error('Die Seiten von „' + (d.name || '') + '“ ließen sich nicht lesen.');
+    return d;
+  }
+  /* Was in der Ausgabe fehlt oder anders ist, steht VOR dem Teilen da wie im Kern: danach überdeckte es die Meldung der App. liste = [{ name, hinweise }] → true = weiter */
+  var ohneRestSatz = function (l) { return (l || []).filter(function (x) { return !(window.WFP.PdfRein && x.includes(window.WFP.PdfRein.WARNUNG)); }); };   // dafür gibt es die eigene Frage
+  function hinweisFrage(liste) {
+    liste = liste.filter(function (e) { return e.hinweise.length; }); if (!liste.length) return Promise.resolve(true);
+    return new Promise(function (fertig) {
+      var g = document.createElement('div'), vorher = document.activeElement; g.className = 'dlg-grund wpp-ausgabe-hinweise';
+      g.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><h2>Vor dem Weitergeben</h2>' + liste.map(function (e) { return (e.name ? '<p data-kein-ue><b>' + esc(e.name) + '</b></p>' : '') + e.hinweise.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''); }).join('') +
+        '<div class="zeile"><button type="button" class="knopf" data-n>Abbrechen</button><button type="button" class="knopf" data-ja>Trotzdem weitergeben</button></div></div>';
+      var zu = function (ja) { g.remove(); document.removeEventListener('keydown', taste, true); if (vorher && vorher.isConnected && vorher.focus) vorher.focus({ preventScroll: true }); fertig(ja); }, taste = function (e) { if (e.key === 'Escape') { e.stopPropagation(); zu(false); } };
+      g.querySelector('[data-n]').onclick = function () { zu(false); }; g.querySelector('[data-ja]').onclick = function () { zu(true); }; g.addEventListener('click', function (e) { if (e.target === g) zu(false); }); document.addEventListener('keydown', taste, true);
+      ($('modals') || document.body).append(g); g.querySelector('[data-n]').focus();
+    });
+  }
+  /* Baut die Datei eines Dokuments (→ { bytes, hinweise }): ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
   async function dateiBauen(d, bytes, form, ohne) {
-    // Aus der Bibliothek geteilt, bevor die Seitenangaben da sind (Kern 1.2.20): ohne sie ließe der Exporter jeden Eintrag still weg
-    if (!d.pages || !d.pages.length) { await window.WPPLuecken(d.id); if (!d.pages || !d.pages.length) throw new Error('Die Seiten von „' + (d.name || '') + '“ ließen sich nicht lesen.'); }
     var W = window.WFP, bedarf = schriftBedarf(d), werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; });
     if (form === 'ausfuellbar' && ohne && W.ausgabeOhneOriginal) {
       if (bedarf === 'arabisch') throw new Error('Ohne den verdeckten Text geht es mit arabischen Einträgen nicht.');
-      return (await W.ausgabeOhneOriginal(d, bytes, 'ausfuellbar')).bytes;
+      return W.ausgabeOhneOriginal(d, bytes, 'ausfuellbar');
     }
     var opt = { schrift: await schriftFuer(bedarf), unicodeFelder: false }, fk = window.fontkit, create = fk && fk.create;
     /* Arabisch: Noto zerlegt Buchstaben mit Punkten über „ccmp“ in Grundform + Punkte und setzt die Punkte per GPOS – pdf-lib zeichnet ohne
        GPOS, die Punkte stünden daneben. Ohne „ccmp“ bleiben die fertigen Buchstaben mit Punkten (Formung init/medi/fina bleibt). */
     if (bedarf === 'arabisch' && create && !alt('mitCcmp')) fk.create = function () { var f = create.apply(fk, arguments), lay = f.layout; f.layout = function (t, feat) { var m = Array.isArray(feat) ? feat.reduce(function (o, k) { o[k] = true; return o; }, {}) : Object.assign({}, feat || {}); m.ccmp = false; return lay.call(f, t, m); }; return f; };
     try {
-      if (form === 'ausfuellbar' && !alt('ausfuellbarFest')) { var r = (await W.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes; return W.Export.exportieren.__wppSig ? r : sigFelder(r, d); }
-      return werte ? (await W.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
+      if (form === 'ausfuellbar' && !alt('ausfuellbarFest')) { var r = await W.Export.exportieren(d, bytes, 'ausfuellbar', opt); if (!W.Export.exportieren.__wppSig) r.bytes = await sigFelder(r.bytes, d); return r; }
+      return werte ? await W.Export.exportieren(d, bytes, 'fest', opt) : { bytes: bytes, hinweise: [] };
     } finally { if (create) fk.create = create; }
   }
   /* Teilen mit einem frischen Tipp; hat das Bauen ihn verbraucht (Browser), teilt ein neuer die fertigen Dateien. → true = geteilt oder abgegeben */
@@ -1756,8 +1776,6 @@
     try { await teilen(); return true; } catch (e) { if (!e || e.name !== 'NotAllowedError') throw e; K().dlg.toast(spaeter, { text: 'Jetzt teilen', tun: function () { teilen().catch(function () {}); } }); return false; }
   }
   var dateiName = function (d) { return String(d.name || 'Dokument').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_'); };
-  // Einträge auf einer Seite, die es nicht gibt, kann keine Ausgabe zeigen: das wird gesagt (derselbe Satz wie im Kern)
-  var fehltSatz = function (docs) { var E = window.WFP.Export; return E.fehltSatz(docs.reduce(function (n, d) { return n + E.ohneSeite(d, d.pages.length); }, 0)).trim(); };
   var verdeckt = function (d) { return window.WFP.verdeckterText ? window.WFP.verdeckterText(d, 'ausfuellbar') : ''; };
   function weitergebenFehler(e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }
   async function weitergeben(wie, wahl) {
@@ -1769,17 +1787,18 @@
     // Der Kern kann kyrillisch (Noto Sans), aber nicht arabisch – arabische Einträge gehen immer über die Hülle
     if (form === 'fest' && mitText && bedarf !== 'arabisch' && !alt('immerHuelle')) { klick('edTeilen'); return; }
     try {
-      var bytes = s.bytes;
+      var bytes = s.bytes; d = await mitSeiten(d);
       if (!mitText) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
       var v = form === 'ausfuellbar' ? verdeckt(d) : '', ohne = !!v && (wahl && wahl.ohne != null ? wahl.ohne : d.verdecktWahl === 'ohne');
-      var r = await dateiBauen(d, bytes, form, ohne), name = dateiName(d) + '.pdf', rein = window.WPPPdfRein, bilder = false;
+      var gebaut = await dateiBauen(d, bytes, form, ohne), r = gebaut.bytes, name = dateiName(d) + '.pdf', rein = window.WPPPdfRein, bilder = false;
       if (rein && !alt('ohneRestFrage')) {
         var frage = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!frage) return;
         if (frage === 'bilder') { r = await alsBilder(d, bytes, r, bedarf, form); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
       }
+      if (!await hinweisFrage([{ hinweise: ohneRestSatz(gebaut.hinweise) }])) return;
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: form, text: mitText, name: name, bytes: r };
-      if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.')) { var satz = [fehltSatz([d]), v && !ohne ? window.WFP.verdecktSatz(v) : ''].filter(Boolean).join(' '); if (satz) meldung(satz); }
+      if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.') && v && !ohne) meldung(window.WFP.verdecktSatz(v));
     } catch (e) { weitergebenFehler(e); }
   }
   /* ---------- Teilen fragt bei Dokumenten mit Feldern: „Fest · Ausfüllbar“ (Klaus: „ausfüllbar weitergeleitet geht nicht“, 22.12.2026) ----------
@@ -1816,20 +1835,21 @@
       var s = S(), liste = [], fehlt = [], namen = new Set(), rein = window.WPPPdfRein, satz = '';
       for (var d of docsZu(ids)) {
         var bytes = s.doc === d ? s.bytes : await window.WFP.DB.getFile(d.id); if (!bytes) { fehlt.push('„' + d.name + '“'); continue; }
-        var v = verdeckt(d), ohne = !!v && (ohneWahl != null ? ohneWahl : d.verdecktWahl === 'ohne'), felder = !!(d.fields || []).length, r = felder ? await dateiBauen(d, bytes, 'ausfuellbar', ohne) : bytes;
+        if ((d.fields || []).length) d = await mitSeiten(d);
+        var v = verdeckt(d), ohne = !!v && (ohneWahl != null ? ohneWahl : d.verdecktWahl === 'ohne'), felder = !!(d.fields || []).length, gebaut = felder ? await dateiBauen(d, bytes, 'ausfuellbar', ohne) : { bytes: bytes, hinweise: [] }, r = gebaut.bytes;
         if (v && !ohne) satz = window.WFP.verdecktSatz(v);
         var name = dateiName(d), basis = name, k = 2; while (namen.has(name.toLowerCase())) name = basis + ' (' + (k++) + ')'; namen.add(name.toLowerCase());
-        liste.push({ id: d.id, doc: d, name: d.name, datei: name + '.pdf', roh: bytes, bytes: r, felder: felder, m: 'original', neu: r !== bytes });
+        liste.push({ id: d.id, doc: d, name: d.name, datei: name + '.pdf', roh: bytes, bytes: r, felder: felder, hinweise: ohneRestSatz(gebaut.hinweise), m: 'original', neu: r !== bytes });
       }
       if (!liste.length) { meldung('⚠️ ' + (fehlt.length ? fehlt.join(', ') + ' hat keine Datei mehr.' : 'Nichts zu teilen.')); return; }
       if (rein && !alt('ohneRestFrage')) {
         var frage = await rein.frageAusgabe(liste); if (!frage) return;
         if (frage === 'bilder') for (var e of rein.verdaechtig(liste)) { e.bytes = e.felder ? await alsBilder(e.doc, e.roh, e.bytes, schriftBedarf(e.doc), 'ausfuellbar') : (await window.WFP.ausgabeAlsBilder(e.doc, e.roh, 'original')).bytes; if (rein.verdaechtig([{ id: null, bytes: e.bytes, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
       }
+      if (!await hinweisFrage(liste.map(function (e) { return { name: liste.length > 1 ? e.name : '', hinweise: e.hinweise }; }).concat(fehlt.length ? [{ name: '', hinweise: ['⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.'] }] : []))) return;
       var files = liste.map(function (e) { var f = new File([e.bytes], e.datei, { type: 'application/pdf' }); herkunft.set(f, [e.id]); return f; });
       letzteAusgabe = { wie: 'bibliothek', form: 'ausfuellbar', text: true, name: liste[0].datei, bytes: liste[0].bytes, dateien: liste.map(function (e) { return { id: e.id, name: e.datei, bytes: e.bytes }; }) };
       var ok = await dateienTeilen(files, files.length === 1 ? files[0].name.replace(/\.pdf$/, '') : files.length + ' PDFs', 'Fertig.');
-      satz = [fehltSatz(liste.filter(function (e) { return e.felder; }).map(function (e) { return e.doc; })), fehlt.length ? '⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.' : satz].filter(Boolean).join(' ');
       if (ok && satz) meldung(satz);
     } catch (e) { weitergebenFehler(e); }
   }
