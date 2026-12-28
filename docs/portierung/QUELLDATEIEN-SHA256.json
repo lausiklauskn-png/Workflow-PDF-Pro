@@ -1,5 +1,5 @@
 {
-  "commit": "8ebda0a1f1227a034902e024312979852ba4e897",
+  "commit": "31de25448b4a1799602c8d2faf7f87120dfe999d",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -19,7 +19,7 @@
     {
       "path": "CLAUDE.md",
       "bytes": 196387,
-      "sha256": "363458f60e8662b4137ad98bb3feff864b05cbe5368e93943c58646ed1eacff5"
+      "sha256": "5d1500de7269c215b3e5b49f3da4941bf3f02b07d41a5d2ff28efcfd2107c564"
     },
     {
       "path": "LICENSE",
@@ -53,8 +53,8 @@
     },
     {
       "path": "assets/app.js",
-      "bytes": 421592,
-      "sha256": "fb5ae0aa622ce2bf00749cfd6d23b7db9ccaf4720195542957d6ea1516a39cb4"
+      "bytes": 421600,
+      "sha256": "41f4f82935f0fe03cfead336e19941fcf83e8fe32edf0271a41ea97fb54600a9"
     },
     {
       "path": "assets/bedeutung.js",
@@ -673,8 +673,8 @@
     },
     {
       "path": "tests/blaetter.mjs",
-      "bytes": 28428,
-      "sha256": "be05f9569519a7a276bbd67b85104581ee2fb905619c7e6179592ed0a64df88e"
+      "bytes": 30270,
+      "sha256": "a45cf7df0bf812d28bb68a5bb997e7745b598fad157526f060285919ea335091"
     },
     {
       "path": "tests/briefkopf.mjs",
@@ -813,8 +813,8 @@
     },
     {
       "path": "tests/gegenprobe_blaetter.mjs",
-      "bytes": 7547,
-      "sha256": "a38d7361b76287cbdbc79569379e85490f67833975cd22f929e71f8f3a6d8720"
+      "bytes": 7813,
+      "sha256": "39c8ca9e4f5f9336e477ef010fe79da8acd5470ed2ba74d3b216324358f27304"
     },
     {
       "path": "tests/gegenprobe_briefkopf.mjs",
