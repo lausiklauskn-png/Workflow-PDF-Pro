@@ -79,7 +79,9 @@ for i in $(seq 1 "$1"); do
   rot=$((rot+1)); echo "::warning title=Durchlauf $i ROT::$(grep -aE 'longMsg|shortMsg|AssertionError|Mängel|Copilot ·|Formular ·|Scanner ·|INSTRUMENTATION_RESULT|^Tests run' "$raus/ergebnis-$i.txt" | head -12 | tr '\n' '|' | tr -d '\r' | cut -c1-1500)"
   bash tools/native/anr-grund.sh "$raus/logcat-$i.txt" "Durchlauf $i"
   echo "--- Mitschnitt vor dem Ende, Durchlauf $i"; z=$(grep -anE 'not responding|dispatching timed out|focused window' "$raus/logcat-$i.txt" | tail -1 | cut -d: -f1); [ -n "$z" ] && head -$((z+5)) "$raus/logcat-$i.txt" | tail -70 | cut -c1-260
-  echo "--- Tastatur, Durchlauf $i"; n=$(grep -an 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | head -1 | cut -d: -f1); [ -n "$n" ] && head -$n "$raus/logcat-$i.txt" | tail -140 | grep -aE 'WFP-Geraete|InputMethod|ActivityTaskManager|WindowManager|ANTWORTET NICHT|wieder da|ActivityManager.*(ime|input|Kill|died)' | tail -45 | cut -c1-900
+  echo "--- Tastatur, Durchlauf $i"; n=$(grep -an 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | head -1 | cut -d: -f1); [ -n "$n" ] && head -$n "$raus/logcat-$i.txt" | tail -140 | grep -aE 'WFP-Geraete|InputMethod|ActivityTaskManager|WindowManager|ANTWORTET NICHT|wieder da|ActivityManager.*(ime|input|Kill|died)' | tail -45 | cut -c1-300
+  grep -a 'ANDROID ZUR TASTATUR' "$raus/logcat-$i.txt" | grep -oE 'Geraete\([ 0-9]*\)|History #[0-9]+: time=[-0-9]+ [0-9:.]+|reason=[A-Z_0-9]+|editorInfo: inputType=[0-9]+|editorInfo: null' | tr '\n' ' ' | sed 's/History/\n  History/g'; echo
+  grep -aE 'RUNDRUF|TASTATUR|Systemschrift|zurück|schmal' "$raus/logcat-$i.txt" | grep -a WFP-Geraete | grep -v 'ANDROID ZUR' | tail -16 | cut -c1-260
   echo "--- App-Wechsel, Durchlauf $i"; grep -aE 'WFP-Appwechsel|ActivityTaskManager.*(START|Displayed)|familienakte|intentresolver' "$raus/logcat-$i.txt" | head -45 | cut -c1-330
   echo "--- Last vor dem Ende, Durchlauf $i"; tail -15 "$raus/last-$i.txt"
 done
