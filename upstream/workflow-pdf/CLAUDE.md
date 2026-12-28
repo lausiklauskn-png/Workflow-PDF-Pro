@@ -22,20 +22,63 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧾 Gezeichnete Seiten werden wieder freigegeben (1.2.23, 2026-12-28)
+
+Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichnete Blatt blieb liegen; 20 Seiten durchgeblättert hielten 206 bis 884 MB, Zoomen und Drehen wurden träge.
+- **Blatt = Leinwand einer Seite.** `blaetterOrdnen` hält nur die sichtbaren Seiten und je `BLATT_RAND` 2 davor und dahinter, zusammen höchstens `WFP.blattSpeicher` (96 MB, gewählt; eine Hülle kann es setzen). Die `.seite` mit Feldern, Fundstellen und Schichten
+  einer Hülle bleibt immer stehen, in gleicher Größe: nichts springt, Eingabe und Auswahl bleiben.
+- **Freigegeben** bleibt eine Vorschau von 140 Punkten Breite, gestreckt (40 Seiten weit, dahinter nichts). Das neue Blatt entsteht verborgen daneben (`canvas.blatt-neu`) und löst sie fertig ab: kein weißes Aufblitzen, auch nicht beim Zoomen und Drehen.
+- **Eins nach dem anderen**, das nächste am Bild zuerst; der Rand wartet 150 ms Ruhe ab. Überholtes (andere Größe, weitergerollt) wird abgebrochen. Bei hohem Zoom wird das Blatt gröber, damit alle sichtbaren Seiten in die Grenze passen (`blattMass`, gerechnet mit
+  der Höhe des Bildschirms: Die Tastatur löst nichts aus). Die Lesestelle bleibt beim Zoomen und Drehen (`leseStelle`).
+- ⚠ **Nie den Inhalt einer Seite von ihrer Leinwand lesen**, außer sie ist gerade sichtbar: Sie kann leer oder die Vorschau sein. Ausgabe, Erkennung, Vorschaubild und Suche gehen über `S.pdf` oder die Bytes. ⚠ Gezeichnet wird immer auf eine Leinwand in `#seiten`:
+  Daran erkennt „Markieren“ der Pro-Hülle das Seitenblatt. ⚠ `#seiten` wird bei Zoom und neuer Breite weiter geleert und neu gefüllt (die Hülle hängt daran); die Zeilen von `zoom()` und `resize` sind unverändert (deren Probe pinnt sie).
+- Gemessen im Behälter (20 Seiten; höchstens während des Blätterns): 1280×800 Dichte 2: 366 → 94 MB · 2000×1125 Dichte 1,5: 206 → 64 MB · dasselbe mit Zoom 1,95: 884 → 92 MB. Sechsfach gebremst steht die Seite nach dem Zoomen nach 0,83 · 0,45 · 1,27 s
+  fertig da (vorher 0,99 · 1,14 · 1,90 s).
+- Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
+- **Mit behoben, Datenverlust in der Pro-App möglich:** Lief das Speichern des Editors in eine Ablage ohne `aendern` (Tresor) noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
+  vorhandene schreibt App-Code mit `WFP.dbSchreiben(DB, 'docs', d)`**, nicht mit `DB.put`: Das steht in derselben Reihe. Gefunden von `tests/datensatz-hintergrund.mjs` in der CI; dort jetzt mit erzwungener Reihenfolge.
+- **Modul 03 fragt auch für andere nichts ungefragt an** (`modellSchuetzen`, direkt nach `modulLaden`): das Mycel-Fenster („Antwort holen“) und das Siegel rufen Modul 03
+  selbst auf. Wer `nurVomGeraet` nicht ausdrücklich angibt, bekommt „nur vom Gerät“, ab dem ersten Aufruf; beim Öffnen lädt dafür nichts. Läuft gerade ein Download mit
+  Zustimmung, warten sie. ⚠ Wer herunterladen will, geht über `modellInit(true)`. Ein ausdrückliches `init({ nurVomGeraet: false })` aus einer Hülle gilt als deren eigene Zustimmung.
+- **Modul 04** byte-gleich aus Sage main `f3947f04` (sha256 `8238b702…`): Aus einem Eintrag mit Ziffern (Anschrift) in der Namensliste werden Name, Straße und Ort einzeln verdeckt,
+  auch mit „/“ oder Klammern getrennt; Zahlen unter 6 Ziffern und Wörter wie „IBAN“ bleiben stehen.
+  Der KI-Richter bleibt hier gesperrt. ⚠ `SAGE_KI_MASKE_AUS` nie setzen: Es schickt Frage und Treffer im Klartext an den KI-Anbieter und ist nur für Apps ohne persönliche Inhalte.
+- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 41 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (18 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
+  Scans auch nicht.
+
+## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)
+
+⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_NETZ_UND_INHALTE.md`** (main `4d506bfe`): Öffentlich steht nur die Beschreibung der App. Persönliche Inhalte, auch **Dateinamen**, und Vektoren daraus gehen nie ins öffentliche Netz.
+- **⚠ Tafel-Evolution:** Bis 1.2.21 antwortete die App bei eingeschaltetem „Im Netz antworten“ öffentlich mit dem Dateinamen. Jetzt antwortet sie nur, wenn Modul 23 `network === 'eigen'` meldet; ein offener Raum (`raum`) zählt nicht.
+- **Geprüft wird** in `assets/netz.js` beim Einschalten, nach dem Laden des Modells vor dem Anmelden, bei jeder Frage (`darfAntworten`, Filter, `korpus`) und direkt vor dem Senden. Wechselt das Netz oder beendet das Mycel-Fenster das
+  Antworten, steht auch hier „aus“ (`nachsehen`). Gemerktes „an“ schaltet sich beim Öffnen nur im eigenen Netz wieder ein; öffentlich wird dafür nicht verbunden.
+- **Modul 05 und 23** byte-gleich aus Sage main `7f84ad64` (sha256 `865cfd97…`, `abf84060…`). Modul 23 beantwortet eine Frage nur in dem Netz, in dem sie ankam, geprüft vor dem Verpacken und direkt vor dem Senden. Modul 05 schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
+- ⚠ **Den Bestand nie mit `setLocalCorpus` oder `prepareCorpus` anmelden.** Er läge sonst allgemein in Modul 04, und jedes Modul fände ihn. Er geht nur je Frage über `options.corpus` mit (`antwortFilter`). Selbst mit Erlaubnis fände Modul 05 nichts (Probe C).
+- ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
+- **Schneller öffnen:** Die Karten suchten ihr Dokument je Karte in der ganzen Liste (`bildbeschreibung.js`, `stapel.js`), und sortiert wurde mit `localeCompare` je Paar. ⚠ Wer beim Kartenzeichnen etwas nachschlägt, geht die Liste einmal durch. 2800 Dokumente im
+  Behälter rund 1,07 s → 0,72 s (drei Läufe je Stand). Anlass: `tests/suche-frist.mjs` M war auf dem GitHub-Rechner rot (1158 und 1198 ms, Grenze 1 s); die Grenze ist unverändert.
+- **Eine eigene Frage im öffentlichen Mycel ist für alle lesbar.** Das steht in `impressum.html` 4f und unter dem Fragefeld (`frageHinweisEinhaengen` in `sbkim-init.js`, vier Sprachen; Modul 23 unverändert).
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`, `03_embedding.js?v=5`, `sbkim-init.js?v=5`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
+  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (24 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
+
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
 ⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`, Prüfablauf (a)–(f) in § 7; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
 die App zeigte weiter „bereit“.
-- **Modul 03** byte-gleich aus Sage (main `f172cde5`), mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
+- **Modul 03** byte-gleich aus Sage (seit 1.2.22 main `a38e3f20`, sha256 `f5d632a5…`), mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
   gemessen, das Zehnfache davon; mindestens 20 s je Aufruf, dann 5 s Nachfrage). Das Modul beendet den stummen und lädt beim nächsten Aufruf frisch, nur vom Gerät.
 - **`rechnen`** wiederholt dieselbe Arbeit EINMAL (eine abgebrochene Suche wiederholt das Modul nicht), dazu ein Rückhalt der App für Module ohne eigene Fristen. Danach `modellTot`: Zustand `fehler`, Meldung mit „↻ Erneut versuchen“ in der
   Leiste und unter den Worttreffern, nie „bereit“. Beim Einordnen mit Zahl („n von m Dokumenten konnten nicht eingeordnet werden“).
 - **Suche: 30 s Wachzeit**, dann steht eine Meldung da (`[data-bed-dauert]`); kommt das Ergebnis doch noch, ersetzt es sie. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand.
 - **Quelle des Modells** (`modellQuelle`, `quelleSetzen`): Es gibt zwei Kopien, vom eigenen Server und von Hugging Face. Modul 03 fragt immer zuerst die Wurzel in `SBKIM_MODEL_ROOT`. ⚠ **Vor jedem Laden wird sie auf die Quelle gesetzt, deren vier
   Dateien vollständig auf dem Gerät liegen** (`''` = Hugging Face); sonst lüde es rund 135 MB neu, obwohl die andere Kopie da ist. Ohne Zustimmung geht es nur über `init`; `reload()` darf herunterladen und läuft nur mit Zustimmung oder wenn der alte Rechenteil
-  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`. ⚠ Offen in Modul 03: Lässt sich eine vollständige Kopie vom eigenen Server nicht starten, weicht es von selbst auf Hugging Face aus und lädt; und vor dem Vorrat fragt es den Server nach `config.json`.
+  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`.
+  **Seit 1.2.22** lädt die App ohne Zustimmung nur mit `init({ nurVomGeraet: true })` (`modellInit`): Modul 03 fragt dann keinen Server, probiert jede vollständige Kopie der Reihe nach und lädt auch über `reload()` nichts herunter. Nach dem Laden mit Zustimmung gilt
+  das sofort wieder. Lässt sich eine Kopie nicht starten (kaputt, im Ordner der Hülle nur `config.json`), gilt sie als fehlend: erst die Frage, dann der Download. Der eigene Schutz bleibt für Hüllen mit einem älteren Modul 03. ⚠ Eine Hülle, die nicht unter
+  `localhost` läuft und das Modell selbst mitliefert (Windows: `tauri.localhost`), erkennt Modul 03 nicht als mitgeliefert.
 - **Gesperrte Ablage ist kein Fehler** (`ablage`, `ablageGesperrt`): Der Tresor der Pro-App lässt Aufrufe während der Sperre offen oder wirft `VAULT_RECOVERY_REQUIRED`. Dann steht ein ruhiger Hinweis da, nach dem Entsperren geht es von selbst weiter, nichts wird neu gerechnet,
   „Abbrechen“ wirkt. Eine Hülle kann es mit `WFP.speicherGesperrt()` (`true` = gesperrt) selbst sagen. Hängt eine fremde Ablage ohne diese Angabe wirklich, steht derselbe Hinweis da.
+  Seit 1.2.22: Auch wenn das Lesen der PDF oder des Seitentexts hängt, steht er nach rund 30 s da; beim Öffnen trägt er „Abbrechen“ (`BED.ladeHalt`, danach „Angehalten: …“ mit „Erneut versuchen“, kein Fehler).
 - **Nie ungefragt aus dem Netz:** fehlt das Modell auf dem Gerät oder antwortet das aus dem Ordner (`getModelSource() === 'local'`) auch frisch geladen nicht, fragt „Erneut versuchen“ vor dem Download. Beim Öffnen kommt nie eine Frage.
 - **Öffnen lädt kein Modell**, wenn alles gespeichert ist: `modellBereit` lädt es beim ersten Rechnen. Ausnahme: „Im Netz antworten“ ist an (`netzAn`). ⚠ Bis dahin melden die Mycel-Fenster „Sprachmodell nicht geladen“.
 - **Kennung des Modells** hinten im Fingerabdruck, Aufbau wie im Küchen-Kern (`BD.kennung`). ⚠ Das heutige Modell (`MODELL_ALT`) trägt **keine**: der Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Meldung. `netz.js` nimmt nur Vektoren des
@@ -44,8 +87,8 @@ die App zeigte weiter „bereit“.
 - **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
 - **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
   Vektoren liegen in der Datenbank der App selbst.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 119 grün; echtes Modul 03, gestellt ist die Bibliothek
-  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (61 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 133 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (68 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
@@ -579,14 +622,14 @@ Beschriftung wie „Datum:“ ohne Text danach. **Erst nur hier (PWA)**, die Pro
 `native/native-netz.js`, Regeln wie BookLedgerPro `src/sbkim/netz.js`/`ueberall.js`). **Ab Werk aus**; die Schalter wirken sofort
 (nicht erst mit „Speichern"), gemerkt wird nur an/aus in `wfpdf_netz_v1`, nach dem Neuladen schaltet es sich wieder ein, sobald Mycel
 und Sprachmodell da sind.
-- **Öffentlich:** Antwort und Vergleich nur mit dem Dateinamen (`Dokument · <Name>`, Vektor aus Modul 03, nur aus dem Namen).
+- **Ohne Ausschnitt:** Antwort und Vergleich nur mit dem Dateinamen (`Dokument · <Name>`, Vektor aus Modul 03, nur aus dem Namen). ⚠ Seit 1.2.22 nur im eigenen Netz, öffentlich gar nicht (oben).
 - **Eigenes Netz** (Netz-Box im Mycel-Fenster; geprüft wird `SbkimRendezvous._meta.network === 'eigen'` — die PWA hat keinen
   Chefcode-Kasten) **und „Mit Ausschnitt"**: Abschnitte aus den gespeicherten Vektoren der Bedeutungssuche (Fach `vektoren`, nur
   lückenlose Blöcke), Anfang + immer die letzten 3 (Briefende), ≤ 60 je Dokument, ≤ 4000 gesamt, eine Zeile je Dokument, Ausschnitt um
   die Suchwörter, Zeile ≤ 200 Zeichen. Der Filter (`antwortFilter`, über `configure({ match })`) prüft bei **jeder** Frage, ob ein
   eigenes Netz steht, sonst antwortet er nichts.
-- Korpus-Vektoren immer `Float32Array` (Modul 04 `validateCorpus`). Korpus ist eine **Funktion**, gesetzt **nach** `enableAnswering`
-  (Modul 23 legt dort einmal eine feste Liste ab) — neue Dokumente sind ohne Aus/An dabei.
+- Korpus-Vektoren immer `Float32Array` (Modul 04 `validateCorpus`). Er wird bei jeder Frage neu gebaut — neue Dokumente sind ohne Aus/An
+  dabei. ⚠ Seit 1.2.22 nicht mehr allgemein angemeldet (oben).
 - Gelesen wird über `WFP.DB` (db.js, nur `all`); ohne db.js nur lesend und **ohne Versionsangabe** (Lehre V3 #34).
 - Braucht das geladene Sprachmodell (Suche nach Bedeutung); ohne Modell sagt der Abschnitt das, und Einschalten meldet den Grund.
 - Datenschutz: `impressum.html` Abschnitt 4f (Stand-Datum unverändert, `tests/schieber.mjs` pinnt es).
@@ -1526,7 +1569,7 @@ unter `sbkim_netz_workflowpdf`. **Der Netz-Code steht nie im Depot.**
 
 | | |
 |---|---|
-| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI und 04 seit 1.2.13), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=2` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
+| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI seit 1.2.13, 04 seit 1.2.23), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=3` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
 | Schublade | `workflowpdf` — im `<head>` vor jedem Skript UND im Klebstoff. **Nie ändern.** (Die DB der App bleibt `WorkflohPDF1`.) |
 | Klebstoff | `assets/sbkim-init.js` (Kette nach `load` im Leerlauf, Lampen, Auf-/Zuklappen, Gerätename) · `assets/siegel-inhalt.js` (Identität, Beschreibung) |
 | Membran | `allowedOrigins: []` |

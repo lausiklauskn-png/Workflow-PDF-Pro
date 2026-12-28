@@ -224,7 +224,7 @@ async function maskeWirkt(p, text) {
   await p.locator('[data-sprache="nein"]').click({ timeout: 10000 }); assert.deepEqual(await fremd, [0, true], 'ohne Ja geht nichts hinaus');
 }
 /* „Im Netz antworten“ nur im eigenen Netz: derselbe Satz in App und Web-Version, belegt an native-netz.js (Verhalten: test-netz.mjs) */
-const NETZ_SAETZE = ['nur im eigenen Netz des Nutzers', 'Im öffentlichen Netz antwortet die App nie, auch nicht mit Dateinamen', 'Abweichend von Abschnitt 4f'];
+const NETZ_SAETZE = ['nur im eigenen Netz des Nutzers', 'Im öffentlichen Netz antwortet die App nie, auch nicht mit Dateinamen', 'Wie in Abschnitt 4f', 'Stellt der Nutzer dort selbst eine Frage, ist deren Text für alle lesbar'];
 if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und stimmt mit dem Code überein; Vorlesen nur mit Stimmen vom Gerät', async t => {
   const u = await webUmgebung(t), k = await u.profil({ breite: 360 }), d = await k.newPage(); await d.goto(u.PRO + 'impressum.html'); const text = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
   for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'auch der Copilot benutzt ihn dann', 'eine technische Sperre zwischen diesen Apps ist das nicht', ...NETZ_SAETZE]) assert.ok(text.includes(x), 'fehlt: ' + x);

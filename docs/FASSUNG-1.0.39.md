@@ -1,6 +1,6 @@
 # Workflow PDF Pro 1.0.39 (Build 40): Inhalt und Grenzen (in Arbeit, nicht veröffentlicht)
 
-Kern Workflow PDF Basic 1.2.21.
+Kern Workflow PDF Basic 1.2.23.
 
 - **„Im Netz antworten“ nur noch im eigenen Netz (Chefcode):** Bauregel „Netz und Inhalte“ (Sage-Protokol `docs/BAUREGEL_NETZ_UND_INHALTE.md`). Bis 1.0.38 antwortete die App auf Wunsch auch im öffentlichen Netz mit Dateinamen. Jetzt nie mehr: Öffentlich steht nur die Beschreibung der App. Geprüft wird beim Einschalten, bei jeder Frage, nach der Suche und direkt vor dem Senden (`darf()` in `native/native-netz.js`); wird mitten in einer Antwort gesperrt oder das Netz gewechselt, geht nichts hinaus. Die Schalter tragen „(Test)“ und sind ohne Chefcode grau, der Grund steht daneben (DE/EN/RU/AR).
   - Beim Bau gefunden: Der Bestand war im Suchmodul allgemein angemeldet. Ein zweites Netzmodul (05), das beim Verbinden mitlauscht, hätte daraus auch Fragen von außerhalb beantwortet. Jetzt bekommt ihn nur die eine erlaubte Suche.
@@ -16,11 +16,13 @@ Kern Workflow PDF Basic 1.2.21.
 - **Einordnen und gesperrter Tresor:** Wird mitten im Einordnen für die Bedeutungssuche gesperrt, wartet die App ruhig und macht nach dem Entsperren an derselben Stelle weiter; nichts wird doppelt gerechnet, keine falsche Meldung (`WFP.speicherGesperrt` in `native/native-vault.js`, ab Kern 1.2.21).
 - **Scanner:** Solange er offen ist, zeichnet die App das Dokument und die Bibliothek darunter nicht mehr mit (`docs/SCAN-ANSICHT.md`, WPP-B6). Dazu bauen die Prüfläufe die Android-Probe jetzt vor dem Start des Emulators und nennen den Grund einer Zeitüberschreitung.
 - **„Auch nach Bedeutung suchen?“ nennt die Größe auf dem Knopf** („Einschalten · 135 MB“), nicht mehr nur hinter ⓘ; liegt das Sprachmodell schon auf dem Gerät, steht dort nur „Einschalten“.
+- **Lange Dokumente brauchen viel weniger Arbeitsspeicher (Kern 1.2.23):** Gezeichnet gehalten werden nur die sichtbaren Seiten und ihre Nachbarn; weiter entfernte zeigen kurz eine kleine Vorschau, bis sie neu gezeichnet sind.
+- **Nichts wird ungefragt aus dem Netz geholt:** Auch „Antwort holen“ im Mycel-Fenster und das Siegel rechnen nur mit einem Sprachmodell, das schon auf dem Gerät liegt (Kern 1.2.23). Eine neue Probe tippt auf einem leeren Gerät jeden Knopf der App an und schreibt jeden Abruf nach draußen mit (`tools/native/test-abrufe.mjs`).
+- **Eigene Fragen im öffentlichen Netz:** Am Fragefeld steht jetzt, dass dort alle die Frage lesen können.
 
 ## Grenzen
 - Die Grenzen aus `docs/FASSUNG-1.0.38.md` gelten weiter.
 - Ist das Antworten im eigenen Netz eingeschaltet, verbindet sich die App beim nächsten Start von selbst wieder mit dem eigenen Netz.
 - Wird in den Augenblicken des Unterschreibens gesperrt oder gewechselt, geht diese eine Antwort noch hinaus (im eigenen Netz, verschlüsselt).
-- Abschnitt 4f der Datenschutzseite (Text des Kerns) nennt bis Kern 1.2.22 noch das öffentliche Antworten; der Abschnitt der App danach gilt und sagt es richtig.
 - „Reihenfolge umkehren“ verwirft wie jedes Umordnen das aufgehobene Original von „Text ändern“; „Rückgängig“ legt es zurück.
 - Auf keinem echten Gerät geprüft; das Netz nur mit gestellter Leitung.

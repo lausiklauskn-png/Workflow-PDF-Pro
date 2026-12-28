@@ -238,7 +238,7 @@
       riegeln();
       // Der Kern lädt nur, was auf dem Gerät liegt, nie ungefragt aus dem Netz (ab 1.2.21)
       if (W.WFP && typeof W.WFP.modellBereit === 'function') { try { await W.WFP.modellBereit(); } catch (x) { return nein(x && x.code === 'modell_nicht_auf_dem_geraet' ? t('keinModell') : String((x && x.message) || x)); } }
-      else if (typeof e.init === 'function') await e.init();
+      else if (typeof e.init === 'function') await e.init({ nurVomGeraet: true });
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       if (!darf() || lauf !== dieser) return nein(t(eigen() ? 'nichtAn' : 'nurEigen'));
       const suche = mitBestand(m, korpus);

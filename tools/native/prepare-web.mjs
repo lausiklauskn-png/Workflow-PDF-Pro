@@ -167,14 +167,14 @@ export async function prepareWeb(out = join(root, 'www')) {
   // Loading the newer web controller as well would create two independent
   // switches controlling the same Mycel responder. Keep all source bytes; only
   // the native entry page selects which existing adapter runs.
-  html = replaceOnce(html, '<script defer src="assets/netz.js?v=3"></script>', '');
+  html = replaceOnce(html, '<script defer src="assets/netz.js?v=4"></script>', '');
   // Kern 1.2.0 bringt „Stapel prüfen“ (assets/stapel.js) und den Lesekern-Anschluss (assets/lesekern-anschluss.js mit den
   // byte-gleichen assets/lesekern/*) selbst mit. In der App laufen die Pro-Anschlüsse native/native-lesekern.js (Windows-Vorgabe
   // „Genau“, Kasten „Texterkennung“) und native/native-stapel.mjs (Eingang-WorkflowPDF, Pro-Scanner, Android-Dienst):
   // sonst würde Tesseract doppelt umhüllt und es gäbe zwei Werkzeuge. Die Dateien bleiben im Bündel (der Service Worker des
   // Kerns legt sie vorab ab); app.js fragt WFP.Stapel und WFPLesekern nur, wenn vorhanden.
   for (const tag of ['<script defer src="assets/lesekern/seite-putzen.js?v=3"></script>', '<script defer src="assets/lesekern/paddle-leser.js?v=3"></script>',
-    '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=5"></script>',
+    '<script defer src="assets/lesekern-anschluss.js?v=1"></script>', '<script defer src="assets/stapel.js?v=6"></script>',
     // PDF ohne Reste: in der App rechnet native/pro-pdf-rein.js (neuere Fassung, vor app.js). Der Anschluss des Kerns (assets/pdf-rein-anschluss.js)
     // bleibt: app.js ruft WFP.PdfRein beim Einlesen, Anhängen und Ausgeben ohne Prüfung auf; er nimmt window.WFPPdfRein, wie es da ist.
     '<script defer src="assets/pro-pdf-rein.js?v=2"></script>']) html = replaceOnce(html, tag, '');
