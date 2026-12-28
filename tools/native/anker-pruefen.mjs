@@ -77,11 +77,13 @@ for (const f of readdirSync(join(root, 'tools/native')).filter(n => /^gegenprobe
   if (!faelle) { ohneListe.push(f); continue; }
   // Verlangt die Gegenprobe selbst genau EIN Vorkommen, ist auch ein mehrdeutiger Anker tot (übersehen bei „Cursor geht beim Neuöffnen verloren“)
   const genauEiner = /split\((?:(?:fall|f)\.(?:alt|von)|alt|anchor)\)\.length\s*!==\s*2/.test(quelle);   // jede Schreibweise der Gegenproben (26.12.2026: „f.alt“ und „alt“ fehlten, ein mehrdeutiger Anker fiel erst in der CI auf)
-  for (const fall of faelle) for (const [d, a] of anker(fall)) {
+  // Gegenproben, die am fertigen Bau der Browser-App sägen (Zeile „// ANKER-ORT: …“): dort nachsehen. Fehlt der Bau, ist das ein Fehler, kein „übersprungen“.
+  const ort = /^\/\/ ANKER-ORT: (\S+)/m.exec(quelle)?.[1];
+  for (const fall of faelle) for (const [d, a] of ort && fall.bild ? [] : anker(fall)) {
     if (a === '' || a === undefined) continue;
     if (typeof a === 'string' && a.length < 6) continue;   // „Kontrolle“-Fälle ersetzen oft eine kurze Zeile durch sich selbst
     gesamt++;
-    const z = datei(d), mehrfach = genauEiner && z && typeof a === 'string' && z[1].split(a).length > 2, lebt = !mehrfach && (z ? steht(a, z[1]) : irgendwo(a));
+    const imBau = ort && join(fall.weiter ? 'www-weiter' : ort, d), z = ort ? [imBau, existsSync(join(root, imBau)) ? readFileSync(join(root, imBau), 'utf8') : ''] : datei(d), mehrfach = genauEiner && z && typeof a === 'string' && z[1].split(a).length > 2, lebt = !mehrfach && (z ? steht(a, z[1]) : irgendwo(a));
     const name = Array.isArray(fall) ? fall[0] : fall.name;
     if (!lebt) { tot++; console.log(`TOT  ${f}: „${name}“ – ${z ? z[0] : d}${mehrfach ? ' (steht mehrfach da)' : ''}: ${String(a).slice(0, 90).replace(/\n/g, '⏎')}`); }
     else if (liste) console.log(`ok   ${f}: „${name}“`);

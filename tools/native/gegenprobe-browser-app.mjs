@@ -1,5 +1,6 @@
 // Gegenprobe zu tools/native/test-browser-app.mjs: jede Sabotage muss ROT werden, die Kontrolle grün bleiben. Je Fall ein eigener Bau in einem eigenen Ordner.
 // NUR_FALL=… wählt, GLEICHZEITIG=n (Vorgabe 3) Fälle nebeneinander.
+// ANKER-ORT: www-browser (node tools/native/prepare-pwa.mjs --alle; anker-pruefen.mjs sieht dort nach)
 import { spawn } from 'node:child_process';
 import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
