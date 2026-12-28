@@ -7,7 +7,8 @@
   - Verglichen wird nur, was mit demselben Sprachmodell eingeordnet ist (wirkt ab Kern 1.2.21, der die Modellkennung mitschreibt).
   - Datenschutztext der App und der Web-Version angepasst.
 - **„Reihenfolge umkehren“ im Seitenraster:** dreht die Seiten der PDF um (von hinten gescannter Stapel). Text, Markierungen, Notizen und Felder bleiben an ihrer Seite. Geschrieben wird mit „Fertig“, danach „Rückgängig“; ein zweiter Tipp auf den Knopf nimmt es schon vorher zurück.
-- **Schlüssel des Zwischenplatzes:** Änderte sich im Hintergrund noch etwas, nachdem schon aufgeräumt war, blieb der dafür neu geholte Schlüssel bis zum nächsten Verlassen oder Sperren liegen; Daten waren nicht betroffen. Jetzt geht auch er weg (Probe `test-tresor-schneller` 9).
+- **Schlüssel des Zwischenplatzes:** Änderte sich im Hintergrund noch etwas, nachdem schon aufgeräumt war, blieb der dafür neu geholte Schlüssel bis zum nächsten Verlassen oder Sperren liegen (bis einschließlich 1.0.38); Daten waren nicht betroffen. Jetzt geht auch er weg (Probe `test-tresor-schneller` 9).
+- **Mehrere Dateien an andere Pro-Apps weitergeben oder übernehmen** geht in Päckchen statt einzeln: deutlich schneller, mit „Datei 51 von 110 …“ und „Anhalten“; was nicht ging, steht mit Grund da, ein erneuter Tipp sendet nur den Rest (Bausitzung WPP-B6, `docs/PRO-VERBUND-BEDIENUNG.md`, `docs/TRESORORDNER.md`).
 
 ## Grenzen
 - Die Grenzen aus `docs/FASSUNG-1.0.38.md` gelten weiter.
