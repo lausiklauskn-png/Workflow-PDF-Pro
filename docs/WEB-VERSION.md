@@ -26,7 +26,8 @@ die ein Ablauf mit `GITHUB_TOKEN` schreibt, keinen Seitenbau aus.
 
 ## Ausliefern
 
-`.github/workflows/web-version.yml`, angestoßen am Ende von `workflow-pdf-release.yml` (Android-Veröffentlichung) oder von Hand mit dem Tag.
+`.github/workflows/web-version.yml`, von Hand mit dem Tag oder am Ende von `workflow-pdf-release.yml` (Android-Veröffentlichung), wenn dort `web = ja` gewählt ist.
+Vorgabe ist **nein** (28.12.2026): Eine Veröffentlichung für Android und Windows lässt die Web-Version stehen, wie sie ist. Klaus möchte nur eine Browser-App ohne „Pro“ im Namen; bis das entschieden ist, wird sie nicht von selbst mit ausgeliefert.
 Verlangt: veröffentlichte Fassung, Tag auf `main`, Version steigt (zurück nur mit `zurueck = ja`). Dann bauen, Probe, ausliefern, und zuletzt jede
 Datei von außen laden und vergleichen (`tools/native/web-pruefen.mjs`).
 

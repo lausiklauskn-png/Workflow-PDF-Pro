@@ -274,8 +274,10 @@ if (teil('I')) test('I Ohne den Schalter window.WPPWeb (Android, Windows) stehen
   }
 });
 
-if (teil('J')) test('J Scheitert der Anstoß der Web-Version, bleibt die Android-Veröffentlichung grün', async t => {
-  const w = JSON.parse(await new Promise((ja, nein) => execFile('python3', ['-c', 'import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))["jobs"]))', join(root, '.github/workflows/workflow-pdf-release.yml')], (e, a) => (e ? nein(e) : ja(a)))));
+if (teil('J')) test('J Web-Version nur auf ausdrückliches „ja“; scheitert ihr Anstoß, bleibt die Android-Veröffentlichung grün', async t => {
+  const ganz = JSON.parse(await new Promise((ja, nein) => execFile('python3', ['-c', 'import json,sys,yaml; d=yaml.safe_load(open(sys.argv[1])); print(json.dumps({"jobs":d["jobs"],"on":d.get("on",d.get(True))}))', join(root, '.github/workflows/workflow-pdf-release.yml')], (e, a) => (e ? nein(e) : ja(a))))), w = ganz.jobs, web = ganz.on.workflow_dispatch.inputs.web;
+  assert.deepEqual([web.type, web.options, web.default], ['choice', ['nein', 'ja'], 'nein'], 'ohne Angabe bleibt die Web-Version stehen');
+  assert.equal(w['web-version'].if, "inputs.veroeffentlichen != 'nein' && inputs.web == 'ja'"); assert.ok(!/web/.test(w.publish.if || ''), 'Android hängt nicht daran');
   assert.deepEqual([w['web-version'].needs, Object.entries(w).filter(([, j]) => [].concat(j.needs || []).includes('web-version')).length], ['publish', 0], 'läuft danach, nichts wartet darauf');
   const dort = await mkdtemp(join(tmpdir(), 'wpp-gh-')); t.after(() => rm(dort, { recursive: true, force: true })); const lauf = async code => { await writeFile(join(dort, 'gh'), `#!/bin/sh\necho "$@" > "${dort}/ruf"\nexit ${code}\n`, { mode: 0o755 });
     return new Promise(r => execFile('bash', ['-e', '-c', w['web-version'].steps[0].run], { env: { ...process.env, PATH: dort + ':' + process.env.PATH, GITHUB_REPOSITORY: 'a/b', RELEASE_TAG: 'v9.9.9' } }, (e, aus) => r({ rot: !!e, aus }))); };

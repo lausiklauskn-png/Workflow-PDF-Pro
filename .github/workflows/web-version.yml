@@ -1,6 +1,6 @@
 name: Web-Version (PWA) ausliefern
 # https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ – gebaut aus einer schon VERÖFFENTLICHTEN Fassung (Tag vX.Y.Z), nie bei einem Merge.
-# Angestoßen am Ende von workflow-pdf-release.yml, sonst von Hand („Run workflow“ mit dem Tag). Scheitert sie, bleiben Android und Windows
+# Angestoßen am Ende von workflow-pdf-release.yml nur mit web = ja (Vorgabe nein), sonst von Hand („Run workflow“ mit dem Tag). Scheitert sie, bleiben Android und Windows
 # unberührt, und die bisherige Web-Version bleibt stehen. Beschreibung: docs/WEB-VERSION.md.
 # Einmalige Einstellung im Repo: Settings → Pages → Build and deployment → Source = „GitHub Actions“.
 on:
