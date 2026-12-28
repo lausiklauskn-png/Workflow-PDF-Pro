@@ -24,6 +24,7 @@ import static org.junit.Assert.*;
 /** Nur auf Zuruf („-e tresorMessung 100,600,1200“, tools/native/run-tresor-messung.sh): Zeiten und Abfragen an Androids eigenem Gerätespeicher. */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // ContentResolver.wrap
+@Messlauf
 public class NativeTresorMessungTest {
     private static final String KENNWORT = "Erfundenes Kennwort 1", MARKEN = "Tresorordner/marken/workflow-pdf-pro", UEBERGABEN = "Eingang-WorkflowPDF/Uebergaben";
     private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
