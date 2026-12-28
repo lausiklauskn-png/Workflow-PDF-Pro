@@ -40,6 +40,7 @@
     "test:handyleiste": "npm run build:web && node --test tools/native/test-handyleiste.mjs && node tools/native/gegenprobe-handyleiste.mjs",
     "test:bibliothek": "npm run build:web && node --test --test-concurrency=1 tools/native/test-bibliothek-neu.mjs",
     "test:stapel-tresor": "npm run build:web && node --test --test-concurrency=1 tools/native/test-stapel-tresor.mjs",
+    "test:seiten-frei": "npm run build:web && node --test --test-concurrency=1 tools/native/test-seiten-frei.mjs && node tools/native/gegenprobe-seiten-frei.mjs",
     "test:abrufe": "npm run build:web && node --test --test-concurrency=1 tools/native/test-abrufe.mjs",
     "test:abrufe-gegenprobe": "npm run build:web && node tools/native/gegenprobe-abrufe.mjs",
     "test:kaputt": "npm run build:web && node --test --test-concurrency=1 tools/native/test-kaputt.mjs",
