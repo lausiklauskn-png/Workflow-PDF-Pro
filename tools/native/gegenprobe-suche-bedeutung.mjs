@@ -27,6 +27,8 @@ const FAELLE = [
   { name: 'Modell einer anderen App wird nicht erkannt', teil: 'H', datei: P, alt: "  if (!nativ) return '';\n  const p = paket('bedeutung');", neu: "  if (!nativ || !E().bedeutungAblage) return '';\n  const p = paket('bedeutung');" },
   { name: 'Karte wieder da, aber nichts startet', teil: 'H', datei: P, alt: "if (document.visibilityState === 'visible' && ab.bedeutung === 'zu')", neu: 'if (false)' },
   { name: 'Freigabe weg gilt als keine Ablage', teil: 'H', datei: P, alt: "else if (nativ && E().bedeutungAblage) wo = 'zu';", neu: '' },
+  { name: 'Hülle sagt nicht, dass der Tresor zu ist', teil: 'J', datei: 'native/native-vault.js', alt: 'WFP.speicherGesperrt=()=>gate.blocked||gate.fault||gate.pausing;', neu: 'WFP.speicherGesperrt=()=>false;' },
+  { name: 'offener Tresor gilt als gesperrt', teil: 'J', datei: 'native/native-vault.js', alt: 'WFP.speicherGesperrt=()=>gate.blocked||', neu: 'WFP.speicherGesperrt=()=>true||' },
   { name: 'leere Prüfsumme löscht das gute Modell', teil: 'H', datei: P, alt: "if (!h) throw new Error('Ablage nicht erreichbar');", neu: '' },
   { name: 'Angebot lädt neu, statt nachzusehen', teil: 'H', datei: B, alt: "window.WPPSprache?.bedeutungWo?.() === 'zu'", neu: 'false' },
   { name: 'gelöschtes Modell bleibt für immer „nicht erreichbar“', teil: 'H', datei: P, alt: "erreichbar = wo === 'ja' || await ablageErreichbar();", neu: "erreichbar = wo === 'ja';" },

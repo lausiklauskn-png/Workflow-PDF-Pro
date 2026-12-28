@@ -9,6 +9,7 @@
 // H Ablage „KI-Modelle“: abgezogen ist nicht „fehlt“ (gemerkt bleibt, was dort liegt; „Nachsehen“ statt Laden; wieder da = Suche startet von selbst);
 //   wirklich gelöscht = normales Angebot; ein Modell, das eine andere App dorthin gelegt hat, wird beim Start erkannt; nie wird eine Modelldatei gelöscht
 // I Neue Fassung der App (echter Service Worker): das Modell im App-Speicher bleibt, die Suche startet ohne Netz
+// J Tresor mitten im Einordnen gesperrt: der Kern wartet ruhig (WFP.speicherGesperrt), nach dem Entsperren geht es weiter, nichts wird neu gerechnet, nichts gemeldet
 // Sprachmodell gestellt (suche-umgebung.mjs). WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-suche-bedeutung.mjs), TEIL=AB fährt nur diese Teile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +21,7 @@ import {createServer} from 'node:http';
 import {join,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
+import {ortStellen} from './ablage-stellen.mjs';
 import {UNTERLAGEN,unterlagenEinlesen,modellStellen,suchen,trefferNamen,AU,GEHALT} from './suche-umgebung.mjs';
 const FOTO_ORT=join(root,'docs/vorschau/1.0.36');
 const teil=process.env.TEIL||'',da=n=>!teil||teil.includes(n);
@@ -181,6 +183,23 @@ test('Bedeutungssuche in der Hülle',async t=>{
     // Ordner ist da, das Modell wirklich weg: vergessen, normales Angebot
     await neu({da:true,modell:false});assert.equal(await page.evaluate(()=>WPPSprache.bedeutungWo()),'nein');assert.equal(await gemerkt(page),false);await suchen(page,'Strom');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});
     assert.equal(await page.locator('[data-wpp-bed-nachsehen]').count(),0);assert.equal(await zustand(page),'aus');nichts('gelöscht');assert.deepEqual(fehler,[]);await page.close();
+  });
+  if(da('J'))await t.test('J Tresor mitten im Einordnen gesperrt: wartet ruhig, danach weiter an derselben Stelle, nichts doppelt gerechnet',async()=>{
+    const k=await u.browser.newContext({viewport:{width:1000,height:800},locale:'de-DE'}),page=await k.newPage(),fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+    await page.addInitScript(ortStellen,'tresor');await page.addInitScript(`(${modellStellen})(400);window.SBKIM_MODEL_ROOT='/models/';`);await page.goto(u.url);
+    const offen=()=>page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&window.WFPNativeVault?.aktiv()&&!WFPNativeVault.gate.blocked,null,{timeout:30000});await offen();
+    assert.deepEqual(await page.evaluate(()=>{const g=WFPNativeVault.gate,l=[WFP.speicherGesperrt()];for(const f of ['blocked','pausing','fault']){g[f]=true;l.push(WFP.speicherGesperrt());g[f]=false;}return l;}),[false,true,true,true],'offen false; gesperrt, wird gesperrt, gestört true');
+    await page.evaluate(()=>{WFP.speicherFrist=1000;});   // sonst zeigte sich erst nach der langen Frist, ob der Kern die Sperre erkennt
+    await unterlagenEinlesen(page);await suchen(page,'Miete');await page.click('[data-wpp-bed-ja]');await page.waitForFunction(()=>__emb.batches===3,null,{timeout:20000,polling:20});
+    // sperren wie die Person: Dialog der Ablage; dabei alles mitlesen, was die Leiste und die Meldungen sagen
+    await page.evaluate(()=>{window.__sagt=new Set();setInterval(()=>{for(const q of ['#bedeutungLeiste','#toast'])for(const x of document.querySelectorAll(q))if(x.textContent.trim())__sagt.add(x.textContent.trim());},30);void WFPNativeVault.manage();});
+    await page.click('.native-vault-dialog [data-vault="lock"]');await page.waitForFunction(()=>document.documentElement.dataset.wfpVaultLocked!==undefined);
+    await page.waitForFunction(()=>__wfpdf.bedeutung.BED.wartetAblage>0,null,{timeout:8000});const zu=await page.evaluate(()=>__emb.texte);await page.waitForTimeout(3500);
+    const lage=await page.evaluate(()=>({texte:__emb.texte,z:__wfpdf.bedeutung.BED.zustand,wartet:__wfpdf.bedeutung.BED.wartetAblage>0}));assert.ok(lage.texte-zu<=1&&lage.wartet&&lage.z!=='fehler'&&lage.z!=='aus','gesperrt: ruht und wartet '+JSON.stringify([zu,lage]));
+    await page.click('.native-vault-dialog [data-vault="unlock"]');await offen();await fertig(page);
+    const e=await page.evaluate(async()=>{const v=await WFP.DB.all('vektoren'),st=v.filter(x=>x.id.includes('#'));return {gerechnet:__emb.texte,gespeichert:st.reduce((n,x)=>n+x.st.length,0),dok:v.length-st.length,wartet:!!__wfpdf.bedeutung.BED.wartetAblage,sagt:[...__sagt]};});
+    assert.equal(e.dok,8,'alle Dokumente eingeordnet');assert.equal(e.gerechnet,e.gespeichert,'jeder Abschnitt genau einmal gerechnet');assert.equal(e.wartet,false);assert.ok(!e.sagt.some(x=>/nimmt das Eingeordnete nicht auf|⚠|fehlgeschlagen|nicht geklappt/.test(x)),'keine Fehlermeldung: '+e.sagt.join(' | '));
+    await suchen(page,'Krankschreibung');assert.equal((await trefferNamen(page))[0],AU);assert.deepEqual(fehler,[]);await k.close();
   });
   if(da('I'))await t.test('I Neue Fassung der App: Modell im App-Speicher bleibt, die alte Schale geht, die Suche startet ohne Netz',async()=>{
     let fassung=1;const typ={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json'};
