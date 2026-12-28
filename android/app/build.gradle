@@ -7,12 +7,14 @@ android {
         applicationId "de.familyprojekt.workflowpdf.pro"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 39
-        versionName "1.0.38"
+        versionCode 40
+        versionName "1.0.39"
         // -PpruefStarter=… nur für NativeTastaturHilfeTest (tools/native/run-tastatur-hilfe.sh)
         testInstrumentationRunner project.findProperty("pruefStarter") ?: "androidx.test.runner.AndroidJUnitRunner"
         // Messungen auf Zuruf gehören nicht zur Reihe (Messlauf.java); am instrument -e class … führt sie weiter aus
         testInstrumentationRunnerArguments notAnnotation: 'de.familyprojekt.workflowpdf.pro.Messlauf'
+        // Schreibt mit, wenn der Haupt-Faden der App hängt (HauptfadenWaechter.java); für tools/native/anr-grund.sh
+        testInstrumentationRunnerArguments listener: 'de.familyprojekt.workflowpdf.pro.HauptfadenWaechter'
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

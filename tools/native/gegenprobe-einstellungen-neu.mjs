@@ -68,6 +68,7 @@ const FAELLE = [
   { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
   { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
   { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
+  { name: 'Netz: Grund am Handy abgeschnitten', teil: 'K', datei: CSS, alt: '#wppNetz .pro-zustand { white-space: normal;', neu: '#wppNetz .pro-zustand {' },
   { name: 'Sprachen: Netz-Kasten deutsch', teil: 'K', datei: NETZ, alt: "'Answer in the network'", neu: "'Im Netz antworten'" },
   { name: 'Sprachen: „Belegt: …“ kommt nicht zur Sprachschicht', teil: 'K', datei: JS, alt: /    for \(const b of \[kopf, liste, fuss, alt,[^\n]*\n/, neu: '' },
   { name: 'Sprachen: Texterkennung in RU englisch', teil: 'K', datei: LESE, alt: "ru: ru, ar: ar }[spr()] || en", neu: "ar: ar }[spr()] || en" },

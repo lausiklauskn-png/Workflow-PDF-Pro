@@ -12,6 +12,10 @@ wie „Krankschreibung“ finden die „Arbeitsunfähigkeitsbescheinigung“.
    sich die Reihenfolge ändert und weder Finger noch Maustaste unten ist.
 3. **Ausgeschaltet:** bei jeder neuen Suche ein Angebot unter den Treffern. „Später“ gilt, solange an derselben Suche weitergetippt wird.
    Das Modell wird **nur nach einem Tipp** geladen.
+   Am Angebot steht die Größe („Einschalten · 135 MB“), als fetter, antippbarer Text statt eines Knopfs (Klaus 28.12.2026; ebenso „Jetzt sichern“ in der Zeile darüber).
+4. **Modell schon auf dem Gerät:** Der ganze Kasten bleibt weg (Klaus 28.12.2026: „wenn es geladen ist, soll es weg“). Die Suche nach Bedeutung geht bei der ersten Suche von
+   selbst an, nur mit dem Modell vom Gerät, nie aus dem Netz. Beim Öffnen startet weiter nichts. Wer sie selbst ausgeschaltet hat, dem schaltet die App sie nicht wieder ein; dort
+   steht „Einschalten“ (ohne Größe) als Weg zurück.
 
 ## Einordnen
 
@@ -50,3 +54,13 @@ Regeln für die Hülle, damit 500 Dokumente bedienbar bleiben:
 - In der Web-Version braucht das Modell beim Einschalten Internet.
 
 Proben: `npm run test:suche`, Gegenprobe `npm run test:suche-gegenprobe`.
+
+## Wo Modul 03 das Modell „auf dem Gerät“ findet (28.12.2026, am Code geprüft, ab Kern 1.2.22)
+
+Modul 03 sieht in zwei Orten nach: im Zwischenspeicher der WebView (`transformers-cache`, alle vier Dateien) und bei der App selbst. Der zweite Weg gilt nur unter `localhost`.
+
+- **Windows** (`tauri.localhost`): liefert kein Bedeutungsmodell mit und hat keine Ablage „KI-Modelle“. Ein Modell liegt dort immer im Zwischenspeicher, und der gilt unter jeder Adresse: keine überflüssige Frage, kein Netz.
+- **Android** (`localhost`): liest aus der Ablage über `/_modellablage/…`; wird als mitgeliefert erkannt.
+- ⚠ Bekommt Windows einmal eine Ablage oder ein mitgeliefertes Modell, erkennt Modul 03 es unter `tauri.localhost` **nicht** (nachgestellt: „Das Modell liegt nicht auf dem Gerät“). Dann muss vorher Modul 03 in Sage diese Adresse kennen.
+
+Probe `test-suche-bedeutung` K, mit dem echten Modul 03 und gestellter Rechenbibliothek.

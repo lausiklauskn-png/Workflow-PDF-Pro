@@ -14,7 +14,7 @@ native_crash_log="${RUNNER_TEMP:-/tmp}/workflow-native-crash.txt"
 # Fehlerdialoge anderer Apps (z. B. „Startbildschirm reagiert nicht“) legen sich über unsere App und schlucken Berührungen (Lauf 51252694605).
 bash ../tools/native/fremde-dialoge.sh
 timeout 10 adb shell logcat -c >/dev/null 2>&1 || true
-adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W WFP-Geraete:I > "$native_crash_log" 2>&1 &
+adb logcat -v time '*:E' ActivityManager:I lowmemorykiller:I libprocessgroup:I chromium:W cr_*:W WFP-Geraete:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$native_crash_log" 2>&1 &
 native_logcat_pid=$!
 ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest
 native_test_status=$?
@@ -27,6 +27,7 @@ done
 # Bild der Unterleiste „Ausfüllen“ über den Handy-Tasten (NativeHandyleisteTest)
 timeout 10 adb exec-out run-as de.familyprojekt.workflowpdf.pro.debug cat files/handyleiste.png > ../work/acceptance/handyleiste.png || rm -f ../work/acceptance/handyleiste.png
 if (( native_test_status != 0 )); then
+  bash ../tools/native/anr-grund.sh "$native_crash_log" || true
   native_runtime_log="${RUNNER_TEMP:-/tmp}/workflow-native-runtime-errors.txt"
   # Begrenzt: Ist der Emulator abgestürzt, wartet „adb logcat“ sonst unbegrenzt
   # auf das Gerät, und der Job hängt bis zur Zeitgrenze (API 31, 01.12. und 09.12.2026).

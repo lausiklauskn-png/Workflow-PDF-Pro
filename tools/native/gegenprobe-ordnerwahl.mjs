@@ -37,7 +37,7 @@ const faelle = [
   ['web', 'Java: Speichern unter ohne Sperrhinweis', J + 'workflowpdf/pro/ProFilesPlugin.java', 'TresorSchutz.gesperrt(getActivity(), call.getString("language", "de"), () -> {});', ''],
   ['web', 'Java: ganze Freigabe statt Tresor gesperrt', J + 'workflowpdf/pro/TresorSchutz.java', 'for (String ordner : OrdnerWahl.oberordner(wurzel, dok))', 'for (String ordner : java.util.List.of(wurzel))'],
   ['web', 'Java: Einrichten legt an, bevor das Passwort geprüft ist', J + 'workflowpdf/pro/ProVaultPlugin.java', '        de.familyprojekt.tresor.Hauptordner.ablage(s,e,name); // legt bei ANLEGEN_DARIN den Ordner an, sonst nichts\n', ''],
-  ['jvm', 'Lies-mich überschreibt eine vorhandene', J + 'tresor/Hauptordner.java', '        if (haupt.gibtEs(LIES_MICH)) return false;\n', ''],
+  ['jvm', 'Lies-mich überschreibt eine vorhandene', J + 'tresor/Hauptordner.java', '            if (!java.util.Arrays.equals(da, alt)) return false;\n', ''],
   ['web', 'Java: Speichern schreibt ohne Frage', J + 'workflowpdf/pro/ProFilesPlugin.java', 'if (TresorSchutz.imTresor(getContext(), uri)) {', 'if (false) {'],
   // 3 Hilfe-Seite
   ['web', 'Hilfe: Knopf fehlt im Kasten', 'native/native-vault.js', "      window.WFPWoLiegtWas?.knopf(fuss);\n", ''],

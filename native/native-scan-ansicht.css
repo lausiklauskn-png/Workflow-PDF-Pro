@@ -1,6 +1,9 @@
 /* Scan-Ansicht im neuen Design (native-scan-ansicht.js): das Bild bekommt die Fläche, Bedienung in der schwebenden Werkzeugleiste. */
 .scan.wpp-scan { display: flex !important; flex-direction: column; overflow: hidden !important; }
 .scan.wpp-scan[hidden] { display: none !important; }
+/* Der Scanner deckt alles zu: Dokument und Bibliothek darunter nicht weiterzeichnen (ein Dokument mit 8 Seiten: 39 statt 5 Zeichen-Ebenen; im Emulator stand die
+   App bei jedem Umbau etwa anderthalbmal so lang). Nur unsichtbar, nicht weggenommen: Maße, Rollstelle, Eingaben und alles, was Seiten liest, bleiben. */
+body:has(> .scan.wpp-scan:not([hidden])) :is(#sc-ed, #sc-bib) { visibility: hidden !important; }
 .scan.wpp-scan::after { display: none; }
 .wpp-scan > .scan-kopf { position: relative; flex: none; height: auto; min-height: 2.75rem; box-sizing: border-box; padding: .25rem .5rem; gap: .5rem; border-bottom: 1px solid #dfe2e8; background: #fff; }
 .wpp-scan .scan-titel, .wpp-scan .scan-anz { display: none; }

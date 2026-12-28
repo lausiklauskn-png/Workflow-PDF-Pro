@@ -24,7 +24,9 @@ test('Kern: Einordnen wartet, Prüfen fragt, Auswahl; App: durchgereichter Tipp 
   for(let i=0;i<2;i++){const p=pdf.addPage([400,500]);p.drawText('Kündigung des Vertrags zum Monatsende, Seite '+(i+1)+'. Bitte bestätigen Sie den Eingang schriftlich.',{x:20,y:400,size:9,font});}
   const bytes=Buffer.from(await pdf.save()).toString('base64');
   async function seite(app){
-    const ctx=await browser.newContext({viewport:{width:1000,height:900},hasTouch:true});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const ctx=await browser.newContext({viewport:{width:1000,height:900},hasTouch:true});
+    await ctx.route('**/models/Xenova/multilingual-e5-small/config.json',r=>r.fulfill({contentType:'application/json',body:'{}'}));   // „liegt bei der App“: der Kern sieht seit 1.2.21 nach
+    const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(app=>{
       localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true,bedAngehalten:true}));
       window.SBKIM_MODEL_ROOT='/models/';   // das (gestellte) Modell liegt bei der App; fehlt es, startet der Kern seit 1.2.18 nichts

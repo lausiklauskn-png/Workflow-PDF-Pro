@@ -13,7 +13,13 @@ const cases=[
   ['fremder Tresor','ProVerbund.java',[['!vault.id().equals(Json.text(args,"vaultId"))','false']],'accepted TRESOR_UEBERGABE_FREMD'],
   ['Lesen quittiert sofort','ProVerbund.java',[['byte[] bytes=transfers.lesen(entry);','byte[] bytes=transfers.lesen(entry);transfers.quittieren(entry,(String)contract.get("sha256"));']],'read is not acceptance'],
   ['falsche Ausgangs-Prüfsumme','ProVerbund.java',[
-    ['bytes.length!=size||!sha(bytes).equals(hash)','bytes.length!=size'],['result.groesse!=size||!result.sha256.equals(hash)','result.groesse!=size']],'accepted TRESOR_UEBERGABE_PRUEFSUMME'],
+    ['bytes.length!=size||!sha(bytes).equals(hash)','bytes.length!=size'],['result.groesse!=Json.zahl(m,"groesse")||!result.sha256.equals(Json.text(m,"sha256"))','result.groesse!=Json.zahl(m,"groesse")']],'accepted TRESOR_UEBERGABE_PRUEFSUMME'],
+  ['Päckchen: ein falscher Brief hält alle auf','ProVerbund.java',[['catch(IOException falsch){item.put("stand",Uebergaben.FEHLER);item.put("grund",falsch.getMessage());}','catch(IOException falsch){throw new AssertionError("batch reports every letter on its own",falsch);}']],'batch reports every letter on its own'],
+  ['Päckchen: anderes Ziel im Brief','ProVerbund.java',[['||ziel!=null&&!ziel.equals(target)','']],'batch reports every letter on its own'],
+  ['Päckchen: Quittung nicht mitgemeldet','ProVerbund.java',[['if(Uebergaben.SCHON_DA.equals(a.get("stand")))','if(false)']],'repeated batch sends nothing twice and carries receipts'],
+  ['Stand ohne „war schon da“','ProVerbund.java',[['if(quittung!=null&&quittung.get("schonDa") instanceof Boolean)out.put("schonDa",quittung.get("schonDa"));','']],'repeated batch sends nothing twice and carries receipts'],
+  ['Sammel-Quittung ohne „war schon da“','ProVerbund.java',[['(String)summe,ja(m.get("schonDa"))','(String)summe,null']],'only valid receipts are written'],
+  ['Einzel-Quittung ohne „war schon da“','ProVerbund.java',[['Json.text(args,"sha256"),ja(args.get("schonDa"))','Json.text(args,"sha256"),null']],'single receipt carries already-there'],
   ['manuelle Sperre öffnet automatisch','ProTresorEngine.java',[['open!=null||manualLock||remembered==null','open!=null||remembered==null']],'manual lock defeats remembered key'],
   ['Ordner am gleichen Pfad ersetzt','ProTresorEngine.java',[['expected!=null&&!expected.equals(TresorOrdner.kennung(a))','false']],'reject TRESOR_FREMDE_KENNUNG'],
   ['Haken aus sperrt den Tresor','ProTresorEngine.java',[['else{save(folder,id,"");remembered="";}','else{save(folder,id,"");remembered="";close();manualLock=true;}']],'untick keeps vault open and forgets device key'],
@@ -35,6 +41,6 @@ function run(change){
     catch(error){return {ok:false,output:String(error.stdout)+'\n'+String(error.stderr)};}
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
-const baseline=run();if(!baseline.ok||!baseline.output.includes('35 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
+const baseline=run();if(!baseline.ok||!baseline.output.includes('45 checks passed'))throw Error('Unveränderte Ausgangsprobe ist nicht grün: '+baseline.output);
 for(const change of cases){const result=run(change);if(result.ok||!result.output.includes('AssertionError')||!result.output.includes(change[3]))throw Error('Nicht gezielt gefangen: '+change[0]+'\n'+result.output);console.log('GEFANGEN '+change[0]);}
 console.log(cases.length+' Gegenproben gezielt erkannt.');

@@ -83,6 +83,9 @@
   window.__wppVaultStatus=status;   // Probe
   const gate=new WFPVaultGate(error=>{status('error');void manage(true,error);});
   WFP.DB={...gate.db};   // veränderbar wie im Browser: das Tor ist eingefroren, native-ocr.js hängt sich an del
+  /* Der Kern (ab 1.2.21) fragt beim Einordnen, ob die Ablage zu ist: gesperrt, wird gerade gesperrt oder wartet auf Entsperren nach einem Fehler. Dann wartet
+     er ruhig und macht danach weiter; antwortet eine OFFENE Ablage nicht, meldet er das. */
+  WFP.speicherGesperrt=()=>gate.blocked||gate.fault||gate.pausing;
   const localReady=WFPVaultDB.localIndex(original);
   async function usable(location){
     const state=await api.state(location?{location}:{});
@@ -172,7 +175,7 @@
     }}finally{d?.close();d?.remove();}
   }
   // Zwischenplatz für geänderte Dateien (vault-zwischen.js); eine Hülle ohne den Schlüssel dafür schreibt jede Datei wie bisher direkt
-  const platzFuer=state=>typeof api.zwischenSchluessel==='function'&&typeof api.zwischenSchluesselWeg==='function'?WFPVaultZwischen.create({bridge:api,location:state.location,vaultId:state.id}):null;
+  const platzFuer=state=>typeof api.zwischenSchluessel==='function'&&typeof api.zwischenSchluesselWeg==='function'?WFPVaultZwischen.create({bridge:schluesselBruecke,location:state.location,vaultId:state.id}):null;
   // Unter 2 GB frei darf die WebView den App-Speicher räumen (docs/SICHERUNG-UND-HINTERGRUND.md): dann nichts zwischenlegen
   let knapp=false;
   async function knappMessen(){try{const frei=Number((await window.Capacitor.Plugins.WorkflowFiles.speicher({})).frei);knapp=frei>=0&&frei<2e9;}catch{knapp=false;}}
@@ -292,8 +295,11 @@
   // Der Kern speichert beim Verstecken selbst noch einmal: sein Datensatz wartet dann kurz versiegelt im Notstand, und der Schlüssel darf noch nicht weg.
   // Darum nachsehen, solange die App hinten ist, in immer größeren Abständen (0,4 bis 10 s), höchstens 5 Minuten: auf einem langsamen Gerät rechnet ein Strich
   // Sekunden, bis seine Datei fertig ist. Bleibt etwas offen (Stapel), bleibt auch der Schlüssel. Wieder nach hinten: nur der neueste Lauf geht weiter.
-  let hintenLauf=0;
-  const hintenAufraeumen=async()=>{const lauf=++hintenLauf,ende=Date.now()+300000;for(let ms=400;lauf===hintenLauf&&gebunden&&document.visibilityState==='hidden'&&Date.now()<ende;ms=Math.min(10000,ms*1.5)){await gebunden.schreibeJetzt();if(await gebunden.aufraeumen(stricheOffen))return;await new Promise(r=>setTimeout(r,ms));}};
+  // Holt nach dem Wegwerfen noch etwas den Schlüssel (eine späte Änderung, solange die App hinten ist), beginnt das Aufräumen von vorn; sonst läge der neue
+  // Schlüssel bis zum nächsten Verlassen oder Sperren da (Befund CI 28.12.2026).
+  let hintenLauf=0,hintenLaeuft=false,geholt=0;const hinten=()=>document.visibilityState==='hidden';
+  const schluesselBruecke={zwischenSchluesselWeg:a=>api.zwischenSchluesselWeg(a),zwischenSchluessel:a=>{geholt++;if(hinten())setTimeout(()=>{if(hinten()&&!hintenLaeuft)void hintenAufraeumen().catch(()=>{});},400);return api.zwischenSchluessel(a);}};
+  const hintenAufraeumen=async()=>{const lauf=++hintenLauf,ende=Date.now()+300000;hintenLaeuft=true;try{for(let ms=400;lauf===hintenLauf&&gebunden&&hinten()&&Date.now()<ende;ms=Math.min(10000,ms*1.5)){await gebunden.schreibeJetzt();const n=geholt;if(await gebunden.aufraeumen(stricheOffen)&&n===geholt)return;await new Promise(r=>setTimeout(r,ms));}}finally{if(lauf===hintenLauf)hintenLaeuft=false;}};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void hintenAufraeumen().catch(()=>{});});
   window.addEventListener('pagehide',jetztSchreiben);
   document.addEventListener('click',event=>{if(event.target?.closest?.('#edSpeichern,#edZurueck'))setTimeout(jetztSchreiben,80);},true);

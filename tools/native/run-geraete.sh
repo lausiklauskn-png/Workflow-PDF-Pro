@@ -21,8 +21,8 @@ fi
 notiz "Gerät $lauf" "$raus/geraet.txt"
 bash tools/native/fremde-dialoge.sh
 adb logcat -c || true
-timeout 900 adb shell am instrument -w -r -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
-timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I > "$raus/logcat.txt" 2>&1 || true
+timeout 900 adb shell am instrument -w -r -e listener de.familyprojekt.workflowpdf.pro.HauptfadenWaechter -e class de.familyprojekt.workflowpdf.pro.NativeGeraeteTest "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$raus/ergebnis.txt" 2>&1
+timeout 30 adb logcat -d -v time '*:E' WFP-Geraete:I ActivityManager:I WFP-Hauptfaden:I InputDispatcher:I WindowManager:I > "$raus/logcat.txt" 2>&1 || true
 timeout 30 adb exec-out run-as "$app" sh -c 'cd files && tar cf - geraete 2>/dev/null' > "$raus/bilder.tar" 2>/dev/null || true
 sed -nE 's/.*WFP-Geraete *\( *[0-9]+\): //p' "$raus/logcat.txt" > "$raus/schritte.txt" || true
 notiz "Schritte $lauf" "$raus/schritte.txt"
@@ -33,4 +33,4 @@ sed -n '/^There w/,$p' "$raus/ergebnis.txt" | grep -vE '^INSTRUMENTATION_STATUS:
 # Bricht der Lauf ab, bevor eine Probe rot melden kann (App beendet, Zeitgrenze), steht dort nichts: dann Ende des Laufs und was Android dazu sagt.
 if [ ! -s "$raus/fehler.txt" ]; then { echo "Abbruch ohne rote Probe. Ende des Laufs:"; tail -12 "$raus/ergebnis.txt"; echo "Android dazu:"; grep -E 'Killing|has died|Force stopping|Process .* (exited|crash)|FATAL|ANR|lowmemory' "$raus/logcat.txt" | tail -25; } > "$raus/fehler.txt"; fi
 timeout 20 adb logcat -b crash -d 2>/dev/null | grep -E 'FATAL|signal|Process:|Exception|Abort|#0[0-5]' | tail -40 > "$raus/absturz.txt"; notiz "Absturz $lauf" "$raus/absturz.txt"
-notiz "Fehler $lauf" "$raus/fehler.txt"; cat "$raus/fehler.txt"; exit 1
+bash tools/native/anr-grund.sh "$raus/logcat.txt" "$lauf" || true; notiz "Fehler $lauf" "$raus/fehler.txt"; cat "$raus/fehler.txt"; exit 1

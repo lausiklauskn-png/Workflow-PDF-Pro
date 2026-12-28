@@ -223,3 +223,5 @@ html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility
 .wpp-aufheben-liste span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wpp-aufheben-liste small { flex: none; color: #555b66; }
 .wpp-ta-frage .wpp-aufheben-weg { background: #b3261e; border-color: #b3261e; color: #fff; } .wpp-ta-frage .wpp-aufheben-weg:disabled { opacity: .45; cursor: default; }
+/* „Im Netz antworten“: der Grund neben dem Zustand ist ein Satz, am Handy bricht er um */
+#wppNetz .pro-zustand { white-space: normal; align-items: flex-start; }

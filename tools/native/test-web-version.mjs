@@ -223,9 +223,11 @@ async function maskeWirkt(p, text) {
   const fremd = p.evaluate(async () => { const r = await WFP.kiMaske.verdecken(['Geachte mevrouw Testveld, wij hebben uw brief ontvangen en wij zullen u zo snel mogelijk een antwoord sturen. Met vriendelijke groet, de gemeente.'], { zweck: 'seiten', von: 'nl', nach: 'de' }); return [r.texte.length, !!r.sperre]; });
   await p.locator('[data-sprache="nein"]').click({ timeout: 10000 }); assert.deepEqual(await fremd, [0, true], 'ohne Ja geht nichts hinaus');
 }
+/* „Im Netz antworten“ nur im eigenen Netz: derselbe Satz in App und Web-Version, belegt an native-netz.js (Verhalten: test-netz.mjs) */
+const NETZ_SAETZE = ['nur im eigenen Netz des Nutzers', 'Im öffentlichen Netz antwortet die App nie, auch nicht mit Dateinamen', 'Wie in Abschnitt 4f', 'Stellt der Nutzer dort selbst eine Frage, ist deren Text für alle lesbar'];
 if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und stimmt mit dem Code überein; Vorlesen nur mit Stimmen vom Gerät', async t => {
   const u = await webUmgebung(t), k = await u.profil({ breite: 360 }), d = await k.newPage(); await d.goto(u.PRO + 'impressum.html'); const text = await d.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-  for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'auch der Copilot benutzt ihn dann', 'eine technische Sperre zwischen diesen Apps ist das nicht']) assert.ok(text.includes(x), 'fehlt: ' + x);
+  for (const x of ['api.anthropic.com', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Grenzen der Maske', 'jsDelivr', 'Hugging Face', 'bei Chrome an Google', 'nur im Arbeitsspeicher', 'auch der Copilot benutzt ihn dann', 'eine technische Sperre zwischen diesen Apps ist das nicht', ...NETZ_SAETZE]) assert.ok(text.includes(x), 'fehlt: ' + x);
   assert.equal(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await d.locator('#pro').count(), 1); assert.doesNotMatch(text, /als App \(Android und Windows\)|api\.github\.com|ML Kit/, 'nichts aus der App'); await d.close();
   assert.match(text, /Klartext in der Web-Version sagt, gilt für Workflow PDF Pro nicht/); assert.match(text, /noch nicht abgelegte Stapel .{0,30}liegen unverschlüsselt/);
   const m = await u.oeffne(k); await maskeWirkt(m, text); await m.close();
@@ -247,7 +249,7 @@ if (teil('V')) test('V Datenschutz: der Pro-Abschnitt steht auf der Seite und st
 if (teil('W')) test('W Datenschutz in der App: je Plattform nur, was dort stimmt, belegt am Code; der Text des Kerns bleibt', async t => {
   const u = await umgebung(t), lies = async (ua, breite = 360) => { const k = await u.browser.newContext({ userAgent: ua, viewport: { width: breite, height: 740 } }), p = await k.newPage(), f = []; p.on('pageerror', e => f.push(e.message)); await p.goto(u.url + 'impressum.html'); const x = await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.deepEqual(f, []); await k.close(); return x; };
   const A = await lies('Mozilla/5.0 (Linux; Android 14; SM-T860; wv) Chrome/140'), W = await lies('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140 Edg/140', 1280), X = await lies('Probe');
-  const beide = ['höchstens einmal je Stunde', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Hugging Face', 'Arbeitsverzeichnis unverschlüsselt', 'kurzer Textauszug', 'Sie sind auch in der Sicherung enthalten'], android = ['Server des Betreibers (family-projekt.de)', 'Google-Sprachmodelle (ML Kit)', 'automatischer Sicherung ausgenommen', 'Fehlt das Sprachpaket'], win = ['Microsoft WebView2', 'api.github.com'];
+  const beide = [...NETZ_SAETZE, 'höchstens einmal je Stunde', 'Anthropic PBC (USA)', 'Bilder werden nicht verdeckt', 'Hugging Face', 'Arbeitsverzeichnis unverschlüsselt', 'kurzer Textauszug', 'Sie sind auch in der Sicherung enthalten'], android = ['Server des Betreibers (family-projekt.de)', 'Google-Sprachmodelle (ML Kit)', 'automatischer Sicherung ausgenommen', 'Fehlt das Sprachpaket'], win = ['Microsoft WebView2', 'api.github.com'];
   for (const x of beide) assert.ok(A.includes(x) && W.includes(x), x); for (const x of android) assert.ok(A.includes(x) && !W.includes(x), x); for (const x of win) assert.ok(W.includes(x) && !A.includes(x), x); for (const x of [...android, ...win]) assert.ok(X.includes(x), 'unbekannte Plattform: beides sichtbar: ' + x);
   for (const x of ['in diesem Browser', 'Arbeitsspeicher, bis das Fenster']) assert.ok(!A.includes(x) && !W.includes(x), 'Web-Text in der App: ' + x);
   // Belege
@@ -272,8 +274,10 @@ if (teil('I')) test('I Ohne den Schalter window.WPPWeb (Android, Windows) stehen
   }
 });
 
-if (teil('J')) test('J Scheitert der Anstoß der Web-Version, bleibt die Android-Veröffentlichung grün', async t => {
-  const w = JSON.parse(await new Promise((ja, nein) => execFile('python3', ['-c', 'import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))["jobs"]))', join(root, '.github/workflows/workflow-pdf-release.yml')], (e, a) => (e ? nein(e) : ja(a)))));
+if (teil('J')) test('J Web-Version nur auf ausdrückliches „ja“; scheitert ihr Anstoß, bleibt die Android-Veröffentlichung grün', async t => {
+  const ganz = JSON.parse(await new Promise((ja, nein) => execFile('python3', ['-c', 'import json,sys,yaml; d=yaml.safe_load(open(sys.argv[1])); print(json.dumps({"jobs":d["jobs"],"on":d.get("on",d.get(True))}))', join(root, '.github/workflows/workflow-pdf-release.yml')], (e, a) => (e ? nein(e) : ja(a))))), w = ganz.jobs, web = ganz.on.workflow_dispatch.inputs.web;
+  assert.deepEqual([web.type, web.options, web.default], ['choice', ['nein', 'ja'], 'nein'], 'ohne Angabe bleibt die Web-Version stehen');
+  assert.equal(w['web-version'].if, "inputs.veroeffentlichen != 'nein' && inputs.web == 'ja'"); assert.ok(!/web/.test(w.publish.if || ''), 'Android hängt nicht daran');
   assert.deepEqual([w['web-version'].needs, Object.entries(w).filter(([, j]) => [].concat(j.needs || []).includes('web-version')).length], ['publish', 0], 'läuft danach, nichts wartet darauf');
   const dort = await mkdtemp(join(tmpdir(), 'wpp-gh-')); t.after(() => rm(dort, { recursive: true, force: true })); const lauf = async code => { await writeFile(join(dort, 'gh'), `#!/bin/sh\necho "$@" > "${dort}/ruf"\nexit ${code}\n`, { mode: 0o755 });
     return new Promise(r => execFile('bash', ['-e', '-c', w['web-version'].steps[0].run], { env: { ...process.env, PATH: dort + ':' + process.env.PATH, GITHUB_REPOSITORY: 'a/b', RELEASE_TAG: 'v9.9.9' } }, (e, aus) => r({ rot: !!e, aus }))); };

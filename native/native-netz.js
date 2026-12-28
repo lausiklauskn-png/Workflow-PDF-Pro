@@ -1,11 +1,15 @@
 /* „Im Netz antworten“ in Workflow PDF Pro (Pro-Umbau 14 A3, Klaus' Antwort 5, 2026-10-31: „WPP antwortet im Netz wie BookLedgerPro“).
-   Andere Arbeitsplätze im Mycel (Modul 23 des Kerns, byte-1:1 aus Sage) dürfen fragen; Workflow PDF Pro antwortet mit:
-     • öffentlich: nur dem Dateinamen. Verglichen wird auch nur mit dem Dateinamen — so verrät die Trefferauswahl nichts über den Inhalt.
-     • im eigenen Netz (Chefcode) und nur mit dem Schalter „Mit Ausschnitt“: verglichen wird der ganze Seitentext in Abschnitten
-       (Anfang und immer die letzten drei = Briefende), eine Zeile je Dokument, dazu ein Ausschnitt um die Suchwörter (≤ 200 Zeichen).
-       Die Vektoren stammen aus der Suche nach Bedeutung des Kerns (Fach „vektoren“, dasselbe Modell wie Modul 03); nichts wird neu gerechnet.
-   Der Korpus ist eine Funktion (Modul 04 setLocalCorpus(function)): jede Frage liest den aktuellen Stand, neue Dokumente sind sofort dabei.
-   Der Antwort-Filter prüft bei JEDER Frage neu, ob ein eigenes Netz steht; sonst antwortet er mit Ausschnitt-Korpus gar nicht.
+   Seit 1.0.39 nach der Bauregel „Netz und Inhalte“ (Sage docs/BAUREGEL_NETZ_UND_INHALTE.md): Dateinamen und Seitentext sind persönlich.
+   Geantwortet wird NUR im eigenen Netz (Chefcode); öffentlich steht allein die Beschreibung der App (die Karte des Kerns), nie ein Dateiname.
+     • ohne „Mit Ausschnitt“: verglichen und geantwortet wird nur mit dem Dateinamen.
+     • mit „Mit Ausschnitt“: verglichen wird der ganze Seitentext in Abschnitten (Anfang und immer die letzten drei = Briefende),
+       eine Zeile je Dokument, dazu ein Ausschnitt um die Suchwörter (≤ 200 Zeichen). Die Vektoren stammen aus der Suche nach
+       Bedeutung des Kerns (Fach „vektoren“, dasselbe Modell wie Modul 03); nichts wird neu gerechnet, kein Vektor geht hinaus.
+   Ob gerade geantwortet werden darf, entscheidet allein darf(): eingeschaltet, eigenes Netz, Ablage offen. Gefragt wird beim Einschalten,
+   bei jeder Frage und nach der Suche (waechter), dazu von Modul 23 selbst vor der Suche und direkt vor dem Senden (canAnswer).
+   Der Riegel gilt ab dem Laden, nicht erst mit dem Schalter: sonst antwortete der Knopf im Mycel-Fenster ohne ihn.
+   Der Bestand geht je Frage an die Suche (options.corpus von Modul 04), nie über setLocalCorpus: dort läse ihn auch Modul 05, das über das
+   Relais auf öffentliche Fragen antwortet. Jede Frage liest den aktuellen Stand, neue Dokumente sind sofort dabei.
    Die Datenbank des Kerns (WorkflohPDF1) wird nur gelesen: nie mit Version geöffnet, nie angelegt, sofort wieder geschlossen.
    Vorbild: BookLedgerPro src/sbkim/netz.js + src/domain/ueberall.js (antwortFilter, abschnitteWaehlen). */
 (() => {
@@ -19,25 +23,30 @@
   /* Wörter des Kastens und der Gründe: de · en · ru · ar */
   const TX = {
     titel: ['Im Netz antworten', 'Answer in the network', 'Отвечать в сети', 'الإجابة في الشبكة'],
-    info: ['Andere Arbeitsplätze im Mycel dürfen fragen. Öffentlich antwortet Workflow PDF Pro nur mit dem Dateinamen und vergleicht auch nur mit ihm. Im eigenen Netz (Chefcode) kann es auf Wunsch den Seitentext mitvergleichen und einen kurzen Ausschnitt zeigen. Die Dateien selbst gehen nie hinaus.',
-      'Other workplaces in the Mycel may ask. Publicly, Workflow PDF Pro answers only with the file name and compares only with that. In your own network (boss code) it can also compare the page text and show a short excerpt if you wish. The files themselves never leave the device.',
-      'Другие рабочие места в Мицелии могут спрашивать. В открытой сети Workflow PDF Pro отвечает только именем файла и сравнивает только с ним. В своей сети (код руководителя) по желанию учитывается и текст страниц и показывается короткий отрывок. Сами файлы никогда не передаются.',
-      'يمكن لأماكن العمل الأخرى في الميسيليوم أن تسأل. في الشبكة العامة يجيب Workflow PDF Pro باسم الملف فقط ويقارن به فقط. في شبكتك الخاصة (رمز المدير) يمكنه عند الرغبة مقارنة نص الصفحات أيضًا وعرض مقتطف قصير. الملفات نفسها لا تخرج أبدًا.'],
-    an: ['Anderen antworten', 'Answer others', 'Отвечать другим', 'الإجابة للآخرين'],
-    ausschnitt: ['Mit Ausschnitt antworten (nur im eigenen Netz)', 'Answer with an excerpt (own network only)', 'Отвечать с отрывком (только в своей сети)', 'الإجابة مع مقتطف (في الشبكة الخاصة فقط)'],
+    info: ['Andere Arbeitsplätze in deinem eigenen Netz (Chefcode) dürfen fragen. Workflow PDF Pro antwortet mit dem Dateinamen, auf Wunsch auch mit einem kurzen Ausschnitt aus dem Seitentext. Im öffentlichen Netz antwortet es nie; dort steht nur die Beschreibung der App. Die Dateien selbst gehen nie hinaus. Diese Funktion ist noch im Test.',
+      'Other workplaces in your own network (boss code) may ask. Workflow PDF Pro answers with the file name and, if you wish, with a short excerpt of the page text. In the public network it never answers; only the description of the app is shown there. The files themselves never leave the device. This feature is still being tested.',
+      'Другие рабочие места в вашей собственной сети (код руководителя) могут спрашивать. Workflow PDF Pro отвечает именем файла, а по желанию и коротким отрывком текста страниц. В открытой сети оно никогда не отвечает; там видно только описание приложения. Сами файлы никогда не передаются. Эта функция ещё проходит проверку.',
+      'يمكن لأماكن العمل الأخرى في شبكتك الخاصة (رمز المدير) أن تسأل. يجيب Workflow PDF Pro باسم الملف، وعند الرغبة بمقتطف قصير من نص الصفحات أيضًا. في الشبكة العامة لا يجيب أبدًا؛ هناك يظهر وصف التطبيق فقط. الملفات نفسها لا تخرج أبدًا. هذه الوظيفة ما زالت قيد الاختبار.'],
+    an: ['Anderen antworten (Test)', 'Answer others (test)', 'Отвечать другим (тест)', 'الإجابة للآخرين (اختبار)'],
+    ausschnitt: ['Mit Ausschnitt antworten (Test)', 'Answer with an excerpt (test)', 'Отвечать с отрывком (тест)', 'الإجابة مع مقتطف (اختبار)'],
     standAus: ['○ Antwortet nicht', '○ Not answering', '○ Не отвечает', '○ لا يجيب'],
-    standAusschnitt: ['● Antwortet mit Ausschnitt · {n} Dokument(e)', '● Answering with excerpts · {n} document(s)', '● Отвечает с отрывком · документов: {n}', '● يجيب مع مقتطف · المستندات: {n}'],
-    standNamen: ['● Antwortet mit Dateinamen · {n} Dokument(e)', '● Answering with file names · {n} document(s)', '● Отвечает именами файлов · документов: {n}', '● يجيب بأسماء الملفات · المستندات: {n}'],
+    standOeffentlich: ['○ Antwortet nicht · geht nur im eigenen Netz (Chefcode)', '○ Not answering · only works in your own network (boss code)', '○ Не отвечает · только в своей сети (код руководителя)', '○ لا يجيب · يعمل فقط في شبكتك الخاصة (رمز المدير)'],
+    standAusschnitt: ['● Antwortet im eigenen Netz mit Ausschnitt · {n} Dokument(e)', '● Answering in your own network with excerpts · {n} document(s)', '● Отвечает в своей сети с отрывком · документов: {n}', '● يجيب في شبكتك الخاصة مع مقتطف · المستندات: {n}'],
+    standNamen: ['● Antwortet im eigenen Netz mit Dateinamen · {n} Dokument(e)', '● Answering in your own network with file names · {n} document(s)', '● Отвечает в своей сети именами файлов · документов: {n}', '● يجيب في شبكتك الخاصة بأسماء الملفات · المستندات: {n}'],
     keinMycel: ['Das Mycel ist nicht geladen.', 'The mycelium is not loaded.', 'Мицелий не загружен.', 'الميسيليوم غير محمّل.'],
     keinMatch: ['Modul 04 (Treffer) ist nicht geladen.', 'Module 04 (matches) is not loaded.', 'Модуль 04 (совпадения) не загружен.', 'الوحدة 04 (المطابقات) غير محمّلة.'],
     keinModell: ['Erst in der Bibliothek „Suche nach Bedeutung“ einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.', 'First turn on “Search by meaning” in the library (loads the language model). Without the model this app cannot compare questions.', 'Сначала включите в библиотеке «Поиск по смыслу» (загрузится языковая модель). Без модели приложение не может сравнивать вопросы.', 'فعّل أولًا «البحث بالمعنى» في المكتبة (تنزيل النموذج اللغوي). من دون النموذج لا يستطيع التطبيق مقارنة الأسئلة.'],
-    nurEigen: ['Mit Ausschnitt nur im eigenen Netz (Chefcode).', 'Excerpts only in your own network (boss code).', 'С отрывком – только в своей сети (код руководителя).', 'المقتطف في الشبكة الخاصة فقط (رمز المدير).'],
+    nurEigen: ['Antworten geht nur im eigenen Netz. Richte oben zuerst den Chefcode ein.', 'Answering only works in your own network. First set up the boss code above.', 'Отвечать можно только в своей сети. Сначала настройте выше код руководителя.', 'الإجابة ممكنة فقط في شبكتك الخاصة. أعدّ أولًا رمز المدير أعلاه.'],
+    gesperrt: ['Die Ablage ist gesperrt. Entsperre sie zuerst.', 'The storage is locked. Unlock it first.', 'Хранилище заблокировано. Сначала разблокируйте его.', 'المخزن مقفل. افتح قفله أولًا.'],
+    keineKennung: ['Dieses Gerät hat im Netz noch keine eigene Kennung. Öffne die Kachel „Siegel“, erzeuge dort die Identität und signiere sie. Danach geht das Antworten.', 'This device has no ID of its own in the network yet. Open the “Seal” tile, create the identity there and sign it. Then answering works.', 'У этого устройства ещё нет собственного идентификатора в сети. Откройте плитку «Печать», создайте там идентичность и подпишите её. После этого можно отвечать.', 'ليس لهذا الجهاز معرّف خاص به في الشبكة بعد. افتح مربع «ختم» وأنشئ الهوية هناك ووقّعها. بعد ذلك تعمل الإجابة.'],
     anmelden: ['Anmelden im Netz fehlgeschlagen.', 'Signing in to the network failed.', 'Не удалось войти в сеть.', 'فشل تسجيل الدخول إلى الشبكة.'],
     nichtAn: ['Antworten ließ sich nicht einschalten.', 'Answering could not be turned on.', 'Не удалось включить ответы.', 'تعذّر تفعيل الإجابة.']
   };
   const t = k => TX[k][Math.max(0, ['de', 'en', 'ru', 'ar'].indexOf(String((W.document && document.documentElement.lang) || 'de').slice(0, 2)))];
   const rdv = () => W.SbkimRendezvous || null;
-  const eigen = () => !!(W.ProChefcode && typeof W.ProChefcode.imEigenenNetz === 'function' ? W.ProChefcode.imEigenenNetz(rdv()) : (rdv() && rdv()._meta && rdv()._meta.network === 'eigen'));
+  /* Nur was Modul 23 jetzt wirklich benutzt, zählt – nicht, was gespeichert ist oder gerade erst abgeleitet wird (darum nicht ProChefcode.imEigenenNetz). */
+  const lage = () => { try { return String(rdv()._meta.network || ''); } catch { return ''; } };
+  const eigen = () => lage() === 'eigen';
   const txt = v => (v === undefined || v === null || typeof v === 'object' ? '' : String(v));   // ein beschädigtes Dokument kann einen Namen in falscher Form tragen
 
   // ---------- reine Logik (ohne DOM, ohne Datenbank; in tools/native/test-netz.mjs geprüft) ----------
@@ -95,8 +104,8 @@
     }
     return { eintraege: aus, texte };
   }
-  /** Öffentlicher Korpus: nur Dateinamen (Vektor aus Modul 03, nur aus dem Namen; gemerkt je Name). */
-  async function korpusOeffentlich(docs, embed, cache) {
+  /** Korpus ohne Ausschnitt: nur Dateinamen (Vektor aus Modul 03, nur aus dem Namen; gemerkt je Name). */
+  async function korpusNamen(docs, embed, cache) {
     const aus = [];
     const sortiert = (docs || []).filter(d => d && d.id).slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).slice(0, DOKS_MAX);
     for (const d of sortiert) {
@@ -107,15 +116,21 @@
     }
     return aus;
   }
-  /** Wächter für Modul 23 (WPP-B5 für HS-WPP, 23.12.2026): ist die Ablage gesperrt, kommt gar keine Antwort – auch kein Dateiname und keine leere Antwort.
-      Der Arbeitsindex liegt auch gesperrt lesbar im App-Speicher; vorher wurde aus ihm weiter geantwortet. Gelesen wird er nur offen (lesen()), geprüft
-      wird noch einmal nach der Suche: gesperrt wird vielleicht mitten in einer Antwort. „Keine Antwort“ = das Versprechen bleibt offen, Modul 23 gibt dann nichts hinaus. */
-  function waechter(echt, istZu) {
+  /** Wächter für Modul 23: darf gerade nicht geantwortet werden, kommt gar keine Antwort – auch kein Dateiname und keine leere Antwort.
+      Geprüft wird vor der Suche und noch einmal danach: gesperrt oder ins öffentliche Netz gewechselt wird vielleicht mitten in einer Antwort.
+      „Keine Antwort“ = das Versprechen bleibt offen, Modul 23 gibt dann nichts hinaus (es schickte sonst auch eine leere Trefferliste). */
+  function waechter(echt, darfJetzt) {
     const w = Object.create(echt || null), nie = () => new Promise(() => {});
-    w.queryLocal = async (frage, k, opts) => { const h = await echt.queryLocal(frage, k, opts); return istZu() ? nie() : h; };
+    w.queryLocal = async (frage, k, opts) => { if (!darfJetzt()) return nie(); const h = await echt.queryLocal(frage, k, opts); return darfJetzt() ? h : nie(); };
     return w;
   }
-  /** Antwort-Filter für Modul 23 (configure({match})): außerhalb eines eigenen Netzes nichts, sonst je Dokument ein Treffer mit Ausschnitt. */
+  /** Modul 04 mit eigenem Bestand je Frage, ohne ihn anzumelden (setLocalCorpus gälte für jeden, der fragt). */
+  function mitBestand(echt, holen) {
+    const w = Object.create(echt || null);
+    w.queryLocal = async (frage, k, opts) => echt.queryLocal(frage, k, { ...opts, corpus: await holen() });
+    return w;
+  }
+  /** Je Dokument ein Treffer mit Ausschnitt; außerhalb eines eigenen Netzes nichts. */
   function antwortFilter(echt, { istEigen, texte }) {
     const f = Object.create(echt || null);
     f.queryLocal = async (frage, k, opts) => {
@@ -136,6 +151,11 @@
     return f;
   }
 
+  /** Mit dem Modell eingeordnet, das jetzt rechnet? Vektoren zweier Modelle sind nicht vergleichbar (Bauregel Bedeutungssuche § 11 Nr. 7; Kennung im Kern ab 1.2.21). */
+  function selbesModell(sig) {
+    const B = W.WFP && W.WFP.Bedeutung; if (!B || typeof B.modellVon !== 'function' || typeof B.kennung !== 'function') return true;
+    try { return B.modellVon(sig) === B.kennung(W.SbkimEmbedding); } catch { return false; }
+  }
   /** Gesperrt, gestört, wird gerade gesperrt oder noch nicht geöffnet? Ohne Tresor-Hülle nie. */
   const zu = () => { const g = W.WFPNativeVault && W.WFPNativeVault.gate; return !!g && !!(g.blocked || g.fault || g.pausing); };
   // ---------- Datenbank des Kerns: nur lesen, nur bei offener Ablage ----------
@@ -162,7 +182,7 @@
       }
       const stuecke = new Map();
       for (const [id, k] of koepfe) {
-        if (!k.sig || !k.n) continue;
+        if (!k.sig || !k.n || !selbesModell(k.sig)) continue;
         const st = [], bs = bloecke.get(id) || new Map();
         for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos, wie der Kern
         if (st.length) stuecke.set(id, st.slice(0, k.n));
@@ -172,13 +192,17 @@
   }
 
   // ---------- Antworten an/aus ----------
-  let lauf = { an: false, mitAusschnitt: false, anzahl: 0 };
+  let lauf = { an: false, beginnt: false, mitAusschnitt: false, anzahl: 0 };
   let texteLive = new Map();
   const namenCache = new Map();
   const embed = () => W.SbkimEmbedding;
 
-  /** Baut den Korpus für die aktuelle Lage; Modul 04 ruft ihn bei jeder Frage neu (setLocalCorpus(function)). */
+  /** Die eine Stelle, die entscheidet, ob gerade etwas hinausgehen darf. */
+  const darf = () => (lauf.an || lauf.beginnt) && eigen() && !zu();
+
+  /** Der Bestand für die aktuelle Lage, bei jeder Frage neu gelesen; außerhalb des eigenen Netzes leer. */
   async function korpus() {
+    if (!darf()) return [];
     const { docs, stuecke } = await lesen();
     if (lauf.mitAusschnitt) {
       const k = korpusMitAusschnitt(docs, stuecke);
@@ -186,50 +210,64 @@
       return k.eintraege;
     }
     const e = embed();
-    const k = await korpusOeffentlich(docs, t => e.embedPassage(t), namenCache);
+    const k = await korpusNamen(docs, t => e.embedPassage(t), namenCache);
     lauf.anzahl = k.length;
     return k;
   }
 
-  /** Modul 23 bekommt in Sage einen eigenen Riegel (configure({ canAnswer }), #1221), der auch kurz vor dem Absenden fragt. Eine Fassung ohne ihn übergeht die
-      Angabe; dicht ist es auch dann (waechter). Eigener Aufruf, damit eine Fassung, die ihn ablehnt, den Rest nicht verhindert. */
-  function riegel(r, canAnswer) { try { r.configure({ canAnswer }); } catch { /* kennt ihn nicht */ } }
+  /** Der Riegel von Modul 23 (configure({ canAnswer }), gefragt vor der Suche und direkt vor dem Senden). Eine Fassung ohne ihn lehnt die Angabe
+      ab oder übergeht sie; dicht ist es auch dann (waechter). Eigener Aufruf, damit das Ablehnen den Rest nicht verhindert. */
+  function riegeln() { const r = rdv(); if (!r || typeof r.configure !== 'function') return false; try { r.configure({ canAnswer: darf }); } catch { /* kennt ihn nicht */ } return true; }
+  /** Wird das eigene Netz gerade erst abgeleitet (gleich nach dem Start oder nach einem neuen Code), kurz darauf warten. */
+  async function eigenAbwarten() { for (let i = 0; i < 50 && lage() === 'wird-abgeleitet'; i++) await new Promise(g => setTimeout(g, 100)); return eigen(); }
 
   async function an({ mitAusschnitt = false } = {}) {
     const r = rdv(), m = W.SbkimMatch, e = embed();
     if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: t('keinMycel') };
-    if (!m || typeof m.setLocalCorpus !== 'function' || typeof m.queryLocal !== 'function') return { ok: false, grund: t('keinMatch') };
+    if (!(await eigenAbwarten())) { aus(); return { ok: false, grund: t('nurEigen') }; }
+    if (zu()) return { ok: false, grund: t('gesperrt') };
+    if (!m || typeof m.queryLocal !== 'function') return { ok: false, grund: t('keinMatch') };
     if (!e || typeof e.embedPassage !== 'function' || typeof e.embedQuery !== 'function')
       return { ok: false, grund: t('keinModell') };
-    if (mitAusschnitt && !eigen()) return { ok: false, grund: t('nurEigen') };
-    if (lauf.an) aus();
-    lauf = { an: false, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
+    // Ohne eigene Kennung kann Modul 23 nichts anmelden. Angelegt wird sie nur von der Person im Siegel, nie von hier
+    if (W.SbkimSpore && typeof W.SbkimSpore.getOwnSpore === 'function') { let s = null; try { s = await W.SbkimSpore.getOwnSpore(); } catch { /* keine */ } if (!s || !s.id) { aus(); return { ok: false, grund: t('keineKennung') }; } }
+    aus();
+    const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
+    const nein = grund => { if (lauf === dieser) aus(); return { ok: false, grund }; };
     try {
-      if (typeof e.init === 'function') await e.init();
+      riegeln();
+      // Der Kern lädt nur, was auf dem Gerät liegt, nie ungefragt aus dem Netz (ab 1.2.21)
+      if (W.WFP && typeof W.WFP.modellBereit === 'function') { try { await W.WFP.modellBereit(); } catch (x) { return nein(x && x.code === 'modell_nicht_auf_dem_geraet' ? t('keinModell') : String((x && x.message) || x)); } }
+      else if (typeof e.init === 'function') await e.init({ nurVomGeraet: true });
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
-      r.configure({ prepareCorpus: korpus, match: waechter(mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : m, zu) });
-      riegel(r, () => !zu());
+      if (!darf() || lauf !== dieser) return nein(t(eigen() ? 'nichtAn' : 'nurEigen'));
+      const suche = mitBestand(m, korpus);
+      r.configure({ prepareCorpus: null, match: waechter(dieser.mitAusschnitt ? antwortFilter(suche, { istEigen: eigen, texte: () => texteLive }) : suche, darf) });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
-      if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || t('anmelden') }; }
+      if (ann && ann.ok === false) return nein(ann.reason || t('anmelden'));
+      if (!darf() || lauf !== dieser) return nein(t(eigen() ? 'nichtAn' : 'nurEigen'));   // inzwischen ausgeschaltet, gesperrt oder das Netz gewechselt
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
-      lauf.an = !!(res && res.ok);
-      if (!lauf.an) { aus(); return { ok: false, grund: (res && res.reason) || t('nichtAn') }; }
-      // Erst NACH enableAnswering: Modul 23 legt dort einmal eine feste Liste aus prepareCorpus ab (ensureAnswerCorpus). Die Funktion
-      // ersetzt sie, damit jede Frage den aktuellen Stand liest (neue Dokumente ohne Aus/An).
-      m.setLocalCorpus(korpus);
-      return { ok: true, anzahl: lauf.anzahl, mitAusschnitt: lauf.mitAusschnitt };
-    } catch (x) { aus(); return { ok: false, grund: String((x && x.message) || x) }; }
+      if (lauf !== dieser) return { ok: false, grund: t('nichtAn') };
+      if (!res || !res.ok || !eigen()) return nein((res && res.reason) || t(eigen() ? 'nichtAn' : 'nurEigen'));
+      dieser.an = true; dieser.beginnt = false;
+      return { ok: true, anzahl: dieser.anzahl, mitAusschnitt: dieser.mitAusschnitt };
+    } catch (x) { return nein(String((x && x.message) || x)); }
   }
+  /** Aus. Riegel und Wächter bleiben stehen und sagen jetzt nein: ohne sie dürfte Modul 23 antworten, wenn es jemand anderes einschaltet. */
   function aus() {
     const r = rdv(), m = W.SbkimMatch;
-    lauf.an = false; lauf.mitAusschnitt = false; texteLive = new Map();
+    lauf = { an: false, beginnt: false, mitAusschnitt: false, anzahl: 0 }; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
-    try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
-    if (r) riegel(r, null);
-    try { if (m && typeof m.setLocalCorpus === 'function') m.setLocalCorpus(null); } catch { /* fail-soft */ }
+    try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: m && typeof m.queryLocal === 'function' ? waechter(m, darf) : null }); } catch { /* fail-soft */ }
+    riegeln();
     return { ok: true };
   }
-  const stand = () => ({ an: lauf.an, mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
+  /** Ist das eigene Netz weg (Chefcode entfernt oder ungültig), ist auch das Antworten aus und bleibt es: ein neuer Code schaltet es nicht von selbst wieder ein. */
+  function nachsehen() {
+    if (!lauf.an || !['oeffentlich', 'raum', 'ungueltig'].includes(lage())) return;
+    aus(); merken({ an: false });
+  }
+  const stand = () => ({ an: lauf.an && eigen() && rdv()._meta.answering !== false, mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
 
   // ---------- Kasten in den Einstellungen (unter dem Chefcode) ----------
   const merken = v => { try { localStorage.setItem(SPEICHER, JSON.stringify(v)); } catch { /* fail-soft */ } };
@@ -246,20 +284,26 @@
     rumpf.append(zeile, s1.l, s2.l, meldung);
     const zeichnen = () => {
       const s = stand();
-      s1.c.checked = s.an; s2.c.checked = s.an && s.mitAusschnitt; s2.c.disabled = !s.eigen;
-      zeile.textContent = s.an ? t(s.mitAusschnitt ? 'standAusschnitt' : 'standNamen').replace('{n}', String(s.anzahl)) : t('standAus');
+      s1.c.checked = s.an; s2.c.checked = s.an && s.mitAusschnitt; s1.c.disabled = s2.c.disabled = !s.eigen;
+      zeile.textContent = s.an ? t(s.mitAusschnitt ? 'standAusschnitt' : 'standNamen').replace('{n}', String(s.anzahl)) : t(s.eigen ? 'standAus' : 'standOeffentlich');
+      return JSON.stringify([s.an, s.eigen, s.mitAusschnitt]);
     };
+    // Der Chefcode steht im Kasten darüber und wird bei offenen Einstellungen geändert: nachsehen und nur bei einer Änderung neu zeichnen.
+    let zuletzt = '';
+    const folgen = () => { if (!el.isConnected) return; nachsehen(); if (!laeuft) { const s = stand(), jetzt = JSON.stringify([s.an, s.eigen, s.mitAusschnitt]); if (jetzt !== zuletzt) zuletzt = zeichnen(); } setTimeout(folgen, 700); };
+    let laeuft = false;
     const schalten = async () => {
       meldung.textContent = '';
       if (!s1.c.checked) { aus(); merken({ an: false }); zeichnen(); return; }
-      const r = await an({ mitAusschnitt: s2.c.checked });
+      laeuft = true;
+      const r = await an({ mitAusschnitt: s2.c.checked }).finally(() => { laeuft = false; });
       if (!r.ok) { meldung.textContent = r.grund; s1.c.checked = false; merken({ an: false }); }
       else merken({ an: true, mitAusschnitt: r.mitAusschnitt });
       zeichnen();
     };
     s1.c.addEventListener('change', schalten);
     s2.c.addEventListener('change', () => { if (s1.c.checked) schalten(); });
-    zeichnen();
+    zuletzt = zeichnen(); setTimeout(folgen, 700);
     return el;
   }
   function einsetzen() {
@@ -270,18 +314,24 @@
   }
   new MutationObserver(einsetzen).observe(document.documentElement, { childList: true, subtree: true });
 
-  // Gemerkt „an“: nach dem Start wieder einschalten, sobald Mycel und Modell da sind (das Modell lädt nur der Kern, nie diese Datei).
+  // Gemerkt „an“: nach dem Start wieder einschalten, sobald eigenes Netz, Mycel und Modell da sind (das Modell lädt nur der Kern, nie diese Datei).
+  // Bis 1.0.38 galt der Schalter auch öffentlich. Steht kein eigenes Netz in der Einstellung, wird darum nichts verbunden und das Gemerkte gelöscht.
   let versuche = 0;
+  const netzGespeichert = () => { try { return !!rdv().readNetwork().present; } catch { return false; } };
   const wieder = () => {
     const g = gemerkt();
     if (!g.an || lauf.an) return;
     if (zu()) { setTimeout(wieder, 3000); return; }   // erst nach dem Entsperren, das zählt nicht als Versuch
     if (versuche++ > 40) return;
-    if (rdv() && W.SbkimMatch && embed()) { an({ mitAusschnitt: !!g.mitAusschnitt }); return; }
+    if (rdv() && lage() && !eigen() && lage() !== 'wird-abgeleitet' && !netzGespeichert()) { merken({ an: false }); return; }
+    if (eigen() && W.SbkimMatch && embed()) { an({ mitAusschnitt: !!g.mitAusschnitt }); return; }
     setTimeout(wieder, 3000);
   };
+  // Der Riegel steht, sobald Modul 23 geladen ist, auch ohne Schalter; danach sieht alle 5 s jemand nach, ob das eigene Netz noch da ist.
+  const wachen = () => { if (riegeln()) { setInterval(nachsehen, 5000); return; } setTimeout(wachen, 200); };
+  wachen();
   addEventListener('load', () => setTimeout(wieder, 2000));
 
-  W.WPPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, waechter, lesen, an, aus, stand, einsetzen,
+  W.WPPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusNamen, antwortFilter, waechter, mitBestand, darf, lesen, an, aus, stand, einsetzen,
     JE_DOK, GESAMT, ENDE, LABEL_MAX });
 })();

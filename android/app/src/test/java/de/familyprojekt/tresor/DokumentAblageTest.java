@@ -50,8 +50,8 @@ public class DokumentAblageTest {
             String n = name; if (nummerieren) for (int i = 1; suche(ordner, n) != null; i++) n = name + " (" + i + ")";
             String k = fremd(ordner, n, alsOrdner, "").kennung; schritt(); return k;
         }
-        @Override public void loeschen(String k) throws IOException { schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); weg(k); schritt(); }
-        int lesefehlerNr; boolean lesefehlerBleibt, listeKaputt; String lesefehlerBei, vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach, vorDemDok;
+        @Override public void loeschen(String k) throws IOException { if (vorDemLoeschen != null && doks.containsKey(k) && doks.get(k).name.matches("[0-9a-f-]{36}\\.fpt")) { Runnable w = vorDemLoeschen; vorDemLoeschen = null; w.run(); } schritt(); if (!doks.containsKey(k)) throw new IOException("weg"); if (platz >= 0) platz += doks.get(k).daten.length; weg(k); schritt(); }
+        long platz = -1; String kaputt; Runnable vorDemLoeschen; int lesefehlerNr; boolean lesefehlerBleibt, listeKaputt; String lesefehlerBei, vollBei, abgezogenBeiListe, imUmbenennenVon = FACHDATEI; Runnable vorDemZwischen, imUmbenennen, vorDemFach, vorDemDok;
         @Override public String umbenennen(String k, String name) {
             if (!kannUmbenennen) return null;
             schritt(); Dok d = doks.get(k); if (d == null) return null;
@@ -69,6 +69,8 @@ public class DokumentAblageTest {
                 @Override public void write(int b) throws IOException { write(new byte[] {(byte) b}, 0, 1); }
                 @Override public void write(byte[] b, int o, int n) throws IOException {
                     if (tot) throw new HartBeendet();
+                    if (platz >= 0 && n > platz) { d.daten = Arrays.copyOf(d.daten, d.daten.length + (int) platz); platz = 0; throw new IOException("write failed: ENOSPC (No space left on device)"); }
+                    if (platz >= 0) platz -= n;
                     if (vollBei != null && d.name.startsWith(vollBei)) { d.daten = Arrays.copyOf(b, n / 2); throw new IOException("VOLL"); }
                     int ganz = n, alt = d.daten.length; boolean ende = bisTot >= 0 && bisTot-- == 0; if (ende) n = n / 2;
                     d.daten = Arrays.copyOf(d.daten, alt + n); System.arraycopy(b, o, d.daten, alt, n);
@@ -78,6 +80,7 @@ public class DokumentAblageTest {
         }
         @Override public Ablage.Kanal kanal(String k) throws IOException {
             if (abgezogen) throw new DokumentAblage.Weg();
+            if (k.equals(kaputt)) throw new IOException("read failed: EIO (I/O error)");
             byte[] b = da(k).daten; if (abgezogenNachFehler && b.length == 100) abgezogen = ++nachFehler == 2; java.nio.file.Path p = java.nio.file.Files.createTempFile("dok", ".bin"); java.nio.file.Files.write(p, b);
             java.io.FileInputStream in = new java.io.FileInputStream(p.toFile()); return new Ablage.Kanal(in.getChannel(), () -> { in.close(); java.nio.file.Files.delete(p); });
         }
@@ -662,6 +665,236 @@ public class DokumentAblageTest {
                 int vorher = s.doks.size(); wu.quittieren(e.id, e.sha256); assertEquals("zweite Quittung legt nichts an", vorher, s.doks.size());
                 assertTrue(new Uebergaben(fa).bestaetigt("workflow-pdf-pro", e.id));
             }
+        }
+    }
+
+    // ---------- Viele Briefe auf einmal ----------
+    private static Uebergaben.Brief brief(String id, String text) { return new Uebergaben.Brief(id, "dok-" + id, "", id + ".txt", "text/plain", () -> new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8))); }
+    private static List<Uebergaben.Brief> briefe(int von, int bis) { List<Uebergaben.Brief> l = new ArrayList<>(); for (int i = von; i < bis; i++) l.add(brief("b" + i, "Brief " + i)); return l; }
+    private static String staende(List<Map<String, Object>> aus) { StringBuilder b = new StringBuilder(); for (Map<String, Object> m : aus) b.append(((String) m.get("stand")).charAt(0)); return b.toString(); }
+    private static java.util.Set<String> angekommen(TresorOrdner empfaenger) throws IOException {
+        Uebergaben u = new Uebergaben(empfaenger); java.util.Set<String> ids = new java.util.TreeSet<>();
+        for (Map<String, Object> m : u.offen()) { String id = (String) ((Map<?, ?>) m.get("vertrag")).get("id"); assertEquals("Brief " + id.substring(1), text(u.lesen((String) m.get("entryId")))); assertTrue("doppelt: " + id, ids.add(id)); }
+        return ids;
+    }
+
+    @Test public void sammelSendenInPaeckchenMitJeEinemStand() throws Exception {
+        Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung; List<Integer> schritte = new ArrayList<>();
+        try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            Uebergaben u = new Uebergaben(t); u.senden("familienakte", "b3", "dok-b3", "", "b3.txt", "text/plain", new ByteArrayInputStream("Brief 3".getBytes(StandardCharsets.UTF_8)));
+            List<Uebergaben.Brief> l1 = briefe(0, 120);
+            l1.set(5, new Uebergaben.Brief("../b5", "dok", "", "x", "text/plain", () -> null)); // Kennung ungültig
+            l1.set(6, new Uebergaben.Brief("b6", "dok-b6", "", "b6.txt", "text/plain", () -> { throw new java.io.FileNotFoundException("/geheim/b6"); }));
+            l1.set(7, brief("b8", "anderer Inhalt, gleiche Kennung")); // b8 kommt danach in derselben Liste
+            l1.set(9, new Uebergaben.Brief("b9", "dok-b9", "", "b9.txt", "text/plain", () -> { throw new SecurityException("Freigabe weg"); }));
+            l1.add(brief("b10", "Brief 10")); // zweimal in der Liste
+            long rev = hoechsteRevision(l.p, v); List<Map<String, Object>> aus = u.sendenAlle("familienakte", l1, (f, g) -> { assertEquals(121, g); schritte.add(f); return true; });
+            assertEquals("gggs" + "g" + "ffg" + "ff" + String.join("", java.util.Collections.nCopies(110, "g")) + "s", staende(aus));
+            assertEquals("TRESOR_UEBERGABE_KENNUNG", aus.get(5).get("grund")); assertEquals("kein Pfad nach außen", "TRESOR_UEBERGABE_QUELLE", aus.get(6).get("grund")); assertEquals("TRESOR_UEBERGABE_KONFLIKT", aus.get(8).get("grund")); assertEquals("TRESOR_UEBERGABE_QUELLE", aus.get(9).get("grund"));
+            assertEquals("je Päckchen ein Stand", rev + 3, hoechsteRevision(l.p, v)); assertEquals(122, schritte.size()); for (int i = 0; i < 122; i++) assertEquals(i, (int) schritte.get(i));
+            assertEquals(116, new Uebergaben(fa).offen().size()); assertEquals(aus.get(10).get("entryId"), aus.get(120).get("entryId"));
+            assertTrue("noch einmal: nichts Neues", staende(u.sendenAlle("familienakte", briefe(10, 120), null)).matches("s{110}")); assertEquals(rev + 3, hoechsteRevision(l.p, v));
+            // Auch nach Größe wird geteilt.
+            long alt = Uebergaben.paketBytes; try { Uebergaben.paketBytes = 20; u.sendenAlle("familienakte", briefe(200, 206), null); } finally { Uebergaben.paketBytes = alt; }
+            assertEquals("je 3 Briefe (8 Zeichen) ein Stand", rev + 5, hoechsteRevision(l.p, v));
+            assertTrue(u.sendenAlle("familienakte", new ArrayList<>(), null).isEmpty()); assertEquals(rev + 5, hoechsteRevision(l.p, v));
+        }
+    }
+    private static long hoechsteRevision(Probe p, String verwaltung) {
+        long r = 0; String o = p.suche(p.suche(p.suche(verwaltung, "verzeichnis").kennung, FACH).kennung, "workflow-pdf-pro").kennung;
+        for (Probe.Dok d : p.doks.values()) if (d.eltern.equals(o) && d.name.startsWith("v-")) r = Math.max(r, Long.parseLong(d.name.substring(2, 22))); return r;
+    }
+
+    @Test public void sammelSendenAbbrechenUndFehlerDesTresors() throws Exception {
+        Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung;
+        try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            Uebergaben u = new Uebergaben(t);
+            assertEquals("Abbrechen: was fertig ist, wird eingetragen", "ggggggg" + "ooooo", staende(u.sendenAlle("familienakte", briefe(0, 12), (f, g) -> f < 7))); assertEquals(7, angekommen(fa).size());
+            // Der Tresor geht im zweiten Päckchen nicht mehr: das erste bleibt, das zweite kommt ganz weg, der Rest bleibt offen.
+            Probe.Dok d = l.p.suche(v, FACHDATEI); byte[] heil = d.daten; int[] n = {0}; Map<String, byte[]>[] dateien = new Map[1];
+            List<Map<String, Object>> aus = u.sendenAlle("familienakte", briefe(20, 180), (f, g) -> { if (f == 50) dateien[0] = l.p.dateien(); if (f == 60) d.daten = "{}".getBytes(StandardCharsets.UTF_8); return true; });
+            d.daten = heil;
+            assertEquals(String.join("", java.util.Collections.nCopies(50, "g")) + String.join("", java.util.Collections.nCopies(11, "f")) + String.join("", java.util.Collections.nCopies(99, "o")), staende(aus));
+            assertEquals("TRESOR_BESCHAEDIGT", aus.get(55).get("grund")); assertEquals("nichts bleibt liegen", dateien[0].keySet(), l.p.dateien().keySet()); assertEquals(57, angekommen(fa).size());
+            // Beim Eintragen selbst.
+            l.p.vorDemStand = () -> d.daten = "{}".getBytes(StandardCharsets.UTF_8); String s = staende(u.sendenAlle("familienakte", briefe(300, 303), null)); d.daten = heil; // zu spät getauscht: der Stand steht
+            assertTrue(s, s.matches("g{3}|f{3}")); assertTrue(staende(u.sendenAlle("familienakte", briefe(300, 303), null)).matches("[gs]{3}")); assertEquals(60, angekommen(fa).size());
+        }
+    }
+
+    /** Hartes Ende an jeder Stelle: jedes Päckchen ist ganz oder gar nicht da, die Dateien bleiben auffindbar, erneutes Senden macht nichts doppelt. */
+    @Test public void sammelSendenHartBeendet() throws Exception {
+        for (boolean umbenennen : new boolean[] {true, false}) {
+            Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro")) { new Uebergaben(t).sendenAlle("familienakte", briefe(90, 91), null); }
+            String vorName = l.p.kinder(l.p.suche(l.p.suche(l.p.suche("w", "Eingang-Familienakte").kennung, "Uebergaben").kennung, "b90").kennung).get(0).name;
+            long alt = Uebergaben.paketBytes; Uebergaben.paketBytes = 15; boolean mitten = false, ohne = false;
+            try {
+                for (int stelle = 0; ; stelle++) {
+                    Probe p = l.p.kopie(); p.kannUmbenennen = umbenennen; boolean durch = false; String wo = (umbenennen ? "" : "ohne Umbenennen, ") + "Stelle " + stelle;
+                    try (TresorOrdner t = l.offen(p, "workflow-pdf-pro")) { p.bisTot = stelle; new Uebergaben(t).sendenAlle("familienakte", briefe(10, 14), null); durch = true; } catch (Probe.HartBeendet tot) { }
+                    p.bisTot = -1; p.tot = false; if (durch) { assertTrue(stelle > 30); break; }
+                    try (TresorOrdner t = l.offen(p, "workflow-pdf-pro"); TresorOrdner fa = l.offen(p, "familienakte")) {
+                        t.heilenErlauben(); fa.heilenErlauben(); int da = angekommen(fa).size() - 1; assertTrue(wo + ": " + da, da == 0 || da == 2 || da == 4); mitten |= da == 2;
+                        ohne |= !t.ohneEintrag(FACH).isEmpty();
+                        String s = staende(new Uebergaben(t).sendenAlle("familienakte", briefe(10, 14), null)); assertTrue(wo + ": " + s, s.matches("[gs]{4}")); assertEquals(wo, 5, angekommen(fa).size());
+                        java.util.Set<String> ganze = new java.util.HashSet<>(); // vollständige Dateien sind hier alle gleich lang
+                        for (Probe.Dok d : p.doks.values()) if (d.name.matches("[0-9a-f-]{36}\\.fpt") && d.daten.length == p.suche(p.suche(p.suche(p.suche("w", "Eingang-Familienakte").kennung, "Uebergaben").kennung, "b90").kennung, vorName).daten.length) assertTrue(wo + ": zweite Datei für denselben Brief", ganze.add(d.eltern));
+                    }
+                }
+            } finally { Uebergaben.paketBytes = alt; }
+            assertTrue("ein Päckchen da, eines nicht", mitten); assertTrue("Dateien ohne Eintrag kamen vor", ohne);
+        }
+    }
+
+    @Test public void sammelQuittierenUndSchonDa() throws Exception {
+        Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung;
+        try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            Uebergaben u = new Uebergaben(t), e = new Uebergaben(fa); List<Map<String, Object>> g = u.sendenAlle("familienakte", briefe(0, 8), null); List<Uebergaben.Quittung> q = new ArrayList<>();
+            String[] ids = new String[8], summen = new String[8]; for (int i = 0; i < 8; i++) { ids[i] = (String) g.get(i).get("entryId"); summen[i] = (String) e.beschreibung(ids[i]).get("sha256"); }
+            assertNull(u.quittung("familienakte", ids[0]));
+            q.add(new Uebergaben.Quittung(ids[0], summen[0], true)); q.add(new Uebergaben.Quittung(ids[1], summen[1], false)); q.add(new Uebergaben.Quittung(ids[2], summen[2], null));
+            q.add(new Uebergaben.Quittung(ids[3], summen[4], true)); q.add(new Uebergaben.Quittung("gibt-es-nicht", summen[4], true)); q.add(new Uebergaben.Quittung(ids[4], summen[4], true)); q.add(new Uebergaben.Quittung(ids[5], summen[5], true));
+            List<Map<String, Object>> aus = e.quittierenAlle(q, (f, n) -> f < 6);
+            assertEquals("qqqffqo", staende(aus)); assertEquals("TRESOR_UEBERGABE_PRUEFSUMME", aus.get(3).get("grund")); assertEquals("TRESOR_UEBERGABE_FEHLT", aus.get(4).get("grund"));
+            assertEquals(true, u.quittung("familienakte", ids[0]).get("schonDa")); assertEquals(false, u.quittung("familienakte", ids[1]).get("schonDa")); assertTrue(u.quittung("familienakte", ids[0]).get("am") instanceof Long);
+            assertFalse("nicht gesagt", u.quittung("familienakte", ids[2]).containsKey("schonDa")); assertNull(u.quittung("familienakte", ids[3])); assertNull(u.quittung("familienakte", ids[5]));
+            // Die erste gilt; noch einmal quittieren ist kein Fehler und ändert nichts.
+            assertEquals("q", staende(e.quittierenAlle(q.subList(0, 1), null))); e.quittieren(ids[0], summen[0], false); assertEquals(true, u.quittung("familienakte", ids[0]).get("schonDa"));
+            e.quittieren(ids[6], summen[6]); assertFalse(u.quittung("familienakte", ids[6]).containsKey("schonDa"));
+            // Halbe Quittung (App endete): übernommen, Rest nicht gesagt.
+            l.p.suche(l.p.suche(l.p.suche(v, "marken").kennung, "familienakte").kennung, FACH + "--" + ids[0] + ".json").daten = "{\"for".getBytes(StandardCharsets.UTF_8);
+            assertTrue(u.quittung("familienakte", ids[0]).isEmpty()); assertTrue(u.bestaetigt("familienakte", ids[0]));
+            try (TresorOrdner fremd = l.offen("private-brain")) { erwartet("TRESOR_UEBERGABE_FREMD", () -> new Uebergaben(fremd).quittung("familienakte", ids[0])); }
+            // Tresor weg mitten darin: aufhören, der Rest bleibt offen.
+            List<Uebergaben.Quittung> r = Arrays.asList(new Uebergaben.Quittung(ids[3], summen[3], null), new Uebergaben.Quittung(ids[5], summen[5], null), new Uebergaben.Quittung(ids[7], summen[7], null));
+            assertEquals("qfo", staende(e.quittierenAlle(r, (f, n) -> { l.p.abgezogen = f == 1; return true; }))); l.p.abgezogen = false; assertEquals("qqq", staende(e.quittierenAlle(r, null)));
+        }
+    }
+
+    // ---------- Nach der unabhängigen Prüfung von Paketstand 2 ----------
+    private static String wieOft(String was, int n) { return String.join("", java.util.Collections.nCopies(n, was)); }
+
+    /** Die Marke steht, nur das Nachlesen scheitert kurz (Karte weg): Wiederholen darf sie nie löschen. */
+    @Test public void quittungUeberstehtDasWiederholen() throws Exception {
+        for (boolean sammel : new boolean[] {true, false}) {
+            Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+                Uebergaben u = new Uebergaben(t), e = new Uebergaben(fa); String id = (String) u.sendenAlle("familienakte", briefe(1, 2), null).get(0).get("entryId"), sum = (String) e.beschreibung(id).get("sha256");
+                List<Uebergaben.Quittung> q = Arrays.asList(new Uebergaben.Quittung(id, sum, true)); l.p.lesefehlerBei = id + ".json"; l.p.lesefehlerNr = 1;
+                if (sammel) assertEquals("f", staende(e.quittierenAlle(q, null))); else assertThrows(IOException.class, () -> e.quittieren(id, sum, true));
+                l.p.lesefehlerBei = null;
+                for (int i = 0; i < 2; i++) { if (sammel) assertEquals("q", staende(e.quittierenAlle(q, null))); else e.quittieren(id, sum, true); assertTrue("Marke noch da", u.bestaetigt("familienakte", id)); assertEquals(true, u.quittung("familienakte", id).get("schonDa")); }
+                assertTrue("nicht noch einmal angeboten", e.offen().isEmpty());
+            }
+        }
+    }
+
+    /** Zwei Fenster derselben App senden dasselbe: nie zwei Einträge, nie ein Eintrag ohne Datei, nie eine übrige Datei. */
+    @Test public void zweiFensterSendenDasselbe() throws Exception {
+        for (int fall = 0; fall < 4; fall++) {
+            Lage l = new Lage(); String v = l.p.suche("w", "Tresorordner").kennung, wo = "Fall " + fall; int f0 = fall;
+            try (TresorOrdner a = l.offen("workflow-pdf-pro"); TresorOrdner b = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+                a.fachAnlegen(FACH); Probe.Dok d = l.p.suche(v, FACHDATEI); byte[] heil = d.daten; Uebergaben ua = new Uebergaben(a), ub = new Uebergaben(b);
+                List<Map<String, Object>> aus = ua.sendenAlle("familienakte", briefe(1, 7), (n, g) -> {
+                    if (n != 3) return true;
+                    try {
+                        List<Uebergaben.Brief> l2 = briefe(1, f0 == 0 ? 7 : 3); if (f0 == 1) l2.set(1, brief("b2", "Brief 2, aber anders"));
+                        assertTrue(staende(ub.sendenAlle("familienakte", l2, null)).startsWith("gg"));
+                        if (f0 == 2) d.daten = "{}".getBytes(StandardCharsets.UTF_8); // A scheitert danach: was B eingetragen hat, bleibt
+                        if (f0 == 3) for (Probe.Dok x : new ArrayList<>(l.p.doks.values())) if (x.name.equals("b3")) for (DokumentAblage.Kind k : l.p.kinder(x.kennung)) l.p.weg(k.kennung);
+                    } catch (IOException e) { throw new AssertionError(e); }
+                    return true;
+                });
+                d.daten = heil;
+                assertEquals(wo, new String[] {"ssssss", "sfgggg", "ffffoo", "ssfggg"}[fall], staende(aus));
+                if (fall == 1) assertEquals("TRESOR_UEBERGABE_KONFLIKT", aus.get(1).get("grund")); if (fall == 3) assertEquals("TRESOR_DATEI_FEHLT", aus.get(2).get("grund"));
+                for (Map<String, Object> m : new Uebergaben(fa).offen()) new Uebergaben(fa).lesen((String) m.get("entryId")); // jeder Eintrag hat seine Datei
+                if (fall != 1) { String s = staende(ua.sendenAlle("familienakte", briefe(1, 7), null)); assertTrue(wo + ": " + s, s.matches("[gs]{6}")); }
+                java.util.Set<String> ids = new java.util.HashSet<>(); for (Map<String, Object> m : new Uebergaben(fa).offen()) assertTrue(wo + ": doppelt", ids.add((String) ((Map<?, ?>) m.get("vertrag")).get("id"))); assertEquals(wo, 6, ids.size());
+                int dateien = 0; for (Probe.Dok x : l.p.doks.values()) if (x.name.matches("[0-9a-f-]{36}\\.fpt") && l.p.doks.get(x.eltern).name.matches("b[1-6]")) dateien++; assertEquals(wo + ": keine übrige Datei", 6, dateien);
+            }
+        }
+        // Einzeln: B war zwischen Nachsehen und Eintragen schneller.
+        for (boolean gleich : new boolean[] {true, false}) {
+            Lage l = new Lage(); try (TresorOrdner a = l.offen("workflow-pdf-pro"); TresorOrdner b = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+                String[] vonB = new String[1]; a.fachAnlegen(FACH);
+                l.p.vorDemDok = () -> { try { vonB[0] = new Uebergaben(b).senden("familienakte", "x", "dok-x", "", "x.txt", "text/plain", new ByteArrayInputStream((gleich ? "Hallo" : "anders").getBytes(StandardCharsets.UTF_8))).id; } catch (IOException e) { throw new AssertionError(e); } };
+                if (gleich) { String id = anFa(a, "x").id; assertEquals("der Eintrag von B gilt", vonB[0], id); } else erwartet("TRESOR_UEBERGABE_KONFLIKT", () -> anFa(a, "x"));
+                assertEquals(1, new Uebergaben(fa).offen().size()); new Uebergaben(fa).lesen(vonB[0]);
+            }
+        }
+    }
+
+    /** Eine alte, unlesbare Datei beim Brief b2 hält die anderen nicht auf. */
+    @Test public void einGestoerterBriefHaeltDieAnderenNichtAuf() throws Exception {
+        Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            t.fachAnlegen(FACH); l.p.kaputt = l.p.fremd(l.p.fremd(l.p.fremd(l.p.suche("w", "Eingang-Familienakte").kennung, "Uebergaben", true, "").kennung, "b2", true, "").kennung, "0b0f6d3e-1111-4222-8333-444455556666.fpt", false, "alt").kennung;
+            for (int i = 0; i < 2; i++) { List<Map<String, Object>> aus = new Uebergaben(t).sendenAlle("familienakte", briefe(0, 120), null); String w = i == 0 ? "g" : "s"; assertEquals(w + w + "f" + wieOft(w, 117), staende(aus)); assertEquals("TRESOR_NICHT_VERFUEGBAR", aus.get(2).get("grund")); }
+            assertEquals(119, angekommen(fa).size());
+        }
+    }
+
+    @Test public void speicherVollBehaeltDasGeschriebene() throws Exception {
+        int[] fertig = new int[2];
+        for (int fall = 0; fall < 2; fall++) {
+            Lage l = new Lage(); char[] gross = new char[fall == 0 ? 60000 : 1500]; Arrays.fill(gross, 'x'); String text = new String(gross); List<Uebergaben.Brief> l1 = new ArrayList<>(); for (int i = 0; i < 40; i++) l1.add(brief("b" + i, text + i));
+            try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+                t.fachAnlegen(FACH); l.p.platz = fall == 0 ? 60000 * 20 + 40000 : 30000; int vorher = 0; // Fall 1: Die Briefe sind kleiner als ein Verzeichnis-Stand
+                List<Map<String, Object>> aus = new Uebergaben(t).sendenAlle("familienakte", l1, null); String s = staende(aus); fertig[fall] = s.replaceAll("[^g]", "").length();
+                assertTrue(s, fertig[fall] > (fall == 0 ? 18 : 3) && s.contains("f")); for (Map<String, Object> m : aus) if (m.containsKey("grund")) assertEquals("nicht die Quelle ist schuld", "TRESOR_SPEICHER_VOLL", m.get("grund"));
+                assertEquals("gemeldet = angekommen", fertig[fall], new Uebergaben(fa).offen().size());
+                l.p.platz = -1; assertTrue(staende(new Uebergaben(t).sendenAlle("familienakte", l1, null)).matches("[gs]{40}")); assertEquals(40, new Uebergaben(fa).offen().size());
+            }
+        }
+    }
+
+    @Test public void gesperrtOderGescheitertNurVersuchtesHeisstFehler() throws Exception {
+        for (int fall = 0; fall < 3; fall++) {
+            Lage l = new Lage(); int f0 = fall; try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+                List<Map<String, Object>> aus = new Uebergaben(t).sendenAlle("familienakte", briefe(0, 120), (n, g) -> {
+                    if (f0 == 0 && n == 55 || f0 == 2 && n == 0) t.close(); // gesperrt
+                    if (f0 == 1 && n == 99) l.p.neuScheitert = true; // Eintragen am Ende des zweiten Päckchens
+                    return true;
+                });
+                l.p.neuScheitert = false;
+                assertEquals(new String[] {wieOft("g", 50) + wieOft("f", 6) + wieOft("o", 64), wieOft("g", 50) + wieOft("f", 50) + wieOft("o", 20), "f" + wieOft("o", 119)}[fall], staende(aus));
+                if (fall != 1) assertEquals("TRESOR_GESPERRT", aus.get(fall == 0 ? 55 : 0).get("grund"));
+                try (TresorOrdner neu = l.offen("workflow-pdf-pro")) {
+                    assertTrue(staende(new Uebergaben(neu).sendenAlle("familienakte", briefe(0, 120), null)).matches("[gs]{120}")); assertEquals(120, angekommen(fa).size());
+                    neu.close(); aus = new Uebergaben(neu).sendenAlle("familienakte", briefe(0, 3), null); assertEquals("schon vorher gesperrt: nichts versucht", "ooo", staende(aus)); assertEquals("TRESOR_GESPERRT", aus.get(0).get("grund"));
+                }
+            }
+        }
+        // Wirft die Anzeige der App, ist das Fertige trotzdem eingetragen.
+        Lage l = new Lage(); try (TresorOrdner t = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            assertThrows(IllegalStateException.class, () -> new Uebergaben(t).sendenAlle("familienakte", briefe(0, 9), (n, g) -> { if (n == 4) throw new IllegalStateException("Anzeige"); return true; })); assertEquals(4, angekommen(fa).size());
+        }
+    }
+
+    /** Während A nach einem Fehler aufräumt, trägt ein zweites Fenster eine der Dateien ein: Sie bleibt. */
+    @Test public void aufraeumenSiehtVorJederDateiFrischNach() throws Exception {
+        Lage l = new Lage(); try (TresorOrdner a = l.offen("workflow-pdf-pro"); TresorOrdner b = l.offen("workflow-pdf-pro"); TresorOrdner fa = l.offen("familienakte")) {
+            a.fachAnlegen(FACH); boolean[] lief = new boolean[1];
+            l.p.vorDemLoeschen = () -> { l.p.neuScheitert = false; try { assertEquals("g", staende(new Uebergaben(b).sendenAlle("familienakte", briefe(7, 8), null))); lief[0] = true; } catch (IOException e) { throw new AssertionError(e); } };
+            assertEquals("ffffffffff", staende(new Uebergaben(a).sendenAlle("familienakte", briefe(0, 10), (n, g) -> { if (n == 9) l.p.neuScheitert = true; return true; }))); assertTrue(lief[0]);
+            assertEquals(new java.util.TreeSet<>(Arrays.asList("b7")), angekommen(fa)); // liest auch den Inhalt
+        }
+    }
+
+    /** Windows nennt „voll“ in der Sprache des Systems: erkannt wird es am freien Platz, nicht am Text. */
+    @Test public void speicherVollOhneBekanntenText() throws Exception {
+        for (long frei : new long[] {5000, 1L << 40, -1}) {
+            DateiAblage echt = new DateiAblage(java.nio.file.Files.createTempDirectory("voll").toFile()); boolean[] voll = new boolean[1];
+            Ablage a = (Ablage) java.lang.reflect.Proxy.newProxyInstance(Ablage.class.getClassLoader(), new Class<?>[] {Ablage.class}, (x, m, arg) -> {
+                if (m.getName().equals("freierPlatz")) return frei;
+                Object o; try { o = m.invoke(echt, arg); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+                if (!voll[0] || !m.getName().equals("neu") || !((String) arg[0]).matches(".*/[0-9a-f-]{36}\\.fpt")) return o;
+                ((OutputStream) o).close(); return new OutputStream() { @Override public void write(int b) throws IOException { throw new IOException("Es steht nicht genug Speicherplatz auf dem Datenträger zur Verfügung"); } };
+            });
+            try (TresorOrdner t = TresorOrdner.anlegen(a, "workflow-pdf-pro", "Erfundenes Kennwort 1")) {
+                List<Map<String, Object>> aus = new Uebergaben(t).sendenAlle("familienakte", briefe(0, 3), (n, g) -> { voll[0] = n == 1; return true; });
+                assertEquals("gfg", staende(aus)); assertEquals(frei == 5000 ? "TRESOR_SPEICHER_VOLL" : "TRESOR_NICHT_VERFUEGBAR", aus.get(1).get("grund"));
+            }
+            assertTrue("die Platte nennt ihren freien Platz", echt.freierPlatz() > 0); assertTrue(new UnterAblage(echt, "Eingang-Familienakte").freierPlatz() > 0); assertEquals("abgezogen", -1, new DateiAblage(new java.io.File("/gibt/es/nicht")).freierPlatz());
         }
     }
 }

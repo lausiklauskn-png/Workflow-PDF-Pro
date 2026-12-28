@@ -38,10 +38,10 @@
       catch(error){return {entryId:row.entryId,fehler:String(error.message)};}
     });
   }
-  async function receive(vaultId,entry){
-    if(!C.entry(entry?.entryId))throw Error('PRO_CONTRACT_INVALID');
-    const expected=C.contract(entry.vertrag,C.APP);
-    return store.run(async ctx=>{
+  // Liest, prüft und speichert einen Brief dauerhaft. Quittiert wird erst danach, vom Aufrufer.
+  async function takeIn(ctx,vaultId,entry){
+      if(!C.entry(entry?.entryId))throw Error('PRO_CONTRACT_INVALID');
+      const expected=C.contract(entry.vertrag,C.APP);
       await connected(vaultId);
       const read=await call(vaultId,'lesen',{entryId:entry.entryId}),m=C.contract(read?.vertrag,C.APP);
       if(read.entryId!==entry.entryId||JSON.stringify(m)!==JSON.stringify(expected))throw Error('PRO_IDENTITY_CONFLICT');
@@ -49,10 +49,42 @@
       if(data.length!==m.groesse||await store.hash(data)!==m.sha256)throw Error('PRO_BYTES_CHANGED');
       const saved=await WFPDurableImport.take(new File([data],m.name,{type:m.mime}),
         {kind:'pro',vaultId,source:m.quelle,transfer:m.id},{sha256:m.sha256,size:m.groesse,contract:m},ctx);
-      const ack=await call(vaultId,'quittieren',{entryId:entry.entryId,sha256:m.sha256});
-      if(ack?.stand!=='im-eingang')throw Error('PRO_RECEIPT_UNCONFIRMED');
-      return saved;
-    });
+      return {saved,sha256:m.sha256};
+  }
+  // Diese App legt jeden übernommenen Brief als eigenes Dokument an und lässt nie einen als doppelt weg: schonDa ist immer false.
+  const receive=(vaultId,entry)=>store.run(async ctx=>{
+    const {saved,sha256}=await takeIn(ctx,vaultId,entry);
+    const ack=await call(vaultId,'quittieren',{entryId:entry.entryId,sha256,schonDa:false});
+    if(ack?.stand!=='im-eingang')throw Error('PRO_RECEIPT_UNCONFIRMED');
+    return saved;
+  });
+  const codeOf=error=>String(error?.code||error?.message||'PRO_FAILED');
+  // Geht der Tresor noch? Sonst scheiterte jeder weitere Brief genauso: aufhören, der Rest bleibt offen.
+  const alive=async vaultId=>{try{await connected(vaultId);return true;}catch{return false;}};
+  /** Mehrere übernehmen. Je Brief {entryId,name,stand:'uebernommen'|'fehler'|'offen',fehler?}. Quittiert wird in Gruppen, aber nur, was schon
+      dauerhaft gespeichert ist; endet die App davor, steht der Brief noch im Eingang und wird beim nächsten Mal nur quittiert. */
+  async function receiveMany(vaultId,entries,progress){
+    const out=entries.map(e=>({entryId:e.entryId,name:e.vertrag?.name||'',stand:'offen'}));let waiting=[],go=true;
+    const ack=async()=>{
+      const group=waiting;waiting=[];if(!group.length)return;
+      try{
+        const r=await call(vaultId,'quittierenAlle',{quittungen:group.map(x=>({entryId:x.row.entryId,sha256:x.sha256,schonDa:false}))});
+        if(!Array.isArray(r?.items))throw Error('PRO_RECEIPT_UNCONFIRMED');
+        for(const x of group){
+          const item=r.items.find(i=>i?.entryId===x.row.entryId);
+          if(item?.stand==='quittiert')x.row.stand='uebernommen';
+          else{x.row.stand='fehler';x.row.fehler=item?.grund||'PRO_RECEIPT_UNCONFIRMED';}
+        }
+      }catch(error){for(const x of group){x.row.stand='fehler';x.row.fehler=codeOf(error);}go=false;}
+    };
+    for(let i=0;i<entries.length&&go;i++){
+      if(progress&&progress(i,entries.length)===false)break;
+      try{const {sha256}=await store.run(ctx=>takeIn(ctx,vaultId,entries[i]));waiting.push({row:out[i],sha256});}
+      catch(error){out[i].stand='fehler';out[i].fehler=codeOf(error);if(!await alive(vaultId))break;}
+      if(waiting.length>=20)await ack();
+    }
+    await ack();
+    return out;
   }
   async function sourceOf(file,ctx){
     const proof=origins.get(file);
@@ -89,7 +121,7 @@
     const answer=await call(row.vaultId,'stand',{ziel:row.vertrag.ziel,entryId:row.entryId});
     if(typeof answer?.bestaetigt!=='boolean')throw Error('PRO_RECEIPT_UNCONFIRMED');
     if(answer.bestaetigt&&row.stand!=='im-eingang'){
-      row={...row,stand:'im-eingang'};await ctx.repo.put(row);
+      row={...row,stand:'im-eingang',...(answer.schonDa===true?{schonDa:true}:{})};await ctx.repo.put(row);
     }
     if(row.stand==='im-eingang'){
       await releaseConfirmed(ctx,await store.snapshotIn(ctx));
@@ -101,22 +133,77 @@
     if(row.stand==='im-eingang')return row;
     const m=row.vertrag,data=await store.readPayload(ctx,{payloadId:row.payloadId,sha256:m.sha256,groesse:m.groesse});
     const result=await call(row.vaultId,'senden',{vertrag:m,dataBase64:encode(data)});
-    if(!C.entry(result?.id)||result.sha256!==m.sha256||result.groesse!==m.groesse||result.name!==m.name||result.art!==m.mime||
-      result.schreiber!==C.APP||result.verschluesselung!=='fpt1'||typeof result.verweis!=='string'||!result.verweis.startsWith('Uebergaben/'+m.id+'/')||
-      row.entryId&&row.entryId!==result.id)throw Error('PRO_SEND_UNCONFIRMED');
+    checkSent(row,result);
     row={...row,entryId:result.id,stand:'weitergegeben'};await ctx.repo.put(row);
     return confirmIn(ctx,row);
   }
-  async function send(files,target,vaultId){
+  function checkSent(row,result){
+    const m=row.vertrag;
+    if(!C.entry(result?.id)||result.sha256!==m.sha256||result.groesse!==m.groesse||result.name!==m.name||result.art!==m.mime||
+      result.schreiber!==C.APP||result.verschluesselung!=='fpt1'||typeof result.verweis!=='string'||!result.verweis.startsWith('Uebergaben/'+m.id+'/')||
+      row.entryId&&row.entryId!==result.id)throw Error('PRO_SEND_UNCONFIRMED');
+  }
+  /** Mehrere vorbereitete Ausgaben an EIN Ziel, in Päckchen (ein Verzeichnis-Stand je Päckchen; höchstens so viel, wie durch einen Aufruf der
+      Windows-Brücke passt). Antwort je Zeile: die Zeile mit ihrem neuen Stand, dazu `fehler`, wenn sie nicht hinausging. Ein gestörter Brief
+      hält die anderen nicht auf; geht der Tresor nicht mehr oder wird angehalten, bleibt der Rest „vorbereitet“ und steht im Ausgang. */
+  const PACK=50;
+  // Android wandelt eine Anfrage mehrfach um: 20 MiB brauchten gemessen 128 bis 160 MB Heap. Darum dort kleinere Päckchen; eine einzelne größere Datei geht allein.
+  const PACK_BYTES=Capacitor.getPlatform?.()==='windows'?C.MAX:6*1024*1024;
+  async function sendRows(ctx,rows,progress){
+    const state=new Map(rows.map(r=>[r.id,r])),open=[...state.values()].filter(r=>r.stand!=='im-eingang');let i=0,confirmed=false;
+    const failed=(row,error)=>state.set(row.id,{...row,fehler:codeOf(error)});
+    while(i<open.length){
+      if(progress&&progress(i,open.length)===false)break;
+      const pack=[];let size=0;
+      for(;i<open.length&&pack.length<PACK&&(!pack.length||size+open[i].vertrag.groesse<=PACK_BYTES);i++){
+        const row=open[i],m=row.vertrag;
+        try{pack.push({row,dataBase64:encode(await store.readPayload(ctx,{payloadId:row.payloadId,sha256:m.sha256,groesse:m.groesse}))});size+=m.groesse;}
+        catch(error){failed(row,error);}
+      }
+      if(!pack.length)continue;
+      let items;
+      try{
+        await connected(pack[0].row.vaultId);
+        items=(await call(pack[0].row.vaultId,'sendenAlle',{ziel:pack[0].row.vertrag.ziel,briefe:pack.map(x=>({vertrag:x.row.vertrag,dataBase64:x.dataBase64}))}))?.items;
+        if(!Array.isArray(items)||items.length!==pack.length)throw Error('PRO_SEND_UNCONFIRMED');
+      }catch(error){for(const x of pack)failed(x.row,error);break;}
+      let stop=false;
+      for(let k=0;k<pack.length;k++){
+        const {row}=pack[k],item=items[k];
+        if(item?.stand!=='gesendet'&&item?.stand!=='schon-da'){if(item?.stand==='offen')stop=true;if(item?.stand!=='offen'||item.grund)failed(row,Error(item?.grund||'PRO_SEND_UNCONFIRMED'));continue;}
+        try{
+          checkSent(row,item.eintrag);
+          const done=item.bestaetigt===true,next={...row,entryId:item.eintrag.id,stand:done?'im-eingang':'weitergegeben',...(done&&item.schonDa===true?{schonDa:true}:{})};
+          await ctx.repo.put(next);state.set(row.id,next);confirmed||=done;
+        }catch(error){failed(row,error);}
+      }
+      if(stop)break;
+    }
+    if(confirmed)await releaseConfirmed(ctx,await store.snapshotIn(ctx));
+    return rows.map(r=>state.get(r.id));
+  }
+  async function send(files,target,vaultId,progress){
     if(!Array.isArray(files)||!files.length||files.some(file=>!C.accepts(target,file)))throw Error('PRO_FILE_TYPE_OR_SIZE');
     const z=await connected(vaultId);
     return store.run(async ctx=>{
       // Validate the whole selected batch before its first native send.
       for(const file of files)await sourceOf(file,ctx);
-      const results=[];for(const file of files)results.push(await sendIn(ctx,await prepare(ctx,z.kennung,file,target)));
-      return results;
+      if(files.length===1)return [await sendIn(ctx,await prepare(ctx,z.kennung,files[0],target))];
+      // Erst alle in den Ausgang: Was nicht hinausgeht, lässt sich von dort wiederholen, auch nach einem Neustart.
+      const rows=[];for(const file of files)try{rows.push(await prepare(ctx,z.kennung,file,target));}catch(error){rows.push({name:file.name,stand:'nicht-vorbereitet',fehler:codeOf(error)});}
+      const ready=rows.filter(r=>r.id),sent=ready.length?await sendRows(ctx,ready,progress):[];let k=0;
+      return rows.map(r=>r.id?sent[k++]:r);
     });
   }
+  /** Alles, was im Ausgang noch nicht bereitgestellt ist, noch einmal; nach Ziel getrennt. */
+  const retryAll=(vaultId,progress)=>store.run(async ctx=>{
+    const rows=(await store.snapshotIn(ctx)).filter(r=>r.kind==='ausgang'&&r.stand==='vorbereitet'&&r.vaultId===vaultId),out=[];let go=true;
+    for(const target of new Set(rows.map(r=>r.vertrag.ziel))){
+      const part=rows.filter(r=>r.vertrag.ziel===target);
+      out.push(...(go?await sendRows(ctx,part,progress&&((i)=>go=progress(out.length+i,rows.length)!==false)):part));
+    }
+    return out;
+  });
   const outbox=()=>store.run(async ctx=>{
     const rows=await store.snapshotIn(ctx);
     // Resume a cleanup interrupted after the receipt committed. The completed
@@ -125,5 +212,5 @@
   });
   const retry=id=>store.run(async ctx=>{const row=await store.validate(await ctx.repo.get(id));if(row.kind!=='ausgang')throw Error('PRO_RECEIPT_INVALID');return sendIn(ctx,row);});
   const confirm=id=>store.run(async ctx=>{const row=await store.validate(await ctx.repo.get(id));if(row.kind!=='ausgang')throw Error('PRO_RECEIPT_INVALID');await connected(row.vaultId);return confirmIn(ctx,row);});
-  window.WFPProTransfers=Object.freeze({capture,state,inbox,receive,send,outbox,retry,confirm});
+  window.WFPProTransfers=Object.freeze({capture,state,inbox,receive,receiveMany,send,outbox,retry,retryAll,confirm});
 })();

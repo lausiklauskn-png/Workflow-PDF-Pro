@@ -72,6 +72,8 @@ export async function oeffnen(u, alt = null) {
     try {
       // Beim Öffnen zeichnet der Kern seit 1.0.33 nur noch einmal (ersterTipp). Der Riegel für ein zweites, spätes Zeichnen bleibt und wird hier mit der alten Reihenfolge geprüft.
       await page.evaluate(a => Object.assign(window.__fensterAlt, { ohneVorab: true }, a), alt || {});
+      // Seit Kern 1.2.23 setzt auch der Kern die Stelle wieder (leseStelleSetzen). Die Gegenprobe nimmt beide Riegel weg: Rollen aus dieser Funktion gilt nicht.
+      if (alt?.ohneKern) await page.evaluate(() => { const fl = document.getElementById('edFlaeche'), o = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop'); Object.defineProperty(fl, 'scrollTop', { configurable: true, get() { return o.get.call(this); }, set(w) { if (!String(new Error().stack).includes('leseStelleSetzen')) o.set.call(this, w); } }); });
       await page.evaluate(art => { window.__p = { nach: 0, hin: 0 }; const fl = document.getElementById('edFlaeche');
         new MutationObserver(() => { if (window.__p.hin) { window.__p.nach++; return; } if (document.querySelectorAll('#seiten > .seite').length !== 3) return;
           requestAnimationFrame(() => { if (art === 'rollen') fl.scrollTop = 1400; else { const e = document.querySelector('[data-dok-seite]'); e.value = '3'; e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); } window.__p.hin = fl.scrollTop; }); }).observe(document.getElementById('seiten'), { childList: true }); }, art);
@@ -171,20 +173,25 @@ export async function bedienung(u, alt = null) {
   } finally { await page.close(); }
 }
 /* Speicher: jedes Neuzeichnen (Drehen, Zoom, anderes Dokument) ersetzt die Seiten. Der Kern hielt die alten samt Blatt fest (Map mit dem Element als Schlüssel,
-   bis 1.0.32: rund 22 MB je Mal, 300 Drehungen = 7 GB). Nach dem Aufräumen darf höchstens ein Satz alter Blätter übrig sein. */
+   bis 1.0.32: rund 22 MB je Mal, 300 Drehungen = 7 GB). Nach dem Aufräumen darf höchstens ein Satz alter Seiten und Blätter übrig sein.
+   Kern ab 1.2.23: Beim Neuaufbau zieht das alte Blatt in die neue Seite um, bis neu gezeichnet ist. Gezählt werden darum die alten Seiten selbst und jede Leinwand, die je in #seiten hing. */
 export async function speicher(u, alt = null) {
   const { page, fehler } = await u.seite({ breite: 979, hoehe: 739, vorher: { wpp_ocr_v1: 'aus' } });
   try {
     await ANSICHTEN.dokument(page); await ruhe(page); const cdp = await page.context().newCDPSession(page);
-    await page.evaluate(halten => { window.__alt = []; window.__fest = []; new MutationObserver(l => { for (const m of l) for (const n of m.removedNodes) if (n.classList?.contains('seite')) { window.__alt.push(new WeakRef(n.querySelector('canvas'))); if (halten) window.__fest.push(n); } }).observe(document.getElementById('seiten'), { childList: true }); }, !!alt?.festhalten);
-    const gezeichnet = () => page.waitForFunction(() => { const c = document.querySelector('#seiten > .seite canvas'); return c && c.width > 300; }, null, { timeout: 30000 });
+    await page.evaluate(halten => { window.__alt = []; window.__fest = []; window.__blatt = new Set(); const box = document.getElementById('seiten'), blatt = e => { for (const c of e.nodeName === 'CANVAS' ? [e] : e.querySelectorAll?.('canvas') || []) window.__blatt.add(new WeakRef(c)); }; blatt(box);
+      new MutationObserver(l => { for (const m of l) { m.addedNodes.forEach(blatt); for (const n of m.removedNodes) if (n.classList?.contains('seite')) { window.__alt.push(new WeakRef(n)); if (halten) window.__fest.push(n); } } }).observe(box, { childList: true, subtree: true }); }, !!alt?.festhalten);
+    const gezeichnet = () => page.waitForFunction(() => { const e = document.querySelector('#seiten > .seite'), c = e && e.querySelector('canvas'); return c && c.width > 300 && Math.abs(c.width - e.clientWidth * Math.min(devicePixelRatio, 2.5)) <= 2 && !document.querySelector('#seiten .blatt-neu'); }, null, { timeout: 30000 });   // im neuen Maß, nicht das alte Blatt gestreckt
     await cdp.send('Performance.enable');
     /* Leinwände abgelöster Seiten, dazu DOM-Knoten und Zuhörer. Das Neuberechnen davor räumt die alte Schiebeleiste des Kerns weg (schieber.js: geht beim nächsten „resize“). */
     const messen = async () => { await page.evaluate(() => dispatchEvent(new Event('resize'))); await page.waitForTimeout(500); for (let i = 0; i < 4; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(50); }
-      const o = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value])), b = await page.evaluate(() => { const da = window.__alt.map(w => w.deref()).filter(c => c && !c.isConnected && c.width * c.height > 0); return { ersetzt: window.__alt.length, blaetter: da.length, mb: Math.round(da.reduce((a, c) => a + c.width * c.height * 4, 0) / 1048576) }; });
+      const o = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value])), b = await page.evaluate(() => { const lebt = l => [...new Set([...l].map(w => w.deref()))].filter(x => x && !x.isConnected), da = lebt(window.__blatt).filter(c => c.width * c.height > 0); return { ersetzt: window.__alt.length, seiten: lebt(window.__alt).length, blaetter: da.length, mb: Math.round(da.reduce((a, c) => a + c.width * c.height * 4, 0) / 1048576) }; });
       return { ...b, knoten: o.Nodes, zuhoerer: o.JSEventListeners }; };
-    const pruefe = async (was, tun) => { for (let i = 0; i < 2; i++) await tun(i); const vor = await messen(); for (let i = 2; i < 10; i++) await tun(i); const n = await messen(), wo = `Speicher, ${was}: alte Seiten bleiben liegen ${JSON.stringify({ vor, n })}`;
-      assert.ok(n.ersetzt - vor.ersetzt >= 24, was + ': achtmal wirklich neu gezeichnet ' + wo); assert.ok(n.blaetter <= 3, wo); assert.ok(n.knoten - vor.knoten <= 30 && n.zuhoerer - vor.zuhoerer <= 8, wo); await page.evaluate(() => { window.__alt = []; }); };
+    const pruefe = async (was, tun) => { for (let i = 0; i < 2; i++) await tun(i); const vor = await messen(); for (let i = 2; i < 10; i++) await tun(i); let n = await messen();
+      // Unter Last liefen noch Zuhörer einer Meldung mit (+11, einmal); ein Leck bleibt bei jedem Nachmessen stehen, so etwas nicht (48 Wechsel: gleich viele). Grenzen unverändert.
+      for (let i = 0; i < 3 && (n.zuhoerer - vor.zuhoerer > 8 || n.knoten - vor.knoten > 30); i++) { await page.waitForTimeout(1500); n = { ...await messen(), ersetzt: n.ersetzt }; }
+      const wo = `Speicher, ${was}: alte Seiten bleiben liegen ${JSON.stringify({ vor, n })}`;
+      assert.ok(n.ersetzt - vor.ersetzt >= 24, was + ': achtmal wirklich neu gezeichnet ' + wo); assert.ok(n.seiten <= 3 && n.blaetter <= 3, wo); assert.ok(n.knoten - vor.knoten <= 30 && n.zuhoerer - vor.zuhoerer <= 8, wo); await page.evaluate(() => { window.__alt = []; }); };
     const oeffne = async i => { await page.evaluate(i => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[i % 2].id), i); await page.waitForFunction(i => window.__wfpdf.S.doc?.id === window.__wfpdf.S.docs[i % 2].id && document.querySelectorAll('#seiten > .seite').length === 3, i); await gezeichnet(); await ruhe(page); };
     await page.evaluate(() => { void window.WPPCopilot.auf({}); }); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen);
     await pruefe('Fenstergröße', async i => { await umbauen(page, i % 2 ? 979 : 490, 739); await gezeichnet(); }); await page.evaluate(() => window.WPPCopilot.zu());
@@ -226,5 +233,5 @@ export async function ersterTipp(u, alt = null) {
 }
 const FAELLE = { quer, querLeiste, oeffnen, sofort, langsam, bedienung, lesestelle, tippen, falz, speicher, ersterTipp };
 if (process.env.GEGENPROBE) test('Gegenprobe: ohne Riegel rot', async t => { const u = await umgebung(t);
-  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/], ['speicher', { festhalten: true }, /alte Seiten bleiben liegen/], ['ersterTipp', { ohneVorab: true }, /Erster Tipp, /]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
+  await Promise.all([['lesestelle', { ohneStelle: true }, /Lesestelle|Seite nach/], ['tippen', { ohneStelle: true, ohneFeld: true }, /Tippen bei/], ['falz', { ohneFalz: true }, /Falz/], ['quer', { mitKopf: true }, /Quer |treten sie zurück/], ['querLeiste', { deckel: true }, /offener Leiste/], ['oeffnen', { ohnePlatz: true, ohneKern: true }, /Öffnen, /], ['sofort', { ohneNachsehen: true }, /Sofort geklappt/], ['langsam', { kurzeFrist: true }, /Langsames Gerät/], ['bedienung', { keinStift: true }, /mit pen/], ['speicher', { festhalten: true }, /alte Seiten bleiben liegen/], ['ersterTipp', { ohneVorab: true }, /Erster Tipp, /]].map(([n, a, grund]) => assert.rejects(FAELLE[n](u, a), grund, n))); });
 else test('Fenster ändert sich im Betrieb', { concurrency: true }, async t => { const u = await umgebung(t); await Promise.all(Object.entries(FAELLE).map(([n, f]) => t.test(n, () => f(u)))); });

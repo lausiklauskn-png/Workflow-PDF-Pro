@@ -1371,6 +1371,51 @@ const zeilenOben = page => page.evaluate(async () => {
 });
 const leisteLage = (seite, stufe) => ({ wpp_werkzeugleiste_v1: JSON.stringify({ breit: { seite, oben: null, stufe: stufe || 'schmal' }, schmal: { seite, oben: null, stufe: stufe || 'schmal' } }) });
 
+/* Je Seite, woran man sie erkennt: gedruckter Text, Anmerkungen (Art, Farbe, Notiztext, Lage), Seitentext, Felder. Aus der gespeicherten Datei. */
+const seitenInhalt = (page, id) => page.evaluate(async id => {
+  const b = await WFP.DB.getFile(id), d = await WFP.DB.get('docs', id), rec = await WFP.DB.get('texte', id), pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise, aus = [], nr = t => +(/Seite (\d+)/.exec(t) || [])[1];
+  for (let i = 0; i < pdf.numPages; i++) { const p = await pdf.getPage(i + 1);
+    aus.push({ seite: nr((await p.getTextContent()).items.map(x => x.str).join(' ')), dreh: p.rotate, masse: d.pages[i].w + 'x' + d.pages[i].h, text: nr(rec.seiten[i].map(x => x[0]).join(' ')),
+      marken: (await p.getAnnotations()).filter(a => /^(Highlight|Text|Underline)$/.test(a.subtype)).map(a => [a.subtype, a.contentsObj?.str || a.contents || '', a.rect.map(Math.round).join()].join('|')).sort(),
+      felder: d.fields.filter(f => f.page === i).map(f => [f.id, f.value, f.x, f.y, f.w, f.h].join('|')) }); }
+  pdf.destroy(); return aus;
+}, id);
+test('WF „Reihenfolge umkehren“ im Seitenraster: Text, Markierungen, Notizen und Felder bleiben an ihrer Seite; Rückgängig; vier Sprachen, 360 und 1280', { skip: !teil('WF'), timeout: 300000 }, async t => {
+  const url = await server(t), b = await browser(t);
+  const { page, fehler } = await appSeite(b, url);
+  await bescheid(page, 5, 'Erfundenes-Fuenf'); const id = await page.evaluate(() => window.__wfpdf.S.doc.id);
+  await page.evaluate(async () => { const S = window.__wfpdf.S; S.doc.fields = [0, 3].map(p => ({ id: 'f' + p, type: 'text', label: 'Feld ' + p, page: p, x: 10 + p, y: 20, w: 30, h: 4, value: 'Eintrag ' + (p + 1) })); await WFP.DB.put('docs', S.doc); await window.__wfpdf.oeffneDok(S.doc.id); });
+  await bis(page, async id => { const r = await WFP.DB.get('texte', id); return !!r && !!r.seiten && r.seiten.length === 5; }, id, 30000);
+  await page.evaluate(async () => { const m = window.WPPDokument.marker; await m.markieren(1, [{ x: 10, y: 10, w: 30, h: 3 }], 'Highlight', 'Grün'); await m.notieren(4, { x: 20, y: 30 }, 'Erfundene Notiz'); await m.ruhe(); });
+  const vor = await seitenInhalt(page, id), roh = await page.evaluate(async id => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await WFP.DB.getFile(id)))).join(), id);
+  assert.deepEqual(vor.map(s => [s.seite, s.text, s.marken.length, s.felder.length]), [[1, 1, 0, 1], [2, 2, 1, 0], [3, 3, 0, 0], [4, 4, 0, 1], [5, 5, 1, 0]], 'Ausgangslage: Marke auf 2, Notiz auf 5, Felder auf 1 und 4');
+  const folge = () => page.$$eval('#wppSeiten [data-seite-karte]', ks => ks.map(k => +k.dataset.seiteKarte + 1).join());
+  await wz(page, 'seiten'); await page.click('#wppSeiten [data-seiten-umkehren]'); assert.equal(await folge(), '5,4,3,2,1', 'im Raster sofort zu sehen');
+  assert.deepEqual(await seitenInhalt(page, id), vor, 'geschrieben wird erst mit „Fertig“');
+  await foto(page, 'seiten-umkehren-1280x800', '1.0.39');
+  await page.click('#wppSeiten [data-seiten-umkehren]'); assert.equal(await folge(), '1,2,3,4,5', 'noch ein Tipp nimmt es zurück');
+  await page.click('#wppSeiten [data-seiten-umkehren]'); await page.click('#wppSeiten [data-seiten-ok]');
+  await page.waitForFunction(() => !document.getElementById('wppSeiten') && /Seiten übernommen/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await seitenInhalt(page, id), vor.slice().reverse(), 'jede Seite unverändert, nur in umgekehrter Reihenfolge');
+  await page.click('#toast [data-rueckgaengig]'); await page.waitForFunction(() => /Seiten zurückgesetzt/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  assert.deepEqual(await seitenInhalt(page, id), vor, 'Rückgängig: wie vorher');
+  assert.equal(await page.evaluate(async id => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await WFP.DB.getFile(id)))).join(), id), roh, 'Rückgängig: dieselbe Datei, Byte für Byte');
+  // zusammen mit Löschen und Drehen
+  await wz(page, 'seiten'); await page.click('#wppSeiten [data-seite-karte="2"] [data-seite-weg]'); await page.click('#wppSeiten [data-seite-karte="0"] [data-seite-drehen]'); await page.click('#wppSeiten [data-seiten-umkehren]'); assert.equal(await folge(), '5,4,2,1');
+  await page.click('#wppSeiten [data-seiten-ok]'); await page.waitForFunction(() => !document.getElementById('wppSeiten') && /Seiten übernommen/.test(document.getElementById('toast').textContent), null, { timeout: 20000 });
+  const n = await seitenInhalt(page, id); assert.deepEqual(n.map(s => [s.seite, s.text, s.dreh]), [[5, 5, 0], [4, 4, 0], [2, 2, 0], [1, 1, 90]]); for (const [i, j] of [[0, 4], [1, 3], [2, 1]]) assert.deepEqual(n[i], vor[j]);
+  // eine einzige Seite: nichts umzukehren
+  await bescheid(page, 1, 'Erfundenes-Eins'); await wz(page, 'seiten'); await page.waitForSelector('#wppSeiten [data-seiten-ok]'); assert.equal(await page.locator('#wppSeiten [data-seiten-umkehren]').count(), 0); await page.click('#wppSeiten [data-seiten-ab]');
+  assert.deepEqual(fehler, []); await page.close();
+  // Lage und Sprache am Handy
+  for (const [lang, wort] of [['de', 'Reihenfolge umkehren'], ['en', 'Reverse order'], ['ru', 'Обратный порядок'], ['ar', 'عكس الترتيب']]) {
+    const h = await appSeite(b, url, 360, 740, { vorher: { wfpdf_sprache_v1: JSON.stringify({ lang }) } }); await bescheid(h.page, 3, 'Erfundenes-Handy'); await wz(h.page, 'seiten'); await h.page.waitForSelector('#wppSeiten [data-seiten-umkehren]'); await h.page.waitForTimeout(200);
+    const l = await h.page.evaluate(() => { const k = document.querySelector('#wppSeiten .wpp-raster-kopf'), b = document.querySelector('#wppSeiten [data-seiten-umkehren]'), r = b.getBoundingClientRect(), o = [...k.querySelectorAll('button')].map(x => x.getBoundingClientRect()); return { text: b.textContent, titel: b.title, quer: k.scrollWidth - k.clientWidth, drin: o.every(q => q.left >= 0 && q.right <= innerWidth && q.height >= 24), oben: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, kopf: Math.round(k.getBoundingClientRect().height) }; });
+    assert.equal(l.text, wort); if (lang !== 'de') assert.doesNotMatch(l.titel, /Letzte Seite/); assert.ok(l.quer <= 0 && l.drin && l.oben && l.kopf <= 150, lang + ': ' + JSON.stringify(l)); if (lang === 'de') await foto(h.page, 'seiten-umkehren-360x740', '1.0.39');
+    await h.page.click('#wppSeiten [data-seiten-ab]'); assert.deepEqual(h.fehler, []); await h.page.close();
+  }
+});
+
 test('X Werkzeuge „Markieren“: Überschrift und erste Zeilen bleiben frei und lassen sich markieren; das Dokumentende bleibt erreichbar', { skip: !teil('X'), timeout: 300000 }, async t => {
   const url = await server(t), b = await browser(t);
   for (const [w, h, seite] of [[360, 740, 'r'], [360, 740, 'l'], [360, 740, 'u'], [700, 800, 'r'], [1024, 768, 'r'], [1280, 800, 'r'], [1280, 800, 'u']]) {

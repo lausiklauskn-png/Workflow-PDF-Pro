@@ -15,6 +15,11 @@ on:
         type: choice
         options: [ja, nein]
         default: ja
+      web:
+        description: "ja = danach auch die Web-Version (PWA) derselben Fassung ausliefern; nein = Web-Version bleibt, wie sie ist"
+        type: choice
+        options: [nein, ja]
+        default: nein
 permissions:
   contents: read
   checks: read
@@ -206,9 +211,9 @@ jobs:
           curl -fsS "$B/Workflow-PDF-Pro-$v.apk" | sha256sum | grep -q "$(sha256sum "hoch/Workflow-PDF-Pro-$v.apk" | cut -d' ' -f1)"
           echo "Auch auf dem Update-Server: $B/Workflow-PDF-Pro-$v.apk"
   web-version:
-    # Web-Version derselben Fassung anstoßen (eigener Ablauf web-version.yml). Scheitert sie, bleibt diese Veröffentlichung gültig.
+    # Web-Version derselben Fassung anstoßen (eigener Ablauf web-version.yml), nur auf ausdrückliches „ja“ (HS-WPP 28.12.2026). Scheitert sie, bleibt diese Veröffentlichung gültig.
     needs: publish
-    if: inputs.veroeffentlichen != 'nein'
+    if: inputs.veroeffentlichen != 'nein' && inputs.web == 'ja'
     runs-on: ubuntu-24.04
     permissions:
       actions: write

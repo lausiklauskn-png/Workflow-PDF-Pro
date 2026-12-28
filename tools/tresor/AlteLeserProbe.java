@@ -61,6 +61,30 @@ public class AlteLeserProbe {
             u.getMethod("senden", String.class, String.class, String.class, String.class, String.class, String.class, InputStream.class).invoke(ueber, "workflow-pdf-pro", id, "alt-" + id, "", id + ".txt", "text/plain", new ByteArrayInputStream(new byte[70000]));
         } catch (java.lang.reflect.InvocationTargetException e) { throw new IOException(e.getCause().getMessage()); }
     }
+    /** Quittieren (oder nachsehen, ob quittiert ist) mit dem alten Paket. */
+    static Object altRufen(ClassLoader c, Path ordner, String app, byte[] haupt, String was, String a, String b) throws Exception {
+        Class<?> ablage = c.loadClass("de.familyprojekt.tresor.Ablage"), t = c.loadClass("de.familyprojekt.tresor.TresorOrdner"), u = c.loadClass("de.familyprojekt.tresor.Uebergaben");
+        Object d = c.loadClass("de.familyprojekt.tresor.DateiAblage").getConstructor(File.class).newInstance(ordner.toFile());
+        try { return u.getMethod(was, String.class, String.class).invoke(u.getConstructor(t).newInstance(t.getMethod("mitHauptschluessel", ablage, String.class, byte[].class).invoke(null, d, app, haupt)), a, b); }
+        catch (java.lang.reflect.InvocationTargetException e) { throw new IOException(e.getCause().getMessage()); }
+    }
+    /** Sammel-Senden und Quittungen zwischen alter und neuer Fassung, in beide Richtungen. */
+    static int sammeln(ClassLoader c, Path vorlage, Path arbeit, byte[] haupt, boolean umbenennen) throws Exception {
+        Path p = arbeit.resolve("sammel"); kopieren(vorlage, p); List<String> rot = new ArrayList<>(); Ablage a = new Abbruch(new DateiAblage(p.toFile()), umbenennen);
+        try (TresorOrdner s = TresorOrdner.mitHauptschluessel(a, "familienakte", haupt); TresorOrdner e = TresorOrdner.mitHauptschluessel(a, "workflow-pdf-pro", haupt)) {
+            List<Uebergaben.Brief> l = new ArrayList<>(); for (int i = 10; i < 70; i++) l.add(new Uebergaben.Brief("s" + i, "d" + i, "", i + ".txt", "text/plain", () -> new ByteArrayInputStream(new byte[100])));
+            Uebergaben us = new Uebergaben(s), ue = new Uebergaben(e); List<Map<String, Object>> aus = us.sendenAlle("workflow-pdf-pro", l, null);
+            if (alt(c, p, "workflow-pdf-pro", haupt).split(",").length != 60) rot.add("alte App liest: " + alt(c, p, "workflow-pdf-pro", haupt));
+            String x = (String) aus.get(0).get("entryId"), y = (String) aus.get(1).get("entryId"), sum = (String) ue.beschreibung(x).get("sha256");
+            ue.quittierenAlle(Arrays.asList(new Uebergaben.Quittung(x, sum, true)), null); altRufen(c, p, "workflow-pdf-pro", haupt, "quittieren", y, sum);
+            if (!Boolean.TRUE.equals(altRufen(c, p, "familienakte", haupt, "bestaetigt", "workflow-pdf-pro", x))) rot.add("alte App erkennt die neue Quittung nicht");
+            if (alt(c, p, "workflow-pdf-pro", haupt).split(",").length != 58) rot.add("alte App bietet Quittiertes wieder an");
+            Map<String, Object> qy = us.quittung("workflow-pdf-pro", y); if (qy == null || qy.containsKey("schonDa")) rot.add("alte Quittung: " + qy);
+            altRufen(c, p, "workflow-pdf-pro", haupt, "quittieren", x, sum); if (!Boolean.TRUE.equals(us.quittung("workflow-pdf-pro", x).get("schonDa"))) rot.add("alte App hat die neue Quittung geändert");
+            altSenden(c, p, "bookledgerpro", haupt, "alt"); if (us.sendenAlle("workflow-pdf-pro", l, null).stream().anyMatch(m -> !"schon-da".equals(m.get("stand")))) rot.add("noch einmal senden");
+        }
+        System.out.println("  sammeln und quittieren mit der alten App: Fehler " + rot.size() + (rot.isEmpty() ? "" : " ROT " + rot)); return rot.size();
+    }
     static String neu(Path ordner, byte[] haupt) throws IOException {
         try (TresorOrdner t = TresorOrdner.mitHauptschluessel(new DateiAblage(ordner.toFile()), "workflow-pdf-pro", haupt)) {
             Uebergaben u = new Uebergaben(t); TreeSet<String> ids = new TreeSet<>();
@@ -137,7 +161,7 @@ public class AlteLeserProbe {
         ClassLoader c = new URLClassLoader(new URL[] {Path.of(x[0]).toUri().toURL()}, ClassLoader.getPlatformClassLoader());
         Path vorlage = Files.createTempDirectory("tresor-alt"), arbeit = Files.createTempDirectory("tresor-alt-arbeit"); byte[] haupt;
         var warten = TresorOrdner.class.getDeclaredField("wartenMs"); warten.setAccessible(true); warten.setLong(null, 40);
-        try (TresorOrdner t = TresorOrdner.anlegen(new DateiAblage(vorlage.toFile()), "familienakte", "Erfundenes Kennwort 1")) { haupt = t.hauptschluesselKopie(); Path leer = Files.createTempDirectory("tresor-alt-leer"); kopieren(vorlage, leer); fehler += neuesFach(c, leer, arbeit, haupt, umbenennen) + alteStehtStill(c, leer, arbeit, haupt, umbenennen); weg(leer); senden(t, "eins"); }
+        try (TresorOrdner t = TresorOrdner.anlegen(new DateiAblage(vorlage.toFile()), "familienakte", "Erfundenes Kennwort 1")) { haupt = t.hauptschluesselKopie(); Path leer = Files.createTempDirectory("tresor-alt-leer"); kopieren(vorlage, leer); fehler += neuesFach(c, leer, arbeit, haupt, umbenennen) + alteStehtStill(c, leer, arbeit, haupt, umbenennen) + sammeln(c, leer, arbeit, haupt, umbenennen); weg(leer); senden(t, "eins"); }
         for (; ; stelle++) {
             Path p = arbeit.resolve("s" + stelle); kopieren(vorlage, p); Abbruch a = new Abbruch(new DateiAblage(p.toFile()), umbenennen); boolean durch = false;
             try (TresorOrdner t = TresorOrdner.mitHauptschluessel(a, "familienakte", haupt)) { a.bis = stelle; senden(t, "zwei"); durch = true; } catch (Tot hart) { }

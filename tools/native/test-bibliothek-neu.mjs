@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
+import { modellStellen } from './suche-umgebung.mjs';
 import { umgebung, dokumenteEinlesen, NAMEN, WWW, VERSION } from './bibliothek-umgebung.mjs';
 const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
@@ -197,7 +198,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
     await page.waitForSelector('#wppBedAngebot:not([hidden])');
     assert.match(await page.textContent('#wppBedAngebot'), /Auch nach Bedeutung suchen\?/);
-    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten|Später)$/ }).count(), 2);
+    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten · 135 MB|Später)$/ }).count(), 2, 'die Größe steht auf dem Knopf, der lädt');
     assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche hat schon gefunden');
     await foto(page, 'bedeutung-angebot-360x740');
     await page.click('[data-wpp-bed-spaeter]'); assert.equal(await page.locator('#wppBedAngebot').isVisible(), false);
@@ -210,6 +211,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.click('[data-wpp-bed-ja]');
     assert.equal(await page.evaluate(() => [window.__bedGestartet, __wfpdf.EINST.bedeutung]).then(x => x.join()), '1,true');
     await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display !== 'none', null, { timeout: 3000 });
+    await page.evaluate(modellStellen, 0);   // „bereit“ heißt: das Modell rechnet. Ohne Modell meldet der Kern (ab 1.2.21) beim Suchen zu Recht einen Fehler
     await page.evaluate(() => { __wfpdf.bedeutung.BED.zustand = 'bereit'; __wfpdf.bedeutung.bedeutungZeichnen(); });
     await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display === 'none', null, { timeout: 3000 });
     await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Kontoauszug'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(1500);
@@ -567,6 +569,35 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       x = await m();
       assert.equal(x.n, 0, w + ': keine Treffer'); assert.ok(x.h > 40, w + ': ohne Treffer groß: ' + JSON.stringify(x));
       assert.deepEqual(fehler, []); await page.close();
+    }
+    /* Die Größe auf dem Knopf braucht Platz: schmal, in vier Sprachen und mit breiter Schrift (auch der breiten Ersatzschrift des CI-Rechners) bleiben Satz, ⓘ und Knöpfe nebeneinander oder untereinander, nie übereinander. */
+    for (const w of [280, 360]) for (const lang of ['de', 'en', 'ru', 'ar']) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: 740, lang });
+      await page.addStyleTag({ content: '*{letter-spacing:.04em!important;font-family:"DejaVu Sans",sans-serif!important}' });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
+      await page.waitForSelector('#wppBedAngebot.wpp-schmal:not([hidden])'); await page.waitForTimeout(300);
+      const x = await page.evaluate(() => { const a = document.getElementById('wppBedAngebot'), da = e => e.getClientRects().length > 0, r = e => e.getBoundingClientRect();
+        const teile = [...a.querySelectorAll('button, .wpp-bed-kurz')].filter(da), ueber = [];
+        teile.forEach((p, i) => teile.slice(i + 1).forEach(q => { const m = r(p), n = r(q); if (Math.min(m.right, n.right) - Math.max(m.left, n.left) > 1 && Math.min(m.bottom, n.bottom) - Math.max(m.top, n.top) > 1) ueber.push(p.className + ' / ' + q.className); }));
+        return { ueber, teile: teile.length, h: Math.round(r(a).height), raus: teile.filter(e => r(e).left < r(a).left - 1 || r(e).right > r(a).right + 1).map(e => e.className), quer: document.documentElement.scrollWidth - innerWidth, mb: /135/.test(a.querySelector('[data-wpp-bed-ja]').textContent) }; });
+      assert.deepEqual([x.ueber, x.raus, x.quer, x.mb], [[], [], 0, true], w + ' ' + lang + ': ' + JSON.stringify(x));
+      assert.ok(x.teile >= 4 && x.h <= (w === 280 ? 64 : 32), w + ' ' + lang + ': ' + JSON.stringify(x));
+      assert.deepEqual(fehler, []); await page.close();
+    }
+    { // Fetter Text statt dicker Knöpfe in beiden Hinweiszeilen (Klaus 28.12.2026), weiter gut zu treffen
+      const { page } = await u.seite({ breite: 360, hoehe: 740 });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.waitForSelector('#sicherungErinnerung:not([hidden])'); await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])');
+      const l = await page.evaluate(() => [...document.querySelectorAll('#sicherungErinnerung button, #wppBedAngebot .wpp-bed-knoepfe button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, flach: c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '0px' && c.boxShadow === 'none', fett: +c.fontWeight >= 600, h: b.getBoundingClientRect().height }; }));
+      assert.equal(l.length, 4, JSON.stringify(l)); for (const b of l) assert.ok(b.flach && b.fett && b.h >= 24, 'fetter Text statt Knopf: ' + JSON.stringify(b));
+      // Getroffen wird auf 44 px Höhe, auch bei Schriftgröße 130 % und mit breiter Schrift; dann darf die Zeile umbrechen, nichts liegt übereinander oder ragt hinaus
+      for (const stil of ['', 'html{font-size:20.8px!important}', 'html{font-size:20.8px!important}*{font-family:"DejaVu Sans",sans-serif!important}']) {
+        await page.addStyleTag({ content: stil + '#toast{display:none!important}' }); await page.waitForTimeout(250);
+        const t44 = await page.evaluate(() => ['sicherungErinnerung', 'wppBedAngebot'].map(id => { const a = document.getElementById(id); a.scrollIntoView({ block: 'center' }); const k = [...a.querySelectorAll(id === 'wppBedAngebot' ? '.wpp-bed-knoepfe button' : 'button')], r = e => e.getBoundingClientRect();
+          return { quer: a.scrollWidth - a.clientWidth, zweimal: r(k[0]).right > r(k[1]).left + 1 && Math.abs(r(k[0]).top - r(k[1]).top) < 4, hoch: k.map(e => { const q = r(e), x = q.left + q.width / 2, m = q.top + q.height / 2; let o = 0, n = 0; while (o < 40 && e.contains(document.elementFromPoint(x, m - o - 1))) o++; while (n < 40 && e.contains(document.elementFromPoint(x, m + n))) n++; return o + n; }) }; }));
+        for (const x of t44) assert.ok(x.quer <= 1 && !x.zweimal && Math.min(...x.hoch) >= 43, (stil || 'normal') + ': ' + JSON.stringify(t44));
+      }
+      await page.close();
     }
   });
 

@@ -9,6 +9,9 @@
 // H Ablage „KI-Modelle“: abgezogen ist nicht „fehlt“ (gemerkt bleibt, was dort liegt; „Nachsehen“ statt Laden; wieder da = Suche startet von selbst);
 //   wirklich gelöscht = normales Angebot; ein Modell, das eine andere App dorthin gelegt hat, wird beim Start erkannt; nie wird eine Modelldatei gelöscht
 // I Neue Fassung der App (echter Service Worker): das Modell im App-Speicher bleibt, die Suche startet ohne Netz
+// J Tresor mitten im Einordnen gesperrt: der Kern wartet ruhig (WFP.speicherGesperrt), nach dem Entsperren geht es weiter, nichts wird neu gerechnet, nichts gemeldet
+// K Echtes Modul 03, gestellte Rechenbibliothek, je Hülle ihre Adresse: liegt eine vollständige Kopie da, startet die Suche ohne Frage und ohne Netz (Windows tauri.localhost,
+//   Android localhost mit Ablage); liegt keine da, kommt das Angebot und nichts wird geladen
 // Sprachmodell gestellt (suche-umgebung.mjs). WWW=<Ordner> prüft ein anderes Bündel (gegenprobe-suche-bedeutung.mjs), TEIL=AB fährt nur diese Teile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +23,7 @@ import {createServer} from 'node:http';
 import {join,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 import {root} from './prepare-web.mjs';
+import {ortStellen} from './ablage-stellen.mjs';
 import {UNTERLAGEN,unterlagenEinlesen,modellStellen,suchen,trefferNamen,AU,GEHALT} from './suche-umgebung.mjs';
 const FOTO_ORT=join(root,'docs/vorschau/1.0.36');
 const teil=process.env.TEIL||'',da=n=>!teil||teil.includes(n);
@@ -72,10 +76,23 @@ test('Bedeutungssuche in der Hülle',async t=>{
       assert.deepEqual(fehler,[]);await page.close();
     }
   });
+  if(da('L'))await t.test('L Modell schon auf dem Gerät: der ganze Kasten bleibt weg, die Suche nach Bedeutung geht beim Suchen von selbst an, ohne Netz; unvollständig oder selbst ausgeschaltet: das Angebot',async()=>{
+    const M='https://family-projekt.de/models/Xenova/multilingual-e5-small/',D=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'];
+    for(const [wie,dateien,einst,weg] of [['ganz da',D,null,true],['eine Datei fehlt',D.slice(0,3),null,false],['selbst ausgeschaltet',D,{bedeutung:false},false]]){
+      const {page,fehler}=await u.seite({breite:360,hoehe:740,vorher:einst?{wfpdf_einst_v1:JSON.stringify(einst)}:{}}),netz=[];await page.context().route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});
+      await page.evaluate(modellStellen,0);await unterlagenEinlesen(page);await page.evaluate(async([M,D])=>{const c=await caches.open('transformers-cache');for(const d of D)await c.put(M+d,new Response('{}'));window.__kasten=0;const a=()=>{const e=document.getElementById('wppBedAngebot');if(e&&e.getClientRects().length)window.__kasten++;};new MutationObserver(a).observe(document.body,{childList:true,subtree:true,attributes:true});},[M,dateien]);
+      assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',wie+': vor der Suche startet nichts');await suchen(page,'Miete');
+      if(weg){await page.waitForFunction(()=>__wfpdf.bedeutung.BED.ergebnis&&!__wfpdf.bedeutung.BED.ergebnis.dauert&&!__wfpdf.bedeutung.BED.einLauf&&!__wfpdf.bedeutung.offeneEinordnen().length,null,{timeout:60000});assert.equal(await page.evaluate(()=>__kasten),0,'der Kasten blitzt auch nicht kurz auf');
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wfpdf_einst_v1')).bedeutung),true,'bleibt an');assert.equal(await page.locator('#bedeutungLeiste').isVisible(),false,'auch die Leiste des Kerns ist weg');}
+      else{await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});await page.waitForTimeout(500);assert.equal(await page.textContent('[data-wpp-bed-ja]'),einst?'Einschalten':'Einschalten · 135 MB',wie);assert.equal(await page.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',wie);}
+      assert.deepEqual(netz.filter(x=>/jsdelivr|huggingface|family-projekt\.de\/models/.test(x)),[],wie+': nichts aus dem Netz');assert.deepEqual(fehler,[]);await page.close();
+    }
+  });
   // „vorher“ wird bei jedem Laden neu gesetzt; wer nach dem Neuladen weitermisst, lässt es weg
   const AN={wfpdf_einst_v1:JSON.stringify({bedeutung:true})};
   const fertig=page=>page.waitForFunction(()=>!__wfpdf.bedeutung.BED.einLauf&&__wfpdf.S.docs.length>0&&__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:90000});
-  const gestellt=async(page,ms=0)=>{await page.addInitScript(`(${modellStellen})(${ms});window.SBKIM_MODEL_ROOT='/models/';`);await page.reload();await page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&(!window.WFPNativeVault||!WFPNativeVault.gate.blocked));};
+  // Das Modell „liegt“ unter /models/ auf dem Gerät: der Kern (ab 1.2.21) sieht dort nach, bevor er es nach einem Neuladen von selbst wieder benutzt
+  const gestellt=async(page,ms=0)=>{await page.route('**/models/Xenova/multilingual-e5-small/config.json',r=>r.fulfill({contentType:'application/json',body:'{}'}));await page.addInitScript(`(${modellStellen})(${ms});window.SBKIM_MODEL_ROOT='/models/';`);await page.reload();await page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&(!window.WFPNativeVault||!WFPNativeVault.gate.blocked));};
   const foto=async(page,name)=>{if(!process.env.FOTOS)return;await mkdir(FOTO_ORT,{recursive:true});await page.waitForTimeout(400);await page.screenshot({path:join(FOTO_ORT,name+'.png')});};
   if(da('D'))await t.test('D Abnahme: Bescheinigung oben – aus, an, ohne Wortliste; Neues von selbst, auch nach dem Neuladen',async()=>{
     for(const [breite,hoehe] of [[360,740],[1280,800]]){
@@ -182,6 +199,40 @@ test('Bedeutungssuche in der Hülle',async t=>{
     await neu({da:true,modell:false});assert.equal(await page.evaluate(()=>WPPSprache.bedeutungWo()),'nein');assert.equal(await gemerkt(page),false);await suchen(page,'Strom');await page.locator('#wppBedAngebot').waitFor({state:'visible',timeout:5000});
     assert.equal(await page.locator('[data-wpp-bed-nachsehen]').count(),0);assert.equal(await zustand(page),'aus');nichts('gelöscht');assert.deepEqual(fehler,[]);await page.close();
   });
+  if(da('J'))await t.test('J Tresor mitten im Einordnen gesperrt: wartet ruhig, danach weiter an derselben Stelle, nichts doppelt gerechnet',async()=>{
+    const k=await u.browser.newContext({viewport:{width:1000,height:800},locale:'de-DE'}),page=await k.newPage(),fehler=[];page.on('pageerror',e=>fehler.push(e.message));
+    await page.addInitScript(ortStellen,'tresor');await page.addInitScript(`(${modellStellen})(400);window.SBKIM_MODEL_ROOT='/models/';`);await page.goto(u.url);
+    const offen=()=>page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek&&window.PDFLib&&window.WFPNativeVault?.aktiv()&&!WFPNativeVault.gate.blocked,null,{timeout:30000});await offen();
+    assert.deepEqual(await page.evaluate(()=>{const g=WFPNativeVault.gate,l=[WFP.speicherGesperrt()];for(const f of ['blocked','pausing','fault']){g[f]=true;l.push(WFP.speicherGesperrt());g[f]=false;}return l;}),[false,true,true,true],'offen false; gesperrt, wird gesperrt, gestört true');
+    await page.evaluate(()=>{WFP.speicherFrist=1000;});   // sonst zeigte sich erst nach der langen Frist, ob der Kern die Sperre erkennt
+    await unterlagenEinlesen(page);await suchen(page,'Miete');await page.click('[data-wpp-bed-ja]');await page.waitForFunction(()=>__emb.batches===3,null,{timeout:20000,polling:20});
+    // sperren wie die Person: Dialog der Ablage; dabei alles mitlesen, was die Leiste und die Meldungen sagen
+    await page.evaluate(()=>{window.__sagt=new Set();setInterval(()=>{for(const q of ['#bedeutungLeiste','#toast'])for(const x of document.querySelectorAll(q))if(x.textContent.trim())__sagt.add(x.textContent.trim());},30);void WFPNativeVault.manage();});
+    await page.click('.native-vault-dialog [data-vault="lock"]');await page.waitForFunction(()=>document.documentElement.dataset.wfpVaultLocked!==undefined);
+    await page.waitForFunction(()=>__wfpdf.bedeutung.BED.wartetAblage>0,null,{timeout:8000});const zu=await page.evaluate(()=>__emb.texte);await page.waitForTimeout(3500);
+    const lage=await page.evaluate(()=>({texte:__emb.texte,z:__wfpdf.bedeutung.BED.zustand,wartet:__wfpdf.bedeutung.BED.wartetAblage>0}));assert.ok(lage.texte-zu<=1&&lage.wartet&&lage.z!=='fehler'&&lage.z!=='aus','gesperrt: ruht und wartet '+JSON.stringify([zu,lage]));
+    await page.click('.native-vault-dialog [data-vault="unlock"]');await offen();await fertig(page);
+    const e=await page.evaluate(async()=>{const v=await WFP.DB.all('vektoren'),st=v.filter(x=>x.id.includes('#'));return {gerechnet:__emb.texte,gespeichert:st.reduce((n,x)=>n+x.st.length,0),dok:v.length-st.length,wartet:!!__wfpdf.bedeutung.BED.wartetAblage,sagt:[...__sagt]};});
+    assert.equal(e.dok,8,'alle Dokumente eingeordnet');assert.equal(e.gerechnet,e.gespeichert,'jeder Abschnitt genau einmal gerechnet');assert.equal(e.wartet,false);assert.ok(!e.sagt.some(x=>/nimmt das Eingeordnete nicht auf|⚠|fehlgeschlagen|nicht geklappt/.test(x)),'keine Fehlermeldung: '+e.sagt.join(' | '));
+    await suchen(page,'Krankschreibung');assert.equal((await trefferNamen(page))[0],AU);assert.deepEqual(fehler,[]);await k.close();
+  });
+  if(da('K'))await t.test('K Modell auf dem Gerät: unter der Adresse jeder Hülle ohne Frage und ohne Netz; fehlt es, nur das Angebot',async()=>{
+    const RECHNEN=`export const env={};export async function pipeline(){return async ts=>{const l=Array.isArray(ts)?ts:[ts],D=384,o=new Float32Array(D*l.length);l.forEach((t,i)=>{o[i*D]=.96;o[i*D+1+t.length%300]=.28;});return {data:o,dims:[l.length,D]};};}`;
+    const DATEIEN=['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'],M='Xenova/multilingual-e5-small/',port=new URL(u.url).port;
+    await Promise.all([['Windows, vom eigenen Server geladen','tauri.localhost','https://family-projekt.de/models/'+M,false,true],['Windows, von Hugging Face geladen','tauri.localhost','https://huggingface.co/'+M+'resolve/main/',false,true],
+      ['Windows, nichts da','tauri.localhost','',false,false],['Android, Ablage KI-Modelle','localhost','',true,true]].map(async([name,host,kopie,ablage,soll])=>{
+      const k=await u.browser.newContext({viewport:{width:1000,height:800},locale:'de-DE',serviceWorkers:'block'}),netz=[],fehler=[];
+      await k.route(/^https:\/\//,r=>{const x=r.request().url();if(/xenova\/transformers/.test(x))return r.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:RECHNEN});netz.push(x);return r.abort();});
+      if(ablage)await k.route('**/_modellablage/**',r=>r.fulfill({contentType:'application/json',body:'{}'}));
+      const p=await k.newPage();p.on('pageerror',e=>fehler.push(e.message));if(ablage)await p.addInitScript(()=>{window.SBKIM_MODEL_ROOT='/_modellablage/Bedeutungsmodelle/';});
+      await p.goto(`http://${host}:${port}/`);await p.waitForFunction(()=>window.__wfpdf&&window.PDFLib&&window.WPPBibliothek);await unterlagenEinlesen(p);
+      await p.evaluate(async([k,D])=>{if(k){const c=await caches.open('transformers-cache');for(const d of D)await c.put(k+d,new Response('{}'));}__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();},[kopie,DATEIEN]);
+      await p.reload();await p.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek);
+      if(soll){await fertig(p);await suchen(p,'Miete');await p.waitForFunction(()=>!!__wfpdf.bedeutung.BED.ergebnis&&!__wfpdf.bedeutung.BED.ergebnis.dauert,null,{timeout:30000});assert.equal(await p.locator('#wppBedAngebot').isVisible(),false,name+': keine Frage');assert.equal(await p.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'bereit',name);}
+      else{await suchen(p,'Miete');await p.locator('#wppBedAngebot').waitFor({state:'visible',timeout:15000});assert.equal(await p.evaluate(()=>__wfpdf.bedeutung.BED.zustand),'aus',name);}
+      assert.deepEqual(netz,[],name+': nichts aus dem Netz');assert.deepEqual(fehler,[]);await k.close();
+    }));
+  });
   if(da('I'))await t.test('I Neue Fassung der App: Modell im App-Speicher bleibt, die alte Schale geht, die Suche startet ohne Netz',async()=>{
     let fassung=1;const typ={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json'};
     const server=createServer(async(q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';try{let b=await readFile(join(WWW,p));if(p==='/sw.js')b=String(b).replace(/const CACHE_VERSION = '[^']+'/,"const CACHE_VERSION = 'workfloh-pdf-v900"+fassung+"'");r.setHeader('Content-Type',typ[extname(p)]||'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(b);}catch{r.statusCode=404;r.end();}});
@@ -190,7 +241,7 @@ test('Bedeutungssuche in der Hülle',async t=>{
       const page=await ctx.newPage();await ctx.route(/https:\/\//,r=>{netz.push(r.request().url());return r.abort();});await page.addInitScript(modellStellen,0);
       const url=`http://127.0.0.1:${server.address().port}/`,offen=()=>page.waitForFunction(()=>window.__wfpdf&&window.WPPBibliothek);await page.goto(url);await offen();
       const MODELL='https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx';
-      await page.evaluate(async m=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;await (await caches.open('transformers-cache')).put(m,new Response('erfundenes Modell'));await (await caches.open('workfloh-pdf-modell-v1')).put('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/x.js',new Response('erfundenes Programm'));__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();},MODELL);
+      await page.evaluate(async m=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;for(const f of ['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'])await (await caches.open('transformers-cache')).put(m.replace('onnx/model_quantized.onnx',f),new Response('erfundenes Modell'));await (await caches.open('workfloh-pdf-modell-v1')).put('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/x.js',new Response('erfundenes Programm'));__wfpdf.EINST.bedeutung=true;__wfpdf.einstSpeichern();},MODELL);
       const namen=()=>page.evaluate(()=>caches.keys());assert.ok((await namen()).includes('workfloh-pdf-v9001'));
       fassung=2;await page.evaluate(async()=>{const g=await navigator.serviceWorker.getRegistration();await g.update();});
       await warteBis(page,async()=>{const k=await caches.keys();return k.includes('workfloh-pdf-v9002')&&!k.includes('workfloh-pdf-v9001');},null,{frist:20000});
