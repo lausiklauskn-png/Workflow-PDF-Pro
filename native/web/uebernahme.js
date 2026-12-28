@@ -103,6 +103,8 @@
     });
     // Offenes Dokument und Liste halten eigene Abbilder: sonst nähme ihr nächstes Speichern das Ergänzte wieder weg
     if (ds.length) await window.WPPDocAendern(id, setzen(ds)); if (ts.length) window.__wfpdf.suche?.TEXTE?.delete(id);
+    // Im offenen Dokument wurde dieselbe Angabe gerade gesetzt und ist noch nicht gespeichert: das Abbild des Editors gewinnt, also offen lassen (nächster Start: andere Fassung)
+    const off = window.__wfpdf.S.doc; if (off && off.id === id) for (const [k, v] of ds) if (!gleich(off[k], v)) throw new Error('Im offenen Dokument steht schon etwas anderes: ' + id + ' ' + k);
     const da = angaben(await lesen(db, id), id); for (const [k, v] of Object.entries(dazu)) if (!gleich(da[k], v)) throw new Error('Nachlesen stimmt nicht: ' + id + ' ' + k);
   }
 
@@ -110,7 +112,7 @@
     const roh = await lesen(alt, id); if (!roh.docs[0]) return false;                                    // dort gerade gelöscht
     roh.docs[0] = mitNotstand(roh.docs[0]);
     const dort = angaben(roh, id), ab = Object.fromEntries(await Promise.all(Object.entries(dort).map(async ([k, v]) => [k, await stempel(v)]))), merker = await lies(merk, 'stand', 'dok:' + id);
-    const anders = Object.keys(dort).filter(k => ab[k] !== merker?.teile[k]); if (!anders.length) return false;
+    const anders = Object.keys(dort).filter(k => ab[k] !== merker?.teile?.[k]); if (!anders.length) return false;
     const fertig = () => zug(merk, ['stand'], 'readwrite', f => f('stand').put({ id: 'dok:' + id, teile: ab, zeit: new Date().toISOString() })), inOrdner = async () => { if (roh.docs[0].folderId) await ordner(alt, neu, roh.docs[0].folderId); };
     const da = await lesen(neu, id);
     if (!da.docs[0]) {

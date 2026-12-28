@@ -28,8 +28,8 @@ Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh a
    schon benutzt hat, merkt eine Lücke nicht: sie startet aus dem Browser.
 4. Derselbe Ablauf mit Inhalt **browser-app** und dem Stand aus Workflow-PDF-Pro (Tag oder ganze Commit-Nummer auf main). Er baut, fährt alle Proben und vergleicht danach jede Datei von außen.
 5. family-project zusammenführen (Name, Logo, Text).
-6. **Pause.** Die alte Adresse `/Workflow-PDF-Pro/` bleibt stehen, die Umleitung gehört **nicht** zur Auslieferung (HS-WPP, 28.12.2026). Klaus öffnet die neue App
-   in jedem Browser, in dem er die Pro-Web-Version benutzt hat, und liest in **Einstellungen → Speicher** den Satz unter der Speicherangabe:
+6. **Pause.** Die alte Adresse `/Workflow-PDF-Pro/` bleibt stehen, die Umleitung gehört **nicht** zur Auslieferung (HS-WPP, 28.12.2026). In jedem
+   Browser, in dem Klaus die Pro-Web-Version benutzt hat: erst **alle Fenster der Pro-Web-Version schließen**, dann die neue App **neu öffnen**, dann lesen. Der Satz steht in **Einstellungen → Speicher** den Satz unter der Speicherangabe:
    - „✓ Alles übernommen. Dokumente in der bisherigen Web-Fassung: 12. Nachgesehen: …“ → dieser Browser ist fertig.
    - „In diesem Browser gibt es keine Dokumente aus der bisherigen Web-Fassung.“ → hier war nichts zu tun.
    - „⚠ Noch nicht alles übernommen …“, „ließ sich nicht prüfen“ oder „sieht gerade nach“ → **nicht umleiten.**
@@ -70,6 +70,8 @@ steht also meist noch die alte App da**, mit dem Fähnchen „Update 2.0.0“: e
 - Steht dieselbe Einstellung in beiden bisherigen Fassungen, gilt die der einfachen App. „Im Netz antworten“ und die Kennung im Mycel kommen nicht aus der Pro-Web-Version mit.
 - Eine Markierung, die ein Absturz der Pro-Web-Version nur im Notstand hinterließ, kommt erst mit, wenn diese einmal geöffnet wurde. Der Satz in den Einstellungen sagt es.
 - Der Satz spricht von Dokumenten und offenen Stapeln. Einstellungen und „Meine Angaben“ kommen einmal beim ersten Start; was dort danach geändert wird, kommt nicht nach. Dasselbe gilt für schon übernommene Stapel.
+- Was dort nach der Übernahme entfernt wird (zum Beispiel ein gelöschter Termin), bleibt hier stehen.
+- Hier Gelöschtes kommt zurück, wenn es dort danach geöffnet und dabei Text erkannt wurde: Das ändert dort die PDF.
 - Wer nach dem Rückweg wieder die alte App benutzt, sieht dort offene Stapel und „Meine Angaben“ der neuen nicht. Sie liegen noch da.
 - Installierte Apps behalten ihr altes Symbol, bis der Browser es von selbst erneuert.
 - „Workfloh“ mit h bleibt im Mycel-Fenster, im Handbuch, im Erklärvideo und in der Adresse der Webseite. In PDFs der neuen App steht als Verfasser von Markierungen „Workflow PDF“, die Demo-PDFs tragen in ihren Eigenschaften noch den Pro-Namen.
@@ -78,4 +80,4 @@ steht also meist noch die alte App da**, mit dem Fähnchen „Update 2.0.0“: e
 
 ## Proben
 
-`npm run test:browser-app` (A, B, C, D, E, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (47 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
+`npm run test:browser-app` (A, B, C, D, E, F, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (49 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.

@@ -167,6 +167,8 @@ if (teil('P')) test('P Pro-Web-Version: alles kommt herüber, dort bleibt jedes 
 const dort = (k, liste, db = pw) => roh(k, async ({ liste, db }) => { const d = await new Promise((j, n) => { const q = indexedDB.open(db); q.onsuccess = () => j(q.result); q.onerror = () => n(q.error); });
   for (const [fach, id, dazu] of liste) await new Promise((j, n) => { const x = d.transaction(fach, 'readwrite'), s = x.objectStore(fach); s.get(id).onsuccess = e => { const alt = e.target.result || { [s.keyPath]: id }; if (dazu.bytes) dazu.bytes = new Uint8Array(dazu.bytes); s.put({ ...alt, ...dazu }); }; x.oncomplete = j; x.onabort = () => n(x.error); }); d.close(); }, { liste, db });
 const HAND = { v: 1, hand: true, am: '2026-12-01T08:00:00.000Z', datum: null, absender: { wert: 'Muster GmbH' }, nummern: [] }, TERMIN = [{ id: 't1', titel: 'Widerspruch', datum: '2027-01-15' }], FACH = { id: 'o-dort', name: 'Fristen', createdAt: '2026-12-01T08:00:00.000Z' };
+/** Übernahme erst auf Zuruf: window.__los() */
+const HALT = () => { const L = navigator.locks, r = L.request; L.request = function (n, ...a) { return String(n).endsWith('umzug') ? new Promise(j => { window.__los = j; }).then(() => r.call(L, n, ...a)) : r.call(L, n, ...a); }; };
 const satz = async p => { await p.evaluate(() => WPPEinstellungen.zeigen('ablage')); await p.waitForSelector('#wpdfUmzug', { state: 'visible' }); await p.waitForTimeout(700); return p.innerText('#wpdfUmzug'); };
 
 if (teil('G')) test('G Gleiche Kennung in beiden Fassungen: Fehlendes wird ergänzt, Widersprüche kommen daneben, nichts doppelt, und die App sagt, ob alles da ist', async t => {
@@ -177,7 +179,7 @@ if (teil('G')) test('G Gleiche Kennung in beiden Fassungen: Fehlendes wird ergä
     for (const f of ['docs', 'files', 'texte']) for (const id of ids) { const s = await new Promise(j => { a.transaction(f).objectStore(f).get(id).onsuccess = e => j(e.target.result); }); if (s) await new Promise(j => { const x = b.transaction(f, 'readwrite'); x.objectStore(f).put(s); x.oncomplete = j; }); } a.close(); b.close(); }, [mehr, wider, gleich]);
   await roh(k, async rest => { const b = await new Promise(j => { const q = indexedDB.open('WorkflohPDF1'); q.onsuccess = () => j(q.result); }), x = b.transaction('files', 'readwrite'); x.objectStore('files').put({ id: rest + '~original', bytes: new Uint8Array([7, 7, 7]) }); await new Promise(j => { x.oncomplete = j; }); b.close(); }, rest);
   await dort(k, [['folders', 'o-dort', FACH], ['docs', mehr, { termine: TERMIN, folderId: 'o-dort', briefkopf: HAND }], ['files', mehr + '~vorText', { bytes: [1, 2, 3] }], ['docs', wider, { termine: TERMIN }], ['files', rest + '~original', { bytes: [8, 8] }], ['docs', gleich, { updatedAt: '2027-01-01T00:00:00.000Z', pruefGefragt: 'x' }]]);
-  p = await k.newPage(); await p.addInitScript(() => { const L = navigator.locks, r = L.request; L.request = function (n, ...a) { return String(n).endsWith('umzug') ? new Promise(j => { window.__los = j; }).then(() => r.call(L, n, ...a)) : r.call(L, n, ...a); }; }); p.__fehler = []; p.on('pageerror', e => p.__fehler.push(e.message)); await p.goto(APP); await u.bereit(p);
+  p = await k.newPage(); await p.addInitScript(HALT); p.__fehler = []; p.on('pageerror', e => p.__fehler.push(e.message)); await p.goto(APP); await u.bereit(p);
   await p.evaluate(async id => { await WPPDocAendern(id, d => { d.termine = [{ id: 't9', titel: 'hier gesetzt', datum: '2027-02-02' }]; }); }, wider);
   // das Dokument ist hier gerade offen: sein nächstes Speichern darf das Ergänzte nicht wieder wegnehmen
   await p.evaluate(id => __wfpdf.oeffneDok(id), mehr); await p.waitForSelector('#edName'); await bis(p, () => !!window.__los, null, 'Übernahme bereit'); await p.evaluate(() => window.__los()); await bis(p, () => !!WPPUebernahme.geprueft, null, 'nachgesehen');
@@ -195,6 +197,20 @@ if (teil('G')) test('G Gleiche Kennung in beiden Fassungen: Fehlendes wird ergä
   assert.equal(da.texte[neuText].seiten[0][0][0], 'Neu gelesen'); assert.equal(da.files[neuText].bytes, vor.files[mehr].bytes); assert.deepEqual(da.texte[mehr].seiten, vor.texte[mehr].seiten, 'der Text hier bleibt');
   // 3 noch zweimal öffnen: nichts doppelt; dort ändert sich nichts von allein
   const stand = await abzug(k, pw); for (let i = 0; i < 2; i++) { p = await u.oeffne(k); await uebernommen(p); assert.equal((await namen(p)).length, 5, 'nichts doppelt'); assert.equal(await p.evaluate(() => WPPUebernahme.neu), 0); await p.close(); } assert.deepEqual(await abzug(k, pw), stand);
+});
+
+if (teil('F')) test('F Im offenen Dokument wird gerade das erste Feld gesetzt, während die Übernahme dieselbe Angabe ergänzt: kein falsches „alles übernommen“, beides bleibt; Merkliste alter Bauart', async t => {
+  const u = await U.umgebung(t); u.f.app = U.NEU; const k = await u.profil(); let p = await u.oeffne(k, PROWEB); await einlesen(p, ['nebenkosten-2025.pdf', 'praxis-termin.pdf', 'steuerbescheid-2025.pdf']); const ids = await p.evaluate(() => ['nebenkosten-2025', 'praxis-termin', 'steuerbescheid-2025'].map(n => __wfpdf.S.docs.find(d => d.name === n).id)); await p.close();
+  p = await u.oeffne(k); await uebernommen(p); assert.equal((await namen(p)).length, 3); await p.close(); await dort(k, [['stand', 'dok:' + ids[2], { stempel: 'alt', teile: undefined }]], 'wpdf-web:Umzug1');
+  for (const [i, ms] of [0, 200].entries()) {
+    const id = ids[i], F = [{ id: 'f-dort', type: 'text', page: 0, x: 10, y: 80, w: 30, h: 3, label: 'dort', value: 'Mara Testfeld' }]; await dort(k, [['docs', id, { fields: F }]]);
+    p = await k.newPage(); await p.addInitScript(HALT); await p.goto(APP); await u.bereit(p); await bis(p, () => !!window.__los, null, 'Übernahme bereit'); await p.evaluate(id => __wfpdf.oeffneDok(id), id); await p.waitForSelector('.seite canvas'); await p.waitForTimeout(600);
+    await p.evaluate(ms => { const h = setInterval(() => { if (__wfpdf.S.doc.fields.length) { clearInterval(h); setTimeout(window.__los, ms); } }, 2); __wfpdf.dlg.platzierenStart('text'); }, ms); const s = await p.locator('.seite').first().boundingBox(); await p.mouse.click(s.x + s.width * .4, s.y + 160);
+    await bis(p, () => !!WPPUebernahme.geprueft, null, 'nachgesehen'); await p.waitForTimeout(1200); assert.equal(await p.evaluate(() => WPPUebernahme.offen), 1, ms + ' ms: noch nicht alles'); assert.match(await satz(p), /⚠ Noch nicht alles/); await p.close();
+    let da = await abzug(k, 'WorkflohPDF1'); assert.equal(da.docs[id].fields.length, 1); assert.notEqual(da.docs[id].fields[0].id, 'f-dort', 'das eben gesetzte Feld bleibt');
+    p = await u.oeffne(k); await uebernommen(p); assert.equal(await p.evaluate(() => WPPUebernahme.offen), 0); assert.match(await satz(p), /✓ Alles übernommen/); await p.close();
+    da = await abzug(k, 'WorkflohPDF1'); const andere = Object.keys(da.docs).filter(x => x.startsWith(id + '-')); assert.deepEqual(andere.map(x => da.docs[x].fields), [F], 'die Felder von dort als andere Fassung'); assert.notEqual(da.docs[id].fields[0].id, 'f-dort'); assert.equal(Object.keys(da.docs).length, 4 + i);
+  }
 });
 
 if (teil('H')) test('H Der Satz in den Einstellungen: ein Stapel ohne Platz und eine wartende Markierung zählen als „noch nicht alles“', async t => {
