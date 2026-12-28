@@ -1,5 +1,7 @@
 # Web-Version (PWA) von Workflow PDF Pro
 
+> **28.12.2026:** Diese Fassung wird durch die Browser-App „Workflow PDF“ (ohne „Pro“) abgelöst: [BROWSER-APP.md](BROWSER-APP.md). Bis zur Weiterleitung bleibt sie stehen, wie sie ist; hier nichts Neues mehr ausliefern.
+
 Bausitzung WPP-B7, 22.12.2026. Adresse: <https://lausiklauskn-png.github.io/Workflow-PDF-Pro/>
 
 **Vorher:** In den Nachweisen stand „PWA über GitHub Pages“. Pages baute aber nur `main` aus dem Wurzelordner, und dort liegt keine Seite.

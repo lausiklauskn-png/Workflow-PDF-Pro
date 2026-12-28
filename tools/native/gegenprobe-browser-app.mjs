@@ -1,0 +1,61 @@
+// Gegenprobe zu tools/native/test-browser-app.mjs: jede Sabotage muss ROT werden, die Kontrolle grün bleiben. Je Fall ein eigener Bau in einem eigenen Ordner.
+// NUR_FALL=… wählt, GLEICHZEITIG=n (Vorgabe 3) Fälle nebeneinander.
+import { spawn } from 'node:child_process';
+import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { root, digest } from './prepare-web.mjs';
+import { grundVon } from './gp-grund.mjs';
+const R = 'native/web/raum.js', SW = 'sw.js', T = 'index.html', H = 'native/web/uebernahme.js', M = 'manifest.webmanifest';
+const FAELLE = [
+  { name: 'Kontrolle', teil: 'ALBPR', gruen: true },
+  { name: 'Dokumente der alten App unter eigenem Namen (leere Bibliothek)', teil: 'B', datei: R, alt: 'WorkflohPDF1|WorkflohPDFStapel1|', neu: '' },
+  { name: 'Einstellungen der alten App nicht geteilt', teil: 'B', datei: R, alt: '|wfpdf_\\w+|', neu: '|' },
+  { name: 'Pro-Einstellungen überschreiben die der alten App', teil: 'P', datei: R, alt: 'if (lesen(ziel) === null) roh.setItem', neu: 'roh.setItem' },
+  { name: 'Einstellungen der Pro-Web-Version fehlen', teil: 'P', datei: R, alt: 'if (BISHER) einstellungenHolen(window.localStorage, roh);', neu: 'if (BISHER) alt.lesen = k => roh.getItem.call(window.localStorage, BISHER + k);' },
+  { name: 'eigene Feldarten der Pro-Web-Version fehlen', teil: 'P', datei: R, alt: 'if (neu.length) {', neu: 'if (false) {' },
+  { name: 'Weiche fehlt: neue Seite unter dem alten Dienst', teil: 'C', datei: T, alt: 'if (!D || !D.controller || marke.content) return;', neu: 'return;' },
+  { name: 'umschalten, obwohl ein zweites Fenster offen ist', teil: 'C', datei: SW, alt: "c.frameType !== 'nested').length <= 1", neu: "c.frameType !== 'nested').length <= 9" },
+  { name: 'neuer Dienst räumt fremde Vorräte', teil: 'C', datei: SW, alt: '&& /^\\d+$/.test(n.slice(ABLOESEN.length))', neu: '' },
+  { name: 'alte Programmdateien bleiben liegen', teil: 'C', datei: SW, alt: '(ABLOESEN && n.startsWith(ABLOESEN)', neu: '(false && n.startsWith(ABLOESEN)' },
+  { name: 'unvollständig geladen gilt als fertig', teil: 'C', datei: SW, alt: 'antwort(pfad, bytes || await holen(pfad, soll))', neu: 'antwort(pfad, bytes || await holen(pfad, soll).catch(() => new ArrayBuffer(0)))' },
+  { name: 'Übernahme fehlt ganz', teil: 'P', datei: H, alt: "const alt = await A.oeffnen('WorkflohPDF1'); if (!alt) return;", neu: 'const alt = null; if (!alt) return;' },
+  { name: 'Übernahme überschreibt dieselbe Kennung', teil: 'P', datei: H, alt: "if (await lies(neu, 'docs', id) || await lies(neu, 'files', id)) {", neu: 'if (false) {', alt2: 'f(n).add(s); });', neu2: 'f(n).put(s); });' },
+  { name: 'andere Fassung fällt still weg', teil: 'P', datei: H, alt: "if (hier.docs[0] && dasselbe(roh, hier)) {", neu: 'if (true) {' },
+  { name: 'Übernahme löscht in der Pro-Web-Version', teil: 'P', datei: H, alt: 'await schreiben(neu, teile); await fertig(); return true;', neu: "await schreiben(neu, teile); await fertig(); await zug(alt, ['docs'], 'readwrite', f => { f('docs').delete(id); }); return true;" },
+  { name: 'aufgehobene Fassungen fehlen', teil: 'P', datei: H, alt: "f('files').getAll(bereich(id, '~'))", neu: "f('files').getAll(bereich(id, '!'))" },
+  { name: 'zuletzt Getipptes fehlt', teil: 'P', datei: H, alt: 'roh.docs[0] = mitNotstand(roh.docs[0]);', neu: '' },
+  { name: 'Ordner fehlen', teil: 'P', datei: H, alt: "if (o) await zug(neu, ['folders']", neu: "if (false) await zug(neu, ['folders']" },
+  { name: 'Gelöschtes kommt wieder', teil: 'P', datei: H, alt: "?.stempel === s) return false;", neu: '?.stempel === 0) return false;' },
+  { name: 'nicht in einem Zug: halbe Dokumente', teil: 'R', datei: H, alt: "try { aus = tun(n => x.objectStore(n)); } catch (e) { wurf = e; x.abort(); }", neu: 'try { aus = tun(n => x.objectStore(n)); } catch (e) { nein(e); }' },
+  { name: 'Speicher voll wird verschwiegen', teil: 'R', datei: H, alt: "if (stand.offen) melde(", neu: 'if (false) melde(' },
+  { name: 'offener Stapel fehlt', teil: 'R', datei: H, alt: "await stapel(merk)", neu: 'await Promise.resolve()' },
+  { name: '„Pro“ im Kopf', teil: 'N', datei: 'native/native-bibliothek.js', alt: '</span> <small>PDF</small>', neu: '</span> <small>PDF Pro</small>' },
+  { name: '„Pro-App“ in einem Hinweis, nur Arabisch', teil: 'N', datei: 'native/pro-chefcode.js', alt: "'التطبيقات في نفس", neu: "'تطبيقات Pro في نفس" },
+  { name: 'Manifest nennt „Pro“', teil: 'A', datei: M, alt: '"short_name": "Workflow PDF"', neu: '"short_name": "PDF Pro"' },
+  { name: 'Logo der alten App (roter Rahmen)', teil: 'L', bild: 'icons/icon-512.png', von: 'upstream/workflow-pdf/icons/icon-512.png' },
+  { name: 'maskable zu groß', teil: 'L', bild: 'icons/icon-512-maskable.png', von: 'native/web/icons-browser/icon-512.png' },
+  { name: 'Rückweg: Dokumente nur in der neuen App', teil: 'D', datei: R, alt: 'WorkflohPDF1|WorkflohPDFStapel1|', neu: '' },
+  { name: 'Nummer der Datenbank erhöht: die alte App ist ausgesperrt', teil: 'E', datei: 'assets/db.js', alt: 'const DB_VER = 3;', neu: 'const DB_VER = 4;' },
+  { name: 'Platz wird vorher nicht geprüft', teil: 'R', datei: H, alt: 'await platz(teile); ', neu: '' },
+  { name: 'Weiterleitung löscht die Dokumente', teil: 'W', weiter: true, datei: 'sw.js', alt: 'await self.clients.claim();', neu: "await self.clients.claim(); indexedDB.deleteDatabase('wpp-web:WorkflohPDF1');" },
+  { name: 'Weiterleitung nicht ohne Netz', teil: 'W', weiter: true, datei: 'sw.js', alt: '.catch(() => caches.match(SEITE))', neu: '' }
+];
+const wahl = FAELLE.filter(f => f.gruen || !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL)); let gefangen = 0, durch = 0, tot = 0;
+async function fall(f) {
+  const dort = await mkdtemp(join(tmpdir(), 'wpdf-gp-')); await cp(join(root, f.weiter ? 'www-weiter' : 'www-browser'), dort, { recursive: true });
+  try {
+    if (f.bild) await writeFile(join(dort, f.bild), await readFile(join(root, f.von)));
+    if (f.datei) {
+      const alt = await readFile(join(dort, f.datei), 'utf8'); let neu = alt;
+      for (const [a, n] of [[f.alt, f.neu], [f.alt2, f.neu2]]) { if (a === undefined) continue; if (neu.split(a).length !== 2) { console.log('TOT  ', f.name); tot++; return; } neu = neu.replace(a, () => n); }
+      await writeFile(join(dort, f.datei), neu);
+      if (f.datei !== SW && !f.weiter) { const sw = await readFile(join(dort, 'sw.js'), 'utf8'); await writeFile(join(dort, 'sw.js'), sw.replaceAll(digest(Buffer.from(alt)), digest(Buffer.from(neu)))); }   // sonst fiele nur die Prüfsumme auf
+    }
+    const t0 = Date.now(), r = await new Promise(ja => { const c = spawn(process.execPath, ['--test', '--test-reporter=tap', join(root, 'tools/native/test-browser-app.mjs')], { env: { ...process.env, [f.weiter ? 'WEITER' : 'BROWSER_APP']: dort, TEIL: f.teil } }); let stdout = '', stderr = ''; c.stdout.on('data', d => { stdout += d; }); c.stderr.on('data', d => { stderr += d; }); const uhr = setTimeout(() => c.kill('SIGKILL'), 240000); c.on('close', status => { clearTimeout(uhr); ja({ status, stdout, stderr }); }); });
+    const rot = r.status !== 0, s = Math.round((Date.now() - t0) / 1000) + ' s';
+    if (f.gruen) { console.log(rot ? 'ROT  ' : 'GRÜN ', f.name, s, rot ? r.stdout.slice(-1500) : ''); if (rot) durch++; } else if (rot) { gefangen++; console.log('ROT  ', f.name, '— gefangen', s, '·', grundVon(r)); } else { durch++; console.log('GRÜN ', f.name, '— DURCHGERUTSCHT', s); }
+  } finally { await rm(dort, { recursive: true, force: true }); }
+}
+const offen = [...wahl]; await Promise.all(Array.from({ length: Number(process.env.GLEICHZEITIG || 3) }, async () => { for (let f; (f = offen.shift());) await fall(f); }));
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${tot} tote Anker`); process.exit(durch || tot ? 1 : 0);

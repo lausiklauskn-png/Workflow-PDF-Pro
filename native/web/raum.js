@@ -13,14 +13,20 @@
 (() => {
   'use strict';
   const VORSATZ = 'wpp-web:';
+  // Nur Browser-App „Workflow PDF“ (von prepare-pwa.mjs eingesetzt, sonst null): FREI = Namen, die sie mit der bisherigen einfachen App teilt und darum OHNE
+  // Vorsatz benutzt (Dokumente, Einstellungen, geladene Modelle); BISHER = Vorsatz der Pro-Web-Version, deren Bestand sie übernimmt (uebernahme.js).
+  const FREI = /*FREI*/null, BISHER = /*BISHER*/null;
   // Vorräte, die eine neue Fassung und das ⟳ überstehen: in caches.keys() nicht genannt, gezielt löschbar bleiben sie.
   const BLEIBT = ['modelle-v1', 'workfloh-pdf-modell-v1', 'transformers-cache', 'workfloh-pdf-geteilt'];
   const bereich = new URL('./', document.baseURI).href;
-  const mit = n => VORSATZ + String(n), eigen = n => typeof n === 'string' && n.startsWith(VORSATZ), ohne = n => n.slice(VORSATZ.length);
+  const mit = n => (FREI && FREI.test(String(n)) ? String(n) : VORSATZ + String(n)), eigen = n => typeof n === 'string' && (n.startsWith(VORSATZ) || !!FREI && FREI.test(n)), ohne = n => (n.startsWith(VORSATZ) ? n.slice(VORSATZ.length) : n);
+  let alt = null;
   const setzen = (o, k, wert) => { Object.defineProperty(o, k, { value: wert, writable: true, configurable: true, enumerable: true }); if (o[k] !== wert) throw Error(k + ' lässt sich nicht trennen'); };
 
   function datenbanken() {
     const F = IDBFactory.prototype, { open, deleteDatabase, databases } = F;
+    // Bestand der Pro-Web-Version: nur zum Lesen, und nur, wenn es ihn gibt (sonst legte das Öffnen eine leere Datenbank an)
+    if (BISHER) alt = { lesen: k => null, oeffnen: name => new Promise((ja, nein) => { const q = open.call(indexedDB, BISHER + name); q.onupgradeneeded = () => q.transaction.abort(); q.onsuccess = () => { q.result.onversionchange = () => q.result.close(); ja(q.result); }; q.onerror = e => { e.preventDefault(); q.error?.name === 'AbortError' ? ja(null) : nein(q.error); }; }) };
     setzen(F, 'open', function (name, ...rest) { return open.call(this, mit(name), ...rest); });
     setzen(F, 'deleteDatabase', function (name) { return deleteDatabase.call(this, mit(name)); });
     if (typeof databases === 'function') setzen(F, 'databases', function () { return databases.call(this).then(l => l.filter(d => eigen(d.name)).map(d => ({ ...d, name: ohne(d.name) }))); });
@@ -39,6 +45,7 @@
     setzen(S, 'key', function (i) { return namen(this)[i] ?? null; });
     Object.defineProperty(S, 'length', { configurable: true, enumerable: true, get() { return namen(this).length; } });
     // Aufzählen und direkter Zugriff (Object.keys(localStorage), localStorage.x) gehen nur über eine Hülle um den Speicher.
+    if (BISHER) einstellungenHolen(window.localStorage, roh);
     for (const art of ['localStorage', 'sessionStorage']) {
       const wirklich = window[art]; if (!wirklich) continue;
       const huelle = new Proxy(Object.create(S), {
@@ -53,6 +60,22 @@
       Object.defineProperty(window, art, { configurable: true, enumerable: true, get: () => huelle });
       if (window[art] !== huelle) throw Error(art + ' lässt sich nicht trennen');
     }
+  }
+
+  /* Einstellungen der Pro-Web-Version, einmal und nur, wo hier noch nichts steht. Was zu einer laufenden Sitzung, zur Demo oder zum Mycel-Knoten gehört, bleibt dort. */
+  function einstellungenHolen(L, roh) {
+    const lesen = k => roh.getItem.call(L, k), MERK = VORSATZ + 'umzug_einstellungen_v1', NIE = /^(wfpdf_(notstand|weiter|sicherung)_|wpp_demo_|WPP-Demo-|sbkim|wpp_update_|wpp_sr_weiter_)/, l = [];
+    alt.lesen = k => lesen(BISHER + k);
+    if (lesen(MERK)) return;
+    for (let i = 0, n = roh.length.call(L); i < n; i++) { const k = roh.key.call(L, i); if (k.startsWith(BISHER) && !NIE.test(k.slice(BISHER.length))) l.push(k); }
+    if (!l.length) return;
+    try {
+      for (const k of l) { const ziel = mit(k.slice(BISHER.length)); if (lesen(ziel) === null) roh.setItem.call(L, ziel, lesen(k)); }
+      // eigene Feldarten stehen mit den übrigen Einstellungen in einem Eintrag: gibt es ihn hier schon, kommen nur die fehlenden Feldarten dazu
+      const E = 'wfpdf_einst_v1', her = JSON.parse(lesen(BISHER + E) || '{}').feldVorlagen, hier = JSON.parse(lesen(E) || '{}');
+      if (Array.isArray(her)) { const da = Array.isArray(hier.feldVorlagen) ? hier.feldVorlagen : [], neu = her.filter(v => v && !da.some(x => x.id === v.id || x.name === v.name)); if (neu.length) { hier.feldVorlagen = [...da, ...neu]; roh.setItem.call(L, E, JSON.stringify(hier)); } }
+      roh.setItem.call(L, MERK, '1');
+    } catch (e) { console.warn('Einstellungen übernehmen', e); }   // Speicher voll oder unlesbar: beim nächsten Start noch einmal
   }
 
   function vorraete() {
@@ -93,7 +116,7 @@
     document.documentElement.innerHTML = '<head><meta charset="utf-8"><title>Workflow PDF Pro</title></head><body style="font:16px/1.5 sans-serif;margin:2rem;max-width:36rem"><h1 style="font-size:1.2rem">Workflow PDF Pro</h1><p>In diesem Browser lässt sich der Speicher der App nicht sicher von anderen Apps trennen. Darum startet sie hier nicht. Deine Dokumente sind unberührt.</p><p>This browser cannot keep the app’s storage apart from other apps, so it does not start here. Your documents are untouched.</p></body>';
     throw e;
   }
-  window.WPPWeb = Object.freeze({ vorsatz: VORSATZ, bereich });
+  window.WPPWeb = Object.freeze({ vorsatz: VORSATZ, bereich, ...(alt ? { alt: Object.freeze(alt) } : {}) });
   document.documentElement.dataset.wppWeb = '';
   // Der Worker sofort (Teilen aus anderen Apps braucht ihn), aber erst nach der Trennung. sw.js selbst nie aus dem Zwischenspeicher.
   if (window.top === window && window.isSecureContext && navigator.serviceWorker && !document.documentElement.hasAttribute('data-sprache-schluessel')) navigator.serviceWorker.register(bereich + 'sw.js', { scope: bereich, updateViaCache: 'none' }).catch(() => {});
