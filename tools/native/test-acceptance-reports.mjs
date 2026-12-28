@@ -30,7 +30,7 @@ for(const changes of [{commit:'b'.repeat(40)},{tests:46},{errors:1},{skipped:1},
 test('self-skipping measurement tests are marked @Messlauf',async()=>{
   const dir=new URL('../../android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/',import.meta.url);let n=0;
   for(const f of (await readdir(dir)).filter(f=>f.endsWith('.java'))){
-    const t=await readFile(new URL(f,dir),'utf8');if(!/Assume\.assume/.test(t))continue;n++;assert.match(t,/@Messlauf/,f+' überspringt sich selbst');
+    const t=await readFile(new URL(f,dir),'utf8');if(!/Assume\.assume/.test(t))continue;n++;assert.match(t,/^@Messlauf\n(?:@.*\n)*(?:public )?(?:final )?class /m,f+' überspringt sich selbst');
   }
   assert.ok(n>0);
 });

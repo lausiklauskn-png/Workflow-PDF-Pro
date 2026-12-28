@@ -24,6 +24,7 @@ import static org.junit.Assert.*;
 /** Nur auf Zuruf („-e tresorMessung 100,600,1200“, tools/native/run-tresor-messung.sh): Zeiten und Abfragen an Androids eigenem Gerätespeicher. */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // ContentResolver.wrap
+@Messlauf
 public class NativeTresorMessungTest {
     private static final String KENNWORT = "Erfundenes Kennwort 1", MARKEN = "Tresorordner/marken/workflow-pdf-pro", UEBERGABEN = "Eingang-WorkflowPDF/Uebergaben";
     private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
@@ -62,7 +63,7 @@ public class NativeTresorMessungTest {
         Arrays.sort(t);
         melde(String.format(Locale.ROOT, "%s | %d | %s | %d ms (%d bis %d) | %.1f Listen | %d Zeilen | %.1f einzeln | %.1f Ort/Öffnen/Anlegen", fassung, n, was, t[mal / 2] / 1000000, t[0] / 1000000, t[mal - 1] / 1000000, listen / (double) mal, zeilen / mal, einzeln / (double) mal, sonst / (double) mal));
     }
-    @Messlauf @Test public void messung() throws Exception {
+    @Test public void messung() throws Exception {
         Bundle arg = InstrumentationRegistry.getArguments(); Assume.assumeTrue(arg.containsKey("tresorMessung"));
         String fassung = arg.getString("fassung", "?"); int mal = 9;
         for (String g : arg.getString("tresorMessung").split(",")) {
