@@ -25,7 +25,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: python3 tools/native/webview-runtime.py collect work/webview-runtime
+          script: bash tools/native/run-anr-messung.sh 7 ruhig
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: webview-runtime
@@ -34,19 +34,17 @@ jobs:
           retention-days: 7
   messen:
     needs: webview-runtime
-    name: messen (${{ matrix.bau }}, ${{ matrix.lauf }})
+    name: messen (${{ matrix.lauf }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        bau: [vorab, nebenher]
         lauf: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - run: git checkout -q --force 3b5c49f6cdf6ad5c3d2209e58bddb8e89421e754 && git log -1 --oneline
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -65,8 +63,7 @@ jobs:
       - name: Bauen wie in der Freigabeprüfung
         working-directory: android
         run: |
-          bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleRelease
-          if [ ${{ matrix.bau }} = vorab ]; then bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest; fi
+          bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
       - name: KVM für den Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -82,9 +79,4 @@ jobs:
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: python3 tools/native/webview-runtime.py install work/webview-runtime && bash tools/native/run-connected.sh
-      - name: Hänger des Haupt-Fadens
-        if: always()
-        run: |
-          m="$RUNNER_TEMP/workflow-native-crash.txt"; l="$(grep -aoE 'wieder da nach [0-9]+' "$m" | grep -oE '[0-9]+' | sort -n)"
-          echo "::notice title=${{ matrix.bau }} ${{ matrix.lauf }}::Hänger ab 1,5 s: $(wc -w <<<"$l"), Mitte $(awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}' <<<"$l") ms, längster $(tail -1 <<<"$l") ms"
+          script: bash tools/native/run-anr-messung.sh 7 ruhig
