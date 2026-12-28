@@ -239,16 +239,18 @@ const KOEPFE = [
   ['tel', /^(?:tele(?:fon|fax)(?:nummer|-?nr\.?)?|tel\.?|handy(?:nummer|-?nr\.?)?|mobil(?:nummer|-?nr\.?|telefon)?|fax|e-?mail(?:-?adresse)?|phone(?: number)?|mobile)$/iu],
   ['nr', /^(?:(?:kunden|versicherten|versicherungs|mitglieds|patienten|personal|vertrags|sozialversicherungs|renten(?:versicherungs)?|kranken(?:versicherten|kassen)?|ausweis|konto|steuer|kd|vers)\.?-? ?(?:nummer|nr\.?|id)|iban|konto|steuer-?id|aktenzeichen|kvnr)$/iu],
   ['ware', /^(?:menge|(?:einzel|gesamt|stück)?preis|artikel(?:nummer|-?nr\.?)?|stück(?:zahl)?|anzahl|einheit|bezeichnung|produkt|marke|größe|gewicht|farbe|ware)$/iu],
-  ['sonst', /^(?:verbrauch|kosten|einheiten|zählerstand|zähler|raum|grund|thema|inhalt|stand|frist|pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
+  ['sonst', /^(?:verbrauch|kosten|einheiten|zählerstand|zähler|raum|grund|thema|inhalt|stand|frist|pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|beitr(?:ag|äge)|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
 ];
 const SACHE = /^(?:catering|musik|technik|deko(?:ration)?|blumen|getränke|essen|fotograf(?:ie)?|transport|strom|wasser|gas|internet|heizung|hausmeister|garten|garage|keller|küche|bad|material|werkzeug|kuchen|torte|service|personal|energie|sonstiges|diverse[sr]?|summe|gesamt|total|zentrale|notruf|empfang|verwaltung|buchhaltung|vertrieb|einkauf|sommerfest|büro|lager|aula|turnhalle|bühne)$|(?:ung|heit|keit|schaft|tion|tät|kosten|gebühr|gebühren|miete|steuer|service|technik|material|raum|halle|saal|abend|feier|fest|papier|karte|gerät|dienst|haus|reise|kurs|ware|waren|wasser|strom|energie|geld|zeit|zeiten|zahlung|reinigung|versand)$/iu;
 const zelleRein = (z) => z.trim().replace(/^["'„“”*]+|["'„“”*]+$/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/["'„“”]+$/, '').replace(/[:*]+$/, '').trim();
 const kopfArt = (z) => { const k = zelleRein(z); if (!k || /\d/.test(k)) return ''; const a = KOEPFE.find(([, re]) => re.test(k)); return a ? a[0] : '?'; };
-/** Zellen mit Lage; weich: Leerzeichen als Trenner. */
-function zellen(z, tr) {
-  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?!(?<=\d,)\d{2}(?!\d)(?!,\d{2}(?!\d)))/g : tr === ';' ? /;/g : /\|/g;
+/** Zellen mit Lage; weich: Leerzeichen als Trenner. „–“, „/“ und „·“ trennen nur mit Leerzeichen daneben oder am Zeilenende („Mara Testfeld –“, letzte Zelle leer).
+ *  soll: Spalten des Kopfes. Striche am Rand gehören zu Markdown, in „Mara Testfeld | “ ist die letzte Zelle aber nur leer. */
+function zellen(z, tr, soll = 0) {
+  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?!(?<=\d,)\d{2}(?!\d)(?!,\d{2}(?!\d)))/g : tr === ';' ? /;/g : tr === '–' ? / [–—-](?: |$)/g : tr === '/' ? / \/(?: |$)/g : tr === '·' ? / [·•∙](?: |$)/g : /\|/g;
   for (const m of z.matchAll(re)) { aus.push([a, m.index]); a = m.index + m[0].length; } aus.push([a, z.length]);
   let l = aus.map(([x, y]) => { const t = z.slice(x, y), v = t.length - t.trimStart().length; return { a: x + v, t: t.trim() }; });
+  if (tr === '|' && soll && (l.length === soll || l.length === 2)) return l;
   if (tr === '|' || tr === '2' || tr === '1') { if (l.length && !l[0].t) l = l.slice(1); if (l.length && !l[l.length - 1].t) l = l.slice(0, -1); }
   return l;
 }
@@ -257,41 +259,83 @@ function zellen(z, tr) {
 const NUMMER_WORT = /^([^\n]*?)(^|[\s,;|]+)((?:(?:\p{L}[\p{L}.-]*)?(?:nummer|nr|kennzeichen|zeichen)|(?:\p{L}[\p{L}.]*-)?id(?:-?nr)?|(?:steuer|ust|umsatzsteuer|wirtschafts)-?id(?:-?nr)?|iban|bic|swift|bankverbindung|konto|telefon|tel|telefax|fax|mobil|handy|e-?mail)[.:]*)$/iu;
 export const nummerWort = (x) => { const t = String(x), kurz = t.replace(/\s+(?:[A-Z]|DE|AT|CH)$/, ''), m = NUMMER_WORT.exec(kurz); return m && (kurz === t || !m[1]) && !(m[1] && /^(?:Swift|Bic)$/.test(m[3])) ? [m[1], m[2], m[3]] : null; };   // „Taylor Swift“ ist ein Name   // „USt-IdNr. DE“, „Versichertennummer A“: der Anfang der Nummer klebt mit daran
 const istNameZelle = (t) => { const w = t.replace(/,/g, ' ').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 5 && w.every((x) => /^(?:\p{Lu}[\p{L}'’.-]*|von|van|de|der|den|zu|und|&)$/u.test(x)) && /^\p{Lu}/u.test(w[0]); };
+/** Unter „Kontakt – Öffnungszeiten“ steht auch einmal „Montag – geschlossen“. */
+const KALENDER = /^(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|januar|februar|märz|juni|juli|august|september|oktober|november|dezember|feiertags?|werktags?|täglich|beginn|ende|einlass|start|pause|erwachsene|kinder|jugendliche|senioren|familien|gäste|alle)$/iu;
+/** Trennzeichen, die nach einer Leerzeile oder einer einzelnen Zeile dazwischen weiter gelten. */
+const STRICHE = new Set(['–', '/', '·']);
+const FLOSKEL = /^(?:bitte|danke|vielen|besten|herzlich|liebe|viele|beste|alles|mit|achtung|hinweis|stand|seite|freundliche|hochachtungsvoll|der|die|das|wir|ihre?|sehr)(?=\s|$)/iu;
+const FEST = new Set(['\t', '|', ';', '–', '/', '·']);
+/** Zeile, an der die Tabelle weitergeht, oder -1: beliebig viele Leerzeilen und höchstens eine Zeile ohne Zellen dazwischen, kein neuer Kopf (28.12.2026: im Zweifel weiter). */
+function weiter(z, k, tr, soll) {
+  let pause = 0;
+  for (; k < z.length; k++) { if (!z[k].trim() || /^[\s|:+=-]+$/.test(z[k])) continue; const l = zellen(z[k], tr, soll); if (l.length >= 2) return istKopf(l.map((c) => c.t)) ? -1 : k; if (pause++) return -1; }
+  return -1;
+}
+const person = (x) => x === 'name' || x === 'sicher';
 /** bleibt: sammelt, was der Maskenkern hier fälschlich für einen Namen hielte (Kopfzeile, „Turnhalle“ unter „Ort“, „Catering“ unter „Name“). */
 const istKopf = (l) => { const a = l.map(kopfArt); return !a.includes('') && a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y)); };
+/** „VOLLER_NAME · Vor- und Nachname“, „ANSCHRIFT · Anschrift in einer Zeile“: eine Liste von Kennungen, kein Tabellenkopf. */
+const kennung = (l) => l.some((c) => /^[A-Z]+(?:_[A-Z0-9]+)+$/.test(c.t)) || l.length === 2 && /^\p{Lu}{3,}$/u.test(l[0].t) && /^\p{Lu}\p{Ll}/u.test(l[1].t) && l[1].t.toLowerCase().startsWith(l[0].t.toLowerCase());
+/** Formular mit Strichen: „Nachname – Testfeld“, „Ort / Husum“. Erkannt an einer zweiten Zeile dieser Art daneben oder an einem ganzen Namen. → [Lage, Wert, Art] oder null */
+function formularWert(z, i) {
+  for (const x of STRICHE) {
+    const paar = (k) => { const l = z[k]?.trim() ? zellen(z[k], x) : []; return l.length === 2 && !kennung(l) ? [kopfArt(l[0].t), l[1]] : ['', null]; }, [art, c] = paar(i);
+    if (!c || !c.t || c.t.includes('⟦') || !/^(?:sicher|name|geb|wohn|ort|tel|nr)$/.test(art) || !/^\??$/.test(kopfArt(c.t))) continue;
+    const da = (k) => /^(?:sicher|name|geb|wohn|ort|tel|nr|sonst)$/.test(paar(k)[0]), daneben = da(i - 1) || da(i + 1), ziffern = (c.t.match(/\d/g) || []).length;
+    if (person(art)) { if (istNameZelle(c.t) && !istFirma(c.t) && !FLOSKEL.test(c.t) && !/zeiten$/i.test(c.t) && !c.t.split(/\s+/).some((y) => SACHE.test(y) || KALENDER.test(y)) && (daneben || c.t.includes(' '))) return [c.a, c.t, 'NAME']; }
+    else if (!daneben) continue;
+    else if (art === 'geb') { if (ziffern >= 3) return [c.a, c.t, 'GEBURTSDATUM']; } else if (art === 'tel') { if (ziffern >= 4) return [c.a, c.t, 'TELEFON']; } else if (art === 'nr') { if (ziffern >= 4) return [c.a, c.t, 'NUMMER']; }
+    else if (/^\p{Lu}|\d/u.test(c.t) && !SACHE.test(c.t)) return [c.a, c.t, 'ADRESSE'];
+  }
+  return null;
+}
 export function tabellenVerdecken(text, merke, bleibt = []) {
   const z = text.split('\n');
+  for (let i = 0; i < z.length; i++) { const f = / [–—/·•∙-] /.test(z[i]) && formularWert(z, i); if (f) z[i] = z[i].slice(0, f[0]) + merke(f[1], f[2], f[2] === 'NAME' ? nameWert(f[1]) : nurHier(f[1])) + z[i].slice(f[0] + f[1].length); }
   for (let i = 0; i + 1 < z.length; i++) {
     const kopf = z[i]; if (/\d/.test(kopf) || kopf.trim().length < 6 || !/\p{L}/u.test(kopf)) continue;
-    let k = i + 1; while (k < z.length && (/^[\s|:+=-]+$/.test(z[k]) && z[k].trim())) k++; if (k >= z.length || !z[k].trim()) continue;
+    let k = i + 1; while (k < z.length && (/^[\s|:+=-]+$/.test(z[k]) && z[k].trim())) k++; if (k >= z.length) continue;
+    // Erste Zeile unter dem Kopf: bei festen Trennzeichen auch hinter einer Leerzeile oder einer einzelnen Zeile dazwischen
+    const erste = (x) => (z[k].trim() && (!FEST.has(x) || zellen(z[k], x, 2).length >= 2) ? k : FEST.has(x) ? weiter(z, k, x, 2) : (x === '2' || x === ',') && !z[k].trim() && z[k + 1]?.trim() && zellen(z[k + 1], x).length === zellen(kopf, x).length ? k + 1 : -1);
+    let ab = -1;
     let tr = '', arten = null;
-    for (const x of ['\t', '|', ';', '2', ',', '1']) {
-      let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => kopfArt(c.t)), weich = x === ',' || x === '1';
-      if (a.includes('') || (weich ? a.includes('?') : a.includes('?') && zellen(z[k], x).length !== l.length) || !a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y))) continue;
+    for (const x of ['\t', '|', ';', '–', '/', '·', '2', ',', '1']) {
+      let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => kopfArt(c.t)), weich = x === ',' || x === '1'; if (STRICHE.has(x) && (a.length === 2 && a[0] === a[1] || kennung(l))) continue; ab = erste(x); if (ab < 0) continue;
+      if (a.includes('') || (weich ? a.includes('?') : a.includes('?') && zellen(z[ab], x, l.length).length !== l.length) || !a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y))) continue;
       tr = x; arten = a; break;
     }
-    if (!arten) continue;
-    const kontext = arten.some((x) => /^(?:sicher|geb|wohn|nr)$/.test(x)), ware = arten.includes('ware') && !kontext; if (!arten.includes('?')) bleibt.push(kopf.trim()); if (ware) continue;
+    if (!arten) continue; if (!FEST.has(tr)) k = ab;   // feste Trennzeichen: Zeilen zwischen Kopf und erster Zeile sieht die Schleife selbst an
+    const kontext = arten.some((x) => /^(?:sicher|geb|wohn|nr)$/.test(x)), ware = arten.includes('ware') && !kontext; if (!arten.includes('?')) { bleibt.push(kopf.trim()); if (FEST.has(tr)) for (const [n, c] of zellen(kopf, tr).entries()) if (arten[n] === 'sonst') bleibt.push(c.t); } if (ware) continue;
     for (; k < z.length; k++) {
+      if (!z[k].trim() && FEST.has(tr)) { if (weiter(z, k, tr, arten.length) < 0) break; continue; }
       if (!z[k].trim()) { if (tr !== '1' && tr !== ',' && k + 1 < z.length && zellen(z[k + 1], tr).length === arten.length) continue; break; }   // eine Leerzeile mitten in der Tabelle
       if (/^[\s|:+=-]+$/.test(z[k])) continue;
-      let l = zellen(z[k], tr); if (tr !== '1' && l.length < 2) break;
+      let l = zellen(z[k], tr, arten.length); if (tr !== '1' && l.length < 2) {
+        // Eine Zeile ohne Zellen: steht darin nur ein Name, fehlt der Rest (Tabulatoren am Zeilenende gehen beim Kopieren verloren). Sonst überspringen, solange die Tabelle weitergeht.
+        const t = l[0].t, geht = FEST.has(tr) ? weiter(z, k, tr, arten.length) >= 0 : tr === '2' && k + 1 < z.length && zellen(z[k + 1], tr).length === arten.length, name = (FEST.has(tr) || geht) && arten.some(person) && istNameZelle(t) && !istFirma(t) && !FLOSKEL.test(t) && !t.split(/\s+/).some((y) => SACHE.test(y) || KALENDER.test(y));
+        if (name && (geht || t.includes(' '))) { const a = z[k].indexOf(t); z[k] = z[k].slice(0, a) + merke(t, 'NAME', nameWert(t)) + z[k].slice(a + t.length); }
+        if (!geht) { if (name) k++; break; } continue;
+      }
+      if (FEST.has(tr) && istKopf(l.map((c) => c.t))) break;   // selbst ein Kopf, oder ein Formular („Nachname – Testfeld“ unter „Vorname – Mara“)
       if (tr === ',' && l.length === arten.length + 1 && /^\d{2}(?!\d)/.test(l[l.length - 1].t)) l = [...l.slice(0, -2), { a: l[l.length - 2].a, t: z[k].slice(l[l.length - 2].a).trim() }];
       const weg = [], dazu = (a, t, art) => { if (t && !t.includes('⟦')) weg.push([a, t, art]); };
       if (l.length === arten.length) l.forEach((c, n) => {
         const v = /^["'„“”]*/.exec(c.t)[0].length, t = c.t.slice(v).replace(/["'„“”]+$/, ''), a = c.a + v, x = arten[n], ziffern = (t.match(/\d/g) || []).length; if (!t || t.includes('⟦')) return;
         if (x === 'geb') dazu(a, t, 'GEBURTSDATUM'); else if (x === 'nr') { if (ziffern >= 2) dazu(a, t, 'NUMMER'); } else if (x === 'tel') { if (ziffern >= 4 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); }
         else if (x === 'wohn' || (x === 'ort' && kontext)) { if (/[\p{L}\d]/u.test(t)) dazu(a, t, 'ADRESSE'); }
-        else if (x === 'sicher') { if (/\p{L}/u.test(t) && t.split(/\s+/).length <= 5) dazu(a, t, 'NAME'); }
+        else if (x === 'sicher') { if (/\p{L}/u.test(t) && t.split(/\s+/).length <= 5 && !(STRICHE.has(tr) && /\p{Ll}{3}[.!?]$/u.test(t))) dazu(a, t, 'NAME'); }
         else if (x === 'name') { if ((tr === '1' || tr === '2') && n && /^\d/.test(t) && /\d$/.test(l[n - 1].t)) return;   // „04321 987654“: eine Nummer, nicht zwei Spalten
-          if (ziffern >= 6 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); else if (istNameZelle(t) && !istFirma(t) && !t.split(/\s+/).some((y) => SACHE.test(y))) dazu(a, t, 'NAME'); else if (SACHE.test(t)) bleibt.push(t); }
+          if (ziffern >= 6 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); else if (istNameZelle(t) && !istFirma(t) && !t.split(/\s+/).some((y) => SACHE.test(y)) && !(STRICHE.has(tr) && KALENDER.test(t))) dazu(a, t, 'NAME'); else if (SACHE.test(t)) bleibt.push(t); }
         else if (x === 'ort' && !/\s/.test(t) && SACHE.test(t)) bleibt.push(t);
       });
       else if (tr === '1' || tr === '2') {   // mehr Wörter als Spalten („Lena Maria Kowalzik 03.04.1980 1.890,00“): Wörter vor der ersten Zahl und das Datum
         if (tr === '1' && !/\d/.test(z[k])) break; const m = /^\s*(\p{Lu}[^\d⟦]*?)\s+(?=\d)/u.exec(z[k]), h = /(\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*){1,3})\s+(?=\d)/u.exec(z[k]); if (m && istNameZelle(m[1]) && arten.some((x) => x === 'sicher' || x === 'name') && !istFirma(m[1])) dazu(z[k].indexOf(m[1]), m[1], 'NAME'); else if (h && arten.includes('sicher') && !istFirma(h[1])) dazu(z[k].indexOf(h[1]), h[1], 'NAME');
+        if (tr === '2') for (const [n, c] of l.entries()) if (istNameZelle(c.t) && !istFirma(c.t) && (person(arten[n]) || person(arten[arten.length - l.length + n])) && !c.t.split(/\s+/).some((y) => SACHE.test(y) || KALENDER.test(y)) && !weg.some(([p, w]) => p < c.a + c.t.length && c.a < p + w.length)) dazu(c.a, c.t, 'NAME');
         if (arten.includes('geb')) { const d = /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2}/.exec(z[k]); if (d) dazu(d.index, d[0], 'GEBURTSDATUM'); }
         if (arten.includes('nr')) for (const d of z[k].matchAll(/(?<![\d.,/-])[A-Z]{0,3}\d{5,}(?![\d.,/-])/g)) dazu(d.index, d[0], 'NUMMER');
-      } else for (const c of l) { if (istNameZelle(c.t) && c.t.split(/\s+/).length >= 2 && !istFirma(c.t)) dazu(c.a, c.t, 'NAME'); else if (arten.includes('geb') && /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(c.t)) dazu(c.a, c.t, 'GEBURTSDATUM'); }
+      } else for (const [n, c] of l.entries()) { if (istNameZelle(c.t) && !istFirma(c.t) && (c.t.split(/\s+/).length >= 2 || !SACHE.test(c.t) && !KALENDER.test(c.t) && (person(arten[n]) || person(arten[arten.length - l.length + n])))) dazu(c.a, c.t, 'NAME'); else if (arten.includes('geb') && /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(c.t)) dazu(c.a, c.t, 'GEBURTSDATUM');
+        else if (FEST.has(tr) && c.t) { const da = [arten[n], arten[arten.length - l.length + n]], zahl = (c.t.match(/\d/g) || []).length;   // eine Zelle zu viel oder zu wenig: von links und von rechts gezählt
+          if (da.includes('wohn') && /\p{L}{2}/u.test(c.t) && !SACHE.test(c.t)) dazu(c.a, c.t, 'ADRESSE'); else if (da.includes('nr') && zahl >= 4) dazu(c.a, c.t, 'NUMMER'); else if (da.includes('tel') && zahl >= 6) dazu(c.a, c.t, 'TELEFON'); } }
       for (const [a, t, art] of weg.sort((p, q) => q[0] - p[0])) z[k] = z[k].slice(0, a) + merke(t, art, art === 'NAME' ? nameWert(t) : nurHier(t)) + z[k].slice(a + t.length);
     }
     i = k - 1;
@@ -343,7 +387,7 @@ const LABEL_FEST = new RegExp(`^(?:${LABEL_SICHER})$`, 'iu'), LABEL_U = new RegE
 const LABEL_KLEINNAME = new RegExp(`(^|[\t|;])((?:${LABEL_SICHER})|(?:${LABEL_PERSON}))([ \t]*[:=][ \t]*)(\\p{L}[\\p{L}'’-]{2,}(?: (?:${LABEL_UND} )?\\p{L}[\\p{L}'’-]{2,}){1,3})(?=[ \t]*(?:$|[\n\t|;]))`, 'gimu');
 const LABEL_ALLTAG = /^(?:der|die|das|den|dem|des|ein|eine[rnms]?|und|oder|nicht|noch|nur|auch|mit|ohne|für|von|vom|zum|zur|bei|nach|vor|auf|aus|über|unter|bis|seit|wie|als|wenn|dass|ist|sind|war|hat|haben|wird|werden|kann|muss|soll|bitte|siehe|oben|unten|hier|dort|alle|jede[rns]?|kein[er]?|neue[rns]?|alte[rns]?|erste[rns]?|zweite[rns]?|selbst|zahlt|ruft|meldet|kommt|wünscht|möchte|gesucht|geändert|bekannt|unbekannt|erforderlich|fehlt|folgt|offen|privat|gesetzlich|wohnhaft|verstorben|volljährig|minderjährig|the|and|for|with|not|see|above|below|please|new|old|same|none|unknown|required|missing|page|deutlich|leserlich|ausfüllen|eintragen|ankreuzen|unterschreiben|wechselt|vorhanden|anwesend|abwesend|ganze[rns]?|eigene[rns]?|zwei|drei|vier|fünf|sechs|heute|gestern|morgen|immer|krank|gesund|beide[rn]?|parteien|getrennt|gemeinsam|ledig|verheiratet|geschieden|verwitwet|allein|zuhause|weiblich|männlich|divers|erledigt|bezahlt|angerufen|informiert|persönlich|telefonisch|schriftlich)$/iu, LABEL_ENDUNG = /^\p{Ll}*(?:end|lich|isch|bar|los|iert|eien|ungen|tätig)$/u;
 const LABEL_KLEIN = new RegExp(`^${LABEL_WORT}$`, 'u');
-const LABEL_NICHT = /^(?:\p{L}+nr|person|menge|preis|einzelpreis|gesamtpreis|anzahl|einheit|artikel|position|verbrauch|bezeichnung|beschreibung|bemerkung(?:en)?|status|typ|art|größe|farbe|titel|thema|klasse|gruppe|abteilung|funktion|rolle|beruf|geschlecht|alter|kosten|wert|zahlbar|fällig|termin|mietbeginn|konto|karte|kasse|betrag|agentur|bundesagentur|gema|adac|dr|prof|dipl|steuer(?:-.+)?|iban|bic|tel|telefon|mobil|handy|fax|e-?mail|geb|geburtsdatum|geburtsort|\p{L}+(?:nummer|datum)|\p{L}+-(?:id|nr|nummer)|vor-?|nach-|zu-|familien-|geburts-|frist|fristen|edelstahl|aluminium|kunststoff|holz|metall|siehe|wie|unbekannt|keine?r?|ja|nein|privat|intern|extern|neu|alt|offen|bitte|folgt|diverse|team|support|service|info|hotline|online|monat|datum|ort|stempel|kopie|original|january|february|march|april|may|june|july|august|september|october|november|december|see|none|n\/a|unknown|page|date|the|your|our|department|office)$/iu;
+const LABEL_NICHT = /^(?:\p{L}+nr|person|menge|preis|einzelpreis|gesamtpreis|anzahl|einheit|artikel|position|verbrauch|bezeichnung|beschreibung|bemerkung(?:en)?|status|typ|art|größe|farbe|titel|thema|klasse|gruppe|abteilung|funktion|rolle|beruf|geschlecht|alter|kosten|wert|zahlbar|fällig|termin|mietbeginn|konto|karte|kasse|betrag|beitrag|agentur|bundesagentur|gema|adac|dr|prof|dipl|steuer(?:-.+)?|iban|bic|tel|telefon|mobil|handy|fax|e-?mail|geb|geburtsdatum|geburtsort|\p{L}+(?:nummer|datum)|\p{L}+-(?:id|nr|nummer)|vor-?|nach-|zu-|familien-|geburts-|frist|fristen|edelstahl|aluminium|kunststoff|holz|metall|siehe|wie|unbekannt|keine?r?|ja|nein|privat|intern|extern|neu|alt|offen|bitte|folgt|diverse|team|support|service|info|hotline|online|monat|datum|ort|stempel|kopie|original|january|february|march|april|may|june|july|august|september|october|november|december|see|none|n\/a|unknown|page|date|the|your|our|department|office)$/iu;
 
 // ── Anrede und Name, was der gepinnte Kern nicht kennt (Abnahme 22.12.2026): Adelswort gleich hinter der Anrede, alles GROSS, Zeilenumbruch ──────
 // Titel, normal und GROSS („Dr.“, „PROF. DR. MED.“, „DIPL.-ING.“, „PD DR.“). Allein ist ein Titel nie ein Fund.

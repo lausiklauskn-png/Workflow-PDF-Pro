@@ -198,6 +198,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche findet ohne Frage');
     assert.deepEqual([await page.locator('.pz-frage').count(), await page.locator('#bedeutungLeiste').isVisible(), await sinn()], [0, false, 'aus']);
     assert.equal(await page.locator('#wppUeberall').isVisible(), false, 'der Tresor fand nichts: keine Zeile „Nichts gefunden.“ unter dem Treffer');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display), 'none', 'die Zeile des Kerns bleibt immer weg, nicht nur, solange sie leer ist');
     await page.click('#wppSinn'); assert.match(await page.locator('.pz-frage').innerText(), /135 MB/); await foto(page, 'bedeutung-frage-360x740');
     await page.click('[data-pz-wahl="nein"]'); await page.waitForSelector('.pz-frage', { state: 'detached' });
     // Einschalten = derselbe Weg wie „Modell laden“ des Kerns (gestellt: ohne Netz kein Modell)
