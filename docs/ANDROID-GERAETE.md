@@ -126,8 +126,8 @@ in 7 von 35 Durchläufen der Geräteprobe. Nicht am Gerät gemessen.
 
 - **Bewusst nicht behoben:** `stateUnchanged` im Manifest ließ die Tastatur auf API 31 ungefragt offen, wenn man aus einer anderen App
   mit offener Tastatur kam (5 von 5 Durchläufen rot). Das wäre schlimmer.
-- **Die Probe:** `NativeGeraeteTest` tippt das Feld nur dann noch einmal an, wenn Androids Buch seit dem Umbau allein diesen Grund nennt,
-  und verlangt danach den ganzen Text. Jeder andere oder unbekannte Grund bleibt rot; schließt die App selbst, ebenso
+- **Die Probe:** `NativeGeraeteTest` tippt das Feld nur dann noch einmal an, wenn Androids Buch seit dem letzten angekommenen
+  Buchstaben allein diesen Grund nennt, und verlangt danach den ganzen Text. Jeder andere oder unbekannte Grund bleibt rot; schließt die App selbst, ebenso
   (`schliesstDieAppSelbstFaelltEsAuf`). Wie oft es vorkam, steht in jedem Lauf unter „Bekannte Grenze“.
 
 ## Quellen

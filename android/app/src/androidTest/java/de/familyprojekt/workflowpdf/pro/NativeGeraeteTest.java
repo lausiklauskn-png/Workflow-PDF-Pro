@@ -160,12 +160,11 @@ public final class NativeGeraeteTest {
         return false;
     }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
-        String wert = ""; int n = 0;
+        String wert = ""; int n = 0, gebucht = letzteNummer(sh("dumpsys input_method"));   // Stand von Androids Buch, als zuletzt nachweislich ein Buchstabe der Bildschirmtastatur ankam
         for (Schritt schritt : schritte()) for (int weg = 0; weg < 2; weg++) {
             if ((verschlucken || selbstSchliessen) && n == 6) return;   // Gegenprobe: drei Umbauten genügen
             String name = ort + " · " + schritt.name + (weg == 0 ? "" : " zurück"); String buchstabe = String.valueOf((char) ('a' + n++ % 26));
             if (verschlucken && n == 3) js("(()=>{const e=" + feld + ";e.addEventListener('input',()=>{e.value=e.value.slice(0,-1)},{once:true})})();true");
-            int gebucht = letzteNummer(sh("dumpsys input_method"));
             sh("input text " + buchstabe); wert += buchstabe;
             if (weg == 0) schritt.hin.los(); else schritt.zurueck.los();
             Thread.sleep(1600); if (selbstSchliessen && n == 4) tastatur(false);
@@ -179,18 +178,19 @@ public final class NativeGeraeteTest {
             // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
             if (("\"" + wert + "\"").equals(danach)) {
                 String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); wert += weiter;
-                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = rundruf(n, weiter, vergleich); String grund = da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
-                if (grund.startsWith("TASTATUR ZU") && androidHatGeschlossen(sh("dumpsys input_method"), gebucht)) {
+                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; int davor = letzteNummer(sh("dumpsys input_method")); boolean da = rundruf(n, weiter, vergleich); String grund = da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
+                String buch = da ? "" : sh("dumpsys input_method"); if (!da) Log.i("WFP-Geraete", "SEIT DEM LETZTEN BUCHSTABEN (nach #" + gebucht + ", vor dem Tippen #" + davor + "): " + seither(buch, gebucht));
+                if (grund.startsWith("TASTATUR ZU") && androidHatGeschlossen(buch, gebucht)) {
                     // Bekannte Grenze (docs/ANDROID-GERAETE.md, Abschnitt 7): wie ein Mensch das Feld noch einmal antippen und weiterschreiben. Der ganze Text muss trotzdem da sein.
                     Log.i("WFP-Geraete", "BEKANNTE GRENZE Android hat die Tastatur nach dem Umbau geschlossen: " + name);
-                    antippen(feld); da = rundruf(n, weiter, vergleich); grund = da ? "" : "auch nach dem Antippen: " + tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
+                    antippen(feld); davor = letzteNummer(sh("dumpsys input_method")); da = rundruf(n, weiter, vergleich); grund = da ? "" : "auch nach dem Antippen: " + tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
                 }
-                danach = js("(" + feld + ")?.value");
+                if (da) gebucht = davor; danach = js("(" + feld + ")?.value");
                 pruefe(name + ": " + grund + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
                 pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
             }
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
-            if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); }
+            if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); gebucht = letzteNummer(sh("dumpsys input_method")); }
         }
     }
     private boolean verschlucken, selbstSchliessen;
@@ -198,6 +198,7 @@ public final class NativeGeraeteTest {
     private static final Pattern BUCH = Pattern.compile("SoftInputShowHideHistory #(\\d+):(.*?)(?=SoftInputShowHideHistory #|\\z)", Pattern.DOTALL), WARUM = Pattern.compile("\\breason=([A-Z_]+)");
     /** Nummer des neuesten Eintrags in Androids Buch über Öffnen und Schließen der Tastatur; -1, wenn es keines führt. */
     static int letzteNummer(String d) { int z = -1; Matcher m = BUCH.matcher(d); while (m.find()) z = Math.max(z, Integer.parseInt(m.group(1))); return z; }
+    static String seither(String d, int ab) { StringBuilder b = new StringBuilder(); Matcher m = BUCH.matcher(d); while (m.find()) if (Integer.parseInt(m.group(1)) > ab) { Matcher w = WARUM.matcher(m.group(2)); b.append("#").append(m.group(1)).append(" ").append(w.find() ? w.group(1) : "ohne Grund").append(" "); } return b.length() == 0 ? "nichts" : b.toString().trim(); }
     /** Nur wenn Androids eigenes Buch es belegt: seit Eintrag „ab“ hat allein Android geschlossen (HIDE_UNSPECIFIED_WINDOW: das Fenster bekam den Fokus neu),
      *  und das war das Letzte. Hat auch die App geschlossen, fehlt ein Grund oder steht nichts Neues da, gilt es nicht. */
     static boolean androidHatGeschlossen(String d, int ab) {
@@ -241,6 +242,7 @@ public final class NativeGeraeteTest {
     @Test public void nurAndroidsEigenesSchliessenIstDieBekannteGrenze() {
         String android = "HIDE_UNSPECIFIED_WINDOW", app = "HIDE_SOFT_INPUT", auf = "SHOW_SOFT_INPUT";
         assertEquals(6, letzteNummer(buch(auf, android))); assertEquals(-1, letzteNummer("Android führt kein Buch"));
+        assertEquals("#6 HIDE_UNSPECIFIED_WINDOW #7 ohne Grund", seither(buch(auf, android, ""), 5)); assertEquals("nichts", seither(buch(auf), 5));
         assertTrue(androidHatGeschlossen(buch(auf, android), 5)); assertTrue(androidHatGeschlossen(buch(app, auf, android), 6));
         assertFalse("App schließt", androidHatGeschlossen(buch(auf, app), 5)); assertFalse("App und Android", androidHatGeschlossen(buch(auf, app, android), 5)); assertFalse("Android, dann App", androidHatGeschlossen(buch(auf, android, app), 5));
         assertFalse("alter Eintrag", androidHatGeschlossen(buch(auf, android), 6)); assertFalse("danach wieder geöffnet", androidHatGeschlossen(buch(auf, android, auf), 5));
