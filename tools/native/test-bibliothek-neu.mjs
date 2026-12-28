@@ -570,10 +570,10 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       assert.equal(x.n, 0, w + ': keine Treffer'); assert.ok(x.h > 40, w + ': ohne Treffer groß: ' + JSON.stringify(x));
       assert.deepEqual(fehler, []); await page.close();
     }
-    /* Die Größe auf dem Knopf braucht Platz: schmal, in vier Sprachen und mit breiter Schrift bleiben Satz, ⓘ und Knöpfe nebeneinander oder untereinander, nie übereinander. */
+    /* Die Größe auf dem Knopf braucht Platz: schmal, in vier Sprachen und mit breiter Schrift (auch der breiten Ersatzschrift des CI-Rechners) bleiben Satz, ⓘ und Knöpfe nebeneinander oder untereinander, nie übereinander. */
     for (const w of [280, 360]) for (const lang of ['de', 'en', 'ru', 'ar']) {
       const { page, fehler } = await u.seite({ breite: w, hoehe: 740, lang });
-      await page.addStyleTag({ content: '*{letter-spacing:.04em!important}' });
+      await page.addStyleTag({ content: '*{letter-spacing:.04em!important;font-family:"DejaVu Sans",sans-serif!important}' });
       await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
       await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
       await page.waitForSelector('#wppBedAngebot.wpp-schmal:not([hidden])'); await page.waitForTimeout(300);
