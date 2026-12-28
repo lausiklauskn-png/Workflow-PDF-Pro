@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,readdir,mkdtemp,rm} from 'node:fs/promises';
-import {readlinkSync} from 'node:fs';
+import {readdirSync,readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {resolve,join,extname} from 'node:path';
@@ -245,7 +245,7 @@ test('C · App: Sicherungsort und Umzug in den Tresor',async t=>{
      sofort hart beendet (SIGKILL, wie beim Aktualisieren) → neu gestartet. ALT_WWW=<Bündel einer älteren Fassung> nimmt sie wirklich, sonst steht nur ihr Datum da. */
   await t.test('Update von einer älteren Fassung, gesichert, hart beendet: keine Erinnerung mehr, die Diskette ist nicht rot',async()=>{
     const profil=await mkdtemp(join(tmpdir(),'wpp-sich-')),opt={headless:true,viewport:{width:390,height:900},args:['--no-sandbox'],...(process.env.WFP_CHROMIUM?{executablePath:process.env.WFP_CHROMIUM}:{})};
-    const hart=async c=>{const pid=Number(readlinkSync(join(profil,'SingletonLock')).split('-').pop());assert.ok(pid>1,'Prozess des Browsers');process.kill(pid,'SIGKILL');await Promise.race([c.close().catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);await rm(join(profil,'SingletonLock'),{force:true});};
+    const hart=async c=>{const pidVon=ordner=>{for(const n of readdirSync('/proc')){if(!/^\d+$/.test(n))continue;try{const a=readFileSync('/proc/'+n+'/cmdline','utf8').split('\0');if(a.includes('--user-data-dir='+ordner)&&!a.some(x=>x.startsWith('--type=')))return Number(n);}catch{/* Prozess schon weg */}}return 0;};const pid=pidVon(profil);assert.ok(pid>1,'Prozess des Browsers');process.kill(pid,'SIGKILL');await Promise.race([c.close().catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);await rm(join(profil,'SingletonLock'),{force:true});};
     fx.ort={gewaehlt:true,ordnerName:'Workflow PDF Pro Backup',speicher:'extern',datentraeger:'5E6F-7A8B',pfad:'5E6F-7A8B/Workflow PDF Pro Backup',erreichbar:true,gleicherDatentraeger:false};
     const faellig=p=>p.evaluate(()=>document.getElementById('wppMehr').dataset.faellig),alt=new Date(Date.now()-19*864e5).toISOString();
     try{

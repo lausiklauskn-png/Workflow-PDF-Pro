@@ -3,7 +3,7 @@
 //   node tools/native/test-pro-zeichen.mjs          BAUSTEIN=<Ordner> nimmt eine andere Kopie (Gegenprobe)
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
-import { existsSync, readlinkSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +50,9 @@ try {
 /* Datum der Sicherung: die App endet hart (SIGKILL, wie beim Aktualisieren) – echter Browser mit eigenem Profil */
 const profil = await mkdtemp(join(tmpdir(), 'pz-')), N = { datenbank: 'ProbeSicherung1', schluessel: 'probe_zuletzt' }, ALT = '2026-12-09T10:00:00.000Z', NEU = '2026-12-28T19:28:00.000Z';
 const auf = async () => { const c = await pw.chromium.launchPersistentContext(profil, opt), p = c.pages()[0] || await c.newPage(); await p.goto(URL_); return { c, p }; }, lies = p => p.evaluate(k => localStorage.getItem(k), N.schluessel), nach = p => p.evaluate(n => ProZeichen.gesichert(n).nachsehen(), N);
-const hart = async c => { let pid = 0; try { pid = Number(readlinkSync(join(profil, 'SingletonLock')).split('-').pop()); } catch { /* unten gemeldet */ } if (!pid) throw new Error('Prozess des Browsers nicht gefunden'); process.kill(pid, 'SIGKILL'); await Promise.race([c.close().catch(() => {}), new Promise(r => setTimeout(r, 1500))]); await rm(join(profil, 'SingletonLock'), { force: true }); };
+// Hauptprozess des Browsers mit genau diesem Profil (Linux). Nicht über SingletonLock: die schlanke Fassung ohne Fenster legt die Datei nicht an
+const pidVon = ordner => { for (const n of readdirSync('/proc')) { if (!/^\d+$/.test(n)) continue; try { const a = readFileSync('/proc/' + n + '/cmdline', 'utf8').split('\0'); if (a.includes('--user-data-dir=' + ordner) && !a.some(x => x.startsWith('--type='))) return Number(n); } catch { /* Prozess schon weg */ } } return 0; };
+const hart = async c => { const pid = pidVon(profil); if (!pid) throw new Error('Prozess des Browsers nicht gefunden'); process.kill(pid, 'SIGKILL'); await Promise.race([c.close().catch(() => {}), new Promise(r => setTimeout(r, 1500))]); await rm(join(profil, 'SingletonLock'), { force: true }); };
 try {
   let { c, p } = await auf(); await p.evaluate(([k, a]) => localStorage.setItem(k, a), [N.schluessel, ALT]); ok('Bestand einer älteren Fassung (nur localStorage) bleibt, wie er ist', await nach(p) === false && await lies(p) === ALT); await c.close();
   ({ c, p } = await auf()); ok('Update: das alte Datum ist da', await lies(p) === ALT); ok('gemerkt, wenn merken() fertig ist', await p.evaluate(([n, x]) => ProZeichen.gesichert(n).merken(x), [N, NEU]) === true); await hart(c);
