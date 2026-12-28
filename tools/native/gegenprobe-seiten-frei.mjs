@@ -11,7 +11,7 @@ const FAELLE = [
   { name: 'Ein alter Zeichenlauf hält das neue Dokument auf', teil: 'J', datei: 'assets/app.js', alt: 'if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf) {', neu: 'if (!window.__einLauf) { window.__einLauf = true;', soll: 'danach' },
   { name: 'Vorschau gilt als fertige Seite', teil: 'A', datei: 'assets/app.js', alt: 'const z = BLATT.von.get(el); return !!z && !z.veraltet', neu: 'const z = BLATT.von.get(el); if (z && z.mini) return true; return !!z && !z.veraltet', soll: 'Timeout' },
   { name: 'Seiten werden nie freigegeben', teil: 'A', datei: 'assets/app.js', alt: 'const z = BLATT.von.get(el), c = z && z.c; if (!c ||', neu: 'const z = BLATT.von.get(el), c = z && z.c; if (!ohneVorschau || !c ||', soll: 'Timeout' },
-  { name: 'Filter lässt die Seiten nicht neu zeichnen', teil: 'B', datei: 'native/pro-markieren.js', alt: 'patchen(); zeichnen(); if (o.neuZeichnen) o.neuZeichnen(); }', neu: 'patchen(); zeichnen(); }', soll: 'gezeigt' },
+  { name: 'Ausgeblendete Farbe wird beim Neuzeichnen wieder gezeichnet', teil: 'B', datei: 'native/pro-markieren.js', alt: 'try { if (filterAn() && p && p.canvasContext', neu: 'try { if (false && p && p.canvasContext', soll: 'ausgeblendet' },
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-frei-')), teile = (f.datei || '').split('/'); let von = WWW, nach = ziel;
