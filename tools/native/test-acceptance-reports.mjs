@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,rm,readdir,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {verifyAcceptance} from './verify-acceptance-reports.mjs';
@@ -26,3 +26,11 @@ for(const changes of [{commit:'b'.repeat(40)},{tests:46},{errors:1},{skipped:1},
     await report(31,1);await report(35,1,changes);await assert.rejects(verifyAcceptance(root,commit));
   }));
 }
+// Messung auf Zuruf, die sich selbst überspringt, macht die Abnahme rot (skipped muss 0 sein, 1.0.37): sie gehört mit @Messlauf aus der Reihe.
+test('self-skipping measurement tests are marked @Messlauf',async()=>{
+  const dir=new URL('../../android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro/',import.meta.url);let n=0;
+  for(const f of (await readdir(dir)).filter(f=>f.endsWith('.java'))){
+    const t=await readFile(new URL(f,dir),'utf8');if(!/Assume\.assume/.test(t))continue;n++;assert.match(t,/^@Messlauf\n(?:@.*\n)*(?:public )?(?:final )?class /m,f+' überspringt sich selbst');
+  }
+  assert.ok(n>0);
+});
