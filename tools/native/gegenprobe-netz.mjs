@@ -26,6 +26,7 @@ const FAELLE = [
   { name: 'Bestand über prepareCorpus angemeldet', datei: N, alt: 'r.configure({ prepareCorpus: null, match: waechter(dieser', neu: 'r.configure({ prepareCorpus: korpus, match: waechter(dieser', soll: 'der Bestand ist nicht allgemein angemeldet' },
   { name: 'Bestand nur einmal gelesen', datei: N, alt: 'const suche = mitBestand(m, korpus);', neu: 'const fest = await korpus(), suche = mitBestand(m, () => fest);', soll: 'ohne Aus/An gefunden' },
   { name: 'Sprachmodell selbst geladen', datei: N, alt: "typeof W.WFP.modellBereit === 'function'", neu: 'false', soll: 'nur über den Kern bereitgemacht' },
+  { name: 'Ohne Kennung nur die technische Meldung', datei: N, alt: 'if (!s || !s.id) {', neu: 'if (false) {', soll: 'Ohne Kennung im Netz' },
   { name: 'Modellkennung nicht geprüft', datei: N, alt: ' || !selbesModell(k.sig)', neu: '', soll: 'nur was damit eingeordnet ist, wird verglichen' },
   { name: 'Kennung nicht zu ermitteln gilt als gleich', datei: N, alt: 'catch { return false; }\n  }\n  /** Gesperrt', neu: 'catch { return true; }\n  }\n  /** Gesperrt', soll: 'Kennung nicht zu ermitteln' },
   { name: 'Bestand wird auch gesperrt gelesen', datei: N, alt: 'if (!W.indexedDB || zu()) return', neu: 'if (!W.indexedDB) return', soll: 'auch wer den Bestand direkt liest' },

@@ -38,6 +38,7 @@
     keinModell: ['Erst in der Bibliothek „Suche nach Bedeutung“ einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.', 'First turn on “Search by meaning” in the library (loads the language model). Without the model this app cannot compare questions.', 'Сначала включите в библиотеке «Поиск по смыслу» (загрузится языковая модель). Без модели приложение не может сравнивать вопросы.', 'فعّل أولًا «البحث بالمعنى» في المكتبة (تنزيل النموذج اللغوي). من دون النموذج لا يستطيع التطبيق مقارنة الأسئلة.'],
     nurEigen: ['Antworten geht nur im eigenen Netz. Richte oben zuerst den Chefcode ein.', 'Answering only works in your own network. First set up the boss code above.', 'Отвечать можно только в своей сети. Сначала настройте выше код руководителя.', 'الإجابة ممكنة فقط في شبكتك الخاصة. أعدّ أولًا رمز المدير أعلاه.'],
     gesperrt: ['Die Ablage ist gesperrt. Entsperre sie zuerst.', 'The storage is locked. Unlock it first.', 'Хранилище заблокировано. Сначала разблокируйте его.', 'المخزن مقفل. افتح قفله أولًا.'],
+    keineKennung: ['Dieses Gerät hat im Netz noch keine eigene Kennung. Öffne die Kachel „Siegel“, erzeuge dort die Identität und signiere sie. Danach geht das Antworten.', 'This device has no ID of its own in the network yet. Open the “Seal” tile, create the identity there and sign it. Then answering works.', 'У этого устройства ещё нет собственного идентификатора в сети. Откройте плитку «Печать», создайте там идентичность и подпишите её. После этого можно отвечать.', 'ليس لهذا الجهاز معرّف خاص به في الشبكة بعد. افتح مربع «ختم» وأنشئ الهوية هناك ووقّعها. بعد ذلك تعمل الإجابة.'],
     anmelden: ['Anmelden im Netz fehlgeschlagen.', 'Signing in to the network failed.', 'Не удалось войти в сеть.', 'فشل تسجيل الدخول إلى الشبكة.'],
     nichtAn: ['Antworten ließ sich nicht einschalten.', 'Answering could not be turned on.', 'Не удалось включить ответы.', 'تعذّر تفعيل الإجابة.']
   };
@@ -228,6 +229,8 @@
     if (!m || typeof m.queryLocal !== 'function') return { ok: false, grund: t('keinMatch') };
     if (!e || typeof e.embedPassage !== 'function' || typeof e.embedQuery !== 'function')
       return { ok: false, grund: t('keinModell') };
+    // Ohne eigene Kennung kann Modul 23 nichts anmelden. Angelegt wird sie nur von der Person im Siegel, nie von hier
+    if (W.SbkimSpore && typeof W.SbkimSpore.getOwnSpore === 'function') { let s = null; try { s = await W.SbkimSpore.getOwnSpore(); } catch { /* keine */ } if (!s || !s.id) { aus(); return { ok: false, grund: t('keineKennung') }; } }
     aus();
     const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     const nein = grund => { if (lauf === dieser) aus(); return { ok: false, grund }; };
