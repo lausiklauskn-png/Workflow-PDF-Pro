@@ -1,0 +1,28 @@
+name: Probe Abrufe messen (Wegwerf-Zweig)
+on:
+  push:
+    branches: [claude/wpp-140-abrufe-messen]
+permissions:
+  contents: read
+jobs:
+  messen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        lauf: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*
+      - run: npx playwright-core install --with-deps chromium
+      - name: Wiederholen
+        run: |
+          sed -i 's/^function rewriteError(error) {/function rewriteError(error) {\n  console.log("URSACHE", error.message.slice(0, 300));/' node_modules/playwright-core/lib/server/chromium/crExecutionContext.js
+          npm run -s build:web
+          for r in 1 2 3 4 5 6; do TEIL=A node --test --test-reporter=tap tools/native/_abr.mjs > lauf.log 2>&1 || true; echo "== $r"; grep -E "Knöpfe,|URSACHE|FEHLER|^# (pass|fail)" lauf.log | cut -c1-700 | sort | uniq -c | sort -rn | head -30; if grep -q FEHLER lauf.log; then grep -n -A45 FEHLER lauf.log | cut -c1-260; fi; done
