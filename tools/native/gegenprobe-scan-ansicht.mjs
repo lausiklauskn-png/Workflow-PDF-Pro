@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 const WWW = join(root, 'www'), JS = 'native/native-scan-ansicht.js', CSS = 'native/native-scan-ansicht.css', GER = 'native/native-scan-gerade.js', DOK = 'native/native-dokument.js', DCSS = 'native/native-dokument.css';
 const FAELLE = [
-  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLM', gruen: true },
+  { name: 'Kontrolle: unverändert grün', teil: 'ABCDEFGHIJKLMO', gruen: true },
   { name: 'altes Scan-Fenster', teil: 'B', schalter: { altesFenster: true } },
   { name: 'Fuß des Kerns wieder zu sehen', teil: 'B', datei: CSS, alt: '.wpp-scan > .scan-fuss, .wpp-scan > .scan-leiste,', neu: '.wpp-scan > .scan-leiste,' },
   { name: 'Tafel liegt über dem Bild', teil: 'B', datei: DOK, alt: "gastSeite(p.seite === 'l' ? 'l' : 'r', uw + 6);", neu: '' },
@@ -55,6 +55,10 @@ const FAELLE = [
   { name: 'große Vorschaubilder bleiben', teil: 'M', schalter: { grosseVorschau: true } },
   { name: 'gezeigte Seite aus dem kleinen Bild', teil: 'M', datei: JS, alt: "p._vk = null; if (ST().ansicht === 'ergebnis') { SC().zeichne(); return; }", neu: '' },
   { name: 'Tafel rückt nach dem Ändern des Fensters erst Bilder später nach', teil: 'N', datei: 'native/native-dokument.js', alt: 'if (gast && unter) leisteLage();', neu: '' },
+  { name: 'Dokument unter dem Scanner wird mitgezeichnet', teil: 'O', datei: CSS, alt: ':is(#sc-ed, #sc-bib) { visibility: hidden !important; }', neu: ':is(#sc-bib) { visibility: hidden !important; }' },
+  { name: 'Dokument unter dem Scanner weggenommen', teil: 'O', datei: CSS, alt: ':is(#sc-ed, #sc-bib) { visibility: hidden !important; }', neu: ':is(#sc-ed, #sc-bib) { display: none !important; }' },
+  { name: 'Dokument fehlt auch beim Fertigstellen', teil: 'O', datei: CSS, alt: 'body:has(> .scan.wpp-scan:not([hidden]))', neu: 'body:has(> .scan.wpp-scan)' },
+  { name: 'Schreibmarke nach dem Scan weg', teil: 'O', datei: JS, alt: 'if (s.wppZurueck) s.wppZurueck();', neu: '' },
   { name: 'keine Speichergrenze', teil: 'M', schalter: { ohneGrenze: true } },
   { name: 'gröber, aber nicht gesagt', teil: 'M', datei: JS, alt: "dateiName() + '.pdf', knappText()]", neu: "dateiName() + '.pdf']" }
 ];

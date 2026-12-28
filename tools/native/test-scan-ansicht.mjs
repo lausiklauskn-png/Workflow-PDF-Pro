@@ -186,4 +186,23 @@ test('Scan-Ansicht', async t => {
     for (const [width, height] of [[740, 975], [840, 1100], [975, 1280], [840, 1100], [673, 841], [600, 960], [360, 740], [840, 1100]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(600); const m = await auf_(); assert.ok(m.n >= 5, 'Seitenleiste zu sehen'); assert.equal(m.auf, 0, width + '×' + height + ' in Ruhe'); if (width === 840) await foto(page, 'scan-seite-840'); }
     assert.deepEqual(await page.evaluate(() => window.__erst), [], 'gleich nach dem Ändern'); assert.deepEqual(fehler, []); await page.close();
   });
+
+  await t.test('O Dokument unter dem Scanner wird nicht mitgezeichnet; Rollstelle, offenes Feld und Ausgabe bleiben', async () => {
+    const { page, fehler } = await start(u, [1280, 800], { auf: false }), c = await page.context().newCDPSession(page); let ebenen = []; c.on('LayerTree.layerTreeDidChange', e => { if (e.layers) ebenen = e.layers; }); await c.send('LayerTree.enable');
+    const flaeche = () => ebenen.filter(l => l.drawsContent).reduce((s, l) => s + l.width * l.height, 0) / 1280 / 800;
+    await page.evaluate(async () => { localStorage.setItem('wpp_ocr_v1', 'aus'); const { PDFDocument, StandardFonts } = PDFLib, pdf = await PDFDocument.create(), f = await pdf.embedFont(StandardFonts.Helvetica);
+      for (let i = 0; i < 8; i++) { const p = pdf.addPage([595, 842]); p.drawText('Erfundene Seite ' + (i + 1), { x: 60, y: 760, size: 18, font: f }); pdf.getForm().createTextField('Name' + i).addToPage(p, { x: 60, y: 400, width: 240, height: 28 }); }
+      await __wfpdf.importDateien([new File([await pdf.save()], 'Unterlage.pdf', { type: 'application/pdf' })], null, {}); });
+    await page.waitForFunction(() => document.querySelectorAll('#seiten>.seite').length === 8); const feld = '#seiten input[title="Name4"]';
+    await page.locator(feld).scrollIntoViewIfNeeded(); await page.click(feld); await page.keyboard.type('Muster'); await page.evaluate(s => document.querySelector(s).setSelectionRange(2, 4), feld); await page.waitForTimeout(1500);
+    const lage = () => page.evaluate(s => { const e = document.querySelector(s); return { rolle: document.getElementById('edFlaeche').scrollTop, da: document.activeElement === e, wo: [e.selectionStart, e.selectionEnd], wert: e.value, sicht: getComputedStyle(document.getElementById('sc-ed')).visibility }; }, feld);
+    const aus = () => page.evaluate(async () => { const d = __wfpdf.S.doc, r = await WFP.Export.exportieren(d, __wfpdf.S.bytes, 'ausfuellbar', {}), p = await PDFLib.PDFDocument.load(r.bytes); return [p.getPageCount(), p.getForm().getTextField('Name4').getText()]; });
+    const vorher = await lage(), viel = flaeche(); assert.ok(vorher.rolle > 1000 && vorher.da, 'Lage der Probe'); assert.ok(viel > 6, 'ohne Scanner viele große Ebenen: ' + viel.toFixed(1));
+    await page.evaluate(() => { __wfpdf.dlg.scanStarten('neu'); }); await page.waitForSelector('.scan.wpp-scan'); await hinzu(page, {}); await page.waitForTimeout(1200);
+    assert.equal((await lage()).sicht, 'hidden', 'Dokument unter dem Scanner unsichtbar'); assert.ok(flaeche() < 6, 'gezeichnet wird nur der Scanner: ' + flaeche().toFixed(1) + ' statt ' + viel.toFixed(1) + ' Bildschirme');
+    assert.deepEqual(await aus(), [8, 'Muster'], 'Ausgabe liest alle Seiten, auch unter dem Scanner');
+    await page.evaluate(() => { WFP.Scanner.zustand().el.hidden = true; }); assert.equal((await lage()).sicht, 'visible', 'ist der Scanner beim Fertigstellen weg, steht das Dokument da'); await page.evaluate(() => { WFP.Scanner.zustand().el.hidden = false; });
+    await page.evaluate(() => WFP.Scanner.schliessen()); await page.waitForTimeout(400); assert.deepEqual(await lage(), vorher, 'Rollstelle, Feld, Auswahl und Inhalt wie vorher');
+    await page.keyboard.type('X'); assert.equal((await lage()).wert, 'MuXer', 'weiterschreiben an derselben Stelle'); assert.deepEqual(fehler, []); await page.close();
+  });
 });
