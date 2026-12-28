@@ -117,6 +117,19 @@ Wechseln im Copilot. **Ursache nicht nachgewiesen, Behebung nicht bestätigt.**
 - **Nicht nachgebildet:** Samsungs DeX, Android 12 im freien Fenster, der echte Monitor. Das entscheidet nur Klaus' Gerät. Tritt die Linie
   wieder auf, hilft ein Bildschirmfoto: Ist sie darauf zu sehen, zeichnet sie Android; fehlt sie, entsteht sie erst im Monitorbild.
 
+## 7. Bekannte Grenze: Android schließt die Tastatur nach einem Umbau
+
+Android 12 schließt die Bildschirmtastatur manchmal selbst, wenn sich beim Tippen Schriftgröße, Anzeigegröße oder Fenster ändern: Das
+Fenster bekommt den Fokus neu, bevor die Web-Ansicht ihr Textfeld gemeldet hat (Grund in Androids Buch: `HIDE_UNSPECIFIED_WINDOW`).
+Der Text bleibt da, das Feld bleibt gewählt; man tippt es einmal an und schreibt weiter. Gemessen im Emulator (API 31, 28.12.2026):
+in 7 von 35 Durchläufen der Geräteprobe. Nicht am Gerät gemessen.
+
+- **Bewusst nicht behoben:** `stateUnchanged` im Manifest ließ die Tastatur auf API 31 ungefragt offen, wenn man aus einer anderen App
+  mit offener Tastatur kam (5 von 5 Durchläufen rot). Das wäre schlimmer.
+- **Die Probe:** `NativeGeraeteTest` tippt das Feld nur dann noch einmal an, wenn Androids Buch seit dem letzten angekommenen
+  Buchstaben allein diesen Grund nennt, und verlangt danach den ganzen Text. Jeder andere oder unbekannte Grund bleibt rot; schließt die App selbst, ebenso
+  (`schliesstDieAppSelbstFaelltEsAuf`). Wie oft es vorkam, steht in jedem Lauf unter „Bekannte Grenze“.
+
 ## Quellen
 
 Gelesen auf developer.android.com: `about/versions/16/behavior-changes-all`, `…/16/behavior-changes-16`, `…/17/behavior-changes-all`,

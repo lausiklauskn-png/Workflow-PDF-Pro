@@ -1,5 +1,5 @@
 {
-  "commit": "d6118f1ebabe231991885860daeef56e1b56360a",
+  "commit": "9cbbf2d12e13d46541914886c7d3137640718eb9",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 196387,
-      "sha256": "5d1500de7269c215b3e5b49f3da4941bf3f02b07d41a5d2ff28efcfd2107c564"
+      "bytes": 197665,
+      "sha256": "3ef87075bb7be7885826c770164c344413bc985716b2ffbbd47a42932dcaa1ab"
     },
     {
       "path": "LICENSE",
@@ -53,8 +53,8 @@
     },
     {
       "path": "assets/app.js",
-      "bytes": 421600,
-      "sha256": "41f4f82935f0fe03cfead336e19941fcf83e8fe32edf0271a41ea97fb54600a9"
+      "bytes": 423388,
+      "sha256": "e63a65b5824c7b105230b3391627a878d254275cd87f91816d621d107a66b1d4"
     },
     {
       "path": "assets/bedeutung.js",
@@ -248,8 +248,8 @@
     },
     {
       "path": "assets/sprache-texte.js",
-      "bytes": 510030,
-      "sha256": "3d227889f9830e688f2a809c1a46a6211417fd566a531aa14f8c8fac293db91a"
+      "bytes": 510709,
+      "sha256": "d9229bd99357d0b830f4df7d5962eb8d3741254b75a7d5c29a409bf5d988c6f2"
     },
     {
       "path": "assets/sprache.js",
@@ -293,8 +293,8 @@
     },
     {
       "path": "assets/style.css",
-      "bytes": 55411,
-      "sha256": "004262d6dc553a529cdf8f8120bdfc62ec5a8a3a7d0eb02056ea9a512f1db3d1"
+      "bytes": 55613,
+      "sha256": "588b632130136ce2923a3240540a2b1b608b37fd39aca0e26f9ec26ab302c0fb"
     },
     {
       "path": "assets/suche.js",
@@ -504,7 +504,7 @@
     {
       "path": "index.html",
       "bytes": 14400,
-      "sha256": "7ddfbc3c9cb51a2b9eb8d077ad18e3eccd44a20dc4d82ed487fae9a28bbb4482"
+      "sha256": "afe518a9dfa5d9fffc5fa74962d9e31a8f6a5ae10a3c3827b477b7699f45ba61"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -524,7 +524,7 @@
     {
       "path": "package.json",
       "bytes": 2418,
-      "sha256": "e2c092d568563242dc39cdd18bd421cd406fb988518b2d45c4ec19d007354cc4"
+      "sha256": "ded3d3aff6f720e91987888c2110d1fe20629ab27bda94f05147cf1f6eb85bbb"
     },
     {
       "path": "pdf-rein-herkunft.json",
@@ -604,7 +604,7 @@
     {
       "path": "sw.js",
       "bytes": 6923,
-      "sha256": "c00eac146723c894bf09f78fd30145401bdb65298098edeabde8d3d377dcb346"
+      "sha256": "5e2f4aed39b368169cf7c673c532762e9152a88dd664438c5282b6692bc592a4"
     },
     {
       "path": "tests/alltagssuche.mjs",
@@ -673,8 +673,8 @@
     },
     {
       "path": "tests/blaetter.mjs",
-      "bytes": 30270,
-      "sha256": "a45cf7df0bf812d28bb68a5bb997e7745b598fad157526f060285919ea335091"
+      "bytes": 35234,
+      "sha256": "f513d9c1fba8206992b8df91ac9e99c68098d88c26ecddb619abcbf450d569ea"
     },
     {
       "path": "tests/briefkopf.mjs",
@@ -813,8 +813,8 @@
     },
     {
       "path": "tests/gegenprobe_blaetter.mjs",
-      "bytes": 7813,
-      "sha256": "39c8ca9e4f5f9336e477ef010fe79da8acd5470ed2ba74d3b216324358f27304"
+      "bytes": 8978,
+      "sha256": "fb95b898ca668597b0b245d8b27855dc3f87478ddf60f7d5887c11c05c0d2c39"
     },
     {
       "path": "tests/gegenprobe_briefkopf.mjs",
@@ -953,8 +953,8 @@
     },
     {
       "path": "tests/gegenprobe_suche-frist.mjs",
-      "bytes": 17910,
-      "sha256": "24cec5c48b1e02ef109409e89ba0c83339d91d218132f16181ce00fda984571d"
+      "bytes": 18341,
+      "sha256": "601df0477f9f0af14cc14ad638d4090b4a3980c70fd45cc9f29e598d6678bcc9"
     },
     {
       "path": "tests/gegenprobe_suche.mjs",
@@ -983,8 +983,8 @@
     },
     {
       "path": "tests/gegenprobe_version.mjs",
-      "bytes": 6640,
-      "sha256": "18dc7e1c60e4971135065a7f175c98068cb6542ab9f74b94e8c77691af52ed5b"
+      "bytes": 6761,
+      "sha256": "c5676f317ecdd8fde8e03233e5dfcca5b78255a9e6b83fbfd66e97a29bbb3539"
     },
     {
       "path": "tests/gegenprobe_vorrat-isolation.mjs",
@@ -998,8 +998,8 @@
     },
     {
       "path": "tests/gegenprobe_weitertippen.mjs",
-      "bytes": 10713,
-      "sha256": "72e5d96df34759e7ee755c55d700f1a8e3c912c48c74e05f9ad1cf5a8b3a6270"
+      "bytes": 10730,
+      "sha256": "602c34364dd1ebe787cd82df53c7c8047116e0fb1941f97c252756136095231f"
     },
     {
       "path": "tests/gegenprobe_worker-start.mjs",
@@ -1258,8 +1258,8 @@
     },
     {
       "path": "tests/suche-frist.mjs",
-      "bytes": 60564,
-      "sha256": "0d8defcbea769af32ad91ba9de84b52882da19f830ba3fb1c9c51b1600bbe1cb"
+      "bytes": 61140,
+      "sha256": "7c0b2f59783557fa7a0b172ef8746fa0d91fd7bd811ec9b9ae01b707a8eb21c6"
     },
     {
       "path": "tests/suche.mjs",
@@ -1539,7 +1539,7 @@
     {
       "path": "version.json",
       "bytes": 54,
-      "sha256": "83325c878b74a144d8e199f18952eb548eb84b5f344922dbbfce96213d79a5fa"
+      "sha256": "48f8c78efd346f0ff416c34e8e80e668a491f8aa4cdc5f824fadbc3656c55d04"
     }
   ]
 }
