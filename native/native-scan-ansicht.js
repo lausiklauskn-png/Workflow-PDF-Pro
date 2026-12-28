@@ -439,13 +439,19 @@
     new MutationObserver(function () {
       var p = akt(); if (p && p._v && p._v.wppKlein) { p._vk = null; if (ST().ansicht === 'ergebnis') { SC().zeichne(); return; } } vorschauenKlein();   // vor dem Anzeigen: die gezeigte Seite nie aus dem kleinen Bild
       if (!geplant) geplant = requestAnimationFrame(function () { geplant = 0; nachZeichnen(); }); }).observe(b, { childList: true, subtree: true });
-    var weg = new MutationObserver(function () { if (s.el.isConnected) return; weg.disconnect(); if (!ST()) { scharfWeg(); wartend = []; window.WPPDokument.leisteGast(null); } }); weg.observe(document.body, { childList: true });
+    var weg = new MutationObserver(function () { if (s.el.isConnected) return; weg.disconnect(); if (!ST()) { scharfWeg(); wartend = []; window.WPPDokument.leisteGast(null); if (s.wppZurueck) s.wppZurueck(); } }); weg.observe(document.body, { childList: true });
     gastSetzen(); nachZeichnen();
+  }
+  /* Unter dem Scanner ist das Dokument unsichtbar (CSS), dabei verliert ein offenes Feld den Fokus. Danach steht die Schreibmarke wieder dort. */
+  function stelleMerken() {
+    var a = document.activeElement, st = null; if (!a || !a.closest || !a.closest('#sc-ed, #sc-bib')) return null;
+    try { if (a.selectionStart != null) st = [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none']; } catch (_) {}
+    return function () { var j = document.activeElement; if (!a.isConnected || j && j !== document.body && j !== a) return; a.focus({ preventScroll: true }); if (st) try { a.setSelectionRange(st[0], st[1], st[2]); } catch (_) {} };
   }
   function anbinden() {
     var sc = SC(); if (!sc) { setTimeout(anbinden, 50); return; } if (sc.__wppAnsicht) return; sc.__wppAnsicht = true;
     filterAnbinden(); geradeAnbinden(); var oeffnen = sc.oeffnen, hinzu = sc.hinzu;
-    sc.oeffnen = function (opt) { wartend = []; if (opt && opt.dateien) dateienMerken(opt.dateien); var r = oeffnen.call(this, opt); aufbauen(); return r; };
+    sc.oeffnen = function (opt) { wartend = []; if (opt && opt.dateien) dateienMerken(opt.dateien); var zurueck = stelleMerken(), r = oeffnen.call(this, opt); aufbauen(); if (ST()) ST().wppZurueck = zurueck; return r; };
     sc.hinzu = function (d) { dateienMerken(d); return hinzu.apply(this, arguments); };
   }
   var API = window.WPPScanAnsicht = { letzte: null, dpi: dpiWahl, dpiImFoto: dpiImFoto, seiteFuer: seiteFuer, winkelVon: winkelVon, unsicher: unsicher, pdfBauen: pdfBauen, ausgeben: ausgeben, get zoom() { return zoom; }, zoomSetzen: zoomSetzen, get scharf() { return scharf; }, tafel: tafel };

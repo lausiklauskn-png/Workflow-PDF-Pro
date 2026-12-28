@@ -45,3 +45,10 @@ Messen: `ANZAHL=20 KANTE=8165 GERAET=4 node tools/native/scan-speicher.mjs`.
 ## Proben
 `npm run test:scan-ansicht` (360, 1000, 2000 px), `npm run test:scan-ansicht-gegenprobe`. Nur erfundene Fotos (`tools/native/scan-foto.mjs`).
 Nicht gemessen: Tablet, echte Kamerafotos, echte Briefe.
+
+## Dokument unter dem Scanner (für 1.0.39)
+
+Solange der Scanner alles zudeckt, sind Dokument und Bibliothek darunter unsichtbar (`visibility: hidden`, `native-scan-ansicht.css`). Vorher zeichnete die App
+beides weiter mit: bei 8 Seiten 39 statt 5 Zeichen-Ebenen. Maße, Rollstelle, Eingaben und Ausgabe bleiben; ein offenes Feld bekommt danach seine Schreibmarke
+zurück (`stelleMerken`). Beim Fertigstellen (`.scan[hidden]`) ist das Dokument schon wieder da. Gemessen im Emulator nur als Teil eines Bündels, nicht am Gerät.
+Den Abbruch durch Android unter voller Rechenlast behebt das nicht. Probe O, Gegenprobe 4 Fälle.
