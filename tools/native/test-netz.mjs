@@ -158,6 +158,11 @@ async function teil1bis4() {
   mm = await mitModell('alt', 'z2:x@neu'); ok('Bisheriges Modell: Bestand ohne Kennung zählt dazu, ein anderer nicht', !mm.neu && mm.alte > 5, JSON.stringify(mm));
   mm = await mitModell('fehler', 'z2:x'); ok('Kennung nicht zu ermitteln: nichts wird verglichen', !mm.neu && mm.alte === 0, JSON.stringify(mm));
   mm = await mitModell('alt', 'z2:x'); await page.evaluate(() => { delete window.WFP; });
+  // Das Sprachmodell holt der Kern, und nur vom Gerät: init() von hier könnte es ungefragt aus dem Netz laden
+  r = await page.evaluate(async () => { const E = window.SbkimEmbedding, f = E.init; let n = 0, m = 0; E.init = async () => { n++; }; window.WFP = { modellBereit: async () => { m++; } }; const gut = await window.WPPNetz.an({ mitAusschnitt: false });
+    window.WFP.modellBereit = async () => { throw Object.assign(Error('Modell liegt nicht auf dem Gerät'), { code: 'modell_nicht_auf_dem_geraet' }); }; const weg = await window.WPPNetz.an({ mitAusschnitt: false }); E.init = f; delete window.WFP; return { gut: gut.ok, n, m, weg, an: window.SbkimRendezvous._meta.answering }; });
+  ok('Sprachmodell: nur über den Kern bereitgemacht, nie selbst geladen', r.gut && r.n === 0 && r.m === 1, JSON.stringify(r));
+  ok('Sprachmodell nicht auf dem Gerät: bleibt aus und sagt, wo man es lädt', !r.weg.ok && /Suche nach Bedeutung/.test(r.weg.grund) && !r.an, JSON.stringify(r));
   // Modul 05 (und jeder andere) fragt Modul 04 ohne eigenen Bestand; es beantwortet über das Relais auch öffentliche Fragen
   for (const m of [false, true]) { await page.evaluate(m => window.WPPNetz.an({ mitAusschnitt: m }), m); h = await page.evaluate(() => window.SbkimMatch.queryLocal('Mietvertrag Garage', 5));
     ok(`Eingeschaltet${m ? ' mit Ausschnitt' : ''}: der Bestand ist nicht allgemein angemeldet, Modul 05 findet nichts`, h.length === 0 && !(await page.evaluate(() => window.SbkimMatch._meta.localCorpusRegistered)), JSON.stringify(h.map(x => x.label))); }

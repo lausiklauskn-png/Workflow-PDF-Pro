@@ -7,6 +7,7 @@ Kern Workflow PDF Basic 1.2.21.
   - Der Knopf „Antworten“ im Mycel-Fenster lässt sich ohne den Schalter in den Einstellungen nicht mehr einschalten.
   - Wer das Antworten früher öffentlich eingeschaltet hatte, wird beim Start nicht mehr verbunden; der Schalter steht dann auf aus. Wird der Chefcode entfernt, geht das Antworten aus und bleibt aus.
   - Verglichen wird nur, was mit demselben Sprachmodell eingeordnet ist (wirkt ab Kern 1.2.21, der die Modellkennung mitschreibt).
+  - Das Sprachmodell wird dafür nur vom Gerät geladen, nie ungefragt aus dem Netz.
   - Datenschutztext der App und der Web-Version angepasst.
 - **„Reihenfolge umkehren“ im Seitenraster:** dreht die Seiten der PDF um (von hinten gescannter Stapel). Text, Markierungen, Notizen und Felder bleiben an ihrer Seite. Geschrieben wird mit „Fertig“, danach „Rückgängig“; ein zweiter Tipp auf den Knopf nimmt es schon vorher zurück.
 - **Schlüssel des Zwischenplatzes:** Änderte sich im Hintergrund noch etwas, nachdem schon aufgeräumt war, blieb der dafür neu geholte Schlüssel bis zum nächsten Verlassen oder Sperren liegen (bis einschließlich 1.0.38); Daten waren nicht betroffen. Jetzt geht auch er weg (Probe `test-tresor-schneller` 9).
