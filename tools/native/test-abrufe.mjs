@@ -33,7 +33,7 @@ test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
     const s = await u.seite({ kontext: ctx }); g.page = s.page; g.fehler = s.fehler; return g;
   }
   const liste = (p, wo) => p.evaluate(([wo, K]) => [...document.querySelectorAll(wo)].flatMap(w => [...w.querySelectorAll(K)]).map((b, i) => ({ i, sicht: b.getClientRects().length > 0 && !b.disabled && getComputedStyle(b).visibility !== 'hidden',
-    text: (b.getAttribute('aria-label') || b.textContent || b.title || b.closest('label')?.textContent || b.type || '').trim().replace(/\s+/g, ' ').slice(0, 70), nah: (b.closest('section,dialog,.dlg,[role=dialog],.wpp-bed-angebot,#wppBedAngebot') || b.parentElement)?.textContent?.replace(/\s+/g, ' ').slice(0, 4000) || '' })), [wo, KNOPF]);
+    text: (b.getAttribute('aria-label') || b.textContent || b.title || b.closest('label')?.textContent || b.type || '').trim().replace(/\s+/g, ' ').slice(0, 70), nah: (b.closest('section,dialog,.dlg,[role=dialog]') || b.parentElement)?.textContent?.replace(/\s+/g, ' ').slice(0, 4000) || '' })), [wo, KNOPF]);
   /** Drückt jeden sichtbaren Knopf unter `wo` einmal; `stellen` stellt davor den Ausgang her. Öffnet sich ein Fenster, werden (einmal) auch dessen Knöpfe gedrückt. */
   const FENSTER = '#modals .dlg, dialog[open]';
   async function alle(g, name, wo, stellen, { tiefe = 1, takt = 110 } = {}) {
@@ -68,7 +68,7 @@ test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
       Copilot: async (g, p) => { for (const tafel of ['', 'schluessel', 'einst', 'sprache', 'laut', 'profil', 'wer', 'gesehen']) await alle(g, 'Copilot ' + tafel, '#cp', async () => { await zu(p); if (!await p.evaluate(() => document.getElementById('sc-ed').classList.contains('on'))) await dok(p); await p.evaluate(tafel => window.WPPCopilot.auf(tafel ? { tafel } : {}), tafel); await warte(150); }); }
     };
     await t.test('A Bibliothek, Dokument, Einstellungen, Copilot: jeder Knopf, kein Abruf', async () => {
-      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); await p.click('[data-sich-spaeter]').catch(() => {}); const v = g.knoepfe; await weg(g, p);
+      const fertig = await Promise.allSettled(Object.entries(wege).filter(([n]) => !process.env.NUR || n.startsWith(process.env.NUR)).map(async ([name, weg]) => { const g = await geraet(), p = g.page; await dokumenteEinlesen(p, ['Mietvertrag Musterweg', 'Stromrechnung', 'Kontoauszug']); const v = g.knoepfe; await weg(g, p);
         console.log(`${name}: ${g.knoepfe - v} Knöpfe, ${g.ladeknoepfe.length} Lade-Knöpfe` + (process.env.ZEIGE ? JSON.stringify(g.ladeknoepfe) : '')); assert.ok(g.knoepfe > 5, name + ': kaum Knöpfe gedrückt');
         assert.equal(eindeutig(g.draussen), '', name + ': ungefragter Abruf'); assert.equal(eindeutig(g.relais), '', name + ': ungefragte Verbindung');
         assert.deepEqual(g.ladeknoepfe.filter(x => !x.mb).map(x => x.wo), [], name + ': Lade-Knopf ohne Größe'); await g.ctx.close(); }));
