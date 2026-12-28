@@ -1,4 +1,4 @@
-# Workflow PDF Pro 1.0.39 (Build 40): Inhalt und Grenzen (in Arbeit, nicht veröffentlicht)
+# Workflow PDF Pro 1.0.39 (Build 40): Inhalt und Grenzen
 
 Kern Workflow PDF Basic 1.2.23.
 

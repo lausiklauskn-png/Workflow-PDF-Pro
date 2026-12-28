@@ -29,7 +29,7 @@ const FAELLE = [
   { name: 'Sortier-Kasten nicht unter dem Chip', teil: 'E', datei: JS, alt: 'function sortLage() {', neu: 'function sortLage() { return;' },
   { name: 'Richtungspfeil dreht nicht um', teil: 'E', datei: JS, alt: 'window.WFPListeUmgedreht = sortAb;', neu: 'window.WFPListeUmgedreht = () => false;' },
   { name: 'Angebot kommt nach „Später“ gleich wieder', teil: 'F', datei: JS, alt: "nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });", neu: "nein.addEventListener('click', () => { angebot.hidden = true; });" },
-  { name: 'Angebot auch bei eingeschalteter Bedeutung', teil: 'F', datei: JS, alt: '&& !bedAn() &&', neu: '&&' },
+  { name: 'Angebot auch bei eingeschalteter Bedeutung', teil: 'F', datei: JS, alt: "try { return w.bedeutung.BED.zustand !== 'aus'; }", neu: 'try { return false; }' },
   { name: 'Zeile der Bedeutung bleibt sichtbar, wenn bereit', teil: 'F', datei: CSS, alt: 'html.wpp-neu:not(.wpp-bed-sichtbar) #bedeutungLeiste { display: none !important; }', neu: '' },
   { name: 'Haken-Reihe der Quellen bleibt in der Suchzeile', teil: 'G', datei: CSS, alt: 'html.wpp-neu #wppUeberall [data-pro-ue-quellen] { display: none !important; }', neu: '' },
   { name: 'Chip übersieht den Tresor', teil: 'G', datei: JS, alt: "quelleAn('tresor') && tresorDa ?", neu: 'false ?' },
