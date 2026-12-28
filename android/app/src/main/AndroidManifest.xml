@@ -16,7 +16,7 @@
              Schrift, Sprache). Fehlt eine, lädt die Seite neu und Getipptes ist weg (gemessen API 36, NativeGeraeteTest). docs/ANDROID-GERAETE.md -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|fontWeightAdjustment|touchscreen|colorMode|grammaticalGender|mcc|mnc"
-            android:windowSoftInputMode="adjustResize"
+            android:windowSoftInputMode="adjustResize|stateUnchanged"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
