@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
+import { modellStellen } from './suche-umgebung.mjs';
 import { umgebung, dokumenteEinlesen, NAMEN, WWW, VERSION } from './bibliothek-umgebung.mjs';
 const abschnitt=(page,k)=>page.waitForFunction(k=>window.WPPEinstellungen?.oeffnen(k)&&!document.getElementById('wppEsRumpf-'+k).hidden,k);   // Einstellungen neu (WPP-B5): erst den Abschnitt aufklappen
 
@@ -210,6 +211,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.click('[data-wpp-bed-ja]');
     assert.equal(await page.evaluate(() => [window.__bedGestartet, __wfpdf.EINST.bedeutung]).then(x => x.join()), '1,true');
     await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display !== 'none', null, { timeout: 3000 });
+    await page.evaluate(modellStellen, 0);   // „bereit“ heißt: das Modell rechnet. Ohne Modell meldet der Kern (ab 1.2.21) beim Suchen zu Recht einen Fehler
     await page.evaluate(() => { __wfpdf.bedeutung.BED.zustand = 'bereit'; __wfpdf.bedeutung.bedeutungZeichnen(); });
     await page.waitForFunction(() => getComputedStyle(document.getElementById('bedeutungLeiste')).display === 'none', null, { timeout: 3000 });
     await page.fill('#bibSuche', ''); await page.dispatchEvent('#bibSuche', 'input'); await page.fill('#bibSuche', 'Kontoauszug'); await page.press('#bibSuche', 'Enter'); await page.waitForTimeout(1500);

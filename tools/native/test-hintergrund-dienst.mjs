@@ -31,6 +31,7 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
     await ctx.route(/cdn\.jsdelivr\.net\/npm\/@xenova\/transformers/,r=>r.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},
       body:'export const env={};export async function pipeline(){await new Promise(r=>setTimeout(r,1500));return async()=>{await new Promise(r=>setTimeout(r,1500));return [{generated_text:"a blue square"}];};}'}));
     await ctx.route(/huggingface\.co|family-projekt\.de/,r=>r.abort());
+    await ctx.route('**/models/Xenova/multilingual-e5-small/config.json',r=>r.fulfill({contentType:'application/json',body:'{}'}));   // „liegt bei der App“: der Kern sieht seit 1.2.21 nach
     const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(app=>{
       localStorage.setItem('wfpdf_einst_v1',JSON.stringify({bedeutung:true,bedAngehalten:true,bild:true}));
