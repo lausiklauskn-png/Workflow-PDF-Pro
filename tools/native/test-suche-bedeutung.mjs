@@ -90,8 +90,10 @@ test('Bedeutungssuche in der Hülle',async t=>{
     await page.click('#wppSinn');assert.match(await wort(),/lädt … 45 %/);assert.equal(await sinn(page),'laedt','Tippen bricht das Laden nicht ab');await foto(page,'sinn-laedt-360');
     await stelle('ordnet',{ordnet:{fertig:2,gesamt:8}});await ist('ordnet');assert.match(await name(),/25 %/);await page.evaluate(()=>{const b=__wfpdf.bedeutung,e=b.einordnenStopp;window.__halt=0;b.einordnenStopp=()=>{__halt++;return e();};});
     await page.click('#wppSinn');await page.click('[data-pz-wahl="weiter"]');assert.equal(await page.evaluate(()=>__halt),0);await page.click('#wppSinn');await page.click('[data-pz-wahl="halt"]');assert.equal(await page.evaluate(()=>__halt),1,'Anhalten geht über den Kern');
-    await stelle('fehler',{fehler:'Netz weg'});await ist('fehler');assert.equal(await kasten(page),0,'auch beim Fehler kein Kasten');await page.click('#wppSinn');assert.ok((await page.locator('.pz-frage p').innerText()).length>10,'der Grund steht da');
-    await page.click('[data-pz-wahl="nochmal"]');await fertig(page);await ist('bereit');assert.ok(await page.evaluate(()=>__emb.init>0),'„Erneut versuchen“ lädt wirklich');
+    await stelle('fehler',{fehler:'Netz weg',fehlerArt:'fehlt',modellTot:true});await ist('fehler');assert.equal(await kasten(page),0,'auch beim Fehler kein Kasten');await page.click('#wppSinn');assert.ok((await page.locator('.pz-frage p').innerText()).length>10,'der Grund steht da');
+    await page.click('[data-pz-wahl="nochmal"]');
+    // Das Modell liegt nicht (mehr) auf dem Gerät: der Kern fragt vor dem Laden, mit der Größe
+    await page.waitForSelector('#modals [data-j]');assert.match(await page.locator('#modals .dlg').last().innerText(),/135 MB/);assert.equal(await page.evaluate(()=>__emb.init),0,'vor der Antwort lädt nichts');await page.click('#modals [data-j]');await fertig(page);await ist('bereit');assert.ok(await page.evaluate(()=>__emb.init>0),'„Erneut versuchen“ lädt wirklich');
     await stelle('fehler',{fehler:'Netz weg'});await ist('fehler');await page.click('#wppSinn');await page.click('[data-pz-wahl="aus"]');await ist('aus');
     await stelle('bereit');await ist('bereit');assert.equal(await page.getAttribute('#wppSinn','aria-pressed'),'true');await page.click('#wppSinn');await ist('aus');assert.match(await wort(),/Bedeutung ist aus/);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wfpdf_einst_v1')).bedeutung),false,'bleibt aus, auch bei der nächsten Suche');assert.deepEqual(fehler,[]);await page.close();
