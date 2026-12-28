@@ -160,14 +160,14 @@ public final class NativeGeraeteTest {
         return false;
     }
     private void reihe(ActivityScenario<MainActivity> s, String ort, String feld, String seiteUndZoom) throws Exception {
-        String wert = ""; int n = 0;
+        String wert = ""; int n = 0, gebucht = letzteNummer(sh("dumpsys input_method"));   // Stand von Androids Buch, als zuletzt nachweislich ein Buchstabe der Bildschirmtastatur ankam
         for (Schritt schritt : schritte()) for (int weg = 0; weg < 2; weg++) {
-            if (verschlucken && n == 6) return;   // Gegenprobe: drei Umbauten genügen
+            if ((verschlucken || selbstSchliessen) && n == 6) return;   // Gegenprobe: drei Umbauten genügen
             String name = ort + " · " + schritt.name + (weg == 0 ? "" : " zurück"); String buchstabe = String.valueOf((char) ('a' + n++ % 26));
             if (verschlucken && n == 3) js("(()=>{const e=" + feld + ";e.addEventListener('input',()=>{e.value=e.value.slice(0,-1)},{once:true})})();true");
             sh("input text " + buchstabe); wert += buchstabe;
             if (weg == 0) schritt.hin.los(); else schritt.zurueck.los();
-            Thread.sleep(1600);
+            Thread.sleep(1600); if (selbstSchliessen && n == 4) tastatur(false);
             gleicheActivity(s, name); if (schritt.name.equals("halb geklappt")) falzPruefen(name, weg == 0);
             String danach = js("(" + feld + ")?.value");
             pruefe(name + ": Getipptes „" + wert + "“ ist " + danach, ("\"" + wert + "\"").equals(danach));
@@ -177,16 +177,39 @@ public final class NativeGeraeteTest {
             pruefe(name + ": Überstand " + js("document.documentElement.scrollWidth-innerWidth"), Integer.parseInt(js("Math.round(document.documentElement.scrollWidth-innerWidth)")) <= 1);
             // Nach dem Umbau weiterschreiben, diesmal über die Bildschirmtastatur: der Buchstabe gehört ans Ende.
             if (("\"" + wert + "\"").equals(danach)) {
-                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); Log.i("WFP-Geraete", "RUNDRUF " + n + " " + weiter); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + weiter); wert += weiter;
-                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; boolean da = bis(vergleich, 10); danach = js("(" + feld + ")?.value");
-                pruefe(name + ": " + (da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter)) + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
+                String weiter = String.valueOf((char) ('A' + (n - 1) % 26)); wert += weiter;
+                String vergleich = "(" + feld + ")?.value==='" + wert + "'"; int davor = letzteNummer(sh("dumpsys input_method")); boolean da = rundruf(n, weiter, vergleich); String grund = da ? "" : tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
+                String buch = da ? "" : sh("dumpsys input_method"); if (!da) Log.i("WFP-Geraete", "SEIT DEM LETZTEN BUCHSTABEN (nach #" + gebucht + ", vor dem Tippen #" + davor + "): " + seither(buch, gebucht));
+                if (grund.startsWith("TASTATUR ZU") && androidHatGeschlossen(buch, gebucht)) {
+                    // Bekannte Grenze (docs/ANDROID-GERAETE.md, Abschnitt 7): wie ein Mensch das Feld noch einmal antippen und weiterschreiben. Der ganze Text muss trotzdem da sein.
+                    Log.i("WFP-Geraete", "BEKANNTE GRENZE Android hat die Tastatur nach dem Umbau geschlossen: " + name);
+                    antippen(feld); davor = letzteNummer(sh("dumpsys input_method")); da = rundruf(n, weiter, vergleich); grund = da ? "" : "auch nach dem Antippen: " + tastaturGrund("RUNDRUF " + n + " " + weiter, weiter);
+                }
+                if (da) gebucht = davor; danach = js("(" + feld + ")?.value");
+                pruefe(name + ": " + grund + ": weitergeschrieben „" + wert + "“ ist " + danach, da);
                 pruefe(name + ": Schreibmarke steht bei " + js("(" + feld + ")?.selectionStart") + " statt am Ende", "true".equals(js("(" + feld + ")?.selectionStart===" + wert.length())));
             }
             Log.i("WFP-Geraete", name + " " + zustand()); bild(name.replaceAll("[^A-Za-z0-9]+", "-"));
-            if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); }
+            if (!("\"" + wert + "\"").equals(danach) || !"true".equals(js("document.activeElement===(" + feld + ")"))) { antippen(feld); js("(" + feld + ").value='" + wert + "';(" + feld + ").setSelectionRange(99,99);true"); gebucht = letzteNummer(sh("dumpsys input_method")); }
         }
     }
-    private boolean verschlucken;
+    private boolean verschlucken, selbstSchliessen;
+    private boolean rundruf(int n, String t, String vergleich) throws Exception { Log.i("WFP-Geraete", "RUNDRUF " + n + " " + t); sh("am broadcast -a " + ProbeTastatur.TIPPEN + " --es t " + t); return bis(vergleich, 10); }
+    private static final Pattern BUCH = Pattern.compile("SoftInputShowHideHistory #(\\d+):(.*?)(?=SoftInputShowHideHistory #|\\z)", Pattern.DOTALL), WARUM = Pattern.compile("\\breason=([A-Z_]+)");
+    /** Nummer des neuesten Eintrags in Androids Buch über Öffnen und Schließen der Tastatur; -1, wenn es keines führt. */
+    static int letzteNummer(String d) { int z = -1; Matcher m = BUCH.matcher(d); while (m.find()) z = Math.max(z, Integer.parseInt(m.group(1))); return z; }
+    static String seither(String d, int ab) { StringBuilder b = new StringBuilder(); Matcher m = BUCH.matcher(d); while (m.find()) if (Integer.parseInt(m.group(1)) > ab) { Matcher w = WARUM.matcher(m.group(2)); b.append("#").append(m.group(1)).append(" ").append(w.find() ? w.group(1) : "ohne Grund").append(" "); } return b.length() == 0 ? "nichts" : b.toString().trim(); }
+    /** Nur wenn Androids eigenes Buch es belegt: seit Eintrag „ab“ hat allein Android geschlossen (HIDE_UNSPECIFIED_WINDOW: das Fenster bekam den Fokus neu),
+     *  und das war das Letzte. Hat auch die App geschlossen, fehlt ein Grund oder steht nichts Neues da, gilt es nicht. */
+    static boolean androidHatGeschlossen(String d, int ab) {
+        String zuletzt = ""; Matcher m = BUCH.matcher(d);
+        while (m.find()) {
+            if (Integer.parseInt(m.group(1)) <= ab) continue;
+            Matcher w = WARUM.matcher(m.group(2)); if (!w.find()) return false; zuletzt = w.group(1);
+            if (!zuletzt.startsWith("SHOW_") && !zuletzt.equals("HIDE_UNSPECIFIED_WINDOW")) return false;
+        }
+        return zuletzt.equals("HIDE_UNSPECIFIED_WINDOW");
+    }
     /** Warum fehlt der Buchstabe der Bildschirmtastatur? Die Prüf-Tastatur schreibt mit, was sie getan hat. Jeder Grund bleibt ein Mangel. */
     private String tastaturGrund(String ab, String t) throws Exception {
         String p = sh("logcat -d -v raw -s WFP-Geraete:I"), g = grund(p.substring(Math.max(0, p.lastIndexOf(ab))), t);
@@ -213,6 +236,17 @@ public final class NativeGeraeteTest {
         assertEquals("VERBINDUNG WEG, nichts getippt", grund("RUNDRUF 8 H\nTASTATUR ohne ruhige Verbindung, nichts getippt: H", "H"));
         assertEquals("BUCHSTABE VERLOREN, obwohl getippt", grund("RUNDRUF 8 H\nTASTATUR H true", "H")); assertEquals("VERBINDUNG WEG, Eingabe abgelehnt", grund("RUNDRUF 8 H\nTASTATUR H false", "H"));
         assertEquals("Rundruf kam bei der Prüf-Tastatur nicht an", grund("RUNDRUF 8 H\nTASTATUR Verbindung neu 435 ms nach der letzten Taste", "H"));
+    }
+    private static String buch(String... gruende) { StringBuilder b = new StringBuilder("  mSoftInputShowHideHistory:\n"); int i = 5; for (String g : gruende) b.append("   SoftInputShowHideHistory #").append(i++).append(":\n    time=2026-12-28 18:00:19.831 (timestamp=354312)\n   ").append(g.isEmpty() ? "" : " reason=" + g).append(" inFullscreenMode=false\n    requestClient=ClientState{a78326e uid=10147 pid=10130 displayId=0}\n"); return b.toString(); }
+    /** Nur Androids eigenes Schließen gilt als bekannte Grenze, alles andere bleibt ein Mangel. */
+    @Test public void nurAndroidsEigenesSchliessenIstDieBekannteGrenze() {
+        String android = "HIDE_UNSPECIFIED_WINDOW", app = "HIDE_SOFT_INPUT", auf = "SHOW_SOFT_INPUT";
+        assertEquals(6, letzteNummer(buch(auf, android))); assertEquals(-1, letzteNummer("Android führt kein Buch"));
+        assertEquals("#6 HIDE_UNSPECIFIED_WINDOW #7 ohne Grund", seither(buch(auf, android, ""), 5)); assertEquals("nichts", seither(buch(auf), 5));
+        assertTrue(androidHatGeschlossen(buch(auf, android), 5)); assertTrue(androidHatGeschlossen(buch(app, auf, android), 6));
+        assertFalse("App schließt", androidHatGeschlossen(buch(auf, app), 5)); assertFalse("App und Android", androidHatGeschlossen(buch(auf, app, android), 5)); assertFalse("Android, dann App", androidHatGeschlossen(buch(auf, android, app), 5));
+        assertFalse("alter Eintrag", androidHatGeschlossen(buch(auf, android), 6)); assertFalse("danach wieder geöffnet", androidHatGeschlossen(buch(auf, android, auf), 5));
+        assertFalse("ohne Grund", androidHatGeschlossen(buch(auf, android, ""), 5)); assertFalse("anderer Grund", androidHatGeschlossen(buch(auf, "HIDE_ALWAYS_HIDDEN_STATE"), 5)); assertFalse("kein Buch", androidHatGeschlossen("", -1));
     }
     private void urteil() { assertTrue(maengel.size() + " Mängel:\n" + String.join("\n", maengel), maengel.isEmpty()); }
 
@@ -244,6 +278,18 @@ public final class NativeGeraeteTest {
             String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
             verschlucken = true; reihe(s, "Gegenprobe", feld, soll);
             assertEquals("Genau der verschluckte Buchstabe fällt auf: " + maengel, 1, maengel.size()); assertTrue(maengel.get(0), maengel.get(0).contains("Getipptes"));
+        }
+    }
+    /** Gegenprobe: schließt die App die Tastatur nach einem Umbau selbst, bleibt das ein Mangel; die bekannte Grenze von Android deckt es nicht zu. */
+    @Test public void schliesstDieAppSelbstFaelltEsAuf() throws Exception {
+        pruefTastatur();
+        try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+            starte(s); js("WPPCopilot.auf({});true"); warte("WPPCopilot.zustand.auf&&WPPCopilot.zustand.geladen", 30); Thread.sleep(500);
+            String soll = js("document.querySelector('[data-dok-seite]').value+'/'+__wfpdf.S.zoom").replace("\"", ""); String feld = "document.getElementById('cp-feld')"; antippen(feld);
+            selbstSchliessen = true; reihe(s, "Selbst geschlossen", feld, soll); selbstSchliessen = false;
+            assertFalse("Die App hat die Tastatur geschlossen, und niemand merkt es", maengel.isEmpty());
+            assertTrue("Erster Mangel: " + maengel, maengel.get(0).contains("TASTATUR ZU, nichts getippt: weitergeschrieben"));
+            String schritt = maengel.get(0).substring(0, maengel.get(0).indexOf(": ")); for (String m : maengel) assertTrue("Mangel an anderer Stelle: " + maengel, m.startsWith(schritt + ": "));
         }
     }
     @Test public void scannerUndFremdeAppImVordergrundUeberstehenUmbau() throws Exception {
