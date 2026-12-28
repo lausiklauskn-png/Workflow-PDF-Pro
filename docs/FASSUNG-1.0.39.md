@@ -1,5 +1,7 @@
 # Workflow PDF Pro 1.0.39 (Build 40): Inhalt und Grenzen (in Arbeit, nicht veröffentlicht)
 
+Kern Workflow PDF Basic 1.2.21.
+
 - **„Im Netz antworten“ nur noch im eigenen Netz (Chefcode):** Bauregel „Netz und Inhalte“ (Sage-Protokol `docs/BAUREGEL_NETZ_UND_INHALTE.md`). Bis 1.0.38 antwortete die App auf Wunsch auch im öffentlichen Netz mit Dateinamen. Jetzt nie mehr: Öffentlich steht nur die Beschreibung der App. Geprüft wird beim Einschalten, bei jeder Frage, nach der Suche und direkt vor dem Senden (`darf()` in `native/native-netz.js`); wird mitten in einer Antwort gesperrt oder das Netz gewechselt, geht nichts hinaus. Die Schalter tragen „(Test)“ und sind ohne Chefcode grau, der Grund steht daneben (DE/EN/RU/AR).
   - Beim Bau gefunden: Der Bestand war im Suchmodul allgemein angemeldet. Ein zweites Netzmodul (05), das beim Verbinden mitlauscht, hätte daraus auch Fragen von außerhalb beantwortet. Jetzt bekommt ihn nur die eine erlaubte Suche.
   - Der Knopf „Antworten“ im Mycel-Fenster lässt sich ohne den Schalter in den Einstellungen nicht mehr einschalten.
