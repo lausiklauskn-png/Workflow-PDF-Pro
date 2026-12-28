@@ -15,6 +15,7 @@ Kern Workflow PDF Basic 1.2.21.
 - **Mehrere Dateien an andere Pro-Apps weitergeben oder übernehmen** geht in Päckchen statt einzeln: deutlich schneller, mit „Datei 51 von 110 …“ und „Anhalten“; was nicht ging, steht mit Grund da, ein erneuter Tipp sendet nur den Rest (Bausitzung WPP-B6, `docs/PRO-VERBUND-BEDIENUNG.md`, `docs/TRESORORDNER.md`).
 - **Einordnen und gesperrter Tresor:** Wird mitten im Einordnen für die Bedeutungssuche gesperrt, wartet die App ruhig und macht nach dem Entsperren an derselben Stelle weiter; nichts wird doppelt gerechnet, keine falsche Meldung (`WFP.speicherGesperrt` in `native/native-vault.js`, ab Kern 1.2.21).
 - **Scanner:** Solange er offen ist, zeichnet die App das Dokument und die Bibliothek darunter nicht mehr mit (`docs/SCAN-ANSICHT.md`, WPP-B6). Dazu bauen die Prüfläufe die Android-Probe jetzt vor dem Start des Emulators und nennen den Grund einer Zeitüberschreitung.
+- **„Auch nach Bedeutung suchen?“ nennt die Größe auf dem Knopf** („Einschalten · 135 MB“), nicht mehr nur hinter ⓘ; liegt das Sprachmodell schon auf dem Gerät, steht dort nur „Einschalten“.
 
 ## Grenzen
 - Die Grenzen aus `docs/FASSUNG-1.0.38.md` gelten weiter.

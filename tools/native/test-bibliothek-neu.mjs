@@ -198,7 +198,7 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
     await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
     await page.waitForSelector('#wppBedAngebot:not([hidden])');
     assert.match(await page.textContent('#wppBedAngebot'), /Auch nach Bedeutung suchen\?/);
-    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten|Später)$/ }).count(), 2);
+    assert.equal(await page.locator('#wppBedAngebot button:visible').filter({ hasText: /^(Einschalten · 135 MB|Später)$/ }).count(), 2, 'die Größe steht auf dem Knopf, der lädt');
     assert.equal(await page.locator('#dokGitter .dok').count(), 1, 'die Wortsuche hat schon gefunden');
     await foto(page, 'bedeutung-angebot-360x740');
     await page.click('[data-wpp-bed-spaeter]'); assert.equal(await page.locator('#wppBedAngebot').isVisible(), false);
@@ -569,6 +569,33 @@ test('Kopf, Feld, Ziehen, Handy, Sortieren, Bedeutung, Quellen, Startlage', asyn
       x = await m();
       assert.equal(x.n, 0, w + ': keine Treffer'); assert.ok(x.h > 40, w + ': ohne Treffer groß: ' + JSON.stringify(x));
       assert.deepEqual(fehler, []); await page.close();
+    }
+    /* Die Größe auf dem Knopf braucht Platz: schmal, in vier Sprachen und mit breiter Schrift bleiben Satz, ⓘ und Knöpfe nebeneinander oder untereinander, nie übereinander. */
+    for (const w of [280, 360]) for (const lang of ['de', 'en', 'ru', 'ar']) {
+      const { page, fehler } = await u.seite({ breite: w, hoehe: 740, lang });
+      await page.addStyleTag({ content: '*{letter-spacing:.04em!important}' });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3)); await page.click('[data-sich-spaeter]').catch(() => {});
+      await page.fill('#bibSuche', 'Grundsteuer'); await page.press('#bibSuche', 'Enter');
+      await page.waitForSelector('#wppBedAngebot.wpp-schmal:not([hidden])'); await page.waitForTimeout(300);
+      const x = await page.evaluate(() => { const a = document.getElementById('wppBedAngebot'), da = e => e.getClientRects().length > 0, r = e => e.getBoundingClientRect();
+        const teile = [...a.querySelectorAll('button, .wpp-bed-kurz')].filter(da), ueber = [];
+        teile.forEach((p, i) => teile.slice(i + 1).forEach(q => { const m = r(p), n = r(q); if (Math.min(m.right, n.right) - Math.max(m.left, n.left) > 1 && Math.min(m.bottom, n.bottom) - Math.max(m.top, n.top) > 1) ueber.push(p.className + ' / ' + q.className); }));
+        return { ueber, teile: teile.length, h: Math.round(r(a).height), raus: teile.filter(e => r(e).left < r(a).left - 1 || r(e).right > r(a).right + 1).map(e => e.className), quer: document.documentElement.scrollWidth - innerWidth, mb: /135/.test(a.querySelector('[data-wpp-bed-ja]').textContent) }; });
+      assert.deepEqual([x.ueber, x.raus, x.quer, x.mb], [[], [], 0, true], w + ' ' + lang + ': ' + JSON.stringify(x));
+      assert.ok(x.teile >= 4 && x.h <= (w === 280 ? 64 : 32), w + ' ' + lang + ': ' + JSON.stringify(x));
+      assert.deepEqual(fehler, []); await page.close();
+    }
+    { // Liegt das Modell schon ganz auf dem Gerät, wird nichts geladen – und nichts genannt; fehlt eine Datei, steht die Größe da.
+      const { page } = await u.seite({ breite: 1280, hoehe: 800 });
+      await dokumenteEinlesen(page, NAMEN.slice(0, 3));
+      const lege = namen => page.evaluate(async n => { const c = await caches.open('transformers-cache'); for (const f of n) await c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('x')); }, namen);
+      const knopf = async wort => { await page.fill('#bibSuche', wort); await page.press('#bibSuche', 'Enter'); await page.waitForSelector('#wppBedAngebot:not([hidden])'); await page.waitForTimeout(400); return page.textContent('[data-wpp-bed-ja]'); };
+      await lege(['config.json', 'tokenizer.json', 'tokenizer_config.json']);
+      assert.equal(await knopf('Zebra'), 'Einschalten · 135 MB', 'unvollständig: es wird noch geladen');
+      await lege(['onnx/model_quantized.onnx']);
+      await page.click('[data-wpp-bed-spaeter]');   // das Angebot wird für die nächste Suche neu gezeichnet
+      assert.equal(await knopf('Giraffe'), 'Einschalten', 'liegt schon da: keine Größe');
+      await page.close();
     }
   });
 

@@ -52,6 +52,7 @@
       'A language model is loaded onto this device once (about 135 MB, from the family-projekt.de server, otherwise from Hugging Face). Your documents never leave the device. After that, search by meaning stays on, joins every search and takes in new documents by itself.',
       'Для этого один раз загружается языковая модель (около 135 МБ, с сервера family-projekt.de, иначе с Hugging Face). Документы не покидают устройство. Потом поиск по смыслу остаётся включённым, работает при каждом поиске и сам учитывает новые документы.',
       'يُحمَّل نموذج لغوي مرة واحدة على هذا الجهاز (نحو 135 ميغابايت، من خادم family-projekt.de وإلا من Hugging Face). مستنداتك لا تغادر الجهاز. بعد ذلك يبقى البحث بالمعنى مفعّلًا ويشارك في كل بحث ويضم المستندات الجديدة تلقائيًا.'],
+    einschaltenMb: ['Einschalten · 135 MB', 'Turn on · 135 MB', 'Включить · 135 МБ', 'تشغيل · 135 ميغابايت'],
     einschalten: ['Einschalten', 'Turn on', 'Включить', 'تشغيل'],
     spaeter: ['Später', 'Later', 'Позже', 'لاحقًا'],
     auch: ['auch {q}', 'also {q}', 'также {q}', 'أيضًا {q}'],
@@ -734,6 +735,14 @@
   // „Später“ gilt für diese Suche, auch wenn sie nur weitergetippt oder gekürzt wird; eine andere Suche bietet es wieder an, solange es aus ist.
   const frageJetzt = () => String($('bibSuche')?.value || '').trim().toLowerCase();
   const stillFuer = () => { const f = frageJetzt(); return !!spaeter && !!f && (f.startsWith(spaeter) || spaeter.startsWith(f)); };
+  /* Der Tipp auf „Einschalten“ lädt das Sprachmodell: die Größe steht darum auf dem Knopf (HS-WPP 28.12.2026: nie ohne Größenangabe). Liegt es schon ganz auf dem
+     Gerät, wird nichts geladen und nichts genannt. Nur nachsehen, keine Anfrage. */
+  async function modellLiegtDa() {
+    if (window.WPPSprache?.bedeutungWo?.() === 'ja') return true;
+    try { const da = new Set((await (await caches.open('transformers-cache')).keys()).map(r => r.url)), M = 'Xenova/multilingual-e5-small/';
+      return ['https://family-projekt.de/models/' + M, 'https://huggingface.co/' + M + 'resolve/main/'].some(o => ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'].every(f => da.has(o + f)));
+    } catch { return false; }
+  }
   function angebotZeigen() {
     if (!angebot) return;
     const zeigen = gesucht && !stillFuer() && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
@@ -746,7 +755,8 @@
     const info = !zu && window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
     if (info) satz.append(' ', info.knopf);
     const zeile = el('div', 'wpp-bed-knoepfe');
-    const ja = el('button', zu ? 'wpp-bed-nein' : 'wpp-bed-ja', t(zu ? 'bedNeu' : 'einschalten')); ja.type = 'button'; ja.dataset.wppBedJa = '';
+    const ja = el('button', zu ? 'wpp-bed-nein' : 'wpp-bed-ja', t(zu ? 'bedNeu' : 'einschaltenMb')); ja.type = 'button'; ja.dataset.wppBedJa = '';
+    if (!zu) void modellLiegtDa().then(da => { if (da) ja.textContent = t('einschalten'); });
     ja.addEventListener('click', () => { const w = W(); if (!w) return; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
     const nein = el('button', 'wpp-bed-nein', t('spaeter')); nein.type = 'button'; nein.dataset.wppBedSpaeter = '';
     nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });
