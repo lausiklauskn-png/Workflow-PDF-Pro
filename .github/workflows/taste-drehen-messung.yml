@@ -34,18 +34,24 @@ jobs:
           retention-days: 7
   messen:
     needs: webview-runtime
-    name: messen (${{ matrix.nr }})
+    name: messen (${{ matrix.stand }}, ${{ matrix.lauf }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { nr: 'zeichnen', api: 31, profil: pixel_c }
-          - { nr: 'zeichnen-last', api: 31, profil: pixel_c }
-          - { nr: 'zeichnen-last 35', api: 35, profil: pixel_c }
+        stand: ['68b6c7c6', 'v1.0.36']
+        lauf: [ruhig 1, ruhig 2, last 1, last 2, last 3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: App-Stand einsetzen, Messung aus diesem Zweig behalten
+        run: |
+          mkdir -p /tmp/mess && J=android/app/src/androidTest/java/de/familyprojekt/workflowpdf/pro
+          cp $J/NativeZeichnenMessungTest.java $J/HauptfadenWaechter.java $J/Messlauf.java tools/native/run-anr-messung.sh tools/native/anr-grund.sh /tmp/mess/
+          git checkout -q --force ${{ matrix.stand }}
+          cp /tmp/mess/*.java $J/ && cp /tmp/mess/*.sh tools/native/ && git status --short && git log -1 --oneline
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -58,7 +64,7 @@ jobs:
       - run: npm ci
       - run: npm run sync:android
       - working-directory: android
-        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 ${{ startsWith(matrix.nr, 'kalt') && 'assembleRelease' || ':app:assembleDebug :app:assembleDebugAndroidTest' }}
+        run: bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
       - name: KVM für den Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -71,17 +77,17 @@ jobs:
       - name: Messen
         uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 31
           target: google_apis
           arch: x86_64
-          profile: ${{ matrix.profil }}
+          profile: pixel_c
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
-          script: bash tools/native/run-anr-messung.sh ${{ inputs.durchlaeufe }} ${{ matrix.api == 35 && 'zeichnen-last' || matrix.nr }}
+          script: STAND="${{ matrix.stand }}-${{ matrix.lauf }}" SCHLEIFEN=2 bash tools/native/run-anr-messung.sh 1 ${{ startsWith(matrix.lauf, 'last') && 'zeichnen-last' || 'zeichnen' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: anr-${{ matrix.nr }}
+          name: anr-${{ matrix.stand }}-${{ matrix.lauf }}
           path: work/anr/
           retention-days: 7

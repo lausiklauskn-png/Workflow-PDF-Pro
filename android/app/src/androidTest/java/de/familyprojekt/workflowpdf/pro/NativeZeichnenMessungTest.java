@@ -35,7 +35,9 @@ public final class NativeZeichnenMessungTest {
     private final android.app.Instrumentation instr = InstrumentationRegistry.getInstrumentation();
     private final UiDevice geraet = UiDevice.getInstance(instr);
     private MainActivity app;
-    private volatile boolean ende; private volatile long laengste; private volatile String fall = "";
+    /** -e stapel ja: bremst die App selbst mit, darum nie zusammen mit einem Vergleich der Zeiten. */
+    private final boolean mitStapel = "ja".equals(InstrumentationRegistry.getArguments().getString("stapel"));
+    private volatile boolean ende; private volatile long laengste; private volatile String fall = ""; private boolean lang;
     private final Map<String, Boolean> gestapelt = Collections.synchronizedMap(new LinkedHashMap<>());
 
     private String sh(String b) throws Exception { return geraet.executeShellCommand(b).trim(); }
@@ -50,8 +52,8 @@ public final class NativeZeichnenMessungTest {
         Handler haupt = new Handler(Looper.getMainLooper());
         while (!ende) {
             CountDownLatch da = new CountDownLatch(1); long start = SystemClock.uptimeMillis(); haupt.postAtFrontOfQueue(da::countDown);
-            try { while (!da.await(100, TimeUnit.MILLISECONDS)) { long w = SystemClock.uptimeMillis() - start; laengste = Math.max(laengste, w); if (w > 1200 && gestapelt.put(fall, true) == null) stapel(fall, w); } } catch (InterruptedException e) { return; }
-            laengste = Math.max(laengste, SystemClock.uptimeMillis() - start); SystemClock.sleep(30);
+            try { while (!da.await(100, TimeUnit.MILLISECONDS)) { long w = SystemClock.uptimeMillis() - start; laengste = Math.max(laengste, w); if (w >= 4500 && !lang) { lang = true; Log.w(MARKE, "UEBER45 " + fall + " " + w + " ms und weiter"); } if (mitStapel && w > 1200 && gestapelt.put(fall, true) == null) stapel(fall, w); } } catch (InterruptedException e) { return; }
+            long l = SystemClock.uptimeMillis() - start; if (l >= 5000) Log.w(MARKE, "UEBER5 " + fall + " " + l + " ms"); laengste = Math.max(laengste, l); lang = false; SystemClock.sleep(30);
         }
     }
     /** Alle Fäden der App, davon die zeichnenden: worauf wartet der Haupt-Faden? */
@@ -78,22 +80,29 @@ public final class NativeZeichnenMessungTest {
         long l = laengste; Log.i(MARKE, "SCHRITT " + fall + " · " + name + " " + l + " ms"); return l;
     }
 
+    private void messen(Map<String, List<Long>> werte) throws Exception {
+        List<Long> l = werte.computeIfAbsent(fall, k -> new ArrayList<>());
+        l.add(schritt("schmal", "wm size 1080x1848", "wm size reset"));
+        l.add(schritt("quadratisch", "wm size 1848x1800", "wm size reset"));
+        l.add(schritt("Schrift", "settings put system font_scale 1.3", "settings put system font_scale 1.0"));
+        l.add(schritt("Anzeigegröße", "wm density 520", "wm density reset"));
+    }
+
     @Test public void vergleich() throws Exception {
         Map<String, List<Long>> werte = new LinkedHashMap<>(); Thread w = new Thread(this::wachen, "WFP-Messung"); w.setDaemon(true); w.setPriority(Thread.MAX_PRIORITY); w.start();
         try {
-            for (int runde = 0; runde < 3; runde++) try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
-                s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.WPPCopilot&&window.WPPDokument)");
+            for (int runde = 0; runde < 1; runde++) try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+                s.onActivity(a -> app = a); warte("Boolean(window.__wfpdf&&window.WPPCopilot&&window.WPPDokument&&window.PDFLib)");
+                js("localStorage.setItem('wpp_ocr_v1','aus');window.__dok=0;(async()=>{const {PDFDocument,StandardFonts}=PDFLib,pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica);for(let i=0;i<8;i++){const p=pdf.addPage([595,842]);for(let z=0;z<40;z++)p.drawText('Erfundene Zeile '+z+' auf Seite '+(i+1),{x:60,y:780-z*18,size:12,font:f});}await __wfpdf.importDateien([new File([await pdf.save()],'Messung.pdf',{type:'application/pdf'})],null,{});window.__dok=1;})();true");
+                warte("window.__dok===1&&document.getElementById('sc-ed').classList.contains('on')&&document.querySelectorAll('#seiten>.seite').length===8"); Thread.sleep(2500);
+                fall = "Dokument"; messen(werte);
                 js("window.__scan=0;(async()=>{__wfpdf.dlg.scanStarten('bibliothek');const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,800);x.fillStyle='#000';x.font='40px sans-serif';x.fillText('ERFUNDEN',80,200);const b=await new Promise(r=>c.toBlob(r,'image/png'));await WFP.Scanner.hinzu([new File([b],'Foto.png',{type:'image/png'})]);window.__scan=1;})();true");
                 warte("window.__scan===1"); Thread.sleep(1500);
-                for (String f : new String[]{"unsere Seite", "leere Seite", "ohne Web-Ansicht"}) {
+                for (String f : new String[]{"Scanner", "leere Seite", "ohne Web-Ansicht"}) {
                     fall = f; WebView v = app.getBridge().getWebView();
                     if (f.startsWith("leere")) instr.runOnMainSync(() -> v.loadUrl("about:blank"));
                     if (f.startsWith("ohne")) instr.runOnMainSync(() -> v.setVisibility(View.GONE));
-                    Thread.sleep(2500); List<Long> l = werte.computeIfAbsent(f, k -> new ArrayList<>());
-                    l.add(schritt("schmal", "wm size 1080x1848", "wm size reset"));
-                    l.add(schritt("quadratisch", "wm size 1848x1800", "wm size reset"));
-                    l.add(schritt("Schrift", "settings put system font_scale 1.3", "settings put system font_scale 1.0"));
-                    l.add(schritt("Anzeigegröße", "wm density 520", "wm density reset"));
+                    Thread.sleep(2500); messen(werte);
                 }
             }
         } finally { ende = true; sh("wm size reset"); sh("wm density reset"); sh("settings put system font_scale 1.0"); }

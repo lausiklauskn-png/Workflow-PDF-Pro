@@ -17,18 +17,28 @@ if [ "${2:-ruhig}" = kalt ]; then
   z=$(grep -anE 'not responding|dispatching timed out|focused window' "$m" | tail -1 | cut -d: -f1); [ -n "$z" ] && { echo "--- Mitschnitt vor dem Ende"; head -$((z+5)) "$m" | tail -90 | cut -c1-260; echo "--- Last"; tail -60 "$raus/last-kalt.txt"; }
   exit $s
 fi
-if [[ "${2:-ruhig}" = *last ]]; then for k in $(seq "$(nproc)"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
+if [[ "${2:-ruhig}" = *last ]]; then for k in $(seq "${SCHLEIFEN:-$(nproc)}"); do (while :; do :; done) & done; trap 'kill $(jobs -p) 2>/dev/null' EXIT; fi
 bash tools/native/install-family-share-probe.sh || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/debug/*.apk | head -1)" || exit 1
 adb install -r -t "$(ls android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)" || exit 1
 bash tools/native/fremde-dialoge.sh
 if [[ "${2:-}" = zeichnen* ]]; then
   adb logcat -c; adb logcat -v time WFP-Messung:I InputDispatcher:W WindowManager:I '*:S' > "$raus/zeichnen.txt" 2>&1 & mit=$!
-  timeout 900 adb shell am instrument -w -r -e class $app.NativeZeichnenMessungTest $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/zeichnen-ergebnis.txt" 2>&1
-  sleep 2; kill $mit; grep -aE 'ERGEBNIS|SCHRITT|not responding' "$raus/zeichnen.txt" | sed -E 's/^.*WFP-Messung\([ 0-9]*\): //' | cut -c1-300
-  echo "::notice title=Zeichnen $2::$(grep -a 'ERGEBNIS' "$raus/zeichnen.txt" | sed -E 's/^.*ERGEBNIS //' | tr '\n' '|')"
-  echo "--- Stapel"; grep -aE 'WFP-Messung' "$raus/zeichnen.txt" | grep -vE 'SCHRITT|ERGEBNIS' | sed -E 's/^.*WFP-Messung\([ 0-9]*\): //' | cut -c1-220 | head -330; tail -12 "$raus/zeichnen-ergebnis.txt"
-  grep -q '^OK (1 test' "$raus/zeichnen-ergebnis.txt"; exit
+  # Jede Runde ein eigener Start: beendet Android die Probe (über 5 s), geht nur der Rest dieser Runde verloren.
+  nproc; tot=0; for r in 1 2 3 4; do
+    timeout 400 adb shell am instrument -w -r -e class $app.NativeZeichnenMessungTest $app.debug.test/androidx.test.runner.AndroidJUnitRunner > "$raus/zeichnen-ergebnis-$r.txt" 2>&1
+    grep -q '^OK (1 test' "$raus/zeichnen-ergebnis-$r.txt" || { tot=$((tot+1)); grep -aE 'shortMsg|longMsg|Error|Exception' "$raus/zeichnen-ergebnis-$r.txt" | head -4; adb shell 'wm size reset; wm density reset; settings put system font_scale 1.0'; }
+  done; sleep 2; kill $mit
+  python3 - "$raus/zeichnen.txt" "${STAND:-}" "$tot" "${GITHUB_STEP_SUMMARY:-/dev/null}" <<'PY'
+import re, statistics, sys
+t = open(sys.argv[1], errors='replace').read(); w = {}
+for f, n, ms in re.findall(r'SCHRITT (.+?) · (.+?) (\d+) ms', t): w.setdefault(f, []).append(int(ms))
+aus = ['Stand %s · von 4 Runden durch Android abgebrochen: %s' % (sys.argv[2], sys.argv[3])]
+for f, l in w.items(): aus.append('%s: n=%d Mitte %d, größter %d, über 2 s: %d, über 5 s: %d | %s' % (f, len(l), statistics.median(l), max(l), sum(x > 2000 for x in l), sum(x >= 5000 for x in l), ' '.join(map(str, l))))
+aus += re.findall(r'(?:UEBER5|UEBER45) .*', t) + [x[:200] for x in re.findall(r'.*ANR in.*', t)]
+print('\n'.join(aus)); print('::notice title=Zeichnen ' + sys.argv[2] + '::' + '%0A'.join(aus)[:3800])
+PY
+  echo "--- Stapel"; grep -aE 'WFP-Messung' "$raus/zeichnen.txt" | grep -vE 'SCHRITT|ERGEBNIS' | sed -E 's/^.*WFP-Messung\([ 0-9]*\): //' | cut -c1-220 | head -420; exit 0
 fi
 for i in $(seq 1 "$1"); do
   timeout 10 adb logcat -c || true
