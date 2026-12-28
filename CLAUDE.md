@@ -87,6 +87,8 @@
 
 **1.0.37 zusammengesetzt (HS-WPP, 26.12.2026, Bausitzung „Suche“; Zweig `claude/wpp-137-sammel`, Build 38, nicht veröffentlicht):** Klartext-Schutz für „Stapel prüfen“ und Notstände, Ablage „KI-Modelle“ nicht erreichbar, Kern **1.2.19** (Workflow-PDF 43062b7), Tresor-Paket #159 @ 1b9049d. ⚠ `S.docs` ist nicht mehr die ganze Bibliothek: beschädigte Dokumente stehen in `S.kaputt`; wer sichert, spiegelt, umzieht, aufräumt oder zählt, nimmt sie mit, die Liste lädt nur `__wfpdf.ladeBibliothek()`. Regeln `docs/SICHERUNG-UND-HINTERGRUND.md` letzter Abschnitt, Inhalt und Grenzen `docs/FASSUNG-1.0.37.md`. Probe `test:kaputt`, Gegenprobe. Nicht am Gerät.
 
+**1.0.39 übersprungen (28.12.2026, main 6898374b):** die Abnahme war auf API 31 zweimal rot (`NativeGeraeteTest.tippenImFormularUeberstehtJedenUmbau`, „TASTATUR ZU“): Android schließt die Tastatur nach dem Umbau selbst (`HIDE_UNSPECIFIED_WINDOW`), Text geht nicht verloren. Die Probe tippt das Feld in genau diesem Fall neu an und verlangt den ganzen Text; jeder andere Grund bleibt rot (`docs/ANDROID-GERAETE.md` Abschnitt 7). Kern **1.2.24** (Basic 9cbbf2d). Inhalt und Ausgabe folgen mit 1.0.40.
+
 **Veröffentlicht 28.12.2026 als 1.0.38**/Build 39 Android + Windows + Web aus d26b2cf (1.0.37 übersprungen; Nachweis `docs/VEROEFFENTLICHUNG-1.0.38.json`, nicht erneut auslösen; nächste 1.0.39).
 
 **Veröffentlicht 26.12.2026 als 1.0.36**/Build 37 Android + Windows aus 036c3c5 (Nachweis `docs/VEROEFFENTLICHUNG-1.0.36.json`, nicht erneut auslösen; nächste 1.0.37). Offene Arbeiten aller Pro-Apps: `docs/PLAN_NAECHSTE_RUNDE.md`.
