@@ -10,6 +10,6 @@
   "dateien": {
     "native/pro-zeichen.js": "549f25016a6d8739569c14f71954bd04fed02093ea38813e67859cba034cebba",
     "native/pro-zeichen.css": "9d72e39c77f52cd8a786c8f6057fa539e9459ce86a0e8c332af0d1522df2e0a1",
-    "tools/native/test-pro-zeichen.mjs": "e8f94ef4621fa5c74f799f5cf7b493f37ec338dba92aae7584e392897fdcb3f0"
+    "tools/native/test-pro-zeichen.mjs": "044856c83ef4c187e46287f573ae5018a30d322cc1ce654de717eea1e247af0c"
   }
 }
