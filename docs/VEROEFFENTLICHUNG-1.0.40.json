@@ -1,0 +1,70 @@
+{
+ "version": "1.0.40",
+ "build": 41,
+ "source": {
+  "android": "f869b3d6e19c33c81f465f410a0c23a0f1f69df2",
+  "windows": "f869b3d6e19c33c81f465f410a0c23a0f1f69df2"
+ },
+ "pullRequest": [
+  165
+ ],
+ "recordedUtc": "2026-12-29T10:45:00Z",
+ "freigabe": "Klaus, 29.12.2026: „Wenn etwas fertig ist, kann es veröffentlicht werden.“; ausgelöst von HS-WPP.",
+ "inhalt": "Enthält auch alles aus 1.0.39 (nie veröffentlicht). Suche nach Bedeutung als Lämpchen im Suchfeld, Sichern über die Diskette, neues Aussehen der Kern-Fenster, Copilot-Maske für Listen und Tabellen mit jedem Trennzeichen. Kern 1.2.26.",
+ "releases": [
+  {
+   "tag": "v1.0.40",
+   "run": 52491508866,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.40.apk",
+     "bytes": 119676536,
+     "sha256": "921bdcf400c9161e97120e5b05899ff8d6e0f8cbf011cb57cbf201e9405c2b9c",
+     "versionCode": 41,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.40",
+   "run": 52491529534,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.40-Setup.exe",
+     "bytes": 45653181,
+     "sha256": "6723509dab1d3623848283582b417caaed27ec14758d9c3504e5f08e381aa8d4",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien von der Release-Adresse mit Anmeldung geladen: Größe, Prüfsumme, Version, Zertifikat und Stand gleich.",
+ "vorabGeprueft": {
+  "nativeAcceptanceZweig": 52480066595,
+  "nativeAcceptance": 52486796120,
+  "windowsApp": 52486796155
+ },
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC"
+ ],
+ "bekannteLuecken": [
+  "Copilot-Maske, neu in 1.0.40: Doppelpunkt als Spaltentrenner („Name: Geburtsdatum“, darunter „Mara Sommer: 16.04.1958“) lässt das Datum lesbar.",
+  "Copilot-Maske: zweite Tabelle dicht darunter mit „Nachname, Vorname“ hinten; leere Zelle vorn bei Tabellen mit Tabulator. Fehlen Zellen oder Trennzeichen, bleibt manchmal eine Angabe lesbar.",
+  "Kurzmeldung mit „Rückgängig“: bei 360 px über dem ✕, über „Stapel prüfen“ nicht zu treffen, liegt auf dem untersten Knopf der Leiste.",
+  "Absturz beim Schließen in ProHintergrundPlugin.vorrang möglich.",
+  "✦ ragt bei 740 × 360 und 130 % Schrift über den Rand des Siegel-Fensters."
+ ],
+ "fuer1041": [
+  "Die Lücken der Maske oben; Maskenquelle Familienakte 338b7246 prüfen und übernehmen, soweit sie nicht schlechter ist (docs/COPILOT.md).",
+  "Lage der Kurzmeldung mit „Rückgängig“.",
+  "ProHintergrundPlugin.vorrang: Behebung kommt aus Private Brain Pro 1.0.87."
+ ],
+ "naechsteFreieFassung": "1.0.41"
+}
