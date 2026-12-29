@@ -22,6 +22,50 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🪟 Neues Aussehen der Fenster (1.2.26, 2026-12-28)
+
+Maßstab ist die neue Oberfläche von Workflow PDF Pro (`native-einstellungen.css`). Umgestellt sind alle Fenster des Kerns, auch Scanner, Briefkopf und Bildbeschreibung; „Stapel prüfen“, Mycel und
+Siegel nur per CSS. Kein anderer Ablauf, keine neue Funktion.
+- **Kern:** `dialog(html, onMount, art)`; ohne `art` ordnet `fensterBauen` die vorhandenen Knoten: Titel und ✕ fest oben, Knöpfe fest unten (`.fe-kopf`, `.fe-rumpf`, `.fe-fuss`), dazwischen rollt es.
+  ✕ tippt den Knopf zum Schließen (`data-x`, `data-n`, `data-hinok`, `data-rest="nein"`) und beendet damit auch wartende Abläufe. Erklärtext in `[data-fe-info]` liegt hinter ⓘ. ⚠ **Nie dahinter:**
+  was unverdeckt hinausgeht, was ersetzt oder gelöscht wird, was etwas kostet, der Unterschied zwischen fest und ausfüllbar.
+- ⚠ `'alt'`: Einstellungen, Sicherung und Sprachwahl behalten ihren Aufbau, die Pro-Hülle baut sie selbst um. `'flach'`: In „Gespeichert“ bleiben die Sätze direkt im Fenster; die Pro-Hülle
+  ersetzt die ersten beiden und sucht sie als `:scope > p` (`native-vault.js`). Mit dem Aufbau der anderen Fenster stünde dort „in diesem Browser gespeichert“, obwohl der Tresor offen ist.
+- **Kurzmeldung** (`#toast`) steht bei offenem Fenster oben statt über den Knöpfen und lässt Tipps durch, nur ihr eigener Knopf nimmt sie an. Trifft der Tipp dahinter nur den Hintergrund, bleibt das Fenster offen.
+- **Löschen und Verwerfen** (`nimmtWeg` in app.js): Der Fokus steht auf „Abbrechen“, Enter löscht nicht. Erkannt am Wortlaut, weil `scanner.js` (gleich in den WorkFlohs) `frage()` ohne weitere Angabe ruft.
+- **Unterschrift:** Das Feld misst sich am Inhalt des Fensters, der Strich rechnet die angezeigte Breite mit ein.
+- **Mycel und Siegel:** Die Module setzen dunkle Farben am Element. Das CSS stellt erst alles auf Tinte auf Weiß und gibt dann Meldungen ihre Farbe zurück. Neues aus Sage bleibt so lesbar; Lampen behalten ihre Farbe.
+- **Aus der Prüfung von 1.2.25:** Scheitert ein bestätigter Download, ist das Ja verbraucht (`modellSchuetzen`): Ein nacktes `reload()` holt nichts mehr. `WFP.modellBereit()` wartet auf einen laufenden
+  bestätigten Download (`_mitJa`), statt „liegt nicht auf dem Gerät“ zu melden; sonst blieb „Im Netz antworten“ aus.
+- Nebenbei: „· 1 S. ·“ in der Dokumentliste und „Prüfen (n) ▶“ im Stapel waren auf EN/RU/AR nie übersetzt.
+- Version **1.2.26**, Cache **v143**, `app.js?v=104`, `style.css?v=55`, `sprache-texte.js?v=74` (3 neue Sätze je EN/RU/AR). Probe `tests/aussehen.mjs` (175, in `npm test`: 360 und 1333 px, vier Sprachen,
+  Schrift 130 %, Kontrast, Tippflächen, nichts verdeckt) · Gegenprobe `node tests/gegenprobe_aussehen.mjs` (24 Fälle). ⚠ Am Tablet nicht gemessen; Mycel und Siegel sprechen nur DE und EN.
+
+## 🧩 SBKIM-Module auf einem Stand, Sage main `13f6fa28` (1.2.25, 2026-12-28)
+
+Byte-gleich übernommen: 01, 02, 03, 04, 15, 16b, 23, 23-UI; 05, 05b, 07, 16 waren schon gleich. Prüfsummen in `tests/knoten.mjs`. ⚠ **01 und 02 nur zusammen** tauschen.
+- **Kein Download ohne Ja, jetzt im Modul:** Mycel-Fenster, Modul 04 und Modul 23 sehen still nach (`ladeVomGeraet()`) und sagen sonst `modell_nicht_auf_dem_geraet`. Das Siegel (16b) fragt mit Größe
+  (`ladeMitJa()`), erst dann lädt es. Das Ja gilt nur für dieses Laden. Ein bestätigter Download wird von niemandem verworfen, wer dazukommt, wartet.
+- **Weggefallen in app.js:** das eigene Warten auf die Zustimmung und die Quellenwahl für fremde Aufrufer, beides kann Modul 03. **Geblieben:** `modellSchuetzen` (dünn), denn `init()` ohne Angabe
+  und direktes Rechnen laden in Modul 03 weiter herunter; dazu die eigene Rückfrage der App (`modellInit(true)`) und `quelleSetzen` davor.
+- **Netz:** Modul 23 meldet beim Einschalten `ohneModell`; dann steht in ⚙️ „Ohne Sprachmodell geht keine Antwort hinaus, bis es geladen ist.“ (`stand().ohneModell`).
+- `siegel-inhalt.js` und `bedeutung.js` brauchten keine Änderung. ⚠ Weiter nie `sampleContent`.
+- **Kennung:** Eine gesunde bleibt Byte für Byte, geprüft gegen die Module aus 1.2.23 (`tests/stand-1.2.23/`, nie ändern). Passt die Visitenkarte nicht zum Schlüssel (alter Wettlauf zweier Fenster),
+  unterschreibt Modul 02 sie neu; der Schlüssel bleibt. Dokumente liegen in einer anderen Datenbank und werden nicht berührt.
+- Version **1.2.25**, Cache **v142**, `app.js?v=103`, `netz.js?v=5`, `sbkim-init.js?v=7`, `03_embedding.js?v=6`, `04_match.js?v=4`, `sprache-texte.js?v=73` (2 neue Sätze je EN/RU/AR).
+  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (55), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (76), `gegenprobe_netz.mjs` (27).
+  ⚠ Echtes Relais, echtes Sprachmodell und Tablet nicht gemessen.
+
+## 🧾 Eine Seite, die sich nicht zeichnen lässt (1.2.24, 2026-12-28)
+
+Fund der unabhängigen Prüfung von 1.2.23: Scheiterte eine Seite einmal (bei knappem Speicher liefert die Leinwand manchmal nichts), blieb sie weiß, auch nach Wegrollen und Zurück.
+- **Bis zu `BLATT_VERSUCHE` 3 Versuche**, der nächste erst, wenn die Seite wieder ins Bild kommt (`blattDarf`, `BLATT.kaputt`). Zoom, Drehen und Öffnen fangen von vorn an.
+- Ab dem ersten Fehlschlag steht ein kurzer Hinweis auf der Seite (`.blatt-hinweis`, vier Sprachen); steht sie da, ist er weg. Er liegt unter den Feldern (vor `.lage`). Gibt die Leinwand stillschweigend ein leeres Bild, merkt das niemand.
+- **Gröber und wieder feiner** (`BLATT.stufe`, je Stufe 0,8): gröber, sobald das Sichtbare nicht passt; feiner erst, wenn auch die nächste Seite davor oder dahinter noch hineinpasst.
+  Sonst zeichnete jedes Hin und Her an der Grenze zweier Stufen neu. Neue Breite, Zoom und Öffnen beginnen wieder bei der feinsten Stufe.
+- **Nicht gebaut:** lange schmale Seiten (Kassenbon 1:7) sind bei großem Zoom weiter unscharf. Ein Blatt ist eine Leinwand, und eine so lange scharf zu halten sprengt den Speicher; das ginge nur in Kacheln.
+- Version **1.2.24**, Cache **v141**, `app.js?v=102`, `style.css?v=54`, `sprache-texte.js?v=72` (1 neuer Satz je EN/RU/AR). Probe `tests/blaetter.mjs` (53 grün, Teil E) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (31 Fälle).
+
 ## 🧾 Gezeichnete Seiten werden wieder freigegeben (1.2.23, 2026-12-28)
 
 Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichnete Blatt blieb liegen; 20 Seiten durchgeblättert hielten 206 bis 884 MB, Zoomen und Drehen wurden träge.
@@ -36,7 +80,6 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
   fertig da (vorher 0,99 · 1,14 · 1,90 s).
 - ⚠ **Ein Zeichenlauf je geöffnetem PDF** (`BLATT.lauf = { pdf }`); beim Schließen und beim Wechsel gilt der alte nicht mehr. Von der CI gefunden: Schloss man innerhalb von 150 ms nach dem Rollen,
   löschte das den Wecker, auf den der Lauf wartete. Er endete nie, und danach blieben alle Seiten weiß. Nie auf etwas warten, das beim Schließen wegfällt.
-  Eine Seite, die sich nicht zeichnen lässt, wird einmal gemeldet und erst nach dem nächsten Neubau (Zoom, Drehen, Öffnen) wieder versucht (`BLATT.kaputt`).
 - **Was zu sehen ist, bleibt nie weiß:** Reicht der Speicher nicht (hohe und flache Seiten gemischt), werden die Blätter in festen Stufen gröber; nur der Rand entfällt.
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
 - **Mit behoben, Datenverlust in einer Ablage ohne `aendern`** (der Tresor der Pro-App kennt es laut WPP-B6 inzwischen): Lief das Speichern des Editors noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
@@ -1430,7 +1473,7 @@ Wer eine Funktion ergänzt, die etwas ins Netz schickt, zieht dort nach. `tests/
 
 ## 📘 Handbuch und Beispiel-Formular (Klaus 2026-09-25)
 
-`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
+`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-12-28 mit dem neuen Aussehen der Fenster, dazu „Prüfen, ordnen, sichern“ in Kapitel 7; Stand davor 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
 `beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf` (erfunden, Stadt Musterstadt).
 Zum Nachlesen UND als Testmaterial fürs Übersetzen, ohne eigene Daten ins Netz zu geben:
 Bilder, Farbkästen, Tabellen, Zweispalter, Querformat, eine gescannte Seite ohne Textebene.
@@ -1573,7 +1616,7 @@ unter `sbkim_netz_workflowpdf`. **Der Netz-Code steht nie im Depot.**
 
 | | |
 |---|---|
-| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI seit 1.2.13, 04 seit 1.2.23), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=3` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
+| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (main `13f6fa28`, seit 1.2.25), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=4` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
 | Schublade | `workflowpdf` — im `<head>` vor jedem Skript UND im Klebstoff. **Nie ändern.** (Die DB der App bleibt `WorkflohPDF1`.) |
 | Klebstoff | `assets/sbkim-init.js` (Kette nach `load` im Leerlauf, Lampen, Auf-/Zuklappen, Gerätename) · `assets/siegel-inhalt.js` (Identität, Beschreibung) |
 | Membran | `allowedOrigins: []` |

@@ -31,6 +31,8 @@ const faelle = [
   ['Umzug-Erklärung nicht hinter ⓘ', 'native/native-tresorordner.js', "for(const k of ['umziehenInfo','intro'])", "for(const k of ['intro'])"],
   // Sicherung
   ['Sicherung wieder über „Speichern unter“', 'native/native-sicherung.js', 'const s = ortDa() ? await files.sicherungSpeichern({ id }) : await files.save({ id });', 'const s = await files.save({ id });'],
+  ['Datum der Sicherung nur im localStorage', 'native/pro-zeichen.js', "try { await mach('readwrite', s => s.put(iso, 'zuletzt')); return true; }", 'try { return true; }'],
+  ['beim Start nicht nach dem Datum gesehen', 'native/native-sicherung.js', '  void stand.nachsehen().then(', '  void Promise.resolve(false).then('],
   ['Sicherung rechnet vor der Speicherwahl', 'native/native-sicherung.js', "      if (!ort?.gewaehlt) { ort = await ortWaehlen(dlg)", "      if (false) { ort = await ortWaehlen(dlg)"],
   ['gleicher Datenträger nicht gewarnt', 'native/native-sicherung.js', ": ort?.gleicherDatentraeger ? t('ortGleich') : '';", ": '';"],
   ['Sicherung: Ordner frei statt Speicherknöpfe', 'native/native-sicherung.js', '    for (const v of speicher) {\n      const gewaehlt', '    for (const v of []) {\n      const gewaehlt'],

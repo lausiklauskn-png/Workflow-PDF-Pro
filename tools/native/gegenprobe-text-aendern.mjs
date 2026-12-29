@@ -77,6 +77,7 @@ const FAELLE = [
   { name: 'Tipp daneben verwirft', teil: 'Y', datei: UI, alt: "dialog')) return; uebernehmen(); }, true);", neu: "dialog')) return; schliessen(); direktEnde(); }, true);", grund: /Tipp daneben/ },
   { name: 'niedriges Fenster: Leiste schneidet ab, statt zu rollen', teil: 'Z', datei: 'native/native-dokument.css', alt: 'gap: 1px; overflow-y: auto; overscroll-behavior: contain; font-family', neu: 'gap: 1px; overflow: clip; overscroll-behavior: contain; font-family', grund: /640×200/ },
   { name: 'Werkzeug steht nicht unter OCR', teil: 'Y', datei: DOK, alt: "    { id: 'textaendern', d: P.textaendern, c: '#1d4ed8' },\n", neu: '' },
+  { name: 'Hinweis über das ganze Fenster', teil: 'b', datei: 'native/native-bibliothek.css', alt: '.toast:has(~ #modals > .dlg-grund) { bottom: auto !important; }', neu: '', grund: /Text ändern|unteren Rand/ },
   { name: 'Handy: Hinweis liegt auf der Leiste', teil: 'I', datei: CSS, alt: '.wpp-ta-an .toast {', neu: '.gibtsnicht .toast {' },
   { name: 'Handy: überlappende Tippflächen treffen die falsche Zeile', teil: 'I', datei: UI, alt: 'const n = e.clientX || e.clientY ? naechste(lage, e.clientX, e.clientY) || b : b;', neu: 'const n = b;' },
   { name: 'Baustein ändert die Eingabe-Bytes', teil: 'K', datei: TA, alt: 'async function aendern(o, U) {', neu: 'async function aendern(o, U) { if (o.neu.length > 3) setTimeout(() => { o.bytes[0] ^= 1; }, 0);', grund: /unverändert/ },

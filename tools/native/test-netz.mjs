@@ -163,6 +163,11 @@ async function teil1bis4() {
     window.WFP.modellBereit = async () => { throw Object.assign(Error('Modell liegt nicht auf dem Gerät'), { code: 'modell_nicht_auf_dem_geraet' }); }; const weg = await window.WPPNetz.an({ mitAusschnitt: false }); E.init = f; delete window.WFP; return { gut: gut.ok, n, m, weg, an: window.SbkimRendezvous._meta.answering }; });
   ok('Sprachmodell: nur über den Kern bereitgemacht, nie selbst geladen', r.gut && r.n === 0 && r.m === 1, JSON.stringify(r));
   ok('Sprachmodell nicht auf dem Gerät: bleibt aus und sagt, wo man es lädt', !r.weg.ok && /Suche nach Bedeutung/.test(r.weg.grund) && !r.an, JSON.stringify(r));
+  // Module ab Sage 13f6fa28: ohne den Kern sieht ladeVomGeraet() still nach
+  r = await page.evaluate(async () => { const E = window.SbkimEmbedding, f = E.init; let n = 0; E.init = async () => { n++; };
+    E.ladeVomGeraet = async () => false; const weg = await window.WPPNetz.an({ mitAusschnitt: false }); E.ladeVomGeraet = async () => true; const gut = await window.WPPNetz.an({ mitAusschnitt: false });
+    E.init = f; delete E.ladeVomGeraet; return { weg, gut: gut.ok, n }; });
+  ok('Ohne den Kern: still nachgesehen, nie heruntergeladen; liegt nichts da, bleibt es aus', !r.weg.ok && /Suche nach Bedeutung/.test(r.weg.grund) && r.gut && r.n === 0, JSON.stringify(r));
   // Noch keine Kennung im Netz: ein verständlicher Satz statt der Meldung von Modul 23, nichts wird verbunden oder geladen
   r = await page.evaluate(async () => { const vor = window.__verbunden || 0, E = window.SbkimEmbedding, f = E.init; let n = 0; E.init = async () => { n++; }; const aus = []; for (const s of [async () => null, async () => { throw Error('leer'); }]) { window.SbkimSpore = { getOwnSpore: s }; for (const l of ['de', 'en', 'ru', 'ar']) { document.documentElement.lang = l; aus.push((await window.WPPNetz.an({ mitAusschnitt: false })).grund); } }
     document.documentElement.lang = 'de'; window.SbkimSpore = { getOwnSpore: async () => ({ id: 'hier' }) }; const gut = await window.WPPNetz.an({ mitAusschnitt: false }); delete window.SbkimSpore; E.init = f; return { aus, n, verbunden: window.__verbunden - vor, gut: gut.ok }; });
@@ -244,6 +249,7 @@ async function teil8() {
   const { page, netz } = await anlegen();
   // 8 der Kasten in den Einstellungen
   const KASTEN = { de: [/Anderen antworten \(Test\)/, /nur im eigenen Netz/, /im eigenen Netz mit Dateinamen/], en: [/Answer others \(test\)/, /only works in your own network/, /own network with file names/], ru: [/Отвечать другим \(тест\)/, /только в своей сети/, /в своей сети именами файлов/], ar: [/الإجابة للآخرين \(اختبار\)/, /فقط في شبكتك الخاصة/, /شبكتك الخاصة بأسماء الملفات/] };
+  const OHNE = { de: /ohne Sprachmodell geht keine Antwort/, en: /without the language model/, ru: /без языковой модели/, ar: /بدون النموذج اللغوي/ };
   await page.addScriptTag({ url: '/native/pro-bedienung.js' });
   for (const [lang, [schalter, aus, an]] of Object.entries(KASTEN)) {
     await netz('oeffentlich'); await page.evaluate(l => { window.WPPNetz.aus(); document.documentElement.lang = l; document.getElementById('wppChefcode')?.remove(); document.getElementById('wppNetz')?.remove(); const d = document.createElement('div'); d.id = 'wppChefcode'; document.body.append(d); }, lang);
@@ -252,6 +258,10 @@ async function teil8() {
     await netz('eigen'); await page.waitForFunction(() => !document.querySelector('#wppNetz [data-netz-an]').disabled, null, { timeout: 4000 }).catch(() => {}); k = await lage(); ok(`Kasten ${lang}: folgt dem Chefcode bei offenen Einstellungen`, k.frei[0] && k.frei[1] && !k.an, JSON.stringify(k));
     await page.locator('#wppNetz [data-netz-an]').click(); await page.waitForFunction(() => window.WPPNetz.stand().an, null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(100); k = await lage(); ok(`Kasten ${lang}: eingeschaltet, die Zeile nennt das eigene Netz`, k.an && an.test(k.zeile), JSON.stringify(k));
     ok(`Kasten ${lang}: gemerkt „an“`, await page.evaluate(() => JSON.parse(localStorage.getItem('wpp_netz_v1')).an) === true);
+    // Modul 23 (Sage 13f6fa28) hört auch ohne Sprachmodell zu und meldet es: dann sagt die Zeile, dass nichts hinausgeht; ist es geladen, verschwindet der Zusatz
+    const ohne = await page.evaluate(async () => { const E = window.SbkimEmbedding, R = window.SbkimRendezvous, g = E.isReady, h = R.enableAnswering, warte = ms => new Promise(f => setTimeout(f, ms)), zeile = () => document.querySelector('#wppNetz [data-netz-stand]').textContent;
+      R.enableAnswering = async o => ({ ...await h.call(R, o), ohneModell: true }); E.isReady = () => false; const r = await window.WPPNetz.an({ mitAusschnitt: false }); await warte(900); const da = zeile(); E.isReady = g; await warte(900); R.enableAnswering = h; return { r: r.ohneModell, da, danach: zeile() }; });
+    ok(`Kasten ${lang}: ohne Sprachmodell steht da, dass nichts hinausgeht, danach nicht mehr`, ohne.r && OHNE[lang].test(ohne.da) && !OHNE[lang].test(ohne.danach), JSON.stringify(ohne));
     await netz('oeffentlich'); await page.waitForFunction(() => document.querySelector('#wppNetz [data-netz-an]').disabled, null, { timeout: 4000 }).catch(() => {}); k = await lage(); ok(`Kasten ${lang}: Chefcode entfernt – aus, grau, und „an“ ist vergessen`, !k.an && !k.frei[0] && aus.test(k.zeile) && await page.evaluate(() => !JSON.parse(localStorage.getItem('wpp_netz_v1')).an && !window.SbkimRendezvous._meta.answering), JSON.stringify(k));
   }
 }

@@ -9,12 +9,12 @@
 // ⚠ Zwischen 1 und 5 stehen NUR eigene Zeichen ⟦m1⟧ (klein, ohne Bindestrich) im Text: die gepinnte Maske hält einen Text mit drei Platzhaltern der
 //   Form ⟦WORT-n⟧ für „schon verdeckt“ und gäbe ihn sonst ganz unverdeckt zurück (Befund 22.12.2026: drei freigegebene Werte oder drei Straßen
 //   „Am Alten Markt 7“ in einem Stück → IBAN und Namen im Klartext, ohne Leck-Meldung; in 1.0.30).
-import { namenImText, nameUeberAnschrift, nameVorAnschrift, vornameDavor, nameVorStrasse, ohneAnschriftWort, titelRest } from './pro-copilot-namen.mjs';
+import { istVorname, namenImText, nameUeberAnschrift, nameVorAnschrift, vornameDavor, nameVorStrasse, ohneAnschriftWort, titelRest } from './pro-copilot-namen.mjs';
 import { rufnummernFinden } from './pro-copilot-rufnummern.mjs';
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
-import { firmenSchuetzen } from './ki-kern/sortierkern/ki-sortieren.mjs';
+import { listeMitTrenner } from './ki-kern/listen/maske.mjs';
 import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
-import { dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
+import { auchPerson, dateiNamen, ebnen, ganzeNamen, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nameWert, nieInListen, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, nachnamenDazu, vornamenDazu, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -219,6 +219,25 @@ export function koennteStehen(v, werte) {
     if ((w.match(/\d/g) || []).length >= 4) return /^\d{4}-\d{2}-\d{2}$|^\d{1,2}[./-]\s?\d{1,2}[./-]\s?\d{2,4}$/.test(w) || v.nr.includes(w.replace(/[^\p{L}\p{N}]/gu, ''));
     return w.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 3).some((x) => { const n = x.length >= 6 ? 4 : 3; return [x, falten(x).toLocaleLowerCase('de')].some((y) => v.enden.has('v' + y.slice(0, n)) || v.enden.has('h' + y.slice(-n))); }); });
 }
+const WORTRAND = '[\\p{L}\\p{N}]', ganzesWort = (x) => (/^[\p{L}\p{N}]/u.test(x) ? `(?<!${WORTRAND})` : '') + R(x) + (/[\p{L}\p{N}]$/u.test(x) ? `(?!${WORTRAND})` : '');
+/** Wie firmenSchuetzen des gepinnten Kerns, aber nur ganze Wörter und jede Schreibweise mit eigenem Zeichen: sonst schützte „Art“ auch „Arthur“, und aus „MUSTERWERKE“ kam
+ *  „Musterwerke“ zurück. koepfe: Tabellenköpfe, nur als ganze Zeile. sachen („Catering“ in einer Tabelle): genau so geschrieben und nie hinter einem Wort („Herr Keller“). */
+export function stellenSchuetzen(firmen, koepfe = [], sachen = []) {
+  const liste = [], nr = new Map(), gut = (l) => [...new Set(l.filter((x) => x.length >= 3))].sort((a, b) => b.length - a.length);
+  const zeichen = (m) => { if (m[0] === '⟦') return m; if (!nr.has(m)) { if (liste.length >= 999) return m; liste.push(m); nr.set(m, liste.length); } return `⟦F${nr.get(m)}⟧`; };   // ab 1000 zählen die eigenen Zeichen
+  const k = gut(koepfe), f = gut(firmen), s = gut(sachen), re = [k.length && new RegExp(`(?<=^[ \\t]*)(?:${k.map(R).join('|')})(?=[ \\t]*$)`, 'gmu'), f.length && new RegExp(`⟦[^⟦⟧]*⟧|${f.map(ganzesWort).join('|')}`, 'giu'),
+    s.length && new RegExp(`⟦[^⟦⟧]*⟧|(?<!\\p{L}\\.?[ ])(?:${s.map(ganzesWort).join('|')})`, 'gu')].filter(Boolean);
+  return { schuetzen: (t) => re.reduce((x, m) => x.replace(m, zeichen), t), zurueck: (t) => t.replace(/⟦F(\d+)⟧/g, (m, n) => liste[+n - 1] ?? m) };
+}
+/** Listen und Tabellen mit jedem Trennzeichen (Komma, mehrere Leerzeichen, Doppelpunkt …), auch nummeriert, zitiert oder nur mit einem Titel darüber: gelesen von der
+ *  gepinnten Listen-Erkennung der Familienakte am ganzen Text, ersetzt, was tabellenVerdecken stehen ließ. Ein Wort allein nur dort, wo es eine ganze Zelle ist. */
+export function listenVerdecken(t, vorher, merke, bleibt = []) {
+  const nie = new Set(bleibt), namen = listeMitTrenner(vorher).filter((n) => !n.includes('⟦') && !nie.has(n) && !FIRMA_WORT.test(n) && !nieInListen(n)).sort((a, b) => b.length - a.length); if (!namen.length) return t;
+  const eins = namen.filter((n) => !/\s/.test(n)), mehr = namen.filter((n) => /\s/.test(n)), wahl = (l) => l.map((n) => n.split(/\s+/).map(R).join('[ \\t]+')).join('|');
+  if (mehr.length) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}⟦-])(?:${wahl(mehr)})(?![\\p{L}\\p{N}⟧]|-\\p{L})`, 'gu'), (m) => merke(m, 'NAME'));
+  if (eins.length) t = t.replace(new RegExp(`(?<=(?:^|[\\t|;,:>]|[ ]{2}|[ ][·•∙–—/=→-])[ \\t]*["'„*_]*(?:\\d{1,3}[.)][ ]+|(?:Herrn?|Frau)[ ]+)?)(?:${wahl(eins)})(?=["'“”*_]*[ ]?(?:$|[\\t|;,:]|[ ]{2}|[ ][·•∙–—/=→-](?:[ ]|$)|\\([^()\\n]*\\)))`, 'gmu'), (m) => merke(m, 'NAME', nameWert(m)));
+  return t;
+}
 /** Tor: profil = { eintraege, personen, stellen, nieVerdecken }. ausnahmen = false: ohne Haken zählt nicht (Verbesserungen, die an die Bausitzung gehen). */
 /** Der gepinnte Kern rechnet an sehr langen Leerstrecken und an sehr langen Reihen großgeschriebener Wörter quadratisch und hielte die Oberfläche an.
  *  Dort trennen lesbare Zeichen den Text; am Ende steht er genau wie vorher da. */
@@ -264,7 +283,7 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     // „Testfeld, Li“ aus dem eigenen Profil: das finden die Einträge selbst, auch Nachname vorn. Hier nichts davon herauslösen.
     const eigeneWorte = new Set([...anWorte(docId), ...profil.personen].flatMap((x) => x.toLocaleLowerCase('de').split(/[\s,]+/)).filter((x) => x.length >= 2)), nurEigene = (k) => k.toLocaleLowerCase('de').split(/[\s,]+/).filter(Boolean).every((x) => eigeneWorte.has(x));
     const merker = (klar, art, wert, sicher) => { const nw = art === 'NAME' && !sicher && !istEigen(klar) ? nummerWort(klar) : null; if (nw) return nw[0] ? merker(nw[0], art) + nw[1] + nw[2] : klar; if (!sicher && (titelNur(klar) || (FELDWORT.test(klar) && !istEigen(klar)))) return klar; const k = klarVon(klar), w = klarVon(wert || klar); let tok = zurueckMap.get(w); if (!tok) { zahl[art] = (zahl[art] || 0) + 1; tok = `⟦${art}-${zahl[art]}⟧`; map[tok] = w; zurueckMap.set(w, tok); } return zeichen({ klar: k, tok }); };
-    const rein = (x) => suchform(ocrUmlauteZusammen(ebnen(x))), istFrei = (w) => eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, w) || (NUR_NUMMER(x) && x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase() === w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()))), merke = (k, art, wert) => (istFrei(k) ? k : merker(k, art, wert)), bleibt = [];
+    const rein = (x) => suchform(ocrUmlauteZusammen(ebnen(x))), istFrei = (w) => eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((x) => gleichWort(x, w) || (NUR_NUMMER(x) && x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase() === w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()))), merke = (k, art, wert) => (istFrei(k) ? k : merker(k, art, wert)), bleibt = [], koepfe = [], spaltenworte = [];
     const fremde = (x) => x.replace(/⟦([^⟦⟧\n]{0,60})⟧/g, (m, x) => (eigen && Object.hasOwn(map, m) ? zeichen({ klar: m, tok: m }) : `‹${x}›`)).replace(/⟦(?!m\d+⟧)/g, '‹').replace(/(?<!⟦m\d+)⟧/g, '›').replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, '‹$1›');   // eigen: zweiter Durchgang über Text aus der Maske – nur dort sind Platzhalter die eigenen
     const nameKlar = (z) => { const m = /^⟦m(\d+)⟧$/.exec(z), x = m && st[m[1] - 1]; return m ? (x && /^⟦(?:NAME|PERSON)-/.test(x.tok || '') ? x.klar : null) : /^⟦(?:NAME|PERSON)-/.test(z) && typeof map[z] === 'string' ? map[z] : null; };
     let t = fremde(rein(text)); for (const x of langeEintraege(docId)) t = t.replace(langesMuster(x.wert), (m) => merker(m, x.art));
@@ -275,7 +294,9 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     t = namenImText(t, (k, art, wert) => (nurEigene(k) ? k : merke(k, art, wert)));
     t = namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke);
-    t = namenAusBeschriftung(nameUnterFeld(tabellenVerdecken(t, merke, bleibt), merke), merke); t = namenWeiter(spalteUeberAnschrift(t, merke), nameKlar, merke);
+    { const vorher = t, ab = st.length, vornamen = [], vorname = (w) => istVorname(w) || eigeneWorte.has(w.toLocaleLowerCase('de')); t = listenVerdecken(tabellenVerdecken(t, merke, bleibt, koepfe, spaltenworte, vorname, vornamen), vorher, merke, [...bleibt, ...koepfe, ...spaltenworte]);
+      t = vornamenDazu(vornamenDazu(nachnamenDazu(t, vornamen, merke), st.slice(ab).filter((x) => /^⟦NAME-/.test(x.tok || '')).map((x) => x.klar), merke), spaltenworte, merke, vorname); }
+    t = namenAusBeschriftung(nameUnterFeld(t, merke), merke); t = namenWeiter(spalteUeberAnschrift(t, merke), nameKlar, merke);
     t = kontaktFinden(namenAusBeschriftung(t, merke).replace(/\t/g, ' '), merke);   // zweimal: hinter einem gefundenen Namen steht oft gleich die nächste Beschriftung
     t = namenWeiter(t, nameKlar, merke);
     const muster = eintraegeMuster(eintraege, docId);
@@ -285,10 +306,12 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     // „Mag Osterloh“ in „Meine Angaben“: auch „Mag“ allein ist dann der Name (der Kern überspringt solche Wörter)
     { const kurz = [...new Set([...anWorte(docId), ...profil.personen].filter((x) => /\S\s+\S/.test(x)).flatMap((x) => x.split(/[\s,]+/)).filter((x) => /^\p{Lu}\p{L}{1,4}$/u.test(x) && titelWort(x) && !nurTitel(x)))]; if (kurz.length) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}.-])(?:${kurz.flatMap((x) => [x, x.toUpperCase()]).join('|')})(?![\\p{L}\\p{N}.-])`, 'gu'), (m) => merker(m, 'PERSON')); }
     const an = anWorte(docId); t = ganzeNamen(t, [...an.filter((w) => !/\d/.test(w)), ...profil.personen], merker); t = geklebteNamen(t, [...an.filter((w) => !/\d/.test(w)), ...(profil.personen || [])], (m, name) => merker(m, 'PERSON', name)); const istAn = (w) => an.some((a) => gleichWort(a, w));
-    const firmen = [...new Set([...(profil.stellen || []).filter((s) => !istAn(s)), ...werteLesbar(t, profil.werte || [])])];
+    // Eine Firma aus einem Wort („Otto“) ist hier ein Name, sobald sie im Text hinter einer Anrede steht („Herr Otto Quendelin“)
+    const alsPerson = (s) => !/\s/.test(s) && new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Familie|Fam\\.|Eheleute|Dr\\.|Prof\\.)[ \\t]+(?:Dr\\.[ ]?)?${R(s)}(?![\\p{L}\\p{N}])`, 'iu').test(unberuehrt);
+    const firmen = [...new Set([...(profil.stellen || []).filter((s) => !istAn(s) && !alsPerson(s)), ...werteLesbar(t, profil.werte || [])])];
     t = dateiNamen(t, merker);
     // gespeicherte Angaben; Firmen davor schützen („Stadtwerke Musterstadt“ bleibt lesbar)
-    { const f0 = firmenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
+    { const f0 = stellenSchuetzen(firmen); t = f0.zurueck(werteVerdecken(f0.schuetzen(t), profil.werte || [], merker)); }
     // russischer, arabischer, englischer Text: der gepinnte Kern kennt nur deutsche Briefe. Bekanntes aus früheren Stücken gilt auch hier.
     t = fremdVerdecken(t, map, merker);
     // Straßen, die der Kern ohne PLZ nicht kennt, und lange Bindestrich-Ketten (dort rechnet er exponentiell)
@@ -296,8 +319,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     t = anredeNamen(t.replace(DOPPELNAME, (m, a, n) => a + merker(n, 'NAME')), merker); t = namenWeiter(t, nameKlar, merke);
     t = eigeneFunde(t, merker, firmen, (n) => { const x = st[n - 1] || {}; return !/^⟦(?:ADRESSE|ORT|PLZ)-/.test(x.tok || '') ? false : /\d.*(?<!\d)\d{5}(?!\d)/s.test(x.klar) ? 'ganz' : true; });
     const str = strassenVerdecken(t, merker); t = str.text;
-    const fs = firmenSchuetzen([...firmen, ...str.lesbar, ...keineAnschrift(t, [...an, ...profil.personen]), ...bleibt.map((x) => x.replace(/\t/g, ' '))]);
-    // Feste Ausdrücke („Vertragsnummer:“, „Versicherte Person“) als ganzes Wort und genau so geschrieben; firmenSchuetzen kennt keine Wortgrenze und machte aus „Mietvertragsnummer“ „MietVertragsnummer“
+    const ohneTab = (l) => l.map((x) => x.replace(/\t/g, ' ')), fs = stellenSchuetzen([...firmen, ...str.lesbar, ...keineAnschrift(t, [...an, ...profil.personen])], ohneTab(koepfe), ohneTab(bleibt.filter((x) => !auchPerson(unberuehrt, x) && !eigeneWorte.has(x.toLocaleLowerCase('de')) && !st.some((y) => y.klar === x && /^⟦(?:NAME|PERSON)-/.test(y.tok || '')))));
+    // Feste Ausdrücke („Vertragsnummer:“, „Versicherte Person“) als ganzes Wort und genau so geschrieben, sonst würde aus „Mietvertragsnummer“ „MietVertragsnummer“
     const fest = [...new Set(festeAusdruecke(t))].sort((a, b) => b.length - a.length), festRe = fest.length ? new RegExp(`⟦[^⟦⟧]*⟧|(?<![\\p{L}\\p{N}])(?:${fest.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu') : null;
     const festMerken = (x) => (festRe ? x.replace(festRe, (m) => (m[0] === '⟦' ? m : zeichen({ klar: m, fest: true }))) : x);
     t = langesTeilen(festMerken(t), zeichen);

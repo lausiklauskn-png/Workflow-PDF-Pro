@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', BIBCSS = 'native/native-bibliothek.css', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKLNOP', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
@@ -66,7 +66,7 @@ const FAELLE = [
   { name: 'Angaben: Entfernen ohne Rückgängig', teil: 'J', datei: ANG, alt: "toast(T('entfernt'), async function () {", neu: "void (async function () {" },
   { name: 'Angaben: Rückgängig hängt hinten an', teil: 'J', datei: ANG, alt: 'j.personen.splice(Math.max(0, platz), 0, weg)', neu: 'j.personen.push(weg)' },
   { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
-  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
+  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: BIBCSS, alt: '.toast:has(~ #modals > .dlg-grund) { bottom: auto !important; }', neu: '.toast:has(~ #modals > .dlg-grund) { top: auto !important; bottom: .5rem !important; }' },   // seit Kern 1.2.26 steht der Hinweis bei offenem Fenster oben
   { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
   { name: 'Netz: Grund am Handy abgeschnitten', teil: 'K', datei: CSS, alt: '#wppNetz .pro-zustand { white-space: normal;', neu: '#wppNetz .pro-zustand {' },
   { name: 'Sprachen: Netz-Kasten deutsch', teil: 'K', datei: NETZ, alt: "'Answer in the network'", neu: "'Im Netz antworten'" },
@@ -85,7 +85,7 @@ const FAELLE = [
   { name: 'Speicher fast voll: kein Hinweis', teil: 'P', datei: JS, alt: 'frei >= 0 && frei < 3e9) || $(', neu: 'frei >= 0 && frei < 0) || $(' },
   { name: 'Speicher fast voll: Hinweis bei jedem Start', teil: 'P', datei: JS, alt: "localStorage.setItem(VOLL, String(Date.now()));", neu: '' },
   { name: 'Speicher fast voll: Woche verbraucht, ohne dass ihn jemand sah', teil: 'P', datei: JS, alt: " || !ort.parentElement.getClientRects().length) return;", neu: ') return;' },
-  { name: 'Speicher fast voll: zwei Kästen übereinander', teil: 'P', datei: CSS, alt: '.wpp-speicher-hinweis + #sicherungErinnerung { display: none; }', neu: '' },
+  { name: 'Speicher fast voll: zwei Kästen übereinander', teil: 'P', datei: BIBCSS, alt: 'html.wpp-neu #sicherungErinnerung { display: none; }', neu: '' },
   { name: 'Speicher fast voll: Hinweis ohne Dokumente', teil: 'P', datei: JS, alt: " || !(window.__wfpdf?.S?.docs?.length || window.__wfpdf?.S?.kaputt?.length)) return;", neu: ') return;' },
   { name: 'zweites, rohes Einstellungsfenster bleibt stehen', teil: 'N', datei: JS, alt: '      if (gebaut) nurEins();\n', neu: '' },
   { name: 'rohes Fenster kurz sichtbar', teil: 'N', datei: CSS, alt: 'html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }', neu: '' },
@@ -99,7 +99,7 @@ const FAELLE = [
 ];
 
 async function kopie(fall) {
-  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG, NETZ, LESE, SPR, WO];
+  const ziel = await mkdtemp(join(tmpdir(), 'wpp-es-gp-')), echt = ['index.html', JS, CSS, CHEF, ANG, NETZ, LESE, SPR, WO, BIBCSS];
   for (const e of await readdir(WWW)) if (e !== 'native' && e !== 'index.html') await symlink(join(WWW, e), join(ziel, e));
   await mkdir(join(ziel, 'native'));
   for (const e of await readdir(join(WWW, 'native'))) if (!echt.includes('native/' + e)) await symlink(join(WWW, 'native', e), join(ziel, 'native', e));

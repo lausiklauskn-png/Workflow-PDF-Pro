@@ -124,3 +124,13 @@ Regeln für die Hülle:
 
 Probe `npm run test:kaputt` (A–J: alles, was die Hülle anlegt, Bestand aus dem echten Bündel 1.0.27, Stapel, Sicherung hin und zurück, Verzeichnis, Reste, Umzug,
 Absturz, Reparieren), Gegenprobe `npm run test:kaputt-gegenprobe`. Von Hand zusätzlich mit Bestand aus 1.0.28 bis 1.0.36 (`ALT=<commit> ALT_FASSUNG=<x> TEIL=C`): nichts gilt als beschädigt.
+
+## Diskette statt Hinweiszeile, Datum der letzten Sicherung (1.0.40, Klaus 28.12.2026)
+
+- **Diskette:** Die gelbe Zeile „Die letzte Sicherung ist …“ (`#sicherungErinnerung` des Kerns) bleibt unsichtbar. „Sichern“ steht im Aufklappfeld ganz vorn, als Diskette. Empfiehlt der Kern eine Sicherung, ist sie rot,
+  und der Aufklapp-Knopf hat einen roten Punkt. Liegt die Kachel in der Kopfleiste, ist sie dort rot, und der Punkt entfällt. Ein Tipp öffnet den Dialog mit „Wohin sicherst du?“. Kein „Später“, keine Belehrung.
+- **Das Datum ging verloren:** Klaus hatte gerade gesichert, danach stand wieder „19 Tage alt“ da. Das Datum lag nur im `localStorage`, und den schreibt der Browser verzögert auf die Platte. Gemessen mit Chromium, hart beendet:
+  1 s nach dem Schreiben weg; nach 8 früheren Schreibvorgängen noch nach 8 s weg, nach 30 s da. In einer Datenbank mit `durability: 'strict'` war es jedes Mal da. Darum schreibt `ProZeichen.gesichert(…).merken` beides
+  (`WPPSicherungStand1`, nur das Datum), erst nachdem die Sicherung geschrieben und nachgelesen ist, und beim Start gilt das jüngere. Ob es an Klaus' Tablet genau so war, ist nicht belegt; die App wurde dort im selben Zug aktualisiert, das beendet sie hart.
+  **Regel:** Was nach einem Absturz oder einer Aktualisierung noch stimmen muss, nie allein in den `localStorage` legen.
+- Proben `test-bibliothek-neu` S, `test-pro-zeichen`, `test-arbeitsplatz` (von der älteren Fassung aktualisiert, gesichert, hart beendet; einmal mit dem echten Bündel 1.0.34 gefahren, `ALT_WWW`); Gegenproben dazu.

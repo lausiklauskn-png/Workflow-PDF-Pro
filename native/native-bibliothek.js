@@ -39,22 +39,6 @@
     zurBib: ['Zur Bibliothek', 'To the library', 'В библиотеку', 'إلى المكتبة'],
     sortieren: ['Sortieren', 'Sort', 'Сортировка', 'ترتيب'],
     richtung: ['Reihenfolge umdrehen', 'Reverse order', 'Обратный порядок', 'عكس الترتيب'],
-    bedKurz: ['Auch nach Bedeutung?', 'By meaning too?', 'И по смыслу?', 'بالمعنى أيضًا؟'],
-    sichKeine: ['Keine Sicherung', 'No backup yet', 'Нет копии', 'لا نسخة بعد'],
-    sichAlt: ['Sicherung: {n} Tage alt', 'Backup {n} days old', 'Копии {n} дн.', 'عمر النسخة {n} يومًا'],
-    bedZu: ['Deine Ablage „KI-Modelle“ ist gerade nicht erreichbar. Dort liegt vielleicht schon das Modell für die Suche nach Bedeutung.', 'Your storage place “KI-Modelle” cannot be reached right now. The model for searching by meaning may already be there.', 'Ваша папка «KI-Modelle» сейчас недоступна. Возможно, модель для поиска по смыслу уже лежит там.', 'لا يمكن الوصول إلى مجلدك «KI-Modelle» الآن. ربما يوجد فيه نموذج البحث بالمعنى بالفعل.'],
-    bedZuNoch: ['Immer noch nicht erreichbar.', 'Still not reachable.', 'Всё ещё недоступна.', 'ما زال الوصول إليه غير ممكن.'],
-    bedNachsehen: ['Nachsehen', 'Check again', 'Проверить', 'تحقّق'],
-    bedNeu: ['Neu laden (135 MB)', 'Download again (135 MB)', 'Загрузить заново (135 МБ)', 'تنزيل من جديد (135 ميغابايت)'],
-    bedFrage: ['Auch nach Bedeutung suchen?', 'Also search by meaning?', 'Искать и по смыслу?', 'البحث بالمعنى أيضًا؟'],
-    bedBeispiel: ['Findet „Kündigung“, wenn du „Vertrag beenden“ eingibst.', 'Finds “termination” when you type “end contract”.', 'Найдёт «расторжение», если ввести «закончить договор».', 'يجد «إنهاء» عندما تكتب «إنهاء العقد».'],
-    bedInfo: ['Dafür wird einmal ein Sprachmodell auf dieses Gerät geladen (rund 135 MB, vom Server family-projekt.de, sonst von Hugging Face). Deine Dokumente verlassen das Gerät nicht. Danach bleibt die Suche nach Bedeutung an, sucht bei jeder Suche mit und bezieht neue Dokumente von selbst ein.',
-      'A language model is loaded onto this device once (about 135 MB, from the family-projekt.de server, otherwise from Hugging Face). Your documents never leave the device. After that, search by meaning stays on, joins every search and takes in new documents by itself.',
-      'Для этого один раз загружается языковая модель (около 135 МБ, с сервера family-projekt.de, иначе с Hugging Face). Документы не покидают устройство. Потом поиск по смыслу остаётся включённым, работает при каждом поиске и сам учитывает новые документы.',
-      'يُحمَّل نموذج لغوي مرة واحدة على هذا الجهاز (نحو 135 ميغابايت، من خادم family-projekt.de وإلا من Hugging Face). مستنداتك لا تغادر الجهاز. بعد ذلك يبقى البحث بالمعنى مفعّلًا ويشارك في كل بحث ويضم المستندات الجديدة تلقائيًا.'],
-    einschaltenMb: ['Einschalten · 135 MB', 'Turn on · 135 MB', 'Включить · 135 МБ', 'تشغيل · 135 ميغابايت'],
-    einschalten: ['Einschalten', 'Turn on', 'Включить', 'تشغيل'],
-    spaeter: ['Später', 'Later', 'Позже', 'لاحقًا'],
     auch: ['auch {q}', 'also {q}', 'также {q}', 'أيضًا {q}'],
     tresorKurz: ['Tresor', 'vault', 'сейф', 'الخزنة'], netzKurz: ['Netz', 'network', 'сеть', 'الشبكة'],
     quellenTitel: ['Suchen auch in', 'Also search in', 'Искать также в', 'البحث أيضًا في'],
@@ -91,7 +75,7 @@
     netz: 'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5', pruefen: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
     siegel: 'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7', aktiv: 'M3 12h4l2-6 4 12 2-6h6', ki: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
     bilder: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', felder: 'M4 6h7v5H4zM13 6h7v5h-7zM4 13h16v5H4z', drucken: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', zusammen: 'M4 4h7v7H4zM13 13h7v7h-7zM11 7h4a2 2 0 0 1 2 2v4',
-    tresor: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3', sichern: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 14h8v6H8z',
+    tresor: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3', sichern: window.ProZeichen.PFAD.diskette,
     sprache: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', schrift: 'M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 16h4',
     hilfe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01', video: 'M4 6h12v12H4zM16 10l5-3v10l-5-3',
     neu: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7', install: 'M12 3v12M7 10l5 5 5-5M5 21h14',
@@ -192,7 +176,7 @@
   const MIT_BESCHR = 'wpp_feld_beschreibung_v1';
   const mitBeschr = () => { try { return localStorage.getItem(MIT_BESCHR) === '1'; } catch { return false; } };
   const WERK = ['pdf', 'scan', 'foto', 'stapel', 'ocr'];
-  const MEHR = ['ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'zusammen', 'drucken', 'tresor', 'sichern', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];
+  const MEHR = ['sichern', 'ordner', 'ueimport', 'netz', 'pruefen', 'siegel', 'aktiv', 'ki', 'bilder', 'felder', 'ueb', 'zusammen', 'drucken', 'tresor', 'sprache', 'schrift', 'hilfe', 'video', 'neu', 'install', 'demo', 'einst'];
   const ALLE = [...WERK, ...MEHR];
   const wort = a => a === 'sprache' ? t('spracheW') : NAME[a][0][idx()];
   T.spracheW = ['Sprache {l}', 'Language {l}', 'Язык {l}', 'اللغة {l}'].map(s => s); // {l} = Kürzel der App-Sprache
@@ -266,6 +250,7 @@
     if (k.aus) b.setAttribute('aria-disabled', 'true');
     if (k.bereich) b.setAttribute('aria-pressed', String(!!zeig[k.bereich]));
     if (a === 'demo' && window.WFPDemo?.aktiv) { b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', t('demoAus')); b.title = t('demoAus'); }
+    if (a === 'sichern' && sichFaellig()) window.ProZeichen.diskette(b, sichStand());
     if (ort === 'feld' && reihe().includes(a)) b.dataset.inLeiste = '1';
     if (a === 'ocr') { const o = $('wppOcrKnopf'); b.setAttribute('aria-pressed', o?.getAttribute('aria-pressed') || 'true'); if (o) { b.setAttribute('aria-label', o.getAttribute('aria-label') || name(a)); b.title = o.title || name(a); } }
     b.append(zeichen(P[a]));
@@ -318,14 +303,18 @@
     return true;
   }
   /* Was die Kacheln zeigen (Punkte, Lampen, Zustand von OCR, Sprache): ändert es sich, wird neu gezeichnet. */
-  const stand = () => JSON.stringify([offenZahl(), lampe('lamp-alive'), lampe('lamp-traffic'), lampe('lamp-fremd'), $('wppOcrKnopf')?.getAttribute('aria-pressed'), $('wppOcrKnopf')?.getAttribute('aria-label'), zeig, spracheKurz(), schmal()]);
+  const stand = () => JSON.stringify([offenZahl(), lampe('lamp-alive'), lampe('lamp-traffic'), lampe('lamp-fremd'), $('wppOcrKnopf')?.getAttribute('aria-pressed'), $('wppOcrKnopf')?.getAttribute('aria-label'), zeig, spracheKurz(), schmal(), sichFaellig() && sichName()]);
+  /* Der Aufklapp-Knopf: roter Punkt, wenn eine Sicherung empfohlen ist und die Diskette gerade nur im Feld steht (Klaus 28.12.2026). */
+  function mehrName() {
+    const f = sichFaellig() && (!reihe().includes('sichern') || ueber.has('sichern')), n = (feld && !feld.hidden ? t('mehrZu') : t('mehrAuf')) + (f ? ' – ' + sichName() : '');
+    attr(mehr, 'data-faellig', f ? 'ja' : 'nein'); attr(mehr, 'aria-label', n); attr(mehr, 'title', n);
+  }
   function leisteZeichnen() {
     if (!leiste) return;
     leiste.dataset.stand = stand();
     const r = reihe().filter(da);
     leiste.replaceChildren(...r.map(a => a === 'ocr' ? ocrKachel() : kachel(a, 'leiste')));
-    mehr.setAttribute('aria-label', feld && !feld.hidden ? t('mehrZu') : t('mehrAuf')); mehr.title = mehr.getAttribute('aria-label');
-    passen();
+    passen(); mehrName();
   }
   /* Passt die Leiste nicht, stehen die hinteren Kacheln wieder im Feld (nichts geht verloren). Handy: höchstens drei; „OCR“
      bleibt dabei zu sehen (seine Lampe zeigt den Zustand – Klaus' Entwurf „Handy 360“). */
@@ -394,10 +383,10 @@
     const k = document.querySelector('header.kopf'); const unten = k ? k.getBoundingClientRect().bottom : 60;
     feld.style.top = Math.round(unten + 8) + 'px'; feld.style.maxHeight = Math.max(160, innerHeight - unten - 16) + 'px';
   }
-  function feldAuf() { feldBauen(); feld.hidden = false; mehr.setAttribute('aria-expanded', 'true'); mehr.setAttribute('aria-label', t('mehrZu')); mehr.title = t('mehrZu'); zeichneFeld(); }
+  function feldAuf() { feldBauen(); feld.hidden = false; mehr.setAttribute('aria-expanded', 'true'); mehrName(); zeichneFeld(); }
   function feldZu() {
     if (!feld || feld.hidden) return;
-    feld.hidden = true; mehr.setAttribute('aria-expanded', 'false'); mehr.setAttribute('aria-label', t('mehrAuf')); mehr.title = t('mehrAuf');
+    feld.hidden = true; mehr.setAttribute('aria-expanded', 'false'); mehrName();
     if (zeig.aktiv || zeig.schrift) { zeig.aktiv = zeig.schrift = false; document.documentElement.classList.remove('wpp-zeig-aktiv', 'wpp-zeig-schrift'); }
     bereicheAbgleichen();
   }
@@ -686,8 +675,8 @@
   /* ---------- Karten: native-karten.js (Kacheln, „⋯“, Vorschau, Auswahl-Leiste) ---------- */
   const kartenAnpassen = () => window.WPPKarten?.anpassen();
 
-  /* ---------- Suche: Hinweis-Chip der Quellen, Angebot „Auch nach Bedeutung suchen?“ ---------- */
-  let chip = null, angebot = null, spaeter = '', gesucht = false, uhr = null;   // spaeter: die Suche, zu der „Später“ getippt wurde
+  /* ---------- Suche: Hinweis-Chip der Quellen; die Suche nach Bedeutung ist ein Zeichen im Feld (native-sinn.js) ---------- */
+  let chip = null;
   const quelleAn = q => !!document.querySelector(`#wppUeberall [data-pro-ue-quelle="${q}"]`)?.checked;
   function sucheBauen() {
     const form = $('bibForm'), feldS = $('bibSuche'); if (!form || !feldS) return false;
@@ -697,19 +686,14 @@
       chip.addEventListener('click', () => klick($('btnEinst')));
       const mic = $('bibMic'); (mic || form.lastElementChild).before(chip);
       form.addEventListener('pointerdown', ev => { if (ev.target === form) { ev.preventDefault(); feldS.focus(); } });
-      angebot = el('div', 'wpp-bed-angebot'); angebot.id = 'wppBedAngebot'; angebot.hidden = true; angebot.dataset.keinUe = ''; angebot.setAttribute('role', 'group');
-      ($('wppUeberall') || form).after(angebot);
-      feldS.addEventListener('input', () => { clearTimeout(uhr); if (!feldS.value.trim()) { spaeter = ''; gesucht = false; angebotZeigen(); return; } if (!stillFuer()) spaeter = ''; uhr = setTimeout(() => { gesucht = true; angebotZeigen(); }, 1200); });
-      form.addEventListener('submit', () => { if (feldS.value.trim()) { gesucht = true; angebotZeigen(); void tresorPruefen(); } sortBeschriften(); });
-      feldS.addEventListener('search', () => { if (!feldS.value.trim()) { spaeter = ''; gesucht = false; angebotZeigen(); } });
+      feldS.addEventListener('input', chipZeigen);
+      form.addEventListener('submit', () => { if (feldS.value.trim()) void tresorPruefen(); sortBeschriften(); });
     }
     // „Überall suchen“: die eigene Bibliothek zeigt der Kern als gefilterte Karten (immer, ohne Haken); die Liste darunter bringt nur
     // Tresor/Netz (aus den Einstellungen), als kleine Gruppe unter den Karten – kein Treffer erscheint doppelt.
     const app = document.querySelector('#wppUeberall [data-pro-ue-quelle="app"]');
     if (app && app.checked) { app.checked = false; app.dispatchEvent(new Event('change')); }
     const ue = $('wppUeberall'), g = $('dokGitter'); if (ue && g && g.nextElementSibling !== ue) g.after(ue);
-    // „Suche nach Bedeutung“ des Kerns gleich unter die Suche (nicht mehr in der Zeile der Bildbeschreibung)
-    const bed = $('bedeutungLeiste'); if (bed && angebot && bed.previousElementSibling !== angebot) angebot.after(bed);
     chipZeigen();
     return true;
   }
@@ -724,71 +708,12 @@
   function chipZeigen() {
     if (!chip) return;
     const q = [quelleAn('tresor') && tresorDa ? t('tresorKurz') : '', quelleAn('netz') ? t('netzKurz') : ''].filter(Boolean);
-    const text = q.length ? t('auch', { q: q.join(' · ') }) : '';
-    if (chip.hidden !== !q.length) chip.hidden = !q.length; if (chip.textContent !== text) chip.textContent = text;
+    const text = !q.length ? '' : schmal() ? '+ ' + q.join(' · ') : t('auch', { q: q.join(' · ') });   // am Handy nur „+ Tresor“
+    const weg = !q.length || (schmal() && !!$('bibSuche')?.value); if (chip.hidden !== weg) chip.hidden = weg;   // am Handy gehört die Breite dem, was getippt wird
+    if (chip.textContent !== text) chip.textContent = text;
     attr(chip, 'aria-label', t('quellenTitel') + ': ' + q.join(', ')); attr(chip, 'title', t('quellenTitel') + ': ' + q.join(', '));
     // Das Suchfeld lässt rechts Platz für Mikrofon, Lupe und den Chip (die Knöpfe des Kerns liegen über dem Feld).
-    const f = $('bibSuche'), rand = chip.hidden ? '' : (96 + chip.offsetWidth + 6) + 'px'; if (f && f.style.paddingRight !== rand) f.style.paddingRight = rand;
-  }
-  // Eingeschaltet, aber das Modell ist nicht mehr auf dem Gerät: der Kern bleibt bei „aus“ und lädt nichts ungefragt – dann gehört das Angebot hin
-  function bedAn() { const w = W(); if (!w) return true; try { return w.bedeutung.BED.zustand !== 'aus'; } catch { return true; } }
-  // „Später“ gilt für diese Suche, auch wenn sie nur weitergetippt oder gekürzt wird; eine andere Suche bietet es wieder an, solange es aus ist.
-  const frageJetzt = () => String($('bibSuche')?.value || '').trim().toLowerCase();
-  const stillFuer = () => { const f = frageJetzt(); return !!spaeter && !!f && (f.startsWith(spaeter) || spaeter.startsWith(f)); };
-  /* Der Tipp auf „Einschalten“ lädt das Sprachmodell: die Größe steht darum auf dem Knopf (HS-WPP 28.12.2026: nie ohne Größenangabe).
-     Liegt es schon ganz auf dem Gerät, gibt es nichts zu laden: der ganze Kasten bleibt weg (Klaus 28.12.2026), und die Suche nach Bedeutung geht bei der ersten Suche
-     von selbst an – nur mit dem Modell vom Gerät, nie aus dem Netz. Ausnahme: Wer sie selbst ausgeschaltet hat (EINST.bedeutung === false), dem schaltet die App sie
-     nicht wieder ein; dort bleibt die Zeile als einziger Weg zurück. Nur nachsehen, keine Anfrage. */
-  async function modellLiegtDa() {
-    if (window.WPPSprache?.bedeutungWo?.() === 'ja') return true;
-    try { const da = new Set((await (await caches.open('transformers-cache')).keys()).map(r => r.url)), M = 'Xenova/multilingual-e5-small/';
-      return ['https://family-projekt.de/models/' + M, 'https://huggingface.co/' + M + 'resolve/main/'].some(o => ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'].every(f => da.has(o + f)));
-    } catch { return false; }
-  }
-  const ablageZu = () => window.WPPSprache?.bedeutungWo?.() === 'zu';   // Modell in der Ablage „KI-Modelle“, die gerade nicht zu sehen ist
-  let angebotNr = 0;   // ein älteres Nachsehen darf nichts mehr zeigen
-  function angebotZeigen() {
-    if (!angebot) return;
-    const zeigen = gesucht && !stillFuer() && !bedAn() && !!String($('bibSuche')?.value || '').trim() && !imEditor();
-    const nr = ++angebotNr; if (!zeigen) { angebot.hidden = true; angebot.replaceChildren(); return; }
-    if (ablageZu() || W().EINST.bedeutung === false) { angebotBauen(); return; }
-    void modellLiegtDa().then(da => { if (nr !== angebotNr || bedAn()) return; if (!da) { angebotBauen(); return; }
-      angebot.hidden = true; angebot.replaceChildren(); const w = W(); if (!w.EINST.bedeutung) { w.EINST.bedeutung = true; w.einstSpeichern(); } void w.bedeutung.bedeutungStarten({ einordnen: false }); });   // ohne Zustimmung: nur vom Gerät; Neues ordnet der Kern danach still ein
-  }
-  function angebotBauen() {
-    // Modell in der Ablage, die gerade nicht zu sehen ist (Karte abgezogen): nicht „einschalten“ anbieten, das lüde alles noch einmal
-    const zu = ablageZu(), stand = idx() + (zu ? ' zu' : '');
-    if (!angebot.hidden && angebot.dataset.lang === stand) return;
-    angebot.dataset.lang = stand;
-    const satz = el('p', 'wpp-bed-satz'); if (zu) satz.append(t('bedZu')); else satz.append(el('b', 'wpp-bed-lang', t('bedFrage') + ' '), el('b', 'wpp-bed-kurz', t('bedKurz')), el('span', 'wpp-bed-beispiel', t('bedBeispiel')));
-    const info = !zu && window.ProBedienung?.info ? window.ProBedienung.info('wpp-bed-angebot', t('bedInfo')) : null;
-    if (info) satz.append(' ', info.knopf);
-    const zeile = el('div', 'wpp-bed-knoepfe');
-    const ja = el('button', zu ? 'wpp-bed-nein' : 'wpp-bed-ja', t(zu ? 'bedNeu' : 'einschaltenMb')); ja.type = 'button'; ja.dataset.wppBedJa = '';
-    if (!zu) void modellLiegtDa().then(da => { if (da) ja.textContent = t('einschalten'); });
-    ja.addEventListener('click', () => { const w = W(); if (!w) return; angebot.hidden = true; w.EINST.bedeutung = true; w.einstSpeichern(); w.bedeutung.bedeutungStarten(); });
-    const nein = el('button', 'wpp-bed-nein', t('spaeter')); nein.type = 'button'; nein.dataset.wppBedSpaeter = '';
-    nein.addEventListener('click', () => { spaeter = frageJetzt(); angebotZeigen(); });
-    if (zu) {
-      const sehen = el('button', 'wpp-bed-ja', t('bedNachsehen')); sehen.type = 'button'; sehen.dataset.wppBedNachsehen = '';
-      sehen.addEventListener('click', async () => {
-        sehen.disabled = true; const w = W(); if (w && !w.EINST.bedeutung) { w.EINST.bedeutung = true; w.einstSpeichern(); }   // der Tipp will die Suche; geladen wird nichts
-        const wo = await window.WPPSprache.bedeutungNachsehen(); sehen.disabled = false; if (wo === 'zu') satz.textContent = t('bedZu') + ' ' + t('bedZuNoch'); else angebotZeigen();
-      });
-      zeile.append(sehen);
-    }
-    zeile.append(ja, nein);
-    angebot.replaceChildren(satz, ...(info ? [info.inhalt] : []), zeile);
-    angebot.hidden = false; angebotLage();
-  }
-  // Bei Treffern nur eine schmale Zeile (≤ 32 px) unter den Treffern; groß nur bei null Treffern (Abnahme 21.12.2026)
-  function angebotLage() {
-    if (!angebot || angebot.hidden) return;
-    const g = $('dokGitter'), ue = $('wppUeberall'); if (!g) return;
-    const ziel = g.nextElementSibling === ue && ue ? ue : g;
-    if (angebot.previousElementSibling !== ziel) ziel.after(angebot);
-    const treffer = g.querySelectorAll(':scope > .dok').length > 0 && !angebot.querySelector('[data-wpp-bed-nachsehen]');
-    if (angebot.classList.contains('wpp-schmal') !== treffer) angebot.classList.toggle('wpp-schmal', treffer);
+    const f = $('bibSuche'), rand = chip.hidden ? '' : (130 + chip.offsetWidth + 6) + 'px'; if (f && f.style.paddingRight !== rand) f.style.paddingRight = rand;
   }
   // „Überall suchen“ meldet nur „Nichts gefunden.“ (Tresor/Netz leer): unter den Treffern der eigenen Bibliothek irreführend – dann
   // ausgeblendet. Andere Hinweise (gesperrt, Fehler, Netz) bleiben sichtbar.
@@ -799,13 +724,12 @@
     const nichts = leer && !!st && NICHTS.test(st.textContent.trim());
     if (ue.classList.contains('wpp-ue-nichts') !== nichts) ue.classList.toggle('wpp-ue-nichts', nichts);
   }
-  // Handy: die Erinnerung des Kerns an die Sicherung in EINER Zeile (Klaus 22.12.2026); der ganze Satz bleibt für Vorleser und im title
-  function sichKurz() {
-    const e = $('sicherungErinnerung'), lang = e && !e.hidden && e.querySelector(':scope > span:not(.wpp-sich-kurz)'); if (!lang) return;
-    let k = e.querySelector(':scope > .wpp-sich-kurz'); if (!k) { k = el('span', 'wpp-sich-kurz'); k.dataset.keinUe = ''; k.setAttribute('aria-hidden', 'true'); lang.after(k); }
-    const n = (lang.textContent.match(/\d+/) || [])[0], text = n ? t('sichAlt', { n }) : t('sichKeine'); if (k.textContent !== text) k.textContent = text;
-    attr(k, 'title', lang.textContent.trim());
-  }
+  /* Sicherung: eine Diskette im Aufklappfeld (Klaus 28.12.2026: „Diskette, speichern, das kennt jeder“). Rot, wenn eine Sicherung empfohlen ist; der Kern
+     entscheidet das (#sicherungErinnerung ist dann nicht hidden, seine Zeile bleibt unsichtbar). Tippen öffnet das Sichern mit
+     „Wohin sicherst du?“ (native-sicherung.js). */
+  function sichFaellig() { const e = $('sicherungErinnerung'); return !!e && !e.hidden && !window.WFPDemo?.aktiv; }
+  function sichStand() { const n = ($('sicherungErinnerung')?.textContent.match(/\d+/) || [])[0]; return { faellig: sichFaellig(), tage: n ? +n : null }; }
+  const sichName = () => window.ProZeichen.sicherungName(sichStand());
   // Hinweis (#toast) im Dokument über dem Fuß (#edFuss), damit er Werkzeuge wie „Notizfeld“ oder „Feld setzen“ nicht verdeckt
   function toastLage() {
     const tt = $('toast'); if (!tt) return;
@@ -842,7 +766,6 @@
     const pa = $('pruefAlle');
     if (pa && zeig.pruefen && pa.hidden && !offenZahl()) { zeig.pruefen = false; h.classList.remove('wpp-zeig-pruefen'); }
     h.classList.toggle('wpp-zeig-pruefen', zeig.pruefen);
-    const bed = $('bedeutungLeiste'); if (bed) h.classList.toggle('wpp-bed-sichtbar', ['laedt', 'ordnet', 'fehler'].includes(bed.dataset.bedZustand) && !bed.hasAttribute('data-bed-still'));   // stilles Einordnen: kein Balken
   }
   let geplant = false;
   function neuZeichnen() { leisteZeichnen(); if (feld && !feld.hidden) zeichneFeld(); }
@@ -858,8 +781,7 @@
       ocrAnpassen();
     }
     arbeitsflaecheBauen(); sucheBauen(); einstellungen(); lageDerBibliothek(); kartenAnpassen(); sortBeschriften(); sortLage();
-    ueberallNichts(); angebotLage(); toastLage(); sichKurz();
-    if (angebot && !angebot.hidden && bedAn()) angebotZeigen();
+    ueberallNichts(); toastLage();
     bereicheAbgleichen();
   }
   const planen = () => { if (geplant || zug) return; geplant = true; requestAnimationFrame(abgleichen); };
@@ -874,7 +796,7 @@
       || (m.type === 'childList' && !!m.target.closest?.('#bedeutungLeiste[data-bed-still]'));   // stilles Einordnen: unsichtbar, mehrmals je Sekunde neu
     new MutationObserver(muts => { if (window.WPPKarten && muts.some(WPPKarten.nachgelegt)) WPPKarten.nachziehen(); if (muts.every(eigen)) return; planen(); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'data-bed-zustand', 'data-bed-still', 'data-bild-zustand', 'aria-pressed', 'open'] });
-    new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); angebot && (angebot.dataset.lang = ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    new MutationObserver(() => { if (leiste) leiste.dataset.lang = ''; planen(); if (feld && !feld.hidden) zeichneFeld(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     document.fonts?.ready?.then(() => passen());   // mit der endgültigen Schrift noch einmal messen
     let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { passen(); lage(); sortBeschriften(); }, 120); });
     document.addEventListener('change', ev => { if (ev.target.matches?.('#wppUeberall [data-pro-ue-quelle]')) chipZeigen(); });
@@ -883,6 +805,6 @@
 
   window.WPPBibliothek = Object.freeze({
     reihe, leisteSetzen, leisteZurueck, eigen, ueber: () => [...ueber], feldAuf, feldZu, offen: () => !!feld && !feld.hidden,
-    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, symbol: n => P[n] || '', zeig: () => ({ ...zeig }), angebot: () => !!angebot && !angebot.hidden
+    WERK: WERK.slice(), MEHR: MEHR.slice(), MERK, symbol: n => P[n] || '', zeig: () => ({ ...zeig })
   });
 })();

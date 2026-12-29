@@ -65,7 +65,7 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
   }
   const lage=page=>page.evaluate(()=>{const r=id=>{const e=document.getElementById(id);const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,h:b.height};};
     return {form:r('bibForm'),ue:r('wppUeberall'),gitter:r('dokGitter'),
-      folgt:document.getElementById('bibForm').nextElementSibling?.id, bedIn:document.getElementById('bedeutungLeiste').parentElement.id,
+      folgt:document.getElementById('bibForm').nextElementSibling?.id, bed:getComputedStyle(document.getElementById('bedeutungLeiste')).display,
       // sichtbar = Füllfläche (clientHeight, ohne den durchsichtigen Rand); Tippfläche = der ganze Knopf, an den Rändern geprüft
       pillen:[...document.querySelectorAll('#wppOrdnerZeile .wpp-ordner-wahl')].map(b=>{const x=b.getBoundingClientRect();const mx=x.left+x.width/2;
         return {h:b.clientHeight,tipp:x.height,oben:document.elementFromPoint(mx,x.top+1)?.closest('.wpp-ordner-wahl')===b,unten:document.elementFromPoint(mx,x.bottom-1)?.closest('.wpp-ordner-wahl')===b};}),
@@ -73,14 +73,14 @@ test('Kompakter Listenkopf (Klaus 09.12.2026, neue Bibliothek 21.12.2026): Treff
       ueber:[...document.querySelectorAll('#bibForm ~ *:not(#dokGitter) *, #ordnerLeiste *')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.className||e.tagName)};});
   // Neue Bibliothek (Klaus' Entwurf 21.12.2026, native-bibliothek.js): die Haken-Reihe steht in den Einstellungen („Suchen auch in“),
   // die eigene Bibliothek wird immer durchsucht; unter der Suche steht nur, was „Überall suchen“ findet. Die Zeile „Suche nach Bedeutung“
-  // steht wieder unter der Suche (sie zeigt sich nur beim Laden/Einordnen/Fehler). Pillen: schlank, Tippfläche 44 – unverändert.
+  // gibt es nicht mehr, sie ist ein Zeichen im Suchfeld (28.12.2026). Pillen: schlank, Tippfläche 44 – unverändert.
   await t.test('Tablet 2000×1125: keine Haken-Reihe, Tresor-Treffer als kleine Gruppe unter den Karten, kein „Suchen“, Dokumente rücken hoch',async()=>{
     const {page,errors}=await seite(true,'de',{width:2000,height:1125});
     let l=await lage(page);
     assert.equal(await page.evaluate(()=>document.getElementById('dokGitter').nextElementSibling?.id),'wppUeberall','„Überall suchen“ steht unter den Karten (Ergebnisse nur einmal, 21.12.2026)');
     assert.equal(await page.locator('#wppUeberall [data-pro-ue-quellen]').isVisible(),false,'keine Haken-Reihe in der Daueransicht');
     assert.equal(await page.locator('#wppUeberall').isVisible(),false,'ohne Treffer nimmt „Überall suchen“ keinen Platz');
-    assert.equal(l.bedIn,'sc-bib','„Suche nach Bedeutung“ unter der Suche, nicht in der Bildzeile');
+    assert.equal(l.bed,'none','„Suche nach Bedeutung“ ist ein Zeichen im Suchfeld, keine Zeile');
     // Familienakte-Maße (Klaus 21.12.2026, WCAG 2.2 statt 44 px): Pille 28 hoch, ganz antippbar, keine unsichtbare Fangzone
     assert.ok(l.pillen.length>=1,'Auswahl-Chip der Ordner da');
     for(const p of l.pillen){assert.ok(p.h>=26&&p.h<=30,'Pille nicht 28 px: '+p.h);assert.ok(Math.abs(p.tipp-p.h)<=1&&p.oben&&p.unten,'Fangzone oder nicht antippbar: '+JSON.stringify(p));}

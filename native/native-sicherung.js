@@ -254,6 +254,10 @@
     };
   }
 
+  // Datum der letzten Sicherung: im localStorage (so liest es der Kern) und in einer kleinen Datenbank, die ein hartes Ende übersteht (Grund und Rechnung: pro-zeichen.js)
+  const stand = welt.ProZeichen.gesichert({ datenbank: 'WPPSicherungStand1', schluessel: 'wfpdf_sicherung_zuletzt' });
+  void stand.nachsehen().then(ja => { if (ja) welt.__wfpdf?.dlg?.sicherungErinnerung?.(); });
+
   async function erstellen(dlg) {
     const SI = welt.WFP?.Sicherung, e = dlg.querySelector('#siErg'), p1 = dlg.querySelector('#siPw1').value, p2 = dlg.querySelector('#siPw2').value;
     e.dataset.keinUe = '';
@@ -285,7 +289,7 @@
       const s = ortDa() ? await files.sicherungSpeichern({ id }) : await files.save({ id }); gespeichert = s && s.saved !== false;
       const gespeichertAls = s?.name || name;
       if (gespeichert) {
-        try { localStorage.setItem('wfpdf_sicherung_zuletzt', r.erstellt); } catch (_) {}
+        await stand.merken(r.erstellt);   // erst jetzt: geschrieben und nachgelesen (SicherungsOrt.speichern wirft sonst)
         const z = dlg.querySelector('[data-sich-zuletzt]'); if (z) z.textContent = 'Letzte Sicherung: ' + jetzt.toLocaleDateString('de-DE') + '.';
         l.ende('fertig', t('gesichert', { d: r.docs, o: r.ordner, name: s?.pfad ? s.pfad + '/' + gespeichertAls : gespeichertAls }) + (r.ohneDatei ? t('ohneDatei', { n: r.ohneDatei }) : '') + (r.mitRest ? t('mitRest', { n: r.mitRest }) : ''));
         void ortZeile(dlg);
