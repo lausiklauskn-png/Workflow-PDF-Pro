@@ -1,5 +1,5 @@
 {
-  "commit": "03bfa1e15fbf1e12ae3163212afeff46a392b12d",
+  "commit": "d79a711e88757cd5da9b9a7d34d88a9c6202dfef",
   "files": [
     {
       "path": ".github/workflows/quality.yml",
@@ -18,8 +18,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 199657,
-      "sha256": "956a15c2d7bf744bc7abe57e0e8d8a32ffba12f2fea37a70b205f44b74d41b67"
+      "bytes": 202629,
+      "sha256": "8a55f193d0910810fa27d0e46fa1394052771e075d6d457990c4d3ac9891c0a7"
     },
     {
       "path": "LICENSE",
@@ -53,8 +53,8 @@
     },
     {
       "path": "assets/app.js",
-      "bytes": 423125,
-      "sha256": "62d7f2b65573ec2306d78e5976652d11b193ff5626f771d0d4fd33439511b8c3"
+      "bytes": 427814,
+      "sha256": "fa27cbca0703ba09820274fa7308e83de5f44e0d589e93c7425d004d46eefbf3"
     },
     {
       "path": "assets/bedeutung.js",
@@ -63,8 +63,8 @@
     },
     {
       "path": "assets/bildbeschreibung.js",
-      "bytes": 26171,
-      "sha256": "92f8082ec4498f8b4763c038246dc9fd15a588eaf5e51d3372e6b31ca6a07876"
+      "bytes": 26214,
+      "sha256": "555e68069f8e205961db5f4438b9aa2d8e425380177ae04d971fbbc96319aade"
     },
     {
       "path": "assets/blatt.js",
@@ -248,8 +248,8 @@
     },
     {
       "path": "assets/sprache-texte.js",
-      "bytes": 511806,
-      "sha256": "6fa422d18b136ce3aecae9f93894fc94499ff5ed4f5b9e9b09b3ded5228d725b"
+      "bytes": 512053,
+      "sha256": "98bab59f58a50b8c101e4f97e4f559bcbdeb3ad8f356b8de924bbc9a017ba86e"
     },
     {
       "path": "assets/sprache.js",
@@ -293,8 +293,8 @@
     },
     {
       "path": "assets/style.css",
-      "bytes": 55613,
-      "sha256": "588b632130136ce2923a3240540a2b1b608b37fd39aca0e26f9ec26ab302c0fb"
+      "bytes": 72306,
+      "sha256": "107f302a87695173de48353b755ea5660adb2b3239a51cb55f53ac57c9e2421f"
     },
     {
       "path": "assets/suche.js",
@@ -328,13 +328,13 @@
     },
     {
       "path": "beispiele/Workfloh-PDF-Benutzerhandbuch.pdf",
-      "bytes": 1255420,
-      "sha256": "be0f61d89e564a0e6d7d1eb14961efebe9a49a4ee13a31332c8be3af49cf338e"
+      "bytes": 1236978,
+      "sha256": "b25bcc0956b9b71a6ab0a6c444aceb59534d74ec2a9531105328268127619862"
     },
     {
       "path": "docs/TODO.md",
-      "bytes": 13278,
-      "sha256": "70c999ce748ca173848335ab52b82253bf0b25c36f1e01ab9e30bd7f808e21dd"
+      "bytes": 14016,
+      "sha256": "22f7dbe047120e53d83489bae4f5e116cfe6165af33fa7b2e697435b6b2e8f6a"
     },
     {
       "path": "docs/sessions/ABSCHLUSS_2026-09-25_uebersetzung.md",
@@ -504,7 +504,7 @@
     {
       "path": "index.html",
       "bytes": 14400,
-      "sha256": "c3aaf8082461bfecb505c6e565d6f68fea282264a8c6d30eae9d5e3e2ad95086"
+      "sha256": "d8abe582a4e42a6d869b857fdfcc219f12b7bf93ead269dbfff7c21c6d2c8170"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -523,8 +523,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2444,
-      "sha256": "9c4e9fe56027523512cc5158cfa8f10e2e32ec5dc5bdb5258a6c81d6066ba237"
+      "bytes": 2471,
+      "sha256": "3f2276086c727d8b7907bcd8dc87ec03e762d64dd856db8f364976fcbeeb5c06"
     },
     {
       "path": "pdf-rein-herkunft.json",
@@ -604,7 +604,7 @@
     {
       "path": "sw.js",
       "bytes": 6923,
-      "sha256": "a047cabe7d002df2f451d77b6139fee65c75d8e52ccc5f2b9bf3c920c01aa36d"
+      "sha256": "443903cf6d97c9b45b9c9d87c7653bcb5ef8fdc4331f27f6d23b059bec2a1303"
     },
     {
       "path": "tests/alltagssuche.mjs",
@@ -630,6 +630,11 @@
       "path": "tests/ausgabe-herkunft.mjs",
       "bytes": 6221,
       "sha256": "c5a438b0b3541c832da56d424df8c5ab2d972f29d1f943cc5f72e111b151f460"
+    },
+    {
+      "path": "tests/aussehen.mjs",
+      "bytes": 27516,
+      "sha256": "84722aa48dc6fcad40d0cb2768be54e291d0e693abf2119778bf7650791b1a5a"
     },
     {
       "path": "tests/autopruefung.mjs",
@@ -663,8 +668,8 @@
     },
     {
       "path": "tests/bildbeschreibung.mjs",
-      "bytes": 30515,
-      "sha256": "670d0181e6c34ecba532714aa44825e8469940375ef8e024f96e7ca600236f4b"
+      "bytes": 30732,
+      "sha256": "6828e44311512d43b63a51a677870f2bff4f1e7e067a9e359fa5a1f099e94843"
     },
     {
       "path": "tests/bilder.mjs",
@@ -673,8 +678,8 @@
     },
     {
       "path": "tests/blaetter.mjs",
-      "bytes": 35234,
-      "sha256": "f513d9c1fba8206992b8df91ac9e99c68098d88c26ecddb619abcbf450d569ea"
+      "bytes": 35487,
+      "sha256": "8014e2e07fa545895d22c93c075d104924cfec264b55a995de920bc0e47daa10"
     },
     {
       "path": "tests/briefkopf.mjs",
@@ -782,6 +787,11 @@
       "sha256": "f581c04f994905916fea15a78e1a774e57f5199a51cceb3326e764f2c35527ea"
     },
     {
+      "path": "tests/gegenprobe_aussehen.mjs",
+      "bytes": 7908,
+      "sha256": "e80c875cf9c54f61b502e5b7c90dba5b3a89d0d26b333515094467345b700fd6"
+    },
+    {
       "path": "tests/gegenprobe_autopruefung.mjs",
       "bytes": 5210,
       "sha256": "fefd11c3b6985c9977e664c9a4cb7bcb5b80067daae87fb0ceb1280417c3e534"
@@ -838,8 +848,8 @@
     },
     {
       "path": "tests/gegenprobe_fremde-huelle.mjs",
-      "bytes": 4451,
-      "sha256": "f0dd79455ae04e23347200c13e64d94d5923df0fc2275f099cf1feededfe22d4"
+      "bytes": 4458,
+      "sha256": "015fcaf5cb83fd73623d69618d261d7fe5569d7d420270961f08cf761b9526a9"
     },
     {
       "path": "tests/gegenprobe_import-abschluss.mjs",
@@ -863,8 +873,8 @@
     },
     {
       "path": "tests/gegenprobe_knoten.mjs",
-      "bytes": 5949,
-      "sha256": "732e3c37f9ea92fe39766c8b7b3e378471c88fa7a2226209d32785cb7191169d"
+      "bytes": 5979,
+      "sha256": "57f9c9b1e9bcb7329a69cdcfe6fbec6d171460134bebc4ec12b4d1c842148025"
     },
     {
       "path": "tests/gegenprobe_kreis.mjs",
@@ -958,8 +968,8 @@
     },
     {
       "path": "tests/gegenprobe_suche-frist.mjs",
-      "bytes": 19036,
-      "sha256": "ba6e5cd2da5ac1d4f8b9a456d9da3823e85080c4d90badfa9a475c2ff0f8066f"
+      "bytes": 19419,
+      "sha256": "0e3e14dfdf69fd0caaa8422d71994fdab11e3b2664e123d0f9ceb2959ddd57a9"
     },
     {
       "path": "tests/gegenprobe_suche.mjs",
@@ -989,7 +999,7 @@
     {
       "path": "tests/gegenprobe_version.mjs",
       "bytes": 6761,
-      "sha256": "182bcdd947ac0a0dc334ba95ba4d0ddca726d495a644719783e4cec719a0d999"
+      "sha256": "fad40da75d122a5dcab7bacd59e888e9cee5ddb6e56d6aca6fa62a2cea9fb3f8"
     },
     {
       "path": "tests/gegenprobe_vorrat-isolation.mjs",
@@ -1078,8 +1088,8 @@
     },
     {
       "path": "tests/netz.mjs",
-      "bytes": 31012,
-      "sha256": "c5bd828d0024fcff7c8a89ff079d4b812032283fb28288ff055eea0073d34ba6"
+      "bytes": 31800,
+      "sha256": "7383b353ea7b63ace3d1839faf7848d3845cd3fb6cd1efc8652f9920807a01f3"
     },
     {
       "path": "tests/ordner.mjs",
@@ -1278,8 +1288,8 @@
     },
     {
       "path": "tests/suche-frist.mjs",
-      "bytes": 64152,
-      "sha256": "000673802f79321738db5c7c8667162a7176ce500533d5557ee30accfe8a29f0"
+      "bytes": 66321,
+      "sha256": "ab516e4c8c8a29dda3d0dc12ea688e45485e6c147f0bdc9e3d1de686821bdced"
     },
     {
       "path": "tests/suche.mjs",
@@ -1308,8 +1318,8 @@
     },
     {
       "path": "tests/teilen.mjs",
-      "bytes": 26352,
-      "sha256": "05bc32b9a74920d9040630371adda02376d0973518dacf9a70f85c5e00a9f9bc"
+      "bytes": 26707,
+      "sha256": "ec2ff145a36300b25aa7afdeb6e912e6f960d5c9597248a792444e9d05e166b7"
     },
     {
       "path": "tests/uebersetzung.mjs",
@@ -1378,8 +1388,8 @@
     },
     {
       "path": "tools/handbuch-inhalt.js",
-      "bytes": 33462,
-      "sha256": "9610681893b94e5110607baf3a4b693ddd2173d1963e7562a14384a310c33557"
+      "bytes": 35893,
+      "sha256": "6d64770892ef2ae4b93e7b372b16ef695475a3aa79d25cbdd4fbd8fe8b41d57e"
     },
     {
       "path": "tools/lesekern-uebernehmen.mjs",
@@ -1559,7 +1569,7 @@
     {
       "path": "version.json",
       "bytes": 54,
-      "sha256": "f3eb829e05e24f9a5e74064cc0f5b8601c2798a19d07fb3f1f51ded5f06f5c9d"
+      "sha256": "3ac0fe515faf982f37d2777f845e56e34e540684f825499222d6fffe927fac8f"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Workflow PDF Pro 1.0.40 (Build 41): Inhalt und Grenzen
 
-Kern Workflow PDF Basic 1.2.25 (03bfa1e1) mit den Netz-Modulen aus Sage 13f6fa28: Das Sprachmodell wird nirgends mehr ohne Ja geladen, auch nicht aus dem Netz-Fenster oder dem Siegel. Aus 1.2.24: Lässt sich eine Seite nicht zeichnen, wird es höchstens dreimal versucht, und ein Satz auf der Seite sagt es; an der Speichergrenze wird nicht mehr ständig neu gezeichnet.
+Kern Workflow PDF Basic 1.2.26 (d79a711e): Alle Fenster des Kerns haben das neue Aussehen, Titel und ✕ bleiben oben stehen, die Knöpfe unten; wo etwas gelöscht oder verworfen wird, steht der Fokus auf „Abbrechen“. Aus 1.2.25, mit den Netz-Modulen aus Sage 13f6fa28: Das Sprachmodell wird nirgends mehr ohne Ja geladen, auch nicht aus dem Netz-Fenster oder dem Siegel. Aus 1.2.24: Lässt sich eine Seite nicht zeichnen, wird es höchstens dreimal versucht, und ein Satz auf der Seite sagt es; an der Speichergrenze wird nicht mehr ständig neu gezeichnet.
 
 1.0.39 wurde nicht ausgegeben; ihr Inhalt (`docs/FASSUNG-1.0.39.md`) steckt in dieser Fassung.
 
@@ -15,4 +15,6 @@ Kern Workflow PDF Basic 1.2.25 (03bfa1e1) mit den Netz-Modulen aus Sage 13f6fa28
 - Ein Datum, das vor 1.0.40 verloren ging, kommt nicht zurück; nach der nächsten Sicherung stimmt es.
 - Der graue Punkt am Aufklapp-Knopf heißt „hier steht noch mehr“, der rote „Sicherung empfohlen“.
 - Copilot-Maske: Eine einzelne Zeile „Nachname – Testfeld“ ohne zweite Angabe daneben bleibt lesbar.
+- Listen im Copilot: Mit mehreren Leerzeichen als Trennung bleibt in etwa 5 von 100 gestellten Tabellen ein Name lesbar, sonst in 2 bis 3 (`docs/COPILOT.md`).
+- Am Handy verdeckt die Kurzmeldung oben für einen Moment den Titel eines hohen Fensters; Tipps gehen durch sie hindurch.
 - Auf keinem echten Gerät geprüft.
