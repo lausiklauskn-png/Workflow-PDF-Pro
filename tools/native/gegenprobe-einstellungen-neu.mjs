@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './prepare-web.mjs';
 
-const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', BIBCSS = 'native/native-bibliothek.css', CSS = 'native/native-einstellungen.css', CHEF = 'native/native-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
+const WWW = join(root, 'www'), JS = 'native/native-einstellungen.js', BIBCSS = 'native/native-bibliothek.css', CSS = 'native/native-einstellungen.css', CHEF = 'native/pro-chefcode.js', ANG = 'native/native-angaben.js', NETZ = 'native/native-netz.js', LESE = 'native/native-lesekern.js', SPR = 'native/native-sprache-texte.js', WO = 'native/native-wo-liegt-was.js';
 const FAELLE = [
   { name: 'Kontrolle: unverändert grün', teil: 'BCDEFGHJKLNOP', gruen: true },
   { name: 'alter Stand: Modul nicht im Bündel', teil: 'B', datei: 'index.html', alt: /<script defer src="native\/native-einstellungen\.js[^"]*"><\/script>\n?/, neu: '' },
@@ -55,7 +55,7 @@ const FAELLE = [
   { name: '× im Unterblatt lässt die Einstellungen offen', teil: 'G', datei: JS, alt: "      if (liste && !offenesBlatt(d)) allesZu();", neu: '      void liste;' },
   { name: '„Sichern“ ohne Einstellungen: ‹ öffnet sie trotzdem', teil: 'G', datei: JS, alt: "const vonSicherung = name === 'sicherung' && Date.now() - sicherungGetippt < 2000;", neu: "const vonSicherung = name === 'sicherung';" },
   { name: '‹ am breiten Schirm fehlt', teil: 'G', datei: CSS, alt: '.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }', neu: '' },
-  { name: 'Chefcode: Kasten bleibt auf „nicht geladen“ stehen', teil: 'H', datei: CHEF, alt: '    nachziehen(k, 0);\n', neu: '' },
+  { name: 'Chefcode: Kasten bleibt auf „nicht geladen“ stehen', teil: 'H', datei: CHEF, alt: 'uhr = setTimeout(nachsehen, NACHSEHEN_MS);\n        return z;', neu: 'return z;' },
   { name: 'Angaben: „Speichern“ unten verwirft die Person', teil: 'J', datei: JS, alt: "if (!b || durch || !A?.ungesichert?.()) return;", neu: "return;" },
   { name: 'Angaben: beim Schließen (Esc) still verworfen', teil: 'J', datei: ANG, alt: "if (kasten && !kasten.element.isConnected && !laeuft", neu: "if (false && !laeuft" },
   { name: 'Angaben: × schließt, obwohl nicht gespeichert werden konnte', teil: 'J', datei: JS, alt: "    if (angabenZuerst(() => schliessenEinst())) return;\n", neu: '' },
