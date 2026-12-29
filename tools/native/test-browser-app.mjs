@@ -1,5 +1,6 @@
 // Browser-App „Workflow PDF“ an der Stelle der einfachen App (Klaus, 28.12.2026; docs/BROWSER-APP.md): Bau und Name, Logo, Dokumente der alten App, Wechsel des
 // Dienstes, Rückweg, Übernahme aus der Pro-Web-Version. Echter Chromium unter der echten Adresse (umgelenkt), nur erfundene Dokumente. TEIL=AB… wählt.
+import { inDerSeite } from './bibliothek-umgebung.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, rm } from 'node:fs/promises';
@@ -85,7 +86,7 @@ if (teil('N')) test('N Name: in keinem Fenster „Pro“, in vier Sprachen, auch
     for (const a of await p.evaluate(() => [...document.querySelectorAll('.wpp-es:not([hidden])')].map(x => x.dataset.wppEs))) { await p.evaluate(a => WPPEinstellungen.oeffnen(a), a); await p.waitForTimeout(120); await p.evaluate(() => document.querySelectorAll('.dlg.wpp-einst .wpp-es-rumpf [aria-expanded="false"]').forEach(b => b.click())); await p.waitForTimeout(60); await s('Einstellungen ' + a); }
     assert.match(await p.evaluate(() => { const e = document.querySelector('[data-einst-version]'); return e.textContent + getComputedStyle(e, '::after').content; }), lang === 'de' ? /2\.\d+\.\d+" · Stand 1\.0\.\d+"/ : /2\.\d+\.\d+" · 1\.0\.\d+"/);
     await zu(); for (const d of ['hilfe', 'erklaervideo', 'sicherungDialog', 'installHinweis', 'spracheWaehlen', 'bedeutungDialog', 'neuerOrdner', 'scanStarten']) { await p.evaluate(d => { void __wfpdf.dlg[d]?.(); }, d); await p.waitForTimeout(250); await s(d); await zu(); }
-    await p.reload(); await u.bereit(p); await p.evaluate(() => __wfpdf.oeffneDok(__wfpdf.S.docs[0].id)); await p.waitForSelector('#wppWzLeiste'); await s('Dokument'); await p.evaluate(() => WPPCopilot.auf({})); await p.waitForTimeout(900); await s('Copilot');
+    await p.reload(); await u.bereit(p); await p.evaluate(() => __wfpdf.oeffneDok(__wfpdf.S.docs[0].id)); await p.waitForSelector('#wppWzLeiste'); await s('Dokument'); await inDerSeite(p, () => WPPCopilot.auf({})); await p.waitForTimeout(900); await s('Copilot');
     for (const h of ['impressum.html', 'sicherheit.html']) { await p.goto(APP + h); await s(h); }
     assert.deepEqual([...new Set(funde)], [], lang); assert.ok(n > 25, n + ' Fenster'); assert.deepEqual(p.__fehler, []); await k.close();
   }));

@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { webUmgebung, PWA } from './web-umgebung.mjs';
-import { dokumenteEinlesen, umgebung } from './bibliothek-umgebung.mjs';
+import { dokumenteEinlesen, umgebung, inDerSeite } from './bibliothek-umgebung.mjs';
 import { warteBis } from './warten.mjs';
 import { root, digest } from './prepare-web.mjs';
 import { preparePwa, VORSATZ, vorratsZahl } from './prepare-pwa.mjs';
@@ -204,7 +204,7 @@ if (teil('F')) test('F Bedienung: keine App-Stellen, keine toten Knöpfe, ehrlic
   await p.locator('[data-wpp-k="install"]:visible').first().click(); await p.waitForTimeout(300); const inst = await p.evaluate(() => document.querySelector('#modals .dlg').innerText); assert.match(inst, /Workflow PDF Pro öffnen/); assert.doesNotMatch(inst, /Workfloh/);
   await k.close();
   // Copilot: der Schlüssel liegt im Web nirgends
-  const k2 = await u.profil(), q = await u.oeffne(k2); await q.evaluate(() => window.WPPCopilot.auf({ tafel: 'schluessel' })); await q.waitForSelector('[data-tafel="schluessel"]'); await q.click('[data-c="anleitung"]'); assert.match(await q.locator('[data-anleitung]').innerText(), /nirgends abgelegt/);
+  const k2 = await u.profil(), q = await u.oeffne(k2); await inDerSeite(q, () => window.WPPCopilot.auf({ tafel: 'schluessel' })); await q.waitForSelector('[data-tafel="schluessel"]'); await q.click('[data-c="anleitung"]'); assert.match(await q.locator('[data-anleitung]').innerText(), /nirgends abgelegt/);
   await q.fill('[name="schluessel"]', 'sk-' + 'ant-' + 'erfunden-0000000000000000000000000000000000000000'); const eu = q.locator('[name="eu"]'); if (await eu.count()) await eu.check(); await q.locator('[data-cform="schluessel"] [type="submit"]').click(); await q.waitForTimeout(600);
   assert.ok(!JSON.stringify(await abzug(u, k2)).includes('erfunden-0000') && !('ls ' + VORSATZ + 'wpp_ki_schluessel_v1' in await abzug(u, k2)), 'kein Schlüssel im Speicher'); await k2.close();
 });
@@ -260,7 +260,7 @@ if (teil('W')) test('W Datenschutz in der App: je Plattform nur, was dort stimmt
   const { page } = await u.seite({ app: true, breite: 1000 }); await maskeWirkt(page, A); assert.ok(W.includes(MASKE_SAETZE[0]));
   for (const x of ['Es bleibt dort auch, wenn die Ablage gesperrt ist', 'Ein Stapel, der noch nicht abgelegt oder verworfen ist']) assert.ok(A.includes(x) && W.includes(x), x); assert.match(await q('native/native-vault.js'), /auch, wenn er gesperrt ist\./); assert.ok(A.includes('mit gewählter Ablage verschlüsselt, ohne gewählte Ablage')); assert.match(await q('native/native-vault.js'), /klarStapelZu:\['Ein Stapel, den du noch nicht abgelegt oder verworfen hast, liegt dort verschlüsselt/); await page.close();
   // Web: ein Schlüssel aus „KI-Felderkennung“ liegt offen da, und der Copilot sagt es
-  const w = await webUmgebung(t), k = await w.profil(), p = await w.oeffne(k); await p.evaluate(() => { const x = window.__wfpdf; x.EINST.schluessel = { anthropic: 'sk-' + 'ant-' + 'erfunden-1111' }; x.einstSpeichern(); }); assert.ok(JSON.stringify(await abzug(w, k)).includes('erfunden-1111')); await p.evaluate(() => window.WPPCopilot.auf({ tafel: 'einst' })); assert.match(await p.locator('[data-schluessel-stand]').innerText(), /unverschlüsselt in diesem Browser/); await k.close();
+  const w = await webUmgebung(t), k = await w.profil(), p = await w.oeffne(k); await p.evaluate(() => { const x = window.__wfpdf; x.EINST.schluessel = { anthropic: 'sk-' + 'ant-' + 'erfunden-1111' }; x.einstSpeichern(); }); assert.ok(JSON.stringify(await abzug(w, k)).includes('erfunden-1111')); await inDerSeite(p, () => window.WPPCopilot.auf({ tafel: 'einst' })); assert.match(await p.locator('[data-schluessel-stand]').innerText(), /unverschlüsselt in diesem Browser/); await k.close();
 });
 
 if (teil('I')) test('I Ohne den Schalter window.WPPWeb (Android, Windows) stehen die Texte und Knöpfe der App da, nichts aus der Web-Version', async t => {
