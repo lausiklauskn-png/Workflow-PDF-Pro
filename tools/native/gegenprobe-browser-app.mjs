@@ -60,6 +60,8 @@ const FAELLE = [
   { name: 'früher Wechsel des Dienstes bleibt unbemerkt', teil: 'D', datei: T, alt: "D.addEventListener('controllerchange', halb); ", neu: "" },
   { name: 'halbe App: fehlende Dateien beim Laden bleiben unbemerkt', teil: 'D', datei: T, alt: "addEventListener('error', fehlt, true); ", neu: "" },
   { name: 'Weiterleitung löscht die Dokumente', teil: 'W', weiter: true, datei: 'sw.js', alt: 'await self.clients.claim();', neu: "await self.clients.claim(); indexedDB.deleteDatabase('wpp-web:WorkflohPDF1');" },
+  { name: 'Weiterleitung lässt eine halb geladene alte Seite stehen', teil: 'W', weiter: true, datei: 'sw.js', alt: "await c.navigate('../Workflow-PDF/').catch(() => {});", neu: ';' },
+  { name: 'Weiterleitung hält jede Seite acht Sekunden an', teil: 'W', weiter: true, datei: 'sw.js', alt: 'setTimeout(nachzuegler, 8000);', neu: 'await new Promise(r => setTimeout(r, 8000)); await nachzuegler();' },
   { name: 'Weiterleitung nicht ohne Netz', teil: 'W', weiter: true, datei: 'sw.js', alt: '.catch(() => caches.match(SEITE))', neu: '' }
 ];
 const wahl = FAELLE.filter(f => f.gruen || !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL)); let gefangen = 0, durch = 0, tot = 0;

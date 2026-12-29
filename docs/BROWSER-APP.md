@@ -34,7 +34,8 @@ Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh a
    - „In diesem Browser gibt es keine Dokumente aus der bisherigen Web-Fassung.“ → hier war nichts zu tun.
    - „⚠ Noch nicht alles übernommen …“, „ließ sich nicht prüfen“ oder „sieht gerade nach“ → **nicht umleiten.**
 7. Erst danach, als eigener Schritt: hier Actions → **„Alte Web-Adresse weiterleiten“** mit der Bestätigung, dass Klaus „Alles übernommen“ gelesen hat. Der Ablauf kann das nicht
-   selbst nachsehen, die Dokumente liegen nur in seinem Browser.
+   selbst nachsehen, die Dokumente liegen nur in seinem Browser. Ein offenes Fenster der
+   alten Fassung geht von selbst hinüber, selten erst beim nächsten Öffnen.
 
 **Zurück zur alten App:** Schritt 3 noch einmal. Offene und installierte Apps wechseln beim nächsten Öffnen von selbst, manchmal erst beim übernächsten; bis dahin läuft die neue
 vollständig weiter. Die Dokumente sind dieselben. Übernimmt der alte Dienst mitten im Laden, lädt die Seite von selbst noch einmal (`tor.js`), sonst bliebe eine halbe App stehen.
@@ -81,4 +82,4 @@ steht also meist noch die alte App da**, mit dem Fähnchen „Update 2.0.0“: e
 
 ## Proben
 
-`npm run test:browser-app` (A, B, C, D, E, F, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (50 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
+`npm run test:browser-app` (A, B, C, D, E, F, G, H, L, N, P, R, S, U, W) und `npm run test:browser-app-gegenprobe` (52 Sabotagen), beide als CI-Jobs. `TEIL=B` wählt.
