@@ -68,10 +68,13 @@ export async function umgebung(t,{www=WWW}={}){
   }
   return {browser,url,fx,seite};
 }
+/* Lange Arbeit in der Seite: die Seite hält das Versprechen selbst fest. Sonst räumt Chromium es unter Last manchmal weg, während die Arbeit weiterläuft
+   („Promise was collected“; Playwright macht daraus „Execution context was destroyed, most likely because of a navigation“, 29.12.2026 zweimal in der CI). */
+export const inDerSeite=(page,fn,arg)=>page.evaluate(([fn,arg])=>{const p=(0,eval)('('+fn+')')(arg);(window.__haelt??=new Set()).add(p);return p.finally(()=>window.__haelt.delete(p));},[String(fn),arg]);
 /* Erfundene Dokumente (nur Text, eine Seite je PDF) über den normalen Import des Kerns. */
 export async function dokumenteEinlesen(page,namen){
   await page.waitForFunction(()=>window.PDFLib);
-  await page.evaluate(async namen=>{
+  await inDerSeite(page,async namen=>{
     const {PDFDocument,StandardFonts}=PDFLib;const files=[];
     for(const n of namen){const pdf=await PDFDocument.create();const f=await pdf.embedFont(StandardFonts.Helvetica);const p=pdf.addPage([595,842]);
       p.drawText(n+' – erfundenes Musterschreiben aus Musterstadt',{x:50,y:780,size:14,font:f});files.push(new File([await pdf.save()],n+'.pdf',{type:'application/pdf'}));}
@@ -87,7 +90,7 @@ const ABSENDER=['Stadtwerke Musterstadt','Musterversicherung AG','Finanzamt Beis
 const ARTEN=['Jahresabrechnung Strom','Beitragsrechnung Hausrat','Einkommensteuerbescheid','Befundbericht','Rechnung Inspektion','Nebenkostenabrechnung','Kontoauszug','Mietvertrag Garage','Kündigungsbestätigung','Lohnabrechnung'];
 export async function fuenfzig(page,n=50){
   await page.waitForFunction(()=>window.PDFLib&&window.WPPDocAendern);
-  await page.evaluate(async([n,ABSENDER,ARTEN])=>{
+  await inDerSeite(page,async([n,ABSENDER,ARTEN])=>{
     const {PDFDocument,StandardFonts,rgb}=PDFLib;const files=[];
     for(let i=0;i<n;i++){
       const pdf=await PDFDocument.create(),f=await pdf.embedFont(StandardFonts.Helvetica),fett=await pdf.embedFont(StandardFonts.HelveticaBold),seiten=1+(i*7)%9;
@@ -102,7 +105,7 @@ export async function fuenfzig(page,n=50){
   await page.waitForFunction(()=>!document.querySelector('#dokGitter .dok-pruefung.laeuft'),null,{timeout:120000}).catch(async e=>{   // 22.12.2026 einmal hängen geblieben (1 von über 80, nicht nachgestellt): beim nächsten Mal steht der Zustand dabei
     const z=await page.evaluate(()=>{const P=window.__wfpdf.eingang.PRUEF;return {laeuft:[...(P.laufend.keys?.()||[])].length,stand:[...P.stand.entries()].slice(0,4),marken:[...document.querySelectorAll('#dokGitter .dok-pruefung.laeuft')].map(x=>x.closest('.dok').dataset.id+' '+x.textContent.trim()).slice(0,4),toast:document.getElementById('toast')?.textContent};});
     throw new Error('Prüfung beim Einlesen hängt: '+JSON.stringify(z)+' – '+e.message);});
-  await page.evaluate(async ABSENDER=>{
+  await inDerSeite(page,async ABSENDER=>{
     const docs=[...window.__wfpdf.S.docs];
     for(const d of docs){const i=(+/(\d+)$/.exec(d.name)[1])-1,tag=new Date(Date.UTC(2026,11,20-i,10));
       await window.WPPDocAendern(d.id,x=>{x.createdAt=tag.toISOString();x.updatedAt=tag.toISOString();

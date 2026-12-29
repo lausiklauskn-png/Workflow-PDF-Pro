@@ -188,12 +188,12 @@ teil('I', 'Handy 360 px: Eingabe groß genug, ganz im Bild, richtige Zeile bei w
   const u = await page.evaluate(() => { const l = document.getElementById('wppTextLeiste').getBoundingClientRect(), t = document.getElementById('toast').getBoundingClientRect(); return { im: l.left >= 0 && l.right <= innerWidth && l.bottom <= innerHeight, frei: t.bottom <= l.top + 1 }; }); assert.ok(u.im && u.frei, 'Hinweis liegt nicht auf der Leiste: ' + JSON.stringify(u)); await page.click('[data-ta="fertig"]'); assert.equal(await page.locator('.wpp-ta-lage, .wpp-ta-leiste, .wpp-ta-pille').count(), 0); assert.deepEqual(fehler, []);
 });
 
-teil('b', 'Hinweis bei offenem Fenster: ein schmaler Streifen oben, nie über das ganze Fenster – mit „Text ändern“, mit der Leiste am unteren Rand und in den Einstellungen (360 und 1280 px)', async (t) => {
+teil('b', 'Hinweis bei offenem Fenster: ein schmaler Streifen oben, am Handy unter dem Kopf mit ✕, nie über das ganze Fenster – mit „Text ändern“, mit der Leiste am unteren Rand und in den Einstellungen (360 und 1280 px)', async (t) => {
   for (const [breite, hoehe] of [[360, 740], [1280, 800]]) {
     const { page, fehler } = await app(t, breite, hoehe, breite < 600 ? { touch: true } : {}); await einlesen(page, 'word');
     const messen = async (wann) => { await page.evaluate(() => window.__wfpdf.dlg.toast('PDF gespeichert.')); await page.waitForTimeout(350);
-      const m = await page.evaluate(() => { const e = document.getElementById('toast'), r = e.getBoundingClientRect(); return { an: e.classList.contains('an'), fenster: Boolean(document.querySelector('#modals > .dlg-grund')), oben: Math.round(r.top), hoch: Math.round(r.height), hier: innerHeight }; });
-      assert.ok(m.an && m.fenster && m.hoch <= 90 && m.oben >= 0 && m.oben < 40, `${breite} ${wann}: ${JSON.stringify(m)}`); };
+      const m = await page.evaluate(() => { const e = document.getElementById('toast'), r = e.getBoundingClientRect(); return { an: e.classList.contains('an'), fenster: Boolean(document.querySelector('#modals > .dlg-grund')), oben: Math.round(r.top), kopf: Math.round(document.querySelector('#modals > .dlg-grund :is(.fe-kopf, .wpp-es-kopf)').getBoundingClientRect().bottom), hoch: Math.round(r.height), hier: innerHeight }; });
+      assert.ok(m.an && m.fenster && m.hoch <= 90 && m.oben >= 0 && (m.oben < 40 || (m.oben >= m.kopf && m.oben <= m.kopf + 8)), `${breite} ${wann}: ${JSON.stringify(m)}`); };
     const zu = () => page.evaluate(() => { for (const g of document.querySelectorAll('#modals .dlg-grund')) g.remove(); });
     await werkzeug(page); await page.evaluate(() => window.__wfpdf.dlg.exportDialog()); await messen('„Text ändern“ und „PDF ausgeben“'); await zu(); await page.click('[data-ta="fertig"]');
     await page.evaluate(() => { document.getElementById('toast').style.bottom = '90px'; window.__wfpdf.dlg.exportDialog(); }); await messen('Leiste am unteren Rand'); await zu(); await page.evaluate(() => { document.getElementById('toast').style.bottom = ''; });
