@@ -6,7 +6,10 @@
 'use strict';
 const VORSATZ = /*VORSATZ*/'', FASSUNG = /*FASSUNG*/'', SCHALE = /*SCHALE*/{}, MODELLE = /*MODELLE*/{};
 const VORRAT = VORSATZ + 'schale-' + FASSUNG, EIGENE_SCHALE = VORSATZ + 'schale-', MODELL_VORRAT = VORSATZ + 'modelle-v1';
-const GETEILT = VORSATZ + 'workfloh-pdf-geteilt', PROGRAMM = VORSATZ + 'workfloh-pdf-modell-v1';
+/* ABLOESEN (nur Browser-App „Workflow PDF“): Anfang der Vorratsnamen der bisherigen einfachen App unter derselben Adresse. Dieser Dienst löst ihren ab;
+   Modelle und eben Geteiltes liegen weiter unter ihren Namen. Der Wechsel selbst: tor.js. */
+const ABLOESEN = /*ABLOESEN*/'', TEILE = ABLOESEN ? '' : VORSATZ;
+const GETEILT = TEILE + 'workfloh-pdf-geteilt', PROGRAMM = TEILE + 'workfloh-pdf-modell-v1';
 // Programme der Sprachmodelle von jsDelivr, feste Fassungen (Kern: 2.17.2, Sprachkern: 4.3.2)
 const PROGRAMME = ['https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/'];
 const BEREICH = new URL('./', self.location.href);
@@ -50,10 +53,14 @@ async function schaleFuellen() {
 
 self.addEventListener('install', e => e.waitUntil(schaleFuellen()));
 // Eine neue Fassung wartet, bis alle Fenster zu sind oder „Update“ getippt wird: nie zwei Fassungen in einem offenen Fenster.
-self.addEventListener('message', e => { if (e.data === 'wpp-uebernehmen') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data === 'wpp-uebernehmen') self.skipWaiting();
+  // tor.js: nur umschalten, wenn kein anderes Fenster der App offen ist, dem sonst Dateien der alten Fassung fehlten
+  if (e.data === 'wpdf-wenn-allein') e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const ja = l.filter(c => c.url.startsWith(BEREICH.href) && c.frameType !== 'nested').length <= 1; e.ports[0].postMessage(ja); if (ja) return self.skipWaiting(); }));
+});
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const summen = new Set(Object.values(MODELLE));
-  for (const n of await caches.keys()) if (n.startsWith(EIGENE_SCHALE) && n !== VORRAT) await caches.delete(n);
+  for (const n of await caches.keys()) if ((n.startsWith(EIGENE_SCHALE) && n !== VORRAT) || (ABLOESEN && n.startsWith(ABLOESEN) && /^\d+$/.test(n.slice(ABLOESEN.length)))) await caches.delete(n);
   if (await caches.has(MODELL_VORRAT)) { const c = await caches.open(MODELL_VORRAT); for (const k of await c.keys()) if (!summen.has(new URL(k.url).searchParams.get('sha256'))) await c.delete(k); }
   await self.clients.claim();
 })()));
@@ -85,7 +92,8 @@ self.addEventListener('fetch', e => {
   if (r.method === 'POST' && pfad === 'teilen-empfang') { e.respondWith(teilenEmpfangen(r)); return; }
   if (r.method !== 'GET' || pfad === 'version.json') return;                              // version.json: immer die ausgelieferte Fassung
   if (pfad === '') pfad = 'index.html';
-  if (Object.hasOwn(SCHALE, pfad)) e.respondWith(ausSchale(pfad, e));
+  if (ABLOESEN && pfad === 'index.html') e.respondWith(ausSchale(pfad, e).then(async a => (a.ok ? antwort(pfad, new TextEncoder().encode((await a.text()).replace('<meta name="wpdf-dienst" content="">', '<meta name="wpdf-dienst" content="' + FASSUNG + '">'))) : a)));
+  else if (Object.hasOwn(SCHALE, pfad)) e.respondWith(ausSchale(pfad, e));
   else if (Object.hasOwn(MODELLE, pfad)) e.respondWith(ausModellen(pfad, e));
 });
 

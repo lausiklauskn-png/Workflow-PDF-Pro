@@ -182,6 +182,36 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Gegenprobe Web-Version
         run: npm run test:web-version-gegenprobe
+  browser-app:
+    # Browser-App „Workflow PDF“ (docs/BROWSER-APP.md): Name, Logo, Dokumente der alten App und der Pro-Web-Version, Wechsel, Rückweg.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Browser-App an der Stelle der einfachen App
+        run: npm run test:browser-app
+  browser-app-gegenprobe:
+    # Jede Sabotage muss die Probe rot machen; die Kontrolle muss grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*  # packages.microsoft.com liefert 403 (apt bricht ab)
+      - run: npx playwright-core install --with-deps chromium
+      - name: Gegenprobe Browser-App
+        run: npm run test:browser-app-gegenprobe
   ocr-knopf-gegenprobe:
     # Jede Sabotage (alter Stand, ein Riegel weg) muss die Probe rot machen; die Kontrolle muss grün sein.
     runs-on: ubuntu-24.04

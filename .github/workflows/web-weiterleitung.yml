@@ -1,0 +1,54 @@
+name: Alte Web-Adresse weiterleiten
+# https://lausiklauskn-png.github.io/Workflow-PDF-Pro/ → …/Workflow-PDF/ (docs/BROWSER-APP.md, Schritt 7). Ein eigener Schritt, NIE zusammen mit der Auslieferung: erst
+# steht dort die neue Browser-App, dann liest Klaus in ihren Einstellungen unter „Speicher“ „✓ Alles übernommen“, in jedem Browser, den er benutzt. Erst danach dieser Ablauf.
+# Ob alles übernommen ist, sieht nur er: die Dokumente liegen in seinem Browser. Hier wird nichts gelöscht.
+on:
+  workflow_dispatch:
+    inputs:
+      bestaetigt:
+        description: "Hat Klaus in der neuen App unter Einstellungen → Speicher „✓ Alles übernommen“ gelesen?"
+        type: choice
+        options: [nein, ja]
+        default: nein
+permissions:
+  contents: read
+concurrency:
+  group: workflow-pdf-pro-web-version
+  cancel-in-progress: false
+jobs:
+  weiterleiten:
+    if: github.ref == 'refs/heads/main' && inputs.bestaetigt == 'ja'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - name: Die neue App muss öffentlich dastehen
+        run: |
+          set -euo pipefail
+          app=$(curl -fsS "https://lausiklauskn-png.github.io/Workflow-PDF/version.json?t=$GITHUB_RUN_ID" | jq -r '.app // empty')
+          [[ "$app" == 'Workflow PDF' ]] || { echo '::error::Unter /Workflow-PDF/ steht noch die alte App. Erst dort ausliefern (Repo Workflow-PDF, Ablauf „Browser-App ausliefern“).'; exit 1; }
+          curl -fsS "https://lausiklauskn-png.github.io/Workflow-PDF/index.html?t=$GITHUB_RUN_ID" | grep -q 'native/web/uebernahme.js' || { echo '::error::Der neuen App fehlt die Übernahme der Dokumente.'; exit 1; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node tools/native/prepare-pwa.mjs --weiter
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: www-weiter
+      - id: seite
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+      - name: Von außen nachsehen
+        run: |
+          for n in index.html sw.js version.json; do
+            for i in $(seq 30); do curl -fsS "https://lausiklauskn-png.github.io/Workflow-PDF-Pro/$n?t=$GITHUB_RUN_ID$i" | cmp -s - "www-weiter/$n" && continue 2; sleep 10; done
+            echo "::error::$n ist von außen noch nicht die neue Datei."; exit 1
+          done

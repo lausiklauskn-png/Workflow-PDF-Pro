@@ -35,3 +35,7 @@ __pycache__/
 
 # Web-Version (npm run build:pwa)
 www-pwa*/
+
+# Browser-App „Workflow PDF“ (npm run build:browser)
+www-browser*/
+www-weiter/
