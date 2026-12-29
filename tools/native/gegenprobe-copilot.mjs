@@ -378,7 +378,8 @@ const FAELLE = [
   { name: "Überschrift gilt als Name („RÜCKGABE VON GERÄTEN“)", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "&& UEBERSCHRIFT.test(x)", neu: "&& false", grund: /bleibt lesbar/ },
   { name: "„Peter“ aus der Anschrift steht noch im Text", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "&& nameVorStrasse(v)) || []", neu: "&& false) || []", grund: /Name lesbar/ },
   { name: "Name hinter dem eigenen Eintrag „Dr“", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "(nurTitel(klar(z) || '') ? rest(m, a, n) : m)", neu: "m", grund: /eigener Eintrag/ },
-  { name: "Das Wort „Name“ sperrt den nächsten Text", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "const FELDWORT = /^(?:(?:Vor|Nach)?name|", neu: "const FELDWORT = /^(?:§|", grund: /sperrt den nächsten|Rückweg oder gesperrt/ },
+  // „Name“ allein fangen seit 1.0.40 schon die Tabellenregeln ab (2.592 Kombinationen verglichen, kein Unterschied); die Liste der Feldwörter trägt weiter die Grüße
+  { name: 'Feldwörter und Grüße gelten als Name', teil: 'Q', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: 'const FELDWORT = /^(?:', neu: 'const FELDWORT = /^§(?:', grund: /Gruß bleibt lesbar/ },
   { name: "„Mieter“ unter dem Vertrag gilt als Name", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: MASKE, alt: "!(ROLLENWORT.test(w) && teile.length > 1 &&", neu: "!(false && teile.length > 1 &&", grund: /bleibt lesbar|Vertrag/ },
   { name: "Lange Zeile unter dem Gruß wird zerschnitten", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "if (z.length > 90) {", neu: "if (z.length > 90) { z = z.slice(0, 90);", grund: /Prüfung|gesperrt/ },
   { name: "Anrede an eine Gruppe gilt als Name", teil: 'Z', probe: 'test-copilot-maske.mjs', datei: NAMEN, alt: "ROLLE.test(w) || GRUPPE.test(w) ||", neu: "ROLLE.test(w) ||", grund: /bleibt lesbar/ },
