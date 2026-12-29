@@ -1,6 +1,6 @@
 # Workflow PDF Pro 1.0.40 (Build 41): Inhalt und Grenzen
 
-Kern Workflow PDF Basic 1.2.24 (9cbbf2d): Lässt sich eine Seite nicht zeichnen, wird es höchstens dreimal versucht, und ein Satz auf der Seite sagt es; an der Speichergrenze wird nicht mehr ständig neu gezeichnet.
+Kern Workflow PDF Basic 1.2.25 (03bfa1e1) mit den Netz-Modulen aus Sage 13f6fa28: Das Sprachmodell wird nirgends mehr ohne Ja geladen, auch nicht aus dem Netz-Fenster oder dem Siegel. Aus 1.2.24: Lässt sich eine Seite nicht zeichnen, wird es höchstens dreimal versucht, und ein Satz auf der Seite sagt es; an der Speichergrenze wird nicht mehr ständig neu gezeichnet.
 
 1.0.39 wurde nicht ausgegeben; ihr Inhalt (`docs/FASSUNG-1.0.39.md`) steckt in dieser Fassung.
 

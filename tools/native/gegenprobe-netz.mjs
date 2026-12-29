@@ -38,7 +38,7 @@ const FAELLE = [
   { name: 'Kasten folgt dem Chefcode nicht', datei: N, alt: 'zuletzt = zeichnen(); setTimeout(folgen, 700);\n    return el;', neu: 'zuletzt = zeichnen();\n    return el;', soll: 'folgt dem Chefcode bei offenen Einstellungen' },
   { name: 'Schalter öffentlich nicht grau', datei: N, alt: 's1.c.disabled = s2.c.disabled = !s.eigen;', neu: 's2.c.disabled = !s.eigen;', soll: 'beide Schalter grau' },
   { name: 'Ohne Modell auf dem Gerät trotzdem an', datei: N, alt: "if (!await e.ladeVomGeraet()) return nein(t('keinModell'));", neu: 'await e.ladeVomGeraet();', soll: 'still nachgesehen' },
-  { name: 'Kasten verschweigt das fehlende Sprachmodell', datei: N, alt: "(s.ohneModell ? t('ohneModell') : '')", neu: "''", soll: 'Zuhören ohne Sprachmodell' },
+  { name: 'Kasten verschweigt das fehlende Sprachmodell', datei: N, alt: "(s.ohneModell ? t('ohneModell') : '')", neu: "''", soll: 'ohne Sprachmodell steht da' },
   { name: 'Schalter ohne „(Test)“', datei: N, alt: "'Отвечать другим (тест)'", neu: "'Отвечать другим'", soll: 'Kasten ru: Schalter heißt' },
 ];
 const nur = process.env.NUR_FALL || ''; let gefangen = 0, durch = 0;
