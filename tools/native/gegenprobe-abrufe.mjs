@@ -15,8 +15,8 @@ const FAELLE = [
   { name: 'Verbindung beim Klappen in den Einstellungen', teil: 'A', nur: 'Ein', datei: 'index.html', alt: '</body>', heimlich: '[data-wpp-es="netz"]', leitung: true, soll: 'ungefragte Verbindung' },
   { name: 'Abruf im Copilot', teil: 'A', nur: 'Cop', datei: 'index.html', alt: '</body>', heimlich: '#cp button', soll: 'ungefragter Abruf' },
   { name: 'Abruf im Mycel-Fenster', teil: 'B', datei: 'index.html', alt: '</body>', heimlich: '#sbkim-rdv-panel button', soll: 'heimlich' },
-  // Seit Kern 1.2.23 findet Modul 03 jede vollständige Kopie selbst; entscheidend ist, dass ohne Zustimmung „nur vom Gerät“ gilt.
-  { name: 'Mycel und Siegel dürfen wieder ungefragt laden', teil: 'C', datei: 'assets/app.js', alt: 'modellSchuetzen(window.SbkimEmbedding);', neu: '', soll: 'Antwort holen' },
+  // Seit Kern 1.2.25 sehen Mycel-Fenster und Siegel über ladeVomGeraet() still nach; die Sperre sitzt damit in Modul 03 und nicht mehr allein in app.js
+  { name: 'Mycel und Siegel dürfen wieder ungefragt laden', teil: 'CD', datei: 'vendor/sbkim/03_embedding.js', alt: '    deviceRun = true;\n', neu: '    deviceRun = false; onlyDevice = false;\n', soll: 'Antwort holen' },
 ];
 async function kopie(f) {
   const ziel = await mkdtemp(join(tmpdir(), 'wpp-abruf-')), teile = (f.datei || '').split('/'); let von = WWW, nach = ziel;
