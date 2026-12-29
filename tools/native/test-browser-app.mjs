@@ -142,7 +142,10 @@ if (teil('C')) test('C Wechsel: abgerissenes Laden, ohne Netz, zweites Fenster, 
   const u = await U.umgebung(t), k = await u.profil(); let p = await u.oeffne(k); await aktiv(p); await einlesen(p, ['nebenkosten-2025.pdf']);
   await roh(k, async () => { for (const n of ['nachbar-v1', 'wpp-web:schale-9.9.9-x', 'workfloh-pdf-vorlagen']) await (await caches.open(n)).put('/nachbar/x', new Response('bleibt')); localStorage.setItem('nachbar', 'bleibt'); });
   // 1 Laden reißt ab: einige Dateien kommen nie an
-  u.f.app = U.NEU; u.f.stockt = d => /^native\/(native-dokument|pro-copilot)\.js$/.test(d); await p.reload(); assert.equal(await u.bereit(p), 'alt', 'solange nicht alles da ist, läuft die alte App'); assert.equal((await namen(p)).length, 1); await p.waitForTimeout(1500); await p.reload(); assert.equal(await u.bereit(p), 'alt');
+  u.f.app = U.NEU; u.f.stockt = d => /^native\/(native-dokument|pro-copilot)\.js$/.test(d); await p.reload(); assert.equal(await u.bereit(p), 'alt', 'solange nicht alles da ist, läuft die alte App'); assert.equal((await namen(p)).length, 1);
+  // Feste 1,5 s reichten unter Last nicht, bis der neue Dienst entschieden hatte (Gegenprobe 1 von 2 durchgerutscht, 29.12.2026): warten, bis er nicht mehr einrichtet, höchstens 8 s
+  await p.evaluate(async () => { for (const ende = Date.now() + 8000; Date.now() < ende; await new Promise(r => setTimeout(r, 200))) { const r = await navigator.serviceWorker.getRegistration(); if (r && !r.installing && Date.now() > ende - 6500) break; } });
+  await p.reload(); assert.equal(await u.bereit(p), 'alt');
   // 2 danach ohne Netz: die alte App startet ganz, mit Dokumenten
   u.f.aus = true; await p.close(); p = await u.oeffne(k); assert.equal(await u.art(p), 'alt'); await p.evaluate(() => __wfpdf.oeffneDok(__wfpdf.S.docs[0].id)); await p.waitForSelector('#seiten canvas'); assert.deepEqual(p.__fehler, []);
   // 3 Netz wieder da, ein zweites Fenster der alten App offen: kein Wechsel, solange es offen ist
