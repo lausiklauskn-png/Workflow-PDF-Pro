@@ -120,6 +120,27 @@
       "commit": "3fe3cba09233fb940f9471b3700c1dd3a223361c",
       "quelleSha256": "cc8dfd33934441399b50cab802f2ae74c6d4c9f0cee6821078a418d6b7e4bede",
       "ergebnisSha256": "9b96bddac9848406ed224a8c4ff8686fc6974057eef2d43bf016474b4666ef24"
+    },
+    "listen/maske.mjs": {
+      "quelle": "listen",
+      "pfad": "lib/maske.ts",
+      "commit": "1cb57269aa37833c4dcb3e67d6c436e653870262",
+      "quelleSha256": "9edb994ab3376a90253c21abafe659f45e00ece5c5fb90c594f60c6850e19eda",
+      "ergebnisSha256": "ff34dacb450825c13e1f44c6ac3da8c7434e5b9a602d2e66e1f7e073de71785a"
+    },
+    "listen/ki-auftrag.mjs": {
+      "quelle": "listen",
+      "pfad": "lib/ki-auftrag.ts",
+      "commit": "1cb57269aa37833c4dcb3e67d6c436e653870262",
+      "quelleSha256": "451687e54dabb1a82a2e8eb5328571bb9dd490317244b8db37b3b42e9757462c",
+      "ergebnisSha256": "b416ca5d25e53364c7c61f9198c78f8c3eeeed68310ed89e152bed294e507bdd"
+    },
+    "listen/namensmuster.mjs": {
+      "quelle": "listen",
+      "pfad": "lib/namensmuster.ts",
+      "commit": "1cb57269aa37833c4dcb3e67d6c436e653870262",
+      "quelleSha256": "5c7e41e9542e890f85c0d36b750bb5d0a43013359a9a926daf9fc27b5ea67479",
+      "ergebnisSha256": "d345c7dd14da9c4fa2007aa42be10aa7015c93a5a2d365f5fd22142c0c609457"
     }
   },
   "vorlagen": {

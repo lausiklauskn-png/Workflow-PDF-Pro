@@ -651,6 +651,10 @@
   }
   function knopfEinpassen() {
     const b = $('cp-stern'); if (!b || b.hidden) return;
+    // Über einem Fenster des Kerns („PDF ausgeben“, „Prüfbericht“) läge ✦ auf dem rollenden Text: so lange ganz weg, danach wieder an seinem Platz (HS-WPP, 28.12.2026).
+    // Die Einstellungen sind ein eigenes Blatt mit Platz für ✦; ein offenes Gespräch bleibt in jedem Fall stehen.
+    const kern = [...document.querySelectorAll('#modals .dlg')].pop(), ruht = Boolean(kern && !kern.querySelector('.wpp-es-liste'));
+    if (ruht !== (b.style.visibility === 'hidden')) b.style.visibility = ruht ? 'hidden' : ''; if (ruht) return;
     const l = knopfLage && Number.isFinite(knopfLage.x) && Number.isFinite(knopfLage.y) ? knopfLage : { x: 0, y: 0 };
     if (b.dataset.klein) delete b.dataset.klein;
     b.style.transition = 'none'; b.style.translate = '0 0';
@@ -731,7 +735,7 @@
   const RAND_LEISTEN = '#nativeIncoming, #wppStapelLeiste, #toast, #wppWzLeiste, #wppUnter, #wppLeisteMehr, #wppDokPille';
   const FUSS_IN = 'dialog[open], #modals .dlg, .dlg-grund, [role="dialog"], .wpp-es-fuss, .native-vault-dialog, #wppStapel, .scan, ' + RAND_LEISTEN;
   // Fußleisten selbst (auch neben den Knöpfen): Einstellungen, Unterblätter, letzte Knopfzeile der Dialoge des Kerns, dazu die Leisten oben
-  const FUSS_FLAECHEN = '#sicherungErinnerung, .wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
+  const FUSS_FLAECHEN = '.wpp-es-fuss, .wpp-ub .fuss, #modals .dlg > .zeile:last-child, .native-vault-dialog footer, [data-fusszeile], ' + RAND_LEISTEN;
   /** Wirklich sichtbar: auch die Eltern zählen (der Toast des Kerns steht immer im Dokument und wird über Klasse/Deckkraft ausgeblendet). */
   function sichtbar(e) {
     for (let x = e; x && x !== document.body; x = x.parentElement) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) return false; }

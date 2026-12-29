@@ -33,6 +33,7 @@
     standOeffentlich: ['○ Antwortet nicht · geht nur im eigenen Netz (Chefcode)', '○ Not answering · only works in your own network (boss code)', '○ Не отвечает · только в своей сети (код руководителя)', '○ لا يجيب · يعمل فقط في شبكتك الخاصة (رمز المدير)'],
     standAusschnitt: ['● Antwortet im eigenen Netz mit Ausschnitt · {n} Dokument(e)', '● Answering in your own network with excerpts · {n} document(s)', '● Отвечает в своей сети с отрывком · документов: {n}', '● يجيب في شبكتك الخاصة مع مقتطف · المستندات: {n}'],
     standNamen: ['● Antwortet im eigenen Netz mit Dateinamen · {n} Dokument(e)', '● Answering in your own network with file names · {n} document(s)', '● Отвечает в своей сети именами файлов · документов: {n}', '● يجيب في شبكتك الخاصة بأسماء الملفات · المستندات: {n}'],
+    ohneModell: [' · ohne Sprachmodell geht keine Antwort hinaus, bis es geladen ist', ' · without the language model no answer is sent until it is loaded', ' · без языковой модели ответы не отправляются, пока она не загрузится', ' · بدون النموذج اللغوي لا تُرسل أي إجابة حتى يُحمَّل'],
     keinMycel: ['Das Mycel ist nicht geladen.', 'The mycelium is not loaded.', 'Мицелий не загружен.', 'الميسيليوم غير محمّل.'],
     keinMatch: ['Modul 04 (Treffer) ist nicht geladen.', 'Module 04 (matches) is not loaded.', 'Модуль 04 (совпадения) не загружен.', 'الوحدة 04 (المطابقات) غير محمّلة.'],
     keinModell: ['Erst in der Bibliothek „Suche nach Bedeutung“ einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.', 'First turn on “Search by meaning” in the library (loads the language model). Without the model this app cannot compare questions.', 'Сначала включите в библиотеке «Поиск по смыслу» (загрузится языковая модель). Без модели приложение не может сравнивать вопросы.', 'فعّل أولًا «البحث بالمعنى» في المكتبة (تنزيل النموذج اللغوي). من دون النموذج لا يستطيع التطبيق مقارنة الأسئلة.'],
@@ -238,6 +239,7 @@
       riegeln();
       // Der Kern lädt nur, was auf dem Gerät liegt, nie ungefragt aus dem Netz (ab 1.2.21)
       if (W.WFP && typeof W.WFP.modellBereit === 'function') { try { await W.WFP.modellBereit(); } catch (x) { return nein(x && x.code === 'modell_nicht_auf_dem_geraet' ? t('keinModell') : String((x && x.message) || x)); } }
+      else if (typeof e.ladeVomGeraet === 'function') { if (!await e.ladeVomGeraet()) return nein(t('keinModell')); }
       else if (typeof e.init === 'function') await e.init({ nurVomGeraet: true });
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       if (!darf() || lauf !== dieser) return nein(t(eigen() ? 'nichtAn' : 'nurEigen'));
@@ -249,8 +251,8 @@
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
       if (lauf !== dieser) return { ok: false, grund: t('nichtAn') };
       if (!res || !res.ok || !eigen()) return nein((res && res.reason) || t(eigen() ? 'nichtAn' : 'nurEigen'));
-      dieser.an = true; dieser.beginnt = false;
-      return { ok: true, anzahl: dieser.anzahl, mitAusschnitt: dieser.mitAusschnitt };
+      dieser.an = true; dieser.beginnt = false; dieser.ohneModell = !!res.ohneModell;   // Modul 23 (Sage 13f6fa28): zuhören geht, Treffer gibt es erst mit Modell
+      return { ok: true, anzahl: dieser.anzahl, mitAusschnitt: dieser.mitAusschnitt, ohneModell: ohneModell() };
     } catch (x) { return nein(String((x && x.message) || x)); }
   }
   /** Aus. Riegel und Wächter bleiben stehen und sagen jetzt nein: ohne sie dürfte Modul 23 antworten, wenn es jemand anderes einschaltet. */
@@ -267,7 +269,8 @@
     if (!lauf.an || !['oeffentlich', 'raum', 'ungueltig'].includes(lage())) return;
     aus(); merken({ an: false });
   }
-  const stand = () => ({ an: lauf.an && eigen() && rdv()._meta.answering !== false, mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
+  const ohneModell = () => { const e = embed(); return !!lauf.ohneModell && !(e && typeof e.isReady === 'function' && e.isReady()); };
+  const stand = () => ({ ohneModell: ohneModell(), an: lauf.an && eigen() && rdv()._meta.answering !== false, mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
 
   // ---------- Kasten in den Einstellungen (unter dem Chefcode) ----------
   const merken = v => { try { localStorage.setItem(SPEICHER, JSON.stringify(v)); } catch { /* fail-soft */ } };
@@ -285,12 +288,12 @@
     const zeichnen = () => {
       const s = stand();
       s1.c.checked = s.an; s2.c.checked = s.an && s.mitAusschnitt; s1.c.disabled = s2.c.disabled = !s.eigen;
-      zeile.textContent = s.an ? t(s.mitAusschnitt ? 'standAusschnitt' : 'standNamen').replace('{n}', String(s.anzahl)) : t(s.eigen ? 'standAus' : 'standOeffentlich');
-      return JSON.stringify([s.an, s.eigen, s.mitAusschnitt]);
+      zeile.textContent = s.an ? t(s.mitAusschnitt ? 'standAusschnitt' : 'standNamen').replace('{n}', String(s.anzahl)) + (s.ohneModell ? t('ohneModell') : '') : t(s.eigen ? 'standAus' : 'standOeffentlich');
+      return JSON.stringify([s.an, s.eigen, s.mitAusschnitt, s.ohneModell]);
     };
     // Der Chefcode steht im Kasten darüber und wird bei offenen Einstellungen geändert: nachsehen und nur bei einer Änderung neu zeichnen.
     let zuletzt = '';
-    const folgen = () => { if (!el.isConnected) return; nachsehen(); if (!laeuft) { const s = stand(), jetzt = JSON.stringify([s.an, s.eigen, s.mitAusschnitt]); if (jetzt !== zuletzt) zuletzt = zeichnen(); } setTimeout(folgen, 700); };
+    const folgen = () => { if (!el.isConnected) return; nachsehen(); if (!laeuft) { const s = stand(), jetzt = JSON.stringify([s.an, s.eigen, s.mitAusschnitt, s.ohneModell]); if (jetzt !== zuletzt) zuletzt = zeichnen(); } setTimeout(folgen, 700); };
     let laeuft = false;
     const schalten = async () => {
       meldung.textContent = '';

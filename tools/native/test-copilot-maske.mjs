@@ -560,6 +560,41 @@ teil('e', 'Namen unter den Rollen eines Vertrags („Käufer Verkäufer⏎Berit 
     assert.equal(v(`${h}\nBerit Wolf\nDer Preis beträgt 5 EUR.`), `${h}\n#\nDer Preis beträgt 5 EUR.`, 'der Satz darunter bleibt lesbar'); }
   for (const x of ['Pflichten Rechte', 'Haftung Gewährleistung', 'Neue Fassung', 'Stadtwerke Husum', 'Allgemeine Bestimmungen', 'Übergabe Besitz', 'Gelesen Verstanden', 'Nordlicht Energie', 'Der Preis beträgt 5 EUR']) for (const h of ['Käufer Verkäufer', 'Arbeitgeber Arbeitnehmer']) assert.equal(v(`${h}\n${x}`), `${h}\n${x}`, 'unter der Rolle bleibt lesbar');
 });
+teil('f', 'Tabellen mit „ – “, „ - “, „ / “, „ — “, „ · “, „|“, „;“ und Tabulator: Namen, Anschriften und Nummern weg, auch hinter Leerzeilen; Beträge und Sätze bleiben (28.12.2026)', async () => {
+  const { P, M } = await laden(), v = (x) => { const { r, ok } = zweiTexte(M, P, x); assert.ok(ok, 'Strich-Tabelle: Rückweg oder gesperrt: ' + JSON.stringify([x, r.text, r.leck])); return r.text.replace(/⟦[^⟧]*⟧/g, '#'); };
+  for (const q of [' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ', '\t']) {
+    const t = (...z) => z.map((x) => x.join(q)).join('\n'), gleich = (x, soll, wie) => assert.equal(v(x), soll, wie + ' ' + JSON.stringify(q));
+    gleich(t(['Name', 'Klasse'], ['Mara Testfeld', '3a'], [], ['Ida Osterloh', '3b'], ['Jan Kruthoff', '3b']), t(['Name', 'Klasse'], ['#', '3a'], [], ['#', '3b'], ['#', '3b']), 'nach der Leerzeile');
+    gleich(t(['Name', 'Beitrag'], ['Testfeld', '12,00'], [], ['Sandmoor', '15,00']), t(['Name', 'Beitrag'], ['#', '12,00'], [], ['#', '15,00']), 'nur der Nachname');
+    gleich(t(['Name', 'Telefon', 'Klasse'], ['Mara Testfeld', '0431 987654', '3a'], [], ['Ida Osterloh', 'kein', '3b']), t(['Name', 'Telefon', 'Klasse'], ['#', '#', '3a'], [], ['#', 'kein', '3b']), 'kein Telefon');
+    gleich(t(['Name', 'Klasse'], [], ['Mara Testfeld', '3a'], ['Stand im Mai'], ['Ida Osterloh', '3b']), t(['Name', 'Klasse'], [], ['#', '3a'], ['Stand im Mai'], ['#', '3b']), 'Leerzeile hinter dem Kopf, ein Satz dazwischen');
+    gleich(t(['Name', 'Klasse', 'Status'], ['Mara Testfeld', '3a'], ['Ida Osterloh', '3b', 'offen', 'x']), t(['Name', 'Klasse', 'Status'], ['#', '3a'], ['#', '3b', 'offen', 'x']), 'eine Zelle zu wenig, eine zu viel');
+    gleich(t(['Nachname', 'Anschrift', 'Betrag'], ['Kruthoff', 'Kornmarkt 7', '15,50 €']), t(['Nachname', 'Anschrift', 'Betrag'], ['#', '#', '15,50 €']), 'Anschrift neben Betrag');
+    if (q !== '\t') gleich(t(['Name', 'Telefon'], ['Mara Testfeld', '']).trimEnd() + '\n' + t(['Ida Osterloh', '-']), t(['Name', 'Telefon'], ['#', '']).trimEnd() + '\n' + t(['#', '-']), 'letzte Zelle leer');
+  }
+  // Komma und mehrere Leerzeichen: dieselbe Zusage (HS-WPP, 28.12.2026)
+  for (const q of [', ', '  ']) { const t = (...z) => z.map((x) => x.join(q)).join('\n');
+    assert.equal(v(t(['Name', 'Beitrag'], ['Testfeld', '12,00'], [], ['Wir treffen uns um acht.'], ['Sandmoor', '15,00'])), t(['Name', 'Beitrag'], ['#', '12,00'], [], ['Wir treffen uns um acht.'], ['#', '15,00']), 'nach der Leerzeile, ein Satz dazwischen ' + JSON.stringify(q)); }
+  assert.equal(v('Telefon; Nachname; Beitrag\nBitte beachten – wir feiern im Mai\nkein; Mara Kruthoff; 15,50\n\nBitte beachten – wir feiern im Mai\nkein; Osterloh; 15,50; x'), 'Telefon; Nachname; Beitrag\nBitte beachten – wir feiern im Mai\nkein; #; 15,50\n\nBitte beachten – wir feiern im Mai\nkein; #; 15,50; x', 'eine Zelle zu viel und zu wenig');
+  // Nachnamen, die wie eine Floskel anfangen oder eine sind (Fund Familienbüro)
+  for (const q of [' – ', ' / ', ' · ', ' | ', '; ', '\t', ', ', '  ']) for (const n of 'Bitter,Bitterling,Danker,Dankert,Herzlich,Mitter,Achtunger,Hinweiser'.split(',')) assert.ok(!v(`Name${q}Klasse\nMara Testfeld${q}3b\n\n${n}${q}3b`).includes(n), 'Floskel ' + n + JSON.stringify(q));
+  assert.equal(v('Name\tTelefon\nMara Testfeld\nIda Osterloh\t0431 987654'), 'Name\tTelefon\n#\n#\t#', 'Tabulator am Zeilenende verloren');
+  // Beschriftung und Wert je Zeile ist ein Formular, keine Tabelle: die Beschriftung bleibt, der Wert geht wie ohne Tabellenregel
+  for (const x of ['VORNAME – Vorname\nGEBURTSDATUM – Geburtsdatum\nGEBURTSORT – Geburtsort\nFREI_1 – Mitgliedsnummer', 'Vorname / Nachname\nTelefon / Anschrift']) assert.equal(v(x), x, 'Liste von Beschriftungen');
+  for (const x of ['VOLLER_NAME · Vor- und Nachname\nANSCHRIFT · Anschrift in einer Zeile\nFREI_1 · Mitgliedsnummer']) assert.equal(v(x), x, 'Liste der Angaben, die der Copilot sehen soll');
+  for (const q of [' – ', ' - ', ' / ', ' · ', ' | ', '\t']) assert.equal(v(`Vorname${q}Mara\nNachname${q}Testfeld\nTelefon${q}0431 987654`), `Vorname${q}#\nNachname${q}#\nTelefon${q}#`, 'Formular ' + q);
+  for (const q of [' – ', ' - ', ' / ', ' · ']) { assert.equal(v(`Name${q}Mara Testfeld\nOrt${q}Husum\nGeburtsdatum${q}03.05.1980`), `Name${q}#\nOrt${q}#\nGeburtsdatum${q}#`, 'Formular mit Ort ' + q); assert.equal(v(`Ansprechpartner${q}Mara Testfeld`), `Ansprechpartner${q}#`, 'eine Zeile ' + q); }
+  for (const x of ['Kontakt – Öffnungszeiten\nMontag – geschlossen\nDienstag – 9 Uhr', 'Kunde – bitte beachten\n\nWir liefern – wie besprochen – am Montag.\nVielen Dank – Ihr Team', 'Thema – Ort\nSommerfest – Turnhalle', 'Mitglied – Beitrag\nErwachsene – 12,00\nKinder – 6,00', 'Name / Vorname\n\nBitte in Druckbuchstaben / leserlich ausfüllen.', 'Der Mieter zahlt / der Vermieter liefert.', 'Position – Name – Betrag\n1 – Strom – 45,00', 'Preis / Name\n3,00 / Brot']) assert.equal(v(x), x, 'bleibt lesbar');
+  // Zufallsreihe: kein Name, keine Anschrift, keine Rufnummer bleibt stehen
+  let n = Number(process.env.SAAT || 7); const z = (m) => { n = (n + 0x6d2b79f5) | 0; let k = Math.imul(n ^ (n >>> 15), 1 | n); k = (k + Math.imul(k ^ (k >>> 7), 61 | k)) ^ k; return ((k ^ (k >>> 14)) >>> 0) % m; }, aus = (l) => l[z(l.length)], offen = [];
+  const VORN = ['Mara', 'Jorin', 'Ida', 'Tammo', 'Wiebke'], NACHN = ['Testfeld', 'Osterloh', 'Sandmoor', 'Kruthoff', 'Beispielmann'], SP = [['Telefon', () => aus(['0431 987654', '0171 2345678', 'kein', '-', ''])], ['Klasse', () => aus(['3a', '-'])], ['Betrag', () => aus(['12,00', '15,50 €'])], ['Anschrift', () => aus(['Kornmarkt 7', 'Lindenweg 12'])], ['Status', () => aus(['bezahlt', 'offen'])]];
+  for (let k = 0; k < Number(process.env.ZAHL || 1500); k++) {
+    const q = aus([' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ', '\t']), d = [aus(SP), aus(SP)].filter((x, i, l) => l.indexOf(x) === i), ab = z(d.length + 1), reihe = (name, rest) => [...rest.slice(0, ab), name, ...rest.slice(ab)].join(q), l = [reihe(aus(['Name', 'Mitglied', 'Nachname']), d.map((x) => x[0]))];
+    for (let i = 1 + z(6); i; i--) { if (!z(3)) l.push(''); else if (!z(6)) l.push('Wir treffen uns um acht.'); l.push(reihe(z(4) ? `${aus(VORN)} ${aus(NACHN)}` : aus(NACHN), d.map((x) => x[1]()))); }
+    const x = l.join('\n'), y = v(x); if (new RegExp([...VORN, ...NACHN, 'Kornmarkt', 'Lindenweg', '0431', '0171'].join('|')).test(y)) offen.push(x + '\n→\n' + y);
+  }
+  assert.deepEqual(offen.slice(0, 2), [], offen.length + ' Tabellen mit Lesbarem');
+});
 teil('P', 'Trennzeichen für sehr lange Zeilen: nie im Ergebnis, nie in der Zuordnung, auch wenn der Text solche Zeichen schon enthält, der Kern mittendrin abbricht oder das Auge zeigt', async () => {
   const { P, M } = await laden(), EIGEN = /⟦[mfF]\d+⟧|[\uE000-\uF8FF]/, tor = (kern = P) => M.torBauen(kern, { ...LEER, eintraege: [] });
   const LANG = `Kunde: Jorin Mooskamp${' '.repeat(700)}Ende\n${Array(500).fill('Wert').join(' ')}\nIBAN DE89 3704 0044 0532 0130 00\t${' '.repeat(400)}Betrag 84,20 Euro`;

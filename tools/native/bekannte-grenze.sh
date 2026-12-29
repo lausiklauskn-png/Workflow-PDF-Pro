@@ -8,4 +8,7 @@ grep -qE 'WFP-Geraete|TASTATUR offen' "$1" 2>/dev/null || satz="BEKANNTE GRENZE:
 echo "::notice title=Bekannte Grenze::$satz"
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- $satz" >> "$GITHUB_STEP_SUMMARY"
 [ "$((n + m))" -eq 0 ] || grep 'BEKANNTE GRENZE' "$1" | cut -c1-240
+# Alle Mängel der Geräteprobe, einer je Zeile: der Testbericht zeigte nur den ersten („4 Mängel“, zu sehen war einer, 28.12.2026)
+v=$(grep -c 'MANGEL ' "$1" 2>/dev/null); v=${v:-0}
+if [ "$v" -gt 0 ]; then echo "MÄNGEL ($v, $2):"; grep 'MANGEL ' "$1" | sed 's/.*MANGEL /  - /' | cut -c1-600; fi
 exit 0
