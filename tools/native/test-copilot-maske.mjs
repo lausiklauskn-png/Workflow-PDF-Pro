@@ -1,6 +1,7 @@
 // Maske des Copiloten (WPP-B4, 22.12.2026): was von selbst verdeckt wird, Profil (Haken = verdeckt, Ausnahmen je Dokument), Auge, Umfang „Seiten …“.
 // A–E reine Rechnung (native/pro-copilot-maske.mjs vor der gepinnten Maske), F–J im Browser mit GESTELLTEM Claude-Server. Nur erfundene Briefe und Nummern.
 // Gegenprobe: tools/native/gegenprobe-copilot-maske.mjs. WWW=<Ordner>, NUR=<Buchstaben>, FOTOS=1 → docs/vorschau/1.0.31/.
+import { inDerSeite } from './bibliothek-umgebung.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -166,7 +167,7 @@ async function einlesen(page, name, seiten) {
   return id;
 }
 async function oeffnen(page, id) { await page.evaluate((id) => window.__wfpdf.oeffneDok(id), id); await page.waitForFunction((id) => document.getElementById('sc-ed').classList.contains('on') && window.__wfpdf.S.doc.id === id && document.querySelector('#seiten .seite'), id, { timeout: 30000 }); await page.waitForTimeout(300); }
-async function copilot(page) { await page.evaluate(() => window.WPPCopilot.auf()); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen); await page.waitForTimeout(100); if (await page.$('[data-tafel="schluessel"]')) {
+async function copilot(page) { await inDerSeite(page, () => window.WPPCopilot.auf()); await page.waitForFunction(() => window.WPPCopilot.zustand.geladen); await page.waitForTimeout(100); if (await page.$('[data-tafel="schluessel"]')) {
   await page.fill('[data-cform="schluessel"] input[name="schluessel"]', ['sk', 'ant', 'probe'].join('-') + '-' + 'Erfunden0Nur0Fuer0Die0Probe0'.repeat(2) + 'Zz9'); await page.check('[data-cform="schluessel"] input[name="eu"]'); await page.click('[data-cform="schluessel"] button[type="submit"]'); await page.waitForFunction(() => !document.querySelector('[data-tafel="schluessel"]')); } }
 async function fragen(page, x) { const n = await page.$$eval('[data-antwort], [data-meldung]', (l) => l.length); await page.fill('#cp-feld', x); await page.click('#cp-senden'); await page.waitForFunction((n) => !window.WPPCopilot.zustand.rechnet && document.querySelectorAll('[data-antwort], [data-meldung]').length > n, n, { timeout: 30000 }); }
 async function umfang(page, u) { if (!(await page.$('[data-umfang-menue]'))) await page.click('[data-c="umfang-menue"]'); await page.click(`[data-umfang-menue] [data-c="u-${u}"]`); }

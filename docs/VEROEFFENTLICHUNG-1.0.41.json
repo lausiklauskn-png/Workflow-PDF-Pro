@@ -1,0 +1,80 @@
+{
+ "version": "1.0.41",
+ "build": 42,
+ "source": {
+  "android": "c48821be8ae13c9c6f8a1a6b61d11f03353fc1f1",
+  "windows": "c48821be8ae13c9c6f8a1a6b61d11f03353fc1f1"
+ },
+ "pullRequest": [
+  169
+ ],
+ "recordedUtc": "2026-12-29T17:15:00Z",
+ "freigabe": "Wie bei 1.0.40: Klaus, 29.12.2026: „Wenn etwas fertig ist, kann es veröffentlicht werden.“; ausgelöst von HS-WPP.",
+ "inhalt": "Nur Behebungen: Copilot-Maske mit Doppelpunkt als Spaltentrenner, Lage der Kurzmeldung mit „Rückgängig“, Absturz beim Schließen. Neu im Verhalten: Lange Aufgaben laufen bei dunklem Bildschirm weiter, Knopf „Anhalten“ in der Mitteilung. Kern unverändert 1.2.26. Ausführlich docs/FASSUNG-1.0.41.md.",
+ "releases": [
+  {
+   "tag": "v1.0.41",
+   "run": 52560947273,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.41.apk",
+     "bytes": 119676536,
+     "sha256": "7eaee5cf055c5b2e4884e50b61323b0cfc46d937e29749ef79da08d5662e2551",
+     "versionCode": 42,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.41",
+   "run": 52560973001,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.41-Setup.exe",
+     "bytes": 45685245,
+     "sha256": "10ddb8321c9d793e6e74377b8660c78580c8621bc895fdd93eae2192373312ad",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien mit Anmeldung geladen: Größe und Prüfsumme gleich, Fassung 1.0.41 in beiden, in der APK die neue Maske und das Recht WAKE_LOCK. Die APK ist auf das Byte so groß wie 1.0.40, der Inhalt ist ein anderer. Zertifikat und Stand laut den Beilagen der Veröffentlichung.",
+ "vorabGeprueft": {
+  "baugrundlageZweig": 52542396541,
+  "nativeAcceptanceZweig": 52542382039,
+  "nativeAcceptance": 52555364763,
+  "windowsApp": 52555364629
+ },
+ "beobachtungen": [
+  "Lauf 52542396541: handyleiste (nur die Gegenprobe) und ocr-schrift (Auschecken hing 20 Minuten) erst nach genau einem Neustart grün. Ursache bei handyleiste nur erschlossen, nicht belegt: Chromium 141 wirft das Warten der Probe auf den Copiloten weg („Promise was collected“); das Log nannte den Fehler nicht. Probe und Fehlerausgabe sind mit diesem Nachweis verbessert.",
+  "Lauf 52531291984 an 3b41b00b, Gerät 36 klapp: Der Darstellungsprozess der WebView (Chromium 133) stürzte einmal ab (SIGSEGV), die App damit auch. Ursache ungeklärt; am freigegebenen Stand und auf main nicht wieder aufgetreten."
+ ],
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC"
+ ],
+ "bekannteLuecken": [
+  "Copilot-Maske: „Geburtsdaten:“ oder „Geburtstage“ als Überschrift, darunter „Mara Sommer: 16.04.1958“, bleibt lesbar (in allen Fassungen).",
+  "Copilot-Maske: Fehlen in einer Liste Zellen, bleibt manchmal eine Angabe lesbar; Spalten, die nur ein Leerzeichen trennt.",
+  "Copilot-Maske: Listen wie „Kunde: Betrag“ verdecken auch Sachwörter und wirken über Leerzeilen weiter („Montag“).",
+  "Angeschlossene Tastatur: Beim Drehen geht selten ein Buchstabe verloren (Systemtastatur, docs/FASSUNG-1.0.41.md).",
+  "Der Knopf in der Mitteilung ist nur Deutsch und Englisch.",
+  "✦ ragt bei 740 × 360 und 130 % Schrift über den Rand des Siegel-Fensters."
+ ],
+ "fuer1042": [
+  "Zuerst: „Geburtsdaten:“/„Geburtstage“ als Überschrift über einer Liste.",
+  "Listen wie „Kunde: Betrag“: Sachwörter lesbar lassen, Ende an der Leerzeile.",
+  "Spalten mit nur einem Leerzeichen.",
+  "Tastatur beim Drehen.",
+  "Vermutung, nicht nachgestellt: Ein spätes onDestroy nach sofortigem Neustart könnte über HintergrundSchluss die Mitteilung der neuen Aufgabe wegnehmen.",
+  "Mitteilungsknopf auf Russisch und Arabisch (Baustein aus Private Brain Pro).",
+  "WebView-Absturz in Chromium 133 beobachten."
+ ],
+ "naechsteFreieFassung": "1.0.42"
+}

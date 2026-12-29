@@ -6,7 +6,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { umgebung, dokumenteEinlesen, WWW } from './bibliothek-umgebung.mjs';
+import { umgebung, dokumenteEinlesen, WWW, inDerSeite } from './bibliothek-umgebung.mjs';
 import { root } from './prepare-web.mjs';
 after(() => setTimeout(() => process.exit(), 1500).unref());   // erst nach ALLEN Teilen: in C allein brach es D wortlos ab
 const teil = b => !process.env.TEIL || process.env.TEIL.includes(b), FOTOS = process.env.FOTOS === '1';
@@ -78,11 +78,11 @@ if (teil('C')) test('C Gestelltes Android: 0 / 24 / 48 px unten, 48 px seitlich 
     await dokumenteEinlesen(page, Array.from({ length: b <= 600 ? 14 : 4 }, (_, i) => 'Musterbrief ' + (i + 1))); await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
     await pruefe('Bibliothek'); muss(await frei('#dokGitter > .dok'), 'letztes Dokument nicht freirollbar'); await pruefe('Bibliothek unten'); await page.evaluate(() => scrollTo(0, 0));
     await page.evaluate(() => window.__wfpdf.dlg.einstellungen()); await page.waitForSelector('.dlg.wpp-einst'); await pruefe('Einstellungen'); await page.evaluate(() => document.querySelectorAll('#modals .dlg-grund').forEach(e => e.remove()));
-    await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])'); await pruefe('Dokument');
+    await inDerSeite(page, () => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])'); await pruefe('Dokument');
     for (const g of ['ausfuellen', 'markieren', 'ausgabe']) { await page.evaluate(g => document.querySelector('#wppWzLeiste [data-gruppe="' + g + '"]').click(), g); await page.waitForSelector('#wppUnter'); await pruefe('Unterleiste ' + g);
       if (g === 'ausfuellen') { if (FOTOS && b === 360 && rand.bottom === 48 && !vorher) await page.screenshot({ path: join(root, 'docs/vorschau/1.0.32/handyleiste-ausfuellen-360.png') }); muss(await frei('#seiten .seite'), 'letzte Zeile nicht freirollbar'); }
       await page.evaluate(g => document.querySelector('#wppWzLeiste [data-gruppe="' + g + '"]').click(), g); }
-    await page.evaluate(() => window.WPPCopilot.auf()); await page.waitForSelector('#cp:not([hidden])'); await pruefe('Copilot'); await page.evaluate(() => document.querySelector('#cp [data-c="zu"], #cp [data-cp-zu]')?.click());
+    await inDerSeite(page, () => window.WPPCopilot.auf()); await page.waitForSelector('#cp:not([hidden])'); await pruefe('Copilot'); await page.evaluate(() => document.querySelector('#cp [data-c="zu"], #cp [data-cp-zu]')?.click());
     assert.deepEqual(fehler, [], wo); await page.close();
   }
   assert.deepEqual(maengel, [], 'Bedienknöpfe im Rand:\n' + maengel.slice(0, 40).join('\n'));
@@ -93,7 +93,7 @@ if (teil('D')) test('D Sichere Ränder: unten angedockte Leiste weicht env() und
   for (const [breite, hoehe, luft] of [[360, 740, 4], [1000, 800, 8]]) {
     const { page, fehler } = await u.seite({ breite, hoehe, vorher: { wpp_werkzeugleiste_v1: unten } }), c = await page.context().newCDPSession(page);
     const rand = n => c.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, right: 0, bottom: n } });   // oben 0: der Kopf rückt eigens ein (native.css), das Editor-Maß des Kerns rechnet es nicht ab
-    await dokumenteEinlesen(page, ['Musterbrief 1']); await page.evaluate(() => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])');
+    await dokumenteEinlesen(page, ['Musterbrief 1']); await inDerSeite(page, () => window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await page.waitForSelector('#seiten .seite canvas'); await page.waitForSelector('#wppWzLeiste:not([hidden])');
     await page.click('#wppWzLeiste [data-gruppe="ausfuellen"]'); await page.waitForSelector('#wppUnter');
     /** Abstand der Leiste mit ihren Werkzeugen vom unteren Fensterrand und vom Ende des Dokumentfelds. */
     const lage = async () => { await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(400); return page.evaluate(() => { const r = document.getElementById('wppWzLeiste').getBoundingClientRect(), w = document.getElementById('wppUnter').getBoundingClientRect(), f = document.getElementById('edFlaeche').getBoundingClientRect(), o = Math.min(r.top, w.top); return { unten: Math.round(innerHeight - Math.max(r.bottom, w.bottom)), oben: Math.round(o), dok: Math.round(o - f.bottom) }; }); };
