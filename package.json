@@ -1,6 +1,6 @@
 {
   "name": "workflow-pdf-pro",
-  "version": "1.0.40",
+  "version": "1.0.41",
   "private": true,
   "type": "module",
   "description": "Workflow PDF Pro — lokal gebündelter unveränderter Workflow-PDF-Kern mit nativen Geräteadaptern",
@@ -38,6 +38,7 @@
     "test:dokument-131-gegenprobe": "npm run build:web && node tools/native/gegenprobe-dokument-131.mjs",
     "test:sprachen": "npm run build:web && node --test --test-concurrency=1 tools/native/test-sprachen.mjs",
     "test:sprachen-gegenprobe": "npm run build:web && node tools/native/gegenprobe-sprachen.mjs",
+    "test:kurzmeldung": "npm run build:web && node --test tools/native/test-kurzmeldung.mjs && node tools/native/gegenprobe-kurzmeldung.mjs",
     "test:leiste-werkzeuge": "npm run build:web && node --test tools/native/test-leiste-werkzeuge.mjs && node tools/native/gegenprobe-leiste-werkzeuge.mjs",
     "test:start": "npm run build:web && node --test tools/native/test-start.mjs && node tools/native/gegenprobe-start.mjs",
     "test:handyleiste": "npm run build:web && node --test tools/native/test-handyleiste.mjs && node tools/native/gegenprobe-handyleiste.mjs",

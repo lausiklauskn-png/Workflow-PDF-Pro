@@ -730,15 +730,26 @@
   function sichFaellig() { const e = $('sicherungErinnerung'); return !!e && !e.hidden && !window.WFPDemo?.aktiv; }
   function sichStand() { const n = ($('sicherungErinnerung')?.textContent.match(/\d+/) || [])[0]; return { faellig: sichFaellig(), tage: n ? +n : null }; }
   const sichName = () => window.ProZeichen.sicherungName(sichStand());
-  // Hinweis (#toast) im Dokument über dem Fuß (#edFuss), damit er Werkzeuge wie „Notizfeld“ oder „Feld setzen“ nicht verdeckt
+  /* Lage der Kurzmeldung (#toast), damit sie keine Knöpfe verdeckt: im Dokument über dem Fuß (#edFuss, „Notizfeld“, „Feld setzen“) und über der Fehlerzeile
+     des Eingangs („Einlesen nicht vollständig … Erneut versuchen“); neben der Werkzeugleiste am Rand, wenn diese so weit herunterreicht; bei offenem
+     Fenster darüber, und wo dort kein Platz ist (Handy), unter dessen Kopf mit ‹ ⓘ ✕. In „Stapel prüfen“ über dessen Fuß. */
   function toastLage() {
     const tt = $('toast'); if (!tt) return;
-    const f = $('edFuss'), r = f && f.offsetParent !== null ? f.getBoundingClientRect() : null;
-    // … und über der Fehlerzeile des Eingangs („Einlesen nicht vollständig … Erneut versuchen“), die unten stehen bleibt
-    const e = document.querySelector('#nativeIncoming[role="alert"]'), z = e ? e.getBoundingClientRect() : null;
-    const oben = Math.min(...[r, z].map(x => x && x.height > 0 ? x.top : innerHeight));
-    const unten = oben < innerHeight ? Math.round(innerHeight - oben + 6) + 'px' : '';
-    if (tt.style.getPropertyValue('--wpp-toast-unten') !== unten) { if (unten) tt.style.setProperty('--wpp-toast-unten', unten); else tt.style.removeProperty('--wpp-toast-unten'); }
+    const setze = (n, w) => { if (tt.style.getPropertyValue(n) !== w) { if (w) tt.style.setProperty(n, w); else tt.style.removeProperty(n); } };
+    const kasten = e => { const r = e && e.getBoundingClientRect(); return r && r.height > 0 && r.width > 0 ? r : null; };
+    const stapel = document.querySelector('#wppStapel:not([hidden])'), hoch = tt.offsetHeight;
+    const rand = (stapel ? [...stapel.querySelectorAll('.wpp-stapel-fuss, .wpp-stapel-wort')] : [$('edFuss'), document.querySelector('#nativeIncoming[role="alert"]')]).map(kasten).filter(Boolean);
+    let oben = Math.min(innerHeight, ...rand.map(r => r.top)), links = 0, rechts = 0, dach = innerHeight;
+    if (!stapel && !$('wppWzLeiste')?.classList.contains('unten')) for (const r of ['wppWzLeiste', 'wppUnter'].map(id => kasten($(id)))) {
+      if (!r || r.bottom < oben - hoch - 40) continue;   // weit genug oben; unten angedockt hebt native-dokument.js die Meldung
+      dach = Math.min(dach, r.top);
+      if (r.left + r.right > innerWidth) rechts = Math.max(rechts, innerWidth - r.left); else links = Math.max(links, r.right);
+    }
+    if (innerWidth - links - rechts < 200) { links = rechts = 0; if (dach > hoch + 60) oben = Math.min(oben, dach); }   // Leiste als breites Blatt am Handy: darüber
+    setze('--wpp-toast-unten', oben < innerHeight ? Math.round(innerHeight - oben + 6) + 'px' : '');
+    setze('--wpp-toast-links', links ? Math.round(links) + 'px' : ''); setze('--wpp-toast-rechts', rechts ? Math.round(rechts) + 'px' : '');
+    const f = [...document.querySelectorAll('#modals > .dlg-grund')].pop(), d = kasten(f?.firstElementChild), k = kasten(f?.querySelector('.fe-kopf, .wpp-es-kopf, .wpp-ub-kopf'));
+    setze('--wpp-toast-oben', d && k && d.top < hoch + 12 ? Math.round(k.bottom + 4) + 'px' : '');
   }
 
   /* ---------- Einstellungen: „Suchen auch in“ (Tresorordner, Netz) ---------- */

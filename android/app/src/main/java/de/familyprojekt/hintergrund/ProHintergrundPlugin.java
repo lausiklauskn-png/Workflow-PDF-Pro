@@ -7,6 +7,9 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
@@ -32,6 +35,9 @@ public class ProHintergrundPlugin extends Plugin {
     static ProHintergrundPlugin aktuell;
     static final String VORLIEBEN = "pro_hintergrund", GEFRAGT = "mitteilung_gefragt";
 
+    /** Die App ist zu: die WebView gibt es gleich nicht mehr. Was noch in der Warteschlange steht, fasst sie nicht mehr an (sonst Absturz). */
+    private boolean geschlossen;
+
     @Override public void load() { aktuell = this; }
 
     @PluginMethod public void beginnen(PluginCall call) {
@@ -39,22 +45,23 @@ public class ProHintergrundPlugin extends Plugin {
         if (id == null || id.isEmpty()) { call.reject("id fehlt", "INVALID_INPUT"); return; }
         Context ctx = getContext().getApplicationContext();
         MAIN.post(() -> {
+            if (geschlossen) return; // niemand rechnet mehr: kein Dienst, keine Mitteilung
             AUFGABEN.put(id, new String[] { titel, text, "0", "0" });
             boolean geschuetzt = true;
             try { ContextCompat.startForegroundService(ctx, new Intent(ctx, ProHintergrundDienst.class)); }
             catch (RuntimeException verweigert) { geschuetzt = false; } // z. B. Start aus dem Hintergrund (Android 12+): Aufgabe läuft trotzdem
             vorrang(true);
-            JSObject r = new JSObject(); r.put("geschuetzt", geschuetzt); call.resolve(r);
+            JSObject r = new JSObject(); r.put("geschuetzt", geschuetzt); r.put("wach", ProHintergrundDienst.wachHalten(ctx)); call.resolve(r);
         });
     }
 
     @PluginMethod public void stand(PluginCall call) {
         String id = call.getString("id");
-        String text = call.getString("text", "");
+        String text = call.getString("text", ""), titel = call.getString("titel");
         int i = call.getInt("i", 0), n = call.getInt("n", 0);
         MAIN.post(() -> {
             String[] a = AUFGABEN.get(id);
-            if (a != null) { a[1] = text; a[2] = String.valueOf(i); a[3] = String.valueOf(n); ProHintergrundDienst.erneuern(getContext()); }
+            if (a != null) { if (titel != null) a[0] = titel; a[1] = text; a[2] = String.valueOf(i); a[3] = String.valueOf(n); ProHintergrundDienst.wachHalten(getContext()); ProHintergrundDienst.erneuern(getContext()); }
             call.resolve();
         });
     }
@@ -99,7 +106,7 @@ public class ProHintergrundPlugin extends Plugin {
         else ProHintergrundDienst.erneuern(ctx);
     }
 
-    /** Abbrechen aus der Mitteilung: jede laufende Aufgabe bekommt „abbruch“; die Seite hält an und meldet „ende“. */
+    /** „Anhalten“ in der Mitteilung: jede laufende Aufgabe bekommt „abbruch“; die Seite hält an und meldet „ende“. */
     static void abbruchAlle(String grund) {
         MAIN.post(() -> {
             if (aktuell == null) return;
@@ -109,10 +116,30 @@ public class ProHintergrundPlugin extends Plugin {
 
     /** WebView nicht abwerten, solange etwas läuft (sonst kann Android den Darstellungsprozess im Hintergrund beenden). */
     void vorrang(boolean hoch) {
-        if (Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
+        if (geschlossen || Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
         WebView w = getBridge().getWebView(); if (w == null) return;
-        w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !hoch);
+        try { w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !hoch); sichtbarHalten(w, hoch); }
+        catch (RuntimeException zerstoert) { Log.w("ProHintergrund", "WebView nicht mehr da", zerstoert); } // nur eine Hilfe, nie ein Grund abzustürzen
     }
 
-    @Override protected void handleOnDestroy() { if (aktuell == this) aktuell = null; }
+    /** Ist das Fenster fünf Minuten verdeckt, friert die WebView die Seite samt Arbeitern ein: auch mit Dienst und wachem Prozessor stand
+     *  dann alles still (gemessen im Emulator, 25.12.2026). Solange eine Aufgabe läuft, bekommt die WebView deshalb „Fenster sichtbar“ gesagt;
+     *  danach wieder den wahren Zustand. Gezeichnet wird dadurch nichts. */
+    private View melder;
+    private void sichtbarHalten(WebView w, boolean halten) {
+        if (melder == null && halten && w.getParent() instanceof ViewGroup) {
+            melder = new View(w.getContext()) {
+                @Override protected void onWindowVisibilityChanged(int sichtbar) {
+                    super.onWindowVisibilityChanged(sichtbar);
+                    // Erst nach der WebView antworten, die dieselbe Meldung im selben Zug bekommt.
+                    if (sichtbar != VISIBLE) MAIN.post(() -> { if (geschlossen) return; if (!AUFGABEN.isEmpty()) w.dispatchWindowVisibilityChanged(VISIBLE); });
+                }
+            };
+            melder.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ((ViewGroup) w.getParent()).addView(melder, new ViewGroup.LayoutParams(0, 0));
+        }
+        if (w.getWindowVisibility() != View.VISIBLE) w.dispatchWindowVisibilityChanged(halten ? View.VISIBLE : w.getWindowVisibility());
+    }
+
+    @Override protected void handleOnDestroy() { geschlossen = true; if (aktuell == this) aktuell = null; }
 }

@@ -22,8 +22,13 @@ ok('Fassung ≥ 2 nennt alle Bausteine samt Android-Dienst', pin.fassung >= 2 &&
 ok('Jeder Baustein byte-gleich mit dem Pin', (pin.pfade || []).length === Object.keys(pin.dateien || {}).length && pin.pfade.every(p => existsSync(resolve(wurzel, p)) && sha(readFileSync(resolve(wurzel, p))) === pin.dateien[p.split('/').pop()]));
 const javaDienst = readFileSync(resolve(wurzel, 'android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java'), 'utf8');
 const javaPlugin = readFileSync(resolve(wurzel, 'android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java'), 'utf8');
-ok('Dienst: Vordergrund „dataSync“, Abbrechen in der Mitteilung, hält bei 6-h-Grenze und beim Wegwischen an', /FOREGROUND_SERVICE_TYPE_DATA_SYNC/.test(javaDienst) && /addAction\(/.test(javaDienst) && /onTimeout\(int startId, int fgsType\)/.test(javaDienst) && /onTaskRemoved/.test(javaDienst));
+ok('Dienst: Vordergrund „dataSync“, „Anhalten“ in der Mitteilung, hält bei 6-h-Grenze und beim Wegwischen an', /FOREGROUND_SERVICE_TYPE_DATA_SYNC/.test(javaDienst) && /addAction\(0, deutsch\(\) \? "Anhalten"/.test(javaDienst) && /onTimeout\(int startId, int fgsType\)/.test(javaDienst) && /onTaskRemoved/.test(javaDienst));
+ok('Dienst: weist Android startForeground ab (Android 15, 6 h verbraucht), endet nur der Dienst, nicht die App', /try \{[^}]*startForeground\(NUMMER, n, ServiceInfo[^}]*\} catch \(RuntimeException verweigert\) \{[^}]*stopSelf\(startId\); return START_NOT_STICKY;/.test(javaDienst.replace(/\/\/[^\n]*/g, '')) && (javaDienst.match(/startForeground\(NUMMER/g) || []).length === 2);
 ok('Plugin ruft nie stopService (vor startForeground beendete Android die App)', !/stopService\(/.test(javaPlugin) && /setRendererPriorityPolicy\(WebView\.RENDERER_PRIORITY_IMPORTANT, !hoch\)/.test(javaPlugin));
+ok('Dienst hält den Prozessor wach, mit Ablauf, und lässt ihn beim Anhalten schlafen; das Recht steht im Manifest', /PARTIAL_WAKE_LOCK/.test(javaDienst) && /wach\.acquire\(WACH_MS\)/.test(javaDienst) && /static void anhalten\(\) \{\s*schlafenLassen\(\);/.test(javaDienst) && (javaPlugin.match(/wachHalten\(/g) || []).length === 2 && /permission\.WAKE_LOCK"/.test(readFileSync(resolve(wurzel, 'android/app/src/main/AndroidManifest.xml'), 'utf8')));
+ok('Plugin hält die WebView gegen das Einfrieren sichtbar, nur solange eine Aufgabe läuft', /if \(!AUFGABEN\.isEmpty\(\)\) w\.dispatchWindowVisibilityChanged\(VISIBLE\)/.test(javaPlugin) && /halten \? View\.VISIBLE : w\.getWindowVisibility\(\)/.test(javaPlugin));
+// 29.12.2026: App zu, während „beginnen“ noch wartet – der Zugriff auf die zerstörte WebView ließ die App abstürzen (Emulator: HintergrundNachSchliessenTest)
+ok('Nach dem Schließen: keine Aufgabe mehr angemeldet, WebView nicht mehr angefasst, Zugriff abgesichert', /handleOnDestroy\(\) \{ geschlossen = true;/.test(javaPlugin) && /MAIN\.post\(\(\) -> \{\s*if \(geschlossen\) return;[^\n]*\n\s*AUFGABEN\.put\(/.test(javaPlugin) && /void vorrang\(boolean hoch\) \{\s*if \(geschlossen \|\|/.test(javaPlugin) && /\{ if \(geschlossen\) return; if \(!AUFGABEN/.test(javaPlugin) && /sichtbarHalten\(w, hoch\); \}\s*catch \(RuntimeException/.test(javaPlugin));
 ok('Keine Emojis, kein Netz in der Hintergrund-Hülle', !/\p{Extended_Pictographic}/u.test(hjs + javaDienst + javaPlugin) && !/fetch\(|XMLHttpRequest|WebSocket|indexedDB|localStorage/.test(hjs));
 ok('Keine Emojis in den gemeinsamen Dateien (Strichgrafiken)', !/\p{Extended_Pictographic}/u.test(js + css));
 ok('Kein Netz, kein fremder Speicher außer dem ⓘ-Merker und der Schriftgröße', !/fetch\(|XMLHttpRequest|WebSocket|indexedDB/.test(js) && (js.match(/localStorage\./g) || []).length === 4);
@@ -157,6 +162,30 @@ try {
   ok('Stand gedrosselt: sofort einer, danach der letzte („5 von 5“)', h.sofort === 1 && h.spaeter.length === 2 && h.spaeter[1][1] === '5 von 5' && h.spaeter[1][2] === 5);
   ok('„Abbrechen“ in der Mitteilung bricht die Aufgabe ab (signal)', h.abgebrochen);
   ok('ende genau einmal; lauf meldet ende auch bei Fehler', h.log.filter(e => e[0] === 'ende').length === 2 && h.zweite === 'kaputt' && h.aktiv === 0);
+
+  // ---------- Hauptseite und Rahmen zugleich (Private Akte: Private Brain im Rahmen derselben WebView) ----------
+  const zwei = await browser.newPage(); await leer(zwei); await zwei.goto('https://pro-bedienung.test/');
+  await zwei.evaluate(() => { const log = window.__log = [], hoerer = window.__hoerer = []; window.Capacitor = { isNativePlatform: () => true, Plugins: { ProHintergrund: { aufraeumen: async () => { log.push('aufraeumen'); }, beginnen: async (o) => { log.push('an ' + o.titel); return { geschuetzt: true }; }, stand: async () => {}, ende: async (o) => { log.push('ende ' + o.id.split('-')[0]); }, addListener: (_, fn) => { hoerer.push(fn); return { remove() {} }; } } } }; });
+  await zwei.addScriptTag({ content: hjs });
+  const rahmen = await zwei.evaluate(async (js) => { const a = await ProHintergrund.beginnen({ art: 'haupt', titel: 'Haupt' }); const f = document.createElement('iframe'); f.src = 'about:blank'; document.body.append(f); const w = f.contentWindow; w.Capacitor = window.Capacitor; w.eval(js);
+    const b = await w.ProHintergrund.beginnen({ art: 'rahmen', titel: 'Rahmen' }); const vor = [...__log]; const beide = [a.signal.aborted, b.signal.aborted]; for (const id of [a.id, b.id]) for (const h of __hoerer) h({ id, grund: 'mitteilung' }); const ab = [a.signal.aborted, b.signal.aborted];
+    f.remove(); await new Promise((r) => setTimeout(r, 100)); const nach = __log.slice(vor.length); return { vor, beide, ab, nach, ids: a.id !== b.id }; }, hjs);
+  ok('Ein Rahmen nimmt der Hauptseite ihre Aufgabe nicht weg; „Anhalten“ erreicht beide; verlässt man ihn, endet nur seine', rahmen.vor.join() === 'aufraeumen,an Haupt,an Rahmen' && !rahmen.beide.some(Boolean) && rahmen.ab.every(Boolean) && rahmen.nach.join() === 'ende rahmen' && rahmen.ids, rahmen);
+
+  // ---------- Verdeckte Seite: Bilder und Zeiten kommen aus dem Arbeiter, nur solange eine Aufgabe läuft ----------
+  const zu = await browser.newPage(); await leer(zu); await zu.goto('https://pro-bedienung.test/');
+  await zu.evaluate(() => { let h = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); window.__verdecken = (x) => { h = x; document.dispatchEvent(new Event('visibilitychange')); };
+    const r = window.requestAnimationFrame.bind(window), z = window.setTimeout.bind(window); window.requestAnimationFrame = (fn) => r((t) => { if (!h && !window.__ohneBilder) fn(t); }); window.setTimeout = (fn, ms, ...w) => z(fn, h ? 60000 : ms, ...w); window.__warte = (ms) => new Promise((x) => z(x, ms)); });
+  await zu.addScriptTag({ content: hjs });
+  const v = await zu.evaluate(async () => { const da = [];
+    const vorher = requestAnimationFrame(() => da.push('nie')); __verdecken(true); setTimeout(() => da.push('nie'), 0); await __warte(150); const ohne = da.length; __verdecken(false);
+    const a = await ProHintergrund.beginnen({ art: 'x' }); requestAnimationFrame(() => da.push('wartend')); const ab = requestAnimationFrame(() => da.push('ab')); cancelAnimationFrame(ab); __verdecken(true);
+    requestAnimationFrame((t) => da.push(typeof t)); setTimeout((x, y) => da.push(x + y), 10, 'zeit', '!'); clearTimeout(setTimeout(() => da.push('ab'), 10)); await __warte(400);
+    const mit = [...da]; __verdecken(false); requestAnimationFrame(() => da.push('sichtbar')); await __warte(200); const danach = da.length;
+    window.__ohneBilder = true; const t0 = performance.now(); for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r)); const ohneBilder = performance.now() - t0; a.ende(); return { ohne, mit, danach, vorher, ohneBilder }; });
+  ok('Verdeckt und ohne Aufgabe bleibt alles beim Browser', v.ohne === 0 && v.vorher > 0);
+  ok('Verdeckt mit Aufgabe: wartende und neue Bilder und Zeiten laufen weiter, Zurückgenommenes nicht', v.mit.slice().sort().join() === 'number,wartend,zeit!' && v.danach === 4, v);
+  ok('Gilt die Seite als sichtbar und es kommen trotzdem keine Bilder (WebView bei dunklem Bildschirm), geht es ohne sie weiter', v.ohneBilder < 1000, v);
 
   // ---------- Gerätecheck (pro-geraet.js): Stufe und Urteil aus gestellten Messwerten, Nachfrage bei „nicht empfohlen“ ----------
   const gjs = readFileSync(resolve(dir, 'pro-geraet.js'), 'utf8');

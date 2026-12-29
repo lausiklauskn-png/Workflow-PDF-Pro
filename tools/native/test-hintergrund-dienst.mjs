@@ -120,5 +120,32 @@ test('Bildbeschreibung wartet auf „Beschreiben“, lange Läufe melden sich be
   await page.waitForFunction(()=>__wfpdf.bedeutung.BED.still===true,null,{timeout:10000});
   await page.waitForFunction(()=>!__wfpdf.bedeutung.BED.einLauf&&__wfpdf.bedeutung.offeneEinordnen().length===0,null,{timeout:30000});
   assert.equal(await page.evaluate(()=>__hg.filter(e=>e[0]==='beginnen'&&e[1]==='einordnen').length),vorher,'keine Mitteilung beim stillen Nachordnen');
+  // 5 · „Anhalten“ in der Mitteilung hält jede eigene Aufgabe wirklich an (sie meldet sich ab), und sie lässt sich danach neu starten oder fortsetzen (1.0.41)
+  const zahl=(was,art)=>page.evaluate(([was,art])=>__hg.filter(e=>e[0]===was&&e[1]===art).length,[was,art]);
+  const angehalten=async(art,name,fertig)=>{await page.waitForFunction(art=>__hg.filter(e=>e[0]==='beginnen'&&e[1]===art).length>__hg.filter(e=>e[0]==='ende'&&e[1]===art).length,art,{timeout:15000});
+    assert.ok(await page.evaluate(art=>__hgAbbruch(art),art),name+': „Anhalten“ kommt an');
+    await page.waitForFunction(art=>__hg.filter(e=>e[0]==='beginnen'&&e[1]===art).length===__hg.filter(e=>e[0]==='ende'&&e[1]===art).length,art,{timeout:20000}).catch(()=>assert.fail(name+': meldet sich nach „Anhalten“ nicht ab'));
+    assert.ok(await page.evaluate(fertig),name+': steht wirklich');};
+  // Beschreiben: ist das Modell geladen, beschreibt der Kern ein neues Foto gleich. „Anhalten“ schaltet das Beschreiben aus, „Fotos beschreiben lassen“ wieder ein
+  await zeigen(page,'bilder');const vorN=await zahl('ende','beschreiben'),offenF=()=>page.evaluate(()=>__wfpdf.S.docs.filter(d=>d.quelle==='foto'&&!d.bild?.modell).length);assert.equal(await foto(page),'foto');
+  await angehalten('beschreiben','Beschreiben','WFP.Bild.zustand().zustand==="aus"');await warte(2000);assert.equal(await offenF(),1,'Beschreiben: nach dem Anhalten kommt nichts mehr dazu');
+  await page.tap('#bildLeiste [data-bild-an]');await page.tap('.dlg [data-bild-laden]');
+  await page.waitForFunction(n=>__hg.filter(e=>e[0]==='ende'&&e[1]==='beschreiben').length>=n+2,vorN,{timeout:30000});assert.equal(await offenF(),0,'Beschreiben: danach fertig');
+  // Prüfen
+  await page.evaluate(async b64=>{const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));for(let i=0;i<6;i++)await __wfpdf.importDateien([new File([b,new TextEncoder().encode('\n%'+i)],'Stapelbrief '+i+'.pdf',{type:'application/pdf'})],null,{still:true});},bytes);
+  await page.waitForSelector('[data-pruef-alle-los]');const pruefen=async()=>{await page.tap('[data-pruef-alle-los]');await page.tap('.dlg [data-j]');};
+  await pruefen();await angehalten('pruefen','Prüfen','!__wfpdf.eingang.ALLE.an&&__wfpdf.S.docs.some(d=>/Stapelbrief/.test(d.name)&&!d.pruefung)');
+  await page.waitForSelector('[data-pruef-alle-los]');await pruefen();
+  await page.waitForFunction(()=>!__wfpdf.eingang.ALLE.an&&__wfpdf.S.docs.filter(d=>/Stapelbrief/.test(d.name)).every(d=>d.pruefung),null,{timeout:120000});
+  // Stapel: hält nach der Seite an, „Fortsetzen“ liest den Rest
+  await page.evaluate(async b64=>{window.__seiten=0;window.__wppStapelOcr=async()=>{window.__seiten++;await new Promise(r=>setTimeout(r,500));return [];};
+    const {PDFDocument}=PDFLib,p=await PDFDocument.create();for(let i=0;i<5;i++){const q=p.addPage([400,500]);for(let k=0;k<9;k++)q.drawRectangle({x:40,y:440-k*40,width:200+10*i+k*9,height:9});}void WPPStapel.einreihen([{name:'Stapel.pdf',bytes:await p.save()}]);},bytes);
+  await page.waitForFunction(()=>window.__seiten>=1,null,{timeout:30000});await angehalten('stapel','Stapel prüfen','!WPPStapel.laeuft()&&window.__seiten<5');
+  await page.evaluate(()=>{void WPPStapel.fortsetzen();});await page.waitForFunction(()=>window.__seiten===5&&!WPPStapel.laeuft(),null,{timeout:60000});
+  // Sichern: während der Schlüssel gerechnet wird; danach neu
+  await page.evaluate(()=>__wfpdf.dlg.sicherungDialog());await page.waitForSelector('#siPw1');
+  const sichern=async()=>{await page.fill('#siPw1','ein langes Probewort');await page.fill('#siPw2','ein langes Probewort');await page.click('#siErstellen');};
+  await sichern();await angehalten('sichern','Sichern','/abgebrochen|angehalten/i.test(document.querySelector("#modals").textContent)');
+  await page.waitForFunction(()=>!document.querySelector('#siErstellen').disabled);await sichern();await page.waitForFunction(()=>/gesichert|Gesichert/.test(document.querySelector('#modals').textContent),null,{timeout:60000});
   assert.deepEqual(errors,[]);
 });

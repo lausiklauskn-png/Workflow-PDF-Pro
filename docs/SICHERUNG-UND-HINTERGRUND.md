@@ -134,3 +134,11 @@ Absturz, Reparieren), Gegenprobe `npm run test:kaputt-gegenprobe`. Von Hand zus�
   (`WPPSicherungStand1`, nur das Datum), erst nachdem die Sicherung geschrieben und nachgelesen ist, und beim Start gilt das jüngere. Ob es an Klaus' Tablet genau so war, ist nicht belegt; die App wurde dort im selben Zug aktualisiert, das beendet sie hart.
   **Regel:** Was nach einem Absturz oder einer Aktualisierung noch stimmen muss, nie allein in den `localStorage` legen.
 - Proben `test-bibliothek-neu` S, `test-pro-zeichen`, `test-arbeitsplatz` (von der älteren Fassung aktualisiert, gesichert, hart beendet; einmal mit dem echten Bündel 1.0.34 gefahren, `ALT_WWW`); Gegenproben dazu.
+
+## Hintergrundaufgabe Fassung 11 (1.0.41, 29.12.2026, aus Private Brain Pro 31219f64)
+
+- **Absturz beim Schließen behoben:** Stand „beginnen“ noch in der Warteschlange, während die App zuging, griff `ProHintergrundPlugin.vorrang` auf die zerstörte WebView zu. Probe `HintergrundNachSchliessenTest` (Emulator, normale Suite).
+- **Lange Aufgaben laufen bei dunklem Bildschirm weiter** (Wake Lock, Recht `WAKE_LOCK` ohne Rückfrage). Zeitgrenze 30 Minuten ohne neuen Stand. Frei nach dem letzten „ende“, nach „Anhalten“ und bei der 6-Stunden-Grenze von Android.
+- **App-eigen dazu:** `HintergrundSchluss.fensterWeg()`, gerufen in `MainActivity.onDestroy`. Der gemeinsame Baustein räumt nur auf, wenn die App aus der Liste gewischt wird oder eine Seite neu lädt; baut Android das Fenster sonst ab, blieben Mitteilung und Wachhalter bis zu 30 Minuten stehen, und „Anhalten“ erreichte niemanden. Gehört in die Quelle (Private Brain Pro), gemeldet. Probe `HintergrundWachTest`.
+- **„Anhalten“ in der Mitteilung** (hieß „Abbrechen“): Beschreiben, Prüfen, Einordnen (= Bedeutungsindex), „Stapel prüfen“ und Sichern halten an, melden sich ab und lassen sich neu starten oder fortsetzen (`test-hintergrund-dienst`).
+- **Grenze:** Der Knopf und der Name des Kanals sind Teil des Bausteins und nur Deutsch und Englisch; auf Russisch und Arabisch steht dort „Stop“. Titel und Stand der Aufgabe kommen aus der App in ihrer Sprache.

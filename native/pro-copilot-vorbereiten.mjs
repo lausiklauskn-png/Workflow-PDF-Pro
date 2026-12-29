@@ -232,7 +232,7 @@ export function namenAmAnschriftfeld(text0, merker, fest, istAnschrift) {
 // ── Tabellen: unter einer Kopfzeile spaltenweise ─────────────────────────────────────────────────────────────────────────────
 const PERSON_ART = '(?:mieters?|vermieters?|kindes|kind|patienten|kunden|versicherten|antragstellers?|kontoinhabers?|inhabers?|teilnehmers?|mitglieds|schülers?|fahrers?|eigentümers?|mitarbeiters?|person|eltern|mutter|vaters?)';
 const KOEPFE = [
-  ['sicher', new RegExp(`^(?:(?:vor|nach|zu|familien|geburts|ruf)namen?|vor- ?(?:und|u\\.|&) ?(?:nach|zu)namen?|(?:first|last|family|given|middle|full) ?name|surname|name (?:des|der|vom|von) (?:\\p{L}+ )?${PERSON_ART})$`, 'iu')],
+  ['sicher', new RegExp(`^(?:(?:vor|nach|zu|familien|geburts|ruf)namen?|(?:nach|familien)?name, ?vorname|vorname, ?(?:nach|familien)?name|vor- ?(?:und|u\\.|&) ?(?:nach|zu)namen?|(?:first|last|family|given|middle|full) ?name|surname|name (?:des|der|vom|von) (?:\\p{L}+ )?${PERSON_ART})$`, 'iu')],
   ['name', /^(?:name|namen|(?:unter|ver)?mieter(?:\/?in)?|patient(?:\/?in)?|kunde|kundin|kontakt(?:person)?|notfallkontakt|ansprechpartner(?:\/?in)?|(?:sach)?bearbeiter(?:\/?in)?|antragsteller(?:\/?in)?|versicherte[rn]?|mitglied|teilnehmer(?:\/?in)?|schüler(?:\/?in)?|kind|mitarbeiter(?:\/?in)?|fahrer(?:\/?in)?|(?:konto)?inhaber(?:\/?in)?|eigentümer(?:\/?in)?|empfänger(?:\/?in)?|absender(?:\/?in)?|contact|customer)$/iu],
   ['geb', /^(?:geburtsdatum|geburtstag|geboren(?: am)?|geb\.?(?:[- ]?(?:datum|dat\.?|am|tag))?|date of birth|birth ?da(?:te|y)|dob)$/iu],
   ['wohn', /^(?:wohnort|geburtsort|anschrift|adresse|stra(?:ß|ss)e(?:[ ,/]*(?:und )?(?:haus)?(?:nr\.?|nummer))?|address|street)$/iu], ['ort', /^(?:ort|plz|postleitzahl|plz ?[/,] ?(?:wohn)?ort|city|zip(?: code)?)$/iu],
@@ -249,10 +249,11 @@ const kopfArt = (z) => { const k = zelleRein(z); if (!k || /\d/.test(k)) return 
 /** Zellen mit Lage; weich: Leerzeichen als Trenner. „–“, „/“ und „·“ trennen nur mit Leerzeichen daneben oder am Zeilenende („Mara Testfeld –“, letzte Zelle leer).
  *  soll: Spalten des Kopfes. Striche am Rand gehören zu Markdown, in „Mara Testfeld | “ ist die letzte Zelle aber nur leer. */
 function zellen(z, tr, soll = 0) {
-  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?!(?<=\d,)\d{2}(?!\d)(?!,\d{2}(?!\d)))/g : tr === ';' ? /;/g : tr === '–' ? / [–—-](?: |$)/g : tr === '/' ? / \/(?: |$)/g : tr === '·' ? / [·•∙](?: |$)/g : /\|/g;
+  const aus = []; let a = 0; const re = tr === '\t' ? /\t/g : tr === '2' ? / {2,}/g : tr === '1' ? / +/g : tr === ',' ? /,(?!(?<=\d,)\d{2}(?!\d)(?!,\d{2}(?!\d)))/g : tr === ';' ? /;/g : tr === ':' ? /:(?!\/\/)(?!(?<=\d:)\d{2}(?!\d))/g : tr === '–' ? / [–—-](?: |$)/g : tr === '/' ? / \/(?: |$)/g : tr === '·' ? / [·•∙](?: |$)/g : /\|/g;
   for (const m of z.matchAll(re)) { aus.push([a, m.index]); a = m.index + m[0].length; } aus.push([a, z.length]);
   let l = aus.map(([x, y]) => { const t = z.slice(x, y), v = t.length - t.trimStart().length; return { a: x + v, t: t.trim() }; });
   if (tr === '|' && soll && (l.length === soll || l.length === 2)) return l;
+  if (tr === ':') return l.length > 1 && l.length !== soll && !l[l.length - 1].t ? l.slice(0, -1) : l;   // „10:30“ und „https://“ trennen nicht
   if (tr === '|' || tr === '2' || tr === '1') { if (l.length && !l[0].t) l = l.slice(1); if (l.length && !l[l.length - 1].t) l = l.slice(0, -1); }
   return l;
 }
@@ -268,7 +269,9 @@ export const nieInListen = (t) => String(t).split(/\s+/).some((y) => KALENDER.te
 /** Trennzeichen, die nach einer Leerzeile oder einer einzelnen Zeile dazwischen weiter gelten. */
 const STRICHE = new Set(['–', '/', '·']);
 const FLOSKEL = /^(?:bitte|danke|vielen|besten|herzlich|liebe|viele|beste|alles|mit|achtung|hinweis|stand|seite|freundliche|hochachtungsvoll|der|die|das|wir|ihre?|sehr)(?=\s|$)/iu;
-const FEST = new Set(['\t', '|', ';', '–', '/', '·', '2', ',']);
+const FEST = new Set(['\t', '|', ';', '–', '/', '·', '2', ',', ':']);
+/** „Betrag: 20,00“ unter „Name: Geburtsdatum“ ist eine Beschriftung und keine Zeile dieser Tabelle; „Grund: 16.04.1958“ ist jemand mit diesem Nachnamen. */
+const beschriftet = (t) => SPALTE.test(t) || Boolean(nummerWort(t)) || LABEL_ALLES.test(t) || !/^(?:\?|sonst)?$/.test(kopfArt(t));
 /** Zeile, an der die Tabelle weitergeht, oder -1: beliebig viele Leerzeilen und höchstens eine Zeile ohne Zellen dazwischen, kein neuer Kopf (28.12.2026: im Zweifel weiter). */
 function weiter(z, k, tr, arten, unter = false) {
   let pause = 0; const start = k;
@@ -291,7 +294,7 @@ const neuerKopf = (l, arten, daneben = [], darunter = false) => { const w = l.ma
 const SPALTE = /^(?:(?:vor|nach|zu|familien|geburts)?namen?|geburts(?:datum|tag|ort)|wohnort|anschrift|adresse|ort|plz|telefon|(?:kunden|versicherten|mitglieds)nummer|betrag|beitrag|summe|menge|datum|status|klasse|gruppe|bemerkung(?:en)?|von|bis|alter|jahr|monat|tag|beruf|funktion)$/iu;
 const ZEILE_BESCHRIFTET = /^\s*\p{Lu}[\p{L} .\/-]{1,40}:(?:\s|$)/u, ZEILE_ANDERS = new RegExp(ZEILE_BESCHRIFTET.source + '|[.!?]\\s*$|\\. ', 'u');
 /** Ein Tabellenkopf, gleich mit welchem Trennzeichen: „Name, Geburtsdatum“ unter einer Tabelle mit „|“ beginnt eine neue Tabelle und ist nie ein Name. */
-const kopfZeile = (z) => z.trim().length >= 6 && !/\d/.test(z) && ['\t', '|', ';', '–', '/', '·', '2', ',', '1'].some((x) => { let l = zellen(z, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(z); if (l.length < 2 || kennung(l)) return false; const a = l.map((c) => c.t); return !a.map(kopfArt).includes('?') && istKopf(a); });
+const kopfZeile = (z) => z.trim().length >= 6 && !/\d/.test(z) && ['\t', '|', ';', '–', '/', '·', '2', ',', ':', '1'].some((x) => { let l = zellen(z, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(z); if (l.length < 2 || kennung(l)) return false; const a = l.map((c) => c.t); return !a.map(kopfArt).includes('?') && istKopf(a); });
 const KEIN_VORNAME = /^(?:der|die|das|den|dem|des|eine?[mnrs]?|kein[emnrs]*|unser[emnrs]*|ihr[emnrs]*|mein[emnrs]*|im|in|am|an|zum|zur|vom|von|beim|für|mit|ohne|und|oder|auch|nur|alle|bitte|mehr|neue[mnrs]?|alte[mnrs]?|heute|wir|sie|es|als|zu|per|bei|auf|aus|nach|über)$/iu;
 /** Nachnamen aus einer Tabelle stehen im Brief oft mit Vornamen: „Mara Grundmann hat angerufen“ geht dann als Ganzes, sonst bliebe „Mara“ stehen.
  *  vorname: Prüfung für Spaltenwörter, die auch Nachnamen sind („Arthur Grund“ unter einer Spalte „Grund“). */
@@ -337,8 +340,8 @@ export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spalten
     const erste = (x, a) => (z[k].trim() && (!FEST.has(x) || zellen(z[k], x, 2).length >= 2) ? k : FEST.has(x) ? weiter(z, k, x, a, true) : (x === '2' || x === ',') && !z[k].trim() && z[k + 1]?.trim() && zellen(z[k + 1], x).length === zellen(kopf, x).length ? k + 1 : -1);
     let ab = -1;
     let tr = '', arten = null;
-    for (const x of ['\t', '|', ';', '–', '/', '·', '2', ',', '1']) {
-      let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => kopfArt(c.t)), weich = x === ',' || x === '1'; if (STRICHE.has(x) && (a.length === 2 && a[0] === a[1] || kennung(l))) continue; ab = erste(x, a); if (ab < 0) continue;
+    for (const x of ['\t', '|', ';', '–', '/', '·', '2', ',', ':', '1']) {
+      let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => (x === '\t' && !c.t ? 'sonst' : kopfArt(c.t))), weich = x === ',' || x === ':' || x === '1'; if (STRICHE.has(x) && (a.length === 2 && a[0] === a[1] || kennung(l))) continue; ab = erste(x, a); if (ab < 0) continue;
       if (a.includes('') || (weich ? a.includes('?') : a.includes('?') && zellen(z[ab], x, l.length).length !== l.length) || !a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y))) continue;
       tr = x; arten = a; break;
     }
@@ -363,8 +366,10 @@ export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spalten
         if (name && (geht || t.includes(' ') || ((arten.includes('sicher') || arten.includes('wohn')) && z[k - 1].trim() && kopfArt(t) === '?' && !nieName(t)))) {   // ein Nachname allein direkt unter der letzten Zeile
           const a = z[k].indexOf(t); z[k] = z[k].slice(0, a) + merke(t, 'NAME', nameWert(t)) + z[k].slice(a + t.length); }
         else if (/^[A-Z]?\d{6,}$/.test(t) && arten.some((x) => x === 'nr' || x === 'tel') && z[k - 1].trim()) z[k] = z[k].replace(t, () => merke(t, 'NUMMER', nurHier(t)));   // nur die Nummer, der Rest der Zeile fehlt
+        else if (/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(t) && arten.includes('geb') && !arten.includes('sonst') && z[k - 1].trim()) z[k] = z[k].replace(t, () => merke(t, 'GEBURTSDATUM', nurHier(t)));
         if (!geht) { if (name) k++; break; } continue;
       }
+      if (tr === ':' && beschriftet(l[0].t) && !(arten[0] === 'sonst' && arten.length > 2 && l.length > 2)) { if (arten.some(person)) folgt = k; break; }   // „Mieter: 48213377: …“ unter „Art: Kundennummer: …“ ist eine Zeile
       let nn = k + 1; while (nn < z.length && !z[nn].trim()) nn++; const danach = z[nn] || '';   // unter einem Kopf steht eine Zeile
       if (FEST.has(tr) ? zellen(danach, tr).length > 1 && neuerKopf(l, arten, [z[k - 1], z[k + 1]].map((x) => zellen(x || '', tr, arten.length)), k === i + 1) : tr === '1' && kopfZeile(z[k]) && (k > i + 1 || /[|,;\t]/.test(z[k]) || koepfeOhneTrenner(z[k]).some((c) => KOPF_STRENG(c.t)))) { if (arten.some(person)) folgt = k; break; }   // selbst ein Kopf, oder ein Formular („Nachname – Testfeld“ unter „Vorname – Mara“)
       if (tr === ',' && l.length === arten.length + 1 && /^\d{2}(?!\d)/.test(l[l.length - 1].t)) l = [...l.slice(0, -2), { a: l[l.length - 2].a, t: z[k].slice(l[l.length - 2].a).trim() }];
