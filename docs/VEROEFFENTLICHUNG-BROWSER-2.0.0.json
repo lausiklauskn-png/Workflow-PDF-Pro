@@ -1,0 +1,52 @@
+{
+ "app": "Browser-App „Workflow PDF“",
+ "version": "2.0.0",
+ "fassung": "2.0.0-2aeade18c7b7",
+ "standDerApps": "1.0.40",
+ "adresse": "https://lausiklauskn-png.github.io/Workflow-PDF/",
+ "quelle": {
+  "Workflow-PDF-Pro": "e990657c2ec914f367533dd3d1647fc38fd7a3ea",
+  "Workflow-PDF (Ablauf)": "a2b81e9ced99bef2277e6931e2f4a1007c46b51f"
+ },
+ "pullRequest": {
+  "Workflow-PDF-Pro": 166,
+  "Workflow-PDF": 172
+ },
+ "recordedUtc": "2026-12-29T14:35:00Z",
+ "ausgeloest": "HS-WPP, nachdem Klaus am 29.12.2026 die Quelle der Seite auf „GitHub Actions“ umgestellt hatte.",
+ "laeufe": [
+  {
+   "repo": "Workflow-PDF",
+   "ablauf": "Browser-App ausliefern",
+   "inhalt": "alte-app",
+   "run": 52539684489,
+   "attempt": 1,
+   "conclusion": "success",
+   "beendetUtc": "2026-12-29T14:19:37Z",
+   "vonAussenGleich": 64
+  },
+  {
+   "repo": "Workflow-PDF",
+   "ablauf": "Browser-App ausliefern",
+   "inhalt": "browser-app",
+   "run": 52540817091,
+   "attempt": 1,
+   "conclusion": "success",
+   "beendetUtc": "2026-12-29T14:29:14Z",
+   "vonAussenGleich": 270,
+   "vorherImAblauf": "alle 15 Teile von test-browser-app.mjs"
+  }
+ ],
+ "geprueftVon": "Vergleich der Dateien von außen im Ablauf selbst; für diesen Nachweis sind Läufe, Stände und Zahlen im Protokoll nachgelesen. Letzte unabhängige Prüfung vor dem Zusammenführen: laut HS-WPP ohne Blocker.",
+ "nichtGeprueft": [
+  "Tablet, Handy, DeX und PC",
+  "Safari und Firefox"
+ ],
+ "nochOffen": [
+  "family-project #415 (Name, Logo, Text auf family-projekt.de)",
+  "Alte Adresse /Workflow-PDF-Pro/ steht noch. Umgeleitet wird erst, wenn Klaus in der neuen App unter Einstellungen → Speicher „✓ Alles übernommen“ gelesen hat (docs/BROWSER-APP.md, Schritt 6 und 7)."
+ ],
+ "bekannteGrenzen": "docs/BROWSER-APP.md, Abschnitt „Grenzen“",
+ "zurueck": "Ablauf „Browser-App ausliefern“ mit Inhalt alte-app; die Dokumente sind dieselben.",
+ "naechsteNummer": "2.0.1"
+}

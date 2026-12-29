@@ -1,8 +1,8 @@
 # Browser-App „Workflow PDF“
 
 28.12.2026. Klaus: „Die native App soll die Workflow PDF Pro sein. Und zum besseren Unterscheiden soll die PWA-App Workflow PDF heißen.“
-Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh auf weißem Grund. Sie kommt an die Stelle der einfachen App:
-<https://lausiklauskn-png.github.io/Workflow-PDF/>. **Noch nicht ausgeliefert, nicht am Gerät geprüft.**
+Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh auf weißem Grund. Sie steht an der Stelle der einfachen App:
+<https://lausiklauskn-png.github.io/Workflow-PDF/>. **Ausgeliefert 29.12.2026 als 2.0.0** (Nachweis `VEROEFFENTLICHUNG-BROWSER-2.0.0.json`; nächste 2.0.1). Nicht am Gerät geprüft.
 
 ## Was wo gebaut wird
 
@@ -17,6 +17,8 @@ Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh a
 
 ## Reihenfolge
 
+Erledigt am 29.12.2026: 1 bis 4. Für jede weitere Fassung gilt nur Schritt 4.
+
 1. Zusammenführen: Workflow-PDF-Pro und Workflow-PDF. Der Merge in Workflow-PDF bringt nur den Ablauf; Pages baut die alte App noch einmal unverändert.
 2. **Klaus, einmal:**
    1. <https://github.com/lausiklauskn-png/Workflow-PDF/settings/pages> öffnen.
@@ -29,7 +31,8 @@ Die Browser-App ist die bisherige Pro-Web-Version ohne „Pro“, mit dem Floh a
 4. Derselbe Ablauf mit Inhalt **browser-app** und dem Stand aus Workflow-PDF-Pro (Tag oder ganze Commit-Nummer auf main). Er baut, fährt alle Proben und vergleicht danach jede Datei von außen.
 5. family-project zusammenführen (Name, Logo, Text).
 6. **Pause.** Die alte Adresse `/Workflow-PDF-Pro/` bleibt stehen, die Umleitung gehört **nicht** zur Auslieferung (HS-WPP, 28.12.2026). In jedem
-   Browser, in dem Klaus die Pro-Web-Version benutzt hat: erst **alle Fenster der Pro-Web-Version schließen**, dann die neue App **neu öffnen**, dann lesen. Der Satz steht in **Einstellungen → Speicher** den Satz unter der Speicherangabe:
+   Browser, in dem Klaus die Pro-Web-Version benutzt hat: erst **alle Fenster der Pro-Web-Version schließen**, dann die neue App **neu öffnen**, dann den Satz
+   unter **Einstellungen → Speicher** lesen:
    - „✓ Alles übernommen. Dokumente in der bisherigen Web-Fassung: 12. Nachgesehen: …“ → dieser Browser ist fertig.
    - „In diesem Browser gibt es keine Dokumente aus der bisherigen Web-Fassung.“ → hier war nichts zu tun.
    - „⚠ Noch nicht alles übernommen …“, „ließ sich nicht prüfen“ oder „sieht gerade nach“ → **nicht umleiten.**
