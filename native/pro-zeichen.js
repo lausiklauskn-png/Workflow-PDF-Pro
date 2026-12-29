@@ -13,6 +13,7 @@
     laedt: ['Sprachmodell lädt … {p} %', 'Language model loading … {p}%', 'Модель загружается … {p} %', 'يُحمَّل النموذج … {p}٪'],
     ordnet: ['Wird eingeordnet', 'Being sorted in', 'Идёт обработка', 'جارٍ التصنيف'],
     fehler: ['Suche nach Bedeutung geht gerade nicht', 'Search by meaning is not working', 'Поиск по смыслу сейчас не работает', 'البحث بالمعنى لا يعمل الآن'],
+    fehlerSatz: ['Das Sprachmodell ließ sich nicht laden. Die Suche nach Wörtern geht weiter.', 'The language model could not be loaded. Searching by words still works.', 'Не удалось загрузить языковую модель. Поиск по словам работает.', 'تعذّر تحميل نموذج اللغة. ما زال البحث بالكلمات يعمل.'],
     istAn: ['Gesucht wird jetzt auch nach Bedeutung.', 'Search now also looks for meaning.', 'Теперь ищется и по смыслу.', 'يشمل البحث الآن المعنى أيضًا.'],
     istAus: ['Suche nach Bedeutung ist aus.', 'Search by meaning is off.', 'Поиск по смыслу выключен.', 'البحث بالمعنى متوقف.'],
     beginnt: ['Lädt {m} MB. Du kannst weiterarbeiten.', 'Loading {m} MB. You can keep working.', 'Загружается {m} МБ. Можно работать дальше.', 'يُحمَّل {m} ميغابايت. يمكنك متابعة العمل.'],
@@ -69,7 +70,7 @@
   }
 
   /* Das Lämpchen. Rückrufe der App (o):
-     stand()            { art: 'aus' | 'laedt' | 'ordnet' | 'bereit' | 'fehler', prozent, grund } – jetzt, ohne Warten; stilles Einordnen meldet die App als 'bereit'
+     stand()            { art: 'aus' | 'laedt' | 'ordnet' | 'bereit' | 'fehler', prozent } – jetzt, ohne Warten; stilles Einordnen meldet die App als 'bereit'
      liegtDa()          Modell ganz auf dem Gerät? Nur nachsehen, nie laden
      einschalten(laden) laden = true: die Person hat dem Laden zugestimmt; false: nur mit dem Modell vom Gerät
      ausschalten(), nochmal()    anhalten() (nur, wenn es 'ordnet' gibt)
@@ -87,7 +88,7 @@
       try {
         if (s.art === 'laedt') { toast(t('laedt', { p: Math.floor(s.prozent || 0) })); return; }
         if (s.art === 'ordnet') { if (await fragen(t('ordnet'), t('ordnetSatz'), [[t('halten'), 'halt'], [t('weiter'), 'weiter', true]]) === 'halt') await o.anhalten?.(); return; }
-        if (s.art === 'fehler') { const r = await fragen(t('fehler'), s.grund || t('fehler'), [[t('ausschalten'), 'aus'], [t('nochmal'), 'nochmal', true]]); if (r === 'nochmal') await o.nochmal(); else if (r === 'aus') await aus(); return; }
+        if (s.art === 'fehler') { const r = await fragen(t('fehler'), t('fehlerSatz'), [[t('ausschalten'), 'aus'], [t('nochmal'), 'nochmal', true]]); if (r === 'nochmal') await o.nochmal(); else if (r === 'aus') await aus(); return; }
         if (s.art === 'bereit') { await aus(); return; }
         if (o.ablageZu?.()) {
           for (let i = 0; ; i++) { const r = await fragen(t(i ? 'zuNoch' : 'titel'), t('zu'), [[t('laden', { m }), 'laden'], [t('nachsehen'), 'sehen', true]]);

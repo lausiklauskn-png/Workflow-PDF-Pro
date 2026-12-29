@@ -66,7 +66,7 @@ const FAELLE = [
   { name: 'Angaben: Entfernen ohne Rückgängig', teil: 'J', datei: ANG, alt: "toast(T('entfernt'), async function () {", neu: "void (async function () {" },
   { name: 'Angaben: Rückgängig hängt hinten an', teil: 'J', datei: ANG, alt: 'j.personen.splice(Math.max(0, platz), 0, weg)', neu: 'j.personen.push(weg)' },
   { name: 'Angaben: Inhalt ohne Bezeichnung fällt weg', teil: 'J', datei: ANG, alt: 'if (n || w) p.frei.push', neu: 'if (n) p.frei.push' },
-  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: CSS, alt: /  html\.wpp-neu\.wpp-einst-offen \.toast \{[^\n]*\n/, neu: '' },
+  { name: 'Angaben: Hinweis verdeckt „Speichern“ am Handy', teil: 'J', datei: BIBCSS, alt: '.toast:has(~ #modals > .dlg-grund) { bottom: auto !important; }', neu: '.toast:has(~ #modals > .dlg-grund) { top: auto !important; bottom: .5rem !important; }' },   // seit Kern 1.2.26 steht der Hinweis bei offenem Fenster oben
   { name: 'Netz: „eigenes Netz“, solange es lädt', teil: 'H', datei: JS, alt: "lage === 'fehlt' ? '…' : ", neu: '' },
   { name: 'Netz: Grund am Handy abgeschnitten', teil: 'K', datei: CSS, alt: '#wppNetz .pro-zustand { white-space: normal;', neu: '#wppNetz .pro-zustand {' },
   { name: 'Sprachen: Netz-Kasten deutsch', teil: 'K', datei: NETZ, alt: "'Answer in the network'", neu: "'Im Netz antworten'" },

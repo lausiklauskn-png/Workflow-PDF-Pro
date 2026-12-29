@@ -8,8 +8,8 @@
     "tools/native/test-pro-zeichen.mjs"
   ],
   "dateien": {
-    "native/pro-zeichen.js": "6ff64b11debd04b326e076148187d9554cbab5d796ef46e29133397db671c4a0",
+    "native/pro-zeichen.js": "549f25016a6d8739569c14f71954bd04fed02093ea38813e67859cba034cebba",
     "native/pro-zeichen.css": "9d72e39c77f52cd8a786c8f6057fa539e9459ce86a0e8c332af0d1522df2e0a1",
-    "tools/native/test-pro-zeichen.mjs": "e44d398730be6ad62c17c0442325a70742414baec9ea47bda8cfd7f4f5e0ac5c"
+    "tools/native/test-pro-zeichen.mjs": "e8f94ef4621fa5c74f799f5cf7b493f37ec338dba92aae7584e392897fdcb3f0"
   }
 }

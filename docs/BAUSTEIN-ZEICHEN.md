@@ -21,7 +21,7 @@ genauso aussehen. Quelle ist dieses Repo, Pin `native/pro-zeichen-herkunft.json`
 
 ```js
 const z = ProZeichen.sinn({
-  stand: () => ({ art: 'aus', prozent: 0, grund: '' }),   // 'aus' | 'laedt' | 'ordnet' | 'bereit' | 'fehler'; stilles Einordnen als 'bereit' melden
+  stand: () => ({ art: 'aus', prozent: 0 }),   // 'aus' | 'laedt' | 'ordnet' | 'bereit' | 'fehler'; stilles Einordnen als 'bereit' melden
   liegtDa: async () => false,        // Modell vollständig auf dem Gerät? Nur nachsehen, nie laden
   einschalten: (laden) => {},        // laden = true: die Person hat zugestimmt · false: nur mit dem Modell vom Gerät
   ausschalten: () => {}, anhalten: () => {}, nochmal: () => {},

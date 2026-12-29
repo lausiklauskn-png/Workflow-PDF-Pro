@@ -13,7 +13,7 @@
   const merken = () => { const w = W(); if (!w.EINST.bedeutung) { w.EINST.bedeutung = true; w.einstSpeichern(); } };
   const S = {
     stand() { const B = BED(); if (!B) return null; const o = B.ordnet;
-      return { art: B.zustand === 'ordnet' && B.still ? 'bereit' : B.zustand, prozent: B.zustand === 'laedt' ? B.stand?.prozent : o?.gesamt ? o.fertig / o.gesamt * 100 : 0, grund: (L()?.querySelector('[data-bed-text]')?.textContent || '').replace(/^⚠️\s*/u, '') }; },
+      return { art: B.zustand === 'ordnet' && B.still ? 'bereit' : B.zustand, prozent: B.zustand === 'laedt' ? B.stand?.prozent : o?.gesamt ? o.fertig / o.gesamt * 100 : 0 }; },
     liegtDa,
     // Mit Zustimmung lädt der Kern und ordnet alles ein; ohne nur mit dem Modell vom Gerät, Neues ordnet er danach still ein
     einschalten(laden) { merken(); return W().bedeutung.bedeutungStarten(laden ? undefined : { einordnen: false }); },

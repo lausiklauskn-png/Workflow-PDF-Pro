@@ -211,6 +211,8 @@ html.wpp-neu #wppUeberall { margin-top: .75rem; font-size: .875rem; }
 
 /* Toast klein und unten: eine Zeile, verdeckt nichts dauerhaft (der Kern blendet ihn nach 4–7 s aus) */
 html.wpp-neu .toast { white-space: normal; overflow-wrap: anywhere; bottom: var(--wpp-toast-unten, calc(.5rem + env(safe-area-inset-bottom, 0px))); padding: .375rem .75rem; border-radius: 10px; font-size: .8125rem; line-height: 1.3; max-width: min(calc(100vw - 1rem), 30rem); width: max-content; box-sizing: border-box; display: flex; align-items: center; gap: .5rem; }
+/* Bei offenem Fenster steht der Hinweis oben (Kern 1.2.26). Die Hülle setzt sonst seinen unteren Rand (Leiste am unteren Rand, „Text ändern“, Einstellungen): beides zusammen zöge ihn über das ganze Fenster. */
+.toast:has(~ #modals > .dlg-grund) { bottom: auto !important; }
 html.wpp-neu .toast button { flex: none; min-height: 1.5rem; margin-left: .25rem; padding: .125rem .5rem; font-size: .75rem; white-space: nowrap; display: inline-flex; align-items: center; gap: .25rem; }
 
 /* Kopf höchstens zwei Zeilen: die alte zweite Zeile (OCR + Lampen-Pille) gibt es nicht mehr */

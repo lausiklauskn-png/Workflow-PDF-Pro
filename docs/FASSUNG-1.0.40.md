@@ -15,6 +15,7 @@ Kern Workflow PDF Basic 1.2.26 (d79a711e): Alle Fenster des Kerns haben das neue
 - Ein Datum, das vor 1.0.40 verloren ging, kommt nicht zurück; nach der nächsten Sicherung stimmt es.
 - Der graue Punkt am Aufklapp-Knopf heißt „hier steht noch mehr“, der rote „Sicherung empfohlen“.
 - Copilot-Maske: Eine einzelne Zeile „Nachname – Testfeld“ ohne zweite Angabe daneben bleibt lesbar.
-- Listen im Copilot: Mit mehreren Leerzeichen als Trennung bleibt in etwa 5 von 100 gestellten Tabellen ein Name lesbar, sonst in 2 bis 3 (`docs/COPILOT.md`).
-- Am Handy verdeckt die Kurzmeldung oben für einen Moment den Titel eines hohen Fensters; Tipps gehen durch sie hindurch.
+- Listen im Copilot: Fehlen in einer Tabelle Zellen oder Trennzeichen, bleibt manchmal ein Name lesbar; ein Name aus einem gewöhnlichen Wort („Ende“, „Grund“) am ehesten (Messwerte in `docs/COPILOT.md`).
+- Am Handy verdeckt die Kurzmeldung oben für einen Moment den Titel eines hohen Fensters; Tipps gehen durch sie hindurch, nur ein Knopf in der Meldung („Felder erkennen“) liegt bei großer Schrift einige Sekunden über ⓘ und ✕.
+- ✦ ragt bei 740 × 360 und 130 % Schrift über den Rand des Siegel-Fensters.
 - Auf keinem echten Gerät geprüft.
