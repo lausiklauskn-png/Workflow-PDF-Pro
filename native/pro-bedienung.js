@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   if (window.ProBedienung) return;
-  const FASSUNG = 7;   // 7 (2026-10-31, Pro-Umbau 14 A3): pro-ueberall.js Fassung 3 kennt die Fächer V3, Familienakte, Eingang-Familienakte
+  const FASSUNG = 11;   // 11 (2026-12-28): Satz zum öffentlichen Netz im Chefcode. 9 (2026-12-25): Hintergrundaufgabe rechnet bei dunklem Bildschirm weiter (Wake Lock, Uhr für verdeckte Seiten), „Anhalten“. 7 (2026-10-31, Pro-Umbau 14 A3): pro-ueberall.js Fassung 3 kennt die Fächer V3, Familienakte, Eingang-Familienakte
   const root = document.documentElement;
   // de en ru pl ar — jede App nutzt die Sprachen, die sie kennt; fehlt eine, gilt Deutsch.
   const WORTE = {

@@ -291,6 +291,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Werkzeuge in der Leiste
         run: npm run test:leiste-werkzeuge
+      - name: Lage der Kurzmeldung
+        run: npm run test:kurzmeldung
   handyleiste:
     # Klaus' Handy (1.0.31): kein Bedienknopf unter Handy-Tasten, Wischleiste oder Aussparung; samt Gegenprobe.
     runs-on: ubuntu-24.04

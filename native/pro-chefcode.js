@@ -11,6 +11,10 @@
      ändern oder entfernen geht an ihrem Gerät nur mit der Chef-PIN. Einen NEUEN Zettel des Chefs nehmen sie ohne PIN an (sonst
      müsste der Chef nach jedem Codewechsel an jedes Gerät).
    - Falsche PIN: nach 5 Fehlversuchen Wartezeit (30 s, dann doppelt, höchstens 1 Stunde).
+   Fassung 3 (21.12.2026, Befund aus Workflow PDF Pro): Ist Modul 23 beim Zeichnen noch nicht geladen (langsames Gerät, Einstellungen
+   gleich nach dem Start), sieht der Kasten selbst nach und zeichnet sich nach, sobald es da ist – nur solange „fehlt“, höchstens 60 s.
+   Fassung 4 (28.12.2026, Bauregel „Netz und Inhalte“): nur der Satz zum öffentlichen Netz. Wer ihn übernimmt, darf öffentlich auch
+   wirklich nichts aus Unterlagen beantworten (hier modules/rendezvous-init.js).
    Grenzen (benannt): wer die App bedient, kann sie deinstallieren oder ihre Daten löschen — die PIN schützt die Einstellung, nicht
    das Gerät. Der Zettel ist der Code in gepackter Form: wer ihn hat, ist im Netz; er gehört nur in vertraute Hände. Der Prüfwert im
    Zettel erlaubt mit viel Rechenzeit das Erraten einer kurzen PIN — eine längere PIN hilft.
@@ -19,7 +23,8 @@
 (() => {
   'use strict';
   if (window.ProChefcode) return;
-  const FASSUNG = 2;
+  const FASSUNG = 4;
+  const NACHSEHEN_MS = 300, NACHSEHEN_BIS_MS = 60000; // Modul 23 kommt später: so oft und so lange nachsehen
   const MIN = 12;                                   // wie NETZ_CODE_MIN in Modul 23
   const NAME = 'Chefcode';                          // Name des Netzes in der Einstellung von Modul 23
   const RELAIS_VORGABE = 'wss://relay.family-projekt.de';
@@ -253,11 +258,11 @@
   const WORTE = {
     titel:      ['Chefcode', 'Boss code', 'Код руководителя', 'Kod szefa', 'رمز المدير'],
     kurz:       ['Gleicher Code = eigenes Netz deiner Arbeitsplätze. Nur der Chef legt ihn fest.', 'Same code = your own network of workplaces. Only the boss sets it.', 'Один код = своя сеть рабочих мест. Задаёт его только руководитель.', 'Ten sam kod = własna sieć stanowisk. Ustala go tylko szef.', 'نفس الرمز = شبكة خاصة لأماكن عملك. المدير وحده يحدده.'],
-    mehr1:      ['Wer in einer Pro-App im selben Chefcode-Netz ist, findet die Dokumente der anderen. Fremde ohne Code sehen es nicht, alles darin ist verschlüsselt. Ohne Code bleibt das öffentliche Netz, dort gehen nur Titel, Datum und Betrag hinaus.',
-                 'Pro apps in the same boss-code network find each other\'s documents. Strangers without the code cannot see it; everything in it is encrypted. Without a code the public network stays, where only title, date and amount go out.',
-                 'Pro-приложения в одной сети с кодом находят документы друг друга. Чужие без кода её не видят, всё внутри зашифровано. Без кода остаётся общая сеть: туда уходят только название, дата и сумма.',
-                 'Aplikacje Pro w tej samej sieci z kodem znajdują nawzajem swoje dokumenty. Obcy bez kodu jej nie widzą, wszystko jest szyfrowane. Bez kodu zostaje sieć publiczna: wychodzą tylko tytuł, data i kwota.',
-                 'تطبيقات Pro في نفس شبكة الرمز تجد مستندات بعضها. لا يراها الغرباء دون الرمز، وكل ما فيها مشفّر. دون رمز تبقى الشبكة العامة، ويخرج إليها العنوان والتاريخ والمبلغ فقط.'],
+    mehr1:      ['Wer in einer Pro-App im selben Chefcode-Netz ist, findet die Dokumente der anderen. Fremde ohne Code sehen es nicht, alles darin ist verschlüsselt. Ohne Code bleibt das öffentliche Netz: dort ist nur zu sehen, was die App ist und kann, nie etwas aus deinen Unterlagen.',
+                 'Pro apps in the same boss-code network find each other\'s documents. Strangers without the code cannot see it; everything in it is encrypted. Without a code the public network stays: it only shows what the app is and can do, never anything from your files.',
+                 'Pro-приложения в одной сети с кодом находят документы друг друга. Чужие без кода её не видят, всё внутри зашифровано. Без кода остаётся общая сеть: там видно лишь, что это за приложение и что оно умеет, и ничего из ваших документов.',
+                 'Aplikacje Pro w tej samej sieci z kodem znajdują nawzajem swoje dokumenty. Obcy bez kodu jej nie widzą, wszystko jest szyfrowane. Bez kodu zostaje sieć publiczna: widać tam tylko, czym jest aplikacja i co potrafi, nigdy nic z twoich dokumentów.',
+                 'تطبيقات Pro في نفس شبكة الرمز تجد مستندات بعضها. لا يراها الغرباء دون الرمز، وكل ما فيها مشفّر. دون رمز تبقى الشبكة العامة: لا يظهر فيها إلا ما هو التطبيق وما يستطيع فعله، ولا شيء من مستنداتك أبدًا.'],
     mehr2:      ['Der Chef legt eine Chef-PIN (6–12 Ziffern) und den Code fest (mindestens 12 Buchstaben oder Ziffern). Mitarbeiter treten mit dem Beitritts-Zettel bei, den der Chef erzeugt: sie sehen den Code nie und können ihn ohne Chef-PIN nicht ändern. Ein neuer Code gilt sofort; die anderen brauchen dann einen neuen Zettel. Die PIN schützt die Einstellung, nicht das Gerät: wer die App bedient, kann sie trotzdem löschen.',
                  'The boss sets a boss PIN (6–12 digits) and the code (at least 12 letters or digits). Staff join with the joining slip the boss creates: they never see the code and cannot change it without the boss PIN. A new code applies at once; the others then need a new slip. The PIN protects the setting, not the device: whoever uses the app can still delete it.',
                  'Руководитель задаёт PIN (6–12 цифр) и код (не менее 12 букв или цифр). Сотрудники присоединяются по листку, который создаёт руководитель: код они не видят и без PIN изменить не могут. Новый код действует сразу; остальным нужен новый листок. PIN защищает настройку, а не устройство.',
@@ -386,7 +391,13 @@
       punkt.append(el('span', 'pro-punkt'), document.createTextNode(s));
       lage.replaceChildren(punkt);
       bereich.replaceChildren();
-      if (z.lage === 'fehlt') return z;
+      if (z.lage === 'fehlt') {
+        // Modul 23 ist (noch) nicht da: nachsehen, bis es bereit ist, dann einmal neu zeichnen. Jedes neue Zeichnen löscht die alte Uhr.
+        const bis = Date.now() + NACHSEHEN_BIS_MS;
+        const nachsehen = () => { if (hatNetz(rdv())) zeichnen(); else if (Date.now() < bis) uhr = setTimeout(nachsehen, NACHSEHEN_MS); };
+        uhr = setTimeout(nachsehen, NACHSEHEN_MS);
+        return z;
+      }
 
       if (!z.pin) {
         // Noch keine Chef-PIN an diesem Gerät: Chef richtet ein (oder legt zu einem Fassung-1-Netz nur die PIN fest), Mitarbeiter tritt bei.

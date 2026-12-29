@@ -131,6 +131,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onDestroy(){
         WebView alt=bridge==null?null:bridge.getWebView();
         super.onDestroy();
+        de.familyprojekt.hintergrund.HintergrundSchluss.fensterWeg();
         if(alt!=null){if(alt.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)alt.getParent()).removeView(alt);alt.destroy();}
     }
     @Override public void onStop(){if(falz!=null)falz.aus();super.onStop();}

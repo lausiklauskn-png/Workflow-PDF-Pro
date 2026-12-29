@@ -1,7 +1,7 @@
 {
   "_": "Gemeinsame Bausteine aller Pro-Apps (Bedienung, Hintergrundaufgabe, Gerätecheck, Überall suchen, Chefcode). Quelle: Private Brain Pro. Nie von Hand ändern.",
   "quelle": "lausiklauskn-png/Privat-Brain-Pro",
-  "fassung": 7,
+  "fassung": 11,
   "pfade": [
     "native/pro-bedienung.js",
     "native/pro-bedienung.css",
@@ -14,16 +14,16 @@
     "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java"
   ],
   "dateien": {
-    "pro-bedienung.js": "32f9221fb62d4f2263dcb564d5c3d376f0492d9f016dce50c687541520bb7a01",
+    "pro-bedienung.js": "fb207fa1b858d1aaccb36e37d2874c20dc18b66e709ce6f8c4ef0d61137b75ea",
     "pro-bedienung.css": "cd2b3e6307a3c68fdc828f59d5e950085268678463a027ced64562100e2b67d5",
-    "pro-hintergrund.js": "64e2e803df220650e45dde1c6e403711ebb7b76a6f6786ad6422043fb84c9e62",
+    "pro-hintergrund.js": "4bf1893211d3942845654bf419163be0c33dc18f027db3b4229ba8ac019d5589",
     "pro-geraet.js": "b18c26f8d0bd755c6a4fe5a8948e8457f7d9ed73b69dac938f8c9bab1326f710",
     "pro-ueberall.js": "6d0ff49b3d1d25b757df53e0be270fedac857e708ecf1f53dadf613a53de9cd2",
     "pro-ueberall.css": "524f0829ebb22b3c3af06c0cd368c2281bfe10bfa2eaab0d2c4b06a153215231",
-    "pro-chefcode.js": "9bbd9957581573b8c87eb403fa067a041cbead8ccbc1a96346199dda8cad4674",
-    "ProHintergrundPlugin.java": "551ae06d05e2b60d679930ef6c7bdee6794d3226f33398acee1403174aa9aa01",
-    "ProHintergrundDienst.java": "b37268634112b206d2e07dd60e91866cb8285f68249c068ce4bf4d664a17b014"
+    "pro-chefcode.js": "b7772c9107c1661d42aa814363f556fa934b6092c5ef4c57752f1c7299a32bec",
+    "ProHintergrundPlugin.java": "bf421a8efe9b8c084dbc8994ec7e9e31c6963a6f5d3f6bba8c781c8e223ede10",
+    "ProHintergrundDienst.java": "216278e42edc2abe31a3a585294351e9e4831c0163541c57716741088fbf349a"
   },
-  "commit": "15ba39c36405d8312f08b6191a4725759eb84da3",
-  "probe": "99d0c19a4cc2eea2168034abb54bacd3581b557e7c842f0fc881024f483c5ceb"
+  "commit": "31219f641a85cb1757b9c8cfe9ec5b614aed764f",
+  "probe": "3dd985b16a737ece5f4a96255916b80edbd834349b600a82385ea9dbbbb2d7d0"
 }

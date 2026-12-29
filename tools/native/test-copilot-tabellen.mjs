@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { VERGLEICH, lesbar, maskeAus, neuLesbar, texte } from './maske-zufall.mjs';
+import { DOPPELPUNKT, VERGLEICH, lesbar, maskeAus, neuLesbar, texte } from './maske-zufall.mjs';
 
 const www = resolve(process.env.WWW || join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'www')), ordner = join(www, 'native', readdirSync(join(www, 'native')).find((n) => /^copilot-[0-9a-f]{12}$/.test(n)));
 const maske = await maskeAus(ordner), da = (x, w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, 'u').test(x);
@@ -58,4 +58,29 @@ test('k Zufall gegen 1.0.38: nichts neu lesbar, Rückweg überall genau', () => 
   l.forEach(({ t, profil, geheim }, i) => { if (v.lesbar[i]) vorher++; const r = maske(t, profil); if (r.leck) { gesperrt++; return; } if (r.zurueck !== t) falsch.push(t); const x = lesbar(r.text, geheim, profil.stellen), w = neuLesbar(v.lesbar[i], x); if (Object.keys(x).length) offen++; if (w.length) neu.push(`${w.join(', ')}: ${t} → ${r.text}`); });
   console.log(`# ${l.length} Texte: mit lesbarer Angabe ${offen} (1.0.38: ${vorher}), neu lesbar ${neu.length}, Rückweg falsch ${falsch.length}, nicht hinausgegeben ${gesperrt}`);
   assert.equal(neu.length, 0, 'neu lesbar ' + zeigen(neu)); assert.equal(falsch.length, 0, 'Rückweg falsch ' + zeigen(falsch)); assert.ok(offen < vorher / 3, `lesbar ${offen} statt ${vorher}`); assert.ok(gesperrt <= 10, `nicht hinausgegeben ${gesperrt}`);
+});
+
+test('l Doppelpunkt trennt Spalten (Rückschritt der 1.0.40), Uhrzeit und Formular bleiben, was sie sind', () => {
+  const wer = ['Mara Sommer', 'Jorin Sandmoor', 'Ole Quendelin'], wort = (l) => l.flatMap((x) => x.split(' ')), faelle = [];
+  for (const d of [': ', ':', ' : ']) for (const fuge of ['\n', '\n\n']) {
+    const t = (kopf, ...z) => [kopf.join(d), z.map((x) => x.join(d)).join('\n')].join(fuge);
+    faelle.push({ t: t(['Name', 'Geburtsdatum'], [wer[0], '16.04.1958']), weg: [...wort([wer[0]]), '16\\.04\\.1958'], bleibt: [`Name${d}Geburtsdatum`] },
+      { t: t(['Nachname', 'Geburtsdatum'], ['Sommer', '16.04.1958'], ['Sandmoor', '17.04.1958'], ['Quendelin', '18.04.1961']), weg: ['Sommer', 'Sandmoor', 'Quendelin', '16\\.04\\.1958', '17\\.04\\.1958', '18\\.04\\.1961'] },
+      { t: t(['Mieter', 'Kundennummer'], ...wer.map((n, i) => [n, `4821337${i}`])), weg: [...wort(wer), '48213370', '48213371', '48213372'] },
+      { t: t(['Kundennummer', 'Name'], ...wer.map((n, i) => [`4821337${i}`, n])), weg: [...wort(wer), '48213370', '48213371', '48213372'] },
+      { t: t(['Name', 'Geburtsdatum', 'Wohnort'], [wer[0], '16.04.1958', 'Husum'], [wer[1], '17.04.1958', 'Tönning']), weg: [...wort(wer.slice(0, 2)), '1958', 'Husum', 'Tönning'] },
+      { t: t(['Art', 'Kundennummer', 'Teilnehmer'], ['Mieter', '48213370', 'Statuski'], ['Mieter', '48213371', 'Sandmoor']), weg: ['48213370', '48213371', 'Statuski', 'Sandmoor'] },
+      { t: t(['Name', 'Zeit'], [wer[0], '10:30'], [wer[1], '11:45 Uhr']), weg: wort(wer.slice(0, 2)), bleibt: ['10:30', '11:45 Uhr'] },
+      { t: t(['Name', 'Zeit', 'Kundennummer'], [wer[0], '10:30', '482'], [wer[1], '11:45', '483']), weg: [...wort(wer.slice(0, 2)), '482', '483'], bleibt: ['10:30', '11:45'] },
+      { t: t(['Mieter', 'Kundennummer'], [wer[0], '48213370']) + '\n' + t(['Name', 'Menge'], [wer[1], '12']), weg: [...wort(wer.slice(0, 2)), '48213370'] });
+  }
+  faelle.push({ t: 'Name: Geburtsdatum\nMara Sommer: 16.04.1958\n\nBetrag: 20,00\nDatum: 01.03.2026', weg: ['Sommer', '1958'], bleibt: ['Betrag: 20,00', 'Datum: 01.03.2026'] },
+    { t: 'Name: Mara Sommer\nGeburtsdatum: 16.04.1958\nBetrag: 20,00', weg: ['Sommer', '1958'], bleibt: ['Name:', 'Geburtsdatum:', 'Betrag: 20,00'] }, { t: 'Name: Betrag\nStrom: 80,00\nMara Sommer: 20,00', weg: ['Sommer'], bleibt: ['Strom: 80,00'] });
+  // „Nachname, Vorname“ ist eine Überschrift; eine leere Zelle vorn (Zeilennummer ohne Titel) ändert nichts
+  for (const x of [' | ', '; ', '\t', '   ', ': ']) faelle.push({ t: [['Nachname', 'Kundennummer'], ['Testfeld', '4821337'], ['Datum', 'Nachname, Vorname'], ['01.03.2026', 'Sandmoor, Zorvane'], ['02.03.2026', 'Quendelin, Ole']].map((l) => l.join(x)).join('\n'), weg: ['Testfeld', '4821337', 'Sandmoor', 'Zorvane', 'Quendelin', 'Ole'] });
+  faelle.push({ t: '\tName\tGeburtsdatum\n\tMara Testfeld\t16.04.1958\n\tOle Sandmoor\t17.04.1958', weg: ['Testfeld', 'Sandmoor', '1958'] }, { t: '\tNachname\tKundennummer\n1\tTestfeld\t482133\n2\tSandmoor\t482134', weg: ['Testfeld', 'Sandmoor', '482133', '482134'] });
+  const rot = gut(faelle); assert.equal(rot.length, 0, `${faelle.length} Fälle, ${zeigen(rot)}`);
+  let offen = 0; const falsch = [], l = texte(20261230, 1500, DOPPELPUNKT); for (const { t, profil, geheim } of l) { const r = maske(t, profil); if (r.leck) continue; if (r.zurueck !== t) falsch.push(t); if (Object.keys(lesbar(r.text, geheim, profil.stellen)).length) offen++; }
+  console.log(`# ${l.length} Texte mit Doppelpunkt: mit lesbarer Angabe ${offen} (1.0.40: rund 950), Rückweg falsch ${falsch.length}`);
+  assert.equal(falsch.length, 0, 'Rückweg falsch ' + zeigen(falsch)); assert.ok(offen < l.length * 0.13, `lesbar ${offen} von ${l.length}`);
 });

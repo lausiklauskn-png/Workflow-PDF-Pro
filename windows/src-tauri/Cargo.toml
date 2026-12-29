@@ -1,6 +1,6 @@
 [package]
 name = "workflow-pdf-pro"
-version = "1.0.40"
+version = "1.0.41"
 description = "Workflow PDF Pro für Windows"
 edition = "2021"
 publish = false
