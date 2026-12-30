@@ -41,6 +41,13 @@ const FAELLE = [
   { name: 'niedrig: App-Kopf lässt sich nicht holen', teil: '6', datei: DOK, von: 'onclick = function () { appKopf(true); };', zu: 'onclick = function () {};' },
   { name: 'niedrig: App-Kopf bleibt nach dem Tipp ins Dokument', teil: '6', datei: DOK, von: "e.target.closest('#sc-ed, #wppWzLeiste')) appKopf(false);", zu: "false) appKopf(false);" },
   { name: 'niedrig: Leiste mit Wörtern angeschnitten', teil: '6', datei: DCSS, von: 'html.wpp-niedrig .wpp-wzleiste .wpp-werkzeug.wpp-werkzeug,', zu: '.wpp-nichts,' },
+  { name: 'Kontrolle 8', teil: '8', gruen: true },
+  { name: 'Strg + Mausrad zoomt nichts', teil: '8', alt: { ohneRad: true } },
+  { name: 'Strg + Mausrad zoomt nicht auf den Zeiger', teil: '8', alt: { zoomOben: true } },
+  { name: 'Strg + / − / 0 ohne Wirkung', teil: '8', alt: { ohneTasten: true } },
+  { name: 'Strg-Rad kommt beim Browser an', teil: '8', datei: DOK, von: "alt('ohneRad')) return; e.preventDefault();", zu: "alt('ohneRad')) return;" },
+  { name: 'Zoom auch unter einem offenen Fenster', teil: '8', datei: DOK, von: "return !!document.querySelector('dialog[open], #modals > .dlg-grund, .wpp-scan:not([hidden])');", zu: 'return false;' },
+  { name: 'Lupe fehlt im Kopf', teil: '8', datei: DCSS, von: '.wpp-dok-zoom > svg { flex: none;', zu: '.wpp-dok-zoom > svg { display: none;' },
   { name: 'dicker roter Schieber', teil: '4', datei: DCSS, von: '.ed-fuss .wfsch-griff { top: 2px;', zu: '.wpp-nichts { top: 2px;' }
 ];
 

@@ -93,7 +93,7 @@
   const N = (s) => L().PDFName.of(s);
   function familieAus(name, flags, extra) {
     const n = name.replace(/^[A-Z]{6}\+/, '').toLowerCase(), F = flags || 0;
-    const familie = /mono|courier|consol|cousine/.test(n) ? 'mono' : /calibri|carlito/.test(n) ? 'calibri'
+    const familie = /mono|courier|consol|cousine/.test(n) ? 'mono' : /calibri|carlito/.test(n) ? 'calibri' : /verdana|dejavu ?sans|dejavusans|vera ?sans|verasans/.test(n) ? 'verdana'
       : /sans|arial|helvet|arimo|roboto|verdana|inter|lato|montserrat|segoe|tahoma|gothic|grotesk|frutiger|univers|myriad|din\b|aptos/.test(n) ? 'sans'
       : /serif|times|tinos|georgia|garamond|book|minion|palatino|cambria|caladea|merriweather|lora|roman|charter|century|antiqua/.test(n) ? 'serif' : F & 1 ? 'mono' : F & 2 ? 'serif' : 'sans';
     return { familie, fett: /bold|black|heavy|semibold|demi|extrab|(^|[-,])bd/.test(n) || !!(F & 262144) || (extra && extra.gewicht >= 600), kursiv: /italic|oblique|kursiv|(^|[-,])it$/.test(n) || !!(F & 64) || (extra && Math.abs(extra.winkel || 0) > 3) };
@@ -139,19 +139,27 @@
     const P = L(), page = dok.getPage(i), node = page.node, ctx = dok.context;
     const inhalt = node.Contents(); let bytes = new Uint8Array(0);
     if (inhalt) { const teile = inhalt instanceof P.PDFArray ? Array.from({ length: inhalt.size() }, (x, k) => inhalt.lookup(k)) : [inhalt]; const roh = teile.filter(Boolean).map(strom); let n = 0; roh.forEach((r) => { n += r.length + 1; }); bytes = new Uint8Array(n); n = 0; for (const r of roh) { bytes.set(r, n); n += r.length; bytes[n++] = 10; } }
-    const A = { dok, index: i, seite: page, laeufe: [], kanten: [], bilder: [], ebenen: [], schriften: new Map() };
+    const A = { dok, index: i, seite: page, laeufe: [], kanten: [], bilder: [], flaechen: [], folge: 0, ebenen: [], schriften: new Map() };
     const res = node.Resources() || ctx.obj({});
-    ebene(A, { bytes, res, art: 'seite', tief: 0 }, { ctm: EINS, farbe: {}, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, tr: 0, alpha: 1, font: null, tfs: 0 });
-    return A;
+    ebene(A, { bytes, res, art: 'seite', tief: 0 }, { ctm: EINS, farbe: {}, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, tr: 0, alpha: 1, font: null, tfs: 0, klipp: null, misch: false });
+    verdeckt(A); return A;
+  }
+  /* Text, über den danach ein deckendes Bild gemalt wird (durchsuchbare Scans mancher Programme: normale Schrift, das Seitenbild darüber): lesbar für
+     die Suche, zu sehen ist nur das Bild. Er gilt wie unsichtbarer Text, sonst änderte sich nur der Text im Hintergrund. */
+  function verdeckt(A) {
+    if (W.__textAlt && W.__textAlt.verdecktSichtbar) return; // nur Gegenprobe
+    for (const b of A.bilder) { if (!b.deckt) continue; const m = b.ctm, d = m[0] * m[3] - m[1] * m[2], k = b.klipp; if (!d) continue;
+      for (let i = 0; i < b.nr; i++) for (const g of A.laeufe[i].glyphen) { if (g.verdeckt) continue; const x = (g.x + g.x2) / 2 + g.trm[2] * 0.3, y = (g.y + g.y2) / 2 + g.trm[3] * 0.3, u = ((x - m[4]) * m[3] - (y - m[5]) * m[2]) / d, v = ((y - m[5]) * m[0] - (x - m[4]) * m[1]) / d; if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && (!k || (x >= k[0] && y >= k[1] && x <= k[2] && y <= k[3]))) g.verdeckt = true; } }
   }
   function ebene(A, E, z0) {
     const P = L(); E.ops = zerlegen(E.bytes); E.nr = A.ebenen.length; A.ebenen.push(E);
+    const ebeneAus = !!z0.ebeneAus; /* in einer Ebene, die ausgeblendet sein kann */
     const quelle = (o) => { let t = ''; for (let k = o.s; k < o.e; k++) t += String.fromCharCode(E.bytes[k]); return t; };
     const holen = (art, name) => { const d = E.res.lookup(N(art)); return d && d.lookup ? d.lookup(N(name)) : null; };
     const roh = (art, name) => { const d = E.res.lookup(N(art)); return d && d.get ? d.get(N(name)) : null; };
     let z = Object.assign({}, z0, { farbe: Object.assign({}, z0.farbe) }), tm = EINS, tlm = EINS, pfad = [], pos = null, letzteLaeufe = [], marken = []; const stapel = [];
     const zeig = (o, teile, k) => {
-      if (!z.font) return; const f = z.font, lauf = { e: E, op: k, z: Object.assign({}, z, { farbe: Object.assign({}, z.farbe) }), glyphen: [], teile, marken: marken.filter(Boolean) };
+      if (!z.font) return; const f = z.font, lauf = { e: E, op: k, z: Object.assign({}, z, { farbe: Object.assign({}, z.farbe) }), glyphen: [], teile, folge: ++A.folge, marken: marken.filter(Boolean) };
       teile.forEach((t, ti) => {
         if (t.t === 'num') { tm = mal([1, 0, 0, 1, -t.v / 1000 * z.tfs * z.th, 0], tm); return; }
         if (t.t !== 'str') return;
@@ -166,7 +174,13 @@
       A.laeufe.push(lauf); letzteLaeufe.push(lauf);
     };
     const kante = (x1, y1, x2, y2) => { const a = punkt(z.ctm, x1, y1), b = punkt(z.ctm, x2, y2); pfad.push([a[0], a[1], b[0], b[1]]); };
-    const malen = () => { A.kanten.push(...pfad); pfad = []; pos = null; };
+    /* Was gemalt wird, mit Rahmen und Reihenfolge: liegt etwas zwischen Seitenbild und weißer Schrift, ist sie zu sehen (Tabellenkopf) */
+    let rahmen = null, punkte = []; const eck = (x, y) => { const q = punkt(z.ctm, x, y); punkte.push(q); rahmen = rahmen ? [Math.min(rahmen[0], q[0]), Math.min(rahmen[1], q[1]), Math.max(rahmen[2], q[0]), Math.max(rahmen[3], q[1])] : [q[0], q[1], q[0], q[1]]; };
+    const flaeche = (r, strich) => { if (r) A.flaechen.push({ folge: ++A.folge, r, strich }); }, dicke = () => { const m = /([\d.]+)\s+w\s*$/.exec(z.farbe.w || ''); return (m ? +m[1] : 1) * Math.sqrt(Math.abs(z.ctm[0] * z.ctm[3] - z.ctm[1] * z.ctm[2])) / 2; };
+    /* Ausschnitt (W): nur ein gerades Rechteck ist sicher; bei jeder anderen Form (Raute, Bogen) ist unklar, was das Bild zudeckt, dann gilt nichts als verdeckt */
+    let schnitt = false, bogen = false; const klippen = () => { if (!schnitt) return; schnitt = false; const an = (v, a, e) => Math.abs(v - a) < 0.02 || Math.abs(v - e) < 0.02; if (bogen || punkte.length < 4 || punkte.some((q) => !an(q[0], rahmen[0], rahmen[2]) || !an(q[1], rahmen[1], rahmen[3]))) z.schief = true; if (!pfad.length) return; const x = pfad.flatMap((k) => [k[0], k[2]]), y = pfad.flatMap((k) => [k[1], k[3]]), k = z.klipp || [-1e9, -1e9, 1e9, 1e9]; z.klipp = [Math.max(k[0], Math.min(...x)), Math.max(k[1], Math.min(...y)), Math.min(k[2], Math.max(...x)), Math.min(k[3], Math.max(...y))]; };
+    const deckend = (d) => z.alpha > 0.98 && !z.misch && !z.schief && !marken.some((m) => m && ((m.e.ops[m.op].a[0] || {}).v === 'OC')) && !ebeneAus && !(d && d.has(N('OC'))) && !['SMask', 'Mask', 'SMaskInData'].some((k) => d && d.has(N(k))) && !(d && String(d.lookup(N('ImageMask'))) === 'true');
+    const malen = (fuellt) => { flaeche(rahmen, fuellt ? 0 : dicke()); klippen(); A.kanten.push(...pfad); pfad = []; pos = null; rahmen = null; punkte = []; bogen = false; };
     E.ops.forEach((o, k) => { const a = o.a, v = (j) => (a[j] ? a[j].v : 0); switch (o.op) {
       case 'q': stapel.push(Object.assign({}, z, { farbe: Object.assign({}, z.farbe) })); break;
       case 'Q': if (stapel.length) z = stapel.pop(); break;
@@ -186,25 +200,28 @@
       case 'g': case 'rg': case 'k': case 'cs': case 'sc': case 'scn': if (o.op !== 'sc' && o.op !== 'scn') z.farbe.fuell = quelle(o); else z.farbe.fuell = String(z.farbe.fuell || '').split('\n')[0] + '\n' + quelle(o); break;
       case 'G': case 'RG': case 'K': case 'CS': case 'SC': case 'SCN': if (o.op !== 'SC' && o.op !== 'SCN') z.farbe.strich = quelle(o); else z.farbe.strich = String(z.farbe.strich || '').split('\n')[0] + '\n' + quelle(o); break;
       case 'w': z.farbe.w = quelle(o); break;
-      case 'gs': { const g = holen('ExtGState', v(0)), ca = g && g.lookup && g.lookup(N('ca')); if (ca) z.alpha = ca.asNumber(); const gf = g && g.lookup && g.lookup(N('Font')); if (gf) throw unsicher('Schrift über Grafikzustand'); z.farbe.gs = quelle(o); } break;
-      case 'm': pos = [v(0), v(1)]; break;
-      case 'l': if (pos) kante(pos[0], pos[1], v(0), v(1)); pos = [v(0), v(1)]; break;
-      case 'c': pos = [v(4), v(5)]; break; case 'v': case 'y': pos = [v(2), v(3)]; break;
-      case 're': { const [x, y, w, h] = [v(0), v(1), v(2), v(3)]; kante(x, y, x + w, y); kante(x + w, y, x + w, y + h); kante(x + w, y + h, x, y + h); kante(x, y + h, x, y); } break;
-      case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': malen(); break;
-      case 'n': pfad = []; pos = null; break;
+      case 'gs': { const g = holen('ExtGState', v(0)), ca = g && g.lookup && g.lookup(N('ca')); if (ca) z.alpha = ca.asNumber(); const bm = g && g.lookup && g.lookup(N('BM')), sm = g && g.lookup && g.lookup(N('SMask')); if (bm || sm) z.misch = (bm && !['Normal', 'Compatible'].includes(nm(bm instanceof P.PDFArray ? bm.lookup(0) : bm))) || (sm && nm(sm) !== 'None'); const gf = g && g.lookup && g.lookup(N('Font')); if (gf) throw unsicher('Schrift über Grafikzustand'); z.farbe.gs = quelle(o); } break;
+      case 'm': pos = [v(0), v(1)]; eck(v(0), v(1)); break;
+      case 'l': eck(v(0), v(1)); if (pos) kante(pos[0], pos[1], v(0), v(1)); pos = [v(0), v(1)]; break;
+      case 'c': bogen = true; eck(v(0), v(1)); eck(v(2), v(3)); eck(v(4), v(5)); pos = [v(4), v(5)]; break; case 'v': case 'y': bogen = true; eck(v(0), v(1)); eck(v(2), v(3)); pos = [v(2), v(3)]; break;
+      case 're': { const [x, y, w, h] = [v(0), v(1), v(2), v(3)]; eck(x, y); eck(x + w, y); eck(x, y + h); eck(x + w, y + h); kante(x, y, x + w, y); kante(x + w, y, x + w, y + h); kante(x + w, y + h, x, y + h); kante(x, y + h, x, y); } break;
+      case 'S': case 's': malen(false); break; case 'sh': flaeche([-1e9, -1e9, 1e9, 1e9], 0); break;
+      case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': malen(true); break;
+      case 'W': case 'W*': schnitt = true; break;
+      case 'n': klippen(); pfad = []; pos = null; rahmen = null; punkte = []; bogen = false; break;
+      case 'BI': A.bilder.push({ e: E, op: k, name: '', folge: ++A.folge, obj: null, ctm: z.ctm, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(null) && !/\/(IM|ImageMask)\s+true/.test(quelle({ s: o.s, e: Math.min(o.e, o.s + 400) })) }); break;
       case 'BMC': marken.push(null); break;
       case 'BDC': marken.push({ op: k, e: E }); break;
       case 'EMC': marken.pop(); break;
       case 'Do': { const x = holen('XObject', v(0)); if (!(x instanceof P.PDFStream)) break; const st = nm(x.dict.lookup(N('Subtype')));
-        if (st === 'Image') { const m = z.ctm; A.bilder.push({ e: E, op: k, name: v(0), ref: roh('XObject', v(0)), obj: x, ctm: m, nr: A.laeufe.length }); }
+        if (st === 'Image') { const m = z.ctm; A.bilder.push({ e: E, op: k, name: v(0), folge: ++A.folge, ref: roh('XObject', v(0)), obj: x, ctm: m, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(x.dict) }); }
         else if (st === 'Form') { if (E.tief > 8) break; const mx = x.dict.lookup(N('Matrix')), m = mx ? Array.from({ length: 6 }, (q, j) => mx.lookup(j).asNumber()) : EINS; const r = x.dict.lookup(N('Resources')) || E.res;
-          ebene(A, { bytes: strom(x), res: r, art: 'form', tief: E.tief + 1, eltern: E, name: v(0), obj: x, op: k }, Object.assign({}, z, { ctm: mal(m, z.ctm) })); } } break;
+          ebene(A, { bytes: strom(x), res: r, art: 'form', tief: E.tief + 1, eltern: E, name: v(0), obj: x, op: k }, Object.assign({}, z, { ctm: mal(m, z.ctm), ebeneAus: ebeneAus || x.dict.has(N('OC')) || marken.some((q) => q && ((q.e.ops[q.op].a[0] || {}).v === 'OC')) })); } } break;
     } });
   }
 
   /* ---------- Zeilen bilden ---------- */
-  const sichtbar = (g) => g.lauf.z.tr !== 3 && g.lauf.z.tr !== 7 && g.lauf.z.alpha > 0.02;
+  const sichtbar = (g) => !g.verdeckt && g.lauf.z.tr !== 3 && g.lauf.z.tr !== 7 && g.lauf.z.alpha > 0.02;
   /* Senkrechte Linie (Tabellenrand) zwischen zwei Zeichen: dort endet die Zeile. */
   function strichDazwischen(A, s, g, ende) {
     return A.kanten.some((k) => { const a = [k[0] * s.ux + k[1] * s.uy, -k[0] * s.uy + k[1] * s.ux], b = [k[2] * s.ux + k[3] * s.uy, -k[2] * s.uy + k[3] * s.ux]; return Math.abs(a[0] - b[0]) < 1 && a[0] > ende - 0.5 && a[0] < g.p + 0.5 && Math.min(a[1], b[1]) < g.q + g.hoehe * 0.2 && Math.max(a[1], b[1]) > g.q + g.hoehe * 0.4; });
@@ -251,14 +268,14 @@
     for (let i = 0; i < n; i++) { const o = 12 + i * 16; T[String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3])] = { o: d.getUint32(o + 8), l: d.getUint32(o + 12) }; }
     const em = d.getUint16(T.head.o + 18), lang = d.getInt16(T.head.o + 50), ng = d.getUint16(T.maxp.o + 4), nh = d.getUint16(T.hhea.o + 34);
     const loca = (g) => (lang ? d.getUint32(T.loca.o + g * 4) : d.getUint16(T.loca.o + g * 2) * 2);
-    const breite = (g) => d.getUint16(T.hmtx.o + Math.min(g, nh - 1) * 4) / em; let gid = null;
+    const breite = (g) => d.getUint16(T.hmtx.o + Math.min(g, nh - 1) * 4) / em, vorn = (g) => d.getInt16(g < nh ? T.hmtx.o + g * 4 + 2 : T.hmtx.o + nh * 4 + (g - nh) * 2) / em; let gid = null;
     const nt = d.getUint16(T.cmap.o + 2);
     for (let i = 0; i < nt; i++) { const o = T.cmap.o + d.getUint32(T.cmap.o + 4 + i * 8 + 4), fm = d.getUint16(o);
       if (fm === 4 && !gid) { const sc = d.getUint16(o + 6) / 2; gid = (u) => { for (let k = 0; k < sc; k++) { const e = d.getUint16(o + 14 + k * 2); if (u > e) continue; const s = d.getUint16(o + 16 + sc * 2 + k * 2); if (u < s) return 0; const dl = d.getInt16(o + 16 + sc * 4 + k * 2), roP = o + 16 + sc * 6 + k * 2, ro = d.getUint16(roP); if (!ro) return (u + dl) & 65535; const g = d.getUint16(roP + ro + (u - s) * 2); return g ? (g + dl) & 65535 : 0; } return 0; }; } }
     if (!gid) throw new Error('Ersatzschrift ohne Zeichentafel');
     const ps = (() => { const o = T.name.o, c = d.getUint16(o + 2), so = o + d.getUint16(o + 4); for (let i = 0; i < c; i++) { const r = o + 6 + i * 12; if (d.getUint16(r + 6) === 6 && d.getUint16(r) === 3) { let t = ''; for (let k = 0; k < d.getUint16(r + 8); k += 2) t += String.fromCharCode(d.getUint16(so + d.getUint16(r + 10) + k)); return t; } } return 'Ersatz'; })();
     const os = T['OS/2'].o;
-    return { b, d, T, em, ng, nh, loca, breite, gid, ps, ascent: d.getInt16(T.hhea.o + 4) / em * 1000, descent: d.getInt16(T.hhea.o + 6) / em * 1000, cap: d.getInt16(os + 88) / em * 1000, bbox: [36, 38, 40, 42].map((k) => d.getInt16(T.head.o + k) / em * 1000), winkel: d.getInt32(T.post.o + 4) / 65536 };
+    return { b, d, T, em, ng, nh, loca, breite, vorn, weit: (g) => { const a = loca(g); return loca(g + 1) > a ? (d.getInt16(T.glyf.o + a + 6) - d.getInt16(T.glyf.o + a + 2)) / em : 0; }, gid, ps, ascent: d.getInt16(T.hhea.o + 4) / em * 1000, descent: d.getInt16(T.hhea.o + 6) / em * 1000, cap: d.getInt16(os + 88) / em * 1000, bbox: [36, 38, 40, 42].map((k) => d.getInt16(T.head.o + k) / em * 1000), winkel: d.getInt32(T.post.o + 4) / 65536 };
   }
   function ttfTeil(F, gids) {
     const alle = new Set([0, ...gids]), d = F.d;
@@ -452,5 +469,5 @@
     while (offen.length) { const o = offen.pop(); if (!o) continue; if (o instanceof P.PDFRef) { if (da.has(o)) continue; da.add(o); offen.push(ctx.lookup(o)); } else if (o instanceof P.PDFDict) o.entries().forEach((e) => offen.push(e[1])); else if (o instanceof P.PDFArray) for (let i = 0; i < o.size(); i++) offen.push(o.get(i)); else if (o instanceof P.PDFStream) offen.push(o.dict); }
     let n = 0; for (const [ref] of ctx.enumerateIndirectObjects()) if (!da.has(ref)) { ctx.delete(ref); n++; } return n;
   }
-  W.WFPTextKern = { FASSUNG: 1, zerlegen, seiteLesen, zeilen, eigen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, unsicher, zuLang, nebenstellen, familieAus, mal, punkt };
+  W.WFPTextKern = { FASSUNG: 2, zerlegen, seiteLesen, zeilen, eigen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, sichtbar, unsicher, zuLang, nebenstellen, familieAus, mal, punkt };
 })(typeof window !== 'undefined' ? window : globalThis);

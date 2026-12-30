@@ -2,9 +2,9 @@
 
 Klaus tippt eine Zeile an, sie wird zu bearbeitbarem Text in möglichst gleicher Schrift, der alte Text verschwindet. Beim Lesen genügt ein Doppeltipp; das Werkzeug **Text ändern** steht in der Leiste direkt unter OCR. Jede Zeile ist zart umrandet; Tipp → schreiben an Ort und Stelle, ✓ oder Enter, × oder Esc. Leer lassen löscht die Zeile. Ein Tipp auf eine andere Zeile übernimmt, was geschrieben ist. Geänderte Zeilen lassen sich jederzeit wieder ändern.
 
-Zwei getrennte Arten: **sichtbaren Text ändern** (ab Werk) und **nur die Textschicht berichtigen** (Knopf „Bild bleibt“ an der Eingabe, nur an Scans): dann ändert sich kein Bildpunkt, nur was Suche, Kopieren und Vorlesen lesen (Verleser). Vor einem digital unterschriebenen PDF fragt die App, bevor etwas geschrieben wird.
+Zwei getrennte Arten: **sichtbaren Text ändern** (ab Werk) und **nur die Textschicht berichtigen** („Nur Suchtext berichtigen“ hinter „Aa“, nur an Scans; solange es an ist, sagt es die Eingabe): dann ändert sich kein Bildpunkt, nur was Suche, Kopieren und Vorlesen lesen (Verleser). Vor einem digital unterschriebenen PDF fragt die App, bevor etwas geschrieben wird.
 
-**Baustein:** gerechnet wird in `native/textkern/` (eigenständig, ohne DOM und App, `SCHNITTSTELLE.md`, Pin `HERKUNFT.json`, nach jeder Änderung `node tools/native/textkern-pins.mjs --schreiben`; `prepare-web` bricht bei Abweichung ab). Quelle ist dieses Repo, andere Apps übernehmen den Ordner byte-gleich. Bedienung und Ablage dieser App: `native/pro-text-aendern.js`. Größe rund 7,2 MB (Schriften).
+**Baustein:** gerechnet wird in `native/textkern/` (eigenständig, ohne DOM und App, `SCHNITTSTELLE.md`, Pin `HERKUNFT.json`, nach jeder Änderung `node tools/native/textkern-pins.mjs --schreiben`; `prepare-web` bricht bei Abweichung ab). Quelle ist dieses Repo, andere Apps übernehmen den Ordner byte-gleich. Bedienung und Ablage dieser App: `native/pro-text-aendern.js`. Größe rund 7,4 MB (Schriften).
 
 ## Direkt beim Lesen: Zeile doppelt antippen (1.0.33)
 
@@ -35,8 +35,8 @@ Mit heraus kommen auch Kopien des alten Worts: Fettdruck durch Versatz, unsichtb
 ## Schrift
 
 1. Die eingebettete Schrift selbst, wenn alle nötigen Zeichen im Dokument schon vorkommen (Teilschriften enthalten andere nicht).
-2. Sonst eine maßgleiche Ersatzschrift aus `native/textkern/schriften/`: Liberation Sans/Serif/Mono (Arial, Times New Roman, Courier New) und Carlito (Calibri), je normal/fett/kursiv, mit Kyrillisch. Gewählt nach Name und Merkmalen der alten Schrift, in der Breite angeglichen, eingebettet nur mit den benutzten Zeichen (wenige KB).
-3. Am Scan wird die Schrift durch Vergleich ermittelt (zehn Kandidaten über die alten Buchstaben gelegt), dazu Größe, Grundlinie, Neigung und Farbe. Schräg oder Schreibmaschine nur, wenn es klar besser passt als gerade.
+2. Sonst eine maßgleiche Ersatzschrift aus `native/textkern/schriften/`: Liberation Sans/Serif/Mono (Arial, Times New Roman, Courier New) und Carlito (Calibri), je normal/fett/kursiv, mit Kyrillisch; dazu DejaVu Sans (ähnlich Verdana, Teilmenge, 180 KB) für breite Schriften. Gewählt nach Name und Merkmalen der alten Schrift, in der Breite angeglichen, eingebettet nur mit den benutzten Zeichen (wenige KB).
+3. Am Scan wird die Schrift durch Vergleich ermittelt (zwölf Kandidaten über die alten Buchstaben gelegt), dazu Größe, Breite, Grundlinie, Neigung und Farbe. Ob fett, entscheidet die gemessene Strichstärke; Beträge und einzelne Wörter richten sich nach der längsten Zeile der Seite. Schräg oder Schreibmaschine nur, wenn es klar besser passt als gerade.
 4. Schief eingelegte Scans (bis 4°): die Zeilen werden entlang ihrer Steigung gebildet, sonst zerfallen lange. Bringt der Scan eine fremde Textschicht mit, zählen Anfang, Ende und Wortgrenzen der gedruckten Schrift, nicht die der Schicht (sie ist oft schmaler; sonst bliebe ein Rest der alten Schrift stehen).
 
 Lage: linksbündig bleibt der unveränderte Anfang stehen; rechtsbündige und mittige Zeilen bleiben es. Reicht der Platz bis zum Nachbartext, zur Linie oder zum Rand nicht, fragt die App: „Enger setzen“ (mit der Prozentzahl; die ganze Zeile gleichmäßig, bis 80 % der Breite, dann bis 75 % der Größe) oder kürzen. Still angeglichen werden höchstens 3 %.
@@ -71,8 +71,20 @@ Unter dem Dokumentnamen steht dauerhaft: „Text schon enthalten“ · „Text e
 
 ## Proben
 
-`npm run test:text-aendern` (CI-Job `text-aendern`, 28 Teile an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
+`npm run test:text-aendern` (CI-Job `text-aendern`, an der ausgegebenen Datei, einer davon der Baustein allein in Node; Q, R, S, U suchen alten Text in rohen Bytes, entpackten Strömen und Lesetext, auch der geteilten Datei), Sicherung in `test-sicherung-vorocr.mjs`, Gegenprobe `npm run test:text-aendern-gegenprobe`. Prüfdateien erfunden: `tools/native/muster-text/erzeugen.py`; `scan-schief.pdf` und `scan-schicht.pdf` aus Familienbüro Pro (5c20c04). Fotos: `docs/vorschau/1.0.33/`.
 
 **Schrift am Scan erkennen (CI-Befund, 22.12.2026):** die Kandidaten kommen immer aus den mitgelieferten Dateien. In kleiner Größe rückt das Gerät Buchstaben aber je nach Einstellung ins Pixelraster, dann gewann eine falsche Schrift (fette statt normale). Jetzt werden sie groß gezeichnet und verkleinert (`schriftRaten`); mit drei verschiedenen Einstellungen kommen auf drei Stellen gleiche Werte heraus. Probe AA. Die Tippfläche „T✓“ am Handy hat Reserve, unabhängig von der Schrift des Geräts.
 
-**Schrift von Hand (1.0.33):** neben ✓ × steht „Aa“. Es öffnet vier Schriftarten (ohne Füßchen, mit Füßchen, Schreibmaschine, wie Calibri) und fett, kursiv; gewählt ist, was erkannt wurde. Die Wahl gilt für die geänderten Wörter, bei gleichem Text für die ganze Zeile; zurückgestellt ist keine Änderung. Am Scan wird die Schrift beim Öffnen der Zeile erkannt (`schriftErkennen`). Kein Umfließen ganzer Absätze. Probe BB, Gegenprobe +5.
+**Schrift von Hand (1.0.33):** neben ✓ × steht „Aa“. Es öffnet fünf Schriftarten (ohne Füßchen, mit Füßchen, Schreibmaschine, wie Calibri, breit wie Verdana) und fett, kursiv; gewählt ist, was erkannt wurde. Die Wahl gilt für die geänderten Wörter, bei gleichem Text für die ganze Zeile; zurückgestellt ist keine Änderung. Am Scan wird die Schrift beim Öffnen der Zeile erkannt (`schriftErkennen`). Kein Umfließen ganzer Absätze. Probe BB, Gegenprobe +5.
+
+## Mit der Maus, eigene Rechnung ändern (30.12.2026, Klaus am Tablet mit Maus)
+
+- **„Nur der Text im Hintergrund ändert sich“:** nachgestellt an durchsuchbaren Scans, deren Text als normale oder weiße Schrift hinter dem Seitenbild liegt. Der Baustein hielt ihn für sichtbar, änderte ihn und meldete Erfolg, ohne dass sich ein Bildpunkt änderte. Jetzt gilt er als Textschicht, geändert wird das Bild (Probe DC, zehn Arten). Zweiter Weg dorthin war der Knopf „Bild bleibt“ neben ✓ (siehe oben).
+- **Feld wie die Seite:** Größe, Grundlinie und Breite im Feld kommen aus dem Baustein (`setzen`), nicht aus der Höhe des Rahmens; bis gemessen ist, bleibt die Seite selbst zu sehen. Breite auf 2 %, Grundlinie auf 1 px genau (Probe DA, Zoom 0,6–2).
+- **Scan:** Strichstärke und Größe der Nachbarwörter, rechtsbündige Beträge bleiben in ihrer Spalte, ein nicht gelesenes „€“ dahinter bleibt genau einmal stehen (Probe DB).
+- **Fehlt der Texterkennung eine Ziffer am Rand** („88,1“ statt „88,10“), wird nicht „Enger setzen“ angeboten, sondern abgelehnt und gesagt, warum: sonst bliebe die gedruckte „0“ neben der neuen Zahl. Geprüft wird bei Zahlen bis eine Schriftgröße neben dem Wort; ausgenommen sind nur „€“ und Tabellenlinien, im Zweifel wird abgelehnt (`zifferFrei`, Proben DG, DH).
+- **Weiße Schrift im farbigen Kasten** über einem Seitenbild (Tabellenkopf) bleibt sichtbarer Text; „Nur Suchtext berichtigen“ bricht ab, wenn die Seite danach anders aussähe; „Seite als Bild“ behält den ganzen übrigen Suchtext (Probe DF).
+- **Hinweis** „Text geändert · Rückgängig“: läge er auf der geänderten Zeile, steht er oben (Probe DD).
+- **Zoom:** Strg + Mausrad (auch Spreizen auf dem Touchpad) auf die Stelle unter dem Zeiger, Strg + / − / 0; vor „− 100 % +“ steht eine Lupe (`native/native-dokument.js`, Probe 8 in `test-dokument-131.mjs`).
+- **Vertrag, Police, Bedingungen** (im Namen oder als Überschrift): vor der ersten Änderung einmal je Dokument und Sitzung ein Hinweis, keine Sperre (`istVertrag`, Probe DE).
+- **Grenzen:** sehr kleine Schrift in schwachen Scans (9 pt bei 150 dpi) kann noch falsch fett oder in fremder Schriftart erkannt werden, dann hilft „Aa“. Text über zwei Bildstreifen geht nur mit dem Notweg. Nicht am Gerät geprüft, nicht an echten Dokumenten.

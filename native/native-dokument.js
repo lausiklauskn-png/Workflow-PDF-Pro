@@ -62,7 +62,7 @@
       '<span class="wpp-dok-zeile2"><span class="wpp-dok-unter" data-dok-unter></span><span class="wpp-dok-speicher" data-dok-speicher data-kein-ue></span></span></div>' +
       '<button type="button" class="wpp-dok-zustand" data-dok-zustand aria-expanded="false" aria-label="Zustand: Prüfbericht und Briefkopf zeigen"><i class="wpp-zp" aria-hidden="true"></i><span aria-hidden="true">˅</span></button>' +
       '<span class="wpp-dok-chips" data-dok-chips></span><span class="wpp-dok-luecke"></span>' +
-      '<div class="wpp-dok-zoom" role="group" aria-label="Zoom"><button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen">Breite</button></div>' +
+      '<div class="wpp-dok-zoom" role="group" aria-label="Zoom" title="Vergrößern und verkleinern: Strg + Mausrad">' + svg(P.lupe, null, 14) + '<button type="button" class="wpp-k28" data-dok-kleiner aria-label="Kleiner" title="Kleiner (Strg −)">−</button><span class="wpp-dok-prozent" data-dok-prozent>100 %</span><button type="button" class="wpp-k28" data-dok-groesser aria-label="Größer" title="Größer (Strg +)">+</button><button type="button" class="wpp-pille28" data-dok-breite title="An die Breite anpassen (Strg 0)">Breite</button></div>' +
       '<label class="wpp-dok-seite" data-dok-seitenfeld><span class="wpp-dok-wort">Seite</span> <input inputmode="numeric" data-dok-seite aria-label="Zu Seite springen" value="1"> <span class="wpp-dok-wort">von</span> <span data-dok-n>1</span></label>' +
       '<span class="wpp-dok-such-platz"></span>' +
       '<button type="button" class="wpp-rund wpp-nur-schmal" data-dok-such-auf aria-label="Im Dokument suchen" aria-expanded="false">' + svg(P.lupe, null, 16) + '</button>' +
@@ -90,9 +90,9 @@
     }
     kopf.querySelector('[data-dok-appkopf]').onclick = function () { appKopf(true); };
     kopf.querySelector('[data-dok-zurueck]').onclick = function () { $('edZurueck').click(); };
-    kopf.querySelector('[data-dok-kleiner]').onclick = function () { zoomSetzen(aktZoom() / 1.25); };
-    kopf.querySelector('[data-dok-groesser]').onclick = function () { zoomSetzen(aktZoom() * 1.25); };
-    kopf.querySelector('[data-dok-breite]').onclick = function () { zoomSetzen(breiteZoom()); };
+    kopf.querySelector('[data-dok-kleiner]').onclick = function () { vonHand(); zoomSetzen(aktZoom() / 1.25); };
+    kopf.querySelector('[data-dok-groesser]').onclick = function () { vonHand(); zoomSetzen(aktZoom() * 1.25); };
+    kopf.querySelector('[data-dok-breite]').onclick = function () { vonHand(); zoomSetzen(breiteZoom()); };
     var feld = kopf.querySelector('[data-dok-seite]');
     feld.addEventListener('focus', function () { feld.select(); });
     feld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var k = parseInt(feld.value, 10); if (k >= 1) zuSeite(k - 1); feld.blur(); } });
@@ -252,6 +252,26 @@
     clearTimeout(zoomUhr);
     return new Promise(function (r) { zoomUhr = setTimeout(function () { lageHolen(l); zoomZeigen(); r(); }, 320); });
   }
+  /* Maus und Tastatur (Klaus, 1.0.42: „mit der Maus kann ich nicht vergrößern“): Strg + Mausrad auf die Stelle unter dem Zeiger (Spreizen auf dem
+     Touchpad kommt als dasselbe Ereignis), Strg + / − / 0 („Breite“) auf die Mitte. Die Seite der App selbst zoomt dabei nie. */
+  var vonHand = function () { if (window.WPPText && window.WPPText.vonHandGezoomt) window.WPPText.vonHandGezoomt(); };   // nach „Text ändern“ nicht auf die alte Ansicht zurück
+  function zoomBei(v, x, y) {
+    var fl = $('edFlaeche'), el = null, best = 1e9; document.querySelectorAll('#seiten > .seite').forEach(function (e) { var r = e.getBoundingClientRect(), d = Math.max(r.top - y, 0, y - r.bottom); if (d < best) { best = d; el = e; } });
+    if (!el || alt('zoomOben')) return zoomSetzen(v); var r = el.getBoundingClientRect(), i = el.dataset.i, fx = (x - r.left) / r.width, fy = (y - r.top) / r.height; vonHand();
+    var p = zoomSetzen(v, true), hin = function () { var e = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (!e) return; var n = e.getBoundingClientRect(); fl.scrollLeft += n.left + fx * n.width - x; fl.scrollTop += n.top + fy * n.height - y; };
+    hin(); return Promise.resolve(p).then(hin);
+  }
+  var imDokument = function () { var ed = $('sc-ed'), s = S(); return !!(ed && ed.classList.contains('on') && s && s.doc); }, fensterOffen = function () { return !!document.querySelector('dialog[open], #modals > .dlg-grund, .wpp-scan:not([hidden])'); };
+  var radZoom = 0, radBild = 0, radWo = null;
+  document.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey || !imDokument() || alt('ohneRad')) return; e.preventDefault(); if (fensterOffen() || !e.target.closest || !e.target.closest('#sc-ed, #wppWzLeiste, #wppUnter, .wpp-ta-pille, .wpp-ta-leiste')) return;
+    var d = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -22.3, 22.3), f = $('edFlaeche').getBoundingClientRect(); radZoom = clamp((radZoom || aktZoom()) * Math.exp(-d / 100), ZMIN, ZMAX);
+    radWo = e.target.closest('#edFlaeche, .wpp-ta-pille') ? [e.clientX, e.clientY] : [f.left + f.width / 2, f.top + f.height / 2]; if (!radBild) radBild = requestAnimationFrame(function () { radBild = 0; var v = radZoom; radZoom = 0; if (imDokument()) zoomBei(v, radWo[0], radWo[1]); });
+  }, { passive: false, capture: true });
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !imDokument() || alt('ohneTasten')) return; var w = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 1.25 : e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract' ? 0.8 : e.key === '0' || e.code === 'Numpad0' ? 0 : null; if (w === null) return;
+    e.preventDefault(); if (fensterOffen()) return; if (!w) { vonHand(); zoomSetzen(breiteZoom()); return; } var f = $('edFlaeche').getBoundingClientRect(); zoomBei(aktZoom() * w, f.left + f.width / 2, f.top + f.height / 2);
+  }, true);
   /* Seiten neu zeichnen (nach Markieren/Radieren), ohne die Stelle zu verlieren. */
   function neuZeichnen() {
     var s = S(); if (!s || !s.doc) return Promise.resolve();
