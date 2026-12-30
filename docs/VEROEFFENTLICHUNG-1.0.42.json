@@ -1,0 +1,83 @@
+{
+ "version": "1.0.42",
+ "build": 43,
+ "source": {
+  "android": "294e9ad42a2e620107a5cc8667a01fabc8a8546b",
+  "windows": "294e9ad42a2e620107a5cc8667a01fabc8a8546b"
+ },
+ "pullRequest": [
+  172
+ ],
+ "recordedUtc": "2026-12-30T15:20:00Z",
+ "freigabe": "Wie bei 1.0.40: Klaus, 29.12.2026: „Wenn etwas fertig ist, kann es veröffentlicht werden.“; ausgelöst von HS-WPP.",
+ "inhalt": "Text ändern repariert (Feld wie die Seite, verdeckte Textschicht ändert das Bild, Schrift am Scan gemessen, Schutz vor ungelesenen Ziffern neben Beträgen), Zoom mit Strg + Mausrad und Tastatur, Hinweis vor dem Ändern eines Vertrags. Kern unverändert 1.2.26. Ausführlich docs/FASSUNG-1.0.42.md.",
+ "releases": [
+  {
+   "tag": "v1.0.42",
+   "run": 52768990727,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.42.apk",
+     "bytes": 119795854,
+     "sha256": "4346889feae64ee6dd58f9da410f6e4b94d1c9a8c39bb93c0c8db06452f72dab",
+     "versionCode": 43,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.42",
+   "run": 52769015655,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.42-Setup.exe",
+     "bytes": 45791416,
+     "sha256": "781d3221bfc10d51e145da4da41f4d31d333a32be0e639fcb8407a26339aadac",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Unabhängige Prüfung der Änderung (HS-WPP): zwei Runden mit Befund (weiße Schrift im Kasten als verdeckt eingestuft; ungelesene Ziffer blieb neben dem neuen Betrag stehen), dritte Runde an 0916a65788106eb5f070b003339f1ab26606c3a6 freigegeben.",
+ "vorabGeprueft": {
+  "baugrundlageZweig": 52754579931,
+  "windowsAppZweig": 52754579969,
+  "nativeAcceptance": 52764540185,
+  "windowsApp": 52764540120
+ },
+ "beobachtungen": [
+  "Die Texterkennung war in den Betragsproben vorgegeben; echte Papierscans sind nicht gemessen."
+ ],
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC"
+ ],
+ "bekannteLuecken": [
+  "Text ändern am Scan: Um 100 dpi in Serifenschrift kann selten ein ungelesener Rest neben einem geänderten Betrag stehen bleiben (2 von 108 nachgestellten Fällen).",
+  "Copilot-Maske: „Geburtsdaten:“ oder „Geburtstage“ als Überschrift, darunter „Mara Sommer: 16.04.1958“, bleibt lesbar (in allen Fassungen).",
+  "Copilot-Maske: Fehlen in einer Liste Zellen, bleibt manchmal eine Angabe lesbar; Spalten, die nur ein Leerzeichen trennt.",
+  "Copilot-Maske: Listen wie „Kunde: Betrag“ verdecken auch Sachwörter und wirken über Leerzeilen weiter („Montag“).",
+  "Angeschlossene Tastatur: Beim Drehen geht selten ein Buchstabe verloren (Systemtastatur, docs/FASSUNG-1.0.41.md).",
+  "Der Knopf in der Mitteilung ist nur Deutsch und Englisch.",
+  "✦ ragt bei 740 × 360 und 130 % Schrift über den Rand des Siegel-Fensters."
+ ],
+ "naechsteFreieFassung": "1.0.43",
+ "fuer1043": [
+  "Eine Zeile, die ein deckendes Bild halb überdeckt, zerfällt in zwei und lässt sich nicht direkt ändern.",
+  "Auf einer Serifen-Seite wurde ein Betrag in der breiten Schrift gesetzt.",
+  "Bei offenem Feld rückt die Seite beim Zoomen seitlich etwas weg.",
+  "Zuerst: „Geburtsdaten:“/„Geburtstage“ als Überschrift über einer Liste.",
+  "Listen wie „Kunde: Betrag“: Sachwörter lesbar lassen, Ende an der Leerzeile.",
+  "Spalten mit nur einem Leerzeichen.",
+  "Tastatur beim Drehen.",
+  "Vermutung, nicht nachgestellt: Ein spätes onDestroy nach sofortigem Neustart könnte über HintergrundSchluss die Mitteilung der neuen Aufgabe wegnehmen.",
+  "Mitteilungsknopf auf Russisch und Arabisch (Baustein aus Private Brain Pro).",
+  "WebView-Absturz in Chromium 133 beobachten."
+ ]
+}

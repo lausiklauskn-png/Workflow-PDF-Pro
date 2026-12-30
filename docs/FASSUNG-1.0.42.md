@@ -10,3 +10,4 @@ Kern unverändert 1.2.26. Text ändern repariert (Gerätebefund 30.12.2026), Zoo
 ## Grenzen
 - Die Grenzen aus `docs/FASSUNG-1.0.41.md` gelten weiter.
 - Geprüft nur mit erfundenen PDFs im Browser, nicht am Gerät und nicht an echten Scans.
+- Am Scan lehnt die App eine Änderung ab, wenn direkt neben der Zahl etwas Ungelesenes gedruckt ist. Um 100 dpi in Serifenschrift bleibt selten doch ein Rest stehen (2 von 108 nachgestellten Fällen).
