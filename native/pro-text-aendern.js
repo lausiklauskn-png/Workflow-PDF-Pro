@@ -28,6 +28,8 @@
     weiter: ['Die Seite wurde neu gezeichnet. Noch nicht übernommen:', 'The page was redrawn. Not applied yet:', 'Страница перерисована. Ещё не применено:', 'أُعيد رسم الصفحة. لم يُطبَّق بعد:'],
     engTitel: ['Text ist zu lang', 'Text is too long', 'Текст слишком длинный', 'النص طويل جدًا'], engText: ['Für diese Stelle passt er nur auf {0} % verkleinert (enger, dann kleiner). So setzen oder weiter kürzen?', 'It only fits here at {0} % (narrower, then smaller). Set it like this, or shorten it?', 'Он поместится только в масштабе {0} % (уже, затем мельче). Так и оставить или сократить?', 'لا يتسع هنا إلا بنسبة {0} % (أضيق ثم أصغر). هل نضعه هكذا أم تختصره؟'], engJa: ['Enger setzen', 'Set narrower', 'Сделать уже', 'تضييق'],
     nur: ['Nur Suchtext berichtigen', 'Only correct search text', 'Исправить только текст для поиска', 'تصحيح نص البحث فقط'], nurAn: ['Nur der Suchtext ändert sich. Auf der Seite bleibt alles, wie es ist.', 'Only the search text changes. The page itself stays as it is.', 'Меняется только текст для поиска. Сама страница остаётся прежней.', 'يتغيّر نص البحث فقط. تبقى الصفحة كما هي.'],
+    nurNicht: ['Hier lässt sich der Suchtext nicht allein berichtigen, die Seite sähe danach anders aus. Es wurde nichts geändert.', 'The search text cannot be corrected on its own here; the page would look different. Nothing was changed.', 'Здесь нельзя исправить только текст для поиска: страница выглядела бы иначе. Ничего не изменено.', 'لا يمكن هنا تصحيح نص البحث وحده لأن الصفحة ستبدو مختلفة. لم يتغيّر شيء.'],
+    ungelesen: ['Direkt neben „{0}“ ist noch ein Zeichen gedruckt, das nicht gelesen wurde. Es bliebe stehen und ergäbe etwas anderes. Es wurde nichts geändert.', 'Right next to “{0}” there is another printed character that was not recognised. It would stay and give a different value. Nothing was changed.', 'Рядом с «{0}» напечатан ещё один знак, который не распознан. Он остался бы и изменил бы значение. Ничего не изменено.', 'بجوار «{0}» مباشرةً حرف مطبوع لم يُتعرَّف عليه، وسيبقى ويعطي قيمة مختلفة. لم يتغيّر شيء.'],
     verTitel: ['Das sieht nach einem Vertrag aus', 'This looks like a contract', 'Похоже, это договор', 'يبدو أن هذا عقد'], verText: ['Ein geänderter Vertrag gilt nicht mehr als Original.', 'A contract that has been changed no longer counts as the original.', 'Изменённый договор больше не считается оригиналом.', 'العقد المعدَّل لا يُعدّ أصلًا بعد ذلك.'],
     nurInfo: ['Nur den erkannten Text berichtigen (für Suche und Kopieren) – das Bild der Seite bleibt, wie es ist', 'Only correct the recognised text (for search and copying) – the page image stays as it is', 'Исправить только распознанный текст (для поиска и копирования) – изображение страницы не меняется', 'تصحيح النص المقروء فقط (للبحث والنسخ) – تبقى صورة الصفحة كما هي'],
     berichtigt: ['Erkannter Text berichtigt, das Bild ist unverändert', 'Recognised text corrected, image unchanged', 'Распознанный текст исправлен, изображение прежнее', 'تم تصحيح النص المقروء دون تغيير الصورة'],
@@ -282,7 +284,7 @@
       const e = await rechnen(a, neu); if (!e) return false;
       await ablegen(a, e, neu); setTimeout(direktEnde); return true;
     } catch (e) {
-      console.warn('Text ändern', e); meldung(e.zuLang ? T('zuLang') : e.zeichen ? T('zeichen') + e.zeichen.join(' ') : /encrypt/i.test(e.message) ? T('verschluesselt') : T('fehler')); return false;
+      console.warn('Text ändern', e); meldung(e.sichtbar ? T('nurNicht') : e.ungelesen ? T('ungelesen', e.wort) : e.zuLang ? T('zuLang') : e.zeichen ? T('zeichen') + e.zeichen.join(' ') : /encrypt/i.test(e.message) ? T('verschluesselt') : T('fehler')); return false;
     } finally { laeuft = false; if (akt === a) { a.pille.classList.remove('rechnet'); a.eingabe.readOnly = false; } }
   }
   const sigGefragt = new Set(), verGefragt = new Set();
@@ -291,7 +293,7 @@
     if (a.nurSchicht) return TA().berichtigen(auftrag, U());
     const versuch = async (mehr) => { try { return await TA().aendern(Object.assign({}, auftrag, mehr), U()); } catch (e) {
       if (!e.zuLang || !e.moeglich || !await frage(T('engTitel'), T('engText', Math.round(e.moeglich.eng * e.moeglich.klein * 100)), T('engJa'))) { if (e.zuLang && e.moeglich) return null; throw e; } return TA().aendern(Object.assign({}, auftrag, mehr, { eng: true }), U()); } };
-    if (a.z.art !== 'bild') try { return await versuch({}); } catch (e) { if (e.zuLang || e.zeichen || /encrypt/i.test(e.message)) throw e; console.warn('Text ändern: Notweg', e); TA().diag.grund = e.unsicher || e.message; }
+    if (a.z.art !== 'bild') try { return await versuch({}); } catch (e) { if (e.zuLang || e.zeichen || e.ungelesen || /encrypt/i.test(e.message)) throw e; console.warn('Text ändern: Notweg', e); TA().diag.grund = e.unsicher || e.message; }
     if (!await frage(T('bildTitel'), T('bildText', a.i + 1), T('bildJa'))) return null;
     return versuch({ alsBild: true });
   }
@@ -326,7 +328,7 @@
     if (treffer[0].neu === glatt(treffer[0].zeile.text)) return { grund: 'Der neue Text ist derselbe wie der alte.' }; return Object.assign(treffer[0], { lage: treffer[0].zeile.lage || lageIn(treffer[0].zeile, S().doc.pages[i]) });
   }
   async function rechnenFuer(i, t) { const a = { i, z: t.zeile, bytes: S().bytes, id: S().doc.id, still: true }; return { a, e: await TA().aendern(Object.assign(await auftragVon(a), { neu: t.neu }), U()) }; }
-  const warumNicht = (e) => (e.zuLang ? 'Der neue Text ist zu lang für diese Stelle. Fass ihn kürzer.' : e.zeichen ? 'Für einige Zeichen des neuen Textes hat die App keine Schrift.' : /encrypt/i.test(e.message) ? 'Diese PDF ist geschützt, ihr Text lässt sich nicht ändern.' : 'Dieser Text lässt sich nicht einzeln herausnehmen. Die Person kann es mit dem Werkzeug „Text ändern“ selbst versuchen.');
+  const warumNicht = (e) => (e.ungelesen ? 'Direkt neben dieser Stelle steht ein gedrucktes Zeichen, das nicht gelesen wurde; das Ergebnis wäre falsch.' : e.zuLang ? 'Der neue Text ist zu lang für diese Stelle. Fass ihn kürzer.' : e.zeichen ? 'Für einige Zeichen des neuen Textes hat die App keine Schrift.' : /encrypt/i.test(e.message) ? 'Diese PDF ist geschützt, ihr Text lässt sich nicht ändern.' : 'Dieser Text lässt sich nicht einzeln herausnehmen. Die Person kann es mit dem Werkzeug „Text ändern“ selbst versuchen.');
   const SIG = 'Das Dokument ist digital unterschrieben. Eine Änderung machte die Unterschrift ungültig, darum ändert hier nur die Person selbst.';
   /** Probelauf ohne zu speichern: { ok, lage, zeile, neu } oder { ok: false, grund }. */
   async function probieren(i, alt, neu) { if (akt || laeuft) return { ok: false, grund: 'Gerade ist eine Zeile zum Schreiben offen. Erst fertig schreiben.' }; if (TA().unterschrieben(S().bytes)) return { ok: false, grund: SIG }; try { const t = await stelleVon(i, alt, neu); if (t.grund) return { ok: false, grund: t.grund }; await rechnenFuer(i, t); return { ok: true, lage: t.lage, zeile: t.zeile.text, neu: t.neu }; } catch (e) { return { ok: false, grund: warumNicht(e) }; } }

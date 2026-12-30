@@ -139,7 +139,7 @@
     const P = L(), page = dok.getPage(i), node = page.node, ctx = dok.context;
     const inhalt = node.Contents(); let bytes = new Uint8Array(0);
     if (inhalt) { const teile = inhalt instanceof P.PDFArray ? Array.from({ length: inhalt.size() }, (x, k) => inhalt.lookup(k)) : [inhalt]; const roh = teile.filter(Boolean).map(strom); let n = 0; roh.forEach((r) => { n += r.length + 1; }); bytes = new Uint8Array(n); n = 0; for (const r of roh) { bytes.set(r, n); n += r.length; bytes[n++] = 10; } }
-    const A = { dok, index: i, seite: page, laeufe: [], kanten: [], bilder: [], ebenen: [], schriften: new Map() };
+    const A = { dok, index: i, seite: page, laeufe: [], kanten: [], bilder: [], flaechen: [], folge: 0, ebenen: [], schriften: new Map() };
     const res = node.Resources() || ctx.obj({});
     ebene(A, { bytes, res, art: 'seite', tief: 0 }, { ctm: EINS, farbe: {}, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, tr: 0, alpha: 1, font: null, tfs: 0, klipp: null, misch: false });
     verdeckt(A); return A;
@@ -153,12 +153,13 @@
   }
   function ebene(A, E, z0) {
     const P = L(); E.ops = zerlegen(E.bytes); E.nr = A.ebenen.length; A.ebenen.push(E);
+    const ebeneAus = !!z0.ebeneAus; /* in einer Ebene, die ausgeblendet sein kann */
     const quelle = (o) => { let t = ''; for (let k = o.s; k < o.e; k++) t += String.fromCharCode(E.bytes[k]); return t; };
     const holen = (art, name) => { const d = E.res.lookup(N(art)); return d && d.lookup ? d.lookup(N(name)) : null; };
     const roh = (art, name) => { const d = E.res.lookup(N(art)); return d && d.get ? d.get(N(name)) : null; };
     let z = Object.assign({}, z0, { farbe: Object.assign({}, z0.farbe) }), tm = EINS, tlm = EINS, pfad = [], pos = null, letzteLaeufe = [], marken = []; const stapel = [];
     const zeig = (o, teile, k) => {
-      if (!z.font) return; const f = z.font, lauf = { e: E, op: k, z: Object.assign({}, z, { farbe: Object.assign({}, z.farbe) }), glyphen: [], teile, marken: marken.filter(Boolean) };
+      if (!z.font) return; const f = z.font, lauf = { e: E, op: k, z: Object.assign({}, z, { farbe: Object.assign({}, z.farbe) }), glyphen: [], teile, folge: ++A.folge, marken: marken.filter(Boolean) };
       teile.forEach((t, ti) => {
         if (t.t === 'num') { tm = mal([1, 0, 0, 1, -t.v / 1000 * z.tfs * z.th, 0], tm); return; }
         if (t.t !== 'str') return;
@@ -173,10 +174,13 @@
       A.laeufe.push(lauf); letzteLaeufe.push(lauf);
     };
     const kante = (x1, y1, x2, y2) => { const a = punkt(z.ctm, x1, y1), b = punkt(z.ctm, x2, y2); pfad.push([a[0], a[1], b[0], b[1]]); };
-    /* Ausschnitt (W): sein Rahmen genügt; ohne Eckpunkte (nur Bögen) gilt er als leer, dann deckt ein Bild dort nichts zu */
-    let schnitt = false; const klippen = () => { if (!schnitt) return; schnitt = false; const x = pfad.flatMap((k) => [k[0], k[2]]), y = pfad.flatMap((k) => [k[1], k[3]]), k = z.klipp || [-1e9, -1e9, 1e9, 1e9]; z.klipp = [Math.max(k[0], Math.min(...x)), Math.max(k[1], Math.min(...y)), Math.min(k[2], Math.max(...x)), Math.min(k[3], Math.max(...y))]; };
-    const deckend = (d) => z.alpha > 0.98 && !z.misch && !['SMask', 'Mask', 'SMaskInData'].some((k) => d && d.has(N(k))) && !(d && String(d.lookup(N('ImageMask'))) === 'true');
-    const malen = () => { klippen(); A.kanten.push(...pfad); pfad = []; pos = null; };
+    /* Was gemalt wird, mit Rahmen und Reihenfolge: liegt etwas zwischen Seitenbild und weißer Schrift, ist sie zu sehen (Tabellenkopf) */
+    let rahmen = null, punkte = []; const eck = (x, y) => { const q = punkt(z.ctm, x, y); punkte.push(q); rahmen = rahmen ? [Math.min(rahmen[0], q[0]), Math.min(rahmen[1], q[1]), Math.max(rahmen[2], q[0]), Math.max(rahmen[3], q[1])] : [q[0], q[1], q[0], q[1]]; };
+    const flaeche = (r, strich) => { if (r) A.flaechen.push({ folge: ++A.folge, r, strich }); }, dicke = () => { const m = /([\d.]+)\s+w\s*$/.exec(z.farbe.w || ''); return (m ? +m[1] : 1) * Math.sqrt(Math.abs(z.ctm[0] * z.ctm[3] - z.ctm[1] * z.ctm[2])) / 2; };
+    /* Ausschnitt (W): nur ein gerades Rechteck ist sicher; bei jeder anderen Form (Raute, Bogen) ist unklar, was das Bild zudeckt, dann gilt nichts als verdeckt */
+    let schnitt = false, bogen = false; const klippen = () => { if (!schnitt) return; schnitt = false; const an = (v, a, e) => Math.abs(v - a) < 0.02 || Math.abs(v - e) < 0.02; if (bogen || punkte.length < 4 || punkte.some((q) => !an(q[0], rahmen[0], rahmen[2]) || !an(q[1], rahmen[1], rahmen[3]))) z.schief = true; if (!pfad.length) return; const x = pfad.flatMap((k) => [k[0], k[2]]), y = pfad.flatMap((k) => [k[1], k[3]]), k = z.klipp || [-1e9, -1e9, 1e9, 1e9]; z.klipp = [Math.max(k[0], Math.min(...x)), Math.max(k[1], Math.min(...y)), Math.min(k[2], Math.max(...x)), Math.min(k[3], Math.max(...y))]; };
+    const deckend = (d) => z.alpha > 0.98 && !z.misch && !z.schief && !marken.some((m) => m && ((m.e.ops[m.op].a[0] || {}).v === 'OC')) && !ebeneAus && !(d && d.has(N('OC'))) && !['SMask', 'Mask', 'SMaskInData'].some((k) => d && d.has(N(k))) && !(d && String(d.lookup(N('ImageMask'))) === 'true');
+    const malen = (fuellt) => { flaeche(rahmen, fuellt ? 0 : dicke()); klippen(); A.kanten.push(...pfad); pfad = []; pos = null; rahmen = null; punkte = []; bogen = false; };
     E.ops.forEach((o, k) => { const a = o.a, v = (j) => (a[j] ? a[j].v : 0); switch (o.op) {
       case 'q': stapel.push(Object.assign({}, z, { farbe: Object.assign({}, z.farbe) })); break;
       case 'Q': if (stapel.length) z = stapel.pop(); break;
@@ -197,21 +201,22 @@
       case 'G': case 'RG': case 'K': case 'CS': case 'SC': case 'SCN': if (o.op !== 'SC' && o.op !== 'SCN') z.farbe.strich = quelle(o); else z.farbe.strich = String(z.farbe.strich || '').split('\n')[0] + '\n' + quelle(o); break;
       case 'w': z.farbe.w = quelle(o); break;
       case 'gs': { const g = holen('ExtGState', v(0)), ca = g && g.lookup && g.lookup(N('ca')); if (ca) z.alpha = ca.asNumber(); const bm = g && g.lookup && g.lookup(N('BM')), sm = g && g.lookup && g.lookup(N('SMask')); if (bm || sm) z.misch = (bm && !['Normal', 'Compatible'].includes(nm(bm instanceof P.PDFArray ? bm.lookup(0) : bm))) || (sm && nm(sm) !== 'None'); const gf = g && g.lookup && g.lookup(N('Font')); if (gf) throw unsicher('Schrift über Grafikzustand'); z.farbe.gs = quelle(o); } break;
-      case 'm': pos = [v(0), v(1)]; break;
-      case 'l': if (pos) kante(pos[0], pos[1], v(0), v(1)); pos = [v(0), v(1)]; break;
-      case 'c': pos = [v(4), v(5)]; break; case 'v': case 'y': pos = [v(2), v(3)]; break;
-      case 're': { const [x, y, w, h] = [v(0), v(1), v(2), v(3)]; kante(x, y, x + w, y); kante(x + w, y, x + w, y + h); kante(x + w, y + h, x, y + h); kante(x, y + h, x, y); } break;
-      case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': malen(); break;
+      case 'm': pos = [v(0), v(1)]; eck(v(0), v(1)); break;
+      case 'l': eck(v(0), v(1)); if (pos) kante(pos[0], pos[1], v(0), v(1)); pos = [v(0), v(1)]; break;
+      case 'c': bogen = true; eck(v(0), v(1)); eck(v(2), v(3)); eck(v(4), v(5)); pos = [v(4), v(5)]; break; case 'v': case 'y': bogen = true; eck(v(0), v(1)); eck(v(2), v(3)); pos = [v(2), v(3)]; break;
+      case 're': { const [x, y, w, h] = [v(0), v(1), v(2), v(3)]; eck(x, y); eck(x + w, y); eck(x, y + h); eck(x + w, y + h); kante(x, y, x + w, y); kante(x + w, y, x + w, y + h); kante(x + w, y + h, x, y + h); kante(x, y + h, x, y); } break;
+      case 'S': case 's': malen(false); break; case 'sh': flaeche([-1e9, -1e9, 1e9, 1e9], 0); break;
+      case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': malen(true); break;
       case 'W': case 'W*': schnitt = true; break;
-      case 'n': klippen(); pfad = []; pos = null; break;
-      case 'BI': A.bilder.push({ e: E, op: k, name: '', obj: null, ctm: z.ctm, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(null) && !/\/(IM|ImageMask)\s+true/.test(quelle({ s: o.s, e: Math.min(o.e, o.s + 400) })) }); break;
+      case 'n': klippen(); pfad = []; pos = null; rahmen = null; punkte = []; bogen = false; break;
+      case 'BI': A.bilder.push({ e: E, op: k, name: '', folge: ++A.folge, obj: null, ctm: z.ctm, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(null) && !/\/(IM|ImageMask)\s+true/.test(quelle({ s: o.s, e: Math.min(o.e, o.s + 400) })) }); break;
       case 'BMC': marken.push(null); break;
       case 'BDC': marken.push({ op: k, e: E }); break;
       case 'EMC': marken.pop(); break;
       case 'Do': { const x = holen('XObject', v(0)); if (!(x instanceof P.PDFStream)) break; const st = nm(x.dict.lookup(N('Subtype')));
-        if (st === 'Image') { const m = z.ctm; A.bilder.push({ e: E, op: k, name: v(0), ref: roh('XObject', v(0)), obj: x, ctm: m, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(x.dict) }); }
+        if (st === 'Image') { const m = z.ctm; A.bilder.push({ e: E, op: k, name: v(0), folge: ++A.folge, ref: roh('XObject', v(0)), obj: x, ctm: m, nr: A.laeufe.length, klipp: z.klipp, deckt: deckend(x.dict) }); }
         else if (st === 'Form') { if (E.tief > 8) break; const mx = x.dict.lookup(N('Matrix')), m = mx ? Array.from({ length: 6 }, (q, j) => mx.lookup(j).asNumber()) : EINS; const r = x.dict.lookup(N('Resources')) || E.res;
-          ebene(A, { bytes: strom(x), res: r, art: 'form', tief: E.tief + 1, eltern: E, name: v(0), obj: x, op: k }, Object.assign({}, z, { ctm: mal(m, z.ctm) })); } } break;
+          ebene(A, { bytes: strom(x), res: r, art: 'form', tief: E.tief + 1, eltern: E, name: v(0), obj: x, op: k }, Object.assign({}, z, { ctm: mal(m, z.ctm), ebeneAus: ebeneAus || x.dict.has(N('OC')) || marken.some((q) => q && ((q.e.ops[q.op].a[0] || {}).v === 'OC')) })); } } break;
     } });
   }
 

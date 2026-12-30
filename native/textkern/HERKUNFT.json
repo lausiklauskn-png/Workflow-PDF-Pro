@@ -65,8 +65,8 @@
   ],
   "dateien": {
     "SCHNITTSTELLE.md": {
-      "sha256": "21bc2b4240e4c825441391f79dc67fbc5540837cdc80c32c6fc7873a48bd6e4a",
-      "bytes": 10593
+      "sha256": "6c7a58e03c1ed2d560694d8547c6b3ca64acfa20edadf2d01bf69e347e45feae",
+      "bytes": 11078
     },
     "schriften/Carlito-Bold.ttf": {
       "sha256": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
@@ -161,16 +161,16 @@
       "bytes": 5756
     },
     "text-aendern.js": {
-      "sha256": "ec190ce05efaba2a9f1ea3aff85d0b4552487332b4158e237f88e8e5c4a455c5",
-      "bytes": 60721
+      "sha256": "09557c43e38d707000c6198deab2a0320b1c40c0fcf5494dfebf7fd3055c0a81",
+      "bytes": 67358
     },
     "text-bild.js": {
       "sha256": "c0d899a1f67e292aa61fe2d112e9240f6efc53bd04ad105643d7c1760561f732",
       "bytes": 28508
     },
     "text-kern.js": {
-      "sha256": "e03b1b0024b92a46b26452c1607bcabd1d139766a51f2e0c3ba1daa898fb645d",
-      "bytes": 61367
+      "sha256": "cb4b14eb872f60838668ace991fc5ec884ca50481b390992ff5b6fa7bdde2db4",
+      "bytes": 63141
     },
     "text-umgebung.js": {
       "sha256": "1f743fea8d593c4320ff745a5d6d374cc986300de3daa2e076f934fb98327008",

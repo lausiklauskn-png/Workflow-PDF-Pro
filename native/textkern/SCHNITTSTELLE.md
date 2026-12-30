@@ -22,7 +22,7 @@ const e = await WFPTextAendern.aendern({ bytes, seite: 0, zeile: r.zeilen[3], ne
 
 `woerter`: `[[text, x %, y %, breite %, höhe %], …]` der angezeigten Seite, `gelesen: true`, wenn sie aus der Texterkennung stammen.
 
-**Fehler** (nichts ist dann geändert): `.zuLang` – mit `.moeglich = { eng, klein }` passt es kleiner gesetzt: die Person fragen, dann mit `eng: true`; ohne: kürzen lassen · `.zeichen` – Zeichen, die keine Schrift hat: nennen, nie still ersetzen · `.unsicher` – Grund, warum es einzeln nicht geht: Notweg anbieten (`alsBild: true`, die Seite wird zum 200-dpi-Bild, der übrige Text liegt unsichtbar darüber) · „encrypt“ im Text – geschützte PDF.
+**Fehler** (nichts ist dann geändert): `.zuLang` – mit `.moeglich = { eng, klein }` passt es kleiner gesetzt: die Person fragen, dann mit `eng: true`; ohne: kürzen lassen · `.zeichen` – Zeichen, die keine Schrift hat: nennen, nie still ersetzen · `.ungelesen` (mit `.wort`) – direkt neben dem Wort steht am Scan ein gedrucktes Zeichen, das nicht gelesen wurde (letzte Ziffer): nichts anbieten, sagen warum · `.unsicher` – Grund, warum es einzeln nicht geht: Notweg anbieten (`alsBild: true`, die Seite wird zum 200-dpi-Bild, der übrige Text liegt unsichtbar darüber) · „encrypt“ im Text – geschützte PDF.
 
 **`hinweise`:** `anhang`, `notiz` – dort steht der alte Wortlaut noch (gehört der Person, wird nicht angetastet). Titel, XMP und Lesezeichen zieht der Baustein selbst mit, wenn der alte Text auf keiner Seite mehr steht.
 
@@ -45,7 +45,7 @@ Nach einer Änderung steht die Zeile halb im Bild und halb als echter Text. `zei
 
 ## Verdeckter Text (Fassung 2, 30.12.2026)
 
-Durchsuchbare Scans verstecken ihren Text auf verschiedene Weise: unsichtbar (`Tr 3`/`Tr 7`), durchsichtig (`ca 0`), als normale Schrift **hinter** dem Seitenbild oder weiß auf dem Papier, auch in Formularobjekten. Alle gelten als Textschicht: `art: 'scan'`, `aendern()` ändert das Bild. Vor Fassung 2 galten die letzten beiden als sichtbarer Text, dann änderte sich nur der Text im Hintergrund. Ändert sich an der Stelle kein Bildpunkt, wirft `aendern()` `.unsicher`.
+Durchsuchbare Scans verstecken ihren Text auf verschiedene Weise: unsichtbar (`Tr 3`/`Tr 7`), durchsichtig (`ca 0`), als normale Schrift **hinter** dem Seitenbild oder weiß auf dem Papier, auch in Formularobjekten. Alle gelten als Textschicht: `art: 'scan'`, `aendern()` ändert das Bild. Vor Fassung 2 galten die letzten beiden als sichtbarer Text, dann änderte sich nur der Text im Hintergrund. Ändert sich an der Stelle kein Bildpunkt, wirft `aendern()` `.unsicher`. **Im Zweifel sichtbar:** liegt zwischen Bild und weißer Schrift etwas Gemaltes (Kasten, Formular, Verlauf), hat die Schrift einen Rand oder liegt das Bild in einem schrägen Ausschnitt oder einer Ebene, bleibt es `art: 'text'`. `berichtigen()` wirft `.unsicher` mit `.sichtbar`, sobald die Seite danach anders aussähe.
 
 ## Fragen der Apps (gemessen 22.12.2026)
 
