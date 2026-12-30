@@ -79,3 +79,13 @@ ARTEN = [lambda: (bild(), text(3)), lambda: (text(3), bild()), lambda: (bild(), 
          durchsichtige_form, lambda: (bild(), text(weiss=True)), lambda: (text(weiss=True), bild()), lambda: (bild(), text(7))]
 for f in ARTEN: f(); c.showPage()
 c.save()
+# Beträge im Scan (170 dpi), Seite 1 mit Serifen, 2 Festbreite, 3 ohne Füßchen: frei stehend, mit „€“, in einer Tabelle mit senkrechten Linien
+pdfmetrics.registerFont(TTFont('Mono', F + 'Mono-Regular.ttf')); GR = (320, 180); c2 = canvas.Canvas('betraege.pdf', pagesize=GR)
+for k, n in enumerate(['Serif', 'Mono', 'Sans']):
+    c = canvas.Canvas('_t.pdf', pagesize=GR); c.setFont(n, 11)
+    for y, s, e in [(30, '12.000,00', 0), (50, '1.234,56', 1), (70, '88,10', 0), (100, '310,40', 0), (120, '7,95', 1), (140, '13.641,01', 0)]:
+        c.drawString(30, 180 - y, 'Summe'); c.drawRightString(250, 180 - y, s)
+        if e: c.drawString(250 + pdfmetrics.stringWidth(' ', n, 11), 180 - y, '€')
+    c.setLineWidth(.6); [c.line(x, 180 - 87, x, 180 - 147) for x in (180, 270)]; [c.line(180, 180 - y, 270, 180 - y) for y in (87, 107, 127, 147)]
+    c.save(); grauscan('_t.pdf', f'_b{k}.jpg', 170, 11 + k, 75); c2.drawImage(f'_b{k}.jpg', 0, 0, *GR); c2.showPage()
+c2.save()
