@@ -45,16 +45,15 @@
    ]
   }
  ],
- "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien mit Anmeldung geladen: Größe und Prüfsumme gleich, Fassung 1.0.41 in beiden, in der APK die neue Maske und das Recht WAKE_LOCK. Die APK ist auf das Byte so groß wie 1.0.40, der Inhalt ist ein anderer. Zertifikat und Stand laut den Beilagen der Veröffentlichung.",
+ "geprueftVon": "Unabhängige Prüfung der Änderung (HS-WPP): zwei Runden mit Befund (weiße Schrift im Kasten als verdeckt eingestuft; ungelesene Ziffer blieb neben dem neuen Betrag stehen), dritte Runde an 0916a65788106eb5f070b003339f1ab26606c3a6 freigegeben.",
  "vorabGeprueft": {
-  "baugrundlageZweig": 52542396541,
-  "nativeAcceptanceZweig": 52542382039,
-  "nativeAcceptance": 52555364763,
-  "windowsApp": 52555364629
+  "baugrundlageZweig": 52754579931,
+  "windowsAppZweig": 52754579969,
+  "nativeAcceptance": 52764540185,
+  "windowsApp": 52764540120
  },
  "beobachtungen": [
-  "Lauf 52542396541: handyleiste (nur die Gegenprobe) und ocr-schrift (Auschecken hing 20 Minuten) erst nach genau einem Neustart grün. Ursache bei handyleiste nur erschlossen, nicht belegt: Chromium 141 wirft das Warten der Probe auf den Copiloten weg („Promise was collected“); das Log nannte den Fehler nicht. Probe und Fehlerausgabe sind mit diesem Nachweis verbessert.",
-  "Lauf 52531291984 an 3b41b00b, Gerät 36 klapp: Der Darstellungsprozess der WebView (Chromium 133) stürzte einmal ab (SIGSEGV), die App damit auch. Ursache ungeklärt; am freigegebenen Stand und auf main nicht wieder aufgetreten."
+  "Die Texterkennung war in den Betragsproben vorgegeben; echte Papierscans sind nicht gemessen."
  ],
  "notChecked": [
   "Tablet, Handy, DeX und Windows-PC"
