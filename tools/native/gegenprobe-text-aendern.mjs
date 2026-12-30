@@ -45,7 +45,7 @@ const FAELLE = [
   { name: 'Scan: fremder Text nimmt die ganze Zeile mit', teil: 'CE', datei: TA, alt: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && drin(q, w));', neu: 'const s = stuecke.find((q) => (gelesen || !q.eigen) && (drin(q, w) || (!q.eigen && hoehe(q, w))));', grund: /fremder Text/ },
   { name: 'Scan: eingesetztes Wort lässt sich als Textschicht „berichtigen“', teil: 'CE', datei: TA, alt: 'if (weg.some((q) => q.echt)) throw', neu: 'if (false) throw', grund: /sichtbarer Text/ },
   { name: 'Notweg ohne Frage', teil: 'G', datei: UI, alt: "if (!await frage(T('bildTitel')", neu: "if (false && !await frage(T('bildTitel')" },
-  { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: TA, alt: 'await gedreht(U, c, dreh) : jpg, uns, r.satz', neu: 'await gedreht(U, c, dreh) : jpg, [], r.satz' },
+  { name: 'Notweg: Seite nicht mehr durchsuchbar', teil: 'G', datei: TA, alt: 'await gedreht(U, c, dreh) : jpg, uns.concat(rest), r.satz', neu: 'await gedreht(U, c, dreh) : jpg, [], r.satz' },
   { name: 'Suche findet weiter den alten Text', teil: 'D', datei: DOK, alt: 'recNeu ? Object.assign', neu: 'false ? Object.assign' },
   { name: 'Original wird nicht aufgehoben', teil: 'E', schalter: { ohneOriginal: true } },
   { name: 'aufgehobene Fassung überlebt das Löschen', teil: 'E', datei: OCR, alt: "[id + VOR, id + '~vorText']", neu: "[id + VOR, id + '~nichts']" },
