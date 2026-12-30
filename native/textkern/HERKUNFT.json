@@ -2,7 +2,7 @@
   "_": "Gemeinsamer Baustein „Text ändern“ für alle Apps mit PDF oder Texterkennung. QUELLE IST DIESES REPO (Workflow PDF Pro). Nur hier ändern, dann node tools/native/textkern-pins.mjs --schreiben; die anderen Apps übernehmen den ganzen Ordner byte-gleich.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/textkern/",
-  "fassung": 1,
+  "fassung": 2,
   "beschreibung": "SCHNITTSTELLE.md",
   "braucht": [
     "pdf-lib 1.17 (globalThis.PDFLib)",
@@ -18,6 +18,11 @@
       "quelle": "Debian/Ubuntu-Paket fonts-crosextra-carlito 20230309-2 (unverändert)",
       "massgleich": "Calibri",
       "lizenz": "SIL Open Font License 1.1 – schriften/OFL-Carlito.txt"
+    },
+    "DejaVu Sans": {
+      "quelle": "DejaVu 2.37 (aus dem Python-Paket matplotlib 3.11.2, mpl-data/fonts/ttf), Teilmenge Latein/Griechisch/Kyrillisch ohne Hinting mit pyftsubset",
+      "aehnlich": "Verdana, Bitstream Vera Sans",
+      "lizenz": "Bitstream Vera / Arev, Änderungen gemeinfrei – schriften/LIZENZ-DejaVu.txt"
     }
   },
   "nachziehen": [
@@ -51,10 +56,17 @@
       "stand": "offen"
     }
   ],
+  "aenderungen": [
+    {
+      "fassung": 2,
+      "datum": "2026-12-30",
+      "was": "Verdeckter Text (normale Schrift hinter dem Seitenbild, weiße Schrift auf hellem Scan) gilt als Textschicht: geändert wird das Bild, nicht nur der Text im Hintergrund; ändert sich am sichtbaren Bild nichts, wird abgelehnt. Schrift am Scan: Strichstärke gemessen, Größe und Breite getrennt, DejaVu Sans für breite Schriften, kurze Zeilen nach der Nachbarschaft. Nicht gelesenes „€“ hinter einem Betrag bleibt stehen, rechtsbündige Spalten wachsen nach links. schriftErkennen() liefert dazu `setzen` und `farbe`. Aufrufe unverändert."
+    }
+  ],
   "dateien": {
     "SCHNITTSTELLE.md": {
-      "sha256": "ff7406a4aba0ddb8afb2eb6b02130cdd4869c3ecbf62a91a3ed87f4bccfad0d5",
-      "bytes": 9678
+      "sha256": "21bc2b4240e4c825441391f79dc67fbc5540837cdc80c32c6fc7873a48bd6e4a",
+      "bytes": 10593
     },
     "schriften/Carlito-Bold.ttf": {
       "sha256": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
@@ -71,6 +83,26 @@
     "schriften/Carlito-Regular.ttf": {
       "sha256": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595",
       "bytes": 628032
+    },
+    "schriften/DejaVuSans-Bold.ttf": {
+      "sha256": "bfaaefc1022f5b8f85f516c410126ae8af9faf070895a31bd8b3e2f9fe3b4142",
+      "bytes": 43836
+    },
+    "schriften/DejaVuSans-BoldItalic.ttf": {
+      "sha256": "6fc5ad700eeb041f4a3e11b54318a219322be7eb4f42e9470275fd5375d1a743",
+      "bytes": 45972
+    },
+    "schriften/DejaVuSans-Italic.ttf": {
+      "sha256": "9c51617bb0fd18fd8a01d9489c8c1078110038db1b978d43e2a1a8c7301d7c61",
+      "bytes": 45432
+    },
+    "schriften/DejaVuSans-Regular.ttf": {
+      "sha256": "2600e30986d98387bb769bd3c0ef1a1ea983cce30f71e14535c001ebdd88cb62",
+      "bytes": 45040
+    },
+    "schriften/LIZENZ-DejaVu.txt": {
+      "sha256": "d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e",
+      "bytes": 4816
     },
     "schriften/LiberationMono-Bold.ttf": {
       "sha256": "626655e94dd82f3f42549daf995c921b0915fa8ab1f4b839559e8892ea41d240",
@@ -129,16 +161,16 @@
       "bytes": 5756
     },
     "text-aendern.js": {
-      "sha256": "97584bf17e9332f89373ae1025dd1b5d73802afdba4fcdd83c9bb1dcb1c7aa32",
-      "bytes": 47429
+      "sha256": "ec190ce05efaba2a9f1ea3aff85d0b4552487332b4158e237f88e8e5c4a455c5",
+      "bytes": 60721
     },
     "text-bild.js": {
-      "sha256": "02724392699e34540599ce73cdddf85d1ab0a6e8cc51c76e2d5749c4be76cce5",
-      "bytes": 26424
+      "sha256": "c0d899a1f67e292aa61fe2d112e9240f6efc53bd04ad105643d7c1760561f732",
+      "bytes": 28508
     },
     "text-kern.js": {
-      "sha256": "4e64477f85f14cc0dc0d8fb0baeb13a38df5bd5df94a26402824f99ab60c7427",
-      "bytes": 58814
+      "sha256": "e03b1b0024b92a46b26452c1607bcabd1d139766a51f2e0c3ba1daa898fb645d",
+      "bytes": 61367
     },
     "text-umgebung.js": {
       "sha256": "1f743fea8d593c4320ff745a5d6d374cc986300de3daa2e076f934fb98327008",

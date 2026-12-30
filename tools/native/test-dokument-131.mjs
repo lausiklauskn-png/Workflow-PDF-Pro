@@ -2,7 +2,7 @@
 // 1 Farbleiste direkt an der Stelle, Unterleiste einzeilig · 2 Notizzettel mit Stift, Text beim Darüberfahren, ✓ „Notiz fertig“ ·
 // 3 Seitenraster: zweiter Tipp auf „Seiten“, Zurück-Geste, Doppeltipp · 4 Feld-Editor kompakt, nie mit der Unterleiste zusammen.
 // Maus und echte Touch-Ereignisse (CDP), 360 / 1000 / 2000 px, nur erfundene PDFs. Gegenprobe: gegenprobe-dokument-131.mjs.
-// WWW=<Ordner> · DOK_ALT='{"schalter":true}' · NUR_TEIL=1|2|3|4 · FOTOS=1 → docs/vorschau/1.0.31/
+// WWW=<Ordner> · DOK_ALT='{"schalter":true}' · NUR_TEIL=1|…|8 · FOTOS=1 → docs/vorschau/1.0.31/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -276,5 +276,24 @@ test('7 Strich sofort nach dem Öffnen von „Markieren“: die Seite wird dabei
     await zeiger.auf('#wppWzLeiste [data-gruppe="markieren"]'); await page.waitForTimeout(warte); const z = await zeilen(page);
     await zeiger.strich(z[6].l + 3, z[6].y, z[6].l + (z[6].r - z[6].l) * 0.6, z[6].y); await page.waitForTimeout(900); await ruhe(page);
     assert.equal((await gespeichert(page)).length, 1, was + ', ' + warte + ' ms nach dem Öffnen'); assert.deepEqual(fehler, [], was); await ctx.close();
+  }
+});
+
+test('8 Zoom mit Maus und Tastatur: Strg + Mausrad auf die Stelle unter dem Zeiger, Strg + / − / 0; die Seite der App zoomt nicht mit, der Kopf wird nicht voller', teil('8'), async t => {
+  const url = await server(t), b = await browser(t);
+  for (const lage of [[1333, 745, 'maus'], [360, 740, 'maus']]) {
+    const { page, fehler, ctx, was } = await app(b, url, lage); await bescheid(page); const mx = lage[0] * 0.52, my = 420;
+    const stand = () => page.evaluate(([x, y]) => { const e = [...document.querySelectorAll('#seiten > .seite')].find(q => { const r = q.getBoundingClientRect(); return y >= r.top && y <= r.bottom; }) || document.querySelector('#seiten > .seite:last-child'), r = e.getBoundingClientRect(), p = document.querySelector('[data-dok-prozent]').textContent; return { zoom: window.__wfpdf.S.zoom, i: e.dataset.i, x: (x - r.left) / r.width * 100, y: (y - r.top) / r.height * 100, p, app: [visualViewport.scale, devicePixelRatio, innerWidth] }; }, [mx, my]);
+    const gleich = (a, z, wo) => assert.ok(a.i === z.i && Math.abs(a.x - z.x) < 0.5 && Math.abs(a.y - z.y) < 0.5, was + ', ' + wo + ': dieselbe Stelle unter dem Zeiger ' + JSON.stringify([a, z]));
+    await page.evaluate(() => { window.__raus = 0; document.addEventListener('wheel', e => { if (e.ctrlKey && !e.defaultPrevented) window.__raus++; }); document.getElementById('edFlaeche').scrollTop = 300; }); await page.waitForTimeout(200); await page.mouse.move(mx, my); const a = await stand(); await page.keyboard.down('Control'); await page.mouse.wheel(0, -100); await page.waitForTimeout(400); const e1 = await stand();
+    assert.ok(Math.abs(e1.zoom / a.zoom - 1.25) < 0.02, was + ': eine Raste vergrößert um ein Viertel ' + JSON.stringify([a, e1])); if (lage[0] > 600) gleich(a, e1, 'eine Raste'); for (let k = 0; k < 6; k++) await page.mouse.wheel(0, -4); await page.waitForTimeout(400); const e2 = await stand(); assert.ok(e2.zoom > e1.zoom * 1.03 && e2.zoom < e1.zoom * 1.35, was + ': Touchpad fein ' + e2.zoom); gleich(e1, e2, 'Touchpad');
+    assert.equal(e2.p, Math.round(e2.zoom * 100) + ' %', was); for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(40); } await page.waitForTimeout(900); assert.equal((await stand()).zoom, 0.25, was + ': kleinste Stufe'); for (let k = 0; k < 16; k++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(40); } await page.waitForTimeout(500); assert.equal((await stand()).zoom, 3, was + ': größte Stufe');
+    await page.keyboard.press('0'); await page.waitForTimeout(500); const breit = await page.evaluate(() => { const f = document.getElementById('edFlaeche'); return [document.querySelector('#seiten > .seite').getBoundingClientRect().width, f.clientWidth]; }); assert.ok(breit[0] > breit[1] - 40 && breit[0] <= breit[1], was + ': Strg 0 = Breite ' + breit); const n0 = await stand(); await page.keyboard.press('+'); await page.waitForTimeout(400); const n1 = await stand(); assert.ok(Math.abs(n1.zoom / n0.zoom - 1.25) < 0.02, was + ': Strg +'); await page.keyboard.press('-'); await page.waitForTimeout(400); assert.ok(Math.abs((await stand()).zoom / n0.zoom - 1) < 0.02, was + ': Strg −');
+    // auch über dem Kopf zoomt nur das Dokument, nie die App; ohne Strg rollt das Rad wie immer
+    await page.mouse.move(mx, 90); await page.mouse.wheel(0, -100); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => window.__raus), 0, was + ': kein Strg-Rad kommt beim Browser an'); await page.keyboard.up('Control'); const v = await stand(); await page.mouse.move(mx, my); await page.mouse.wheel(0, 120); await page.waitForTimeout(400); const w = await stand(); assert.equal(w.zoom, v.zoom, was + ': ohne Strg kein Zoom'); assert.deepEqual(w.app, a.app, was + ': die App selbst zoomt nicht');
+    const k = await page.evaluate(() => { const k = document.getElementById('wppDokKopf'), z = k.querySelector('.wpp-dok-zoom'), r = z.getBoundingClientRect(), zeilen = new Set([...k.children].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().height).map(e => { const q = e.getBoundingClientRect(); return Math.round((q.top + q.bottom) / 2 / 14); })); return { quer: k.scrollWidth <= k.clientWidth, da: r.width > 0, lupe: !!z.querySelector('svg') && z.querySelector('svg').getBoundingClientRect().width, breit: r.width, titel: [...z.querySelectorAll('button')].map(b => b.title), zeilen: zeilen.size, hoch: k.offsetHeight }; });
+    assert.ok(k.quer, was + ': Kopf läuft nicht über ' + JSON.stringify(k)); if (lage[0] > 600) { assert.ok(k.lupe >= 13 && k.breit <= 200 && k.hoch <= 56 && k.titel.every(x => /Strg/.test(x)), was + ': Lupe vor − 100 % +, Tasten genannt ' + JSON.stringify(k)); } else assert.equal(k.da, false, was + ': am Handy bleibt der Kopf, wie er ist');
+    // Fenster offen: das Dokument darunter bleibt, wie es ist
+    await page.evaluate(() => window.__wfpdf.dlg.exportDialog()); await page.waitForSelector('#modals > .dlg-grund'); await page.keyboard.down('Control'); await page.mouse.wheel(0, -100); await page.keyboard.press('+'); await page.keyboard.up('Control'); await page.waitForTimeout(300); assert.equal((await page.evaluate(() => window.__wfpdf.S.zoom)), w.zoom, was + ': unter einem Fenster zoomt nichts'); assert.deepEqual(fehler, [], was); await ctx.close();
   }
 });

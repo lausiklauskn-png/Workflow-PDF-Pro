@@ -7,9 +7,15 @@
 .wpp-ta-z:hover, .wpp-ta-z:focus-visible { border-color: #1d4ed8; background: rgba(29, 78, 216, .12); outline: 0; box-shadow: 0 0 0 1px #1d4ed8; }
 .wpp-ta-z.auf { visibility: hidden; }
 .wpp-ta-lage.schreibt .wpp-ta-z { border-color: rgba(29, 78, 216, .14); background: none; }
-.wpp-ta-box { box-shadow: 0 0 0 2px var(--grund, transparent); position: absolute; transform-origin: 0 0; z-index: 2; box-sizing: border-box; outline: 1.5px solid #1d4ed8; outline-offset: 2px; border-radius: 1px; line-height: 1.1; white-space: pre; font-kerning: none; }
-.wpp-ta-spiegel { display: block; white-space: pre; min-width: 1ch; padding-right: 2px; }
-.wpp-ta-box .wpp-ta-feld { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; font: inherit; line-height: inherit; color: inherit; letter-spacing: 0; outline: 0; font-kerning: none; box-shadow: none; border-radius: 0; min-height: 0; }
+.wpp-ta-box { box-shadow: 0 0 0 2px var(--grund, transparent); background: var(--grund, transparent); position: absolute; transform-origin: 0 0; z-index: 2; box-sizing: border-box; outline: 1.5px solid #1d4ed8; outline-offset: 2px; border-radius: 1px; white-space: pre; font-kerning: none; }
+/* Satz: Schrift, Größe, Grundlinie und Breite wie auf der Seite (feldSetzen); das Lot misst die Grundlinie der Schrift */
+.wpp-ta-satz { position: absolute; transform-origin: 0 0; white-space: pre; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0; text-rendering: geometricPrecision; }
+.wpp-ta-lot { position: absolute; left: 0; top: 0; visibility: hidden; } .wpp-ta-lot i { display: inline-block; width: 0; height: 0; }
+/* Bis die Zeile gemessen ist, zeigt das Feld die Seite selbst */
+.wpp-ta-box.wartet { background: none; box-shadow: none; } .wpp-ta-box.wartet .wpp-ta-feld { color: transparent; caret-color: #111; } .wpp-ta-box.wartet .wpp-ta-spiegel { visibility: hidden; }
+.wpp-ta-box.nursuche { outline: 2px dashed #b45309; }
+.wpp-ta-spiegel { position: absolute; left: 0; top: 0; white-space: pre; min-width: 1ch; }
+.wpp-ta-box .wpp-ta-feld { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; font: inherit; line-height: inherit; color: inherit; letter-spacing: 0; word-spacing: inherit; text-align: left; text-rendering: inherit; outline: 0; font-kerning: none; box-shadow: none; border-radius: 0; min-height: 0; }
 .wpp-ta-box:has(.wpp-ta-feld) .wpp-ta-spiegel { visibility: hidden; }
 .wpp-ta-pille { position: fixed; z-index: 45; display: flex; align-items: center; gap: .25rem; padding: .1875rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; box-shadow: 0 6px 18px rgba(20, 24, 33, .2); }
 .wpp-ta-pille.gross { width: min(26rem, calc(100vw - 8px)); border-radius: .75rem; }
@@ -17,8 +23,10 @@
 .wpp-ta-k { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 1px solid #dfe2e8; border-radius: 50%; background: #fff; color: #16181d; font-size: 1rem; line-height: 1; cursor: pointer; }
 .wpp-ta-k.ok { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .wpp-ta-schrift { font-size: .8125rem; font-weight: 400; } .wpp-ta-schrift.fett { font-weight: 700; } .wpp-ta-schrift.kursiv { font-style: italic; font-family: Georgia, serif; } .wpp-ta-schrift[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; } .wpp-ta-schrift:disabled { opacity: .4; }
-.wpp-ta-pille:has(.wpp-ta-reihe:not([hidden])) { flex-wrap: wrap; border-radius: 1rem; max-width: min(14.5rem, calc(100vw - 8px)); } .wpp-ta-pille.gross:has(.wpp-ta-reihe) { flex-wrap: wrap; max-width: none; } .wpp-ta-reihe { display: flex; gap: .25rem; flex: 0 0 100%; } .wpp-ta-reihe[hidden] { display: none; }
-.wpp-ta-nur { flex: 0 0 auto; height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; color: #16181d; font-size: .75rem; line-height: 1; font-weight: 500; white-space: nowrap; cursor: pointer; } .wpp-ta-nur[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; }
+.wpp-ta-pille:has(.wpp-ta-reihe:not([hidden])) { flex-wrap: wrap; border-radius: 1rem; max-width: min(14.5rem, calc(100vw - 8px)); } .wpp-ta-pille.gross:has(.wpp-ta-reihe) { flex-wrap: wrap; max-width: none; } .wpp-ta-reihe { display: flex; flex-wrap: wrap; gap: .25rem; flex: 0 0 100%; } .wpp-ta-reihe[hidden] { display: none; }
+.wpp-ta-nur { flex: 0 0 auto; height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; color: #16181d; font-size: .75rem; line-height: 1; font-weight: 500; white-space: nowrap; cursor: pointer; } .wpp-ta-reihe .wpp-ta-nur { flex: 1 0 100%; } .wpp-ta-nur[aria-pressed="true"] { background: #fff7ed; border-color: #b45309; color: #92400e; }
+/* Solange nur der Suchtext berichtigt wird, sagt es die Eingabe dauernd */
+.wpp-ta-nurhin { display: none; } .wpp-ta-pille.nursuche { flex-wrap: wrap; border-radius: 1rem; border-color: #b45309; box-sizing: border-box; width: min(14.5rem, calc(100vw - 8px)); max-width: none; } .wpp-ta-pille.nursuche .wpp-ta-nurhin { display: block; flex: 1 0 100%; box-sizing: border-box; width: 0; padding: .125rem .5rem .25rem; font-size: .75rem; line-height: 1.3; font-weight: 500; color: #92400e; }
 .wpp-ta-pille.rechnet { opacity: .7; } .wpp-ta-pille.rechnet .wpp-ta-k { pointer-events: none; } .wpp-ta-pille.rechnet .ok { animation: wppTaPuls 1s ease-in-out infinite; }
 @keyframes wppTaPuls { 50% { opacity: .35; } }
 .wpp-ta-leiste { position: fixed; z-index: 31; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .375rem; max-width: calc(100vw - 8px); box-sizing: border-box; padding: .25rem .375rem .25rem .75rem; border: 1px solid #dfe2e8; border-radius: 1rem; background: #fff; box-shadow: 0 8px 24px rgba(20, 24, 33, .16); font-size: .8125rem; color: #16181d; }
@@ -26,6 +34,7 @@
 .wpp-ta-leiste .wpp-ta-fertig, .wpp-ta-frage .wpp-ta-fertig { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .wpp-ta-an #edFlaeche { padding-bottom: calc(var(--wpp-ta-u, 0px) + 8px); }
 .wpp-ta-an .toast { bottom: calc(var(--wpp-ta-u2, 3.25rem) + env(safe-area-inset-bottom, 0px)) !important; }
+html body .toast.wpp-ta-oben { top: var(--wpp-ta-oben) !important; bottom: auto !important; }
 .wpp-ta-frage { width: min(28rem, calc(100vw - 24px)); box-sizing: border-box; padding: 1rem; border: 1px solid #dfe2e8; border-radius: 1rem; background: #fff; color: #16181d; box-shadow: 0 16px 48px rgba(20, 24, 33, .3); }
 .wpp-ta-frage::backdrop { background: rgba(20, 24, 33, .35); }
 .wpp-ta-frage h2 { margin: 0 0 .5rem; font-size: 1rem; } .wpp-ta-frage p { margin: 0 0 .875rem; font-size: .875rem; line-height: 1.45; } .wpp-ta-frage-k { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
