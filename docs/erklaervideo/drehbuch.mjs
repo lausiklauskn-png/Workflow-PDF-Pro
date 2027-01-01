@@ -189,11 +189,11 @@ SZENEN.uebersetzen = async S => {
   const r = await S.rect('#sc-ed .seite canvas');
   await text('Gleiches Blatt, <b>neue Sprache</b> — die Felder kommen mit');
   await S.zoom({ x: r.x, y: r.y, w: r.w, h: 420 }, 1.35);
-  await warte(3400); await S.foto('englisch');
+  await warte(3400); await S.feldMessen('englisch'); await S.foto('englisch');
   await S.zoom(null); await warte(1000);
   // Rückweg: auf Englisch ausfüllen, die Einträge gehen in eine Kopie des deutschen Originals
   await text('Auf Englisch ausfüllen — <b>Einträge zurück ins deutsche Original</b>');
-  { const hw = await S.feld(/^(Main residence|Hauptwohnsitz)/); await S.insBild(hw); await tippe(hw, { nachher: 500 }); await S.foto('englisch-getippt'); }
+  { const hw = await S.kaestchen(8.4, 66.8); /* erstes Kästchen der beigefügten Unterlagen */  await S.insBild(hw); await tippe(hw, { nachher: 500 }); await S.foto('englisch-getippt'); }
   await tippe('#wppDokKopf [data-dok-pdf]', { nachher: 900 });
   await S.warteAuf('.dlg [data-rueckweg]'); await S.insBild('.dlg [data-rueckweg]');
   await S.foto('rueckweg-wahl');
@@ -208,6 +208,7 @@ SZENEN.uebersetzen = async S => {
   await app.waitForSelector('#sc-ed.on .seite canvas', { timeout: 60000 });
   await S.fest(1500);
   await text('Eine <b>Kopie des Originals</b> — mit deinen Einträgen, wieder auf Deutsch');
+  await S.feldMessen('Kopie auf Deutsch');
   { const r = await S.rect('#sc-ed .seite canvas'); await S.zoom({ x: r.x, y: r.y, w: r.w, h: 420 }, 1.35); await warte(3200); await S.foto('rueckweg'); await S.zoom(null); await warte(900); }
   // dickes Handbuch
   await S.zurBibliothek();
@@ -297,6 +298,14 @@ SZENEN.ausfuellen = async S => {
   await text('Die App <b>findet die Felder</b> — ohne Internet');
   await tippe('#wppWzLeiste [data-gruppe="ausfuellen"]', { nachher: 900 });
   await tippe('#wppUnter [data-werkzeug="erkennen"]', { nachher: 900 });
+  // Gestellt (Klaus 2027-01-01): das Feld „Familienname“ sitzt vom ersten Augenblick an 14 Bildpunkte zu tief, damit die
+  // Hand es später an die richtige Stelle schieben kann. Die App hatte es richtig erkannt.
+  await app.evaluate(() => { window.__filmFeld = setInterval(() => {
+    const d = window.__wfpdf.S.doc, f = d && d.fields.find(x => /^Familienname/.test(x.label || ''));
+    const el = f && document.querySelector(`.feld[data-id="${f.id}"]`); if (!el) return;
+    if (!f.__film) { f.__film = true; f.y += 14 / el.parentElement.getBoundingClientRect().height * 100; }
+    el.style.top = f.y + '%';
+  }, 8); });
   await tippe('.dlg [data-off]', { nachher: 300 });
   await S.handWeg();
   await app.waitForFunction(() => window.__wfpdf.S.doc.fields.some(f => !f.geprueft), null, { timeout: 60000 });
@@ -319,10 +328,12 @@ SZENEN.ausfuellen = async S => {
   for (const z of 'Unterschrift') { await page.keyboard.type(z); await page.waitForTimeout(S.dev ? 5 : 55); }
   await warte(900);
   await S.foto('typ');
-  await text('Feld sitzt nicht genau? <b>Mit dem Finger verschieben</b>');
-  { const fn = await S.feld(/^Familienname/); await S.insBild(fn); const v = await S.rect(fn);
-    await tippe(fn, { nachher: 500 }); await S.ziehe(fn, 0, -14); await warte(600);
-    const n = await S.rect(fn); if (S.dev) console.log('Feld verschoben um', Math.round(n.y - v.y), 'px'); await S.foto('verschoben'); }
+  await app.evaluate(() => clearInterval(window.__filmFeld));
+  await text('Feld sitzt zu tief? <b>Mit dem Finger schieben</b> — es rastet am Nachbarfeld ein');
+  { const fn = await S.feld(/^Familienname/); await S.insBild(fn); await S.foto('vor-schieben');
+    await tippe(fn, { nachher: 600 });                       // erst wählen (das erste Anfassen wählt nur)
+    await S.ziehe(fn, 0, -14, { n: 28, halt: S.dev ? 300 : 1100 }); await warte(900);
+    await S.feldMessen('nach dem Schieben'); await S.foto('verschoben'); }
   await text('Jetzt <b>ausfüllen</b>: Feld antippen und schreiben');
   await tippe('#wppUnter [data-werkzeug="ausfuellen"]', { nachher: 900 });
   await S.tippeText(await S.feld(/^Familienname/) + ' input', 'Brennwald');
@@ -336,9 +347,10 @@ SZENEN.ausfuellen = async S => {
   await app.evaluate(() => document.activeElement && document.activeElement.blur());
   await warte(700);
   await text('Kästchen: <b>ein Tipp</b>');
-  await tippe(await S.feld(/^Hauptwohnsitz/), { nachher: 500 });
-  await tippe(await S.feld(/^auf mich zugelassen/), { nachher: 600 });
-  await S.foto('gefuellt');
+  if (S.dev) console.log('Kästchen:', await app.evaluate(() => JSON.stringify(window.__wfpdf.S.doc.fields.filter(f => f.type === 'check' && f.page === 0).map(f => [f.label, +f.x.toFixed(1), +f.y.toFixed(1)]))));
+  await tippe(await S.kaestchen(60.4, 45.2), { nachher: 500 });    // das Kästchen vor „Hauptwohnsitz“
+  await tippe(await S.kaestchen(23.4, 57.3), { nachher: 600 });    // das Kästchen vor „auf mich zugelassen“
+  await S.feldMessen('ausgefüllt'); await S.foto('gefuellt');
   await text('Und <b>unterschreiben</b> — direkt auf dem Bildschirm');
   await tippe(await S.feld(/^Unterschrift$/), { nachher: 700 });
   await S.warteAuf('#usFlaeche');

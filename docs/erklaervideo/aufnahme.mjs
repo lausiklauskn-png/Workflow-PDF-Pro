@@ -108,7 +108,8 @@ let szeneJetzt = '', bildNr = 0;
 const warte = ms => page.waitForTimeout(dev ? Math.min(ms, 350) : ms >= 1000 ? ms * 0.8 : ms);   // Ruhepausen um ein Fünftel kürzer (Länge um 5 Minuten)
 const fest = ms => page.waitForTimeout(ms);   // Wartezeit, die auch beim Bauen gilt (die App braucht sie)
 const foto = async n => { if (dev) { await page.waitForTimeout(450); await page.screenshot({ path: path.join(ZIEL, `${szeneJetzt}-${String(++bildNr).padStart(2, '0')}${n ? '-' + n : ''}.jpg`), type: 'jpeg', quality: 70 }); } };
-const text = async html => { await foto(); await page.evaluate(h => B.text(h), html); };
+const texte = [];   // wann welcher Bandtext kam (kurz.mjs sucht seine Ausschnitte danach)
+const text = async html => { await foto(); texte.push({ t: Date.now() / 1000, szene: szeneJetzt, html }); await page.evaluate(h => B.text(h), html); };
 const kapitel = (n, t) => page.evaluate(([n, t]) => B.kapitel(n, t), [n, t]);
 const rect = sel => page.evaluate(s => B.rect(s), sel);
 async function warteAuf(sel, ms = 30000) { await app.waitForSelector(sel, { state: 'visible', timeout: ms }); }
@@ -224,7 +225,27 @@ async function zeileInsBild(re, zielY = 430, seite = 0) {
   if (Math.abs(d) > 12) { await app.evaluate(d => { let p = document.querySelector('#sc-ed .seite'); while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; (p || document.scrollingElement).scrollBy({ top: d, behavior: 'smooth' }); }, d); await fest(900); z = await zeile(re, seite); }
   return z;
 }
-const S = { WURZEL, zeileInsBild, feld, zeile, liste, app, page, tippe, zeige, ziehe, zieheVon, zieheZu, text, kapitel, rect, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, dok, knopf, zurBibliothek, handZu, handWeg, foto, inApp, einlesen, insBild, dev, FOTO, DEMO, LISTE, VERSION };
+// Kästchen nach Lage (in % der Seite): die App benennt ein Kästchen nach dem Text LINKS davon, das Kästchen vor
+// „Hauptwohnsitz“ heißt darum „Kästchen 1.5“ und das Feld namens „Hauptwohnsitz“ liegt auf „Nebenwohnsitz“.
+async function kaestchen(x, y, seite = 0) {
+  const id = await app.evaluate(([x, y, p]) => { const fs = window.__wfpdf.S.doc.fields.filter(f => f.type === 'check' && f.page === p); fs.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)); const f = fs[0]; return f && Math.hypot(f.x - x, f.y - y) < 2 ? f.id : null; }, [x, y, seite]);
+  if (!id) throw new Error(`Kästchen fehlt bei ${x} / ${y}`);
+  return `.feld[data-id="${id}"]`;
+}
+// Sitzt „Familienname“ genau neben „Vorname(n)“? Zweite Feldreihe der ersten Seite: gleiche Oberkante, gleiche Höhe.
+// Wirft, wenn nicht – ein schiefes Feld darf nicht noch einmal in den Film (Klaus 2027-01-01).
+async function feldMessen(wo) {
+  const m = await app.evaluate(() => {
+    const d = window.__wfpdf.S.doc, fs = d.fields.filter(f => f.page === 0).slice().sort((a, b) => a.y - b.y || a.x - b.x);
+    const reihe = fs.filter(f => Math.abs(f.y - fs[1].y) < 1.2).sort((a, b) => a.x - b.x).slice(0, 2);
+    const r = f => { const e = document.querySelector(`.feld[data-id="${f.id}"]`); const q = e && e.getBoundingClientRect(); return { label: f.label, y: f.y, h: f.h, top: q && q.top, hoehe: q && q.height }; };
+    return reihe.map(r);
+  });
+  const [a, b] = m, dy = Math.abs(a.y - b.y), dh = Math.abs(a.h - b.h), dpx = Math.abs((a.top ?? 0) - (b.top ?? 0));
+  console.log(`  Feldlage ${wo}: „${a.label}“ gegen „${b.label}“ · Oberkante ${dpx.toFixed(2)} px (${dy.toFixed(3)} %), Höhe ${dh.toFixed(3)} %`);
+  if (m.length < 2 || dy > 0.05 || dh > 0.05 || dpx > 0.6) throw new Error(`Feld sitzt nicht auf der Höhe des Nachbarfelds (${wo}): ${JSON.stringify(m)}`);
+}
+const S = { feldMessen, kaestchen, WURZEL, zeileInsBild, feld, zeile, liste, app, page, tippe, zeige, ziehe, zieheVon, zieheZu, text, kapitel, rect, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, dok, knopf, zurBibliothek, handZu, handWeg, foto, inApp, einlesen, insBild, dev, FOTO, DEMO, LISTE, VERSION };
 
 // ── Drehbuch ──
 const { SZENEN, VORHER, FOLGE } = await import('./drehbuch.mjs');
@@ -245,6 +266,6 @@ try {
 await page.waitForTimeout(400);
 await stop();
 const klicks = await page.evaluate(() => (window.__klicks || []).map(k => performance.timeOrigin + k));
-fs.writeFileSync(path.join(ZIEL, 'zeiten.json'), JSON.stringify({ W, H, bilder, klicks: klicks.map(k => k / 1000), szenen, tempi: [], beginn: klickBasis / 1000 }, null, 1));
+fs.writeFileSync(path.join(ZIEL, 'zeiten.json'), JSON.stringify({ W, H, bilder, klicks: klicks.map(k => k / 1000), szenen, texte, tempi: [], beginn: klickBasis / 1000 }, null, 1));
 console.log(`${NAME}: ${bilder.length} Bilder in ${((Date.now() - beginn) / 1000).toFixed(1)} s, ${klicks.length} Klicks → ${ZIEL}`);
 await browser.close(); srv.close();

@@ -6,13 +6,18 @@
 // Die Zeiten sind Sekunden im ganzen Video (kapitel.json hilft beim Nachziehen nach einer neuen Aufnahme).
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url)), ROH = path.join(HIER, '_roh');
-const FENSTER = process.env.FENSTER ? JSON.parse(process.env.FENSTER) : [
-  ['Titel', 0, 4.2], ['Überblick', 4.2, 34.0],
-  ['Scannen', 115.5, 121.8], ['Durchsuchen', 159.0, 164.8], ['Bearbeiten', 204.5, 211.0], ['Ausfüllen', 301.0, 309.0],
-  ['Übersetzen', 412.5, 418.8], ['Prüfen', 188.0, 195.0], ['Sichern', 508.5, 513.6],
+// Ausschnitte: gesucht wird der Bandtext (die Aufnahme schreibt mit, wann welcher kam), dazu ein Abstand und die Dauer.
+// So stimmen sie auch nach einer neuen Aufnahme, deren Zeiten um Sekunden anders liegen.
+const AUSSCHNITTE = [
+  ['Scannen', /Gerade gezogen/, 0.6, 6.3], ['Durchsuchen', /Jetzt findet die Suche/, 0.3, 5.8], ['Bearbeiten', /über die Zeile streichen/, -0.5, 6.5],
+  ['Ausfüllen', /unterschreiben/, 1.0, 8.0], ['Übersetzen', /Gleiches Blatt/, -2.0, 6.3], ['Prüfen', /Eins nach dem anderen/, 0.3, 7.0], ['Sichern', /Tresor.*deine Dokumente/, -1.0, 5.1],
 ];
 const lies = n => JSON.parse(fs.readFileSync(path.join(ROH, n, 'zeiten.json'), 'utf8'));
 const Q = lies('quer'), P = lies('probe');
+const q0 = Q.bilder[0].t, sz = n => Q.szenen.find(x => x.n === n).t - q0;
+const FENSTER = process.env.FENSTER ? JSON.parse(process.env.FENSTER) : [['Titel', 0, sz('ueberblick')], ['Überblick', sz('ueberblick'), sz('bibliothek')],
+  ...AUSSCHNITTE.map(([name, re, ab, dauer]) => { const t = (Q.texte || []).find(x => re.test(x.html.replace(/<[^>]+>/g, ''))); if (!t) throw new Error('Bandtext fehlt: ' + re); const von = t.t - q0 + ab; return [name, +von.toFixed(2), +(von + dauer).toFixed(2)]; })];
+console.log('Ausschnitte:', FENSTER.map(f => `${f[0]} ${f[1]}–${f[2]}`).join(' · '));
 const aus = { W: Q.W, H: Q.H, bilder: [], klicks: [], szenen: [], tempi: [], auflagen: [] };
 // Schild am Bildrand: die Ausschnitte zeigen das Schild der Langfassung; darüber kommt ein Streifen mit dem Schild der
 // Kurzfassung (node aufnahme.mjs --dev --nur=kurzschilder). Nummer = Platz in der Eröffnung.
