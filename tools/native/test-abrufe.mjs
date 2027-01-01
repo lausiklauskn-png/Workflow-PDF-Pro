@@ -26,7 +26,7 @@ test('Kein ungefragter Abruf', { timeout: 900000 }, async t => {
     const g = { ctx, knopf: 'Start', draussen: [], relais: [], knoepfe: 0, ladeknoepfe: [], fehler: [] };
     await ctx.route(x => /^https?:$/.test(x.protocol) && x.hostname !== '127.0.0.1', r => { const a = r.request().url();
       if (programm && /xenova\/transformers/.test(a)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: RECHNEN });
-      if (/Erklärvideo/.test(g.knopf) && a.startsWith('https://lausiklauskn-png.github.io/Workfloh-PDF-Page/assets/')) return r.abort();   // genau das, was der Knopf sagt: das Video abspielen
+      if (/Video|Kapitel zeigen|Noch einmal/.test(g.knopf) && a === 'https://lausiklauskn-png.github.io/Family-Projekt.de-Video/videos.json') return r.abort();   // genau das, was der Knopf sagt: die Kapitel des Video-Handbuchs
       g.draussen.push(g.knopf + ' → ' + a.slice(0, 130)); return r.abort(); });
     await ctx.routeWebSocket(/.*/, ws => { g.relais.push(g.knopf + ' → ' + ws.url()); ws.onMessage(m => { try { const d = JSON.parse(m); if (d[0] === 'REQ') ws.send(JSON.stringify(['EOSE', d[1]])); if (d[0] === 'EVENT') ws.send(JSON.stringify(['OK', d[1].id, true, ''])); } catch { /* egal */ } }); });
     ctx.on('page', p => { p.on('dialog', d => d.dismiss().catch(() => {})); if (g.page && p !== g.page) setTimeout(() => p.close().catch(() => {}), 500); });

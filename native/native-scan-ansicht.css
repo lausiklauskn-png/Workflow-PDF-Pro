@@ -83,3 +83,5 @@ body.scan-offen #cp-stern { display: none !important; }
 .wpp-sa-linien { fill: none; stroke: rgba(29,78,216,.45); stroke-width: 1; pointer-events: none; }
 .wpp-sa-befund[data-scan-befund="schief"] { color: #9a5a00; font-weight: 600; }
 .wpp-sa-kopf [data-scan-unsicher] { flex: none; display: inline-flex; align-items: center; gap: .125rem; border-color: #e8b04a; background: #fff7e6; color: #7a4700; font-weight: 600; }
+/* Sehr schmal (Außendisplay eines Falthandys, 280 px): die Video-Kamera schöbe „+“ aus dem Bild; das Kapitel steht weiter in der Hilfe */
+@media (max-width: 320px) { .wpp-scan > .scan-kopf [data-fpv-kamera] { display: none; } }

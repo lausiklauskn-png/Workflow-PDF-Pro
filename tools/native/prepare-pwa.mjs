@@ -18,7 +18,7 @@ export const ARTEN = {
   pro: { ordner: 'www-pwa', basis: BASIS, vorsatz: VORSATZ, vorrat: 'wpp-web-v', name: 'Workflow PDF Pro', kurz: 'PDF Pro', symbole: 'icons' },
   browser: { ordner: 'www-browser', basis: '/Workflow-PDF/', vorsatz: 'wpdf-web:', vorrat: 'wpdf-web-v', name: 'Workflow PDF', kurz: 'Workflow PDF', symbole: 'icons-browser',
     // Eigene Nummer, zählt weiter, wo die einfache App aufhörte (1.2.23; HS-WPP 28.12.2026). HIER erhöhen, bevor eine neue Fassung ausgeliefert wird – sonst zeigt sich kein Fähnchen.
-    version: '2.0.1' }
+    version: '2.0.2' }
 };
 /* „Pro“ heißt nur die App für Android und Windows (Klaus, 28.12.2026). In der Browser-App ersetzt der Bau den Namen; jeder andere Satz, in dem „Pro“ im Browser zu
    sehen ist, steht hier einzeln. Die Probe geht alle Fenster in vier Sprachen durch (test-browser-app.mjs, N). */
@@ -39,7 +39,7 @@ export const OHNE_PRO = [
 export const RECHTSTEXT = [
   ['<p>Was für Workflow PDF zusätzlich oder anders gilt, steht unten unter <a href="#pro">Workflow PDF</a>.</p>', '<p>Was zusätzlich oder anders gilt, steht unten unter <a href="#pro">Weitere Funktionen</a>.</p>'],
   ['<h2 id="pro">Zusätzlich in Workflow PDF (Web-Version)</h2>', '<h2 id="pro">Weitere Funktionen</h2>'],
-  ['<p>Diese Abschnitte beschreiben, was Workflow PDF über die Punkte oben hinaus tut. Stand: 22.12.2026.</p>', '<p>Diese Abschnitte beschreiben, was die App über die Punkte oben hinaus tut. Stand: 28.12.2026.</p>'],
+  ['<p>Diese Abschnitte beschreiben, was Workflow PDF über die Punkte oben hinaus tut. Stand: 01.01.2027.</p>', '<p>Diese Abschnitte beschreiben, was die App über die Punkte oben hinaus tut. Stand: 01.01.2027.</p>'],
   ['Was Abschnitt 4a zum Klartext in der Web-Version sagt, gilt für Workflow PDF nicht.', 'Was Abschnitt 4a zum Klartext in der Web-Version sagt, gilt hier nicht.'],
   ['<p>Der Browser ordnet diesen Speicher der Internetadresse zu.', '<p>Dokumente aus der früheren Web-Version unter derselben Internetadresse kopiert die App beim Start in ihren Speicher. Das geschieht nur auf dem Gerät. Die frühere Kopie bleibt dort liegen.</p>\n<p>Der Browser ordnet diesen Speicher der Internetadresse zu.']
 ];

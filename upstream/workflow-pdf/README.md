@@ -7,6 +7,13 @@ Build-Schritt. Maskottchen: **W-Floh**.
 
 App: <https://lausiklauskn-png.github.io/Workflow-PDF/>
 
+Unter dieser Adresse steht seit dem 29.12.2026 die Browser-App „Workflow PDF“ aus Workflow-PDF-Pro (dort `docs/BROWSER-APP.md`). Dieses Repo ist die Quelle des
+Kerns für alle Apps.
+
+**Ausliefern:** Ein Merge auf `main` ändert die Seite nicht mehr. Ausgeliefert wird nur von Hand mit dem Ablauf „Browser-App ausliefern“
+(`.github/workflows/browser-app.yml`): `browser-app` aus Workflow-PDF-Pro oder, als Weg zurück, `alte-app` aus diesem Repo. Änderungen am Kern kommen erst bei den
+Nutzern an, wenn Workflow-PDF-Pro sie übernommen hat und die Browser-App mit neuer Nummer ausgeliefert ist.
+
 ## Was die erste Fassung kann
 
 | | |

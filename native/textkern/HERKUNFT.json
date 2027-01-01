@@ -2,7 +2,7 @@
   "_": "Gemeinsamer Baustein „Text ändern“ für alle Apps mit PDF oder Texterkennung. QUELLE IST DIESES REPO (Workflow PDF Pro). Nur hier ändern, dann node tools/native/textkern-pins.mjs --schreiben; die anderen Apps übernehmen den ganzen Ordner byte-gleich.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/textkern/",
-  "fassung": 2,
+  "fassung": 3,
   "beschreibung": "SCHNITTSTELLE.md",
   "braucht": [
     "pdf-lib 1.17 (globalThis.PDFLib)",
@@ -65,8 +65,8 @@
   ],
   "dateien": {
     "SCHNITTSTELLE.md": {
-      "sha256": "6c7a58e03c1ed2d560694d8547c6b3ca64acfa20edadf2d01bf69e347e45feae",
-      "bytes": 11078
+      "sha256": "32083d8e2a3f4d4dfecb7dbe207340fe5b18807d81e865851b3731eda4bf889b",
+      "bytes": 11512
     },
     "schriften/Carlito-Bold.ttf": {
       "sha256": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
@@ -161,15 +161,15 @@
       "bytes": 5756
     },
     "text-aendern.js": {
-      "sha256": "69cd65e9ba050970ebb86374b48786b19afc4cb10779956f0462ce170ca71874",
-      "bytes": 73743
+      "sha256": "9aaffe25f8828cd06669ec3b19761b04ce3f0745573c4a69beaecb37a037ec50",
+      "bytes": 74233
     },
     "text-bild.js": {
-      "sha256": "c0d899a1f67e292aa61fe2d112e9240f6efc53bd04ad105643d7c1760561f732",
+      "sha256": "9c7915cf9d35e459ece1e43eb3617c09c8f76045cc1921c24b21858347573496",
       "bytes": 28508
     },
     "text-kern.js": {
-      "sha256": "cb4b14eb872f60838668ace991fc5ec884ca50481b390992ff5b6fa7bdde2db4",
+      "sha256": "dbbb7678253edd18df413770b2a25d986542e3b800e365fa62abc338fed7e07f",
       "bytes": 63141
     },
     "text-umgebung.js": {

@@ -84,3 +84,22 @@ test('l Doppelpunkt trennt Spalten (Rückschritt der 1.0.40), Uhrzeit und Formul
   console.log(`# ${l.length} Texte mit Doppelpunkt: mit lesbarer Angabe ${offen} (1.0.40: rund 950), Rückweg falsch ${falsch.length}`);
   assert.equal(falsch.length, 0, 'Rückweg falsch ' + zeigen(falsch)); assert.ok(offen < l.length * 0.13, `lesbar ${offen} von ${l.length}`);
 });
+
+test('m „Geburtsdaten:“ oder „Geburtstage“ über einer Liste: Name und Datum verdeckt, der Rest bleibt', () => {
+  const faelle = [];
+  for (const kopf of ['Geburtsdaten:', 'Geburtstage', 'Geburtstage im Mai:', 'Liste der Geburtstage', 'Geburtstagsliste 2026', 'Jahrgang', 'Birthdays:']) for (const tr of [': ', ' ', ' – ', ', ', '\t', ' * ']) for (const fuge of ['\n', '\n\n'])
+    faelle.push({ t: `${kopf}${fuge}Mara Sommer${tr}16.04.1958\n- Ole${tr}17.05.\n${fuge === '\n' ? '' : '\n'}3. Ida Vonderau${tr}18. Mai 1961\n\nTreffen am 20.06.2026 im Rathaus.\nBetrag: 20,00`, weg: ['Mara', 'Sommer', 'Ole', 'Ida', 'Vonderau', '16\\.04', '17\\.05', '1958', '1961'], bleibt: [kopf, 'Treffen am 20.06.2026 im Rathaus.', 'Betrag: 20,00'] });
+  faelle.push({ t: 'Geburtstage\n16.04. Mara Sommer\n17.05. Ole', weg: ['Sommer', 'Ole', '16\\.04', '17\\.05'] }, { t: 'Geburtsdaten: Mara 16.04.1958, Ole 17.05.1961', weg: ['Mara', 'Ole', '1958', '1961'], bleibt: ['Geburtsdaten:'] },
+    { t: 'Geburtstage:\nMara Sommer (geb. 16.04.1958)\n\nMara hat am Montag angerufen.', weg: ['Mara', 'Sommer', '1958'] },
+    { t: 'Die Geburtsdaten der Ansprechpartner stehen im Mietvertrag.\nAbgabe: 03.04.2026', weg: [], bleibt: ['Die Geburtsdaten der Ansprechpartner stehen im Mietvertrag.\nAbgabe: 03.04.2026'] },
+    { t: 'Geburtsdaten:\nsiehe Anlage vom 03.04.2026', weg: [], bleibt: ['siehe Anlage vom 03.04.2026'] }, { t: 'Geburtstage\nRechnung 2026\nMiete: 300,00', weg: [], bleibt: ['Rechnung 2026', 'Miete: 300,00'] });
+  const rot = gut(faelle); assert.equal(rot.length, 0, `${faelle.length} Fälle, ${zeigen(rot)}`);
+});
+
+test('n Spalten mit einem Leerzeichen: „Kunde Nummer Ort“ ist eine Überschrift; „Kunde: Betrag“ lässt Sachwörter lesbar und endet an der Leerzeile', () => {
+  const faelle = []; for (const x of [' ', '   ', ' | ', '\t', ': ']) faelle.push({ t: [['Kunde', 'Nummer', 'Ort'], ['Mara Sommer', '4821337', 'Husum'], ['Ole Sandmoor', '4821338', 'Kiel']].map((l) => l.join(x)).join('\n'), weg: ['Mara', 'Sommer', 'Ole', 'Sandmoor', '4821337', '4821338'], bleibt: [['Kunde', 'Nummer', 'Ort'].join(x)] });
+  faelle.push({ t: 'Artikel Nummer Preis\nStuhl 48213 20,00\nTisch 48214 30,00', weg: [], bleibt: ['Stuhl 48213 20,00', 'Tisch 48214 30,00'] },
+    { t: 'Kunde: Betrag\nMara Sommer: 20,00\nSommer: 30,00\nStrom: 80,00\nVersicherung: 44,00\n\nMiete: 300,00\nGarten: 15,00\nDatum: 03.04.2026', weg: ['Mara', 'Sommer'], bleibt: ['Kunde: Betrag', 'Strom: 80,00', 'Versicherung: 44,00', 'Miete: 300,00', 'Garten: 15,00', 'Datum: 03.04.2026'] },
+    { t: 'Name Betrag Datum\nMara Sommer 20,00 03.04.2026\nSandmoor 30,00 04.04.2026\nStrom 12,00 05.04.2026', weg: ['Sommer', 'Sandmoor'], bleibt: ['20,00 03.04.2026', 'Strom 12,00'] });
+  const rot = gut(faelle); assert.equal(rot.length, 0, `${faelle.length} Fälle, ${zeigen(rot)}`);
+});
