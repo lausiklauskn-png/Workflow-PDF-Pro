@@ -1,5 +1,5 @@
 {
-  "commit": "3595761719ba4c63494a0f1fc43ff4a9930daea5",
+  "commit": "7ad9ddbbf2f1dcfd3183f32d489116668aa247ae",
   "files": [
     {
       "path": ".github/workflows/browser-app.yml",
@@ -23,8 +23,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 206201,
-      "sha256": "20015b105adfdcc5e32243ae20fef5d7e2068d8cb103959413e2c71e368c7284"
+      "bytes": 206397,
+      "sha256": "dce9b3a9b38f3a64201e1df81686c4378531830dfab1d109b63f70818b090fc7"
     },
     {
       "path": "LICENSE",
@@ -98,8 +98,8 @@
     },
     {
       "path": "assets/erkennung.js",
-      "bytes": 39189,
-      "sha256": "e494b46ee744ad9a1c5bf8826a0db1f9dfa1b103781d929524e68fa4ce5694e1"
+      "bytes": 39311,
+      "sha256": "29a6431bebef65817682d621926cd5512704ba4965f8fb057283ba58ab7b9747"
     },
     {
       "path": "assets/export.js",
@@ -509,7 +509,7 @@
     {
       "path": "index.html",
       "bytes": 14400,
-      "sha256": "d6f42b3222a03c36a7bf1185b7db7c89f3fd260b57460b371fbbb6939122e8b7"
+      "sha256": "dbdfe9de20b3f0108fb73273a366e337c04afa73aa4ddc925db9585bafb0d598"
     },
     {
       "path": "lesekern-herkunft.json",
@@ -529,7 +529,7 @@
     {
       "path": "package.json",
       "bytes": 2532,
-      "sha256": "d8bc3d2e1974702672323a857838edbeef3758268c4816df444b3f6d1e1c59de"
+      "sha256": "a36b1e194cd32cbfefd0340a58909fe75e2921541917d48e7f1bda731a8834e8"
     },
     {
       "path": "pdf-rein-herkunft.json",
@@ -609,7 +609,7 @@
     {
       "path": "sw.js",
       "bytes": 6923,
-      "sha256": "50d5ff69831a18237ded23cfbd8e79d1db50668c741b59ffe7b8af3e12d4fbec"
+      "sha256": "813abbdf1f8bd84e7e90629b22073996abcfbbfead9b8f6f7288c2de92c246a4"
     },
     {
       "path": "tests/alltagssuche.mjs",
@@ -863,8 +863,8 @@
     },
     {
       "path": "tests/gegenprobe_kaestchen.mjs",
-      "bytes": 5624,
-      "sha256": "d4bcab005e76e1091eb107a3cc49d1b6d6d5e4d3818e1f3e1b85ce2b9f9c471c"
+      "bytes": 5799,
+      "sha256": "9a872459059a979c8102931d4ccd280f4df58d4208bfe3f4e1c0462fcdb64045"
     },
     {
       "path": "tests/gegenprobe_kennung.mjs",
@@ -1009,7 +1009,7 @@
     {
       "path": "tests/gegenprobe_version.mjs",
       "bytes": 6761,
-      "sha256": "4542b4ca11b1d5b8aa39bd6189fd22964fc64699cadba21bfb5f2cbecb771bed"
+      "sha256": "54d4ac37274f21523148c7c992628fba0e104d9a30e143025f6b246139b792c9"
     },
     {
       "path": "tests/gegenprobe_vorrat-isolation.mjs",
@@ -1048,8 +1048,8 @@
     },
     {
       "path": "tests/kaestchen.mjs",
-      "bytes": 14424,
-      "sha256": "7a99bdfd9479bb5b31645b6fe475a40b18f25da8328400ba60de19e9dbfbbc82"
+      "bytes": 15196,
+      "sha256": "59a2325d337d0367960a1ad9bceffec36ebaeeb3467be00c3c4bc055e062ccfc"
     },
     {
       "path": "tests/kennung.mjs",
@@ -1589,7 +1589,7 @@
     {
       "path": "version.json",
       "bytes": 54,
-      "sha256": "ce0bff08a724a866d7b92bed9c70612e5f9faceb546886d9be707426f99fed81"
+      "sha256": "72bcc520bdd66bae67695fc136f754bc304b303f780d5b747a5b399e84707e29"
     }
   ]
 }

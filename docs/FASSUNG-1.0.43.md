@@ -1,6 +1,6 @@
 # Workflow PDF Pro 1.0.43 (Build 44): Inhalt und Grenzen
 
-Kern 1.2.27 (Workflow-PDF main 35957617, #176), byte-gleich. Browser-App 2.0.2.
+Kern 1.2.28 (Workflow-PDF main 7ad9ddbb, #176 und #177), byte-gleich. Browser-App 2.0.2.
 
 - **Ankreuzkästchen** heißen nach dem Text, zu dem sie gehören. Bis 1.0.42 hieß „Nebenwohnsitz“ im Beispiel-Formular „Hauptwohnsitz“, beim Ausfüllen wäre das falsche angekreuzt worden. Schon erkannte, noch nicht übernommene Kästchen bekommen den richtigen Namen, wenn „Felder erkennen“ noch einmal läuft; übernommene („✓ Passt“) bleiben, wie sie sind.
 - **Feld ziehen:** Das erste Ziehen eines nicht gewählten Felds bewegt es, auch wenn der Cursor gerade im Editor eines anderen stand.
@@ -17,4 +17,6 @@ Kern 1.2.27 (Workflow-PDF main 35957617, #176), byte-gleich. Browser-App 2.0.2.
 - Das Video-Fenster ist in der Android-App und unter Windows nicht am Gerät geprüft. Meldet sich die Videoseite nicht, steht nach 15 s „Im Browser öffnen“ daneben.
 - Gerät drehen, während getippt wird: Android schließt die Tastatur, ein Tipp ins Feld holt sie zurück. Der Text bleibt.
 - Beträge in einer anderen Schrift als der Rest der Seite werden im Scan eher in der Schrift der Seite gesetzt; unter „Aa“ lässt sie sich wählen.
+- Copilot-Maske: Die Geburtstagsliste endet an der ersten Zeile, die mehr enthält als Namen und Datum (Telefonnummer, „Vater“); was danach kommt, bleibt lesbar wie bisher.
+- Bis 320 px Breite zeigt der Scanner keine Kamera, das Kapitel steht in der Hilfe.
 - Steht ein geändertes Wort am Ende unter einem Bild, lehnt die App ab, weil es dort nicht zu sehen wäre.
