@@ -36,6 +36,12 @@ public final class NativeVideoHandbuchTest {
             // Kennt die WebView „credentialless“ nicht, steht dort nur „Im Browser öffnen“; sonst muss der Rahmen wirklich auf der fremden Seite stehen
             if (!netz) assertTrue("ohne Internet steht eine Meldung da", bis(scenario, "Boolean(document.querySelector('.fpv-fenster .fpv-meldung a'))", 30));
             else if ("true".equals(da)) assertTrue("Rahmen steht noch leer: die Videoseite wurde blockiert", bis(scenario, "(()=>{const r=document.querySelector('.fpv-rahmen');return Boolean(r)&&r.contentDocument===null;})()", 30));
+            // „bereit“ meldet die Videoseite erst, wenn ihr eigener Service Worker im fremden Rahmen läuft und das Video spielen kann
+            if (netz && "true".equals(da)) {
+                boolean bereit = bis(scenario, "document.querySelector('.fpv-rahmen')?.dataset.bereit===''", 60);
+                android.util.Log.i("VideoHandbuch", (bereit ? "bereit" : "NICHT bereit") + ", Hinweis: " + evaluate(scenario, "document.querySelector('.fpv-hinweis')?.textContent||''") + ", " + evaluate(scenario, "navigator.userAgent"));
+                assertTrue("Die Videoseite meldet im Rahmen nie „bereit“: das Video kann hier nicht spielen", bereit);
+            } else android.util.Log.i("VideoHandbuch", "kein Rahmen möglich, netz=" + netz + " credentialless=" + da + " " + evaluate(scenario, "navigator.userAgent"));
             assertEquals("\"localhost\"", evaluate(scenario, "location.hostname"));
             assertEquals("true", evaluate(scenario, "WFPNativeNavigation.back()"));
             assertEquals("null", evaluate(scenario, "document.querySelector('.fpv-fenster')"));
