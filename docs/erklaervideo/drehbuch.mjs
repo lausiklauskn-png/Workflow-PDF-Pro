@@ -90,16 +90,22 @@ SZENEN.bibliothek = async S => {
   await S.fest(500);
   // Ordnen: mehrere wählen und auf den Ordner ziehen
   await text('Ordnen: <b>mehrere wählen</b> — und auf den Ordner ziehen');
-  const a = await S.dok(/Steuerbescheid/), b = await S.dok(/Praxis/);
+  const a = await S.dok(/Nebenkostenabrechnung/), b = await S.dok(/Hausratversicherung/);   // beide liegen in „Wohnen“: die Zahl im Hinweis stimmt mit der Auswahl
   await tippe(a + ' [data-haken]', { nachher: 400 });
   await tippe(b + ' [data-haken]', { nachher: 700 });
   { const r = await S.rect(b + ' .dok-bild'); const x = r.x + r.w / 2, y = r.y + r.h / 2;
     await S.handZu(x, y); await warte(250); await page.evaluate(() => B.druck()); await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x - 20, y + 12, { steps: 6 }); await S.handZu(x - 20, y + 12, 120, true); await S.fest(500);
     const z = await S.rect(await S.knopf('body', /^🗂️?\s*Finanzen\s*\d*$/));
-    const zx = z.x + z.w * 0.5, zy = z.y + z.h / 2, n = 30;
-    for (let i = 1; i <= n; i++) { const e = i / n, nx = x - 20 + (zx - x + 20) * e, ny = y + 12 + (zy - y - 12) * e; await S.handZu(nx, ny, 30, true); await page.mouse.move(nx, ny); }
+    const zx = z.x + z.w * 0.5, zy = z.y + z.h / 2;
+    // Zügig ziehen: wer beim Ziehen 250 ms auf einer Karte verweilt, nimmt sie mit (so will es die App).
+    // Die Hand gleitet in einem Zug, die Maus folgt in derselben Zeit; erst senkrecht aus dem Gitter, dann zum Ordner.
+    const t0 = Date.now(); page.evaluate(([x, y]) => B.handZu(x, y, 520, true), [zx, zy]).catch(() => {});
+    for (let i = 1; i <= 13; i++) { const e = i / 13, nx = x - 20 + (zx - x + 20) * e, ny = y + 12 + (zy - y - 12) * e; await page.mouse.move(nx, ny); await page.waitForTimeout(Math.max(0, t0 + i * 40 - Date.now())); }
+    await S.handZu(zx, zy, 60, true);
+    if (S.dev) console.log('Ordnen: gewählt', await app.evaluate(() => document.querySelector('[data-wahl-zahl]')?.dataset.wahlZahl));
     await S.fest(S.dev ? 300 : 700); await S.foto('ueberOrdner'); await page.mouse.up(); await S.fest(900); }
+  if (S.dev) console.log('Ordnen:', await app.evaluate(() => document.querySelector('.toast')?.textContent));
   await S.handWeg(); await S.foto('verschoben');
   if (await app.$('[data-wahl-ende]')) await tippe('[data-wahl-ende]', { nachher: 600 });
   await warte(1200);
@@ -185,6 +191,24 @@ SZENEN.uebersetzen = async S => {
   await S.zoom({ x: r.x, y: r.y, w: r.w, h: 420 }, 1.35);
   await warte(3400); await S.foto('englisch');
   await S.zoom(null); await warte(1000);
+  // Rückweg: auf Englisch ausfüllen, die Einträge gehen in eine Kopie des deutschen Originals
+  await text('Auf Englisch ausfüllen — <b>Einträge zurück ins deutsche Original</b>');
+  { const hw = await S.feld(/^(Main residence|Hauptwohnsitz)/); await S.insBild(hw); await tippe(hw, { nachher: 500 }); await S.foto('englisch-getippt'); }
+  await tippe('#wppDokKopf [data-dok-pdf]', { nachher: 900 });
+  await S.warteAuf('.dlg [data-rueckweg]'); await S.insBild('.dlg [data-rueckweg]');
+  await S.foto('rueckweg-wahl');
+  await tippe('.dlg [data-rueckweg]', { nachher: 500 });
+  await app.waitForSelector('.dlg [data-weg="browser"]:not([disabled])', { timeout: 30000 });
+  await S.foto('rueckweg-dialog');
+  await tippe('.dlg [data-weg="browser"]', { nachher: 300 });
+  await S.handWeg();
+  await app.waitForFunction(() => window.__wfpdfRueckweg, null, { timeout: 90000 });
+  if (S.dev) console.log('Rückweg:', await app.evaluate(() => JSON.stringify(window.__wfpdfRueckweg)), await app.evaluate(() => document.querySelector('#edName')?.value || document.querySelector('#edName')?.textContent));
+  for (let i = 0; i < 3 && await app.$('.dlg [data-oeffne]'); i++) await tippe('.dlg [data-oeffne]', { nachher: 400 });
+  await app.waitForSelector('#sc-ed.on .seite canvas', { timeout: 60000 });
+  await S.fest(1500);
+  await text('Eine <b>Kopie des Originals</b> — mit deinen Einträgen, wieder auf Deutsch');
+  { const r = await S.rect('#sc-ed .seite canvas'); await S.zoom({ x: r.x, y: r.y, w: r.w, h: 420 }, 1.35); await warte(3200); await S.foto('rueckweg'); await S.zoom(null); await warte(900); }
   // dickes Handbuch
   await S.zurBibliothek();
   await text('Ein <b>dickes Handbuch</b>? Auch das geht');
@@ -295,6 +319,10 @@ SZENEN.ausfuellen = async S => {
   for (const z of 'Unterschrift') { await page.keyboard.type(z); await page.waitForTimeout(S.dev ? 5 : 55); }
   await warte(900);
   await S.foto('typ');
+  await text('Feld sitzt nicht genau? <b>Mit dem Finger verschieben</b>');
+  { const fn = await S.feld(/^Familienname/); await S.insBild(fn); const v = await S.rect(fn);
+    await tippe(fn, { nachher: 500 }); await S.ziehe(fn, 0, -14); await warte(600);
+    const n = await S.rect(fn); if (S.dev) console.log('Feld verschoben um', Math.round(n.y - v.y), 'px'); await S.foto('verschoben'); }
   await text('Jetzt <b>ausfüllen</b>: Feld antippen und schreiben');
   await tippe('#wppUnter [data-werkzeug="ausfuellen"]', { nachher: 900 });
   await S.tippeText(await S.feld(/^Familienname/) + ' input', 'Brennwald');

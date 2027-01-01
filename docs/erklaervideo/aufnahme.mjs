@@ -66,7 +66,7 @@ await ctx.addInitScript(W => {
   window.__ereignis = n => { const r = window.__rec[window.__rec.length - 1]; r['on' + n] && r['on' + n]({}); };
 }, UE);
 const page = await ctx.newPage();
-page.on('pageerror', e => console.log('  [Seitenfehler]', String(e).slice(0, 200)));
+page.on('pageerror', e => console.log('  [Seitenfehler]', String((dev && e.stack) || e).slice(0, dev ? 900 : 200)));
 page.on('console', m => { if (m.type() === 'error' && !/too small to scale|cannot be recognized|ERR_FAILED|Failed to load resource/.test(m.text())) console.log('  [Konsole]', m.text().slice(0, 200)); });
 await page.goto(`${url}/buehne.html?w=${W}&h=${H}&aw=1024&ah=640&z=1.25`);
 await page.waitForFunction(() => window.__bereit);

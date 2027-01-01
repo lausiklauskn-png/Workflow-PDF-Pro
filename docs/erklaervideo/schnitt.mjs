@@ -114,7 +114,10 @@ execFileSync(FF, ['-y', '-hide_banner', '-loglevel', 'error', ...eing, '-filter_
 // 4 · Kapitel-Marken (Sekunden im Video) neben dem Film
 if (Z.szenen && Z.szenen.length) {
   const { KAPITEL } = await import('./drehbuch.mjs');
-  const liste = Z.szenen.map(s => ({ t: Math.max(0, +v(s.t).toFixed(1)), titel: KAPITEL[s.n] || s.n }));
+  // Kennung bleibt bei jedem Neuschnitt gleich (die Apps verlinken sie). 0,4 s nach dem Szenenbeginn steht schon
+  // das neue Schild im Bild (Hinweis der Bausitzung Kapitelleiste).
+  const KENN = t => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const liste = Z.szenen.map((s, i) => { const titel = KAPITEL[s.n] || s.n, t = Math.max(0, v(s.t)); return { id: KENN(titel), t: i ? +(t + 0.4).toFixed(1) : 0, titel }; });
   fs.writeFileSync(path.join(ROH, 'kapitel.json'), JSON.stringify(liste));
   if (NAME === 'quer') fs.writeFileSync(path.join(HIER, 'kapitel.json'), JSON.stringify({ id: 'workflow-pdf-pro-erklaervideo-entwurf', dauer: +dauer.toFixed(1), kapitel: liste }, null, 1) + '\n');
 }
