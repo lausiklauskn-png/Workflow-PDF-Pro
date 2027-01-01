@@ -8,8 +8,8 @@
     "tools/native/test-video-handbuch.mjs"
   ],
   "dateien": {
-    "native/pro-video-handbuch.js": "b7a73a6b2ee0ed0947a0e8cca391b1037b03f2db76280a56ffc142212e811c44",
+    "native/pro-video-handbuch.js": "c906ecabc39b19413e95a06ec674a19413b057015027b768c2956d9c4dbbf686",
     "native/pro-video-handbuch.css": "bb7d0316473f80bf262a6f03c449d6525907730be9d3c2f44ab274afefe90b55",
-    "tools/native/test-video-handbuch.mjs": "19fc93bcd74dfe611dc63459fd27fc0612b69dc9c1dead2e87d6cdda1dbd0ec6"
+    "tools/native/test-video-handbuch.mjs": "510d070f6a03d2ddac70bd02f24023f0a34a155efd8a3e56be833abef106fd58"
   }
 }

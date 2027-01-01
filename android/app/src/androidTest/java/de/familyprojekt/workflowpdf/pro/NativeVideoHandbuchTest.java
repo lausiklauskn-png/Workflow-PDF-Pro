@@ -1,0 +1,43 @@
+package de.familyprojekt.workflowpdf.pro;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
+
+/** Video-Handbuch (01.01.2027): In der echten WebView läuft der Abspieler der Videoseite im kleinen Fenster, obwohl die App-Seite COEP trägt; die App bleibt stehen.
+ *  Braucht Internet im Emulator. Ohne Netz wird die Probe übersprungen, nicht bestanden. */
+@RunWith(AndroidJUnit4.class)
+public final class NativeVideoHandbuchTest {
+    private String evaluate(ActivityScenario<MainActivity> scenario, String script) throws Exception {
+        CountDownLatch done = new CountDownLatch(1); AtomicReference<String> value = new AtomicReference<>();
+        scenario.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(script, result -> { value.set(result); done.countDown(); }));
+        assertTrue(done.await(10, TimeUnit.SECONDS)); return value.get();
+    }
+    private boolean bis(ActivityScenario<MainActivity> scenario, String script, int sekunden) throws Exception {
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(sekunden);
+        while (System.nanoTime() < ende) { if ("true".equals(evaluate(scenario, script))) return true; Thread.sleep(200); }
+        return false;
+    }
+    @Test public void abspielerLaeuftImKleinenFenster() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            assertTrue(bis(scenario, "Boolean(window.__wfpdf && window.WPPVideoHandbuch && document.getElementById('wppVideoKamera'))", 60));
+            evaluate(scenario, "window.__netz=0;fetch(FPVideoHandbuch.BASIS+'videos.json').then(r=>window.__netz=r.ok?1:2,()=>window.__netz=2);true");
+            bis(scenario, "window.__netz>0", 30);
+            assumeTrue("kein Internet im Emulator", "1".equals(evaluate(scenario, "window.__netz")));
+            String da = evaluate(scenario, "'credentialless' in HTMLIFrameElement.prototype");
+            evaluate(scenario, "void WPPVideoHandbuch.V.auf(['bibliothek'],true);true");
+            assertTrue("Fenster geht auf", bis(scenario, "Boolean(document.querySelector('.fpv-fenster .fpv-rahmen, .fpv-fenster .fpv-meldung a'))", 30));
+            // Kennt die WebView „credentialless“ nicht, steht dort nur „Im Browser öffnen“; sonst muss der Rahmen wirklich auf der fremden Seite stehen
+            if ("true".equals(da)) assertTrue("Rahmen steht noch leer: die Videoseite wurde blockiert", bis(scenario, "(()=>{const r=document.querySelector('.fpv-rahmen');return Boolean(r)&&r.contentDocument===null;})()", 30));
+            assertEquals("\"localhost\"", evaluate(scenario, "location.hostname"));
+            assertEquals("true", evaluate(scenario, "WFPNativeNavigation.back()"));
+            assertEquals("null", evaluate(scenario, "document.querySelector('.fpv-fenster')"));
+        }
+    }
+}

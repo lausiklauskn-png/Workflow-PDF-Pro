@@ -86,7 +86,6 @@
     function zu() { clearTimeout(uhrwerk); if (!fenster) return false; fenster.f.remove(); fenster = null; const v = vorher; vorher = null; if (v && v.isConnected && v.getClientRects().length) v.focus({ preventScroll: true }); zeigen(); return true; }
     async function auf(kennungen, spielen) {
       const w = bauen(); w.kennungen = kennungen || []; clearTimeout(uhrwerk); w.rahmen = null; w.zurueck.hidden = true; w.titel.textContent = t('name');
-      if (!liste && navigator.onLine === false) { w.rumpf.replaceChildren(meldung(t('offline'), () => auf(kennungen, spielen))); return; }
       if (!liste) { const p = el('p', 'fpv-laedt', t('laedt')); p.setAttribute('role', 'status'); w.rumpf.replaceChildren(p); }
       try { await holen(); } catch (e) { if (fenster === w) w.rumpf.replaceChildren(meldung(t(navigator.onLine === false ? 'offline' : 'fehler'), () => auf(kennungen, spielen))); return; }
       if (fenster !== w) return;   // inzwischen geschlossen
@@ -117,7 +116,7 @@
     function abschnitt(ort, vor) {
       const d = el('section', 'fpv-abschnitt'); d.dataset.keinUe = ''; d.dataset.fpvAbschnitt = ''; const inhalt = el('div'); d.append(el('h3', null, t('name')), el('p', 'fpv-satz', t('satz')), inhalt);
       const spiel = k => { if (vor) vor(k); const w = bauen(); w.kennungen = []; abspielen(k); };
-      const malen = async () => { inhalt.replaceChildren(el('p', 'fpv-laedt', t('laedt'))); try { if (!liste && navigator.onLine === false) throw new Error('offline'); await holen(); } catch { inhalt.replaceChildren(meldung(t(navigator.onLine === false ? 'offline' : 'fehler'), malen)); return; }
+      const malen = async () => { inhalt.replaceChildren(el('p', 'fpv-laedt', t('laedt'))); try { await holen(); } catch { inhalt.replaceChildren(meldung(t(navigator.onLine === false ? 'offline' : 'fehler'), malen)); return; }
         const box = el('div', 'fpv-wahl'); for (const k of liste.kapitel) box.append(zeile(k, spiel)); box.append(zeile({ id: '', titel: t('ganz'), dauer: liste.dauer, mb: liste.mb }, spiel)); inhalt.replaceChildren(box); };
       if (liste) void malen(); else { const b = knopf('fpv-k', t('zeigen'), malen); b.dataset.fpvZeigen = ''; inhalt.append(b); } if (ort) ort.append(d); return d;
     }
