@@ -49,6 +49,22 @@ await ctx.addInitScript(`if (location.pathname.startsWith('/app/')) {
   window.__geteilt = [];
   P.WorkflowFiles.share = async d => { window.__geteilt.push(d && d.name); return {}; };
 }`);
+// Übersetzer und Spracherkennung gibt es im Test-Browser nicht: die Übersetzungen des Beispielformulars sind von Hand
+// geschrieben (uebersetzung.json, wie im bisherigen Video, Klaus 2026-09-28), gesprochen wird über window.__sag.
+const UE = JSON.parse(fs.readFileSync(path.join(HIER, 'uebersetzung.json'), 'utf8'));
+await ctx.addInitScript(W => {
+  if (!location.pathname.startsWith('/app/')) return;
+  self.Translator = {
+    availability: async ({ sourceLanguage: a, targetLanguage: b }) => a === b ? 'unavailable' : 'available',
+    create: async ({ sourceLanguage: a, targetLanguage: b }) => ({
+      translate: async t => { await new Promise(r => setTimeout(r, 45)); const w = W[a + '>' + b] || {}; return w[t] != null ? w[t] : t; },
+      destroy() {} }) };
+  window.__rec = [];
+  class Erk { constructor() { window.__rec.push(this); } start() { setTimeout(() => this.onstart && this.onstart({}), 10); } stop() { setTimeout(() => this.onend && this.onend(), 20); } abort() {} }
+  window.SpeechRecognition = Erk; window.webkitSpeechRecognition = Erk;
+  window.__sag = (t, fertig) => { const r = window.__rec[window.__rec.length - 1]; const a = [{ transcript: t }]; a.isFinal = !!fertig; r.onresult({ resultIndex: 0, results: [a] }); };
+  window.__ereignis = n => { const r = window.__rec[window.__rec.length - 1]; r['on' + n] && r['on' + n]({}); };
+}, UE);
 const page = await ctx.newPage();
 page.on('pageerror', e => console.log('  [Seitenfehler]', String(e).slice(0, 200)));
 page.on('console', m => { if (m.type() === 'error' && !/too small to scale|cannot be recognized|ERR_FAILED|Failed to load resource/.test(m.text())) console.log('  [Konsole]', m.text().slice(0, 200)); });
@@ -179,7 +195,8 @@ async function zurBibliothek() {
     await app.waitForSelector('#sc-bib.on', { timeout: 4000 }).catch(() => {});
   }
   await app.waitForSelector('#sc-bib.on');
-  await app.evaluate(() => { window.scrollTo(0, 0); });
+  await app.evaluate(() => { const f = document.getElementById('bibSuche'); if (f && f.value) { f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.form.requestSubmit?.(); } window.scrollTo(0, 0); });   // ein alter Suchbegriff filtert sonst die Bibliothek
+  await fest(300);
   // zeigt die Bibliothek gerade nur einen Ordner, zurück zu „Alle“
   if (!/^\s*(📁)?\s*Alle/.test(await app.evaluate(() => document.querySelector('#wppOrdnerWahl .wpp-ow-t')?.textContent || 'Alle'))) {
     await tippe('#wppOrdnerWahl', { nachher: 700 }); await tippe(await knopf('body', /^Alle\s*\d*$/), { nachher: 800 });
@@ -195,8 +212,8 @@ async function zeile(re, seite = 0) {
   return { x: c.x + c.w * st[1] / 100, y: c.y + c.h * st[2] / 100, w: c.w * st[3] / 100, h: c.h * st[4] / 100, text: st[0] };
 }
 // Feld des offenen Formulars nach Bezeichnung → Selektor
-async function feld(re) {
-  const id = await app.evaluate(q => { const r = new RegExp(q); const f = window.__wfpdf.S.doc.fields.find(f => r.test(f.label)); return f && f.id; }, re.source);
+async function feld(re, { x } = {}) {
+  const id = await app.evaluate(([q, x]) => { const r = new RegExp(q); const fs = window.__wfpdf.S.doc.fields.filter(f => r.test(f.label)); fs.sort((a, b) => x == null ? 0 : Math.abs(a.x - x) - Math.abs(b.x - x)); return fs[0] && fs[0].id; }, [re.source, x]);
   if (!id) throw new Error('Feld fehlt: ' + re);
   return `.feld[data-id="${id}"]`;
 }
@@ -207,7 +224,7 @@ async function zeileInsBild(re, zielY = 430, seite = 0) {
   if (Math.abs(d) > 12) { await app.evaluate(d => { let p = document.querySelector('#sc-ed .seite'); while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; (p || document.scrollingElement).scrollBy({ top: d, behavior: 'smooth' }); }, d); await fest(900); z = await zeile(re, seite); }
   return z;
 }
-const S = { zeileInsBild, feld, zeile, liste, app, page, tippe, zeige, ziehe, zieheVon, zieheZu, text, kapitel, rect, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, dok, knopf, zurBibliothek, handZu, handWeg, foto, inApp, einlesen, insBild, dev, FOTO, DEMO, LISTE, VERSION };
+const S = { WURZEL, zeileInsBild, feld, zeile, liste, app, page, tippe, zeige, ziehe, zieheVon, zieheZu, text, kapitel, rect, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, dok, knopf, zurBibliothek, handZu, handWeg, foto, inApp, einlesen, insBild, dev, FOTO, DEMO, LISTE, VERSION };
 
 // ── Drehbuch ──
 const { SZENEN, VORHER, FOLGE } = await import('./drehbuch.mjs');

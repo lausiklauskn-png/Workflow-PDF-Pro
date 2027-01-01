@@ -17,6 +17,29 @@ SZENEN.anfang = async S => {
   await S.kartenWeg('fliessen');
 };
 
+// Eröffnung (Klaus 2027-01-01): „Was kann diese App? … die einzelnen Punkte fließen lassen. Ein Punkt, dann der nächste“ —
+// sieben Punkte in der Reihenfolge, wie man arbeitet, jeder allein und groß; am Ende alle sieben ruhig als Übersicht.
+export const PUNKTE = [
+  ['📷', 'Scannen', 'Foto, Scanner oder ein ganzer Stapel', 'wisch'],
+  ['🔎', 'Durchsuchen', 'Texterkennung auf dem Gerät', 'schieben'],
+  ['🖍️', 'Bearbeiten', 'markieren, Text ändern, Seiten ordnen', 'blaettern'],
+  ['✍️', 'Ausfüllen', 'Formulare ausfüllen und unterschreiben', 'wischHoch'],
+  ['🌍', 'Übersetzen', 'auch dicke Handbücher, Teil für Teil', 'wisch'],
+  ['🛡️', 'Prüfen', 'versteckte Anweisungen finden', 'schieben'],
+  ['🔒', 'Sichern', 'im Tresor auf deinem Gerät, ohne Cloud', 'blaettern'],
+];
+SZENEN.ueberblick = async S => {
+  await S.text(''); await S.kapitel('', '');
+  for (let i = 0; i < PUNKTE.length; i++) {
+    const [sym, t, u, art] = PUNKTE[i];
+    await S.karte(`<div class="punktnr">${i + 1} von 7</div><div class="frage auf">Was kann Workflow PDF Pro?</div><div class="sym auf" style="font-size:190px">${sym}</div><h1 class="auf" style="font-size:118px">${t}</h1><p class="auf" style="font-size:52px;max-width:90%">${u}</p>`, i ? art : 'blende', null, 2400, 'folie');
+    await S.foto('punkt' + (i + 1));
+  }
+  await S.karte(`<h1 class="auf">Was kann Workflow PDF Pro?</h1><div class="raster">${PUNKTE.map(p => `<div class="auf"><div class="z">${p[0]}</div><b>${p[1]}</b></div>`).join('')}</div>`, 'blende', null, 5200, 'uebersicht');
+  await S.foto('uebersicht');
+  await S.kartenWeg('fliessen');
+};
+
 SZENEN.bibliothek = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
   await kapitel('1', 'Bibliothek');
@@ -47,6 +70,39 @@ SZENEN.bibliothek = async S => {
   await warte(2400);
   await app.evaluate(() => { const f = document.getElementById('bibSuche'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.form.requestSubmit?.(); window.scrollTo(0, 0); document.scrollingElement.scrollTop = 0; });
   await S.fest(700);
+  // Sprechen statt tippen: ein einziger Treffer öffnet gleich das Dokument an der Fundstelle
+  await text('Oder einfach <b>fragen</b> — mit dem Mikrofon');
+  await tippe('#bibMic', { nachher: 500, rollen: false });
+  await S.handWeg();
+  await app.evaluate(() => window.__ereignis('speechstart'));
+  for (const t of ['Nach', 'Nachzah', 'Nachzahlung']) { await app.evaluate(t => window.__sag(t, false), t); await S.fest(S.dev ? 60 : 380); }
+  await app.evaluate(() => { window.__sag('Nachzahlung', true); window.__ereignis('speechend'); });
+  await text('Die App zeigt, <b>wo es steht</b>');
+  await app.waitForSelector('#dokGitter .dok [data-fundzeilen], #sc-ed.on .seite .fund', { timeout: 30000 });
+  await warte(1400);
+  if (!(await app.$('#sc-ed.on'))) await tippe('#dokGitter .dok [data-fundzeilen]', { nachher: 300 });
+  await app.waitForSelector('#sc-ed.on .seite .fund', { timeout: 30000 });
+  await S.handWeg();
+  await S.fest(800);
+  { const f = await S.rect('#sc-ed .seite .fund'); await S.zoom(S.pad(f, 40), 1.8); await warte(2800); await S.zoom(null); await warte(1000); }
+  await S.zurBibliothek();
+  await app.evaluate(() => { const f = document.getElementById('bibSuche'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.form.requestSubmit?.(); window.scrollTo(0, 0); document.scrollingElement.scrollTop = 0; });
+  await S.fest(500);
+  // Ordnen: mehrere wählen und auf den Ordner ziehen
+  await text('Ordnen: <b>mehrere wählen</b> — und auf den Ordner ziehen');
+  const a = await S.dok(/Steuerbescheid/), b = await S.dok(/Praxis/);
+  await tippe(a + ' [data-haken]', { nachher: 400 });
+  await tippe(b + ' [data-haken]', { nachher: 700 });
+  { const r = await S.rect(b + ' .dok-bild'); const x = r.x + r.w / 2, y = r.y + r.h / 2;
+    await S.handZu(x, y); await warte(250); await page.evaluate(() => B.druck()); await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x - 20, y + 12, { steps: 6 }); await S.handZu(x - 20, y + 12, 120, true); await S.fest(500);
+    const z = await S.rect(await S.knopf('body', /^🗂️?\s*Finanzen\s*\d*$/));
+    const zx = z.x + z.w * 0.5, zy = z.y + z.h / 2, n = 30;
+    for (let i = 1; i <= n; i++) { const e = i / n, nx = x - 20 + (zx - x + 20) * e, ny = y + 12 + (zy - y - 12) * e; await S.handZu(nx, ny, 30, true); await page.mouse.move(nx, ny); }
+    await S.fest(S.dev ? 300 : 700); await S.foto('ueberOrdner'); await page.mouse.up(); await S.fest(900); }
+  await S.handWeg(); await S.foto('verschoben');
+  if (await app.$('[data-wahl-ende]')) await tippe('[data-wahl-ende]', { nachher: 600 });
+  await warte(1200);
 };
 
 SZENEN.lesen = async S => {
@@ -76,9 +132,90 @@ SZENEN.lesen = async S => {
   if (await app.$('[data-dok-zustand][aria-expanded="true"]')) await tippe('[data-dok-zustand]', { nachher: 600 });
 };
 
+SZENEN.pruefen = async S => {
+  const { app, page, tippe, zeige, text, warte, kapitel } = S;
+  await kapitel('4', 'Prüfen');
+  await S.zurBibliothek();
+  await text('Der <b>orange Punkt</b> an der Kachel heißt: noch nicht geprüft');
+  await zeige(await S.dok(/Steuerbescheid/) + ' .wpp-dok-offen', { halten: 1800, fy: 0.5 });
+  await text('Alle auf einmal: oben rechts aufklappen, dann <b>Prüfen</b>');
+  await tippe('#wppMehr', { nachher: 900 });
+  await tippe('#wppFeld [data-wpp-k="pruefen"]', { nachher: 1000 });
+  await tippe('#pruefAlle [data-pruef-alle-los]', { nachher: 900 });
+  await tippe(await S.knopf('.dlg, dialog[open]', /^Alle prüfen$/), { nachher: 200 });
+  await S.handWeg();
+  await S.fest(700); await S.foto('laeuft');
+  { const r = await S.rect('#pruefAlle'); await S.zoom(S.pad({ x: r.x, y: r.y, w: Math.min(r.w, 520), h: r.h }, 20), 2.4); }
+  await text('Eins nach dem anderen — <b>mit Fortschritt</b>, jederzeit abbrechbar');
+  await app.waitForFunction(() => !window.__wfpdf.eingang.ALLE.an, null, { timeout: 180000 });
+  await warte(1600); await S.zoom(null); await warte(1100);
+  await text('Punkt weg: <b>nichts Verstecktes gefunden</b>. Sonst steht ein ⚠ an der Kachel');
+  await warte(2600);
+  await S.foto('fertig');
+};
+
+SZENEN.uebersetzen = async S => {
+  const { app, page, tippe, zeige, text, warte, kapitel } = S;
+  await kapitel('10', 'Übersetzen');
+  await S.zurBibliothek();
+  await text('Formular in fremder Sprache? <b>Übersetzen — mit Aufbau</b>');
+  await tippe('#wppMehr', { nachher: 900 });
+  await tippe('#wppFeld [data-wpp-k="ueb"]', { nachher: 900 });
+  await app.waitForSelector('.dlg [data-dok]', { timeout: 60000 });
+  // nur das eben ausgefüllte Formular: anhaken bzw. die anderen abwählen (nicht im Bild nötig, aber ehrlich getippt)
+  const umschalten = await app.evaluate(() => [...document.querySelectorAll('.dlg [data-dok]')].filter(c => c.checked !== /Amtsformular/.test(c.parentNode.textContent)).map(c => c.dataset.dok));
+  for (const id of umschalten.slice(0, 3)) await tippe(`.dlg [data-dok="${id}"]`, { vorher: 80, nachher: 200 });
+  for (const id of umschalten.slice(3)) await app.click(`.dlg [data-dok="${id}"]`);
+  await app.waitForSelector('.dlg [data-weg="browser"]:not([disabled])', { timeout: 60000 });
+  await tippe('.dlg [data-nach]', { nachher: 200 });
+  await app.selectOption('.dlg [data-nach]', 'en');
+  await warte(400);
+  if (await app.isChecked('.dlg [data-rueck]')) await tippe('.dlg [data-rueck]', { nachher: 200 });
+  await text('Deutsch · English · Русский — <b>auf dem Gerät</b>');
+  await S.foto('dialog');
+  await tippe('.dlg [data-weg="browser"]', { nachher: 300 });
+  await S.handWeg();
+  await app.waitForSelector('.dlg [data-oeffne]', { timeout: 120000 });
+  await warte(700);
+  await tippe('.dlg [data-oeffne]', { nachher: 300 });
+  await app.waitForSelector('#sc-ed.on .seite canvas', { timeout: 60000 });
+  await S.handWeg(); await S.fest(1200);
+  const r = await S.rect('#sc-ed .seite canvas');
+  await text('Gleiches Blatt, <b>neue Sprache</b> — die Felder kommen mit');
+  await S.zoom({ x: r.x, y: r.y, w: r.w, h: 420 }, 1.35);
+  await warte(3400); await S.foto('englisch');
+  await S.zoom(null); await warte(1000);
+  // dickes Handbuch
+  await S.zurBibliothek();
+  await text('Ein <b>dickes Handbuch</b>? Auch das geht');
+  const [wahl] = await Promise.all([page.waitForEvent('filechooser'), tippe('#wppLeiste [data-wpp-k="pdf"]', { nachher: 200 })]);
+  await wahl.setFiles(S.FOTO.replace(/foto\.jpg$/, 'Handbuch Gartenpumpe GP-40.pdf'));
+  await S.handWeg();
+  await S.warteAuf('.dlg [data-n]');
+  await text('84 Seiten: die App <b>fragt erst</b>, bevor sie lange rechnet');
+  await warte(2200);
+  await tippe('.dlg [data-n]', { nachher: 800 });
+  await S.zurBibliothek();
+  await tippe('#wppMehr', { nachher: 900 });
+  await tippe('#wppFeld [data-wpp-k="ueb"]', { nachher: 900 });
+  await app.waitForSelector('.dlg [data-dok]', { timeout: 60000 });
+  const um = await app.evaluate(() => [...document.querySelectorAll('.dlg [data-dok]')].filter(c => c.checked !== /Handbuch/.test(c.parentNode.textContent)).map(c => c.dataset.dok));
+  for (const id of um) { await app.evaluate(id => document.querySelector(`.dlg [data-dok="${id}"]`).scrollIntoView({ block: 'center' }), id); await app.click(`.dlg [data-dok="${id}"]`); }
+  await S.warteAuf('.dlg [data-teilen]');
+  await S.insBild('.dlg [data-teilen]');
+  await text('Die App rechnet vor: <b>84 Seiten = 3 Teile</b> — Stück für Stück übersetzen');
+  { const r = await S.rect('.dlg [data-rechnung]'); await S.zoom(S.pad(r, 70), 1.7); await warte(3600); await S.zoom(null); await warte(1000); }
+  await tippe('.dlg [data-teilen]', { nachher: 1500 });
+  await S.fest(2500); await S.foto('geteilt');
+  await text('Danach fügt <b>„Ordner ausgeben“</b> die Teile wieder zu einem Buch zusammen');
+  await S.handWeg(); await warte(3000);
+  for (let i = 0; i < 4 && await app.$('.dlg'); i++) { await page.keyboard.press('Escape'); await S.fest(300); }
+  await S.fest(600); await S.foto('danach');
+};
+
 SZENEN.markieren = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('4', 'Markieren');
+  await kapitel('5', 'Markieren');
   if (!(await app.$('#sc-ed.on'))) { await tippe(await S.dok(/Krankenkasse/) + ' .dok-bild'); await app.waitForSelector('.wpp-text-stand[data-stand="gelesen"]', { timeout: 90000 }); }
   await app.evaluate(() => { const f = document.getElementById('edSuche'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); });
   await text('Rechts schwebt die <b>Werkzeugleiste</b> — sieben Gruppen');
@@ -104,7 +241,7 @@ SZENEN.markieren = async S => {
 
 SZENEN.textaendern = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('5', 'Text ändern');
+  await kapitel('6', 'Text ändern');
   await S.zurBibliothek();
   await text('Ein Tippfehler im Brief? <b>Text ändern</b> — direkt im PDF');
   await tippe(await S.dok(/Praxis/) + ' .dok-bild', { nachher: 600 });
@@ -126,35 +263,56 @@ SZENEN.textaendern = async S => {
 
 SZENEN.ausfuellen = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('6', 'Ausfüllen');
+  await kapitel('7', 'Ausfüllen');
   await S.zurBibliothek();
   await text('Ein Formular als PDF? <b>Einlesen</b> — mit dem roten Knopf');
-  const fs = await import('node:fs'); const form = S.FOTO.replace(/foto\.jpg$/, 'Antrag Bewohnerparken.pdf'); fs.copyFileSync(S.DEMO + '/formular-bewohnerparken-leer.pdf', form);
   const [wahl] = await Promise.all([page.waitForEvent('filechooser'), tippe('#wppLeiste [data-wpp-k="pdf"]', { nachher: 200 })]);
-  await wahl.setFiles(form);
+  await wahl.setFiles(S.WURZEL + '/www/beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf');
   await S.handWeg();
   await app.waitForSelector('#sc-ed.on .seite canvas', { timeout: 60000 }); await S.fest(2200);
-  await text('Werkzeug <b>Ausfüllen</b>: Feld antippen und schreiben');
+  await text('Die App <b>findet die Felder</b> — ohne Internet');
   await tippe('#wppWzLeiste [data-gruppe="ausfuellen"]', { nachher: 900 });
-  await tippe('#wppUnter [data-werkzeug="ausfuellen"]', { nachher: 700 });
-  await S.tippeText(await S.feld(/^name$/) + ' input', 'Brennwald, Elvira');
-  await S.tippeText(await S.feld(/^anschrift$/) + ' input', 'Amselweg 7, 12345 Musterstadt');
-  await S.tippeText(await S.feld(/^kennzeichen$/) + ' input', 'MU-EB 2027');
+  await tippe('#wppUnter [data-werkzeug="erkennen"]', { nachher: 900 });
+  await tippe('.dlg [data-off]', { nachher: 300 });
+  await S.handWeg();
+  await app.waitForFunction(() => window.__wfpdf.S.doc.fields.some(f => !f.geprueft), null, { timeout: 60000 });
+  await app.waitForFunction(() => !document.querySelector('.fortschritt'));
+  await S.fest(1200); await warte(1600);
+  await text('Passt alles? <b>Ein Tipp</b> übernimmt die Vorschläge');
+  await tippe('#vorschlagBand [data-alle]', { nachher: 1200 });
+  await S.foto('felder');
+  await text('Beschriftung falsch erkannt? <b>Feldart einfach umstellen</b>');
+  await tippe('#wppUnter [data-werkzeug="bearbeiten"]', { nachher: 700 });
+  const us = await S.feld(/Ich versichere/, { x: 49 });
+  await S.insBild(us);
+  await tippe(us, { nachher: 700 });
+  await S.foto('feldwahl');
+  await tippe('#eigTyp', { nachher: 300 });
+  await app.selectOption('#eigTyp', 'unterschrift');
+  await warte(500);
+  await tippe('#eigLabel', { nachher: 200 });
+  await page.keyboard.press('Control+A');
+  for (const z of 'Unterschrift') { await page.keyboard.type(z); await page.waitForTimeout(S.dev ? 5 : 55); }
+  await warte(900);
+  await S.foto('typ');
+  await text('Jetzt <b>ausfüllen</b>: Feld antippen und schreiben');
+  await tippe('#wppUnter [data-werkzeug="ausfuellen"]', { nachher: 900 });
+  await S.tippeText(await S.feld(/^Familienname/) + ' input', 'Brennwald');
+  await S.tippeText(await S.feld(/^Vorname/) + ' input', 'Elvira');
+  await text('Datum mit <b>Kalender</b>, E-Mail wird zum <b>Link</b>');
+  const gd = await S.feld(/^Geburtsdatum/) + ' input';
+  await tippe(gd, { nachher: 300 });
+  await page.keyboard.type('24051978', { delay: S.dev ? 5 : 90 });
+  await warte(600);
+  await S.tippeText(await S.feld(/^E-Mail/) + ' input', 'elvira@beispiel.example');
   await app.evaluate(() => document.activeElement && document.activeElement.blur());
+  await warte(700);
   await text('Kästchen: <b>ein Tipp</b>');
-  await tippe(await S.feld(/^zone$/), { nachher: 900 });
+  await tippe(await S.feld(/^Hauptwohnsitz/), { nachher: 500 });
+  await tippe(await S.feld(/^auf mich zugelassen/), { nachher: 600 });
   await S.foto('gefuellt');
   await text('Und <b>unterschreiben</b> — direkt auf dem Bildschirm');
-  await tippe('#wppUnter [data-werkzeug="unterschrift"]', { nachher: 900 });
-  const vorher = await app.evaluate(() => window.__wfpdf.S.doc.fields.length);
-  const z = await S.zeileInsBild(/Ort, Datum, Unterschrift/, 420);
-  await S.handZu(z.x + z.w * 0.62, z.y + z.h * 0.3); await warte(300);
-  await page.evaluate(() => B.druck()); await page.mouse.click(z.x + z.w * 0.62, z.y + z.h * 0.1);
-  await S.fest(800); await S.foto('us2');
-  console.log('  Felder', vorher, '→', await app.evaluate(() => JSON.stringify(window.__wfpdf.S.doc.fields.slice(-2).map(f => [f.label, f.type, f.x, f.y, f.w, f.h]))));
-  await tippe('#wppUnter [data-werkzeug="ausfuellen"]', { nachher: 700 });
-  const us = await app.evaluate(() => { const f = window.__wfpdf.S.doc.fields.filter(f => f.type === 'unterschrift').pop(); return f && f.id; });
-  await tippe(`.feld[data-id="${us}"]`, { nachher: 700 });
+  await tippe(await S.feld(/^Unterschrift$/), { nachher: 700 });
   await S.warteAuf('#usFlaeche');
   const r = await S.rect('#usFlaeche');
   const x0 = r.x + r.w * 0.15, y0 = r.y + r.h * 0.6;
@@ -167,19 +325,24 @@ SZENEN.ausfuellen = async S => {
     await S.handZu(x, y, 25, true); await page.mouse.move(x, y);
   }
   await page.mouse.up(); await warte(500);
-  await S.foto('us3');
   await tippe('.dlg [data-ok]', { nachher: 600 });
   await S.handWeg(); await warte(1600);
-  await text('Fertig? <b>Teilen, drucken oder als PDF ausgeben</b>');
+  await S.foto('unterschrieben');
+  await text('Fertig? <b>Als PDF ausgeben</b> — fest, ausfüllbar oder als leere Vorlage');
+  await tippe('#wppDokKopf [data-dok-pdf]', { nachher: 900 });
+  await S.foto('ausgabe');
+  if (S.dev) await S.liste('.dlg button, .dlg [data-m], .dlg label', 30);
+  for (const m of ['fest', 'ausfuellbar', 'vorlage']) if (await app.$(`.dlg [data-m="${m}"]`)) await zeige(`.dlg [data-m="${m}"]`, { halten: 700, fx: 0.2 });
+  for (let i = 0; i < 4 && await app.$('.dlg'); i++) { await page.keyboard.press('Escape'); await S.fest(250); }
+  await text('Oder direkt <b>teilen</b> und <b>drucken</b>');
   await tippe('#wppWzLeiste [data-gruppe="ausgabe"]', { nachher: 900 });
-  for (const w of ['teilen', 'weiterleiten', 'drucken', 'pdf']) await zeige(`#wppUnter [data-werkzeug="${w}"]`, { halten: 650 });
-  await warte(600);
+  for (const w of ['teilen', 'weiterleiten', 'drucken']) await zeige(`#wppUnter [data-werkzeug="${w}"]`, { halten: 650 });
   await tippe('#wppWzLeiste [data-gruppe="ausgabe"]', { nachher: 400 });
 };
 
 SZENEN.seiten = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('7', 'Seiten');
+  await kapitel('8', 'Seiten');
   await S.zurBibliothek();
   await text('Ein Vertrag mit sechs Seiten — <b>alle Seiten auf einmal</b>');
   await tippe(await S.dok(/Mietvertrag/) + ' .dok-bild', { nachher: 600 });
@@ -199,7 +362,7 @@ SZENEN.seiten = async S => {
 
 SZENEN.stapel = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('8', 'Stapel prüfen');
+  await kapitel('9', 'Stapel prüfen');
   await S.zurBibliothek();
   await text('Ein ganzer Stoß Post in <b>einem</b> Scan? Dafür gibt es <b>Stapel prüfen</b>');
   await tippe('#wppLeiste [data-wpp-k="stapel"]', { nachher: 1200 });
@@ -269,7 +432,7 @@ SZENEN.scannen = async S => {
 
 SZENEN.copilot = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('9', 'Copilot ✦');
+  await kapitel('11', 'Copilot ✦');
   await S.zurBibliothek();
   await tippe(await S.dok(/Nebenkosten/) + ' .dok-bild', { nachher: 600 });
   await app.waitForSelector('#sc-ed.on .seite canvas', { timeout: 60000 }); await S.fest(1500);
@@ -292,7 +455,7 @@ SZENEN.copilot = async S => {
 
 SZENEN.einstellungen = async S => {
   const { app, page, tippe, zeige, text, warte, kapitel } = S;
-  await kapitel('10', 'Tresor & Sicherung');
+  await kapitel('12', 'Tresor & Sicherung');
   await S.zurBibliothek();
   await text('Alles Weitere steckt hinter dem <b>Pfeil oben rechts</b>');
   await tippe('#wppMehr', { nachher: 1400 });
@@ -321,7 +484,7 @@ const FOLIEN = [
 ];
 SZENEN.diaschau = async S => {
   await S.text('');
-  await S.kapitel('11', 'Und noch mehr');
+  await S.kapitel('13', 'Und noch mehr');
   for (let i = 0; i < FOLIEN.length; i++) {
     const [sym, t, u, art] = FOLIEN[i];
     await S.karte(`<div class="sym auf">${sym}</div><h1 class="auf">${t}</h1><p class="auf">${u}</p><div class="zaehler">${i + 1} / ${FOLIEN.length}</div>`, art, null, 2300, 'folie');
@@ -339,4 +502,9 @@ SZENEN.schluss = async S => {
 };
 
 // Reihenfolge im Film
-export const FOLGE = ['anfang', 'bibliothek', 'scannen', 'lesen', 'markieren', 'textaendern', 'ausfuellen', 'seiten', 'stapel', 'copilot', 'einstellungen', 'diaschau', 'schluss'];
+export const FOLGE = ['anfang', 'ueberblick', 'bibliothek', 'scannen', 'lesen', 'pruefen', 'markieren', 'textaendern', 'ausfuellen', 'seiten', 'stapel', 'uebersetzen', 'copilot', 'einstellungen', 'diaschau', 'schluss'];
+
+// Kurztitel für die Kapitelleiste des Abspielers (Klaus 2027-01-01: „wie ein Handbuch als Video“); schnitt.mjs schreibt
+// daraus kapitel.json mit den Startsekunden im fertigen Film.
+export const KAPITEL = { anfang: 'Titel', ueberblick: 'Überblick', bibliothek: 'Bibliothek', scannen: 'Scannen', lesen: 'Lesen', pruefen: 'Prüfen', markieren: 'Markieren',
+  textaendern: 'Text ändern', ausfuellen: 'Ausfüllen', seiten: 'Seiten', stapel: 'Stapel prüfen', uebersetzen: 'Übersetzen', copilot: 'Copilot', einstellungen: 'Tresor', diaschau: 'Noch mehr', schluss: 'Schluss' };

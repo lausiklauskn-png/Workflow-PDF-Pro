@@ -3,10 +3,14 @@
 Klaus (2027-01-01, über HS-VIDEO): Erklärvideo neu, „neue Bildschirmfotos … die neuen Punkte mit anführen … mit dem
 Finger und wie sie bedient wird … im selben Stil“.
 
-**Stand: Entwurf, nicht freigegeben.** Quer, 5:45, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
-Depots). Der Entwurf zum Ansehen liegt auf der Videoseite in drei Fassungen: `workflow-pdf-pro-erklaervideo-entwurf` (720p),
-`…-entwurf-1080p` und `…-entwurf-480p` (H.264 High, Level höchstens 4.1, yuv420p, 30 Bilder/s, AAC, `+faststart`). Das bisherige Erklärvideo (`workfloh-pdf-erklaervideo-*`, gebaut in
-Workfloh-PDF-Page) ist unverändert; keine Links sind umgestellt.
+**Stand: Entwurf, nicht freigegeben.** Quer, 8:32, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
+Depots). Auf der Videoseite steht bisher eine frühere Fassung (5:44) als `workflow-pdf-pro-erklaervideo-entwurf` (720p);
+die drei Fassungen des jetzigen Schnitts (1080p, 720p, 480p) werden nach Freigabe durch HS-VIDEO abgelegt. Das bisherige
+Erklärvideo (`workfloh-pdf-erklaervideo-*`, gebaut in Workfloh-PDF-Page) ist unverändert; keine Links sind umgestellt.
+
+Klaus am selben Tag zum ersten Entwurf: nicht kürzen, nichts weglassen; zu Beginn „Was kann diese App?“ in sieben kurzen
+Punkten, einer nach dem anderen, am Ende alle zusammen zum Anhalten; Übersetzen wieder als Kapitel; Kapitelleiste im
+Abspieler („wie ein Handbuch als Video“).
 
 ## Aufbau
 
@@ -22,9 +26,12 @@ läuft (1024×640 × 1,25), damit die Schrift auch in 720p lesbar bleibt.
 | `schnitt.mjs` | Bilder mit ihren Zeitstempeln zu 30 Bildern/s, Musik in Schleife, Klick-Geräusch je Tipp |
 | `foto-bauen.mjs`, `foto-tisch.html` | das „Kamera-Foto“ für die Scan-Szene (Beispielformular schräg auf einem Tisch) |
 
-Kapitel: Titel · 1 Bibliothek · 2 Scannen · 3 Lesen (Texterkennung, Suche, Prüfpunkt) · 4 Markieren · 5 Text ändern ·
-6 Ausfüllen (mit Unterschrift und Ausgabe) · 7 Seiten · 8 Stapel prüfen · 9 Copilot ✦ (Maske) · 10 Tresor & Sicherung ·
-11 Und noch mehr (vier Sprachen, Diktieren, Demo-Modus, Android und Windows, „Workflow PDF“ ohne Pro im Browser) · Schluss.
+Kapitel (Startsekunden in `kapitel.json`, von `schnitt.mjs` geschrieben): Titel · Überblick (sieben Punkte: Scannen,
+Durchsuchen, Bearbeiten, Ausfüllen, Übersetzen, Prüfen, Sichern) · 1 Bibliothek (Kacheln, Ordner, Sortieren, Suchen, Fragen
+mit dem Mikrofon, Ordnen durch Ziehen) · 2 Scannen · 3 Lesen · 4 Prüfen („Alle prüfen“) · 5 Markieren · 6 Text ändern ·
+7 Ausfüllen (Felder erkennen, Feldart, Datum, E-Mail, Kästchen, Unterschrift, Ausgabearten) · 8 Seiten · 9 Stapel prüfen ·
+10 Übersetzen (Formular Deutsch → Englisch; Handbuch mit 84 Seiten in drei Teilen) · 11 Copilot ✦ · 12 Tresor & Sicherung ·
+13 Und noch mehr · Schluss.
 
 ## Neu bauen
 
@@ -32,8 +39,9 @@ Kapitel: Titel · 1 Bibliothek · 2 Scannen · 3 Lesen (Texterkennung, Suche, Pr
 npm ci && npm run build:web
 export WFP_CHROMIUM=/pfad/chrome                       # wenn Playwright keinen eigenen Browser findet
 node docs/erklaervideo/foto-bauen.mjs                  # einmal
+node docs/erklaervideo/handbuch-bauen.mjs              # einmal: erfundenes Handbuch mit 84 Seiten
 node docs/erklaervideo/aufnahme.mjs --dev              # ohne Aufnahme: ein Standbild je Bandtext nach _roh/dev
-node docs/erklaervideo/aufnahme.mjs                    # ganzer Film, knapp 6 Minuten in Echtzeit
+node docs/erklaervideo/aufnahme.mjs                    # ganzer Film, gut 8 Minuten in Echtzeit
 MUSIK=/pfad/friends.wav MUSIK_LAUT=1 node docs/erklaervideo/schnitt.mjs quer
 # → _roh/quer/workflow-pdf-pro-erklaervideo.mp4 (H.264 High, yuv420p, AAC) und kapitel.json
 ```
@@ -48,8 +56,11 @@ Schnitts. Gemessen am Entwurf: kein Halbsekunden-Fenster unter −40 dB, keine s
 
 ## Was gestellt ist
 
-- **Daten:** nur die erfundenen Demo-Dokumente der App (`native/demo/`), als gewöhnliche Dokumente in ihre Ordner gelegt.
-  Stapel und Formular kommen erst im Film dazu.
+- **Übersetzer und Mikrofon:** Der Test-Browser hat weder einen Übersetzer noch eine Spracherkennung. Die Übersetzung des
+  Beispielformulars ist von Hand hinterlegt (`uebersetzung.json`, wie im bisherigen Video), gesprochen wird über
+  `window.__sag`. Die App selbst rechnet alles Übrige (Seitenaufbau, Felder, Aufteilung in Teile).
+- **Daten:** die erfundenen Demo-Dokumente der App (`native/demo/`), als gewöhnliche Dokumente in ihre Ordner gelegt, dazu
+  das Beispielformular der App (`beispiele/`) und ein erfundenes Handbuch. Stapel, Formular und Handbuch kommen im Film dazu.
 - **Gerät:** Im Browser läuft kein Android. Ablage im Tresor, Version und Teilen sind nachgestellt
   (`tools/native/ablage-stellen.mjs`, Ordnername „Workflow PDF Pro“). Am Gerät ist damit nichts geprüft.
 - **Copilot:** Er baut sich nur im obersten Fenster auf. Nur für die Aufnahme liefert `aufnahme.mjs` die Datei
@@ -68,6 +79,8 @@ Schnitts. Gemessen am Entwurf: kein Halbsekunden-Fenster unter −40 dB, keine s
 
 ## Grenzen
 
-Nur Deutsch, nur quer. Am Tablet und am Handy nicht angesehen. Länge 5:45 (das alte Video: 4:34). Übersetzen ist nur
-noch eine Folie, kein eigenes Kapitel. In 480p sind Bandtext und Dokumente gut lesbar, die kleinsten Beschriftungen der
-Werkzeugleiste nur noch knapp.
+Nur Deutsch, nur quer. Am Tablet und am Handy nicht angesehen. Länge 8:32 (das alte Video: 4:34). Das Zusammenfügen der
+übersetzten Teile („Ordner ausgeben“) wird gesagt, nicht gezeigt. Nicht wieder aufgenommen aus dem alten Video: Felder mit
+dem Finger verschieben, Rückweg der Einträge ins deutsche Original. Beim Ordnen wählt die Aufnahme zwei Kacheln an, die App
+verschiebt vier (Ursache nicht untersucht). In 480p sind Eröffnung, Bandtext und Dokumente gut lesbar, die kleinsten
+Beschriftungen der Werkzeugleiste nur noch knapp.

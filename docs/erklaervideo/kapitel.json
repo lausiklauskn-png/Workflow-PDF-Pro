@@ -1,0 +1,70 @@
+{
+ "id": "workflow-pdf-pro-erklaervideo-entwurf",
+ "dauer": 511.8,
+ "kapitel": [
+  {
+   "t": 0,
+   "titel": "Titel"
+  },
+  {
+   "t": 4.2,
+   "titel": "Überblick"
+  },
+  {
+   "t": 34,
+   "titel": "Bibliothek"
+  },
+  {
+   "t": 88.2,
+   "titel": "Scannen"
+  },
+  {
+   "t": 135.8,
+   "titel": "Lesen"
+  },
+  {
+   "t": 168.9,
+   "titel": "Prüfen"
+  },
+  {
+   "t": 194.4,
+   "titel": "Markieren"
+  },
+  {
+   "t": 218.7,
+   "titel": "Text ändern"
+  },
+  {
+   "t": 239.5,
+   "titel": "Ausfüllen"
+  },
+  {
+   "t": 312.7,
+   "titel": "Seiten"
+  },
+  {
+   "t": 343.7,
+   "titel": "Stapel prüfen"
+  },
+  {
+   "t": 375.5,
+   "titel": "Übersetzen"
+  },
+  {
+   "t": 434.3,
+   "titel": "Copilot"
+  },
+  {
+   "t": 465.9,
+   "titel": "Tresor"
+  },
+  {
+   "t": 489.8,
+   "titel": "Noch mehr"
+  },
+  {
+   "t": 506.4,
+   "titel": "Schluss"
+  }
+ ]
+}

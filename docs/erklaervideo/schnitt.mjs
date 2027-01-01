@@ -112,5 +112,10 @@ execFileSync(FF, ['-y', '-hide_banner', '-loglevel', 'error', ...eing, '-filter_
   '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-tune', 'animation',
   '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-t', dauer.toFixed(3), aus], { stdio: 'inherit' });
 // 4 · Kapitel-Marken (Sekunden im Video) neben dem Film
-if (Z.szenen && Z.szenen.length) fs.writeFileSync(path.join(ROH, 'kapitel.json'), JSON.stringify(Z.szenen.map(s => ({ n: s.n, t: Math.max(0, +v(s.t).toFixed(1)) }))));
+if (Z.szenen && Z.szenen.length) {
+  const { KAPITEL } = await import('./drehbuch.mjs');
+  const liste = Z.szenen.map(s => ({ t: Math.max(0, +v(s.t).toFixed(1)), titel: KAPITEL[s.n] || s.n }));
+  fs.writeFileSync(path.join(ROH, 'kapitel.json'), JSON.stringify(liste));
+  if (NAME === 'quer') fs.writeFileSync(path.join(HIER, 'kapitel.json'), JSON.stringify({ id: 'workflow-pdf-pro-erklaervideo-entwurf', dauer: +dauer.toFixed(1), kapitel: liste }, null, 1) + '\n');
+}
 console.log(`${aus}: ${dauer.toFixed(1)} s, ${klicks.length} Klicks, ${(fs.statSync(aus).size / 1e6).toFixed(1)} MB`);
