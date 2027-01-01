@@ -3,7 +3,7 @@
 Klaus (2027-01-01, über HS-VIDEO): Erklärvideo neu, „neue Bildschirmfotos … die neuen Punkte mit anführen … mit dem
 Finger und wie sie bedient wird … im selben Stil“.
 
-**Stand: Entwurf, nicht freigegeben.** Quer, 9:00, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
+**Stand: Entwurf, nicht freigegeben.** Quer, 9:15, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
 Depots). Auf der Videoseite steht bisher eine frühere Fassung (5:44) als `workflow-pdf-pro-erklaervideo-entwurf` (720p);
 die drei Fassungen des jetzigen Schnitts (1080p, 720p, 480p) werden nach Freigabe durch HS-VIDEO abgelegt. Das bisherige
 Erklärvideo (`workfloh-pdf-erklaervideo-*`, gebaut in Workfloh-PDF-Page) ist unverändert; keine Links sind umgestellt.

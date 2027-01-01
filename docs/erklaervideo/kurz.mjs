@@ -10,7 +10,7 @@ const HIER = path.dirname(fileURLToPath(import.meta.url)), ROH = path.join(HIER,
 // So stimmen sie auch nach einer neuen Aufnahme, deren Zeiten um Sekunden anders liegen.
 const AUSSCHNITTE = [
   ['Scannen', /Gerade gezogen/, 0.6, 6.3], ['Durchsuchen', /Jetzt findet die Suche/, 0.3, 5.8], ['Bearbeiten', /über die Zeile streichen/, -0.5, 6.5],
-  ['Ausfüllen', /unterschreiben/, 1.0, 8.0], ['Übersetzen', /Gleiches Blatt/, -2.0, 6.3], ['Prüfen', /Eins nach dem anderen/, 0.3, 7.0], ['Sichern', /Tresor.*deine Dokumente/, -1.0, 5.1],
+  ['Ausfüllen', /unterschreiben/, 1.0, 8.0], ['Übersetzen', /Gleiches Blatt/, -1.2, 5.4], ['Prüfen', /Eins nach dem anderen/, 0.3, 7.0], ['Sichern', /Tresor.*deine Dokumente/, 0.2, 3.5],
 ];
 const lies = n => JSON.parse(fs.readFileSync(path.join(ROH, n, 'zeiten.json'), 'utf8'));
 const Q = lies('quer'), P = lies('probe');
