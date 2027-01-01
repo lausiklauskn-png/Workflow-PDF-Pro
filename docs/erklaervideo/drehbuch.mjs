@@ -282,7 +282,8 @@ SZENEN.copilot = async S => {
   await text('Vorher zeigt das <b>Auge</b>, was hinausginge — <b>Namen und Nummern verdeckt</b>');
   await tippe('#cp [data-c="t-gesehen"]', { nachher: 2500 });
   await S.fest(1500); await S.handWeg();
-  await S.zoom(S.pad(await S.rect('#cp'), 10), 1.3); await warte(4200); await S.zoom(null); await warte(900);
+  // Kamerafahrt auf das Fenster: so weit heran, dass es von der obersten Zeile bis zum Eingabefeld ganz im Bild bleibt
+  { const r = await S.rect('#cp'); await S.zoom(r, Math.min(1.45, 900 / r.h)); await S.fest(1300); await S.foto('zoom'); await warte(4200); await S.zoom(null); await warte(900); }
   await tippe('#cp [data-c="tafel-zu"]', { nachher: 900 });
   await text('Gefragt wird nur mit <b>deinem eigenen Schlüssel</b> — ohne ihn geht nichts hinaus');
   await S.handWeg(); await warte(3000);

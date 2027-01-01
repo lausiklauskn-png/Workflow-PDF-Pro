@@ -3,9 +3,9 @@
 Klaus (2027-01-01, über HS-VIDEO): Erklärvideo neu, „neue Bildschirmfotos … die neuen Punkte mit anführen … mit dem
 Finger und wie sie bedient wird … im selben Stil“.
 
-**Stand: Entwurf, nicht freigegeben.** Quer, 5:44, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
-Depots). Der Entwurf zum Ansehen liegt als 720p-Fassung auf der Videoseite, Kennung
-`workflow-pdf-pro-erklaervideo-entwurf`. Das bisherige Erklärvideo (`workfloh-pdf-erklaervideo-*`, gebaut in
+**Stand: Entwurf, nicht freigegeben.** Quer, 5:45, aufgenommen in 1920×1080 mit der App **1.0.42** (`www`-Bau dieses
+Depots). Der Entwurf zum Ansehen liegt auf der Videoseite in drei Fassungen: `workflow-pdf-pro-erklaervideo-entwurf` (720p),
+`…-entwurf-1080p` und `…-entwurf-480p` (H.264 High, Level höchstens 4.1, yuv420p, 30 Bilder/s, AAC, `+faststart`). Das bisherige Erklärvideo (`workfloh-pdf-erklaervideo-*`, gebaut in
 Workfloh-PDF-Page) ist unverändert; keine Links sind umgestellt.
 
 ## Aufbau
@@ -68,5 +68,6 @@ Schnitts. Gemessen am Entwurf: kein Halbsekunden-Fenster unter −40 dB, keine s
 
 ## Grenzen
 
-Nur Deutsch, nur quer. Am Tablet nicht angesehen. Länge 5:44 (das alte Video: 4:34). Die Kamerafahrt auf das
-Copilot-Fenster schneidet dessen oberste Zeile leicht an. Übersetzen ist nur noch eine Folie, kein eigenes Kapitel.
+Nur Deutsch, nur quer. Am Tablet und am Handy nicht angesehen. Länge 5:45 (das alte Video: 4:34). Übersetzen ist nur
+noch eine Folie, kein eigenes Kapitel. In 480p sind Bandtext und Dokumente gut lesbar, die kleinsten Beschriftungen der
+Werkzeugleiste nur noch knapp.
