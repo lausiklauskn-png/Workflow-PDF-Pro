@@ -91,8 +91,8 @@ darum erst an und zieht dann.
 
 ## Kurzfassung
 
-`kurz.mjs` schneidet aus derselben Aufnahme eine Kurzfassung (1:26, Kennung `workflow-pdf-pro-kurz-entwurf`): Titel, die
-sieben Punkte, je Punkt ein Ausschnitt von 5 bis 8 Sekunden, Schlusskarte „Das ganze Handbuch: 9 Minuten, mit Kapiteln“
+`kurz.mjs` schneidet aus derselben Aufnahme eine Kurzfassung (1:28, Kennung `workflow-pdf-pro-kurz-entwurf`): Titel, die
+sieben Punkte, je Punkt ein Ausschnitt von 5 bis 8 Sekunden (dazwischen 0,3 s weich überblendet), Schlusskarte „Das ganze Handbuch: 9 Minuten, mit Kapiteln“
 (eigene Szene `kurzschluss`). Die Ausschnitte stehen als Sekunden des ganzen Videos in `FENSTER`; nach einer neuen
 Aufnahme müssen sie nachgezogen werden. Kapitel in `kapitel-kurz.json`.
 

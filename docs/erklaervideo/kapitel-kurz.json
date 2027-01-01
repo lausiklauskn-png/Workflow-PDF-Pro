@@ -13,42 +13,42 @@
   },
   {
    "id": "scannen",
-   "t": 34.4,
+   "t": 34.7,
    "titel": "Scannen"
   },
   {
    "id": "durchsuchen",
-   "t": 40.7,
+   "t": 41.3,
    "titel": "Durchsuchen"
   },
   {
    "id": "bearbeiten",
-   "t": 46.5,
+   "t": 47.4,
    "titel": "Bearbeiten"
   },
   {
    "id": "ausfuellen",
-   "t": 53,
+   "t": 54.2,
    "titel": "Ausfüllen"
   },
   {
    "id": "uebersetzen",
-   "t": 61,
+   "t": 62.5,
    "titel": "Übersetzen"
   },
   {
    "id": "pruefen",
-   "t": 67.3,
+   "t": 69.1,
    "titel": "Prüfen"
   },
   {
    "id": "sichern",
-   "t": 74.3,
+   "t": 76.4,
    "titel": "Sichern"
   },
   {
    "id": "schluss",
-   "t": 79.4,
+   "t": 81.8,
    "titel": "Schluss"
   }
  ]
