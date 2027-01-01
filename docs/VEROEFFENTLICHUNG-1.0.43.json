@@ -1,0 +1,78 @@
+{
+ "version": "1.0.43",
+ "build": 44,
+ "source": {
+  "android": "6f97ebffaa96919b84f52765f5e798056837962f",
+  "windows": "6f97ebffaa96919b84f52765f5e798056837962f"
+ },
+ "pullRequest": [
+  175
+ ],
+ "recordedUtc": "2027-01-01T22:07:00Z",
+ "freigabe": "Klaus, 01.01.2027, direkt in dieser Sitzung: „Du hast mein Ja, dass du sie veröffentlichen darfst.“ und „wenn die Videos eingefügt sind, dann kannst du alles hochladen. Prüf das bitte vorher.“; ausgelöst von HS-WPP 2.",
+ "inhalt": "Ankreuzkästchen heißen richtig, erster Zug eines Feldes, eigene Scan-Textschicht ohne Fehlalarm, Video-Handbuch, Text ändern (Textkern Fassung 3), Zoomstelle, Copilot-Maske für Geburtstagslisten. Kern 1.2.28. Ausführlich docs/FASSUNG-1.0.43.md.",
+ "releases": [
+  {
+   "tag": "v1.0.43",
+   "run": 53200955254,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.43.apk",
+     "bytes": 119832986,
+     "sha256": "799df93a584c537037bc6dfc651cb581a002a759f8aa984f0823cab83aa62232",
+     "versionCode": 44,
+     "anonymousDownload": true,
+     "matchesSha256File": true,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837"
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.43",
+   "run": 53200957399,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.43-Setup.exe",
+     "bytes": 45814907,
+     "sha256": "188c051349f6becac1501a9e63d5506d83438a31f5094eab5753e1eb0fd1797a",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Unabhängige Prüfung der Änderung an 5c96b9bfc35bb927e5b212bcef740c44e78ce1ce: freigegeben. Danach noch behoben und mit Proben belegt: zwei Fragen nebeneinander über Ja/Nein-Kästchen (Kern 1.2.28), Endlosschleife im Demo-Modus durch die neue Kamera, Scannerkopf bei 280 px.",
+ "vorabGeprueft": {
+  "zweigKopf": "1ea7934f",
+  "baugrundlageMain": 53196943893,
+  "nativeAcceptance": 53196943977,
+  "windowsApp": 53196943999
+ },
+ "videoGeprueft": "In der ausgelieferten Browser-App 2.0.2 (Chromium) abgespielt: startet von selbst am Kapitel der offenen Seite. In der Android-App und unter Windows nicht am Gerät.",
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Formulare und Papierscans"
+ ],
+ "bekannteLuecken": [
+  "Copilot-Maske: Die Geburtstagsliste endet an der ersten Zeile, die mehr enthält als Namen und Datum; was danach kommt, bleibt lesbar wie bisher.",
+  "Copilot-Maske: Fehlen in einer Liste Zellen, bleibt manchmal eine Angabe lesbar; Spalten, die nur ein Leerzeichen trennt.",
+  "Text ändern am Scan: Um 100 dpi in Serifenschrift kann selten ein ungelesener Rest neben einem geänderten Betrag stehen bleiben.",
+  "Angeschlossene Tastatur: Beim Drehen geht selten ein Buchstabe verloren; die Bildschirmtastatur schließt beim Drehen.",
+  "Der Knopf in der Mitteilung ist nur Deutsch und Englisch.",
+  "Bis 320 px Breite zeigt der Scanner keine Kamera, das Kapitel steht in der Hilfe."
+ ],
+ "naechsteFreieFassung": "1.0.44",
+ "fuer1044": [
+  "Video-Baustein Fassung 2 (kein leerer Streifen unter dem Video), liegt auf claude/wpp-144 (#177). Die Kamera im Kopf ist gemessen (280 bis 600 px, breite Schrift, Demo): sie verdrängt nichts, Klaus' Regel „oben, bei wenig Platz ins Einklappmenü“ ist erfüllt.",
+  "Windows: „Im Browser öffnen“ im Video-Fenster über WorkflowFiles.openLink statt über ein neues Fenster (nur gelesen, nicht gemessen).",
+  "Listen wie „Kunde: Betrag“: Sachwörter lesbar lassen, Ende an der Leerzeile.",
+  "Spalten mit nur einem Leerzeichen.",
+  "Tastatur beim Drehen.",
+  "Mitteilungsknopf „Anhalten“ auf Russisch und Arabisch (Bedien-Bausteine Fassung 12 aus Private Brain Pro).",
+  "WebView-Absturz in Chromium 133 beobachten."
+ ]
+}
