@@ -1,69 +1,85 @@
 {
  "id": "workflow-pdf-pro-erklaervideo-entwurf",
- "dauer": 511.8,
+ "dauer": 540.3,
  "kapitel": [
   {
+   "id": "titel",
    "t": 0,
    "titel": "Titel"
   },
   {
-   "t": 4.2,
+   "id": "ueberblick",
+   "t": 4.6,
    "titel": "Überblick"
   },
   {
-   "t": 34,
+   "id": "bibliothek",
+   "t": 34.4,
    "titel": "Bibliothek"
   },
   {
-   "t": 88.2,
+   "id": "scannen",
+   "t": 86.6,
    "titel": "Scannen"
   },
   {
-   "t": 135.8,
+   "id": "lesen",
+   "t": 137.3,
    "titel": "Lesen"
   },
   {
-   "t": 168.9,
+   "id": "pruefen",
+   "t": 173.1,
    "titel": "Prüfen"
   },
   {
-   "t": 194.4,
+   "id": "markieren",
+   "t": 199.1,
    "titel": "Markieren"
   },
   {
-   "t": 218.7,
+   "id": "text-aendern",
+   "t": 223.5,
    "titel": "Text ändern"
   },
   {
-   "t": 239.5,
+   "id": "ausfuellen",
+   "t": 244.6,
    "titel": "Ausfüllen"
   },
   {
-   "t": 312.7,
+   "id": "seiten",
+   "t": 325.4,
    "titel": "Seiten"
   },
   {
-   "t": 343.7,
+   "id": "stapel-pruefen",
+   "t": 357.3,
    "titel": "Stapel prüfen"
   },
   {
-   "t": 375.5,
+   "id": "uebersetzen",
+   "t": 389.4,
    "titel": "Übersetzen"
   },
   {
-   "t": 434.3,
+   "id": "copilot",
+   "t": 464.3,
    "titel": "Copilot"
   },
   {
-   "t": 465.9,
+   "id": "tresor",
+   "t": 494.2,
    "titel": "Tresor"
   },
   {
-   "t": 489.8,
+   "id": "noch-mehr",
+   "t": 518.4,
    "titel": "Noch mehr"
   },
   {
-   "t": 506.4,
+   "id": "schluss",
+   "t": 535.1,
    "titel": "Schluss"
   }
  ]

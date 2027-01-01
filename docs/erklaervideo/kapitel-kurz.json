@@ -1,0 +1,55 @@
+{
+ "id": "workflow-pdf-pro-kurz-entwurf",
+ "kapitel": [
+  {
+   "id": "titel",
+   "t": 0,
+   "titel": "Titel"
+  },
+  {
+   "id": "ueberblick",
+   "t": 4.6,
+   "titel": "Überblick"
+  },
+  {
+   "id": "scannen",
+   "t": 34.4,
+   "titel": "Scannen"
+  },
+  {
+   "id": "durchsuchen",
+   "t": 40.7,
+   "titel": "Durchsuchen"
+  },
+  {
+   "id": "bearbeiten",
+   "t": 46.5,
+   "titel": "Bearbeiten"
+  },
+  {
+   "id": "ausfuellen",
+   "t": 53,
+   "titel": "Ausfüllen"
+  },
+  {
+   "id": "uebersetzen",
+   "t": 61,
+   "titel": "Übersetzen"
+  },
+  {
+   "id": "pruefen",
+   "t": 67.3,
+   "titel": "Prüfen"
+  },
+  {
+   "id": "sichern",
+   "t": 74.3,
+   "titel": "Sichern"
+  },
+  {
+   "id": "schluss",
+   "t": 79.4,
+   "titel": "Schluss"
+  }
+ ]
+}

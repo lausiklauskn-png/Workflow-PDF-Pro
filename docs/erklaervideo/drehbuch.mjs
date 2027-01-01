@@ -530,6 +530,13 @@ SZENEN.schluss = async S => {
 };
 
 // Reihenfolge im Film
+// Schlusskarte der Kurzfassung (kurz.mjs hängt sie an die Ausschnitte): node aufnahme.mjs --nur=kurzschluss
+SZENEN.kurzschluss = async S => {
+  await S.text(''); await S.kapitel('', '');
+  await S.karte(`<div class="floh winkt"></div><h1 class="auf">Workflow <span>PDF Pro</span></h1>
+    <p class="auf">Das ganze Handbuch: 9 Minuten, mit Kapiteln</p>
+    <div class="adresse auf">family-projekt.de</div>`, 'irisMitte', null, 5200);
+};
 export const FOLGE = ['anfang', 'ueberblick', 'bibliothek', 'scannen', 'lesen', 'pruefen', 'markieren', 'textaendern', 'ausfuellen', 'seiten', 'stapel', 'uebersetzen', 'copilot', 'einstellungen', 'diaschau', 'schluss'];
 
 // Kurztitel für die Kapitelleiste des Abspielers (Klaus 2027-01-01: „wie ein Handbuch als Video“); schnitt.mjs schreibt

@@ -79,8 +79,25 @@ Schnitts. Gemessen am Entwurf: kein Halbsekunden-Fenster unter −40 dB, keine s
 
 ## Grenzen
 
-Nur Deutsch, nur quer. Am Tablet und am Handy nicht angesehen. Länge 8:32 (das alte Video: 4:34). Das Zusammenfügen der
-übersetzten Teile („Ordner ausgeben“) wird gesagt, nicht gezeigt. Nicht wieder aufgenommen aus dem alten Video: Felder mit
-dem Finger verschieben, Rückweg der Einträge ins deutsche Original. Beim Ordnen wählt die Aufnahme zwei Kacheln an, die App
-verschiebt vier (Ursache nicht untersucht). In 480p sind Eröffnung, Bandtext und Dokumente gut lesbar, die kleinsten
-Beschriftungen der Werkzeugleiste nur noch knapp.
+Nur Deutsch, nur quer. Am Tablet und am Handy nicht angesehen. Länge 9:00 (das alte Video: 4:34). Das Zusammenfügen der
+übersetzten Teile („Ordner ausgeben“) wird gesagt, nicht gezeigt. In 480p sind Eröffnung, Bandtext und Dokumente gut
+lesbar, die kleinsten Beschriftungen der Werkzeugleiste nur noch knapp.
+
+Nachdreh 2027-01-01 (Klaus: nichts soll wegfallen): Felder mit dem Finger verschieben (Kapitel Ausfüllen) und der Rückweg
+der Einträge ins deutsche Original (Kapitel Übersetzen) sind wieder drin. Beim Ordnen stimmen Bild und Zahl: zwei gewählt,
+zwei verschoben. Vorher zog die Aufnahme zu langsam; die App nimmt beim Ziehen Karten mit, auf denen der Zeiger 250 ms
+verweilt. Ein Feld bewegt sich beim ersten Anfassen nicht (Fehler in der Konsole, an HS-WPP gemeldet); die Hand tippt es
+darum erst an und zieht dann.
+
+## Kurzfassung
+
+`kurz.mjs` schneidet aus derselben Aufnahme eine Kurzfassung (1:26, Kennung `workflow-pdf-pro-kurz-entwurf`): Titel, die
+sieben Punkte, je Punkt ein Ausschnitt von 5 bis 8 Sekunden, Schlusskarte „Das ganze Handbuch: 9 Minuten, mit Kapiteln“
+(eigene Szene `kurzschluss`). Die Ausschnitte stehen als Sekunden des ganzen Videos in `FENSTER`; nach einer neuen
+Aufnahme müssen sie nachgezogen werden. Kapitel in `kapitel-kurz.json`.
+
+```
+node docs/erklaervideo/aufnahme.mjs --nur=kurzschluss
+node docs/erklaervideo/kurz.mjs
+MUSIK=/pfad/friends.wav MUSIK_LAUT=1 node docs/erklaervideo/schnitt.mjs kurz
+```
