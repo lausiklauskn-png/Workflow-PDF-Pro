@@ -8,10 +8,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
-import static org.junit.Assume.assumeTrue;
 
 /** Video-Handbuch (01.01.2027): In der echten WebView läuft der Abspieler der Videoseite im kleinen Fenster, obwohl die App-Seite COEP trägt; die App bleibt stehen.
- *  Braucht Internet im Emulator. Ohne Netz wird die Probe übersprungen, nicht bestanden. */
+ *  Braucht Internet im Emulator. Ohne Netz prüft sie, was dann gelten muss: eine Meldung mit „Im Browser öffnen“, die App bleibt stehen. Welcher Weg lief, steht im Protokoll (VideoHandbuch). */
 @RunWith(AndroidJUnit4.class)
 public final class NativeVideoHandbuchTest {
     private String evaluate(ActivityScenario<MainActivity> scenario, String script) throws Exception {
@@ -29,12 +28,14 @@ public final class NativeVideoHandbuchTest {
             assertTrue(bis(scenario, "Boolean(window.__wfpdf && window.WPPVideoHandbuch && document.getElementById('wppVideoKamera'))", 60));
             evaluate(scenario, "window.__netz=0;fetch(FPVideoHandbuch.BASIS+'videos.json').then(r=>window.__netz=r.ok?1:2,()=>window.__netz=2);true");
             bis(scenario, "window.__netz>0", 30);
-            assumeTrue("kein Internet im Emulator", "1".equals(evaluate(scenario, "window.__netz")));
+            boolean netz = "1".equals(evaluate(scenario, "window.__netz"));
+            android.util.Log.i("VideoHandbuch", netz ? "geprüft mit der echten Videoseite" : "geprüft ohne Internet");
             String da = evaluate(scenario, "'credentialless' in HTMLIFrameElement.prototype");
             evaluate(scenario, "void WPPVideoHandbuch.V.auf(['bibliothek'],true);true");
             assertTrue("Fenster geht auf", bis(scenario, "Boolean(document.querySelector('.fpv-fenster .fpv-rahmen, .fpv-fenster .fpv-meldung a'))", 30));
             // Kennt die WebView „credentialless“ nicht, steht dort nur „Im Browser öffnen“; sonst muss der Rahmen wirklich auf der fremden Seite stehen
-            if ("true".equals(da)) assertTrue("Rahmen steht noch leer: die Videoseite wurde blockiert", bis(scenario, "(()=>{const r=document.querySelector('.fpv-rahmen');return Boolean(r)&&r.contentDocument===null;})()", 30));
+            if (!netz) assertTrue("ohne Internet steht eine Meldung da", bis(scenario, "Boolean(document.querySelector('.fpv-fenster .fpv-meldung a'))", 30));
+            else if ("true".equals(da)) assertTrue("Rahmen steht noch leer: die Videoseite wurde blockiert", bis(scenario, "(()=>{const r=document.querySelector('.fpv-rahmen');return Boolean(r)&&r.contentDocument===null;})()", 30));
             assertEquals("\"localhost\"", evaluate(scenario, "location.hostname"));
             assertEquals("true", evaluate(scenario, "WFPNativeNavigation.back()"));
             assertEquals("null", evaluate(scenario, "document.querySelector('.fpv-fenster')"));
