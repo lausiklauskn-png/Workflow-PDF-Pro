@@ -42,17 +42,32 @@ node docs/erklaervideo/foto-bauen.mjs                  # einmal
 node docs/erklaervideo/handbuch-bauen.mjs              # einmal: erfundenes Handbuch mit 84 Seiten
 node docs/erklaervideo/aufnahme.mjs --dev              # ohne Aufnahme: ein Standbild je Bandtext nach _roh/dev
 node docs/erklaervideo/aufnahme.mjs                    # ganzer Film, gut 8 Minuten in Echtzeit
-MUSIK=/pfad/friends.wav MUSIK_LAUT=1 node docs/erklaervideo/schnitt.mjs quer
+MUSIK=/pfad/musik-voll.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs quer
 # → _roh/quer/workflow-pdf-pro-erklaervideo.mp4 (H.264 High, yuv420p, AAC) und kapitel.json
 ```
 
 `--nur=scannen,lesen` nimmt einzelne Szenen. Alles unter `_roh/` bleibt außerhalb von Git.
 
-**Musik:** „Friends“ wie im bisherigen Erklärvideo. Die Datei liegt in keinem Depot (Pixabay erlaubt sie im Video, nicht
-als Datei zum Weitergeben). Für den Entwurf ist sie aus den sechs bisherigen Videos in `Workfloh-PDF-Page/assets`
-zurückgewonnen: je Abtastwert der mittlere der sechs Werte, damit fallen die Klicks weg (so auch am 2026-10-22). Sie ist
-dort schon auf 0,75 gestellt, darum `MUSIK_LAUT=1`. Die Schleife (121 s → 49 s, 1,2 s überblendet) ist die des alten
-Schnitts. Gemessen am Entwurf: kein Halbsekunden-Fenster unter −40 dB, keine schwarzen Bilder.
+**Musik (Klaus 2027-01-01):** zwei Stücke, die Klaus ausgesucht hat, hintereinander; keine Datei davon liegt im Depot.
+A (234 s, 104 Schläge je Minute) und W (die Musik des Werbevideos, 188 s, 128 Schläge je Minute), beide mit einem
+Musikwerkzeug erzeugt (HS-VIDEO hat die Dateien). Die Musikspur wird vorab als eine WAV-Datei in Filmlänge gebaut und
+dem Schnitt ohne Schleife übergeben:
+
+```
+MUSIK=/pfad/musik-voll.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs quer
+MUSIK=/pfad/musik-kurz.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs kurz
+```
+
+- Volle Fassung: 0–223,6 s A ab 0 (klingt 1,8 s aus) · 223,6–389,7 s W ab 20,9 s (dort ist es voll da; sein eigener
+  Schluss fällt auf das Ende des Kapitels „Stapel prüfen“) · ab 389,85 s A ab 80,8 s bis zu seinem Schluss, der auf das
+  Filmende fällt. Die Stücke liegen nie übereinander, die Lücken sind kürzer als 0,4 s.
+- In A steht bei 190,5 s ein ganzer Takt Pause (2,3 s). Er ist herausgenommen (es bleiben 0,36 s), damit es nicht nach
+  einem Aussetzer klingt.
+- Kurzfassung: nur A, die ersten 48,5 s, dann in ganzen Takten weiter mit dem Schlussteil (ab 193,7 s); der Schlussakkord
+  fällt auf die Schlusskarte.
+- Lautheit wie vorher mit „Friends“: rund −17,5 LUFS (A um 4,2 dB, W um 3,7 dB leiser gestellt), darum `MUSIK_LAUT=1`.
+- Bis 2027-01-01 lief „Friends“ (aus den sechs alten Videos zurückgerechnet, Schleife 121 s → 49 s). Der Schnitt kann
+  das weiter (ohne `MUSIK_SCHLEIFE=aus`).
 
 ## Was gestellt ist
 
@@ -99,5 +114,5 @@ Aufnahme müssen sie nachgezogen werden. Kapitel in `kapitel-kurz.json`.
 ```
 node docs/erklaervideo/aufnahme.mjs --nur=kurzschluss
 node docs/erklaervideo/kurz.mjs
-MUSIK=/pfad/friends.wav MUSIK_LAUT=1 node docs/erklaervideo/schnitt.mjs kurz
+MUSIK=/pfad/musik-kurz.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs kurz
 ```
