@@ -530,6 +530,23 @@ SZENEN.schluss = async S => {
 };
 
 // Reihenfolge im Film
+// Schilder der Kurzfassung: die Ausschnitte tragen im Bild das Schild der Langfassung („3 Lesen“). kurz.mjs legt
+// darüber einen Streifen Hintergrund mit dem Schild der Kurzfassung (1 bis 7, Wörter der Eröffnung).
+//   node aufnahme.mjs --dev --nur=kurzschilder   → _roh/schilder/1.png … 7.png und lage.json
+SZENEN.kurzschilder = async S => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const ziel = path.join(S.WURZEL, 'docs/erklaervideo/_roh/schilder'); fs.mkdirSync(ziel, { recursive: true });
+  await S.text(''); await S.handWeg();
+  const mass = async (nr, t) => { await S.kapitel(nr, t); await S.fest(900); return S.page.evaluate(() => { const r = document.getElementById('kapitel').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }); };
+  const alle = [['12', 'Tresor & Sicherung'], ['10', 'Übersetzen'], ['7', 'Ausfüllen'], ...PUNKTE.map((p, i) => [String(i + 1), p[1]])];
+  let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  for (const [nr, t] of alle) { const r = await mass(nr, t); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+  const clip = { x: Math.max(0, Math.floor(x0 - 8)), y: Math.max(0, Math.floor(y0 - 8)), width: Math.ceil(x1 - x0 + 16), height: Math.ceil(y1 - y0 + 16) };
+  for (let i = 0; i < PUNKTE.length; i++) { await mass(String(i + 1), PUNKTE[i][1]); await S.page.screenshot({ path: path.join(ziel, `${i + 1}.png`), clip }); }
+  fs.writeFileSync(path.join(ziel, 'lage.json'), JSON.stringify(clip));
+  console.log('Schilder:', JSON.stringify(clip));
+  await S.kapitel('', '');
+};
 // Schlusskarte der Kurzfassung (kurz.mjs hängt sie an die Ausschnitte): node aufnahme.mjs --nur=kurzschluss
 SZENEN.kurzschluss = async S => {
   await S.text(''); await S.kapitel('', '');

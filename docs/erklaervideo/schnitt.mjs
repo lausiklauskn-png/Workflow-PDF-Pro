@@ -106,7 +106,15 @@ let fil = `[1:a]atrim=0:${dauer.toFixed(3)},asetpts=PTS-STARTPTS,volume=${proces
 const mix = ['[m]'];
 klicks.forEach((k, i) => { fil += `;[${i + 2}:a]adelay=${Math.round(k * 1000)}|${Math.round(k * 1000)},volume=0.9[k${i}]`; mix.push(`[k${i}]`); });
 fil += `;${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=first[a]`;
-fil += `;[0:v]fps=30,format=yuv420p[v]`;
+// Auflagen (Kurzfassung): kleine Bilder, die für eine Zeitspanne über dem Film liegen (das Schild am Bildrand)
+const AUFL = Z.auflagen || [];
+if (!AUFL.length) fil += `;[0:v]fps=30,format=yuv420p[v]`;
+else {
+  const basis = eing.filter(x => x === '-i').length; AUFL.forEach(a => eing.push('-i', a.datei));
+  fil += `;[0:v]fps=30[o0]`;
+  AUFL.forEach((a, i) => { fil += `;[o${i}][${basis + i}:v]overlay=${a.x}:${a.y}:enable='between(t,${a.von.toFixed(3)},${a.bis.toFixed(3)})'[o${i + 1}]`; });
+  fil += `;[o${AUFL.length}]format=yuv420p[v]`;
+}
 
 execFileSync(FF, ['-y', '-hide_banner', '-loglevel', 'error', ...eing, '-filter_complex', fil,
   '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-tune', 'animation',

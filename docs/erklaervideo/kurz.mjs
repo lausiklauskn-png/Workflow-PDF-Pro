@@ -13,7 +13,11 @@ const FENSTER = process.env.FENSTER ? JSON.parse(process.env.FENSTER) : [
 ];
 const lies = n => JSON.parse(fs.readFileSync(path.join(ROH, n, 'zeiten.json'), 'utf8'));
 const Q = lies('quer'), P = lies('probe');
-const aus = { W: Q.W, H: Q.H, bilder: [], klicks: [], szenen: [], tempi: [] };
+const aus = { W: Q.W, H: Q.H, bilder: [], klicks: [], szenen: [], tempi: [], auflagen: [] };
+// Schild am Bildrand: die Ausschnitte zeigen das Schild der Langfassung; darüber kommt ein Streifen mit dem Schild der
+// Kurzfassung (node aufnahme.mjs --dev --nur=kurzschilder). Nummer = Platz in der Eröffnung.
+const LAGE = JSON.parse(fs.readFileSync(path.join(ROH, 'schilder', 'lage.json'), 'utf8'));
+const schild = { Scannen: 1, Durchsuchen: 2, Bearbeiten: 3, 'Ausfüllen': 4, 'Übersetzen': 5, 'Prüfen': 6, Sichern: 7 };
 let jetzt = 1000;   // laufende Zeit der Kurzfassung
 // Weiche Blende (0,3 s) zwischen zwei Ausschnitten: neun gemischte Standbilder aus dem letzten Bild davor und dem
 // ersten Bild danach. Zwischen Titel und Überblick nicht, die zwei gehören zusammen.
@@ -34,6 +38,7 @@ function stueck(Z, ordner, name, von, bis, weich) {
   let i0 = Z.bilder.findIndex(b => b.t >= a); if (i0 > 0 && Z.bilder[i0].t > a) i0--;
   if (weich) blende(path.join('..', '..', ordner, 'bilder', Z.bilder[Math.max(0, i0)].datei));
   aus.szenen.push({ n: name, t: jetzt });
+  if (weich && schild[name]) aus.auflagen.push({ datei: path.join(ROH, 'schilder', schild[name] + '.png'), x: LAGE.x, y: LAGE.y, von: jetzt - BLENDE / 2, bis: jetzt + (e - a) + BLENDE / 2 });
   for (let i = Math.max(0, i0); i < Z.bilder.length && Z.bilder[i].t < e; i++) aus.bilder.push({ datei: path.join('..', '..', ordner, 'bilder', Z.bilder[i].datei), t: jetzt + Math.max(0, Z.bilder[i].t - a) });
   for (const k of Z.klicks || []) if (k >= a && k < e) aus.klicks.push(jetzt + k - a);
   jetzt += e - a;
@@ -42,6 +47,7 @@ fs.rmSync(path.join(ROH, 'kurz'), { recursive: true, force: true }); fs.mkdirSyn
 FENSTER.forEach(([name, von, bis], i) => stueck(Q, 'quer', name, von, bis, i > 1));
 stueck(P, 'probe', 'Schluss', 0, null, true);
 aus.beginn = aus.bilder[0].t;
+for (const a of aus.auflagen) { a.von -= aus.beginn; a.bis -= aus.beginn; }
 fs.mkdirSync(path.join(ROH, 'kurz', 'bilder'), { recursive: true });
 fs.writeFileSync(path.join(ROH, 'kurz', 'zeiten.json'), JSON.stringify(aus));
 console.log(`kurz: ${aus.bilder.length} Bilder, ${(jetzt - 1000).toFixed(1)} s, ${aus.klicks.length} Klicks`);
