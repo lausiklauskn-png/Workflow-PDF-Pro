@@ -1,0 +1,86 @@
+{
+ "id": "workflow-pdf-pro-erklaervideo-entwurf",
+ "dauer": 555.2,
+ "kapitel": [
+  {
+   "id": "titel",
+   "t": 0,
+   "titel": "Titel"
+  },
+  {
+   "id": "ueberblick",
+   "t": 4.7,
+   "titel": "Überblick"
+  },
+  {
+   "id": "bibliothek",
+   "t": 34.7,
+   "titel": "Bibliothek"
+  },
+  {
+   "id": "scannen",
+   "t": 87.9,
+   "titel": "Scannen"
+  },
+  {
+   "id": "lesen",
+   "t": 142.9,
+   "titel": "Lesen"
+  },
+  {
+   "id": "pruefen",
+   "t": 185.1,
+   "titel": "Prüfen"
+  },
+  {
+   "id": "markieren",
+   "t": 212.2,
+   "titel": "Markieren"
+  },
+  {
+   "id": "text-aendern",
+   "t": 237.1,
+   "titel": "Text ändern"
+  },
+  {
+   "id": "ausfuellen",
+   "t": 258,
+   "titel": "Ausfüllen"
+  },
+  {
+   "id": "seiten",
+   "t": 339.8,
+   "titel": "Seiten"
+  },
+  {
+   "id": "stapel-pruefen",
+   "t": 371.1,
+   "titel": "Stapel prüfen"
+  },
+  {
+   "id": "uebersetzen",
+   "t": 403.1,
+   "titel": "Übersetzen"
+  },
+  {
+   "id": "copilot",
+   "t": 477.8,
+   "titel": "Copilot"
+  },
+  {
+   "id": "tresor",
+   "t": 509.3,
+   "titel": "Tresor"
+  },
+  {
+   "id": "noch-mehr",
+   "t": 533.4,
+   "titel": "Noch mehr"
+  },
+  {
+   "id": "schluss",
+   "t": 550.2,
+   "titel": "Schluss"
+  }
+ ]
+}
