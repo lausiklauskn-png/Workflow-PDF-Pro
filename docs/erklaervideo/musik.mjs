@@ -38,15 +38,22 @@ if (NAME === 'kurz') {
   const wBis = wAus ? wAb + (K2 - ein2) + 0.2 : 188.0, wEnde = ein2 + (wAus ? K2 - ein2 + 0.2 : W_ENDE - wAb);
   // A zum Schluss: sein Ausklang (231,19 s in A2) fällt auf das Filmende; Start auf einem Taktanfang, Einsatz kurz nach W
   const A2_ENDE = 231.19; let ein3 = Math.max(K2 + 0.3, wEnde + 0.3), a3 = A2_ENDE - (L - ein3);
-  a3 = Math.round(a3 / TAKT) * TAKT; ein3 = L - (A2_ENDE - a3);
-  if (ein3 < wEnde + 0.1) { a3 += TAKT; ein3 += TAKT; }
+  // Einsatz bleibt dicht hinter W (kein Loch); Start auf dem Taktanfang davor, dann reicht A sicher bis zum Filmende
+  // (was übersteht, nimmt die Ausblende des Schnitts weg).
+  a3 = Math.floor(a3 / TAKT) * TAKT;
+  // Ist der erste Abschnitt länger als A (voll bis 224 s), wiederholt A vor dem 35. Takt (80,77 s) eine Gruppe von
+  // vier Takten so oft wie nötig: Sprung zurück auf einen Taktanfang, 0,1 s überblendet.
+  let A1 = A2, wdh = 0;
+  if (ein2 + 0.1 > 224) {
+    wdh = Math.ceil((ein2 + 0.1 - 224) / TAKT / 4) * 4; const naht = 35 * TAKT; A1 = path.join(ROH, 'musik-a1.wav');
+    ff(['-i', A2, '-i', A2, '-filter_complex', `[0:a]atrim=0:${(naht + 0.05).toFixed(3)},asetpts=PTS-STARTPTS[q1];[1:a]atrim=${(naht - wdh * TAKT - 0.05).toFixed(3)},asetpts=PTS-STARTPTS[q2];[q1][q2]acrossfade=d=0.1:c1=tri:c2=tri[a]`, '-map', '[a]', '-c:a', 'pcm_s16le', A1]);
+  }
   const ms = s => Math.round(s * 1000);
-  ff(['-i', A2, '-i', W, '-i', A2, '-filter_complex',
+  ff(['-i', A1, '-i', W, '-i', A2, '-filter_complex',
     `[0:a]atrim=0:${(ein2 + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,volume=${A_DB}dB,afade=t=out:st=${(ein2 - 1.7).toFixed(3)}:d=1.8[s1];`
     + `[1:a]atrim=${wAb.toFixed(3)}:${wBis.toFixed(3)},asetpts=PTS-STARTPTS,${F},volume=${W_DB}dB,afade=t=in:d=0.05${wAus},adelay=${ms(ein2)}|${ms(ein2)}[s2];`
     + `[2:a]atrim=${a3.toFixed(3)}:${A2_ENDE},asetpts=PTS-STARTPTS,volume=${A_DB}dB,afade=t=in:d=0.05,adelay=${ms(ein3)}|${ms(ein3)}[s3];`
     + `[s1][s2][s3]amix=inputs=3:normalize=0:duration=longest,atrim=0:${(L + 0.7).toFixed(3)}[a]`, '-map', '[a]', '-c:a', 'pcm_s16le', ziel]);
-  if (ein2 > 229) console.error('ACHTUNG: A (ohne Pause 231,7 s) reicht nicht bis zum Einsatz von W.');
-  console.log(`quer: Film ${L.toFixed(1)} s · A 0–${(ein2 + 0.1).toFixed(1)} · W ab ${wAb.toFixed(3)} von ${ein2.toFixed(1)} bis ${wEnde.toFixed(1)}${wAus ? ' (ausgeblendet)' : ' (eigener Schluss)'} · A ab ${a3.toFixed(2)} von ${ein3.toFixed(2)} bis Ende`);
+  console.log(`quer: Film ${L.toFixed(1)} s · A 0–${(ein2 + 0.1).toFixed(1)}${wdh ? ` (${wdh} Takte vor 80,8 s wiederholt)` : ''} · W ab ${wAb.toFixed(3)} von ${ein2.toFixed(1)} bis ${wEnde.toFixed(1)}${wAus ? ' (ausgeblendet)' : ' (eigener Schluss)'} · A ab ${a3.toFixed(2)} von ${ein3.toFixed(2)} bis Ende`);
 }
 console.log(ziel);
