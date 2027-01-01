@@ -32,6 +32,12 @@ test('Video-Handbuch in der App', async t => {
     await page.click('.fpv-zeile'); await page.waitForFunction(() => document.querySelector('.fpv-rahmen')?.dataset.bereit === ''); await foto(page, 'laeuft-' + b); assert.match(anfragen[1], /kapitel=bibliothek&abschnitt=1/);
     assert.equal(await page.evaluate(() => WFPNativeNavigation.back()), true); assert.equal(await page.$('.fpv-fenster'), null, 'Zurück schließt das Fenster'); assert.deepEqual(fehler, []); await page.close();
   });
+  await t.test('B2 Demo-Modus: die Seite lädt fertig, Kamera hinter der Version, DEMO ganz hinten', async () => {
+    const c = await u.browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'de-DE' }), page = await c.newPage(); await page.addInitScript(() => { localStorage.setItem('wpp_demo_v1', '1'); localStorage.setItem('WPP-Demo-v1:wpp_demo_bestand_v1', '1'); });
+    await page.goto(u.url, { timeout: 20000 }); await page.waitForSelector('#wppDemoMarke'); await page.waitForSelector(K); await page.waitForTimeout(300);
+    const r = await page.evaluate(async k => { const z = document.querySelector('#wppMarkeZeile'), namen = () => [...z.children].map(e => e.id); let n = 0; const b = new MutationObserver(l => { n += l.length; }); b.observe(z, { childList: true }); z.append(document.createElement('i')); z.lastElementChild.remove(); await new Promise(f => setTimeout(f, 400)); b.disconnect(); return { namen: namen(), n, da: document.querySelector(k).getClientRects().length }; }, K);
+    assert.deepEqual(r.namen.slice(-2), ['wppVideoKamera', 'wppDemoMarke'], 'Reihenfolge ' + r.namen); assert.ok(r.n < 12 && r.da, 'die Zeile kommt zur Ruhe ' + JSON.stringify(r)); await c.close();
+  });
   await t.test('C Dokument: das Kapitel folgt dem Werkzeug; Copilot offen → sein Kapitel zuerst', async () => {
     const { page, fehler } = await start(1280, 800);
     await inDerSeite(page, async () => { const d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); const [x] = await __wfpdf.importDateien([new File([await d.save()], 'Muster.pdf', { type: 'application/pdf' })], null, { still: true }); await __wfpdf.oeffneDok(x.id); }); await page.waitForSelector('#sc-ed.on .seite canvas');

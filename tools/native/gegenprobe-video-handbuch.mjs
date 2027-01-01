@@ -30,6 +30,7 @@ const FAELLE = [
   { name: 'Stapel ohne Kamera', ort: 'a', datei: A, alt: 'if (z && z.previousElementSibling !== k) z.before(k);', neu: '' },
   { name: 'Android-Zurück schließt nicht', ort: 'a', datei: A, alt: 'nav.back = () => V.zu() || davor();', neu: '' },
   { name: 'Einstellungen: Kamera in jedem Abschnitt', ort: 'a', datei: 'native/native-einstellungen.js', alt: "['ablage', 'sicherung'].includes(gebaut.offen) ? ['tresor'] : []", neu: "true ? ['tresor'] : []" },
+  { name: 'Demo: Kamera und DEMO-Zeichen schieben sich endlos weg', ort: 'a', datei: 'native/native-video-handbuch.js', alt: 'if (vor ? vor.nextElementSibling !== k : k.parentNode !== z)', neu: 'if (z.lastElementChild !== k) { z.append(k); return; } if (false)' },
   { name: 'Kachel öffnet das alte Video', ort: 'a', datei: 'native/native-bibliothek.js', alt: 'tun: () => window.WPPVideoHandbuch.alle()', neu: "tun: () => klick($('btnVideo'))" },
 ].filter(f => !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL));
 let gefangen = 0, durch = 0, tot = 0;

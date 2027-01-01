@@ -18,7 +18,10 @@
   window.WPPVideoHandbuch = { V, ansicht, knopf: V.kameraFuer, zeigen: V.zeigen, alle: () => V.auf([]) };
 
   /* ---------- die Kamera im Kopf ---------- */
-  const inDenKopf = () => { const z = $('wppMarkeZeile'); if (!z) return false; const k = V.kamera(); k.id = 'wppVideoKamera'; z.append(k); new MutationObserver(() => { if (z.lastElementChild !== k) z.append(k); }).observe(z, { childList: true }); return true; };
+  const inDenKopf = () => { const z = $('wppMarkeZeile'); if (!z) return false; const k = V.kamera(); k.id = 'wppVideoKamera';
+    // hinter Version und Update-Fähnchen, nie „als Letztes“: in der Demo will das Zeichen DEMO ganz hinten stehen, beide schoben sich sonst endlos weg und die Seite stand
+    const setzen = () => { const vor = [$('wppUpdateFahne'), $('wppKopfVersion')].find(e => e && e.parentNode === z); if (vor ? vor.nextElementSibling !== k : k.parentNode !== z) { if (vor) vor.after(k); else z.prepend(k); } };
+    setzen(); new MutationObserver(setzen).observe(z, { childList: true }); return true; };
   if (!inDenKopf()) { const w = new MutationObserver(() => { if (inDenKopf()) w.disconnect(); }); w.observe(document.documentElement, { childList: true, subtree: true }); }
 
   /* ---------- Ansichten, die den Kopf verdecken ---------- */
