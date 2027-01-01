@@ -21,6 +21,7 @@ const FAELLE = [
   { name: 'toter Rahmen, wenn der Browser ihn nicht kann', ort: 'b', datei: B, alt: 'if (!rahmenGeht())', neu: 'if (false)' },
   { name: 'Titel als HTML', ort: 'b', datei: B, alt: "const n = el('span', 'fpv-titel', k.titel);", neu: "const n = el('span', 'fpv-titel'); n.innerHTML = k.titel;" },
   { name: 'Fenster ragt heraus', ort: 'b', datei: C, alt: 'width: min(25rem, calc(100vw - 1.5rem));', neu: 'width: 90rem;' },
+  { name: 'leerer Streifen unter dem Video (Höhe wie in Fassung 1)', ort: 'b', datei: C, alt: 'height: min(calc(56.25cqw + 2.5rem), var(--_hoechst));', neu: '' },
   { name: 'Kamera zu klein', ort: 'b', datei: C, alt: 'width: 1.5rem; height: 1.5rem; min-width: 24px; min-height: 24px;', neu: 'width: 1rem; height: 1rem;' },
   { name: 'Fokus geht verloren', ort: 'b', datei: B, alt: 'v.focus({ preventScroll: true }); zeigen();', neu: 'zeigen();' },
   { name: 'das alte Erklärvideo bleibt in der Hilfe', ort: 'a', datei: A, alt: "if (davor?.matches('p.hinweis')) davor.remove(); web?.remove(); reihe.replaceWith(neu);", neu: 'reihe.after(neu);' },
