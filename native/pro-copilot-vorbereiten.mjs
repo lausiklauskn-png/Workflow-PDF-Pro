@@ -239,7 +239,7 @@ const KOEPFE = [
   ['tel', /^(?:tele(?:fon|fax)(?:nummer|-?nr\.?)?|tel\.?|handy(?:nummer|-?nr\.?)?|mobil(?:nummer|-?nr\.?|telefon)?|fax|e-?mail(?:-?adresse)?|phone(?: number)?|mobile)$/iu],
   ['nr', /^(?:(?:kunden|versicherten|versicherungs|mitglieds|patienten|personal|vertrags|sozialversicherungs|renten(?:versicherungs)?|kranken(?:versicherten|kassen)?|ausweis|konto|steuer|kd|vers)\.?-? ?(?:nummer|nr\.?|id)|iban|konto|steuer-?id|aktenzeichen|kvnr)$/iu],
   ['ware', /^(?:menge|(?:einzel|gesamt|stück)?preis|artikel(?:nummer|-?nr\.?)?|stück(?:zahl)?|anzahl|einheit|bezeichnung|produkt|marke|größe|gewicht|farbe|ware)$/iu],
-  ['sonst', /^(?:verbrauch|kosten|einheiten|zählerstand|zähler|raum|grund|thema|inhalt|stand|frist|pos\.?|position|nr\.?|lfd\.? ?nr\.?|datum|date|betrag|beitr(?:ag|äge)|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
+  ['sonst', /^(?:verbrauch|kosten|einheiten|zählerstand|zähler|raum|grund|thema|inhalt|stand|frist|pos\.?|position|nr\.?|lfd\.? ?nr\.?|nummer|datum|date|betrag|beitr(?:ag|äge)|amount|summe|gesamt|saldo|zeitraum|beginn|ende|von|bis|uhrzeit|zeit|status|bemerkung(?:en)?|notiz|abteilung|funktion|rolle|wohnung|zimmer|raum|etage|miete|nebenkosten|kaution|leistung|art|typ|jahr|monat|tag|termin|unterschrift|beruf|alter|klasse|gruppe|ware|kategorie|konto(?:stand)|fällig(?: am)?)$/iu],
 ];
 const SACHE = /^(?:catering|musik|technik|deko(?:ration)?|blumen|getränke|essen|fotograf(?:ie)?|transport|strom|wasser|gas|internet|heizung|hausmeister|garten|garage|keller|küche|bad|material|werkzeug|kuchen|torte|service|personal|energie|sonstiges|diverse[sr]?|summe|gesamt|total|zentrale|notruf|empfang|verwaltung|buchhaltung|vertrieb|einkauf|sommerfest|büro|lager|aula|turnhalle|bühne)$|(?:ung|heit|keit|schaft|tion|tät|kosten|gebühr|gebühren|miete|steuer|service|technik|material|raum|halle|saal|abend|feier|fest|papier|karte|gerät|dienst|haus|reise|kurs|ware|waren|wasser|strom|energie|geld|zeit|zeiten|zahlung|reinigung|versand)$/iu;
 /** Sachwörter, die häufige Nachnamen sind: in der Namensspalte ein Name. */
@@ -329,6 +329,31 @@ function formularWert(z, i) {
   }
   return null;
 }
+// „Geburtsdaten:“ oder „Geburtstage im Mai“ als Überschrift über einer Liste: in den Zeilen darunter steht nur Name und Datum, keine Spalte und keine Beschriftung verrät sie.
+// Eine Zeile gehört dazu, wenn außer Datum und Trennzeichen nur Namen übrig bleiben; die erste andere Zeile beendet die Liste, eine einzelne Leerzeile nicht.
+const GEB_KOPF = /(?<!\p{L})(?:geburts(?:daten|tage|tagsliste|tagskinder|tagskalender|jahre)|jahrg(?:ang|änge)|birthdays|dates? of birth)(?!\p{L})/iu;
+const GEB_DATUM = `(?:\\d{1,2}[./-][ ]?\\d{1,2}[./-](?:[ ]?(?:\\d{4}|\\d{2})(?!\\d))?|\\d{4}-\\d{2}-\\d{2}|(?:\\d{1,2}\\.[ ]?)(?:${[...MONATE, ...MONAT_KURZ].join('|')})(?!\\p{L})\\.?(?:[ ]\\d{4})?|(?:19|20)\\d{2})`;
+const GEB_RE = new RegExp(`(?<![\\d.,])${GEB_DATUM}(?![\\d€]|,\\d)`, 'giu'), GEB_NEBEN = /(?<!\p{L})(?:geb(?:oren)?\.?(?:[ ]am)?|am|jahrgang|jg\.?|born)(?!\p{L})|[*•·∙–—|;:,()=→\/\t-]|⟦[^⟦⟧]*⟧|(?<!\S)\d{1,2}[.)](?=\s)/giu;
+const gebNamen = (rest) => rest.replace(GEB_NEBEN, (m) => '\n'.repeat(m.length)).split('\n').map((x) => x.trim()).filter(Boolean);
+export function geburtslisteVerdecken(text, merke) {
+  const z = text.split('\n');
+  const zeile = (n, ab) => {
+    const q = z[n].slice(ab), daten = [...q.matchAll(GEB_RE)]; if (!daten.length) return false;
+    const namen = gebNamen(q.replace(GEB_RE, (m) => '\n'.repeat(m.length)));
+    if (!namen.every((w) => istNameZelle(w) && !istFirma(w) && !FLOSKEL.test(w) && !w.split(/\s+/).some((y) => nurSache(y) || KALENDER.test(y) || LABEL_ALLES.test(y) || GROSS_ENDE.test(y))) || !(namen.length || /⟦/.test(q))) return false;
+    let neu = q.replace(GEB_RE, (m) => merke(m, 'GEBURTSDATUM', nurHier(m)));
+    for (const w of [...new Set(namen)].sort((a, b) => b.length - a.length)) neu = neu.replace(new RegExp(`(?<![\\p{L}⟦])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}⟧])`, 'gu'), (m) => merke(m, 'NAME', nameWert(m)));
+    z[n] = z[n].slice(0, ab) + neu; return true;
+  };
+  for (let i = 0; i < z.length; i++) {
+    const m = GEB_KOPF.exec(z[i]); if (!m) continue;
+    const punkt = z[i].indexOf(':', m.index), titel = (punkt < 0 ? z[i] : z[i].slice(0, punkt)).trim();
+    if (/[|;\t,.?!]/.test(titel) || titel.split(/\s+/).length > 6) continue;
+    if (punkt >= 0 && z[i].slice(punkt + 1).trim() && !zeile(i, punkt + 1)) continue;
+    for (let k = i + 1, leer = 0; k < z.length && leer < 2; k++) { if (!z[k].trim()) leer++; else if (zeile(k, 0)) { leer = 0; i = k; } else break; }
+  }
+  return z.join('\n');
+}
 export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spaltenworte = [], vorname = () => false, vornamen = []) {
   const z = text.split('\n');
   for (let i = 0; i < z.length; i++) { const f = / [–—/·•∙-] /.test(z[i]) && formularWert(z, i); if (f) z[i] = z[i].slice(0, f[0]) + merke(f[1], f[2], f[2] === 'NAME' ? nameWert(f[1]) : nurHier(f[1])) + z[i].slice(f[0] + f[1].length); }
@@ -343,7 +368,8 @@ export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spalten
     for (const x of ['\t', '|', ';', '–', '/', '·', '2', ',', ':', '1']) {
       let l = zellen(kopf, x); if (x === '1' && l.length >= 2) l = koepfeOhneTrenner(kopf) || l; if (l.length < 2) continue; const a = l.map((c) => (x === '\t' && !c.t ? 'sonst' : kopfArt(c.t))), weich = x === ',' || x === ':' || x === '1'; if (STRICHE.has(x) && (a.length === 2 && a[0] === a[1] || kennung(l))) continue; ab = erste(x, a); if (ab < 0) continue;
       if (a.includes('') || (weich ? a.includes('?') : a.includes('?') && zellen(z[ab], x, l.length).length !== l.length) || !a.some((y) => /^(?:sicher|name|geb|wohn|tel|nr)$/.test(y))) continue;
-      tr = x; arten = a; break;
+      // „Kunde Nummer Ort“: neben einer Person ist „Nummer“ ihre Kundennummer, sonst („Artikel Nummer“) bleibt sie lesbar
+      tr = x; arten = a.map((y, n) => (y === 'sonst' && a.some(person) && /^nummer$/i.test(zelleRein(l[n].t)) ? 'nr' : y)); break;
     }
     if (!arten) {   // unter der Überschrift steht nur noch ein Name, der Rest der Zeile fehlt
       const t = z[i + 1].trim(); if (reinName(t) && !(z[i + 2] || '').trim() && kopfZeile(kopf)) { const a = z[i + 1].indexOf(t); z[i + 1] = z[i + 1].slice(0, a) + merke(t, 'NAME', nameWert(t)) + z[i + 1].slice(a + t.length); i++; }

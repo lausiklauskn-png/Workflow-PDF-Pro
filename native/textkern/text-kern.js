@@ -469,5 +469,5 @@
     while (offen.length) { const o = offen.pop(); if (!o) continue; if (o instanceof P.PDFRef) { if (da.has(o)) continue; da.add(o); offen.push(ctx.lookup(o)); } else if (o instanceof P.PDFDict) o.entries().forEach((e) => offen.push(e[1])); else if (o instanceof P.PDFArray) for (let i = 0; i < o.size(); i++) offen.push(o.get(i)); else if (o instanceof P.PDFStream) offen.push(o.dict); }
     let n = 0; for (const [ref] of ctx.enumerateIndirectObjects()) if (!da.has(ref)) { ctx.delete(ref); n++; } return n;
   }
-  W.WFPTextKern = { FASSUNG: 2, zerlegen, seiteLesen, zeilen, eigen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, sichtbar, unsicher, zuLang, nebenstellen, familieAus, mal, punkt };
+  W.WFPTextKern = { FASSUNG: 3, zerlegen, seiteLesen, zeilen, eigen, aendern, aufScan, alsBild, grenzen, aufraeumen, ttfLesen, ttfTeil, schriftEinbetten, sichtbar, unsicher, zuLang, nebenstellen, familieAus, mal, punkt };
 })(typeof window !== 'undefined' ? window : globalThis);

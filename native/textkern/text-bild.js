@@ -153,5 +153,5 @@
     if (!opt.nurMessen) for (let o = 0; o < n; o++) { if (!saum[o]) continue; const x = o % b, y = (o - x) / b, f = frei.length ? frei[Math.floor(zufall() * frei.length)] : -1, fx = f % b, fy = (f - fx) / b; for (let k = 0; k < 3; k++) d[o * 3 + k] = Math.max(0, Math.min(255, blatt(x, y, k) + (f < 0 ? 0 : (d[f * 3 + k] - blatt(fx, fy, k)) * (saum[f] ? 0 : 1)))); }
     return { maske: saum, kern: maske, fest, farbe, anzahl: kern.length, schwelle, voll };
   }
-  W.WFPTextBild = { FASSUNG: 2, jpegLesen, jpegPacken, jpegBild, oeffnen, zeileLeeren };
+  W.WFPTextBild = { FASSUNG: 3, jpegLesen, jpegPacken, jpegBild, oeffnen, zeileLeeren };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -255,9 +255,13 @@
   /* Maus und Tastatur (Klaus, 1.0.42: „mit der Maus kann ich nicht vergrößern“): Strg + Mausrad auf die Stelle unter dem Zeiger (Spreizen auf dem
      Touchpad kommt als dasselbe Ereignis), Strg + / − / 0 („Breite“) auf die Mitte. Die Seite der App selbst zoomt dabei nie. */
   var vonHand = function () { if (window.WPPText && window.WPPText.vonHandGezoomt) window.WPPText.vonHandGezoomt(); };   // nach „Text ändern“ nicht auf die alte Ansicht zurück
+  var zoomStelle = null;
   function zoomBei(v, x, y) {
     var fl = $('edFlaeche'), el = null, best = 1e9; document.querySelectorAll('#seiten > .seite').forEach(function (e) { var r = e.getBoundingClientRect(), d = Math.max(r.top - y, 0, y - r.bottom); if (d < best) { best = d; el = e; } });
-    if (!el || alt('zoomOben')) return zoomSetzen(v); var r = el.getBoundingClientRect(), i = el.dataset.i, fx = (x - r.left) / r.width, fy = (y - r.top) / r.height; vonHand();
+    if (!el || alt('zoomOben')) return zoomSetzen(v); var r = el.getBoundingClientRect(), i = el.dataset.i, fx = (x - r.left) / r.width, fy = (y - r.top) / r.height, jetzt = performance.now(), g = zoomStelle; vonHand();
+    /* Ein Zug mit dem Rad sind viele kleine Schritte. Passt die Seite zwischendurch in die Breite, steht sie in der Mitte und die Stelle rückt ein Stück weg;
+       jeder Schritt nahm die verrückte Stelle als neue. Darum gilt für den ganzen Zug die Stelle vom Anfang. */
+    if (g && jetzt - g.zeit < 400 && g.id === S().doc.id && g.i === i && Math.abs(g.x - x) < 4 && Math.abs(g.y - y) < 4 && !alt('zoomStelleWeg')) { fx = g.fx; fy = g.fy; } zoomStelle = { id: S().doc.id, i: i, x: x, y: y, fx: fx, fy: fy, zeit: jetzt };
     var p = zoomSetzen(v, true), hin = function () { var e = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (!e) return; var n = e.getBoundingClientRect(); fl.scrollLeft += n.left + fx * n.width - x; fl.scrollTop += n.top + fy * n.height - y; };
     hin(); return Promise.resolve(p).then(hin);
   }

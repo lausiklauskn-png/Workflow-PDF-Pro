@@ -116,11 +116,11 @@
     pille.innerHTML = `<button type="button" class="wpp-ta-k ok" data-ta-ok aria-label="${esc(T('ok'))}" title="${esc(T('ok'))}">✓</button><button type="button" class="wpp-ta-k" data-ta-weg aria-label="${esc(T('weg'))}" title="${esc(T('weg'))}">×</button>`; if (klein) { pille.prepend(eingabe); pille.classList.add('gross'); }
     lage.dataset.offen = '1'; lage.classList.add('schreibt'); knopf.classList.add('auf'); lage.append(box); document.body.append(pille); akt = { el, i, z, g, box, satz, lot, pille, eingabe, spiegel, knopf, lage, id: s.doc.id, bytes: s.bytes, frei }; { const a = akt; a.groesse = new ResizeObserver(() => { if (akt === a) { feldSetzen(a); pilleLage(); } }); a.groesse.observe(el); }
     if (!alt('ohneAuswahl') && z.art !== 'bild') schriftWahl(akt); else gesichtSetzen(akt, z.schrift || { familie: 'sans' });
-    eingabe.addEventListener('input', () => { spiegel.textContent = eingabe.value || ' '; if (eingabe.value !== z.text) box.classList.remove('wartet'); feldSetzen(akt); markeZeigen(); pilleLage(); });
+    eingabe.addEventListener('input', (e) => { spiegel.textContent = eingabe.value || ' '; if (eingabe.value !== z.text) box.classList.remove('wartet'); feldSetzen(akt); if (e.isTrusted || !vonHandEben()) markeZeigen(); pilleLage(); });
     eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); uebernehmen(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); schliessen(); direktEnde(); } });
     pille.querySelector('[data-ta-ok]').onclick = () => uebernehmen(); pille.querySelector('[data-ta-weg]').onclick = () => { schliessen(); direktEnde(); }; box.addEventListener('click', (e) => { e.stopPropagation(); eingabe.focus(); });
     feldSetzen(akt); const stand = tipp ? zeichenBei(spiegel, el, tipp) : eingabe.value.length; akt.tipp = tipp && [tipp, stand];
-    pilleLage(); eingabe.focus({ preventScroll: true }); eingabe.setSelectionRange(stand, stand); markeZeigen(); pilleLage();
+    pilleLage(); eingabe.focus({ preventScroll: true }); eingabe.setSelectionRange(stand, stand); if (tipp || !vonHandEben()) markeZeigen(); pilleLage();
   }
   /* ---------- Schrift von Hand (Klaus über HS-WPP, 1.0.33): stimmt die erkannte Schrift nicht, stellt man sie hier um ---------- */
   const FAMILIEN = ['sans', 'serif', 'mono', 'calibri', 'verdana'], gleichStil = (a, b) => a.familie === b.familie && !!a.fett === !!b.fett && !!a.kursiv === !!b.kursiv;
@@ -171,7 +171,11 @@
   }
   /* Unter 13 px ist die Zeile nicht zu lesen: Ansicht so weit heranholen, dass die Schrift 16 px hoch ist, Zeile ins obere Drittel. Nach dem Ändern
      steht die Ansicht wieder wie vorher. */
+  /* Gerade von Hand gezoomt: die Ansicht gehört der Person. Das Feld geht nach dem Neuzeichnen wieder auf, holt aber weder die Zeile noch die Schreibmarke heran
+     (sonst rückte die Seite seitlich weg, und aus dem Kleinerstellen wurde wieder groß). Beim Schreiben kommt die Marke wie immer ins Bild. */
+  let handZoom = -1e9; const vonHandEben = () => performance.now() - handZoom < 1500 && !alt('zoomRueckt');
   async function heran(i, z, tipp) {
+    if (!tipp && vonHandEben()) return;
     let el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); const f = flaeche(), g = lageIn(z, S().doc.pages[i]), px = el.clientHeight * g.h / 100 / 1.1 * (z.art === 'scan' && !z.zeichen && !alt('feldRaten') ? 1.2 : 1);   // am Scan ist die gelesene Höhe die der Buchstaben, nicht die Schriftgröße
     if (px < 13 && !alt('ohneHeran')) { const jetzt = D().aktZoom(); if (!vorZoom) vorZoom = { id: S().doc.id, zoom: jetzt, oben: f.scrollTop, links: f.scrollLeft }; await D().zoomSetzen(Math.min(3, jetzt * 16 / px)); el = document.querySelector(`#seiten > .seite[data-i="${i}"]`); }
     const r = el.getBoundingClientRect(), p = freiraum(), y = r.top + r.height * g.y / 100, h = r.height * g.h / 100, x = r.left + r.width * g.x / 100; if (y < p.o + 8 || y + h > p.u - 48 || vorZoom) f.scrollTop += y - (p.o + (p.u - p.o) * 0.3); if ((x < p.l + 4 && !tipp) || vorZoom) f.scrollLeft += x - (p.l + 12);
@@ -196,7 +200,7 @@
   function zeichenBei(spiegel, el, tipp) { const x = el.getBoundingClientRect().left + el.clientWidth * tipp[0] / 100, n = spiegel.textContent.length; let best = n, d = 1e9; for (let k = 0; k <= n; k++) { const w = Math.abs(strecke(spiegel, k) - x); if (w < d) { d = w; best = k; } } return best; }
   /* Lange Zeilen: die Ansicht rollt mit der Schreibmarke mit. */
   function markeZeigen() { if (!akt || !akt.box.contains(akt.eingabe)) return; const x = strecke(akt.spiegel, akt.eingabe.selectionEnd || 0), p = freiraum(), f = flaeche(); if (x == null) return; if (x > p.r - 28) f.scrollLeft += x - (p.r - 72); else if (x < p.l + 12) f.scrollLeft += x - (p.l + 72); }
-  document.addEventListener('selectionchange', () => { if (akt && document.activeElement === akt.eingabe) { markeZeigen(); pilleLage(); } });
+  document.addEventListener('selectionchange', () => { if (akt && document.activeElement === akt.eingabe) { if (!vonHandEben()) markeZeigen(); pilleLage(); } });
 
   /* ---------- Doppeltipp beim Lesen ---------- */
   function direktEnde() { if (direkt && !akt && !laeuft && !oeffnend) setzen(false); }
@@ -352,5 +356,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wache, { once: true }); else wache();
   // Das aufgehobene Original wurde in den Einstellungen entfernt (native-aufheben.js): „Original zurück“ geht aus der Leiste
   document.addEventListener('wpp:original-weg', () => { if (leiste) leisteBauen(); });
-  window.WPPText = { doppelTipp, istVertrag, vonHandGezoomt: () => { vorZoom = null; }, feldFertig: () => !!akt && !akt.box.classList.contains('wartet'), get schriftErkannt() { return !!akt && !!akt.fertigErkannt; }, get direkt() { return direkt; }, get lesend() { return lesend || oeffnend; }, get an() { wechsel(); return an; }, setzen, umschalten: () => { wechsel(); setzen(!an || direkt); }, zeilen: zeilenVon, probieren, ersetzen, rueckgaengig, originalZurueck, get schritte() { return schritte.length; }, get offen() { return !!akt; }, get laeuft() { return laeuft; }, get letzterScan() { return TA().diag.letzterScan; }, get letztePruefung() { return TA().diag.letztePruefung; }, get neigung() { return TA().diag.neigung; }, get grund() { return TA().diag.grund; }, VOR };
+  window.WPPText = { doppelTipp, istVertrag, vonHandGezoomt: () => { vorZoom = null; handZoom = performance.now(); }, feldFertig: () => !!akt && !akt.box.classList.contains('wartet'), get schriftErkannt() { return !!akt && !!akt.fertigErkannt; }, get direkt() { return direkt; }, get lesend() { return lesend || oeffnend; }, get an() { wechsel(); return an; }, setzen, umschalten: () => { wechsel(); setzen(!an || direkt); }, zeilen: zeilenVon, probieren, ersetzen, rueckgaengig, originalZurueck, get schritte() { return schritte.length; }, get offen() { return !!akt; }, get laeuft() { return laeuft; }, get letzterScan() { return TA().diag.letzterScan; }, get letztePruefung() { return TA().diag.letztePruefung; }, get neigung() { return TA().diag.neigung; }, get grund() { return TA().diag.grund; }, VOR };
 })();

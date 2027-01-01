@@ -64,3 +64,9 @@ Durchsuchbare Scans verstecken ihren Text auf verschiedene Weise: unsichtbar (`T
 ## Proben zum Mitnehmen
 
 Muster `tools/native/muster-text/*.pdf` (erfunden), `test-text-aendern.mjs` mit `gegenprobe-text-aendern.mjs`. Ohne die Oberfläche von Workflow PDF Pro läuft Teil K (Baustein allein in Node). Die Prüfungen an der Datei gelten für jede App: B, C (Text), F, J, O, AA, DB (Scan), DC (verdeckter Text), L (berichtigen), N (Titel, Unterschrift), BB (Schrift von Hand). Dazu gehören die Sabotagen mit denselben Buchstaben, die in `native/textkern/` greifen.
+
+## Fassung 3 (01.01.2027)
+
+- Scan: Bei Beträgen (nur Ziffern und Satzzeichen) zählt die Schrift der längsten Zeile der Seite stärker, sonst gewann bei 100 bis 150 dpi oft eine breitere.
+- Echter Text: Liegt ein deckendes Bild über der Mitte einer Zeile, wird der neue Text an der sichtbaren Zeile geprüft; vorher lehnte der Baustein ab. Was unter das Bild geriete, wird weiter abgelehnt.
+- Aufrufe und Rückgaben unverändert.

@@ -15,7 +15,10 @@ public class MainActivity extends BridgeActivity {
     private Falz falz;
     private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){if(tastaturHilfe!=null)tastaturHilfe.beruehrt(e);return super.dispatchTouchEvent(e);}
+    /** Das zuletzt gebaute Fenster: kommt onDestroy eines alten erst danach an, gehören die laufenden Aufgaben schon der neuen Seite. */
+    private static MainActivity aktuell;
     @Override public void onCreate(Bundle state) {
+        aktuell=this;
         // Keep sanitized receipt state independent of Android's launch intent;
         // changing the latter disrupts Activity lifecycle/launch observers.
         if(state!=null&&state.containsKey(RECEIPT_STATE)){
@@ -132,7 +135,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onDestroy(){
         WebView alt=bridge==null?null:bridge.getWebView();
         super.onDestroy();
-        de.familyprojekt.hintergrund.HintergrundSchluss.fensterWeg();
+        if(aktuell==this){aktuell=null;de.familyprojekt.hintergrund.HintergrundSchluss.fensterWeg();}
         if(alt!=null){if(alt.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)alt.getParent()).removeView(alt);alt.destroy();}
     }
     @Override public void onStop(){if(falz!=null)falz.aus();super.onStop();}
