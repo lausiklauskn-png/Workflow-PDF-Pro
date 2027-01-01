@@ -116,3 +116,52 @@ node docs/erklaervideo/aufnahme.mjs --nur=kurzschluss
 node docs/erklaervideo/kurz.mjs
 MUSIK=/pfad/musik-kurz.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs kurz
 ```
+
+## Später korrigieren (Stand 2027-01-01, ausgeliefert)
+
+Auf der Videoseite liegen `workflow-pdf-pro-erklaervideo` (720p, dazu `-1080p`, `-480p`; 9:15, 16 Kapitel) und
+`workflow-pdf-pro-kurz` (720p, dazu `-480p`; 1:26, 10 Kapitel). Kapitel-Kennungen nie umbenennen, die Apps verlinken sie.
+
+**Was im Depot liegt:** Bühne, Drehbuch, Aufnahme, Schnitt, `musik.mjs` (Musikspur aus den Kapitelzeiten),
+`kurz.mjs` (Kurzfassung aus der langen Aufnahme), `kodieren.sh` (drei Auflösungen), `ton-tauschen.mjs`,
+`kapitel.json`, `kapitel-kurz.json`, `zeiten-lang.json` und `zeiten-kurz.json` (Filmlänge, Tipp-Zeitpunkte,
+Szenenanfänge der ausgelieferten Filme).
+
+**Was nicht im Depot liegt und nicht liegen darf:** die Musik. Stück A (234 s, 104 Schläge/min) und Stück W (Musik
+des Werbevideos, 188 s, 128 Schläge/min) hat die Hauptsitzung der Videos bzw. Klaus.
+
+**Was sich nur neu rechnen lässt:** die Einzelbilder der Aufnahme (`_roh/`, etwa 1,5 GB) und die Meisterfilme. Eine
+neue Aufnahme dauert etwa 10 Minuten; ihre Zeiten liegen jedes Mal um Sekunden anders (die App rechnet beim Scannen
+und Lesen verschieden lang), darum danach Musik, Kapitel und Kurzfassung neu bauen. Während der Aufnahme nichts
+anderes auf dem Rechner laufen lassen.
+
+### Nur die Musik tauschen (Bild bleibt Bit für Bit)
+
+1. Film holen: die abgelegte 1080p-Fassung von der Videoseite (Teile `teil-NN.bin` der Reihe nach aneinanderhängen,
+   Prüfsumme steht in `videos.json`).
+2. Musikspur in Filmlänge bauen (WAV, rund −17,5 LUFS). Wechselstellen stehen in `zeiten-lang.json` (`szenen`).
+   Mit Einzelbildern vorhanden: `MUSIK_A=… MUSIK_W=… node musik.mjs quer`.
+3. `MUSIK=/pfad/musik.wav node docs/erklaervideo/ton-tauschen.mjs film-1080p.mp4 docs/erklaervideo/zeiten-lang.json neu-1080p.mp4`
+   (Kurzfassung: `zeiten-kurz.json`). Geprüft an der Kurzfassung: Bildspur mit gleicher Prüfsumme, Lautheit gleich.
+4. 720p und 480p aus dem neuen 1080p-Film: `bash docs/erklaervideo/kodieren.sh neu-1080p.mp4 <kennung> <ordner>`
+   (rechnet auch 1080p neu; wer das Bild unverändert will, nimmt für 1080p die Datei aus Schritt 3).
+5. Ablegen im Depot der Videoseite mit `--ersetzen --kapitel <reine Liste>` für alle Fassungen in EINEM PR; die reine
+   Liste ist das Feld `kapitel` aus `kapitel.json`.
+
+### Alles neu (Bild ändert sich)
+
+```
+node docs/erklaervideo/aufnahme.mjs                      # _roh/quer
+node docs/erklaervideo/aufnahme.mjs --nur=kurzschluss    # Schlusskarte der Kurzfassung → _roh/probe
+node docs/erklaervideo/aufnahme.mjs --dev --nur=kurzschilder   # Schilder 1 bis 7 → _roh/schilder
+MUSIK_A=… MUSIK_W=… node docs/erklaervideo/musik.mjs quer
+MUSIK=docs/erklaervideo/_roh/quer/musik.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs quer
+node docs/erklaervideo/kurz.mjs && MUSIK_A=… node docs/erklaervideo/musik.mjs kurz
+MUSIK=docs/erklaervideo/_roh/kurz/musik.wav MUSIK_LAUT=1 MUSIK_SCHLEIFE=aus node docs/erklaervideo/schnitt.mjs kurz
+bash docs/erklaervideo/kodieren.sh docs/erklaervideo/_roh/quer/workflow-pdf-pro-erklaervideo.mp4 workflow-pdf-pro-erklaervideo aus
+bash docs/erklaervideo/kodieren.sh docs/erklaervideo/_roh/kurz/kurz.mp4 workflow-pdf-pro-kurz aus
+```
+
+Die Aufnahme misst das Feld „Familienname“ gegen „Vorname(n)“ und bricht ab, wenn es nicht auf derselben Höhe sitzt
+(Klaus 2027-01-01). Der Versatz des Feldes am Anfang ist gestellt; die App hatte es richtig erkannt. Kästchen tippt die
+Hand nach ihrer Lage an, weil die App sie nach dem Text links davon benennt.

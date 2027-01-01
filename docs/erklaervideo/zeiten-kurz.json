@@ -1,0 +1,55 @@
+{
+ "hinweis": "Zeiten im fertigen Film (Sekunden). Für ton-tauschen.mjs: nur die Musik tauschen, Bild bleibt.",
+ "dauer": 85.634,
+ "klicks": [
+  35.041,
+  37.092,
+  42.131,
+  49.088,
+  55.008,
+  61.023,
+  78.306
+ ],
+ "szenen": [
+  {
+   "n": "Titel",
+   "t": 0
+  },
+  {
+   "n": "Überblick",
+   "t": 4.28
+  },
+  {
+   "n": "Scannen",
+   "t": 34.56
+  },
+  {
+   "n": "Durchsuchen",
+   "t": 41.16
+  },
+  {
+   "n": "Bearbeiten",
+   "t": 47.26
+  },
+  {
+   "n": "Ausfüllen",
+   "t": 54.06
+  },
+  {
+   "n": "Übersetzen",
+   "t": 62.36
+  },
+  {
+   "n": "Prüfen",
+   "t": 68.06
+  },
+  {
+   "n": "Sichern",
+   "t": 75.36
+  },
+  {
+   "n": "Schluss",
+   "t": 79.16
+  }
+ ]
+}
