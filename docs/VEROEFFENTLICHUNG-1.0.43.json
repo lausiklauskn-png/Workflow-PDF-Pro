@@ -8,7 +8,7 @@
  "pullRequest": [
   175
  ],
- "recordedUtc": "2027-01-01T00:00:00Z",
+ "recordedUtc": "2027-01-01T22:07:00Z",
  "freigabe": "Klaus, 01.01.2027, direkt in dieser Sitzung: „Du hast mein Ja, dass du sie veröffentlichen darfst.“ und „wenn die Videos eingefügt sind, dann kannst du alles hochladen. Prüf das bitte vorher.“; ausgelöst von HS-WPP 2.",
  "inhalt": "Ankreuzkästchen heißen richtig, erster Zug eines Feldes, eigene Scan-Textschicht ohne Fehlalarm, Video-Handbuch, Text ändern (Textkern Fassung 3), Zoomstelle, Copilot-Maske für Geburtstagslisten. Kern 1.2.28. Ausführlich docs/FASSUNG-1.0.43.md.",
  "releases": [
@@ -16,8 +16,18 @@
    "tag": "v1.0.43",
    "run": 53200955254,
    "attempt": 1,
-   "conclusion": "OFFEN",
-   "downloadProof": []
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.43.apk",
+     "bytes": 119832986,
+     "sha256": "799df93a584c537037bc6dfc651cb581a002a759f8aa984f0823cab83aa62232",
+     "versionCode": 44,
+     "anonymousDownload": true,
+     "matchesSha256File": true,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837"
+    }
+   ]
   },
   {
    "tag": "windows-v1.0.43",
@@ -57,7 +67,7 @@
  ],
  "naechsteFreieFassung": "1.0.44",
  "fuer1044": [
-  "Video-Kamera: oben, wo Platz ist, und ins Einklappmenü, sobald es eng wird (Klaus, 01.01.2027: „Ja, dein Vorschlag ist in Ordnung.“). Vorbild Familienakte ea7a7e60.",
+  "Video-Baustein Fassung 2 (kein leerer Streifen unter dem Video), liegt auf claude/wpp-144 (#177). Die Kamera im Kopf ist gemessen (280 bis 600 px, breite Schrift, Demo): sie verdrängt nichts, Klaus' Regel „oben, bei wenig Platz ins Einklappmenü“ ist erfüllt.",
   "Windows: „Im Browser öffnen“ im Video-Fenster über WorkflowFiles.openLink statt über ein neues Fenster (nur gelesen, nicht gemessen).",
   "Listen wie „Kunde: Betrag“: Sachwörter lesbar lassen, Ende an der Leerzeile.",
   "Spalten mit nur einem Leerzeichen.",
