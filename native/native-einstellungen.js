@@ -154,7 +154,7 @@
     const zu = el('button', 'wpp-es-rund wpp-es-zu'); zu.type = 'button'; zu.append(strich('M6 6l12 12M18 6L6 18'));
     zurueck.addEventListener('click', () => { if (gebaut?.offen) oeffnen(null); else schliessenEinst(); });
     zu.addEventListener('click', schliessenEinst);
-    kopf.append(zurueck); const titelPlatz = el('div', 'wpp-es-titelplatz'); kopf.append(titelPlatz, zu);
+    kopf.append(zurueck); const titelPlatz = el('div', 'wpp-es-titelplatz'); const film = window.WPPVideoHandbuch?.knopf(() => !gebaut?.offen || ['ablage', 'sicherung'].includes(gebaut.offen) ? ['tresor'] : []); kopf.append(titelPlatz, ...(film ? [film] : []), zu);
     const sek = {};
     for (const a of ABSCHNITTE) {
       const s = el('section', 'wpp-es'); s.dataset.wppEs = a.k;
@@ -202,7 +202,7 @@
       const x = g.sek[a.k], auf = a.k === g.offen;
       x.rumpf.hidden = !auf; x.tipp.setAttribute('aria-expanded', String(auf)); x.s.toggleAttribute('data-offen', auf);
     }
-    g.dlg.toggleAttribute('data-wpp-es-offen', !!g.offen);
+    g.dlg.toggleAttribute('data-wpp-es-offen', !!g.offen); window.WPPVideoHandbuch?.zeigen();
     if (!still) offenMerken(g.offen);
     // Ungespeichertes in „Meine Angaben“ geht beim Wechsel des Abschnitts nicht verloren; klappt es nicht, geht der Abschnitt mit dem Grund wieder auf
     if (!still && g.offen !== 'angaben' && window.WPPAngaben?.ungesichert?.()) window.WPPAngaben.sichern().then(gut => { if (!gut && gebaut === g) oeffnen('angaben'); });

@@ -62,6 +62,7 @@ public class MainActivity extends BridgeActivity {
                 android.net.Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme()) && "localhost".equals(uri.getHost()) && uri.getPort() == -1)
                     return super.shouldOverrideUrlLoading(view, request);
+                if (VideoRahmen.erlaubt(uri.getScheme(), uri.getHost(), uri.getPort(), uri.getPath(), request.isForMainFrame())) return false;   // Video-Handbuch im kleinen Fenster
                 // A remote page must never replace the app or inherit its native bridge.
                 if (request.isForMainFrame() && request.hasGesture() && java.util.Arrays.asList("http", "https", "mailto", "tel").contains(uri.getScheme())) {
                     try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addCategory(android.content.Intent.CATEGORY_BROWSABLE)); }

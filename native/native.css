@@ -64,3 +64,6 @@ body .scan{padding-top:env(safe-area-inset-top,0px)}
 body .ordner-leiste{padding:0}
 body .ordner-chip{border:7px solid transparent;border-left-width:0;border-right-width:0;background-clip:padding-box;box-shadow:inset 0 0 0 2px var(--linie);padding:2px 14px;line-height:1.4;min-height:44px}
 body .ordner-chip.on{border-color:transparent;box-shadow:inset 0 0 0 2px var(--rot)}
+/* Video-Handbuch: die Kamera steht auf der Höhe der Versionsnummer; das kleine Fenster liegt über dem ✦ */
+#wppVideoKamera { padding-bottom: .375rem; }
+:root { --fpv-haupt: #c41d16; --fpv-ebene: 2147483200; }

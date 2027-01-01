@@ -1,0 +1,15 @@
+{
+  "_": "Video-Handbuch der Apps (Kamera-Zeichen, Kapitelliste, kleines Fenster). Quelle: Workflow PDF Pro. In Kopien nie von Hand ändern.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "fassung": 1,
+  "pfade": [
+    "native/pro-video-handbuch.js",
+    "native/pro-video-handbuch.css",
+    "tools/native/test-video-handbuch.mjs"
+  ],
+  "dateien": {
+    "native/pro-video-handbuch.js": "b7a73a6b2ee0ed0947a0e8cca391b1037b03f2db76280a56ffc142212e811c44",
+    "native/pro-video-handbuch.css": "bb7d0316473f80bf262a6f03c449d6525907730be9d3c2f44ab274afefe90b55",
+    "tools/native/test-video-handbuch.mjs": "19fc93bcd74dfe611dc63459fd27fc0612b69dc9c1dead2e87d6cdda1dbd0ec6"
+  }
+}

@@ -220,12 +220,12 @@
         var q = await L.PDFDocument.load(b); (await pdf.copyPages(q, q.getPageIndices())).forEach(function (p) { pdf.addPage(p); }); continue;
       }
       var g = await seiteFuer(s, dpi), r = SC().seiteRechnen(g.s, g.dpi, true), img = await pdf.embedJpg(await jpeg(r.canvas, STUFEN[dpi]));
-      schritte.push({ knapp: !!g.knapp, grad: winkelVon(s), dpi: g.dpi, px: [r.canvas.width, r.canvas.height] }); r.canvas.width = r.canvas.height = 0; if (g.frei) g.frei();
+      schritte.push({ knapp: !!g.knapp, grad: winkelVon(s), dpi: g.dpi, px: [r.canvas.width, r.canvas.height] }); if (g.frei) g.frei();
       var pw = r.seite[0], ph = r.seite[1], p = pdf.addPage([pw, ph]); p.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
-      if (st.durchsuchbar && s.ocr) s.ocr.zeilen.forEach(function (z, k) {   // unsichtbare Textebene an der Grundlinie, wie im Kern
-        var x = zeilenText(s, k); if (!x) return; var l = SB().zeilenLage(z, pw, ph), w1 = font.widthOfTextAtSize(x, 1) || 1;
-        try { p.drawText(x, { x: l.x, y: ph - l.y, size: Math.max(1, Math.min(l.fs, l.laenge / w1)), font: font, opacity: 0, rotate: L.degrees(-l.winkel * 180 / Math.PI) }); } catch (_) {}
-      });
+      // Unsichtbare Textebene: der Kern setzt sie Wort für Wort (ab 1.2.27). Die Zeile am Stück legte Wörter neben ihre Stelle,
+      // und die eigene Prüfung meldete den eigenen Scan als „unsichtbarer Text“.
+      if (st.durchsuchbar && s.ocr) s.ocr.zeilen.forEach(function (_, k) { SC().textUnsichtbar(p, s, k, pw, ph, font, r.canvas); });
+      r.canvas.width = r.canvas.height = 0;
     }
     pdf.setProducer('Workfloh PDF'); pdf.setCreator('Workfloh PDF · Scannen');   // Kennzeichen für BookLedgerPro – nicht ändern
     API.letzte = { seiten: schritte }; return pdf.save();
