@@ -89,8 +89,13 @@ jobs:
         include:
           - api: 31
             profile: pixel_c
+            gpu: swiftshader_indirect
+          # 02.01.2027: Mit „swiftshader_indirect“ stürzte das Emulator-Programm selbst ab (RenderThread, segfault auf dem Runner), sobald das
+          # Video-Handbuch Fassung 3 spielte, 7 von 7; die App und Android liefen weiter. Mit „swangle_indirect“ und „lavapipe“ je 3 von 3 grün
+          # (Läufe 53310881002, 53311567463). Dieselbe Probe, nur eine andere Grafik des Emulators.
           - api: 35
             profile: pixel_2
+            gpu: swangle_indirect
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -133,7 +138,7 @@ jobs:
           # danach verschwand der Emulator (Absturzspuren aus run-connected.sh, Lauf 50802366118). Der Runner hat 16 GB.
           ram-size: 6144M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
           script: bash tools/native/run-product-suite.sh
       - name: Tatsächliche Produktfälle vollständig verlangen
         env:

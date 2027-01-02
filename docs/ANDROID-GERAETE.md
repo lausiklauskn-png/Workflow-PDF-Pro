@@ -130,6 +130,14 @@ in 7 von 35 Durchläufen der Geräteprobe. Nicht am Gerät gemessen.
   Buchstaben allein diesen Grund nennt, und verlangt danach den ganzen Text. Jeder andere oder unbekannte Grund bleibt rot; schließt die App selbst, ebenso
   (`schliesstDieAppSelbstFaelltEsAuf`). Wie oft es vorkam, steht in jedem Lauf unter „Bekannte Grenze“.
 
+## 8. Der Emulator stürzt beim Video-Handbuch ab, nicht die App (02.01.2027)
+
+Mit Fassung 3 des Video-Bausteins endete `NativeVideoHandbuchTest` auf API 35 jedes Mal mit „device not found“. Das Protokoll des Runners nennt
+den Grund: `RenderThread: segfault` im Emulator-Programm, immer an derselben Stelle, auch auf API 36; die App und Android meldeten nichts.
+Ohne Start von selbst und mit dem alten `abschnitt=1` ebenso; mit dem Baustein aus 1.0.44 nicht. Mit anderer Grafik des Emulators
+(`swangle_indirect`, `lavapipe`) läuft dieselbe Probe je 3 von 3 Mal durch. Die Probe ist unverändert, API 35 fährt jetzt mit `swangle_indirect`.
+Welche Zeichnung den Fehler auslöst, ist nicht gesucht. Am Gerät nicht geprüft.
+
 ## Quellen
 
 Gelesen auf developer.android.com: `about/versions/16/behavior-changes-all`, `…/16/behavior-changes-16`, `…/17/behavior-changes-all`,
