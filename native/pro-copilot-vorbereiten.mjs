@@ -291,6 +291,7 @@ const neuerKopf = (l, arten, daneben = [], darunter = false) => { const w = l.ma
   if (!istKopf(w) || w.some((t) => KALENDER.test(t) && kopfArt(t) === '?') || daneben.some((d) => d.length === l.length && d.some((c, n) => c.t && c.t === w[n]))) return false;
   return w.some(KOPF_STRENG) || !(darunter || (arten.includes('sicher') && w.length === arten.length && w.length < 3 && !w.some((t) => SPALTE.test(t))) || (arten.length > 2 && w.some((t) => kopfArt(t) === '?')) || arten.some((x, n) => (person(x) || x === 'wohn') && w[n] && kopfArt(w[n]) === '?' && istNameZelle(w[n]))); };
 /** Spaltenwörter, die nie ein Wert sind; „Ende“, „Grund“ oder „Stand“ fehlen hier, so heißen auch Personen. Verdeckt sperrte „Wohnort“ den nächsten Text. */
+const NAMENSTEIL = /^(?:de|van|von|vom|zu|zur|zum|der|den|ter|ten|di|da|del|dos|la|le|al|el|ben|bin|ibn|und)$/iu;   // „de Vries“, „van der Berg“
 const SPALTE = /^(?:(?:vor|nach|zu|familien|geburts)?namen?|geburts(?:datum|tag|ort)|wohnort|anschrift|adresse|ort|plz|telefon|(?:kunden|versicherten|mitglieds)nummer|betrag|beitrag|summe|menge|datum|status|klasse|gruppe|bemerkung(?:en)?|von|bis|alter|jahr|monat|tag|beruf|funktion)$/iu;
 const ZEILE_BESCHRIFTET = /^\s*\p{Lu}[\p{L} .\/-]{1,40}:(?:\s|$)/u, ZEILE_ANDERS = new RegExp(ZEILE_BESCHRIFTET.source + '|[.!?]\\s*$|\\. ', 'u');
 /** Ein Tabellenkopf, gleich mit welchem Trennzeichen: „Name, Geburtsdatum“ unter einer Tabelle mit „|“ beginnt eine neue Tabelle und ist nie ein Name. */
@@ -354,7 +355,7 @@ export function geburtslisteVerdecken(text, merke) {
   }
   return z.join('\n');
 }
-export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spaltenworte = [], vorname = () => false, vornamen = []) {
+export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spaltenworte = [], vorname = () => false, vornamen = [], klein = false) {   // klein: die weiter gefassten Regeln für kleine Tabellen, nur für kleineTabellen()
   const z = text.split('\n');
   for (let i = 0; i < z.length; i++) { const f = / [–—/·•∙-] /.test(z[i]) && formularWert(z, i); if (f) z[i] = z[i].slice(0, f[0]) + merke(f[1], f[2], f[2] === 'NAME' ? nameWert(f[1]) : nurHier(f[1])) + z[i].slice(f[0] + f[1].length); }
   let folgt = -1;   // Zeile, in der eine Tabelle direkt unter einer Tabelle mit Personen beginnt: „Name; Menge; Datum“ sind dann keine Waren
@@ -404,7 +405,7 @@ export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spalten
       const weg = [], dazu = (a, t, art) => { if (t && !t.includes('⟦') && !SPALTE.test(t) && !weg.some(([p, w]) => p < a + t.length && a < p + w.length)) weg.push([a, t, art]); };
       const strasse = tr === '1' && ANSCHRIFT_KOPF.test(kopf) && /\p{Lu}[\p{L}ß-]+ \d{1,3}[a-z]?(?= |$)/u.test(z[k]);   // eine Anschrift zählt ohne Trennzeichen als zwei Wörter
       // „Tammo Enders 2025“ unter „Mitglied Jahr Typ“: unter „Jahr“ steht ein Wort, also fehlt eine Zelle und das Wort gehört zum Namen
-      const verrutscht = tr === '1' && /\d/.test(z[k]) && arten.some((x, n) => person(x) && l[n + 1] && !person(arten[n + 1]) && (ZAHL_KOPF.test(kopfZellen[n + 1] || '') || /^(?:geb|tel|nr)$/.test(arten[n + 1] || '')) && istNameZelle(l[n].t) && istNameZelle(l[n + 1].t) && !nurSache(l[n + 1].t) && !EINHEIT.test(l[n + 1].t) && (!KALENDER.test(l[n + 1].t) || l[n + 1].t === 'Ende'));
+      const verrutscht = klein && tr === '1' && /\d/.test(z[k]) && arten.some((x, n) => person(x) && l[n + 1] && !person(arten[n + 1]) && (ZAHL_KOPF.test(kopfZellen[n + 1] || '') || /^(?:geb|tel|nr)$/.test(arten[n + 1] || '')) && istNameZelle(l[n].t) && istNameZelle(l[n + 1].t) && !nurSache(l[n + 1].t) && !EINHEIT.test(l[n + 1].t) && (!KALENDER.test(l[n + 1].t) || l[n + 1].t === 'Ende'));
       if (l.length === arten.length && !strasse && !verrutscht && !(tr === '1' && arten.some((x, n) => x === 'name' && l[n + 1] && vorname(l[n].t) && istNameZelle(l[n + 1].t) && !nurSache(l[n + 1].t) && !(KALENDER.test(l[n + 1].t) && l[n + 1].t !== 'Ende')))) l.forEach((c, n) => {
         const v = /^["'„“”]*/.exec(c.t)[0].length, t = c.t.slice(v).replace(/["'„“”]+$/, ''), a = c.a + v, x = arten[n], ziffern = (t.match(/\d/g) || []).length; if (!t || t.includes('⟦')) return;
         if (x === 'geb') dazu(a, t, 'GEBURTSDATUM'); else if (x === 'nr') { if (ziffern >= 2) dazu(a, t, 'NUMMER'); } else if (x === 'tel') { if (ziffern >= 4 || t.includes('@')) dazu(a, t, t.includes('@') ? 'MAIL' : 'TELEFON'); }
@@ -421,15 +422,16 @@ export function tabellenVerdecken(text, merke, bleibt = [], koepfe = [], spalten
           if (!(kontext || arten.length > 2 || vorname(namen[0]?.t || '')) || p < 0 || q <= p || q - p > spalten + 2 || !namen.every((c) => istNameZelle(c.t) && !nurSache(c.t) && !KALENDER.test(c.t)) || l.some((c, n) => (n < p || n >= q) && art(n) === 'wohn' && !/^\p{Lu}/u.test(c.t))) {
             // Eine Zelle fehlt. Geht die Tabelle weiter oder ist es ihre letzte Zeile, wird der Name an ihrem Anfang verdeckt.
             // „Mieter Status“ über einer einzigen Zeile „Mara Klassen neu“: die Überschrift besteht nur aus Spaltenwörtern, die Zeile ist kein Satz
-            const eine = k === i + 1 && kopfZeile(kopf) && !/[.,;:!?]/.test(z[k]);
-            const fuegt = !ZEILE_ANDERS.test(z[k]) && !nummerWort(z[k].trim()), geht = fuegt && passt(k + 1), letzte = fuegt && (k > i + 1 || eine || l.every((c) => istNameZelle(c.t) && !nieName(c.t))) && z[k - 1].trim() && [-1, 0, 1, 2].includes(l.length - arten.length);
+            const teil = (n) => klein && n > p && NAMENSTEIL.test(l[n]?.t || '') && (/^\p{Lu}/u.test(l[n + 1]?.t || '') || NAMENSTEIL.test(l[n + 1]?.t || '') && /^\p{Lu}/u.test(l[n + 2]?.t || '')), mehr = l.filter((c, n) => teil(n)).length;
+            const eine = klein && k === i + 1 && kopfZeile(kopf) && !/[.,;:!?]/.test(z[k]);
+            const fuegt = !ZEILE_ANDERS.test(z[k]) && !nummerWort(z[k].trim()), geht = fuegt && passt(k + 1), letzte = fuegt && (k > i + 1 || eine || l.every((c) => istNameZelle(c.t) && !nieName(c.t))) && z[k - 1].trim() && [-1, 0, 1, 2].includes(l.length - mehr - arten.length);
             const wort = (c, n = 0) => c && istNameZelle(c.t) && /\p{L}{2}/u.test(c.t) && !nurSache(c.t) && !EINHEIT.test(c.t) && (n && c.t === 'Ende' || !KALENDER.test(c.t) && !nieName(c.t) && kopfArt(c.t) === '?') && !KEIN_VORNAME.test(c.t) && !FLOSKEL.test(c.t) && !SPALTE.test(c.t);
-            if ((geht || letzte) && !p && wort(l[0]) && !istFirma(z[k])) { let bis = 1; const breit = arten.slice(p + spalten).some(person);   // steht weiter rechts noch eine Spalte für Namen, zählen alle Namen bis dorthin
-              while (bis < ((ZAHL_KOPF.test(kopfZellen[p + spalten] || '') || breit) && !nurNach ? l.length : l.length >= arten.length ? Math.max(2, q) : 1) && (wort(l[bis], bis) || bis < q && !nurNach && /^\p{Lu}\p{Ll}/u.test(l[bis].t) && /^\p{Ll}/u.test(l[bis + 1]?.t || ''))) bis++;   // „Zoraya Jorin Grund bezahlt“ unter „Name Status“: das dritte Wort gehört zum Namen
+            if ((geht || letzte) && !p && wort(l[0]) && !istFirma(z[k])) { let bis = 1; const breit = klein && arten.slice(p + spalten).some(person);   // steht weiter rechts noch eine Spalte für Namen, zählen alle Namen bis dorthin
+              while (bis < Math.min(l.length, mehr + ((ZAHL_KOPF.test(kopfZellen[p + spalten] || '') || breit) && !nurNach ? l.length : l.length >= arten.length ? Math.max(2, q - mehr) : 1)) && (wort(l[bis], bis) || teil(bis) || klein && bis < q && !nurNach && /^\p{Lu}\p{Ll}/u.test(l[bis].t) && (KALENDER.test(l[bis].t) || EINHEIT.test(l[bis].t) || /^\p{Ll}/u.test(l[bis + 1]?.t || '')))) bis++;   // „Zoraya Jorin Grund bezahlt“ unter „Name Status“: das dritte Wort gehört zum Namen
               const e = l[bis - 1], n1 = z[k].slice(l[0].a, e.a + e.t.length); z[k] = z[k].slice(0, l[0].a) + merke(n1, 'NAME', nameWert(n1)) + z[k].slice(l[0].a + n1.length); lief = true; }
             // „Trainer Zoraya Grundmann“ unter „Funktion Name“: die Namen stehen hinten, so viele Wörter davor wie Spalten
-            if ((geht || letzte) && p > 0 && p === arten.length - 1 && l.length > p && !istFirma(z[k].slice(l[p].a))) { let bis = p; while (bis < Math.min(l.length, p + 3) && (wort(l[bis], bis - p) || bis > p && /^\p{Lu}\p{Ll}/u.test(l[bis].t))) bis++; if (bis > p && l.slice(bis).every((c) => /^\p{Ll}/u.test(c.t))) { const e = l[bis - 1], n1 = z[k].slice(l[p].a, e.a + e.t.length); z[k] = z[k].slice(0, l[p].a) + merke(n1, 'NAME', nameWert(n1)) + z[k].slice(l[p].a + n1.length); lief = true; } }
-            if (!geht && !(lief && z[k].trim() && (kurz(k + 1) || !(z[k + 1] || '').trim()))) break; continue; }   // über eine Leerzeile entscheidet der Kopf der Schleife
+            if (klein && (geht || letzte) && p > 0 && p === arten.length - 1 && l.length > p && !istFirma(z[k].slice(l[p].a))) { let bis = p; while (bis < Math.min(l.length, p + 3 + mehr) && (wort(l[bis], bis - p) || teil(bis) || bis > p && /^\p{Lu}\p{Ll}/u.test(l[bis].t))) bis++; if (bis > p && l.slice(bis).every((c) => /^\p{Ll}/u.test(c.t))) { const e = l[bis - 1], n1 = z[k].slice(l[p].a, e.a + e.t.length); z[k] = z[k].slice(0, l[p].a) + merke(n1, 'NAME', nameWert(n1)) + z[k].slice(l[p].a + n1.length); lief = true; } }
+            if (!geht && !(klein && lief && z[k].trim() && (kurz(k + 1) || !(z[k + 1] || '').trim()))) break; continue; }   // über eine Leerzeile entscheidet der Kopf der Schleife
           dazu(l[p].a, z[k].slice(l[p].a, l[q - 1].a + l[q - 1].t.length), 'NAME'); l.forEach((c, n) => { if (n < p || n >= q) { if (art(n) === 'wohn') dazu(c.a, c.t, 'ADRESSE'); else if (person(art(n)) && istNameZelle(c.t) && !nurSache(c.t)) dazu(c.a, c.t, 'NAME'); } }); }
         else { if (tr === '1') for (let n = 0; n < p; n++) if (arten[n] === 'wohn' && l[n] && istNameZelle(l[n].t) && !arten.slice(0, n).includes('wohn')) dazu(l[n].a, l[n].t, 'ADRESSE');   // „Husum Mara Testfeld 41“ unter „Wohnort Name Alter“
           if (tr === '1' && p >= 0 && p < arten.length - 1) {   // „9:30 Mara Testfeld Montag“ unter „Zeit Name Tag“: ein oder zwei Wörter an der Stelle des Namens, dahinter Ort oder Straße
@@ -478,6 +480,23 @@ function durchgehen(text, re, fn) {
   return aus + text.slice(pos);
 }
 /** merke(klar, art, wert) → Zeichen. Firmen, Behörden, Sachen und Formularwörter bleiben lesbar. */
+/** Kleine Tabellen mit einem Leerzeichen („Mieter Status“ über „Mara Klassen neu“), 1.0.44. Läuft ganz am Ende, auch nach dem Kern, und rechnet am Text, wie er vor den
+ *  Regeln für Listen war (`vorher`). Was verdeckt ist, bleibt verdeckt, hier kommt nur etwas dazu. Davor nahm diese Regel der Listen-Erkennung den Zusammenhang, und
+ *  anderes wurde lesbar. `brueche(zeile)`: so viele Zeilenumbrüche stecken in ihren Platzhaltern (eine ganze Anschrift). */
+export function kleineTabellen(t, vorher, merke, vorname, brueche) {
+  if (!/\p{Lu}/u.test(t)) return t;
+  const funde = [], gelesen = tabellenVerdecken(vorher, (wert, art) => `⟦k${funde.push({ wert, art })}⟧`, [], [], [], vorname, [], true); if (!funde.length) return t;
+  const z = t.split('\n'), stelle = new Map(); let n = 0; z.forEach((x, i) => { stelle.set(n, i); n += 1 + brueche(x); });
+  const ersetzen = (zeile, wert, art) => zeile.replace(new RegExp(`⟦[^⟦⟧]*⟧|(?<![\\p{L}\\p{N}])${wert.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), (m) => (m[0] === '⟦' ? m : merke(m, art, art === 'NAME' ? nameWert(m) : nurHier(m))));
+  n = 0;
+  for (const g of gelesen.split('\n')) {
+    const i = stelle.get(n); n += 1 + brueche(g); if (i === undefined) continue;
+    for (const [, k] of g.matchAll(/⟦k(\d+)⟧/g)) { const { wert, art } = funde[+k - 1]; if (wert.includes('⟦')) continue;
+      const neu = ersetzen(z[i], wert, art); if (neu !== z[i]) { z[i] = neu; continue; }
+      for (const w of wert.split(/[\s,]+/)) if (/[\p{L}\p{N}]{2}/u.test(w) && !NAMENSTEIL.test(w)) z[i] = ersetzen(z[i], w, art); }   // ein Teil ist schon verdeckt: der Rest des Werts auch
+  }
+  return z.join('\n');
+}
 export function namenAusBeschriftung(text, merke) {
   const kein = (w) => KEIN_NAME.test(w) || KEIN_ANSCHRIFTNAME.test(w) || SACHE.test(w) || LABEL_ALLES.test(w) || LABEL_NICHT.test(w);
   // Von hinten nach vorn in Zeilen: eine lange Zeile mit vielen Zellen bleibt ein Durchlauf
