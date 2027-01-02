@@ -101,6 +101,8 @@
 
 **1.0.39 übersprungen (28.12.2026, main 6898374b):** die Abnahme war auf API 31 zweimal rot (`NativeGeraeteTest.tippenImFormularUeberstehtJedenUmbau`, „TASTATUR ZU“): Android schließt die Tastatur nach dem Umbau selbst (`HIDE_UNSPECIFIED_WINDOW`), Text geht nicht verloren. Die Probe tippt das Feld in genau diesem Fall neu an und verlangt den ganzen Text; jeder andere Grund bleibt rot (`docs/ANDROID-GERAETE.md` Abschnitt 7). Kern **1.2.24** (Basic 9cbbf2d). Inhalt und Ausgabe folgen mit 1.0.40.
 
+**Veröffentlicht 02.01.2027 als 1.0.44**/Build 45 Android + Windows aus b0aeb58, Browser-App 2.0.3 aus demselben Stand (Nachweis mit Lücken und Liste für 1.0.45 `docs/VEROEFFENTLICHUNG-1.0.44.json`, `docs/VEROEFFENTLICHUNG-BROWSER-2.0.3.json`; nicht erneut auslösen; nächste 1.0.45, Browser-App 2.0.4).
+
 **Veröffentlicht 01.01.2027 als 1.0.43**/Build 44 Android + Windows aus 6f97ebf, Browser-App 2.0.2 aus demselben Stand (Nachweis mit Lücken und Liste für 1.0.44 `docs/VEROEFFENTLICHUNG-1.0.43.json`, `docs/VEROEFFENTLICHUNG-BROWSER-2.0.2.json`; nicht erneut auslösen; nächste 1.0.44, Browser-App 2.0.3).
 
 **Veröffentlicht 29.12.2026 als 1.0.41**/Build 42 Android + Windows aus c48821b (Nachweis mit Lücken und Liste für 1.0.42 `docs/VEROEFFENTLICHUNG-1.0.41.json`, nicht erneut auslösen; nächste 1.0.42). **Proben:** Lange Arbeit in der Seite immer über `inDerSeite(page, fn, arg)` (`bibliothek-umgebung.mjs`) abwarten, nie über das Versprechen aus `evaluate` allein.

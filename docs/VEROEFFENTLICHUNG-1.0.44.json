@@ -1,0 +1,69 @@
+{
+ "version": "1.0.44",
+ "build": 45,
+ "source": {
+  "android": "b0aeb58f24cccbef97a6b1d3c6118c05ff931429",
+  "windows": "b0aeb58f24cccbef97a6b1d3c6118c05ff931429"
+ },
+ "pullRequest": [
+  177
+ ],
+ "recordedUtc": "2027-01-02T08:25:00Z",
+ "freigabe": "Klaus, 01.01.2027, direkt in dieser Sitzung: „Du hast mein Ja, dass du sie veröffentlichen darfst.“ und „wenn die Videos eingefügt sind, dann kannst du alles hochladen. Prüf das bitte vorher.“; ausgelöst von HS-WPP 2.",
+ "inhalt": "Copilot-Maske für kleine Tabellen mit einem Leerzeichen, Links unter Windows öffnen im Browser, Video-Baustein Fassung 2, Bedien-Bausteine Fassung 12. Kern 1.2.28 unverändert. Ausführlich docs/FASSUNG-1.0.44.md.",
+ "releases": [
+  {
+   "tag": "v1.0.44",
+   "run": 53265897897,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.44.apk",
+     "bytes": 119832986,
+     "sha256": "de227095b4ab433cf46f23123868b1af924b9c1e3f7d6508d31fdeeafe32ca42",
+     "versionCode": 45,
+     "anonymousDownload": true,
+     "matchesSha256File": true,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837"
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.44",
+   "run": 53265899586,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.44-Setup.exe",
+     "bytes": 45789280,
+     "sha256": "18bf2aec2eec649b3c8e77b8e4de9d0d8fe45d5157dab8c391cb45a15cd13cb0",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Unabhängige Prüfung an 13de5930: freigegeben. Danach nur eine vom Prüfer vorgeschlagene Zeile für Adressen, selbst nachgemessen: nichts neu lesbar.",
+ "videoGeprueft": "Erklärvideo in der Browser-App 2.0.2 abgespielt (Chromium); der Baustein in 1.0.44 ist neuer, in der Android-App und unter Windows nicht am Gerät.",
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Formulare und Papierscans"
+ ],
+ "bekannteLuecken": [
+  "Copilot-Maske: Die Geburtstagsliste endet an der ersten Zeile, die mehr enthält als Namen und Datum; was danach kommt, bleibt lesbar wie bisher.",
+  "Text ändern am Scan: Um 100 dpi in Serifenschrift kann selten ein ungelesener Rest neben einem geänderten Betrag stehen bleiben.",
+  "Angeschlossene Tastatur: Beim Drehen geht selten ein Buchstabe verloren; die Bildschirmtastatur schließt beim Drehen.",
+  "Bis 320 px Breite zeigt der Scanner keine Kamera, das Kapitel steht in der Hilfe.",
+  "Copilot-Maske: Fehlen in einer Liste Zellen, bleibt manchmal eine Angabe lesbar.",
+  "Copilot: Steht ein bekannter Name in anderer Form im Text („Öztürks“), kann die Frage gesperrt werden; ein Eintrag im Profil löst es.",
+  "Windows: Die mittlere Maustaste öffnet Links weiter in einem zweiten Fenster."
+ ],
+ "naechsteFreieFassung": "1.0.45",
+ "fuer1045": [
+  "Mittlere Maustaste unter Windows über openLink.",
+  "Tastatur beim Drehen.",
+  "WebView-Absturz in Chromium 133 beobachten."
+ ]
+}
