@@ -1,0 +1,31 @@
+{
+ "app": "Browser-App „Workflow PDF“",
+ "version": "2.0.4",
+ "fassung": "2.0.4-f8a5d8de32b7",
+ "standDerApps": "1.0.45",
+ "adresse": "https://lausiklauskn-png.github.io/Workflow-PDF/",
+ "quelle": {
+  "Workflow-PDF-Pro": "fc5239c6c7eebfd3d2668570546eb8fff2e963a9",
+  "Workflow-PDF (Ablauf)": "7ad9ddbbf2f1dcfd3183f32d489116668aa247ae"
+ },
+ "recordedUtc": "2027-01-02T17:55:00Z",
+ "ausgeloest": "HS-WPP 2 mit Klaus' Freigabe vom 01.01.2027 und 02.01.2027.",
+ "laeufe": [
+  {
+   "repo": "Workflow-PDF",
+   "ablauf": "Browser-App ausliefern",
+   "inhalt": "browser-app",
+   "run": 53329206246,
+   "attempt": 1,
+   "conclusion": "success",
+   "beendetUtc": "2027-01-02T17:09:10Z"
+  }
+ ],
+ "vonAussenGeprueft": "version.json zeigt 2.0.4 und den Quellstand.",
+ "nichtGeprueft": [
+  "Tablet, Handy, DeX und PC",
+  "Safari und Firefox"
+ ],
+ "zurueck": "Ablauf „Browser-App ausliefern“ mit Inhalt alte-app oder dem Stand davor (zurueck = ja).",
+ "naechsteNummer": "2.0.5"
+}
