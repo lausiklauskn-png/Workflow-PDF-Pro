@@ -1,0 +1,71 @@
+{
+ "version": "1.0.45",
+ "build": 46,
+ "source": {
+  "android": "fc5239c6c7eebfd3d2668570546eb8fff2e963a9",
+  "windows": "fc5239c6c7eebfd3d2668570546eb8fff2e963a9"
+ },
+ "pullRequest": [
+  179,
+  180,
+  181
+ ],
+ "recordedUtc": "2027-01-02T17:55:00Z",
+ "freigabe": "Klaus, 01.01.2027 („Du hast mein Ja, dass du sie veröffentlichen darfst.“) und 02.01.2027 in dieser Sitzung: „Okay, melde dich, wenn 1.0.45 draußen ist.“; ausgelöst von HS-WPP 2.",
+ "inhalt": "Video-Handbuch: ein Tipp spielt gleich ab dem passenden Kapitel, alle Kapitel im kleinen Fenster (Baustein Fassung 3). Mittlere Maustaste unter Windows öffnet Links im Browser. Browser-App 2.0.4: Weiche schreibt die Seite erst nach „load“ neu. Kern 1.2.28 unverändert. Ausführlich docs/FASSUNG-1.0.45.md.",
+ "releases": [
+  {
+   "tag": "v1.0.45",
+   "run": 53329200838,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-1.0.45.apk",
+     "bytes": 119832986,
+     "sha256": "9bee80b34634ffb2958f74d45d3ec51e48431562711d08e556b6d68fb9358b1f",
+     "versionCode": 46,
+     "anonymousDownload": true,
+     "matchesSha256File": true,
+     "certificateSha256": "0da805c9ad11ded86227fa4398e9237766f9f2d12bec66d65cb20309cbea3837"
+    }
+   ]
+  },
+  {
+   "tag": "windows-v1.0.45",
+   "run": 53329203465,
+   "attempt": 1,
+   "conclusion": "success",
+   "downloadProof": [
+    {
+     "name": "Workflow-PDF-Pro-Windows-1.0.45-Setup.exe",
+     "bytes": 45789463,
+     "sha256": "d01b5013b3f0f2ca621e796cd0619766dfe605a655e2a210128b6e27b51c4b80",
+     "anonymousDownload": true,
+     "matchesSha256File": true
+    }
+   ]
+  }
+ ],
+ "geprueftVon": "Keine eigene unabhängige Durchsicht. Der Baustein steckt ebenso in Familienakte 2.28.169 und Privater Akte 0.9.92. Schlussprüfung auf main grün; web-core lief im zweiten Versuch (tools/tresor/test-alte-leser.mjs, Runde 34 von 80, siehe fuer1046).",
+ "videoGeprueft": "Mit der echten Videoseite in Chromium und in der Android-WebView (Emulator API 35, swangle); nicht am Gerät.",
+ "notChecked": [
+  "Tablet, Handy, DeX und Windows-PC",
+  "echte Formulare und Papierscans"
+ ],
+ "bekannteLuecken": [
+  "Copilot-Maske: Die Geburtstagsliste endet an der ersten Zeile, die mehr enthält als Namen und Datum; was danach kommt, bleibt lesbar wie bisher.",
+  "Text ändern am Scan: Um 100 dpi in Serifenschrift kann selten ein ungelesener Rest neben einem geänderten Betrag stehen bleiben.",
+  "Angeschlossene Tastatur: Beim Drehen geht selten ein Buchstabe verloren; die Bildschirmtastatur schließt beim Drehen.",
+  "Bis 320 px Breite zeigt der Scanner keine Kamera, das Kapitel steht in der Hilfe.",
+  "Copilot-Maske: Fehlen in einer Liste Zellen, bleibt manchmal eine Angabe lesbar.",
+  "Copilot: Steht ein bekannter Name in anderer Form im Text („Öztürks“), kann die Frage gesperrt werden; ein Eintrag im Profil löst es."
+ ],
+ "naechsteFreieFassung": "1.0.46",
+ "fuer1046": [
+  "Tastatur beim Drehen.",
+  "WebView-Absturz in Chromium 133 beobachten.",
+  "tools/tresor/test-alte-leser.mjs: Legen eine App bis 1.0.36 und eine neue im selben Augenblick dasselbe Fach an und kann der Speicher nicht umbenennen, meldet die alte selten TRESOR_BESCHAEDIGT und ihr Brief geht nicht ab (1 von 80 Runden in der CI, hier 0 von 320). Der Brief der neuen App kommt an. Als Grenze benennen oder die Probe darauf einstellen.",
+  "Video-Baustein Fassung 4: --unten-frei beim Ziehen beachten."
+ ]
+}
