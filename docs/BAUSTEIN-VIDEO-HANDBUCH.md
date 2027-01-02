@@ -5,16 +5,16 @@ Quelle ist dieses Repo, Pin `native/pro-video-handbuch-herkunft.json`; Kopien ni
 
 | Datei | Inhalt |
 |---|---|
-| `native/pro-video-handbuch.js` | `window.FPVideoHandbuch`, Fassung 2 (Rahmen = Bild 16:9 und eine Bedienzeile von 2.5rem; die Videoseite füllt genau das). Reines Skript, kein Framework |
+| `native/pro-video-handbuch.js` | `window.FPVideoHandbuch`, Fassung 3 (Rahmen = Bild 16:9, 40 px Bedienzeile, 60 px Reihe der Kapitel; die Videoseite füllt genau das). Reines Skript, kein Framework |
 | `native/pro-video-handbuch.css` | Aussehen. Farben `--fpv-haupt`, `--fpv-tinte`, `--fpv-leise`, `--fpv-linie`, `--fpv-flaeche`, Ebene `--fpv-ebene` |
-| `tools/native/test-video-handbuch.mjs` | eigene Probe im Browser, ohne die App, Videoseite gestellt (58 Prüfungen) |
+| `tools/native/test-video-handbuch.mjs` | eigene Probe im Browser, ohne die App, Videoseite gestellt (82 Prüfungen) |
 
 ## So soll es sein
 
 - **Eine Kamera** oben (≥ 24 × 24), nur zu sehen, wenn es zur offenen Ansicht ein Kapitel gibt. Verdeckt eine Ansicht den Kopf (Scanner), trägt sie die Kamera selbst.
-- **Nichts ohne Tipp aus dem Netz.** Erster Tipp: die Kapitelliste (`videos.json`, rund 60 KB). Zweiter Tipp: das Video. Länge und Datenmenge stehen vorher da, ebenso „aus dem Internet, nur auf Deutsch“.
-- Mehrere Kapitel zur Ansicht: kleine Auswahl, das wichtigste zuerst.
-- Das Video läuft in einem kleinen, verschiebbaren Fenster; die App bleibt bedienbar. „Im Browser öffnen“ steht immer da.
+- **Nichts ohne Tipp aus dem Netz.** Ein Tipp auf die Kamera holt die Kapitelliste (`videos.json`, rund 60 KB) und spielt gleich ab dem passenden Kapitel. Datenmenge und „nur Deutsch“ stehen unter dem Bild.
+- **Die ganze Videoansicht im kleinen Fenster** (Klaus 02.01.2027): alle Kapitel lassen sich dort antippen, der Balken geht über das ganze Video. Nie `abschnitt=1`, das hielte am Ende des Kapitels an. Mehrere Kapitel zur Ansicht: es beginnt beim ersten, das es gibt – das wichtigste zuerst nennen.
+- Das Fenster bleibt vorn, auch wenn die Ansicht wechselt; ein Tipp auf die Kamera springt dann zum neuen Kapitel, noch einer schließt. Verschiebbar, an der Ecke größer und kleiner zu ziehen; am Handy unter der Zeile mit der Kamera, damit Kopf, × und Zurück der App frei bleiben (Hinweis der Privatakte). „Im Browser öffnen“ steht immer da.
 - Fest in der App stehen nur die Kennungen. Titel, Zeiten und Größen kommen aus der Liste. Kennungen werden auf der Videoseite nie umbenannt.
 
 ## Anschluss
@@ -35,6 +35,7 @@ Beispiel: `native/native-video-handbuch.js`.
 
 ## Was die Hülle erlauben muss
 
+- **Platz unten:** liegt eine Leiste des Systems über der Seite, muss die App ihre Höhe nennen: `--sicher-unten` (alle Pro-Apps) oder `--unten-frei` (Familienakte). Sonst steht das Fenster halb dahinter (Befund Klaus, DeX, 02.01.2027).
 - **Android:** Der WebViewClient muss die Videoseite im Rahmen laden lassen (`VideoRahmen.java`), die App selbst wird nie weggeleitet. Die Brücke gibt es im Rahmen nicht.
 - **Windows:** `frame-src` der CSP um `https://lausiklauskn-png.github.io` ergänzen.
 - **Datenschutztext** ergänzen (Vorlage `native/datenschutz-app.html`, A8).
@@ -43,6 +44,7 @@ Beispiel: `native/native-video-handbuch.js`.
 ## Übernehmen
 
 Die drei Dateien und den Pin byte-gleich kopieren, in der App gegen den Pin prüfen, `node tools/native/test-video-handbuch.mjs` laufen lassen (`BAUSTEIN=<Ordner>`, wenn sie woanders liegen).
+**Von Fassung 2 auf 3:** Der Datenschutztext ändert sich (A8: kein zweiter Tipp vor dem Video). `v.auf()` spielt sofort, eine Auswahl im Fenster gibt es nicht mehr; Proben, die auf `.fpv-fenster .fpv-zeile` warten, warten jetzt auf `.fpv-fenster iframe`.
 Nach einer Änderung hier: `FASSUNG` erhöhen, `node tools/native/video-pins.mjs --schreiben`.
 
 ## Grenzen

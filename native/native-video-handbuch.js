@@ -1,6 +1,6 @@
 /* Video-Handbuch in Workflow PDF Pro (Klaus 01.01.2027): Anschluss des gemeinsamen Bausteins native/pro-video-handbuch.js.
    Eine kleine Strich-Kamera oben (neben der Version; Scanner, „Stapel prüfen“ und Einstellungen verdecken den Kopf und tragen sie selbst), die Kapitelliste in der
-   Hilfe statt des alten Erklärvideos, dasselbe unter der Kachel „Video“. Ins Netz geht es erst nach einem Tipp. Kern byte-gleich. */
+   Hilfe statt des alten Erklärvideos, die Kachel „Video“ spielt das ganze Video. Ins Netz geht es erst nach einem Tipp. Kern byte-gleich. */
 (function () {
   'use strict';
   const B = window.FPVideoHandbuch; if (!B) return;

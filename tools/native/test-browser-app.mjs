@@ -12,8 +12,8 @@ const TEIL = process.env.TEIL || '', teil = b => !TEIL || TEIL.includes(b), { bi
 const text = (o, p) => readFile(join(o, p), 'utf8'), pw = 'wpp-web:WorkflohPDF1', aktiv = p => bis(p, () => navigator.serviceWorker.controller?.state === 'activated', null, 'Dienst aktiv');
 const namen = p => p.evaluate(() => __wfpdf.S.docs.map(d => d.name).sort());
 const laedt = p => bis(p, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, null, 'neuer Dienst fertig geladen');
-/** neue App im Vordergrund, egal ob erst beim zweiten Öffnen */
-async function neuOeffnen(u, k) { const p = await u.oeffne(k); if (await u.art(p) === 'neu') return p; await laedt(p); await p.reload(); assert.equal(await u.bereit(p), 'neu'); return p; }
+/** neue App im Vordergrund. Die Weiche (native/web/tor.js) wartet nur kurz auf den neuen Dienst; auf einem überlasteten Rechner bleibt es dann bei diesem Öffnen noch bei der alten App (CI 02.01.2027). Ob sie rechtzeitig umschaltet, prüfen die eigenen Fälle. */
+async function neuOeffnen(u, k) { const p = await u.oeffne(k); let a = await u.art(p); for (let n = 0; a !== 'neu' && n < 3; n++) { if (!n) await laedt(p); await laden(p); a = await u.bereit(p); } assert.equal(a, 'neu'); return p; }
 /** Neu laden; übernimmt mittendrin ein neuer Dienst, lädt die Seite selbst noch einmal und bricht dieses Laden ab */
 const laden = p => p.reload().catch(e => { if (!/ERR_ABORTED|interrupted|detached/i.test(e.message)) throw e; });
 /** Rückweg: 'alt' = die alte App steht da · 'wartet' = noch einmal die neue, aber ganz und unter ihrem eigenen Dienst; der alte ist geladen und kommt beim nächsten Öffnen (docs/BROWSER-APP.md) */

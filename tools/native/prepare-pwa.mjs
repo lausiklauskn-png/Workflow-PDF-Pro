@@ -18,7 +18,7 @@ export const ARTEN = {
   pro: { ordner: 'www-pwa', basis: BASIS, vorsatz: VORSATZ, vorrat: 'wpp-web-v', name: 'Workflow PDF Pro', kurz: 'PDF Pro', symbole: 'icons' },
   browser: { ordner: 'www-browser', basis: '/Workflow-PDF/', vorsatz: 'wpdf-web:', vorrat: 'wpdf-web-v', name: 'Workflow PDF', kurz: 'Workflow PDF', symbole: 'icons-browser',
     // Eigene Nummer, zählt weiter, wo die einfache App aufhörte (1.2.23; HS-WPP 28.12.2026). HIER erhöhen, bevor eine neue Fassung ausgeliefert wird – sonst zeigt sich kein Fähnchen.
-    version: '2.0.3' }
+    version: '2.0.4' }
 };
 /* „Pro“ heißt nur die App für Android und Windows (Klaus, 28.12.2026). In der Browser-App ersetzt der Bau den Namen; jeder andere Satz, in dem „Pro“ im Browser zu
    sehen ist, steht hier einzeln. Die Probe geht alle Fenster in vier Sprachen durch (test-browser-app.mjs, N). */
