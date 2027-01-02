@@ -110,6 +110,9 @@ test('o Kleine Tabellen mit einem Leerzeichen (1.0.44): auch die einzige Zeile, 
     { t: 'Funktion Name\nTrainer Zoraya Grundmann', weg: ['Zoraya', 'Grundmann'], bleibt: ['Trainer'] }, { t: 'Funktion Mitglied\nTrainer Jorin Statuski\nKasse Tammo Datumski\nTrainer Grundmann', weg: ['Jorin', 'Statuski', 'Tammo', 'Datumski', 'Grundmann'], bleibt: ['Kasse'] },
     { t: 'Name Bemerkung\nBischoff siehe oben\nTagert ja\nGartner siehe oben\nOle Sandmoor siehe oben', weg: ['Bischoff', 'Tagert', 'Gartner', 'Ole', 'Sandmoor'], bleibt: ['siehe oben'] },
     { t: 'Mitglied Jahr Typ\nTammo Enders 2025', weg: ['Tammo', 'Enders'], bleibt: ['2025'] },
+    // bekannte Firmen, „nie verdecken“ und Freigegebenes bleiben lesbar, auch in umgekehrter Reihenfolge; die Person daneben nicht
+    { t: 'Kunde Status\nNordlicht Energie offen\nOkan Brandt neu', weg: ['Okan', 'Brandt'], bleibt: ['Nordlicht Energie offen'], profil: { stellen: ['Nordlicht Energie'] } }, { t: 'Kunde Status\nKirchenchor Morgenstern offen', weg: [], bleibt: ['Kirchenchor Morgenstern offen'], profil: { nieVerdecken: ['Kirchenchor Morgenstern'] } },
+    { t: 'Name Status\nBrandt Anna bezahlt', weg: [], bleibt: ['Brandt Anna bezahlt'], profil: { eintraege: [{ text: 'Anna Brandt', gelesen: [], an: false, dok: [] }] } }, { t: 'Name Status\nNordlicht Energie offen', weg: ['Nordlicht'] },
     { t: 'Mieter Status\nOkan de Vries bezahlt', weg: ['Okan', 'Vries'], bleibt: ['bezahlt'] }, { t: 'Funktion Name\nTrainer Okan van der Linden', weg: ['Okan', 'Linden'], bleibt: ['Trainer'] },
     { t: 'Raum Mieter\nAula Jürgen de Vries\nKüche Klaus van der Linden', weg: ['Jürgen', 'Vries', 'Klaus', 'Linden'] }, { t: 'Teilnehmer Status\nDetlef de Vries neu\nAnna Freitag bezahlt\nOle Mai offen', weg: ['Detlef', 'Vries', 'Anna', 'Freitag', 'Ole', 'Mai'], bleibt: ['neu', 'bezahlt', 'offen'] },
     // ob eine Zelle fehlt, ist nicht sicher: was die Spalten hergeben, bleibt verdeckt (unabhängige Prüfung der 1.0.44)

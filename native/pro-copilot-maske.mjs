@@ -366,7 +366,8 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     roh = nameVorAnschrift(roh, (k, art) => { spaet.push(k); return merke(k, art); }, (z) => (typeof map[z] === 'string' ? klarVon(map[z]) : ''));
     roh = titelRest(roh, (k, art) => { spaet.push(k); return merke(k, art); }, nameKlar);
     { const klar = (m) => { const x = /^⟦m(\d+)⟧$/.exec(m), w = x ? st[x[1] - 1]?.klar : map[m]; return typeof w === 'string' ? klarVon(w) : ''; };
-      roh = kleineTabellen(roh, vorListen, (k, art, wert) => { if (art === 'NAME') spaet.push(k); return merke(k, art, wert); }, kannVorname, (x) => (x.match(/⟦[^⟦⟧]*⟧/g) || []).reduce((n, m) => n + (klar(m).split('\n').length - 1), 0)); }
+      roh = kleineTabellen(roh, vorListen, (k, art, wert) => { if (art === 'NAME') spaet.push(k); return merke(k, art, wert); }, kannVorname, (x) => (x.match(/⟦[^⟦⟧]*⟧/g) || []).reduce((n, m) => n + (klar(m).split('\n').length - 1), 0),
+        (w) => [w, w.split(/[\s,]+/).filter(Boolean).reverse().join(' ')].some(istFrei) || / /.test(w) && !istAn(w) && !alsPerson(w) && [...firmen, ...(profil.nieVerdecken || [])].some((x) => gleichWort(x, w))); }
     spaet.push(...Object.entries(map).flatMap(([k, v]) => (/^⟦ADRESSE-/.test(k) && typeof v === 'string' && !v.includes('⟦') && nameVorStrasse(v)) || []));
     const amSchnitt = Object.entries(map).flatMap(([k, v]) => (/^⟦(?:NAME|PERSON)-/.test(k) && typeof v === 'string' && / /.test(v) && !/[⟦\n]/.test(v) && roh.includes(v) ? [v] : []));   // ein ganzer Name über einem Schnitt
     const namen = [...new Set([...spaet, ...netz, ...amSchnitt])].filter((x) => x.length >= 3 && x.length <= LANG && !istFrei(x)).sort((a, b) => b.length - a.length);   // derselbe Name steht oft noch woanders

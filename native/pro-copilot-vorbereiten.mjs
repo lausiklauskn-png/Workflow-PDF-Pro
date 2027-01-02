@@ -482,8 +482,9 @@ function durchgehen(text, re, fn) {
 /** merke(klar, art, wert) → Zeichen. Firmen, Behörden, Sachen und Formularwörter bleiben lesbar. */
 /** Kleine Tabellen mit einem Leerzeichen („Mieter Status“ über „Mara Klassen neu“), 1.0.44. Läuft ganz am Ende, auch nach dem Kern, und rechnet am Text, wie er vor den
  *  Regeln für Listen war (`vorher`). Was verdeckt ist, bleibt verdeckt, hier kommt nur etwas dazu. Davor nahm diese Regel der Listen-Erkennung den Zusammenhang, und
- *  anderes wurde lesbar. `brueche(zeile)`: so viele Zeilenumbrüche stecken in ihren Platzhaltern (eine ganze Anschrift). */
-export function kleineTabellen(t, vorher, merke, vorname, brueche) {
+ *  anderes wurde lesbar. `frei(wert)`: eine bekannte Firma oder etwas, das die Person lesbar lässt.
+ *  `brueche(zeile)`: so viele Zeilenumbrüche stecken in ihren Platzhaltern (eine ganze Anschrift). */
+export function kleineTabellen(t, vorher, merke, vorname, brueche, frei = () => false) {
   if (!/\p{Lu}/u.test(t)) return t;
   const funde = [], gelesen = tabellenVerdecken(vorher, (wert, art) => `⟦k${funde.push({ wert, art })}⟧`, [], [], [], vorname, [], true); if (!funde.length) return t;
   const z = t.split('\n'), stelle = new Map(); let n = 0; z.forEach((x, i) => { stelle.set(n, i); n += 1 + brueche(x); });
@@ -491,7 +492,7 @@ export function kleineTabellen(t, vorher, merke, vorname, brueche) {
   n = 0;
   for (const g of gelesen.split('\n')) {
     const i = stelle.get(n); n += 1 + brueche(g); if (i === undefined) continue;
-    for (const [, k] of g.matchAll(/⟦k(\d+)⟧/g)) { const { wert, art } = funde[+k - 1]; if (wert.includes('⟦')) continue;
+    for (const [, k] of g.matchAll(/⟦k(\d+)⟧/g)) { const { wert, art } = funde[+k - 1]; if (wert.includes('⟦') || frei(wert)) continue;
       const neu = ersetzen(z[i], wert, art); if (neu !== z[i]) { z[i] = neu; continue; }
       for (const w of wert.split(/[\s,]+/)) if (/[\p{L}\p{N}]{2}/u.test(w) && !NAMENSTEIL.test(w)) z[i] = ersetzen(z[i], w, art); }   // ein Teil ist schon verdeckt: der Rest des Werts auch
   }
