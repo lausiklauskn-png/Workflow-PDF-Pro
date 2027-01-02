@@ -89,7 +89,9 @@
       fenster = { f, rumpf, rahmen: null, kennungen: [] }; return fenster;
     }
     const frei = f => { f.classList.remove('fpv-weit'); for (const k of ['left', 'top', 'right', 'bottom', 'width']) f.style[k] = ''; };
-    const platz = () => { if (!fenster) return; const f = fenster.f, r = f.getBoundingClientRect(); if (!f.style.left && !f.style.width) return; if (r.right > innerWidth || r.bottom > innerHeight || r.left < 0 || r.top < 0) { breite = 0; frei(f); } };
+    const platz = () => { if (!fenster) return; const f = fenster.f; unterKamera(f); const r = f.getBoundingClientRect(); if (!f.style.left && !f.style.width) return; if (r.right > innerWidth || r.bottom > innerHeight || r.left < 0 || r.top < 0) { breite = 0; frei(f); } };
+    /** Am Handy steht das Fenster unter der Zeile mit der Kamera: Kopf, × und Zurück der App bleiben frei. Passt es dort nicht ganz ins Bild, bleibt es oben. */
+    const unterKamera = f => { const k = [...knoepfe].filter(b => b.isConnected && b.getClientRects().length).map(b => b.getBoundingClientRect().bottom + 8).filter(u => u > 0).sort((a, b) => b - a)[0] || 0; f.style.setProperty('--fpv-oben', '0px'); const h = f.offsetHeight; if (k && k + h <= innerHeight - 8) f.style.setProperty('--fpv-oben', Math.round(k) + 'px'); };
     function zu() { clearTimeout(uhrwerk); if (!fenster) return false; fenster.f.remove(); fenster = null; const v = vorher; vorher = null; if (v && v.isConnected && v.getClientRects().length) v.focus({ preventScroll: true }); zeigen(); return true; }
     /** Öffnet das Fenster und spielt: das erste Kapitel der Reihe, das es gibt; ohne (bekannte) Kennung das Video von vorn. */
     async function auf(kennungen) {
@@ -104,7 +106,7 @@
       if (!rahmenGeht()) { const d = el('div', 'fpv-meldung'); d.append(link(letzte, 'fpv-k')); w.rumpf.replaceChildren(d); return; }
       const r = el('iframe', 'fpv-rahmen'); r.title = t('name') + ': ' + (k.titel || t('ganz')); r.setAttribute('credentialless', ''); r.setAttribute('allow', 'fullscreen; autoplay'); r.setAttribute('allowfullscreen', ''); r.referrerPolicy = 'no-referrer';
       r.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads');   // nie die App selbst wegleiten (kein allow-top-navigation)
-      r.src = adresse(letzte, true); const fuss = el('div', 'fpv-fuss'), hinweis = el('span', 'fpv-hinweis', ''); hinweis.setAttribute('role', 'status'); fuss.append(hinweis, el('span', 'fpv-menge', t('menge', { m: liste.mb })), link(letzte)); w.rahmen = r; w.rumpf.replaceChildren(r, fuss);
+      r.src = adresse(letzte, true); const fuss = el('div', 'fpv-fuss'), hinweis = el('span', 'fpv-hinweis', ''); hinweis.setAttribute('role', 'status'); fuss.append(hinweis, el('span', 'fpv-menge', t('menge', { m: liste.mb })), link(letzte)); w.rahmen = r; w.rumpf.replaceChildren(r, fuss); unterKamera(w.f);
       uhrwerk = setTimeout(() => { if (fenster === w && w.rahmen === r && !r.dataset.bereit) hinweis.textContent = t('langsam'); }, o.frist || FRIST);
     }
     // Der Abspieler meldet sich: bereit, fehler, ende. Nur aus unserem Rahmen und nur von der Videoseite; mehr als ein Hinweis folgt daraus nie.

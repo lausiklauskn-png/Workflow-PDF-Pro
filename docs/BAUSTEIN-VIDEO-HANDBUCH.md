@@ -14,7 +14,7 @@ Quelle ist dieses Repo, Pin `native/pro-video-handbuch-herkunft.json`; Kopien ni
 - **Eine Kamera** oben (≥ 24 × 24), nur zu sehen, wenn es zur offenen Ansicht ein Kapitel gibt. Verdeckt eine Ansicht den Kopf (Scanner), trägt sie die Kamera selbst.
 - **Nichts ohne Tipp aus dem Netz.** Ein Tipp auf die Kamera holt die Kapitelliste (`videos.json`, rund 60 KB) und spielt gleich ab dem passenden Kapitel. Datenmenge und „nur Deutsch“ stehen unter dem Bild.
 - **Die ganze Videoansicht im kleinen Fenster** (Klaus 02.01.2027): alle Kapitel lassen sich dort antippen, der Balken geht über das ganze Video. Nie `abschnitt=1`, das hielte am Ende des Kapitels an. Mehrere Kapitel zur Ansicht: es beginnt beim ersten, das es gibt – das wichtigste zuerst nennen.
-- Das Fenster bleibt vorn, auch wenn die Ansicht wechselt; ein Tipp auf die Kamera springt dann zum neuen Kapitel, noch einer schließt. Verschiebbar, an der Ecke größer und kleiner zu ziehen; am Handy oben, damit darunter die App zu bedienen bleibt. „Im Browser öffnen“ steht immer da.
+- Das Fenster bleibt vorn, auch wenn die Ansicht wechselt; ein Tipp auf die Kamera springt dann zum neuen Kapitel, noch einer schließt. Verschiebbar, an der Ecke größer und kleiner zu ziehen; am Handy unter der Zeile mit der Kamera, damit Kopf, × und Zurück der App frei bleiben (Hinweis der Privatakte). „Im Browser öffnen“ steht immer da.
 - Fest in der App stehen nur die Kennungen. Titel, Zeiten und Größen kommen aus der Liste. Kennungen werden auf der Videoseite nie umbenannt.
 
 ## Anschluss

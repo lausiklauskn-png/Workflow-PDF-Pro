@@ -42,8 +42,8 @@
 .fpv-abschnitt .fpv-satz, .fpv-abschnitt .fpv-laedt { padding: 0 0 .5rem; }
 .fpv-abschnitt .fpv-wahl { padding: 0; }
 :is(.fpv-kamera, .fpv-rund, .fpv-zeile, .fpv-k, .fpv-link):focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
-/* Am Handy oben und so breit wie der Schirm: darunter bleibt die App zu sehen und zu bedienen */
-@media (max-width: 600px) { .fpv-fenster { left: .375rem; right: .375rem; top: calc(.375rem + var(--sicher-oben, env(safe-area-inset-top, 0px))); bottom: auto; width: auto; } .fpv-ecke, .fpv-rund[data-fpv-gross] { display: none; } .fpv-fuss { padding-inline: .625rem; } }
+/* Am Handy unter der Zeile mit der Kamera (--fpv-oben setzt das Skript) und so breit wie der Schirm: Kopf und der Rest der App bleiben zu bedienen */
+@media (max-width: 600px) { .fpv-fenster { left: .375rem; right: .375rem; top: max(var(--fpv-oben, 0px), calc(.375rem + var(--sicher-oben, env(safe-area-inset-top, 0px)))); bottom: auto; width: auto; } .fpv-ecke, .fpv-rund[data-fpv-gross] { display: none; } .fpv-fuss { padding-inline: .625rem; } }
 @media (max-height: 420px) { .fpv-fenster { width: min(20rem, calc(100vw - .75rem)); right: auto; top: auto; bottom: calc(.375rem + var(--_u)); } .fpv-fenster.fpv-gross { width: min(40rem, calc(100vw - .75rem)); } .fpv-rahmen { --_hoechst: 62vh; } }
 @supports (height: 1dvh) { .fpv-rahmen { --_hoechst: 68dvh; } @media (max-height: 420px) { .fpv-rahmen { --_hoechst: 62dvh; } } .fpv-gross .fpv-rahmen { --_hoechst: calc(100dvh - 7.5rem); } }
 /* an der Ecke gezogen: das Skript hält das Fenster im Bild */
