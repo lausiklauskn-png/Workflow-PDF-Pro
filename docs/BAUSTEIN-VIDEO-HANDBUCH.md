@@ -5,7 +5,7 @@ Quelle ist dieses Repo, Pin `native/pro-video-handbuch-herkunft.json`; Kopien ni
 
 | Datei | Inhalt |
 |---|---|
-| `native/pro-video-handbuch.js` | `window.FPVideoHandbuch`, Fassung 1. Reines Skript, kein Framework |
+| `native/pro-video-handbuch.js` | `window.FPVideoHandbuch`, Fassung 2 (Rahmen = Bild 16:9 und eine Bedienzeile von 2.5rem; die Videoseite füllt genau das). Reines Skript, kein Framework |
 | `native/pro-video-handbuch.css` | Aussehen. Farben `--fpv-haupt`, `--fpv-tinte`, `--fpv-leise`, `--fpv-linie`, `--fpv-flaeche`, Ebene `--fpv-ebene` |
 | `tools/native/test-video-handbuch.mjs` | eigene Probe im Browser, ohne die App, Videoseite gestellt (58 Prüfungen) |
 

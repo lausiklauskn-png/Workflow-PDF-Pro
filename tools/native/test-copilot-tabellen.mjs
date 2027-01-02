@@ -103,3 +103,24 @@ test('n Spalten mit einem Leerzeichen: „Kunde Nummer Ort“ ist eine Überschr
     { t: 'Name Betrag Datum\nMara Sommer 20,00 03.04.2026\nSandmoor 30,00 04.04.2026\nStrom 12,00 05.04.2026', weg: ['Sommer', 'Sandmoor'], bleibt: ['20,00 03.04.2026', 'Strom 12,00'] });
   const rot = gut(faelle); assert.equal(rot.length, 0, `${faelle.length} Fälle, ${zeigen(rot)}`);
 });
+
+test('o Kleine Tabellen mit einem Leerzeichen (1.0.44): auch die einzige Zeile, der Name hinten und kurze Zeilen darunter sind verdeckt; gewöhnliche Sätze bleiben', () => {
+  const rot = gut([
+    { t: 'Mieter Status\nAyşe Kruthoff bezahlt', weg: ['Ayşe', 'Kruthoff'], bleibt: ['Mieter Status', 'bezahlt'] }, { t: 'Name Stand\nMara Klassen neu', weg: ['Mara', 'Klassen'], bleibt: ['neu'] },
+    { t: 'Funktion Name\nTrainer Zoraya Grundmann', weg: ['Zoraya', 'Grundmann'], bleibt: ['Trainer'] }, { t: 'Funktion Mitglied\nTrainer Jorin Statuski\nKasse Tammo Datumski\nTrainer Grundmann', weg: ['Jorin', 'Statuski', 'Tammo', 'Datumski', 'Grundmann'], bleibt: ['Kasse'] },
+    { t: 'Name Bemerkung\nBischoff siehe oben\nTagert ja\nGartner siehe oben\nOle Sandmoor siehe oben', weg: ['Bischoff', 'Tagert', 'Gartner', 'Ole', 'Sandmoor'], bleibt: ['siehe oben'] },
+    { t: 'Mitglied Jahr Typ\nTammo Enders 2025', weg: ['Tammo', 'Enders'], bleibt: ['2025'] },
+    { t: 'Name Bemerkung Wohnort\nOle Petersen fehlt noch Kiel\nUwe Petersen ja Kiel', weg: ['Ole', 'Uwe', 'Petersen'] }, { t: 'Name Status Bemerkung Wohnort\nMara Sandmoor neu siehe oben Husum\nJorin Testfeld offen ja Husum', weg: ['Sandmoor', 'Testfeld'] },   // geht hinaus, wird nicht gesperrt
+    // bekannte Firmen, „nie verdecken“ und Freigegebenes bleiben lesbar, auch in umgekehrter Reihenfolge; die Person daneben nicht
+    { t: 'Kunde Status\nNordlicht Energie offen\nOkan Brandt neu', weg: ['Okan', 'Brandt'], bleibt: ['Nordlicht Energie offen'], profil: { stellen: ['Nordlicht Energie'] } }, { t: 'Kunde Status\nKirchenchor Morgenstern offen', weg: [], bleibt: ['Kirchenchor Morgenstern offen'], profil: { nieVerdecken: ['Kirchenchor Morgenstern'] } },
+    { t: 'Name Status\nBrandt Anna bezahlt', weg: [], bleibt: ['Brandt Anna bezahlt'], profil: { eintraege: [{ text: 'Anna Brandt', gelesen: [], an: false, dok: [] }] } }, { t: 'Name Status\nNordlicht Energie offen', weg: ['Nordlicht'] },
+    { t: 'Mieter Status\nOkan de Vries bezahlt', weg: ['Okan', 'Vries'], bleibt: ['bezahlt'] }, { t: 'Funktion Name\nTrainer Okan van der Linden', weg: ['Okan', 'Linden'], bleibt: ['Trainer'] },
+    { t: 'Raum Mieter\nAula Jürgen de Vries\nKüche Klaus van der Linden', weg: ['Jürgen', 'Vries', 'Klaus', 'Linden'] }, { t: 'Teilnehmer Status\nDetlef de Vries neu\nAnna Freitag bezahlt\nOle Mai offen', weg: ['Detlef', 'Vries', 'Anna', 'Freitag', 'Ole', 'Mai'], bleibt: ['neu', 'bezahlt', 'offen'] },
+    // ob eine Zelle fehlt, ist nicht sicher: was die Spalten hergeben, bleibt verdeckt (unabhängige Prüfung der 1.0.44)
+    { t: 'Raum Name Vorname Jahr\nB 104 Hansen Petra', weg: ['Hansen', 'Petra'], bleibt: ['B 104'] }, { t: 'Gruppe Betrag Name Vorname Nummer\nBären 200,00 € Hansen Petra', weg: ['Hansen', 'Petra'], bleibt: ['200,00 €'] },
+    { t: 'Vorname Geburtsdatum Nachname\nPetra Lehmann 1961', weg: ['Petra', 'Lehmann'] }, { t: 'Nummer Name Vorname Datum\n4821 van Dijk Jan', weg: ['4821', 'Dijk'] },
+    { t: 'Personalnummer Mitarbeiter Datum\n2031 Lehmann, Petra', weg: ['2031', 'Lehmann'] }, { t: 'Name Geburtsdatum Wohnort Telefon\nLehmann, Petra Kiel 556677', weg: ['Lehmann', '556677'] },
+    { t: 'Mieter Status\nAlle Zahlungen eingegangen', weg: [], bleibt: ['Alle Zahlungen eingegangen'] }, { t: 'Kind Gruppe\nAbholung nur durch Eltern', weg: [], bleibt: ['Abholung nur durch Eltern'] },
+    { t: 'Name Bemerkung\nMara Klassen ja\nBitte Unterlagen mitbringen\nDanke für Ihre Hilfe', weg: ['Mara', 'Klassen'], bleibt: ['Bitte Unterlagen mitbringen', 'Danke für Ihre Hilfe'] }, { t: 'Artikel Nummer\nSchraube 4711', weg: [], bleibt: ['Schraube 4711'] }]);
+  assert.equal(rot.length, 0, zeigen(rot));
+});

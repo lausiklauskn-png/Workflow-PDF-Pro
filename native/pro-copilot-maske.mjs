@@ -14,7 +14,7 @@ import { rufnummernFinden } from './pro-copilot-rufnummern.mjs';
 import { falten, leckSuchen, maskieren, ocrUmlauteZusammen, zurueckfuehren } from './ki-kern/maske.mjs';
 import { listeMitTrenner } from './ki-kern/listen/maske.mjs';
 import { bekannteFunde, fremdeFunde, namensFormen } from './pro-copilot-fremd.mjs';
-import { auchPerson, dateiNamen, ebnen, ganzeNamen, geburtslisteVerdecken, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nameWert, nieInListen, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, nachnamenDazu, vornamenDazu, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
+import { auchPerson, dateiNamen, ebnen, ganzeNamen, geburtslisteVerdecken, geklebteNamen, istAllgemein, keineAnschrift, kettenVerdecken, kleineTabellen, strassenVorab, kontaktFinden, LANG, langesMuster, LUECKE, mitOriginal, namenAmAnschriftfeld, namenAusBeschriftung, anredeNamen, nameUnterFeld, nameWert, nieInListen, nummernFinden, nurHier, nurHierWeg, riesenWorte, suchform, tabellenVerdecken, titelImText, titelVerdecken, werteLesbar, werteVerdecken, wertRe, festeAusdruecke, namenWeiter, spalteUeberAnschrift, namensWorte, nummerWort, nurTitel, titelStelle, titelWort, umAnschrift, nachnamenDazu, vornamenDazu, anschriftGanz, namenVorAnschrift } from './pro-copilot-vorbereiten.mjs';
 import { rueckwegPruefen } from './ki-kern/pseudokern/rueckweg.mjs';
 
 const R = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -289,12 +289,13 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     let t = fremde(rein(text)); for (const x of langeEintraege(docId)) t = t.replace(langesMuster(x.wert), (m) => merker(m, x.art));
     t = titelImText(riesenWorte(werteVerdecken(t, (profil.werte || []).filter((x) => x.wert.length > LANG), merker), merker), profil.dateinamen, merke);
     t = t.replace(/((?:Ordner|Dokument) „)([^“\n]{1,200})(“)/gu, (m, a, n, e) => a + titelVerdecken(n, merke) + e);   // Ordnernamen wie Titel
+    let vorListen = '', kannVorname = istVorname;
     const unberuehrt = t, istAdresse = (z) => { const m = /^⟦m(\d+)⟧$/.exec(z), x = m && st[m[1] - 1]; return Boolean(x && /^⟦ADRESSE-/.test(x.tok || '')); };
     // ganz: Feldwerte, die nur ganz verdeckt hinausgehen – außer genau diesen Wert hat die Person freigegeben
     for (const g of ganz.map((x) => fremde(rein(x))).filter((x) => x.trim() && !eintraege.some((e) => !eintragAn(e, docId) && [e.text, ...e.gelesen].some((w) => gleichWort(w, x))))) t = t.split(`„${g}“`).join(`„${merker(g, 'ANGABE', nurHier(klarVon(g)))}“`);
     t = namenImText(t, (k, art, wert) => (nurEigene(k) ? k : merke(k, art, wert)));
     t = namenVorAnschrift(anschriftGanz(t, merke), istAdresse, merke);
-    { const vorher = t, ab = st.length, vornamen = [], vorname = (w) => istVorname(w) || eigeneWorte.has(w.toLocaleLowerCase('de')); t = geburtslisteVerdecken(t, merke); t = listenVerdecken(tabellenVerdecken(t, merke, bleibt, koepfe, spaltenworte, vorname, vornamen), vorher, merke, [...bleibt, ...koepfe, ...spaltenworte]);
+    { const vorher = t, ab = st.length, vornamen = [], vorname = (w) => istVorname(w) || eigeneWorte.has(w.toLocaleLowerCase('de')); t = geburtslisteVerdecken(t, merke); t = listenVerdecken(tabellenVerdecken(t, merke, bleibt, koepfe, spaltenworte, vorname, vornamen), vorher, merke, [...bleibt, ...koepfe, ...spaltenworte]); vorListen = vorher; kannVorname = vorname;
       t = vornamenDazu(vornamenDazu(nachnamenDazu(t, vornamen, merke), st.slice(ab).filter((x) => /^⟦NAME-/.test(x.tok || '')).map((x) => x.klar), merke), spaltenworte, merke, vorname); }
     t = namenAusBeschriftung(nameUnterFeld(t, merke), merke); t = namenWeiter(spalteUeberAnschrift(t, merke), nameKlar, merke);
     t = kontaktFinden(namenAusBeschriftung(t, merke).replace(/\t/g, ' '), merke);   // zweimal: hinter einem gefundenen Namen steht oft gleich die nächste Beschriftung
@@ -364,6 +365,9 @@ export function torBauen(p, profil0, { ausnahmen = true } = {}) {
     roh = nameUeberAnschrift(roh, (k, art) => { spaet.push(k); return merke(k, art); });
     roh = nameVorAnschrift(roh, (k, art) => { spaet.push(k); return merke(k, art); }, (z) => (typeof map[z] === 'string' ? klarVon(map[z]) : ''));
     roh = titelRest(roh, (k, art) => { spaet.push(k); return merke(k, art); }, nameKlar);
+    { const klar = (m) => { const x = /^⟦m(\d+)⟧$/.exec(m), w = x ? st[x[1] - 1]?.klar : map[m]; return typeof w === 'string' ? klarVon(w) : ''; };
+      roh = kleineTabellen(roh, vorListen, (k, art, wert) => { if (art === 'NAME' || art === 'ADRESSE') spaet.push(k); /* auch Orte überall: sonst sperrt die Leck-Prüfung „Kiel“ aus der nächsten Zeile */ return merke(k, art, wert); }, kannVorname, (x) => (x.match(/⟦[^⟦⟧]*⟧/g) || []).reduce((n, m) => n + (klar(m).split('\n').length - 1), 0),
+        (w) => [w, w.split(/[\s,]+/).filter(Boolean).reverse().join(' ')].some(istFrei) || / /.test(w) && !istAn(w) && !alsPerson(w) && [...firmen, ...(profil.nieVerdecken || [])].some((x) => gleichWort(x, w))); }
     spaet.push(...Object.entries(map).flatMap(([k, v]) => (/^⟦ADRESSE-/.test(k) && typeof v === 'string' && !v.includes('⟦') && nameVorStrasse(v)) || []));
     const amSchnitt = Object.entries(map).flatMap(([k, v]) => (/^⟦(?:NAME|PERSON)-/.test(k) && typeof v === 'string' && / /.test(v) && !/[⟦\n]/.test(v) && roh.includes(v) ? [v] : []));   // ein ganzer Name über einem Schnitt
     const namen = [...new Set([...spaet, ...netz, ...amSchnitt])].filter((x) => x.length >= 3 && x.length <= LANG && !istFrei(x)).sort((a, b) => b.length - a.length);   // derselbe Name steht oft noch woanders

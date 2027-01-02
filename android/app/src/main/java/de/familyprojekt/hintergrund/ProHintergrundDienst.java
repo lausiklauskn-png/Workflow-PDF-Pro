@@ -69,16 +69,19 @@ public class ProHintergrundDienst extends Service {
         d.stopForeground(Service.STOP_FOREGROUND_REMOVE); d.stopSelf();
     }
 
-    static boolean deutsch() { return "de".equals(Locale.getDefault().getLanguage()); }
+    /** Deutsch, Russisch, Arabisch, Polnisch nach der Sprache des Geräts, sonst Englisch. */
+    static String wort(String de, String en, String ru, String ar, String pl) {
+        switch (Locale.getDefault().getLanguage()) { case "de": return de; case "ru": return ru; case "ar": return ar; case "pl": return pl; default: return en; }
+    }
 
     static Notification mitteilung(Context ctx) {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel k = new NotificationChannel(KANAL, deutsch() ? "Arbeit im Hintergrund" : "Background work", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel k = new NotificationChannel(KANAL, wort("Arbeit im Hintergrund", "Background work", "Работа в фоне", "العمل في الخلفية", "Praca w tle"), NotificationManager.IMPORTANCE_LOW);
             k.setShowBadge(false);
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(k);
         }
-        String titel = deutsch() ? "Läuft im Hintergrund" : "Running in the background", text = "";
+        String titel = wort("Läuft im Hintergrund", "Running in the background", "Работает в фоне", "يعمل في الخلفية", "Działa w tle"), text = "";
         int i = 0, n = 0, zahl = ProHintergrundPlugin.AUFGABEN.size();
         for (String[] a : ProHintergrundPlugin.AUFGABEN.values()) { // die zuletzt begonnene Aufgabe zeigt sich
             titel = a[0].isEmpty() ? titel : a[0]; text = a[1];
@@ -96,7 +99,7 @@ public class ProHintergrundDienst extends Service {
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .addAction(0, deutsch() ? "Anhalten" : "Stop", abbrechen);
+            .addAction(0, wort("Anhalten", "Stop", "Остановить", "إيقاف", "Zatrzymaj"), abbrechen);
         if (n > 0) b.setProgress(n, Math.min(i, n), false); else b.setProgress(0, 0, true);
         if (zurApp != null) b.setContentIntent(zurApp);
         return b.build();
