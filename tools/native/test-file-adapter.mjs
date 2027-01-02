@@ -133,9 +133,11 @@ test('native file adapter simulation: chunks, cancellation, faults, sharing and 
       ctx.on('page', () => fenster++);
       const klick = (href, mehr = '') => p.evaluate(([href, mehr]) => { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.innerHTML = '<b>x</b>'; document.body.append(a); if (mehr === 'selbst') a.onclick = e => e.preventDefault(); if (mehr.startsWith('feld')) a.onclick = e => { e.stopPropagation(); if (mehr === 'feld-zu') e.preventDefault(); }; a.firstChild.click(); a.remove(); }, [href, mehr]);
       await klick('https://lausiklauskn-png.github.io/Family-Projekt.de-Video/abspielen.html?id=workflow-pdf-pro-erklaervideo'); await klick('mailto:post@beispiel.test'); await klick('https://beispiel.test/selbst', 'selbst'); await klick('https://beispiel.test/feld', 'feld'); await klick('https://beispiel.test/feld-zu', 'feld-zu');
+      // mittlere Maustaste, echte Maus, Link ohne target: einmal nach außen, nie zwei Fenster
+      await p.evaluate(() => { const a = document.createElement('a'); a.id = 'mitte'; a.href = 'https://beispiel.test/mitte'; a.textContent = 'Link'; a.style.cssText = 'position:fixed;left:300px;top:300px;z-index:99999;background:#fff;padding:9px'; document.body.append(a); }); await p.click('#mitte', { button: 'middle' });
       await p.waitForTimeout(400); const auf = await p.evaluate(() => __auf); await ctx.close(); return { auf, fenster };
     };
-    const ziel = ['https://lausiklauskn-png.github.io/Family-Projekt.de-Video/abspielen.html?id=workflow-pdf-pro-erklaervideo', 'mailto:post@beispiel.test', 'https://beispiel.test/feld'];
+    const ziel = ['https://lausiklauskn-png.github.io/Family-Projekt.de-Video/abspielen.html?id=workflow-pdf-pro-erklaervideo', 'mailto:post@beispiel.test', 'https://beispiel.test/feld', 'https://beispiel.test/mitte'];
     assert.deepEqual(await links('windows'), { auf: ziel, fenster: 0 }, 'Windows: Links gehen an den Browser, kein zweites Fenster');
     const gegen = await links('windows', true); assert.deepEqual(gegen.auf, []); assert.ok(gegen.fenster > 0, 'ohne den Zuhörer entsteht ein zweites Fenster');
     assert.deepEqual((await links('android')).auf, [], 'Android bleibt, wie es war');

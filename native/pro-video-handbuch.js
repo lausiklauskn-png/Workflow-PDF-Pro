@@ -1,21 +1,22 @@
 /* Video-Handbuch, gemeinsamer Baustein der Apps (Klaus 01.01.2027: das Erklärvideo als Handbuch, je Ansicht das passende Kapitel; eine kleine Strich-Kamera).
    Quelle ist Workflow PDF Pro (native/pro-video-handbuch.js, .css, Pin native/pro-video-handbuch-herkunft.json); in Kopien nie von Hand ändern.
-   Kein Framework. Ins Netz geht der Baustein NUR nach einem Tipp: erst die Kapitelliste (videos.json), dann der Abspieler der Videoseite in einem Rahmen.
+   Kein Framework. Ins Netz geht der Baustein NUR nach einem Tipp: erst die Kapitelliste (videos.json), dann gleich der Abspieler der Videoseite in einem Rahmen.
+   Seit Fassung 3 (Klaus 02.01.2027) steht im kleinen Fenster die ganze Videoansicht: es beginnt beim passenden Kapitel, alle Kapitel lassen sich dort antippen.
    Titel, Zeiten und Größen kommen aus der Liste; fest in der App stehen nur die Kennungen. Anleitung docs/BAUSTEIN-VIDEO-HANDBUCH.md.
    const v = FPVideoHandbuch.einrichten({ video, ansicht: () => [Kennungen], rahmen: () => true })
    v.kamera()  Knopf mit Kamera-Zeichen, nur zu sehen, wenn es zur offenen Ansicht ein Kapitel gibt; nach jedem Wechsel v.zeigen()
-   v.liste(ort) Abschnitt für die Hilfe mit allen Kapiteln · v.auf([Kennungen], spielen?) · v.zu() · v.offen */
+   v.liste(ort) Abschnitt für die Hilfe mit allen Kapiteln · v.auf([Kennungen]) beginnt beim ersten passenden, v.auf([]) von vorn · v.zu() · v.offen */
 (function (welt) {
   'use strict';
-  const FASSUNG = 2, SPR = ['de', 'en', 'ru', 'ar'], BASIS = 'https://lausiklauskn-png.github.io/Family-Projekt.de-Video/', FRIST = 15000;
-  const NICHT = ['titel', 'schluss'];   // Vorspann und Abspann sind keine Kapitel zum Nachschlagen
+  const FASSUNG = 3, SPR = ['de', 'en', 'ru', 'ar'], BASIS = 'https://lausiklauskn-png.github.io/Family-Projekt.de-Video/', FRIST = 15000;
+  const KLEINSTE = 260, NICHT = ['titel', 'schluss'];   // Vorspann und Abspann sind keine Kapitel zum Nachschlagen
   const T = {
     name: ['Video-Handbuch', 'Video manual', 'Видеоруководство', 'دليل الفيديو'],
     kamera: ['Video zu dieser Ansicht (braucht Internet)', 'Video about this view (needs internet)', 'Видео об этом экране (нужен интернет)', 'فيديو عن هذه الشاشة (يحتاج إلى الإنترنت)'],
     satz: ['Kurze Videos zu jeder Ansicht. Sie kommen aus dem Internet und sprechen nur Deutsch.', 'Short videos for each view. They come from the internet and are in German only.', 'Короткие видео к каждому экрану. Загружаются из интернета, только на немецком языке.', 'مقاطع قصيرة لكل شاشة. تأتي من الإنترنت وهي بالألمانية فقط.'],
     zeigen: ['Kapitel zeigen', 'Show chapters', 'Показать главы', 'عرض الفصول'],
     laedt: ['Kapitel werden geladen …', 'Loading chapters …', 'Загрузка глав …', 'جارٍ تحميل الفصول …'],
-    wahl: ['Aus dem Internet, nur auf Deutsch. Antippen spielt ab:', 'From the internet, in German only. Tap to play:', 'Из интернета, только на немецком. Нажмите для просмотра:', 'من الإنترنت، بالألمانية فقط. اضغط للتشغيل:'],
+    menge: ['Internet, bis {m} MB, nur Deutsch', 'Internet, up to {m} MB, German only', 'Интернет, до {m} МБ, только на немецком', 'إنترنت، حتى {m} ميغابايت، بالألمانية فقط'],
     mb: ['bis {m} MB', 'up to {m} MB', 'до {m} МБ', 'حتى {m} ميغابايت'],
     ganz: ['Ganzes Video', 'Whole video', 'Всё видео', 'الفيديو كاملًا'],
     offline: ['Das Gerät ist nicht im Internet. Die Videos liegen nicht in der App.', 'The device is offline. The videos are not part of the app.', 'Нет подключения к интернету. Видео не хранятся в приложении.', 'الجهاز غير متصل بالإنترنت. مقاطع الفيديو ليست داخل التطبيق.'],
@@ -23,13 +24,13 @@
     langsam: ['Kommt kein Bild? Dann hier:', 'No picture? Try this:', 'Нет изображения? Тогда здесь:', 'لا تظهر صورة؟ جرّب هنا:'],
     nochmal: ['Noch einmal', 'Try again', 'Ещё раз', 'إعادة المحاولة'],
     browser: ['Im Browser öffnen', 'Open in the browser', 'Открыть в браузере', 'فتح في المتصفح'],
-    kapitel: ['Kapitel', 'Chapters', 'Главы', 'الفصول'], zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], gross: ['Größer', 'Larger', 'Крупнее', 'أكبر'], klein: ['Kleiner', 'Smaller', 'Мельче', 'أصغر'],
+    zu: ['Schließen', 'Close', 'Закрыть', 'إغلاق'], gross: ['Größer', 'Larger', 'Крупнее', 'أكبر'], klein: ['Kleiner', 'Smaller', 'Мельче', 'أصغر'], ziehen: ['Größe ziehen', 'Drag to resize', 'Потяните, чтобы изменить размер', 'اسحب لتغيير الحجم'],
   };
   const idx = () => Math.max(0, SPR.indexOf((document.documentElement.lang || 'de').slice(0, 2)));
   const t = (k, w = {}) => { let s = T[k][idx()]; for (const a in w) s = s.replace('{' + a + '}', w[a]); return s; };
   const el = (tag, klasse, text) => { const n = document.createElement(tag); if (klasse) n.className = klasse; if (text != null) n.textContent = text; return n; };
   const knopf = (klasse, text, tun) => { const b = el('button', klasse, text); b.type = 'button'; if (tun) b.addEventListener('click', tun); return b; };
-  const PFAD = { kamera: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', zu: 'M6 6l12 12M18 6L6 18', liste: 'M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01', gross: 'M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6' };
+  const PFAD = { kamera: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', zu: 'M6 6l12 12M18 6L6 18', gross: 'M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6', ecke: 'M20 12l-8 8M20 17l-3 3' };
   const bild = n => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) s.setAttribute(k, v);
     p.setAttribute('d', PFAD[n]); s.append(p); return s; };
@@ -54,13 +55,13 @@
   }
 
   function einrichten(o) {
-    const basis = o.basis || BASIS, knoepfe = new Set(); let liste = null, laeuft = null, fenster = null, uhrwerk = 0, letzte = '', vorher = null;
+    const basis = o.basis || BASIS, knoepfe = new Set(); let liste = null, laeuft = null, fenster = null, uhrwerk = 0, letzte = '', vorher = null, breite = 0;
     const holen = () => liste ? Promise.resolve(liste) : laeuft || (laeuft = (async () => {
       const ab = new AbortController(), w = setTimeout(() => ab.abort(), o.frist || FRIST);
       try { const r = await fetch(basis + 'videos.json', { signal: ab.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); const l = lesen(await r.json(), o.video); if (!l || !l.kapitel.length) throw new Error('kein Kapitel'); return (liste = l); }
       finally { clearTimeout(w); laeuft = null; } })());
-    /** Adresse des Abspielers. rahmen: schmale Ansicht im Fenster; abschnitt: hält am Ende des Kapitels. Unbekannte Angaben übergeht die Seite. */
-    const adresse = (kennung, imRahmen) => { const u = new URL('abspielen.html', basis), l = liste; u.searchParams.set('id', l ? (imRahmen ? l.klein : l.id) : o.video); if (kennung) { u.searchParams.set('kapitel', kennung); if (imRahmen) u.searchParams.set('abschnitt', '1'); } if (imRahmen) { u.searchParams.set('rahmen', '1'); u.searchParams.set('start', '1'); } return u.href; };
+    /** Adresse des Abspielers. rahmen: schmale Ansicht im Fenster, Bild, Bedienzeile und die Reihe aller Kapitel. Nie „abschnitt“: das hielte am Ende des Kapitels an und ließe die anderen weg. */
+    const adresse = (kennung, imRahmen) => { const u = new URL('abspielen.html', basis), l = liste; u.searchParams.set('id', l ? (imRahmen ? l.klein : l.id) : o.video); if (kennung) u.searchParams.set('kapitel', kennung); if (imRahmen) { u.searchParams.set('rahmen', '1'); u.searchParams.set('start', '1'); } return u.href; };
     /** Ein fremder Rahmen geht unter COEP nur mit „credentialless“; kann der Browser das nicht, bleibt der Weg über den Browser. o.rahmen() === false: nie ein Rahmen. */
     const rahmenGeht = () => (!o.rahmen || o.rahmen() !== false) && (('credentialless' in HTMLIFrameElement.prototype) || !(o.coep && o.coep()));
     const link = (kennung, klasse) => { const a = el('a', klasse || 'fpv-link', t('browser')); a.href = adresse(kennung, false); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dataset.fpvBrowser = ''; return a; };
@@ -71,34 +72,39 @@
     function bauen() {
       if (fenster) return fenster; vorher = document.activeElement;
       const f = el('section', 'fpv-fenster'); f.dataset.keinUe = ''; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', t('name'));
-      const kopf = el('div', 'fpv-kopf'), titel = el('b', 'fpv-kopf-titel', t('name')), zurueck = knopf('fpv-rund'), zu_ = knopf('fpv-rund', null, () => zu()), gross = knopf('fpv-rund');
-      zurueck.append(bild('liste')); zurueck.title = t('kapitel'); zurueck.setAttribute('aria-label', t('kapitel')); zurueck.hidden = true; zurueck.dataset.fpvListe = ''; zu_.append(bild('zu')); zu_.title = t('zu'); zu_.setAttribute('aria-label', t('zu')); zu_.dataset.fpvZu = '';
+      const kopf = el('div', 'fpv-kopf'), titel = el('b', 'fpv-kopf-titel', t('name')), zu_ = knopf('fpv-rund', null, () => zu()), gross = knopf('fpv-rund');
+      zu_.append(bild('zu')); zu_.title = t('zu'); zu_.setAttribute('aria-label', t('zu')); zu_.dataset.fpvZu = '';
       gross.append(bild('gross')); gross.dataset.fpvGross = ''; const grossName = () => { const n = t(f.classList.contains('fpv-gross') ? 'klein' : 'gross'); gross.title = n; gross.setAttribute('aria-label', n); }; grossName();   // das Vollbild der Videoseite gibt es in der WebView nicht
-      gross.addEventListener('click', () => { f.classList.toggle('fpv-gross'); f.style.left = f.style.top = f.style.right = f.style.bottom = ''; grossName(); });
-      kopf.append(titel, zurueck, gross, zu_); const rumpf = el('div', 'fpv-rumpf'); f.append(kopf, rumpf); document.body.append(f);
+      gross.addEventListener('click', () => { breite = 0; f.classList.toggle('fpv-gross'); frei(f); grossName(); });
+      kopf.append(titel, gross, zu_); const rumpf = el('div', 'fpv-rumpf'), ecke = el('div', 'fpv-ecke'); ecke.append(bild('ecke')); ecke.title = t('ziehen'); ecke.setAttribute('aria-hidden', 'true'); ecke.dataset.fpvEcke = ''; f.append(kopf, rumpf, ecke); if (breite) f.style.width = breite + 'px'; document.body.append(f);
       // am Kopf verschieben, immer ganz im Bild
       kopf.addEventListener('pointerdown', ev => { if (ev.target.closest('button') || ev.button > 0) return; const r = f.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top; kopf.setPointerCapture(ev.pointerId); f.classList.add('fpv-zieht');
         const geh = e => { f.style.left = Math.max(4, Math.min(e.clientX - dx, innerWidth - r.width - 4)) + 'px'; f.style.top = Math.max(4, Math.min(e.clientY - dy, innerHeight - r.height - 4)) + 'px'; f.style.right = f.style.bottom = 'auto'; };
         const aus = () => { f.classList.remove('fpv-zieht'); kopf.removeEventListener('pointermove', geh); kopf.removeEventListener('pointerup', aus); kopf.removeEventListener('pointercancel', aus); }; kopf.addEventListener('pointermove', geh); kopf.addEventListener('pointerup', aus); kopf.addEventListener('pointercancel', aus); });
-      fenster = { f, titel, zurueck, rumpf, rahmen: null, kennungen: [] }; return fenster;
+      // an der Ecke größer und kleiner ziehen: die Breite gilt, die Höhe folgt dem Bild; wird es unten zu eng, rückt das Fenster hinauf. Die Größe bleibt, bis die App neu startet.
+      ecke.addEventListener('pointerdown', ev => { if (ev.button > 0) return; ev.preventDefault(); const r = f.getBoundingClientRect(), x = ev.clientX, y = ev.clientY; ecke.setPointerCapture(ev.pointerId); f.classList.add('fpv-zieht'); f.classList.remove('fpv-gross'); grossName();
+        const geh = e => { const dx = e.clientX - x, dy = (e.clientY - y) * 16 / 9, d = Math.abs(dx) > Math.abs(dy) ? dx : dy, alt = f.style.width; f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; f.style.right = f.style.bottom = 'auto'; breite = Math.round(Math.max(KLEINSTE, Math.min(r.width + d, innerWidth - 8))); f.style.width = breite + 'px';
+          const n = f.getBoundingClientRect(); if (n.height > innerHeight - 8) { f.style.width = alt; breite = Math.round(f.getBoundingClientRect().width); } const m = f.getBoundingClientRect(); f.style.left = Math.max(4, Math.min(r.left, innerWidth - m.width - 4)) + 'px'; f.style.top = Math.max(4, Math.min(r.top, innerHeight - m.height - 4)) + 'px'; };
+        const aus = () => { f.classList.remove('fpv-zieht'); ecke.removeEventListener('pointermove', geh); ecke.removeEventListener('pointerup', aus); ecke.removeEventListener('pointercancel', aus); }; ecke.addEventListener('pointermove', geh); ecke.addEventListener('pointerup', aus); ecke.addEventListener('pointercancel', aus); });
+      fenster = { f, rumpf, rahmen: null, kennungen: [] }; return fenster;
     }
-    const platz = () => { if (!fenster) return; const f = fenster.f, r = f.getBoundingClientRect(); if (!f.style.left) return; if (r.right > innerWidth || r.bottom > innerHeight || r.left < 0 || r.top < 0) { f.style.left = f.style.top = f.style.right = f.style.bottom = ''; } };
+    const frei = f => { for (const k of ['left', 'top', 'right', 'bottom', 'width']) f.style[k] = ''; };
+    const platz = () => { if (!fenster) return; const f = fenster.f, r = f.getBoundingClientRect(); if (!f.style.left && !f.style.width) return; if (r.right > innerWidth || r.bottom > innerHeight || r.left < 0 || r.top < 0) { breite = 0; frei(f); } };
     function zu() { clearTimeout(uhrwerk); if (!fenster) return false; fenster.f.remove(); fenster = null; const v = vorher; vorher = null; if (v && v.isConnected && v.getClientRects().length) v.focus({ preventScroll: true }); zeigen(); return true; }
-    async function auf(kennungen, spielen) {
-      const w = bauen(); w.kennungen = kennungen || []; clearTimeout(uhrwerk); w.rahmen = null; w.zurueck.hidden = true; w.titel.textContent = t('name');
+    /** Öffnet das Fenster und spielt: das erste Kapitel der Reihe, das es gibt; ohne (bekannte) Kennung das Video von vorn. */
+    async function auf(kennungen) {
+      const w = bauen(); w.kennungen = kennungen || []; clearTimeout(uhrwerk); w.rahmen = null;
       if (!liste) { const p = el('p', 'fpv-laedt', t('laedt')); p.setAttribute('role', 'status'); w.rumpf.replaceChildren(p); }
-      try { await holen(); } catch (e) { if (fenster === w) w.rumpf.replaceChildren(meldung(t(navigator.onLine === false ? 'offline' : 'fehler'), () => auf(kennungen, spielen))); return; }
+      try { await holen(); } catch (e) { if (fenster === w) w.rumpf.replaceChildren(meldung(t(navigator.onLine === false ? 'offline' : 'fehler'), () => auf(kennungen))); return; }
       if (fenster !== w) return;   // inzwischen geschlossen
-      const da = liste.kapitel.filter(k => !w.kennungen.length || w.kennungen.includes(k.id)).sort((a, b) => w.kennungen.length ? w.kennungen.indexOf(a.id) - w.kennungen.indexOf(b.id) : 0), zeigenVon = da.length ? da : liste.kapitel;
-      if (spielen && zeigenVon.length === 1) { abspielen(zeigenVon[0]); return; }
-      const box = el('div', 'fpv-wahl'); for (const k of zeigenVon) box.append(zeile(k, abspielen)); w.rumpf.replaceChildren(el('p', 'fpv-satz', t('wahl')), box); box.querySelector('button')?.focus({ preventScroll: true });
+      abspielen(w.kennungen.map(x => liste.kapitel.find(k => k.id === x)).find(Boolean) || { id: '' });
     }
     function abspielen(k) {
-      const w = bauen(); clearTimeout(uhrwerk); w.titel.textContent = k.titel || t('ganz'); letzte = k.id || ''; w.zurueck.hidden = false; w.zurueck.onclick = () => auf(w.kennungen);
+      const w = bauen(); clearTimeout(uhrwerk); letzte = k.id || '';
       if (!rahmenGeht()) { const d = el('div', 'fpv-meldung'); d.append(link(letzte, 'fpv-k')); w.rumpf.replaceChildren(d); return; }
       const r = el('iframe', 'fpv-rahmen'); r.title = t('name') + ': ' + (k.titel || t('ganz')); r.setAttribute('credentialless', ''); r.setAttribute('allow', 'fullscreen; autoplay'); r.setAttribute('allowfullscreen', ''); r.referrerPolicy = 'no-referrer';
       r.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads');   // nie die App selbst wegleiten (kein allow-top-navigation)
-      r.src = adresse(letzte, true); const fuss = el('div', 'fpv-fuss'), hinweis = el('span', 'fpv-hinweis', ''); hinweis.setAttribute('role', 'status'); fuss.append(hinweis, link(letzte)); w.rahmen = r; w.rumpf.replaceChildren(r, fuss);
+      r.src = adresse(letzte, true); const fuss = el('div', 'fpv-fuss'), hinweis = el('span', 'fpv-hinweis', ''); hinweis.setAttribute('role', 'status'); fuss.append(hinweis, el('span', 'fpv-menge', t('menge', { m: liste.mb })), link(letzte)); w.rahmen = r; w.rumpf.replaceChildren(r, fuss);
       uhrwerk = setTimeout(() => { if (fenster === w && w.rahmen === r && !r.dataset.bereit) hinweis.textContent = t('langsam'); }, o.frist || FRIST);
     }
     // Der Abspieler meldet sich: bereit, fehler, ende. Nur aus unserem Rahmen und nur von der Videoseite; mehr als ein Hinweis folgt daraus nie.

@@ -142,10 +142,11 @@
   /* Windows: ein Link mit target="_blank" geht an window.open vorbei, WebView2 macht daraus ein nacktes zweites Fenster statt des Browsers
      („Im Browser öffnen“ im Video-Fenster, Schlüsselseite im Copilot). Darum hier derselbe Weg wie oben. Android lenkt solche Links selbst hinaus. */
   if (Capacitor.getPlatform?.() === 'windows') {
-    const aussen = event => { const link = event.target.closest?.('a[href][target="_blank"]');
-      return link && !event.button && ['http:', 'https:', 'mailto:', 'tel:'].includes(link.protocol) && link.origin !== location.origin ? link : null; };
+    const aussen = (event, mitte) => { const link = event.target.closest?.(mitte ? 'a[href]' : 'a[href][target="_blank"]');
+      return link && event.button === (mitte ? 1 : 0) && ['http:', 'https:', 'mailto:', 'tel:'].includes(link.protocol) && link.origin !== location.origin ? link : null; };
     const hinaus = (event, link) => { if (event.defaultPrevented) return; event.preventDefault(); void api.openLink({ url: link.href }).catch(fail('linkFail')); };
     window.addEventListener('click', event => { const link = aussen(event); if (link) hinaus(event, link); });
+    window.addEventListener('auxclick', event => { const link = aussen(event, true); if (link) hinaus(event, link); });   // mittlere Maustaste: öffnete auch ohne target ein zweites Fenster
     // Webadressen in Formularfeldern halten den Klick an (Kern, linkFeld): dann am Link selbst, nach dessen eigenem Zuhörer
     window.addEventListener('click', event => { const link = aussen(event); link?.addEventListener('click', e => { if (e === event && e.cancelBubble) hinaus(e, link); }, { once: true }); }, true);
   }
