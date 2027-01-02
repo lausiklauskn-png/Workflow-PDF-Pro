@@ -139,6 +139,13 @@
     } catch { /* Original behavior for URLs not handled by a native adapter. */ }
     return open(url, target, features);
   };
+  /* Windows: ein Link mit target="_blank" geht an window.open vorbei, WebView2 macht daraus ein nacktes zweites Fenster statt des Browsers
+     („Im Browser öffnen“ im Video-Fenster, Schlüsselseite im Copilot). Darum hier derselbe Weg wie oben. Android lenkt solche Links selbst hinaus. */
+  if (Capacitor.getPlatform?.() === 'windows') window.addEventListener('click', event => {
+    const link = event.defaultPrevented || event.button ? null : event.target.closest?.('a[href][target="_blank"]');
+    if (!link || !['http:', 'https:', 'mailto:', 'tel:'].includes(link.protocol) || link.origin === location.origin) return;
+    event.preventDefault(); void api.openLink({ url: link.href }).catch(fail('linkFail'));
+  });
   window.WFPNativeNavigation = { back() {
     const nativeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
     if(nativeDialog){if(nativeDialog.dispatchEvent(new Event('cancel',{cancelable:true})))nativeDialog.close();return true;}

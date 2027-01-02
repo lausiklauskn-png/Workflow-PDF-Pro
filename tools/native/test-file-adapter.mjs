@@ -119,5 +119,25 @@ test('native file adapter simulation: chunks, cancellation, faults, sharing and 
       return { handled, accepted: await pending, removal: Boolean(original.kiEntfernt) };
     });
     assert.deepEqual(halted, { handled: true, accepted: false, removal: false });
+    // Links mit target="_blank" (Video-Fenster „Im Browser öffnen“, Schlüsselseite): unter Windows über die Hülle, nie ein zweites Fenster der App.
+    // Gegenprobe im selben Zug: ohne den Zuhörer bleibt die Hülle ungefragt; auf Android (lenkt selbst hinaus) greift er nicht ein.
+    const links = async (plattform, ohne) => {
+      const ctx = await browser.newContext(), p = await ctx.newPage(); let fenster = 0;
+      await ctx.route(/^https:/, r => r.fulfill({ body: 'fremd' }));
+      if (ohne) await p.route(/native-files\.js/, async r => { const a = await r.fetch(), t = await a.text(), x = "=== 'windows') window.addEventListener('click'"; assert.ok(t.includes(x), 'Anker der Gegenprobe'); await r.fulfill({ response: a, body: t.replace(x, "=== 'nie') window.addEventListener('click'") }); });
+      await p.addInitScript(plattform => {
+        window.__auf = []; const api = {}; for (const n of ['begin', 'append', 'finish', 'save', 'abort', 'share', 'print', 'openLink']) api[n] = async d => { if (n === 'openLink') __auf.push(d.url); return { opened: true }; };
+        window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plattform, Plugins: { WorkflowFiles: api } };
+      }, plattform);
+      await p.goto('http://127.0.0.1:' + server.address().port + '/'); await p.waitForFunction(() => window.__wfpdf && window.WFPNativeFiles && window.FPVideoHandbuch);
+      ctx.on('page', () => fenster++);
+      const klick = (href, mehr = '') => p.evaluate(([href, mehr]) => { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.innerHTML = '<b>x</b>'; document.body.append(a); if (mehr === 'selbst') a.onclick = e => e.preventDefault(); a.firstChild.click(); a.remove(); }, [href, mehr]);
+      await klick('https://lausiklauskn-png.github.io/Family-Projekt.de-Video/abspielen.html?id=workflow-pdf-pro-erklaervideo'); await klick('mailto:post@beispiel.test'); await klick('https://beispiel.test/selbst', 'selbst');
+      await p.waitForTimeout(400); const auf = await p.evaluate(() => __auf); await ctx.close(); return { auf, fenster };
+    };
+    const ziel = ['https://lausiklauskn-png.github.io/Family-Projekt.de-Video/abspielen.html?id=workflow-pdf-pro-erklaervideo', 'mailto:post@beispiel.test'];
+    assert.deepEqual(await links('windows'), { auf: ziel, fenster: 0 }, 'Windows: Links gehen an den Browser, kein zweites Fenster');
+    const gegen = await links('windows', true); assert.deepEqual(gegen.auf, []); assert.ok(gegen.fenster > 0, 'ohne den Zuhörer entsteht ein zweites Fenster');
+    assert.deepEqual((await links('android')).auf, [], 'Android bleibt, wie es war');
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 });
