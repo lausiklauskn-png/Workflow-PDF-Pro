@@ -16,7 +16,9 @@
   if (!D || !D.controller || marke.content) return;
   const bereich = new URL('./', location.href).href, NEU = 'name="wpdf-dienst"', warte = ms => new Promise(r => setTimeout(r, ms));
   document.write('<plaintext style="display:none">');   // der Rest der Seite wird nicht mehr ausgeführt; angehalten (window.stop) ließe sie sich nicht neu schreiben
-  const gelesen = new Promise(r => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true })));
+  /* Neu geschrieben wird erst NACH „load“, nie darin: sonst meldet der Browser der neuen Seite ihr „load“ nicht mehr, und alles, was darauf wartet (Übernahme,
+     Zurück-Taste, Anmeldung des Dienstes), beginnt nie (02.01.2027, etwa 1 von 30 Starts unter Last). */
+  const gelesen = new Promise(r => { const danach = () => setTimeout(r, 0); if (document.readyState === 'complete') danach(); else addEventListener('load', danach, { once: true }); });
   const allein = w => new Promise(r => { const k = new MessageChannel(); k.port1.onmessage = e => r(e.data === true); w.postMessage('wpdf-wenn-allein', [k.port2]); setTimeout(r, 4000, false); });
   /** Die bisherige Seite aus ihrem Vorrat. Der alte Dienst überschreibt den Eintrag der geöffneten Adresse; darum liegt sie gleich beim ersten Mal noch einmal daneben. */
   async function bisherige() {

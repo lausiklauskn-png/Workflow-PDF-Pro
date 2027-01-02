@@ -10,7 +10,8 @@ import { grundVon } from './gp-grund.mjs';
 const R = 'native/web/raum.js', SW = 'sw.js', T = 'index.html', H = 'native/web/uebernahme.js', M = 'manifest.webmanifest';
 const FAELLE = [
   { name: 'Kontrolle', teil: 'ALBPR', gruen: true },
-  { name: 'Kontrolle gleiche Kennung', teil: 'FGH', gruen: true },
+  { name: 'Kontrolle gleiche Kennung', teil: 'FGHI', gruen: true },
+  { name: 'Weiche schreibt die Seite mitten in „load“ neu: die App läuft nur halb an', teil: 'I', datei: T, alt: 'const danach = () => setTimeout(r, 0);', neu: 'const danach = r;' },
   { name: 'Dokumente der alten App unter eigenem Namen (leere Bibliothek)', teil: 'B', datei: R, alt: 'WorkflohPDF1|WorkflohPDFStapel1|', neu: '' },
   { name: 'Einstellungen der alten App nicht geteilt', teil: 'B', datei: R, alt: '|wfpdf_\\w+|', neu: '|' },
   { name: 'Pro-Einstellungen überschreiben die der alten App', teil: 'P', datei: R, alt: 'if (lesen(ziel) === null) roh.setItem', neu: 'roh.setItem' },

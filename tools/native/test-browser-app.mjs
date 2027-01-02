@@ -245,6 +245,15 @@ if (teil('H')) test('H Der Satz in den Einstellungen: ein Stapel ohne Platz und 
   p = await k.newPage(); await p.addInitScript(() => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n) { if (String(n) === 'wpdf-web:Umzug1') throw new DOMException('gestellt', 'UnknownError'); return o.apply(this, arguments); }; }); await p.goto(APP); await u.bereit(p); await uebernommen(p); assert.match(await satz(p), /ließ sich nicht prüfen/);
 });
 
+if (teil('I')) test('I Die Weiche schreibt die Seite erst nach „load“ neu: auch wenn sie früher fertig ist, läuft die App ganz an und übernimmt', async t => {
+  const u = await U.umgebung(t), k = await u.profil(); let p = await u.oeffne(k); await aktiv(p); await p.close(); p = await u.oeffne(k, PROWEB); await einlesen(p, ['nebenkosten-2025.pdf']); await p.close();
+  await roh(k, async () => { for (const n of await caches.keys()) if (/^workfloh-pdf-v/.test(n)) await caches.delete(n); });   // Vorrat der alten App geräumt: die Weiche nimmt die neue Seite
+  u.f.app = U.NEU; p = await k.newPage(); await k.route('**/langsam.png', async r => { await new Promise(j => setTimeout(j, 2500)); await r.abort().catch(() => {}); });
+  await p.addInitScript(() => { if (window.top !== window) return; const b = new Image(); b.src = '/langsam.png'; window.__bild = b; const w = Document.prototype.write; window.__geschrieben = []; Document.prototype.write = function (s) { __geschrieben.push([performance.getEntriesByType('navigation')[0].loadEventEnd > 0, String(s).length]); return w.apply(this, arguments); }; });
+  await p.goto(APP); assert.equal(await u.bereit(p), 'neu'); const g = await p.evaluate(() => window.__geschrieben);
+  assert.equal(g?.length, 2, 'über die Weiche gekommen: ' + JSON.stringify(g)); assert.equal(g[1][0], true, '„load“ war vorbei'); await uebernommen(p); assert.deepEqual(await namen(p), ['nebenkosten-2025']);
+});
+
 if (teil('U')) test('U Update der neuen App: Fähnchen, ein Tipp, dasselbe Dokument ist wieder offen; ⟳ ohne neue Fassung ändert nichts', async t => {
   const out = join(root, 'www-browser-update'); t.after(() => rm(out, { recursive: true, force: true })); await preparePwa({ out, version: '9.9.9', art: 'browser' });
   const u = await U.umgebung(t); u.f.app = U.NEU; const k = await u.profil(); let p = await u.oeffne(k); await aktiv(p); await einlesen(p, ['nebenkosten-2025.pdf']); assert.equal(await p.evaluate(() => WPPWebSchicht.aktualisieren()), false); assert.equal(await u.art(p), 'neu');
