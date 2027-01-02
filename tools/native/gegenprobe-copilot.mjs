@@ -309,6 +309,7 @@ const FAELLE = [
   { name: 'Kleine Tabelle: endet nach der ersten kurzen Zeile', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: VOR, alt: '!(klein && lief && z[k].trim()', neu: '!(false && z[k].trim()', grund: /Tagert|Datumski/ },
   { name: 'Kleine Tabelle: fehlende Zelle lässt den Nachnamen stehen', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: VOR, alt: '!strasse && !verrutscht &&', neu: '!strasse &&', grund: /Enders/ },
   { name: 'Kleine Tabelle: die Regel läuft nicht', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: MASKE, alt: 'roh = kleineTabellen(roh,', neu: 'roh = ((x) => x)(roh,', grund: /Kruthoff/ },
+  { name: 'Kleine Tabelle: Ort nur in einer Zeile verdeckt, dann sperrt die Leck-Prüfung', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: MASKE, alt: "if (art === 'NAME' || art === 'ADRESSE') spaet.push(k); /*", neu: "if (art === 'NAME') spaet.push(k); /*", grund: /nicht hinausgegeben/ },
   { name: 'Kleine Tabelle: bekannte Firma verdeckt', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: VOR, alt: "|| frei(wert)) continue;", neu: ') continue;', grund: /Nordlicht Energie/ },
   { name: 'Kleine Tabelle: „de Vries“ beendet den Namen', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: VOR, alt: 'const teil = (n) => klein && n > p &&', neu: 'const teil = (n) => false &&', grund: /Vries/ },
   { name: 'Kleine Tabelle: „Kasse“ davor macht den Namen zur Firma', teil: 'o', probe: 'test-copilot-tabellen.mjs', datei: VOR, alt: '!istFirma(z[k].slice(l[p].a))', neu: '!istFirma(z[k])', grund: /Datumski/ },
